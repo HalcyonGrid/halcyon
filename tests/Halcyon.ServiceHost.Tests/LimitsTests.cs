@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -98,6 +99,10 @@ namespace Halcyon.ServiceHost.Tests
         [TestCase("shutdown_timeout_seconds", "120", true)]
         [TestCase("shutdown_timeout_seconds", "0", false)]
         [TestCase("shutdown_timeout_seconds", "121", false)]
+        [TestCase("hosted_service_stop_timeout_seconds", "1", true)]
+        [TestCase("hosted_service_stop_timeout_seconds", "120", true)]
+        [TestCase("hosted_service_stop_timeout_seconds", "0", false)]
+        [TestCase("hosted_service_stop_timeout_seconds", "121", false)]
         public void TheDrainAndTheStopTimeoutAreBounded(string key, string value, bool allowed)
         {
             string[] problems = Read((key, value)).Problems().ToArray();
@@ -114,6 +119,7 @@ namespace Halcyon.ServiceHost.Tests
             TestSettings settings = new TestSettings();
 
             Assert.That(settings.ShutdownTimeout, Is.EqualTo(TimeSpan.FromSeconds(10)));
+            Assert.That(settings.HostedServiceStopTimeout, Is.EqualTo(TimeSpan.FromSeconds(10)), "the hosted services have a budget of their own, separate from Kestrel's");
             Assert.That(settings.ShutdownDrain, Is.EqualTo(TimeSpan.Zero));
         }
 
@@ -197,21 +203,36 @@ namespace Halcyon.ServiceHost.Tests
             }
         }
 
+        [TestCase("/test/long", 200, "a route that opts out with DisableRequestTimeout() is not cut at the default")]
+        [TestCase("/test/own-timeout", 200, "a route with WithRequestTimeout(...) has its own clock")]
+        [TestCase("/test/slow", 504, "a route that does neither has the default")]
+        public async Task ARouteCanOptOutOfTheRequestTimeoutOrSetItsOwn(string route, int expected, string why)
+        {
+            using (ServiceApp app = TestService.Start(adjust: settings => settings.RequestTimeout = TimeSpan.FromSeconds(1)))
+            using (HttpClient client = new HttpClient(new SocketsHttpHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(30) })
+            {
+                client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", TestSettings.GoodToken);
+
+                using (HttpResponseMessage response = await client.GetAsync(TestService.BaseUrl(app) + route))
+                    Assert.That((int)response.StatusCode, Is.EqualTo(expected), why);
+            }
+        }
+
         [Test]
         public async Task OnlyTheConfiguredNumberOfConnectionsAreServedAtOnce()
         {
             using (ServiceApp app = TestService.Start(adjust: settings => settings.MaxConcurrentConnections = 2))
             {
-                // Two keep-alive connections held open.
+                // Two keep-alive connections held open by callers that have shown the token: they are the ones the cap is for.
                 using (TcpClient first = await Connect(app))
                 using (TcpClient second = await Connect(app))
                 {
-                    await AssertAnswers(first, TimeSpan.FromSeconds(10));
-                    await AssertAnswers(second, TimeSpan.FromSeconds(10));
+                    await AssertAnswers(first, TimeSpan.FromSeconds(10), authenticated: true);
+                    await AssertAnswers(second, TimeSpan.FromSeconds(10), authenticated: true);
 
                     using (TcpClient third = await Connect(app))
                     {
-                        // Over the limit Kestrel closes the connection at once, without an answer.
+                        // Over the limit, with nothing to evict, the connection is closed at once, without an answer.
                         NetworkStream stream = third.GetStream();
                         try
                         {
@@ -241,6 +262,81 @@ namespace Halcyon.ServiceHost.Tests
             }
         }
 
+        [Test]
+        public async Task TheHealthProbesAndTheAuthenticatedStillGetThroughWhenIdleSocketsHaveFilledTheCap()
+        {
+            const int cap = 20;
+            using (ServiceApp app = TestService.Start(adjust: settings => settings.MaxConcurrentConnections = cap))
+            {
+                List<TcpClient> idle = new List<TcpClient>();
+                try
+                {
+                    // Anyone on the network can do this: connect and say nothing. The cap is full of them.
+                    for (int i = 0; i < cap; i++)
+                        idle.Add(await Connect(app));
+
+                    string url = TestService.BaseUrl(app);
+                    using (HttpClient client = new HttpClient { Timeout = TimeSpan.FromSeconds(10) })
+                    {
+                        Assert.That((int)(await client.GetAsync(url + "/health/live")).StatusCode, Is.EqualTo(200), "liveness answers with the cap full of idle sockets");
+                        Assert.That((int)(await client.GetAsync(url + "/health/ready")).StatusCode, Is.EqualTo(200));
+                    }
+
+                    // The executable's own probe (the container's HEALTHCHECK) is a plain GET from a new connection as well.
+                    Assert.That(OpenSim.Framework.Health.HealthCheckCommand.Probe(url + "/health/ready", TimeSpan.FromSeconds(5)), Is.True, "--health-check passes too");
+
+                    // A caller with the token, on a new connection, is served: the idle ones make room.
+                    using (TcpClient caller = await Connect(app))
+                        await AssertAnswers(caller, TimeSpan.FromSeconds(10), authenticated: true);
+
+                    // Room was made by closing idle sockets, oldest first, not by refusing anyone who has something to say.
+                    int closed = 0;
+                    foreach (TcpClient socket in idle)
+                    {
+                        if (await IsClosed(socket, TimeSpan.FromMilliseconds(300)))
+                            closed++;
+                    }
+                    Assert.That(closed, Is.GreaterThanOrEqualTo(1), "an idle socket was closed to make room, not the newcomer refused");
+                    Assert.That(await IsClosed(idle[0], TimeSpan.FromSeconds(2)), Is.True, "the oldest went first");
+                }
+                finally
+                {
+                    foreach (TcpClient socket in idle)
+                        socket.Dispose();
+                }
+            }
+        }
+
+        [Test]
+        public async Task AFloodOfIdleSocketsNeverEvictsAConnectionThatHasShownTheToken()
+        {
+            using (ServiceApp app = TestService.Start(adjust: settings => settings.MaxConcurrentConnections = 5))
+            {
+                List<TcpClient> clients = new List<TcpClient>();
+                try
+                {
+                    TcpClient regionA = await Connect(app);
+                    TcpClient regionB = await Connect(app);
+                    clients.Add(regionA);
+                    clients.Add(regionB);
+                    await AssertAnswers(regionA, TimeSpan.FromSeconds(10), authenticated: true);
+                    await AssertAnswers(regionB, TimeSpan.FromSeconds(10), authenticated: true);
+
+                    for (int i = 0; i < 40; i++)
+                        clients.Add(await Connect(app));
+
+                    // The two regions' keep-alive connections are still served: the flood took only the places idle sockets held.
+                    await AssertAnswers(regionA, TimeSpan.FromSeconds(10), authenticated: true);
+                    await AssertAnswers(regionB, TimeSpan.FromSeconds(10), authenticated: true);
+                }
+                finally
+                {
+                    foreach (TcpClient client in clients)
+                        client.Dispose();
+                }
+            }
+        }
+
         private static async Task<TcpClient> Connect(ServiceApp app)
         {
             Uri uri = new Uri(TestService.BaseUrl(app));
@@ -249,29 +345,68 @@ namespace Halcyon.ServiceHost.Tests
             return tcp;
         }
 
-        private static async Task AssertAnswers(TcpClient tcp, TimeSpan timeout, bool alreadySent = false)
+        private static async Task AssertAnswers(TcpClient tcp, TimeSpan timeout, bool alreadySent = false, bool authenticated = false)
         {
-            Assert.That(await Answer(tcp, timeout, alreadySent), Does.StartWith("HTTP/1.1 200"));
+            Assert.That(await Answer(tcp, timeout, alreadySent, authenticated), Does.StartWith("HTTP/1.1 200"));
         }
 
-        /// <summary>What the server answers to a health request on this connection: the start of the reply, or an empty string when it closed it.</summary>
-        private static async Task<string> Answer(TcpClient tcp, TimeSpan timeout, bool alreadySent)
+        /// <summary>
+        /// What the server answers to a request on this connection: the start of the reply, or an empty string when it closed it. A health
+        /// request, or one for a route of the service with the token when <paramref name="authenticated"/>.
+        /// </summary>
+        private static async Task<string> Answer(TcpClient tcp, TimeSpan timeout, bool alreadySent, bool authenticated = false)
         {
             NetworkStream stream = tcp.GetStream();
             try
             {
                 if (!alreadySent)
-                    await stream.WriteAsync(Encoding.ASCII.GetBytes("GET /health/live HTTP/1.1\r\nHost: x\r\n\r\n"));
+                {
+                    string request = authenticated
+                        ? "GET /test/ok HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer " + TestSettings.GoodToken + "\r\n\r\n"
+                        : "GET /health/live HTTP/1.1\r\nHost: x\r\n\r\n";
+                    await stream.WriteAsync(Encoding.ASCII.GetBytes(request));
+                }
                 using (CancellationTokenSource wait = new CancellationTokenSource(timeout))
                 {
+                    // The whole reply, so that the next request on a kept-alive connection does not find the end of this one: the headers
+                    // and then the body (Content-Length), or up to the last chunk.
                     byte[] buffer = new byte[4096];
-                    int read = await stream.ReadAsync(buffer, wait.Token);
-                    return Encoding.ASCII.GetString(buffer, 0, read);
+                    StringBuilder text = new StringBuilder();
+                    while (true)
+                    {
+                        int read = await stream.ReadAsync(buffer, wait.Token);
+                        if (read == 0)
+                            return text.ToString();
+                        text.Append(Encoding.ASCII.GetString(buffer, 0, read));
+
+                        string so_far = text.ToString();
+                        int headersEnd = so_far.IndexOf("\r\n\r\n", StringComparison.Ordinal);
+                        if (headersEnd < 0)
+                            continue;
+                        System.Text.RegularExpressions.Match length = System.Text.RegularExpressions.Regex.Match(so_far.Substring(0, headersEnd), "Content-Length: (\\d+)",
+                            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                        if (length.Success ? so_far.Length - headersEnd - 4 >= int.Parse(length.Groups[1].Value) : so_far.EndsWith("0\r\n\r\n", StringComparison.Ordinal))
+                            return so_far;
+                    }
                 }
             }
             catch (Exception e) when (e is IOException || e is OperationCanceledException || e is SocketException)
             {
                 return String.Empty;
+            }
+        }
+
+        /// <summary>True when the server has closed this connection (it says so, or the client already noticed) within the time.</summary>
+        private static async Task<bool> IsClosed(TcpClient tcp, TimeSpan timeout)
+        {
+            try
+            {
+                return await IsClosedWithin(tcp.GetStream(), timeout);
+            }
+            catch (InvalidOperationException)
+            {
+                // The socket is no longer connected: the server closed it.
+                return true;
             }
         }
 

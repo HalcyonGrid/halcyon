@@ -302,12 +302,13 @@ services:
     image: ${HALCYON_REGISTRY:-ghcr.io/halcyongrid}/halcyon-offlinemessages:${HALCYON_TAG:-dev}
     # The token is a secret: the service takes it from the environment or from a mounted file (token_file), and refuses one written in
     # offlinemessages.toml. A real grid sets HALCYON_OFFLINE_TOKEN (24 characters or more, random) or mounts a Compose secret and sets
-    # HALCYON__OFFLINEMESSAGES__TOKEN_FILE; to rotate it, see docs/service-host.md. The default token below is a published throwaway: the
-    # service starts with it because allow_test_token is on (and logs a warning at every start that says so); a grid with a real token
-    # sets HALCYON_ALLOW_TEST_TOKENS=false.
+    # HALCYON__OFFLINEMESSAGES__TOKEN_FILE; to rotate it, see docs/service-host.md. The default token below is a published throwaway, but
+    # it is 26 characters and passes the service's strict token check, so allow_test_token is OFF by default: a weak token of your own
+    # (shorter than 24 characters, or one character repeated) is refused at start-up. HALCYON_ALLOW_TEST_TOKENS=true is the opt-in for a
+    # throwaway that does not pass (it logs a warning at every start that says so); never on a real grid.
     environment:
       HALCYON__OFFLINEMESSAGES__TOKEN: ${HALCYON_OFFLINE_TOKEN:-halcyon-test-offline-token}
-      HALCYON__OFFLINEMESSAGES__ALLOW_TEST_TOKEN: ${HALCYON_ALLOW_TEST_TOKENS:-true}
+      HALCYON__OFFLINEMESSAGES__ALLOW_TEST_TOKEN: ${HALCYON_ALLOW_TEST_TOKENS:-false}
       HALCYON__OFFLINEMESSAGES__CORE_CONNECTION_STRING: Server=mysql;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
     volumes:
       - ./config/offlinemessages/offlinemessages.toml:/config/offlinemessages.toml:ro

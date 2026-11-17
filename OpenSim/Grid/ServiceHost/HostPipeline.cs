@@ -23,14 +23,17 @@ namespace Halcyon.ServiceHost
 
         private readonly string m_tag;
         private readonly byte[][] m_tokenDigests;
+        private readonly ConnectionLimiter m_limiter;
         private long m_refusedSinceReport;
         private long m_lastRefusalReport = Environment.TickCount64 - RefusalReportMilliseconds;
 
         /// <param name="token">The service's token.</param>
         /// <param name="previousToken">The token it replaced, still accepted during a rotation, or empty.</param>
-        public HostPipeline(string logTag, string token, string previousToken = null)
+        /// <param name="limiter">The connection cap, told when a connection has shown the token; null when there is no cap.</param>
+        public HostPipeline(string logTag, string token, string previousToken = null, ConnectionLimiter limiter = null)
         {
             m_tag = logTag;
+            m_limiter = limiter;
             m_tokenDigests = String.IsNullOrEmpty(previousToken)
                 ? new[] { TokenGuard.Digest(token) }
                 : new[] { TokenGuard.Digest(token), TokenGuard.Digest(previousToken) };
@@ -108,6 +111,8 @@ namespace Halcyon.ServiceHost
             Microsoft.Extensions.Primitives.StringValues header = context.Request.Headers.Authorization;
             if (header.Count == 1 && TokenGuard.Matches(m_tokenDigests, header[0]))
             {
+                // This connection is a caller's, not a stranger's socket: it is never the one closed to make room (ConnectionLimiter).
+                m_limiter?.Prove(context.Connection.Id);
                 await next(context);
                 return;
             }

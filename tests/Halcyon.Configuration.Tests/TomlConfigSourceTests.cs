@@ -134,6 +134,37 @@ namespace Halcyon.Configuration.Tests
             Assert.That(e.InnerException, Is.Null);
         }
 
+        // A secret pasted on a line of its own is parsed as a key, and a base64 token's padding makes the rest of the line a bad value: the text
+        // before the first '=' is the secret itself, so a line that is not 'key = value' says so and shows nothing of itself.
+        [TestCase("[S]\ndGhpcy1pcy1hLXNlY3JldC10b2tlbg==\n", 2, "dGhpcy1pcy1hLXNlY3JldC10b2tlbg")]
+        [TestCase("[S]\nk = 1\nU2VjcmV0VG9rZW5Gb3JUaGVSZWdpb25z=\n", 3, "U2VjcmV0")]
+        [TestCase("[S]\nsuper-secret-token-abcdef0123456789\n", 2, "super-secret")]
+        [TestCase("[S]\n  a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8==  \n", 2, "a1b2c3d4e5f6")]
+        [TestCase("S]\nk = 1\n", 1, "k = 1")]
+        public void ALineThatIsNotKeyEqualsValueSaysSoAndEchoesNoFragmentOfIt(string text, int line, string fragment)
+        {
+            ConfigException e = Assert.Throws<ConfigException>(() => Parse(text));
+
+            Assert.That(e.Message, Does.Contain("test.toml").And.Contain("line " + line + " is not key = value"), e.Message);
+            Assert.That(e.ToString(), Does.Not.Contain(fragment), "a fragment of the line was printed");
+            Assert.That(e.ToString(), Does.Not.Contain("'"), "no key is named when the line is not 'key = value'");
+            Assert.That(e.InnerException, Is.Null);
+        }
+
+        // Outside any [section] a key = value line is valid TOML, and the old sentence quoted the key: which may be the secret.
+        [TestCase("SECRETTOKENVALUE0123456789abcdef = 1\n[S]\nk = 1\n", "SECRETTOKENVALUE")]
+        [TestCase("dGhpcy1pcy1hLXNlY3JldC10b2tlbg = 1\n[S]\nk = 1\n", "dGhpcy1pcy1hLXNlY3JldC10b2tlbg")]
+        [TestCase("SECRET = 1\n[S]\nk = 1\n", "SECRET")]
+        [TestCase("# a comment\n\nlongsecretlookingkeywithoutunderscore1234567 = \"x\"\n[S]\nk = 1\n", "longsecret")]
+        public void AKeyOutsideAnySectionThatDoesNotLookLikeASettingIsNotEchoed(string text, string fragment)
+        {
+            ConfigException e = Assert.Throws<ConfigException>(() => Parse(text));
+
+            Assert.That(e.Message, Does.Contain("is outside any [section]").And.Contain("line "), e.Message);
+            Assert.That(e.ToString(), Does.Not.Contain(fragment));
+            Assert.That(e.InnerException, Is.Null);
+        }
+
         [Test]
         public void ASyntaxErrorInAHeaderHasNoKeyAndStillNoText()
         {

@@ -5,6 +5,7 @@ using System.Linq;
 using System.Net.Sockets;
 using System.Reflection;
 using System.Threading;
+using System.Threading.Tasks;
 using Halcyon.Configuration;
 using log4net;
 using log4net.Config;
@@ -47,16 +48,52 @@ namespace Halcyon.ServiceHost
             IDictionary environment = context.Environment ?? Environment.GetEnvironmentVariables();
 
             if (context.ConfigureLogging)
-                XmlConfigurator.Configure(LogManager.GetRepository(Assembly.GetEntryAssembly()));
+                ServiceLogging.Configure(LogManager.GetRepository(Assembly.GetEntryAssembly()), tag, Console.Error);
             m_log.InfoFormat("[{0}]: {1} {2} starting", tag, Assembly.GetEntryAssembly()?.GetName().Name, Assembly.GetEntryAssembly()?.GetName().Version);
 
-            ConfigSource config = ServiceConfiguration.Load(args, definition.Section, definition.CommandLineKeys, definition.ConfigFileName, tag, environment, definition.SecretKeys);
+            // Nothing before the service is built may throw out of Main: the runtime would abort (134) and its dump holds the exception's message,
+            // and the message of a bad setting holds the setting (new Uri(...), a connection-string builder and Enum.Parse all quote the value).
+            // So each call that runs a service's own or the configuration's code is guarded, and what is logged is the type and no more.
+            ConfigSource config;
+            try
+            {
+                config = ServiceConfiguration.Load(args, definition.Section, definition.CommandLineKeys, definition.ConfigFileName, tag, environment, definition.SecretKeys);
+            }
+            catch (Exception e)
+            {
+                m_log.FatalFormat("[{0}]: The configuration could not be read: {1}. Check the settings file, the HALCYON__{2}__ variables and the command line.", tag, e.GetType().Name, definition.Section.ToUpperInvariant());
+                return ServiceExitCodes.BadConfiguration;
+            }
+
             if (config == null)
                 return ServiceExitCodes.BadConfiguration;
 
-            TSettings settings = definition.ReadSettings(config);
-            string[] problems = settings.Problems().ToArray();
-            if (problems.Length > 0)
+            TSettings settings;
+            try
+            {
+                settings = definition.ReadSettings(config);
+            }
+            catch (Exception e)
+            {
+                m_log.FatalFormat("[{0}]: The settings could not be read: {1}. A value is not valid; the message is not logged because it quotes the value. "
+                    + "Check the settings file, the HALCYON__{2}__ variables and the command line.", tag, e.GetType().Name, definition.Section.ToUpperInvariant());
+                return ServiceExitCodes.BadConfiguration;
+            }
+
+            System.Collections.Generic.List<string> problems = new System.Collections.Generic.List<string>();
+            bool checkFailed = false;
+            try
+            {
+                foreach (string problem in settings.Problems())
+                    problems.Add(problem);
+            }
+            catch (Exception e)
+            {
+                checkFailed = true;
+                m_log.FatalFormat("[{0}]: The settings could not be checked: {1}. A value is not valid; the message is not logged because it quotes the value.", tag, e.GetType().Name);
+            }
+
+            if (problems.Count > 0 || checkFailed)
             {
                 foreach (string problem in problems)
                     m_log.Fatal("[" + tag + "]: " + problem);
@@ -93,26 +130,34 @@ namespace Halcyon.ServiceHost
                 return ServiceExitCodes.StartFailed;
             }
 
+            bool abandoned = false;
             try
             {
-                return Serve(app, settings, tag);
+                return Serve(app, settings, tag, ref abandoned);
             }
             finally
             {
-                try
+                // A start that was told to stop and would not is still running on a thread of its own: releasing what it is in the middle of
+                // using could block as long as it does. The process is about to end and takes it with it.
+                if (!abandoned)
                 {
-                    app.Dispose();
-                }
-                catch (Exception e)
-                {
-                    m_log.ErrorFormat("[{0}]: Releasing the service failed: {1}.", tag, ExceptionText.Describe(e));
+                    try
+                    {
+                        app.Dispose();
+                    }
+                    catch (Exception e)
+                    {
+                        m_log.ErrorFormat("[{0}]: Releasing the service failed: {1}.", tag, ExceptionText.Describe(e));
+                    }
                 }
             }
         }
 
-        private static int Serve(ServiceApp app, ServiceSettings settings, string tag)
+        private static int Serve(ServiceApp app, ServiceSettings settings, string tag, ref bool abandoned)
         {
             int signals = 0;
+            TaskCompletionSource stopRequested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using (CancellationTokenSource startCancelled = new CancellationTokenSource())
             using (ManualResetEventSlim stop = new ManualResetEventSlim(false))
             using (new ShutdownSignals(signal =>
             {
@@ -128,11 +173,46 @@ namespace Halcyon.ServiceHost
                 m_log.InfoFormat("[{0}]: {1} received, stopping", tag, signal);
                 app.Health.BeginShutdown();
                 stop.Set();
-            }))
-            {
+                stopRequested.TrySetResult();
                 try
                 {
-                    app.Start();
+                    // A hosted service that is still starting (a store waiting for its server) is told so through the token it was given.
+                    startCancelled.Cancel();
+                }
+                catch (Exception e)
+                {
+                    m_log.WarnFormat("[{0}]: Telling the start-up to stop failed: {1}.", tag, ExceptionText.Describe(e));
+                }
+            }))
+            {
+                // Started on a thread of its own so that a signal is heard while it runs: a hosted service that is waiting for a server that is
+                // not there would otherwise hold the main thread, with the signal logged and nothing stopping, until the supervisor killed it.
+                Task started = Task.Run(() => app.Start(startCancelled.Token));
+                bool stoppedWhileStarting = Task.WhenAny(started, stopRequested.Task).GetAwaiter().GetResult() != started;
+
+                if (stoppedWhileStarting)
+                {
+                    m_log.InfoFormat("[{0}]: Stopped before it was listening: the start-up is told to stop (up to {1} s), nothing is drained", tag, settings.ShutdownTimeout.TotalSeconds);
+
+                    // A start that honours its token ends at once; one that ignores it is given the stop timeout and then left behind.
+                    if (Task.WhenAny(started, Task.Delay(settings.ShutdownTimeout)).GetAwaiter().GetResult() != started)
+                    {
+                        m_log.WarnFormat("[{0}]: A hosted service did not end its start-up within {1} s of the stop: the process ends without it.", tag, settings.ShutdownTimeout.TotalSeconds);
+                        abandoned = true;
+                        return ServiceExitCodes.Stopped;
+                    }
+                }
+
+                try
+                {
+                    started.GetAwaiter().GetResult();
+                }
+                catch (Exception e) when (stoppedWhileStarting)
+                {
+                    // Whatever the start threw once it was told to stop (the cancellation, a timeout of its own, a connection closed) is that stop,
+                    // not a failure of the service: the process was asked to end and does.
+                    m_log.InfoFormat("[{0}]: The start-up ended with {1} after the stop: nothing was listening.", tag, ExceptionText.TypeOf(e));
+                    return ServiceExitCodes.Stopped;
                 }
                 catch (HostedServiceStartException e)
                 {
@@ -156,17 +236,19 @@ namespace Halcyon.ServiceHost
                     return ServiceExitCodes.StartFailed;
                 }
 
-                m_log.InfoFormat("[{0}]: Listening on {1}", tag, String.Join(", ", app.Addresses));
+                if (!stoppedWhileStarting)
+                    m_log.InfoFormat("[{0}]: Listening on {1}", tag, String.Join(", ", app.Addresses));
 
                 stop.Wait();
 
                 // Readiness is already 503 (the signal handler turned it); a balancer needs a moment to notice, and until it does,
-                // requests it sends here are still answered (ADR 0032 point 6).
-                if (settings.ShutdownDrain > TimeSpan.Zero)
+                // requests it sends here are still answered (ADR 0032 point 6). A process that was stopped before it was listening
+                // had no one to notice and nothing to drain.
+                if (settings.ShutdownDrain > TimeSpan.Zero && !stoppedWhileStarting)
                 {
-                    m_log.InfoFormat("[{0}]: Draining for {1} s before the listeners stop; then up to {2} s for requests in flight. The container's stop grace period must be longer than {3} s",
-                        tag, settings.ShutdownDrain.TotalSeconds, settings.ShutdownTimeout.TotalSeconds,
-                        settings.ShutdownDrain.TotalSeconds + settings.ShutdownTimeout.TotalSeconds + ServiceSettings.StopMarginSeconds);
+                    m_log.InfoFormat("[{0}]: Draining for {1} s before the listeners stop; then up to {2} s for requests in flight, then up to {3} s for each hosted service. The container's stop grace period must be longer than {4} s",
+                        tag, settings.ShutdownDrain.TotalSeconds, settings.ShutdownTimeout.TotalSeconds, settings.HostedServiceStopTimeout.TotalSeconds,
+                        settings.ShutdownDrain.TotalSeconds + settings.ShutdownTimeout.TotalSeconds + settings.HostedServiceStopTimeout.TotalSeconds + ServiceSettings.StopMarginSeconds);
                     Thread.Sleep(settings.ShutdownDrain);
                 }
 
@@ -209,6 +291,18 @@ namespace Halcyon.ServiceHost
 
         private readonly string m_tag;
 
+        internal static ILog Log { get { return m_log; } }
+
+        /// <summary>
+        /// Logs what failed (already text without a message) and ends the process with <see cref="ServiceExitCodes.Crashed"/>, as an unhandled
+        /// exception on a thread would: for a failure the runtime would not see, a hosted service's task that faulted.
+        /// </summary>
+        internal static void Crash(string tag, string what)
+        {
+            m_log.FatalFormat("[{0}]: {1}; the process cannot continue (exit code {2}).", tag, what, ServiceExitCodes.Crashed);
+            Environment.Exit(ServiceExitCodes.Crashed);
+        }
+
         public CrashHandler(string tag)
         {
             m_tag = tag;
@@ -218,9 +312,7 @@ namespace Halcyon.ServiceHost
         private void OnUnhandled(object sender, UnhandledExceptionEventArgs args)
         {
             Exception e = args.ExceptionObject as Exception;
-            m_log.FatalFormat("[{0}]: Unhandled {1} on a thread that was not serving a request; the process cannot continue (exit code {2}).",
-                m_tag, e == null ? "exception" : ExceptionText.Describe(e), ServiceExitCodes.Crashed);
-            Environment.Exit(ServiceExitCodes.Crashed);
+            Crash(m_tag, "Unhandled " + (e == null ? "exception" : ExceptionText.Describe(e)) + " on a thread that was not serving a request");
         }
 
         public void Dispose()

@@ -107,16 +107,25 @@ namespace Halcyon.ServiceHost.Tests
         }
 
         [Test]
-        public void TheComposeFilesTellTheOfflineServiceItsDefaultTokenIsATestTokenAndTheSwitchIsDocumented()
+        public void TheComposeFilesAreStrictByDefaultAndTheirPublishedTestTokenStartsTheServiceStrictly()
         {
             foreach (string file in new[] { "compose.yaml", "compose.dev.yaml" })
             {
                 string block = ComposeBlock(Read("deploy", "compose", file), "offlinemessages");
                 Assert.That(block, Does.Contain("HALCYON__OFFLINEMESSAGES__TOKEN: ${HALCYON_OFFLINE_TOKEN:-halcyon-test-offline-token}"), file);
-                Assert.That(block, Does.Contain("HALCYON__OFFLINEMESSAGES__ALLOW_TEST_TOKEN: ${HALCYON_ALLOW_TEST_TOKENS:-true}"), file + ": the default is a test token, said so at every start");
+
+                // The waiver is opt in: an operator who sets a weak token of their own and says nothing else is refused, not waved through.
+                Assert.That(block, Does.Contain("HALCYON__OFFLINEMESSAGES__ALLOW_TEST_TOKEN: ${HALCYON_ALLOW_TEST_TOKENS:-false}"), file + ": strict by default");
+
+                // The default token of the files is the one the strict check must accept, or the test grid would not start with the waiver off.
+                string token = Regex.Match(block, "OFFLINE_TOKEN:-([^}]+)\\}").Groups[1].Value;
+                Assert.That(token, Is.Not.Empty, file);
+                Assert.That(new TestSettings { Token = token, AllowTestToken = false }.Problems(), Is.Empty, file + ": the Compose test token passes the strict check");
             }
 
-            Assert.That(Read("deploy", "compose", "README.md"), Does.Contain("HALCYON_ALLOW_TEST_TOKENS"));
+            string readme = Read("deploy", "compose", "README.md");
+            Assert.That(readme, Does.Contain("HALCYON_ALLOW_TEST_TOKENS"));
+            Assert.That(Regex.IsMatch(readme, "HALCYON_ALLOW_TEST_TOKENS` \\| `false`"), Is.True, "the README gives the default as false");
         }
 
         [Test]
@@ -128,11 +137,12 @@ namespace Halcyon.ServiceHost.Tests
 
             // The worst case of a stop: the drain, then the wait for requests in flight, then the process's own exit. docs/service-host.md.
             TestSettings defaults = new TestSettings();
-            double worst = defaults.ShutdownDrain.TotalSeconds + defaults.ShutdownTimeout.TotalSeconds + ServiceSettings.StopMarginSeconds;
+            double worst = defaults.ShutdownDrain.TotalSeconds + defaults.ShutdownTimeout.TotalSeconds
+                + defaults.HostedServiceStopTimeout.TotalSeconds + ServiceSettings.StopMarginSeconds;
             Assert.That(int.Parse(grace.Groups[1].Value), Is.GreaterThan(worst), "SIGKILL would end a stop that has not finished");
 
             string docs = Read("docs", "service-host.md");
-            Assert.That(docs, Does.Contain("shutdown_drain_seconds + shutdown_timeout_seconds").And.Contain("stop_grace_period"));
+            Assert.That(docs, Does.Contain("shutdown_drain_seconds + shutdown_timeout_seconds + hosted_service_stop_timeout_seconds").And.Contain("stop_grace_period"));
         }
 
         [Test]

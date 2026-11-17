@@ -138,6 +138,7 @@ namespace Halcyon.ServiceHost
                 }
                 long maxBody = MaxRequestBodyBytes;
                 ServiceSettings settings = Settings;
+                ConnectionLimiter limiter = settings.MaxConcurrentConnections == 0 ? null : new ConnectionLimiter(settings.MaxConcurrentConnections);
                 builder.WebHost.ConfigureKestrel(kestrel =>
                 {
                     kestrel.AddServerHeader = false;
@@ -145,11 +146,13 @@ namespace Halcyon.ServiceHost
                     kestrel.Limits.MaxRequestHeadersTotalSize = settings.MaxRequestHeaderBytes;
                     kestrel.Limits.RequestHeadersTimeout = settings.RequestHeaderTimeout;
                     kestrel.Limits.KeepAliveTimeout = settings.KeepAliveTimeout;
-                    kestrel.Limits.MaxConcurrentConnections = settings.MaxConcurrentConnections == 0 ? null : settings.MaxConcurrentConnections;
+                    // Kestrel's own cap would refuse whoever arrives over it, health probes included; the limiter closes the oldest connection that
+                    // has not shown the token instead (ConnectionLimiter).
+                    Action<ListenOptions> attach = limiter == null ? (Action<ListenOptions>)(_ => { }) : limiter.Attach;
                     if (address == null)
-                        kestrel.ListenAnyIP(port);
+                        kestrel.ListenAnyIP(port, attach);
                     else
-                        kestrel.Listen(address, port);
+                        kestrel.Listen(address, port, attach);
                 });
 
                 if (Settings.RequestTimeout > TimeSpan.Zero)
@@ -167,10 +170,10 @@ namespace Halcyon.ServiceHost
                 int framework = builder.Services.Count;
                 foreach (Action<IServiceCollection> configure in m_services)
                     configure(builder.Services);
-                GuardHostedServices(builder.Services, framework);
+                GuardHostedServices(builder.Services, framework, m_logTag, Settings.HostedServiceStopTimeout);
 
                 WebApplication app = builder.Build();
-                new HostPipeline(m_logTag, Settings.Token, Settings.PreviousToken).Use(app, Health, Settings.RequestTimeout > TimeSpan.Zero);
+                new HostPipeline(m_logTag, Settings.Token, Settings.PreviousToken, limiter).Use(app, Health, Settings.RequestTimeout > TimeSpan.Zero);
                 foreach (Action<IEndpointRouteBuilder> map in m_routes)
                     map(app);
 
@@ -230,62 +233,14 @@ namespace Halcyon.ServiceHost
         /// <see cref="HostedServiceStartException"/>: the process cannot otherwise tell a store that would not connect (any exception type,
         /// a message full of SQL or a host name) from Kestrel failing to listen, and the exit code differs.
         /// </summary>
-        private static void GuardHostedServices(IServiceCollection services, int from)
+        private static void GuardHostedServices(IServiceCollection services, int from, string logTag, TimeSpan stopBudget)
         {
             for (int i = from; i < services.Count; i++)
             {
                 ServiceDescriptor descriptor = services[i];
                 if (descriptor.ServiceType == typeof(IHostedService) && !descriptor.IsKeyedService)
-                    services[i] = ServiceDescriptor.Singleton<IHostedService>(provider => new StartGuardedHostedService(provider, descriptor));
+                    services[i] = ServiceDescriptor.Singleton<IHostedService>(provider => new GuardedHostedService(provider, descriptor, logTag, stopBudget));
             }
-        }
-    }
-
-    /// <summary>A service's own hosted service, created when the host starts it, whose start failure is reported by type and never by message.</summary>
-    internal sealed class StartGuardedHostedService : IHostedService, IAsyncDisposable
-    {
-        private readonly IServiceProvider m_provider;
-        private readonly ServiceDescriptor m_descriptor;
-        private IHostedService m_inner;
-
-        public StartGuardedHostedService(IServiceProvider provider, ServiceDescriptor descriptor)
-        {
-            m_provider = provider;
-            m_descriptor = descriptor;
-        }
-
-        public async Task StartAsync(CancellationToken cancellationToken)
-        {
-            string name = m_descriptor.ImplementationType?.Name ?? m_descriptor.ImplementationInstance?.GetType().Name ?? "a hosted service";
-            try
-            {
-                m_inner = m_descriptor.ImplementationInstance as IHostedService
-                    ?? m_descriptor.ImplementationFactory?.Invoke(m_provider) as IHostedService
-                    ?? (IHostedService)ActivatorUtilities.CreateInstance(m_provider, m_descriptor.ImplementationType);
-                name = m_inner.GetType().Name;
-                await m_inner.StartAsync(cancellationToken);
-            }
-            catch (OperationCanceledException)
-            {
-                throw;
-            }
-            catch (Exception e)
-            {
-                throw new HostedServiceStartException("The hosted service " + name + " failed to start: " + ExceptionText.Describe(e) + ".");
-            }
-        }
-
-        public Task StopAsync(CancellationToken cancellationToken)
-        {
-            return m_inner == null ? Task.CompletedTask : m_inner.StopAsync(cancellationToken);
-        }
-
-        public async ValueTask DisposeAsync()
-        {
-            if (m_inner is IAsyncDisposable asyncDisposable)
-                await asyncDisposable.DisposeAsync();
-            else if (m_inner is IDisposable disposable)
-                disposable.Dispose();
         }
     }
 }

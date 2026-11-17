@@ -87,6 +87,80 @@ namespace Halcyon.ServiceHost.Tests
         }
 
         [Test]
+        public void AnExceptionFromReadingTheSettingsIsExitCodeOneAndNotARuntimeAbortWithTheMessageInTheDump()
+        {
+            ChildProcess process = Start("read-throws", ChildProcess.FreeTcpPort());
+
+            AssertEndedCleanly(process, 1);
+            Assert.That(process.Output(), Does.Contain("FATAL").And.Contain("FormatException"), process.OutputTail());
+        }
+
+        [Test]
+        public async Task AServiceWithItsLog4NetConfigurationDoesNotWarn()
+        {
+            int port = ChildProcess.FreeTcpPort();
+            ChildProcess process = Start("", port);
+            await process.WaitForReady(port, TimeSpan.FromSeconds(60));
+            process.Signal(ChildProcess.SigTerm);
+
+            AssertEndedCleanly(process, 0);
+            Assert.That(process.Output(), Does.Not.Contain("no log4net configuration"));
+        }
+
+        [Test]
+        public void ABackgroundServiceThatThrowsAfterStartUpIsLoggedByTypeAndTheProcessEndsWithExitCodeFour()
+        {
+            ChildProcess process = Start("background-throws", ChildProcess.FreeTcpPort());
+
+            AssertEndedCleanly(process, 4);
+            Assert.That(process.Output(), Does.Contain("FATAL").And.Contain("BackgroundThatThrows").And.Contain("InvalidOperationException"), process.OutputTail());
+        }
+
+        [Test]
+        public async Task ABackgroundServiceThatEndsByCancellationWhenTheServiceStopsIsNotACrash()
+        {
+            int port = ChildProcess.FreeTcpPort();
+            ChildProcess process = Start("background-ok", port);
+            await process.WaitForReady(port, TimeSpan.FromSeconds(60));
+            await Task.Delay(1500);
+            Assert.That(process.HasExited, Is.False, "a background service that is only waiting is not a fault\n" + process.OutputTail());
+
+            process.Signal(ChildProcess.SigTerm);
+
+            AssertEndedCleanly(process, 0);
+            Assert.That(process.Output(), Does.Not.Contain("FATAL"));
+        }
+
+        [Test]
+        public async Task AHostedServiceThatImplementsTheLifecycleInterfaceGetsEveryHookInTheOrderTheHostCallsThem()
+        {
+            int port = ChildProcess.FreeTcpPort();
+            ChildProcess process = Start("lifecycle", port);
+            await process.WaitForReady(port, TimeSpan.FromSeconds(60));
+            process.Signal(ChildProcess.SigTerm);
+
+            AssertEndedCleanly(process, 0);
+            string output = process.Output();
+            int last = -1;
+            foreach (string hook in new[] { "StartingAsync", "StartAsync", "StartedAsync", "StoppingAsync", "StopAsync", "StoppedAsync" })
+            {
+                int at = output.IndexOf("LIFECYCLE " + hook, StringComparison.Ordinal);
+                Assert.That(at, Is.GreaterThan(last), hook + " ran, after the one before it\n" + process.OutputTail());
+                last = at;
+            }
+        }
+
+        [TestCase("starting-throws", "StartingAsync")]
+        [TestCase("started-throws", "StartedAsync")]
+        public void AHookThatThrowsIsExitCodeThreeLikeStartAsyncAndItsMessageIsNeverLogged(string fault, string hook)
+        {
+            ChildProcess process = Start(fault, ChildProcess.FreeTcpPort());
+
+            AssertEndedCleanly(process, 3);
+            Assert.That(process.Output(), Does.Contain("FATAL").And.Contain("failed to start").And.Contain("Lifecycle").And.Contain("InvalidOperationException"), process.OutputTail());
+        }
+
+        [Test]
         public async Task ARequestThatNeverEndsIsCutOffWhenTheStopTimeoutEndsAndTheStopIsStillClean()
         {
             int port = ChildProcess.FreeTcpPort();
@@ -110,6 +184,77 @@ namespace Halcyon.ServiceHost.Tests
                 Assert.That(process.Output(), Does.Not.Contain(FaultSecret));
             }
         }
+
+        [TestCase("start-hangs", 12)]
+        [TestCase("start-hangs-token", 8)]
+        public async Task SigtermWhileAHostedServiceIsStillStartingStopsTheStartWithoutADrainAndExitsZeroWithinABoundedTime(string fault, int maximumSeconds)
+        {
+            ChildProcess process = Start(fault, ChildProcess.FreeTcpPort(), "-shutdown_drain_seconds=60", "-shutdown_timeout_seconds=2");
+            await process.WaitForOutput("START-HUNG", TimeSpan.FromSeconds(60));
+
+            Stopwatch sinceSignal = Stopwatch.StartNew();
+            process.Signal(ChildProcess.SigTerm);
+
+            Assert.That(process.WaitForExit(TimeSpan.FromSeconds(maximumSeconds + 20)), Is.True, "a start that hangs does not hold the process until SIGKILL\n" + process.OutputTail());
+            Assert.That(process.ExitCode, Is.EqualTo(0), process.OutputTail());
+            Assert.That(sinceSignal.Elapsed.TotalSeconds, Is.LessThan(maximumSeconds), "bounded by shutdown_timeout_seconds, not by the 60 s drain\n" + process.OutputTail());
+            Assert.That(process.Output(), Does.Contain("SIGTERM received").And.Contain("before it was listening"), process.OutputTail());
+            Assert.That(process.Output(), Does.Not.Contain("Draining"), "nothing was listening, so there is nothing to drain");
+            Assert.That(process.Output(), Does.Not.Contain("Listening on"));
+            Assert.That(process.Output(), Does.Not.Contain("FATAL"));
+        }
+
+        [Test]
+        public async Task AStoreStoppedAfterARequestThatNeverEndsIsNotHandedACancelledToken()
+        {
+            int port = ChildProcess.FreeTcpPort();
+            ChildProcess process = Start("store-after-hung-request", port, "-shutdown_timeout_seconds=2");
+            await process.WaitForReady(port, TimeSpan.FromSeconds(60));
+
+            using (HttpClient client = new HttpClient { Timeout = TimeSpan.FromMinutes(2) })
+            using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, "http://127.0.0.1:" + port + "/test/hang"))
+            {
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", TestSettings.GoodToken);
+                Task<HttpResponseMessage> hung = client.SendAsync(request);
+                await Task.Delay(1000);
+
+                process.Signal(ChildProcess.SigTerm);
+
+                AssertEndedCleanly(process, 0);
+                // Kestrel waited its 2 s for the request and cut it off; the store still had a token of its own to flush with.
+                Assert.That(process.Output(), Does.Contain("STOPTOKEN cancelled=False").And.Contain("STOPPED"), process.OutputTail());
+            }
+        }
+
+        [Test]
+        public async Task AStoreThatNeedsLongerThanTheRequestTimeoutToStopIsGivenItsOwnBudgetAndStopsCleanly()
+        {
+            int port = ChildProcess.FreeTcpPort();
+            ChildProcess process = Start("store-slow-stop", port, "-shutdown_timeout_seconds=2");
+            await process.WaitForReady(port, TimeSpan.FromSeconds(60));
+
+            process.Signal(ChildProcess.SigTerm);
+
+            AssertEndedCleanly(process, 0);
+            Assert.That(process.Output(), Does.Contain("STOPPED"), "the 4 s stop was not cut at the 2 s of shutdown_timeout_seconds\n" + process.OutputTail());
+        }
+
+        [TestCase("store-never-stops")]
+        [TestCase("store-slow-stop")]
+        public async Task AStopThatEndsByTheHostedServiceBudgetIsReportedAsATimeoutAndIsExitCodeOne(string fault)
+        {
+            int port = ChildProcess.FreeTcpPort();
+            ChildProcess process = Start(fault, port, "-hosted_service_stop_timeout_seconds=2");
+            await process.WaitForReady(port, TimeSpan.FromSeconds(60));
+
+            Stopwatch sinceSignal = Stopwatch.StartNew();
+            process.Signal(ChildProcess.SigTerm);
+
+            AssertEndedCleanly(process, 1);
+            Assert.That(process.Output(), Does.Contain("FATAL").And.Contain("did not stop within 2 s"), process.OutputTail());
+            Assert.That(process.Output(), Does.Not.Contain("TaskCanceledException"), "a timeout is said as a timeout, not as an exception type");
+            Assert.That(sinceSignal.Elapsed, Is.LessThan(TimeSpan.FromSeconds(20)));
+        }
     }
 
     /// <summary>The process contract every service inherits, on the host's test service.</summary>
@@ -124,6 +269,19 @@ namespace Halcyon.ServiceHost.Tests
         };
 
         protected override ServiceProcessSpec Spec { get { return TestServiceSpec; } }
+    }
+
+    /// <summary>The health, token, rotation and path contracts every service inherits, on the host's test service.</summary>
+    public class HostHttpContractTests : ServiceContractTests<TestSettings>
+    {
+        protected override ServiceDefinition<TestSettings> Definition { get { return TestService.Definition(); } }
+
+        protected override string ServiceRoute { get { return "/test/ok"; } }
+
+        protected override TestSettings ValidSettings()
+        {
+            return new TestSettings();
+        }
     }
 
     /// <summary>The start-up failure contract every service inherits, on the host's test service.</summary>

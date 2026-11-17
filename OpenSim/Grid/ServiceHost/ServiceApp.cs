@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Halcyon.AdminApi;
 using Microsoft.AspNetCore.Builder;
@@ -50,10 +51,17 @@ namespace Halcyon.ServiceHost
         /// <exception cref="CannotListenException">The admin API cannot listen where it was told to.</exception>
         public void Start()
         {
+            Start(CancellationToken.None);
+        }
+
+        /// <param name="cancellationToken">Cancelled when the process is told to stop while it is still starting: the hosted services' <c>StartAsync</c> get it.</param>
+        /// <exception cref="OperationCanceledException">The start was cancelled.</exception>
+        public void Start(CancellationToken cancellationToken)
+        {
             if (m_disposed)
                 return;
 
-            m_app.StartAsync().GetAwaiter().GetResult();
+            m_app.StartAsync(cancellationToken).GetAwaiter().GetResult();
             try
             {
                 AdminApiServer?.Start();

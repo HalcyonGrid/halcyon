@@ -241,6 +241,39 @@ namespace Halcyon.ServiceHost.Tests
             }
         }
 
+        /// <summary>Settings whose own sentences throw when they are asked for: a service that builds a Uri or a connection string there.</summary>
+        private sealed class SettingsWhoseProblemsThrow : ServiceSettings
+        {
+            public SettingsWhoseProblemsThrow() : base("Throwing", 0)
+            {
+                Token = "a-token-that-is-long-enough-for-it";
+            }
+
+            public override System.Collections.Generic.IEnumerable<string> Problems()
+            {
+                yield return "[Throwing] one sentence first";
+                throw new FormatException("Server=db;Password=hunter2 is not a connection string");
+            }
+        }
+
+        [Test]
+        public void ProblemsThatThrowAreExitCodeOneAndALineThatNamesTheTypeAndNeverTheMessage()
+        {
+            bool configured = false;
+            ServiceDefinition<SettingsWhoseProblemsThrow> definition = new ServiceDefinition<SettingsWhoseProblemsThrow>("Throwing", "THROWING", "throwing.toml",
+                source => new SettingsWhoseProblemsThrow(), (builder, settings) => configured = true);
+
+            using (LogCapture log = new LogCapture())
+            {
+                int exit = ServiceProgram.Run(new[] { "-config=" + Path.Combine(m_directory, "absent.toml") }, definition, NoLoggingSetup(new Hashtable()));
+
+                Assert.That(exit, Is.EqualTo(1), "an exception from Problems() is not a runtime abort (134): " + log.Text());
+                Assert.That(configured, Is.False);
+                Assert.That(log.Text(), Does.Contain("settings could not be checked").And.Contain("FormatException"));
+                Assert.That(log.Text(), Does.Not.Contain("hunter2"));
+            }
+        }
+
         [Test]
         public void AConfigurationFileThatCannotBeReadIsExitCodeOne()
         {

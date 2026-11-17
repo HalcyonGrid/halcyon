@@ -1,12 +1,13 @@
 using System;
 using System.Diagnostics;
+using System.Linq;
 using System.Reflection;
 
 namespace Halcyon.ServiceHost
 {
     /// <summary>
     /// What a service built on the host exits with (docs/service-host.md, ADR 0028 point 5). A supervisor restarts on any non-zero code
-    /// (Compose <c>on-failure</c>, Kubernetes); the codes are for the operator reading <c>docker ps</c> or the log.
+    /// (the Compose grid uses <c>unless-stopped</c>, which restarts after any exit, 0 included; Kubernetes <c>Always</c> the same); the codes are for the operator reading <c>docker ps</c> or the log. docs/service-host.md.
     /// </summary>
     public static class ServiceExitCodes
     {
@@ -52,6 +53,17 @@ namespace Halcyon.ServiceHost
         }
     }
 
+    /// <summary>
+    /// A hosted service the service added did not stop within <see cref="ServiceSettings.HostedServiceStopTimeout"/>. The message names the
+    /// service and the budget, never anything the service said.
+    /// </summary>
+    public sealed class HostedServiceStopException : Exception
+    {
+        public HostedServiceStopException(string message) : base(message)
+        {
+        }
+    }
+
     /// <summary>What may be written about an exception: its type and where it came from, never its message.</summary>
     internal static class ExceptionText
     {
@@ -75,6 +87,16 @@ namespace Halcyon.ServiceHost
         /// <summary>"InvalidOperationException at Type.Method", for a log line.</summary>
         public static string Describe(Exception e)
         {
+            // The host collects every hosted service's stop failure in one AggregateException; each one is described.
+            if (e is AggregateException many && many.InnerExceptions.Count > 1)
+                return String.Join("; ", many.InnerExceptions.Select(Describe));
+            while (e is AggregateException aggregate && aggregate.InnerExceptions.Count > 0)
+                e = aggregate.InnerExceptions[0];
+
+            // The host's own exceptions carry a message written here, which names the service and a setting and nothing a service said.
+            if (e is HostedServiceStopException || e is HostedServiceStartException)
+                return e.Message.TrimEnd('.');
+
             string where = WhereFrom(e);
             return where.Length == 0 ? TypeOf(e) : TypeOf(e) + " " + where;
         }
