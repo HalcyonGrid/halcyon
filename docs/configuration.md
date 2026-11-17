@@ -62,8 +62,6 @@ How the process starts and the settings that belong to no one module.
 | `LogFile` | none | Overrides the file the log4net file appender writes to. |
 | `save_crashes` | `false` | Write an unhandled exception, with a copy of the configuration file, to `crash_dir`. |
 | `crash_dir` | `crashes` | Where crash reports go when `save_crashes` is on. |
-| `region_info_source` | `filesystem` | `filesystem` reads region definitions from `regionload_regionsdir`; `webserver` fetches them from `regionload_webserver_url`. |
-| `Stats_URI` | none | URI at which the simulator serves its statistics (`UXSimStatusHandler`); empty serves none. |
 | `region_info_source` | `filesystem` | `filesystem` reads region definitions from `regionload_regionsdir`; `webserver` fetches them from `regionload_webserver_url`; `adminapi` asks the admin API for the definitions of this process's `[Network] http_listener_port` (`adminapi_url`, `adminapi_token`: [admin-api.md](admin-api.md#how-a-region-process-reads-its-definition)). |
 | `adminapi_url` | none | `region_info_source = "adminapi"`: the admin API that serves `/v1/regions` (the user server's), such as `http://userserver:9701`. No credentials in it. Required with `adminapi`. |
 | `adminapi_token` | none | `region_info_source = "adminapi"`: the `region:self` token made for this region (`POST /v1/regions/{id}/tokens`). A secret: give it in the environment, `HALCYON__STARTUP__ADMINAPI_TOKEN`, never in a file. Required with `adminapi`. |
