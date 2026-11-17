@@ -146,6 +146,23 @@ namespace OpenSim.Region.Framework.Scenes
         }
 
         /// <summary>
+        /// A give the store did not complete: logged, and either recorded for a caller that tells the sender itself, or the sender
+        /// (when this region has them) is alerted once.
+        /// </summary>
+        private void ReportGiveFailure(GiveOutcome outcome, UUID senderId, string what)
+        {
+            if (outcome != null)
+            {
+                outcome.StoreFailed = true;
+                InventoryWriteGuard.Failed(null, what);
+            }
+            else
+            {
+                InventoryWriteGuard.Failed(TryGetClientOrNull(senderId), what);
+            }
+        }
+
+        /// <summary>
         /// Sends the viewer the item as the store has it, for a handler whose write the store did not complete: the viewer
         /// changes its own copy at once and must be put back.
         /// </summary>
@@ -777,7 +794,7 @@ namespace OpenSim.Region.Framework.Scenes
                 }
                 catch (InventoryStorageException e) when (InventoryWriteGuard.IsFailure(e))
                 {
-                    InventoryWriteGuard.Failed(TryGetClientOrNull(senderId), "Giving item " + item.ID + " to " + recipientId);
+                    ReportGiveFailure(outcome, senderId, "Giving item " + item.ID + " to " + recipientId);
                     return null;
                 }
 
@@ -795,7 +812,7 @@ namespace OpenSim.Region.Framework.Scenes
                             {
                                 // The copy exists and the no-copy original was not deleted: take the copy back, so the item is
                                 // in one inventory only. If that fails too, one line says so for an operator.
-                                InventoryWriteGuard.Failed(TryGetClientOrNull(senderId), "Giving item " + item.ID + " to " + recipientId);
+                                ReportGiveFailure(outcome, senderId, "Giving item " + item.ID + " to " + recipientId);
                                 try
                                 {
                                     recipientUserInfo.DeleteItem(itemCopy);
@@ -945,11 +962,17 @@ namespace OpenSim.Region.Framework.Scenes
                 : folder.Type;
 
             UUID newFolderId = UUID.Random();
+            // The outermost give alerts once, whatever number of folders and items it made: a nested give is given the
+            // outcome of the first, and reports into it.
+            GiveOutcome mine = outcome ?? new GiveOutcome();
             InventoryFolderBase copiedFolder = null;
-            if (!InventoryWriteGuard.Run(TryGetClientOrNull(senderId), "Giving folder " + folderId + " to " + recipientId,
+            if (!InventoryWriteGuard.Run(null, "Giving folder " + folderId + " to " + recipientId,
                     () => copiedFolder = recipientUserInfo.CreateFolder(folder.Name, newFolderId, copiedType, recipientParentFolderId)))
             {
-                return null;    // the store did not complete the write: logged, and the sender is alerted
+                mine.StoreFailed = true;
+                if (outcome == null)
+                    InventoryWriteGuard.Failed(TryGetClientOrNull(senderId), "Giving folder " + folderId + " to " + recipientId);
+                return null;    // the store did not complete the write: logged, and the sender is told once
             }
             if (copiedFolder == null)
             {
@@ -964,7 +987,7 @@ namespace OpenSim.Region.Framework.Scenes
             List<InventorySubFolderBase> subFolders = folder.SubFolders;
             foreach (InventorySubFolderBase childFolder in subFolders)
             {
-                InventoryFolderBase newSubFolder = GiveInventoryFolder(recipientId, senderId, childFolder.ID, copiedFolder.ID);
+                InventoryFolderBase newSubFolder = GiveInventoryFolder(recipientId, senderId, childFolder.ID, copiedFolder.ID, mine);
                 if (newSubFolder != null)   // null: refused or not completed, logged where it happened
                     newSubFolders.Add(newSubFolder);
             }
@@ -974,7 +997,7 @@ namespace OpenSim.Region.Framework.Scenes
             List<InventoryItemBase> items = folder.Items;
             foreach (InventoryItemBase item in items)
             {
-                InventoryItemBase newItem = GiveInventoryItem(recipientId, senderId, item.ID, copiedFolder.ID);
+                InventoryItemBase newItem = GiveInventoryItem(recipientId, senderId, item.ID, copiedFolder.ID, mine);
                 if (newItem != null) newItems.Add(newItem);
             }
 
@@ -989,6 +1012,10 @@ namespace OpenSim.Region.Framework.Scenes
             {
                 copiedFolder.Items.Add(nitem);
             }
+
+            // An item or a subfolder the store did not complete: one alert for the whole folder, not one for each.
+            if (outcome == null && mine.StoreFailed)
+                InventoryWriteGuard.Failed(TryGetClientOrNull(senderId), "Giving folder " + folderId + " to " + recipientId + " (not all of it)");
 
             return copiedFolder;
         }
@@ -3466,11 +3493,12 @@ namespace OpenSim.Region.Framework.Scenes
                     ItemPermissionBlock newPerms = grp.GetNewItemPermissions(remoteClient.AgentId);
                     newPerms.ApplyToOther(item);
 
-                    // sets assetID so client can show asset as 'attached' in inventory
-                    grp.SetFromItemID(item.ID);
-
                     if (!InventoryWriteGuard.Run(remoteClient, "Creating the item of an attachment " + item.ID, () => userInfo.AddItem(item)))
                         return UUID.Zero;
+
+                    // sets assetID so client can show asset as 'attached' in inventory; only once the item exists (an object
+                    // worn with the id of an item the store did not write has nothing in inventory to detach it into)
+                    grp.SetFromItemID(item.ID);
                     remoteClient.SendInventoryItemCreateUpdate(item, 0);
 
                     itemID = item.ID;

@@ -823,6 +823,21 @@ namespace OpenSim.Region.ClientStack.LindenUDP
             return result;
         }
 
+        /// <summary>
+        /// A handler for a packet that names several items or folders: the viewer is alerted once for the whole message when the
+        /// store did not complete some of its writes, not once for each (docs/inventory/write-failures.md).
+        /// </summary>
+        private static PacketMethod OneAlertPerRequest(PacketMethod handler)
+        {
+            return (simClient, packet) =>
+            {
+                using (OpenSim.Region.Framework.InventoryWriteGuard.OneAlertPerRequest(simClient))
+                {
+                    return handler(simClient, packet);
+                }
+            };
+        }
+
         public bool AddLocalPacketHandler(PacketType packetType, PacketMethod handler, PacketHandlingDisposition disposition)
         {
             bool result = false;
@@ -4911,18 +4926,18 @@ namespace OpenSim.Region.ClientStack.LindenUDP
             AddLocalPacketHandler(PacketType.AbortXfer, HandleAbortXfer, PacketHandlingDisposition.HandleSynchronized);
             AddLocalPacketHandler(PacketType.CreateInventoryFolder, HandleCreateInventoryFolder, PacketHandlingDisposition.HandleInventoryWrite);
             AddLocalPacketHandler(PacketType.UpdateInventoryFolder, HandleUpdateInventoryFolder, PacketHandlingDisposition.HandleInventoryWrite);
-            AddLocalPacketHandler(PacketType.MoveInventoryFolder, HandleMoveInventoryFolder, PacketHandlingDisposition.HandleInventoryWrite);
+            AddLocalPacketHandler(PacketType.MoveInventoryFolder, OneAlertPerRequest(HandleMoveInventoryFolder), PacketHandlingDisposition.HandleInventoryWrite);
             AddLocalPacketHandler(PacketType.CreateInventoryItem, HandleCreateInventoryItem, PacketHandlingDisposition.HandleInventoryWrite);
             AddLocalPacketHandler(PacketType.LinkInventoryItem, HandleLinkInventoryItem, PacketHandlingDisposition.HandleInventoryWrite);
             AddLocalPacketHandler(PacketType.FetchInventory, HandleFetchInventory, PacketHandlingDisposition.HandleInhibited);
             AddLocalPacketHandler(PacketType.FetchInventoryDescendents, HandleFetchInventoryDescendents, PacketHandlingDisposition.HandleInhibited);
             AddLocalPacketHandler(PacketType.PurgeInventoryDescendents, HandlePurgeInventoryDescendents, PacketHandlingDisposition.HandleInventoryWrite);
             AddLocalPacketHandler(PacketType.UpdateInventoryItem, HandleUpdateInventoryItem, PacketHandlingDisposition.HandleAsync);
-            AddLocalPacketHandler(PacketType.CopyInventoryItem, HandleCopyInventoryItem, PacketHandlingDisposition.HandleInventoryWrite);
-            AddLocalPacketHandler(PacketType.MoveInventoryItem, HandleMoveInventoryItem, PacketHandlingDisposition.HandleInventoryWrite);
-            AddLocalPacketHandler(PacketType.RemoveInventoryItem, HandleRemoveInventoryItem, PacketHandlingDisposition.HandleInventoryWrite);
-            AddLocalPacketHandler(PacketType.RemoveInventoryFolder, HandleRemoveInventoryFolder, PacketHandlingDisposition.HandleInventoryWrite);
-            AddLocalPacketHandler(PacketType.RemoveInventoryObjects, HandleRemoveInventoryObjects, PacketHandlingDisposition.HandleInventoryWrite);
+            AddLocalPacketHandler(PacketType.CopyInventoryItem, OneAlertPerRequest(HandleCopyInventoryItem), PacketHandlingDisposition.HandleInventoryWrite);
+            AddLocalPacketHandler(PacketType.MoveInventoryItem, OneAlertPerRequest(HandleMoveInventoryItem), PacketHandlingDisposition.HandleInventoryWrite);
+            AddLocalPacketHandler(PacketType.RemoveInventoryItem, OneAlertPerRequest(HandleRemoveInventoryItem), PacketHandlingDisposition.HandleInventoryWrite);
+            AddLocalPacketHandler(PacketType.RemoveInventoryFolder, OneAlertPerRequest(HandleRemoveInventoryFolder), PacketHandlingDisposition.HandleInventoryWrite);
+            AddLocalPacketHandler(PacketType.RemoveInventoryObjects, OneAlertPerRequest(HandleRemoveInventoryObjects), PacketHandlingDisposition.HandleInventoryWrite);
             AddLocalPacketHandler(PacketType.RequestTaskInventory, HandleRequestTaskInventory, PacketHandlingDisposition.HandleAsync);
             AddLocalPacketHandler(PacketType.UpdateTaskInventory, HandleUpdateTaskInventory, PacketHandlingDisposition.HandleSynchronized);
             AddLocalPacketHandler(PacketType.RemoveTaskInventory, HandleRemoveTaskInventory, PacketHandlingDisposition.HandleAsync);

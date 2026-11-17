@@ -207,20 +207,29 @@ namespace OpenSim.Region.CoreModules.Avatar.Inventory.Transfer
 
             if (assetType == AssetType.Folder)
             {
-                folder = scene.GiveInventoryFolder(toAgentID, client.AgentId, destID, UUID.Zero);
+                Scene.GiveOutcome outcome = new Scene.GiveOutcome();
+                folder = scene.GiveInventoryFolder(toAgentID, client.AgentId, destID, UUID.Zero, outcome);
+                if (outcome.StoreFailed)
+                {
+                    // One alert, the right one: the give tells the sender nothing when it is given an outcome.
+                    client.SendAgentAlertMessage(InventoryWriteGuard.AlertText, false);
+                }
                 if (folder == null)
                 {
-                    client.SendAgentAlertMessage("Can't find folder to give. Nothing given.", false);
+                    if (!outcome.StoreFailed)
+                        client.SendAgentAlertMessage("Can't find folder to give. Nothing given.", false);
                     return;
                 }
                 copyID = folder.ID;
             }
             else
             {
-                item = scene.GiveInventoryItem(toAgentID, client.AgentId, destID);
+                Scene.GiveOutcome outcome = new Scene.GiveOutcome();
+                item = scene.GiveInventoryItem(toAgentID, client.AgentId, destID, outcome);
                 if (item == null)
                 {
-                    client.SendAgentAlertMessage("Can't find item to give. Nothing given.", false);
+                    // A give the store did not complete is told once and in its own words, not as "can't find".
+                    client.SendAgentAlertMessage(outcome.StoreFailed ? InventoryWriteGuard.AlertText : "Can't find item to give. Nothing given.", false);
                     return;
                 }
                 copyID = item.ID;

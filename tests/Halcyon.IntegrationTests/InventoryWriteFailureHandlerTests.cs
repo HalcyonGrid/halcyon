@@ -855,7 +855,7 @@ namespace Halcyon.IntegrationTests
             int creates = 0;
             m_failing.FailOnly = write => write == "CreateFolder" && Interlocked.Increment(ref creates) == 4;
 
-            Assert.That(() => InventoryAccountMaintenance.PrepareForLogin(m_failing, agent), Throws.TypeOf<InventoryStorageException>());
+            Assert.That(() => InventoryAccountMaintenance.PrepareForLogin(m_failing, agent), Throws.InstanceOf<InventoryWriteFailedException>());
             Assert.That(m_storage.GetAllFolders(agent), Is.Empty, "the partial tree was taken back");
 
             m_failing.FailOnly = null;
@@ -870,7 +870,7 @@ namespace Halcyon.IntegrationTests
             InventoryAccountTests.Execute("DELETE FROM inventoryfolders WHERE folderID = @f", ("@f", settings.ID.ToString()));
             m_failing.FailWrites = true;
 
-            Assert.That(() => InventoryAccountMaintenance.PrepareForLogin(m_failing, m_agent), Throws.TypeOf<InventoryStorageException>());
+            Assert.That(() => InventoryAccountMaintenance.PrepareForLogin(m_failing, m_agent), Throws.InstanceOf<InventoryWriteFailedException>());
             Assert.That(m_storage.GetTopLevelFolders(m_agent).Any(f => f.Type == 56), Is.False);
 
             m_failing.FailWrites = false;
