@@ -465,6 +465,33 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
+        public async Task AWriteTheStoreFailsToCommitThroughARealServiceIs503WithTheFixedBodyAndChangesNothing()
+        {
+            // Brief 36 stage 3: the real storage throws, the service answers 503 and not the 500 of a bug, and the body carries
+            // nothing of the database.
+            UUID cap = UUID.Random();
+            await Register(cap, m_a);
+            string trigger = "fail_ais_" + Guid.NewGuid().ToString("N").Substring(0, 12);
+            InventoryAccountTests.Execute("CREATE TRIGGER " + trigger + " BEFORE INSERT ON inventoryfolders FOR EACH ROW " +
+                "IF NEW.agentID = '" + m_agent + "' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'blocked by the test'; END IF");
+            HttpStatusCode status;
+            OSDMap body;
+            try
+            {
+                (status, body) = await Send(m_a, cap, "POST", "/category/" + m_a1.ID,
+                    new OSDMap { ["categories"] = new OSDArray { new OSDMap { ["name"] = OSD.FromString("Never made"), ["type_default"] = OSD.FromInteger(-1) } } });
+            }
+            finally
+            {
+                InventoryAccountTests.Execute("DROP TRIGGER IF EXISTS " + trigger);
+            }
+
+            Assert.That(status, Is.EqualTo(HttpStatusCode.ServiceUnavailable));
+            Assert.That(body["message"].AsString(), Is.EqualTo("The inventory store did not complete the change."));
+            Assert.That(m_region.GetAllFolders(m_agent).Any(f => f.Name == "Never made"), Is.False);
+        }
+
+        [Test]
         public async Task ACapabilityRegisteredThroughOneCopyOnlyIsKnownToTheOtherAtOnce()
         {
             // The old design failed this: the capability belonged to the copy that was told, so a region listed every copy.
