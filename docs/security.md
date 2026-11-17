@@ -252,7 +252,7 @@ through the balancer: it is a peer that is not a proxy, and `trustednetworks.txt
 this and no setting. **The PROXY protocol is not supported** (the user server does not read it); use `X-Forwarded-For` on a layer-7
 balancer or a layer-4 one that preserves the address.
 
-**The trust list is unchanged** apart from reading (review F5): it compares the address's text with an ordinal `StartsWith` (not culture-sensitive) against `trustednetworks.txt`, and `bans.txt` is read the same way; in both a line starting with `#` is a comment and a blank line is ignored with one warning (a blank line used to ban everybody); it compares the address's text against `trustednetworks.txt`, so `10.0.` also matches
+**The trust list is unchanged** apart from reading (review F5): it compares the address's text with an ordinal `StartsWith` (not culture-sensitive) against `trustednetworks.txt`, and `bans.txt` is read the same way; in both a line starting with `#` is a comment and a blank line is ignored with one warning (a blank line used to ban everybody). The prefix semantics are unchanged, so `10.0.` also matches
 `10.0.100.1`, and an IPv6 peer matches only a line that is a prefix of its text (`::1`, `fe80:`). A list of ranges would be a separate
 decision. `trusted_proxies` itself is matched on bits (`10.1.0.0/16` does not match `10.2.0.1`).
 
