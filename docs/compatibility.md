@@ -204,6 +204,14 @@ Reading the toolkit's source to build them showed the following; none of it is a
   rest of a task item's update applies. Neither packet carries a group-owned flag the region honours (the object
   has no such flag, and the region ignores the one in `UpdateTaskInventory`), so there is nothing more to check. Firestorm's
   group picker lists only the agent's groups, so a viewer user sees no change.
+- **Groups are on by default and need no setting; an unreachable group database stops the region (behaviour change, 2026-11-17, brief 38).** With no
+  `[Groups]` section, or `Enabled` unset, groups run (FlexiGroups, the `Native` provider) on `[Startup] core_connection_string`; before, the sample's
+  placeholder string made groups silently do nothing and a missing section ran a stub with one fake group. A region whose group database cannot be opened at
+  start-up now stops with one line that names the setting and the exception's type and never the connection string (set `[Groups] Enabled = false` to run
+  without groups); an unknown `Provider`, `Module` other than `FlexiGroups` (the stub module `Default` is removed) or `NativeProviderDBType` other than
+  `MySQL` is refused or turns groups off, with a line that says so. After start-up a database that goes away is an Error line once a minute and an alert
+  on the five actions that can answer ("Groups are temporarily unavailable. Please try again later."); a read shows nothing. `PriceGroupCreate` of 0 or
+  below, `-1` included, is free; only above 0 charges. [groups.md](groups.md).
 - **Group checks that follow the viewer's meaning of each power (behaviour change, 2026-11-17, brief 38 stage 3).** A viewer's own
   group floater already stops these; the region now stops a client that does not. (1) The notice list is for a member whose roles have
   "Receive Notices and View Notice History" (`ReceiveNotices`; the Everyone role has it by default) or a god; a notice's detail needs the
