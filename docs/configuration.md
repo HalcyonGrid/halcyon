@@ -229,6 +229,8 @@ Read by the user server only (ADR 0028).
 | --- | --- | --- |
 | `startup_console_commands_file` | none | A file of console commands the user server runs once its modules have registered them and before it reports it has started: `ensure user <first> <last> <pass> <x> <y> <email> [<uuid>]` makes an account if no account has that name and leaves an existing one alone. The Compose grids make their test account this way. `${NAME}` in a line is replaced by the environment variable of that name. A different key from `[Startup]`'s, because the simulator reads the same `Halcyon.toml`. |
 | `profile_cache_seconds` | `0` | How long the user server may serve a profile, a name or a name lookup from memory without reading MySQL again, from 0 to 60 (more stops the start-up). `0` keeps none: every read is from the database, so every copy of the user server sees a change at once, which is what a grid with more than one copy needs (ADR 0032). A value above 0 lowers the load on the database and means a profile field, a name or a god level changed by another copy or by the website toolkit shows up on every copy at most that many seconds late. A session is never kept, whatever this is set to. Environment: `HALCYON__USERSERVER__PROFILE_CACHE_SECONDS`. |
+| `message_server_lease_seconds` | `180` | How long a messaging server's registration lives without being renewed, from 5 to 3600 (outside that stops the start-up). A messaging server registers with the user server when it starts and **every 60 seconds** after, so the default is three renewals' worth: a messaging server that stops (or is cut off) is forgotten after this long, and one that is only slow is not. A lease under 90 seconds can drop a running messaging server between its renewals, and the start-up log warns. The same lease applies with and without a shared store. Environment: `HALCYON__USERSERVER__MESSAGE_SERVER_LEASE_SECONDS`. |
+| `message_server_cache_seconds` | `5` | How long a copy of the user server uses the list of registered messaging servers it read before it reads it again, from 0 to 60 (outside that stops the start-up; 0 reads it for every notice). It is the **bound** with several copies: a messaging server that registers, renews or deregisters through any copy is known to every copy within this many seconds (the copy that took the call knows at once). With no `[SharedStore]` the list is in the process and this only costs a read of memory. Environment: `HALCYON__USERSERVER__MESSAGE_SERVER_CACHE_SECONDS`. |
 | `trusted_proxies` | none | The addresses of the load balancers or reverse proxies in front of the user server's port that may tell it who really called, in `X-Forwarded-For`: IP addresses and CIDR ranges, a TOML array (`["10.1.0.0/16", "192.0.2.10"]`) or text separated by commas or spaces. **Empty (the default) means no header is ever believed**, and every caller is the TCP peer, exactly as before. A call from a peer **not** in the list has its header ignored entirely. A call from a listed one has the address of the client read from the header, walking from the right and skipping entries that are listed too (a chain of proxies); that address is the one the 31 trusted-network checks (`trustednetworks.txt`), the ban list (`bans.txt`), the login throttle and the address stored with a session use. A proxy that sends no usable header (missing, malformed in the rightmost 16 entries or 1,024 characters it looks at, or only proxies; what a client wrote to the left of that is ignored; the user server's listener keeps only the last header line) is treated as an unknown address that the trusted-network checks always refuse (and the log says so once a minute). A balancer must **append** to the header or **replace** it, never pass a client's own through; [security.md](security.md#the-callers-address-and-a-load-balancer) has the rest. **List the balancer's exact addresses, never a network that also holds callers** (regions, the messaging server, the bridge): their direct calls would be taken for calls through a proxy, with no header, and refused; the start-up log warns once when a listed range is wider than /8 (IPv4) or /32 (IPv6) and does not refuse. An entry that is not an address or a range, or a range of prefix length 0, stops the start-up with the setting named. Environment: `HALCYON__USERSERVER__TRUSTED_PROXIES`. |
 
 ## [Health]
@@ -281,7 +283,9 @@ OpenAPI document of its routes); every error is `{"error": "code", "message": ".
 
 The grid's shared state store (ADR 0034): one Valkey or Garnet server (Valkey 9.1 and Garnet 2.2.12 are the supported ones; plain
 commands only, so each in its default configuration) that the services of a grid share. The admin API's tokens, revocation markers and
-login-throttle counters are in it, and the inventory service keeps its capability registrations in it (`halcyon:invreg:<capability id>`).
+login-throttle counters are in it, the inventory service keeps its capability registrations in it (`halcyon:invreg:<capability id>`), and
+the user server keeps the registry of messaging servers in it (`halcyon:msgsrv:<id>` and its index `halcyon:msgsrvidx:0`, which hold each
+messaging server's address and its two keys, so a login handled by any copy reaches every messaging server: [scaling.md](scaling.md)).
 Every process reads the section through the layered configuration (the user and grid servers, which read no `Halcyon.toml`, from the
 environment: `HALCYON__SHAREDSTORE__CONNECTION`). A process opens **one** connection and every consumer in it uses that.
 
@@ -322,7 +326,13 @@ The server holds state that must not silently go missing. So:
 
 What each consumer loses if the store loses everything: **tokens** (every admin session ends and every service token is gone; a lost
 not-valid-before marker can un-revoke the tokens issued before it, which is why eviction and a stale snapshot matter) and
-**registrations** (they heal within one renewal, 60 seconds, as each region sends its live capabilities again).
+**registrations** (they heal within one renewal, 60 seconds, as each region sends its live capabilities again) and the **registry of
+messaging servers** (the list is empty until each messaging server registers again, within 60 seconds; meanwhile no presence notice is
+sent, which is best effort; a user server copy keeps using the last list it read for at most the lease, 180 seconds, while the store is
+away, and refuses a registration it cannot keep, so the messaging server tries again a minute later; login, session checks and the
+health endpoints do not touch the store). The registry's values are **credentials**: the keys the user server and a messaging server
+send each other. They are never logged, and the bridge's own Valkey user (limited to `halcyon:imrate:*` and `halcyon:probe:*`) cannot
+read them; keep that user as it is.
 How to run Valkey or Garnet and an operator's checklist: [admin-api.md](admin-api.md#setting-up-the-token-store).
 
 ## [Chat]
