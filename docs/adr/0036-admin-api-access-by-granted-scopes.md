@@ -186,3 +186,14 @@ struck through above.
   `UserProfileManager.UpdateUserProfile`, `tests/Halcyon.IntegrationTests/OperatorTooling/WebsiteAccountTests.cs` (the toolkit registers the owner with god
   level 250 by writing `users`), `database/upgrades/core/`.
 - ADR 0019 Amendment 2 (the owner, 2026-11-16: no remote console at the end; access follows granted scopes).
+
+## Third amendment (handoff brief 11 stage 1: the account routes)
+
+- **The block gap is closed for the API's own writes.** `MySQLAdminAccounts.Block` and `SoftDelete` (`POST /v1/users/{id}/block`, `DELETE /v1/users/{id}`) refuse `409 last_holder` when the account is the only holder that counts of a scope, and make
+  that check inside the transaction that writes the block: it takes the `auth:login` rows, then the holders of each scope the account holds, in the order `RemoveGuarded` takes them, so a block and a removal (or two blocks) at once wait for
+  each other (the integration tests run both races and fail without the locks). What stays open: a block written straight into `users` (the website toolkit), and `hc-database --access-remove`, which warns.
+- **No takeover through an account route.** Setting the password of, blocking, unblocking or deleting an account needs `users:write` and every scope the account holds that an account may hold
+  (`AdminScopes.EscalationByTakingOver`, the check of decision 4 applied to the routes that let a caller decide who can use an account). The check is made against the grants as the same transaction locked them, so a grant that arrives meanwhile cannot slip in.
+  A login holds `auth:login`, a service token does not, so the website's service token manages players (who hold no scope) and cannot touch an account that can log in. Creating an account grants it no scope.
+- **There is no `users:godlevel` and no god-level route**: the brief's earlier text is superseded. God level stays out of the admin API, in requests and answers.
+- Each of those writes that ends a credential (a password change, a block, a delete) revokes the account's tokens and reports `revocation` as the access routes do.

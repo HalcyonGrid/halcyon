@@ -238,7 +238,7 @@ The account routes ([routes](#routes)) are the Halcyon-side replacement for what
   be blocked with `NoPass`, which overwrites its only hash, so unblocking it is `409 password_required` until `PUT .../password` gives it one. **A password set on a blocked account keeps it blocked**
   (it is stored for when it is unblocked), so setting a password is never a way to unblock; the console's `reset user password` still does both.
 - **A soft delete** blocks the account for good (`NoPass`, no Argon2id hash, no salt), replaces the email with `deleted+<id>@deleted.invalid` (an address that cannot receive mail) and keeps every row and
-  the name (so the name stays taken: `409 name_taken` on a new account). An operator can undo it on purpose, with a password and an unblock.
+  the name (so the name stays taken: `409 name_taken` on a new account). An operator can undo it on purpose, with a password and an unblock. (A resident who is online when the account is deleted still has its old profile in memory, and the profile save at log-off writes the old email back: delete again afterwards, which is safe to repeat and puts the replacement address back.)
 - **Names and emails are checked only for new accounts.** First and last names are 2 to 32 ASCII letters or digits; an email is optional, printable ASCII, one `@` and a dotted domain, at most
   250 characters; two accounts may share an email. Accounts that exist already (the website's, the console's) are never checked against these rules. A start region is in regions, 0 to 1048575
   (default 1000, as the console).

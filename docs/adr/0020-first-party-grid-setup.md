@@ -31,3 +31,9 @@ The owner decided (2026-11-12) that Halcyon should provide these directly, on to
 - The owner's decision of 2026-11-12 to supply these directly and to unify the administration interfaces.
 - The existing `create user` console command (`OpenSim/Grid/UserServer/UserServerCommandModule.cs`, `InWorldz/Halcyon/HalcyonSimulator.cs`), `RegionLoaderWebServer`.
 - Related: 0016, 0018, 0019, briefs 05, 07, 10, 11 and 12.
+
+## Note (2026-11-17, handoff brief 11 stage 1: the account API)
+
+Point 1 is built (`/v1/users`, [admin-api.md](../admin-api.md#accounts-through-the-api)) with two changes that later decisions made: **no god level goes through any account route** (god level is an in-world power and is
+no part of the admin API, ADR 0036), and **passwords are Argon2id** (ADR 0021), set through the same `UserProfileManager` the console uses. Setting a password, blocking, unblocking and deleting an account
+need every scope the account holds, as granting does (ADR 0036 point 4, third amendment). Points 2 to 6 are unchanged.
