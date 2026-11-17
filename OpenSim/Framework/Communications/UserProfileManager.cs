@@ -316,6 +316,7 @@ namespace OpenSim.Framework.Communications
 
             const int ATTEMPTS = 3;
             int attempts = 0;
+            bool fetched = false;
             do
             {
 
@@ -362,41 +363,9 @@ namespace OpenSim.Framework.Communications
                         if (uuidLock == myLock)
                         {
                             attempts = 0; // We're in, no more retries.
+                            fetched = true;
 
-                            // Now that we've got a "write lock" on the profile data, 
-                            // try to find it in the cache again in case it was added between locks
-                            // Temp profiles do not exist in permanent storage, cannot force refresh.
-                            if (!m_tempDataByUUID.TryGetValue(uuid, out profile))
-                            {
-                                // not a temp profile (bot)
-                                profile = TryGetUserProfile(uuid, false);
-                                if (profile == null)
-                                {
-                                    // still not found, get it from User service (or db if this is User).
-                                    profile = m_storage.GetUserProfileData(uuid);
-                                    if (profile != null)
-                                    {
-                                        // Refresh agent data (possibly forced refresh)
-                                        profile.CurrentAgent = GetUserAgent(uuid, forceRefresh);
-                                        ReplaceUserData(profile);
-                                    }
-                                    else
-                                    {
-                                        // not found in storage. If this is now known in temp profiles, return it,
-                                        // otherwise remove it from non-temp profile info.
-                                        if (!m_tempDataByUUID.TryGetValue(uuid, out profile))
-                                        {
-                                            RemoveUserData(uuid);
-                                        }
-                                    }
-                                }
-                                else
-                                {
-                                    // Refresh agent data (possibly forced refresh)
-                                    profile.CurrentAgent = GetUserAgent(uuid, forceRefresh);
-                                    ReplaceUserData(profile);
-                                }
-                            }
+                            profile = FetchUserProfile(uuid, forceRefresh);
 
                             // no longer outstanding
                             lock (m_fetchLocks)
@@ -414,6 +383,59 @@ namespace OpenSim.Framework.Communications
                     }
                 }
             } while (attempts > 0);
+
+            if (!fetched)
+            {
+                // Every round of the retries ended with someone else reading the account, and none of those reads is ours: with
+                // many readers of one account at once (several logins of it, each forcing a refresh) the budget can run out. That
+                // is not "no such account", which is what returning nothing would say (a login would refuse a correct password),
+                // so read it ourselves, as the first reader does, without waiting for anyone.
+                profile = FetchUserProfile(uuid, forceRefresh);
+            }
+
+            return profile;
+        }
+
+        /// <summary>
+        /// Reads an account from storage unless it is a temporary profile or is in the cache, and keeps what it read.
+        /// Null when the account is not in storage. Called by the one reader that owns the fetch of an account, or by one that gave up waiting.
+        /// </summary>
+        private UserProfileData FetchUserProfile(UUID uuid, bool forceRefresh)
+        {
+            UserProfileData profile;
+
+            // Temp profiles do not exist in permanent storage, cannot force refresh.
+            if (!m_tempDataByUUID.TryGetValue(uuid, out profile))
+            {
+                // not a temp profile (bot)
+                profile = TryGetUserProfile(uuid, false);
+                if (profile == null)
+                {
+                    // still not found, get it from User service (or db if this is User).
+                    profile = m_storage.GetUserProfileData(uuid);
+                    if (profile != null)
+                    {
+                        // Refresh agent data (possibly forced refresh)
+                        profile.CurrentAgent = GetUserAgent(uuid, forceRefresh);
+                        ReplaceUserData(profile);
+                    }
+                    else
+                    {
+                        // not found in storage. If this is now known in temp profiles, return it,
+                        // otherwise remove it from non-temp profile info.
+                        if (!m_tempDataByUUID.TryGetValue(uuid, out profile))
+                        {
+                            RemoveUserData(uuid);
+                        }
+                    }
+                }
+                else
+                {
+                    // Refresh agent data (possibly forced refresh)
+                    profile.CurrentAgent = GetUserAgent(uuid, forceRefresh);
+                    ReplaceUserData(profile);
+                }
+            }
 
             return profile;
         }

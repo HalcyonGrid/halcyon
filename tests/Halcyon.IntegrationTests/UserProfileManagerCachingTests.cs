@@ -1,4 +1,6 @@
 using System;
+using System.Linq;
+using System.Threading;
 using Halcyon.IntegrationTests.OperatorTooling;
 using LibreMetaverse;
 using MySqlConnector;
@@ -208,6 +210,98 @@ namespace Halcyon.IntegrationTests
             Assert.That(UserDataCaching.UserServer(0).CacheAgents, Is.False);
             Assert.That(UserDataCaching.Region.CacheAgents, Is.True);
             Assert.That(UserDataCaching.Region.ProfileSeconds, Is.EqualTo(300));
+        }
+
+        // ---- concurrent forced reads of one account ----------------------------------------------------------------
+
+        /// <summary>User data whose read of one account by id waits at a gate the test opens one read at a time.</summary>
+        private sealed class GatedUserData : MySQLUserData
+        {
+            private readonly SemaphoreSlim m_gate = new SemaphoreSlim(0);
+            private int m_entered;
+
+            public int Entered { get { return Volatile.Read(ref m_entered); } }
+            public void Release() { m_gate.Release(); }
+
+            public override UserProfileData GetUserByUUID(UUID uuid)
+            {
+                Interlocked.Increment(ref m_entered);
+                m_gate.Wait(TimeSpan.FromSeconds(60));
+                return base.GetUserByUUID(uuid);
+            }
+        }
+
+        private sealed class GatedUserManager : UserProfileManager
+        {
+            public GatedUserManager(UserDataCaching caching, MySQLUserData users) : base(null, caching)
+            {
+                AddPlugin(users);
+            }
+
+            public override UserProfileData SetupMasterUser(string firstName, string lastName) { throw new NotSupportedException(); }
+            public override UserProfileData SetupMasterUser(string firstName, string lastName, string password) { throw new NotSupportedException(); }
+            public override UserProfileData SetupMasterUser(UUID uuid) { throw new NotSupportedException(); }
+        }
+
+        /// <summary>
+        /// Several logins of one account at once all force a refresh of its profile (the login service does, for the god level and the
+        /// session). Reads of one account are shared: one reads storage and the rest wait for it, then try again. A reader that was
+        /// made to wait through every round of the retries used to give up and return no profile, which the login took for an account
+        /// that does not exist: a correct password was refused. The gate forces that interleaving: each read finishes before the next
+        /// begins, with the other readers waiting behind it each time.
+        /// </summary>
+        [TestCase(0, TestName = "ConcurrentForcedReadsOfOneAccountAllFindItInTheUserServersMode")]
+        [TestCase(300, TestName = "ConcurrentForcedReadsOfOneAccountAllFindItInTheRegionsMode")]
+        public void ConcurrentForcedReadsOfOneAccountAllFindIt(int profileSeconds)
+        {
+            var account = Register();
+            GatedUserData users = new GatedUserData();
+            users.Initialize(HalcyonDatabase.CoreConnectionString);
+            GatedUserManager manager = new GatedUserManager(
+                profileSeconds == 300 ? UserDataCaching.Region : UserDataCaching.UserServer(profileSeconds), users);
+
+            UserProfileData[] found = new UserProfileData[6];
+            Thread[] readers = new Thread[found.Length];
+            for (int i = 0; i < readers.Length; i++)
+            {
+                int index = i;
+                readers[i] = new Thread(() => found[index] = manager.GetUserProfile(account.Id, true)) { IsBackground = true };
+                readers[i].Start();
+            }
+
+            int released = 0;
+            DateTime deadline = DateTime.UtcNow.AddSeconds(30);
+            try
+            {
+                while (readers.Any(r => r.IsAlive))
+                {
+                    Assert.That(DateTime.UtcNow, Is.LessThan(deadline), "the readers did not finish");
+
+                    // A read waits at the gate and every other reader still running is blocked (behind it, or at the gate too): let one go.
+                    bool oneAtTheGate = users.Entered > released;
+                    bool restBlocked = readers.Where(r => r.IsAlive).All(r => (r.ThreadState & ThreadState.WaitSleepJoin) != 0);
+                    if (oneAtTheGate && restBlocked)
+                    {
+                        released++;
+                        users.Release();
+                    }
+                    else
+                    {
+                        Thread.Sleep(2);
+                    }
+                }
+            }
+            finally
+            {
+                for (int i = 0; i < 20; i++)
+                    users.Release();   // never leave a reader at the gate
+            }
+
+            for (int i = 0; i < found.Length; i++)
+            {
+                Assert.That(found[i], Is.Not.Null, "reader " + i + " of the same account found no profile");
+                Assert.That(found[i].ID, Is.EqualTo(account.Id));
+            }
         }
 
         /// <summary>A manager built with the constructor every existing caller uses.</summary>
