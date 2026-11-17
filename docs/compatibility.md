@@ -60,6 +60,16 @@ Reading the toolkit's source to build them showed the following; none of it is a
   The user server answers a region's `add_bot_outfit` with `returnString` `FALSE` and an `error_type` (`store_failed`,
   `outfit_limit`) when it stored nothing, and a region sends `maxOutfits` with it; an older region ignores the answer's
   detail and sends none, so its saves are not limited by the user server.
+- **`offlines` gains a primary key and five columns, and `fromAgentName` is wider (a deliberate change, 2026-11-16, brief 37, core upgrade 6).**
+  The built-in offline message service shares the table with the toolkit's offline page, so the table gets `id` (the primary key, after the
+  fifteen columns the page names), `expiresAt` (with an index), `claimId`, `claimUntil` and `attempts`, and `fromAgentName` widens from
+  `varchar(36)` to `varchar(64)` (the one line that changes in `SchemaContract.tsv`; still `utf8mb4`). The page's four statements, the cap's count, the
+  insert, the select and the delete, all name their columns and run unchanged against it (`OfflineMessagesTests` runs them verbatim over rows both
+  writers made). What the guarantees of the service do **not** extend to: the page ignores a claim and an expiry, returns every row of an agent
+  whatever its age and deletes them all, so a message the service has claimed and not yet had acknowledged is returned and deleted by the page, and
+  never run both against one table at once (the coexistence guide, brief 37 stage 4, says so). Rows the page wrote have a null `expiresAt` (the service expires
+  them at their timestamp plus its system time to live) and get their ids in an unspecified order at the upgrade. Line for `docs/upgrading.md`: run
+  `hc-database --upgrade --type core` with the grid stopped; the upgrade rebuilds `offlines` once and removes nothing.
 - **WARNING for the upgrade guide: on a toolkit grid, one offline message with a bare `&` destroys every offline
   message of the agent it was for (found in the review of brief 33, 2026-11-16).** The toolkit's offline page
   (`offline.aspx.vb`) stores a message in `offlines.offlineMessage` replacing only `<` by `&lt;`, and writes the stored text

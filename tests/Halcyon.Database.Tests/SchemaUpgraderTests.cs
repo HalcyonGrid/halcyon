@@ -246,7 +246,10 @@ namespace Halcyon.Database.Tests
                 string dump = Schemas.Read(kind);
                 int converted = Regex.Matches(dump, @"CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci").Count;
 
-                Assert.That(converted, Is.EqualTo(AuditedTextColumns(schema).Values.Sum(c => c.Length)), schema + " dump");
+                // Plus offlines.claimId, an identifier the offline message service's upgrade (core 6) writes utf8mb4 from the start.
+                int idColumnsOfTheOfflineService = schema == "core" ? 1 : 0;
+
+                Assert.That(converted, Is.EqualTo(AuditedTextColumns(schema).Values.Sum(c => c.Length) + idColumnsOfTheOfflineService), schema + " dump");
             }
         }
     }

@@ -651,7 +651,7 @@ DROP TABLE IF EXISTS `offlines`;
 /*!40101 SET character_set_client = utf8 */;
 CREATE TABLE `offlines` (
   `fromAgentId` varchar(36) NOT NULL,
-  `fromAgentName` varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `fromAgentName` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
   `toAgentId` varchar(36) NOT NULL,
   `dialogVal` tinyint(1) unsigned NOT NULL,
   `fromGroupVal` varchar(10) NOT NULL,
@@ -665,9 +665,30 @@ CREATE TABLE `offlines` (
   `regionId` varchar(36) NOT NULL,
   `messageTimestamp` int(10) unsigned NOT NULL,
   `offlineVal` int(1) unsigned NOT NULL,
-  KEY `IDX_toAgentId` (`toAgentId`)
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `expiresAt` int unsigned DEFAULT NULL,
+  `claimId` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci DEFAULT NULL,
+  `claimUntil` int unsigned DEFAULT NULL,
+  `attempts` tinyint unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `IDX_toAgentId` (`toAgentId`),
+  KEY `IDX_expiresAt` (`expiresAt`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 /*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `offlinesenderrate` (core upgrade 6)
+--
+-- How many offline messages each sender has stored in each hour (hourBucket = UNIX_TIMESTAMP() DIV 3600): the offline message
+-- service's per-sender rate limit. Purged after two hours.
+--
+
+CREATE TABLE `offlinesenderrate` (
+  `fromAgentId` char(36) NOT NULL,
+  `hourBucket` int unsigned NOT NULL,
+  `stored` int unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`fromAgentId`, `hourBucket`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 --
 -- Table structure for table `osagent`
@@ -1086,6 +1107,7 @@ INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('c
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 3, 'bot-outfit-attachment-source', UTC_TIMESTAMP());
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 4, 'adminapi-pending-revocations', UTC_TIMESTAMP());
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 5, 'utf8mb4-resident-text', UTC_TIMESTAMP());
+INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 6, 'offline-messages', UTC_TIMESTAMP());
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
 /*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;
