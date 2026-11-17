@@ -63,12 +63,43 @@ namespace OpenSim.Data.MySQL
             m_ConnectionString = connectionString;
         }
 
+        private int m_checkedCharacterSet;
+
         private MySqlConnection GetConnection()
         {
             var conn = new MySqlConnection(m_ConnectionString);
             conn.Open();
 
+            // Once, on the connection this first use already opened (Initialize opens none: a region starts on a database that is not up yet).
+            if (Interlocked.Exchange(ref m_checkedCharacterSet, 1) == 0)
+                WarnIfTextIsThreeBytes(conn);
+
             return conn;
+        }
+
+        /// <summary>
+        /// A resident's text in this region's database is utf8mb4 since region upgrade 1 (brief 42). On a database that has not had it an
+        /// emoji in a prim's or a parcel's text is stored as a question mark (or the write is refused in a strict sql_mode): nothing refuses
+        /// to start, the operator is told once. Any failure of the check is ignored; it must never fail a region.
+        /// </summary>
+        private void WarnIfTextIsThreeBytes(MySqlConnection conn)
+        {
+            try
+            {
+                using (MySqlCommand cmd = conn.CreateCommand())
+                {
+                    cmd.CommandText = "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'prims' " +
+                        "AND column_name = 'Name' AND character_set_name <> 'utf8mb4'";
+                    if (Convert.ToInt64(cmd.ExecuteScalar()) != 0)
+                    {
+                        m_log.Warn("[REGION DB]: Residents' text in this region's database is stored three bytes a character: an emoji in an object's or a parcel's text is replaced by '?' " +
+                            "(or the write is refused in a strict sql_mode). Run `hc-database --upgrade --type rdb --schema NAME` on this database with an administrative account (docs/database.md).");
+                    }
+                }
+            }
+            catch (Exception)
+            {
+            }
         }
 
         private IDataReader ExecuteReader(MySqlCommand c)
