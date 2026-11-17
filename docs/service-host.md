@@ -31,6 +31,30 @@ The inventory service (`Halcyon.InventoryServer`) predates the library and has i
 | No leaks | Kestrel with no logging providers but log4net. An unhandled exception becomes a fixed `500` (`{"error":"internal_error"}`) and one `Error` line with the exception's **type**, the top stack frame's method, the HTTP method, the **route template** and the remote address. Never a path, header, query string, body or exception message (a `MySqlException` carries SQL and the values being stored). A body over `MaxRequestBodyBytes` (1 MiB unless the service sets it) is `413` before the route runs. |
 | Admin API | Optional: `builder.AdminApi(groups)`, below. |
 
+## Thread-pool starvation
+
+Kestrel runs every request on the .NET thread pool, and so does the liveness endpoint, the callback that turns readiness to `503` on SIGTERM
+(`ShutdownSignals` runs it on the pool) and the rest of the host. A route that **blocks** a pool thread (a synchronous MySQL call, `.Result` or
+`.Wait()` on a task, `Thread.Sleep`, a lock held across a network call) takes the thread for as long as the call lasts. Under a burst the pool is
+out of threads, it adds new ones slowly (about one or two a second once past its minimum), requests queue, and `/health/live` queues behind them:
+the probe times out and the supervisor **restarts a healthy container in the middle of a burst**, which drops the requests in flight and turns a
+slow database into an outage. The signature is liveness failures and slow answers with a low CPU and no error in the log. It was **not reproduced**
+in the host's own probe (300 requests each holding a pool thread for 20 s on a 32-core machine left liveness answering in 17 ms or less, because the
+pool had threads to give); it needs a small machine, a low minimum or a long block, so it is a rule for service authors and not a tested limit.
+The drain itself does not depend on the pool: the main thread waits on an event and sleeps.
+
+For the author of a service: **no blocking call on a request thread**. Use the asynchronous MySQL API (`OpenAsync`, `ExecuteReaderAsync`, with the
+request's `CancellationToken`), never `.Result` or `.Wait()`, no `Thread.Sleep` (use `Task.Delay`), no lock held across an `await` or a call, a
+timeout on every call out (a region's call to a service, a query), and pass `HttpContext.RequestAborted` to what a route awaits so that
+`request_timeout_seconds` can end it.
+
+For an operator who sees it: lower `max_concurrent_connections` so that a burst is refused (and retried on another copy by the balancer) instead of
+queued; set `request_timeout_seconds` so a stuck call is cancelled and answered `504`; run more copies behind the balancer (ADR 0032) so each
+sees less; give the probe room (Compose `healthcheck.retries`, Kubernetes `failureThreshold` and `timeoutSeconds` on the liveness probe) so a
+brief stall is not a restart; look at the thread pool's queue length with `dotnet-counters` to confirm it. Raising the pool's minimum
+(`ThreadPool.SetMinThreads` in the service's start-up, or `System.Threading.ThreadPool.MinThreads` in the runtime configuration) is a last resort
+for a service author, because it hides a blocking call and does not remove it.
+
 ## Rotating the token
 
 The region token is a shared secret, and a secret is changed from time to time and at once when it may have leaked. A service accepts **two**
@@ -124,6 +148,20 @@ builder.ConfigureServices(services => services.AddSharedStore(builder.Settings /
 A service that works without it (the offline service does) never calls that line, and a grid with no store configured starts it as it
 does today. Anything the store needs at start-up that is not a probe (see rule 10) goes in an `AddStartupCheck` flag the service sets
 itself.
+
+**The store connects in a hosted service, and the host maps its failure.** What the store opens when the process starts is an
+`IHostedService` added in that same seam (`services.AddHostedService<...>()`), not a second start-up path. If its `StartAsync` throws, **whatever
+the type** (a `RedisConnectionException`, a `SocketException`, an `IOException`), the host logs one `Fatal` line with the hosted service's name and
+the exception's type and where it came from, never its message, and exits with **3**; it is never mistaken for "cannot listen" (2) because the host
+wraps each hosted service the service added, and it is never an abort. A store that is optional and may be away at start-up connects in the
+background after `StartAsync` returns (and sets its `AddStartupCheck` flag when it has), so an outage restarts nothing (rule 10).
+
+**Stop order.** On a stop the host runs, in this order: readiness `503`; the drain (`shutdown_drain_seconds`); the admin API's listener; the
+service's listeners, which stop accepting and let the requests in flight finish for up to `shutdown_timeout_seconds` and then cut them off;
+**then the hosted services the service added, in the reverse order they started** (a store added first stops last); then the container is
+disposed. So a request that is being answered when the stop begins still has its store connection (`StopOrderTests` runs exactly that), and
+the connection is released only after the last request has ended or been cut off. A hosted service that throws from `StopAsync` makes the exit
+code `1`.
 
 ### The admin API hook (brief 10)
 
