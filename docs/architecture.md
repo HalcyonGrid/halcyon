@@ -24,7 +24,9 @@ The three grid servers are configured by XML files of their own (`UserServer_Con
 [`ConfigSettings.cs`](../OpenSim/Framework/ConfigSettings.cs): grid server 8001, user server 8002, messaging server 8006,
 a region's HTTP listener 9000; Aperture's own default is 8000, the inventory service's are 8004 (viewers) and 8005 (regions, health), and the offline message service's is 8008 (regions, health; never published).
 The admin API (ADR 0019), when a process enables it, has a listener of its own, `127.0.0.1:9701` by default (`[AdminApi]`,
-[configuration.md](configuration.md#adminapi)).
+[configuration.md](configuration.md#adminapi)). It is the only way to administer a process from elsewhere: the remote
+console, the XML-RPC remote admin (`/xmlrpc/RemoteAdmin`) and the user server's JWTs are removed (ADR 0019 point 8). The
+simulator, the user server and the grid server host it; the messaging server does not, and is administered at its console.
 
 ### Who talks to whom
 
@@ -109,7 +111,6 @@ Namespaces are still `OpenSim.*` and `InWorldz.*`; only assemblies were merged (
    | `RegionModulesStartup` | Registers `IRegionModulesController`; reads `[Modules]`; creates every shared module in the catalog that is not disabled and calls its `Initialize`. | Calls `PostInitialize` on the shared modules. |
    | `CommunicationsStartup` | Builds the library folder and the communications manager (standalone or grid, above) and registers `IUserService`. | Subscribes to region creation. |
    | `LoadRegionsStartup` | Registers `IRegionCreator`. | **Creates the regions**: loads the definitions (`region_info_source`: `Regions/*.toml` or `*.xml`, or the web server), checks them against each other, `ExpectRegions`, then `OpenSimBase.CreateRegion` for each; `ModuleLoader.PostInitialize`; tells the neighbours the regions are up. |
-   | `RemoteAdminStartup` | The XML-RPC remote admin (to be replaced by the admin API, ADR 0019). | Registers its commands. |
    | `AdminApiStartup` | Reads `[AdminApi]`; when enabled, checks it (a problem stops start-up), opens the token store (an unreachable RESP server stops start-up) and builds the listener. | Starts the listener. |
    | `ChatLogFileBackend` | Registers the chat log backend. | none |
 

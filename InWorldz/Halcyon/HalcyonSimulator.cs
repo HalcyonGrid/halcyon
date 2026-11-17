@@ -59,7 +59,6 @@ namespace OpenSim
         protected string m_shutdownCommandsFile;
         protected bool m_gui = false;
         protected string m_consoleType = "local";
-        protected uint m_consolePort = 0;
 
         /// <summary>
         /// Prompt to use for simulator command line.
@@ -82,7 +81,6 @@ namespace OpenSim
             base.ReadExtraConfigSettings();
 
             IConfig startupConfig = m_config.Source.Configs["Startup"];
-            IConfig networkConfig = m_config.Source.Configs["Network"];
 
             if (startupConfig != null)
             {
@@ -93,9 +91,6 @@ namespace OpenSim
                     m_gui = startupConfig.GetBoolean("gui", false);
                 else
                     m_consoleType= startupConfig.GetString("console", String.Empty);
-
-                if (networkConfig != null)
-                    m_consolePort = (uint)networkConfig.GetInt("console_port", 0);
 
                 m_timedScript = startupConfig.GetString("timer_Script", "disabled");
                 if (m_logFileAppender != null)
@@ -146,11 +141,9 @@ namespace OpenSim
                 case "basic":
                     m_console = new CommandConsole("Region");
                     break;
-                case "rest":
-                    m_console = new RemoteConsole("Region");
-                    ((RemoteConsole)m_console).ReadConfig(m_config.Source);
-                    break;
                 default:
+                    // "local", and "rest", the remote console's type: that console is removed (ADR 0019 point 8), the admin
+                    // API's console routes replace it, and ObsoleteSettings says once at start-up that the value is ignored.
                     m_console = new LocalConsole("Region");
                     break;
                 }
@@ -161,18 +154,6 @@ namespace OpenSim
             RegisterConsoleCommands();
 
             base.StartupSpecific();
-
-            if (m_console is RemoteConsole)
-            {
-                if (m_consolePort == 0)
-                {
-                    ((RemoteConsole)m_console).SetServer(m_httpServer);
-                }
-                else
-                {
-                    ((RemoteConsole)m_console).SetServer(MainServer.GetHttpServer(m_consolePort));
-                }
-            }
 
             //Run Startup Commands
             if (String.IsNullOrEmpty(m_startupCommandsFile))

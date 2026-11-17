@@ -53,7 +53,7 @@ How the process starts and the settings that belong to no one module.
 | `config_master` | none | A master file read first (a path; a URL is no longer accepted). Old name: `inimaster`. |
 | `config_directory` | `config` | A directory whose `*.toml` files are read in name order after the master file. Old name: `inidirectory`. |
 | `background` | `false` | Run without a console prompt (service mode). Command line: `-background`. |
-| `console` | `local` | `local` is display-only; `basic` has a command prompt; `rest` serves the console over HTTP (going away with the remote console, ADR 0019). |
+| `console` | `local` | `local` is display-only; `basic` has a command prompt. `rest`, the remote console, is removed (ADR 0019): the value gets one warning and the local console; the [admin API](admin-api.md)'s console routes replace it. |
 | `gui` | `false` | Driven by an external GUI: a command console without a prompt. Command line only. |
 | `startup_console_commands_file` | `startup_commands.txt` | A file of console commands to run once start-up has finished; a missing file is skipped. A `${NAME}` in a line is replaced by the environment variable of that name (so a command need not hold a secret), and only a command's first two words are logged. |
 | `shutdown_console_commands_file` | `shutdown_commands.txt` | Console commands to run at shutdown. |
@@ -112,7 +112,7 @@ Where this simulator listens and where the grid is.
 | `http_listener_ssl` | `false` | Also serve HTTPS (experimental; needs a certificate). |
 | `http_listener_sslport` | `9001` | The HTTPS port. It must differ from `http_listener_port`. |
 | `http_listener_cn` | `localhost` | The certificate's common name to look up in the certificate store. |
-| `http_listener_ssl_cert` | none | A certificate file to use instead of the store. |
+| `http_listener_ssl_cert` | none | A certificate file to use instead of the store. Read but not used today: the HTTPS server always looks the certificate up by `http_listener_cn`. `SSLCertFile` stands in for it when it is empty. |
 | `http_listener_ssl_passwd` | none | The password of that certificate file. |
 | `https_ssl_protocol` | `Default` | The TLS protocol version to require (a .NET `SslProtocols` name). |
 | `grid_server_url` | `http://127.0.0.1:8001` | The grid server. |
@@ -251,7 +251,7 @@ OpenAPI document of its routes); every error is `{"error": "code", "message": ".
 | `listen` | `127.0.0.1:9701` | Where: `host:port`, an IPv6 address in brackets (`[::1]:9701`), or `*:9701` for every address, which a container needs (`HALCYON__ADMINAPI__LISTEN=*:9701`). Off loopback without TLS it logs a warning: passwords and tokens would cross the network in the clear unless a proxy in front terminates TLS. |
 | `tls_certificate` | none | A PEM certificate file (with its chain). Set, the listener speaks only HTTPS. Relative to the configuration directory. |
 | `tls_key` | none | Its private key, an unencrypted PEM file. Leave it out when the key is in the certificate's file. |
-| `allowed_origins` | none | The web origins (`https://host[:port]`) whose pages may call the API from a browser (CORS); a list, or one string with commas. `*` is refused. None: no cross-origin calls. Takes over from `[Network] ConsoleAllowedOrigin` when the remote console goes. |
+| `allowed_origins` | none | The web origins (`https://host[:port]`) whose pages may call the API from a browser (CORS); a list, or one string with commas. `*` is refused. None: no cross-origin calls. It took over from `[Network] ConsoleAllowedOrigin`, the removed remote console's. |
 | `token_store` | `memory` | Where tokens are kept: `memory` (this process only; they vanish on restart) or `resp` (a Valkey, Garnet or Redis server, which every process of a grid that serves the API must share). Each server's default configuration works: the store needs no scripting and no modules. With `resp`, a server that cannot be reached at start-up stops start-up; one that goes away later makes every admin request fail (fail closed) until it is back, and does not affect viewers or regions. |
 | `resp_connection` | none | The RESP server, as StackExchange.Redis writes it (`valkey:6379`, or `valkey:6379,password=...`). One that carries a password is accepted only from the environment, `HALCYON__ADMINAPI__RESP_CONNECTION`, never from a file of settings. Required when `token_store = "resp"`. |
 | `resp_connection_file` | none | Instead of `resp_connection`: a file whose content is the connection (a mounted Kubernetes or Compose secret). Relative to the configuration directory. |
@@ -689,13 +689,12 @@ Ignored settings do no harm and are not an error, except where noted.
 | `[Startup] physics`, `meshing` | One warning at start-up; Jolt and Meshmerizer are the only choices (ADR physics/0003). |
 | `[Startup] use_aperture_server` | One warning at start-up, whatever the value. Aperture is always used now (ADR 0027, amendment of 2026-11-16); `false` no longer makes the simulator serve textures and meshes itself. Delete the line, and set `aperture_server_caps_token`. The key is not read at all in the release after this one. |
 | `[Startup] asset_database`, `AssetCache`, `clientstack_plugin`; `[StandAlone] inventory_plugin`, `userDatabase_plugin`, `asset_plugin`; `[Inventory] inventory_plugin` | One warning each at start-up; they used to name DLLs or caches and select nothing now. |
+| `[Startup] console = "rest"`; `[Network] console_port`, `ConsoleAllowedOrigin`; `[JWT] enabled` | One warning each when the simulator or the user server starts. They configured the remote console and the user server's JWT issuing, which are removed with the XML-RPC remote admin (ADR 0019, breaking, no compatibility shim); the [admin API](admin-api.md) replaces them: `POST /v1/auth/login` or a service token, and `POST /v1/console/commands`. `"rest"` gets the local console. The keys are not read at all in the release after this one. |
+| `ssl_public_certificate`, `ssl_private_certificate` in `UserServer_Config.xml`, `GridServer_Config.xml` and `MessagingServer_Config.xml` | One warning each when a grid server reads its file, naming the file. They were the JWT signing and verifying certificates. Delete them. |
+| `[Network] SSLCertFile` | No warning: it is still read, as the HTTPS server's `http_listener_ssl_cert` when that is empty (which nothing uses, above). It no longer verifies anything: the remote console's and remote admin's JWTs are removed (ADR 0019). |
 | `[Network] inventory_server_url`, `secure_inventory_server`, `remoting_listener_port`, `use_https` | Read into `NetworkServersInfo` and used by nothing. |
 | `[Startup] StrictAccessControl` | Read into the scene and consulted by nothing. |
 | `[StandAlone] asset_source` | Read into the settings and used by nothing (assets come from `[Network] asset_server_url`). |
-
-These belong to interfaces that are going away with the remote console, the remote admin and JWT (ADR 0019) and are not
-documented further: `[Startup] console = "rest"`, `[Network] console_port`, `ConsoleAllowedOrigin`, `SSLCertFile`, and `[JWT] enabled`
-(read by the user server).
 
 ## Region files
 

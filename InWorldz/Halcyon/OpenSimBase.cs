@@ -26,7 +26,6 @@
  */
 
 using InWorldz.ApplicationPlugins.ChatLog;
-using InWorldz.RemoteAdmin;
 using OpenSim.ApplicationPlugins.CreateCommsManager;
 using OpenSim.ApplicationPlugins.LoadRegions;
 using OpenSim.ApplicationPlugins.RegionModulesController;
@@ -236,7 +235,6 @@ namespace OpenSim
                 new RegionModulesStartup(),
                 new CommunicationsStartup(),
                 new LoadRegionsStartup(),
-                new RemoteAdminStartup(),
                 m_adminApiStartup,
                 new ChatLogFileBackend(),
             };

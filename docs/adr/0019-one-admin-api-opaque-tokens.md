@@ -127,6 +127,25 @@ simulator, the user server and the grid server, each for its own console:
 - **The listener stops gracefully** (five seconds): a `quit` sent through the API gets its answer, and open streams end, before
   the process exits.
 
+## Implementation note (2026-11-16, handoff brief 10 stage 5; for the owner to confirm)
+
+Point 8 is done. Deleted: the remote console (`RemoteConsole`, the `"rest"` console type and `[Network] console_port`), the
+XML-RPC remote admin (`RemoteAdmin`, the simulator's `RemoteAdminStartup` and the grid servers' `*.Shutdown` calls), the
+operating-system login (`Util.AuthenticateAsSystemUser`, which had always refused), every JWT class (`InWorldz.JWT`,
+`JWTUserAuthenticationGateway`, the user server's `JWTAuthenticator` and its `[JWT] enabled`), the grid servers'
+`ssl_public_certificate` and `ssl_private_certificate`, the documents under `doc/` and the LitJson package, whose last users
+they were. The local console is unchanged. Nothing else used the JWT code (Aperture's control token, the inventory and offline
+services' token and the viewer capabilities are their own).
+
+- **The removed settings are ignored with one warning each for one release**, as other removed keys are (`ObsoleteSettings`; the
+  grid servers' two attributes through `ConfigurationMember`). `[Startup] console = "rest"` gets the local console.
+- **`[Network] SSLCertFile` is still read.** Point 8 removes its signing use; its other use, standing in for an empty
+  `http_listener_ssl_cert`, stays, so it gets no warning. That value is not used by the HTTPS server today (it looks its
+  certificate up by `http_listener_cn`), so the key does nothing in practice; removing it is a decision for whoever revisits HTTPS.
+- **The messaging server has no remote administration now**: it does not host the admin API, and its XML-RPC
+  `MessagingService.Shutdown` is gone. SIGTERM and its console stop it.
+- **No `[RemoteAdmin]` section was ever read** by Halcyon (none in its history), so there is no such key to ignore.
+
 ## Amendment (2026-11-16, the owner): the console routes are a transition bridge; the end state is typed routes
 
 Point 1 listed `console` among the first route groups, as the replacement for the remote console and the XML-RPC remote admin,

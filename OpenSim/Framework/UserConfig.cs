@@ -51,8 +51,6 @@ namespace OpenSim.Framework
         public string LibraryName = String.Empty;
         public string LibraryXmlfile = String.Empty;
         public string CurrencySymbol = String.Empty;
-        public string SSLPrivateCertFile = string.Empty;
-        public string SSLPublicCertFile = ConfigSettings.DefaultSSLPublicCertFile;
 
         private Uri m_inventoryUrl;
 
@@ -166,11 +164,6 @@ namespace OpenSim.Framework
             m_configMember.addConfigurationOption("currency_symbol", ConfigurationOption.ConfigurationTypes.TYPE_STRING,
                                                 "The currency symbol string to show in the viewer in place of L$", String.Empty, true);
 
-            m_configMember.addConfigurationOption("ssl_private_certificate", ConfigurationOption.ConfigurationTypes.TYPE_STRING,
-                                                  "Path to private key certificate", string.Empty, true);
-            m_configMember.addConfigurationOption("ssl_public_certificate", ConfigurationOption.ConfigurationTypes.TYPE_STRING,
-                                                  $"Path to public key certificate [{ConfigSettings.DefaultSSLPublicCertFile}]", ConfigSettings.DefaultSSLPublicCertFile, true);
-
         }
 
         public bool handleIncomingConfiguration(string configuration_key, object configuration_result)
@@ -233,12 +226,6 @@ namespace OpenSim.Framework
                     break;
                 case "currency_symbol":
                     CurrencySymbol = (string)configuration_result;
-                    break;
-                case "ssl_private_certificate":
-                    SSLPrivateCertFile = (string)configuration_result;
-                    break;
-                case "ssl_public_certificate":
-                    SSLPublicCertFile = (string)configuration_result;
                     break;
             }
 

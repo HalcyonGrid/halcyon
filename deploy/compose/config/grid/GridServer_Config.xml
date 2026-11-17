@@ -14,6 +14,5 @@
     http_port="8001"
     allow_forceful_banlines="TRUE"
     allow_region_registration="True"
-    ssl_public_certificate=""
   />
 </Root>

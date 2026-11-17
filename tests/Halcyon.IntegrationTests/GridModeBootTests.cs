@@ -138,6 +138,28 @@ namespace Halcyon.IntegrationTests
             {
                 string status = await client.GetStringAsync("http://127.0.0.1:" + simulatorPort + "/simstatus/");
                 Assert.That(status, Is.EqualTo("OK"), logs);
+
+                // The XML-RPC remote admin is gone from every process (ADR 0019 point 8, no compatibility shim): its
+                // path is answered by the server's own "no such method" fault, not by a login.
+                foreach ((string name, int port) in new[] { ("simulator", simulatorPort), ("user server", grid.Endpoints.UserServerPort),
+                    ("grid server", grid.Endpoints.GridServerPort), ("messaging server", grid.Endpoints.MessagingServerPort) })
+                {
+                    using StringContent login = new StringContent(
+                        "<?xml version=\"1.0\"?><methodCall><methodName>session.login_with_password</methodName><params>"
+                        + "<param><value><string>root</string></value></param><param><value><string>secret</string></value></param>"
+                        + "</params></methodCall>", System.Text.Encoding.UTF8);
+                    login.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("text/xml");
+                    using HttpResponseMessage answer = await client.PostAsync("http://127.0.0.1:" + port + "/xmlrpc/RemoteAdmin", login);
+                    string body = await answer.Content.ReadAsStringAsync();
+                    Assert.That(body, Does.Contain("Requested method [session.login_with_password] not found"), name + ": " + body + "\n" + logs);
+                    Assert.That(body, Does.Not.Contain("SessionId"), name);
+                }
+
+                // Nor do the user server's JWT issuing and the region's remote console answer.
+                Assert.That(await ChildProcess.TryGetStatus("http://127.0.0.1:" + grid.Endpoints.UserServerPort + "/auth/jwt/remote-admin"),
+                    Is.EqualTo(404), "the user server's /auth/jwt/");
+                Assert.That(await ChildProcess.TryGetStatus("http://127.0.0.1:" + simulatorPort + "/StartSession/"),
+                    Is.EqualTo(404), "the region's /StartSession/");
             }
 
             Assert.That(simulator.HasExited, Is.False, "The simulator exited.\n" + logs);

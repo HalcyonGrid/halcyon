@@ -13,6 +13,5 @@
     http_port="8006"
     http_ssl="False"
     published_ip="127.0.0.1"
-    ssl_public_certificate=""
   />
 </Root>

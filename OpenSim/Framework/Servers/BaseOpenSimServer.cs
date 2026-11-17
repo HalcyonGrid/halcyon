@@ -101,7 +101,7 @@ namespace OpenSim.Framework.Servers
         private ShutdownSignals m_shutdownSignals;
         private int m_shutdownStarted;
 
-        /// <summary>The exit code of an explicit shutdown from the console or the remote admin; see <see cref="Shutdown()"/>.</summary>
+        /// <summary>The exit code of an explicit shutdown from the console (typed, or through the admin API's console route); see <see cref="Shutdown()"/>.</summary>
         public const int ExplicitShutdownExitCode = 64;
 
       
@@ -371,7 +371,7 @@ namespace OpenSim.Framework.Servers
 
         /// <summary>
         /// Shut down in an orderly way and end the process. This is the explicit shutdown of the console's
-        /// quit and shutdown commands and of the remote admin: exit code 64, which a launch script
+        /// quit and shutdown commands, however they are sent: exit code 64, which a launch script
         /// can tell from a crash (the console's region restart exits with 63).
         /// SIGTERM and SIGINT use the same path with exit code 0.
         /// </summary>

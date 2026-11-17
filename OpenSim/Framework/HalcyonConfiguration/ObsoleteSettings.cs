@@ -1,3 +1,4 @@
+using System;
 using System.Reflection;
 using log4net;
 
@@ -5,37 +6,88 @@ namespace Halcyon.Configuration
 {
     /// <summary>
     /// Settings that used to choose a plug-in DLL or a cache class, and now choose nothing: nothing is loaded by name
-    /// any more (and <c>use_aperture_server</c>, which Aperture being mandatory leaves nothing to switch). A configuration that still has one keeps working, and gets one warning per key that says so.
-    /// (<c>[Startup] storage_plugin</c> is not here: it is live, and still takes the old DLL names.)
+    /// any more (and <c>use_aperture_server</c>, which Aperture being mandatory leaves nothing to switch), and the settings
+    /// of the remote console, the XML-RPC remote admin and the JWT code, which are removed (ADR 0019 point 8). A configuration
+    /// that still has one keeps working, and gets one warning per key that says so.
+    /// (<c>[Startup] storage_plugin</c> is not here: it is live, and still takes the old DLL names. Nor is
+    /// <c>[Network] SSLCertFile</c>: it no longer verifies JWTs, but it is still the HTTPS listener's certificate when
+    /// <c>http_listener_ssl_cert</c> is empty.)
     /// </summary>
     public static class ObsoleteSettings
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
-        private static readonly (string Section, string Key, string Reason)[] Settings =
+        private const string RemoteConsoleGone =
+            "the remote console is removed (ADR 0019); the admin API's console routes replace it (docs/admin-api.md)";
+
+        private const string JwtGone =
+            "JWTs and the XML-RPC remote admin are removed (ADR 0019); the admin API's login and service tokens replace them (docs/admin-api.md)";
+
+        /// <summary>The obsolete settings. A <c>Value</c> of null means any value of the key; otherwise only that value is obsolete.</summary>
+        private static readonly (string Section, string Key, string Value, string Reason)[] Settings =
         {
-            ("Startup", "asset_database", "assets are always read and written through Chattel (see [Assets])"),
-            ("Startup", "AssetCache", "the simulator keeps no asset cache"),
-            ("Startup", "clientstack_plugin", "there is one client stack and it is not loaded by name"),
-            ("StandAlone", "inventory_plugin", "inventory is always stored in MySQL"),
-            ("StandAlone", "userDatabase_plugin", "user data is always stored in MySQL"),
-            ("StandAlone", "asset_plugin", "assets are always read and written through Chattel"),
-            ("Inventory", "inventory_plugin", "inventory is always stored in MySQL"),
-            ("Startup", "use_aperture_server", "Aperture is always used (ADR 0027); set aperture_server_caps_token, and aperture_server_port if it is not 8000"),
+            ("Startup", "asset_database", null, "assets are always read and written through Chattel (see [Assets])"),
+            ("Startup", "AssetCache", null, "the simulator keeps no asset cache"),
+            ("Startup", "clientstack_plugin", null, "there is one client stack and it is not loaded by name"),
+            ("StandAlone", "inventory_plugin", null, "inventory is always stored in MySQL"),
+            ("StandAlone", "userDatabase_plugin", null, "user data is always stored in MySQL"),
+            ("StandAlone", "asset_plugin", null, "assets are always read and written through Chattel"),
+            ("Inventory", "inventory_plugin", null, "inventory is always stored in MySQL"),
+            ("Startup", "use_aperture_server", null, "Aperture is always used (ADR 0027); set aperture_server_caps_token, and aperture_server_port if it is not 8000"),
+            ("Startup", "console", "rest", RemoteConsoleGone + "; the local console is used"),
+            ("Network", "console_port", null, RemoteConsoleGone),
+            ("Network", "ConsoleAllowedOrigin", null, RemoteConsoleGone + "; [AdminApi] allowed_origins names the origins that may call the API from a browser"),
+            ("JWT", "enabled", null, JwtGone),
+        };
+
+        /// <summary>
+        /// Attributes of the grid servers' own files (<c>UserServer_Config.xml</c>, <c>GridServer_Config.xml</c>,
+        /// <c>MessagingServer_Config.xml</c>, read by <c>ConfigurationMember</c>) that nothing reads any more.
+        /// </summary>
+        private static readonly (string Key, string Reason)[] Attributes =
+        {
+            ("ssl_public_certificate", JwtGone),
+            ("ssl_private_certificate", JwtGone),
         };
 
         /// <summary>Logs one warning for each obsolete setting present in <paramref name="source"/>. Returns how many there were.</summary>
         public static int Warn(IConfigSource source)
         {
             int found = 0;
-            foreach ((string section, string key, string reason) in Settings)
+            foreach ((string section, string key, string value, string reason) in Settings)
             {
                 IConfig config = source.Configs[section];
                 if (config == null || !config.Contains(key))
                     continue;
 
+                if (value == null)
+                {
+                    found++;
+                    m_log.WarnFormat("[CONFIG]: [{0}] {1} is ignored: {2}.", section, key, reason);
+                }
+                else if (String.Equals(config.GetString(key, String.Empty).Trim(), value, StringComparison.OrdinalIgnoreCase))
+                {
+                    found++;
+                    m_log.WarnFormat("[CONFIG]: [{0}] {1} = \"{2}\" is ignored: {3}.", section, key, value, reason);
+                }
+            }
+            return found;
+        }
+
+        /// <summary>
+        /// Logs one warning for each obsolete attribute that <paramref name="attribute"/> finds in the file
+        /// <paramref name="fileName"/> (a lookup that answers null for an attribute the file does not have). Returns how many there were.
+        /// </summary>
+        public static int WarnAttributes(string fileName, Func<string, string> attribute)
+        {
+            int found = 0;
+            foreach ((string key, string reason) in Attributes)
+            {
+                if (attribute(key) == null)
+                    continue;
+
                 found++;
-                m_log.WarnFormat("[CONFIG]: [{0}] {1} is ignored: {2}.", section, key, reason);
+                m_log.WarnFormat("[CONFIG]: {0}: {1} is ignored: {2}.", fileName, key, reason);
             }
             return found;
         }

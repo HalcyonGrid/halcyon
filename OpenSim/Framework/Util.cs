@@ -161,22 +161,6 @@ namespace OpenSim.Framework
         }
 
 
-        /// <summary>
-        /// Authenticate a username/password pair against the operating system account we are running under.
-        /// </summary>
-        /// <remarks>
-        /// Always refuses. The Windows-only implementation (System.DirectoryServices) went away with
-        /// .NET Framework, and the Mono build had always refused. Remote admin and the remote console
-        /// authenticate with JWT tokens instead; this stays so the legacy username/password entry
-        /// points fail closed rather than disappear.
-        /// </remarks>
-        /// <returns>false</returns>
-        public static bool AuthenticateAsSystemUser(string username, string password)
-        {
-            return false;
-        }
-
-
         #region Vector Equations
 
         /// <summary>

@@ -26,13 +26,10 @@
  */
 
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.IO;
-using System.Net;
 using System.Reflection;
 using System.Timers;
-using System.Threading.Tasks;
 
 using log4net;
 using LibreMetaverse;
@@ -52,7 +49,6 @@ namespace OpenSim.Grid.GridServer
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
         protected GridConfig m_config;
-        private InWorldz.RemoteAdmin.RemoteAdmin m_radmin;
         private Halcyon.AdminApi.AdminApiServer m_adminApi;
 
         public GridConfig Config
@@ -90,10 +86,6 @@ namespace OpenSim.Grid.GridServer
 
             m_httpServer.Start();
 
-            m_radmin = new InWorldz.RemoteAdmin.RemoteAdmin(m_config.SSLPublicCertFile);
-            m_radmin.AddCommand("GridService", "Shutdown", GridServerShutdownHandler);
-            m_radmin.AddHandler(m_httpServer);
-
             // The admin API (ADR 0019, 0031), off unless HALCYON__ADMINAPI__ENABLED=true. The grid servers read [AdminApi]
             // from the environment only: where one installation shares Halcyon.toml between a simulator and the grid
             // servers, the simulator's [AdminApi] must not start a second listener on the same address here.
@@ -106,40 +98,6 @@ namespace OpenSim.Grid.GridServer
             m_adminApi?.Start();
 
             base.StartupSpecific();
-        }
-
-        public object GridServerShutdownHandler(IList args, IPEndPoint remoteClient)
-        {
-            m_radmin.CheckSessionValid(new UUID((string)args[0]));
-
-            try
-            {
-                int delay = (int)args[1];
-                string message;
-
-                if (delay > 0)
-                    message = "Server is going down in " + delay.ToString() + " second(s).";
-                else
-                    message = "Server is going down now.";
-
-                m_log.DebugFormat("[RADMIN] Shutdown: {0}", message);
-
-                // Perform shutdown
-                if (delay > 0)
-                    System.Threading.Thread.Sleep(delay * 1000);
-
-                // Do this on a new thread so the actual shutdown call returns successfully.
-                Task.Factory.StartNew(Shutdown);
-            }
-            catch (Exception e)
-            {
-                m_log.ErrorFormat("[RADMIN] Shutdown: failed: {0}", e.Message);
-                m_log.DebugFormat("[RADMIN] Shutdown: failed: {0}", e.ToString());
-                throw;
-            }
-
-            m_log.Info("[RADMIN]: Shutdown Administrator Request complete");
-            return true;
         }
 
         protected virtual void LoadPlugins()

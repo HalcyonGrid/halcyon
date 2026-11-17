@@ -2,7 +2,7 @@
 
   <!--
     Everything the simulator and the three grid servers share: core types, configuration,
-    console, HTTP and XML-RPC servers, inter-service communication, JWT, and grid-level
+    console, HTTP and XML-RPC servers, inter-service communication, and grid-level
     data access (users, grid, inventory) on MySQL.
   -->
   <PropertyGroup>
@@ -25,7 +25,6 @@
     <PackageReference Include="LibreMetaverse" />
     <PackageReference Include="LibreMetaverse.StructuredData" />
     <PackageReference Include="LibreMetaverse.Types" />
-    <PackageReference Include="LitJson" />
     <PackageReference Include="log4net" />
     <PackageReference Include="MySqlConnector" />
     <PackageReference Include="Tomlyn" />

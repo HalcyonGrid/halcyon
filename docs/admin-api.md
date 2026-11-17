@@ -1,7 +1,7 @@
 # The admin API
 
-For grid operators and whoever writes a grid website or a script against Halcyon. The `/v1` HTTP/JSON API that replaces the
-remote console, the XML-RPC remote admin and their JWTs (decision: [ADR 0019](adr/0019-one-admin-api-opaque-tokens.md); the
+For grid operators and whoever writes a grid website or a script against Halcyon. The `/v1` HTTP/JSON API that replaced the
+remote console, the XML-RPC remote admin and their JWTs, which are removed (decision: [ADR 0019](adr/0019-one-admin-api-opaque-tokens.md); the
 assembly: [ADR 0031](adr/0031-admin-api-assembly.md)). Its settings are `[AdminApi]` in [configuration.md](configuration.md#adminapi),
 which also says what the RESP server must be. This page grows with the API: setting up a store on each platform and the
 examples come with a later stage of the work.
@@ -161,8 +161,8 @@ Every error is `{"error": "code", "message": "..."}`: `invalid_request` (`400`),
 
 ## The console
 
-These two routes replace the remote console (`/StartSession/` and its polling) and the XML-RPC remote admin's
-`Console.Command`. They are the local console's commands, the same ones an operator types; `help all` lists them.
+These two routes replaced the remote console (`/StartSession/` and its polling) and the XML-RPC remote admin's
+`Console.Command`, both removed with no compatibility shim (ADR 0019 point 8). They are the local console's commands, the same ones an operator types; `help all` lists them.
 
 **A transition bridge, not the end state** ([ADR 0019](adr/0019-one-admin-api-opaque-tokens.md), amendment of 2026-11-16). The
 console is a command line for a person at a terminal; an API should offer typed routes, each with its own scope, that do what the
@@ -224,7 +224,7 @@ data: {"missed":250}
 : heartbeat
 ```
 
-- It starts with the **scrollback**, the last 1,000 lines the process wrote (as the remote console kept), then each line as it
+- It starts with the **scrollback**, the last 1,000 lines the process wrote (as the removed remote console kept), then each line as it
   is written. Each line's `id` is `<run>-<line>`: `run` tells this run of the process from an earlier one, `line` counts from 1.
 - **Resume** with `Last-Event-ID: <id>` (an `EventSource` sends it by itself when it reconnects): the lines after that one. If
   some are no longer kept, or a reader fell more than 1,000 lines behind, an `event: gap` says how many were missed; after

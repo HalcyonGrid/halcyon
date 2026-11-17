@@ -94,7 +94,7 @@ namespace OpenSim.Framework
             HttpSSLCert = networkConfigSection.GetString("http_listener_ssl_cert", string.Empty);
             if (string.IsNullOrWhiteSpace(HttpSSLCert))
             {
-                HttpSSLCert = networkConfigSection.GetString("SSLCertFile", ConfigSettings.DefaultSSLPublicCertFile);
+                HttpSSLCert = networkConfigSection.GetString("SSLCertFile", string.Empty);
             }
             HttpSSLPassword = networkConfigSection.GetString("http_listener_ssl_passwd", String.Empty);
             useHTTPS = networkConfigSection.GetBoolean("use_https", false);

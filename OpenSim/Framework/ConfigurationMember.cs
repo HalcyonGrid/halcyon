@@ -202,6 +202,9 @@ namespace OpenSim.Framework
                 {
                     configurationPlugin.LoadData();
                     useFile = true;
+
+                    // A grid server's file may still hold an attribute that nothing reads any more (the JWT certificates).
+                    Halcyon.Configuration.ObsoleteSettings.WarnAttributes(configurationFilename, configurationPlugin.GetAttribute);
                 }
                 catch (Exception e) when (e is XmlException || e is Halcyon.Configuration.ConfigException)
                 {

@@ -26,13 +26,11 @@
  */
 
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Reflection;
 using System.Timers;
-using System.Threading.Tasks;
 
 using log4net;
 using log4net.Config;
@@ -78,14 +76,8 @@ namespace OpenSim.Grid.UserServer
         protected UserServerCommandModule m_consoleCommandModule;
         protected UserServerEventDispatchModule m_eventDispatcher;
 
-        protected InWorldz.RemoteAdmin.RemoteAdmin m_radmin;
-
-        protected JWTAuthenticator m_jwtAuthenticator;
-
         protected Halcyon.AdminApi.AdminApiServer m_adminApi;
         private IConfig m_securityConfig;
-
-        private bool m_useJwt;
 
         /// <summary>[UserServer] startup_console_commands_file: a file of console commands to run at start-up.</summary>
         private string m_startupCommandsFile;
@@ -249,9 +241,6 @@ namespace OpenSim.Grid.UserServer
             m_securityConfig = defaultConfig.Configs["Security"];
             Halcyon.Security.LoginThrottle.ConfigureViewer(m_securityConfig, null);
             Halcyon.Security.LoginGate.Configure(m_securityConfig);
-            IConfig jwtConfig = defaultConfig.Configs["JWT"];
-
-            m_useJwt = jwtConfig?.GetBoolean("enabled") ?? false;
 
             ConfigSettings settings = new ConfigSettings();
             settings.CoreConnectionString = startupConfig.GetString("core_connection_string");
@@ -304,12 +293,6 @@ namespace OpenSim.Grid.UserServer
             m_friendsModule = new UserServerFriendsModule(m_userDataBaseService);
             m_friendsModule.Initialize(this);
 
-            if (m_useJwt)
-            {
-                m_jwtAuthenticator = new JWTAuthenticator();
-                m_jwtAuthenticator.Initialize(this);
-            }
-
             m_consoleCommandModule = new UserServerCommandModule();
             m_consoleCommandModule.Initialize(this);
 
@@ -354,11 +337,6 @@ namespace OpenSim.Grid.UserServer
             m_userManager.PostInitialize();
             m_avatarAppearanceModule.PostInitialize();
             m_friendsModule.PostInitialize();
-
-            if (m_useJwt)
-            {
-                m_jwtAuthenticator.PostInitialize(Cfg.SSLPrivateCertFile, Cfg.SSLPublicCertFile);
-            }
         }
 
         protected virtual void RegisterHttpHandlers()
@@ -370,50 +348,6 @@ namespace OpenSim.Grid.UserServer
             m_avatarAppearanceModule.RegisterHandlers(m_httpServer);
             m_messagesService.RegisterHandlers(m_httpServer);
             m_gridInfoService.RegisterHandlers(m_httpServer);
-
-            if (m_useJwt)
-            {
-                m_jwtAuthenticator.RegisterHandlers(m_httpServer);
-            }
-
-
-            m_radmin = new InWorldz.RemoteAdmin.RemoteAdmin(Cfg.SSLPublicCertFile);
-            m_radmin.AddCommand("UserService", "Shutdown", UserServerShutdownHandler);
-            m_radmin.AddHandler(m_httpServer);
-        }
-
-        public object UserServerShutdownHandler(IList args, IPEndPoint remoteClient)
-        {
-            m_radmin.CheckSessionValid(new UUID((string)args[0]));
-
-            try
-            {
-                int delay = (int)args[1];
-                string message;
-
-                if (delay > 0)
-                    message = "Server is going down in " + delay.ToString() + " second(s).";
-                else
-                    message = "Server is going down now.";
-
-                m_log.DebugFormat("[RADMIN] Shutdown: {0}", message);
-
-                // Perform shutdown
-                if (delay > 0)
-                    System.Threading.Thread.Sleep(delay * 1000);
-
-                // Do this on a new thread so the actual shutdown call returns successfully.
-                Task.Factory.StartNew(() => Shutdown());
-            }
-            catch (Exception e)
-            {
-                m_log.ErrorFormat("[RADMIN] Shutdown: failed: {0}", e.Message);
-                m_log.DebugFormat("[RADMIN] Shutdown: failed: {0}", e.ToString());
-                throw;
-            }
-
-            m_log.Info("[RADMIN]: Shutdown Administrator Request complete");
-            return true;
         }
 
         public override void ShutdownSpecific()

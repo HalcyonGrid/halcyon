@@ -26,13 +26,11 @@
  */
 
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Reflection;
 using System.Timers;
-using System.Threading.Tasks;
 
 using log4net;
 using log4net.Config;
@@ -64,7 +62,6 @@ namespace OpenSim.Grid.MessagingServer
 
         private UserDataBaseService m_userDataBaseService;
 
-        private InWorldz.RemoteAdmin.RemoteAdmin m_radmin;
 
         // The one thing this server registers at start-up: its address with the user server (register_messageserver).
         private readonly HealthFlag m_registeredWithUserServer;
@@ -170,10 +167,6 @@ namespace OpenSim.Grid.MessagingServer
                 m_httpServer.AddStreamHandler(new XmlRpcStreamHandler("POST", Util.XmlRpcRequestPrefix("region_startup"), m_regionModule.RegionStartup));
                 m_httpServer.AddStreamHandler(new XmlRpcStreamHandler("POST", Util.XmlRpcRequestPrefix("region_shutdown"), m_regionModule.RegionShutdown));
 
-                m_radmin = new InWorldz.RemoteAdmin.RemoteAdmin(Cfg.SSLPublicCertFile);
-                m_radmin.AddCommand("MessagingService", "Shutdown", MessagingServerShutdownHandler);
-                m_radmin.AddHandler(m_httpServer);
-
                 m_httpServer.Start();
 
                 m_log.Info("[SERVER]: Userserver registration was successful");
@@ -186,40 +179,6 @@ namespace OpenSim.Grid.MessagingServer
                 goto retry;
             }
 
-        }
-
-        public object MessagingServerShutdownHandler(IList args, IPEndPoint remoteClient)
-        {
-            m_radmin.CheckSessionValid(new UUID((string)args[0]));
-
-            try
-            {
-                int delay = (int)args[1];
-                string message;
-
-                if (delay > 0)
-                    message = "Server is going down in " + delay.ToString() + " second(s).";
-                else
-                    message = "Server is going down now.";
-
-                m_log.DebugFormat("[RADMIN] Shutdown: {0}", message);
-
-                // Perform shutdown
-                if (delay > 0)
-                    System.Threading.Thread.Sleep(delay * 1000);
-
-                // Do this on a new thread so the actual shutdown call returns successfully.
-                Task.Factory.StartNew(Shutdown);
-            }
-            catch (Exception e)
-            {
-                m_log.ErrorFormat("[RADMIN] Shutdown: failed: {0}", e.Message);
-                m_log.DebugFormat("[RADMIN] Shutdown: failed: {0}", e.ToString());
-                throw;
-            }
-
-            m_log.Info("[RADMIN]: Shutdown Administrator Request complete");
-            return true;
         }
 
         private void deregisterFromUserServer()
