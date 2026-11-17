@@ -362,7 +362,7 @@ namespace Halcyon.UserServer.Tests
             using LogCapture log = new LogCapture();
             LoginSettings reader = New(0, "Configured", TimeSpan.Zero);
 
-            foreach (string bad in new[] { new string('m', LoginSettings.MaxMessageLength + 1), "has a\u0007bell", "esc\u001b[31mred", "nul\0byte" })
+            foreach (string bad in new[] { new string('m', LoginSettings.MaxMessageLength + 1), "has a\u0007bellMARK", "esc\u001b[31mredMARK", "nul\0byte" })
             {
                 m_table.Plant(GridSettingNames.LoginMotd, bad);
                 Assert.That(reader.Message, Is.EqualTo("Configured"), "a row that Update would not have stored is not what viewers are shown");
@@ -371,7 +371,7 @@ namespace Halcyon.UserServer.Tests
             m_table.Plant(GridSettingNames.LoginMotd, "Fine, with a\ttab and a\nnewline");
             Assert.That(reader.Message, Is.EqualTo("Fine, with a\ttab and a\nnewline"));
             Assert.That(log.Warnings.Count(w => w.Contains(GridSettingNames.LoginMotd)), Is.EqualTo(1), "one warning that names the row and not its text");
-            Assert.That(log.All, Does.Not.Contain("bell").And.Not.Contain("red"));
+            Assert.That(log.All, Does.Not.Contain("MARK"));
         }
 
         [Test]

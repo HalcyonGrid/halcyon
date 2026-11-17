@@ -37,7 +37,20 @@ namespace OpenSim.Grid.UserServer.Modules
         /// <summary>How long what was read is used: the bound on how late another copy's change can be.</summary>
         public TimeSpan CacheFor
         {
-            get { return TimeSpan.Zero; }
+            get { return m_cacheFor; }
+        }
+
+        /// <summary>Why a message of the day is not acceptable (too long, or a control character that is not a tab or a line break), or null. Update refuses it and a read does not show it.</summary>
+        public static string MessageProblem(string message)
+        {
+            if (message.Length > MaxMessageLength)
+                return "a message is at most " + MaxMessageLength + " characters";
+            foreach (char c in message)
+            {
+                if (Char.IsControl(c) && c != '\t' && c != '\n' && c != '\r')
+                    return "a message has no control characters";
+            }
+            return null;
         }
 
         private static readonly TimeSpan RetryGap = TimeSpan.FromSeconds(2);
@@ -59,6 +72,7 @@ namespace OpenSim.Grid.UserServer.Modules
         private int m_generation;
         private bool m_inOutage;
         private bool m_warnedUnreadable;
+        private bool m_warnedBadMessage;
         private long m_missingTableLoggedAt;
         private bool m_missingTableLogged;
 
@@ -114,16 +128,8 @@ namespace OpenSim.Grid.UserServer.Modules
                 throw new ArgumentException("Give a level, a message or both.");
             if (level != null && level.Value < 0)
                 throw new ArgumentOutOfRangeException(nameof(level), "A login level is a whole number from 0.");
-            if (message != null)
-            {
-                if (message.Length > MaxMessageLength)
-                    throw new ArgumentException("A message is at most " + MaxMessageLength + " characters.", nameof(message));
-                foreach (char c in message)
-                {
-                    if (Char.IsControl(c) && c != '\t' && c != '\n' && c != '\r')
-                        throw new ArgumentException("A message has no control characters.", nameof(message));
-                }
-            }
+            if (message != null && MessageProblem(message) != null)
+                throw new ArgumentException("A message is at most " + MaxMessageLength + " characters with no control characters.", nameof(message));
 
             Dictionary<string, string> rows = new Dictionary<string, string>();
             if (level != null)
@@ -220,6 +226,13 @@ namespace OpenSim.Grid.UserServer.Modules
                 level = m_configuredLevel;
             }
             string message = rows.TryGetValue(GridSettingNames.LoginMotd, out string motd) ? motd : m_configuredMessage;
+            bool badMessage = false;
+            if (motd != null && MessageProblem(motd) != null)
+            {
+                // Written by hand: what Update would have refused is not shown to viewers.
+                message = m_configuredMessage;
+                badMessage = true;
+            }
 
             lock (m_lock)
             {
@@ -247,6 +260,16 @@ namespace OpenSim.Grid.UserServer.Modules
                 else if (!unreadable)
                 {
                     m_warnedUnreadable = false;
+                }
+
+                if (badMessage && !m_warnedBadMessage)
+                {
+                    m_warnedBadMessage = true;
+                    m_log.WarnFormat("[LOGIN SETTINGS]: The row {0} of gridsettings is longer than {1} characters or has a control character, so the configured message is shown instead (login text <text> sets it again).", GridSettingNames.LoginMotd, MaxMessageLength);
+                }
+                else if (!badMessage)
+                {
+                    m_warnedBadMessage = false;
                 }
 
                 if (m_inOutage)

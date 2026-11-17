@@ -46,10 +46,13 @@ namespace OpenSim.Grid.UserServer.Modules
             string problem = CheckUri(server.URI);
             if (problem != null)
                 return problem;
-            if (server.sendkey == null || server.recvkey == null)
+            // An empty key is what a messaging server with no user_recv_key sends (an empty XML-RPC string arrives as null): a registration nobody could authenticate.
+            if (String.IsNullOrEmpty(server.sendkey) || String.IsNullOrEmpty(server.recvkey))
                 return "it has no send key or no receive key";
             if (server.sendkey.Length > MaxLength || server.recvkey.Length > MaxLength)
                 return "a key is longer than " + MaxLength + " characters";
+            if (Encoding.UTF8.GetByteCount(Serialize(server)) > SharedKeys.MessageServerMaxValueBytes)
+                return "the registration is too large to store";
             return null;
         }
 
@@ -77,6 +80,18 @@ namespace OpenSim.Grid.UserServer.Modules
             if (!Uri.TryCreate(CallUri(uri, "login_to_simulator"), UriKind.Absolute, out Uri call) || call.Scheme != parsed.Scheme || call.Host != parsed.Host)
                 return "the address cannot be called";
             return null;
+        }
+
+        private static readonly System.Text.Json.JsonSerializerOptions s_json = new System.Text.Json.JsonSerializerOptions
+        {
+            // Quotes and accents are written as themselves or one escape, not as six-character \u sequences, so the stored size is what the limit says it is.
+            Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        };
+
+        /// <summary>What the shared store holds for a registration: its address and its two keys as JSON.</summary>
+        public static string Serialize(MessageServerInfo server)
+        {
+            return System.Text.Json.JsonSerializer.Serialize(new { uri = server.URI, sendkey = server.sendkey, recvkey = server.recvkey }, s_json);
         }
 
         /// <summary>
@@ -191,6 +206,12 @@ namespace OpenSim.Grid.UserServer.Modules
             {
                 NoteFailure();
                 return RegistryOutcome.Unavailable;
+            }
+            catch (ArgumentException)
+            {
+                // A store's own limits (a value too large for it): the registration is not acceptable, and nothing may escape to the handler.
+                m_log.Warn("[MSGCONNECTOR]: A message server registration was refused: the store would not take it.");
+                return RegistryOutcome.Invalid;
             }
             finally
             {

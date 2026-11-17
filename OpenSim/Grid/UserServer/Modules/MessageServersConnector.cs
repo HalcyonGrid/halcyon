@@ -209,6 +209,15 @@ namespace OpenSim.Grid.UserServer.Modules
                 m.sendkey = requestData["sendkey"] as string;
                 m.recvkey = requestData["recvkey"] as string;
 
+                if (String.IsNullOrEmpty(m.sendkey) || String.IsNullOrEmpty(m.recvkey))
+                {
+                    // user_recv_key is the one setting that supplies both keys: say which one is empty (an empty XML-RPC string arrives as null).
+                    m_log.Warn("[MSGCONNECTOR]: A message server registered with an empty key and was refused.");
+                    responseData["error"] = "The message server's user_recv_key is empty; set it in MessagingServer_Config.xml to the key the user server and it share.";
+                    response.Value = responseData;
+                    return response;
+                }
+
                 // No "responsestring" unless the registration is in the registry: the messaging server counts that as a failure and
                 // registers again at its next renewal (every minute).
                 switch (m_registry.Register(m))
