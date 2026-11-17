@@ -7,6 +7,7 @@ using Halcyon.Data.Inventory.MySQL;
 using Halcyon.Security;
 using InWorldz.Testing;
 using LibreMetaverse;
+using LibreMetaverse.StructuredData;
 using log4net.Appender;
 using log4net.Core;
 using log4net.Repository.Hierarchy;
@@ -77,6 +78,8 @@ namespace Halcyon.IntegrationTests
             m_system = all.Where(f => f.ParentID == m_root.ID).ToDictionary(f => f.Type);
 
             m_money.Charges = 0;
+            m_money.MeshCharges = 0;
+            m_money.MeshAmount = 0;
             m_failing = new FailingWritesInventoryStorage(m_storage);
             m_swap = new InventoryProvidersSwap(new InventoryProviders(m_failing));
         }
@@ -92,13 +95,16 @@ namespace Halcyon.IntegrationTests
         private sealed class RecordingMoney : IMoneyModule
         {
             public int Charges;
+            public int MeshCharges;
+            public int MeshAmount;
+            public int MeshCount, TextureCount;
             public string GetCurrencySymbol() { return "$"; }
             public bool UploadChargeApplies(AssetType type) { return true; }
             public bool UploadCovered(UUID agentID) { return true; }
             public void ApplyUploadCharge(UUID agentID) { Charges++; }
-            public int MeshUploadCharge(int meshCount, int textureCount) { return 0; }
+            public int MeshUploadCharge(int meshCount, int textureCount) { return meshCount * 20 + textureCount * 10; }
             public bool MeshUploadCovered(UUID agentID, int meshCount, int textureCount) { return true; }
-            public void ApplyMeshUploadCharge(UUID agentID, int meshCount, int textureCount) { }
+            public void ApplyMeshUploadCharge(UUID agentID, int meshCount, int textureCount) { MeshCharges++; MeshCount = meshCount; TextureCount = textureCount; MeshAmount += MeshUploadCharge(meshCount, textureCount); }
             public bool GroupCreationCovered(UUID agentID) { return true; }
             public void ApplyGroupCreationCharge(UUID agentID) { }
             public bool AmountCovered(UUID agentID, int amount) { return true; }
@@ -747,6 +753,106 @@ namespace Halcyon.IntegrationTests
             Assert.That(client.InventoryItemUpdates, Is.Empty);
             Assert.That(m_storage.GetItemsInFolders(new[] { Notecards.ID }), Is.Empty);
             Assert.That(m_money.Charges, Is.EqualTo(0), "the charge follows the add");
+        }
+
+        /// <summary>The LLSD a viewer sends for a mesh upload: one mesh, one texture, one prim.</summary>
+        private static byte[] MeshUploadRequest()
+        {
+            OSDMap face = new OSDMap
+            {
+                ["image"] = OSD.FromInteger(0), ["imagerot"] = OSD.FromInteger(0), ["offsets"] = OSD.FromReal(0), ["offsett"] = OSD.FromReal(0),
+                ["scales"] = OSD.FromReal(1), ["scalet"] = OSD.FromReal(1), ["fullbright"] = OSD.FromBoolean(false), ["diffuse_color"] = OSD.FromColor4(Color4.White),
+            };
+            OSDMap instance = new OSDMap
+            {
+                ["face_list"] = new OSDArray { face }, ["scale"] = OSD.FromVector3(new Vector3(1, 1, 1)), ["position"] = OSD.FromVector3(new Vector3(10, 10, 10)),
+                ["rotation"] = OSD.FromQuaternion(Quaternion.Identity),
+            };
+            OSDMap request = new OSDMap
+            {
+                ["instance_list"] = new OSDArray { instance },
+                ["mesh_list"] = new OSDArray { OSD.FromBinary(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 }) },
+                ["texture_list"] = new OSDArray { OSD.FromBinary(new byte[] { 9, 9, 9, 9 }) },
+            };
+            return OSDParser.SerializeLLSDXmlBytes(request);
+        }
+
+        private sealed class RefusingAssetServer : Chattel.IAssetServer
+        {
+            public InWorldz.Data.Assets.Stratus.StratusAsset RequestAssetSync(Guid assetID) { return null; }
+            private int m_stored;
+            /// <summary>The first <c>Accept</c> writes work, then every one fails.</summary>
+            public int Accept = 0;
+            public void StoreAssetSync(InWorldz.Data.Assets.Stratus.StratusAsset asset)
+            {
+                if (m_stored++ >= Accept)
+                    throw new InvalidOperationException("the asset server is down (test)");
+            }
+            public void Dispose() { }
+        }
+
+        private void MeshUpload(UUID item, UUID folder, bool assetStoreFails = false, int acceptedWrites = 0)
+        {
+            Type handlerType = typeof(OpenSim.Region.CoreModules.Capabilities.InventoryCapsModule).GetNestedType("InventoryCapsHandler", BindingFlags.NonPublic);
+            OpenSim.Framework.Communications.Capabilities.Caps caps = new OpenSim.Framework.Communications.Capabilities.Caps(m_scene.CommsManager.HttpServer, "/caps/", m_agent, "test");
+            object handler = Activator.CreateInstance(handlerType, new object[] { m_scene, m_agent, caps });
+            if (assetStoreFails)
+            {
+                // An asset store whose upstream server refuses every write: AddAsset throws AssetServerException.
+                OpenSim.Framework.AssetStore broken = new OpenSim.Framework.AssetStore(new Chattel.ChattelConfiguration((string)null, new RefusingAssetServer { Accept = acceptedWrites }));
+                    handlerType.GetField("m_assetCache", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(handler, broken);
+            }
+            try
+            {
+                handlerType.GetMethod("UploadCompleteHandler").Invoke(handler, new object[]
+                {
+                    "uploaded mesh", "d", UUID.Random(), item, folder, MeshUploadRequest(), "object", "", PermissionMask.All, PermissionMask.None, PermissionMask.None,
+                });
+            }
+            catch (TargetInvocationException e) when (e.InnerException is AssetServerException || e.InnerException is OpenSim.Framework.AssetServerException)
+            {
+                // The upload failed on the asset service: what the caps layer does with it is not this test's business.
+            }
+        }
+
+        [Test]
+        public void AMeshUploadWhoseItemTheStoreFailsToWriteIsNotChargedFor()
+        {
+            // Review of brief 36 (final), item 1: the mesh charge was applied inside ObjectUploadComplete, before the item.
+            UUID item = UUID.Random();
+            m_failing.FailWrites = true;
+
+            Assert.That(() => MeshUpload(item, Objects.ID), Throws.Nothing);
+
+            Assert.That(m_money.MeshCharges, Is.EqualTo(0));
+            Assert.That(m_money.Charges, Is.EqualTo(0));
+            Assert.That(StoredItem(item), Is.Null);
+        }
+
+        [Test]
+        public void AMeshUploadWhoseAssetCannotBeStoredIsNotChargedFor()
+        {
+            UUID item = UUID.Random();
+
+            // The texture and the mesh are stored (two writes), the whole object's asset is refused: the last of the three writes.
+            MeshUpload(item, Objects.ID, assetStoreFails: true, acceptedWrites: 2);
+
+            Assert.That(m_money.MeshCharges, Is.EqualTo(0));
+            Assert.That(StoredItem(item), Is.Null);
+        }
+
+        [Test]
+        public void AMeshUploadThatWorksIsChargedForExactlyOnceAfterTheItemWithTheRightCounts()
+        {
+            UUID item = UUID.Random();
+
+            MeshUpload(item, Objects.ID);
+
+            Assert.That(StoredItem(item), Is.Not.Null);
+            Assert.That(m_money.MeshCharges, Is.EqualTo(1));
+            Assert.That(m_money.MeshCount, Is.EqualTo(1));
+            Assert.That(m_money.TextureCount, Is.EqualTo(1));
+            Assert.That(m_money.MeshAmount, Is.EqualTo(30));
         }
 
         private void CapsUpload(UUID item, UUID folder)
