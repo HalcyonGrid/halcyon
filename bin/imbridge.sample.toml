@@ -110,6 +110,9 @@
     # 1/N and the others drop a healthy connection (and lose what is in flight). docs/in-world-messaging.md 12.4.
     #reconnect_min_seconds = 1
     #reconnect_max_seconds = 30
+    # TCP keep-alive on the stream's socket (0 turns it off): probes after this many seconds of silence, every 10 s, three times (and TCP_USER_TIMEOUT on Linux),
+    # so a half-open connection (a silent network cut) is noticed after about 60 s and the stream reconnects. This is what notices it while the ping is off.
+    #tcp_keepalive_seconds = 30
     #ping_interval_seconds = 0
     #ping_timeout_seconds = 5
 

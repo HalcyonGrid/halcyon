@@ -27,7 +27,10 @@
 #   HALCYON_XMPP_PUSH_TEST_PORT  TEST GRID ONLY: the stand-in push service's component listener, default 5276
 #
 # EVERY PASSWORD AND KEY IS A THROWAWAY FOR A TEST GRID, as in compose.yaml, and is in the repository. A real grid sets its own (secrets, not this file)
-# and gives the phone-facing listener a certificate.
+# and gives the phone-facing listener a certificate. TEST GRID ONLY, also: HALCYON_BIND must stay 127.0.0.1 (set to 0.0.0.0 it publishes the PLAIN phone
+# listener and the invite page with these passwords); the bridge's database user is the grid's `halcyon` account with full DML (a real grid gives it the narrow grants of
+# docs/in-world-messaging.md 12.5: SELECT on mutelist and the two views, SELECT/INSERT/UPDATE/DELETE on im_links, nothing on users, agents or userfriends); and the server's
+# log carries the accounts' passwords once (CTL_ON_CREATE).
 
 x-ejabberd-image: &ejabberd-image
   # ghcr.io/processone/ejabberd:26.09, image created 2026-09-29, release 2026-09-30 (GPL-2.0 with the OpenSSL exception); the newest release when this

@@ -3,7 +3,9 @@
 # TEST GRID ONLY: the client listener (port 5222) allows PLAIN without TLS so a scripted phone can log in on loopback (starttls_required: false below).
 # A real grid gives the phone-facing listener a certificate (ACME or the proxy's) and removes that line; docs/in-world-messaging.md says how. Every
 # password and secret below is a throwaway set by the Compose file's ${VARIABLE:-default}; the component secret and the two API passwords reach this file
-# through the EJABBERD_MACRO_* variables of the container, never written here.
+# through the EJABBERD_MACRO_* variables of the container, never written here. CTL_ON_CREATE (the Compose file's way of making the invite and cleanup accounts) and
+# REGISTER_ADMIN_PASSWORD echo the accounts' passwords into the server's log once, when it first creates its database: keep that log out of any shared place, or make the
+# accounts by hand with ejabberdctl register on a real grid.
 #
 # The settings that matter, and why (each was measured against ejabberd 26.09 in the component spike):
 #   * mod_block_strangers with allow_local_users: false, drop: true and an `access` rule that allows the component's domain. Phone-to-phone
