@@ -309,6 +309,10 @@ services:
     environment:
       HALCYON__OFFLINEMESSAGES__TOKEN: ${HALCYON_OFFLINE_TOKEN:-halcyon-test-offline-token}
       HALCYON__OFFLINEMESSAGES__ALLOW_TEST_TOKEN: ${HALCYON_ALLOW_TEST_TOKENS:-false}
+      # The service listens on every address inside the container and logs a warning that it speaks plain HTTP. Here the Compose network
+      # is private (8008 is not published), so the operator's acknowledgement is true and the warning is silenced. A grid that publishes
+      # the port, or runs the service across hosts, puts a TLS-terminating proxy in front and sets this itself.
+      HALCYON__OFFLINEMESSAGES__BEHIND_TLS_PROXY: "true"
       HALCYON__OFFLINEMESSAGES__CORE_CONNECTION_STRING: Server=mysql;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
     volumes:
       - ./config/offlinemessages/offlinemessages.toml:/config/offlinemessages.toml:ro

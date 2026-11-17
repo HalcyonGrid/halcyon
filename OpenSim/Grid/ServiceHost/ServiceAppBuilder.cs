@@ -189,17 +189,26 @@ namespace Halcyon.ServiceHost
         /// <summary>
         /// The host speaks plain HTTP and has no TLS option (Halcyon terminates no TLS: a proxy in front does, ADR 0030), so off loopback the
         /// region token and every message cross the network in the clear unless the network is private or a proxy terminates TLS. The admin API
-        /// warns the same way. Said once at start-up; it cannot be turned off, because the remedy is where the service is put.
+        /// warns the same way. Said once at start-up. The operator who has a TLS-terminating proxy or a private network in front says so with
+        /// <c>behind_tls_proxy = true</c>, which silences the warning and leaves one information line saying it was a decision.
         /// </summary>
         private void WarnIfPlainHttp(IPAddress address, int port)
         {
             if (address != null && IPAddress.IsLoopback(address))
                 return;
 
+            if (Settings.BehindTlsProxy)
+            {
+                m_log.InfoFormat("[{0}]: Listening on {1}:{2} without TLS, and behind_tls_proxy is set: a TLS-terminating proxy or a private network fronts this service.",
+                    m_logTag, address == null ? "every address" : address.ToString(), port);
+                return;
+            }
+
             m_log.WarnFormat("[{0}]: Listening on {1}:{2} without TLS: the region token and every message cross the network in the clear. Halcyon does not "
                 + "terminate TLS itself: run the service on a private network that only the regions and the grid can reach, or put a TLS-terminating "
-                + "proxy in front of it (a load balancer, an ingress), or bind it to loopback with listen_address = \"127.0.0.1\".",
-                m_logTag, address == null ? "every address" : address.ToString(), port);
+                + "proxy in front of it (a load balancer, an ingress), or bind it to loopback with listen_address = \"127.0.0.1\". If one of those is already "
+                + "true, say so with [{3}] behind_tls_proxy = true (or {4}=true) and this warning is not logged.",
+                m_logTag, address == null ? "every address" : address.ToString(), port, Settings.Section, Settings.EnvironmentName("behind_tls_proxy"));
         }
 
         /// <summary>The address to listen on, or null for every address.</summary>

@@ -64,7 +64,7 @@ namespace Halcyon.ServiceHost
 
         /// <summary>
         /// <c>behind_tls_proxy</c>: the operator states that a TLS-terminating proxy or a private network fronts this service, so the
-        /// plain-HTTP warning at start-up is not logged. Off by default. (Not read yet.)
+        /// plain-HTTP warning at start-up is not logged (one information line records the acknowledgement). Off by default.
         /// </summary>
         public bool BehindTlsProxy { get; set; }
 
@@ -138,6 +138,7 @@ namespace Halcyon.ServiceHost
             ListenAddress = config.GetString("listen_address", ListenAddress);
             Port = ReadInt(config, "port", Port);
             AllowTestToken = ReadBool(config, "allow_test_token", AllowTestToken);
+            BehindTlsProxy = ReadBool(config, "behind_tls_proxy", BehindTlsProxy);
             Token = ReadSecret(config, "token", Token);
             PreviousToken = ReadSecret(config, "token_previous", PreviousToken);
             ShutdownDrain = TimeSpan.FromSeconds(ReadInt(config, "shutdown_drain_seconds", (int)ShutdownDrain.TotalSeconds));

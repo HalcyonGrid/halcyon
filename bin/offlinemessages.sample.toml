@@ -15,6 +15,11 @@
     # What IP address to bind to. "*" means every address.
     #listen_address = "*"
 
+    # Halcyon speaks plain HTTP and terminates no TLS, so on any address but loopback the service logs one warning at start-up that
+    # the token and every message cross the network in the clear. Say true when a TLS-terminating proxy (a load balancer, an
+    # ingress) or a private network that only the regions can reach fronts the service; the warning is then not logged.
+    #behind_tls_proxy = false
+
     # The port the regions call. Internal: do not publish it.
     #port = 8008
 
