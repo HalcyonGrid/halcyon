@@ -28,8 +28,8 @@ setting. **What a viewer does with each address has not been checked in a viewer
 
 ## The routes
 
-All public: no token, no cookie, no CORS header, no redirect, no use of the query string. Only `GET` and `HEAD`. A request never names a file: the names are a
-fixed list. Every other path, near these or not, and every other method, is the service host's one `401` (the host exempts exactly these nine paths from its region
+Every route but the last is public: no token, no cookie, no CORS header, no redirect, no use of the query string. Only `GET` and `HEAD`. A request never names a file: the names are a
+fixed list. Every other path, near these or not, and every other method, is the service host's one `401` (the host exempts exactly the first eight paths below from its region
 token, by exact path; "Routes that need no token" in [service-host.md](service-host.md)).
 
 | Path | What | Cache |
