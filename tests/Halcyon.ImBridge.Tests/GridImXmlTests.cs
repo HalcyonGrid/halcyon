@@ -175,7 +175,7 @@ namespace Halcyon.ImBridge.Tests
         [Test]
         public void ANonFiniteNumberInAPositionIsZeroNotAnErrorTheServiceCouldNotCarry()
         {
-            string xml = "<GridInstantMessage><fromAgentID>11111111-2222-3333-4444-555555555555</fromAgentID><toAgentID>aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee</toAgentID><dialog>0</dialog><message>x</message><Position><X>NaN</X><Y>INF</Y><Z>4</Z></Position></GridInstantMessage>";
+            string xml = "<GridInstantMessage><fromAgentID>11111111-2222-3333-4444-555555555555</fromAgentID><toAgentID>aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee</toAgentID><dialog>0</dialog><message>x</message><Position><X>NaN</X><Y>Infinity</Y><Z>4</Z></Position></GridInstantMessage>";
 
             Assert.That(GridImXml.TryParseFull(Encoding.UTF8.GetBytes(xml), out OfflineIm im), Is.True);
             Assert.That((im.X, im.Y, im.Z), Is.EqualTo((0f, 0f, 4f)));

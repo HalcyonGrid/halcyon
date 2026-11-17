@@ -42,13 +42,13 @@ namespace Halcyon.ImBridge
         /// <summary>The secret path segment of the region's offline URL (<c>offline_secret</c> or <c>offline_secret_file</c>), 32 or more URL-safe characters. Never logged.</summary>
         public string OfflineSecret { get; set; } = String.Empty;
 
-        /// <summary>What happens to an offline message the bridge does not consume: <c>none</c> or <c>legacy</c> (<c>service</c> is the offline service's JSON protocol, a later stage).</summary>
+        /// <summary>What happens to an offline message the bridge does not consume: <c>none</c>, <c>legacy</c> (the toolkit's XML page) or <c>service</c> (the offline message service's JSON protocol: <c>store</c>, <c>claim</c> and <c>ack</c>).</summary>
         public string OfflineUpstream { get; set; } = "none";
 
-        /// <summary>The upstream's base address for <c>legacy</c> (the website toolkit's page).</summary>
+        /// <summary>The upstream's base address: the website toolkit's page for <c>legacy</c>, the offline message service (<c>http://offline:8008</c>) for <c>service</c>.</summary>
         public string OfflineUpstreamUrl { get; set; } = String.Empty;
 
-        /// <summary>The token for the upstream when it is the offline service (a later stage). A secret.</summary>
+        /// <summary>The offline message service's token for <c>service</c> (the regions' <c>[Messaging] OfflineMessageToken</c>, sent as <c>Authorization: Bearer</c>). A secret (environment or <c>offline_upstream_token_file</c>).</summary>
         public string OfflineUpstreamToken { get; set; } = String.Empty;
 
         /// <summary>The account of the service avatar, an ordinary account that never logs in (<c>service_avatar_id</c>).</summary>
@@ -220,7 +220,10 @@ namespace Halcyon.ImBridge
                         yield return "[ImBridge] offline_upstream_url must be an http or https address when offline_upstream is legacy.";
                     break;
                 case "service":
-                    yield return "[ImBridge] offline_upstream = \"service\" (the offline message service's protocol) is not built in this version; use none or legacy.";
+                    if (!IsHttpUrl(OfflineUpstreamUrl))
+                        yield return "[ImBridge] offline_upstream_url must be an http or https address when offline_upstream is service (the offline message service's address).";
+                    if (String.IsNullOrEmpty(OfflineUpstreamToken))
+                        yield return "[ImBridge] offline_upstream_token is not set (set " + EnvironmentName("offline_upstream_token") + ", or offline_upstream_token_file to a file that holds it: the offline message service's token, the regions' OfflineMessageToken).";
                     break;
                 default:
                     yield return "[ImBridge] offline_upstream must be none, legacy or service.";

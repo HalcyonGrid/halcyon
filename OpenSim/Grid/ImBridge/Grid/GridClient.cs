@@ -207,7 +207,7 @@ namespace Halcyon.ImBridge.Grid
         }
 
         /// <summary>The two ids xor-ed: a one-to-one conversation's session id, which is how a viewer puts both sides in one tab.</summary>
-        private static Guid Xor(Guid a, Guid b)
+        internal static Guid Xor(Guid a, Guid b)
         {
             byte[] left = a.ToByteArray(), right = b.ToByteArray();
             for (int i = 0; i < left.Length; i++)

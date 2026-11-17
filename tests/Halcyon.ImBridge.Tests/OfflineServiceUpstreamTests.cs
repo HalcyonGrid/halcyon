@@ -272,7 +272,7 @@ namespace Halcyon.ImBridge.Tests
         }
 
         [Test]
-        public async Task AClaimThatCameBackFullIsFollowedByAnotherUntilOneIsEmptyAndEachClaimIsAcknowledgedOnItsOwn()
+        public async Task AClaimThatCameBackFullIsFollowedByAnotherUpToTheBoundAndEachClaimIsAcknowledgedOnItsOwn()
         {
             m_service.Batch = 2;
             for (int i = 1; i <= 5; i++)
@@ -281,10 +281,25 @@ namespace Halcyon.ImBridge.Tests
             var reply = await Retrieve(Alice);
 
             Assert.That(Messages(reply.Body).Select(m => m.message), Is.EqualTo(new[] { "message 1", "message 2", "message 3", "message 4", "message 5" }));
-            Assert.That(m_service.Calls("/offline/v1/claim").Length, Is.EqualTo(4), "two, two, one, then the empty claim that says there is no more");
+            Assert.That(m_service.Calls("/offline/v1/claim").Length, Is.EqualTo(3), "two, two, one: the rounds of one retrieval are bounded at three, a mailbox plus a margin");
             Assert.That(await Eventually(() => m_service.Calls("/offline/v1/ack").Length == 3), Is.True, "one acknowledgement for each claim that leased something");
             Assert.That(m_service.Calls("/offline/v1/ack").Select(a => (string)a.Body["claimId"]).Distinct().Count(), Is.EqualTo(3));
             Assert.That(await Eventually(() => m_service.Rows(Alice).Length == 0), Is.True);
+        }
+
+        [Test]
+        public async Task AMailboxBiggerThanTheBoundLeavesTheRestWaitingForTheNextRetrievalNotLostAndNotClaimedAndSatOn()
+        {
+            m_service.Batch = 2;
+            for (int i = 1; i <= 7; i++)
+                m_service.Add(Alice, "message " + i);
+
+            var reply = await Retrieve(Alice);
+
+            Assert.That(Messages(reply.Body), Has.Count.EqualTo(6));
+            Assert.That(m_service.Calls("/offline/v1/claim").Length, Is.EqualTo(3));
+            Assert.That(await Eventually(() => m_service.Rows(Alice).Length == 1), Is.True, "the seventh was never claimed: it is still there, unleased");
+            Assert.That(m_service.Rows(Alice).Single().ClaimId, Is.Null);
         }
 
         [Test]

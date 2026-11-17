@@ -188,8 +188,10 @@ namespace Halcyon.ImBridge
                 ? "[IM BRIDGE] Rate counters: in the grid's shared store; one bound holds for every copy."
                 : "[IM BRIDGE] Rate counters: in this copy's memory ([SharedStore] is not set); with several copies the bound is the limit times the number of copies.");
 
-            messenger = new BridgeMessenger(settings, store, grid, stanza => stream.SendAsync(stanza), TimeProvider.System, counters, new InviteClient(settings));
-            return new ImBridgeRuntime(settings, store, grid, stream, messenger, new OfflineUpstream(settings), shared);
+            // One upstream, used for the regions' offline calls and for a phone's message to an avatar who is not online: there is no store of the bridge's own.
+            OfflineUpstream upstream = new OfflineUpstream(settings);
+            messenger = new BridgeMessenger(settings, store, grid, stanza => stream.SendAsync(stanza), TimeProvider.System, counters, new InviteClient(settings), upstream: upstream);
+            return new ImBridgeRuntime(settings, store, grid, stream, messenger, upstream, shared);
         }
     }
 
