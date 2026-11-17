@@ -83,9 +83,28 @@ namespace OpenSim.Data
             {
                 // Nothing at all: an account that never had its inventory made. It cannot log in today, so this loses nothing.
                 List<InventoryFolderBase> skeleton = InventorySkeleton.Create(agentId);
-                foreach (InventoryFolderBase folder in skeleton)
-                    storage.CreateFolder(folder);
-                RequireStored(storage, agentId, skeleton[0]);
+                try
+                {
+                    foreach (InventoryFolderBase folder in skeleton)
+                        storage.CreateFolder(folder);
+                    RequireStored(storage, agentId, skeleton[0]);
+                }
+                catch (InventoryStorageException)
+                {
+                    // A skeleton that stops half-way is one zero-parent root with some folders under it, which this repair would
+                    // never complete (it only adds the viewer's folders to a root it finds). One transaction takes the whole partial
+                    // tree back, so the next login finds an account with no folders and builds a full skeleton. The login is refused.
+                    m_log.ErrorFormat("[AGENT INVENTORY]: The new inventory skeleton of agent {0} could not be completed; taking back what was made", agentId);
+                    try
+                    {
+                        storage.PurgeFolder(skeleton[0]);
+                    }
+                    catch (InventoryStorageException)
+                    {
+                        m_log.ErrorFormat("[AGENT INVENTORY]: The partial inventory of agent {0} could not be taken back", agentId);
+                    }
+                    throw;
+                }
                 Record(changes, "Agent {0} has no inventory folders: created a new inventory skeleton", agentId);
                 return changes;
             }
