@@ -63,7 +63,8 @@ namespace Halcyon.IntegrationTests
             m_behind = await TestGrid.StartUserServerOnly(Proxies("127.0.0.1"), directory =>
             {
                 TrustOnlyTenDotZeroDotZero(directory);
-                File.WriteAllText(Path.Combine(directory, "bans.txt"), Banned + "\n");
+                // A comment and a blank line (review F5): neither bans anyone.
+                File.WriteAllText(Path.Combine(directory, "bans.txt"), "# banned addresses\n\n" + Banned + "\n   \n");
             }, console: true);
             m_stranger = await TestGrid.StartUserServerOnly(Proxies("192.0.2.1, 198.0.0.0/7"), TrustOnlyTenDotZeroDotZero);   // the /7 is there for the start-up warning
             m_none = await TestGrid.StartUserServerOnly(Proxies(null), TrustOnlyTenDotZeroDotZero);
