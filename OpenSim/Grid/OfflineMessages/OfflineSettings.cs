@@ -125,7 +125,7 @@ namespace Halcyon.OfflineMessages
                 yield return problem;
             foreach (string problem in Range("max_per_sender_per_hour", MaxPerSenderPerHour, 1, 100000))
                 yield return problem;
-            foreach (string problem in Range("max_message_bytes", MaxMessageBytes, 1, 65536))
+            foreach (string problem in Range("max_message_bytes", MaxMessageBytes, 1, 65535))
                 yield return problem;
             foreach (string problem in Range("max_bucket_bytes", MaxBucketBytes, 0, 65536))
                 yield return problem;

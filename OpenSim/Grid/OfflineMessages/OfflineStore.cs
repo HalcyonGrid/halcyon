@@ -76,12 +76,15 @@ namespace Halcyon.OfflineMessages
         public int Released { get; set; }
     }
 
-    /// <summary>The operator's counts: every row held, the rows under a live claim, and the rows past their expiry that the purge has not removed yet.</summary>
+    /// <summary>The operator's counts: every row held, the rows under a live claim, the rows past their expiry that the purge has not removed yet, and the exhausted ones.</summary>
     public sealed class OfflineCounts
     {
         public long Stored { get; set; }
         public long Claimed { get; set; }
         public long Expired { get; set; }
+
+        /// <summary>Rows that have been handed out <c>max_attempts</c> times, are not held by a region now and have not expired: they will not be claimed again. An operator's signal.</summary>
+        public long Exhausted { get; set; }
     }
 
     /// <summary>
@@ -107,17 +110,20 @@ namespace Halcyon.OfflineMessages
 
         // The claim. One atomic UPDATE: two copies claiming for one agent lock the same rows in the same order (IDX_toAgentId's entries end with
         // the primary key, so the scan is already in id order and there is no filesort), and the second finds the first's rows already leased.
-        // A row is claimable when it is unleased or its lease has lapsed, has attempts left, and has not expired; a row the toolkit wrote has no
-        // expiresAt and expires at its timestamp plus the system time to live.
-        public const string ClaimSql =
-            "UPDATE offlines SET claimId = @claim, claimUntil = UNIX_TIMESTAMP() + @lease " +
+        // A row is claimable when it is unleased or its lease has lapsed, has attempts left, is not a dialog that is never delivered (a lure, typing:
+        // a row the toolkit wrote may be one) and has not expired; a row the toolkit wrote has no expiresAt and expires at its timestamp plus the
+        // system time to live. EVERY claim counts one attempt (a hand-over): a message that kills the region, or one whose acknowledgement never comes,
+        // is handed out at most max_attempts times and not redelivered at every login for its whole life.
+        public static readonly string ClaimSql =
+            "UPDATE offlines SET claimId = @claim, claimUntil = UNIX_TIMESTAMP() + @lease, attempts = LEAST(attempts + 1, 255) " +
             "WHERE toAgentId = @agent AND (claimId IS NULL OR claimUntil <= UNIX_TIMESTAMP()) AND attempts < @maxAttempts " +
+            "AND dialogVal NOT IN (" + String.Join(",", OfflineRules.NeverDeliveredDialogs) + ") " +
             "AND COALESCE(expiresAt, messageTimestamp + @systemTtl) > UNIX_TIMESTAMP() " +
             "ORDER BY id LIMIT @limit";
 
         private const string ReadClaimedSql =
             "SELECT id, fromAgentId, fromAgentName, toAgentId, dialogVal, fromGroupVal, offlineMessage, messageId, xPos, yPos, zPos, binaryBucket, " +
-            "parentEstateId, regionId, messageTimestamp, offlineVal, expiresAt IS NULL AS writtenByTheToolkit " +
+            "parentEstateId, regionId, messageTimestamp, offlineVal, attempts, expiresAt IS NULL AS writtenByTheToolkit " +
             "FROM offlines WHERE toAgentId = @agent AND claimId = @claim ORDER BY id";
 
         // The store: a count of what is waiting (two reads of IDX_toAgentId, no locks) and then a plain INSERT. The caps are therefore a bound and not a lock:
@@ -181,9 +187,9 @@ namespace Halcyon.OfflineMessages
             }
         }
 
-        private MySqlCommand Command(MySqlConnection connection, string sql)
+        private MySqlCommand Command(MySqlConnection connection, string sql, MySqlTransaction transaction = null)
         {
-            return new MySqlCommand(sql, connection) { CommandTimeout = Math.Max(1, (int)m_settings.CommandTimeout.TotalSeconds) };
+            return new MySqlCommand(sql, connection, transaction) { CommandTimeout = Math.Max(1, (int)m_settings.CommandTimeout.TotalSeconds) };
         }
 
         // ---- store ----
@@ -226,9 +232,13 @@ namespace Halcyon.OfflineMessages
                 (long waiting, long fromThisSender) = await CountWaitingAsync(connection, from, to, cancellationToken);
                 if (waiting >= m_settings.MaxPerAgent)
                 {
-                    // The mailbox is full: only a notice or a system message may take a plain message's place, and only if its sender is within its own share.
-                    if (!OfflineRules.MakesRoom(dialog) || fromThisSender >= m_settings.MaxPerSenderPerAgent || !await MakeRoomAsync(connection, to, cancellationToken))
+                    // The mailbox is full: only a notice or a system message may take another message's place (a plain one first, then one from an object), and
+                    // only if its sender is within its own share. The removal and the insert are one transaction, so an insert that fails never costs a message.
+                    if (!OfflineRules.MakesRoom(dialog) || fromThisSender >= m_settings.MaxPerSenderPerAgent)
                         return Refused(StoreRefusal.MailboxFull);
+
+                    long madeRoom = await InsertMakingRoomAsync(connection, message, from, to, dialog, name, text, bucket, cancellationToken);
+                    return madeRoom == 0 ? Refused(StoreRefusal.MailboxFull) : new StoreResult { Stored = true, Id = madeRoom };
                 }
                 else if (fromThisSender >= m_settings.MaxPerSenderPerAgent)
                 {
@@ -277,10 +287,10 @@ namespace Halcyon.OfflineMessages
         }
 
         private async Task<long> InsertAsync(MySqlConnection connection, OfflineMessage message, Guid from, Guid to, byte dialog, string name, string text,
-            string bucket, CancellationToken cancellationToken)
+            string bucket, CancellationToken cancellationToken, MySqlTransaction transaction = null)
         {
             // A plain INSERT takes a lock on the new row only, so concurrent stores for one recipient never deadlock each other.
-            using (MySqlCommand insert = Command(connection, InsertSql))
+            using (MySqlCommand insert = Command(connection, InsertSql, transaction))
             {
                 insert.Parameters.AddWithValue("@from", from.ToString());
                 insert.Parameters.AddWithValue("@name", name);
@@ -304,19 +314,42 @@ namespace Halcyon.OfflineMessages
             }
         }
 
-        /// <summary>Removes the recipient's oldest plain message that no region holds, to make room for a notice or a system message. Returns whether one went.</summary>
-        private async Task<bool> MakeRoomAsync(MySqlConnection connection, Guid recipient, CancellationToken cancellationToken)
+        /// <summary>
+        /// Stores a message in a full mailbox by removing, in the same transaction, the recipient's oldest plain message that no region holds, or failing that
+        /// the oldest message from an object. Returns the new row's id, or 0 when there is nothing that may give way (the transaction is rolled back: nothing was
+        /// removed). If the insert fails the removal is rolled back with it, so a message is never dropped for nothing. The whole transaction is retried on a deadlock.
+        /// </summary>
+        private async Task<long> InsertMakingRoomAsync(MySqlConnection connection, OfflineMessage message, Guid from, Guid to, byte dialog, string name, string text,
+            string bucket, CancellationToken cancellationToken)
         {
             return await WithDeadlockRetry(async () =>
             {
-                using (MySqlCommand delete = Command(connection,
-                    "DELETE FROM offlines WHERE toAgentId = @to AND dialogVal = @plain AND (claimId IS NULL OR claimUntil <= UNIX_TIMESTAMP()) ORDER BY id LIMIT 1"))
+                using (MySqlTransaction transaction = await connection.BeginTransactionAsync(cancellationToken))
                 {
-                    delete.Parameters.AddWithValue("@to", recipient.ToString());
-                    delete.Parameters.AddWithValue("@plain", (byte)LibreMetaverse.InstantMessageDialog.MessageFromAgent);
-                    return await delete.ExecuteNonQueryAsync(cancellationToken) == 1;
+                    if (!await RemoveOldestAsync(connection, transaction, to, LibreMetaverse.InstantMessageDialog.MessageFromAgent, cancellationToken)
+                        && !await RemoveOldestAsync(connection, transaction, to, LibreMetaverse.InstantMessageDialog.MessageFromObject, cancellationToken))
+                    {
+                        await transaction.RollbackAsync(cancellationToken);
+                        return 0L;
+                    }
+
+                    long id = await InsertAsync(connection, message, from, to, dialog, name, text, bucket, cancellationToken, transaction);
+                    await transaction.CommitAsync(cancellationToken);
+                    return id;
                 }
             }, cancellationToken);
+        }
+
+        private async Task<bool> RemoveOldestAsync(MySqlConnection connection, MySqlTransaction transaction, Guid recipient, LibreMetaverse.InstantMessageDialog kind,
+            CancellationToken cancellationToken)
+        {
+            using (MySqlCommand delete = Command(connection,
+                "DELETE FROM offlines WHERE toAgentId = @to AND dialogVal = @kind AND (claimId IS NULL OR claimUntil <= UNIX_TIMESTAMP()) ORDER BY id LIMIT 1", transaction))
+            {
+                delete.Parameters.AddWithValue("@to", recipient.ToString());
+                delete.Parameters.AddWithValue("@kind", (byte)kind);
+                return await delete.ExecuteNonQueryAsync(cancellationToken) == 1;
+            }
         }
 
         private static int DecodedBucketBytes(string bucket)
@@ -331,10 +364,17 @@ namespace Halcyon.OfflineMessages
 
         // ---- claim ----
 
+        /// <summary>A stored row that cannot be turned into a message; names the field and nothing of its value.</summary>
+        private sealed class UnreadableRowException : Exception
+        {
+            public UnreadableRowException(string field) : base(field) { Field = field; }
+            public string Field { get; }
+        }
+
         /// <summary>
         /// Leases up to <c>claim_batch</c> of an agent's messages to the caller and returns them in the order stored. Nothing is deleted: the rows go when
         /// the caller acknowledges them. A message that cannot be read (a row the toolkit wrote with an id that is not a GUID, a bucket that is not base64)
-        /// is skipped, logged by id, and released at the cost of one attempt, so it never fails the others and stops being claimed after
+        /// is skipped, logged by id, and released (its claim already counted an attempt), so it never fails the others and stops being claimed after
         /// <c>max_attempts</c>.
         /// </summary>
         public async Task<ClaimResult> ClaimAsync(Guid agent, CancellationToken cancellationToken)
@@ -370,17 +410,25 @@ namespace Halcyon.OfflineMessages
                         while (await reader.ReadAsync(cancellationToken))
                         {
                             long id = Convert.ToInt64(reader["id"], CultureInfo.InvariantCulture);
+                            if (Convert.ToInt32(reader["attempts"], CultureInfo.InvariantCulture) >= m_settings.MaxAttempts)
+                            {
+                                // This hand-over was the last: unless it is acknowledged the row is never claimed again, and nothing else says so. Once per row (an
+                                // exhausted row is not claimable), by id, never the text.
+                                m_log.WarnFormat("[{0}]: Message id {1} for agent {2} has been handed over max_attempts times; if it is not acknowledged it is not claimed again and stays until it expires",
+                                    LogTag, id, agent);
+                            }
+
                             try
                             {
                                 result.Messages.Add(ReadRow(reader, id));
                             }
-                            catch (FormatException e)
+                            catch (UnreadableRowException e)
                             {
-                                // The reason is one of ReadRow's own sentences, which name a field and never its content.
-                                m_log.WarnFormat("[{0}]: Message id {1} for agent {2} cannot be read ({3}) and is skipped", LogTag, id, agent, e.Message);
+                                // The field's name, never its content.
+                                m_log.WarnFormat("[{0}]: Message id {1} for agent {2} cannot be read (field {3}) and is skipped", LogTag, id, agent, e.Field);
                                 unreadable.Add(id);
                             }
-                            catch (Exception e) when (e is OverflowException || e is InvalidCastException)
+                            catch (Exception e) when (e is FormatException || e is OverflowException || e is InvalidCastException)
                             {
                                 m_log.WarnFormat("[{0}]: Message id {1} for agent {2} cannot be read ({3}) and is skipped", LogTag, id, agent, e.GetType().Name);
                                 unreadable.Add(id);
@@ -405,7 +453,7 @@ namespace Halcyon.OfflineMessages
             string region = ParseGuidField(reader.GetString("regionId"), "regionId");
             string bucket = reader.GetString("binaryBucket").Trim();
             if (bucket.Length > 0 && !IsBase64(bucket))
-                throw new FormatException("binaryBucket is not base64");
+                throw new UnreadableRowException("binaryBucket");
 
             bool legacy = Convert.ToInt64(reader["writtenByTheToolkit"], CultureInfo.InvariantCulture) != 0;
             return new ClaimedMessage
@@ -435,7 +483,7 @@ namespace Halcyon.OfflineMessages
         private static string ParseGuidField(string value, string field)
         {
             if (!Guid.TryParse(value.Trim(), out Guid parsed))
-                throw new FormatException(field + " is not a GUID");
+                throw new UnreadableRowException(field);
             return parsed.ToString();
         }
 
@@ -449,7 +497,7 @@ namespace Halcyon.OfflineMessages
 
         /// <summary>
         /// Deletes exactly the delivered rows that still carry this claim and this agent, and releases the failed ones (each loses its claim at once and
-        /// counts one attempt). An acknowledgement that arrives after the lease lapsed and another claim took the rows matches nothing: it deletes nothing
+        /// is released: the claim already counted the hand-over). An acknowledgement that arrives after the lease lapsed and another claim took the rows matches nothing: it deletes nothing
         /// and is not an error. An id named both ways is deleted.
         /// </summary>
         public async Task<AckResult> AckAsync(Guid agent, string claimId, IReadOnlyCollection<long> delivered, IReadOnlyCollection<long> failed, CancellationToken cancellationToken)
@@ -486,7 +534,7 @@ namespace Halcyon.OfflineMessages
             return await WithDeadlockRetry(async () =>
             {
                 using (MySqlCommand release = Command(connection,
-                    "UPDATE offlines SET claimId = NULL, claimUntil = NULL, attempts = LEAST(attempts + 1, 255) " +
+                    "UPDATE offlines SET claimId = NULL, claimUntil = NULL " +
                     "WHERE toAgentId = @agent AND claimId = @claim AND id IN (" + IdList(ids) + ")"))
                 {
                     release.Parameters.AddWithValue("@agent", agent.ToString());
@@ -510,9 +558,11 @@ namespace Halcyon.OfflineMessages
             using (MySqlCommand command = Command(connection,
                 "SELECT COUNT(*), " +
                 "COALESCE(SUM(claimId IS NOT NULL AND claimUntil > UNIX_TIMESTAMP()), 0), " +
-                "COALESCE(SUM(COALESCE(expiresAt, messageTimestamp + @systemTtl) <= UNIX_TIMESTAMP()), 0) FROM offlines"))
+                "COALESCE(SUM(COALESCE(expiresAt, messageTimestamp + @systemTtl) <= UNIX_TIMESTAMP()), 0), " +
+                "COALESCE(SUM(attempts >= @maxAttempts AND (claimId IS NULL OR claimUntil <= UNIX_TIMESTAMP()) AND COALESCE(expiresAt, messageTimestamp + @systemTtl) > UNIX_TIMESTAMP()), 0) FROM offlines"))
             {
                 command.Parameters.AddWithValue("@systemTtl", (long)m_settings.TtlDaysSystem * 86400);
+                command.Parameters.AddWithValue("@maxAttempts", m_settings.MaxAttempts);
                 using (MySqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken))
                 {
                     await reader.ReadAsync(cancellationToken);
@@ -521,6 +571,7 @@ namespace Halcyon.OfflineMessages
                         Stored = Convert.ToInt64(reader.GetValue(0), CultureInfo.InvariantCulture),
                         Claimed = Convert.ToInt64(reader.GetValue(1), CultureInfo.InvariantCulture),
                         Expired = Convert.ToInt64(reader.GetValue(2), CultureInfo.InvariantCulture),
+                        Exhausted = Convert.ToInt64(reader.GetValue(3), CultureInfo.InvariantCulture),
                     };
                 }
             }

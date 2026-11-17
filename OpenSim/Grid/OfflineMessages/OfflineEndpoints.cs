@@ -77,7 +77,7 @@ namespace Halcyon.OfflineMessages
 
         private sealed record AckReply(int Deleted, int Released);
 
-        private sealed record StatsReply(long Stored, long Claimed, long Expired);
+        private sealed record StatsReply(long Stored, long Claimed, long Expired, long Exhausted);
 
         // ---- store ----
 
@@ -188,7 +188,7 @@ namespace Halcyon.OfflineMessages
             try
             {
                 OfflineCounts counts = await store.CountsAsync(context.RequestAborted);
-                return Results.Json(new StatsReply(counts.Stored, counts.Claimed, counts.Expired), s_options);
+                return Results.Json(new StatsReply(counts.Stored, counts.Claimed, counts.Expired, counts.Exhausted), s_options);
             }
             catch (Exception e) when (IsDatabaseFailure(e, context))
             {
