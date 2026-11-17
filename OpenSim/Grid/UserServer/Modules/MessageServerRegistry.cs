@@ -71,6 +71,12 @@ namespace OpenSim.Grid.UserServer.Modules
             return null;
         }
 
+        /// <summary>The address a call to a registered messaging server goes to.</summary>
+        public static string CallUri(string uri, string methodName)
+        {
+            return OpenSim.Framework.Util.XmlRpcRequestURI(uri, methodName);
+        }
+
         /// <summary>The first 32 hex digits of the SHA-256 of the address: what the key is named by, so an address is never in a key.</summary>
         public static string IdOf(string uri)
         {

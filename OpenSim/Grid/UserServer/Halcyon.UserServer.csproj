@@ -13,4 +13,8 @@
     <ProjectReference Include="../../../InWorldz/Halcyon.SharedStore/Halcyon.SharedStore.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Halcyon.UserServer.Tests" />
+  </ItemGroup>
+
 </Project>
