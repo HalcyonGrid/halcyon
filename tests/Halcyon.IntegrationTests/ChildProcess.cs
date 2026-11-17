@@ -46,7 +46,7 @@ namespace Halcyon.IntegrationTests
     /// </summary>
     public sealed class ChildProcess : IDisposable
     {
-        private readonly StringBuilder m_output = new StringBuilder();
+        private readonly OutputBuffer m_output = new OutputBuffer();
         private readonly Process m_process;
 
         public string Name { get; private set; }
@@ -180,14 +180,21 @@ namespace Halcyon.IntegrationTests
             if (e.Data == null)
                 return;
 
-            lock (m_output)
-                m_output.AppendLine(e.Data);
+            m_output.Add(e.Data);
         }
 
         public string Output()
         {
-            lock (m_output)
-                return m_output.ToString();
+            return m_output.ToString();
+        }
+
+        /// <summary>
+        /// Whether a whole line of the output matches (the pattern is anchored at both ends). A test that waits for something the process says waits for a line,
+        /// not for some text anywhere in a copy of everything it has printed.
+        /// </summary>
+        public bool HasLine(System.Text.RegularExpressions.Regex pattern)
+        {
+            return m_output.HasLine(pattern);
         }
 
         public string OutputTail()

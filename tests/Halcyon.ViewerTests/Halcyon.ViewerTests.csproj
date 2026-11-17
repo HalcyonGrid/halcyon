@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <Compile Include="../Halcyon.IntegrationTests/ChildProcess.cs" Link="Shared/ChildProcess.cs" />
+    <Compile Include="../Halcyon.IntegrationTests/OutputBuffer.cs" Link="Shared/OutputBuffer.cs" />
     <Compile Include="../Halcyon.IntegrationTests/SimulatorRunDirectory.cs" Link="Shared/SimulatorRunDirectory.cs" />
     <Compile Include="../Halcyon.IntegrationTests/HalcyonDatabase.cs" Link="Shared/HalcyonDatabase.cs" />
     <Compile Include="../Halcyon.IntegrationTests/WhipServer.cs" Link="Shared/WhipServer.cs" />
