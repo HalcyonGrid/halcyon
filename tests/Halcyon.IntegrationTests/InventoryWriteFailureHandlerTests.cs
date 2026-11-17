@@ -483,9 +483,25 @@ namespace Halcyon.IntegrationTests
             Assert.That(m_client.InventoryItemUpdates, Is.Empty);
         }
 
+        [Test]
+        public void ABuyOfContentsTheStoreFailsToWriteIsRefusedBeforeAnyChargeAndTheBuyerIsTold()
+        {
+            // Review of brief 36, A1: AvatarCurrency charges after PerformObjectBuy answers true; case 3 ignored a UUID.Zero.
+            TaskInventoryItem taskItem;
+            SceneObjectPart part = PartWithAnItem(UUID.Random(), out taskItem, (uint)(PermissionMask.Transfer | PermissionMask.Copy));
+            m_failing.FailWrites = true;
+
+            bool bought = true;
+            Assert.That(() => bought = m_scene.PerformObjectBuy(m_client, Objects.ID, part.LocalId, 3), Throws.Nothing);
+
+            Assert.That(bought, Is.False, "no charge follows a false");
+            Assert.That(m_client.Alerts.Any(a => a.StartsWith("Purchase failed")), Is.True, string.Join(" | ", m_client.Alerts));
+            Assert.That(part.Inventory.GetInventoryItem(taskItem.ItemID), Is.Not.Null);
+        }
+
         // ---- scripts and bots ----
 
-        private SceneObjectPart PartWithAnItem(UUID owner, out TaskInventoryItem taskItem)
+        private SceneObjectPart PartWithAnItem(UUID owner, out TaskInventoryItem taskItem, uint current = (uint)(PermissionMask.Transfer | PermissionMask.Modify))
         {
             SceneObjectPart part = new SceneObjectPart(owner, PrimitiveBaseShape.CreateBox(), new Vector3(10, 10, 10), Quaternion.Identity, Vector3.Zero, false) { Name = "box" };
             m_scene.AddNewSceneObject(new SceneObjectGroup(part), false);
@@ -493,7 +509,7 @@ namespace Halcyon.IntegrationTests
             {
                 ItemID = UUID.Random(), Name = "contents", Description = "", OwnerID = owner, CreatorID = owner, AssetID = UUID.Random(),
                 Type = (int)AssetType.Notecard, InvType = (int)InventoryType.Notecard, ParentPartID = part.UUID,
-                BasePermissions = (uint)PermissionMask.All, CurrentPermissions = (uint)(PermissionMask.Transfer | PermissionMask.Modify), NextPermissions = (uint)PermissionMask.All,
+                BasePermissions = (uint)PermissionMask.All, CurrentPermissions = current, NextPermissions = (uint)PermissionMask.All,
             };
             part.Inventory.AddInventoryItem(taskItem, false, true);
             return part;
