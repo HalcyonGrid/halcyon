@@ -116,10 +116,14 @@ namespace OpenSim.Framework
                 _goodIPMasks.Clear();
                 _trustAll = false;
 
-                string line;
-                while ((line = file.ReadLine()) != null)
+                // Blank lines are ignored (with one warning) and a line starting with '#' is a comment (AddressPrefixList); "*" still trusts every address.
+                List<string> lines = new List<string>();
+                string raw;
+                while ((raw = file.ReadLine()) != null)
+                    lines.Add(raw);
+
+                foreach (string line in AddressPrefixList.Read(lines, IP_TRUST_FILE_NAME))
                 {
-                    line = line.Trim();
                     if (line.Equals("*"))
                     {
                         _log.InfoFormat("[TRUSTMGR]: Enabling trust wildcard for all IPs.");
@@ -128,11 +132,8 @@ namespace OpenSim.Framework
                         break;
                     }
 
-                    if (!String.IsNullOrWhiteSpace(line))
-                    {
-                        _log.InfoFormat("[TRUSTMGR]: Added whitelist IP {0}", line);
-                        _goodIPMasks.Add(line);
-                    }
+                    _log.InfoFormat("[TRUSTMGR]: Added whitelist IP {0}", line);
+                    _goodIPMasks.Add(line);
                 }
             }
         }
@@ -156,16 +157,7 @@ namespace OpenSim.Framework
             lock (_lock)
             {
                 if (_trustAll) return true;
-                string addr = endPoint.Address.ToString();
-                foreach (string ipMask in _goodIPMasks)
-                {
-                    if (addr.StartsWith(ipMask))
-                    {
-                        return true;
-                    }
-                }
-
-                return false;
+                return AddressPrefixList.Matches(_goodIPMasks, endPoint.Address.ToString());
             }
         }
 
@@ -176,15 +168,7 @@ namespace OpenSim.Framework
             lock (_lock)
             {
                 if (_trustAll) return true;
-                foreach (string ipMask in _goodIPMasks)
-                {
-                    if (peer.StartsWith(ipMask))
-                    {
-                        return true;
-                    }
-                }
-
-                return false;
+                return AddressPrefixList.Matches(_goodIPMasks, peer);
             }
         }
     }

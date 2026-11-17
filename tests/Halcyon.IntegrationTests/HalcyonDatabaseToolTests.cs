@@ -190,6 +190,7 @@ namespace Halcyon.IntegrationTests
             Execute("DROP TABLE adminapi_account_scopes, adminapi_role_templates, adminapi_role_template_scopes", schema);   // core upgrade 7 undone
             Execute("DROP TABLE region_definitions", schema);   // core upgrade 8 undone
             Execute("ALTER TABLE agents MODIFY COLUMN agentIP varchar(16) NOT NULL", schema);   // core upgrade 11 undone
+            Execute("ALTER TABLE LoginHistory MODIFY COLUMN session_ip varchar(16) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL", schema);   // and its other half
             MakeTheOfflinesTableAsTheToolkitHadIt(schema);
             Execute("DROP TABLE schema_version", schema);
         }

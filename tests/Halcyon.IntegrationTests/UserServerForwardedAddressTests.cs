@@ -63,9 +63,10 @@ namespace Halcyon.IntegrationTests
             m_behind = await TestGrid.StartUserServerOnly(Proxies("127.0.0.1"), directory =>
             {
                 TrustOnlyTenDotZeroDotZero(directory);
-                File.WriteAllText(Path.Combine(directory, "bans.txt"), Banned + "\n");
+                // A comment and a blank line (review F5): neither bans anyone.
+                File.WriteAllText(Path.Combine(directory, "bans.txt"), "# banned addresses\n\n" + Banned + "\n   \n");
             }, console: true);
-            m_stranger = await TestGrid.StartUserServerOnly(Proxies("192.0.2.1"), TrustOnlyTenDotZeroDotZero);
+            m_stranger = await TestGrid.StartUserServerOnly(Proxies("192.0.2.1, 198.0.0.0/7"), TrustOnlyTenDotZeroDotZero);   // the /7 is there for the start-up warning
             m_none = await TestGrid.StartUserServerOnly(Proxies(null), TrustOnlyTenDotZeroDotZero);
             m_default = await TestGrid.StartUserServerOnly(Proxies(null));
 
@@ -140,6 +141,26 @@ namespace Halcyon.IntegrationTests
             }
         }
 
+        private static string[] HistoryIps(Guid user)
+        {
+            List<string> ips = new List<string>();
+            using (MySqlConnection connection = new MySqlConnection(HalcyonDatabase.CoreConnectionString))
+            {
+                connection.Open();
+                using (MySqlCommand command = new MySqlCommand("SELECT session_ip FROM LoginHistory WHERE user_id = @id ORDER BY login_time, session_id", connection))
+                {
+                    command.Parameters.AddWithValue("@id", user.ToString());
+                    using (MySqlDataReader reader = command.ExecuteReader())
+                    {
+                        while (reader.Read())
+                            ips.Add(reader.GetString(0));
+                    }
+                }
+            }
+
+            return ips.ToArray();
+        }
+
         // ---- get_user_by_uuid behind a trusted proxy -------------------------------------------------------------------------
 
         [Test]
@@ -164,11 +185,52 @@ namespace Halcyon.IntegrationTests
             Assert.That(Denied(await GetUser(m_behind, "203.0.113.9, 10.0.0.7")), Is.False, "the right one is trusted; what is to its left is never read");
         }
 
-        [Test]
-        public async Task TwoLinesOfTheHeaderAreOne()
+        /// <summary>A request written by hand, so that the header goes out as separate lines (HttpClient joins the values of one header into one line).</summary>
+        private async Task<string> RawPostXmlRpc(TestGrid grid, string method, Hashtable data, params string[] headerLines)
         {
-            Assert.That(Denied(await GetUser(m_behind, "10.0.0.7", "203.0.113.9")), Is.True);
-            Assert.That(Denied(await GetUser(m_behind, "203.0.113.9", "10.0.0.7")), Is.False);
+            string body = XmlRpcWire.Serialize(new XmlRpcRequest(method, new ArrayList { data }));
+            byte[] bodyBytes = Encoding.UTF8.GetBytes(body);
+            StringBuilder head = new StringBuilder();
+            head.Append("POST / HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: text/xml\r\nConnection: close\r\n");
+            foreach (string line in headerLines)
+                head.Append(line).Append("\r\n");
+            head.Append("Content-Length: ").Append(bodyBytes.Length).Append("\r\n\r\n");
+
+            using (System.Net.Sockets.TcpClient client = new System.Net.Sockets.TcpClient())
+            {
+                await client.ConnectAsync("127.0.0.1", int.Parse(new Uri(Url(grid)).Port.ToString()));
+                System.Net.Sockets.NetworkStream stream = client.GetStream();
+                await stream.WriteAsync(Encoding.ASCII.GetBytes(head.ToString()));
+                await stream.WriteAsync(bodyBytes);
+                using (StreamReader reader = new StreamReader(stream, Encoding.UTF8))
+                    return await reader.ReadToEndAsync();
+            }
+        }
+
+        [Test]
+        public async Task OnTheUserServerOnlyTheLastOfTwoHeaderLinesIsSeen()
+        {
+            // Review F2: the managed HttpListener keeps the last X-Forwarded-For line (verified here, against the real listener). A proxy that puts its own
+            // line last, or merges into one, is read correctly; the line before it is not seen at all.
+            Hashtable data = new Hashtable { { "avatar_uuid", m_user.ToString() } };
+
+            Assert.That(Denied(await RawPostXmlRpc(m_behind, "get_user_by_uuid", data, "X-Forwarded-For: 10.0.0.7", "X-Forwarded-For: 203.0.113.9")), Is.True, "last line 203.0.113.9: refused");
+            Assert.That(Denied(await RawPostXmlRpc(m_behind, "get_user_by_uuid", data, "X-Forwarded-For: 203.0.113.9", "X-Forwarded-For: 10.0.0.7")), Is.False, "last line 10.0.0.7: answered");
+            Assert.That(Denied(await RawPostXmlRpc(m_behind, "get_user_by_uuid", data, "X-Forwarded-For: 10.0.0.7")), Is.False, "one raw line works the same as through the client");
+            Assert.That(Denied(await RawPostXmlRpc(m_behind, "get_user_by_uuid", data, "X-Forwarded-For: 10.0.0.7", "X-Forwarded-For: unknown")), Is.True, "a last line that is junk is unknown, whatever came before");
+        }
+
+        [Test]
+        public async Task TheClientsOwnLeftSideOfAnAppendedHeaderCannotHideItFromTheBanList()
+        {
+            // Review F1: 40 junk entries and 1,100 characters of padding written by the client, then the address the proxy appended.
+            string junk = string.Join(", ", Enumerable.Repeat("unknown", 40));
+            string padded = "10.0.0.7" + new string(' ', 1100);
+
+            Assert.That(await LogIn(m_behind, Password, junk + ", " + Banned), Does.Contain("not permitted to log in"), "17 or more junk entries then the banned address the proxy saw");
+            Assert.That(await LogIn(m_behind, Password, padded + ", " + Banned), Does.Contain("not permitted to log in"), "padding then the banned address");
+            Assert.That(Denied(await GetUser(m_behind, junk + ", 10.0.0.7")), Is.False, "a trusted client the proxy saw is trusted whatever the client wrote before");
+            Assert.That(Denied(await GetUser(m_behind, junk + ", 203.0.113.9")), Is.True, "and an untrusted one is not, whatever the client wrote before");
         }
 
         [Test]
@@ -190,11 +252,11 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
-        public async Task SeventeenEntriesAndAnOverLongHeaderAreRefusedEvenWhenTheClientIsTrusted()
+        public async Task AHeaderWhoseRightmostWindowIsJunkIsRefusedEvenWhenAnEntryBeforeItIsTrusted()
         {
-            string seventeen = string.Join(", ", Enumerable.Repeat("10.0.0.7", 17));
-            Assert.That(Denied(await GetUser(m_behind, seventeen)), Is.True, "17 entries");
-            Assert.That(Denied(await GetUser(m_behind, "10.0.0.7" + new string(' ', 1100) + ", 10.0.0.7")), Is.True, "over 1,024 characters (white space inside the line stays; at the ends a client trims it)");
+            string junk16 = string.Join(", ", Enumerable.Repeat("unknown", 16));
+            Assert.That(Denied(await GetUser(m_behind, "10.0.0.7, " + junk16)), Is.True, "16 junk entries at the right");
+            Assert.That(Denied(await GetUser(m_behind, "10.0.0.7, " + new string('x', 2000))), Is.True, "one huge junk entry at the right");
             Assert.That(Denied(await GetUser(m_behind, string.Join(", ", Enumerable.Repeat("10.0.0.7", 16)))), Is.False, "16 entries are fine");
         }
 
@@ -280,6 +342,16 @@ namespace Halcyon.IntegrationTests
         // ---- a header from a peer that is not a proxy -------------------------------------------------------------------------
 
         [Test]
+        public void StartUpWarnsOnceOfARangeWiderThanSlash8_AndStillStarts()
+        {
+            string output = m_stranger.UserServer.Output();
+
+            Assert.That(output, Does.Contain("trusted_proxies lists 198.0.0.0/7, a range wider than /8"));
+            Assert.That(output, Does.Not.Contain("lists 192.0.2.1"), "a single address is not reported");
+            Assert.That(m_behind.UserServer.Output(), Does.Not.Contain("a range wider than /8"), "127.0.0.1 alone is not");
+        }
+
+        [Test]
         public async Task AHeaderFromAPeerThatIsNotAProxyIsIgnored_SoItCannotLendATrustedAddress()
         {
             // The loopback peer is not in 192.0.2.1, and not in the trust list either: the claim of 10.0.0.7 is worth nothing.
@@ -328,6 +400,27 @@ namespace Halcyon.IntegrationTests
             await LogIn(m_behind, Password, "2001:db8:1:2:3:4:5:6");
 
             Assert.That(StoredAgentIp(m_user), Is.EqualTo("2001:db8:1:2:3:4:5:6"), "20 characters: the column held 16 before core upgrade 11");
+        }
+
+        [Test]
+        public async Task AnIPv6ClientsLoginHistoryRowIsStoredWhole()
+        {
+            // Review F3: LoginHistory.session_ip was varchar(16) and UpdateLoginHistory writes the same address; the row was lost or cut.
+            Guid user = await m_behind.CreateUser("Hist", "Ory" + Guid.NewGuid().ToString("N").Substring(0, 10), Password);
+            string last = "";
+            using (MySqlConnection connection = new MySqlConnection(HalcyonDatabase.CoreConnectionString))
+            {
+                connection.Open();
+                using (MySqlCommand command = new MySqlCommand("SELECT lastname FROM users WHERE UUID = @id", connection))
+                {
+                    command.Parameters.AddWithValue("@id", user.ToString());
+                    last = Convert.ToString(command.ExecuteScalar());
+                }
+            }
+
+            await LogInAs(m_behind, "Hist", last, Password, "2001:db8:1:2:3:4:5:6");
+
+            Assert.That(HistoryIps(user), Is.EqualTo(new[] { "2001:db8:1:2:3:4:5:6" }), "the history row holds the 20-character address whole");
         }
 
         [Test]

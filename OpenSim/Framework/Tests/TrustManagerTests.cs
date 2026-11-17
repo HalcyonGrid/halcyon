@@ -74,6 +74,28 @@ namespace OpenSim.Framework.Tests
         }
 
         [Test]
+        public void ACommentLineIsNotATrustedPrefixAndABlankLineTrustsNobody()
+        {
+            // Review F5: a line starting with '#' is a comment; a blank line is ignored (and warned of once), never a prefix that every address starts with.
+            TrustManager trust = WithList("# the regions", "", "   ", "10.0.0.", "#192.168.");
+
+            Assert.That(trust.IsTrustedPeer(At("10.0.0.7")), Is.True);
+            Assert.That(trust.IsTrustedPeer(At("192.168.1.1")), Is.False, "a commented line trusts nothing");
+            Assert.That(trust.IsTrustedPeer(At("203.0.113.9")), Is.False, "a blank line trusts nobody");
+            Assert.That(trust.IsTrustedPeer("#"), Is.False);
+        }
+
+        [Test]
+        public void PrefixesAreMatchedOrdinally_NotByCulture()
+        {
+            // Culture-sensitive comparison ignores zero-width and other ignorable characters: a prefix with one in it must not match the address without.
+            TrustManager trust = WithList("10.0.0.\u200B");
+
+            Assert.That(trust.IsTrustedPeer("10.0.0.7"), Is.False);
+            Assert.That(trust.IsTrustedPeer("10.0.0.\u200B7"), Is.True);
+        }
+
+        [Test]
         public void TheStringFormOfTheUnknownAddressIsNotTrustedEither()
         {
             Assert.That(WithList("*").IsTrustedPeer(ForwardedAddress.Unknown.ToString()), Is.False);
