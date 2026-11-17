@@ -110,7 +110,7 @@ namespace OpenSim.Framework.Communications.Services
                 }
                 else
                 {
-                    _info["login"] = "http://127.0.0.1:9000/";
+                    _info["login"] = "http://127.0.0.1:" + ConfigSettings.DefaultUserServerHttpPort.ToString() + "/";
                     IssueWarning();
                 }
             }

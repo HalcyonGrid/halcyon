@@ -19,6 +19,18 @@ namespace OpenSim.Framework.Tests
             return TomlConfigSource.Parse(toml, "test");
         }
 
+        /// <summary>With neither [GridInfo] nor [Network] there is still a login address: the user server's default, not the old region port.</summary>
+        [Test]
+        public void WithNoNetworkSectionTheLoginIsTheUserServersDefaultAddress()
+        {
+            GridInfoService service = new GridInfoService(Config("[Startup]\nstorage_plugin = \"mysql\"\n"));
+
+            string reply = service.RestGetGridInfoMethod(null, null, null, null, null);
+
+            Assert.That(reply, Does.Contain("<login>http://127.0.0.1:" + ConfigSettings.DefaultUserServerHttpPort + "/</login>"));
+            Assert.That(reply, Does.Not.Contain("127.0.0.1:9000"));
+        }
+
         private static readonly string[] AllFive = { "welcome", "about", "help", "tos", "gridstatus" };
 
         [Test]
