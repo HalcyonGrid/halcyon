@@ -90,8 +90,47 @@ namespace Halcyon.SharedStore
             }
         }
 
+        private static readonly System.Text.RegularExpressions.Regex s_endpoint = new System.Text.RegularExpressions.Regex(
+            @"^(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9._-]+):[0-9]{1,5}$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+        private static readonly System.Text.RegularExpressions.Regex s_optionName = new System.Text.RegularExpressions.Regex(
+            @"^[A-Za-z][A-Za-z0-9_]*$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+        /// <summary>
+        /// Whether a connection string is only <c>host:port</c> endpoints and <c>name=value</c> options, which is the one form whose
+        /// every printable part is known. Anything else (a URI with a user and a password, <c>user:pw@host</c>, a bare word that is
+        /// a password) is refused by the connection with a message that quotes nothing, because it cannot be told from a secret.
+        /// </summary>
+        internal static bool IsHostsAndOptionsOnly(string connection)
+        {
+            foreach (string part in connection.Split(','))
+            {
+                string element = part.Trim();
+                if (element.Length == 0)
+                    continue;
+
+                int equals = element.IndexOf('=');
+                if (equals > 0 ? !s_optionName.IsMatch(element.Substring(0, equals).Trim()) : !s_endpoint.IsMatch(element))
+                    return false;
+            }
+            return true;
+        }
+
+        /// <summary>A host that is safe to print: a plain host name, or an IP literal.</summary>
+        internal static bool IsPrintableHost(string host)
+        {
+            return !String.IsNullOrEmpty(host) && host.Length <= 253 && s_endpoint.IsMatch(host + ":0");
+        }
+
+        /// <summary>
+        /// Whether a connection string holds, or may hold, a secret: a <c>password</c> option, a user or password in a URI or before an
+        /// <c>@</c>, or an element that is neither <c>host:port</c> nor <c>name=value</c> (a bare word is read as a host and could be a password).
+        /// </summary>
         private static bool CarriesPassword(string connection)
         {
+            if (connection.Contains('@') || connection.Contains("://", StringComparison.Ordinal) || !IsHostsAndOptionsOnly(connection))
+                return true;
+
             foreach (string part in connection.Split(','))
             {
                 string option = part.Trim();
@@ -115,7 +154,7 @@ namespace Halcyon.SharedStore
 
             if (inline && !ConnectionFromEnvironment && CarriesPassword(Connection))
             {
-                yield return "[SharedStore] connection carries a password and is in a configuration file. Set it in the environment "
+                yield return "[SharedStore] connection carries a password, or is not plain host:port endpoints and name=value options, and is in a configuration file. Set it in the environment "
                     + "variable HALCYON__SHAREDSTORE__CONNECTION, or put it in a file of its own and name that file in connection_file.";
             }
 

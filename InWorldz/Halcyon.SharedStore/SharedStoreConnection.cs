@@ -108,6 +108,14 @@ namespace Halcyon.SharedStore
 
             localClock ??= TimeProvider.System;
 
+            // Only host:port endpoints and name=value options are accepted: any other form (a URI with a user and a password, user:pw@host, a
+            // bare word) cannot be told from a secret, and the library would read it as a host name and this process would print it. The
+            // message is fixed: nothing of the string is in it.
+            const string NotPlain = "[SharedStore] connection is not a list of host:port endpoints and name=value options (for example valkey:6379,password=...); "
+                + "what it holds is not printed. A URI (redis://user:password@host) is not accepted.";
+            if (!SharedStoreSettings.IsHostsAndOptionsOnly(connection))
+                throw new ConfigException(NotPlain);
+
             ConfigurationOptions options;
             try
             {
@@ -119,6 +127,11 @@ namespace Halcyon.SharedStore
                 throw new ConfigException("[SharedStore] connection is not a StackExchange.Redis configuration string (" + e.GetType().Name + ").");
             }
 
+            // Every endpoint is printed from here on (the start-up line, every error), so each must be a plain host and port.
+            string servers = DescribeEndpoints(options);
+            if (servers == null)
+                throw new ConfigException(NotPlain);
+
             // Exceptions without key names, and nothing the library logs on its own.
             options.IncludeDetailInExceptions = false;
             options.IncludePerformanceCountersInExceptions = false;
@@ -129,8 +142,6 @@ namespace Halcyon.SharedStore
             options.BacklogPolicy = BacklogPolicy.FailFast;
             if (String.IsNullOrEmpty(options.ClientName))
                 options.ClientName = clientName ?? "halcyon-shared-store";
-
-            string servers = options.EndPoints.Count == 0 ? "(no address)" : String.Join(", ", options.EndPoints.Select(Format));
 
             ConnectionMultiplexer multiplexer;
             try
@@ -302,9 +313,28 @@ namespace Halcyon.SharedStore
             }
         }
 
-        private static string Format(System.Net.EndPoint endpoint)
+        /// <summary>The endpoints as <c>host:port</c> for logs and errors, or null when one is not a plain host name or IP literal with a port.</summary>
+        private static string DescribeEndpoints(ConfigurationOptions options)
         {
-            return endpoint is System.Net.DnsEndPoint dns ? dns.Host + ":" + dns.Port : endpoint.ToString();
+            if (options.EndPoints.Count == 0)
+                return null;
+
+            List<string> described = new List<string>();
+            foreach (System.Net.EndPoint endpoint in options.EndPoints)
+            {
+                switch (endpoint)
+                {
+                    case System.Net.DnsEndPoint dns when SharedStoreSettings.IsPrintableHost(dns.Host) && dns.Port > 0 && dns.Port <= 65535:
+                        described.Add(dns.Host + ":" + dns.Port);
+                        break;
+                    case System.Net.IPEndPoint ip when ip.Port > 0 && ip.Port <= 65535:
+                        described.Add(ip.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6 ? "[" + ip.Address + "]:" + ip.Port : ip.Address + ":" + ip.Port);
+                        break;
+                    default:
+                        return null;
+                }
+            }
+            return String.Join(", ", described);
         }
 
         /// <summary>
