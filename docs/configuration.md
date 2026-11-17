@@ -511,6 +511,8 @@ What the simulator tells viewers it supports (the `SimulatorFeatures` capability
 
 The in-world economy (`AvatarCurrency`). Prices are in the grid's currency units.
 
+**With no `[Economy]` section the grid has no economy, and the simulator starts.** Every key below takes its default (an empty section gives the same result), nothing is charged (`PriceUpload` is `0` and a `PriceGroupCreate` of `-1` is free), there is no economy database so every balance reads `0` and no transaction is recorded, and the log says once at Info `[CURRENCY] No economy is configured`. The prices the viewer shows beside the tools are the defaults in the table, not charges. Without `EconomyConnString` (and with no `[Profile] ProfileConnString` to fall back on) the module keeps no balances in the same way. Older builds died at start-up with a `NullReferenceException` when the section was missing.
+
 | Key | Default | What it does |
 | --- | --- | --- |
 | `EconomyConnString` | none | MySQL connection string of the economy tables (`economy_transaction`, `economy_totals`). |
