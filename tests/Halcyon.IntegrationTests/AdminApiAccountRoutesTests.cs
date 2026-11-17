@@ -912,6 +912,211 @@ namespace Halcyon.IntegrationTests
             }
         }
 
+        // ---- the review's fixes (brief 11 session 1, F1 to F5) ----
+
+        private static string NewMd5(string password)
+        {
+            return WebsiteAccountTests.WebsiteHash(password, "");
+        }
+
+        [Test]
+        public async Task ABlockNeverBringsBackAPasswordTheWebsiteReplacedAfterTheUpgrade()
+        {
+            // F1: the website resets the password after the account was upgraded: a new legacy hash, the Argon2id columns stale. NoPass over that and an unblock that copied the
+            // marker back would make the OLD password work again.
+            string caller = await Login(new[] { AdminScopes.UsersWrite });
+            foreach (string email in new string[] { null, "a-long-address-" + Guid.NewGuid().ToString("N") + "@example.org" })
+            {
+                Guid account = WebsiteAccount(email);
+                Assert.That(ViewerLogin(account, Password), Is.EqualTo(PasswordOutcome.Accepted), "the first login upgrades it");
+                Sql("UPDATE users SET passwordHash = @h, passwordSalt = '' WHERE UUID = @id", ("@h", NewMd5("the websites new password")), ("@id", account.ToString()));
+
+                (HttpStatusCode status, _) = await Call(HttpMethod.Post, UserPath(account, "/block"), caller, new { });
+                Assert.That(status, Is.EqualTo(HttpStatusCode.OK));
+                (status, JsonElement unblock) = await Call(HttpMethod.Post, UserPath(account, "/unblock"), caller, new { });
+
+                Assert.That(ViewerLogin(account, Password), Is.EqualTo(PasswordOutcome.Rejected).Or.EqualTo(PasswordOutcome.Blocked),
+                    "the old password must not come back (" + (email == null ? "short" : "long") + " email): " + unblock.GetRawText());
+                if (email == null)
+                {
+                    Assert.That(status, Is.EqualTo(HttpStatusCode.OK), unblock.GetRawText());
+                    Assert.That(ViewerLogin(account, "the websites new password"), Is.EqualTo(PasswordOutcome.Accepted), "the current password was never lost");
+                }
+                else
+                {
+                    Assert.That(status, Is.EqualTo(HttpStatusCode.Conflict), "the only current hash was overwritten: a password is needed");
+                    Assert.That(Error(unblock), Is.EqualTo("password_required"));
+                    Dictionary<string, string> row = Row(account);
+                    Assert.That(row["passwordHash2"], Is.Null.Or.Empty);
+                    Assert.That(row["passwordMarker"], Is.Null.Or.Empty);
+                }
+            }
+        }
+
+        [Test]
+        public async Task APasswordOfAGodAvatarIsNotSetThroughTheApiButTheAccountCanBeBlockedAndUnblocked()
+        {
+            // F2: users:write must not become a working login to an in-world god.
+            string last = WebsiteAccountTests.UniqueSurname();
+            Guid god = WebsiteAccountTests.RegisterLikeTheWebsite("God", last, Password, "god-" + last + "@example.org", 250).Guid;
+            string caller = await Login(new[] { AdminScopes.UsersWrite });
+            string token = (await Issue(god, PrincipalKind.User, new[] { AdminScopes.RegionsRead })).Token;
+            string before = Stored(god);
+
+            (HttpStatusCode status, JsonElement body) = await Call(HttpMethod.Put, UserPath(god, "/password"), caller, new { password = "a takeover password" });
+
+            Assert.That(status, Is.EqualTo(HttpStatusCode.Forbidden), body.GetRawText());
+            Assert.That(Error(body), Is.EqualTo("forbidden"));
+            Assert.That(body.GetProperty("message").GetString(), Does.Contain("god level").And.Contain("server"));
+            Assert.That(Stored(god), Is.EqualTo(before), "nothing was written");
+            Assert.That(await IsValid(token), Is.True, "and nothing was revoked");
+            Assert.That(ViewerLogin(god, Password), Is.EqualTo(PasswordOutcome.Accepted));
+            Assert.That(m_log.Text(), Does.Contain("outcome refused: in-world god account"));
+
+            (status, _) = await Call(HttpMethod.Post, UserPath(god, "/block"), caller, new { });
+            Assert.That(status, Is.EqualTo(HttpStatusCode.OK), "blocking keeps a god out, and takes nothing over");
+            (status, _) = await Call(HttpMethod.Post, UserPath(god, "/unblock"), caller, new { });
+            Assert.That(status, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(ViewerLogin(god, Password), Is.EqualTo(PasswordOutcome.Accepted), "the god's own password is as it was");
+        }
+
+        [Test]
+        public async Task TheStoreRefusesATakeoverWhenTheCallerLacksUsersWriteItselfWhichTheRoutesScopeCheckHidesFromTheTable()
+        {
+            // F3: for a target that holds users:write, the HTTP table's caller cannot reach the handler without it, so the storage rule is tested directly.
+            MySQLAdminAccounts accounts = new MySQLAdminAccounts(HalcyonDatabase.CoreConnectionString);
+            Guid target = await Create(await Service(new[] { AdminScopes.UsersWrite }));
+            m_access.Grant(target, new[] { AdminScopes.AuthLogin, AdminScopes.UsersWrite }, MySQLAdminAccess.NobodyGranted, null);
+            string[] held = AllScopes.Where(s => s != AdminScopes.UsersWrite).ToArray();
+            m_users.Passwords.HashNewPassword("a new password", out string phc, out string placeholder);
+            string before = Stored(target);
+
+            Assert.That(accounts.SetPassword(target, held, phc, placeholder).Outcome, Is.EqualTo(AccountOutcome.Escalation));
+            Assert.That(accounts.Block(target, held).Outcome, Is.EqualTo(AccountOutcome.Escalation));
+            Assert.That(accounts.Unblock(target, held).Outcome, Is.EqualTo(AccountOutcome.Escalation));
+            Assert.That(accounts.SoftDelete(target, held).Outcome, Is.EqualTo(AccountOutcome.Escalation));
+            Assert.That(accounts.SetPassword(target, held, phc, placeholder).Lacking, Is.EqualTo(new[] { AdminScopes.UsersWrite }));
+            Assert.That(Stored(target), Is.EqualTo(before), "nothing was written");
+            Assert.That(accounts.Block(target, AllScopes).Outcome, Is.EqualTo(AccountOutcome.Done), "with the scope it goes through");
+        }
+
+        [Test]
+        public async Task AScopeGrantedWhileATakeoverCheckRunsIsSeenByTheCheck()
+        {
+            // F3: the check reads the target's grants under lock. Hold those rows in a second connection: the write must wait, and when the second connection grants a scope the
+            // caller lacks and commits, the write must see it and refuse.
+            MySQLAdminAccounts accounts = new MySQLAdminAccounts(HalcyonDatabase.CoreConnectionString);
+            Guid target = await Create(await Service(new[] { AdminScopes.UsersWrite }));
+            m_access.Grant(target, new[] { AdminScopes.RegionsRead }, MySQLAdminAccess.NobodyGranted, null);
+            string[] held = AllScopes.Where(s => s != AdminScopes.ConsoleExecute).ToArray();
+            m_users.Passwords.HashNewPassword("a new password", out string phc, out string placeholder);
+            string before = Stored(target);
+
+            using (MySqlConnection other = new MySqlConnection(HalcyonDatabase.CoreConnectionString))
+            {
+                other.Open();
+                using (MySqlTransaction transaction = other.BeginTransaction())
+                {
+                    using (MySqlCommand hold = new MySqlCommand("SELECT scope FROM adminapi_account_scopes WHERE userId = @u FOR UPDATE", other, transaction))
+                    {
+                        hold.Parameters.AddWithValue("@u", target.ToString());
+                        using (MySqlDataReader reader = hold.ExecuteReader())
+                        {
+                            while (reader.Read())
+                            {
+                            }
+                        }
+                    }
+
+                    // The other request has granted a scope the caller lacks, and not yet committed it.
+                    using (MySqlCommand grant = new MySqlCommand(
+                        "INSERT INTO adminapi_account_scopes (userId, scope, granted, grantedBy, via) VALUES (@u, 'console:execute', UTC_TIMESTAMP(), @g, NULL)", other, transaction))
+                    {
+                        grant.Parameters.AddWithValue("@u", target.ToString());
+                        grant.Parameters.AddWithValue("@g", Guid.Empty.ToString());
+                        grant.ExecuteNonQuery();
+                    }
+
+                    Task<AccountChange> write = Task.Run(() => accounts.SetPassword(target, held, phc, placeholder));
+                    await Task.Delay(1500);
+                    Assert.That(write.IsCompleted, Is.False, "the check waits for the rows another request holds (a read that did not lock would not see the uncommitted grant and would finish)");
+
+                    transaction.Commit();
+                    Assert.That(await Task.WhenAny(write, Task.Delay(30000)), Is.SameAs(write), "and goes on once they are released");
+                    AccountChange result = await write;
+
+                    Assert.That(result.Outcome, Is.EqualTo(AccountOutcome.Escalation), "seeing the scope that arrived");
+                    Assert.That(result.Lacking, Is.EqualTo(new[] { AdminScopes.ConsoleExecute }));
+                }
+            }
+
+            Assert.That(Stored(target), Is.EqualTo(before), "nothing was written");
+        }
+
+        [Test]
+        public async Task APasswordChangeAndABlockOfTheSameAccountAtOnceBothSucceedWithoutAServerErrorAndLeaveItBlockedWithTheNewPassword()
+        {
+            // F3 and F4: twenty rounds. Every write takes the auth:login rows first, so none can wait for another in a cycle; whichever goes first, the account ends blocked and an unblock gives back the NEW password.
+            string caller = await Login(AllScopes.Where(sc => sc != AdminScopes.AuthLogin));
+            for (int round = 0; round < 20; round++)
+            {
+                Guid account = await Create(caller);
+                string password = "the round " + round + " password";
+
+                Task<(HttpStatusCode Status, JsonElement Body)> set = Call(HttpMethod.Put, UserPath(account, "/password"), caller, new { password });
+                Task<(HttpStatusCode Status, JsonElement Body)> block = Call(HttpMethod.Post, UserPath(account, "/block"), caller, new { });
+                (HttpStatusCode Status, JsonElement Body)[] results = await Task.WhenAll(set, block);
+
+                Assert.That(results.Select(r => r.Status), Is.All.EqualTo(HttpStatusCode.OK), "round " + round + ": " + String.Join(" ", results.Select(r => r.Body.GetRawText())));
+                Assert.That(ViewerLogin(account, password), Is.EqualTo(PasswordOutcome.Blocked), "round " + round);
+                (HttpStatusCode status, JsonElement unblock) = await Call(HttpMethod.Post, UserPath(account, "/unblock"), caller, new { });
+                Assert.That(status, Is.EqualTo(HttpStatusCode.OK), "round " + round + ": " + unblock.GetRawText());
+                Assert.That(ViewerLogin(account, password), Is.EqualTo(PasswordOutcome.Accepted), "round " + round + ": the new password");
+                Assert.That(ViewerLogin(account, Password), Is.EqualTo(PasswordOutcome.Rejected), "round " + round + ": not the old one");
+            }
+        }
+
+        [Test]
+        public async Task AProfileThisProcessCachedIsForgottenAfterEveryAccountChange()
+        {
+            // F5: a region (and a user server with profile_cache_seconds) keeps profiles; a change made behind the cache must not be hidden by it.
+            string caller = await Login(new[] { AdminScopes.UsersWrite });
+            Guid account = await Create(caller, "Api", UniqueName(), "cached@example.org");
+            UUID id = new UUID(account);
+
+            Assert.That(m_users.GetUserProfile(id).Email, Is.EqualTo("cached@example.org"), "now cached");
+            await Call(HttpMethod.Put, UserPath(account, "/password"), caller, new { password = "a changed password" });
+            Assert.That(m_users.GetUserProfile(id).PasswordHash2, Is.EqualTo(Row(account)["passwordHash2"]), "after a password change");
+
+            await Call(HttpMethod.Post, UserPath(account, "/block"), caller, new { });
+            Assert.That(m_users.GetUserProfile(id).PasswordHash, Is.EqualTo("NoPass"), "after a block");
+            await Call(HttpMethod.Post, UserPath(account, "/unblock"), caller, new { });
+            Assert.That(m_users.GetUserProfile(id).PasswordHash, Is.Not.EqualTo("NoPass"), "after an unblock");
+
+            await Call(HttpMethod.Delete, UserPath(account), caller);
+            Assert.That(m_users.GetUserProfile(id).Email, Is.EqualTo(AccountRules.DeletedEmail(account)), "after a delete");
+        }
+
+        [Test]
+        public async Task AProfileSavedFromACopyReadBeforeADeleteDoesNotWriteTheOldEmailBack()
+        {
+            string caller = await Login(new[] { AdminScopes.UsersWrite });
+            Guid account = await Create(caller, "Api", UniqueName(), "stale@example.org");
+            UserProfileData stale = m_data.GetUserByUUID(new UUID(account));
+            await Call(HttpMethod.Delete, UserPath(account), caller);
+
+            m_data.UpdateUserProfile(stale);   // what a log-off of a resident who was online does
+
+            Assert.That(Row(account)["email"], Is.EqualTo(AccountRules.DeletedEmail(account)));
+
+            // A live account still saves its email as it always did.
+            Guid live = await Create(caller, "Api", UniqueName(), "before@example.org");
+            UserProfileData profile = m_data.GetUserByUUID(new UUID(live));
+            profile.Email = "after@example.org";
+            m_data.UpdateUserProfile(profile);
+            Assert.That(Row(live)["email"], Is.EqualTo("after@example.org"));
+        }
+
         // ---- throttling, audit and the log ----
 
         [Test]

@@ -272,6 +272,25 @@ namespace OpenSim.Framework.Communications
             }
         }
 
+        /// <summary>
+        /// Drops what this process remembers of an account (its profile, the name that points at it and its user info), so that the next read comes from storage. Called after a change
+        /// made behind the cache's back (the admin API's password change, block, unblock and delete); a no-op when nothing is kept. Never touches a local or temporary profile.
+        /// </summary>
+        public void ForgetProfile(UUID uuid)
+        {
+            lock (m_userDataLock)
+            {
+                TimestampedItem<UserProfileData> item;
+                if (m_userDataByUUID.TryGetValue(uuid, out item))
+                {
+                    m_userDataByUUID.Remove(uuid);
+                    RemoveName(item.Item.Name);
+                }
+            }
+
+            FlushCachedInfo(uuid);
+        }
+
         private void ReplaceUserData(UserProfileData profile)
         {
             if (m_caching.ProfileSeconds <= 0)

@@ -1043,7 +1043,8 @@ namespace OpenSim.Data.MySQL
                                   string inventoryURI, string assetURI, string profileURL, string aboutText, string firstText,
                                   UUID profileImage, UUID firstImage, UUID webLoginKey, int userFlags, int godLevel, string customType, UUID partner)
         {
-            string sql = "UPDATE users SET `username` = ?username , `lastname` = ?lastname, `email` = ?email ";
+            // A soft-deleted account (the admin API, handoff brief 11) has an email that is not its own: a profile saved from a copy read before the delete must not write the old one back.
+            string sql = "UPDATE users SET `username` = ?username , `lastname` = ?lastname, `email` = IF(`email` = ?deletedEmail, `email`, ?email) ";
             // The password columns are not written here: a profile read before a login upgraded the account, or before a website
             // reset its password, would write the old values back. SetUserPassword and the two conditional writes below own them.
             sql += ", ";
@@ -1064,6 +1065,7 @@ namespace OpenSim.Data.MySQL
             parameters["?username"] = username;
             parameters["?lastname"] = lastname;
             parameters["?email"] = email;
+            parameters["?deletedEmail"] = OpenSim.Framework.Communications.AccountRules.DeletedEmail(uuid.Guid);
             parameters["?homeRegion"] = homeRegion;
             parameters["?homeRegionID"] = homeRegionID.ToString();
             parameters["?homeLocationX"] = homeLocX;

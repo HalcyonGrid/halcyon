@@ -28,6 +28,9 @@ namespace OpenSim.Data.MySQL
 
         /// <summary>Unblocking an account whose password cannot be restored (a legacy hash that the block overwrote, or a deleted account): set one first. Nothing was written.</summary>
         NeedsPassword,
+
+        /// <summary>The account has an in-world god level, and an API password change would let a <c>users:write</c> holder take over a god avatar: it is managed on the server until a scope for it exists. Nothing was written.</summary>
+        GodAccount,
     }
 
     /// <summary>The result of one account change. <see cref="Lacking"/> and <see cref="LastHolderOf"/> are scope names, for the audit line, never for the answer's text of a refusal's reason.</summary>
@@ -181,6 +184,7 @@ namespace OpenSim.Data.MySQL
             public string Hash2;
             public string Marker;
             public string Email;
+            public int GodLevel;
 
             public bool NoPass
             {
@@ -202,6 +206,15 @@ namespace OpenSim.Data.MySQL
             {
                 get { return !String.IsNullOrEmpty(Hash2) && !String.IsNullOrEmpty(Marker) && Marker.Length == LoginSecret.HexLength; }
             }
+
+            /// <summary>
+            /// The Argon2id hash is the account's current credential: <c>passwordHash</c> still equals the marker (the verifier's own test). A website that reset the password after the
+            /// upgrade wrote a new legacy hash and left the Argon2id columns stale; <c>NoPass</c> over that would lose the new hash, and an unblock copying the marker back would bring the old password to life.
+            /// </summary>
+            public bool Current
+            {
+                get { return Restorable && String.Equals(Hash, Marker, StringComparison.Ordinal); }
+            }
         }
 
         private delegate AccountChange Apply(ISimpleDB conn, Stored stored);
@@ -219,10 +232,11 @@ namespace OpenSim.Data.MySQL
                 using (ITransaction transaction = conn.BeginTransaction())
                 {
                     // The same order as MySQLAdminAccess.RemoveGuarded: the auth:login rows first, then scope by scope.
-                    HashSet<Guid> loginHolders = mayRemoveAHolder ? MySQLAdminAccess.LockLoginHolders(conn) : null;
+                    // Every write takes it, as every guarded removal does, so no two of them can wait for each other in a cycle.
+                    HashSet<Guid> loginHolders = MySQLAdminAccess.LockLoginHolders(conn);
 
                     List<Dictionary<string, string>> rows = conn.QueryWithResults(
-                        "SELECT passwordHash, passwordSalt, passwordHash2, passwordMarker, email FROM users WHERE UUID = ?id FOR UPDATE",
+                        "SELECT passwordHash, passwordSalt, passwordHash2, passwordMarker, email, godLevel FROM users WHERE UUID = ?id FOR UPDATE",
                         new Dictionary<string, object> { ["?id"] = MySQLAdminAccess.Text(id) });
                     if (rows.Count == 0)
                         return AccountChange.Of(AccountOutcome.NotFound);
@@ -234,6 +248,7 @@ namespace OpenSim.Data.MySQL
                         Hash2 = rows[0]["passwordHash2"],
                         Marker = rows[0]["passwordMarker"],
                         Email = rows[0]["email"],
+                        GodLevel = Int(rows[0]["godLevel"]),
                     };
 
                     // The grants are locked, so a scope granted to the account while this runs waits for the commit: the check below is about the account as it is written.
@@ -285,14 +300,15 @@ namespace OpenSim.Data.MySQL
                 if (stored.Blocked)
                     return Done(false);
 
-                // Lossless first: NoPass over an Argon2id hash (the placeholder is kept in the marker); then the website's own marker when the email fits the salt column.
+                // Lossless first: NoPass over an Argon2id hash that is the current credential (the placeholder is kept in the marker); then the website's own marker when the
+                // email fits the salt column. Otherwise NoPass overwrites the only current hash, and the Argon2id columns (stale, or none) go too, so that an unblock cannot bring back a password that was replaced.
                 string sql;
-                if (stored.Restorable)
+                if (stored.Current)
                     sql = "UPDATE users SET passwordHash = 'NoPass' WHERE UUID = ?id";
                 else if (String.IsNullOrEmpty(stored.Salt) && !String.IsNullOrEmpty(stored.Email) && stored.Email.Length <= 32)
                     sql = "UPDATE users SET passwordSalt = email WHERE UUID = ?id";
                 else
-                    sql = "UPDATE users SET passwordHash = 'NoPass' WHERE UUID = ?id";
+                    sql = "UPDATE users SET passwordHash = 'NoPass', passwordHash2 = NULL, passwordScheme = NULL, passwordMarker = NULL WHERE UUID = ?id";
 
                 conn.QueryNoResults(sql, new Dictionary<string, object> { ["?id"] = MySQLAdminAccess.Text(id) });
                 return Done(true);
@@ -358,6 +374,10 @@ namespace OpenSim.Data.MySQL
         {
             return Change(id, callerHeld, false, (conn, stored) =>
             {
+                // Read in the same locked read as the grants. A password is the one write here that gives a caller a working login to the account, so it is not offered for a god avatar.
+                if (stored.GodLevel > 0)
+                    return AccountChange.Of(AccountOutcome.GodAccount);
+
                 conn.QueryNoResults(
                     "UPDATE users SET passwordHash = ?hash, passwordSalt = ?salt, passwordHash2 = ?hash2, passwordScheme = 1, passwordMarker = ?marker WHERE UUID = ?id",
                     new Dictionary<string, object>
