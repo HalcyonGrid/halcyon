@@ -253,14 +253,13 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         /// <summary>
-        /// Found by the first run of these tests: osgroupnotice is DEFAULT CHARSET=utf8 (three bytes a character), so MySQL cuts a
-        /// notice at the first character outside the Basic Multilingual Plane (an emoji) and stores the rest of it nowhere; the
-        /// notice then reaches members short. The same holds for every utf8 text column of the group tables (a group's name and
-        /// charter, a role's title). Fixing it is a column change (utf8mb4) in a numbered upgrade script, which brief 38 rules out
-        /// (no schema change); the owner decides. The body is written so that it can be switched on with the fix.
+        /// Found by the first run of these tests: osgroupnotice was DEFAULT CHARSET=utf8 (three bytes a character), so MySQL cut a
+        /// notice at the first character outside the Basic Multilingual Plane (an emoji) and stored the rest of it nowhere; the
+        /// notice then reached members short. The same held for every text column of the group tables (a group's name and
+        /// charter, a role's title). Core upgrade 5 made them utf8mb4 and the connection says utf8mb4 (brief 42), so the notice
+        /// is stored and delivered whole.
         /// </summary>
         [Test]
-        [Ignore("owner: osgroupnotice is utf8 (3 bytes), an emoji cuts the notice at the emoji; the fix is a schema migration, outside brief 38")]
         public async Task ANoticeWithAnEmojiIsStoredAndDeliveredWhole()
         {
             await using Resident alice = await NewResident("Alice", false);
