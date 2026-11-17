@@ -543,8 +543,11 @@ namespace OpenSim.Region.Framework.Scenes
                 return;
             }
 
-            userProfile.CreateFolder(folderName, folderID, (short)folderType, parentID);
-        }      
+            // A refusal by the folder rules is logged by the rules and the viewer is told nothing, as always; a write the
+            // store did not complete is logged and the viewer is alerted (docs/inventory/write-failures.md).
+            InventoryWriteGuard.Run(remoteClient, "Creating folder " + folderID,
+                () => userProfile.CreateFolder(folderName, folderID, (short)folderType, parentID));
+        }
 
         /// <summary>
         /// Handle a client request to update the inventory folder
@@ -592,7 +595,11 @@ namespace OpenSim.Region.Framework.Scenes
             folder.Type = (short)type;
             folder.ParentID = parentID;
 
-            if (!userProfile.UpdateFolder(folder))
+            bool updated = false;
+            if (!InventoryWriteGuard.Run(remoteClient, "Updating folder " + folderID, () => updated = userProfile.UpdateFolder(folder)))
+                return;
+
+            if (!updated)
             {
                 m_log.ErrorFormat(
                         "[AGENT INVENTORY]: Failed to update folder for user {0} {1}",
@@ -637,7 +644,11 @@ namespace OpenSim.Region.Framework.Scenes
                         "[AGENT INVENTORY]: Moving folder {0} to {1} for user {2}",
                         folderID, parentID, remoteClient.Name);
 
-            if (!userProfile.MoveFolder(folderID, parentID))
+            bool moved = false;
+            if (!InventoryWriteGuard.Run(remoteClient, "Moving folder " + folderID, () => moved = userProfile.MoveFolder(folderID, parentID)))
+                return;
+
+            if (!moved)
             {
                 m_log.ErrorFormat(
                         "[AGENT INVENTORY]: Failed to move folder {0} to {1} for user {2}",
@@ -696,7 +707,11 @@ namespace OpenSim.Region.Framework.Scenes
 
                 m_log.InfoFormat("[AGENT INVENTORY]: Purging descendents of {0} {1} for user {2}", folderID, folder.Name, remoteClient.Name);
 
-                if (!userProfile.PurgeFolderContents(folder))
+                bool purged = false;
+                if (!InventoryWriteGuard.Run(remoteClient, "Purging the contents of folder " + folderID, () => purged = userProfile.PurgeFolderContents(folder)))
+                    return;
+
+                if (!purged)
                 {
                     m_log.ErrorFormat(
                             "[AGENT INVENTORY]: Failed to purge folder for user {0} {1}",
@@ -755,7 +770,11 @@ namespace OpenSim.Region.Framework.Scenes
 
                 m_log.InfoFormat("[AGENT INVENTORY]: Purging {0} {1} for user {2}", folderID, folder.Name, remoteClient.Name);
 
-                if (!userProfile.PurgeFolder(folder))
+                bool purged = false;
+                if (!InventoryWriteGuard.Run(remoteClient, "Purging folder " + folderID, () => purged = userProfile.PurgeFolder(folder)))
+                    return;
+
+                if (!purged)
                 {
                     m_log.ErrorFormat(
                         "[AGENT INVENTORY]: Failed to purge folder for user {0} {1}",
