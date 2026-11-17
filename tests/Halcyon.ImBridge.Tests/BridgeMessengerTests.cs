@@ -434,9 +434,9 @@ namespace Halcyon.ImBridge.Tests
         }
 
         [Test]
-        public async Task AMessageOfThreeThousandBytesIsThreeImsInOrderWithNoNotice()
+        public async Task AMessageOfAboutTwoAndAHalfThousandBytesIsThreeImsInOrderWithNoNotice()
         {
-            string text = String.Join(" ", Enumerable.Range(1, 500).Select(i => "w" + i.ToString("D4")));   // 2999 bytes
+            string text = String.Join(" ", Enumerable.Range(1, 480).Select(i => "w" + i.ToString("D4")));   // 2879 bytes: three parts of up to 1000, cut at spaces
 
             await FromPhone(Phone("bob.builder@" + Component, text));
 

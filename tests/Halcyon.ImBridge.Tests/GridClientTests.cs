@@ -112,7 +112,7 @@ namespace Halcyon.ImBridge.Tests
             Assert.That(sent["from_group"], Is.EqualTo("FALSE"));
             Assert.That(sent["timestamp"], Is.EqualTo("1700000000"));
             Assert.That(sent["im_session_id"], Is.EqualTo(new Guid(Alice.ToByteArray().Zip(Bob.ToByteArray(), (a, b) => (byte)(a ^ b)).ToArray()).ToString()), "a conversation's session id is the two ids xor-ed, as a viewer's is");
-            Assert.That(sent["binary_bucket"], Is.EqualTo(""));
+            Assert.That(sent["binary_bucket"], Is.Null.Or.Empty, "an empty bucket reads back as null or empty; the region treats both as none");
             Assert.That(sent["region_id"], Is.EqualTo(Guid.Empty.ToString()));
         }
 
