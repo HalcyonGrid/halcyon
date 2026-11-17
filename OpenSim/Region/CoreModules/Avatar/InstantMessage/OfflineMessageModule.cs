@@ -54,6 +54,18 @@ namespace OpenSim.Region.CoreModules.Avatar.InstantMessage
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
+        // The test seams of stage 3 (stubs until the tests are made to pass).
+        internal System.Net.Http.HttpMessageHandler HttpHandler { get; set; }
+        internal TimeSpan SecondClaimDelay { get; set; } = TimeSpan.FromSeconds(30);
+        internal TimeSpan RootWait { get; set; } = TimeSpan.FromSeconds(60);
+        internal Func<UUID, Scene> RootSceneFinder { get; set; }
+        internal Func<UUID, IClientAPI> RootClientFinder { get; set; }
+        internal string Mode { get { return "off"; } }
+        internal TimeSpan LegacyTimeout { get { return TimeSpan.Zero; } }
+        internal TimeSpan ServiceTimeout { get { return TimeSpan.Zero; } }
+        internal System.Threading.Tasks.Task WhenIdle() { return System.Threading.Tasks.Task.CompletedTask; }
+        internal void RootAgentArrived(UUID agent) { }
+
         private bool enabled = true;
         private List<Scene> m_SceneList = new List<Scene>();
         private string m_RestURL = String.Empty;

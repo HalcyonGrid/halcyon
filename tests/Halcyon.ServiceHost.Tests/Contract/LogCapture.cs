@@ -69,7 +69,7 @@ namespace Halcyon.ServiceHost.Tests.Contract
 
         private static Hierarchy Repository()
         {
-            return (Hierarchy)LogManager.GetRepository(typeof(TokenGuard).Assembly);
+            return (Hierarchy)LogManager.GetRepository(typeof(LogCapture).Assembly);
         }
 
         public IReadOnlyList<LoggingEvent> Events
