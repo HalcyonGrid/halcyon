@@ -121,7 +121,7 @@ namespace Halcyon.GridPages
             if (file != null)
             {
                 if (PageLayout.IsFullDocument(file.Text))
-                    return Make(name, file.Text.TrimStart('﻿'), file.UpdatedAt, "file", false);
+                    return Make(name, file.Text.TrimStart('\uFEFF'), file.UpdatedAt, "file", false);
 
                 return Make(name, PageLayout.Wrap(PageDefaults.Title(name, m_settings), file.Text), file.UpdatedAt, "file", true);
             }
@@ -144,7 +144,7 @@ namespace Halcyon.GridPages
             if (file == null)
                 return Make(PageNames.StatusMessage, String.Empty, null, "default", false);
 
-            string text = file.Text.Trim('﻿', ' ', '\t', '\r', '\n');
+            string text = file.Text.Trim('\uFEFF', ' ', '\t', '\r', '\n');
             if (text.Length > MaximumMessageCharacters)
                 text = text.Substring(0, MaximumMessageCharacters);
             return Make(PageNames.StatusMessage, text, file.UpdatedAt, "file", false);

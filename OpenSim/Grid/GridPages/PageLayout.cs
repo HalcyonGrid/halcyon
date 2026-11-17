@@ -51,7 +51,7 @@ namespace Halcyon.GridPages
         /// <summary>True for a document the operator wrote whole: after any space or byte order mark it starts with a doctype or an <c>html</c> element.</summary>
         public static bool IsFullDocument(string text)
         {
-            string start = text.TrimStart('﻿', ' ', '\t', '\r', '\n');
+            string start = text.TrimStart('\uFEFF', ' ', '\t', '\r', '\n');
             return start.StartsWith("<!doctype", StringComparison.OrdinalIgnoreCase) || start.StartsWith("<html", StringComparison.OrdinalIgnoreCase);
         }
     }

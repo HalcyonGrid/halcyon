@@ -117,7 +117,7 @@ namespace Halcyon.GridPages.Tests
         [TestCase("<!doctype html><html><body>Whole page</body></html>")]
         [TestCase("  \n\t<!DOCTYPE html>\n<title>x</title>Whole page")]
         [TestCase("<html><body>Whole page</body></html>")]
-        [TestCase("﻿<HTML><body>Whole page</body></HTML>")]
+        [TestCase("\uFEFF<HTML><body>Whole page</body></HTML>")]
         public async Task AFullDocumentIsServedExactlyAsWritten(string text)
         {
             m_folder.Write("about.html", text);
@@ -125,7 +125,7 @@ namespace Halcyon.GridPages.Tests
             PageContent page = await Get(Store(), "about");
 
             Assert.That(page.IsBuiltInLayout, Is.False);
-            Assert.That(page.Body, Is.EqualTo(text.TrimStart('﻿')));
+            Assert.That(page.Body, Is.EqualTo(text.TrimStart('\uFEFF')));
         }
 
         [Test]
