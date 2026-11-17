@@ -99,3 +99,5 @@ simulator's public port.
 - NuGet on 2026-11-16: `OpenTelemetry.Exporter.OpenTelemetryProtocol` 1.21.0 (stable); `OpenTelemetry.Exporter.Prometheus.AspNetCore` and
   `.HttpListener` 1.21.0-beta.1, published 2026-11-11 (maintained, still beta).
 - ADR 0028 (the probe contract), 0029, 0032 points 1 and 4; AGENTS.md rules 1, 2, 10 and 11.
+
+Note, 2026-11-17 (brief 45 stage B review): point 9 says the statistics bar is unchanged. Precisely: stat 24 (UnAckedBytes) no longer counts resends, and the packets-in and packets-out stats are still 0 in the bar, because `AddPacketsStats` has no caller; the packet metric is counted separately in the UDP server. Nothing else in the packet changed.
