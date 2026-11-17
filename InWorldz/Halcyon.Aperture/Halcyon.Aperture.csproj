@@ -21,6 +21,8 @@
 
   <ItemGroup>
     <PackageReference Include="log4net" />
+    <PackageReference Include="OpenTelemetry" />
+    <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" />
     <PackageReference Include="Tomlyn" />
   </ItemGroup>
 
@@ -34,6 +36,8 @@
     <Compile Include="../../OpenSim/Framework/Health/HealthState.cs" Link="Health/HealthState.cs" />
     <!-- The same for the configuration layer (ADR 0016). -->
     <Compile Include="../../OpenSim/Framework/HalcyonConfiguration/*.cs" Link="Configuration/%(Filename)%(Extension)" />
+    <!-- And the metrics export (ADR 0038): one implementation of the [Metrics] settings, the endpoint, header and environment rules. -->
+    <Compile Include="../../OpenSim/Framework/Metrics/*.cs" Link="Metrics/%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

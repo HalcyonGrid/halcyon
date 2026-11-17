@@ -40,6 +40,7 @@ using log4net.Core;
 using log4net.Repository;
 using OpenSim.Framework.Console;
 using OpenSim.Framework.Health;
+using OpenSim.Framework.Metrics;
 using OpenSim.Framework.Servers;
 using OpenSim.Framework.Servers.HttpServer;
 using OpenSim.Framework.Statistics;
@@ -101,6 +102,9 @@ namespace OpenSim.Framework.Servers
         private ShutdownSignals m_shutdownSignals;
         private int m_shutdownStarted;
 
+        /// <summary>The metrics export (ADR 0038), or null when <c>[Metrics] otlp_endpoint</c> is not set. Stopped after <see cref="ShutdownSpecific"/>, so the last values are sent.</summary>
+        private IDisposable m_metrics;
+
         /// <summary>The exit code of an explicit shutdown from the console (typed, or through the admin API's console route); see <see cref="Shutdown()"/>.</summary>
         public const int ExplicitShutdownExitCode = 64;
 
@@ -149,6 +153,17 @@ namespace OpenSim.Framework.Servers
 
             // Exit code 0: asked to stop by the thing that runs us, and stopped cleanly.
             Shutdown(0);
+        }
+
+        /// <summary>
+        /// Starts exporting this process's metrics over OTLP, if <c>[Metrics] otlp_endpoint</c> says where (docs/metrics.md). A server calls
+        /// it once, early in <see cref="StartupSpecific"/>; <see cref="Shutdown(int)"/> stops it.
+        /// </summary>
+        /// <param name="configuration">Where <c>[Metrics]</c> is read: the simulator's configuration; for a grid server, the environment (<c>HALCYON__METRICS__*</c>).</param>
+        /// <param name="serviceName">The <c>service.name</c> resource attribute, for example <c>halcyon-userserver</c>.</param>
+        protected void StartMetrics(Halcyon.Configuration.IConfigSource configuration, string serviceName)
+        {
+            m_metrics = MetricsExport.Start(MetricsSettings.FromConfig(configuration), serviceName, VersionInfo.Version);
         }
 
         /// <summary>
@@ -403,6 +418,10 @@ namespace OpenSim.Framework.Servers
                 m_log.ErrorFormat("[SHUTDOWN]: Shutdown failed: {0}", e);
                 exitCode = 1;
             }
+
+            // After the specific shutdown (the drain), so the values recorded up to here are sent.
+            MetricsExport.Stop(m_metrics);
+            m_metrics = null;
 
             m_log.Info("[SHUTDOWN]: Shutdown processing on main thread complete.  Exiting...");
             RemovePIDFile();

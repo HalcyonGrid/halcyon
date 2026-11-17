@@ -76,6 +76,9 @@ namespace OpenSim.Grid.GridServer
 
         protected override void StartupSpecific()
         {
+            // [Metrics] from the environment only, as [AdminApi]: these servers read no Halcyon.toml.
+            StartMetrics(new Halcyon.Configuration.EnvironmentConfigSource(), "halcyon-gridserver");
+
             m_config = new GridConfig("GRID SERVER", (Path.Combine(Util.configDir(), "GridServer_Config.xml")));
 
             m_log.Info("[GRID]: Starting HTTP process");

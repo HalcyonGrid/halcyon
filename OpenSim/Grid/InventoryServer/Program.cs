@@ -39,6 +39,7 @@ using OpenSim.Data;
 using OpenSim.Framework;
 using OpenSim.Framework.Communications.Cache;
 using OpenSim.Framework.Health;
+using OpenSim.Framework.Metrics;
 
 namespace Halcyon.InventoryServer
 {
@@ -90,13 +91,17 @@ namespace Halcyon.InventoryServer
             config.Merge(argv);
 
             InventoryServerSettings settings = InventoryServerSettings.FromConfig(config);
-            string[] problems = settings.Problems().ToArray();
+            MetricsSettings metrics = MetricsSettings.FromConfig(config);
+            string[] problems = settings.Problems().Concat(metrics.Problems()).ToArray();
             if (problems.Length > 0)
             {
                 foreach (string problem in problems)
                     m_log.Fatal("[INVENTORY SERVER]: " + problem);
                 return 1;
             }
+
+            // ADR 0038: off unless [Metrics] otlp_endpoint is set. Stopped after the drain and the listeners, so the last values are sent.
+            IDisposable export = MetricsExport.Start(metrics, "halcyon-inventory", OpenSim.VersionInfo.Version);
 
             ICheckedInventoryStorage storage = new CheckedInventoryStorage(new MySqlInventoryStorage(settings.InventoryConnectionString));
 
@@ -141,6 +146,7 @@ namespace Halcyon.InventoryServer
                 server.Stop();
             }
 
+            MetricsExport.Stop(export);
             return 0;
         }
     }
