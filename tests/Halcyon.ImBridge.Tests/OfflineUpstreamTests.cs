@@ -26,7 +26,7 @@ namespace Halcyon.ImBridge.Tests
         private static readonly Guid Bob = Guid.Parse("bbbbbbbb-0000-0000-0000-00000000000b");
         private static readonly string Secret = ImBridgeContractTests.Secret;
 
-        private sealed class Page : IDisposable
+        internal sealed class Page : IDisposable
         {
             private readonly HttpListener m_listener = new HttpListener();
             public ConcurrentQueue<(string Path, string ContentType, byte[] Body)> Requests { get; } = new ConcurrentQueue<(string, string, byte[])>();

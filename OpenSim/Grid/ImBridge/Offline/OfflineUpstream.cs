@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -33,8 +34,29 @@ namespace Halcyon.ImBridge.Offline
             m_http = new HttpClient(new SocketsHttpHandler { UseProxy = false, AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = MaxReplyBytes };
         }
 
-        /// <summary>Whether there is an upstream to relay to (<c>legacy</c>).</summary>
+        /// <summary>Whether the upstream is the website toolkit's XML page (<c>legacy</c>): its calls are relayed unchanged.</summary>
         public bool Relays { get; }
+
+        /// <summary>Whether the upstream is the offline message service (<c>service</c>): its JSON protocol, not relayed bytes.</summary>
+        public bool IsService { get { throw new NotImplementedException(); } }
+
+        /// <summary>Whether the bridge can store a message upstream at all (<c>legacy</c> or <c>service</c>).</summary>
+        public bool CanStore { get { throw new NotImplementedException(); } }
+
+        public Task<StoreOutcome> StoreAsync(OfflineIm im, CancellationToken cancellationToken)
+        {
+            throw new NotImplementedException();
+        }
+
+        public Task<Claim> ClaimAsync(Guid agent, CancellationToken cancellationToken)
+        {
+            throw new NotImplementedException();
+        }
+
+        public Task<bool> AckAsync(Guid agent, string claimId, IReadOnlyCollection<long> delivered, IReadOnlyCollection<long> failed, CancellationToken cancellationToken)
+        {
+            throw new NotImplementedException();
+        }
 
         public Task<UpstreamReply> SaveAsync(byte[] body, CancellationToken cancellationToken)
         {

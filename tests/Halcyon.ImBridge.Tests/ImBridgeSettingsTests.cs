@@ -95,7 +95,7 @@ namespace Halcyon.ImBridge.Tests
         }
 
         [Test]
-        public void TheUpstreamModesAreNoneLegacyAndTheOneThatIsNotBuiltYet()
+        public void TheUpstreamModesAreNoneLegacyAndService()
         {
             ImBridgeSettings settings = ImBridgeContractTests.Valid();
 
@@ -105,10 +105,38 @@ namespace Halcyon.ImBridge.Tests
             Assert.That(Problems(settings), Is.Empty);
 
             settings.OfflineUpstream = "service";
-            Assert.That(Problems(settings), Has.Some.Contain("not built"));
+            settings.OfflineUpstreamUrl = String.Empty;
+            Assert.That(Problems(settings), Has.Some.Contain("offline_upstream_url"), "service needs the service's address");
+            settings.OfflineUpstreamUrl = "http://offline.example:8008";
+            string[] noToken = Problems(settings);
+            Assert.That(noToken, Has.Some.Contain("offline_upstream_token"), "and its token: the service refuses every call without one");
+            Assert.That(noToken, Has.None.Contain("not built"));
+            settings.OfflineUpstreamToken = "the-service-token-for-the-test-0123";
+            Assert.That(Problems(settings), Is.Empty);
 
             settings.OfflineUpstream = "sideways";
             Assert.That(Problems(settings), Has.Some.Contain("offline_upstream must be"));
+        }
+
+        [Test]
+        public void TheServiceUpstreamTokenIsASecretFromTheEnvironmentOrAFileAndNeverFromTheSettingsFile()
+        {
+            string directory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "imbridge-upstream-token-" + Guid.NewGuid().ToString("N"));
+            System.IO.Directory.CreateDirectory(directory);
+            try
+            {
+                string file = System.IO.Path.Combine(directory, "upstream-token");
+                System.IO.File.WriteAllText(file, "token-from-a-file-0123456789\n");
+
+                ImBridgeSettings settings = Read("[ImBridge]\noffline_upstream = \"service\"\noffline_upstream_url = \"http://offline.example:8008\"\noffline_upstream_token_file = \"" + file + "\"\n");
+
+                Assert.That(settings.OfflineUpstreamToken, Is.EqualTo("token-from-a-file-0123456789"), "read from the file, the trailing newline gone");
+                Assert.That(ImBridgeService.Definition.SecretKeys, Does.Contain("offline_upstream_token"));
+            }
+            finally
+            {
+                System.IO.Directory.Delete(directory, true);
+            }
         }
 
         [Test]

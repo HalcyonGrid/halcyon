@@ -100,6 +100,19 @@ namespace Halcyon.ImBridge.Offline
             return reply != null ? Raw(reply.Status, reply.Body, reply.ContentType) : Results.StatusCode(StatusCodes.Status502BadGateway);
         }
 
+        /// <summary>A reply written whole, and then, once it has been written or could not be, <paramref name="after"/> is told which.</summary>
+        internal sealed class AckAfterWriteResult : IResult
+        {
+            public AckAfterWriteResult(byte[] body, string contentType, Func<bool, Task> after)
+            {
+            }
+
+            public Task ExecuteAsync(HttpContext httpContext)
+            {
+                throw new NotImplementedException();
+            }
+        }
+
         private static IResult Raw(int status, byte[] body, string contentType)
         {
             return new RawResult(status, body, contentType);

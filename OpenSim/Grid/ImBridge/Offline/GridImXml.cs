@@ -126,6 +126,31 @@ namespace Halcyon.ImBridge.Offline
             return true;
         }
 
+        public static bool TryParseFull(byte[] body, out OfflineIm im)
+        {
+            throw new NotImplementedException();
+        }
+
+        public static bool TryParseRetrieve(byte[] body, out Guid agent)
+        {
+            throw new NotImplementedException();
+        }
+
+        public static byte[] MessageList(System.Collections.Generic.IEnumerable<OfflineIm> messages)
+        {
+            throw new NotImplementedException();
+        }
+
+        public static byte[] SaveBody(OfflineIm im, bool ampersandAsEntity)
+        {
+            throw new NotImplementedException();
+        }
+
+        public static bool TryReadBooleanReply(byte[] body, out bool value)
+        {
+            throw new NotImplementedException();
+        }
+
         /// <summary>The reply to <c>SaveMessage</c>: <c>&lt;boolean&gt;true&lt;/boolean&gt;</c> or <c>false</c>, as the module's <c>XmlSerializer(typeof(bool))</c> reads it.</summary>
         public static byte[] BooleanReply(bool value)
         {
