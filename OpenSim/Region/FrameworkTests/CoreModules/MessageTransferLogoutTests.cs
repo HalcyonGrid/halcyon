@@ -6,6 +6,7 @@ using LibreMetaverse;
 using NUnit.Framework;
 using XmlRpcCore;
 using OpenSim.Framework;
+using OpenSim.Region.CoreModules.Agent.BotManager;
 using OpenSim.Region.CoreModules.Avatar.InstantMessage;
 using OpenSim.Region.Framework.Scenes;
 
@@ -123,6 +124,38 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(answer["success"], Is.EqualTo("FALSE"), "the sending region then looks the agent up again, and the message goes to the offline store if nobody has them");
             Assert.That(incoming, Is.Empty, "no module is handed a message for a client that is closing");
             Assert.That(client.InstantMessages, Is.Empty);
+        }
+
+        private BotClient PresentBot()
+        {
+            BotClient bot = new BotClient("Test", "Bot", m_scene, new Vector3(128, 128, 30), UUID.Random());
+            ScenePresence presence = new ScenePresence(m_scene, 256f, bot) { UUID = bot.AgentID, LocalId = m_nextLocalId++, IsChildAgent = false };
+            m_scene.Entities.Add(presence);
+            return bot;
+        }
+
+        [Test]
+        public void AnInstantMessageToABotIsHandedToItAsBeforeAndNotStoredOffline()
+        {
+            BotClient bot = PresentBot();
+            bool? result = null;
+
+            m_transfer.SendInstantMessage(new GridInstantMessage { fromAgentID = UUID.Random().Guid, toAgentID = bot.AgentID.Guid, message = "hello bot", dialog = (byte)InstantMessageDialog.MessageFromAgent, offline = 1 }, ok => result = ok);
+
+            Assert.That(bot.IsActive, Is.True, "a bot's client is active while it is open");
+            Assert.That(m_undelivered, Is.Empty, "not sent on to the offline store");
+            Assert.That(result, Is.True, "delivered, as it was when nothing looked at IsActive");
+        }
+
+        [Test]
+        public void ABotClientIsNotActiveOnceClosed()
+        {
+            BotClient bot = PresentBot();
+            Assert.That(bot.IsActive, Is.True);
+
+            bot.Close();
+
+            Assert.That(bot.IsActive, Is.False);
         }
     }
 }
