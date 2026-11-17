@@ -172,6 +172,39 @@ namespace Halcyon.InventoryServer.Tests
         }
 
         [Test]
+        public async Task AFloodOfRandomCapabilityIdsFromViewersGets503RetryAfter1BeyondTheMissRateWithoutTouchingTheStoreAndHealthAndCachedHitsAreUnaffected()
+        {
+            UUID cached = UUID.Random();
+            await AddCap(0, cached);
+            Assert.That(await Status(Fetch(1, cached)), Is.EqualTo(HttpStatusCode.OK));
+            int reads = m_store.Reads;
+            int notFound = 0, busy = 0;
+
+            for (int i = 0; i < 700; i++)
+            {
+                using (HttpResponseMessage response = await Fetch(1, UUID.Random()))
+                {
+                    if (response.StatusCode == HttpStatusCode.NotFound)
+                        notFound++;
+                    else
+                    {
+                        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.ServiceUnavailable));
+                        Assert.That(response.Headers.RetryAfter.Delta, Is.EqualTo(TimeSpan.FromSeconds(1)));
+                        busy++;
+                    }
+                }
+            }
+
+            // The read of the cached capability above was the second's first miss: the flood had the other 499.
+            Assert.That(m_store.Reads - reads, Is.EqualTo(CapabilityRegistry.MaxMissesPerSecond - 1), "the store saw the rate and no more");
+            Assert.That(notFound, Is.EqualTo(CapabilityRegistry.MaxMissesPerSecond - 1));
+            Assert.That(busy, Is.EqualTo(201));
+            Assert.That(await Status(Fetch(1, cached)), Is.EqualTo(HttpStatusCode.OK), "a cached hit during the flood");
+            using (HttpResponseMessage ready = await m_internal[1].GetAsync("/health/ready"))
+                Assert.That(ready.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        }
+
+        [Test]
         public async Task AWrongTokenOrAMalformedIdIsStill400WhileTheStoreIsDown()
         {
             m_store.Down = true;

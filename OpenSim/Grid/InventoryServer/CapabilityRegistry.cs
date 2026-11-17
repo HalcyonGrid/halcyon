@@ -163,8 +163,13 @@ namespace Halcyon.InventoryServer
     /// 5 by default) of this process's monotonic time, at most <see cref="MaxCached"/> entries. So a removal through another copy
     /// is honoured here for at most that long, and the lease is never exceeded.</item>
     /// <item>A capability the store did not know is remembered as unknown for <see cref="UnknownMemory"/>, at most
-    /// <see cref="MaxUnknown"/>, so a flood of random ids costs the store one read each per second. So a registration made through
+    /// <see cref="MaxUnknown"/>, so the same id asked again costs the store one read a second, not one per request. (A flood of
+    /// <i>distinct</i> random ids is not helped by that; it is bounded by the miss limits below.) So a registration made through
     /// another copy is honoured here at once if this copy never asked, and within that second if it did.</item>
+    /// <item>Reads for capabilities this copy has not read are limited, per copy, to <see cref="MaxConcurrentMisses"/> in flight and
+    /// <see cref="MaxMissesPerSecond"/> started each second; beyond either the call throws <see cref="RegistryBusyException"/> (the
+    /// endpoints answer 503 with Retry-After 1) and the store is not touched. Cached hits, refreshes of known entries and health are
+    /// not affected.</item>
     /// <item>The copy that takes an ADDCAP or REMCAP updates or drops its own entry at once.</item>
     /// <item>While the store cannot be reached, an entry is served until the lease the store gave it would have ended; for any
     /// other capability, and for ADDCAP and REMCAP, the call throws <see cref="SharedStoreUnavailableException"/> (the endpoints
@@ -183,6 +188,12 @@ namespace Halcyon.InventoryServer
 
         /// <summary>The most capabilities remembered as unknown.</summary>
         public const int MaxUnknown = 2000;
+
+        /// <summary>The most store reads per second this copy starts for capabilities it has not read before (an unknown id costs one).</summary>
+        public const int MaxMissesPerSecond = 500;
+
+        /// <summary>The most such reads in flight at once.</summary>
+        public const int MaxConcurrentMisses = 64;
 
         /// <summary>How long an unknown capability is remembered (fixed).</summary>
         public static readonly TimeSpan UnknownMemory = TimeSpan.FromSeconds(1);
@@ -206,6 +217,12 @@ namespace Halcyon.InventoryServer
         private readonly BoundedMap<Entry> m_entries = new BoundedMap<Entry>(MaxCached);
         private readonly BoundedMap<long> m_unknown = new BoundedMap<long>(MaxUnknown);
 
+        private readonly int m_maxMissesPerSecond;
+        private readonly SemaphoreSlim m_missSlots;
+        private readonly object m_missLock = new object();
+        private long m_missWindowStart;
+        private int m_missesInWindow;
+
         private int m_inOutage;
         private long m_affected;
 
@@ -213,8 +230,13 @@ namespace Halcyon.InventoryServer
         /// <param name="lease">How long a registration lives after its last ADDCAP.</param>
         /// <param name="cacheFor">How long a read is kept; zero turns the cache, and the memory of unknown capabilities, off.</param>
         /// <param name="time">The clock: wall time for the memory store's leases, a monotonic timestamp for the cache.</param>
-        public CapabilityRegistry(IRegistrationStore store, TimeSpan lease, TimeSpan cacheFor, TimeProvider time = null)
+        /// <param name="maxMissesPerSecond">The most reads of capabilities this copy has not read before that start in a second; more is <see cref="RegistryBusyException"/>.</param>
+        /// <param name="maxConcurrentMisses">The most such reads in flight at once.</param>
+        public CapabilityRegistry(IRegistrationStore store, TimeSpan lease, TimeSpan cacheFor, TimeProvider time = null,
+            int maxMissesPerSecond = MaxMissesPerSecond, int maxConcurrentMisses = MaxConcurrentMisses)
         {
+            m_maxMissesPerSecond = maxMissesPerSecond;
+            m_missSlots = new SemaphoreSlim(maxConcurrentMisses, maxConcurrentMisses);
             m_store = store ?? throw new ArgumentNullException(nameof(store));
             if (lease <= TimeSpan.Zero)
                 throw new ArgumentOutOfRangeException(nameof(lease), "A lease is more than zero.");
@@ -298,6 +320,13 @@ namespace Halcyon.InventoryServer
             if (m_unknownTicks > 0 && m_unknown.TryGet(capabilityId, out long unknownUntil) && now < unknownUntil)
                 return null;
 
+            // A capability this copy has never read (or has forgotten) is the one an unauthenticated viewer can make up, so reads for those
+            // are limited, per copy, in how many are in flight and in how many start each second: beyond either the answer is "busy"
+            // without the store being touched. A refresh of an entry this copy holds is bounded by the entries it holds and is not limited.
+            bool miss = entry == null;
+            if (miss && !TryEnterMiss())
+                throw new RegistryBusyException();
+
             StoredRegistration found;
             try
             {
@@ -312,6 +341,11 @@ namespace Halcyon.InventoryServer
                     return entry.Grant;
                 throw;
             }
+            finally
+            {
+                if (miss)
+                    m_missSlots.Release();
+            }
 
             NoteRecovery();
             now = m_time.GetTimestamp();
@@ -324,6 +358,27 @@ namespace Halcyon.InventoryServer
             }
 
             return Install(capabilityId, found.AgentId, found.SecureSessionId, found.Remaining, now);
+        }
+
+        /// <summary>Takes a slot for a miss read: false (and no slot held) when too many are in flight or too many started this second.</summary>
+        private bool TryEnterMiss()
+        {
+            long now = m_time.GetTimestamp();
+            lock (m_missLock)
+            {
+                if (now - m_missWindowStart >= m_time.TimestampFrequency)
+                {
+                    m_missWindowStart = now;
+                    m_missesInWindow = 0;
+                }
+
+                if (m_missesInWindow >= m_maxMissesPerSecond)
+                    return false;
+                if (!m_missSlots.Wait(0))
+                    return false;
+                m_missesInWindow++;
+                return true;
+            }
         }
 
         private CapabilityGrant Install(UUID capabilityId, UUID agentId, UUID secureSessionId, TimeSpan remaining, long now)
@@ -369,9 +424,25 @@ namespace Halcyon.InventoryServer
         }
     }
 
+    /// <summary>This copy is already reading as many unknown capabilities as it allows: the caller is told to try again, and the store was not asked.</summary>
+    public sealed class RegistryBusyException : Exception
+    {
+        public RegistryBusyException()
+            : base("This copy is busy reading capabilities it has not seen.")
+        {
+        }
+    }
+
     /// <summary>The answer while the shared store cannot be reached (decision 6.5): 503, and the viewer's background fetch retries.</summary>
     internal static class StoreOutage
     {
+        /// <summary>503 with Retry-After 1: the copy is limiting reads of capabilities it has not seen.</summary>
+        public static Microsoft.AspNetCore.Http.IResult Busy(Microsoft.AspNetCore.Http.HttpContext context)
+        {
+            context.Response.Headers.RetryAfter = "1";
+            return Microsoft.AspNetCore.Http.Results.StatusCode(Microsoft.AspNetCore.Http.StatusCodes.Status503ServiceUnavailable);
+        }
+
         /// <summary>The seconds a caller is asked to wait (the same as a MySQL outage, inventory/0002 point 11).</summary>
         public const int RetryAfterSeconds = 5;
 

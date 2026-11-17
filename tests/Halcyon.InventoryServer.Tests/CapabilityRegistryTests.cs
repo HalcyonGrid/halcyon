@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Halcyon.SharedStore;
 using LibreMetaverse;
@@ -252,17 +253,19 @@ namespace Halcyon.InventoryServer.Tests
             Assert.That(CapabilityRegistry.MaxCached, Is.EqualTo(20000));
             Assert.That(CapabilityRegistry.MaxUnknown, Is.EqualTo(2000));
 
+            // The miss limit is lifted here: this test is about the sizes, in one fake second.
+            CapabilityRegistry reader = new CapabilityRegistry(m_store, Lease, CacheFor, m_time, maxMissesPerSecond: Int32.MaxValue, maxConcurrentMisses: 64);
             for (int i = 0; i < CapabilityRegistry.MaxCached + 50; i++)
             {
                 UUID cap = UUID.Random();
                 await m_a.AddAsync(cap, UUID.Random(), UUID.Random());
-                await m_b.FindAsync(cap);
+                await reader.FindAsync(cap);
             }
-            Assert.That(m_b.CachedCount, Is.EqualTo(CapabilityRegistry.MaxCached), "a new entry replaces the oldest when full");
+            Assert.That(reader.CachedCount, Is.EqualTo(CapabilityRegistry.MaxCached), "a new entry replaces the oldest when full");
 
             for (int i = 0; i < CapabilityRegistry.MaxUnknown + 50; i++)
-                await m_b.FindAsync(UUID.Random());
-            Assert.That(m_b.UnknownCount, Is.EqualTo(CapabilityRegistry.MaxUnknown));
+                await reader.FindAsync(UUID.Random());
+            Assert.That(reader.UnknownCount, Is.EqualTo(CapabilityRegistry.MaxUnknown));
         }
 
         [Test]
@@ -281,6 +284,96 @@ namespace Halcyon.InventoryServer.Tests
             Assert.That(m_store.Reads, Is.EqualTo(reads + 4));
             await m_a.RemoveAsync(cap);
             Assert.That(await uncached.FindAsync(cap), Is.Null, "a removal is seen at once");
+        }
+
+        // ----- a flood of distinct random ids (review item 2) ----------------------------------------------------------
+
+        [Test]
+        public async Task AFloodOfDistinctRandomIdsReadsTheStoreAtMostTheMissRateAndTheRestAreBusyWithoutTouchingIt()
+        {
+            Assert.That(CapabilityRegistry.MaxMissesPerSecond, Is.EqualTo(500));
+            int reads = m_store.Reads;
+            int busy = 0, unknown = 0;
+
+            for (int i = 0; i < 2000; i++)
+            {
+                try
+                {
+                    Assert.That(await m_b.FindAsync(UUID.Random()), Is.Null);
+                    unknown++;
+                }
+                catch (RegistryBusyException)
+                {
+                    busy++;
+                }
+            }
+
+            Assert.That(m_store.Reads - reads, Is.EqualTo(CapabilityRegistry.MaxMissesPerSecond), "no more than the rate, in one second");
+            Assert.That(unknown, Is.EqualTo(CapabilityRegistry.MaxMissesPerSecond));
+            Assert.That(busy, Is.EqualTo(1500));
+
+            m_time.Advance(TimeSpan.FromSeconds(1));
+            Assert.That(await m_b.FindAsync(UUID.Random()), Is.Null, "the next second has its own allowance");
+        }
+
+        [Test]
+        public async Task TheMissLimitsDoNotTouchCachedHitsOrRefreshesOfKnownCapabilities()
+        {
+            UUID known = UUID.Random();
+            await m_a.AddAsync(known, UUID.Random(), UUID.Random());
+            Assert.That(await m_b.FindAsync(known), Is.Not.Null);
+            for (int i = 0; i < 2000; i++)
+            {
+                try { await m_b.FindAsync(UUID.Random()); } catch (RegistryBusyException) { }
+            }
+
+            Assert.That(await m_b.FindAsync(known), Is.Not.Null, "a cached hit during the flood");
+            m_time.Advance(CacheFor);                                  // due for a refresh: a read of a capability this copy knows
+            for (int i = 0; i < 2000; i++)
+            {
+                try { await m_b.FindAsync(UUID.Random()); } catch (RegistryBusyException) { }
+            }
+            Assert.That(await m_b.FindAsync(known), Is.Not.Null, "a refresh of a known capability is not a miss");
+        }
+
+        /// <summary>A store whose reads wait until the test lets them go, to hold reads in flight.</summary>
+        private sealed class HeldStore : IRegistrationStore
+        {
+            private readonly TaskCompletionSource<bool> m_release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            private int m_started;
+
+            public int Started { get { return Volatile.Read(ref m_started); } }
+
+            public void Release() { m_release.TrySetResult(true); }
+
+            public Task SetAsync(UUID capabilityId, UUID agentId, UUID secureSessionId, TimeSpan lease) { return Task.CompletedTask; }
+
+            public async Task<StoredRegistration> GetAsync(UUID capabilityId)
+            {
+                Interlocked.Increment(ref m_started);
+                await m_release.Task;
+                return null;
+            }
+
+            public Task RemoveAsync(UUID capabilityId) { return Task.CompletedTask; }
+        }
+
+        [Test]
+        public async Task NoMoreThanTheConcurrencyCapOfMissReadsAreInFlightAndTheRestAreBusy()
+        {
+            Assert.That(CapabilityRegistry.MaxConcurrentMisses, Is.EqualTo(64));
+            HeldStore held = new HeldStore();
+            CapabilityRegistry registry = new CapabilityRegistry(held, Lease, CacheFor, m_time, maxMissesPerSecond: 100000);
+
+            List<Task<CapabilityGrant>> calls = Enumerable.Range(0, 100).Select(_ => registry.FindAsync(UUID.Random())).ToList();
+            await Task.Delay(200);
+
+            Assert.That(held.Started, Is.EqualTo(64), "the store was asked 64 times and no more");
+            Assert.That(calls.Count(c => c.IsFaulted && c.Exception.InnerException is RegistryBusyException), Is.EqualTo(36));
+
+            held.Release();
+            Assert.That(await Task.WhenAll(calls.Where(c => !c.IsFaulted)), Has.All.Null);
+            Assert.That(await registry.FindAsync(UUID.Random()), Is.Null, "the slots came back");
         }
 
         // ----- while the store cannot be reached (decision 6.5) ------------------------------------------------------------
