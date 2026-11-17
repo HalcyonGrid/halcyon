@@ -52,8 +52,7 @@ An incompatible change adds a route and keeps this one for a release; `TEST` say
 | `token` | The shared token. |
 
 The region queues the calls and sends them from one background thread, each with a 5-second timeout and never while it holds a
-lock. A service that failed is skipped for 30 seconds; what it missed is repaired by the next renewal, which sends every live
-registration. A queued renewal for a capability removed in the meantime is dropped, so a renewal cannot bring a removed capability
+lock. A service that failed is skipped for 30 seconds, and every call that arrives meanwhile (a login's `ADDCAP` too) is dropped but remembered: when the skip ends (checked every second), or at the next renewal if that comes first, every live registration is sent again, so a registration made during an outage works within about 31 seconds of the service answering. A dropped or failed `REMCAP` is not re-sent; the 180-second lease ends it. A queued renewal for a capability removed in the meantime is dropped, so a renewal cannot bring a removed capability
 back. A region without the section, or with any key empty, offers no inventory capabilities and says so at start-up.
 
 ## Capability URLs (viewer port)

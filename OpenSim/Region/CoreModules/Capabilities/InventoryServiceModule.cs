@@ -90,9 +90,15 @@ namespace OpenSim.Region.CoreModules.Capabilities
             InventoryServiceSettings settings = InventoryServiceSettings.Read(source);
             if (settings.Problem != null)
             {
-                m_log.Warn("[INVENTORY SERVICE]: " + settings.Problem);
+                if (settings.OldKeyUsed)
+                    m_log.Error("[INVENTORY SERVICE]: " + settings.Problem);
+                else
+                    m_log.Warn("[INVENTORY SERVICE]: " + settings.Problem);
                 return;
             }
+
+            if (settings.Warning != null)
+                m_log.Warn("[INVENTORY SERVICE]: " + settings.Warning);
 
             m_publicUrl = settings.PublicUrl;
             m_controlUrl = settings.ControlUrl;

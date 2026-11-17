@@ -126,6 +126,8 @@ timeout set; this module does not copy that. A peer that failed is skipped for 3
 finds the service by configuration (rule 1): `[InventoryService]` in `Halcyon.toml` with `public_url` (what viewers are given),
 `control_urls` (a list) and `token`.
 
+*(Amended: see inventory/0003 as amended by ADR 0034: the setting is `control_url`, one URL.)*
+
 ### 5. Authorisation, and the life of a capability
 
 **The capability URL is the secret**, as for Aperture: a random UUID, sent only to its agent's viewer in that region's seed
@@ -154,6 +156,8 @@ nothing that matters for longer than one renewal. They are not put in the RESP s
 a store part of the minimum grid. A grid that runs two copies behind a proxy lists both in `control_urls`: every region sends every
 control call to each copy, and the viewer's URL goes to the proxy. Moving registrations into a shared store later is a change inside
 the service and does not change the protocol.
+
+*(Amended: see inventory/0003 as amended by ADR 0034: the registrations are in the grid's shared store.)*
 
 ### 7. The library
 

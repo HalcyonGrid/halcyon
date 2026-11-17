@@ -46,6 +46,12 @@ namespace OpenSim.Region.CoreModules.Capabilities
         /// <summary>Null when the section is complete; otherwise the one warning the region logs, and the region offers no inventory capabilities.</summary>
         public string Problem { get; private set; }
 
+        /// <summary>True when the removed <c>control_urls</c> key is set: the module logs the problem at Error level.</summary>
+        public bool OldKeyUsed { get; private set; }
+
+        /// <summary>A usable configuration the region should still say something about (logged once at Warn), or null.</summary>
+        public string Warning { get; private set; }
+
         public static InventoryServiceSettings Read(IConfigSource source)
         {
             IConfig config = source.Configs[Section];
@@ -54,31 +60,36 @@ namespace OpenSim.Region.CoreModules.Capabilities
             string token = config?.GetString("token", String.Empty) ?? String.Empty;
             bool oldKey = !String.IsNullOrWhiteSpace(config?.GetString("control_urls", String.Empty));
 
-            InventoryServiceSettings settings = new InventoryServiceSettings();
+            InventoryServiceSettings settings = new InventoryServiceSettings { OldKeyUsed = oldKey };
             if (publicUrl.Length == 0 || controlUrl.Length == 0 || token.Length == 0)
             {
                 settings.Problem = "[InventoryService] public_url, control_url and token are not all set." +
-                    (oldKey ? " control_urls is no longer read: set control_url to one URL, a copy's internal port or a balancer's (docs/inventory/scaling.md)." : "") +
+                    (oldKey ? " [InventoryService] control_urls is removed and no longer read: set [InventoryService] control_url to one URL, a copy's internal port or a balancer's (docs/inventory/scaling.md)." : "") +
                     " This region offers no inventory capabilities: viewers fetch inventory over UDP, and Firestorm 7 cannot create folders. The inventory " +
                     "service is required; see docs/inventory/api.md.";
                 return settings;
             }
 
-            if (!IsHttp(controlUrl))
+            if (!Uri.TryCreate(controlUrl, UriKind.Absolute, out Uri uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
             {
                 settings.Problem = "[InventoryService] control_url must be an http:// or https:// address, for example http://10.0.0.5:8005. This region offers no inventory capabilities.";
                 return settings;
             }
 
+            // Nothing of the value is quoted: user information can be a password, and the token travels in the path of every call.
+            if (uri.UserInfo.Length > 0 || controlUrl.Contains('@') || uri.Query.Length > 0 || controlUrl.Contains('?') || uri.Fragment.Length > 0 || controlUrl.Contains('#'))
+            {
+                settings.Problem = "[InventoryService] control_url must be a plain address (a scheme, a host, a port and optionally a path prefix): no credentials, no query and no fragment. This region offers no inventory capabilities.";
+                return settings;
+            }
+
+            if (uri.Scheme == Uri.UriSchemeHttp && !uri.IsLoopback)
+                settings.Warning = "[InventoryService] control_url is plain http to a host that is not this machine: the token travels in the path of every control call and the agents' secure session ids in ADDCAP. Use https, or keep the control port on a private network (docs/inventory/scaling.md).";
+
             settings.PublicUrl = publicUrl.TrimEnd('/');
             settings.ControlUrl = controlUrl.TrimEnd('/');
             settings.Token = token;
             return settings;
-        }
-
-        private static bool IsHttp(string url)
-        {
-            return Uri.TryCreate(url, UriKind.Absolute, out Uri uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
         }
     }
 }

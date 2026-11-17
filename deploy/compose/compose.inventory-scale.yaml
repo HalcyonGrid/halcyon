@@ -9,7 +9,9 @@
 #     container's, where two copies would both want ports 8004 and 8005.
 #   * `inventory-lb` (HAProxy, config/inventory/haproxy.cfg) takes viewers' requests on port 8004 and sends them to the
 #     copies in turn, with no affinity, polling each copy's /health/ready. It is published where `net` published 8004. It
-#     has a second front on 8005, for the regions' control calls, which is not published (the control routes carry the token).
+#     has a second front on 8005, for the regions' control calls, which is not published and does not log (the control paths
+#     carry the token and the agents' secure session ids); the viewer front logs without the request line (a capability URL
+#     is bearer-like).
 #   * The copies keep the capability registrations in the one `valkey` service (`[SharedStore]`, ADR 0034), so any copy
 #     answers any viewer and takes any control call. The regions hand viewers the balancer's address (`public_url`) and send
 #     every control call to the balancer's control front (`control_url`: one URL, `http://inventory-lb:8005`); there is no
@@ -43,8 +45,9 @@ x-inventory-copy: &inventory-copy
     HALCYON__INVENTORYSERVER__TOKEN: ${HALCYON_INVENTORY_TOKEN:-halcyon-test-inventory-token}
     HALCYON__INVENTORYSERVER__INVENTORY_CONNECTION_STRING: Server=mysql;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
     HALCYON__INVENTORYSERVER__SHUTDOWN_DRAIN_SECONDS: "5"
-    # Both copies keep the registrations in the one shared store (ADR 0034), so any copy answers any viewer. Without it each copy
-    # would keep its own and the regions' fan-out would have to reach both. The password is the throwaway of the valkey service.
+    # Both copies keep the registrations in the one shared store (ADR 0034), so any copy answers any viewer and takes any control
+    # call. Without it each copy would keep its own in memory and a registration sent through the balancer would reach only one.
+    # The password is the throwaway of the valkey service.
     HALCYON__SHAREDSTORE__CONNECTION: valkey:6379,password=${HALCYON_VALKEY_PASSWORD:-halcyon-test-valkey}
   volumes:
     - ./config/inventory/inventoryserver.toml:/config/inventoryserver.toml:ro
@@ -70,7 +73,7 @@ x-inventory-regions: &inventory-regions
     inventoryserver-2:
       condition: service_healthy
     inventory-lb:
-      condition: service_started
+      condition: service_healthy
 
 services:
   # Without the single copy. (It stays defined, so the base file's references to it resolve; the profile keeps it from starting.)
