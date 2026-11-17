@@ -141,7 +141,14 @@ namespace Halcyon.ServiceHost
                 // Resolved here and not in Kestrel's options callback, which runs lazily and would throw from the middle of the host.
                 IPAddress address = ResolveListenAddress(Settings.ListenAddress);
                 int port = Settings.Port;
+                TokenExemptions.Validate(m_exempt);
                 WarnIfPlainHttp(address, port);
+                if (m_exempt.Count > 0)
+                {
+                    // What is public, by template: an operator reads this to see what answers without the token. Never a request's path.
+                    m_log.InfoFormat("[{0}]: {1} route(s) are exempt from the token, by the service's own declaration: {2}. Every other path needs it.", m_logTag, m_exempt.Count,
+                        TokenExemptions.Describe(m_exempt));
+                }
                 if (Settings.AllowTestToken)
                 {
                     m_log.WarnFormat("[{0}]: allow_test_token is set: the token is accepted although it may be a published throwaway (a test grid's: shorter than {1} "
@@ -191,7 +198,7 @@ namespace Halcyon.ServiceHost
                 GuardHostedServices(builder.Services, framework, m_logTag, Settings.HostedServiceStopTimeout);
 
                 WebApplication app = builder.Build();
-                new HostPipeline(m_logTag, Settings.Token, Settings.PreviousToken, limiter).Use(app, Health, Settings.RequestTimeout > TimeSpan.Zero);
+                new HostPipeline(m_logTag, Settings.Token, Settings.PreviousToken, limiter, m_exempt).Use(app, Health, Settings.RequestTimeout > TimeSpan.Zero);
                 foreach (Action<IEndpointRouteBuilder> map in m_routes)
                     map(app);
 

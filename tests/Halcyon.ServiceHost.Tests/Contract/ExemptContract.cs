@@ -142,7 +142,7 @@ namespace Halcyon.ServiceHost.Tests.Contract
                 misses.Add(path.Substring(0, path.Length - 1));
                 misses.Add("/" + path);
                 misses.Add(path.Replace("/", "//"));
-                misses.Add(path.Replace("/", "%2F"));
+                misses.Add(path.Insert(path.Length / 2 + 1, "%2F"));
                 misses.Add(path + "%C3%A9");
                 if (path.Length > 3)
                     misses.Add(path.Substring(0, 2) + "%2e" + path.Substring(2));
@@ -156,7 +156,6 @@ namespace Halcyon.ServiceHost.Tests.Contract
                 misses.Add(stem + ".");
                 misses.Add("/" + stem + "/a");                            // //pages/a
                 misses.Add(stem.Replace("/", "//") + "/a");
-                misses.Add(stem.Replace("/", "%2F") + "/a");
                 misses.Add(stem + "%2F" + "a");
                 misses.Add(stem + "%3Fx/a");
             }

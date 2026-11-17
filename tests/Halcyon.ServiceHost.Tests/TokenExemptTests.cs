@@ -270,7 +270,7 @@ namespace Halcyon.ServiceHost.Tests
             {
                 string text = log.Text();
                 Assert.That(text, Does.Contain("GET,HEAD /pages/* (public)"));
-                Assert.That(text, Does.Contain("GET /terms (public)"));
+                Assert.That(text, Does.Contain("GET,HEAD /terms (public)"));
                 Assert.That(text, Does.Contain("POST /hook/* (self-authenticated)"));
                 Assert.That(log.Lines(Level.Info).Count(line => line.Contains("/pages/*")), Is.EqualTo(1), "listed once");
                 Assert.That(text, Does.Not.Contain(TestSettings.GoodToken));

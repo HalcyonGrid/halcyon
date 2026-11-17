@@ -205,9 +205,9 @@ namespace Halcyon.ServiceHost.Tests
         /// <summary>Sends one request on the connection and returns the start of the reply (the whole reply is read, so the next request finds the next one), or an empty string when the server closed it.</summary>
         private static async Task<string> Ask(TcpClient tcp, string request)
         {
-            NetworkStream stream = tcp.GetStream();
             try
             {
+                NetworkStream stream = tcp.GetStream();
                 await stream.WriteAsync(Encoding.ASCII.GetBytes(request));
                 using (CancellationTokenSource wait = new CancellationTokenSource(Wait))
                 {

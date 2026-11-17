@@ -303,7 +303,7 @@ namespace Halcyon.ServiceHost.Tests
             Assert.That(await m_harness.Get(url + "/test/ok", withToken: true), Is.EqualTo(200));
 
             string output = process.Output();
-            Assert.That(output, Does.Contain("GET,HEAD /pages/* (public)").And.Contain("GET /terms (public)").And.Contain("POST /hook/* (self-authenticated)"));
+            Assert.That(output, Does.Contain("GET,HEAD /pages/* (public)").And.Contain("GET,HEAD /terms (public)").And.Contain("POST /hook/* (self-authenticated)"));
             Assert.That(output, Does.Not.Contain(TestSettings.GoodToken));
             Assert.That(output, Does.Not.Contain(TestService.HookSecret), "a request's path, and the secret in it, is never logged");
         }

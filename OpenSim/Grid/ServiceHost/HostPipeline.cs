@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
@@ -24,16 +26,19 @@ namespace Halcyon.ServiceHost
         private readonly string m_tag;
         private readonly byte[][] m_tokenDigests;
         private readonly ConnectionLimiter m_limiter;
+        private readonly TokenExemptRoute[] m_exempt;
         private long m_refusedSinceReport;
         private long m_lastRefusalReport = Environment.TickCount64 - RefusalReportMilliseconds;
 
         /// <param name="token">The service's token.</param>
         /// <param name="previousToken">The token it replaced, still accepted during a rotation, or empty.</param>
         /// <param name="limiter">The connection cap, told when a connection has shown the token; null when there is no cap.</param>
-        public HostPipeline(string logTag, string token, string previousToken = null, ConnectionLimiter limiter = null)
+        /// <param name="exempt">The routes the service declared as needing no token (<see cref="ServiceAppBuilder.ExemptFromToken"/>), already validated; none by default.</param>
+        public HostPipeline(string logTag, string token, string previousToken = null, ConnectionLimiter limiter = null, IReadOnlyList<TokenExemptRoute> exempt = null)
         {
             m_tag = logTag;
             m_limiter = limiter;
+            m_exempt = exempt == null ? Array.Empty<TokenExemptRoute>() : exempt.ToArray();
             m_tokenDigests = String.IsNullOrEmpty(previousToken)
                 ? new[] { TokenGuard.Digest(token) }
                 : new[] { TokenGuard.Digest(token), TokenGuard.Digest(previousToken) };
@@ -107,6 +112,18 @@ namespace Halcyon.ServiceHost
                 return;
             }
 
+            // A route the service declared in its code as needing no token: only when it matches exactly (and an endpoint of the service answers it).
+            // Everything the host does around the guard still applies to it: the limits, the timeouts, the catch-all, the logging rules.
+            TokenExemptRoute exempt = FindExemption(context);
+            if (exempt != null)
+            {
+                // A self-authenticated route that has checked its credential can say so (MarkConnectionAuthenticated); a public one cannot, and nothing else proves the connection.
+                if (exempt.Mode == TokenExemptionMode.SelfAuthenticated)
+                    context.Features.Set(new ConnectionProof(m_limiter, context.Connection.Id));
+                await next(context);
+                return;
+            }
+
             // One Authorization header, exactly: two are as wrong as none, whatever they say.
             Microsoft.Extensions.Primitives.StringValues header = context.Request.Headers.Authorization;
             if (header.Count == 1 && TokenGuard.Matches(m_tokenDigests, header[0]))
@@ -119,6 +136,27 @@ namespace Halcyon.ServiceHost
 
             NoteRefusal(context);
             await ServiceResponses.WriteUnauthorizedAsync(context);
+        }
+
+        /// <summary>
+        /// The declared route this request is, or null (the usual case, and always when the service declared none). The decoded path routing sees, matched exactly
+        /// and only when clean (<see cref="TokenExemptRoute.Matches"/>); and only when routing has matched one of the service's own route endpoints to it: a path under a
+        /// prefix that nothing serves, or a method the endpoint does not take (routing's 405 is not a route endpoint), is the <c>401</c> of every other path, not a 404 or a 405.
+        /// </summary>
+        private TokenExemptRoute FindExemption(HttpContext context)
+        {
+            if (m_exempt.Length == 0 || context.GetEndpoint() is not RouteEndpoint)
+                return null;
+
+            string method = context.Request.Method;
+            string path = context.Request.Path.Value;
+            foreach (TokenExemptRoute route in m_exempt)
+            {
+                if (route.Matches(method, path))
+                    return route;
+            }
+
+            return null;
         }
 
         /// <summary>
