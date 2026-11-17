@@ -5769,9 +5769,14 @@ namespace OpenSim.Region.Framework.Scenes
                         return false;
                     }
 
-                    if (invList.Count > 0)
-                        MoveTaskInventoryItems(remoteClient.AgentId, part.Name,
-                                part, invList);
+                    // AvatarCurrency charges after this returns true: contents that could not be delivered (the store did not
+                    // complete the write, or the folder was refused) are not sold, and nothing is charged.
+                    if (invList.Count > 0
+                        && MoveTaskInventoryItems(remoteClient.AgentId, part.Name, part, invList) == UUID.Zero)
+                    {
+                        remoteClient.SendAgentAlertMessage("Purchase failed. The contents could not be delivered to your inventory.", false);
+                        return false;
+                    }
                     break;
             }
 
