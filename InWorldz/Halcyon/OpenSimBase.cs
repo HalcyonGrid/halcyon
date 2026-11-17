@@ -92,8 +92,6 @@ namespace OpenSim
 
         protected ConfigurationLoader m_configLoader;
 
-        protected GridInfoService m_gridInfoService;
-
         public ConsoleCommand CreateAccount = null;
 
         protected List<IStartupStep> m_startupSteps = new List<IStartupStep>();

@@ -34,7 +34,7 @@ using LibreMetaverse;
 using OpenSim.Framework;
 using OpenSim.Framework.Communications;
 
-namespace OpenSim.Region.Communications.Local
+namespace OpenSim.Region.Communications.OGS1
 {
     public class LocalBackEndServices : IGridServices
     {
@@ -93,9 +93,9 @@ namespace OpenSim.Region.Communications.Local
                 RegionCommsListener regionHost = new RegionCommsListener();
                 if (m_regionListeners.ContainsKey(regionInfo.RegionHandle))
                 {
-                    m_log.Error("[INTERREGION STANDALONE]: " +
+                    m_log.Error("[INTERREGION]: " +
                                 "Error:Region registered twice as an Events listener for Interregion Communications but not as a listed region.  " +
-                                "In Standalone mode this will cause BIG issues.  In grid mode, it means a region went down and came back up.");
+                                "It means a region went down and came back up.");
                     m_regionListeners.Remove(regionInfo.RegionHandle);
                 }
                 m_regionListeners.Add(regionInfo.RegionHandle, regionHost);
@@ -112,7 +112,7 @@ namespace OpenSim.Region.Communications.Local
                 // *REALLY* know what you are doing here.
                 m_regions[regionInfo.RegionHandle] = regionInfo;
 
-                m_log.Warn("[INTERREGION STANDALONE]: Region registered twice. Region went down and came back up.");
+                m_log.Warn("[INTERREGION]: Region registered twice. Region went down and came back up.");
 
                 RegionCommsListener regionHost = new RegionCommsListener();
                 if (m_regionListeners.ContainsKey(regionInfo.RegionHandle))
@@ -372,7 +372,7 @@ namespace OpenSim.Region.Communications.Local
 
         public LandData RequestLandData(ulong regionHandle, uint x, uint y)
         {
-//            m_log.DebugFormat("[INTERREGION STANDALONE] requests land data in {0}, at {1}, {2}", regionHandle, x, y);
+//            m_log.DebugFormat("[INTERREGION] requests land data in {0}, at {1}, {2}", regionHandle, x, y);
 
             if (m_regionListeners.ContainsKey(regionHandle))
             {
@@ -380,13 +380,13 @@ namespace OpenSim.Region.Communications.Local
                 return land;
             }
 
-//            m_log.Debug("[INTERREGION STANDALONE]: RequestLandData didn't find land data locally.");
+//            m_log.Debug("[INTERREGION]: RequestLandData didn't find land data locally.");
             return null;
         }
 
         public LandData RequestLandData(ulong regionHandle, int localLandID)
         {
-//            m_log.DebugFormat("[INTERREGION STANDALONE] requests land data in {0}, land parcel {1}", regionHandle, localLandID);
+//            m_log.DebugFormat("[INTERREGION] requests land data in {0}, land parcel {1}", regionHandle, localLandID);
 
             if (m_regionListeners.ContainsKey(regionHandle))
             {
@@ -394,7 +394,7 @@ namespace OpenSim.Region.Communications.Local
                 return land;
             }
 
-//            m_log.Debug("[INTERREGION STANDALONE]: RequestLandData didn't find land data locally.");
+//            m_log.Debug("[INTERREGION]: RequestLandData didn't find land data locally.");
             return null;
         }
 
