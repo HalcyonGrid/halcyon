@@ -32,6 +32,12 @@ namespace Halcyon.ImBridge.Data
 
     internal sealed record PendingResult(PendingOutcome Outcome, ImLink Existing);
 
+    /// <summary>A friend of a linked resident who is online and visible to that resident (<c>im_friend_presence</c>): the resident's avatar and phone account, the friend and its two name words.</summary>
+    internal sealed record OnlineFriend(Guid Avatar, string Account, Guid Friend, string First, string Last);
+
+    /// <summary>A friendship as <c>im_friend_presence</c> shows it: the friend's name words and whether the resident may see the friend online right now.</summary>
+    internal sealed record FriendState(Guid Friend, string First, string Last, bool Online);
+
     /// <summary>An account as the bridge needs it: its name words, and whether the grid's rule says it cannot log in (computed by the view <c>im_account_state</c> exactly as <c>PasswordVerifier.IsBlocked</c> does).</summary>
     internal sealed record AccountInfo(Guid Id, string First, string Last, bool Blocked);
 
@@ -318,6 +324,20 @@ namespace Halcyon.ImBridge.Data
 
                 return ids;
             }
+        }
+
+        // ---- presence (brief 41 stage 2 item 2) --------------------------------------------------------------------------------------------------------
+
+        /// <summary>One friend of a linked resident who is online and may be seen online by that resident, from the view <c>im_friend_presence</c>.</summary>
+        public virtual Task<IReadOnlyList<OnlineFriend>> GetOnlineFriendsOfLinkedAsync(Guid? afterAvatar, Guid? afterFriend, int take, CancellationToken cancellationToken)
+        {
+            throw new NotImplementedException();
+        }
+
+        /// <summary>The friendship of <paramref name="owner"/> with <paramref name="friend"/> as the view <c>im_friend_presence</c> shows it, or null when the two are not friends.</summary>
+        public virtual Task<FriendState> GetFriendAsync(Guid owner, Guid friend, CancellationToken cancellationToken)
+        {
+            throw new NotImplementedException();
         }
 
         /// <summary>Records that an IM crossed the bridge for this avatar's link, with the database's clock.</summary>

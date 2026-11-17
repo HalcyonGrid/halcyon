@@ -344,6 +344,49 @@ namespace Halcyon.ImBridge.Tests
             return Task.CompletedTask;
         }
 
+        /// <summary>The rows of <c>im_friend_presence</c> a test sets: a friendship both directions of which exist, with the friend's name and whether the resident may see the friend online now.</summary>
+        public List<(Guid Owner, Guid Friend, string First, string Last, bool Online)> FriendRows { get; } = new List<(Guid, Guid, string, string, bool)>();
+
+        public void SetFriendOnline(Guid owner, Guid friend, bool online)
+        {
+            lock (FriendRows)
+            {
+                int at = FriendRows.FindIndex(r => r.Owner == owner && r.Friend == friend);
+                FriendRows[at] = FriendRows[at] with { Online = online };
+            }
+        }
+
+        public override Task<IReadOnlyList<OnlineFriend>> GetOnlineFriendsOfLinkedAsync(Guid? afterAvatar, Guid? afterFriend, int take, CancellationToken cancellationToken)
+        {
+            Fail();
+            lock (FriendRows)
+            {
+                IEnumerable<OnlineFriend> rows = FriendRows
+                    .Where(r => r.Online)
+                    .Select(r => (Row: r, Link: LinkOf(r.Owner)))
+                    .Where(x => x.Link != null && x.Link.State == LinkState.Active)
+                    .Select(x => new OnlineFriend(x.Row.Owner, x.Link.Account, x.Row.Friend, x.Row.First, x.Row.Last))
+                    .OrderBy(f => f.Avatar.ToString("D"), StringComparer.Ordinal).ThenBy(f => f.Friend.ToString("D"), StringComparer.Ordinal);
+                if (afterAvatar != null)
+                {
+                    string a = afterAvatar.Value.ToString("D"), f = (afterFriend ?? Guid.Empty).ToString("D");
+                    rows = rows.Where(r => String.CompareOrdinal(r.Avatar.ToString("D"), a) > 0 || (r.Avatar == afterAvatar && String.CompareOrdinal(r.Friend.ToString("D"), f) > 0));
+                }
+
+                return Task.FromResult<IReadOnlyList<OnlineFriend>>(rows.Take(take).ToList());
+            }
+        }
+
+        public override Task<FriendState> GetFriendAsync(Guid owner, Guid friend, CancellationToken cancellationToken)
+        {
+            Fail();
+            lock (FriendRows)
+            {
+                var row = FriendRows.FirstOrDefault(r => r.Owner == owner && r.Friend == friend);
+                return Task.FromResult(row.Owner == Guid.Empty ? null : new FriendState(row.Friend, row.First, row.Last, row.Online));
+            }
+        }
+
         public override Task<PendingResult> TryCreatePendingAsync(Guid avatarId, string account, int inviteSeconds, CancellationToken cancellationToken)
         {
             Fail();

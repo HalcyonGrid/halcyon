@@ -123,6 +123,12 @@ namespace Halcyon.ImBridge
         /// </summary>
         public Halcyon.SharedStore.SharedStoreSettings SharedStore { get; set; } = new Halcyon.SharedStore.SharedStoreSettings();
 
+        /// <summary>How often each copy asks which friends of linked residents are online (<c>presence_poll_seconds</c>, 30; 0 is off).</summary>
+        public int PresencePollSeconds { get; set; } = 30;
+
+        /// <summary>Presence requests (a subscribe or a probe) a phone account may make a minute (<c>presence_requests_per_minute</c>, 120); the rest are ignored.</summary>
+        public int PresenceRequestsPerMinute { get; set; } = 120;
+
         /// <summary>How long an account-state answer is kept (<c>account_state_cache_seconds</c>, 60): the bound on how long a blocked account keeps sending.</summary>
         public int AccountStateCacheSeconds { get; set; } = 60;
 

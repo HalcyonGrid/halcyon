@@ -88,6 +88,9 @@ namespace Halcyon.ImBridge.Messaging
             m_pairing = new PairingService(settings, store, grid, invites ?? new InviteClient(new ImBridgeSettings()), m_rates, m_accounts, send, time, nameGenerator);
         }
 
+        /// <summary>Presence for friends (stage 2 item 2): the answers to a phone's subscribe and probe, and the poll that sends a change.</summary>
+        internal PresenceRelay Presence { get { throw new NotImplementedException(); } }
+
         /// <summary>The account-state cache (60 seconds, ADR messaging/0001 point 7), shared with the pairing commands.</summary>
         internal AccountStateCache Accounts { get { return m_accounts; } }
 
