@@ -37,8 +37,9 @@ namespace Halcyon.InventoryServer.Tests
     /// <summary>
     /// A test double for the MySQL inventory store, in memory, with the same version rules (ADR inventory/0002 point 8): every
     /// write raises each folder it changes by one and returns the new versions; a create of an existing folder, like the
-    /// store's INSERT, fails and returns nothing. <see cref="FailWrites"/> makes every write fail the way the store does: logged
-    /// and answered with no versions. Not a second implementation of anything in the product: it stands in for MySQL only.
+    /// store's INSERT, fails and returns nothing. <see cref="FailWrites"/> makes every write fail the way the store does when its
+    /// transaction does not commit: it throws the plain <see cref="InventoryStorageException"/> with the fixed text (handoff brief
+    /// 36). Not a second implementation of anything in the product: it stands in for MySQL only.
     /// </summary>
     public sealed class MemoryInventoryStorage : IInventoryStorage
     {
@@ -46,8 +47,29 @@ namespace Halcyon.InventoryServer.Tests
         private readonly Dictionary<UUID, InventoryFolderBase> m_folders = new Dictionary<UUID, InventoryFolderBase>();
         private readonly Dictionary<UUID, InventoryItemBase> m_items = new Dictionary<UUID, InventoryItemBase>();
 
-        /// <summary>When true, every write changes nothing and returns no versions, as the store does when MySQL fails.</summary>
+        /// <summary>
+        /// When true, every write changes nothing and throws <see cref="InventoryStorageException"/> with the text the store uses
+        /// ("The inventory store did not complete the change."), as the store does when MySQL fails.
+        /// </summary>
         public bool FailWrites { get; set; }
+
+        private int m_failAfter = -1;
+
+        /// <summary>
+        /// Lets this many writes work and then fails every one, for a request that makes several store calls and loses a later one.
+        /// </summary>
+        public void FailWritesAfter(int successfulWrites)
+        {
+            m_failAfter = successfulWrites;
+        }
+
+        private void ThrowIfWritesFail()
+        {
+            if (FailWrites || m_failAfter == 0)
+                throw new InventoryStorageException("The inventory store did not complete the change.");
+            if (m_failAfter > 0)
+                m_failAfter--;
+        }
 
         /// <summary>When true, every read that may throw throws, as a store that cannot be reached.</summary>
         public bool FailReads { get; set; }
@@ -177,7 +199,8 @@ namespace Halcyon.InventoryServer.Tests
         {
             lock (m_lock)
             {
-                if (FailWrites || folder.ID == UUID.Zero || m_folders.ContainsKey(folder.ID))
+                ThrowIfWritesFail();
+                if (folder.ID == UUID.Zero || m_folders.ContainsKey(folder.ID))
                     return None;
                 m_folders[folder.ID] = Copy(folder);
                 Dictionary<UUID, int> versions = new Dictionary<UUID, int>();
@@ -191,7 +214,8 @@ namespace Halcyon.InventoryServer.Tests
             lock (m_lock)
             {
                 InventoryFolderBase stored;
-                if (FailWrites || !m_folders.TryGetValue(folder.ID, out stored))
+                ThrowIfWritesFail();
+                if (!m_folders.TryGetValue(folder.ID, out stored))
                     return None;
                 UUID oldParent = stored.ParentID;
                 stored.Name = folder.Name;
@@ -214,7 +238,8 @@ namespace Halcyon.InventoryServer.Tests
             lock (m_lock)
             {
                 InventoryFolderBase stored;
-                if (FailWrites || parentId == UUID.Zero || !m_folders.TryGetValue(folder.ID, out stored) || stored.ParentID == parentId)
+                ThrowIfWritesFail();
+                if (parentId == UUID.Zero || !m_folders.TryGetValue(folder.ID, out stored) || stored.ParentID == parentId)
                     return None;
                 UUID oldParent = stored.ParentID;
                 stored.ParentID = parentId;
@@ -261,7 +286,8 @@ namespace Halcyon.InventoryServer.Tests
         {
             lock (m_lock)
             {
-                if (FailWrites || !m_folders.ContainsKey(folder.ID))
+                ThrowIfWritesFail();
+                if (!m_folders.ContainsKey(folder.ID))
                     return None;
                 List<UUID> subtree = SubtreeOf(folder.ID);
                 foreach (UUID id in subtree)
@@ -282,7 +308,8 @@ namespace Halcyon.InventoryServer.Tests
             lock (m_lock)
             {
                 InventoryFolderBase stored;
-                if (FailWrites || !m_folders.TryGetValue(folder.ID, out stored))
+                ThrowIfWritesFail();
+                if (!m_folders.TryGetValue(folder.ID, out stored))
                     return None;
                 UUID parent = stored.ParentID;
                 foreach (UUID id in SubtreeOf(folder.ID))
@@ -327,8 +354,7 @@ namespace Halcyon.InventoryServer.Tests
         {
             lock (m_lock)
             {
-                if (FailWrites)
-                    return None;
+                ThrowIfWritesFail();
                 m_items[item.ID] = Copy(item);
                 Dictionary<UUID, int> versions = new Dictionary<UUID, int>();
                 Bump(item.Folder, versions);
@@ -341,7 +367,8 @@ namespace Halcyon.InventoryServer.Tests
             lock (m_lock)
             {
                 InventoryItemBase stored;
-                if (FailWrites || !m_items.TryGetValue(item.ID, out stored))
+                ThrowIfWritesFail();
+                if (!m_items.TryGetValue(item.ID, out stored))
                     return None;
                 UUID oldFolder = stored.Folder;
                 m_items[item.ID] = Copy(item);
@@ -371,7 +398,8 @@ namespace Halcyon.InventoryServer.Tests
             lock (m_lock)
             {
                 InventoryItemBase stored;
-                if (FailWrites || !m_items.TryGetValue(item.ID, out stored))
+                ThrowIfWritesFail();
+                if (!m_items.TryGetValue(item.ID, out stored))
                     return None;
                 m_items.Remove(item.ID);
                 Dictionary<UUID, int> versions = new Dictionary<UUID, int>();
