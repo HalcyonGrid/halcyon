@@ -77,8 +77,65 @@ namespace OpenSim.Grid.UserServer.Modules
 
         private BaseHttpServer m_httpServer;
 
-        private OpenSim.Framework.BlockingQueue<PresenceNotification> m_NotifyQueue =
-                new OpenSim.Framework.BlockingQueue<PresenceNotification>();
+        /// <summary>The most notices that wait for the notice thread; beyond it the oldest are dropped (presence is best effort and a message server that does not keep up must not grow this without bound).</summary>
+        public const int MaxPendingNotices = 1000;
+
+        private readonly NoticeQueue m_NotifyQueue = new NoticeQueue(MaxPendingNotices);
+
+        private sealed class NoticeQueue
+        {
+            private readonly Queue<PresenceNotification> m_queue = new Queue<PresenceNotification>();
+            private readonly object m_sync = new object();
+            private readonly int m_max;
+            private long m_lastDropLogged = long.MinValue;
+            private long m_dropped;
+
+            public NoticeQueue(int max)
+            {
+                m_max = max;
+            }
+
+            public int Count
+            {
+                get { lock (m_sync) return m_queue.Count; }
+            }
+
+            public void Enqueue(PresenceNotification notice)
+            {
+                long toLog = 0;
+                lock (m_sync)
+                {
+                    while (m_queue.Count >= m_max)
+                    {
+                        m_queue.Dequeue();
+                        m_dropped++;
+                    }
+                    m_queue.Enqueue(notice);
+                    Monitor.Pulse(m_sync);
+
+                    long now = Environment.TickCount64;
+                    if (m_dropped > 0 && (m_lastDropLogged == long.MinValue || now - m_lastDropLogged >= 60000))
+                    {
+                        m_lastDropLogged = now;
+                        toLog = m_dropped;
+                        m_dropped = 0;
+                    }
+                }
+
+                if (toLog > 0)
+                    m_log.WarnFormat("[MSGCONNECTOR]: More than {0} presence notices are waiting for the message servers, which are not keeping up: {1} of the oldest were dropped. Logged once a minute.", m_max, toLog);
+            }
+
+            public PresenceNotification Dequeue()
+            {
+                lock (m_sync)
+                {
+                    while (m_queue.Count == 0)
+                        Monitor.Wait(m_sync);
+                    return m_queue.Dequeue();
+                }
+            }
+        }
 
         Thread m_NotifyThread;
 
@@ -410,7 +467,7 @@ namespace OpenSim.Grid.UserServer.Modules
         /// <summary>Notices waiting to be sent.</summary>
         internal int PendingNotices
         {
-            get { return int.MaxValue; }
+            get { return m_NotifyQueue.Count; }
         }
 
         private long m_lastOddFailureLogged = long.MinValue;

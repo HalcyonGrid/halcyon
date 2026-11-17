@@ -255,9 +255,11 @@ namespace OpenSim.Grid.UserServer.Modules
             {
                 lock (m_lock)
                 {
-                    m_nextAttemptAt = now + (long)(RetryGap.TotalSeconds * m_time.TimestampFrequency);
+                    // From the end of the failure, not from before the call: a store that takes seconds to fail would otherwise be asked again at once by the next notice.
+                    long failedAt = m_time.GetTimestamp();
+                    m_nextAttemptAt = failedAt + (long)(RetryGap.TotalSeconds * m_time.TimestampFrequency);
                     NoteFailureLocked();
-                    return StaleLocked(now);
+                    return StaleLocked(failedAt);
                 }
             }
 

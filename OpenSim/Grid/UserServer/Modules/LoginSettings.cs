@@ -186,7 +186,8 @@ namespace OpenSim.Grid.UserServer.Modules
             {
                 lock (m_lock)
                 {
-                    m_nextAttemptAt = now + (long)(RetryGap.TotalSeconds * m_time.TimestampFrequency);
+                    // From the end of the failure, not from before the call: a database that takes seconds to fail would otherwise be asked again by the next login.
+                    m_nextAttemptAt = m_time.GetTimestamp() + (long)(RetryGap.TotalSeconds * m_time.TimestampFrequency);
                     if (!m_inOutage)
                     {
                         m_inOutage = true;
