@@ -61,7 +61,7 @@ namespace Halcyon.OfflineMessages.Tests
 
                 using (HttpResponseMessage claim = await client.PostAsync(BaseUrl + "/offline/v1/claim", new StringContent("{}")))
                 {
-                    Assert.That((int)claim.StatusCode, Is.EqualTo(400));
+                    Assert.That((int)claim.StatusCode, Is.EqualTo(400), await claim.Content.ReadAsStringAsync());
                     Assert.That(await claim.Content.ReadAsStringAsync(), Is.EqualTo("{\"error\":\"bad_request\"}"));
                 }
                 using (HttpResponseMessage wrongMethod = await client.PostAsync(BaseUrl + "/offline/v1/status", new StringContent("{}")))

@@ -686,7 +686,7 @@ CREATE TABLE `offlines` (
 CREATE TABLE `offlinesenderrate` (
   `fromAgentId` char(36) NOT NULL,
   `hourBucket` int unsigned NOT NULL,
-  `stored` int unsigned NOT NULL DEFAULT 0,
+  `attempts` int unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`fromAgentId`, `hourBucket`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 

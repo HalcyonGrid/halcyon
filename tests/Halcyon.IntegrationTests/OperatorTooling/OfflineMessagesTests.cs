@@ -61,8 +61,18 @@ namespace Halcyon.IntegrationTests.OperatorTooling
 
         // Brief 37 stage 2: the built-in service extends this table (core upgrade 6), and the page keeps working against it.
 
-        /// <summary>The toolkit's own connection: MySQL's three-byte utf8, which is what its connector string says (hypothesis H2).</summary>
-        private static string ToolkitConnectionString { get { return HalcyonDatabase.CoreConnectionString + "CharSet=utf8;"; } }
+        /// <summary>
+        /// The toolkit's own connection: MySQL's three-byte utf8 (hypothesis H2). MySqlConnector ignores a <c>CharSet=</c> in the connection string and always
+        /// connects as utf8mb4, so the session is put back to what the toolkit's connector does, <c>SET NAMES utf8</c>.
+        /// </summary>
+        private static MySqlConnection OpenToolkitConnection(string sqlMode = null)
+        {
+            MySqlConnection connection = new MySqlConnection(HalcyonDatabase.CoreConnectionString + "ConnectionReset=true;Pooling=false;");
+            connection.Open();
+            using (MySqlCommand names = new MySqlCommand("SET NAMES utf8" + (sqlMode == null ? "" : ", sql_mode = '" + sqlMode + "'"), connection))
+                names.ExecuteNonQuery();
+            return connection;
+        }
 
         private static string CreateAccount()
         {
@@ -96,12 +106,12 @@ namespace Halcyon.IntegrationTests.OperatorTooling
         {
             string agent = CreateAccount();
             ToolkitOfflineStatements.Message first = new ToolkitOfflineStatements.Message { ToAgentId = agent, Text = "first <b> and 'quotes' and a bare & sign", Dialog = 0 };
-            ToolkitOfflineStatements.Message second = new ToolkitOfflineStatements.Message { ToAgentId = agent, Text = "second", Dialog = 4, BinaryBucket = GroupNoticeBucket(), X = "1.5", Y = "2.5", Z = "3.5" };
+            ToolkitOfflineStatements.Message second = new ToolkitOfflineStatements.Message { ToAgentId = agent, Text = "second", Dialog = 4, X = "1.5", Y = "2.5", Z = "3.5" };
 
-            using (MySqlConnection connection = new MySqlConnection(ToolkitConnectionString))
+            string bucket = GroupNoticeBucket();
+            second.BinaryBucket = bucket;
+            using (MySqlConnection connection = OpenToolkitConnection())
             {
-                connection.Open();
-
                 // statement 1: the page's cap check, on an empty mailbox
                 Assert.That(Scalar(connection, ToolkitOfflineStatements.Count(agent)), Is.EqualTo(0));
 
@@ -139,7 +149,7 @@ namespace Halcyon.IntegrationTests.OperatorTooling
 
                 Assert.That(rows.Keys, Is.EquivalentTo(new[] { "first &lt;b> and 'quotes' and a bare & sign", "second", "written by the service" }));
                 Assert.That(rows["second"]["dialogVal"], Is.EqualTo((byte)4));
-                Assert.That(rows["second"]["binaryBucket"], Is.EqualTo(GroupNoticeBucket()));
+                Assert.That(rows["second"]["binaryBucket"], Is.EqualTo(bucket));
                 Assert.That(rows["second"]["xPos"], Is.EqualTo("1.5"));
                 Assert.That(rows["written by the service"]["fromAgentName"].ToString(), Does.StartWith("A Display Name That Is Longer"), "the widened name column");
                 Assert.That(rows["written by the service"]["messageTimestamp"], Is.EqualTo(1700000005u));
@@ -163,9 +173,8 @@ namespace Halcyon.IntegrationTests.OperatorTooling
             }, CancellationToken.None);
             Assert.That(stored.Stored, Is.True, stored.Reason);
 
-            using (MySqlConnection connection = new MySqlConnection(ToolkitConnectionString))
+            using (MySqlConnection connection = OpenToolkitConnection())
             {
-                connection.Open();
                 using (MySqlCommand select = new MySqlCommand(ToolkitOfflineStatements.Select(agent), connection))
                 using (MySqlDataReader reader = select.ExecuteReader())
                 {
@@ -182,11 +191,8 @@ namespace Halcyon.IntegrationTests.OperatorTooling
         {
             string agent = CreateAccount();
 
-            using (MySqlConnection connection = new MySqlConnection(ToolkitConnectionString + "ConnectionReset=true;"))
+            using (MySqlConnection connection = OpenToolkitConnection("STRICT_ALL_TABLES"))
             {
-                connection.Open();
-                using (MySqlCommand strict = new MySqlCommand("SET SESSION sql_mode = 'STRICT_ALL_TABLES'", connection))
-                    strict.ExecuteNonQuery();
                 ToolkitOfflineStatements.Message message = new ToolkitOfflineStatements.Message { ToAgentId = agent, Text = "Hi \U0001F600" };
                 using (MySqlCommand insert = new MySqlCommand(ToolkitOfflineStatements.Insert(message), connection))
                     Assert.Throws<MySqlException>(() => insert.ExecuteNonQuery(), "unchanged: the page's connection is the limit, not the table (brief 42)");

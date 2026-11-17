@@ -58,7 +58,7 @@ namespace Halcyon.IntegrationTests
                     foreach (string field in new[] { "fromAgentId", "fromAgentName", "toAgentId", "message", "imSessionId", "regionId", "binaryBucket" })
                         Assert.That(messages[i][field].GetValue<string>(), Is.EqualTo(sent[i][field].GetValue<string>()), field);
                     foreach (string field in new[] { "dialog", "offline", "parentEstateId", "timestamp" })
-                        Assert.That(messages[i][field].GetValue<long>(), Is.EqualTo(sent[i][field].GetValue<long>()), field);
+                        Assert.That(messages[i][field].GetValue<long>(), Is.EqualTo((long)sent[i][field].GetValue<int>()), field);
                     Assert.That(messages[i]["fromGroup"].GetValue<bool>(), Is.False);
                     Assert.That(messages[i]["position"]["x"].GetValue<double>(), Is.EqualTo(128.5));
                     Assert.That(messages[i]["position"]["y"].GetValue<double>(), Is.EqualTo(64.25));
@@ -134,7 +134,7 @@ namespace Halcyon.IntegrationTests
                 Assert.That(late["deleted"].GetValue<int>(), Is.EqualTo(0), "the rows carry the second claim");
                 Assert.That(Rows(agent), Is.EqualTo(2));
                 Assert.That((await service.Ack(agent, second["claimId"].GetValue<string>(), Service.Ids(second)))["deleted"].GetValue<int>(), Is.EqualTo(2));
-                Assert.That(Number("SELECT MAX(attempts) FROM offlines WHERE toAgentId = '" + agent + "'"), Is.Null.Or.EqualTo(0), "a lapsed lease costs no attempt");
+                Assert.That(Number("SELECT IFNULL(MAX(attempts), 0) FROM offlines WHERE toAgentId = '" + agent + "'"), Is.EqualTo(0), "a lapsed lease costs no attempt");
             }
         }
 
@@ -340,7 +340,7 @@ namespace Halcyon.IntegrationTests
                 Assert.That(two["stored"].GetValue<bool>(), Is.True);
                 Assert.That(limited["stored"].GetValue<bool>(), Is.False);
                 Assert.That(limited["reason"].GetValue<string>(), Is.EqualTo("rate_limited"), "the third attempt of the hour");
-                Assert.That(Number("SELECT SUM(stored) FROM offlinesenderrate WHERE fromAgentId = '" + sender + "'"), Is.EqualTo(4));
+                Assert.That(Number("SELECT SUM(attempts) FROM offlinesenderrate WHERE fromAgentId = '" + sender + "'"), Is.EqualTo(4));
 
                 // delivered and deleted: the rows are gone, the count is not (a count of rows would have forgotten the sender)
                 JsonNode claim = await service.Claim(a);
@@ -718,11 +718,11 @@ namespace Halcyon.IntegrationTests
         {
             string agent = CreateAccount();
             InsertExpired(agent, 1200);
-            using (Service service = new Service(null))
+            using (Service service = new Service(x => x.MaxPerAgent = 100000))
             {
                 await service.Store(Message(agent, "live"));
                 string oldSender = Guid.NewGuid().ToString(), currentSender = Guid.NewGuid().ToString();
-                Sql("INSERT INTO offlinesenderrate (fromAgentId, hourBucket, stored) VALUES ('" + oldSender + "', UNIX_TIMESTAMP() DIV 3600 - 3, 5), ('" + currentSender + "', UNIX_TIMESTAMP() DIV 3600, 5)");
+                Sql("INSERT INTO offlinesenderrate (fromAgentId, hourBucket, attempts) VALUES ('" + oldSender + "', UNIX_TIMESTAMP() DIV 3600 - 3, 5), ('" + currentSender + "', UNIX_TIMESTAMP() DIV 3600, 5)");
                 Assert.That(Rows(agent), Is.EqualTo(1201));
 
                 int removed = await new OfflineStore(service.Settings).PurgeAsync(CancellationToken.None);
@@ -753,7 +753,7 @@ namespace Halcyon.IntegrationTests
         {
             string agent = CreateAccount();
             InsertExpired(agent, 5000);
-            using (Service service = new Service(null))
+            using (Service service = new Service(x => x.MaxPerAgent = 100000))
             {
                 await service.Store(Message(agent, "live"));
                 OfflineStore a = new OfflineStore(service.Settings), b = new OfflineStore(service.Settings);

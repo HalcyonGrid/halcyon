@@ -3,14 +3,16 @@ using Halcyon.ServiceHost;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Halcyon.OfflineMessages
 {
     /// <summary>
-    /// The offline message service on <see cref="ServiceProgram"/> (brief 37). Scaling position: <b>shared-state</b> (MySQL, the grid's
-    /// core database): any copy answers any call and the state is the rows of <c>offlines</c>; there is no cache and no per-agent state in
-    /// memory (ADR 0032, AGENTS.md rule 13). So far the service is empty: stage 1 has the host, the image and the Compose entry, and one
-    /// route, <c>GET /offline/v1/status</c>.
+    /// The offline message service on <see cref="ServiceProgram"/> (brief 37, ADR offline-messages/0001). Scaling position: <b>shared-state</b> (MySQL,
+    /// the grid's core database): any copy answers any call and the state is the rows of <c>offlines</c> and <c>offlinesenderrate</c>; there is no cache and
+    /// no per-agent state in memory, a claim is one atomic <c>UPDATE</c> so two copies never hand one row to two regions, the expiry purge is idempotent and
+    /// runs on every copy, and every comparison of time is the database's clock (ADR 0032, AGENTS.md rule 13). The routes are <c>store</c>, <c>claim</c>,
+    /// <c>ack</c> and <c>stats</c> (<see cref="OfflineEndpoints"/>) and <c>GET status</c>, which touches no database.
     /// </summary>
     public static class OfflineService
     {
@@ -26,7 +28,19 @@ namespace Halcyon.OfflineMessages
 
         private static void Configure(ServiceAppBuilder builder, OfflineSettings settings)
         {
-            builder.MapRoutes(MapRoutes);
+            // The one store of this copy: it holds settings and a connection string and nothing else, no cache and no state per agent.
+            OfflineStore store = new OfflineStore(settings);
+            builder.MaxRequestBodyBytes = OfflineEndpoints.MaxBodyBytes;
+            builder.ConfigureServices(services =>
+            {
+                services.AddSingleton(store);
+                services.AddHostedService<OfflinePurgeService>();
+            });
+            builder.MapRoutes(app =>
+            {
+                MapRoutes(app);
+                OfflineEndpoints.Map(app, store, settings);
+            });
         }
 
         internal static void MapRoutes(IEndpointRouteBuilder app)
@@ -35,7 +49,7 @@ namespace Halcyon.OfflineMessages
             app.MapGet("/offline/v1/status", () => Results.Json(new StatusReply("offline-messages", Contract)));
         }
 
-        /// <summary>The reply of <c>GET /offline/v1/status</c>: who answers and which contract it speaks. Pinned by a golden file.</summary>
+        /// <summary>The reply of <c>GET /offline/v1/status</c>: who answers and which contract it speaks. Pinned by a golden file. Touches no database.</summary>
         internal sealed record StatusReply(string Service, int Contract);
     }
 }

@@ -1,7 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Data;
+using System.Globalization;
+using System.Linq;
+using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
+using log4net;
+using MySqlConnector;
 
 namespace Halcyon.OfflineMessages
 {
@@ -13,7 +19,7 @@ namespace Halcyon.OfflineMessages
         public float Z { get; set; }
     }
 
-    /// <summary>The message object of the wire protocol, mirroring <c>GridInstantMessage</c> (docs/offline-messages/api.md). Stub: the tests come first.</summary>
+    /// <summary>The message object of the wire protocol, mirroring <c>GridInstantMessage</c> (docs/offline-messages/api.md).</summary>
     public class OfflineMessage
     {
         public string FromAgentId { get; set; }
@@ -25,12 +31,20 @@ namespace Halcyon.OfflineMessages
         public string ImSessionId { get; set; }
         public int Offline { get; set; }
         public MessagePosition Position { get; set; } = new MessagePosition();
+        /// <summary>Base64 text, as the table holds it; empty for none.</summary>
         public string BinaryBucket { get; set; }
         public long ParentEstateId { get; set; }
         public string RegionId { get; set; }
         public long Timestamp { get; set; }
     }
 
+    /// <summary>A message a claim handed out: the message and the id of its row, which an acknowledgement names.</summary>
+    public sealed class ClaimedMessage : OfflineMessage
+    {
+        public long Id { get; set; }
+    }
+
+    /// <summary>The answer to a store: stored (with the row's id), or refused with one of <see cref="StoreRefusal"/>.</summary>
     public sealed class StoreResult
     {
         public bool Stored { get; set; }
@@ -38,17 +52,506 @@ namespace Halcyon.OfflineMessages
         public string Reason { get; set; }
     }
 
-    /// <summary>The service's MySQL access. Stub: the tests come first.</summary>
+    /// <summary>The reasons a store is refused: the region turns each into text for the sender (docs/offline-messages/api.md).</summary>
+    public static class StoreRefusal
+    {
+        public const string MailboxFull = "mailbox_full";
+        public const string RateLimited = "rate_limited";
+        public const string TooLarge = "too_large";
+        public const string NotAllowed = "not_allowed";
+        public const string UnknownRecipient = "unknown_recipient";
+    }
+
+    /// <summary>What a claim returned: the lease's id and the messages, in the order stored.</summary>
+    public sealed class ClaimResult
+    {
+        public string ClaimId { get; set; }
+        public List<ClaimedMessage> Messages { get; } = new List<ClaimedMessage>();
+    }
+
+    /// <summary>What an acknowledgement did: the rows deleted and the rows released.</summary>
+    public sealed class AckResult
+    {
+        public int Deleted { get; set; }
+        public int Released { get; set; }
+    }
+
+    /// <summary>The operator's counts: every row held, the rows under a live claim, and the rows past their expiry that the purge has not removed yet.</summary>
+    public sealed class OfflineCounts
+    {
+        public long Stored { get; set; }
+        public long Claimed { get; set; }
+        public long Expired { get; set; }
+    }
+
+    /// <summary>
+    /// The service's MySQL access (brief 37 stage 2, ADR offline-messages/0001). There is no cache and no state in memory: every fact is a row of
+    /// <c>offlines</c> or <c>offlinesenderrate</c>, and every comparison of time is the database's own clock (<c>UNIX_TIMESTAMP()</c>), so copies need
+    /// no synchronised clocks. Statements are parameterised and carry the command timeout; a deadlock is retried a bounded number of times. The
+    /// connection is MySqlConnector's, which connects as utf8mb4 like the shared data layer (never <c>ISimpleDB</c>, whose <c>SET NAMES utf8</c> would
+    /// lose an emoji). No log line holds a message's text, a name, SQL or the connection string: ids, counts and exception types only.
+    /// </summary>
     public sealed class OfflineStore
     {
-        public OfflineStore(OfflineSettings settings) { }
+        private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
+        private const string LogTag = "OFFLINE MESSAGES";
 
-        public Task<StoreResult> StoreAsync(OfflineMessage message, CancellationToken cancellationToken) { throw new NotImplementedException(); }
+        /// <summary>The most times a statement is tried when MySQL picks it as a deadlock's victim (as the inventory storage does).</summary>
+        public const int MaxDeadlockAttempts = 8;
 
-        /// <summary>Removes every expired message and every rate-counter row older than two hours, in batches. Returns the number of messages removed.</summary>
-        public Task<int> PurgeAsync(CancellationToken cancellationToken) { throw new NotImplementedException(); }
+        /// <summary>The rows of one purge statement: small enough that the locks are short, large enough that 5,000 rows is ten statements.</summary>
+        public const int PurgeBatch = 500;
 
-        /// <summary>The claim's UPDATE, for the plan test (EXPLAIN).</summary>
-        public const string ClaimSql = "";
+        /// <summary>A rate-counter row is purged when its hour is more than this many hours old.</summary>
+        public const int RateCounterHours = 2;
+
+        // The claim. One atomic UPDATE: two copies claiming for one agent lock the same rows in the same order (IDX_toAgentId's entries end with
+        // the primary key, so the scan is already in id order and there is no filesort), and the second finds the first's rows already leased.
+        // A row is claimable when it is unleased or its lease has lapsed, has attempts left, and has not expired; a row the toolkit wrote has no
+        // expiresAt and expires at its timestamp plus the system time to live.
+        public const string ClaimSql =
+            "UPDATE offlines SET claimId = @claim, claimUntil = UNIX_TIMESTAMP() + @lease " +
+            "WHERE toAgentId = @agent AND (claimId IS NULL OR claimUntil <= UNIX_TIMESTAMP()) AND attempts < @maxAttempts " +
+            "AND COALESCE(expiresAt, messageTimestamp + @systemTtl) > UNIX_TIMESTAMP() " +
+            "ORDER BY id LIMIT @limit";
+
+        private const string ReadClaimedSql =
+            "SELECT id, fromAgentId, fromAgentName, toAgentId, dialogVal, fromGroupVal, offlineMessage, messageId, xPos, yPos, zPos, binaryBucket, " +
+            "parentEstateId, regionId, messageTimestamp, offlineVal, expiresAt IS NULL AS writtenByTheToolkit " +
+            "FROM offlines WHERE toAgentId = @agent AND claimId = @claim ORDER BY id";
+
+        // The store, in one statement: it inserts only when the mailbox and the sender's share of it are under their caps. InnoDB's locks on the rows
+        // the subqueries read make two stores for one recipient take turns (the loser is a deadlock victim and retries), so the caps are strict.
+        private const string InsertSql =
+            "INSERT INTO offlines (fromAgentId, fromAgentName, toAgentId, dialogVal, fromGroupVal, offlineMessage, messageId, xPos, yPos, zPos, binaryBucket, " +
+            "parentEstateId, regionId, messageTimestamp, offlineVal, expiresAt) " +
+            "SELECT @from, @name, @to, @dialog, @fromGroup, @message, @session, @x, @y, @z, @bucket, @estate, @region, @timestamp, @offline, UNIX_TIMESTAMP() + @ttl FROM DUAL " +
+            "WHERE (SELECT COUNT(*) FROM offlines WHERE toAgentId = @to) < @maxPerAgent " +
+            "AND (SELECT COUNT(*) FROM offlines WHERE toAgentId = @to AND fromAgentId = @from) < @maxPerSender";
+
+        private readonly OfflineSettings m_settings;
+        private readonly Lazy<string> m_connectionString;
+
+        public OfflineStore(OfflineSettings settings)
+        {
+            m_settings = settings ?? throw new ArgumentNullException(nameof(settings));
+            m_connectionString = new Lazy<string>(() =>
+            {
+                MySqlConnectionStringBuilder builder = new MySqlConnectionStringBuilder(m_settings.CoreConnectionString);
+                builder.DefaultCommandTimeout = (uint)Math.Max(1, (int)m_settings.CommandTimeout.TotalSeconds);
+                return builder.ConnectionString;
+            });
+        }
+
+        private async Task<MySqlConnection> OpenAsync(CancellationToken cancellationToken)
+        {
+            MySqlConnection connection = new MySqlConnection(m_connectionString.Value);
+            try
+            {
+                await connection.OpenAsync(cancellationToken);
+                return connection;
+            }
+            catch
+            {
+                connection.Dispose();
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Runs a statement that takes row locks, trying again when MySQL picks it as a deadlock's victim (error 1213), up to
+        /// <see cref="MaxDeadlockAttempts"/> times with a short random pause. The statement is one atomic unit, so a retry repeats nothing that was done.
+        /// </summary>
+        private static async Task<T> WithDeadlockRetry<T>(Func<Task<T>> statement, CancellationToken cancellationToken)
+        {
+            for (int attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    return await statement();
+                }
+                catch (MySqlException e) when (e.ErrorCode == MySqlErrorCode.LockDeadlock && attempt < MaxDeadlockAttempts)
+                {
+                    await Task.Delay(Random.Shared.Next(3, 30), cancellationToken);
+                }
+            }
+        }
+
+        private MySqlCommand Command(MySqlConnection connection, string sql)
+        {
+            return new MySqlCommand(sql, connection) { CommandTimeout = Math.Max(1, (int)m_settings.CommandTimeout.TotalSeconds) };
+        }
+
+        // ---- store ----
+
+        /// <summary>
+        /// Stores a message: refuses what is not allowed or too large, counts the attempt against the sender's hour, checks the recipient is an account,
+        /// and inserts it under the caps (a notice or a system message at the cap first removes the recipient's oldest unclaimed plain message). The
+        /// message's ids are valid GUIDs: the endpoint checked them.
+        /// </summary>
+        /// <exception cref="MySqlException">The database failed; nothing of it is in a message the caller may log.</exception>
+        public async Task<StoreResult> StoreAsync(OfflineMessage message, CancellationToken cancellationToken)
+        {
+            byte dialog = (byte)message.Dialog;
+            if (message.Dialog < 0 || message.Dialog > 255 || !OfflineRules.IsAllowed(dialog, message.FromGroup))
+                return Refused(StoreRefusal.NotAllowed);
+
+            string text = OfflineRules.CleanText(message.Message);
+            string name = OfflineRules.CleanName(message.FromAgentName, OfflineRules.MaxNameCodePoints);
+            string bucket = message.BinaryBucket ?? String.Empty;
+            if (OfflineRules.Utf8Bytes(text) > m_settings.MaxMessageBytes || DecodedBucketBytes(bucket) > m_settings.MaxBucketBytes)
+                return Refused(StoreRefusal.TooLarge);
+
+            Guid from = Guid.Parse(message.FromAgentId);
+            Guid to = Guid.Parse(message.ToAgentId);
+
+            using (MySqlConnection connection = await OpenAsync(cancellationToken))
+            {
+                // The attempt counts whether or not the rest succeeds: a refused store is an attempt too.
+                long attempts = await CountAttemptAsync(connection, from, cancellationToken);
+                if (attempts > m_settings.MaxPerSenderPerHour)
+                    return Refused(StoreRefusal.RateLimited);
+
+                using (MySqlCommand recipient = Command(connection, "SELECT 1 FROM users WHERE UUID = @to LIMIT 1"))
+                {
+                    recipient.Parameters.AddWithValue("@to", to.ToString());
+                    if (await recipient.ExecuteScalarAsync(cancellationToken) == null)
+                        return Refused(StoreRefusal.UnknownRecipient);
+                }
+
+                long id = await TryInsertAsync(connection, message, from, to, dialog, name, text, bucket, cancellationToken);
+                if (id == 0 && OfflineRules.MakesRoom(dialog) && await MakeRoomAsync(connection, to, cancellationToken))
+                    id = await TryInsertAsync(connection, message, from, to, dialog, name, text, bucket, cancellationToken);
+
+                if (id != 0)
+                    return new StoreResult { Stored = true, Id = id };
+
+                // Not inserted: say which cap it was. The mailbox first: it is the one the sender can do nothing about.
+                using (MySqlCommand count = Command(connection, "SELECT COUNT(*) FROM offlines WHERE toAgentId = @to"))
+                {
+                    count.Parameters.AddWithValue("@to", to.ToString());
+                    if (Convert.ToInt64(await count.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture) >= m_settings.MaxPerAgent)
+                        return Refused(StoreRefusal.MailboxFull);
+                }
+
+                return Refused(StoreRefusal.RateLimited);
+            }
+        }
+
+        private static StoreResult Refused(string reason)
+        {
+            return new StoreResult { Stored = false, Reason = reason };
+        }
+
+        /// <summary>Counts one more attempt in the sender's current hour and returns how many that makes: one statement, so concurrent attempts each get their own number.</summary>
+        private async Task<long> CountAttemptAsync(MySqlConnection connection, Guid sender, CancellationToken cancellationToken)
+        {
+            return await WithDeadlockRetry(async () =>
+            {
+                using (MySqlCommand upsert = Command(connection,
+                    "INSERT INTO offlinesenderrate (fromAgentId, hourBucket, attempts) VALUES (@from, UNIX_TIMESTAMP() DIV 3600, LAST_INSERT_ID(1)) " +
+                    "ON DUPLICATE KEY UPDATE attempts = LAST_INSERT_ID(attempts + 1)"))
+                {
+                    upsert.Parameters.AddWithValue("@from", sender.ToString());
+                    await upsert.ExecuteNonQueryAsync(cancellationToken);
+                }
+                using (MySqlCommand read = Command(connection, "SELECT LAST_INSERT_ID()"))
+                    return Convert.ToInt64(await read.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture);
+            }, cancellationToken);
+        }
+
+        private async Task<long> TryInsertAsync(MySqlConnection connection, OfflineMessage message, Guid from, Guid to, byte dialog, string name, string text,
+            string bucket, CancellationToken cancellationToken)
+        {
+            return await WithDeadlockRetry(async () =>
+            {
+                using (MySqlCommand insert = Command(connection, InsertSql))
+                {
+                    insert.Parameters.AddWithValue("@from", from.ToString());
+                    insert.Parameters.AddWithValue("@name", name);
+                    insert.Parameters.AddWithValue("@to", to.ToString());
+                    insert.Parameters.AddWithValue("@dialog", dialog);
+                    insert.Parameters.AddWithValue("@fromGroup", message.FromGroup ? "true" : "false");
+                    insert.Parameters.AddWithValue("@message", text);
+                    insert.Parameters.AddWithValue("@session", Guid.Parse(message.ImSessionId).ToString());
+                    insert.Parameters.AddWithValue("@x", OfflineRules.FormatPosition(message.Position?.X ?? 0f));
+                    insert.Parameters.AddWithValue("@y", OfflineRules.FormatPosition(message.Position?.Y ?? 0f));
+                    insert.Parameters.AddWithValue("@z", OfflineRules.FormatPosition(message.Position?.Z ?? 0f));
+                    insert.Parameters.AddWithValue("@bucket", bucket);
+                    insert.Parameters.AddWithValue("@estate", (uint)Math.Clamp(message.ParentEstateId, 0, UInt32.MaxValue));
+                    insert.Parameters.AddWithValue("@region", Guid.Parse(message.RegionId).ToString());
+                    insert.Parameters.AddWithValue("@timestamp", (uint)Math.Clamp(message.Timestamp, 0, UInt32.MaxValue));
+                    insert.Parameters.AddWithValue("@offline", (byte)Math.Clamp(message.Offline, 0, 255));
+                    insert.Parameters.AddWithValue("@ttl", (long)OfflineRules.TtlDays(dialog, m_settings) * 86400);
+                    insert.Parameters.AddWithValue("@maxPerAgent", m_settings.MaxPerAgent);
+                    insert.Parameters.AddWithValue("@maxPerSender", m_settings.MaxPerSenderPerAgent);
+
+                    return await insert.ExecuteNonQueryAsync(cancellationToken) == 1 ? insert.LastInsertedId : 0;
+                }
+            }, cancellationToken);
+        }
+
+        /// <summary>Removes the recipient's oldest plain message that no region holds, to make room for a notice or a system message. Returns whether one went.</summary>
+        private async Task<bool> MakeRoomAsync(MySqlConnection connection, Guid recipient, CancellationToken cancellationToken)
+        {
+            return await WithDeadlockRetry(async () =>
+            {
+                using (MySqlCommand delete = Command(connection,
+                    "DELETE FROM offlines WHERE toAgentId = @to AND dialogVal = @plain AND (claimId IS NULL OR claimUntil <= UNIX_TIMESTAMP()) ORDER BY id LIMIT 1"))
+                {
+                    delete.Parameters.AddWithValue("@to", recipient.ToString());
+                    delete.Parameters.AddWithValue("@plain", (byte)LibreMetaverse.InstantMessageDialog.MessageFromAgent);
+                    return await delete.ExecuteNonQueryAsync(cancellationToken) == 1;
+                }
+            }, cancellationToken);
+        }
+
+        private static int DecodedBucketBytes(string bucket)
+        {
+            if (bucket.Length == 0)
+                return 0;
+
+            // Base64 text of n characters holds at most 3n/4 bytes; the exact length needs the padding.
+            int padding = bucket.EndsWith("==", StringComparison.Ordinal) ? 2 : bucket.EndsWith("=", StringComparison.Ordinal) ? 1 : 0;
+            return Math.Max(0, bucket.Length / 4 * 3 - padding);
+        }
+
+        // ---- claim ----
+
+        /// <summary>
+        /// Leases up to <c>claim_batch</c> of an agent's messages to the caller and returns them in the order stored. Nothing is deleted: the rows go when
+        /// the caller acknowledges them. A message that cannot be read (a row the toolkit wrote with an id that is not a GUID, a bucket that is not base64)
+        /// is skipped, logged by id, and released at the cost of one attempt, so it never fails the others and stops being claimed after
+        /// <c>max_attempts</c>.
+        /// </summary>
+        public async Task<ClaimResult> ClaimAsync(Guid agent, CancellationToken cancellationToken)
+        {
+            ClaimResult result = new ClaimResult { ClaimId = Guid.NewGuid().ToString() };
+            List<long> unreadable = new List<long>();
+
+            using (MySqlConnection connection = await OpenAsync(cancellationToken))
+            {
+                int claimed = await WithDeadlockRetry(async () =>
+                {
+                    using (MySqlCommand claim = Command(connection, ClaimSql))
+                    {
+                        claim.Parameters.AddWithValue("@claim", result.ClaimId);
+                        claim.Parameters.AddWithValue("@lease", (long)m_settings.ClaimLease.TotalSeconds);
+                        claim.Parameters.AddWithValue("@agent", agent.ToString());
+                        claim.Parameters.AddWithValue("@maxAttempts", m_settings.MaxAttempts);
+                        claim.Parameters.AddWithValue("@systemTtl", (long)m_settings.TtlDaysSystem * 86400);
+                        claim.Parameters.AddWithValue("@limit", m_settings.ClaimBatch);
+                        return await claim.ExecuteNonQueryAsync(cancellationToken);
+                    }
+                }, cancellationToken);
+
+                if (claimed == 0)
+                    return result;
+
+                using (MySqlCommand read = Command(connection, ReadClaimedSql))
+                {
+                    read.Parameters.AddWithValue("@agent", agent.ToString());
+                    read.Parameters.AddWithValue("@claim", result.ClaimId);
+                    using (MySqlDataReader reader = await read.ExecuteReaderAsync(cancellationToken))
+                    {
+                        while (await reader.ReadAsync(cancellationToken))
+                        {
+                            long id = Convert.ToInt64(reader["id"], CultureInfo.InvariantCulture);
+                            try
+                            {
+                                result.Messages.Add(ReadRow(reader, id));
+                            }
+                            catch (FormatException e)
+                            {
+                                // The type only: the reason names a field, never its content.
+                                m_log.WarnFormat("[{0}]: Message id {1} for agent {2} cannot be read ({3}: {4}) and is skipped", LogTag, id, agent, e.GetType().Name, e.Message);
+                                unreadable.Add(id);
+                            }
+                        }
+                    }
+                }
+
+                if (unreadable.Count > 0)
+                    await ReleaseAsync(connection, agent, result.ClaimId, unreadable, cancellationToken);
+            }
+
+            return result;
+        }
+
+        private static ClaimedMessage ReadRow(MySqlDataReader reader, long id)
+        {
+            // Ids are GUIDs; the toolkit may have written anything. An id that is not one makes the row unreadable (a FormatException names the field).
+            string fromId = Guid.Parse(reader.GetString("fromAgentId")).ToString();
+            string toId = Guid.Parse(reader.GetString("toAgentId")).ToString();
+            string session = ParseGuidField(reader.GetString("messageId"), "imSessionId");
+            string region = ParseGuidField(reader.GetString("regionId"), "regionId");
+            string bucket = reader.GetString("binaryBucket").Trim();
+            if (bucket.Length > 0 && !IsBase64(bucket))
+                throw new FormatException("binaryBucket is not base64");
+
+            bool legacy = Convert.ToInt64(reader["writtenByTheToolkit"], CultureInfo.InvariantCulture) != 0;
+            return new ClaimedMessage
+            {
+                Id = id,
+                FromAgentId = fromId,
+                FromAgentName = OfflineRules.CleanText(reader.GetString("fromAgentName")),
+                ToAgentId = toId,
+                Dialog = Convert.ToInt32(reader["dialogVal"], CultureInfo.InvariantCulture),
+                FromGroup = String.Equals(reader.GetString("fromGroupVal").Trim(), "true", StringComparison.OrdinalIgnoreCase),
+                Message = OfflineRules.CleanText(OfflineRules.ReadStoredMessage(reader.GetString("offlineMessage"), legacy)),
+                ImSessionId = session,
+                Offline = Convert.ToInt32(reader["offlineVal"], CultureInfo.InvariantCulture),
+                Position = new MessagePosition
+                {
+                    X = OfflineRules.ParsePosition(reader.GetString("xPos")),
+                    Y = OfflineRules.ParsePosition(reader.GetString("yPos")),
+                    Z = OfflineRules.ParsePosition(reader.GetString("zPos")),
+                },
+                BinaryBucket = bucket,
+                ParentEstateId = Convert.ToInt64(reader["parentEstateId"], CultureInfo.InvariantCulture),
+                RegionId = region,
+                Timestamp = Convert.ToInt64(reader["messageTimestamp"], CultureInfo.InvariantCulture),
+            };
+        }
+
+        private static string ParseGuidField(string value, string field)
+        {
+            if (!Guid.TryParse(value.Trim(), out Guid parsed))
+                throw new FormatException(field + " is not a GUID");
+            return parsed.ToString();
+        }
+
+        private static bool IsBase64(string text)
+        {
+            byte[] buffer = new byte[text.Length];
+            return Convert.TryFromBase64String(text, buffer, out _);
+        }
+
+        // ---- acknowledge ----
+
+        /// <summary>
+        /// Deletes exactly the delivered rows that still carry this claim and this agent, and releases the failed ones (each loses its claim at once and
+        /// counts one attempt). An acknowledgement that arrives after the lease lapsed and another claim took the rows matches nothing: it deletes nothing
+        /// and is not an error. An id named both ways is deleted.
+        /// </summary>
+        public async Task<AckResult> AckAsync(Guid agent, string claimId, IReadOnlyCollection<long> delivered, IReadOnlyCollection<long> failed, CancellationToken cancellationToken)
+        {
+            AckResult result = new AckResult();
+            long[] deliveredIds = delivered.Distinct().ToArray();
+            long[] failedIds = failed.Distinct().Except(deliveredIds).ToArray();
+
+            using (MySqlConnection connection = await OpenAsync(cancellationToken))
+            {
+                if (deliveredIds.Length > 0)
+                {
+                    result.Deleted = await WithDeadlockRetry(async () =>
+                    {
+                        // The ids are numbers the service parsed: nothing from the caller's text is in the statement.
+                        using (MySqlCommand delete = Command(connection, "DELETE FROM offlines WHERE toAgentId = @agent AND claimId = @claim AND id IN (" + IdList(deliveredIds) + ")"))
+                        {
+                            delete.Parameters.AddWithValue("@agent", agent.ToString());
+                            delete.Parameters.AddWithValue("@claim", claimId);
+                            return await delete.ExecuteNonQueryAsync(cancellationToken);
+                        }
+                    }, cancellationToken);
+                }
+
+                if (failedIds.Length > 0)
+                    result.Released = await ReleaseAsync(connection, agent, claimId, failedIds, cancellationToken);
+            }
+
+            return result;
+        }
+
+        private async Task<int> ReleaseAsync(MySqlConnection connection, Guid agent, string claimId, IReadOnlyCollection<long> ids, CancellationToken cancellationToken)
+        {
+            return await WithDeadlockRetry(async () =>
+            {
+                using (MySqlCommand release = Command(connection,
+                    "UPDATE offlines SET claimId = NULL, claimUntil = NULL, attempts = LEAST(attempts + 1, 255) " +
+                    "WHERE toAgentId = @agent AND claimId = @claim AND id IN (" + IdList(ids) + ")"))
+                {
+                    release.Parameters.AddWithValue("@agent", agent.ToString());
+                    release.Parameters.AddWithValue("@claim", claimId);
+                    return await release.ExecuteNonQueryAsync(cancellationToken);
+                }
+            }, cancellationToken);
+        }
+
+        private static string IdList(IEnumerable<long> ids)
+        {
+            return String.Join(",", ids.Select(i => i.ToString(CultureInfo.InvariantCulture)));
+        }
+
+        // ---- operator ----
+
+        /// <summary>The operator's counts. A scan of the table: for a person to read now and then, not for a probe to poll.</summary>
+        public async Task<OfflineCounts> CountsAsync(CancellationToken cancellationToken)
+        {
+            using (MySqlConnection connection = await OpenAsync(cancellationToken))
+            using (MySqlCommand command = Command(connection,
+                "SELECT COUNT(*), " +
+                "COALESCE(SUM(claimId IS NOT NULL AND claimUntil > UNIX_TIMESTAMP()), 0), " +
+                "COALESCE(SUM(COALESCE(expiresAt, messageTimestamp + @systemTtl) <= UNIX_TIMESTAMP()), 0) FROM offlines"))
+            {
+                command.Parameters.AddWithValue("@systemTtl", (long)m_settings.TtlDaysSystem * 86400);
+                using (MySqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken))
+                {
+                    await reader.ReadAsync(cancellationToken);
+                    return new OfflineCounts
+                    {
+                        Stored = Convert.ToInt64(reader.GetValue(0), CultureInfo.InvariantCulture),
+                        Claimed = Convert.ToInt64(reader.GetValue(1), CultureInfo.InvariantCulture),
+                        Expired = Convert.ToInt64(reader.GetValue(2), CultureInfo.InvariantCulture),
+                    };
+                }
+            }
+        }
+
+        // ---- purge ----
+
+        /// <summary>
+        /// Removes every expired message and every rate-counter row older than <see cref="RateCounterHours"/> hours, in batches of <see cref="PurgeBatch"/>
+        /// that walk an index in order, so any number of copies may run it at once: each takes the next rows or finds them gone, never an error, and the
+        /// locks of one statement are few and in the same order for every copy. Idempotent and correctness never depends on it (every read ignores an expired
+        /// row). Returns the number of messages removed.
+        /// </summary>
+        public async Task<int> PurgeAsync(CancellationToken cancellationToken)
+        {
+            int removed = 0;
+            using (MySqlConnection connection = await OpenAsync(cancellationToken))
+            {
+                // Rows the service wrote carry their expiry, and IDX_expiresAt is walked in order.
+                removed += await PurgeInBatchesAsync(connection, "DELETE FROM offlines WHERE expiresAt IS NOT NULL AND expiresAt <= UNIX_TIMESTAMP() ORDER BY expiresAt, id LIMIT " + PurgeBatch, null, cancellationToken);
+                // Rows the toolkit wrote have none: they expire at their timestamp plus the system time to live.
+                removed += await PurgeInBatchesAsync(connection, "DELETE FROM offlines WHERE expiresAt IS NULL AND messageTimestamp + @systemTtl <= UNIX_TIMESTAMP() ORDER BY id LIMIT " + PurgeBatch,
+                    (long)m_settings.TtlDaysSystem * 86400, cancellationToken);
+                await PurgeInBatchesAsync(connection, "DELETE FROM offlinesenderrate WHERE hourBucket < UNIX_TIMESTAMP() DIV 3600 - " + RateCounterHours + " ORDER BY hourBucket LIMIT " + PurgeBatch, null, cancellationToken);
+            }
+
+            return removed;
+        }
+
+        private async Task<int> PurgeInBatchesAsync(MySqlConnection connection, string sql, long? systemTtl, CancellationToken cancellationToken)
+        {
+            int total = 0;
+            int batch;
+            do
+            {
+                batch = await WithDeadlockRetry(async () =>
+                {
+                    using (MySqlCommand delete = Command(connection, sql))
+                    {
+                        if (systemTtl.HasValue)
+                            delete.Parameters.AddWithValue("@systemTtl", systemTtl.Value);
+                        return await delete.ExecuteNonQueryAsync(cancellationToken);
+                    }
+                }, cancellationToken);
+                total += batch;
+            }
+            while (batch >= PurgeBatch);
+
+            return total;
+        }
     }
 }

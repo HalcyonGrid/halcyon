@@ -47,6 +47,38 @@
     #   - a file of its own that holds only the connection string (a mounted secret; read once, trailing newline ignored):
     # core_connection_string_file = "/run/secrets/halcyon_core_connection_string"
 
+    # How long each kind of message is kept, in days (1 to 3650), counted from when it was stored, by the database's clock. A message
+    # that is never delivered is removed when it expires. A plain message; a friend offer or answer, an inventory offer or answer, a
+    # group invitation or a group notice (also the life of a row the website toolkit's page wrote, counted from its own timestamp); a
+    # message from an object.
+    #ttl_days = 30
+    #ttl_days_system = 90
+    #ttl_days_object = 7
+
+    # Abuse limits (docs/offline-messages/api.md). The most messages waiting for one recipient (a message a region holds counts; a
+    # group notice or friend/inventory offer at the cap first removes the recipient's oldest plain message); the most one sender may
+    # have waiting for one recipient; the most store attempts one sender may make in a fixed one-hour window, refused ones included.
+    #max_per_agent = 200
+    #max_per_sender_per_agent = 20
+    #max_per_sender_per_hour = 60
+    # The most bytes of message text (UTF-8: an emoji is four; a viewer sends at most 1024, the headroom is a notice's
+    # "Subject|Message") and of the decoded binary bucket. Over it the region is told the message is too large.
+    #max_message_bytes = 2048
+    #max_bucket_bytes = 2048
+
+    # Delivery: a region claims an agent's messages and acknowledges what it handed over, and only then are they deleted. The lease
+    # is how long a claim holds the rows before they are claimed again (no attempt is counted for a lapse); max_attempts is how
+    # many failed hand-overs a message gets before it is no longer claimed; claim_batch is the most messages one claim returns.
+    #claim_lease_seconds = 120
+    #max_attempts = 3
+    #claim_batch = 100
+
+    # How often each copy removes expired messages, in seconds (with up to 10 per cent of jitter; the first pass is one interval
+    # after start-up). Safe on every copy at once. Reads ignore an expired message whether or not the purge has run.
+    #purge_interval_seconds = 3600
+    # The timeout of every statement the service runs, in seconds.
+    #command_timeout_seconds = 10
+
     # How long, in seconds, the process keeps serving after SIGTERM or SIGINT, with /health/ready already answering 503,
     # before it stops its listeners: the time a load balancer needs to notice and stop sending it requests. Leave 0 with one
     # copy; with several, a few seconds more than the balancer's poll interval.

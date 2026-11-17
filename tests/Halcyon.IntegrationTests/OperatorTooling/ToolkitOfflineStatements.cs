@@ -33,7 +33,7 @@ namespace Halcyon.IntegrationTests.OperatorTooling
             public int ParentEstateId = 1;
             public string RegionId = Guid.NewGuid().ToString();
             public long Timestamp = 1700000000;
-            public int Offline;
+            public int Offline = 0;
         }
 
         /// <summary>The page's <c>SQLStr</c>.</summary>

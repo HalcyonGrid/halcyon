@@ -151,6 +151,11 @@ namespace Halcyon.IntegrationTests
             Assert.That(CharacterSets(schema, "core", s_text), Has.All.EndWith("utf8mb3/utf8mb3_general_ci"), "the premise: the frozen dump is three-byte");
             List<string> bytesBefore = Fingerprint(schema, "core");
             List<string> shapesBefore = Shapes(schema, "core");
+            // The tool applies every script the database has not had, so core upgrade 6 runs after 5 and widens offlines.fromAgentName from 36 to 64
+            // characters: the one deliberate difference between the shapes before and after (brief 37). Everything else about the 39 is as before.
+            int widened = TextColumnFile.Text("core").OrderBy(c => c.Table, StringComparer.Ordinal).ThenBy(c => c.Column, StringComparer.Ordinal)
+                .Select(c => c.ToString()).ToList().IndexOf("core.offlines.fromAgentName");
+            shapesBefore[widened] = shapesBefore[widened].Replace("varchar(36)", "varchar(64)");
             List<string> identifiersBefore = CharacterSets(schema, "core", s_identifiers);
             string[] tableDefaultsBefore = Query("SELECT CONCAT(table_name, ' ', table_collation) FROM information_schema.tables WHERE table_schema = '" + schema + "' ORDER BY 1").ToArray();
             Assert.That(bytesBefore, Has.Count.EqualTo(20), "a row in each of the 20 tables");
