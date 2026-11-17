@@ -66,7 +66,7 @@ namespace Halcyon.InventoryServer.Tests
         private void ThrowIfWritesFail()
         {
             if (FailWrites || m_failAfter == 0)
-                throw new InventoryStorageException("The inventory store did not complete the change.");
+                throw new InventoryWriteFailedException();
             if (m_failAfter > 0)
                 m_failAfter--;
         }
@@ -96,8 +96,13 @@ namespace Halcyon.InventoryServer.Tests
             }
         }
 
+        /// <summary>When set, the reads that may throw throw this (a read failure that is a plain InventoryStorageException, such as "no root").</summary>
+        public Exception ReadFailure { get; set; }
+
         private void ThrowIfReadsFail()
         {
+            if (ReadFailure != null)
+                throw ReadFailure;
             if (FailReads)
                 throw new InvalidOperationException("The store cannot be reached (test).");
         }

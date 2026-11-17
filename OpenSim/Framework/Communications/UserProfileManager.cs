@@ -1310,6 +1310,17 @@ namespace OpenSim.Framework.Communications
         /// <returns>The UUID of the created user profile.  On failure, returns UUID.Zero</returns>
         public virtual UUID AddUser(string firstName, string lastName, string password, string email, uint regX, uint regY, UUID uuid)
         {
+            return AddUser(firstName, lastName, password, email, regX, regY, uuid, out bool _);
+        }
+
+        /// <summary>
+        /// Add a new user, and say whether its starting inventory was created.
+        /// </summary>
+        /// <param name="inventoryCreated">False when the account exists but its inventory could not be created.</param>
+        /// <returns>The UUID of the created user profile (also when only its inventory could not be created).  On failure, returns UUID.Zero</returns>
+        public UUID AddUser(string firstName, string lastName, string password, string email, uint regX, uint regY, UUID uuid, out bool inventoryCreated)
+        {
+            inventoryCreated = false;
             UserProfileData userProf = GetUserProfile(firstName, lastName);
             if (userProf != null)
             {
@@ -1344,9 +1355,10 @@ namespace OpenSim.Framework.Communications
             }
             else
             {
-                // The account row exists; if its inventory cannot be made the account's first login builds it
-                // (InventoryAccountMaintenance.RepairRoot), and the failure value is the documented one.
-                return CreateInventorySkel(userProf) ? userProf.ID : UUID.Zero;
+                // The account row exists: its id is the answer even when its inventory could not be made (a retry would be
+                // refused, the name being taken). Its first login builds the inventory (InventoryAccountMaintenance.RepairRoot).
+                inventoryCreated = CreateInventorySkel(userProf);
+                return userProf.ID;
             }
         }
 

@@ -694,6 +694,17 @@ namespace Halcyon.InventoryServer.Tests
         }
 
         [Test]
+        public void AReadFailureOfTheStoreIsNotAWriteFailureAndKeepsItsOwnAnswer()
+        {
+            // Review of brief 36, A7: the 503 "did not complete the change" is for a failed write only. A read that throws the
+            // same family (no root for the skeleton; "Unable to read item") goes up to the endpoint, which logs the whole exception
+            // and answers 503 "could not be reached" as it always has.
+            m_store.ReadFailure = new InventoryStorageException("Unable to read item (test)");
+
+            Assert.That(() => Ais("GET", "category/root/children"), Throws.TypeOf<InventoryStorageException>());
+        }
+
+        [Test]
         public void ARefusalIsNotAFailureItKeepsItsStatusWhenTheStoreCannotWrite()
         {
             m_store.FailWrites = true;
@@ -721,6 +732,21 @@ namespace Halcyon.InventoryServer.Tests
 
             item.Folder = m_objects.ID;
             Assert.That(new CheckedInventoryStorage(m_store).CreateItem(m_agent, item).ContainsKey(m_objects.ID), Is.True);
+        }
+
+        [Test]
+        public void ACheckedWriteOfARowThatIsNotThereIsAMissingRefusalNotANullReference()
+        {
+            // Brief 36, stage 3: callers that guard a write (the UDP handlers, the detach, the trash) catch the refusals; a missing
+            // row was a NullReferenceException that no guard catches.
+            CheckedInventoryStorage checkedStorage = new CheckedInventoryStorage(m_store);
+            UUID nothing = UUID.Random();
+            InventoryItemBase ghost = new InventoryItemBase(nothing, m_agent) { Folder = m_objects.ID };
+
+            Assert.That(() => checkedStorage.PurgeItem(m_agent, nothing), Throws.TypeOf<InventoryObjectMissingException>());
+            Assert.That(() => checkedStorage.SendItemToTrash(m_agent, nothing, m_trash.ID), Throws.TypeOf<InventoryObjectMissingException>());
+            Assert.That(() => checkedStorage.PurgeFolderContents(m_agent, nothing), Throws.TypeOf<InventoryObjectMissingException>());
+            Assert.That(() => checkedStorage.ModifyAndMoveItem(m_agent, ghost, nothing), Throws.TypeOf<InventoryObjectMissingException>());
         }
 
         [Test]

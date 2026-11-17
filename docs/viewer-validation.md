@@ -98,6 +98,14 @@ Each line is one thing to try and what "works" means.
 
 Each brief adds its lines below, under its own heading, in the commit that adds the feature.
 
+### Brief 36: a failed inventory write shows an alert
+
+- [ ] **A failed write is told.** With the inventory database made to refuse writes (an operator test only: `docker pause` on
+      the database container, or a trigger that signals an error on `inventoryfolders`), move a folder, then rename an item:
+      the viewer shows "Your inventory could not be updated. Please try again later." once for each action, the item is back
+      under its old name or folder after the next refresh, and the Halcyon log has one error line with the ids and no SQL.
+      Take an object into inventory the same way: it stays in the region, visible, and no copy is in the inventory.
+
 ### Brief 27: Firestorm 7 login and inventory
 
 - [ ] **A new account shows the six system folders.** Make an account on the user server's console,

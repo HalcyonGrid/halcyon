@@ -1722,6 +1722,7 @@ namespace OpenSim.Region.Framework.Scenes
                 // We need to keep track of this state in case this group is still queued for backup.
                 m_isDeleted = true;
 
+                m_wasBackedUpWhenDeleted = m_isBackedUp;
                 DetachFromBackup();
                 Scene.RemoveFromPotentialReturns(this);
                 if (!silent)
@@ -1732,6 +1733,27 @@ namespace OpenSim.Region.Framework.Scenes
                     }
                 }
             }
+        }
+
+        private bool m_wasBackedUpWhenDeleted;
+
+        /// <summary>
+        /// Undoes <c>DeleteGroup(false)</c> for a group that is still in the scene graph because the copy of it that was to go into
+        /// inventory was not stored (review of brief 36, A4): it is no longer deleted or being derezzed, is attached to the backup again, and
+        /// every viewer is sent the object, which they were told had gone. A script that serializing the object for the take stopped
+        /// stays stopped (the engine has no restart for a derez stop); reset the object to run it again.
+        /// </summary>
+        public void RestoreAfterFailedDerez()
+        {
+            lock (Scene.SyncRoot)
+            {
+                m_isDeleted = false;
+                IsBeingDerezzed = false;
+                if (m_wasBackedUpWhenDeleted)
+                    AttachToBackup();
+            }
+
+            SendFullUpdateToAllClientsImmediate(false);
         }
 
         public double GetScriptsAverage()

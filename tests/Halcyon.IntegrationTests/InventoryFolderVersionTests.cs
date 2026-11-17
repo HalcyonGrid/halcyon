@@ -130,13 +130,15 @@ namespace Halcyon.IntegrationTests
             // The storage itself, no rules in front: INSERT, not REPLACE.
             InventoryFolderBase impostor = new InventoryFolderBase(m_root.ID, "impostor", m_agent, -1, Objects.ID, 1);
 
-            IReadOnlyDictionary<UUID, int> versions = m_storage.CreateFolder(impostor);
+            int objectsBefore = VersionOf(Objects.ID);
+            // The duplicate key fails the INSERT: the write throws (brief 36; it used to be logged and answer an empty set).
+            Assert.That(() => m_storage.CreateFolder(impostor), Throws.TypeOf<InventoryWriteFailedException>());
 
             InventoryFolderBase stored = m_storage.GetFolderAttributes(m_root.ID);
             Assert.That(stored.ParentID, Is.EqualTo(UUID.Zero));
             Assert.That(stored.Name, Is.EqualTo(m_root.Name));
             Assert.That(stored.Type, Is.EqualTo(m_root.Type));
-            Assert.That(versions, Is.Empty, "a failed create raises nothing");
+            Assert.That(VersionOf(Objects.ID), Is.EqualTo(objectsBefore), "a failed create raises nothing");
         }
 
         [Test]

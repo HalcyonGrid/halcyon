@@ -353,7 +353,7 @@ namespace Halcyon.IntegrationTests
         }
 
         /// <summary>
-        /// Makes every folder insert for this agent fail in the database, which MySqlInventoryStorage logs and swallows,
+        /// Makes every folder insert for this agent fail in the database, which MySqlInventoryStorage now throws for (it used to log and swallow),
         /// as a dropped connection or a lock timeout does.
         /// </summary>
         private static IDisposable FolderInsertsFailFor(UUID owner)
@@ -380,7 +380,7 @@ namespace Halcyon.IntegrationTests
 
             using (FolderInsertsFailFor(owner))
             {
-                Assert.That(() => InventoryAccountMaintenance.PrepareForLogin(m_storage, owner), Throws.TypeOf<InventoryStorageException>());
+                Assert.That(() => InventoryAccountMaintenance.PrepareForLogin(m_storage, owner), Throws.TypeOf<InventoryWriteFailedException>());
             }
 
             Assert.That(m_storage.GetFolderAttributes(a.ID).ParentID, Is.EqualTo(UUID.Zero), "nothing was moved");
@@ -396,10 +396,12 @@ namespace Halcyon.IntegrationTests
             List<InventoryFolderBase> created = null;
             List<string> warnings;
 
+            // The create throws (brief 36): the login is refused, nothing is reported as created, and what is missing is added by
+            // the next login.
             using (FolderInsertsFailFor(owner))
-                warnings = CaptureWarnings(() => created = InventoryAccountMaintenance.EnsureSystemFolders(m_storage, owner));
+                warnings = CaptureWarnings(() => Assert.That(() => created = InventoryAccountMaintenance.EnsureSystemFolders(m_storage, owner), Throws.TypeOf<InventoryWriteFailedException>()));
 
-            Assert.That(created, Is.Empty);
+            Assert.That(created, Is.Null);
             Assert.That(warnings.Any(w => w.Contains("Created the missing system folder")), Is.False, string.Join("\n", warnings));
             Assert.That(m_storage.GetAllFolders(owner).Count, Is.EqualTo(15));
         }

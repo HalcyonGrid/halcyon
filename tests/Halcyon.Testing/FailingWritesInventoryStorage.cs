@@ -10,14 +10,14 @@ namespace InWorldz.Testing
     /// <summary>
     /// A decorator for tests (handoff brief 36): reads, and the writes it is not told to fail, pass through to the wrapped
     /// storage; while <see cref="FailWrites"/> is true, or for a write <see cref="FailOnly"/> names, the write throws the
-    /// <see cref="InventoryStorageException"/> the real storage throws when its transaction does not commit
+    /// <see cref="InventoryWriteFailedException"/> the real storage throws when its transaction does not commit
     /// (<see cref="FailureMessage"/>) and changes nothing. A test double with one purpose: the real storage is exercised
     /// with triggers in the integration tests of <c>MysqlStorageImpl.Write</c>.
     /// </summary>
     public sealed class FailingWritesInventoryStorage : IInventoryStorage
     {
         /// <summary>The fixed text of the exception a failed write throws.</summary>
-        public const string FailureMessage = "The inventory store did not complete the change.";
+        public const string FailureMessage = InventoryWriteFailedException.FixedMessage;
 
         private readonly IInventoryStorage m_inner;
         private int m_failed;
@@ -40,13 +40,32 @@ namespace InWorldz.Testing
         /// <summary>How many writes were refused.</summary>
         public int FailedWrites => System.Threading.Volatile.Read(ref m_failed);
 
+        /// <summary>
+        /// When true, a failing write is made and then reported as failed: a transaction whose commit was lost on the way back
+        /// (the connection dropped after the server committed). The limit "a throw may still have committed" (review of brief 36,
+        /// A6): the tests that use it pin which way each caller goes, and none may lose a no-copy item.
+        /// </summary>
+        public bool CommitThenThrow { get; set; }
+
         private void Gate(string write)
         {
             bool fail = FailOnly != null ? FailOnly(write) : FailWrites;
             if (!fail)
                 return;
             System.Threading.Interlocked.Increment(ref m_failed);
-            throw new InventoryStorageException(FailureMessage);
+            throw new InventoryWriteFailedException();
+        }
+
+        /// <summary>Runs a write, the way the storage's callers see it: failing writes throw, before or (CommitThenThrow) after the change. The predicate is asked once.</summary>
+        private T Write<T>(string write, Func<T> inner)
+        {
+            bool fail = FailOnly != null ? FailOnly(write) : FailWrites;
+            if (!fail)
+                return inner();
+            if (CommitThenThrow)
+                inner();
+            System.Threading.Interlocked.Increment(ref m_failed);
+            throw new InventoryWriteFailedException();
         }
 
         public List<InventoryFolderBase> GetInventorySkeleton(UUID userId) { return m_inner.GetInventorySkeleton(userId); }
@@ -64,19 +83,19 @@ namespace InWorldz.Testing
         public List<InventoryItemBase> GetActiveGestureItems(UUID userId) { return m_inner.GetActiveGestureItems(userId); }
 
         public void SetFolderParent(UUID folderId, UUID parentId) { Gate(nameof(SetFolderParent)); m_inner.SetFolderParent(folderId, parentId); }
-        public IReadOnlyDictionary<UUID, int> CreateFolder(InventoryFolderBase folder) { Gate(nameof(CreateFolder)); return m_inner.CreateFolder(folder); }
-        public IReadOnlyDictionary<UUID, int> SaveFolder(InventoryFolderBase folder) { Gate(nameof(SaveFolder)); return m_inner.SaveFolder(folder); }
-        public IReadOnlyDictionary<UUID, int> MoveFolder(InventoryFolderBase folder, UUID parentId) { Gate(nameof(MoveFolder)); return m_inner.MoveFolder(folder, parentId); }
+        public IReadOnlyDictionary<UUID, int> CreateFolder(InventoryFolderBase folder) { return Write(nameof(CreateFolder), () => m_inner.CreateFolder(folder)); }
+        public IReadOnlyDictionary<UUID, int> SaveFolder(InventoryFolderBase folder) { return Write(nameof(SaveFolder), () => m_inner.SaveFolder(folder)); }
+        public IReadOnlyDictionary<UUID, int> MoveFolder(InventoryFolderBase folder, UUID parentId) { return Write(nameof(MoveFolder), () => m_inner.MoveFolder(folder, parentId)); }
         public UUID SendFolderToTrash(InventoryFolderBase folder, UUID trashFolderHint) { Gate(nameof(SendFolderToTrash)); return m_inner.SendFolderToTrash(folder, trashFolderHint); }
-        public IReadOnlyDictionary<UUID, int> PurgeFolderContents(InventoryFolderBase folder) { Gate(nameof(PurgeFolderContents)); return m_inner.PurgeFolderContents(folder); }
-        public IReadOnlyDictionary<UUID, int> PurgeFolder(InventoryFolderBase folder) { Gate(nameof(PurgeFolder)); return m_inner.PurgeFolder(folder); }
+        public IReadOnlyDictionary<UUID, int> PurgeFolderContents(InventoryFolderBase folder) { return Write(nameof(PurgeFolderContents), () => m_inner.PurgeFolderContents(folder)); }
+        public IReadOnlyDictionary<UUID, int> PurgeFolder(InventoryFolderBase folder) { return Write(nameof(PurgeFolder), () => m_inner.PurgeFolder(folder)); }
         public void PurgeEmptyFolder(InventoryFolderBase folder) { Gate(nameof(PurgeEmptyFolder)); m_inner.PurgeEmptyFolder(folder); }
         public void PurgeFolders(IEnumerable<InventoryFolderBase> folders) { Gate(nameof(PurgeFolders)); m_inner.PurgeFolders(folders); }
-        public IReadOnlyDictionary<UUID, int> CreateItem(InventoryItemBase item) { Gate(nameof(CreateItem)); return m_inner.CreateItem(item); }
-        public IReadOnlyDictionary<UUID, int> SaveItem(InventoryItemBase item) { Gate(nameof(SaveItem)); return m_inner.SaveItem(item); }
-        public IReadOnlyDictionary<UUID, int> MoveItem(InventoryItemBase item, InventoryFolderBase parentFolder) { Gate(nameof(MoveItem)); return m_inner.MoveItem(item, parentFolder); }
+        public IReadOnlyDictionary<UUID, int> CreateItem(InventoryItemBase item) { return Write(nameof(CreateItem), () => m_inner.CreateItem(item)); }
+        public IReadOnlyDictionary<UUID, int> SaveItem(InventoryItemBase item) { return Write(nameof(SaveItem), () => m_inner.SaveItem(item)); }
+        public IReadOnlyDictionary<UUID, int> MoveItem(InventoryItemBase item, InventoryFolderBase parentFolder) { return Write(nameof(MoveItem), () => m_inner.MoveItem(item, parentFolder)); }
         public UUID SendItemToTrash(InventoryItemBase item, UUID trashFolderHint) { Gate(nameof(SendItemToTrash)); return m_inner.SendItemToTrash(item, trashFolderHint); }
-        public IReadOnlyDictionary<UUID, int> PurgeItem(InventoryItemBase item) { Gate(nameof(PurgeItem)); return m_inner.PurgeItem(item); }
+        public IReadOnlyDictionary<UUID, int> PurgeItem(InventoryItemBase item) { return Write(nameof(PurgeItem), () => m_inner.PurgeItem(item)); }
         public void PurgeItems(IEnumerable<InventoryItemBase> items) { Gate(nameof(PurgeItems)); m_inner.PurgeItems(items); }
         public void ActivateGestures(UUID userId, IEnumerable<UUID> itemIds) { Gate(nameof(ActivateGestures)); m_inner.ActivateGestures(userId, itemIds); }
         public void DeactivateGestures(UUID userId, IEnumerable<UUID> itemIds) { Gate(nameof(DeactivateGestures)); m_inner.DeactivateGestures(userId, itemIds); }

@@ -43,6 +43,7 @@ namespace Halcyon.IntegrationTests
         private FailingWritesInventoryStorage m_failing;
         private InventoryProvidersSwap m_swap;
         private Scene m_scene;
+        private readonly RecordingMoney m_money = new RecordingMoney();
 
         private UUID m_agent;
         private MockClientAPI m_client;
@@ -57,6 +58,7 @@ namespace Halcyon.IntegrationTests
             m_storage = new MySqlInventoryStorage(HalcyonDatabase.CoreConnectionString);
             ProviderRegistry.Instance.RegisterInterface<InventoryProviders>(new InventoryProviders(m_storage));
             m_scene = SceneHelper.CreateFullScene(ScenePort, 1000, 1000);
+            m_scene.RegisterModuleInterface<IMoneyModule>(m_money);
         }
 
         [OneTimeTearDown]
@@ -74,6 +76,7 @@ namespace Halcyon.IntegrationTests
             m_root = all.Single(f => f.ParentID == UUID.Zero);
             m_system = all.Where(f => f.ParentID == m_root.ID).ToDictionary(f => f.Type);
 
+            m_money.Charges = 0;
             m_failing = new FailingWritesInventoryStorage(m_storage);
             m_swap = new InventoryProvidersSwap(new InventoryProviders(m_failing));
         }
@@ -82,6 +85,27 @@ namespace Halcyon.IntegrationTests
         public void RestoreProviders()
         {
             m_swap.Dispose();
+        }
+
+
+        /// <summary>A money module that only counts the upload charges.</summary>
+        private sealed class RecordingMoney : IMoneyModule
+        {
+            public int Charges;
+            public string GetCurrencySymbol() { return "$"; }
+            public bool UploadChargeApplies(AssetType type) { return true; }
+            public bool UploadCovered(UUID agentID) { return true; }
+            public void ApplyUploadCharge(UUID agentID) { Charges++; }
+            public int MeshUploadCharge(int meshCount, int textureCount) { return 0; }
+            public bool MeshUploadCovered(UUID agentID, int meshCount, int textureCount) { return true; }
+            public void ApplyMeshUploadCharge(UUID agentID, int meshCount, int textureCount) { }
+            public bool GroupCreationCovered(UUID agentID) { return true; }
+            public void ApplyGroupCreationCharge(UUID agentID) { }
+            public bool AmountCovered(UUID agentID, int amount) { return true; }
+            public UUID ApplyCharge(UUID agentID, int transCode, int transAmount, string transDesc) { return UUID.Zero; }
+            public string ObjectGiveMoney(UUID objectID, UUID fromID, UUID toID, int amount, out string reason) { reason = ""; return ""; }
+            public EconomyData GetEconomyData() { return new EconomyData(); }
+            public event ObjectPaid OnObjectPaid { add { } remove { } }
         }
 
         // ---- helpers ----
@@ -483,9 +507,144 @@ namespace Halcyon.IntegrationTests
             Assert.That(m_client.InventoryItemUpdates, Is.Empty);
         }
 
+        [Test]
+        public void ABuyOfContentsTheStoreFailsToWriteIsRefusedBeforeAnyChargeAndTheBuyerIsTold()
+        {
+            // Review of brief 36, A1: AvatarCurrency charges after PerformObjectBuy answers true; case 3 ignored a UUID.Zero.
+            TaskInventoryItem taskItem;
+            SceneObjectPart part = PartWithAnItem(UUID.Random(), out taskItem, (uint)(PermissionMask.Transfer | PermissionMask.Copy));
+            m_failing.FailWrites = true;
+
+            bool bought = true;
+            Assert.That(() => bought = m_scene.PerformObjectBuy(m_client, Objects.ID, part.LocalId, 3), Throws.Nothing);
+
+            Assert.That(bought, Is.False, "no charge follows a false");
+            Assert.That(m_client.Alerts.Any(a => a.StartsWith("Purchase failed")), Is.True, string.Join(" | ", m_client.Alerts));
+            Assert.That(part.Inventory.GetInventoryItem(taskItem.ItemID), Is.Not.Null);
+        }
+
+        // ---- takes and returns that the store cannot write (review of brief 36, A4) ----
+
+        private SceneObjectGroup NewObjectInScene(UUID owner, string name)
+        {
+            SceneObjectPart part = new SceneObjectPart(owner, PrimitiveBaseShape.CreateBox(), new Vector3(10, 10, 10), Quaternion.Identity, Vector3.Zero, false) { Name = name };
+            SceneObjectGroup group = new SceneObjectGroup(part);
+            m_scene.AddNewSceneObject(group, false);
+            return group;
+        }
+
+        /// <summary>Runs what the deleter's timer runs: the queued stores, then the deletes of what was stored.</summary>
+        private void RunTheDeleter()
+        {
+            object deleter = typeof(Scene).GetField("m_asyncSceneObjectDeleter", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(m_scene);
+            MethodInfo run = deleter.GetType().GetMethod("InventoryDeQueueAndDelete");
+            while ((bool)run.Invoke(deleter, null))
+            {
+            }
+        }
+
+        [Test]
+        public void ATakeTheStoreFailsToWriteLeavesTheObjectVisibleInTheSceneAndATakeWorksOnceTheStoreDoes()
+        {
+            SceneObjectGroup group = NewObjectInScene(m_agent, "takeme");
+            m_failing.FailWrites = true;
+
+            m_scene.DeRezObjects(m_client, new List<uint> { group.LocalId }, UUID.Zero, DeRezAction.Take, Objects.ID);
+            RunTheDeleter();
+
+            Assert.That(group.IsDeleted, Is.False, "the viewers were told the object is gone and it is not");
+            Assert.That(group.IsBeingDerezzed, Is.False, "a retry is not refused");
+            Assert.That(m_scene.GetSceneObjectPart(group.LocalId), Is.Not.Null);
+            Assert.That(m_client.Alerts, Is.EqualTo(s_alert), "one alert for the request");
+            Assert.That(m_storage.GetItemsInFolders(new[] { Objects.ID }), Is.Empty);
+
+            m_failing.FailWrites = false;
+            Assert.That(m_scene.DeRezObjects(m_client, new List<uint> { group.LocalId }, UUID.Zero, DeRezAction.Take, Objects.ID), Is.EqualTo(1), "the retry is accepted");
+            RunTheDeleter();
+            Assert.That(m_scene.GetSceneObjectPart(group.LocalId), Is.Null, "and takes the object");
+            Assert.That(m_storage.GetItemsInFolders(new[] { Objects.ID }).Count, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void AReturnOfTwoObjectsWhoseSecondCopyCannotBeStoredDeletesOnlyTheFirstAndAlertsOnce()
+        {
+            // Per object: a copy that was stored is deleted from the scene; one that was not is restored. A no-copy object is
+            // never in the scene and in inventory at once.
+            SceneObjectGroup first = NewObjectInScene(m_agent, "first");
+            SceneObjectGroup second = NewObjectInScene(m_agent, "second");
+            int creates = 0;
+            m_failing.FailOnly = write => write == "CreateItem" && Interlocked.Increment(ref creates) == 2;
+
+            m_scene.DeRezObjects(m_client, new List<uint> { first.LocalId, second.LocalId }, UUID.Zero, DeRezAction.Return, UUID.Zero);
+            RunTheDeleter();
+
+            Assert.That(m_scene.GetSceneObjectPart(first.LocalId), Is.Null, "the object whose copy was stored is gone");
+            Assert.That(second.IsDeleted, Is.False);
+            Assert.That(second.IsBeingDerezzed, Is.False);
+            Assert.That(m_scene.GetSceneObjectPart(second.LocalId), Is.Not.Null, "the other is still there");
+            Assert.That(m_storage.GetItemsInFolders(new[] { m_system[16].ID }).Count, Is.EqualTo(1), "one copy in Lost And Found");
+            Assert.That(m_client.Alerts, Is.EqualTo(s_alert), "one alert for the request");
+        }
+
+        [Test]
+        public void AGiveWhoseWriteTheStoreFailsToCompleteTellsTheCallerWhichSoItCanAlertOnceWithTheRightText()
+        {
+            // Review of brief 36, A8: the module answered a failed give with a second, wrong alert ("Can't find item to give").
+            UUID recipient = NewAgent("Recipient");
+            InventoryItemBase item = NewItem(m_agent, Notecards.ID, "Copyable");
+            InventoryFolderBase folder = NewFolder(Objects.ID, "A gift");
+            NewItem(m_agent, folder.ID, "one");
+            NewItem(m_agent, folder.ID, "two");
+            m_failing.FailOnly = write => write == "CreateItem";
+
+            Scene.GiveOutcome itemOutcome = new Scene.GiveOutcome();
+            Assert.That(m_scene.GiveInventoryItem(recipient, m_agent, item.ID, itemOutcome), Is.Null);
+            Assert.That(itemOutcome.StoreFailed, Is.True);
+
+            Scene.GiveOutcome folderOutcome = new Scene.GiveOutcome();
+            InventoryFolderBase given = m_scene.GiveInventoryFolder(recipient, m_agent, folder.ID, UUID.Zero, folderOutcome);
+            Assert.That(folderOutcome.StoreFailed, Is.True, "the items of the folder failed to be given");
+            Assert.That(given, Is.Not.Null, "the folder itself was made");
+
+            Scene.GiveOutcome refused = new Scene.GiveOutcome();
+            Assert.That(m_scene.GiveInventoryItem(recipient, m_agent, UUID.Random(), refused), Is.Null, "an item that is not there");
+            Assert.That(refused.StoreFailed, Is.False, "a refusal is not a store failure");
+        }
+
+        [Test]
+        public void AnAttachmentWhoseItemTheStoreFailsToWriteIsNotWornWithAnItemIdThatHasNoItem()
+        {
+            SceneObjectGroup group = NewObjectInScene(m_agent, "hat");
+            m_failing.FailWrites = true;
+
+            UUID itemId = UUID.Random();
+            UUID asset = UUID.Random();
+            Assert.That(() => asset = m_scene.AttachObjectAssetStore(m_client, group, m_agent, Objects.ID, out itemId), Throws.Nothing);
+
+            Assert.That(asset, Is.EqualTo(UUID.Zero));
+            Assert.That(group.GetFromItemID(), Is.EqualTo(UUID.Zero), "no item id on an object whose item was never stored");
+            Assert.That(m_client.Alerts, Is.EqualTo(s_alert));
+        }
+
+        [Test]
+        public void SeveralItemMovesOfOneRequestAlertOnce()
+        {
+            InventoryItemBase a = NewItem(m_agent, Notecards.ID, "a");
+            InventoryItemBase b = NewItem(m_agent, Notecards.ID, "b");
+            m_failing.FailWrites = true;
+
+            using (InventoryWriteGuard.OneAlertPerRequest(m_client))
+            {
+                m_scene.MoveInventoryItem(m_client, Objects.ID, a.ID, 0, "");
+                m_scene.MoveInventoryItem(m_client, Objects.ID, b.ID, 0, "");
+            }
+
+            Assert.That(m_client.Alerts, Is.EqualTo(s_alert));
+        }
+
         // ---- scripts and bots ----
 
-        private SceneObjectPart PartWithAnItem(UUID owner, out TaskInventoryItem taskItem)
+        private SceneObjectPart PartWithAnItem(UUID owner, out TaskInventoryItem taskItem, uint current = (uint)(PermissionMask.Transfer | PermissionMask.Modify))
         {
             SceneObjectPart part = new SceneObjectPart(owner, PrimitiveBaseShape.CreateBox(), new Vector3(10, 10, 10), Quaternion.Identity, Vector3.Zero, false) { Name = "box" };
             m_scene.AddNewSceneObject(new SceneObjectGroup(part), false);
@@ -493,7 +652,7 @@ namespace Halcyon.IntegrationTests
             {
                 ItemID = UUID.Random(), Name = "contents", Description = "", OwnerID = owner, CreatorID = owner, AssetID = UUID.Random(),
                 Type = (int)AssetType.Notecard, InvType = (int)InventoryType.Notecard, ParentPartID = part.UUID,
-                BasePermissions = (uint)PermissionMask.All, CurrentPermissions = (uint)(PermissionMask.Transfer | PermissionMask.Modify), NextPermissions = (uint)PermissionMask.All,
+                BasePermissions = (uint)PermissionMask.All, CurrentPermissions = current, NextPermissions = (uint)PermissionMask.All,
             };
             part.Inventory.AddInventoryItem(taskItem, false, true);
             return part;
@@ -587,6 +746,42 @@ namespace Halcyon.IntegrationTests
             Assert.That(client.Alerts, Is.EqualTo(s_alert));
             Assert.That(client.InventoryItemUpdates, Is.Empty);
             Assert.That(m_storage.GetItemsInFolders(new[] { Notecards.ID }), Is.Empty);
+            Assert.That(m_money.Charges, Is.EqualTo(0), "the charge follows the add");
+        }
+
+        private void CapsUpload(UUID item, UUID folder)
+        {
+            Type handlerType = typeof(OpenSim.Region.CoreModules.Capabilities.InventoryCapsModule).GetNestedType("InventoryCapsHandler", BindingFlags.NonPublic);
+            OpenSim.Framework.Communications.Capabilities.Caps caps = new OpenSim.Framework.Communications.Capabilities.Caps(m_scene.CommsManager.HttpServer, "/caps/", m_agent, "test");
+            object handler = Activator.CreateInstance(handlerType, new object[] { m_scene, m_agent, caps });
+            handlerType.GetMethod("UploadCompleteHandler").Invoke(handler, new object[]
+            {
+                "uploaded sound", "d", UUID.Random(), item, folder, new byte[] { 1, 2, 3, 4 }, "sound", "", PermissionMask.All, PermissionMask.None, PermissionMask.None,
+            });
+        }
+
+        [Test]
+        public void ACapsUploadWhoseItemTheStoreFailsToWriteIsNotChargedFor()
+        {
+            // Review of brief 36, A5: a failed add must not cost money.
+            UUID item = UUID.Random();
+            m_failing.FailWrites = true;
+
+            Assert.That(() => CapsUpload(item, Notecards.ID), Throws.Nothing);
+
+            Assert.That(m_money.Charges, Is.EqualTo(0));
+            Assert.That(StoredItem(item), Is.Null);
+        }
+
+        [Test]
+        public void ACapsUploadThatWorksIsChargedForOnceAfterTheAdd()
+        {
+            UUID item = UUID.Random();
+
+            Assert.That(() => CapsUpload(item, Notecards.ID), Throws.Nothing);
+
+            Assert.That(StoredItem(item), Is.Not.Null);
+            Assert.That(m_money.Charges, Is.EqualTo(1));
         }
 
         // ---- the archive loader ----
@@ -627,7 +822,7 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
-        public void AnAccountWhoseInventoryCannotBeCreatedLeavesNoFoldersAndAddUserAnswersZero()
+        public void AnAccountWhoseInventoryCannotBeCreatedLeavesNoFoldersAndAddUserAnswersItsRealId()
         {
             MySQLUserData users = new MySQLUserData();
             users.Initialize(HalcyonDatabase.CoreConnectionString);
@@ -636,13 +831,36 @@ namespace Halcyon.IntegrationTests
             int creates = 0;
             m_failing.FailOnly = write => write == "CreateFolder" && Interlocked.Increment(ref creates) == 3;   // the root and one folder are made, then it fails
 
-            UUID answered = UUID.Random();
+            UUID answered = UUID.Zero;
+            bool inventoryCreated = true;
+            string last = "Fail" + id.ToString().Substring(0, 8);
             string[] lines = Logged(() =>
-                Assert.That(() => answered = manager.AddUser("Add", "Fail" + id.ToString().Substring(0, 8), "pass word", "x@example.org", 1000, 1000, id), Throws.Nothing));
+                Assert.That(() => answered = manager.AddUser("Add", last, "pass word", "x@example.org", 1000, 1000, id, out inventoryCreated), Throws.Nothing));
 
-            Assert.That(answered, Is.EqualTo(UUID.Zero));
+            // Review of brief 36, A3: the account exists, so its id is the answer (a retry would be refused: the name is taken).
+            Assert.That(answered, Is.EqualTo(id));
+            Assert.That(inventoryCreated, Is.False);
+            Assert.That(manager.GetUserProfile("Add", last), Is.Not.Null, "the account row exists");
+            Assert.That(manager.AddUser("Add", last, "pass word", "x@example.org", 1000, 1000), Is.EqualTo(UUID.Zero), "a retry says the name is taken");
             Assert.That(m_storage.GetAllFolders(id), Is.Empty, "the half skeleton was taken back");
             AssertLoggedWithIds(lines, id);
+        }
+
+        [Test]
+        public void AnAccountWithNoFoldersWhoseSkeletonStopsHalfWayLosesThePartialTreeAndTheNextLoginBuildsAFullOne()
+        {
+            // Review of brief 36, A2: a partial skeleton has one zero-parent root, so the repair would never add the original
+            // folders to it. The failed repair takes the partial tree back, as AddUser does.
+            UUID agent = UUID.Random();
+            int creates = 0;
+            m_failing.FailOnly = write => write == "CreateFolder" && Interlocked.Increment(ref creates) == 4;
+
+            Assert.That(() => InventoryAccountMaintenance.PrepareForLogin(m_failing, agent), Throws.InstanceOf<InventoryWriteFailedException>());
+            Assert.That(m_storage.GetAllFolders(agent), Is.Empty, "the partial tree was taken back");
+
+            m_failing.FailOnly = null;
+            Assert.That(() => InventoryAccountMaintenance.PrepareForLogin(m_failing, agent), Throws.Nothing);
+            Assert.That(m_storage.GetAllFolders(agent).Count, Is.EqualTo(21), "a whole skeleton, original folders included");
         }
 
         [Test]
@@ -652,7 +870,7 @@ namespace Halcyon.IntegrationTests
             InventoryAccountTests.Execute("DELETE FROM inventoryfolders WHERE folderID = @f", ("@f", settings.ID.ToString()));
             m_failing.FailWrites = true;
 
-            Assert.That(() => InventoryAccountMaintenance.PrepareForLogin(m_failing, m_agent), Throws.TypeOf<InventoryStorageException>());
+            Assert.That(() => InventoryAccountMaintenance.PrepareForLogin(m_failing, m_agent), Throws.InstanceOf<InventoryWriteFailedException>());
             Assert.That(m_storage.GetTopLevelFolders(m_agent).Any(f => f.Type == 56), Is.False);
 
             m_failing.FailWrites = false;

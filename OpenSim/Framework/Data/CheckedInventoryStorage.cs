@@ -239,6 +239,11 @@ namespace OpenSim.Data
             //verify this user owns the folder
             InventoryFolderBase subjectFolder = _storage.GetFolderAttributes(folderId);
 
+            if (subjectFolder == null)
+            {
+                throw new InventoryObjectMissingException(String.Format("Not purging folder contents in folder {0} for user {1}. The folder could not be found", folderId, userId));
+            }
+
             if (subjectFolder.Owner != userId)
             {
                 throw new InventorySecurityException(String.Format("Not purging folder contents in folder {0} for user {1}. User does not own the folder", subjectFolder.ID, userId));
@@ -393,6 +398,11 @@ namespace OpenSim.Data
         {
             InventoryFolderBase folder = _storage.GetFolderAttributes(parentFolderId);
 
+            if (folder == null)
+            {
+                throw new InventoryObjectMissingException(String.Format("Not moving item {0} for user {1}. The destination folder could not be found", item.ID, userId));
+            }
+
             if (item.Owner != userId || item.Owner != folder.Owner)
             {
                 throw new InventorySecurityException(String.Format("Not moving item {0} for user {1}. User does not own the item or destination folder", item.ID, userId));
@@ -405,6 +415,11 @@ namespace OpenSim.Data
         {
             InventoryItemBase item = _storage.GetItem(itemId, UUID.Zero);
 
+            if (item == null)
+            {
+                throw new InventoryObjectMissingException(String.Format("Not trashing item {0} for user {1}. The item could not be found", itemId, userId));
+            }
+
             if (item.Owner != userId)
             {
                 throw new InventorySecurityException(String.Format("Not trashing item {0} for user {1}. User does not own the item", item.ID, userId));
@@ -416,6 +431,11 @@ namespace OpenSim.Data
         public IReadOnlyDictionary<UUID, int> PurgeItem(UUID userId, UUID itemId)
         {
             InventoryItemBase item = _storage.GetItem(itemId, UUID.Zero);
+
+            if (item == null)
+            {
+                throw new InventoryObjectMissingException(String.Format("Not purging item {0} for user {1}. The item could not be found", itemId, userId));
+            }
 
             if (item.Owner != userId)
             {

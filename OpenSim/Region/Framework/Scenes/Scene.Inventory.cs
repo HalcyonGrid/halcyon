@@ -146,6 +146,23 @@ namespace OpenSim.Region.Framework.Scenes
         }
 
         /// <summary>
+        /// A give the store did not complete: logged, and either recorded for a caller that tells the sender itself, or the sender
+        /// (when this region has them) is alerted once.
+        /// </summary>
+        private void ReportGiveFailure(GiveOutcome outcome, UUID senderId, string what)
+        {
+            if (outcome != null)
+            {
+                outcome.StoreFailed = true;
+                InventoryWriteGuard.Failed(null, what);
+            }
+            else
+            {
+                InventoryWriteGuard.Failed(TryGetClientOrNull(senderId), what);
+            }
+        }
+
+        /// <summary>
         /// Sends the viewer the item as the store has it, for a handler whose write the store did not complete: the viewer
         /// changes its own copy at once and must be put back.
         /// </summary>
@@ -163,8 +180,8 @@ namespace OpenSim.Region.Framework.Scenes
             }
         }
 
-        /// <summary>The agent's viewer in this region, or null (a script, a group, an agent who is elsewhere).</summary>
-        private IClientAPI TryGetClientOrNull(UUID agentId)
+        /// <summary>The agent's viewer in this region, or null (a script, a group, an agent who is elsewhere). Looks at the presences, not at the connection manager.</summary>
+        public IClientAPI TryGetClientOrNull(UUID agentId)
         {
             ScenePresence avatar;
             return TryGetAvatar(agentId, out avatar) ? avatar.ControllingClient : null;
@@ -528,10 +545,10 @@ namespace OpenSim.Region.Framework.Scenes
         /// <param name="senderId">ID of the sender of the item</param>
         /// <param name="itemId"></param>
         /// <returns>The inventory item copy given, null if the give was unsuccessful</returns>
-        public virtual InventoryItemBase GiveInventoryItem(UUID recipient, UUID senderId, UUID itemId)
+        public virtual InventoryItemBase GiveInventoryItem(UUID recipient, UUID senderId, UUID itemId, GiveOutcome outcome = null)
         {
             // This function is assumed to be used by gives from users only, not group attachments.
-            return GiveInventoryItem(recipient, senderId, itemId, UUID.Zero);
+            return GiveInventoryItem(recipient, senderId, itemId, UUID.Zero, outcome);
         }
 
         // Used to add group notice attachments or deliver them to members.  Perms checks already done by caller.  May need to apply next owner perms.
@@ -727,10 +744,20 @@ namespace OpenSim.Region.Framework.Scenes
             }
         }
 
+        /// <summary>
+        /// What a give came to, for a caller that tells the sender itself (review of brief 36, A8): <see cref="StoreFailed"/> is set
+        /// when the inventory store did not complete a write of the give. A caller that passes one gets no alert from the give;
+        /// without one the give alerts the sender once.
+        /// </summary>
+        public sealed class GiveOutcome
+        {
+            public bool StoreFailed;
+        }
+
         // Used to deliver group notice attachments.  Perms checks already done at send time.  May need to apply next owner perms.
         // Also called by GiveInventoryItem since it factors most of the guts of that operation.
         // Note: when sender is a group, senderID is groupID and senderUserInfo is null, otherwise senderUserInfo must be non-null.
-        public virtual InventoryItemBase DeliverItem(InventoryItemBase item, UUID recipientId, UUID recipientFolderId, UUID senderId, CachedUserInfo senderUserInfo)
+        public virtual InventoryItemBase DeliverItem(InventoryItemBase item, UUID recipientId, UUID recipientFolderId, UUID senderId, CachedUserInfo senderUserInfo, GiveOutcome outcome = null)
         {
             CachedUserInfo recipientUserInfo
                 = CommsManager.UserService.GetUserDetails(recipientId);
@@ -767,7 +794,7 @@ namespace OpenSim.Region.Framework.Scenes
                 }
                 catch (InventoryStorageException e) when (InventoryWriteGuard.IsFailure(e))
                 {
-                    InventoryWriteGuard.Failed(TryGetClientOrNull(senderId), "Giving item " + item.ID + " to " + recipientId);
+                    ReportGiveFailure(outcome, senderId, "Giving item " + item.ID + " to " + recipientId);
                     return null;
                 }
 
@@ -783,9 +810,30 @@ namespace OpenSim.Region.Framework.Scenes
                             }
                             catch (InventoryStorageException e) when (InventoryWriteGuard.IsFailure(e))
                             {
-                                // The copy exists and the no-copy original was not deleted: take the copy back, so the item is
-                                // in one inventory only. If that fails too, one line says so for an operator.
-                                InventoryWriteGuard.Failed(TryGetClientOrNull(senderId), "Giving item " + item.ID + " to " + recipientId);
+                                // The copy exists and the delete of the no-copy original was reported as failed. A throw may still have
+                                // committed (a connection that dropped during the commit), and a no-copy item must never be lost: look
+                                // at the original before taking the copy back. Gone: the give stands. Not there to be read, or still
+                                // there: the copy is kept or taken back as below, and a duplicate is preferred to a loss.
+                                bool originalStillThere = true;
+                                try
+                                {
+                                    originalStillThere = ProviderRegistry.Instance.Get<InventoryProviders>().GetCheckedProvider().FindItem(senderId, item.ID) != null;
+                                }
+                                catch (InventoryStorageException)
+                                {
+                                    m_log.ErrorFormat("[AGENT INVENTORY]: Item {0} of agent {1} could not be read after its delete was reported failed; the copy {2} of agent {3} is kept: possible duplicate of a no-copy item",
+                                        item.ID, senderId, itemCopy.ID, recipientId);
+                                    ReportGiveFailure(outcome, senderId, "Giving item " + item.ID + " to " + recipientId);
+                                    return null;
+                                }
+
+                                if (!originalStillThere)
+                                {
+                                    m_log.WarnFormat("[AGENT INVENTORY]: The delete of item {0} of agent {1} was reported failed but happened; the give to {2} stands", item.ID, senderId, recipientId);
+                                    return itemCopy;
+                                }
+
+                                ReportGiveFailure(outcome, senderId, "Giving item " + item.ID + " to " + recipientId);
                                 try
                                 {
                                     recipientUserInfo.DeleteItem(itemCopy);
@@ -828,7 +876,7 @@ namespace OpenSim.Region.Framework.Scenes
         /// The inventory item copy given, null if the give was unsuccessful
         /// </returns>
         public virtual InventoryItemBase GiveInventoryItem(
-            UUID recipientId, UUID senderId, UUID itemId, UUID recipientFolderId)
+            UUID recipientId, UUID senderId, UUID itemId, UUID recipientFolderId, GiveOutcome outcome = null)
         {
             CachedUserInfo senderUserInfo = null;
             InventoryItemBase item = null;
@@ -861,7 +909,7 @@ namespace OpenSim.Region.Framework.Scenes
                 }
             }
 
-            return DeliverItem(item, recipientId, recipientFolderId, senderId, senderUserInfo);
+            return DeliverItem(item, recipientId, recipientFolderId, senderId, senderUserInfo, outcome);
         }
 
         /// <summary>
@@ -879,7 +927,7 @@ namespace OpenSim.Region.Framework.Scenes
         /// The inventory folder copy given, null if the copy was unsuccessful
         /// </returns>
         public virtual InventoryFolderBase GiveInventoryFolder(
-            UUID recipientId, UUID senderId, UUID folderId, UUID recipientParentFolderId)
+            UUID recipientId, UUID senderId, UUID folderId, UUID recipientParentFolderId, GiveOutcome outcome = null)
         {
             // Retrieve the folder from the sender
             CachedUserInfo senderUserInfo = CommsManager.UserService.GetUserDetails(senderId);
@@ -935,11 +983,17 @@ namespace OpenSim.Region.Framework.Scenes
                 : folder.Type;
 
             UUID newFolderId = UUID.Random();
+            // The outermost give alerts once, whatever number of folders and items it made: a nested give is given the
+            // outcome of the first, and reports into it.
+            GiveOutcome mine = outcome ?? new GiveOutcome();
             InventoryFolderBase copiedFolder = null;
-            if (!InventoryWriteGuard.Run(TryGetClientOrNull(senderId), "Giving folder " + folderId + " to " + recipientId,
+            if (!InventoryWriteGuard.Run(null, "Giving folder " + folderId + " to " + recipientId,
                     () => copiedFolder = recipientUserInfo.CreateFolder(folder.Name, newFolderId, copiedType, recipientParentFolderId)))
             {
-                return null;    // the store did not complete the write: logged, and the sender is alerted
+                mine.StoreFailed = true;
+                if (outcome == null)
+                    InventoryWriteGuard.Failed(TryGetClientOrNull(senderId), "Giving folder " + folderId + " to " + recipientId);
+                return null;    // the store did not complete the write: logged, and the sender is told once
             }
             if (copiedFolder == null)
             {
@@ -954,7 +1008,7 @@ namespace OpenSim.Region.Framework.Scenes
             List<InventorySubFolderBase> subFolders = folder.SubFolders;
             foreach (InventorySubFolderBase childFolder in subFolders)
             {
-                InventoryFolderBase newSubFolder = GiveInventoryFolder(recipientId, senderId, childFolder.ID, copiedFolder.ID);
+                InventoryFolderBase newSubFolder = GiveInventoryFolder(recipientId, senderId, childFolder.ID, copiedFolder.ID, mine);
                 if (newSubFolder != null)   // null: refused or not completed, logged where it happened
                     newSubFolders.Add(newSubFolder);
             }
@@ -964,7 +1018,7 @@ namespace OpenSim.Region.Framework.Scenes
             List<InventoryItemBase> items = folder.Items;
             foreach (InventoryItemBase item in items)
             {
-                InventoryItemBase newItem = GiveInventoryItem(recipientId, senderId, item.ID, copiedFolder.ID);
+                InventoryItemBase newItem = GiveInventoryItem(recipientId, senderId, item.ID, copiedFolder.ID, mine);
                 if (newItem != null) newItems.Add(newItem);
             }
 
@@ -979,6 +1033,10 @@ namespace OpenSim.Region.Framework.Scenes
             {
                 copiedFolder.Items.Add(nitem);
             }
+
+            // An item or a subfolder the store did not complete: one alert for the whole folder, not one for each.
+            if (outcome == null && mine.StoreFailed)
+                InventoryWriteGuard.Failed(TryGetClientOrNull(senderId), "Giving folder " + folderId + " to " + recipientId + " (not all of it)");
 
             return copiedFolder;
         }
@@ -2748,9 +2806,9 @@ namespace OpenSim.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// Stores the item an object was taken into. A write the store did not complete alerts the viewer, is logged, and goes on up
-        /// as the exception, as a failed asset write does: the caller (<see cref="AsyncSceneObjectGroupDeleter"/>) then does not
-        /// delete the object from the scene, so a take that stored nothing loses nothing.
+        /// Stores the item an object was taken into. A write the store did not complete is logged and goes on up as the exception,
+        /// as a failed asset write does: <see cref="StoreUnit"/> then does not count the object as stored, and
+        /// <see cref="AsyncSceneObjectGroupDeleter"/> restores it instead of deleting it. The viewer is alerted once per request there.
         /// </summary>
         private void AddTakenItem(CachedUserInfo inventoryOwner, InventoryItemBase item, IClientAPI remoteClient)
         {
@@ -2760,7 +2818,7 @@ namespace OpenSim.Region.Framework.Scenes
             }
             catch (InventoryStorageException e) when (InventoryWriteGuard.IsFailure(e))
             {
-                InventoryWriteGuard.Failed(remoteClient, "Taking an object into folder " + item.Folder + " as item " + item.ID + " for " + inventoryOwner.UserProfile.ID);
+                InventoryWriteGuard.Failed(remoteClient, "Taking an object into folder " + item.Folder + " as item " + item.ID + " for " + inventoryOwner.UserProfile.ID, false);
                 throw;
             }
         }
@@ -2913,34 +2971,65 @@ namespace OpenSim.Region.Framework.Scenes
             }
         }
 
+        /// <summary>
+        /// What a take, return or delete of objects into inventory came to, object by object: the groups whose copy was stored (the
+        /// caller deletes those from the scene) and the first failure. A group that is in neither list was not stored, and is
+        /// restored by the caller (review of brief 36, A4: a take the store cannot write must leave no invisible object and no duplicate).
+        /// </summary>
+        public sealed class DerezOutcome
+        {
+            public readonly List<SceneObjectGroup> Stored = new List<SceneObjectGroup>();
+            public Exception FirstFailure;
+        }
+
+        /// <summary>Stores one unit (one item for one or more groups); the groups count as stored only if the store did not throw.</summary>
+        private void StoreUnit(DerezOutcome outcome, IEnumerable<SceneObjectGroup> unit, Action store)
+        {
+            try
+            {
+                store();
+                outcome.Stored.AddRange(unit);
+            }
+            catch (Exception e)
+            {
+                if (outcome.FirstFailure == null)
+                    outcome.FirstFailure = e;
+                if (!InventoryWriteGuard.IsFailure(e))
+                    m_log.ErrorFormat("[AGENT INVENTORY]: A taken object could not be stored: {0}", e);
+            }
+        }
+
         private void PerformInventoryDelete(UUID folderId, IEnumerable<SceneObjectGroup> objectGroups,
-            IClientAPI remoteClient)
+            IClientAPI remoteClient, DerezOutcome outcome)
         {
             Dictionary<UUID, List<SceneObjectGroup>> owners = this.CollectByOwner(objectGroups, remoteClient);
 
             //for each owner, determine the correct folder for the item and serialize
             foreach (KeyValuePair<UUID, List<SceneObjectGroup>> ownerObjects in owners)
             {
-                CachedUserInfo uInfo = CommsManager.UserService.GetUserDetails(ownerObjects.Key);
-
-                InventoryFolderBase destinationFolder;
-
-                //owner goes to trash, other goes to l&f
-                if (remoteClient.AgentId == uInfo.UserProfile.ID)
+                StoreUnit(outcome, ownerObjects.Value, () =>
                 {
-                    destinationFolder = uInfo.FindFolderForType((int)FolderType.Trash);
-                }
-                else
-                {
-                    destinationFolder = uInfo.FindFolderForType((int)FolderType.LostAndFound);
-                }
+                    CachedUserInfo uInfo = CommsManager.UserService.GetUserDetails(ownerObjects.Key);
 
-                this.CopyItemsToFolder(uInfo, destinationFolder.ID, ownerObjects.Value, remoteClient, true);
+                    InventoryFolderBase destinationFolder;
+
+                    //owner goes to trash, other goes to l&f
+                    if (remoteClient.AgentId == uInfo.UserProfile.ID)
+                    {
+                        destinationFolder = uInfo.FindFolderForType((int)FolderType.Trash);
+                    }
+                    else
+                    {
+                        destinationFolder = uInfo.FindFolderForType((int)FolderType.LostAndFound);
+                    }
+
+                    this.CopyItemsToFolder(uInfo, destinationFolder.ID, ownerObjects.Value, remoteClient, true);
+                });
             }
         }
 
         private void PerformInventoryReturn(UUID folderId, IEnumerable<SceneObjectGroup> objectGroups,
-            IClientAPI remoteClient)
+            IClientAPI remoteClient, DerezOutcome outcome)
         {
             // NOTE: CollectByOwner handles group-owned objects, placing them in the entry for the LastOwner
             //       Just be careful to use the dictionary key rather than the SOG.OwnerID below.
@@ -2969,36 +3058,41 @@ namespace OpenSim.Region.Framework.Scenes
                     }
                     else
                     {
-                        InventoryFolderBase destinationFolder = uInfo.FindFolderForType((int)FolderType.LostAndFound);
                         List<SceneObjectGroup> items = new List<SceneObjectGroup>();
                         items.Add(SOG);
 
-                        // If the user cannot be found, we want the line below to throw an exception anyway,
-                        // so that the m_scene.DeleteSceneObjects does not occur.  This could result in an extra copy in
-                        // their L&F if multiple objects were selected, but at least no data loss.
-                        this.CopyItemsToFolder(uInfo, destinationFolder.ID, items, remoteClient, true);
+                        // An object whose copy was not stored is not in outcome.Stored, so it is restored and not deleted:
+                        // no data loss, and no copy of an object that stays.
+                        StoreUnit(outcome, items, () =>
+                        {
+                            InventoryFolderBase destinationFolder = uInfo.FindFolderForType((int)FolderType.LostAndFound);
+                            this.CopyItemsToFolder(uInfo, destinationFolder.ID, items, remoteClient, true);
+                        });
                     }
                 }
             }
         }
 
         private void PerformGodTakeCopy(UUID folderId, IEnumerable<SceneObjectGroup> objectGroups,
-            IClientAPI remoteClient)
+            IClientAPI remoteClient, DerezOutcome outcome)
         {
             Dictionary<UUID, List<SceneObjectGroup>> owners = this.CollectByOwner(objectGroups, remoteClient);
 
             //for each owner, all items go to the object folder for this client who has been authenticated as a god
             foreach (KeyValuePair<UUID, List<SceneObjectGroup>> ownerObjects in owners)
             {
-                CachedUserInfo uInfo = CommsManager.UserService.GetUserDetails(remoteClient.AgentId);
-                InventoryFolderBase destinationFolder = uInfo.FindFolderForType((int)AssetType.Object);
+                StoreUnit(outcome, ownerObjects.Value, () =>
+                {
+                    CachedUserInfo uInfo = CommsManager.UserService.GetUserDetails(remoteClient.AgentId);
+                    InventoryFolderBase destinationFolder = uInfo.FindFolderForType((int)AssetType.Object);
 
-                this.CopyItemsToFolder(uInfo, destinationFolder.ID, ownerObjects.Value, remoteClient, false);
+                    this.CopyItemsToFolder(uInfo, destinationFolder.ID, ownerObjects.Value, remoteClient, false);
+                });
             }
         }
 
         private void PerformSaveToExistingUserInventoryItem(UUID folderId, IEnumerable<SceneObjectGroup> objectGroups,
-            IClientAPI remoteClient)
+            IClientAPI remoteClient, DerezOutcome outcome)
         {
             CachedUserInfo uInfo = CommsManager.UserService.GetUserDetails(remoteClient.AgentId);
 
@@ -3010,6 +3104,8 @@ namespace OpenSim.Region.Framework.Scenes
 
                 if (item != null)
                 {
+                  StoreUnit(outcome, new[] { group }, () =>
+                  {
                     byte[] attachmentBytes = this.DoSerializeSingleGroup(group, SerializationFlags.StopScripts);
 
                     AssetBase asset = CreateAsset(
@@ -3038,17 +3134,20 @@ namespace OpenSim.Region.Framework.Scenes
                     catch (InventoryStorageException e) when (InventoryWriteGuard.IsFailure(e))
                     {
                         // As a failed asset write: the viewer is told, and the exception goes up so the object stays in the scene.
-                        InventoryWriteGuard.Failed(remoteClient, "Saving an object to item " + item.ID);
+                        InventoryWriteGuard.Failed(remoteClient, "Saving an object to item " + item.ID, false);
                         throw;
                     }
 
                     this.InformClientOfInvChange(remoteClient, item);
+                  });
                 }
                 else
                 {
                     m_log.DebugFormat(
                            "[AGENT INVENTORY]: Object {0} {1} scheduled for save to inventory does not exist.",
                            group.Name, group.UUID);
+                    // As before: with no item to save to the object is taken out of the scene all the same.
+                    outcome.Stored.Add(group);
                 }
             }
         }
@@ -3093,6 +3192,14 @@ namespace OpenSim.Region.Framework.Scenes
         }
         
         private void PerformTake(UUID clientPreferredFolderId, IEnumerable<SceneObjectGroup> objectGroups,
+            IClientAPI remoteClient, bool stopScripts, DerezOutcome outcome)
+        {
+            // One item for all the groups: all stored, or none.
+            List<SceneObjectGroup> all = new List<SceneObjectGroup>(objectGroups);
+            StoreUnit(outcome, all, () => PerformTakeUnit(clientPreferredFolderId, all, remoteClient, stopScripts));
+        }
+
+        private void PerformTakeUnit(UUID clientPreferredFolderId, IEnumerable<SceneObjectGroup> objectGroups,
             IClientAPI remoteClient, bool stopScripts)
         {
             CachedUserInfo uInfo = CommsManager.UserService.GetUserDetails(remoteClient.AgentId);
@@ -3164,6 +3271,21 @@ namespace OpenSim.Region.Framework.Scenes
         public virtual UUID DeleteToInventory(DeRezAction action, UUID folderID,
                 IEnumerable<SceneObjectGroup> objectGroups, IClientAPI remoteClient)
         {
+            DerezOutcome outcome = StoreToInventory(action, folderID, objectGroups, remoteClient);
+            if (outcome.FirstFailure != null)
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(outcome.FirstFailure).Throw();
+            return UUID.Zero;
+        }
+
+        /// <summary>
+        /// Stores the objects in inventory, unit by unit (one item for an owner's objects, or for one object, as the action
+        /// says), and reports which groups were stored. It does not throw for a unit that could not be stored: the caller deletes
+        /// the stored groups from the scene and restores the others (<see cref="AsyncSceneObjectGroupDeleter"/>).
+        /// </summary>
+        public DerezOutcome StoreToInventory(DeRezAction action, UUID folderID,
+                IEnumerable<SceneObjectGroup> objectGroups, IClientAPI remoteClient)
+        {
+            DerezOutcome outcome = new DerezOutcome();
             StringBuilder objectNames = new StringBuilder();
             foreach (var obj in objectGroups)
             {
@@ -3180,31 +3302,31 @@ namespace OpenSim.Region.Framework.Scenes
             switch (action)
             {
                 case DeRezAction.Delete:
-                    this.PerformInventoryDelete(folderID, objectGroups, remoteClient);
+                    this.PerformInventoryDelete(folderID, objectGroups, remoteClient, outcome);
                     break;
 
                 case DeRezAction.Return:
-                    this.PerformInventoryReturn(folderID, objectGroups, remoteClient);
+                    this.PerformInventoryReturn(folderID, objectGroups, remoteClient, outcome);
                     break;
 
                 case DeRezAction.GodTakeCopy:
-                    this.PerformGodTakeCopy(folderID, objectGroups, remoteClient);
+                    this.PerformGodTakeCopy(folderID, objectGroups, remoteClient, outcome);
                     break;
 
                 case DeRezAction.SaveToExistingUserInventoryItem:
-                    this.PerformSaveToExistingUserInventoryItem(folderID, objectGroups, remoteClient);
+                    this.PerformSaveToExistingUserInventoryItem(folderID, objectGroups, remoteClient, outcome);
                     break;
 
                 case DeRezAction.Take:
-                    this.PerformTake(folderID, objectGroups, remoteClient, true);
+                    this.PerformTake(folderID, objectGroups, remoteClient, true, outcome);
                     break;
 
                 case DeRezAction.TakeCopy:
-                    this.PerformTake(folderID, objectGroups, remoteClient, false);
+                    this.PerformTake(folderID, objectGroups, remoteClient, false, outcome);
                     break;
             }
 
-            return UUID.Zero;
+            return outcome;
         }
 
         struct KnownAssetUpdateRequest
@@ -3392,11 +3514,12 @@ namespace OpenSim.Region.Framework.Scenes
                     ItemPermissionBlock newPerms = grp.GetNewItemPermissions(remoteClient.AgentId);
                     newPerms.ApplyToOther(item);
 
-                    // sets assetID so client can show asset as 'attached' in inventory
-                    grp.SetFromItemID(item.ID);
-
                     if (!InventoryWriteGuard.Run(remoteClient, "Creating the item of an attachment " + item.ID, () => userInfo.AddItem(item)))
                         return UUID.Zero;
+
+                    // sets assetID so client can show asset as 'attached' in inventory; only once the item exists (an object
+                    // worn with the id of an item the store did not write has nothing in inventory to detach it into)
+                    grp.SetFromItemID(item.ID);
                     remoteClient.SendInventoryItemCreateUpdate(item, 0);
 
                     itemID = item.ID;

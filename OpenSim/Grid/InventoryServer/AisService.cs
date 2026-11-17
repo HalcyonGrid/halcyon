@@ -94,7 +94,7 @@ namespace Halcyon.InventoryServer
     /// (<see cref="InventoryFolderRules"/>) decide every folder create, update, move, remove and purge; item updates are
     /// decided by <see cref="InventoryItemRules"/>, with "worn" read from the stored attachment list. A write reports the
     /// versions its own increments returned (<c>_updated_category_versions</c>). A write the store did not complete throws
-    /// <see cref="InventoryStorageException"/> (docs/inventory/write-failures.md) and is answered 503 with a fixed body; a write
+    /// <see cref="InventoryWriteFailedException"/> (docs/inventory/write-failures.md) and is answered 503 with a fixed body; a write
     /// that raised no folder it must have raised (a folder removed between the check and the write) is answered 503 too.
     /// A request that makes several store calls is not rolled back when a later one fails: each completed call is a whole,
     /// versioned change, and the 503 tells the viewer to refetch.
@@ -219,11 +219,12 @@ namespace Halcyon.InventoryServer
             {
                 return AisResult.Error(403, e.Message);
             }
-            catch (InventoryStorageException)
+            catch (InventoryWriteFailedException)
             {
-                // After the three refusals above, so a plain InventoryStorageException is a write the store did not complete (the
-                // storage logged the cause once). 503, not 500: 500 is a bug in the service, and this is the temporary condition
-                // ADR inventory/0002 points 10 and 11 name. The body says nothing of the store.
+                // A write the store did not complete (the storage logged the cause once). Only a write: a failed read is a plain
+                // InventoryStorageException, goes up to the endpoint, which logs the whole exception and answers 503 "could not be
+                // reached". 503, not 500: 500 is a bug in the service, and this is the temporary condition ADR inventory/0002
+                // points 10 and 11 name. The body says nothing of the store.
                 m_log.ErrorFormat("[AIS]: A write for {0} was not completed by the inventory store", request.AgentId);
                 return AisResult.Error(503, WriteNotCompleted);
             }

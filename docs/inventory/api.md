@@ -106,8 +106,11 @@ creates, rez, take) raise the same folders the same way.
 **Statuses.** `200` with the body above; `400` for a malformed request or body; `403` for a fetch too big, a write the folder
 or item rules refuse, or any write to the library; `404` for an unknown capability, or a folder or item that is not the
 agent's; `405` for a method a path does not serve; `410` for a delete of something already gone; `503` when the store cannot
-be read, when a write's version increment does not come back (the store logs and swallows a failed write), or when the request
-is not answered within 60 seconds. An error body is an LLSD map with `error` (the status) and `message`.
+be read, when a write does not complete (the storage throws after its deadlock reruns, and the answer's `message` is always "The inventory store did
+not complete the change.", with nothing of the database in it; `500` stays for a bug in the service), when a write's version increment does not come
+back (a folder gone since the check), or when the request is not answered within 60 seconds. A request that makes several store calls (several
+folders or links, a slam of links, a copy of a library folder) is **not rolled back** when a later call fails: each call that completed is a whole,
+versioned change that stays, and the `503` tells the viewer to refetch. [write-failures.md](write-failures.md) is the audit of every caller of a write. An error body is an LLSD map with `error` (the status) and `message`.
 
 **Settings** (`inventoryserver.toml`, `[InventoryServer]`): `ais_max_objects` (20000) and `core_connection_string`, the core
 database where the regions store attachment lists (the inventory connection string when empty).

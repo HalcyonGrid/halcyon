@@ -51,10 +51,58 @@ namespace OpenSim.Region.Framework
         /// The log line and the alert of a failed write, for a caller that catches the exception itself (it must put the
         /// failure back in its own way, such as a take that leaves the object in the scene).
         /// </summary>
-        public static void Failed(IClientAPI client, string what)
+        /// <summary>
+        /// A scope for one request that makes several writes (a viewer's message naming many items or folders): within it, a failed
+        /// write for this client is logged each time but the alert is sent once, when the scope ends (review of brief 36, A8).
+        /// Per thread; the handler's loop runs on one thread.
+        /// </summary>
+        public static IDisposable OneAlertPerRequest(IClientAPI client)
+        {
+            RequestScope scope = new RequestScope(client, t_scope);
+            t_scope = scope;
+            return scope;
+        }
+
+        [ThreadStatic]
+        private static RequestScope t_scope;
+
+        private sealed class RequestScope : IDisposable
+        {
+            private readonly IClientAPI m_client;
+            private readonly RequestScope m_outer;
+            private bool m_failed;
+
+            public RequestScope(IClientAPI client, RequestScope outer)
+            {
+                m_client = client;
+                m_outer = outer;
+            }
+
+            public bool Covers(IClientAPI client)
+            {
+                if (client == null)
+                    return false;
+                if (ReferenceEquals(client, m_client))
+                {
+                    m_failed = true;
+                    return true;
+                }
+                return m_outer != null && m_outer.Covers(client);
+            }
+
+            public void Dispose()
+            {
+                t_scope = m_outer;
+                if (m_failed && m_client != null)
+                    m_client.SendAgentAlertMessage(AlertText, false);
+            }
+        }
+
+        /// <param name="alert">False for a caller that alerts once for a whole request (several objects, several items).</param>
+        public static void Failed(IClientAPI client, string what, bool alert = true)
         {
             m_log.ErrorFormat("[AGENT INVENTORY]: {0} failed for {1}", what, client != null ? client.AgentId.ToString() : "no viewer");
-            if (client != null)
+            if (alert && client != null && !(t_scope != null && t_scope.Covers(client)))
                 client.SendAgentAlertMessage(AlertText, false);
         }
     }

@@ -16,6 +16,7 @@ using Halcyon.Security;
 using Halcyon.ServiceHost.Tests.Contract;
 using LibreMetaverse;
 using MySqlConnector;
+using InWorldz.Testing;
 using NUnit.Framework;
 using OpenSim.Data;
 using OpenSim.Data.MySQL;
@@ -385,6 +386,35 @@ namespace Halcyon.IntegrationTests
             (status, body) = await Call(HttpMethod.Post, "/v1/users", await Service(new[] { AdminScopes.UsersWrite }),
                 new { firstName = "Api", lastName = UniqueName(), password = Password });
             Assert.That(status, Is.EqualTo(HttpStatusCode.Created), body.GetRawText());
+        }
+
+        [Test]
+        public async Task AnAccountWhoseStartingInventoryCannotBeCreatedIsStillCreatedWithInventoryPendingAndItsNameIsThenTaken()
+        {
+            // Review of brief 36, A3: the account row exists; the login repair builds the inventory at the first login. The API
+            // says so (201 with inventory "pending") and never reports the name taken for the account it just made.
+            string writer = await Login(new[] { AdminScopes.UsersWrite });
+            string last = UniqueName();
+            FailingWritesInventoryStorage failing = new FailingWritesInventoryStorage(new MySqlInventoryStorage(HalcyonDatabase.CoreConnectionString)) { FailWrites = true };
+            HttpStatusCode status;
+            JsonElement body;
+            using (new InventoryProvidersSwap(new InventoryProviders(failing)))
+            {
+                (status, body) = await Call(HttpMethod.Post, "/v1/users", writer, new { firstName = "Api", lastName = last, password = Password, email = "pending@example.org" });
+            }
+
+            Assert.That(status, Is.EqualTo(HttpStatusCode.Created), body.GetRawText());
+            Guid id = body.GetProperty("id").GetGuid();
+            Assert.That(body.GetProperty("inventory").GetString(), Is.EqualTo("pending"));
+            Assert.That(UserFolders(id), Is.Empty, "no inventory yet");
+
+            (HttpStatusCode retry, JsonElement retryBody) = await Call(HttpMethod.Post, "/v1/users", writer, new { firstName = "Api", lastName = last, password = Password });
+            Assert.That(retry, Is.EqualTo(HttpStatusCode.Conflict));
+            Assert.That(retryBody.GetProperty("error").GetString(), Is.EqualTo("name_taken"), "a retry is refused, correctly");
+
+            Guid ordinary = await Create(writer);
+            (HttpStatusCode got, JsonElement ordinaryBody) = await Call(HttpMethod.Get, UserPath(ordinary), await Login(new[] { AdminScopes.UsersRead }));
+            Assert.That(ordinaryBody.TryGetProperty("inventory", out _), Is.False, "a normal account has no inventory field");
         }
 
         [Test]

@@ -566,14 +566,6 @@ namespace OpenSim.Region.CoreModules.Capabilities
                     data = ObjectUploadComplete(assetName, data);
                 }
 
-                // Bill for upload (mesh is separately billed).
-                IMoneyModule mm = m_Scene.RequestModuleInterface<IMoneyModule>();
-                if (mm != null)
-                {
-                    if (mm.UploadChargeApplies((AssetType)assType))
-                        mm.ApplyUploadCharge(m_Caps.AgentID);
-                }
-
                 AssetBase asset;
                 asset = new AssetBase();
                 asset.FullID = assetID;
@@ -613,13 +605,28 @@ namespace OpenSim.Region.CoreModules.Capabilities
                 item.EveryOnePermissions = (uint)everyonePerm;
                 item.NextPermissions = (uint)nextOwnerPerm;
 
-                IClientAPI client = null;
-                m_Scene.TryGetClient(m_Caps.AgentID, out client);
+                IClientAPI client = m_Scene.TryGetClientOrNull(m_Caps.AgentID);
 
-                // The upload was charged for above (that order is not changed here); an item the store did not complete is
-                // logged and the viewer told, and nothing is sent as created.
+                // An item the store did not complete is logged and the viewer told, nothing is sent as created, and nothing is
+                // charged: the upload is billed after the asset and the item are stored (owner decision, review of brief 36, A5).
                 if (!InventoryWriteGuard.Run(client, "Storing the uploaded item " + item.ID + " for " + m_Caps.AgentID, () => m_Scene.AddInventoryItem(m_Caps.AgentID, item)))
                     return;
+
+                // Bill for upload (mesh is separately billed). The charge cannot say it failed; an exception from it is the
+                // asset-write failure path: logged (the type only), the viewer told, and the upload stands.
+                IMoneyModule mm = m_Scene.RequestModuleInterface<IMoneyModule>();
+                if (mm != null && mm.UploadChargeApplies((AssetType)assType))
+                {
+                    try
+                    {
+                        mm.ApplyUploadCharge(m_Caps.AgentID);
+                    }
+                    catch (Exception e)
+                    {
+                        m_log.ErrorFormat("[CAPS UPLOAD] The upload charge for {0} failed after the item {1} was stored: {2}", m_Caps.AgentID, item.ID, e.GetType().Name);
+                        if (client != null) client.SendAgentAlertMessage("The upload charge could not be applied.", false);
+                    }
+                }
 
                 if (client != null)
                     client.SendInventoryItemCreateUpdate(item,0);
@@ -864,8 +871,7 @@ namespace OpenSim.Region.CoreModules.Capabilities
                 response["content_type"] = "text/plain";
                 response["str_response_string"] = String.Empty;
 
-                IClientAPI client = null;
-                m_Scene.TryGetClient(m_Caps.AgentID, out client); 
+                IClientAPI client = m_Scene.TryGetClientOrNull(m_Caps.AgentID);
                 if (client == null)
                     return LLSDHelpers.SerializeLLSDReply(response);
 
