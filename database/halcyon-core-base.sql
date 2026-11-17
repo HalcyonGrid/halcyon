@@ -42,7 +42,7 @@ CREATE TABLE `LoginHistory` (
   `user_id` char(36) COLLATE utf8_unicode_ci NOT NULL,
   `login_time` datetime NOT NULL,
   `logout_time` datetime DEFAULT NULL,
-  `session_ip` varchar(16) COLLATE utf8_unicode_ci NOT NULL,
+  `session_ip` varchar(45) COLLATE utf8_unicode_ci NOT NULL,
   `last_region` char(36) COLLATE utf8_unicode_ci NOT NULL,
   PRIMARY KEY (`session_id`),
   KEY `IDX_LOGINTIME` (`login_time`)

@@ -167,10 +167,10 @@ namespace Halcyon.Database.Tests
 
             Assert.That(eleventh.Name, Is.EqualTo("agent-ip-width"));
             Assert.That(text, Does.Contain("MODIFY COLUMN `agentIP` varchar(45) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL"), "restates the identifier column's character set and collation");
-            Assert.That(text, Does.Contain("information_schema.columns").And.Contain("'DO 0'"), "looked up first, and a column that is wide enough is left alone");
+            Assert.That(text, Does.Contain("MODIFY COLUMN `session_ip` varchar(45) CHARACTER SET utf8mb3 COLLATE utf8mb3_unicode_ci NOT NULL").And.Contain("information_schema.columns").And.Contain("'DO 0'"), "looked up first, and a column that is wide enough is left alone");
             Assert.That(text, Does.Not.Contain("DROP").And.Not.Contain("DELETE").And.Not.Contain("TRUNCATE").And.Not.Contain("UPDATE ").And.Not.Contain("INSERT"));
             Assert.That(text, Does.Not.Contain("\r"), "LF line endings");
-            Assert.That(Schemas.Read(SchemaKind.Core), Does.Contain("`agentIP` varchar(45) NOT NULL"), "in the base dump too");
+            Assert.That(Schemas.Read(SchemaKind.Core), Does.Contain("`agentIP` varchar(45) NOT NULL").And.Contain("`session_ip` varchar(45) COLLATE utf8_unicode_ci NOT NULL"), "in the base dump too");
         }
 
         [Test]
