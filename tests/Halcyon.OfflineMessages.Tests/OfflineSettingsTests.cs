@@ -1,8 +1,12 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Collections;
 using System.Text.RegularExpressions;
 using Halcyon.Configuration;
+using Halcyon.ServiceHost;
+using Halcyon.ServiceHost.Tests.Contract;
+using log4net.Core;
 using NUnit.Framework;
 
 namespace Halcyon.OfflineMessages.Tests
@@ -104,6 +108,7 @@ namespace Halcyon.OfflineMessages.Tests
                 Assert.That(shown.ListenAddress, Is.EqualTo(defaults.ListenAddress));
                 Assert.That(shown.ShutdownDrain, Is.EqualTo(defaults.ShutdownDrain));
                 Assert.That(shown.AllowTestToken, Is.EqualTo(defaults.AllowTestToken));
+                Assert.That(shown.BehindTlsProxy, Is.EqualTo(defaults.BehindTlsProxy));
                 Assert.That(shown.ShutdownTimeout, Is.EqualTo(defaults.ShutdownTimeout));
                 Assert.That(shown.HostedServiceStopTimeout, Is.EqualTo(defaults.HostedServiceStopTimeout));
                 Assert.That(shown.MaxRequestHeaderBytes, Is.EqualTo(defaults.MaxRequestHeaderBytes));
@@ -116,6 +121,112 @@ namespace Halcyon.OfflineMessages.Tests
             {
                 File.Delete(temporary);
             }
+        }
+
+        // The connection string holds the database password: a secret like the token (owner decision, brief 37 stage 2).
+
+        private static string Toml(string body)
+        {
+            string path = Path.Combine(Path.GetTempPath(), "offlinemessages-settings-" + Guid.NewGuid().ToString("N") + ".toml");
+            File.WriteAllText(path, body);
+            return path;
+        }
+
+        [Test]
+        public void TheConnectionStringIsASecretTheDefinitionListsSoTheSettingsFileMayNotHoldIt()
+        {
+            Assert.That(OfflineService.Definition.SecretKeys, Does.Contain("core_connection_string"));
+        }
+
+        [Test]
+        public void AConnectionStringInTheSettingsFileStopsStartUpNamingTheKeyAndNeverTheValue()
+        {
+            string file = Toml("[OfflineMessages]\ncore_connection_string = \"Server=db;Database=halcyon;Password=hunter2-hunter2;\"\n");
+            try
+            {
+                using (LogCapture log = new LogCapture())
+                {
+                    ConfigSource loaded = ServiceConfiguration.Load(new[] { "-config=" + file }, OfflineSettings.SectionName, OfflineService.Definition.CommandLineKeys,
+                        "offlinemessages.toml", "OFFLINE MESSAGES", new Hashtable(), OfflineService.Definition.SecretKeys);
+
+                    Assert.That(loaded, Is.Null, "the file is refused, as a token in it is");
+                    string fatal = log.Lines(Level.Fatal).Single();
+                    Assert.That(fatal, Does.Contain("core_connection_string").And.Contain("HALCYON__OFFLINEMESSAGES__CORE_CONNECTION_STRING").And.Contain("core_connection_string_file"));
+                    Assert.That(log.Text(), Does.Not.Contain("hunter2"));
+                }
+            }
+            finally
+            {
+                File.Delete(file);
+            }
+        }
+
+        [Test]
+        public void AnEmptyConnectionStringInTheFileIsNotASecretAndTheEnvironmentMayStillSetIt()
+        {
+            string file = Toml("[OfflineMessages]\ncore_connection_string = \"\"\n");
+            try
+            {
+                Hashtable environment = new Hashtable { { "HALCYON__OFFLINEMESSAGES__CORE_CONNECTION_STRING", "Server=env-db;" } };
+                ConfigSource loaded = ServiceConfiguration.Load(new[] { "-config=" + file }, OfflineSettings.SectionName, OfflineService.Definition.CommandLineKeys,
+                    "offlinemessages.toml", "OFFLINE MESSAGES", environment, OfflineService.Definition.SecretKeys);
+
+                Assert.That(loaded, Is.Not.Null);
+                Assert.That(OfflineSettings.FromConfig(loaded).CoreConnectionString, Is.EqualTo("Server=env-db;"));
+            }
+            finally
+            {
+                File.Delete(file);
+            }
+        }
+
+        [Test]
+        public void TheConnectionStringMayComeFromAFileANamedKeyPointsAtAndItsTrailingNewlineIsStripped()
+        {
+            string secret = Toml("Server=file-db;Database=halcyon;Password=from-a-file;\r\n");
+            try
+            {
+                OfflineSettings settings = OfflineSettings.FromConfig(From("OfflineMessages",
+                    ("token", "a-long-enough-token-1234"), ("core_connection_string_file", secret)));
+
+                Assert.That(settings.Problems(), Is.Empty);
+                Assert.That(settings.CoreConnectionString, Is.EqualTo("Server=file-db;Database=halcyon;Password=from-a-file;"));
+            }
+            finally
+            {
+                File.Delete(secret);
+            }
+        }
+
+        [Test]
+        public void TheConnectionStringAndItsFileBothSetIsAProblemAnEmptyFileIsAProblemAndNeitherNamesTheValue()
+        {
+            string secret = Toml("Server=file-db;Password=from-a-file;");
+            string empty = Toml("\n");
+            try
+            {
+                OfflineSettings both = OfflineSettings.FromConfig(From("OfflineMessages", ("token", "a-long-enough-token-1234"),
+                    ("core_connection_string", "Server=db;Password=in-the-environment;"), ("core_connection_string_file", secret)));
+                Assert.That(both.Problems().Single(), Does.Contain("core_connection_string and core_connection_string_file are both set"));
+                Assert.That(string.Join("\n", both.Problems()), Does.Not.Contain("in-the-environment").And.Not.Contain("from-a-file"));
+
+                OfflineSettings blank = OfflineSettings.FromConfig(From("OfflineMessages", ("token", "a-long-enough-token-1234"), ("core_connection_string_file", empty)));
+                Assert.That(blank.Problems().First(), Does.Contain("core_connection_string_file").And.Contain("is empty"));
+            }
+            finally
+            {
+                File.Delete(secret);
+                File.Delete(empty);
+            }
+        }
+
+        [Test]
+        public void TheSampleDoesNotShipAConnectionStringAndSaysWhereItGoes()
+        {
+            string sample = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "bin", "offlinemessages.sample.toml"));
+
+            Assert.That(Regex.IsMatch(sample, @"^\s*core_connection_string\s*=", RegexOptions.Multiline), Is.False, "a line that sets it is refused by the service");
+            Assert.That(sample, Does.Contain("HALCYON__OFFLINEMESSAGES__CORE_CONNECTION_STRING").And.Contain("core_connection_string_file"));
         }
 
         private static string FindRepositoryRoot()
