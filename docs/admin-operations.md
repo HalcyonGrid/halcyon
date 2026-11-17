@@ -20,7 +20,7 @@ token, `docs/aperture/api.md`; it is not an operator surface).
 | Process | `help all` lines | Registrations | Brief 43's count | Why they differ |
 | --- | --- | --- | --- | --- |
 | Simulator, grid mode | 133 | 132 | 128 | `help terrain`, `help export`, `terrain` and `export` (the two commanders' topic entries) are registrations the brief did not count; `sun` also puts one pseudo-entry (a help line, not a command) at the top of the tree |
-| Simulator, standalone | 136 | 135 | 131 | the same, plus `create user`, `reset user password` and `show password-stats`, which only a standalone simulator registers |
+| Simulator, standalone | 136 | 135 | 131 | the same, plus `create user`, `reset user password` and `show password-stats`, which only a standalone simulator registered (**removed with standalone mode, ADR 0040**) |
 | User server | 22 | 22 | 22 | none |
 | Grid server | 13 | 13 | 13 | none |
 | Messaging server | 12 | 12 | 12 | none |
@@ -219,7 +219,7 @@ The terrain commander (`terrain <name>`): the console runs it in the selected re
 | `show remotes` | per root agent: its remote presences (region handle, host, state) | developer-only | no | none | **console-only**: a developer's view of the inter-region presence state | none |
 | `show collisions` | the physics engine's collision dump | developer-only | no | none | **console-only**: a physics developer's tool | none |
 | `show updates [delta\|total]` | logs the objects posting the most updates | developer-only | no | one word | **console-only**: a developer's lag-hunting aid | none |
-| `show password-stats` (standalone only) | counts accounts by hash kind and blocked ones (ADR 0021) | account | no | none | **route** (one route for the user server and a standalone simulator; or brief 11 if it adds it first) | `GET /v1/users/password-stats`, `users:read` |
+| `show password-stats` (standalone only) | **removed with standalone mode (ADR 0040)**; it counted accounts by hash kind and blocked ones (ADR 0021) on the simulator; the user server keeps its own line (below) | account | no | none | **removed with standalone mode (ADR 0040)**; the route is the user server's alone (or brief 11 if it adds it first) | `GET /v1/users/password-stats`, `users:read` |
 | `httprequest queuelength` | reports the LSL HTTP request queue length | developer-only | no | none | **console-only**: a diagnostic of one scripting module, no operator need known | none |
 | `httprequest debug <level>` | switches debug logging of that queue | developer-only | no | a level | **console-only**: a developer's switch | none |
 
@@ -227,8 +227,8 @@ The terrain commander (`terrain <name>`): the console runs it in the selected re
 
 | Command | What it does (from the code) | Class | Destructive | Input | Verdict | Route and scope |
 | --- | --- | --- | --- | --- | --- | --- |
-| `create user [first [last [pass [x y [email]]]]]` | standalone: `UserAdminService.AddUser`; **prompts** for a missing argument; in grid mode a notice says to use the user server | account | no | prompts | **brief 11** | brief 11's `POST /v1/users` |
-| `reset user password [first [last [password]]]` | standalone: `ResetUserPassword`; prompts | account | replaces a password | prompts | **brief 11** | brief 11's `PUT /v1/users/{id}/password` |
+| `create user [first [last [pass [x y [email]]]]]` | **removed with standalone mode (ADR 0040)**; it was `UserAdminService.AddUser`, prompting for a missing argument, and in grid mode a notice said to use the user server | account | no | prompts | **removed with standalone mode (ADR 0040)**; the user server keeps its own line | `POST /v1/users` (served by the user server) |
+| `reset user password [first [last [password]]]` | **removed with standalone mode (ADR 0040)**; it was `ResetUserPassword`, prompting | account | replaces a password | prompts | **removed with standalone mode (ADR 0040)**; the user server keeps its own line | `PUT /v1/users/{id}/password` (served by the user server) |
 
 ### Developer-only and runtime switches
 
