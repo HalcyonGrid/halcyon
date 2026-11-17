@@ -194,7 +194,7 @@ namespace Halcyon.IntegrationTests
         {
             string seventeen = string.Join(", ", Enumerable.Repeat("10.0.0.7", 17));
             Assert.That(Denied(await GetUser(m_behind, seventeen)), Is.True, "17 entries");
-            Assert.That(Denied(await GetUser(m_behind, "10.0.0.7" + new string(' ', 1100))), Is.True, "over 1,024 characters");
+            Assert.That(Denied(await GetUser(m_behind, "10.0.0.7" + new string(' ', 1100) + ", 10.0.0.7")), Is.True, "over 1,024 characters (white space inside the line stays; at the ends a client trims it)");
             Assert.That(Denied(await GetUser(m_behind, string.Join(", ", Enumerable.Repeat("10.0.0.7", 16)))), Is.False, "16 entries are fine");
         }
 
@@ -327,7 +327,7 @@ namespace Halcyon.IntegrationTests
         {
             await LogIn(m_behind, Password, "2001:db8:1:2:3:4:5:6");
 
-            Assert.That(StoredAgentIp(m_user), Is.EqualTo("2001:db8:1:2:3:4:5:6"), "20 characters: the column held 16 before core upgrade 11");
+            Assert.That(StoredAgentIp(m_user), Is.EqualTo("2001:db8:1:2:3:4:5:6"), "20 characters: the column held 16 before core upgrade 10");
         }
 
         [Test]

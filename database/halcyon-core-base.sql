@@ -102,7 +102,7 @@ CREATE TABLE `agents` (
   `UUID` varchar(36) NOT NULL,
   `sessionID` varchar(36) NOT NULL,
   `secureSessionID` varchar(36) NOT NULL,
-  `agentIP` varchar(16) NOT NULL,
+  `agentIP` varchar(45) NOT NULL,
   `agentPort` int(11) NOT NULL,
   `agentOnline` tinyint(4) NOT NULL,
   `loginTime` int(11) NOT NULL,
@@ -1197,6 +1197,7 @@ INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('c
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 7, 'adminapi-access-by-granted-scopes', UTC_TIMESTAMP());
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 8, 'region-definitions', UTC_TIMESTAMP());
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 9, 'im-links', UTC_TIMESTAMP());
+INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 10, 'agent-ip-width', UTC_TIMESTAMP());
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
 /*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;
