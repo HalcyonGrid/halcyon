@@ -64,6 +64,9 @@ namespace Halcyon.AdminApi.Tests
                     Auth.Api.Server.Dispose();
                 });
 
+                foreach (string stopping in new[] { "quit", "shutdown", "restart" })
+                    Console.Commands.AddCommand("test", false, stopping, stopping, "Stops or restarts the process", (module, args) => Console.Output(stopping + " ran"));
+
                 // What only the terminal may run (the simulator registers the same three), and what shows a secret.
                 Console.Commands.AddCommand("test", false, "config set", "config set <section> <key> <value>", "Sets", (module, args) => Ran("config set"));
                 Console.Commands.AddCommand("test", false, "config save", "config save", "Saves", (module, args) => Ran("config save"));
@@ -268,6 +271,40 @@ namespace Halcyon.AdminApi.Tests
                 (after, next) = await fixture.Run(token, "say hi");
             Assert.That(after, Is.EqualTo(HttpStatusCode.OK));
             Assert.That(Output(next), Is.EqualTo(new[] { "said hi" }), "the slow command's last line went to the console, not to this answer");
+        }
+
+        [TestCase("quit")]
+        [TestCase("shutdown")]
+        [TestCase("restart")]
+        [TestCase("qui")]
+        public async Task StoppingOrRestartingTheProcessIsNotHeldUpByAWedgedCommand(string command)
+        {
+            ConsoleRouteOptions options = Fast();
+            options.CommandWait = TimeSpan.FromMilliseconds(400);
+            using ConsoleFixture fixture = new ConsoleFixture(options);
+            string admin = await fixture.Auth.TokenFor("Grid Owner");
+
+            (_, JsonElement wedged) = await fixture.Run(admin, "slow");
+            Assert.That(wedged.GetProperty("status").GetString(), Is.EqualTo(CommandStatus.Running));
+            (HttpStatusCode busy, _) = await fixture.Run(admin, "say hi");
+            Assert.That(busy, Is.EqualTo(HttpStatusCode.Conflict), "the console is held, as it was");
+
+            using LogCapture log = new LogCapture();
+            (HttpStatusCode status, JsonElement body) = await fixture.Run(admin, command);
+
+            Assert.That(status, Is.EqualTo(HttpStatusCode.OK), "does not wait for the command that holds the console");
+            Assert.That(body.GetProperty("status").GetString(), Is.EqualTo(CommandStatus.Completed));
+            Assert.That(Output(body), Has.Length.EqualTo(1).And.Some.Contains(" ran"));
+            Assert.That(String.Join("\n", log.Lines), Does.Contain("runs the console command \"" + (command == "qui" ? "quit" : command) + "\""), "still audited");
+
+            // Still needs the scope: a console:read token cannot, and nothing runs.
+            string reader = await fixture.ServiceToken(admin, Scopes.ConsoleRead);
+            (HttpStatusCode refused, _) = await fixture.Run(reader, command);
+            Assert.That(refused, Is.EqualTo(HttpStatusCode.Forbidden));
+
+            // The wedged command still holds the gate for every other command.
+            (HttpStatusCode stillBusy, _) = await fixture.Run(admin, "say hi");
+            Assert.That(stillBusy, Is.EqualTo(HttpStatusCode.Conflict));
         }
 
         [Test]

@@ -249,3 +249,8 @@ not a licence to log a secret.
 are for the terminal: sent through `POST /v1/console/commands` they are not run and the answer is `403` with `forbidden_command`.
 A command that reads command lines from a file must be marked as such where it is registered
 (`ICommands.RestrictToTerminal`), or the API would let its caller run any command through a file.
+
+**A wedged console cannot lock out a restart.** The one-at-a-time rule does not apply to `quit`, `shutdown` and `restart` (the
+command's first word, as the console resolves it, abbreviations included): they run at once even while another command from the
+API still holds the console, so the website's grid manager can restart a process whose `load oar` never returns. They still need
+`console:execute` and are audited like any other command.
