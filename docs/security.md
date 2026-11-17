@@ -188,11 +188,22 @@ involved and they do different jobs: **`trustednetworks.txt` still decides who i
 1. A peer that is **not** in `trusted_proxies` is its own client. The header is **ignored entirely**: a viewer cannot lend itself a
    trusted address by writing `X-Forwarded-For: 10.0.0.5`. With `trusted_proxies` empty (the default) this is the only case, and
    behaviour is exactly what it was before the setting existed.
-2. For a peer that is, every occurrence of `X-Forwarded-For` is joined in order and split at commas (more than 16 entries or 1,024
-   characters, and the header is unusable). The entries are **walked from the right**: an entry that is itself a trusted proxy is
+2. For a peer that is, the lines of `X-Forwarded-For` the listener gives are joined in order and split at commas, and **only the
+   rightmost 1,024 characters and 16 entries** (the tail a proxy wrote) are considered: what a client wrote to the left of them,
+   however much (17 junk entries, 1,100 characters of padding), is outside the window and never an error, so a client cannot write its
+   way to the unknown address and out of `bans.txt` or its own throttle bucket. The entries are **walked from the right**: an entry that is itself a trusted proxy is
    skipped (a chain of balancers) and the first that is not is the client. A proxy appends what it saw to the right of what it
    received, so what a client wrote itself is to the left of the real address and is reached only if every entry to its right is a
-   trusted proxy; the entries before the client are never read.
+   trusted proxy; the entries before the client are never read. (A chain with more than 16 trusted proxies in a row has no client inside the
+   window and is unknown.)
+
+   **How many lines the listener gives.** The user server's HTTP listener (the managed `HttpListener`) keeps **only the last** `X-Forwarded-For`
+   line of a request and rejects a folded (continued) one: this is verified against the real listener by `UserServerForwardedAddressTests`.
+   That is correct for a proxy that appends to the one line (HAProxy `option forwardfor`, nginx `proxy_add_x_forwarded_for`, Caddy) or
+   that merges the lines into one. For a proxy that adds a line of its own, last, the last line is its entry: correct. A client's line before
+   the proxy's is simply not seen. A chain of proxies that each add a **separate** line leaves the last proxy's line, whose one entry is the
+   previous proxy (a listed one), so the result is unknown and refused: it fails closed. A last line that is junk is unknown whatever
+   came before. The **admin API's** listener (Kestrel) joins all the lines in order with commas, so the rule above applies to them all.
 3. An entry that is not an address (a name, `unknown`, `_hidden`, `127.1`, a form with leading zeros, a zone id, `0.0.0.0`) met on
    the walk makes the header unusable. An entry may carry a port (`192.0.2.1:4000`, `[2001:db8::1]:443`), which is dropped. An IPv4-mapped
    IPv6 address (`::ffff:10.0.0.7`) is the IPv4 address, so the trust list sees the form it knows.
@@ -222,6 +233,11 @@ address for the ban list, the throttle and the stored address. `set_login_params
 **What the header cannot do.** It cannot make a peer that is not a listed proxy anyone but itself. It cannot name a client that the
 proxy did not put on the right of the header, unless the proxy passes a client's header through unchanged. It cannot reach a
 trust-guarded handler as a trusted address from the outside unless the proxy itself forwards a client-written value as the last entry.
+
+**List the balancer's exact addresses** in `trusted_proxies`, never a network that also holds callers: a region, the messaging server or the
+bridge in a listed range would have its direct calls treated as calls through a proxy, with no header, and every trust-guarded handler would
+refuse them (the unknown address). The start-up log warns once when a listed range is wider than /8 (IPv4) or /32 (IPv6) (a prefix shorter than that: probably too wide); it
+does not refuse.
 
 **Configure the balancer** to **append** to `X-Forwarded-For` (HAProxy `option forwardfor`, nginx `proxy_add_x_forwarded_for`, Caddy's
 default, the usual cloud balancers) **or replace** it (HAProxy `http-request set-header X-Forwarded-For %[src]`, nginx

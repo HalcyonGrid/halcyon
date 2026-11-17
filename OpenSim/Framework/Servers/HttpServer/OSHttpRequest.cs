@@ -156,7 +156,11 @@ namespace OpenSim.Framework.Servers.HttpServer
 
             try
             {
-                // The values of every occurrence of the header; Resolve ignores them unless the peer is a trusted proxy.
+                // The values of the header that the listener gives, one string per line it kept. The managed HttpListener keeps only the LAST
+                // X-Forwarded-For line of a request (verified, brief 35 review F2; a folded line is rejected), so on this server only the last line
+                // is seen: right for a proxy that appends to the one line or puts its own line last; a chain that adds one line per proxy ends in
+                // the last proxy's line (a listed proxy: unknown, refused). Kestrel, the admin API's listener, gives every line. Resolve ignores
+                // the values unless the peer is a trusted proxy.
                 ForwardedResult result = ForwardedAddress.Resolve(Request.RemoteEndPoint, Request.Headers.GetValues(ForwardedAddress.HeaderName), proxies);
 
                 m_clientEndPoint = result.Endpoint;

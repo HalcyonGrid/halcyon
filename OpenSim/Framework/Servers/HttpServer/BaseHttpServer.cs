@@ -105,7 +105,7 @@ namespace OpenSim.Framework.Servers.HttpServer
             if (Interlocked.CompareExchange(ref m_lastNoForwardedWarning, now, last) != last)
                 return;
 
-            m_log.WarnFormat("[BASE HTTP SERVER]: A trusted proxy sent no usable {0} header (missing, malformed, over 16 entries or 1,024 characters, or only proxies): "
+            m_log.WarnFormat("[BASE HTTP SERVER]: A trusted proxy sent no usable {0} header (missing, malformed in its rightmost 16 entries or 1,024 characters, or only proxies): "
                 + "its calls are treated as from an unknown address, which the trusted-network checks refuse. Check the proxy's configuration (docs/security.md). "
                 + "This warning is given once a minute.", ForwardedAddress.HeaderName);
         }
