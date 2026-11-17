@@ -93,8 +93,11 @@ namespace Halcyon.InventoryServer
     /// as the capability's agent. Every write goes through <see cref="ICheckedInventoryStorage"/>, whose folder rules
     /// (<see cref="InventoryFolderRules"/>) decide every folder create, update, move, remove and purge; item updates are
     /// decided by <see cref="InventoryItemRules"/>, with "worn" read from the stored attachment list. A write reports the
-    /// versions its own increments returned (<c>_updated_category_versions</c>); a write whose increment did not come back
-    /// is answered 503, because the store logs and swallows a failed write.
+    /// versions its own increments returned (<c>_updated_category_versions</c>). A write the store did not complete throws
+    /// <see cref="InventoryStorageException"/> (docs/inventory/write-failures.md) and is answered 503 with a fixed body; a write
+    /// that raised no folder it must have raised (a folder removed between the check and the write) is answered 503 too.
+    /// A request that makes several store calls is not rolled back when a later one fails: each completed call is a whole,
+    /// versioned change, and the 503 tells the viewer to refetch.
     ///
     /// Not served, because no target viewer makes them: <c>/category/{id}/categories</c>, <c>COPY</c> within the
     /// inventory, creating items (as opposed to folders and links), and the Trash shortcut's writes beyond the aliases.
@@ -123,7 +126,10 @@ namespace Halcyon.InventoryServer
             m_maxObjects = maxObjects;
         }
 
-        /// <summary>Answers one request. Throws only for a failure of the store, which the caller answers 503.</summary>
+        /// <summary>
+        /// Answers one request. A refusal is 404 or 403; a write the store did not complete is 503 here. Throws only for a store
+        /// that cannot be read, which the caller answers 503.
+        /// </summary>
         public AisResult Handle(AisRequest request)
         {
             IReadOnlyList<string> path = request.Path;
@@ -213,6 +219,14 @@ namespace Halcyon.InventoryServer
             {
                 return AisResult.Error(403, e.Message);
             }
+            catch (InventoryStorageException)
+            {
+                // After the three refusals above, so a plain InventoryStorageException is a write the store did not complete (the
+                // storage logged the cause once). 503, not 500: 500 is a bug in the service, and this is the temporary condition
+                // ADR inventory/0002 points 10 and 11 name. The body says nothing of the store.
+                m_log.ErrorFormat("[AIS]: A write for {0} was not completed by the inventory store", request.AgentId);
+                return AisResult.Error(503, WriteNotCompleted);
+            }
             catch (MalformedRequest e)
             {
                 return AisResult.Error(400, e.Message);
@@ -224,7 +238,10 @@ namespace Halcyon.InventoryServer
             public MalformedRequest(string message) : base(message) { }
         }
 
-        /// <summary>The store did not report the increment a write must make: the write failed, and was logged by the store.</summary>
+        /// <summary>The body of a 503 for a write the store did not complete; fixed, so it carries nothing of the store.</summary>
+        private const string WriteNotCompleted = "The inventory store did not complete the change.";
+
+        /// <summary>The store did not report the increment a write must make (a folder gone since the check): the write did nothing.</summary>
         private sealed class WriteFailed : Exception
         {
             public WriteFailed(string message) : base(message) { }
@@ -629,7 +646,7 @@ namespace Halcyon.InventoryServer
             }
         }
 
-        /// <summary>Runs a write; a write the store did not report is 503 (the store logged why).</summary>
+        /// <summary>Runs a write; one that did not raise the folders it must have raised is 503 (a folder gone since the check).</summary>
         private AisResult Write(AisRequest request, Func<AisResult> write)
         {
             try
@@ -639,7 +656,7 @@ namespace Halcyon.InventoryServer
             catch (WriteFailed e)
             {
                 m_log.ErrorFormat("[AIS]: A write for {0} failed: {1}", request.AgentId, e.Message);
-                return AisResult.Error(503, "The inventory store did not complete the change.");
+                return AisResult.Error(503, WriteNotCompleted);
             }
         }
 
