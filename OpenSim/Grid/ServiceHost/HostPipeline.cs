@@ -94,8 +94,7 @@ namespace Halcyon.ServiceHost
         {
             // The health endpoints are open: a probe has no token, and they say nothing (ADR 0028). Everything else, including a path that
             // does not exist, needs it, so an unauthenticated caller cannot tell which routes there are.
-            HealthCheckKind ignored;
-            if (HealthResponse.TryGetKind(context.Request.Path.Value, out ignored))
+            if (IsHealthPath(context.Request.Path.Value))
             {
                 await next(context);
                 return;
@@ -111,6 +110,18 @@ namespace Halcyon.ServiceHost
 
             NoteRefusal(context);
             await Write(context, StatusCodes.Status401Unauthorized, ServiceResponses.Unauthorized, challenge: true);
+        }
+
+        /// <summary>
+        /// Exactly one of the three health paths, compared as the decoded path routing sees. <c>HealthResponse.TryGetKind</c> cuts at a
+        /// <c>?</c>, which suits a raw request target; here the path is already decoded and a <c>?</c> in it came from <c>%3F</c>, so
+        /// <c>/health/live%3Fx</c> is the path <c>/health/live?x</c>: not a health path, and refused like any other that does not exist.
+        /// </summary>
+        private static bool IsHealthPath(string decodedPath)
+        {
+            return String.Equals(decodedPath, HealthResponse.LivePath, StringComparison.Ordinal)
+                || String.Equals(decodedPath, HealthResponse.StartupPath, StringComparison.Ordinal)
+                || String.Equals(decodedPath, HealthResponse.ReadyPath, StringComparison.Ordinal);
         }
 
         private void NoteRefusal(HttpContext context)

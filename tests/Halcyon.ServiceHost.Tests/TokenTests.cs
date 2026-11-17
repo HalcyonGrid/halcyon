@@ -69,6 +69,13 @@ namespace Halcyon.ServiceHost.Tests
         }
 
         [Test]
+        public async Task EveryPathButTheThreeHealthPathsGetsTheOneRefusalHoweverItIsWrittenAndWhateverTheMethod()
+        {
+            using (ServiceApp app = TestService.Start())
+                await PathContract.AssertEverythingButTheHealthPathsIsRefusedIdentically(TestService.BaseUrl(app), "/test/ok");
+        }
+
+        [Test]
         public async Task TheTokenAppearsNowhereInTheLogAfterAGoodABadAndAFailingCall()
         {
             const string badToken = "a-wrong-token-that-someone-sent";

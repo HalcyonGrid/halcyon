@@ -57,6 +57,12 @@ namespace Halcyon.OfflineMessages.Tests
         }
 
         [Test]
+        public async Task NothingButTheHealthPathsIsOpenWhateverTheMethodAndHoweverThePathIsWritten()
+        {
+            await PathContract.AssertEverythingButTheHealthPathsIsRefusedIdentically(m_url, "/offline/v1/status");
+        }
+
+        [Test]
         public async Task TheStatusReplyIsTheGoldenShapeAndSaysItsServiceAndContract()
         {
             using (HttpClient client = new HttpClient())
