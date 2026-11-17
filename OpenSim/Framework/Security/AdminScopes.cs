@@ -162,6 +162,16 @@ namespace Halcyon.Security
             return Escalates(callerScopes, targetHolds);
         }
 
+        /// <summary>
+        /// Setting the password of, blocking, unblocking or deleting an account lets the caller decide who can use it, and so become it (or lock out whoever uses it):
+        /// the caller must hold every scope the account holds (that an account may hold; a stray stored name is nobody's), or the request is refused whole.
+        /// An account that holds nothing is anyone's to manage with <c>users:write</c>; one that holds <c>auth:login</c> is not a service token's (a service token cannot hold it).
+        /// </summary>
+        public static IReadOnlyList<string> EscalationByTakingOver(IEnumerable<string> callerScopes, IEnumerable<string> targetHolds)
+        {
+            return Escalates(callerScopes, (targetHolds ?? Array.Empty<string>()).Where(CanBeHeld));
+        }
+
         public static bool IsKnown(string scope)
         {
             return scope != null && All.Contains(scope, StringComparer.Ordinal);

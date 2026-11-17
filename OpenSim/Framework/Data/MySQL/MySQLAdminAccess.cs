@@ -67,7 +67,7 @@ namespace OpenSim.Data.MySQL
 
         // Scope names are compared as bytes: the columns are utf8mb4_unicode_520_ci, which ignores case and trailing spaces. The plain comparison comes first so
         // that the index on scope serves the lookup (a collation conversion alone would defeat it); the BINARY comparison then keeps only the exact spelling. (It is a function of the column on purpose: two equalities on one column are merged by the optimizer, and the stricter one would be dropped.)
-        private const string ScopeIs = "scope = ?scope AND BINARY scope = BINARY ?scope";
+        internal const string ScopeIs = "scope = ?scope AND BINARY scope = BINARY ?scope";
 
         private static void RequireScope(string scope)
         {
@@ -76,7 +76,7 @@ namespace OpenSim.Data.MySQL
         }
 
         /// <summary>Runs a whole transaction again when a deadlock rolled it back (MySQLSimpleDB says to), a few times.</summary>
-        private static T Retrying<T>(Func<T> transaction)
+        internal static T Retrying<T>(Func<T> transaction)
         {
             for (int attempt = 0; ; attempt++)
             {
@@ -109,7 +109,7 @@ namespace OpenSim.Data.MySQL
             }
         }
 
-        private static List<ScopeGrant> ReadGrants(ISimpleDB conn, Guid userId, bool forUpdate)
+        internal static List<ScopeGrant> ReadGrants(ISimpleDB conn, Guid userId, bool forUpdate)
         {
             List<ScopeGrant> grants = new List<ScopeGrant>();
             foreach (Dictionary<string, string> row in conn.QueryWithResults(
@@ -257,7 +257,7 @@ namespace OpenSim.Data.MySQL
         }
 
         /// <summary>Locks the <c>auth:login</c> rows (all of them: a few) and returns who holds it.</summary>
-        private static HashSet<Guid> LockLoginHolders(ISimpleDB conn)
+        internal static HashSet<Guid> LockLoginHolders(ISimpleDB conn)
         {
             HashSet<Guid> holders = new HashSet<Guid>();
             foreach (Dictionary<string, string> row in conn.QueryWithResults(
@@ -318,7 +318,7 @@ namespace OpenSim.Data.MySQL
         /// The ids among <paramref name="holders"/> that count as holders: they still exist, are not blocked (the website's two markers) and hold <c>auth:login</c>
         /// (an account that cannot log in cannot use a scope). <paramref name="loginHolders"/> is who holds it when the caller has that already (and has locked it).
         /// </summary>
-        private static HashSet<Guid> Counting(ISimpleDB conn, IReadOnlyList<Guid> holders, HashSet<Guid> loginHolders = null)
+        internal static HashSet<Guid> Counting(ISimpleDB conn, IReadOnlyList<Guid> holders, HashSet<Guid> loginHolders = null)
         {
             HashSet<Guid> counting = new HashSet<Guid>();
             const int batch = 200;
@@ -490,12 +490,12 @@ namespace OpenSim.Data.MySQL
             return AdminScopes.HasTemplateNameShape(name);
         }
 
-        private static string Text(Guid id)
+        internal static string Text(Guid id)
         {
             return id.ToString("D");
         }
 
-        private static DateTime ParseTime(string text)
+        internal static DateTime ParseTime(string text)
         {
             return DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out DateTime time) ? time : DateTime.MinValue;
         }
