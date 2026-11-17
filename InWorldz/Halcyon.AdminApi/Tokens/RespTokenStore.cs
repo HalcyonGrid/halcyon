@@ -30,16 +30,19 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Halcyon.Configuration;
+using Halcyon.SharedStore;
 using StackExchange.Redis;
 
 namespace Halcyon.AdminApi.Tokens
 {
     /// <summary>
-    /// The token store on a RESP server (ADR 0019 point 4; <c>[AdminApi] token_store = "resp"</c>): Valkey, Garnet or
-    /// Redis, shared by every process of a grid, through StackExchange.Redis. Plain commands only (strings, sorted sets,
-    /// <c>MULTI</c>/<c>EXEC</c> with <c>WATCH</c>, <c>TIME</c>): no scripting and no modules, so each server's default configuration works.
+    /// The token store on a RESP server (ADR 0019 point 4, ADR 0034): Valkey, Garnet or Redis, shared by every process of a grid,
+    /// through the process's <see cref="SharedStoreConnection"/>. The connection, its start-up checks, the eviction warning, the
+    /// one exception type and the key builders are the shared store's; what is here is the token logic. Plain commands only
+    /// (strings, sorted sets, <c>MULTI</c>/<c>EXEC</c> with <c>WATCH</c>, <c>TIME</c>): no scripting and no modules, so each
+    /// server's default configuration works.
     ///
-    /// Keys:
+    /// Keys (<see cref="SharedKeys"/>):
     /// <list type="bullet">
     /// <item><c>halcyon:token:&lt;sha256 hex&gt;</c>: the principal document, with the sliding lifetime as its TTL, never past the cap.</item>
     /// <item><c>halcyon:notbefore:&lt;user id&gt;</c>: the user's not-valid-before marker, Unix milliseconds, no TTL.</item>
@@ -48,247 +51,65 @@ namespace Halcyon.AdminApi.Tokens
     /// <item><c>halcyon:throttle:&lt;key&gt;</c>: a login-throttle counter with its window as TTL.</item>
     /// </list>
     /// Issue times and markers come from the server's clock (<c>TIME</c>), so processes whose clocks differ agree on them.
+    /// A failure of the store is a <see cref="TokenStoreUnavailableException"/>, the contract of <see cref="ITokenStore"/>.
     /// </summary>
     public sealed class RespTokenStore : ITokenStore
     {
         private static readonly log4net.ILog m_log = log4net.LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
 
-        public const string KeyPrefix = "halcyon:";
+        /// <summary>The command families this store uses beyond the shared store's strings: what the process's connection must prove at start-up.</summary>
+        public const SharedStoreFeatures RequiredFeatures = SharedStoreFeatures.SortedSets | SharedStoreFeatures.Transactions | SharedStoreFeatures.Counters;
 
-        private readonly ConnectionMultiplexer m_connection;
+        private readonly SharedStoreConnection m_shared;
+        private readonly bool m_ownsConnection;
         private readonly IDatabase m_db;
         private bool m_disposed;
 
-        private readonly TimeProvider m_localClock;
-
-        private RespTokenStore(ConnectionMultiplexer connection, TimeProvider localClock)
-        {
-            m_connection = connection;
-            m_localClock = localClock ?? TimeProvider.System;
-            m_db = connection.GetDatabase();
-            m_connection.ConnectionFailed += (sender, e) =>
-                m_log.WarnFormat("[ADMIN API]: Lost the connection to the RESP token store ({0}); admin requests are refused until it is back.", e.FailureType);
-            m_connection.ConnectionRestored += (sender, e) =>
-                m_log.Info("[ADMIN API]: The RESP token store is reachable again.");
-        }
-
-        /// <summary>
-        /// Connects to the server and checks that it answers the commands the store uses.
-        /// </summary>
-        /// <param name="connection">A StackExchange.Redis configuration string (<c>host:6379,password=...</c>). A secret: it is never logged or quoted.</param>
-        /// <exception cref="ConfigException">The string does not parse, or the server cannot be reached or refuses a command. The message names the server's address, never the password.</exception>
-        public static RespTokenStore Connect(string connection)
-        {
-            return Connect(connection, TimeProvider.System);
-        }
-
-        /// <param name="localClock">
-        /// This process's clock, only to warn when it differs from the server's: no token is ever judged by it. Tests pass a
-        /// wrong one to show that.
+        /// <param name="connection">
+        /// The process's connection, opened with at least <see cref="RequiredFeatures"/>. The store keeps no connection of its own.
         /// </param>
-        internal static RespTokenStore Connect(string connection, TimeProvider localClock)
+        /// <param name="ownsConnection">Whether disposing the store disposes the connection (when the store is the only user of it).</param>
+        public RespTokenStore(SharedStoreConnection connection, bool ownsConnection = false)
         {
-            if (String.IsNullOrWhiteSpace(connection))
-                throw new ConfigException("[AdminApi] token_store is \"resp\" but no RESP server is configured.");
-
-            ConfigurationOptions options;
-            try
-            {
-                options = ConfigurationOptions.Parse(connection);
-            }
-            catch (Exception e) when (e is ArgumentException || e is FormatException || e is NotSupportedException)
-            {
-                // The parser's message can quote the string, password and all.
-                throw new ConfigException("[AdminApi] resp_connection is not a StackExchange.Redis configuration string (" + e.GetType().Name + ").");
-            }
-
-            // Exceptions without key names (a key holds a hash) and nothing the library logs on its own.
-            options.IncludeDetailInExceptions = false;
-            options.IncludePerformanceCountersInExceptions = false;
-            options.LoggerFactory = null;
-            options.AbortOnConnectFail = true;
-
-            // Fail closed at once while the server is away, rather than holding admin requests until a timeout.
-            options.BacklogPolicy = BacklogPolicy.FailFast;
-            if (String.IsNullOrEmpty(options.ClientName))
-                options.ClientName = "halcyon-admin-api";
-
-            string servers = options.EndPoints.Count == 0 ? "(no address)" : String.Join(", ", options.EndPoints.Select(Format));
-
-            ConnectionMultiplexer multiplexer;
-            try
-            {
-                multiplexer = ConnectionMultiplexer.Connect(options);
-            }
-            catch (Exception e) when (IsStoreFailure(e))
-            {
-                throw new ConfigException("[AdminApi] the RESP token store at " + servers + " cannot be reached (" + e.GetType().Name + "). "
-                    + "The admin API does not start without its token store; check resp_connection and that the server is running.");
-            }
-
-            RespTokenStore store = new RespTokenStore(multiplexer, localClock);
-            DateTimeOffset serverNow = default;
-            string family = "TIME";
-            try
-            {
-                // Every command the store uses, each family once (review L5), against keys of its own that expire at once, so a
-                // server with a command filter or an ACL refuses at start-up rather than at the first login. A refusal names the
-                // family, never a key.
-                string probeId = Guid.NewGuid().ToString("N");
-                RedisKey probe = KeyPrefix + "probe:" + probeId;
-                RedisKey other = KeyPrefix + "probe:" + probeId + ":other";
-                RedisKey set = KeyPrefix + "probe:" + probeId + ":set";
-                IDatabase db = store.m_db;
-                TimeSpan brief = TimeSpan.FromSeconds(10);
-
-                serverNow = store.ServerNow().GetAwaiter().GetResult();
-
-                family = "strings (SET PX, SET XX, MGET of two keys, PEXPIRE, PEXPIREAT, PTTL, DEL)";
-                db.StringSet(probe, "1", brief);
-                db.StringSet(other, "2", brief);
-                if (!db.StringSet(probe, "3", brief, When.Exists))
-                    throw new RedisException("SET XX did not write.");
-                RedisValue[] both = db.StringGet(new[] { probe, other });
-                if (both.Length != 2 || both[0] != "3" || both[1] != "2")
-                    throw new RedisException("MGET did not read both keys.");
-                db.KeyExpire(probe, brief);
-                db.KeyExpire(other, (serverNow + brief).UtcDateTime);
-                if (db.KeyTimeToLive(probe) == null)
-                    throw new RedisException("PTTL did not see the expiry.");
-                db.KeyDelete(new[] { probe, other });
-
-                family = "sorted sets (ZADD, ZRANGEBYSCORE LIMIT, ZREM, ZREMRANGEBYSCORE)";
-                db.SortedSetAdd(set, "probe", Double.PositiveInfinity);
-                db.KeyExpire(set, brief);
-                db.SortedSetRangeByScore(set, take: 1);
-                db.SortedSetRemove(set, "probe");
-                db.SortedSetRemoveRangeByScore(set, Double.NegativeInfinity, 0);
-                db.KeyDelete(set);
-
-                family = "transactions (MULTI/EXEC with INCR, SET NX, PTTL)";
-                ITransaction transaction = db.CreateTransaction();
-                _ = transaction.StringSetAsync(probe, 0, brief, When.NotExists);
-                _ = transaction.StringIncrementAsync(probe);
-                _ = transaction.KeyTimeToLiveAsync(probe);
-                if (!transaction.Execute())
-                    throw new RedisException("The probe transaction did not run.");
-
-                family = "WATCH (a transaction with a condition)";
-                ITransaction conditional = db.CreateTransaction();
-                conditional.AddCondition(Condition.StringEqual(probe, 1));
-                _ = conditional.KeyDeleteAsync(probe);
-                if (!conditional.Execute())
-                    throw new RedisException("The conditional probe transaction did not run.");
-            }
-            catch (Exception e) when (IsStoreFailure(e) || e is IndexOutOfRangeException || e is NullReferenceException)
-            {
-                store.Dispose();
-                throw new ConfigException("[AdminApi] the RESP token store at " + servers + " refused a command the admin API needs: " + family
-                    + " (" + e.GetType().Name + "). Valkey, Garnet and Redis all have them by default; check the server's ACL or command filters.");
-            }
-
-            WarnIfKeysCanBeLost(options);
-
-            // The store judges every token by the server's clock, so a process whose own clock is off is still right; but its
-            // log times will not match the store's, which is worth knowing when reading them.
-            TimeSpan skew = store.m_localClock.GetUtcNow() - serverNow;
-            if (skew.Duration() > TimeSpan.FromMinutes(1))
-                m_log.WarnFormat("[ADMIN API]: This process's clock is {0:F0} s {1} the RESP token store's; tokens are judged by the store's clock, "
-                    + "but check the time synchronisation of this host.", skew.Duration().TotalSeconds, skew > TimeSpan.Zero ? "ahead of" : "behind");
-
-            m_log.InfoFormat("[ADMIN API]: Token store: the RESP server at {0}.", servers);
-            return store;
+            m_shared = connection ?? throw new ArgumentNullException(nameof(connection));
+            m_ownsConnection = ownsConnection;
+            m_db = connection.Database;
         }
 
-        /// <summary>
-        /// Review M5: a not-valid-before marker has no expiry and is read, not written, by every request, so a server that
-        /// evicts keys under memory pressure (any <c>maxmemory-policy</c> but <c>noeviction</c>, and the <c>volatile-*</c>
-        /// ones only spare it by luck) can drop it and bring revoked tokens back. Warns when the server says it may; says
-        /// nothing when it will not say (managed servers often refuse <c>CONFIG</c>), and never stops start-up.
-        /// </summary>
-        private static void WarnIfKeysCanBeLost(ConfigurationOptions options)
+        /// <summary>Opens a connection of its own to <paramref name="connection"/> (a StackExchange.Redis string) and takes ownership of it. For tests.</summary>
+        internal static RespTokenStore Connect(string connection, TimeProvider localClock = null)
         {
-            string policy;
-            string appendOnly;
-            try
-            {
-                // CONFIG is an admin command: a short connection of its own, so the store's connection never has admin mode.
-                ConfigurationOptions admin = options.Clone();
-                admin.AllowAdmin = true;
-                admin.AbortOnConnectFail = true;
-                admin.ClientName = "halcyon-admin-api-check";
-                using ConnectionMultiplexer connection = ConnectionMultiplexer.Connect(admin);
-                IServer server = connection.GetServer(connection.GetEndPoints().First());
-                policy = ConfigValue(server, "maxmemory-policy");
-                appendOnly = ConfigValue(server, "appendonly");
-            }
-            catch (Exception e) when (!(e is OutOfMemoryException))
-            {
-                return;
-            }
-
-            if (policy != null && !String.Equals(policy, "noeviction", StringComparison.OrdinalIgnoreCase))
-            {
-                m_log.WarnFormat("[ADMIN API]: The RESP token store's maxmemory-policy is {0}: under memory pressure it can evict a user's "
-                    + "not-valid-before marker and so bring revoked tokens back. Set maxmemory-policy noeviction on that server (docs/configuration.md).",
-                    policy);
-            }
-
-            if (appendOnly != null && String.Equals(appendOnly, "no", StringComparison.OrdinalIgnoreCase))
-            {
-                m_log.InfoFormat("[ADMIN API]: The RESP token store does not keep an append-only file: a restart from an older snapshot "
-                    + "forgets revocations made since it. appendonly yes (appendfsync everysec) keeps them (docs/configuration.md).");
-            }
-        }
-
-        /// <summary>One <c>CONFIG GET</c> value, or null when the server refuses or does not know the parameter.</summary>
-        private static string ConfigValue(IServer server, string parameter)
-        {
-            try
-            {
-                KeyValuePair<string, string>[] pairs = server.ConfigGet(parameter);
-                string value = pairs.Where(p => String.Equals(p.Key, parameter, StringComparison.OrdinalIgnoreCase)).Select(p => p.Value).FirstOrDefault();
-                return String.IsNullOrWhiteSpace(value) ? null : value.Trim();
-            }
-            catch (Exception e) when (!(e is OutOfMemoryException))
-            {
-                return null;
-            }
-        }
-
-        private static string Format(System.Net.EndPoint endpoint)
-        {
-            return endpoint is System.Net.DnsEndPoint dns ? dns.Host + ":" + dns.Port : endpoint.ToString();
+            return new RespTokenStore(SharedStoreConnection.Open(connection, RequiredFeatures, localClock ?? TimeProvider.System, "halcyon-admin-api"), true);
         }
 
         public bool IsAvailable
         {
-            get { return !m_disposed && m_connection.IsConnected; }
+            get { return !m_disposed && m_shared.IsAvailable; }
         }
 
         private static RedisKey DocumentKey(string hash)
         {
-            return KeyPrefix + "token:" + hash;
+            return SharedKeys.Token.Key(hash);
         }
 
         private static RedisKey RecordKey(string tokenId)
         {
-            return KeyPrefix + "tokenid:" + tokenId;
+            return SharedKeys.TokenId.Key(tokenId);
         }
 
         private static RedisKey NotBeforeKey(Guid userId)
         {
-            return KeyPrefix + "notbefore:" + userId.ToString("D");
+            return SharedKeys.NotBefore.Key(userId);
         }
 
         private static RedisKey ListKey(Guid userId)
         {
-            return KeyPrefix + "tokens:" + userId.ToString("D");
+            return SharedKeys.Tokens.Key(userId);
         }
 
         private static RedisKey ThrottleKey(string key)
         {
-            return KeyPrefix + "throttle:" + key;
+            return SharedKeys.Throttle.Key(key);
         }
 
         public Task<DateTimeOffset> NowAsync()
@@ -577,37 +398,22 @@ namespace Halcyon.AdminApi.Tokens
         public Task<ThrottleCount> IncrementThrottleAsync(string key, TimeSpan window)
         {
             TokenRules.CheckThrottle(key, window);
+            RedisKey redisKey = ThrottleKey(key);
             return Guard(async () =>
             {
-                // One transaction (review M3): the counter is created with its window as expiry (SET 0 PX NX) and counted in the
-                // same step, so no failure between two calls can leave it without one.
-                RedisKey redisKey = ThrottleKey(key);
-                ITransaction transaction = m_db.CreateTransaction();
-                _ = transaction.StringSetAsync(redisKey, 0, window, When.NotExists);
-                Task<long> counted = transaction.StringIncrementAsync(redisKey);
-                Task<TimeSpan?> left = transaction.KeyTimeToLiveAsync(redisKey);
-                if (!await transaction.ExecuteAsync())
-                    throw new RedisException("The throttle transaction did not run.");
-                long count = await counted;
-                TimeSpan? ttl = await left;
-
-                // A counter written without an expiry by something else (an older version) is given one here.
-                if (ttl == null)
-                {
-                    await m_db.KeyExpireAsync(redisKey, window);
-                    ttl = window;
-                }
-
-                return new ThrottleCount(count, ttl.Value);
+                // The shared store's counter (review M3): created with its window as expiry and counted in one transaction, so no
+                // failure between two calls can leave it without one.
+                (long count, TimeSpan remaining) = await m_shared.IncrementAsync(redisKey, window);
+                return new ThrottleCount(count, remaining);
             });
         }
 
         public Task<long> GetThrottleAsync(string key)
         {
             TokenRules.CheckThrottle(key, null);
+            RedisKey redisKey = ThrottleKey(key);
             return Guard(async () =>
             {
-                RedisKey redisKey = ThrottleKey(key);
                 IBatch batch = m_db.CreateBatch();
                 Task<RedisValue> read = batch.StringGetAsync(redisKey);
                 Task<TimeSpan?> left = batch.KeyTimeToLiveAsync(redisKey);
@@ -632,9 +438,10 @@ namespace Halcyon.AdminApi.Tokens
         public Task ResetThrottleAsync(string key)
         {
             TokenRules.CheckThrottle(key, null);
+            RedisKey redisKey = ThrottleKey(key);
             return Guard(async () =>
             {
-                await m_db.KeyDeleteAsync(ThrottleKey(key));
+                await m_db.KeyDeleteAsync(redisKey);
                 return true;
             });
         }
@@ -658,60 +465,45 @@ namespace Halcyon.AdminApi.Tokens
             return value.TryParse(out marker) ? marker : Int64.MaxValue;
         }
 
-        /// <summary>The server's clock (<c>TIME</c>), whole milliseconds.</summary>
+        /// <summary>The server's clock (<c>TIME</c>), whole milliseconds; inside a <see cref="Guard{T}"/>.</summary>
         private async Task<DateTimeOffset> ServerNow()
         {
             return ParseTime(await m_db.ExecuteAsync("TIME"));
         }
 
-        /// <summary>A <c>TIME</c> reply as whole milliseconds; anything else is a failed store.</summary>
         private static DateTimeOffset ParseTime(RedisResult result)
         {
-            RedisResult[] parts = result == null || result.IsNull ? null : (RedisResult[])result;
-            if (parts == null || parts.Length != 2 || parts[0] == null || parts[1] == null)
-                throw new RedisException("The server's TIME reply is not two numbers.");
-            long seconds = (long)parts[0];
-            long microseconds = (long)parts[1];
-            if (seconds < 0 || seconds > 253402300799L || microseconds < 0 || microseconds >= 1000000)
-                throw new RedisException("The server's TIME reply is out of range.");
-            return DateTimeOffset.FromUnixTimeMilliseconds(seconds * 1000 + microseconds / 1000);
+            return SharedStoreConnection.ParseServerTime(result);
         }
 
         private Task<T> Guard<T>(Func<Task<T>> operation)
         {
             ThrowIfDisposed();
-            return FailClosed(operation);
+            return FailClosed(operation, m_shared);
         }
 
         /// <summary>
         /// Runs a store operation so that whatever goes wrong inside it (the client library's errors, a reply shorter or of
         /// another type than expected, a null, a cancellation the library made) comes out as the one
-        /// <see cref="TokenStoreUnavailableException"/> the contract promises (review L1). No caller can cancel these
-        /// operations, so a cancellation is the store's failure too. The arguments are checked before this runs, so an
-        /// <see cref="ArgumentException"/> here is a store reply that did not fit, not the caller's mistake.
+        /// <see cref="TokenStoreUnavailableException"/> the contract promises (review L1). The shared store's guard maps it to its
+        /// own exception, which is turned into this store's here. No caller can cancel these operations, so a cancellation is the
+        /// store's failure too. The arguments are checked before this runs, so an <see cref="ArgumentException"/> here is a store
+        /// reply that did not fit, not the caller's mistake.
         /// </summary>
-        internal static async Task<T> FailClosed<T>(Func<Task<T>> operation)
+        internal static async Task<T> FailClosed<T>(Func<Task<T>> operation, SharedStoreConnection connection = null)
         {
             try
             {
-                return await operation();
+                return connection != null ? await connection.Guard(operation) : await SharedStoreConnection.Run(operation);
             }
             catch (TokenStoreUnavailableException)
             {
                 throw;
             }
-            catch (Exception e) when (!(e is OutOfMemoryException))
+            catch (SharedStoreUnavailableException)
             {
-                // The type only: the library's messages can name keys, and a key holds a hash.
-                m_log.WarnFormat("[ADMIN API]: The RESP token store failed ({0}); the request is refused.", e.GetType().Name);
                 throw new TokenStoreUnavailableException();
             }
-        }
-
-        private static bool IsStoreFailure(Exception e)
-        {
-            return e is RedisException || e is TimeoutException || e is ObjectDisposedException || e is InvalidCastException
-                || (e is AggregateException aggregate && aggregate.InnerExceptions.All(IsStoreFailure));
         }
 
         private void ThrowIfDisposed()
@@ -725,7 +517,8 @@ namespace Halcyon.AdminApi.Tokens
             if (m_disposed)
                 return;
             m_disposed = true;
-            m_connection.Dispose();
+            if (m_ownsConnection)
+                m_shared.Dispose();
         }
     }
 }

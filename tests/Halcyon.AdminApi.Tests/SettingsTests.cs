@@ -43,7 +43,7 @@ namespace Halcyon.AdminApi.Tests
         }
 
         [Test]
-        public void TheDefaultsAreOffOnLoopbackWithAMemoryStore()
+        public void TheDefaultsAreOffOnLoopbackAndFollowTheSharedStore()
         {
             AdminApiSettings settings = AdminApiSettings.FromConfig(new ConfigSource(), new Hashtable());
 
@@ -52,7 +52,8 @@ namespace Halcyon.AdminApi.Tests
             Assert.That(settings.Endpoint.IsLoopback, Is.True);
             Assert.That(settings.TlsEnabled, Is.False);
             Assert.That(settings.AllowedOrigins, Is.Empty);
-            Assert.That(settings.TokenStoreKind, Is.EqualTo(TokenStoreKind.Memory));
+            Assert.That(settings.TokenStoreKind, Is.EqualTo(TokenStoreKind.Auto));
+            Assert.That(settings.SharedStore.IsConfigured, Is.False);
             Assert.That(settings.RemovedAdminMinGodLevel, Is.Null, "the removed setting is not there unless the configuration sets it");
             Assert.That(settings.SessionIdle, Is.EqualTo(TimeSpan.FromMinutes(60)));
             Assert.That(settings.SessionAbsolute, Is.EqualTo(TimeSpan.FromHours(12)));
@@ -85,9 +86,10 @@ namespace Halcyon.AdminApi.Tests
                 "tls_key = '" + key + "'\n" +
                 "allowed_origins = [\"https://admin.example.org\", \"http://localhost:8080\"]\n" +
                 "token_store = \"resp\"\n" +
-                "resp_connection = \"valkey:6379\"\n" +
                 "session_idle_minutes = 15\n" +
-                "session_absolute_hours = 4\n");
+                "session_absolute_hours = 4\n" +
+                "[SharedStore]\n" +
+                "connection = \"valkey:6379\"\n");
 
             Assert.That(settings.Enabled, Is.True);
             Assert.That(settings.Endpoint.Host, Is.EqualTo("0.0.0.0"));
@@ -97,7 +99,7 @@ namespace Halcyon.AdminApi.Tests
             Assert.That(settings.TlsKey, Is.EqualTo(key));
             Assert.That(settings.NormalizedOrigins, Is.EqualTo(new[] { "https://admin.example.org", "http://localhost:8080" }));
             Assert.That(settings.TokenStoreKind, Is.EqualTo(TokenStoreKind.Resp));
-            Assert.That(settings.EffectiveRespConnection(), Is.EqualTo("valkey:6379"));
+            Assert.That(settings.SharedStore.EffectiveConnection(), Is.EqualTo("valkey:6379"));
             Assert.That(settings.SessionIdle, Is.EqualTo(TimeSpan.FromMinutes(15)));
             Assert.That(settings.SessionAbsolute, Is.EqualTo(TimeSpan.FromHours(4)));
             Assert.That(settings.Problems(), Is.Empty);
@@ -166,19 +168,43 @@ namespace Halcyon.AdminApi.Tests
         }
 
         [Test]
-        public void ARespStoreWithNoServerIsAProblem()
+        public void ARespStoreWithNoSharedStoreIsAProblemThatNamesTheSection()
         {
             string[] problems = ProblemsOf("[AdminApi]\ntoken_store = \"resp\"\n");
 
-            Assert.That(problems, Has.Exactly(1).Contains("no RESP server is configured"));
+            Assert.That(problems, Has.Exactly(1).Contains("no shared store is configured").And.Contains("[SharedStore] connection"));
+        }
+
+        [Test]
+        public void AutoFollowsTheSharedStoreAndMemoryIgnoresIt()
+        {
+            Assert.That(Read("[AdminApi]\n").TokenStoreKind, Is.EqualTo(TokenStoreKind.Auto));
+            Assert.That(Read("[AdminApi]\ntoken_store = \"auto\"\n").TokenStoreKind, Is.EqualTo(TokenStoreKind.Auto));
+            Assert.That(Read("[AdminApi]\ntoken_store = \"Memory\"\n").TokenStoreKind, Is.EqualTo(TokenStoreKind.Memory));
+            Assert.That(ProblemsOf("[AdminApi]\n[SharedStore]\nconnection = \"valkey:6379\"\n"), Is.Empty);
+
+            // Forced to memory, a bad shared store is not this API's problem; the services that use it say so.
+            string bad = "[AdminApi]\ntoken_store = \"memory\"\n[SharedStore]\nconnection = \"valkey:6379,password=" + Password + "\"\n";
+            Assert.That(ProblemsOf(bad), Is.Empty);
+            Assert.That(ProblemsOf(bad.Replace("\"memory\"", "\"auto\"")), Has.Exactly(1).Contains("HALCYON__SHAREDSTORE__CONNECTION"));
+        }
+
+        [Test]
+        public void TheSharedStoreIsReadFromTheSameSource()
+        {
+            AdminApiSettings settings = Read("[AdminApi]\nenabled = true\n[SharedStore]\nconnection = \"valkey:6379\"\n");
+
+            Assert.That(settings.SharedStore.IsConfigured, Is.True);
+            Assert.That(settings.SharedStore.EffectiveConnection(), Is.EqualTo("valkey:6379"));
+            Assert.That(settings.Problems(), Is.Empty);
         }
 
         [Test]
         public void APasswordInTheConnectionMustNotComeFromAFile()
         {
-            string[] problems = ProblemsOf("[AdminApi]\ntoken_store = \"resp\"\nresp_connection = \"valkey:6379,password=" + Password + "\"\n");
+            string[] problems = ProblemsOf("[AdminApi]\ntoken_store = \"resp\"\n[SharedStore]\nconnection = \"valkey:6379,password=" + Password + "\"\n");
 
-            Assert.That(problems, Has.Exactly(1).Contains("HALCYON__ADMINAPI__RESP_CONNECTION"));
+            Assert.That(problems, Has.Exactly(1).Contains("HALCYON__SHAREDSTORE__CONNECTION"));
             Assert.That(String.Join(" ", problems), Does.Not.Contain(Password));
         }
 
@@ -188,25 +214,25 @@ namespace Halcyon.AdminApi.Tests
             Hashtable environment = new Hashtable
             {
                 { "HALCYON__ADMINAPI__TOKEN_STORE", "resp" },
-                { "halcyon__adminapi__resp_connection", "valkey:6379,password=" + Password },
+                { "halcyon__sharedstore__connection", "valkey:6379,password=" + Password },
             };
 
-            AdminApiSettings settings = Read("[AdminApi]\nresp_connection = \"other:6379\"\n", environment);
+            AdminApiSettings settings = Read("[SharedStore]\nconnection = \"other:6379\"\n", environment);
 
             Assert.That(settings.Problems(), Is.Empty);
-            Assert.That(settings.EffectiveRespConnection(), Is.EqualTo("valkey:6379,password=" + Password));
+            Assert.That(settings.SharedStore.EffectiveConnection(), Is.EqualTo("valkey:6379,password=" + Password));
         }
 
         [Test]
         public void TheConnectionMayComeFromAFileOfItsOwn()
         {
-            string path = Path.Combine(m_directory, "resp-connection");
+            string path = Path.Combine(m_directory, "store-connection");
             File.WriteAllText(path, "valkey:6379,password=" + Password + "\n");
 
-            AdminApiSettings settings = Read("[AdminApi]\ntoken_store = \"resp\"\nresp_connection_file = '" + path + "'\n");
+            AdminApiSettings settings = Read("[AdminApi]\ntoken_store = \"resp\"\n[SharedStore]\nconnection_file = '" + path + "'\n");
 
             Assert.That(settings.Problems(), Is.Empty);
-            Assert.That(settings.EffectiveRespConnection(), Is.EqualTo("valkey:6379,password=" + Password));
+            Assert.That(settings.SharedStore.EffectiveConnection(), Is.EqualTo("valkey:6379,password=" + Password));
         }
 
         [Test]
@@ -214,7 +240,7 @@ namespace Halcyon.AdminApi.Tests
         {
             string path = Path.Combine(m_directory, "absent");
 
-            string[] problems = ProblemsOf("[AdminApi]\ntoken_store = \"resp\"\nresp_connection_file = '" + path + "'\n");
+            string[] problems = ProblemsOf("[AdminApi]\ntoken_store = \"resp\"\n[SharedStore]\nconnection_file = '" + path + "'\n");
 
             Assert.That(problems, Has.Exactly(1).Contains(path));
         }
@@ -222,12 +248,33 @@ namespace Halcyon.AdminApi.Tests
         [Test]
         public void BothConnectionSettingsAreAProblem()
         {
-            string path = Path.Combine(m_directory, "resp-connection");
+            string path = Path.Combine(m_directory, "store-connection");
             File.WriteAllText(path, "valkey:6379");
 
-            string[] problems = ProblemsOf("[AdminApi]\nresp_connection = \"valkey:6379\"\nresp_connection_file = '" + path + "'\n");
+            string[] problems = ProblemsOf("[AdminApi]\ntoken_store = \"resp\"\n[SharedStore]\nconnection = \"valkey:6379\"\nconnection_file = '" + path + "'\n");
 
             Assert.That(problems, Has.Exactly(1).Contains("both set"));
+        }
+
+        [TestCase("resp_connection", "connection (HALCYON__SHAREDSTORE__CONNECTION)")]
+        [TestCase("resp_connection_file", "connection_file")]
+        public void TheRemovedRespSettingsStopTheApiAndNameTheirReplacement(string key, string replacement)
+        {
+            // Ignoring them would leave an operator thinking tokens are in Valkey while they are in memory (brief 34 decision 3).
+            string[] problems = ProblemsOf("[AdminApi]\ntoken_store = \"resp\"\n" + key + " = \"valkey:6379\"\n[SharedStore]\nconnection = \"valkey:6379\"\n");
+
+            Assert.That(problems, Has.Exactly(1).Contains(key + " is removed").And.Contains("[SharedStore] " + replacement));
+        }
+
+        [Test]
+        public void TheRemovedRespSettingsFromTheEnvironmentAreAProblemToo()
+        {
+            Hashtable environment = new Hashtable { { "HALCYON__ADMINAPI__RESP_CONNECTION", "valkey:6379,password=" + Password } };
+
+            string[] problems = ProblemsOf("[AdminApi]\n", environment);
+
+            Assert.That(problems, Has.Exactly(1).Contains("resp_connection is removed"));
+            Assert.That(String.Join(" ", problems), Does.Not.Contain(Password));
         }
 
         [TestCase("*")]
@@ -322,7 +369,7 @@ namespace Halcyon.AdminApi.Tests
             config.Set("token_store", "resp");
 
             ConfigException error = Assert.Throws<ConfigException>(() => AdminApiServer.FromConfig(source, null));
-            Assert.That(error.Message, Does.Contain("no RESP server is configured"));
+            Assert.That(error.Message, Does.Contain("no shared store is configured"));
         }
 
         private sealed class Owned : IDisposable

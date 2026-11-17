@@ -268,14 +268,21 @@
     #tls_key = "admin-api.key"
     # Web pages from these origins may call the API from a browser (CORS).
     #allowed_origins = ["https://admin.example.org"]
-    # "memory" (this process only) or "resp" (Valkey, Garnet or Redis, shared by every process of a grid).
-    #token_store = "memory"
-    # The RESP server. One with a password goes in HALCYON__ADMINAPI__RESP_CONNECTION or in a file named by
-    #  resp_connection_file, never here.
-    #resp_connection = "127.0.0.1:6379"
-    #resp_connection_file = "resp-connection.secret"
+    # "auto" (the default: the grid's shared store when [SharedStore] names one, this process's memory when it does not), "memory"
+    #  (force this process only; development) or "resp" (require the shared store: without a [SharedStore] the API does not start).
+    #token_store = "auto"
+    # resp_connection and resp_connection_file are removed: the connection is [SharedStore] connection (below).
     #session_idle_minutes = 60
     #session_absolute_hours = 12
+
+# The grid's shared state store (ADR 0034): one Valkey or Garnet server that the admin API's tokens and the inventory service's
+#  registrations share. A grid that runs more than one copy of any service needs it; one copy of everything needs none. Every
+#  process reads this section (the user and grid servers from the environment only: HALCYON__SHAREDSTORE__CONNECTION).
+#[SharedStore]
+    # The server, as StackExchange.Redis writes it. A connection that carries a password is accepted only from the environment
+    #  (HALCYON__SHAREDSTORE__CONNECTION) or from the file named below, never here.
+    #connection = "127.0.0.1:6379"
+    #connection_file = "shared-store.secret"
 
 [Inventory]
     # Connection string for the user inventory plugin.

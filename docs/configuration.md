@@ -271,34 +271,58 @@ OpenAPI document of its routes); every error is `{"error": "code", "message": ".
 | `tls_certificate` | none | A PEM certificate file (with its chain). Set, the listener speaks only HTTPS. Relative to the configuration directory. |
 | `tls_key` | none | Its private key, an unencrypted PEM file. Leave it out when the key is in the certificate's file. |
 | `allowed_origins` | none | The web origins (`https://host[:port]`) whose pages may call the API from a browser (CORS); a list, or one string with commas. `*` is refused. None: no cross-origin calls. It took over from `[Network] ConsoleAllowedOrigin`, the removed remote console's. |
-| `token_store` | `memory` | Where tokens are kept: `memory` (this process only; they vanish on restart) or `resp` (a Valkey, Garnet or Redis server, which every process of a grid that serves the API must share). Each server's default configuration works: the store needs no scripting and no modules. With `resp`, a server that cannot be reached at start-up stops start-up; one that goes away later makes every admin request fail (fail closed) until it is back, and does not affect viewers or regions. |
-| `resp_connection` | none | The RESP server, as StackExchange.Redis writes it (`valkey:6379`, or `valkey:6379,password=...`). One that carries a password is accepted only from the environment, `HALCYON__ADMINAPI__RESP_CONNECTION`, never from a file of settings. Required when `token_store = "resp"`. |
-| `resp_connection_file` | none | Instead of `resp_connection`: a file whose content is the connection (a mounted Kubernetes or Compose secret). Relative to the configuration directory. |
+| `token_store` | `auto` | Where tokens are kept: `auto` (the default: the grid's shared store when [`[SharedStore]`](#sharedstore) names one, this process's memory when it does not, and the log says which), `memory` (force this process only, for development; tokens vanish on restart and no other process sees them) or `resp` (require the shared store: with no `[SharedStore]` the API does not start). Each server's default configuration works: the store needs no scripting and no modules. With the shared store, a server that cannot be reached at start-up stops start-up; one that goes away later makes every admin request fail (fail closed) until it is back, and does not affect viewers or regions. |
+| `resp_connection`, `resp_connection_file` | removed | The connection moved to [`[SharedStore]`](#sharedstore) `connection` and `connection_file` (ADR 0034), the same for every service in the grid. A configuration that still sets either **stops the API starting**, with a message naming the new key, so that nobody believes tokens are in Valkey while they are in memory. |
 | `session_idle_minutes` | `60` | A login's token lapses after this long unused. |
 | `session_absolute_hours` | `12` | A login's token lapses this long after it was issued, used or not. |
 
-### The RESP server for `token_store = "resp"`
+## [SharedStore]
 
-How to run Valkey or Garnet (Docker, Linux, Windows) and an operator's checklist are in
-[admin-api.md](admin-api.md#setting-up-the-token-store); `memory` is for a single instance and cannot be shared by several processes or copies.
+The grid's shared state store (ADR 0034): one Valkey or Garnet server (Valkey 9.1 and Garnet 2.2.12 are the supported ones; plain
+commands only, so each in its default configuration) that the services of a grid share. The admin API's tokens, revocation markers and
+login-throttle counters are in it, and the inventory service keeps its capability registrations in it (`halcyon:invreg:<capability id>`).
+Every process reads the section through the layered configuration (the user and grid servers, which read no `Halcyon.toml`, from the
+environment: `HALCYON__SHAREDSTORE__CONNECTION`). A process opens **one** connection and every consumer in it uses that.
 
-The server holds, besides the tokens, each user's **not-valid-before marker**: the record of a revoke-all, which has no expiry.
-If the server loses that key, every token it revoked is valid again. So:
+| Key | Default | What it does |
+| --- | --- | --- |
+| `connection` | none | The server, as StackExchange.Redis writes it (`valkey:6379`, or `valkey:6379,password=...,ssl=true`). **One that carries a password is accepted only from the environment**, `HALCYON__SHAREDSTORE__CONNECTION`, or from `connection_file`: in a configuration file it stops start-up. Never logged; the log names the host and port only. |
+| `connection_file` | none | Instead of `connection`: a file whose whole content is the connection, as one line (a mounted Kubernetes or Compose secret). Relative to the configuration directory. Setting both is a problem. |
 
-- **It must not evict keys.** Keep `maxmemory-policy noeviction` (Valkey's and Redis's default; managed services often
-  change it), or set no `maxmemory`. A full server then refuses writes, which the API reports as unavailable
-  (fail closed), instead of quietly dropping a marker. At start-up the API reads the policy (`CONFIG GET`, on a short connection
-  of its own) and logs a warning when it is any other; a server that refuses `CONFIG`, as managed ones often do, is not checked.
-  Garnet has no eviction of this kind.
+**The rule: a grid that runs more than one copy of any service needs one Valkey or Garnet.** A single copy of everything needs none: with
+neither key set, every consumer in the process keeps its state in the process, and the process logs one line saying so ("no shared
+store: tokens and registrations are kept in this process; run one copy"). Nothing can see another copy, so nothing refuses to start
+without the store; the documentation and the Compose files carry the rule. If `connection` or `connection_file` is set, every
+consumer in the process uses the store, and no other setting selects it (`[AdminApi] token_store` can force `memory` for
+development, or require the store).
+
+At start-up the process connects, checks that the server answers every command the consumers use (a refusal, from an ACL or a command
+filter, is a start-up error that names the command family and never a key), and reads the server's clock. A server that cannot be
+reached stops start-up. One that goes away later makes the consumers answer as their own documentation says (the admin API refuses
+every request that needs a token; the health endpoints stay as they are, ADR 0028).
+
+The server holds state that must not silently go missing. So:
+
+- **It must not evict keys.** Keep `maxmemory-policy noeviction` (Valkey's and Redis's default; managed services often change it), or
+  set no `maxmemory`. A full server then refuses writes, which the consumers report as unavailable, instead of quietly dropping a user's
+  **not-valid-before marker** (the record of a revoke-all, which has no expiry: lose it and the tokens it revoked are valid again) or a
+  registration. At start-up the process reads the policy (`CONFIG GET`, on a short connection of its own) and logs a **warning** when it
+  is an evicting one (`allkeys-*` or `volatile-*`); a server that refuses `CONFIG`, as managed ones often do, or does not say, as Garnet 2.2.12
+  does not for `maxmemory-policy`, is not checked and gives no warning.
 - **Keep what it writes across a restart.** A restart from a snapshot older than a revoke-all forgets the revocation. Use the
-  append-only file (`appendonly yes`, `appendfsync everysec`) on Valkey and Redis, or `--aof` on Garnet; the API logs a note when
-  the server says it keeps none. If the whole store is lost every token is lost with it, which is safe: everyone logs in again.
-- **Protect it.** Anyone who can write to the server can write a principal document for a token of their own: give it a
-  password or an ACL user (in `resp_connection`, from the environment or a file), keep it on a private network, and use TLS
-  (`ssl=true` in the connection) when it is not on the same host.
-- Every time a token is judged by (its issue, its cap, its last use, a revocation) is the server's clock (`TIME`), so the
-  processes' own clocks do not matter to the tokens; the API warns at start-up when this process's clock is more than a minute
-  off the server's. If the server's own clock steps back past a revoke-all, logins are refused (born revoked) until it catches up.
+  append-only file (`appendonly yes`, `appendfsync everysec`) on Valkey and Redis, or `--aof` on Garnet; the process logs a note when
+  the server says it keeps none.
+- **Protect it.** Anyone who can write to it can write a principal document for an admin token of their own, and the inventory
+  registrations hold a viewer's secure session id (a credential-grade value, never logged): give it a password or an ACL user (in
+  `connection`, from the environment, or in `connection_file`), keep it on a private network, and use TLS (`ssl=true`) when it is not on
+  the same host.
+- Every time the tokens are judged by (issue, cap, last use, a revocation) is the **server's clock** (`TIME`), so the processes' own
+  clocks do not matter to them; a process warns at start-up when its clock is more than a minute off the server's.
+
+What each consumer loses if the store loses everything: **tokens** (every admin session ends and every service token is gone; a lost
+not-valid-before marker can un-revoke the tokens issued before it, which is why eviction and a stale snapshot matter) and
+**registrations** (they heal within one renewal, 60 seconds, as each region sends its live capabilities again).
+How to run Valkey or Garnet and an operator's checklist: [admin-api.md](admin-api.md#setting-up-the-token-store).
 
 ## [Chat]
 

@@ -3,7 +3,8 @@
   <!--
     The admin API (ADR 0019): one HTTP/JSON API under /v1, on its own Kestrel listener, with opaque bearer tokens.
     The single home of its HTTP surface, hosted by the simulator (a startup step) and the user and grid servers,
-    each with the route groups it can serve (ADR 0031). Halcyon.Region does not reference it.
+    each with the route groups it can serve (ADR 0031). Halcyon.Region does not reference it. The token store stands on
+    Halcyon.SharedStore (ADR 0034).
   -->
   <PropertyGroup>
     <RootNamespace>Halcyon.AdminApi</RootNamespace>
@@ -21,6 +22,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../OpenSim/Framework/Halcyon.Framework.csproj" />
+    <ProjectReference Include="../Halcyon.SharedStore/Halcyon.SharedStore.csproj" />
   </ItemGroup>
 
   <ItemGroup>

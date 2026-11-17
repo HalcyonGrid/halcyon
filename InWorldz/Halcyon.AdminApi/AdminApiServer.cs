@@ -37,6 +37,7 @@ using System.Threading.Tasks;
 using Halcyon.AdminApi.Auth;
 using Halcyon.AdminApi.Tokens;
 using Halcyon.Configuration;
+using Halcyon.SharedStore;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
@@ -97,10 +98,15 @@ namespace Halcyon.AdminApi
         /// The token store, owned by the caller. Null: the server opens the one <c>[AdminApi] token_store</c> names
         /// (<see cref="OpenTokenStore"/>) and disposes it with itself. Routes get it from the services (<see cref="ITokenStore"/>).
         /// </param>
+        /// <param name="sharedStore">
+        /// The process's shared store connection, opened by the host with <see cref="RespTokenStore.RequiredFeatures"/> and disposed
+        /// by it (ADR 0034: one connection per process). Null: when the token store needs the shared store, the server opens one
+        /// from <paramref name="settings"/> and disposes it with itself. Not used when <paramref name="tokenStore"/> is given.
+        /// </param>
         /// <exception cref="ConfigException">
-        /// The settings have a problem, the TLS certificate cannot be loaded, or the RESP token store cannot be reached.
+        /// The settings have a problem, the TLS certificate cannot be loaded, or the shared store cannot be reached.
         /// </exception>
-        public AdminApiServer(AdminApiSettings settings, IEnumerable<AdminApiRouteGroup> groups, Func<bool> isUp = null, ITokenStore tokenStore = null)
+        public AdminApiServer(AdminApiSettings settings, IEnumerable<AdminApiRouteGroup> groups, Func<bool> isUp = null, ITokenStore tokenStore = null, SharedStoreConnection sharedStore = null)
         {
             if (settings == null)
                 throw new ArgumentNullException(nameof(settings));
@@ -119,7 +125,7 @@ namespace Halcyon.AdminApi
             m_endpoint = settings.Endpoint;
 
             m_ownsTokenStore = tokenStore == null;
-            m_tokenStore = tokenStore ?? OpenTokenStore(settings);
+            m_tokenStore = tokenStore ?? OpenTokenStore(settings, sharedStore);
             try
             {
                 m_certificate = settings.TlsEnabled ? LoadCertificate(settings) : null;
@@ -279,19 +285,37 @@ namespace Halcyon.AdminApi
         }
 
         /// <summary>
-        /// The token store <c>[AdminApi] token_store</c> names: in this process, or on the RESP server, connected and checked.
+        /// The token store <c>[AdminApi] token_store</c> names: <c>memory</c> in this process; <c>resp</c> on the shared store, which
+        /// must be configured; <c>auto</c> (the default) the shared store when the process has one (a connection given, or
+        /// <c>[SharedStore]</c> set) and this process's memory when it has none.
         /// </summary>
-        /// <exception cref="ConfigException">The RESP server cannot be reached or refuses a command it needs. The message never holds the connection's password.</exception>
-        public static ITokenStore OpenTokenStore(AdminApiSettings settings)
+        /// <param name="sharedStore">The process's connection, opened by the host; null opens one from the settings, and the store owns it.</param>
+        /// <exception cref="ConfigException">The shared store cannot be reached or refuses a command it needs. The message never holds the connection's password.</exception>
+        public static ITokenStore OpenTokenStore(AdminApiSettings settings, SharedStoreConnection sharedStore = null)
         {
             if (settings == null)
                 throw new ArgumentNullException(nameof(settings));
 
-            if (settings.TokenStoreKind == TokenStoreKind.Resp)
-                return RespTokenStore.Connect(settings.EffectiveRespConnection());
+            TokenStoreKind kind = settings.TokenStoreKind ?? TokenStoreKind.Auto;
+            bool shared = kind == TokenStoreKind.Resp
+                || (kind == TokenStoreKind.Auto && (sharedStore != null || settings.SharedStore.IsConfigured));
+            if (shared)
+            {
+                if (sharedStore != null)
+                {
+                    m_log.InfoFormat("[ADMIN API]: Token store: the shared store at {0}.", sharedStore.Server);
+                    return new RespTokenStore(sharedStore);
+                }
 
-            m_log.Info("[ADMIN API]: Token store: in this process. Tokens vanish when it stops and no other process sees them; "
-                + "a grid with several processes hosting the API needs [AdminApi] token_store = \"resp\".");
+                SharedStoreConnection own = SharedStoreConnection.Open(settings.SharedStore, RespTokenStore.RequiredFeatures, "halcyon-admin-api");
+                m_log.InfoFormat("[ADMIN API]: Token store: the shared store at {0}.", own.Server);
+                return new RespTokenStore(own, true);
+            }
+
+            m_log.Info(kind == TokenStoreKind.Memory
+                ? "[ADMIN API]: Token store: in this process ([AdminApi] token_store = \"memory\"). Tokens vanish when it stops and no other process sees them."
+                : "[ADMIN API]: Token store: in this process (no [SharedStore] is configured). Tokens vanish when it stops and no other process sees them; "
+                + "a grid with several processes hosting the API needs [SharedStore] connection.");
             return new MemoryTokenStore();
         }
 
@@ -309,7 +333,7 @@ namespace Halcyon.AdminApi
         /// problem and throws when the API is enabled but cannot start.
         /// </summary>
         /// <exception cref="ConfigException">Enabled, and the settings have a problem.</exception>
-        public static AdminApiServer FromConfig(IConfigSource source, IEnumerable<AdminApiRouteGroup> groups, Func<bool> isUp = null)
+        public static AdminApiServer FromConfig(IConfigSource source, IEnumerable<AdminApiRouteGroup> groups, Func<bool> isUp = null, SharedStoreConnection sharedStore = null)
         {
             // What the groups hold (the console's feed) is let go of when no server takes them.
             List<AdminApiRouteGroup> groupList = (groups ?? Enumerable.Empty<AdminApiRouteGroup>()).ToList();
@@ -340,7 +364,7 @@ namespace Halcyon.AdminApi
                     throw new ConfigException("The admin API is enabled but cannot start: " + String.Join(" ", problems));
                 }
 
-                return new AdminApiServer(settings, groupList, isUp);
+                return new AdminApiServer(settings, groupList, isUp, sharedStore: sharedStore);
             }
             catch
             {

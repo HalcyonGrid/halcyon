@@ -31,25 +31,33 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Halcyon.Configuration;
+using Halcyon.SharedStore;
 using OpenSim.Framework;
 
 namespace Halcyon.AdminApi
 {
-    /// <summary>Where tokens are kept (ADR 0019 point 4).</summary>
+    /// <summary>Where tokens are kept (ADR 0019 point 4, ADR 0034).</summary>
     public enum TokenStoreKind
     {
-        /// <summary>In this process: tokens vanish on restart and cannot be shared with another process.</summary>
+        /// <summary>
+        /// Follow <c>[SharedStore]</c>: the shared store when the process names one, this process's memory when it does not
+        /// (the default). The API logs which.
+        /// </summary>
+        Auto,
+
+        /// <summary>In this process, whatever <c>[SharedStore]</c> says (development): tokens vanish on restart and cannot be shared with another process.</summary>
         Memory,
 
-        /// <summary>A RESP server (Valkey, Garnet, Redis), shared by every process of a grid.</summary>
+        /// <summary>The shared store (Valkey, Garnet, Redis), required: without a <c>[SharedStore]</c> the API does not start.</summary>
         Resp,
     }
 
     /// <summary>
     /// The <c>[AdminApi]</c> section (ADR 0019, 0031), the same in every process that hosts the API. Off unless
-    /// <c>enabled = true</c>. Secrets are never logged: <see cref="RespConnection"/> may carry a password, so it is accepted
-    /// only from the environment (<c>HALCYON__ADMINAPI__RESP_CONNECTION</c>) or from the file <c>resp_connection_file</c>
-    /// names, never from a configuration file itself when it holds one.
+    /// <c>enabled = true</c>. The store's connection is the process's <c>[SharedStore]</c> section (ADR 0034;
+    /// <see cref="SharedStore"/>), which holds the password rule: a connection that carries one is accepted only from the
+    /// environment or a file. The removed <c>resp_connection</c> and <c>resp_connection_file</c> are a start-up problem, so
+    /// that nobody believes tokens are in Valkey while they are in memory.
     /// </summary>
     public sealed class AdminApiSettings
     {
@@ -74,14 +82,17 @@ namespace Halcyon.AdminApi
         /// <summary>The web origins a browser may call the API from (CORS), as written. Empty: no cross-origin calls.</summary>
         public IReadOnlyList<string> AllowedOrigins { get; set; } = Array.Empty<string>();
 
-        /// <summary><c>memory</c> or <c>resp</c>, as written.</summary>
-        public string TokenStore { get; set; } = "memory";
+        /// <summary><c>auto</c> (the default: follow <c>[SharedStore]</c>), <c>memory</c> or <c>resp</c>, as written.</summary>
+        public string TokenStore { get; set; } = "auto";
 
-        /// <summary>The RESP server, in StackExchange.Redis's form (<c>host:6379,password=...</c>). A secret: never logged.</summary>
-        public string RespConnection { get; set; } = String.Empty;
+        /// <summary>The process's <c>[SharedStore]</c> section: where tokens go when <see cref="TokenStoreKind"/> is not <c>memory</c>.</summary>
+        public SharedStoreSettings SharedStore { get; set; } = new SharedStoreSettings();
 
-        /// <summary>A file whose content is <see cref="RespConnection"/> (a mounted Kubernetes or Compose secret). Relative to the configuration directory.</summary>
-        public string RespConnectionFile { get; set; } = String.Empty;
+        /// <summary>
+        /// The removed settings <c>resp_connection</c> and <c>resp_connection_file</c> (now <c>[SharedStore] connection</c> and
+        /// <c>connection_file</c>), by name, when the configuration still sets them. Each is a start-up problem.
+        /// </summary>
+        public IReadOnlyList<string> RemovedRespSettings { get; private set; } = Array.Empty<string>();
 
         /// <summary>
         /// The removed setting <c>admin_min_god_level</c> (ADR 0036: access follows the scopes an account was granted, and god level plays no part),
@@ -94,9 +105,6 @@ namespace Halcyon.AdminApi
 
         /// <summary>A user login's token lapses this long after it was issued, used or not.</summary>
         public int SessionAbsoluteHours { get; set; } = DefaultSessionAbsoluteHours;
-
-        /// <summary>True when <see cref="RespConnection"/> is exactly what the environment variable sets.</summary>
-        internal bool RespConnectionFromEnvironment { get; set; }
 
         public TimeSpan SessionIdle
         {
@@ -119,13 +127,15 @@ namespace Halcyon.AdminApi
             }
         }
 
-        /// <summary>The parsed <see cref="TokenStore"/>, or null when it is neither <c>memory</c> nor <c>resp</c>.</summary>
+        /// <summary>The parsed <see cref="TokenStore"/>, or null when it is none of <c>auto</c>, <c>memory</c> and <c>resp</c>.</summary>
         public TokenStoreKind? TokenStoreKind
         {
             get
             {
                 string text = (TokenStore ?? String.Empty).Trim();
-                if (text.Length == 0 || text.Equals("memory", StringComparison.OrdinalIgnoreCase))
+                if (text.Length == 0 || text.Equals("auto", StringComparison.OrdinalIgnoreCase))
+                    return AdminApi.TokenStoreKind.Auto;
+                if (text.Equals("memory", StringComparison.OrdinalIgnoreCase))
                     return AdminApi.TokenStoreKind.Memory;
                 if (text.Equals("resp", StringComparison.OrdinalIgnoreCase))
                     return AdminApi.TokenStoreKind.Resp;
@@ -163,10 +173,11 @@ namespace Halcyon.AdminApi
             return FromConfig(source, Environment.GetEnvironmentVariables());
         }
 
-        /// <param name="environment">The process's environment variables, to tell whether the RESP connection came from them.</param>
+        /// <param name="environment">The process's environment variables, to tell whether the shared store's connection came from them.</param>
         public static AdminApiSettings FromConfig(IConfigSource source, IDictionary environment)
         {
             AdminApiSettings settings = new AdminApiSettings();
+            settings.SharedStore = SharedStoreSettings.FromConfig(source, environment);
 
             IConfig config = source == null ? null : source.Configs[Section];
             if (config == null)
@@ -178,19 +189,11 @@ namespace Halcyon.AdminApi
             settings.TlsKey = config.GetString("tls_key", settings.TlsKey);
             settings.AllowedOrigins = SplitList(config.GetString("allowed_origins", String.Empty));
             settings.TokenStore = config.GetString("token_store", settings.TokenStore);
-            settings.RespConnection = config.GetString("resp_connection", settings.RespConnection);
-            settings.RespConnectionFile = config.GetString("resp_connection_file", settings.RespConnectionFile);
+            settings.RemovedRespSettings = new[] { "resp_connection", "resp_connection_file" }.Where(config.Contains).ToArray();
             if (config.Contains("admin_min_god_level"))
                 settings.RemovedAdminMinGodLevel = config.GetString("admin_min_god_level", String.Empty);
             settings.SessionIdleMinutes = config.GetInt("session_idle_minutes", settings.SessionIdleMinutes);
             settings.SessionAbsoluteHours = config.GetInt("session_absolute_hours", settings.SessionAbsoluteHours);
-
-            if (!String.IsNullOrEmpty(settings.RespConnection) && environment != null)
-            {
-                IConfig fromEnvironment = new EnvironmentConfigSource(environment).Configs[Section];
-                settings.RespConnectionFromEnvironment = fromEnvironment != null
-                    && String.Equals(fromEnvironment.Get("resp_connection"), settings.RespConnection, StringComparison.Ordinal);
-            }
 
             return settings;
         }
@@ -211,41 +214,6 @@ namespace Halcyon.AdminApi
             if (String.IsNullOrWhiteSpace(path))
                 return path;
             return Path.IsPathRooted(path) ? path : Path.GetFullPath(Path.Combine(Util.configDir(), path));
-        }
-
-        /// <summary>
-        /// The RESP connection to use: <see cref="RespConnection"/>, or the content of <see cref="RespConnectionFile"/>.
-        /// A secret: the caller must not log it.
-        /// </summary>
-        /// <exception cref="ConfigException">The file cannot be read. The message names the file, never its content.</exception>
-        public string EffectiveRespConnection()
-        {
-            if (!String.IsNullOrWhiteSpace(RespConnection))
-                return RespConnection.Trim();
-
-            if (String.IsNullOrWhiteSpace(RespConnectionFile))
-                return String.Empty;
-
-            string path = ResolvePath(RespConnectionFile);
-            try
-            {
-                return File.ReadAllText(path).Trim();
-            }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is NotSupportedException || e is ArgumentException)
-            {
-                throw new ConfigException("[AdminApi] resp_connection_file " + path + " cannot be read (" + e.GetType().Name + ").");
-            }
-        }
-
-        private static bool CarriesPassword(string connection)
-        {
-            foreach (string part in connection.Split(','))
-            {
-                string option = part.Trim();
-                if (option.StartsWith("password", StringComparison.OrdinalIgnoreCase) && option.IndexOf('=') > 0)
-                    return true;
-            }
-            return false;
         }
 
         /// <summary>Checks one allowed origin and gives the form a browser sends.</summary>
@@ -303,36 +271,26 @@ namespace Halcyon.AdminApi
 
             TokenStoreKind? kind = TokenStoreKind;
             if (kind == null)
-                yield return "[AdminApi] token_store \"" + TokenStore + "\" is neither \"memory\" nor \"resp\".";
+                yield return "[AdminApi] token_store \"" + TokenStore + "\" is none of \"auto\", \"memory\" and \"resp\".";
 
-            bool inline = !String.IsNullOrWhiteSpace(RespConnection);
-            bool fromFile = !String.IsNullOrWhiteSpace(RespConnectionFile);
-
-            if (inline && fromFile)
-                yield return "[AdminApi] resp_connection and resp_connection_file are both set; set one.";
-
-            if (inline && !RespConnectionFromEnvironment && CarriesPassword(RespConnection))
-                yield return "[AdminApi] resp_connection carries a password and is in a configuration file. Set it in the environment "
-                    + "variable HALCYON__ADMINAPI__RESP_CONNECTION, or put it in a file of its own and name that file in resp_connection_file.";
-
-            if (kind == AdminApi.TokenStoreKind.Resp)
+            // The store's own problems (the password rule, both keys, an unreadable file) stop the API only when it will use the store.
+            if (kind != AdminApi.TokenStoreKind.Memory)
             {
-                string connection = null;
-                string readError = null;
-                try
-                {
-                    connection = EffectiveRespConnection();
-                }
-                catch (ConfigException e)
-                {
-                    readError = e.Message;
-                }
+                foreach (string problem in SharedStore.Problems())
+                    yield return problem;
+            }
 
-                if (readError != null)
-                    yield return readError;
-                else if (String.IsNullOrWhiteSpace(connection))
-                    yield return "[AdminApi] token_store is \"resp\" but no RESP server is configured: set resp_connection "
-                        + "(HALCYON__ADMINAPI__RESP_CONNECTION) or resp_connection_file.";
+            if (kind == AdminApi.TokenStoreKind.Resp && !SharedStore.IsConfigured)
+            {
+                yield return "[AdminApi] token_store is \"resp\" but no shared store is configured: set [SharedStore] connection "
+                    + "(HALCYON__SHAREDSTORE__CONNECTION) or connection_file.";
+            }
+
+            foreach (string removed in RemovedRespSettings)
+            {
+                yield return "[AdminApi] " + removed + " is removed: the store's connection is [SharedStore] "
+                    + (removed == "resp_connection" ? "connection (HALCYON__SHAREDSTORE__CONNECTION)" : "connection_file")
+                    + ", the same for every service in the grid. Remove " + removed + " so that the tokens are not kept somewhere you do not expect.";
             }
 
             if (SessionIdleMinutes < 1)

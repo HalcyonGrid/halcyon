@@ -59,7 +59,9 @@ namespace Halcyon.IntegrationTests
             using CancellationTokenSource timeout = new CancellationTokenSource(TimeSpan.FromMinutes(5));
             await m_valkey.StartAsync(timeout.Token);
 
-            m_store = RespTokenStore.Connect(m_valkey.Hostname + ":" + m_valkey.GetMappedPublicPort(6379));
+            m_store = new RespTokenStore(Halcyon.SharedStore.SharedStoreConnection.Open(
+                new Halcyon.SharedStore.SharedStoreSettings { Connection = m_valkey.Hostname + ":" + m_valkey.GetMappedPublicPort(6379) },
+                RespTokenStore.RequiredFeatures), ownsConnection: true);
             m_definitions = new MySQLRegionDefinitions(HalcyonDatabase.CoreConnectionString);
             AdminApiSettings settings = new AdminApiSettings { Enabled = true, Listen = "127.0.0.1:0" };
             m_server = new AdminApiServer(settings, new[] { RegionRoutes.Group(m_definitions), TokenRoutes.Group() }, null, m_store);

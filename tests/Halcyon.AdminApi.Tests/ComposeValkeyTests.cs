@@ -66,9 +66,9 @@ namespace Halcyon.AdminApi.Tests
             string compose = Read("deploy", "compose", "compose.yaml");
             string overlay = Read("deploy", "compose", "compose.dev.yaml");
 
-            Assert.That(compose, Does.Contain("HALCYON__ADMINAPI__RESP_CONNECTION: valkey:6379,password=" + Variable));
-            Assert.That(overlay, Does.Contain("HALCYON__ADMINAPI__RESP_CONNECTION: 127.0.0.1:${HALCYON_DEV_VALKEY_PORT:-6379},password=" + Variable));
-            Assert.That(Regex.Matches(compose, "HALCYON__ADMINAPI__RESP_CONNECTION: valkey:6379\\s*$", RegexOptions.Multiline), Is.Empty, "no connection without the password is left");
+            Assert.That(compose, Does.Contain("HALCYON__SHAREDSTORE__CONNECTION: valkey:6379,password=" + Variable));
+            Assert.That(overlay, Does.Contain("HALCYON__SHAREDSTORE__CONNECTION: 127.0.0.1:${HALCYON_DEV_VALKEY_PORT:-6379},password=" + Variable));
+            Assert.That(Regex.Matches(compose, "HALCYON__SHAREDSTORE__CONNECTION: valkey:6379\\s*$", RegexOptions.Multiline), Is.Empty, "no connection without the password is left");
         }
 
         [Test]

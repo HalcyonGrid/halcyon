@@ -11,7 +11,7 @@ namespace Halcyon.AdminApi.Tests
 {
     /// <summary>
     /// The Compose grid's Valkey asks for a password (review of brief 10 stage 4, F6): the token store works with the password in
-    /// its connection string, as <c>HALCYON__ADMINAPI__RESP_CONNECTION</c> carries it there, and a connection without it is
+    /// its connection string, as <c>HALCYON__SHAREDSTORE__CONNECTION</c> carries it there, and a connection without it is
     /// refused. Needs Docker (category Integration); a random port, a container of its own.
     /// </summary>
     [TestFixture]
