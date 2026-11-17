@@ -5,7 +5,6 @@ using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using MySqlConnector;
-using Halcyon.Security;
 
 namespace Halcyon.ImBridge.Data
 {
@@ -33,18 +32,18 @@ namespace Halcyon.ImBridge.Data
 
     internal sealed record PendingResult(PendingOutcome Outcome, ImLink Existing);
 
-    /// <summary>An account as the bridge needs it: its name words, and whether the grid's rule says it cannot log in (<see cref="PasswordVerifier.IsBlocked(string, string, string)"/>).</summary>
+    /// <summary>An account as the bridge needs it: its name words, and whether the grid's rule says it cannot log in (computed by the view <c>im_account_state</c> exactly as <c>PasswordVerifier.IsBlocked</c> does).</summary>
     internal sealed record AccountInfo(Guid Id, string First, string Last, bool Blocked);
 
     /// <summary>
     /// The bridge's MySQL access, on its own connection string and never through <c>ISimpleDB</c> (brief 37 decision 3, 41 decision 12): <c>im_links</c> (read and write),
-    /// <c>mutelist</c> and <c>users</c> (read). Every method takes the caller's cancellation, runs under a command timeout, and keeps no connection open between calls (the
+    /// <c>mutelist</c> and the view <c>im_account_state</c> (read). Every method takes the caller's cancellation, runs under a command timeout, and keeps no connection open between calls (the
     /// driver pools them), so any copy of the bridge answers any call (ADR 0032). The methods are virtual so a test can stand in for the database with a class of its own
     /// (AGENTS.md rule 2: there is one store, a fake is a test class). A failure is the driver's exception, which the caller logs by type only: its message carries SQL and values.
     /// <para>
-    /// The grants that make it least-privilege are in docs/in-world-messaging.md: <c>SELECT</c> on <c>mutelist</c>; <c>SELECT</c> on the columns of <c>users</c> read below
-    /// (<c>UUID</c>, <c>username</c>, <c>lastname</c>, <c>passwordHash</c>, <c>passwordSalt</c>, <c>email</c>: the three that decide "blocked" are read only to be handed to
-    /// <c>PasswordVerifier.IsBlocked</c> and are never kept, logged or returned); <c>SELECT</c>, <c>INSERT</c>, <c>UPDATE</c> and <c>DELETE</c> on <c>im_links</c>.
+    /// The grants that make it least-privilege are in docs/in-world-messaging.md: <c>SELECT</c> on the view <c>im_account_state</c> (core upgrade 10: the id, the two name words and whether the
+    /// account is blocked) and on <c>mutelist</c>; <c>SELECT</c>, <c>INSERT</c>, <c>UPDATE</c> and <c>DELETE</c> on <c>im_links</c>. <b>No grant on <c>users</c></b>: no password hash, salt or email address
+    /// is readable by this process.
     /// </para>
     /// </summary>
     internal class ImStore
@@ -141,11 +140,14 @@ namespace Halcyon.ImBridge.Data
             }
         }
 
-        /// <summary>The account's name words and whether it is blocked by the grid's own rule, or null when there is no such account.</summary>
+        /// <summary>
+        /// The account's name words and whether the grid's rule says it is blocked, or null when there is no such account. Read from the view <c>im_account_state</c> (core upgrade 10), which
+        /// computes <c>PasswordVerifier.IsBlocked</c> in the database: the bridge never reads <c>users</c>, so no password hash, salt or email address reaches this process.
+        /// </summary>
         public virtual async Task<AccountInfo> GetAccountAsync(Guid id, CancellationToken cancellationToken)
         {
             await using (MySqlConnection connection = await OpenAsync(cancellationToken).ConfigureAwait(false))
-            await using (MySqlCommand command = Command(connection, "SELECT username, lastname, passwordHash, passwordSalt, email FROM users WHERE UUID = @id"))
+            await using (MySqlCommand command = Command(connection, "SELECT username, lastname, blocked FROM im_account_state WHERE UUID = @id"))
             {
                 command.Parameters.AddWithValue("@id", id.ToString());
                 await using (MySqlDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
@@ -153,11 +155,7 @@ namespace Halcyon.ImBridge.Data
                     if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
                         return null;
 
-                    bool blocked = PasswordVerifier.IsBlocked(
-                        reader.IsDBNull(2) ? null : reader.GetString(2),
-                        reader.IsDBNull(3) ? null : reader.GetString(3),
-                        reader.IsDBNull(4) ? null : reader.GetString(4));
-                    return new AccountInfo(id, reader.GetString(0), reader.GetString(1), blocked);
+                    return new AccountInfo(id, reader.GetString(0), reader.GetString(1), Convert.ToInt64(reader.GetValue(2), CultureInfo.InvariantCulture) != 0);
                 }
             }
         }

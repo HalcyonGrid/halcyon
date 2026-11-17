@@ -31,7 +31,7 @@ namespace Halcyon.IntegrationTests
         private static readonly string[] Rules =
         {
             "on", "resetkeys", "~halcyon:imrate:*", "~halcyon:probe:*", "-@all",
-            "+get", "+set", "+del", "+incr", "+pexpire", "+pexpireat", "+pttl", "+mget", "+multi", "+exec", "+discard", "+ping", "+time", "+client|setname", "+client|setinfo", "+hello",
+            "+get", "+set", "+setex", "+psetex", "+del", "+unlink", "+incr", "+expire", "+pexpire", "+pexpireat", "+pttl", "+mget", "+multi", "+exec", "+discard", "+ping", "+time", "+client|setname", "+client|setinfo", "+client|id", "+hello", "+echo", "+info",
         };
 
         private IContainer m_valkey;
@@ -59,6 +59,24 @@ namespace Halcyon.IntegrationTests
                 await m_valkey.DisposeAsync();
             if (m_connectionFile != null)
                 File.Delete(m_connectionFile);
+        }
+
+        /// <summary>When a test fails, what the server refused (ACL LOG), so a missing command in the rules is named and not guessed.</summary>
+        [TearDown]
+        public void ExplainRefusals()
+        {
+            if (TestContext.CurrentContext.Result.FailCount == 0)
+                return;
+            try
+            {
+                using ConnectionMultiplexer admin = OpenAsAdmin();
+                foreach (RedisResult entry in (RedisResult[])admin.GetDatabase().Execute("ACL", "LOG"))
+                    TestContext.Out.WriteLine("ACL LOG: " + string.Join(" ", ((RedisResult[])entry).Select(r => r.ToString())));
+            }
+            catch (Exception e)
+            {
+                TestContext.Out.WriteLine("ACL LOG could not be read: " + e.GetType().Name);
+            }
         }
 
         private string m_connectionFile;
@@ -119,11 +137,18 @@ namespace Halcyon.IntegrationTests
                 await Assert.ThrowsAsync<RedisServerException>(async () => await db.KeyDeleteAsync(key), "delete " + key);
             }
 
-            RedisServerException keys = await Assert.ThrowsAsync<RedisServerException>(async () => await db.ExecuteAsync("KEYS", "*"));
-            Assert.That(keys.Message, Does.Contain("NOPERM"));
-            await Assert.ThrowsAsync<RedisServerException>(async () => await db.ExecuteAsync("FLUSHALL"));
-            await Assert.ThrowsAsync<RedisServerException>(async () => await db.ExecuteAsync("ACL", "LIST"));
-            await Assert.ThrowsAsync<RedisServerException>(async () => await db.ExecuteAsync("CONFIG", "GET", "requirepass"));
+            // Commands the user was never given, on a key it may use and on one it may not (the client library itself refuses KEYS, FLUSHALL, CONFIG and ACL without admin mode).
+            await db.StringSetAsync("halcyon:imrate:own", "1");
+            foreach (object[] command in new[]
+            {
+                new object[] { "SCAN", "0" }, new object[] { "DBSIZE" }, new object[] { "RANDOMKEY" }, new object[] { "SADD", "halcyon:imrate:own", "x" }, new object[] { "HGETALL", "halcyon:imrate:own" },
+                new object[] { "RENAME", "halcyon:imrate:own", "halcyon:token:minted" }, new object[] { "COPY", "halcyon:imrate:own", "halcyon:token:minted" }, new object[] { "SUBSCRIBE", "x" },
+            })
+            {
+                RedisServerException refused = await Assert.ThrowsAsync<RedisServerException>(async () => await db.ExecuteAsync((string)command[0], command.Skip(1).ToArray()), string.Join(" ", command));
+                Assert.That(refused.Message, Does.Contain("NOPERM").Or.Contain("permission"), string.Join(" ", command));
+            }
+
             await Assert.ThrowsAsync<RedisServerException>(async () => await db.ExecuteAsync("EVAL", "return redis.call('GET','halcyon:token:x')", "0"));
 
             Assert.That(await admin.GetDatabase().StringGetAsync("halcyon:token:" + new string('a', 64)), Is.EqualTo((RedisValue)"{\"scopes\":[\"console:execute\"]}"), "untouched");
