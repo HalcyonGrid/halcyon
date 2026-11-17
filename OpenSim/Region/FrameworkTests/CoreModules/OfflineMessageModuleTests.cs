@@ -104,6 +104,13 @@ namespace Halcyon.Region.Tests.CoreModules
             SceneHelper.TearDownScene(m_scene);
         }
 
+        [TearDown]
+        public void TearDown()
+        {
+            m_module?.Close();   // detaches from the shared scene and the transfer module
+            m_module = null;
+        }
+
         [SetUp]
         public void SetUp()
         {
@@ -137,6 +144,7 @@ namespace Halcyon.Region.Tests.CoreModules
             };
             m_module.Initialize(m_scene, Config(messaging));
             m_module.PostInitialize();
+            m_scene.EventManager.TriggerOnNewClient(m_client);   // the viewer's client arrives: the module listens for its request
             return m_module;
         }
 
@@ -230,8 +238,7 @@ namespace Halcyon.Region.Tests.CoreModules
             StartService();
             Assert.That(m_module.Mode, Is.EqualTo("service"));
 
-            m_transfer = new FakeTransfer();
-            m_scene.RegisterModuleInterface<IMessageTransferModule>(m_transfer);
+            m_module.Close();
             Start(("OfflineMessageURL", "http://toolkit.example.test/offline.aspx"));
             Assert.That(m_module.Mode, Is.EqualTo("legacy"));
         }
@@ -534,7 +541,7 @@ namespace Halcyon.Region.Tests.CoreModules
                 await Quiet();
 
                 Assert.That(m_delivered.Count(m => m.message == "once"), Is.EqualTo(1), "the row comes back at the next login (the honest repeat), not twice in this one");
-                Assert.That(log.Lines(Level.Warn).Any(l => l.Contains("acknowledg") || l.Contains("ack")), Is.True);
+                Assert.That(log.Lines(Level.Warn).Any(l => l.Contains("Acknowledging")), Is.True);
             }
         }
 
