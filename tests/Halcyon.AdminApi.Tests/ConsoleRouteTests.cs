@@ -12,6 +12,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Halcyon.AdminApi.Auth;
 using Halcyon.AdminApi.Consoles;
+using Halcyon.AdminApi.Tokens;
 using NUnit.Framework;
 using OpenSim.Framework.Console;
 
@@ -653,6 +654,34 @@ namespace Halcyon.AdminApi.Tests
 
             using HttpResponseMessage again = await fixture.Auth.Send(HttpMethod.Get, "/v1/console/stream", reader);
             Assert.That(again.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized), "a reconnect is refused");
+        }
+
+        [Test]
+        public async Task AnOpenStreamDoesNotKeepALoginFromIdlingOut()
+        {
+            using ConsoleFixture fixture = new ConsoleFixture();
+            IssuedToken login = await fixture.Auth.Store.CreateAsync(new NewPrincipal
+            {
+                Kind = PrincipalKind.User,
+                UserId = fixture.Auth.Admin.ID.Guid,
+                UserName = "Grid Owner",
+                Scopes = new[] { Scopes.ConsoleRead },
+                GodLevel = 250,
+                Label = "login",
+                Origin = "login",
+                IdleTimeout = TimeSpan.FromSeconds(1.5),
+                Lifetime = TimeSpan.FromMinutes(5),
+            });
+
+            // The stream is open (the request itself is a use of the token) and re-checks it at every heartbeat, 300 ms; nobody
+            // else uses the login. Heartbeats that slid the idle timeout would keep it alive for the five minutes of its cap.
+            using EventReader stream = await EventReader.Open(fixture.Auth.Http, login.Token);
+            Assert.That(await stream.Next(Wait), Is.EqualTo(new[] { ": console stream" }));
+
+            Assert.That(await stream.Ends(TimeSpan.FromSeconds(8)), Is.True, "the idle login lapsed and the stream ended with it");
+            Assert.That(fixture.Auth.Store.PeekCalls, Is.GreaterThan(0), "the heartbeats looked at the token without using it");
+            using HttpResponseMessage again = await fixture.Auth.Send(HttpMethod.Get, "/v1/console/stream", login.Token);
+            Assert.That(again.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized), "and the login is gone");
         }
 
         [Test]

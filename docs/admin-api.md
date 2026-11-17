@@ -213,8 +213,8 @@ data: {"missed":250}
   a restart of the process (an id of another run) it says `{"missed": null}` and the whole scrollback follows.
 - A **heartbeat** comment every 15 seconds, and at each one **the token is checked again**: a token that was revoked (one by
   one, or all of a user's by the marker), has expired, or a token store that cannot be reached, **ends the stream** at the next
-  heartbeat at the latest; reconnecting with that token gets the usual `401`. A validation is a use, so an open stream keeps a
-  login's idle timeout from lapsing, never past its absolute cap.
+  heartbeat at the latest; reconnecting with that token gets the usual `401`. The check is a look, not a use (`ITokenStore.PeekAsync`): it
+  judges as every request does but does not refresh the token's idle timeout, so an open stream does not keep a login from idling out.
 - It ends when the client goes or the process stops. At most 16 streams are open on one process; past that, `503`.
 - A line longer than 8,192 characters is cut (`[cut]`).
 

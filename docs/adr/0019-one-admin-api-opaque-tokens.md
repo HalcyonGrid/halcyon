@@ -119,7 +119,8 @@ simulator, the user server and the grid server, each for its own console:
 - **One API command at a time per process** (`409 console_busy` after five seconds), waited for up to 30 seconds; the local
   console is not held back, as the XML-RPC remote admin did not hold it back either.
 - **The stream re-checks its token at every heartbeat** (15 seconds), so a revocation ends it within that time, and the check
-  is the ordinary validation (a store that cannot be reached ends it too: fail closed). Resume uses `Last-Event-ID` against the
+  judges as the ordinary validation does but does not slide the idle timeout (`PeekAsync`, review F4; a store that cannot be
+  reached ends it too: fail closed). Resume uses `Last-Event-ID` against the
   1,000-line scrollback; ids carry a per-run tag, so an id from before a restart is recognised as such.
 - **Nothing logs a command line**: the audit line has the user id, the token's identifier and the command's first word when that
   is a command's name. A failed command's exception is logged by type and stack, without its message.

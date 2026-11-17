@@ -335,6 +335,16 @@ namespace Halcyon.AdminApi.Tokens
 
         public Task<TokenCheck> ValidateAsync(string token)
         {
+            return Judge(token, refresh: true);
+        }
+
+        public Task<TokenCheck> PeekAsync(string token)
+        {
+            return Judge(token, refresh: false);
+        }
+
+        private Task<TokenCheck> Judge(string token, bool refresh)
+        {
             Guid userId;
             string hash;
             string tokenId;
@@ -367,7 +377,7 @@ namespace Halcyon.AdminApi.Tokens
                     return TokenCheck.Refused(refusal);
 
                 TokenRecord record = TokenRules.DeserializeRecord(values[2].IsNull ? null : values[2].ToString());
-                if (TokenRules.RefreshDue(record?.LastUsedAt, document.IdleTimeout, now))
+                if (refresh && TokenRules.RefreshDue(record?.LastUsedAt, document.IdleTimeout, now))
                 {
                     if (BeforeWriteBack != null)
                         await BeforeWriteBack();

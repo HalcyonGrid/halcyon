@@ -185,7 +185,8 @@ namespace Halcyon.AdminApi.Consoles
         {
             try
             {
-                TokenCheck check = await store.ValidateAsync(token);
+                // A look, not a use: it must not slide the token's idle timeout (review F4), so an open stream does not keep a login alive.
+                TokenCheck check = await store.PeekAsync(token);
                 return check.IsValid && check.Principal.HasScope(Scopes.ConsoleRead);
             }
             catch (TokenStoreUnavailableException)

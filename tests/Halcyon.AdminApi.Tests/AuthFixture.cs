@@ -151,6 +151,20 @@ namespace Halcyon.AdminApi.Tests
             return m_inner.ValidateAsync(token);
         }
 
+        /// <summary>How many tokens were peeked at so far.</summary>
+        public int PeekCalls => Volatile.Read(ref m_peekCalls);
+
+        private int m_peekCalls;
+
+        public Task<TokenCheck> PeekAsync(string token)
+        {
+            Interlocked.Increment(ref m_peekCalls);
+            ThrowIfDown();
+            if (token != null && Refuse.TryGetValue(token, out TokenRefusal refusal))
+                return Task.FromResult(TokenCheck.Refused(refusal));
+            return m_inner.PeekAsync(token);
+        }
+
         public Task<bool> RevokeAsync(string tokenId) { ThrowIfDown(); return m_inner.RevokeAsync(tokenId); }
 
         /// <summary>While set, a revocation never answers (a store that is reachable but hung); <see cref="ReleaseRevocations"/> lets them through.</summary>
