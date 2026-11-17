@@ -273,6 +273,19 @@ namespace Halcyon.IntegrationTests
             Assert.That(m_storage.GetFolderAttributes(existing.ID).ParentID, Is.EqualTo(Objects.ID));
         }
 
+        [Test]
+        public void ALegacyRootSavedWithTheOldRootTypeIsFoundNotAnsweredNull()
+        {
+            // Final review of brief 36, item 6b: FindFolderForType(Root) found the root saved with the old type (9) and then fell
+            // through to "return null" (so a group of such an account got a second root).
+            InventoryAccountTests.Execute("UPDATE inventoryfolders SET type = 9 WHERE folderID = @f", ("@f", m_root.ID.ToString()));
+
+            InventoryFolderBase found = m_storage.FindFolderForType(m_agent, (AssetType)FolderType.Root);
+
+            Assert.That(found, Is.Not.Null);
+            Assert.That(found.ID, Is.EqualTo(m_root.ID));
+        }
+
         // ---- no half-applied state ----
 
         [Test]
