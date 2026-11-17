@@ -82,9 +82,17 @@ namespace InWorldz.Testing
         /// </summary>
         public static Scene CreateFullScene(ushort httpPort, uint xloc, uint yloc, LibreMetaverse.UUID? regionId, string regionName)
         {
+            return CreateFullScene(httpPort, xloc, yloc, regionId, regionName, null);
+        }
+
+        /// <summary>As above, with <paramref name="configure"/> run on the scene's configuration before the scene reads it.</summary>
+        public static Scene CreateFullScene(ushort httpPort, uint xloc, uint yloc, LibreMetaverse.UUID? regionId, string regionName,
+            System.Action<Halcyon.Configuration.IConfigSource> configure)
+        {
             var config = new Halcyon.Configuration.ConfigSource();
             config.AddConfig("Startup");
             config.AddConfig("Network").Set("grid_send_key", "test");
+            configure?.Invoke(config);
 
             BaseHttpServer server = new BaseHttpServer(httpPort, new System.Net.IPAddress(2130706433));
             var assetStore = CreateLocalAssetStore();

@@ -109,7 +109,7 @@ namespace OpenSim.Framework
         {
             m_configMember.addConfigurationOption("default_startup_message",
                                                 ConfigurationOption.ConfigurationTypes.TYPE_STRING_NOT_EMPTY,
-                                                "Default Startup Message", "Welcome to an InWorldz compatible grid", false);
+                                                "Default Startup Message", VersionInfo.DefaultWelcomeMessage, false);
 
             m_configMember.addConfigurationOption("default_grid_server",
                                                 ConfigurationOption.ConfigurationTypes.TYPE_STRING_NOT_EMPTY,
@@ -129,7 +129,7 @@ namespace OpenSim.Framework
             m_configMember.addConfigurationOption("library_name",
                                                 ConfigurationOption.ConfigurationTypes.TYPE_STRING_NOT_EMPTY,
                                                 "Displayed name of common inventory library - anything other than 'Library' is going to cause language translation issues in the viewer",
-                                                "InWorldz Library", true);
+                                                "Halcyon Library", true);
             m_configMember.addConfigurationOption("library_location",
                                                 ConfigurationOption.ConfigurationTypes.TYPE_STRING_NOT_EMPTY,
                                                 "Path to library control file",

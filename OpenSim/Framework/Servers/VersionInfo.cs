@@ -41,7 +41,10 @@ namespace OpenSim
         public readonly static string SoftwareName = "Halcyon";
         public readonly static string SoftwareChannel = SoftwareName + " Server";
 
-        public readonly static string DefaultGrid = "InWorldz"; // for items not overridden in [GridInfo]
+        public readonly static string DefaultGrid = "Halcyon"; // for items not overridden in [GridInfo]
+
+        /// <summary>The login message of a grid that set none: one text for every login path (the response, the service and the user server's file).</summary>
+        public const string DefaultWelcomeMessage = "Welcome to Halcyon";
 
         private static string _version = null;  // Set by VersionPrefix in Directory.Build.props.
         private static string _revision = null; // Set by HalcyonRevision in Directory.Build.props.

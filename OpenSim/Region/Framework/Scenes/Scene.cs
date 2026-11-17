@@ -852,9 +852,9 @@ namespace OpenSim.Region.Framework.Scenes
                 case "dynamic_pathfinding": // (integer) Get the region's dynamic_pathfinding status, "1" or "0".
                     ret = "disabled";
                     break;
-                case "inworldz": // (integer) Is this an InWorldz server? "1" or String.Empty.
+                case "inworldz": // (integer) The old key for "is this an InWorldz grid": "1" only where [GridInfo] gridmanagement says InWorldz, else String.Empty. Scripts may still ask it; "halcyon" below is the key for this product.
                     config = m_config.Configs["GridInfo"];
-                    ret = (config.GetString("gridmanagement", VersionInfo.DefaultGrid).Trim() == "InWorldz") ? "1" : String.Empty;
+                    ret = (config != null && config.GetString("gridmanagement", VersionInfo.DefaultGrid).Trim() == "InWorldz") ? "1" : String.Empty;
                     break;
                 case "halcyon": // (integer) Is this a Halcyon server? "1" or String.Empty.
                     ret = (VersionInfo.SoftwareName == "Halcyon") ? "1" : String.Empty;
@@ -939,19 +939,19 @@ namespace OpenSim.Region.Framework.Scenes
                     ret = m_regionStartTime.ToString();
                     break;
                 case "platform":
-                    config = m_config.Configs["GridInfo"];    // Halcyon, OpenSim, SecondLife
+                    config = m_config.Configs["GridInfo"];    // Halcyon, SecondLife
                     return (config == null) ? String.Empty : config.GetString("platform", VersionInfo.SoftwareName).Trim();
                 case "grid_management":
-                    config = m_config.Configs["GridInfo"];    // InWorldz, ARL, LindenLab, etc.
+                    config = m_config.Configs["GridInfo"];    // Halcyon, LindenLab, etc.
                     return (config == null) ? String.Empty : config.GetString("gridmanagement", VersionInfo.DefaultGrid).Trim();
                 case "grid_nick":
-                    config = m_config.Configs["GridInfo"];    // InWorldz, InWorldzBeta, SecondLife, etc.
+                    config = m_config.Configs["GridInfo"];    // Halcyon, SecondLife, etc.
                     return (config == null) ? String.Empty : config.GetString("gridnick", VersionInfo.DefaultGrid).Trim();
                 case "grid_name":
-                    config = m_config.Configs["GridInfo"];    // InWorldz, InWorldz Beta, Second Life, etc.
+                    config = m_config.Configs["GridInfo"];    // Halcyon, Second Life, etc.
                     return (config == null) ? String.Empty : config.GetString("gridname", VersionInfo.DefaultGrid).Trim();
                 case "shard":
-                    config = m_config.Configs["Network"];    // "InWorldz", "Beta", "Some Other Grid", "Testing", etc.
+                    config = m_config.Configs["Network"];    // "Halcyon", "Beta", "Some Other Grid", "Testing", etc.
                     return (config == null) ? String.Empty : config.GetString("shard", VersionInfo.DefaultGrid).Trim();
             }
             return ret;

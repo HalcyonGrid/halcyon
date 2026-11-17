@@ -50,7 +50,7 @@ namespace OpenSim.Framework.Communications.Services
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
-        protected string m_welcomeMessage = "Welcome to InWorldz";
+        protected string m_welcomeMessage = VersionInfo.DefaultWelcomeMessage;
         protected string m_MapServerURI = String.Empty;
         protected string m_ProfileServerURI = String.Empty;
         protected int m_minLoginLevel = 0;
@@ -848,7 +848,7 @@ namespace OpenSim.Framework.Communications.Services
             responseString += "<meta http-equiv=\"Content-Type\" content=\"text/html; charset=utf-8\" />";
             responseString += "<meta http-equiv=\"cache-control\" content=\"no-cache\">";
             responseString += "<meta http-equiv=\"Pragma\" content=\"no-cache\">";
-            responseString += "<title>InWorldz Login</title>";
+            responseString += "<title>Halcyon Login</title>";
             responseString += "<body><br />";
             responseString += "<div id=\"login_box\">";
 

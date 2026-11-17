@@ -156,7 +156,7 @@ namespace OpenSim.Framework.Communications.Services
 
             ErrorMessage = "The requested region is not available and no alternative login region could be found. (Grid down?)";
             ErrorReason = "key";
-            welcomeMessage = "Welcome to InWorldz!";
+            welcomeMessage = VersionInfo.DefaultWelcomeMessage;
             seedCapability = String.Empty;
             home = "{'region_handle':[r" + (1000*Constants.RegionSize).ToString() + ",r" + (1000*Constants.RegionSize).ToString() + "], 'position':[r" +
                    userProfile.homepos.X.ToString() + ",r" + userProfile.homepos.Y.ToString() + ",r" +
