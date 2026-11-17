@@ -187,6 +187,12 @@ namespace Halcyon.ContainerTests
 
                 // The store restarts (its data is on a volume, appendonly): the copies reconnect and still know the capability.
                 Assert.That(Run(TimeSpan.FromMinutes(2), "docker", "restart", ContainerOf("valkey")).ExitCode, Is.EqualTo(0));
+                DateTime healthy = DateTime.UtcNow + TimeSpan.FromSeconds(60);
+                while (DateTime.UtcNow < healthy && Run(TimeSpan.FromSeconds(30), "docker", "inspect", "--format", "{{.State.Health.Status}}", ContainerOf("valkey")).Output.Trim() != "healthy")
+                    await Task.Delay(500);
+                // Past registration_cache_seconds (5) and with the store answering again: a copy cannot still be serving from its cache or
+                // from the stale rule, so a 200 now was read back from what the store kept across its restart (the append-only file).
+                await Task.Delay(TimeSpan.FromSeconds(7));
                 Assert.That(await Eventually(client, cap, 200, TimeSpan.FromSeconds(90)), Is.True, "the capability is served again after the store restarted\n" + Logs("inventoryserver-1"));
 
                 // The store comes back empty (a lost volume, a managed server that was replaced): until the next renewal a copy that has
@@ -201,6 +207,34 @@ namespace Halcyon.ContainerTests
                 Assert.That(ControlCall("REMCAP/" + token + "/" + cap), Is.True);
                 Assert.That(await Eventually(client, cap, 404, TimeSpan.FromSeconds(30)), Is.True, "REMCAP through the front, honoured by both copies");
             }
+
+            // The balancer's log carries none of it: not the token, not the capability, agent or session (the control front does not log, the
+            // viewer front logs without the request line).
+            string log = Logs("inventory-lb");
+            foreach (string secret in new[] { token, cap, agent, session })
+                Assert.That(log, Does.Not.Contain(secret), "the balancer logged a credential-grade value");
+        }
+
+        [Test, Order(5)]
+        public void TheControlFrontRefusesAWrongTokenAsTheServiceDoesAndIsNotPublished()
+        {
+            string lb = ContainerOf("inventory-lb");
+            string cap = Guid.NewGuid().ToString(), agent = Guid.NewGuid().ToString(), session = Guid.NewGuid().ToString();
+            string path = "/CAPS/INV/ADDCAP/not-the-token/" + cap + "/" + agent + "/" + session;
+
+            // From inside the balancer's container: through the control front, and straight to a copy's internal port.
+            ProcessResult viaFront = Run(TimeSpan.FromSeconds(30), "docker", "exec", lb, "wget", "-S", "-q", "-O", "-", "http://127.0.0.1:8005" + path);
+            ProcessResult direct = Run(TimeSpan.FromSeconds(30), "docker", "exec", lb, "wget", "-S", "-q", "-O", "-", "http://inventoryserver-1:8005" + path);
+            Assert.That(viaFront.ExitCode, Is.Not.EqualTo(0));
+            Assert.That(Regex.Match(viaFront.Output, @"HTTP/1\.\d (\d+)").Groups[1].Value, Is.EqualTo("400"), viaFront.Output);
+            Assert.That(Regex.Match(viaFront.Output, @"HTTP/1\.\d (\d+)").Groups[1].Value, Is.EqualTo(Regex.Match(direct.Output, @"HTTP/1\.\d (\d+)").Groups[1].Value),
+                "the front answers a wrong token as the service does: " + direct.Output);
+            Assert.That(viaFront.Output, Does.Not.Contain(session), "nothing is echoed");
+
+            // Only the viewer port is published on the host.
+            string ports = Run(TimeSpan.FromSeconds(30), "docker", "port", lb).Output;
+            Assert.That(ports, Does.Contain("8004/tcp"));
+            Assert.That(ports, Does.Not.Contain("8005"), "the control front is not published: " + ports);
         }
 
         /// <summary>Waits until ten requests in a row all answer the status, so that both copies agree.</summary>

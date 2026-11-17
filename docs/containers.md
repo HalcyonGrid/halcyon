@@ -175,7 +175,7 @@ balancer does as well if it sends requests in turn with no affinity and polls th
 `compose.dev.yaml`. Ports: `HALCYON_INVENTORY_PORT` (default 8004) is the balancer's published port.
 
 `mise run test:containers` includes `InventoryScaleComposeTests`: MySQL, Valkey, the two copies and the balancer, under a project name of
-its own and a shifted port, so it can run beside a grid that holds 8004. It also registers a capability through the balancer's
+its own and a shifted port, so it can run beside a grid that holds 8004. The balancer's log is kept free of credentials: the control front does not log at all (its paths carry the token and the agents' secure session ids) and the viewer front logs without the request line (a capability URL is bearer-like), and the test checks that none of them appears in `inventory-lb`'s log; do not add a `log` or `option httplog` to the control front of your own balancer. It also registers a capability through the balancer's
 control front, checks that both copies answer it, restarts and empties the Valkey container, and sees the next renewal restore it.
 
 ## The offline message service in a grid
