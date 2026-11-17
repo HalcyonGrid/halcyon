@@ -139,20 +139,15 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
         public int InviteTtlDays { get; set; }
         public int NoticeTtlDays { get; set; }
 
-        private static readonly DateTime Epoch = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
-
-        /// <summary>The Unix time before which a notice is past its life, or 0 when notices are kept for ever.</summary>
-        private long NoticeCutoff()
-        {
-            if (NoticeTtlDays <= 0)
-                return 0;
-            return Math.Max(0L, (long)(Clock() - Epoch).TotalSeconds - NoticeTtlDays * 86400L);
-        }
+        // A notice's age is measured by the database's clock, one authority for every region: a region whose clock is wrong can neither hide
+        // nor delete a notice by being asked. (The stamp itself is the clock of the region that wrote it.)
+        private const string NoticeIsPastItsLife = "osgroupnotice.Timestamp < CAST(UNIX_TIMESTAMP() AS SIGNED) - (?noticeDays * 86400)";
+        private const string NoticeIsInItsLife = "osgroupnotice.Timestamp >= CAST(UNIX_TIMESTAMP() AS SIGNED) - (?noticeDays * 86400)";
 
         /// <summary>
         /// Deletes the invitations and notices that are past their life. Plain DELETE statements on the age alone, so any number of
-        /// regions may run them at once and a row that is still good is never touched (ADR 0032, point 3). Times are the database's
-        /// own for invitations (TMStamp is set by MySQL) and the region's clock for notices (their Timestamp is written by it).
+        /// regions may run them at once and a row that is still good is never touched (ADR 0032, point 3). Ages are the database's own
+        /// clock (an invitation's TMStamp is set by MySQL itself).
         /// </summary>
         public int DeleteExpired()
         {
@@ -168,11 +163,10 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                         new Dictionary<string, object> { { "?days", InviteTtlDays } });
                 }
 
-                long cutoff = NoticeCutoff();
-                if (cutoff > 0)
+                if (NoticeTtlDays > 0)
                 {
-                    removed += db.QueryNoResults("DELETE FROM osgroupnotice WHERE Timestamp < ?cutoff",
-                        new Dictionary<string, object> { { "?cutoff", cutoff } });
+                    removed += db.QueryNoResults("DELETE FROM osgroupnotice WHERE " + NoticeIsPastItsLife,
+                        new Dictionary<string, object> { { "?noticeDays", NoticeTtlDays } });
                 }
             }
             return removed;
@@ -1741,11 +1735,10 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                 Dictionary<string, object> parms = new Dictionary<string, object>();
                 parms.Add("?noticeID", noticeID);
 
-                long cutoff = NoticeCutoff();   // a notice past its life is not there
-                if (cutoff > 0)
+                if (NoticeTtlDays > 0)   // a notice past its life is not there
                 {
-                    query += " AND osgroupnotice.Timestamp >= ?cutoff";
-                    parms.Add("?cutoff", cutoff);
+                    query += " AND " + NoticeIsInItsLife;
+                    parms.Add("?noticeDays", NoticeTtlDays);
                 }
 
                 List<Dictionary<string, string>> results = db.QueryWithResults(query, parms);
@@ -1778,11 +1771,10 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                 Dictionary<string, object> parms = new Dictionary<string, object>();
                 parms.Add("?groupID", GroupID);
 
-                long cutoff = NoticeCutoff();
-                if (cutoff > 0)
+                if (NoticeTtlDays > 0)
                 {
-                    query += " AND osgroupnotice.Timestamp >= ?cutoff";
-                    parms.Add("?cutoff", cutoff);
+                    query += " AND " + NoticeIsInItsLife;
+                    parms.Add("?noticeDays", NoticeTtlDays);
                 }
 
                 List<Dictionary<string, string>> results = db.QueryWithResults(query, parms);
