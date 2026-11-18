@@ -21,8 +21,8 @@ namespace Halcyon
 
     public sealed record RunningRegionList(IReadOnlyList<RunningRegion> Regions);
 
-    /// <summary>One agent in a region: its id, its name and its kind (<c>root</c>, <c>child</c> or <c>bot</c>), as <c>show users full</c> lists them, minus anything secret.</summary>
-    public sealed record RegionAgent(string Id, string Name, string Kind);
+    /// <summary>One agent in a region: its id, its name, its kind (<c>root</c>, <c>child</c> or <c>bot</c>) and the region it is in, as <c>show users full</c> lists them, minus anything secret.</summary>
+    public sealed record RegionAgent(string Id, string Name, string Kind, string RegionId);
 
     public sealed record RegionAgentList(IReadOnlyList<RegionAgent> Agents);
 
@@ -150,6 +150,7 @@ namespace Halcyon
                 SimulatorSessionRoutes.Map(group, ctx);
                 SimulatorModerationRoutes.MapRegion(group, ctx);
                 SimulatorContentRoutes.MapRegion(group, ctx);
+                SimulatorDiagnosticsRoutes.Map(group, ctx);
 
                 group.MapGet("", (HttpContext context, AdminOperations ops) =>
                         ops.ReadAsync(context, () => Task.FromResult<IResult>(TypedResults.Ok(new RunningRegionList(Snapshot(scenes).Select(Describe).ToList())))))
@@ -171,7 +172,7 @@ namespace Halcyon
                         ops.ReadAsync(context, () => Task.FromResult(WithRegion(scenes, id, scene => TypedResults.Ok(new RegionAgentList(Agents(scene)))))))
                     .RequireScope(Scopes.DiagnosticsRead)
                     .WithName("listRegionAgents")
-                    .WithSummary("The agents in a running region: id, name and kind (root, child or bot). Nothing else: no address, no session and no capability.")
+                    .WithSummary("The agents in a running region: id, name, kind (root, child or bot) and the region's id. Nothing else: no address, no session and no capability.")
                     .Produces<RegionAgentList>(StatusCodes.Status200OK)
                     .ProducesApiErrors(StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status404NotFound, StatusCodes.Status429TooManyRequests, StatusCodes.Status503ServiceUnavailable);
 
@@ -227,8 +228,9 @@ namespace Halcyon
         private static IReadOnlyList<RegionAgent> Agents(Scene scene)
         {
             IBotManager bots = scene.RequestModuleInterface<IBotManager>();
+            string region = scene.RegionInfo.RegionID.ToString();
             return scene.GetScenePresences().Where(p => !p.IsDeleted).Select(p =>
-                new RegionAgent(p.UUID.ToString(), p.Firstname + " " + p.Lastname, bots != null && bots.IsBot(p.UUID) ? "bot" : p.IsChildAgent ? "child" : "root")).ToList();
+                new RegionAgent(p.UUID.ToString(), p.Firstname + " " + p.Lastname, bots != null && bots.IsBot(p.UUID) ? "bot" : p.IsChildAgent ? "child" : "root", region)).ToList();
         }
 
         // ---- alerts ----

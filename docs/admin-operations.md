@@ -5,6 +5,8 @@ console's command lines were the only operator interface until the `/v1` API, an
 [ADR 0019](adr/0019-one-admin-api-opaque-tokens.md) (Amendment 2) and [ADR 0037](adr/0037-typed-operations-in-the-admin-api.md) remove at the end. This page
 is the audit that makes that possible: **every command of every process that has a console, with a verdict**. Nothing is dropped silently.
 
+**Status (stage 4).** Stage 4 built the diagnostics: every `show` read an operator needs is a typed JSON route under `diagnostics:read` (rows below, "built, stage 4"), the process's log is `GET /v1/diagnostics/log` and its level `PUT /v1/diagnostics/log-level` (`diagnostics:write`, new), and the user server's `show password-stats` is `GET /v1/users/password-stats`. Two verdicts changed with what the build found: **`show queues` is dead** (its per-client report is empty, so there is nothing to return) and **`show threads` has no route** (it was deleted on 2026-11-17 and a route would have nothing to show). `show http-handlers`, `show childseeds`, `show remotes`, `show collisions` and `show updates` stay console-only, and no route returns a capability path. ADR 0037, "Stage 4 as built", has the rest.
+
 **Status (stage 2).** Stage 2 built the sessions, moderation (`nuke` per region, the blacklist, `blacklist:purge`), region lifecycle (backup, offline, online, logins) and `grid` rows, and moved the per-copy settings into the shared data (ADR 0037, "Stage 2 as built"): every row of those families below is **built** (the route and the scope are as written, except where the ADR names a difference: `nuke` is `POST /v1/running-regions/{id}/nuke`, the blacklist's add deletes nothing and `blacklist:purge` is new, the removal takes a query), and the rows marked "blocked on scaling" are no longer blocked. **Written by stage 0** of handoff brief 43 (docs only). **Stage 1 has built** the process routes (`GET /v1/process`, `POST` and `DELETE` of `/v1/process/shutdown` and `/restart`), the alert routes, `GET /v1/running-regions` with its agents, and the jobs and events they stand on ([admin-api.md](admin-api.md#typed-operations)); every other route below is still a proposal. The routes in the "typed route" column are **proposals** that
 stages 1 to 5 build; their scopes are in [ADR 0037](adr/0037-typed-operations-in-the-admin-api.md) (Accepted by the owner, 2026-11-17). Every row was
 checked against the code at commit `2be90d6a` (the tip of `modernize/dotnet11` with brief 44 merged); where a row rests on reading and was not run,
@@ -114,7 +116,7 @@ The nine base commands are registered by `BaseHalcyonServer.StartupSpecific` whe
 | `quit` | `Shutdown()`: readiness goes unhealthy, `ShutdownSpecific`, then `Environment.Exit(64)` | process | stops the process | none | **route** | `POST /v1/process/shutdown`, `process:control` |
 | `shutdown` | the same handler as `quit` | process | stops the process | none | **route** | the same |
 | `forcegc [0\|1\|2\|*\|now]` | `GC.Collect` (help text: "testing/dev only") | developer-only | no | optional generation | **console-only**: a developer's tool | none |
-| `set log level <level>` | sets the **console appender's** threshold (not the file log); `ALL`...`OFF` | runtime | no | one level | **route** | `PUT /v1/diagnostics/log-level`, `diagnostics:write` |
+| `set log level <level>` | sets the **console appender's** threshold (not the file log); `ALL`...`OFF` | runtime | no | one level | **route (built, stage 4)**: the route sets `DEBUG`, `INFO`, `WARN` or `ERROR` only; `ALL`, `FATAL` and `OFF` stay at the console (one request cannot flood the console or silence it) | `PUT /v1/diagnostics/log-level`, `diagnostics:write` |
 | `show info` | prints the version and the startup directory | runtime | no | none | **route** (the directory is a server path and is left out) | `GET /v1/process`, `diagnostics:read` |
 | `show stats` | **removed** (brief 45 stage C; it printed `StatsManager`'s report) | runtime | no | none | **metrics**: statistics are exported over OTLP and read from the backend (`docs/metrics.md`); `show stats`, `Stats_URI`, the statistics JSON and `StatsManager` are gone | none |
 | `show threads` | lists tracked threads; in a release build only "Thread tracking is only enabled in DEBUG mode." (finding 11) | runtime | no | none | **not relevant**: prints nothing useful outside a DEBUG build; the runtime meter exports thread-pool and thread data. **Deleted 2026-11-17** with `ThreadTracker` | none |
@@ -206,16 +208,16 @@ The terrain commander (`terrain <name>`): the console runs it in the selected re
 
 | Command | What it does (from the code) | Class | Destructive | Input | Verdict | Route and scope |
 | --- | --- | --- | --- | --- | --- | --- |
-| `show users [full]`, `show users full` | lists agents of the selected or every region with first name, last name, id and kind (root, child, bot); `full` includes bots and children | runtime | no | none | **route** | `GET /v1/running-regions/{id}/agents`, `diagnostics:read` |
+| `show users [full]`, `show users full` | lists agents of the selected or every region with first name, last name, id and kind (root, child, bot); `full` includes bots and children | runtime | no | none | **route (built)**: every agent, with its kind and its region's id | `GET /v1/running-regions/{id}/agents`, `diagnostics:read` |
 | `show regions` | one line per region: name, location, port | runtime | no | none | **route** | `GET /v1/running-regions`, `GET /v1/running-regions/{id}`, `regions:read` |
 | `show ratings` | one line per region: name and maturity (PG, MATURE, ADULT) | runtime | no | none | **route** (a field of the running region) | the same |
-| `show owners [minPrims]` | per owner of objects: object count, prim count, id, name | runtime | no | optional threshold | **route** | `GET /v1/running-regions/{id}/owners`, `diagnostics:read` |
-| `show object <uuid\|localId>` | logs the part's name, id and position (and its root's) | runtime | no | an id | **route** (by UUID; a local id is a console convenience) | `GET /v1/running-regions/{id}/objects/{uuid}`, `diagnostics:read` |
-| `show queues` | for each client: its packet queue counters (send, in, out, resend, land, wind, cloud, task, texture, asset) as a formatted text | runtime | no | none | **route** (brief 45 keeps `show queues`; the report is a string, so `{ agentId, text }` unless stage 4 finds a structure: hypothesis; **stage C finding: the per-client text is always empty** (`LLClientView.Report()` returns an empty string and nothing fills it in), so the command prints each client's name and the column headings only, and the route has nothing to return until a report is written: stage 4 decides) | `GET /v1/running-regions/{id}/queues`, `diagnostics:read` |
-| `show caps [agentId]` | prints each agent's registered capabilities with **their paths** (secret) | runtime | no | optional id | **route, names only**: no path is ever returned; the console keeps the paths | `GET /v1/running-regions/{id}/agents/{agentId}/capabilities`, `diagnostics:read` |
+| `show owners [minPrims]` | per owner of objects: object count, prim count, id, name | runtime | no | optional threshold | **route (built, stage 4)**: per region, most prims first, at most 1000 owners | `GET /v1/running-regions/{id}/owners`, `diagnostics:read` |
+| `show object <uuid\|localId>` | logs the part's name, id and position (and its root's) | runtime | no | an id | **route (built, stage 4)** (by UUID; a local id is a console convenience) | `GET /v1/running-regions/{id}/objects/{uuid}`, `diagnostics:read` |
+| `show queues` | for each client: its packet queue counters (send, in, out, resend, land, wind, cloud, task, texture, asset) as a formatted text | runtime | no | none | **dead** (decided in stage 4): the per-client report is a method that returns an empty string and nothing fills it in (`LLClientView.Report()`), so the command prints each client's name and the column headings and no number, and a route would return an empty text per agent. No route is built; stage 5 proposes deleting the command and `Report()`. If an operator wants a client's queue depth, it is a new, real report (the UDP client has `OutboundQueueSize` and `UnackedBytes`), or a metric, and is the owner's call | none |
+| `show caps [agentId]` | prints each agent's registered capabilities with **their paths** (secret) | runtime | no | optional id | **route, names only (built, stage 4)**: no path is ever returned; the console keeps the paths | `GET /v1/running-regions/{id}/agents/{agentId}/capabilities`, `diagnostics:read` |
 | `show childseeds [agentId]` | prints each child agent's seed capability **paths** (secret) | developer-only | no | optional id | **console-only**: secret-bearing, and the neighbour hand-off it shows is a developer's concern | none |
 | `show assets [reset]` | **removed** (brief 45 stage C; it logged the asset store's counters: reads, not found, writes, already present, and with `reset` zeroed them) | runtime | `reset` zeroed counters | optional word | **metrics**: `chattel.asset.duration` counts the same events by outcome (`found`, `not_found`, `error`; `stored`, `exists`, `error`) and by source; one difference: a read of the null asset ID is not an asset read and is no longer counted | none |
-| `show http-handlers` | prints each HTTP server's registered handler keys (XML-RPC, HTTP, LLSD, stream) | developer-only | no | none | **console-only**: a developer's view of the route table; probably prints capability uploader paths (finding 9) | none |
+| `show http-handlers` | prints each HTTP server's registered handler keys (XML-RPC, HTTP, LLSD, stream) | developer-only | no | none | **console-only** (confirmed in stage 4: the brief's route sheet listed `GET /v1/process/http-handlers`, and none is built): a developer's view of the route table; it prints the capability uploader paths the simulator registers as stream handlers, which are secrets (finding 9), and the keys are no operator's task | none |
 | `show modules` | lists the loaded shared region modules | developer-only | no | none | **not relevant**: the module list is fixed in `RegionModuleCatalog` (rule 1) and `modules list` prints the same | none |
 | `show remotes` | per root agent: its remote presences (region handle, host, state) | developer-only | no | none | **console-only**: a developer's view of the inter-region presence state | none |
 | `show collisions` | the physics engine's collision dump | developer-only | no | none | **console-only**: a physics developer's tool | none |
@@ -278,7 +280,7 @@ Registered by `UserServerCommandModule` (12) plus the nine base commands and `he
 | `create user [first [last [pass [x y [email [uuid]]]]]]` | `AddUser` (the starting folders and rows); **prompts** for a missing argument; an existing name is logged as an error | account | no | prompts | **brief 11** | brief 11's `POST /v1/users` |
 | `ensure user <first> <last> <pass> <x> <y> <email> [uuid]` | the same, but an existing account is left as it is (for start-up command files: the Compose test grid's account) | account | no | all arguments | **brief 11** and **brief 12** (an idempotent create: `POST /v1/users` with a key, `grid init`) | brief 11's route |
 | `reset user password [first [last [new password]]]` | `ResetUserPassword`; prompts | account | replaces a password | prompts | **brief 11** | brief 11's `PUT /v1/users/{id}/password` |
-| `show password-stats` | counts accounts by hash kind and blocked ones | account | no | none | **route** (the same route as the simulator's) | `GET /v1/users/password-stats`, `users:read` |
+| `show password-stats` | counts accounts by hash kind and blocked ones | account | no | none | **route (built, stage 4)** | `GET /v1/users/password-stats`, `users:read` |
 | `login level <n>` | sets this copy's minimum **god level** to log in to a viewer (finding 10); `login reset` sets 0 | grid setting | refuses logins below the level | an integer | **route**, built in stage 2 (the setting is a shared row of `gridsettings`) | `PUT /v1/grid/login`, `grid:write` |
 | `login reset` | sets the level to 0 | grid setting | no | none | **route**, built in stage 2 | the same |
 | `login text <text>` | sets the login welcome text (the console passes only the first word) | grid setting | no | text | **route**, built in stage 2; the route takes the whole text | the same |
@@ -340,7 +342,7 @@ that answers. Fields are request then response. The names are proposals for the 
 **Process** (all hosts, `restart` simulator only)
 - `GET /v1/process` (`diagnostics:read`): response `{ name, version, startedAt, uptimeSeconds, runId, regions: [{id, name}] (simulator), exitCodes: {restart: 63, shutdown: 64, signal: 0} }`.
 - `POST /v1/process/shutdown`, `POST /v1/process/restart` (`process:control`, destructive): request `{ delaySeconds?, message?, runId?, confirm }`; `202` with a job while counting, or `200 { exitCode, runId }`. `DELETE` on the same path cancels a countdown.
-- `PUT /v1/diagnostics/log-level` (`diagnostics:write`): `{ level }` (`ALL`, `DEBUG`, `INFO`, `WARN`, `ERROR`, `FATAL`, `OFF`); `GET /v1/diagnostics/log` (`diagnostics:read`, server-sent events: the log, not the console).
+- `PUT /v1/diagnostics/log-level` (`diagnostics:write`): `{ level }` (`DEBUG`, `INFO`, `WARN` or `ERROR`; `ALL`, `FATAL` and `OFF` are not set through the API) answers `{ level, previous }`; `GET /v1/diagnostics/log` (`diagnostics:read`, server-sent events: the log, cleaned of secrets, never a command's output).
 
 **Announce** (simulator, `announce:write`): `POST /v1/process/alerts`, `POST /v1/running-regions/{id}/alerts`, `POST /v1/running-regions/{id}/agents/{agentId}/alerts`, each `{ message }`; response `{ delivered }`.
 
@@ -354,7 +356,7 @@ that answers. Fields are request then response. The names are proposals for the 
 
 **Grid settings** (`grid:write`; the reads `diagnostics:read`): user server `GET`/`PUT /v1/grid/login` `{ minLevel, text }`, `GET`/`PUT /v1/grid/default-regions` and `/v1/grid/default-logins` `{ locations: [string] }`; grid server `GET`/`PUT /v1/grid/registration` `{ enabled }`. None ships until its state is shared.
 
-**Diagnostics** (`diagnostics:read`): `GET /v1/running-regions/{id}/agents` `[{ id, name, kind }]`, `.../owners?minPrims=` `[{ ownerId, name, objects, prims }]`, `.../objects/{uuid}`, `.../queues` `[{ agentId, text }]`, `.../agents/{agentId}/capabilities` `[ names ]` (never a path); `GET /v1/users/password-stats` (`users:read`) `{ argon2id, legacyOnly, blocked }` (the field names are those of `PasswordStats`: stage 4 reads them).
+**Diagnostics** (`diagnostics:read`; built in stage 4, ADR 0037 "Stage 4 as built"): `GET /v1/running-regions/{id}/agents` `{agents: [{id, name, kind, regionId}]}`, `.../owners?minPrims=` `{owners: [{ownerId, name, objects, prims}], truncated}`, `.../objects/{uuid}` `{id, localId, name, isRoot, position, root}`, `.../agents/{agentId}/capabilities` `{agentId, capabilities: [names]}` (never a path); `GET /v1/users/password-stats` (`users:read`, the user server) `{argon2id, legacyOnly, unsaltedLegacy, blocked, total}`; **no `queues`** (dead), **no `threads`** (deleted) and **no `stats`** (metrics, ADR 0038; brief 45 removes `show stats`). The log: `GET /v1/diagnostics/log` (`diagnostics:read`, server-sent events: the process's log lines, cleaned of secrets at the stream, never a command's output) and `PUT /v1/diagnostics/log-level` (`diagnostics:write`).
 
 **Jobs** (every API host, `jobs:read`; cancelling needs the starting scope): `GET /v1/jobs`, `GET /v1/jobs/{id}`, `DELETE /v1/jobs/{id}`, `GET /v1/events` (server-sent events).
 
@@ -363,16 +365,16 @@ that answers. Fields are request then response. The names are proposals for the 
 A row is a distinct command line, or a family with its rule (the sun, wind and tree rows, and rows that name two registrations of one thing, such as
 `show users [full]` and `show users full`); the *registrations* column counts what the rows cover. A command that several processes register
 (`trust reload`, `create user`, `reset user password`, `show password-stats`, the base commands) is one row. Counted from the tables above by script
-on 2026-11-17; stage 5 counts again.
+on 2026-11-17; stage 5 counts again. (Revised 2026-11-18, stage 4: `show queues` moved from route to dead, so route is 58 rows and dead 6; nothing else changed verdict.)
 
 | Verdict | Rows | Registrations |
 | --- | --- | --- |
-| **route** (typed here) | 59 | 61 |
+| **route** (typed here) | 58 | 60 |
 | **brief 11** (accounts and region definitions; `ensure user` also brief 12) | 4 | 4 |
 | **metrics** | 2 | 2 |
 | **in-world only** | 0 | 0 |
 | **console-only**, by reason: developer-only 29 rows, the console's own mechanics 2 rows (`help`, `change region`; the four commander topic entries are the same kind and have no row), secret-bearing 1 row (`show childseeds`; `show http-handlers` is counted as developer-only and probably secret-bearing too) | 32 (+1 prose row for the topic entries) | 36 (32 + 4 topic entries) |
-| **dead** | 5 | 5 |
+| **dead** | 6 | 6 |
 | **not relevant** (the owner decides each; the doubt is written in its row) | 15 | 40 |
 | **Total** | 117 (+1) | **148** |
 

@@ -36,11 +36,11 @@ namespace Halcyon.AdminApi.Tests
         }
 
         // Nothing here reaches the database: a request refused before the handler's work never opens a connection.
-        private static IEnumerable<AdminApiRouteGroup> Groups()
+        private static IEnumerable<AdminApiRouteGroup> Groups(Func<PasswordStats> stats = null)
         {
             string connection = "Server=127.0.0.1;Port=1;Database=none;Uid=none;Pwd=none;ConnectionTimeout=1";
             return AccessRoutes.Groups(new TestAccounts().Accounts(), new MySQLAdminAccess(connection),
-                group => AccountRoutes.Map(group, new NoStorageUsers(), new MySQLAdminAccounts(connection)));
+                group => AccountRoutes.Map(group, new NoStorageUsers(), new MySQLAdminAccounts(connection), stats));
         }
 
         private static readonly Guid Someone = Guid.NewGuid();
@@ -51,6 +51,7 @@ namespace Halcyon.AdminApi.Tests
             ("POST", "/v1/users", Scopes.UsersWrite),
             ("GET", "/v1/users", Scopes.UsersRead),
             ("GET", "/v1/users/{id}", Scopes.UsersRead),
+            ("GET", "/v1/users/password-stats", Scopes.UsersRead),
             ("PUT", "/v1/users/{id}/password", Scopes.UsersWrite),
             ("POST", "/v1/users/{id}/block", Scopes.UsersWrite),
             ("POST", "/v1/users/{id}/unblock", Scopes.UsersWrite),
@@ -88,6 +89,36 @@ namespace Halcyon.AdminApi.Tests
                 using (HttpResponseMessage other = await auth.Send(new HttpMethod(method), concrete, scope == Scopes.UsersRead ? writer : reader, BodyFor(method)))
                     Assert.That(other.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden), method + " " + path + " with the other users scope");
             }
+        }
+
+        [Test]
+        public async Task PasswordStatsAreFiveCountsAndNothingAboutAnyAccount()
+        {
+            using AuthFixture auth = new AuthFixture(moreGroups: Groups(() => new PasswordStats { Argon2id = 5, LegacyOnly = 3, UnsaltedLegacy = 2, Blocked = 1 }));
+            auth.Accounts.Grant(auth.Accounts.Add("Rdr", "Stats", AuthFixture.Password, 0), Scopes.AuthLogin, Scopes.UsersRead);
+            string reader = await auth.TokenFor("Rdr Stats");
+
+            using HttpResponseMessage response = await auth.Send(HttpMethod.Get, "/v1/users/password-stats", reader);
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            using JsonDocument body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            Assert.That(body.RootElement.EnumerateObject().Select(p => p.Name).OrderBy(n => n, StringComparer.Ordinal), Is.EqualTo(new[] { "argon2id", "blocked", "legacyOnly", "total", "unsaltedLegacy" }));
+            Assert.That(body.RootElement.GetProperty("argon2id").GetInt64(), Is.EqualTo(5));
+            Assert.That(body.RootElement.GetProperty("legacyOnly").GetInt64(), Is.EqualTo(3));
+            Assert.That(body.RootElement.GetProperty("unsaltedLegacy").GetInt64(), Is.EqualTo(2));
+            Assert.That(body.RootElement.GetProperty("blocked").GetInt64(), Is.EqualTo(1));
+            Assert.That(body.RootElement.GetProperty("total").GetInt64(), Is.EqualTo(9), "Argon2id, legacy-only and blocked: the three disjoint states");
+        }
+
+        [Test]
+        public async Task PasswordStatsThatCannotBeReadAre503NotAnEmptyAnswer()
+        {
+            using AuthFixture auth = new AuthFixture(moreGroups: Groups(() => null));
+            auth.Accounts.Grant(auth.Accounts.Add("Rdr", "Stats", AuthFixture.Password, 0), Scopes.AuthLogin, Scopes.UsersRead);
+
+            using HttpResponseMessage response = await auth.Send(HttpMethod.Get, "/v1/users/password-stats", await auth.TokenFor("Rdr Stats"));
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.ServiceUnavailable));
         }
 
         [Test]

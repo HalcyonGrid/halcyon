@@ -45,7 +45,8 @@ namespace Halcyon.AdminApi.Auth
         /// <summary>Maps the account routes into <paramref name="group"/> (the <c>users</c> group, or a nested group of it).</summary>
         /// <param name="users">The process's user data layer: where an account is made (the console's <c>create user</c> goes through the same <see cref="UserProfileManager.AddUser(string, string, string, string, uint, uint)"/>) and its password hashed.</param>
         /// <param name="accounts">Reads, and the transactional writes that decide who can use an account.</param>
-        public static void Map(RouteGroupBuilder group, UserProfileManager users, MySQLAdminAccounts accounts)
+        /// <param name="passwordStats">Where <c>GET /v1/users/password-stats</c> reads its counts; the users layer's own (<see cref="UserProfileManager.GetPasswordStats"/>) when null.</param>
+        public static void Map(RouteGroupBuilder group, UserProfileManager users, MySQLAdminAccounts accounts, Func<PasswordStats> passwordStats = null)
         {
             if (users == null)
                 throw new ArgumentNullException(nameof(users));
@@ -66,6 +67,15 @@ namespace Halcyon.AdminApi.Auth
                 .WithName("searchAccounts")
                 .WithSummary("Accounts, a page at a time (limit 1 to 200, default 50; offset 0 to 100000), ordered by name. name is a first or last name's beginning, or a first and a last name's beginnings; email is the exact address; both narrow. Never a password or a hash.")
                 .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status503ServiceUnavailable);
+
+            // Literal beside {id}: the literal wins, and "password-stats" is no account's id.
+            Func<PasswordStats> stats = passwordStats ?? users.GetPasswordStats;
+            group.MapGet("/password-stats", () => Stats(stats))
+                .RequireScope(Scopes.UsersRead)
+                .WithName("getPasswordStats")
+                .WithSummary("How many accounts are in each state of the password migration (ADR 0021 point 7): Argon2id, legacy-only (and how many of those have no salt), blocked, and the total. Five counts: nothing about any account.")
+                .Produces<PasswordStatsView>(StatusCodes.Status200OK)
+                .ProducesApiErrors(StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status503ServiceUnavailable);
 
             group.MapGet("/{id}", (string id) => Get(accounts, id))
                 .RequireScope(Scopes.UsersRead)
@@ -191,6 +201,25 @@ namespace Halcyon.AdminApi.Auth
             // One more than the page, to know whether there is a next one.
             IReadOnlyList<AccountRow> rows = await Task.Run(() => accounts.Search(name, email, skip, take + 1));
             return TypedResults.Ok(new AccountListResult(rows.Take(take).Select(AccountView.Of).ToList(), skip, take, rows.Count > take ? skip + take : null));
+        }
+
+        private static async Task<Results<Ok<PasswordStatsView>, JsonHttpResult<ApiError>>> Stats(Func<PasswordStats> stats)
+        {
+            PasswordStats counts;
+            try
+            {
+                counts = await Task.Run(stats);
+            }
+            catch (Exception e)
+            {
+                // The type, not the message: a data layer's message can quote its connection.
+                m_log.ErrorFormat("[ADMIN API]: Reading the password statistics failed with {0}.", e.GetType().FullName);
+                counts = null;
+            }
+
+            if (counts == null)
+                return AuthRoutes.Error(StatusCodes.Status503ServiceUnavailable, ApiError.Unavailable, "The password statistics could not be read.");
+            return TypedResults.Ok(new PasswordStatsView(counts.Argon2id, counts.LegacyOnly, counts.UnsaltedLegacy, counts.Blocked, counts.Total));
         }
 
         private static async Task<Results<Ok<AccountView>, JsonHttpResult<ApiError>>> Get(MySQLAdminAccounts accounts, string id)

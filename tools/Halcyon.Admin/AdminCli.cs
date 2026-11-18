@@ -130,7 +130,7 @@ namespace Halcyon.Admin
 
                 state.Sent = true;
                 if (command.Streams)
-                    return await Tail(env, plan, line, baseUri, token, json, TimeSpan.FromSeconds(seconds), cancel);
+                    return await Tail(env, plan, line, baseUri, token, json, TimeSpan.FromSeconds(seconds), cancel, command.LogLines);
 
                 ApiResponse response;
                 using (ApiClient client = new ApiClient(baseUri, token, env, TimeSpan.FromSeconds(seconds)))

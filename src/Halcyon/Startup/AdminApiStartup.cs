@@ -54,7 +54,7 @@ namespace Halcyon
         }
 
         /// <summary>
-        /// The route groups a region serves: <c>tokens</c> and <c>console</c> (this process's console), the typed operations of a region process (<c>process</c>, <c>running-regions</c>, <c>jobs</c>, <c>events</c>), and nothing else. The accounts are the
+        /// The route groups a region serves: <c>tokens</c> and <c>console</c> (this process's console), the typed operations of a region process (<c>process</c>, <c>running-regions</c>, <c>jobs</c>, <c>events</c>), <c>diagnostics</c> (its log), and nothing else. The accounts are the
         /// user server's, which serves <c>auth</c>, the access routes and <c>regions</c>; a token from it works here when both share a RESP
         /// store (ADR 0040).
         /// </summary>
@@ -67,6 +67,9 @@ namespace Halcyon
 
             // The typed operations of a region process (brief 43): process, running-regions, jobs and events. They call the scenes, so they live here.
             groups.AddRange(SimulatorOperationRoutes.Groups(halcyon));
+
+            // The process's log and its level (brief 43 stage 4): the console appender's lines, cleaned, and never a command's output.
+            groups.Add(Halcyon.AdminApi.Diagnostics.DiagnosticsRoutes.Group(Halcyon.AdminApi.Diagnostics.DiagnosticsRoutes.FindConsoleAppender()));
             return groups;
         }
 

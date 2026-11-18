@@ -49,6 +49,9 @@ namespace Halcyon.Security
         /// <summary>What the typed read routes show of a process (its identity and run id, its running regions' agents), never a secret (ADR 0037).</summary>
         public const string DiagnosticsRead = "diagnostics:read";
 
+        /// <summary>Changing the level of the process's console log (<c>PUT /v1/diagnostics/log-level</c>, ADR 0037, brief 43 stage 4): a write, so the <c>observer</c> template does not hold it.</summary>
+        public const string DiagnosticsWrite = "diagnostics:write";
+
         /// <summary>Reading a job and the stream of job events (ADR 0037). Cancelling a job needs the scope that started it.</summary>
         public const string JobsRead = "jobs:read";
 
@@ -91,14 +94,14 @@ namespace Halcyon.Security
         public static readonly IReadOnlyList<string> All = new[]
         {
             AuthLogin, ConsoleExecute, ConsoleRead, RegionsRead, RegionsWrite, UsersRead, UsersWrite, TokensAdmin, AccessRead, AccessWrite, ImRead, ImWrite,
-            AnnounceWrite, ProcessControl, DiagnosticsRead, JobsRead, RegionsControl, SessionsWrite, ModerationWrite, GridWrite, ContentRead, ContentWrite, EstatesRead, EstatesWrite, RegionSelf,
+            AnnounceWrite, ProcessControl, DiagnosticsRead, DiagnosticsWrite, JobsRead, RegionsControl, SessionsWrite, ModerationWrite, GridWrite, ContentRead, ContentWrite, EstatesRead, EstatesWrite, RegionSelf,
         };
 
         /// <summary>The scopes a service token may be given (by someone who holds each of them): <c>auth:login</c> and <c>region:self</c> are not among them.</summary>
         public static readonly IReadOnlyList<string> Grantable = new[]
         {
             ConsoleExecute, ConsoleRead, RegionsRead, RegionsWrite, UsersRead, UsersWrite, TokensAdmin, AccessRead, AccessWrite, ImRead, ImWrite,
-            AnnounceWrite, ProcessControl, DiagnosticsRead, JobsRead, RegionsControl, SessionsWrite, ModerationWrite, GridWrite, ContentRead, ContentWrite, EstatesRead, EstatesWrite,
+            AnnounceWrite, ProcessControl, DiagnosticsRead, DiagnosticsWrite, JobsRead, RegionsControl, SessionsWrite, ModerationWrite, GridWrite, ContentRead, ContentWrite, EstatesRead, EstatesWrite,
         };
 
         /// <summary>The scopes an account may hold: the service-token scopes and <c>auth:login</c>. Never <c>region:self</c>.</summary>

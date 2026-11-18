@@ -64,7 +64,7 @@ namespace Halcyon.Simulator.Tests
             public readonly RegionLifecycle Lifecycle;
             public readonly List<Task> Blocked = new List<Task>();
 
-            public Fixture(int regions, Func<Fixture, RegionLifecycle> lifecycle = null, Halcyon.Region.Framework.Interfaces.IRegionDataStore store = null, Halcyon.AdminApi.Content.ContentFolder content = null, int writeLimit = 0, Halcyon.Region.CoreModules.World.Archiver.ArchiveLimits limits = null)
+            public Fixture(int regions, Func<Fixture, RegionLifecycle> lifecycle = null, Halcyon.Region.Framework.Interfaces.IRegionDataStore store = null, Halcyon.AdminApi.Content.ContentFolder content = null, int writeLimit = 0, Halcyon.Region.CoreModules.World.Archiver.ArchiveLimits limits = null, Halcyon.Framework.Console.AnsiConsoleAppender logAppender = null)
             {
                 for (int i = 0; i < regions; i++)
                 {
@@ -89,7 +89,7 @@ namespace Halcyon.Simulator.Tests
                 };
 
                 Lifecycle = lifecycle?.Invoke(this);
-                Server = new AdminApiServer(new AdminApiSettings { Enabled = true, Listen = "127.0.0.1:0", RateLimitDestructivePerMinute = 0, RateLimitWritePerMinute = writeLimit }, SimulatorOperationRoutes.Groups(Scenes, control, Lifecycle, content, limits), null, Store);
+                Server = new AdminApiServer(new AdminApiSettings { Enabled = true, Listen = "127.0.0.1:0", RateLimitDestructivePerMinute = 0, RateLimitWritePerMinute = writeLimit }, SimulatorOperationRoutes.Groups(Scenes, control, Lifecycle, content, limits).Concat(logAppender == null ? Enumerable.Empty<AdminApiRouteGroup>() : new[] { Halcyon.AdminApi.Diagnostics.DiagnosticsRoutes.Group(logAppender) }), null, Store);
                 Server.Start();
                 Http = new HttpClient { BaseAddress = new Uri(Server.Addresses.First()), Timeout = TimeSpan.FromSeconds(10) };
             }
@@ -304,16 +304,17 @@ namespace Halcyon.Simulator.Tests
         [Test]
         public async Task EveryRouteOfTheSimulatorsGroupsRequiresExactlyItsScope()
         {
-            using Fixture f = new Fixture(1);
+            using LogTap tap = new LogTap();
+            using Fixture f = new Fixture(1, logAppender: tap.Appender);
             string region = f.Created[0].RegionInfo.RegionID.ToString();
-            string[] typed = { "/v1/process", "/v1/running-regions", "/v1/jobs", "/v1/events" };
+            string[] typed = { "/v1/process", "/v1/running-regions", "/v1/jobs", "/v1/events", "/v1/diagnostics" };
 
             var routes = f.Server.RouteEndpoints
                 .Where(e => typed.Any(p => e.RoutePattern.RawText == p || e.RoutePattern.RawText.StartsWith(p + "/")))
                 .SelectMany(e => e.Metadata.GetMetadata<Microsoft.AspNetCore.Routing.HttpMethodMetadata>().HttpMethods.Select(m => (Method: m, Pattern: e.RoutePattern.RawText, Scope: e.Metadata.GetMetadata<AccessRule>().Scope)))
                 .ToList();
-            Assert.That(routes.Count, Is.EqualTo(42), "stage 1: process (get, shutdown, restart, two cancels, alerts), running-regions (list, get, agents, two alerts), jobs (three) and events; stage 2: online, backup, offline, kick, teleport, nuke, purge, the blacklist (list, add, remove, clear) and the logins (get, put); stage 3: the content listing, archives (scan, load, save) and terrain (fill, elevate, lower, multiply, flip, rescale, bake, revert, load, save)");
-            Assert.That(routes.Select(r => r.Scope).Distinct(), Is.EquivalentTo(new[] { "diagnostics:read", "process:control", "jobs:read", "announce:write", "regions:read", "regions:control", "sessions:write", "moderation:write", "content:read", "content:write" }));
+            Assert.That(routes.Count, Is.EqualTo(47), "stage 4: owners, an object and the capability names of an agent, the log and its level; stage 1: process (get, shutdown, restart, two cancels, alerts), running-regions (list, get, agents, two alerts), jobs (three) and events; stage 2: online, backup, offline, kick, teleport, nuke, purge, the blacklist (list, add, remove, clear) and the logins (get, put); stage 3: the content listing, archives (scan, load, save) and terrain (fill, elevate, lower, multiply, flip, rescale, bake, revert, load, save)");
+            Assert.That(routes.Select(r => r.Scope).Distinct(), Is.EquivalentTo(new[] { "diagnostics:read", "process:control", "jobs:read", "announce:write", "regions:read", "regions:control", "sessions:write", "moderation:write", "content:read", "content:write", "diagnostics:write" }));
 
             string docs = System.IO.File.ReadAllText(System.IO.Path.Combine(RepositoryRoot(), "docs", "admin-api.md"));
             foreach ((string method, string pattern, string scope) in routes)
@@ -324,9 +325,9 @@ namespace Halcyon.Simulator.Tests
                 Assert.That(row, Is.Not.Null, "docs/admin-api.md has no row for " + method + " " + trimmed);
                 Assert.That(row, Does.Contain("`" + scope + "`"), "the row of " + method + " " + trimmed + " names its scope");
 
-                string path = pattern.Replace("{id}", pattern.StartsWith("/v1/jobs") ? "0a0a0a0a-1" : region).Replace("{agentId}", Guid.NewGuid().ToString());
+                string path = pattern.Replace("{id}", pattern.StartsWith("/v1/jobs") ? "0a0a0a0a-1" : region).Replace("{agentId}", Guid.NewGuid().ToString()).Replace("{uuid}", Guid.NewGuid().ToString());
                 HttpMethod http = new HttpMethod(method);
-                object body = method == "POST" ? new { message = "x" } : null;
+                object body = method == "POST" ? new { message = "x" } : method == "PUT" && pattern == "/v1/diagnostics/log-level" ? new { level = "INFO" } : null;
 
                 Assert.That((await f.Call(http, path, null, body)).Status, Is.EqualTo(HttpStatusCode.Unauthorized), method + " " + pattern + ", no token");
                 string allButOne = await f.Token(AdminScopes.Grantable.Where(s => s != scope).ToArray());

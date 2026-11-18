@@ -46,6 +46,13 @@ namespace Halcyon.Testing
                 cached[id] = new UserProfileData { ID = id, GodLevel = godLevel };
             }
 
+            /// <summary>The account is known with this whole profile (a name, an email, a password hash: what a test that checks nothing of it leaks needs to seed).</summary>
+            public void Set(UserProfileData profile)
+            {
+                stored[profile.ID] = profile;
+                cached[profile.ID] = profile;
+            }
+
             /// <summary>The user server now has a different level; the region's cache does not know yet.</summary>
             public void ChangeInStorageOnly(UUID id, int godLevel)
             {

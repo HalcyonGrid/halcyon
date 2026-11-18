@@ -114,6 +114,8 @@ namespace Halcyon.Grid.GridServer
                     }),
                     Halcyon.AdminApi.Jobs.JobRoutes.JobsGroup(),
                     Halcyon.AdminApi.Jobs.JobRoutes.EventsGroup(),
+                    // This process's log and its level (brief 43 stage 4): the console appender's lines, cleaned.
+                    Halcyon.AdminApi.Diagnostics.DiagnosticsRoutes.Group(Halcyon.AdminApi.Diagnostics.DiagnosticsRoutes.FindConsoleAppender()),
                     Halcyon.AdminApi.Grid.GridRoutes.GridServerGroup(Halcyon.AdminApi.Operations.ProcessNames.ForThisHost("gridserver", (int)m_config.HttpPort),
                         () => m_config.RegistrationAllowed,
                         enabled =>

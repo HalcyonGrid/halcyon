@@ -58,7 +58,7 @@ namespace Halcyon.AdminApi.Tests
 
         private static IEnumerable<string> TypedGroupPatterns()
         {
-            return new[] { "/v1/process", "/v1/jobs", "/v1/events" };
+            return new[] { "/v1/process", "/v1/jobs", "/v1/events", "/v1/diagnostics" };
         }
 
         private static async Task<(HttpStatusCode Status, string Body)> Send(ProcessFixture f, Route route, string token)
@@ -77,6 +77,7 @@ namespace Halcyon.AdminApi.Tests
         {
             Assert.That(f.StopCount, Is.EqualTo(0), "no process was stopped");
             Assert.That(f.Alerts, Is.Empty, "no agent was alerted");
+            Assert.That(f.Log.Appender.Threshold.Name, Is.EqualTo("ALL"), "the log level was not touched");
         }
 
         [Test]
@@ -84,8 +85,8 @@ namespace Halcyon.AdminApi.Tests
         {
             using ProcessFixture f = new ProcessFixture(s => { s.RateLimitReadPerMinute = 0; s.RateLimitWritePerMinute = 0; s.RateLimitDestructivePerMinute = 0; });
             IReadOnlyList<Route> routes = RoutesOf(f).Where(r => TypedGroupPatterns().Any(p => r.Pattern == p || r.Pattern.StartsWith(p + "/"))).ToList();
-            Assert.That(routes.Count, Is.GreaterThanOrEqualTo(9), "process (get, shutdown, restart, two cancels), jobs (list, get, cancel) and events");
-            Assert.That(routes.Select(r => r.Scope).Distinct(), Is.EquivalentTo(new[] { "diagnostics:read", "process:control", "jobs:read" }));
+            Assert.That(routes.Count, Is.EqualTo(11), "process (get, shutdown, restart, two cancels), jobs (list, get, cancel), events, and diagnostics (the log, its level)");
+            Assert.That(routes.Select(r => r.Scope).Distinct(), Is.EquivalentTo(new[] { "diagnostics:read", "diagnostics:write", "process:control", "jobs:read" }));
 
             string admin = await f.AdminToken();
             foreach (Route route in routes)
@@ -129,6 +130,11 @@ namespace Halcyon.AdminApi.Tests
             string announcer = await f.ServiceToken("announce:write");
             Assert.That((await f.Call(HttpMethod.Post, "/v1/process/restart", announcer, new { confirm = ProcessFixture.ProcessName })).Status, Is.EqualTo(HttpStatusCode.Forbidden), "announce:write is not process:control");
             Assert.That((await f.Call(HttpMethod.Get, "/v1/process", announcer)).Status, Is.EqualTo(HttpStatusCode.Forbidden));
+            Assert.That((await f.Call(HttpMethod.Put, "/v1/diagnostics/log-level", reader, new { level = "ERROR" })).Status, Is.EqualTo(HttpStatusCode.Forbidden), "diagnostics:read does not set the level");
+            string levelSetter = await f.ServiceToken("diagnostics:write");
+            Assert.That((await f.Call(HttpMethod.Get, "/v1/process", levelSetter)).Status, Is.EqualTo(HttpStatusCode.Forbidden), "diagnostics:write does not read");
+            using (HttpResponseMessage log = await f.Auth.Http.SendAsync(AuthFixture.With(HttpMethod.Get, "/v1/diagnostics/log", levelSetter), HttpCompletionOption.ResponseHeadersRead))
+                Assert.That(log.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden), "and does not read the log");
             NothingRan(f);
         }
 
@@ -164,6 +170,7 @@ namespace Halcyon.AdminApi.Tests
             Assert.That((await f.Call(HttpMethod.Get, "/v1/jobs", observer)).Status, Is.EqualTo(HttpStatusCode.OK));
             Assert.That((await f.Call(HttpMethod.Post, "/v1/process/restart", observer, new { confirm = ProcessFixture.ProcessName })).Status, Is.EqualTo(HttpStatusCode.Forbidden));
             Assert.That((await f.Call(HttpMethod.Post, "/v1/process/shutdown", observer, new { confirm = ProcessFixture.ProcessName })).Status, Is.EqualTo(HttpStatusCode.Forbidden));
+            Assert.That((await f.Call(HttpMethod.Put, "/v1/diagnostics/log-level", observer, new { level = "DEBUG" })).Status, Is.EqualTo(HttpStatusCode.Forbidden), "the log level is a write");
             NothingRan(f);
         }
 
@@ -175,7 +182,7 @@ namespace Halcyon.AdminApi.Tests
             UserProfileHelper.GrantLimited(f.Auth, "Limited Admin", AdminScopes.AuthLogin, AdminScopes.TokensAdmin, AdminScopes.RegionsRead);
             string limited = await f.Auth.TokenFor("Limited Admin");
 
-            foreach (string scope in new[] { "announce:write", "process:control", "diagnostics:read", "jobs:read", "regions:control", "sessions:write", "moderation:write", "grid:write", "content:read", "content:write", "estates:read", "estates:write" })
+            foreach (string scope in new[] { "announce:write", "process:control", "diagnostics:read", "jobs:read", "regions:control", "sessions:write", "moderation:write", "grid:write", "content:read", "content:write", "estates:read", "estates:write", "diagnostics:write" })
             {
                 using HttpResponseMessage made = await f.Auth.Send(HttpMethod.Post, "/v1/tokens", limited, new { label = "x", scopes = new[] { scope } });
                 Assert.That(made.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden), scope);

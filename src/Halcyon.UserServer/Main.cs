@@ -226,6 +226,8 @@ namespace Halcyon.Grid.UserServer
                 }),
                 Halcyon.AdminApi.Jobs.JobRoutes.JobsGroup(),
                 Halcyon.AdminApi.Jobs.JobRoutes.EventsGroup(),
+                // This process's log and its level (brief 43 stage 4): the console appender's lines, cleaned.
+                Halcyon.AdminApi.Diagnostics.DiagnosticsRoutes.Group(Halcyon.AdminApi.Diagnostics.DiagnosticsRoutes.FindConsoleAppender()),
                 // The grid's login settings and default region and login lists: rows of gridsettings that every copy of this server reads, so these routes set no copy's memory (ADR 0037).
                 Halcyon.AdminApi.Grid.GridRoutes.UserServerGroup(Halcyon.AdminApi.Operations.ProcessNames.ForThisHost("userserver", (int)Cfg.HttpPort),
                     new Halcyon.AdminApi.Grid.LoginSettingsControl

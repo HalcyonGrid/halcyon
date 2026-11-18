@@ -1,0 +1,115 @@
+using System;
+using System.Diagnostics;
+using System.Linq;
+using Halcyon.AdminApi.Diagnostics;
+using NUnit.Framework;
+
+namespace Halcyon.AdminApi.Tests
+{
+    /// <summary>
+    /// The redaction rule of the log stream (ADR 0037, brief 43 stage 4): a line is cleaned <b>before</b> it is kept or sent, so no secret is ever in the stream's scrollback.
+    /// Each case is a hostile line: what a careless log statement, an exception message or a hand-made line could carry. The rule is about shapes (a capability's path, a bearer
+    /// token, a token-sized blob, a secret-named key and its value, a connection string, a password hash, an email address, a private key); it cannot know a secret that has no shape,
+    /// which is why the code also never logs one.
+    /// </summary>
+    [TestFixture]
+    public sealed class LogRedactionTests
+    {
+        private const string Token = "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_AbCdEfGhIjKlMnOpQrStUvWxYz0123";
+
+        /// <summary>A line and the pieces of it that must not survive.</summary>
+        private static readonly (string Line, string[] Secrets)[] Hostile =
+        {
+            ("Handler registered: POST http://sim.example.org:9000/CAPS/0a1b2c3d-1111-2222-3333-444455556666/ for Plaza", new[] { "0a1b2c3d-1111-2222-3333-444455556666" }),
+            ("Request /CAPS/HTT/ADDCAP/s3cr3tAddCapToken/GetTexture/4f4f4f4f-aaaa-bbbb-cccc-dddddddddddd failed", new[] { "s3cr3tAddCapToken", "4f4f4f4f-aaaa-bbbb-cccc-dddddddddddd" }),
+            ("seed at https://grid.example.org/caps/CAPS/EQG/5e5e5e5e-1234-1234-1234-123412341234/ (queue)", new[] { "5e5e5e5e-1234-1234-1234-123412341234" }),
+            ("%2FCAPS%2FINV%2Fcap7777%2Fname encoded", new[] { "cap7777" }),
+            ("script url http://sim.example.org:9000/lslhttp/6b6b6b6b-1111-1111-1111-111111111111/ and https://sim.example.org/lslhttps/7c7c7c7c-2222-2222-2222-222222222222/x", new[] { "6b6b6b6b-1111-1111-1111-111111111111", "7c7c7c7c-2222-2222-2222-222222222222" }),
+            ("POST /offline-hook/hookSecret99/SaveMessage/ 200", new[] { "hookSecret99" }),
+            ("Authorization: Bearer " + Token + " from 10.0.0.1", new[] { Token }),
+            ("sent header authorization=Basic dXNlcjpodW50ZXIy to peer", new[] { "dXNlcjpodW50ZXIy" }),
+            ("the token was " + Token + " and it was refused", new[] { Token }),
+            ("jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTYifQ.c2lnbmF0dXJlMTIz accepted", new[] { "eyJhbGciOiJIUzI1NiJ9", "c2lnbmF0dXJlMTIz" }),
+            ("Server=db.internal;Database=halcyon;Uid=halcyon;Pwd=hunter2hunter2;", new[] { "hunter2hunter2", "db.internal", "Uid=halcyon" }),
+            ("connecting: Data Source=10.1.2.3,3306; User Id=app; Password=p@ss w0rd!", new[] { "p@ss w0rd!", "10.1.2.3", "User Id=app" }),
+            ("store opened redis://default:valkeySecret@valkey.internal:6379/0", new[] { "valkeySecret", "default:" }),
+            ("mysql://halcyon:dbpw123@db:3306/halcyon unreachable", new[] { "dbpw123" }),
+            ("shared store host:6379,password=redisPw456,ssl=true", new[] { "redisPw456" }),
+            ("{\"user\":\"a\",\"password\":\"jsonPw789\",\"x\":1}", new[] { "jsonPw789" }),
+            ("settings: connectionString = \"Server=a;Database=b;Uid=c;Pwd=d1d1d1\"", new[] { "d1d1d1", "Uid=c" }),
+            ("GET /v1/thing?token=queryTok123&x=1 refused", new[] { "queryTok123" }),
+            ("PASSWORD=UPPERpw  Pwd = spacedPw", new[] { "UPPERpw", "spacedPw" }),
+            ("api_key: abc-key-value-1 and client-secret=sec-value-2", new[] { "abc-key-value-1", "sec-value-2" }),
+            ("stored $argon2id$v=19$m=65536,t=3,p=4$c2FsdHNhbHRzYWx0$aGFzaGhhc2hoYXNoaGFzaA for the account", new[] { "c2FsdHNhbHRzYWx0", "aGFzaGhhc2hoYXNoaGFzaA" }),
+            ("row passwordHash=5f4dcc3b5aa765d61d8327deb882cf99 salt=ab12cd34", new[] { "5f4dcc3b5aa765d61d8327deb882cf99", "ab12cd34" }),
+            ("sha 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08 computed", new[] { "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08" }),
+            ("account first.last+tag@sub.example.co.uk and plain@example.com were mailed", new[] { "first.last+tag@sub.example.co.uk", "plain@example.com" }),
+            ("ssh://deploy@host.example.org/repo", new[] { "deploy@" }),
+            ("key -----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASC\n-----END PRIVATE KEY----- done", new[] { "MIIEvQIBADANBgkqhkiG9w0BAQEFAASC" }),
+            ("first line is fine\n   at Some.Trace() in token=stackTok1 and /CAPS/abc12345/ second line", new[] { "stackTok1", "abc12345" }),
+            ("standard base64 secret c3VwZXJzZWNyZXQr/dmFsdWUvd2l0aC9zbGFzaGVz+K2FuZCtwbHVzZXMrYWJjZGVmZ2g= end", new[] { "c3VwZXJzZWNyZXQr/dmFsdWUvd2l0aC9zbGFzaGVz+K2FuZCtwbHVzZXMrYWJjZGVmZ2g=" }),
+        };
+
+        [Test]
+        public void EveryHostileLineLosesItsSecrets()
+        {
+            foreach ((string line, string[] secrets) in Hostile)
+            {
+                string cleaned = LogRedaction.Redact(line);
+                foreach (string secret in secrets)
+                    Assert.That(cleaned, Does.Not.Contain(secret), "from: " + line);
+                Assert.That(cleaned, Does.Contain("[redacted"), "something was marked in: " + line);
+            }
+        }
+
+        [Test]
+        public void TheRuleIsAppliedTwiceWithTheSameResult()
+        {
+            foreach ((string line, _) in Hostile)
+                Assert.That(LogRedaction.Redact(LogRedaction.Redact(line)), Is.EqualTo(LogRedaction.Redact(line)), line);
+        }
+
+        [TestCase("[ADMIN-API] user 0a0a0a0a-1111-2222-3333-444444444444 token 0123456789abcdef0123456789abcdef kind service op process.restart target simulator-9000 outcome ok job -")]
+        [TestCase("2026-11-18 12:00:00,123 [Main] INFO  Halcyon.Region.Scene [STARTUP]: Region Plaza (id 0a0a0a0a-1111-2222-3333-444444444444) is up at 128,128 on port 9000")]
+        [TestCase("Loading /home/someone/develop/halcyon/artifacts/bin/Halcyon/debug/Halcyon.dll took 12 ms")]
+        [TestCase("Basic information about the region: the keyboard layout is fine; monthly total=42")]
+        [TestCase("[CAPS]: Recreating caps for agent 0a0a0a0a-1111-2222-3333-444444444444.  The new caps path is the old one.")]
+        [TestCase("Region 'Hash Brown Plaza' has 12 objects, 40 prims; owner Test User")]
+        [TestCase("the URL is http://sim.example.org:9000/simstatus/ and the caps are served from /CAPS/ only")]
+        [TestCase("")]
+        public void OrdinaryLinesAreLeftAlone(string line)
+        {
+            Assert.That(LogRedaction.Redact(line), Is.EqualTo(line));
+        }
+
+        [Test]
+        public void ANullLineIsNothing()
+        {
+            Assert.That(LogRedaction.Redact(null), Is.Null);
+        }
+
+        [Test]
+        public void AHugeLineWithNothingToHideIsCheapAndOneThatWouldBeSlowIsRefusedNotPassed()
+        {
+            string[] shapes =
+            {
+                new string('a', 8192),
+                new string('=', 8192),
+                string.Concat(Enumerable.Repeat("token=", 1500)),
+                string.Concat(Enumerable.Repeat("a=b;", 2000)),
+                string.Concat(Enumerable.Repeat("/CAPS/", 1500)),
+                new string('/', 8192) + "@" + new string('x', 100),
+                string.Concat(Enumerable.Repeat("Server=", 1000)),
+                string.Concat(Enumerable.Repeat("x@", 3000)),
+            };
+
+            foreach (string shape in shapes)
+            {
+                Stopwatch timer = Stopwatch.StartNew();
+                string cleaned = LogRedaction.Redact(shape);
+                Assert.That(timer.ElapsedMilliseconds, Is.LessThan(2000), "a line of " + shape.Length + " characters starting " + shape.Substring(0, 12));
+                Assert.That(cleaned, Is.Not.Null);
+            }
+        }
+    }
+}
