@@ -172,6 +172,31 @@ namespace Halcyon.GridInit.Tests
         }
 
         [Test]
+        public void AHostilePathCannotReachAUnitBecauseTheAnswerIsRefusedAndTheExecWordIsEscapedAnyway()
+        {
+            Assert.That(GridAnswers.From(Answers.Good(("emit", "systemd"), ("output", "/srv/a b")), Answers.GoodSecrets()).Problems, Is.Not.Empty);
+
+            // A path with a percent sign cannot be an answer, but a unit that did name one would still read it as one.
+            GridPlan plan = Plan(("install-dir", "/opt/ha-lcyon"));
+            Assert.That(plan.Files.Single(f => f.Path == "systemd/halcyon-gridserver.service").Content, Does.Not.Contain("$").And.Not.Contain("%%"), "nothing in a plain path needs escaping");
+            Assert.That(SystemdRenderer.ExecWord("/opt/a b/c%d$e"), Is.EqualTo("\"/opt/a b/c%%d$$e\""));
+            Assert.That(SystemdRenderer.ExecWord("/opt/plain"), Is.EqualTo("/opt/plain"));
+            Assert.That(SystemdRenderer.ExecWord("/opt/q\"x"), Is.EqualTo("\"/opt/q\\\"x\""));
+        }
+
+        [TestCase("plain/path-1.2_x", "plain/path-1.2_x")]
+        [TestCase("a b", "'a b'")]
+        [TestCase("a$(id)", "'a$(id)'")]
+        [TestCase("a;b", "'a;b'")]
+        [TestCase("it's", "'it'\\''s'")]
+        [TestCase("", "''")]
+        [TestCase("`id`", "'`id`'")]
+        public void APrintedWordIsQuotedForAShellUnlessItIsPlain(string word, string expected)
+        {
+            Assert.That(Summary.ShellQuote(word), Is.EqualTo(expected));
+        }
+
+        [Test]
         public void OnlyAbsolutePathsOfALinuxMachineAreUnitPaths()
         {
             GridAnswers relative = GridAnswers.From(Answers.Good(("emit", "systemd"), ("output", "grid")), Answers.GoodSecrets());

@@ -48,6 +48,13 @@ namespace Halcyon.GridInit.Tests
         [TestCase("metrics", "compose", "--metrics compose adds services")]
         [TestCase("metrics", "ftp://x", "--metrics is none")]
         [TestCase("image-tag", "bad tag", "--image-tag must be")]
+        [TestCase("output", "/srv/my grid", "--output must be a path of letters")]
+        [TestCase("output", "/srv/grid$(id)", "--output must be a path of letters")]
+        [TestCase("output", "/srv/grid;rm -rf /", "--output must be a path of letters")]
+        [TestCase("output", "/srv/100%grid", "--output must be a path of letters")]
+        [TestCase("output", "/srv/gr\"id", "--output must be a path of letters")]
+        [TestCase("output", "/srv/gr'id", "--output must be a path of letters")]
+        [TestCase("output", "/srv/gr\nid", "--output must be a path of letters")]
         [TestCase("install-dir", "relative/dir", "--install-dir must be")]
         public void AWrongAnswerIsNamedAndNothingIsAssumed(string option, string value, string problem)
         {

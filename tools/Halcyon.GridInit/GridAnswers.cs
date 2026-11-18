@@ -290,7 +290,7 @@ namespace Halcyon.GridInit
             if (!AccountRules.IsValidEmail(a.AdminEmail))
                 problems.Add("--admin-email is not an email address.");
 
-            a.OutputDirectory = Text(set, "output", problems, 1, 400);
+            a.OutputDirectory = Match(set, "output", s_outPath, "a path of letters, digits and . _ - / only (no space, quote, $, % or other character a shell or a unit would read specially), at most 300 characters", problems);
 
             foreach (string kind in (set.Value("emit") ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {
@@ -401,6 +401,7 @@ namespace Halcyon.GridInit
         private static readonly Regex s_jid = new Regex("^[A-Za-z0-9._-]{1,64}@[A-Za-z0-9]([A-Za-z0-9.-]{0,120}[A-Za-z0-9])?\\z", RegexOptions.CultureInvariant);
         private static readonly Regex s_registry = new Regex("^[a-z0-9]([a-z0-9._:/-]{0,200})\\z", RegexOptions.CultureInvariant);
         private static readonly Regex s_tag = new Regex("^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}\\z", RegexOptions.CultureInvariant);
+        private static readonly Regex s_outPath = new Regex("^[A-Za-z0-9._/-]{1,300}\\z", RegexOptions.CultureInvariant);
         private static readonly Regex s_path = new Regex("^/[A-Za-z0-9_./-]{0,200}\\z", RegexOptions.CultureInvariant);
         private static readonly Regex s_regionPrefix = new Regex("^[A-Za-z0-9 _-]{1,60}\\z", RegexOptions.CultureInvariant);
         private static readonly Regex s_safeUrl = new Regex("^[A-Za-z0-9._~:/?&=%+@!*-]{1,300}\\z", RegexOptions.CultureInvariant);

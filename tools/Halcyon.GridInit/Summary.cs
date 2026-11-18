@@ -76,12 +76,21 @@ namespace Halcyon.GridInit
                 output.WriteLine("  " + label.PadRight(9) + string.Join(", ", names) + " (" + meaning + ")");
         }
 
+        /// <summary>A word for a POSIX shell: as it is when it is made of plain characters, else in single quotes (an embedded single quote as '\'').</summary>
+        public static string ShellQuote(string text)
+        {
+            if (text.Length > 0 && text.All(c => char.IsAsciiLetterOrDigit(c) || "._/-@:=+,".IndexOf(c) >= 0))
+                return text;
+            return "'" + text.Replace("'", "'\\''") + "'";
+        }
+
         /// <summary>The commands that go on from here, exact (they name files and ports, never a secret).</summary>
         public static IReadOnlyList<string> NextSteps(GridAnswers a, GridInitReport report)
         {
             List<string> lines = new List<string>();
-            string dir = a.OutputDirectory;
+            string dir = ShellQuote(a.OutputDirectory);
             string name = a.AdminFirstName + " " + a.AdminLastName;
+            string quotedName = ShellQuote(name);
             string api = "http://127.0.0.1:" + GridPorts.AdminApi.ToString(CultureInfo.InvariantCulture);
             int n = 1;
 
@@ -106,13 +115,13 @@ namespace Halcyon.GridInit
             }
 
             lines.Add((n++).ToString(CultureInfo.InvariantCulture) + ". Log in to the admin API as the first administrator (it asks for the password):");
-            lines.Add("     halcyon-admin --url " + api + " login --name \"" + name + "\" --token-out " + dir + "/admin.token");
+            lines.Add("     halcyon-admin --url " + api + " login --name " + quotedName + " --token-out " + dir + "/admin.token");
             lines.Add("     halcyon-admin --url " + api + " --token-file " + dir + "/admin.token token whoami");
             lines.Add((n++).ToString(CultureInfo.InvariantCulture) + ". Log in with a viewer at http://" + a.PublicAddress + ":" + GridPorts.UserServer.ToString(CultureInfo.InvariantCulture) + "/ as " + name + " (the regions are in the files under " + dir + "/config/region-*).");
             lines.Add((n++).ToString(CultureInfo.InvariantCulture) + ". Optional, to move the regions' definitions from their files into the API (`region_info_source = \"adminapi\"`); each region needs the user server running first, which is why grid init does not do this:");
             for (int i = 0; i < a.RegionCount; i++)
             {
-                lines.Add("     halcyon-admin --url " + api + " --token-file " + dir + "/admin.token region create --name \"" + a.RegionName(i) + "\" --location-x "
+                lines.Add("     halcyon-admin --url " + api + " --token-file " + dir + "/admin.token region create --name " + ShellQuote(a.RegionName(i)) + " --location-x "
                     + (a.RegionLocationX + i).ToString(CultureInfo.InvariantCulture) + " --location-y " + a.RegionLocationY.ToString(CultureInfo.InvariantCulture)
                     + " --internal-port " + a.RegionPort(i).ToString(CultureInfo.InvariantCulture) + " --external-host " + a.PublicAddress + " --owner-id " + (report.AdminId?.ToString() ?? "<the administrator's id>"));
                 lines.Add("     halcyon-admin --url " + api + " --token-file " + dir + "/admin.token region token <the id region create printed> --token-out " + dir + "/region-" + a.RegionPort(i).ToString(CultureInfo.InvariantCulture) + ".token");

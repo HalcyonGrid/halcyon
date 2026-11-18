@@ -43,6 +43,7 @@ At a terminal it asks for what is missing (the passwords without echo; the admin
 | Asset server | `--whip-host`, `--whip-port` | required, `32700` |
 | Regions | `--regions`, `--region-base-port` (each region takes the next port, for HTTP and UDP), `--region-location-x`, `--region-location-y`, `--region-name-prefix` | `1`, `9000`, `1000`, `1000`, `<nick> Region` |
 | First administrator | `--admin-name "First Last"`, `--admin-email` | required |
+| Output directory | `--output` (letters, digits and `. _ - /` only, because the path is written into units installed as root and into commands you paste; absolute for `--emit systemd`; every printed path and name is shell-quoted anyway) | `halcyon-grid` |
 | Deployment | `--emit compose`, `--emit systemd`, or both (`--emit helm` waits for the Helm chart, handoff brief 26 stage 4, and is refused with that reason) | none: configuration and secrets only |
 | Shared store | `--shared-store none`, `compose` (a Valkey service in the Compose project), or `HOST:PORT` of one you run | `none` |
 | Metrics | `--metrics none`, `compose` (Prometheus and Grafana, the Compose profile `metrics`), or the URL of an OTLP receiver | `none` |
