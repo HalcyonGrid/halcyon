@@ -81,7 +81,7 @@ These findings shape the typed routes; each was read in the code.
     behaviour and says so. A second, older way to set it exists: the user server's XML-RPC method `set_login_params`, authenticated by an avatar's
     password and god level 200 or more (`UserLoginService.XmlRPCSetLoginParams`); it is outside the admin API and is a finding for the owner.
 11. **`show threads` prints one line in a release build**: `ThreadTracker` records threads only `#if DEBUG`, so `GetThreadsReport()` answers "Thread
-    tracking is only enabled in DEBUG mode." The row is therefore "not relevant".
+    tracking is only enabled in DEBUG mode." The row is therefore "not relevant". (Revised 2026-11-17: `ThreadTracker`, `GetThreadsReport()` and the command are deleted; no operator reads a thread list from a release build.)
 
 ## The rule behind the verdicts
 
@@ -118,7 +118,7 @@ The nine base commands are registered by `BaseHalcyonServer.StartupSpecific` whe
 | `set log level <level>` | sets the **console appender's** threshold (not the file log); `ALL`...`OFF` | runtime | no | one level | **route** | `PUT /v1/diagnostics/log-level`, `diagnostics:write` |
 | `show info` | prints the version and the startup directory | runtime | no | none | **route** (the directory is a server path and is left out) | `GET /v1/process`, `diagnostics:read` |
 | `show stats` | **removed** (brief 45 stage C; it printed `StatsManager`'s report) | runtime | no | none | **metrics**: statistics are exported over OTLP and read from the backend (`docs/metrics.md`); `show stats`, `Stats_URI`, the statistics JSON and `StatsManager` are gone | none |
-| `show threads` | lists tracked threads; in a release build only "Thread tracking is only enabled in DEBUG mode." (finding 11) | runtime | no | none | **not relevant**: prints nothing useful outside a DEBUG build; the runtime meter exports thread-pool and thread data | none |
+| `show threads` | lists tracked threads; in a release build only "Thread tracking is only enabled in DEBUG mode." (finding 11) | runtime | no | none | **not relevant**: prints nothing useful outside a DEBUG build; the runtime meter exports thread-pool and thread data. **Deleted 2026-11-17** with `ThreadTracker` | none |
 | `show uptime` | the time now, the start time and the elapsed time | runtime | no | none | **route** | `GET /v1/process`, `diagnostics:read` |
 | `show version` | prints the version | runtime | no | none | **route** | `GET /v1/process`, `diagnostics:read` |
 | `help [<item>]` | prints the command list or one command's help | console mechanics | no | optional | **console-only**: the console's own mechanics | none |

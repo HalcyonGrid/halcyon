@@ -972,11 +972,8 @@ namespace Halcyon.Region.Framework.Scenes
                 System.Threading.Thread decodethread =
                     new System.Threading.Thread(new System.Threading.ParameterizedThreadStart(threadworkItem.run));
                 
-                threadworkItem.SetThread(decodethread);
-
                 decodethread.Priority = System.Threading.ThreadPriority.Lowest;
                 decodethread.Name = "J2kCacheDecodeThread_" + l + 1;
-                ThreadTracker.Add(decodethread);
                 decodethread.Start();
                 
             }
@@ -1083,7 +1080,6 @@ namespace Halcyon.Region.Framework.Scenes
         public Scene sn;
         public UUID[] arrassets;
         public IJ2KDecoder j2kdecode;
-        private System.Threading.Thread thisthread;
 
         public void run( object o)
         {
@@ -1095,12 +1091,6 @@ namespace Halcyon.Region.Framework.Scenes
                     j2kdecode.Decode(arrassets[i], ab.Data);
                 }
             }
-            ThreadTracker.Remove(thisthread);
-        }
-
-        public void SetThread(System.Threading.Thread thr)
-        {
-            thisthread = thr;
         }
     }
 }

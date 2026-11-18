@@ -101,9 +101,8 @@ namespace Halcyon.Framework.Servers
 
             m_startupFinished = Health.AddFlag("start-up finished", HealthCheckKind.Startup);
 
-            // Add ourselves to thread monitoring.  This thread will go on to become the console listening thread
+            // This thread will go on to become the console listening thread
             Thread.CurrentThread.Name = "ConsoleThread";
-            ThreadTracker.Add(Thread.CurrentThread);
 
             ILoggerRepository repository = LogManager.GetRepository();
             IAppender[] appenders = repository.GetAppenders();
@@ -222,10 +221,6 @@ namespace Halcyon.Framework.Servers
                         "show info",
                         "Show general information", HandleShow);
 
-                m_console.Commands.AddCommand("base", false, "show threads",
-                        "show threads",
-                        "Show thread status", HandleShow);
-
                 m_console.Commands.AddCommand("base", false, "show uptime",
                         "show uptime",
                         "Show server uptime", HandleShow);
@@ -250,46 +245,6 @@ namespace Halcyon.Framework.Servers
         /// A list of strings that represent different help topics on which more information is available
         /// </returns>
         protected virtual List<string> GetHelpTopics() { return new List<string>(); }
-
-        /// <summary>
-        /// Get a report about the registered threads in this server.
-        /// </summary>
-        protected string GetThreadsReport()
-        {
-            StringBuilder sb = new StringBuilder();
-
-            List<Thread> threads = ThreadTracker.GetThreads();
-            if (threads == null)
-            {
-                sb.Append("Thread tracking is only enabled in DEBUG mode.");
-            }
-            else
-            {
-                sb.Append(threads.Count + " threads are being tracked:" + Environment.NewLine);
-                foreach (Thread t in threads)
-                {
-                    if (t.IsAlive)
-                    {
-                        sb.Append(
-                            "ID: " + t.ManagedThreadId + ", Name: " + t.Name + ", Alive: " + t.IsAlive
-                            + ", Pri: " + t.Priority + ", State: " + t.ThreadState + Environment.NewLine);
-                    }
-                    else
-                    {
-                        try
-                        {
-                            sb.Append("ID: " + t.ManagedThreadId + ", Name: " + t.Name + ", DEAD" + Environment.NewLine);
-                        }
-                        catch
-                        {
-                            sb.Append("THREAD ERROR" + Environment.NewLine);
-                        }
-                    }
-                }
-            }
-
-            return sb.ToString();
-        }
 
         /// <summary>
         /// Return a report about the uptime of this server
@@ -501,7 +456,6 @@ namespace Halcyon.Framework.Servers
                 Notice("set log level [level] - change the console logging level only.  For example, off or debug.");
                 Notice("show info - show server information (e.g. startup path).");
 
-                Notice("show threads - list tracked threads");
                 Notice("show uptime - show server startup time and uptime.");
                 Notice("show version - show server version.");
                 Notice(String.Empty);
@@ -523,10 +477,6 @@ namespace Halcyon.Framework.Servers
                 case "info":
                     Notice("Version: " + VersionInfo.Version);
                     Notice("Startup directory: " + m_startupDirectory);
-                    break;
-
-                case "threads":
-                    Notice(GetThreadsReport());
                     break;
 
                 case "uptime":
