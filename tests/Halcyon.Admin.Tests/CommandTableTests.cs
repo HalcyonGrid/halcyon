@@ -118,6 +118,7 @@ namespace Halcyon.Admin.Tests
                     Assert.That(types, Does.Contain("integer"), where);
                     break;
                 case ParamType.Boolean:
+                case ParamType.Switch:
                     Assert.That(types, Does.Contain("boolean"), where);
                     break;
                 case ParamType.Guid:
@@ -127,6 +128,7 @@ namespace Halcyon.Admin.Tests
                     Assert.That(format, Is.EqualTo("date-time"), where);
                     break;
                 case ParamType.ScopeList:
+                case ParamType.StringList:
                     Assert.That(types, Does.Contain("array"), where);
                     break;
                 default:

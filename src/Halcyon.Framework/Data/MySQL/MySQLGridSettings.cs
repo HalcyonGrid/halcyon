@@ -15,9 +15,18 @@ namespace Halcyon.Data.MySQL
         /// <summary>The message of the day.</summary>
         public const string LoginMotd = "login_motd";
 
+        /// <summary><c>true</c> or <c>false</c>: whether regions may register with the grid server (the grid server's, shared by every copy; brief 43 stage 2).</summary>
+        public const string RegistrationEnabled = "registration_enabled";
+
+        /// <summary>Where a returning user goes when the region they asked for is down: one <c>Region/x/y/z</c> per line (the user server's, shared by every copy; brief 43 stage 2).</summary>
+        public const string DefaultRegions = "default_regions";
+
+        /// <summary>Where a new account first logs in: one <c>Region/x/y/z</c> per line (the user server's, shared by every copy; brief 43 stage 2).</summary>
+        public const string DefaultLogins = "default_logins";
+
         public static bool IsKnown(string name)
         {
-            return name == LoginLevel || name == LoginMotd;
+            return name == LoginLevel || name == LoginMotd || name == RegistrationEnabled || name == DefaultRegions || name == DefaultLogins;
         }
     }
 

@@ -226,9 +226,19 @@ namespace Halcyon.Grid.UserServer
                 }),
                 Halcyon.AdminApi.Jobs.JobRoutes.JobsGroup(),
                 Halcyon.AdminApi.Jobs.JobRoutes.EventsGroup(),
+                // The grid's login settings and default region and login lists: rows of gridsettings that every copy of this server reads, so these routes set no copy's memory (ADR 0037).
+                Halcyon.AdminApi.Grid.GridRoutes.UserServerGroup(Halcyon.AdminApi.Operations.ProcessNames.ForThisHost("userserver", (int)Cfg.HttpPort),
+                    new Halcyon.AdminApi.Grid.LoginSettingsControl
+                    {
+                        Read = () => new Halcyon.AdminApi.Grid.LoginSettingsModel(m_loginService.Settings.Level, m_loginService.Settings.Message),
+                        Update = (level, text) => m_loginService.Settings.Update(level, text),
+                    },
+                    new Halcyon.AdminApi.Grid.LocationListControl { Read = () => m_loginService.DefaultRegions.Current, Set = list => m_loginService.DefaultRegions.Set(list) },
+                    new Halcyon.AdminApi.Grid.LocationListControl { Read = () => m_loginService.DefaultLogins.Current, Set = list => m_loginService.DefaultLogins.Set(list) }),
             };
-            // The access routes (role templates, an account's scopes, who holds a scope) go where the accounts are.
-            adminApiGroups.AddRange(Halcyon.AdminApi.Auth.AdminApiHosting.AccessGroups(accounts, Cfg.DatabaseConnect, m_userDataBaseService));
+            // The access routes (role templates, an account's scopes, who holds a scope) go where the accounts are, and the log-off of an account (this process knows where an account is).
+            adminApiGroups.AddRange(Halcyon.AdminApi.Auth.AdminApiHosting.AccessGroups(accounts, Cfg.DatabaseConnect, m_userDataBaseService, (user, message) =>
+                m_loginService.LogOffAccount(m_userDataBaseService.GetUserProfile(new LibreMetaverse.UUID(user)), message)));
             m_adminApi = Halcyon.AdminApi.AdminApiServer.FromConfig(adminApiConfig, adminApiGroups, () => !Health.IsShuttingDown, m_sharedStore);
             Halcyon.AdminApi.Auth.AdminApiHosting.Attach(m_adminApi, m_securityConfig, Cfg.DatabaseConnect);
             m_adminApi?.Start();
@@ -404,6 +414,8 @@ namespace Halcyon.Grid.UserServer
             // The login level and message of the day are rows of gridsettings that every copy reads (brief 35 stage 4); default_loginLevel and the start-up message
             // are what there is while no row exists. Nothing is written here: a restart must not reopen a grid an operator closed.
             m_loginService.UseGridSettings(new MySQLGridSettings(Cfg.DatabaseConnect), (int)Cfg.DefaultUserLevel, TimeSpan.FromSeconds(m_loginSettingsCacheSeconds));
+            // The default region and login lists are rows of the same table, so every copy of the user server uses one list (ADR 0037, brief 43 stage 2); the files are what there is while no row exists.
+            m_loginService.UseSharedDefaultLocations(new MySQLGridSettings(Cfg.DatabaseConnect), TimeSpan.FromSeconds(m_loginSettingsCacheSeconds));
             m_log.InfoFormat("[STARTUP]: Login level and message of the day: from gridsettings, cached {0} s (while there is no row: level {1} and the start-up message)", m_loginSettingsCacheSeconds, Cfg.DefaultUserLevel);
 
             RegisterInterface<UserLoginService>(m_loginService); //TODO: should be done in the login service

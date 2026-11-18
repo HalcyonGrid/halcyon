@@ -19,10 +19,13 @@ namespace Halcyon.Admin
                 line.Append(' ').Append(param.Arg);
             foreach (ParamSpec param in command.Params.Where(p => !p.Positional))
             {
-                string option = param.Type == ParamType.Secret ? "[--" + param.OptionName + "-env VAR | --" + param.OptionName + "-file FILE]" : "--" + param.OptionName + " " + param.Arg;
+                string option = param.Type == ParamType.Secret ? "[--" + param.OptionName + "-env VAR | --" + param.OptionName + "-file FILE]"
+                    : param.Type == ParamType.Switch ? "--" + param.OptionName : "--" + param.OptionName + " " + param.Arg;
                 bool required = param.Required || param.Type == ParamType.Secret;
                 line.Append(' ').Append(required && param.Type != ParamType.Secret ? option : "[" + option.TrimStart('[').TrimEnd(']') + "]");
             }
+            if (command.KeepStoppedOption)
+                line.Append(" [--keep-stopped --definitions-url URL]");
             if (command.Destructive)
                 line.Append(" [--yes]");
             if (command.Idempotent)
@@ -121,7 +124,7 @@ namespace Halcyon.Admin
                         output.WriteLine("  " + ("--" + param.OptionName + "-file FILE").PadRight(26) + "Read it from a file (- is standard input).");
                         continue;
                     }
-                    string label = "--" + param.OptionName + " " + param.Arg;
+                    string label = param.Type == ParamType.Switch ? "--" + param.OptionName : "--" + param.OptionName + " " + param.Arg;
                     output.WriteLine("  " + label.PadRight(26) + (param.Required ? "(required) " : string.Empty) + param.Help);
                 }
                 if (command.Destructive)

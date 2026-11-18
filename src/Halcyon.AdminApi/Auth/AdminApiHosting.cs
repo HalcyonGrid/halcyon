@@ -119,12 +119,18 @@ namespace Halcyon.AdminApi.Auth
         /// (<see cref="GrantsFrom(string)"/> says so at start-up).
         /// </summary>
         /// <param name="users">The process's user data layer: when given, the account routes (<see cref="AccountRoutes"/>: create, read, search, password, block, unblock, delete) are served in the <c>users</c> group beside the access routes, which share its path segment.</param>
-        public static IEnumerable<AdminApiRouteGroup> AccessGroups(AdminAccounts accounts, string coreConnection, UserProfileManager users = null)
+        /// <param name="logoff">When given, <c>POST /v1/users/{id}/logoff</c> (<c>sessions:write</c>, <see cref="Grid.LogoffRoutes"/>) is served in the <c>users</c> group too: the user server knows where an account is.</param>
+        public static IEnumerable<AdminApiRouteGroup> AccessGroups(AdminAccounts accounts, string coreConnection, UserProfileManager users = null, Func<Guid, string, Grid.LogoffResult> logoff = null)
         {
             if (accounts == null || String.IsNullOrWhiteSpace(coreConnection))
                 return Array.Empty<AdminApiRouteGroup>();
 
-            Action<RouteGroupBuilder> accountRoutes = users == null ? null : group => AccountRoutes.Map(group, users, new MySQLAdminAccounts(coreConnection));
+            Action<RouteGroupBuilder> accountRoutes = users == null ? null : group =>
+            {
+                AccountRoutes.Map(group, users, new MySQLAdminAccounts(coreConnection));
+                if (logoff != null)
+                    Grid.LogoffRoutes.Map(group, logoff);
+            };
             return AccessRoutes.Groups(accounts, new MySQLAdminAccess(coreConnection), accountRoutes)
                 .Concat(new[] { Regions.RegionRoutes.Group(new MySQLRegionDefinitions(coreConnection)) })
                 .ToList();

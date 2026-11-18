@@ -128,6 +128,20 @@ it needs. Ids are the dashed UUIDs the API gives (`user list` shows them); a val
 | `alert region REGION_ID --message T`, `alert agent REGION_ID AGENT_ID --message T` | `POST /v1/running-regions/{id}/alerts`, `POST .../agents/{agentId}/alerts` | `announce:write` |
 | `running-region list`, `running-region show REGION_ID` | `GET /v1/running-regions...` | `regions:read` |
 | `running-region agents REGION_ID` | `GET /v1/running-regions/{id}/agents` | `diagnostics:read` |
+| `running-region backup REGION_ID` | `POST /v1/running-regions/{id}/backup` | `regions:control` |
+| `running-region stop REGION_ID [--confirm NAME] [--delay-seconds N] [--message T] [--dry-run] [--keep-stopped --definitions-url URL]` | `DELETE /v1/running-regions/{id}` | `regions:control` |
+| `running-region start --region-id ID` | `POST /v1/running-regions` | `regions:control` |
+| `process logins`, `process set-logins --enabled true\|false` | `GET`, `PUT /v1/process/logins` | `regions:read`, `regions:control` |
+| `agent kick REGION_ID AGENT_ID [--message T]`, `agent teleport REGION_ID AGENT_ID --region-name N --x X --y Y --z Z` | `POST .../agents/{agentId}/kick`, `.../teleport` | `sessions:write` |
+| `agent logoff USER_ID [--message T]` | `POST /v1/users/{id}/logoff` (the user server) | `sessions:write` |
+| `blacklist list`, `blacklist add --kind K --value V`, `blacklist remove --kind K --value V` | `GET`, `POST`, `DELETE /v1/process/blacklist` | `diagnostics:read`, `moderation:write` |
+| `blacklist clear [--confirm clear]` | `POST /v1/process/blacklist:clear` | `moderation:write` |
+| `blacklist purge REGION_ID --kind K --value V [--confirm purge] [--dry-run]` | `POST /v1/running-regions/{id}/blacklist:purge` | `moderation:write` |
+| `nuke REGION_ID --owner-id UUID\|all [--confirm TEXT] [--dry-run]` | `POST /v1/running-regions/{id}/nuke` | `moderation:write` |
+| `grid login`, `grid set-login [--min-level N] [--text T]` | `GET`, `PUT /v1/grid/login` (the user server) | `diagnostics:read`, `grid:write` |
+| `grid default-regions`, `grid set-default-regions --location L ...` | `GET`, `PUT /v1/grid/default-regions` (the user server) | `diagnostics:read`, `grid:write` |
+| `grid default-logins`, `grid set-default-logins --location L ...` | `GET`, `PUT /v1/grid/default-logins` (the user server) | `diagnostics:read`, `grid:write` |
+| `grid registration`, `grid set-registration --enabled true\|false` | `GET`, `PUT /v1/grid/registration` (the grid server) | `diagnostics:read`, `grid:write` |
 | `job list`, `job show JOB_ID`, `job cancel JOB_ID` | `GET /v1/jobs`, `GET`, `DELETE /v1/jobs/{id}` | `jobs:read` (a cancel also needs the scope that started the job) |
 | `events tail [--max-events N] [--last-event-id ID]` | `GET /v1/events` | `jobs:read` |
 
@@ -155,6 +169,16 @@ What has no command, on purpose: the console routes (`POST /v1/console/commands`
 Amendment 2; brief 43 removes the routes and builds typed commands in their place), a god level (an in-world power and no part of the API, ADR 0036) and account statistics
 (there is no such route yet). A test (`CommandTableTests`) compares this table with the API's OpenAPI document and the route table of [admin-api.md](admin-api.md), so a route
 cannot be added without a command.
+
+**Stage 2 commands** (sessions, moderation, region lifecycle, the grid's settings):
+
+- **A destructive command asks** (`--yes`, or a typed yes at a terminal) **and the server wants `--confirm`**: a region's name for `running-region stop`, the owner's UUID (or `all`) for `nuke`, `purge` for `blacklist purge` and `clear` for `blacklist clear`.
+  Left out, the server says what it must be. **`nuke` and `blacklist purge` are the only commands that delete content, one region at a time**; `--dry-run` counts what they would delete and does nothing.
+- **`running-region stop` deletes nothing**: the region goes offline inside its process (the process stays up), its objects stay in the database, and `running-region start --region-id ID` brings it back (here or in another process: that
+  is how a region is moved). **`--keep-stopped --definitions-url URL`** also sets the region's definition to `enabled: false` at the other address first (the definitions are the user server's), so the region stays offline across a
+  restart; if that call fails nothing is taken offline. There is no per-region restart command (docs/admin-api.md says why).
+- **`grid ...` writes the shared data**: point `--url` at the user server (login, default regions and logins) or the grid server (registration). `--location ""` makes a list empty.
+- `--dry-run` is a switch (no value).
 
 ### Examples
 

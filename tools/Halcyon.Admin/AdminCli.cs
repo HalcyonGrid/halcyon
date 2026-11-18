@@ -98,7 +98,7 @@ namespace Halcyon.Admin
             bool json = OutputIsJson(line);
             try
             {
-                if (line.Value("confirm") == "all")
+                if (command.Fanout && line.Value("confirm") == "all")
                     throw new UsageException("--confirm all goes with --all: a process's confirmation is its own name (process info shows it).");
 
                 int seconds = 30;
@@ -120,6 +120,14 @@ namespace Halcyon.Admin
                     return ExitCodes.Usage;
                 }
 
+                if (command.KeepStoppedOption && line.Has("keep-stopped"))
+                {
+                    if (line.Has("dry-run"))
+                        throw new UsageException("--dry-run changes nothing, so it cannot also --keep-stopped.");
+                    await DisableDefinition(env, line, credentials, token, TimeSpan.FromSeconds(seconds), cancel);
+                    state.Sent = true;
+                }
+
                 state.Sent = true;
                 if (command.Streams)
                     return await Tail(env, plan, line, baseUri, token, json, TimeSpan.FromSeconds(seconds), cancel);
@@ -139,6 +147,30 @@ namespace Halcyon.Admin
             {
                 return ReportFailure(env, e, json);
             }
+        }
+
+        /// <summary>
+        /// <c>running-region stop --keep-stopped</c>: before the region is taken offline, its definition is set to <c>enabled: false</c> (a different route on a different address: the definitions are the user
+        /// server's), so a process that restarts starts without it. If that fails nothing is taken offline, and the error is the definition's.
+        /// </summary>
+        private static async Task DisableDefinition(CliEnvironment env, ParsedCommandLine line, Credentials credentials, string token, TimeSpan timeout, CancellationToken cancel)
+        {
+            string address = line.Value("definitions-url");
+            if (string.IsNullOrWhiteSpace(address))
+                throw new UsageException("--keep-stopped needs --definitions-url: the address of the admin API that serves the region definitions (the user server), because the flag that keeps a region offline is part of the region's definition.");
+
+            Uri definitions = credentials.BaseUri(address.Trim());
+            CommandSpec update = CommandTable.Find("region", "update");
+            ParsedCommandLine updateLine = new ParsedCommandLine
+            {
+                Command = update,
+                Options = new Dictionary<string, List<string>> { ["enabled"] = new List<string> { "false" } },
+                Positionals = new[] { line.Positionals[0] },
+            };
+            PlannedRequest plan = RequestBuilder.Build(update, updateLine, credentials);
+            using (ApiClient client = new ApiClient(definitions, token, env, timeout))
+                await client.SendAsync(plan, cancel);
+            env.Error.WriteLine("halcyon-admin: the region's definition is disabled, so it stays offline across a restart.");
         }
 
         private static bool OutputIsJson(ParsedCommandLine line)

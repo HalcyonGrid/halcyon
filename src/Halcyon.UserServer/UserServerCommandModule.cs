@@ -350,7 +350,9 @@ namespace Halcyon.Grid.UserServer
                     {
                         string filename = cmdparams.Length > 1 ? cmdparams[1] : String.Empty;
                         m_loginService = loginService;
-                        m_loginService.LoadDefaultRegionsFromFile(filename);
+                        string refused = m_loginService.SetDefaultLocationsFromFile(true, filename);
+                        if (refused != null)
+                            m_console.Notice(refused);
                     }
                 }
                 if (cmdparams[0].ToLower() == "logins")
@@ -360,7 +362,9 @@ namespace Halcyon.Grid.UserServer
                     {
                         string filename = cmdparams.Length > 1 ? cmdparams[1] : String.Empty;
                         m_loginService = loginService;
-                        m_loginService.LoadDefaultLoginsFromFile(filename);
+                        string refused = m_loginService.SetDefaultLocationsFromFile(false, filename);
+                        if (refused != null)
+                            m_console.Notice(refused);
                     }
                 }
             }
@@ -419,40 +423,18 @@ namespace Halcyon.Grid.UserServer
                             m_log.Error("[LOGOFF]: Error getting user data from the database.");
                         }
 
-                        if (theUser != null)
+                        // The method the admin API's POST /v1/users/{id}/logoff calls too.
+                        switch (m_loginService.LogOffAccount(theUser, message))
                         {
-                            if (theUser.CurrentAgent != null)
-                            {
-                                if (theUser.CurrentAgent.AgentOnline)
-                                {
-                                    m_log.Info("[LOGOFF]: Logging off requested user!");
-                                    m_loginService.LogOffUser(theUser, message);
-
-                                    theUser.CurrentAgent.AgentOnline = false;
-                                    theUser.CurrentAgent.LogoutTime = Util.UnixTimeSinceEpoch();
-
-                                    m_loginService.CommitAgent(ref theUser);
-                                }
-                                else
-                                {
-                                    m_log.Info(
-                                        "[LOGOFF]: User Doesn't appear to be online, sending the logoff message anyway.");
-                                    m_loginService.LogOffUser(theUser, message);
-
-                                    theUser.CurrentAgent.AgentOnline = false;
-
-                                    m_loginService.CommitAgent(ref theUser);
-                                }
-                            }
-                            else
-                            {
-                                m_log.Error(
-                                    "[LOGOFF]: Unable to logoff-user.  User doesn't have an agent record so I can't find the simulator to notify");
-                            }
-                        }
-                        else
-                        {
-                            m_log.Info("[LOGOFF]: User doesn't exist in the database");
+                            case Halcyon.AdminApi.Grid.LogoffResult.UserNotFound:
+                                m_log.Info("[LOGOFF]: User doesn't exist in the database");
+                                break;
+                            case Halcyon.AdminApi.Grid.LogoffResult.NoAgentRecord:
+                                m_log.Error("[LOGOFF]: Unable to logoff-user.  User doesn't have an agent record so I can't find the simulator to notify");
+                                break;
+                            default:
+                                m_log.Info("[LOGOFF]: Logging off requested user!");
+                                break;
                         }
                     }
                     else

@@ -26,7 +26,7 @@ namespace Halcyon.AdminApi.Tests
             string root = Root();
             string[] files = Directory.GetFiles(Path.Combine(root, "src", "Halcyon.AdminApi"), "*.cs", SearchOption.AllDirectories)
                 .Where(f => !f.Replace('\\', '/').Contains("/Consoles/"))
-                .Concat(new[] { Path.Combine(root, "src", "Halcyon", "Startup", "SimulatorOperationRoutes.cs") })
+                .Concat(new[] { "SimulatorOperationRoutes.cs", "SimulatorSessionRoutes.cs", "SimulatorModerationRoutes.cs", "SimulatorLifecycleRoutes.cs", "RegionLifecycle.cs" }.Select(f => Path.Combine(root, "src", "Halcyon", "Startup", f)))
                 .ToArray();
             Assert.That(files.Length, Is.GreaterThan(30));
 

@@ -112,22 +112,29 @@ namespace Halcyon.Grid.GridServer.Modules
 
         private void HandleRegistration(string module, string[] cmd)
         {
-            switch (cmd[0])
+            // Shared by every copy of the grid server (the admin API's PUT /v1/grid/registration writes the same row).
+            bool enable = cmd[0] == "enable";
+            if (m_config.Registration == null)
             {
-                case "enable":
-                    m_config.AllowRegionRegistration = true;
-                    m_log.Info("Region registration enabled");
-                    break;
-                case "disable":
-                    m_config.AllowRegionRegistration = false;
-                    m_log.Info("Region registration disabled");
-                    break;
+                m_config.AllowRegionRegistration = enable;
+                m_log.Info(enable ? "Region registration enabled" : "Region registration disabled");
+                return;
+            }
+
+            try
+            {
+                m_config.Registration.Set(enable);
+                m_log.Info(enable ? "Region registration enabled (every copy of the grid server)" : "Region registration disabled (every copy of the grid server)");
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.ErrorFormat("Region registration was not changed: the setting could not be stored ({0}). Run hc-database --upgrade --type core if the database has not had core upgrade 13.", e.GetType().Name);
             }
         }
 
         private void HandleShowStatus(string module, string[] cmd)
         {
-            if (m_config.AllowRegionRegistration)
+            if (m_config.RegistrationAllowed)
             {
                 m_log.Info("Region registration enabled.");
             }

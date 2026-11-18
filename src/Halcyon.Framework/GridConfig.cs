@@ -33,6 +33,18 @@ namespace Halcyon.Framework
     {
         public string AllowForcefulBanlines = "TRUE";
         public bool AllowRegionRegistration = true;
+
+        /// <summary>
+        /// The shared registration switch (the <c>registration_enabled</c> row of <c>gridsettings</c>, so every copy of the grid server agrees and a restart keeps it); null before the grid server has made
+        /// it, when <see cref="AllowRegionRegistration"/> (the configuration) is what there is.
+        /// </summary>
+        public Halcyon.Data.MySQL.RegistrationSetting Registration;
+
+        /// <summary>Whether regions may register now: the shared setting, or the configuration while there is none.</summary>
+        public bool RegistrationAllowed
+        {
+            get { return Registration != null ? Registration.Enabled : AllowRegionRegistration; }
+        }
         public string AssetRecvKey = String.Empty;
         public string AssetSendKey = String.Empty;
 

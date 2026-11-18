@@ -261,6 +261,24 @@ namespace Halcyon.IntegrationTests
         }
 
         /// <summary>
+        /// Starts another grid server on a port of its own, over the same database and user server as the first (the grid server is stateless behind a balancer: two copies are two processes of one
+        /// service). The simulators of a test still use the first.
+        /// </summary>
+        public async Task<(ChildProcess Process, int Port)> StartSecondGridServer(IDictionary<string, string> environment = null)
+        {
+            GridEndpoints own = new GridEndpoints
+            {
+                UserServerPort = Endpoints.UserServerPort,
+                GridServerPort = ChildProcess.FreeTcpPort(),
+                MessagingServerPort = Endpoints.MessagingServerPort,
+            };
+
+            ChildProcess copy = StartGridServer("Halcyon.GridServer", "GridServer_Config.xml", GridServerConfig(own), false, null, environment);
+            await copy.WaitForReady(own.GridServerPort, TimeSpan.FromSeconds(60));
+            return (copy, own.GridServerPort);
+        }
+
+        /// <summary>
         /// Starts another messaging server on a port of its own, over the same database and grid server, that registers with the user server at
         /// <paramref name="userServerPort"/> (the first one registered with copy A of the grid's user servers), and returns once it answers /health/ready.
         /// It registers only after the user server has answered, and again every 60 seconds.

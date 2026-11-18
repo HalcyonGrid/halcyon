@@ -197,9 +197,10 @@ namespace Halcyon.Region.CoreModules.Scripting.HttpRequest
             m_objectPriorities = new Dictionary<UUID, TimestampedItem<ObjectPriority>>();
             m_lastPriorityMaintenance = Util.GetLongTickCount();
 
-            _threadPool = new WorkPool("HttpRequestWorkerNormal", MAX_NORMAL_THREADS, DEFAULT_POOL_IDLE_TIMEOUT, 2);
+            // A shared module is initialised once for each region: the pools are made once (a region brought online again in a running process left a pair behind each time).
+            _threadPool ??= new WorkPool("HttpRequestWorkerNormal", MAX_NORMAL_THREADS, DEFAULT_POOL_IDLE_TIMEOUT, 2);
 
-            _slowPool = new WorkPool("HttpRequestWorkerSlow", MAX_SLOW_THREADS, DEFAULT_POOL_IDLE_TIMEOUT, 0);
+            _slowPool ??= new WorkPool("HttpRequestWorkerSlow", MAX_SLOW_THREADS, DEFAULT_POOL_IDLE_TIMEOUT, 0);
 
             ReadBlacklistFromConfig(config.Configs["HttpRequest"]);
 

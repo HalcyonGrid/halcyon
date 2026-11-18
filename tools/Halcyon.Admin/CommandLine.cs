@@ -61,8 +61,13 @@ namespace Halcyon.Admin
                 }
                 else
                 {
-                    options[param.OptionName] = true;
+                    options[param.OptionName] = param.Type != ParamType.Switch;
                 }
+            }
+            if (command.KeepStoppedOption)
+            {
+                options["keep-stopped"] = false;
+                options["definitions-url"] = true;
             }
             if (command.Destructive)
                 options["yes"] = false;
@@ -227,7 +232,7 @@ namespace Halcyon.Admin
 
         private static bool IsRepeatable(CommandSpec command, string option)
         {
-            return command.Params.Any(p => p.Type == ParamType.ScopeList && p.OptionName == option);
+            return command.Params.Any(p => (p.Type == ParamType.ScopeList || p.Type == ParamType.StringList) && p.OptionName == option);
         }
 
         /// <summary>The option's name without dashes; <paramref name="hasValue"/> is true for <c>--name=value</c>.</summary>

@@ -568,7 +568,7 @@ namespace Halcyon.Region.Framework.Scenes
         {
             List<string> blacklist = new List<string>();
 
-            LoadStringListFromFile(blacklist, BLACKLIST_FILE, "blacklisted");
+            LoadStringListFromFile(blacklist, BlacklistPath, "blacklisted");
 
             foreach (string line in blacklist)
             {
@@ -614,28 +614,39 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
-        public void SaveBlacklists()
+        /// <summary>Writes the blacklist to <see cref="BlacklistPath"/>. A file that cannot be written (a read-only disk) is logged by its exception's type and is not thrown: the entries stay in force in memory. Returns whether it was written.</summary>
+        public bool SaveBlacklists()
         {
-            if (File.Exists(BLACKLIST_FILE))
+            string path = BlacklistPath;
+            try
             {
-                string oldfile = Path.ChangeExtension(BLACKLIST_FILE, ".old");
-                if (File.Exists(oldfile))
-                    File.Delete(oldfile);
-                File.Move(BLACKLIST_FILE, oldfile);
-            }
+                if (File.Exists(path))
+                {
+                    string oldfile = Path.ChangeExtension(path, ".old");
+                    if (File.Exists(oldfile))
+                        File.Delete(oldfile);
+                    File.Move(path, oldfile);
+                }
 
-            using (StreamWriter sw = new StreamWriter(BLACKLIST_FILE))
-            {
-                foreach (UUID user in _BlacklistedUsers)
-                    sw.WriteLine("user " + user.ToString());
-                foreach (UUID owner in _BlacklistedOwners)
-                    sw.WriteLine("owner " + owner.ToString());
-                foreach (UUID creator in _BlacklistedCreators)
-                    sw.WriteLine("creator " + creator.ToString());
-                foreach (string name in _BlacklistedNames)
-                    sw.WriteLine("name \"" + name+"\"");
+                using (StreamWriter sw = new StreamWriter(path))
+                {
+                    foreach (UUID user in _BlacklistedUsers)
+                        sw.WriteLine("user " + user.ToString());
+                    foreach (UUID owner in _BlacklistedOwners)
+                        sw.WriteLine("owner " + owner.ToString());
+                    foreach (UUID creator in _BlacklistedCreators)
+                        sw.WriteLine("creator " + creator.ToString());
+                    foreach (string name in _BlacklistedNames)
+                        sw.WriteLine("name \"" + name+"\"");
+                }
+                m_log.InfoFormat("[SCENE]: Changes saved to " + BLACKLIST_FILE);
+                return true;
             }
-            m_log.InfoFormat("[SCENE]: Changes saved to " + BLACKLIST_FILE);
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                m_log.ErrorFormat("[SCENE]: The blacklist could not be saved ({0}); the entries stay in force until the process stops.", e.GetType().Name);
+                return false;
+            }
         }
 
         public void AddBlacklistedOwner(UUID ownerID)
@@ -1201,7 +1212,7 @@ namespace Halcyon.Region.Framework.Scenes
             // This thread is already assigned ThreadPriority.Highest, shouldn't that be enough for most people?
 
             byte tickNum = 0;
-            while (true)
+            while (!shuttingdown)
             {
                 Thread.Sleep(m_timespanMS);
                 _timeOutSignal.Set();
@@ -1542,7 +1553,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// This function does the actual persisting of changed objects in a region.
         /// </summary>
         private DateTime m_lastBackup = DateTime.Now;
-        private void PerformBackup(bool forceBackup)
+        private bool PerformBackup(bool forceBackup)
         {
             List<SceneObjectGroup> groupsNeedingBackup = new List<SceneObjectGroup>();
             List<SceneObjectGroup> deletedGroups = new List<SceneObjectGroup>();
@@ -1604,6 +1615,8 @@ namespace Halcyon.Region.Framework.Scenes
                     }
                 }
             }
+
+            return !wasBackupError;
         }
 
         /// <summary>

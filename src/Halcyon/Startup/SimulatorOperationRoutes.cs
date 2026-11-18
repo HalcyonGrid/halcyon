@@ -31,8 +31,18 @@ namespace Halcyon
     /// <summary>How many agents an alert was handed to.</summary>
     public sealed record AlertResult(int Delivered);
 
+    /// <summary>What the simulator's route groups share: the scenes, the process control and the region lifecycle.</summary>
+    internal sealed class SimulatorContext
+    {
+        public SceneManager Scenes { get; init; }
+
+        public ProcessControl Control { get; init; }
+
+        public RegionLifecycle Lifecycle { get; init; }
+    }
+
     /// <summary>
-    /// The routes of a region process (ADR 0037, handoff brief 43 stage 1), in the simulator executable because they call the scenes and <c>Halcyon.AdminApi</c> cannot see them
+    /// The routes of a region process (ADR 0037, handoff brief 43 stages 1 and 2), in the simulator executable because they call the scenes and <c>Halcyon.AdminApi</c> cannot see them
     /// (ADR 0031): the <c>process</c> group (the library's, with the alert route added to it: a group is one path segment), and the <c>running-regions</c> group (what is
     /// running here, its agents, a general alert to a region and an alert to one agent). Every route takes an explicit region id, never the console's selected region.
     /// They act on the process that answers: a client addresses the region process it means, and no balancer may stand between.
@@ -52,16 +62,22 @@ namespace Halcyon
                 Shutdown = () => halcyon.Shutdown(),
                 Restart = () => halcyon.RestartProcess(),
                 Alert = message => AlertEveryRegion(halcyon.SceneManager, message),
-            });
+            }, RegionLifecycle.ForHalcyon(halcyon));
         }
 
-        /// <summary>The groups for a scene manager and a process control: what the simulator serves, and what the tests build with fake delegates.</summary>
-        public static IEnumerable<AdminApiRouteGroup> Groups(SceneManager scenes, ProcessControl control)
+        /// <summary>The groups for a scene manager and a process control: what the simulator serves, and what the tests build with fake delegates. <paramref name="lifecycle"/> null: a scene manager's own (offline closes the scene; nothing can be brought online).</summary>
+        public static IEnumerable<AdminApiRouteGroup> Groups(SceneManager scenes, ProcessControl control, RegionLifecycle lifecycle = null)
         {
+            SimulatorContext ctx = new SimulatorContext { Scenes = scenes, Control = control, Lifecycle = lifecycle ?? RegionLifecycle.ForScenes(scenes) };
             return new[]
             {
-                ProcessRoutes.Group(control, group => MapProcessAlerts(group, scenes, control)),
-                RunningRegionsGroup(scenes),
+                ProcessRoutes.Group(control, group =>
+                {
+                    MapProcessAlerts(group, scenes, control);
+                    SimulatorModerationRoutes.MapProcess(group, ctx);
+                    SimulatorLifecycleRoutes.MapProcess(group, ctx);
+                }),
+                RunningRegionsGroup(ctx),
                 JobRoutes.JobsGroup(),
                 JobRoutes.EventsGroup(),
             };
@@ -72,7 +88,7 @@ namespace Halcyon
             return Snapshot(scenes).Select(s => new ProcessRegion(s.RegionInfo.RegionID.ToString(), s.RegionInfo.RegionName)).ToList();
         }
 
-        private static List<Scene> Snapshot(SceneManager scenes)
+        internal static List<Scene> Snapshot(SceneManager scenes)
         {
             List<Scene> list = new List<Scene>();
             scenes.ForEachScene(list.Add);
@@ -104,9 +120,19 @@ namespace Halcyon
 
         public static AdminApiRouteGroup RunningRegionsGroup(SceneManager scenes)
         {
+            return RunningRegionsGroup(new SimulatorContext { Scenes = scenes, Control = null, Lifecycle = RegionLifecycle.ForScenes(scenes) });
+        }
+
+        internal static AdminApiRouteGroup RunningRegionsGroup(SimulatorContext ctx)
+        {
+            SceneManager scenes = ctx.Scenes;
             return new AdminApiRouteGroup("running-regions", group =>
             {
                 group.WithTags("running-regions");
+                SimulatorLifecycleRoutes.MapOnline(group, ctx);
+                SimulatorLifecycleRoutes.MapRegion(group, ctx);
+                SimulatorSessionRoutes.Map(group, ctx);
+                SimulatorModerationRoutes.MapRegion(group, ctx);
 
                 group.MapGet("", (HttpContext context, AdminOperations ops) =>
                         ops.ReadAsync(context, () => Task.FromResult<IResult>(TypedResults.Ok(new RunningRegionList(Snapshot(scenes).Select(Describe).ToList())))))
@@ -156,12 +182,12 @@ namespace Halcyon
             return scene == null ? NoSuchRegion() : found(scene);
         }
 
-        private static IResult NoSuchRegion()
+        internal static IResult NoSuchRegion()
         {
             return OperationErrors.Error(StatusCodes.Status404NotFound, OperationErrors.RegionNotFound, "This process is not running a region with that id.");
         }
 
-        private static Scene Find(SceneManager scenes, string id)
+        internal static Scene Find(SceneManager scenes, string id)
         {
             if (!Guid.TryParse(id, out Guid region))
                 return null;
@@ -175,7 +201,7 @@ namespace Halcyon
                 scene.RegionInfo.InternalEndPoint.Port, maturity, RootAgents(scene).Count);
         }
 
-        private static List<ScenePresence> RootAgents(Scene scene)
+        internal static List<ScenePresence> RootAgents(Scene scene)
         {
             IBotManager bots = scene.RequestModuleInterface<IBotManager>();
             return scene.GetScenePresences().Where(p => !p.IsChildAgent && !p.IsDeleted && !p.IsInTransit && (bots == null || !bots.IsBot(p.UUID))).ToList();
@@ -231,7 +257,7 @@ namespace Halcyon
         }
 
         /// <summary>Hands a general alert to every root agent of the scenes; how many.</summary>
-        private static int AlertScenes(IEnumerable<Scene> scenes, string message)
+        internal static int AlertScenes(IEnumerable<Scene> scenes, string message)
         {
             int delivered = 0;
             foreach (Scene scene in scenes)

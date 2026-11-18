@@ -52,6 +52,18 @@ namespace Halcyon.Security
         /// <summary>Reading a job and the stream of job events (ADR 0037). Cancelling a job needs the scope that started it.</summary>
         public const string JobsRead = "jobs:read";
 
+        /// <summary>The lifecycle of a running region: backup now, take it offline or bring it online in its process, the process's viewer logins on or off (ADR 0037, brief 43 stage 2). Separate from <c>regions:write</c> (definitions): a token that may edit a row cannot take a live region away.</summary>
+        public const string RegionsControl = "regions:control";
+
+        /// <summary>Kick an agent from a region, teleport one, log one off the grid (ADR 0037, brief 43 stage 2).</summary>
+        public const string SessionsWrite = "sessions:write";
+
+        /// <summary>Blacklist entries (add, remove, clear, purge what they match) and deleting every object of an owner in one region (<c>nuke</c>) (ADR 0037, brief 43 stage 2).</summary>
+        public const string ModerationWrite = "moderation:write";
+
+        /// <summary>The grid's login level and message of the day, default regions and logins, and whether regions may register (ADR 0037, brief 43 stage 2).</summary>
+        public const string GridWrite = "grid:write";
+
         /// <summary>What a region process uses to read its own definition (ADR 0020). Never from a login, never granted to an account, never in a service token made here.</summary>
         public const string RegionSelf = "region:self";
 
@@ -67,14 +79,14 @@ namespace Halcyon.Security
         public static readonly IReadOnlyList<string> All = new[]
         {
             AuthLogin, ConsoleExecute, ConsoleRead, RegionsRead, RegionsWrite, UsersRead, UsersWrite, TokensAdmin, AccessRead, AccessWrite, ImRead, ImWrite,
-            AnnounceWrite, ProcessControl, DiagnosticsRead, JobsRead, RegionSelf,
+            AnnounceWrite, ProcessControl, DiagnosticsRead, JobsRead, RegionsControl, SessionsWrite, ModerationWrite, GridWrite, RegionSelf,
         };
 
         /// <summary>The scopes a service token may be given (by someone who holds each of them): <c>auth:login</c> and <c>region:self</c> are not among them.</summary>
         public static readonly IReadOnlyList<string> Grantable = new[]
         {
             ConsoleExecute, ConsoleRead, RegionsRead, RegionsWrite, UsersRead, UsersWrite, TokensAdmin, AccessRead, AccessWrite, ImRead, ImWrite,
-            AnnounceWrite, ProcessControl, DiagnosticsRead, JobsRead,
+            AnnounceWrite, ProcessControl, DiagnosticsRead, JobsRead, RegionsControl, SessionsWrite, ModerationWrite, GridWrite,
         };
 
         /// <summary>The scopes an account may hold: the service-token scopes and <c>auth:login</c>. Never <c>region:self</c>.</summary>

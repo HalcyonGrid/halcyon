@@ -160,8 +160,17 @@ namespace Halcyon
         /// <summary>The scenes whose heartbeat is running; the liveness check watches these.</summary>
         private readonly ConcurrentDictionary<Scene, byte> m_heartbeatScenes = new ConcurrentDictionary<Scene, byte>();
 
+        /// <summary>The client stack (the UDP server) each scene was given, so that taking a region out of this process stops it and frees its port.</summary>
+        private readonly ConcurrentDictionary<Scene, IClientNetworkServer> m_sceneClientServers = new ConcurrentDictionary<Scene, IClientNetworkServer>();
+
+        /// <summary>The non-shared legacy modules picked up for each scene, released from the module loader when the scene leaves the process.</summary>
+        private readonly ConcurrentDictionary<Scene, List<IRegionModule>> m_sceneModules = new ConcurrentDictionary<Scene, List<IRegionModule>>();
+
         private int m_regionsExpected = -1;
         private int m_regionsRegistered;
+
+        /// <summary>The start-up step that reads the region definitions and creates the regions: what "bring a region online" asks for the definitions again (set by <see cref="RunStartupSteps"/>).</summary>
+        public LoadRegionsStartup RegionLoading { get; private set; }
 
         /// <summary>
         /// How many regions this process is configured to run (set once the region configuration has been
@@ -234,11 +243,12 @@ namespace Halcyon
             // The startup sequence, in order. Each step is initialized here and gets a
             // PostInitialize call once all of them exist.
             m_adminApiStartup = new AdminApiStartup();
+            LoadRegionsStartup regionLoading = RegionLoading = new LoadRegionsStartup();
             m_startupSteps = new List<IStartupStep>
             {
                 new RegionModulesStartup(),
                 new CommunicationsStartup(),
-                new LoadRegionsStartup(),
+                regionLoading,
                 m_adminApiStartup,
                 new ChatLogFileBackend(),
             };
@@ -384,6 +394,12 @@ namespace Halcyon
         }
 
 
+        /// <summary>Whether this process admits viewer logins (<c>login enable</c> and <c>login disable</c>, and the admin API's <c>/v1/process/logins</c>).</summary>
+        public bool LoginsEnabled
+        {
+            get { return m_commsManager.GridService.RegionLoginsEnabled; }
+        }
+
         public void ProcessLogin(bool LoginEnabled)
         {
             if (LoginEnabled)
@@ -416,7 +432,8 @@ namespace Halcyon
         /// <param name="portadd_flag"></param>
         /// <param name="do_post_init"></param>
         /// <returns></returns>
-        private IClientNetworkServer CreateRegion(RegionInfo regionInfo, bool portadd_flag, bool do_post_init, out IScene mscene)
+        /// <param name="exitOnRegistrationFailure">True at start-up: a region that cannot register stops the process (the operator must notice). False when a region is brought online in a running process: the half-made scene is closed and the exception is thrown, and the process carries on.</param>
+        public IClientNetworkServer CreateRegion(RegionInfo regionInfo, bool portadd_flag, bool do_post_init, out IScene mscene, bool exitOnRegistrationFailure = true)
         {
             int port = regionInfo.InternalEndPoint.Port;
 
@@ -501,7 +518,22 @@ namespace Halcyon
 
                 // Carrying on now causes a lot of confusion down the
                 // line - we need to get the user's attention
-                Environment.Exit(1);
+                if (exitOnRegistrationFailure)
+                    Environment.Exit(1);
+
+                // Brought online in a running process: nothing else is running because of this region, so it is closed again and the caller is told.
+                try
+                {
+                    scene.Close();
+                }
+                catch (Exception closing)
+                {
+                    m_log.ErrorFormat("[STARTUP]: Closing the region that could not register failed with {0}", closing.GetType().Name);
+                }
+                byte dropped;
+                m_heartbeatScenes.TryRemove(scene, out dropped);
+                m_moduleLoader.Release(modules);
+                throw;
             }
 
             // We need to do this after we've initialized the
@@ -512,10 +544,12 @@ namespace Halcyon
 
             m_sceneManager.Add(scene);
             Interlocked.Increment(ref m_regionsRegistered);
+            m_sceneModules[scene] = modules;
 
             if (m_autoCreateClientStack)
             {
                 m_clientServers.Add(clientServer);
+                m_sceneClientServers[scene] = clientServer;
                 clientServer.Start();
             }
 
@@ -545,7 +579,13 @@ namespace Halcyon
             }
         }
 
-        public void RemoveRegion(Scene scene, bool cleanup)
+        /// <summary>
+        /// Takes a region out of this process, **keeping everything it holds**: its objects, parcels and settings stay in the database, so the region can be loaded again here or by another
+        /// process (moving a region between processes is how load is balanced: ADR 0037, the owner's decisions of 2026-11-17). Closing the scene kicks its agents with a message, persists every changed
+        /// object, tells the neighbours, deregisters the region from the grid and stops its modules, physics and threads; then its UDP server is stopped (which frees the port) and the scene
+        /// leaves the process's lists. Used by the console's <c>remove-region</c> and by the admin API's offline route. (The console's <c>remove-region</c> used to delete every object first, and the rows with them: a bug.)
+        /// </summary>
+        public void CloseRegion(Scene scene)
         {
             // only need to check this if we are not at the
             // root level
@@ -555,15 +595,38 @@ namespace Halcyon
                 m_sceneManager.TrySetCurrentScene("..");
             }
 
-            scene.DeleteAllSceneObjects();
             m_sceneManager.CloseScene(scene);
 
             byte ignored;
             m_heartbeatScenes.TryRemove(scene, out ignored);
 
+            IClientNetworkServer clientServer;
+            if (m_sceneClientServers.TryRemove(scene, out clientServer))
+            {
+                try
+                {
+                    clientServer.Stop();
+                }
+                catch (Exception e)
+                {
+                    m_log.ErrorFormat("[HALCYON]: Stopping the client stack of a closed region failed with {0}", e.GetType().Name);
+                }
+                m_clientServers.Remove(clientServer);
+            }
+
+            List<IRegionModule> modules;
+            if (m_sceneModules.TryRemove(scene, out modules))
+                m_moduleLoader.Release(modules);
+        }
+
+        public void RemoveRegion(Scene scene, bool cleanup)
+        {
+            CloseRegion(scene);
+
             if (!cleanup)
                 return;
 
+            // Only the region's configuration file goes: its content stays in the database (delete the definition with the admin API's region routes).
             if (!String.IsNullOrEmpty(scene.RegionInfo.RegionFile))
             {
                 File.Delete(scene.RegionInfo.RegionFile);

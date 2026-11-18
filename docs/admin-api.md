@@ -119,6 +119,10 @@ token's scopes do not depend on it, ADR 0036.)
 | `process:control` | Shutting down and restarting a process, and cancelling the countdown of either ([below](#typed-operations)). Served by every process that hosts the API (the restart by a region process only). **Stops the whole process** |
 | `diagnostics:read` | What a process says about itself and its regions, never a secret: `GET /v1/process` (its name, version, uptime, run id, its regions and what its exit codes mean) and a running region's agents (id, name and kind). A capability path is never returned |
 | `jobs:read` | Reading a job and the stream of job events. Cancelling a job needs the scope that started it as well (the route decides: `jobs:read` alone gets `403`) |
+| `regions:control` | The lifecycle of a **running** region ([below](#typed-operations)): backup now, take it offline or bring a defined one online in its process, and the process's viewer logins on or off. **Separate from `regions:write`** (a definition is a row; this takes a live region away), so a token that may edit definitions cannot also do this. Served by a region process |
+| `sessions:write` | Kick an agent from a region, teleport an agent (a region process), and log an agent off the grid (the user server) |
+| `moderation:write` | Blacklist entries (add, remove, clear), deleting the objects that match one, and `nuke` (every object of an owner in one region) ([below](#typed-operations)). Served by a region process. **Deletes content**: grant it rarely |
+| `grid:write` | The grid's login level and message of the day, the default region and login lists (the user server), and whether regions may register (the grid server) ([below](#typed-operations)). The values are shared by every copy of the service |
 | `region:self` | A region process reading the definitions of its own port (`GET /v1/regions/by-port/{port}`, nothing else; ADR 0020). It is the scope of a **region token** made with `POST /v1/regions/{id}/tokens`; never from a login, never in a service token made through `POST /v1/tokens` |
 
 Every route names the one scope it needs; a route that names none does not start (deny by default). Logging out and
@@ -141,7 +145,7 @@ and there is no un-apply: removing access is removing scopes. Two templates are 
 
 | Template | Scopes |
 | --- | --- |
-| `administrator` | `auth:login`, `regions:read`, `regions:write`, `users:read`, `users:write`, `tokens:admin`, `access:read`, `access:write`, `im:read`, `im:write`, `announce:write`, `process:control`, `diagnostics:read`, `jobs:read` |
+| `administrator` | `auth:login`, `regions:read`, `regions:write`, `users:read`, `users:write`, `tokens:admin`, `access:read`, `access:write`, `im:read`, `im:write`, `announce:write`, `process:control`, `diagnostics:read`, `jobs:read`, `regions:control`, `sessions:write`, `moderation:write`, `grid:write` |
 | `observer` | `auth:login`, `regions:read`, `users:read`, `access:read`, `diagnostics:read`, `jobs:read` |
 
 `administrator` is every scope an account may hold **as the code defines them at the moment it is applied**, except `console:execute` and
@@ -362,7 +366,7 @@ served by the bridge process, on the `[AdminApi]` listener the environment turns
 
 ### What a service token gets
 
-The scopes asked for (1 to 16), each of which the creator must hold (`403 scope_not_held` otherwise; one scope too many refuses the
+The scopes asked for (1 to 32), each of which the creator must hold (`403 scope_not_held` otherwise; one scope too many refuses the
 lot), from the scopes above other than `auth:login` and `region:self` (those, or any name that is not a scope, are a `400 invalid_request`). A service token carries **its creator's user id**: revoking
 everything of that administrator, or a change to their permissions, ends the service tokens they made too. A service token
 holding `tokens:admin` can make service tokens with no more than its own scopes.
@@ -421,13 +425,35 @@ Neither needs a token, nor does `GET /v1/health`.
 | `GET /v1/running-regions/{id}/agents` | `diagnostics:read` | The agents in it: `{agents: [{id, name, kind}]}`, kind `root`, `child` or `bot`. Nothing else |
 | `POST /v1/running-regions/{id}/alerts` `{"message": "..."}` | `announce:write` | A general alert to every agent of that region: `{"delivered"}` |
 | `POST /v1/running-regions/{id}/agents/{agentId}/alerts` `{"message": "..."}` | `announce:write` | An alert to one agent: `{"delivered": 1}`, or `404 agent_not_found` when it is not a root agent of that region |
+| `POST /v1/running-regions/{id}/agents/{agentId}/kick` `{"message": "..."}` | `sessions:write` | Kicks one agent, by id, from that region: it is told (the message, an alert's rules, or the default text) and its circuit is closed: `{"kicked": true}`. `404 agent_not_found` when it is not a root agent there. The audit line carries the agent's id as `subject` and never the message |
+| `POST /v1/running-regions/{id}/agents/{agentId}/teleport` `{"regionName": "...", "x": 128, "y": 128, "z": 25}` | `sessions:write` | Force-teleports one agent to a region by name and a position (`x`, `y` 0 to 255, `z` 0 to 4000): the agent is alerted and the teleport is requested: `{"requested": true}`. Whether the destination exists is the grid's answer to the viewer. `404 agent_not_found` |
+| `POST /v1/running-regions/{id}/backup` | `regions:control` | Persists every changed object of that region now, as a **job** (`202`; one heavy job per region: a second is `409 region_busy` with the running job's id). The job fails when the objects could not be saved; its result is `{"regionId", "persisted": true}` |
+| `DELETE /v1/running-regions/{id}` `{"confirm": "<the region's name>", "delaySeconds": 0, "message": "...", "dryRun": false}` | `regions:control` | **Takes the region offline inside this process, which stays up, and deletes nothing** ([below](#a-region-offline-and-online)). `202` with a job; `dryRun` answers `{"dryRun": true, "regionName", "agents"}` and does nothing. Destructive (`confirm` is the region's name), cancellable while it counts down |
+| `POST /v1/running-regions` `{"regionId": "<uuid>"}` | `regions:control` | **Brings a region this process is configured for online** (its region file or definition) and that is not running, as a job: `404 region_not_found` for one that is not this process's, `409 region_running` for one that is, `409 region_disabled` for a definition whose `enabled` is false (`PUT /v1/regions/{id}` first), `409 too_many_regions` while this process already runs a region (several regions per simulator are not supported yet) |
+| `POST /v1/running-regions/{id}/nuke` `{"ownerId": "<uuid>" or "all", "confirm": "<the same>", "dryRun": false}` | `moderation:write` | **Deletes every object of one owner from that one region**, from the region and the database (`all`: every owner's, attachments spared), as a job (one heavy job per region), and bars the owner from rezzing for an hour. `confirm` is the canonical text of `ownerId` (a lower-case UUID, or `all`). `dryRun` answers `{"dryRun": true, "objects", "prims"}` and deletes nothing. It deletes objects, never the region, its parcels or its settings. The job's result is `{"deleted"}`; it can be cancelled between objects |
+| `POST /v1/running-regions/{id}/blacklist:purge` `{"kind": "owner", "value": "<uuid>", "confirm": "purge", "dryRun": false}` | `moderation:write` | Deletes the objects one blacklist entry names (`kind` `owner`, `creator`, `name` or `user`) from that one region, as a job; `dryRun` counts. The entry itself is added by `POST /v1/process/blacklist`, which deletes nothing |
+| `GET /v1/process/blacklist` | `diagnostics:read` | The blacklist this process's regions enforce: `{entries: [{kind, value}]}` |
+| `POST /v1/process/blacklist` `{"kind": "owner" , "value": "<uuid>"}` | `moderation:write` | Adds an entry to every region of the process: `owner` (objects of that owner may not be rezzed), `creator` (objects with a part by that creator), `name` (objects whose name starts with the text) or `user` (kicked if present, refused entry). `{"added", "persisted"}` (`persisted` is false when `blacklist.txt` under the data directory could not be written: the entry still holds until the process stops). **Deletes nothing**: the console's add deleted every matching object |
+| `DELETE /v1/process/blacklist?kind=owner&value=<uuid>` | `moderation:write` | Removes one entry of that kind and value: `{"removed"}` |
+| `POST /v1/process/blacklist:clear` `{"confirm": "clear"}` | `moderation:write` | Removes every entry of every kind: it lifts every ban. Destructive (`confirm` is `clear`) |
+| `GET /v1/process/logins` | `regions:read` | Whether this process admits viewer logins: `{"enabled"}` |
+| `PUT /v1/process/logins` `{"enabled": false}` | `regions:control` | Turns this process's viewer logins on or off (agents already in a region stay); idempotent |
+| `POST /v1/users/{id}/logoff` `{"message": "..."}` | `sessions:write` | Logs an account off the grid, by account id (the **user server**; it knows where an account is): the region it is in is told, through the grid, to log the agent off (the message, an alert's rules, or a default text) and the agent is marked offline: `{"loggedOff": true}`. `404 user_not_found`; `404 agent_not_found` when the account has no agent record. The audit line carries the account's id as `subject` |
+| `GET /v1/grid/login` | `diagnostics:read` | The grid's login settings (the **user server**): `{"minLevel", "text"}`. `minLevel` is a god level: an account below it is refused at login (0 admits everyone); `text` is the message of the day. Shared by every copy of the user server ([below](#the-grids-settings)) |
+| `PUT /v1/grid/login` `{"minLevel": 100, "text": "Back at six"}` | `grid:write` | Sets one or both, in the shared data: every copy obeys within its cache (5 seconds by default, `[UserServer] login_settings_cache_seconds`); `400` for a negative level or a message over 2048 characters or with a control character; `503` when the database cannot take it, with nothing changed. Idempotent |
+| `GET /v1/grid/default-regions` | `diagnostics:read` | Where a returning user is sent when the region they asked for is down: `{"locations": ["Plaza/128/128/25"]}`, from the shared data or, while nothing was set, from `defaultregions.txt` as read at start-up |
+| `PUT /v1/grid/default-regions` `{"locations": ["Plaza/128/128/25"]}` | `grid:write` | Replaces the whole list (at most 100 locations of 128 characters, each `Region Name/x/y/z`; an empty list is an empty list) in the shared data. Idempotent |
+| `GET /v1/grid/default-logins` | `diagnostics:read` | Where a new account first logs in (`defaultlogins.txt` while nothing was set) |
+| `PUT /v1/grid/default-logins` `{"locations": [...]}` | `grid:write` | Replaces that list, as the default regions |
+| `GET /v1/grid/registration` | `diagnostics:read` | Whether regions may register with the grid server (the **grid server**): `{"enabled"}`. Shared by every copy of it |
+| `PUT /v1/grid/registration` `{"enabled": false}` | `grid:write` | Turns registration on or off for every copy: the row is read at each registration. **Off, the grid server refuses every simulator login request**, so a registered region that restarts cannot register again either, not only new ones. Idempotent |
 | `GET /v1/jobs` | `jobs:read` | This process's jobs, newest first, at most 200: `{jobs: [...]}`. Finished jobs are kept `job_retention_minutes` |
 | `GET /v1/jobs/{id}` | `jobs:read` | One job: `jobId`, `kind`, `target`, `state` (`queued`, `running`, `succeeded`, `failed`, `cancelled`), `createdAt`, `startedAt`, `finishedAt`, `progress`, `result`, `error`. `404 job_not_found`, which says so for the id of a job from before the process restarted |
 | `DELETE /v1/jobs/{id}` | `jobs:read` | Cancels a job where its work can stop; `409 not_cancellable` where it cannot. **Also needs the scope that started the job** (`403 forbidden` otherwise) |
 | `GET /v1/events` (header `Last-Event-ID` to resume) | `jobs:read` | Every job's changes as server-sent events (`event: job`, `data`: the job document) ([below](#typed-operations)) |
 
-Which process serves what: the **user server** serves `auth`, the access routes, the account routes and the region definitions (the groups `role-templates`, `users`, `scopes` and `regions`; the account
-routes and the access routes share the `users` group, which a server takes only once), `tokens` and `console` (the accounts and the definitions are there); the **grid server** serves `tokens`, `console`, `process` (shutdown only), `jobs` and `events`, and a **grid region** serves `tokens`, `console`, `process`, `running-regions`, `jobs` and `events`. A process with no core database connection serves none of the access, account and region routes. **The instant-message bridge** serves `im` (below) on its own `[AdminApi]` listener, when `HALCYON__ADMINAPI__ENABLED=true` is set for it; it serves no other group.
+Which process serves what: the **user server** serves `auth`, the access routes, the account routes and the region definitions (the groups `role-templates`, `users` (which also holds the log-off), `scopes`, `regions` and `grid` (the login settings and the two location lists); the account
+routes and the access routes share the `users` group, which a server takes only once), `tokens` and `console` (the accounts and the definitions are there); the **grid server** serves `tokens`, `console`, `process` (shutdown only), `grid` (the registration switch), `jobs` and `events`, and a **grid region** serves `tokens`, `console`, `process`, `running-regions`, `jobs` and `events`. A process with no core database connection serves none of the access, account and region routes. **The instant-message bridge** serves `im` (below) on its own `[AdminApi]` listener, when `HALCYON__ADMINAPI__ENABLED=true` is set for it; it serves no other group.
 With `token_store = "resp"` shared by all of them, a token from the user server's login works on every process. **The
 `console` routes are each process's own**: they run on and read the console of the process that answers, so a client talks to
 the region (or server) it means, at that process's `listen` address; no balancer may stand between them.
@@ -438,7 +464,7 @@ built-in's; a scope that is not exactly one an account may hold, `region:self` i
 `token_in_query` (`400`), `unauthorized` (`401`), `invalid_credentials` (`401`), `forbidden`, `scope_not_held` and
 `forbidden_command` (`403`), `not_found` (`404`), `template_not_found`, `user_not_found` and `region_not_found` and `link_not_found` (`404`), `method_not_allowed` (`405`), `console_busy`, `last_holder`, `too_many_templates`, `name_taken` (an account's, or a region definition's), `password_required`, `region_exists`, `location_taken`, `port_taken` and `definition_invalid` (`409`), `owner_required` (`400`), `payload_too_large`
 (`413`, a body over 1 MiB), `unsupported_media_type` (`415`, a body that is not `application/json`), `too_many_requests` (`429`),
-`internal_error` (`500`) and `unavailable` (`503`). The typed operations add `confirmation_required` (`400`, with `expected`), `confirmation_mismatch`, `stale_run`, `process_busy`, `request_in_progress`, `not_cancellable`, `job_committed` and `region_busy` (`409`), `idempotency_key_reused` (`422`), `region_not_found`, `agent_not_found` and `job_not_found` (`404`), and, for the content routes of a later stage, `file_not_found`, `file_exists`, `invalid_file_name`, `region_running` and `region_disabled`.
+`internal_error` (`500`) and `unavailable` (`503`). The typed operations add `confirmation_required` (`400`, with `expected`), `confirmation_mismatch`, `stale_run`, `process_busy`, `request_in_progress`, `not_cancellable`, `job_committed`, `region_busy`, `region_running`, `region_disabled` and `too_many_regions` (`409`), `idempotency_key_reused` (`422`), `region_not_found`, `agent_not_found` and `job_not_found` (`404`), and, for the content routes of a later stage, `file_not_found`, `file_exists` and `invalid_file_name`.
 
 ## Typed operations
 
@@ -446,8 +472,8 @@ The console's commands are being replaced by typed routes: each calls the servic
 [the audit of every console command](admin-operations.md)). **A typed route never builds, parses or runs a command line**, and takes the region, the agent or the owner by id: never the console's "selected region".
 This is the first set: the process, the alerts, the running regions' agents and the jobs everything long runs as. `console_passthrough` (below) can be turned off as soon as the routes a grid uses exist.
 
-**After an upgrade: no account gains the new scopes by itself.** A role is a template that is copied onto an account when it is applied, so `administrator` grants the four new scopes (`announce:write`, `process:control`,
-`diagnostics:read`, `jobs:read`) only when it is applied again (`POST /v1/users/{id}/scopes:apply` `{"template": "administrator"}`, or `hc-database --access-apply administrator --user "First Last"`), and `observer`
+**After an upgrade: no account gains the new scopes by itself.** A role is a template that is copied onto an account when it is applied, so `administrator` grants the new scopes (`announce:write`, `process:control`,
+`diagnostics:read`, `jobs:read`, and from stage 2 `regions:control`, `sessions:write`, `moderation:write`, `grid:write`) only when it is applied again (`POST /v1/users/{id}/scopes:apply` `{"template": "administrator"}`, or `hc-database --access-apply administrator --user "First Last"`), and `observer`
 likewise gains `diagnostics:read` and `jobs:read` (not `announce:write` or `process:control`). A **service token's scopes are fixed when it is made**: the website toolkit's existing token, made with `console:execute`, gains
 nothing. Re-apply `administrator` to the account that makes it, log in again, and make a new token with `announce:write`, `process:control` and `diagnostics:read` (the creator must hold each).
 
@@ -465,6 +491,59 @@ and the **time left comes first**: `In 2 minutes: <message>` (the message is at 
 With no delay the answer is `200 {"exitCode", "runId"}`, sent **before** the process begins to stop. **A cancel and the end of a countdown race, and exactly one wins**: when the countdown ends the job commits to the stop, and from then on a `DELETE` is `409 job_committed` (the job stays `running` while the process stops); a `DELETE` accepted first wins and the stop never happens. Agents are told "aborted" only when somebody cancelled: a process that is itself stopping cancels its countdowns and says nothing.
 
 **`runId`.** `GET /v1/process` gives the run's tag; a stop that names a `runId` which is not the current one is `409 stale_run`: a retry that lands on the process a restart started does not stop it again.
+
+### A region offline and online
+
+The stage 2 routes (ADR 0037 decision 5a) take a running region **out of its process and bring one back into it**, with the process staying up, and they work the same under every supervisor and need only this
+API. **This, not the supervisor, is how a toolkit stops and starts a region**; the supervisor's stop (or `POST /v1/process/shutdown`) is for stopping the whole process.
+
+- **Offline**: `DELETE /v1/running-regions/{id}` with `{"confirm": "<the region's name>"}` (and `delaySeconds`, `message`, `dryRun`). A job: after the countdown (alerts to that region's agents, cancellable with
+  `DELETE /v1/jobs/{id}`) the job **commits** (from then on a cancel is `409 job_committed`), persists every changed object **and waits for it** (if that fails the job fails and **the region stays up**: a region is
+  never closed over changes the database does not have), logs the agents out with the message, tells the neighbours, deregisters the region from the grid (the grid server no longer lists it and the map shows it down)
+  and closes the scene. **It deletes nothing**: the objects, parcels and settings stay in the database, so the region can be brought online again here or in another process. Moving a region from one process to
+  another (the way to balance load) is `DELETE` here and `POST /v1/running-regions` there. The console's `remove-region` is the same operation now: it used to delete every object first (a bug, fixed).
+- **Online**: `POST /v1/running-regions` with `{"regionId": "<uuid>"}`. The process reads its region definitions again through the loader it started with (its region files, the web server or the admin API) and loads the
+  region: its modules, its registration with the grid, its client stack and its scripts. `404 region_not_found` when no definition for this process has that id, `409 region_running` when it is running, `409 region_disabled`
+  for a definition whose `enabled` is false (admin API source only: `PUT /v1/regions/{id}` first), `409 too_many_regions` while this process already runs a region (a simulator runs **one region at a time** today: this
+  is also why there are not two in a process to test with), `503 unavailable` when the definitions cannot be read. A region that is running **elsewhere** is refused by the grid server when this one registers, and the job fails.
+  A process that started with no region (every definition disabled) can have one brought online: the route sets up the shared modules that start-up skips for it (written, and not yet exercised by a test).
+- **Staying offline across a restart** is the definition's `enabled` flag (`regions:write`, one scope per route): "stop this region until I say" is two calls, `PUT /v1/regions/{id} {"enabled": false}` then the `DELETE`;
+  `halcyon-admin running-region stop --keep-stopped` makes both. With region files there is no flag, and an offline region comes back when the process restarts.
+- **There is no per-region restart route.** Offline then online works (the integration test does it twenty times in one process, and every object survives each time), but the process's resident memory still grows by about
+  8 MB per cycle (something keeps each closed scene alive; the threads it used to leave behind, 35 per cycle, are fixed). Until that is found, a restart of a region is `DELETE` then `POST` by the caller, and the leak is
+  the caller's to weigh; a process restart ends it.
+- **Backup** (`POST /v1/running-regions/{id}/backup`) persists every changed object now, as a job; **logins** (`PUT /v1/process/logins`) switch the process's viewer logins, agents already in a region staying.
+  One lifecycle job runs at a time per region (the same key as `nuke`): a second is `409 region_busy` with the running job's id.
+- **Health.** A region process with no running region is **ready and live** (`/health/ready` and `/health/live` answer 200): it can be told to bring one online, and a probe never looks outside its own process.
+
+### Sessions and moderation
+
+`POST .../agents/{agentId}/kick` and `.../teleport` (`sessions:write`) name the region and the agent by id; the console's `kick user` kicked every agent whose name *contained* the words. Only a root agent can be named (a child
+agent is the shadow of one elsewhere, a bot is the bot manager's). The audit line carries the agent's id as `subject`, never the message.
+
+**Only two routes delete content, both per region, both with `confirm`, a `dryRun` and a job, and nothing else in the API deletes an object:**
+
+- `POST /v1/running-regions/{id}/nuke` deletes the objects of one owner (`ownerId`, a UUID, or `all`: every owner's, attachments spared) from that region and its database rows, and bars the owner from rezzing for an hour.
+  `confirm` is the canonical text of `ownerId`. The console's `nuke` covered every region of the process: this is per region by the owner's decision.
+- `POST /v1/running-regions/{id}/blacklist:purge` deletes the objects one blacklist entry names. **Adding an entry (`POST /v1/process/blacklist`) deletes nothing**: the console's add deleted every matching object, and that
+  is the purge now, a second, confirmed call. The blacklist is kept in `blacklist.txt` under the data directory (`HALCYON_DATA_DIR`); `persisted` says whether it was written.
+
+### The grid's settings
+
+The `grid` routes (`grid:write`; the reads `diagnostics:read`) change what an operator changes while the grid runs. **Every value is shared**: it is a row of the `gridsettings` table (core upgrade 13, the table the login
+level and the message of the day were already in), so every copy of the service behind a balancer agrees and a restart keeps it; **no route sets one copy's memory** (AGENTS.md rule 13). Nothing new was needed: no new table,
+no new core upgrade.
+
+| Setting | Row | Read by | Staleness bound |
+| --- | --- | --- | --- |
+| Login level and message of the day | `login_level`, `login_motd` | every login on the user server | 5 seconds (`[UserServer] login_settings_cache_seconds`, 0 to 60) |
+| Default regions and default logins | `default_regions`, `default_logins` (one `Region/x/y/z` per line) | the user server, when it picks where a login goes | the same cache |
+| Region registration | `registration_enabled` (`true` or `false`) | the grid server, **at each simulator login request** (no cache) | none |
+
+**No row means the configuration** (`default_loginLevel` and the start-up message, `defaultregions.txt` and `defaultlogins.txt` as read at start-up, `allow_region_registration`); a row of 0, an empty list or `false` is a
+value and wins over it. If MySQL cannot answer, the last value read stays in force (a closed registration stays closed). The console's `login level|reset|text`, `default regions|logins [file]` and `enable|disable registration`
+write the same rows (the console reads a file on its own machine; the API takes the list in the body and no path). **The XML-RPC method `set_login_params`, which an avatar's password and god level 200 opened, is gone**:
+`PUT /v1/grid/login` replaces it, with a scope (ADR 0036, ADR 0037).
 
 ### The text of an alert
 

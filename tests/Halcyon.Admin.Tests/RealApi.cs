@@ -131,7 +131,17 @@ namespace Halcyon.Admin.Tests
             List<AdminApiRouteGroup> groups = new List<AdminApiRouteGroup>(LoginAndTokens(new MemoryAccounts(), new AdminApiSettings()));
             groups.Add(Halcyon.AdminApi.Consoles.ConsoleRoutes.Group(new Halcyon.Framework.Console.CommandConsole("Test")));
             groups.AddRange(AccessRoutes.Groups(new MemoryAccounts().Accounts(), new MySQLAdminAccess(Unreachable),
-                group => AccountRoutes.Map(group, new NoStorageUsers(), new MySQLAdminAccounts(Unreachable))));
+                group =>
+                {
+                    AccountRoutes.Map(group, new NoStorageUsers(), new MySQLAdminAccounts(Unreachable));
+                    Halcyon.AdminApi.Grid.LogoffRoutes.Map(group, (user, message) => Halcyon.AdminApi.Grid.LogoffResult.Done);
+                }));
+            // The grid's settings: the user server's (login, the two lists) and the grid server's (registration) are one group named grid, each serving its own routes; every route is described here.
+            groups.Add(Halcyon.AdminApi.Grid.GridRoutes.Group("test-9000",
+                new Halcyon.AdminApi.Grid.LoginSettingsControl { Read = () => new Halcyon.AdminApi.Grid.LoginSettingsModel(0, string.Empty), Update = (level, text) => { } },
+                new Halcyon.AdminApi.Grid.LocationListControl { Read = () => System.Array.Empty<string>(), Set = list => { } },
+                new Halcyon.AdminApi.Grid.LocationListControl { Read = () => System.Array.Empty<string>(), Set = list => { } },
+                () => true, enabled => { }));
             groups.Add(RegionRoutes.Group(new MySQLRegionDefinitions(Unreachable)));
             groups.Add(ImRoutes.Group(new ImStore(Unreachable)));
 

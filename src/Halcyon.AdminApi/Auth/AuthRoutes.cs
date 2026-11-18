@@ -155,7 +155,7 @@ namespace Halcyon.AdminApi.Auth
     {
         public const string Tag = "tokens";
 
-        public const int MaxScopesPerToken = 16;
+        public const int MaxScopesPerToken = 32;
 
         /// <summary>The soonest a service token's chosen expiry may be.</summary>
         public static readonly TimeSpan MinServiceLifetime = TimeSpan.FromMinutes(1);

@@ -63,28 +63,7 @@ namespace Halcyon.ApplicationPlugins.LoadRegions
         {
             //m_log.Info("[LOADREGIONS]: Load Regions addin being initialized");
 
-            IRegionLoader regionLoader;
-            string source = m_halcyon.ConfigSource.Source.Configs["Startup"].GetString("region_info_source", "filesystem");
-            if (source == "filesystem")
-            {
-                m_log.Info("[LOADREGIONS]: Loading region configurations from filesystem");
-                regionLoader = new RegionLoaderFileSystem();
-            }
-            else if (String.Equals(source, "adminapi", StringComparison.OrdinalIgnoreCase))
-            {
-                m_log.Info("[LOADREGIONS]: Loading region definitions from the admin API");
-                regionLoader = new RegionLoaderAdminApi();
-            }
-            else
-            {
-                // Anything else has always meant the web server, whatever it was spelled as; "webserver" is the documented value.
-                if (!String.Equals(source, "webserver", StringComparison.Ordinal))
-                    m_log.WarnFormat("[LOADREGIONS]: [Startup] region_info_source is \"{0}\", which is not filesystem, webserver or adminapi: reading the region configuration from the web server, as an unknown value always did.", source);
-                m_log.Info("[LOADREGIONSPLUGIN]: Loading region configurations from web");
-                regionLoader = new RegionLoaderWebServer();
-            }
-
-            regionLoader.SetIniConfigSource(m_halcyon.ConfigSource.Source);
+            IRegionLoader regionLoader = CreateLoader();
             RegionInfo[] regionsToLoad = regionLoader.LoadRegions();
             if (regionsToLoad == null)
             {
@@ -104,11 +83,7 @@ namespace Halcyon.ApplicationPlugins.LoadRegions
                 return;
             }
 
-            m_halcyon.ModuleLoader.LoadDefaultSharedModule(new DynamicTextureModule());
-            m_halcyon.ModuleLoader.LoadDefaultSharedModule(new InstantMessageModule());
-            m_halcyon.ModuleLoader.LoadDefaultSharedModule(new LoadImageURLModule());
-            m_halcyon.ModuleLoader.LoadDefaultSharedModule(new XMLRPCModule());
-            m_halcyon.ModuleLoader.LoadDefaultSharedModule(new AssetTransactionModule());
+            EnsureSharedModules();
             if (!CheckRegionsForSanity(regionsToLoad))
             {
                 m_log.Error("[LOADREGIONS]: Halting startup due to conflicts in region configurations");
@@ -146,6 +121,93 @@ namespace Halcyon.ApplicationPlugins.LoadRegions
         }
 
         #endregion
+
+        /// <summary>Builds the loader the configuration names (<c>[Startup] region_info_source</c>), configured and ready to load.</summary>
+        private IRegionLoader CreateLoader()
+        {
+            IRegionLoader regionLoader;
+            string source = m_halcyon.ConfigSource.Source.Configs["Startup"].GetString("region_info_source", "filesystem");
+            if (source == "filesystem")
+            {
+                m_log.Info("[LOADREGIONS]: Loading region configurations from filesystem");
+                regionLoader = new RegionLoaderFileSystem();
+            }
+            else if (String.Equals(source, "adminapi", StringComparison.OrdinalIgnoreCase))
+            {
+                m_log.Info("[LOADREGIONS]: Loading region definitions from the admin API");
+                regionLoader = new RegionLoaderAdminApi();
+            }
+            else
+            {
+                // Anything else has always meant the web server, whatever it was spelled as; "webserver" is the documented value.
+                if (!String.Equals(source, "webserver", StringComparison.Ordinal))
+                    m_log.WarnFormat("[LOADREGIONS]: [Startup] region_info_source is \"{0}\", which is not filesystem, webserver or adminapi: reading the region configuration from the web server, as an unknown value always did.", source);
+                m_log.Info("[LOADREGIONSPLUGIN]: Loading region configurations from web");
+                regionLoader = new RegionLoaderWebServer();
+            }
+
+            regionLoader.SetIniConfigSource(m_halcyon.ConfigSource.Source);
+            return regionLoader;
+        }
+
+        /// <summary>What this process is configured to run: the regions to start, and the ids of definitions that exist for it but are disabled (only the admin API source knows those).</summary>
+        public sealed record RegionDefinitions(RegionInfo[] Regions, IReadOnlyList<Guid> Disabled);
+
+        /// <summary>
+        /// Reads the region definitions this process is configured for again, through the same loader as at start-up (the region files, the web server or the admin API): what "bring a region online"
+        /// starts from. <c>Regions</c> is null when the source could not be read (the loader has said why in the log).
+        /// </summary>
+        public RegionDefinitions LoadDefinitions()
+        {
+            IRegionLoader loader = CreateLoader();
+            RegionInfo[] regions = loader.LoadRegions();
+            IReadOnlyList<Guid> disabled = (loader as Halcyon.Framework.RegionLoader.AdminApi.RegionLoaderAdminApi)?.DisabledRegionIds ?? Array.Empty<Guid>();
+            return new RegionDefinitions(regions, disabled);
+        }
+
+        private bool m_sharedModulesLoaded;
+
+        /// <summary>
+        /// Loads the legacy shared modules a region needs, once (a process that starts with no region has not: they assume a scene, <c>LoadImageURLModule.PostInitialize</c> throws without one).
+        /// Returns true when it loaded them now.
+        /// </summary>
+        private bool EnsureSharedModules()
+        {
+            if (m_sharedModulesLoaded)
+                return false;
+
+            m_sharedModulesLoaded = true;
+            m_halcyon.ModuleLoader.LoadDefaultSharedModule(new DynamicTextureModule());
+            m_halcyon.ModuleLoader.LoadDefaultSharedModule(new InstantMessageModule());
+            m_halcyon.ModuleLoader.LoadDefaultSharedModule(new LoadImageURLModule());
+            m_halcyon.ModuleLoader.LoadDefaultSharedModule(new XMLRPCModule());
+            m_halcyon.ModuleLoader.LoadDefaultSharedModule(new AssetTransactionModule());
+            return true;
+        }
+
+        /// <summary>
+        /// Creates one more region in the running process from its definition, as start-up does for each (ADR 0037 decision 5a): its modules, its registration with the grid, its client stack and its
+        /// scripts; the neighbours are told it is up. A process that started with no region has no shared modules yet and sets them up first.
+        /// </summary>
+        public Halcyon.Region.Framework.Scenes.Scene BringOnline(RegionInfo region)
+        {
+            bool firstRegion = EnsureSharedModules();
+            IScene scene;
+            m_halcyon.CreateRegion(region, true, !firstRegion, out scene, exitOnRegistrationFailure: false);
+            if (scene == null)
+                return null;
+
+            if (firstRegion)
+                m_halcyon.ModuleLoader.PostInitialize();
+
+            NewRegionCreated created = OnNewRegionCreated;
+            if (created != null)
+                created(scene);
+
+            scene.InformNeighborsImUp().FireAndForget();
+            return scene as Halcyon.Region.Framework.Scenes.Scene;
+        }
+
 
         /// <summary>
         /// Check that region configuration information makes sense.

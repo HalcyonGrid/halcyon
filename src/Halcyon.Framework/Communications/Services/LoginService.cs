@@ -168,6 +168,18 @@ namespace Halcyon.Framework.Communications.Services
                 m_log.InfoFormat("{0} updated with {1} locations.", desc, newList.Count);
             return newList;
         }
+        /// <summary>Where a new account first logs in: the list read from the file at start-up here; the user server reads the grid's shared list (ADR 0037, brief 43 stage 2).</summary>
+        protected virtual IReadOnlyList<string> DefaultLoginLocations
+        {
+            get { return _DefaultLoginsList; }
+        }
+
+        /// <summary>Where a returning user goes when the region they asked for is down: the list read from the file at start-up here; the user server reads the grid's shared list.</summary>
+        protected virtual IReadOnlyList<string> DefaultRegionLocations
+        {
+            get { return _DefaultRegionsList; }
+        }
+
         // For new users' first-time logins
         public void LoadDefaultLoginsFromFile(string fileName)
         {
@@ -1107,7 +1119,7 @@ namespace Halcyon.Framework.Communications.Services
             return PrepareLoginToRegion(regionInfo, theUser, response, clientVersion);
         }
 
-        protected bool PrepareNextRegion(LoginResponse response, UserProfileData theUser, List<string> theList, string startLocationRequest, string clientVersion)
+        protected bool PrepareNextRegion(LoginResponse response, UserProfileData theUser, IEnumerable<string> theList, string startLocationRequest, string clientVersion)
         {
             Regex reURI = new Regex(@"^(?<region>[^&]+)/(?<x>\d+)/(?<y>\d+)/(?<z>\d+)$");
             if ((startLocationRequest != "home") && (startLocationRequest != "last"))
@@ -1124,13 +1136,13 @@ namespace Halcyon.Framework.Communications.Services
         // For new users' first-time logins
         protected bool PrepareNextDefaultLogin(LoginResponse response, UserProfileData theUser, string startLocationRequest, string clientVersion)
         {
-            return PrepareNextRegion(response, theUser, _DefaultLoginsList, startLocationRequest, clientVersion);
+            return PrepareNextRegion(response, theUser, DefaultLoginLocations, startLocationRequest, clientVersion);
         }
 
         // For returning users' where the preferred region is down
         protected bool PrepareNextDefaultRegion(LoginResponse response, UserProfileData theUser, string clientVersion)
         {
-            return PrepareNextRegion(response, theUser, _DefaultRegionsList, "safe", clientVersion);
+            return PrepareNextRegion(response, theUser, DefaultRegionLocations, "safe", clientVersion);
         }
 
         /// <summary>

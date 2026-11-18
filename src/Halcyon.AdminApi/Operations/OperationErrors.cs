@@ -31,6 +31,9 @@ namespace Halcyon.AdminApi.Operations
         public const string ProcessBusy = "process_busy";
         public const string RegionRunning = "region_running";
         public const string RegionDisabled = "region_disabled";
+
+        /// <summary>This process runs one region at a time (several regions per simulator are not supported yet): take the running one offline first, or start another process.</summary>
+        public const string TooManyRegions = "too_many_regions";
         public const string FileNotFound = "file_not_found";
         public const string FileExists = "file_exists";
         public const string InvalidFileName = "invalid_file_name";
@@ -39,7 +42,7 @@ namespace Halcyon.AdminApi.Operations
         public static readonly string[] All =
         {
             InvalidRequest, ConfirmationRequired, ConfirmationMismatch, IdempotencyKeyReused, RequestInProgress, StaleRun, RegionNotFound, AgentNotFound,
-            JobNotFound, NotCancellable, JobCommitted, RegionBusy, ProcessBusy, RegionRunning, RegionDisabled, FileNotFound, FileExists, InvalidFileName,
+            JobNotFound, NotCancellable, JobCommitted, RegionBusy, ProcessBusy, RegionRunning, RegionDisabled, TooManyRegions, FileNotFound, FileExists, InvalidFileName,
         };
 
         public static JsonHttpResult<ApiError> Error(int status, string code, string message)

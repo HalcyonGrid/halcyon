@@ -89,6 +89,9 @@ namespace Halcyon.Framework.RegionLoader.AdminApi
             m_configSource = configSource;
         }
 
+        /// <summary>The ids of the definitions the last <see cref="LoadRegions"/> found for this process and skipped because they are not enabled (what "bring a region online" answers <c>region_disabled</c> for).</summary>
+        public IReadOnlyList<Guid> DisabledRegionIds { get; private set; } = Array.Empty<Guid>();
+
         /// <returns>The enabled definitions as regions (an empty array when every definition of the process is disabled), or null (after logging why) when there is no usable answer.</returns>
         public RegionInfo[] LoadRegions()
         {
@@ -275,6 +278,8 @@ namespace Halcyon.Framework.RegionLoader.AdminApi
             }
 
             List<RegionInfo> regions = new List<RegionInfo>();
+            List<Guid> disabled = new List<Guid>();
+            DisabledRegionIds = disabled;
             XmlDocument document = new XmlDocument();
             int number = 0;
             foreach (Definition definition in definitions)
@@ -282,6 +287,7 @@ namespace Halcyon.Framework.RegionLoader.AdminApi
                 number++;
                 if (!definition.Enabled)
                 {
+                    disabled.Add(definition.Id);
                     m_log.InfoFormat("[ADMINAPILOADER]: The definition of region {0} ({1}) is disabled, so it is not started.", Shown(definition.Name), definition.Id);
                     continue;
                 }

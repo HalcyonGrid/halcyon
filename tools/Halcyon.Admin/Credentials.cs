@@ -38,9 +38,10 @@ namespace Halcyon.Admin
         }
 
         /// <summary>The API's base address: <c>--url</c>, else HALCYON_ADMIN_URL, else the default listen address of the API. No credentials, query or fragment in it.</summary>
-        public Uri BaseUri()
+        /// <param name="address">Another address to check in place of <c>--url</c> (the definitions' server, for <c>--keep-stopped</c>), or null.</param>
+        public Uri BaseUri(string address = null)
         {
-            string text = m_line.Value("url");
+            string text = address ?? m_line.Value("url");
             if (string.IsNullOrWhiteSpace(text))
                 text = m_env.GetVariable(UrlVariable);
             if (string.IsNullOrWhiteSpace(text))
