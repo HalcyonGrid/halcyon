@@ -197,6 +197,60 @@ namespace Halcyon.GridInit.Tests
         }
 
         [Test]
+        public void ASymbolicLinkInPlaceOfAnOutputSubdirectoryIsRefusedBeforeAnythingIsWritten()
+        {
+            Assume.That(Unix);
+            string elsewhere = Path.Combine(Path.GetTempPath(), "halcyon-elsewhere-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(elsewhere);
+            try
+            {
+                Directory.CreateDirectory(m_dir);
+                File.SetUnixFileMode(m_dir, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+                Directory.CreateSymbolicLink(Path.Combine(m_dir, "secrets"), elsewhere);
+
+                IReadOnlyList<string> problems = new OutputWriter(m_dir, false, false).Preflight(Files());
+                Assert.That(problems, Has.Some.Contains("is a symbolic link"));
+                Assert.That(problems.First(), Does.Contain(Path.Combine(m_dir, "secrets")));
+                Assert.That(Directory.EnumerateFileSystemEntries(elsewhere), Is.Empty);
+                Assert.That(new OutputWriter(m_dir, false, true).Preflight(Files()), Has.Some.Contains("is a symbolic link"), "a dry run says so too");
+
+                // A link deeper down (config/a) is found as well.
+                File.Delete(Path.Combine(m_dir, "secrets"));
+                Directory.CreateDirectory(Path.Combine(m_dir, "config"));
+                Directory.CreateSymbolicLink(Path.Combine(m_dir, "config", "a"), elsewhere);
+                Assert.That(new OutputWriter(m_dir, false, false).Preflight(Files()), Has.Some.Contains("is a symbolic link"));
+            }
+            finally
+            {
+                Directory.Delete(elsewhere, true);
+            }
+        }
+
+        [TestCase(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute | UnixFileMode.OtherRead | UnixFileMode.OtherWrite | UnixFileMode.OtherExecute)]
+        [TestCase(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.GroupWrite | UnixFileMode.GroupExecute)]
+        public void AnOutputDirectoryThatGroupOrEveryoneCanWriteToIsRefused(UnixFileMode mode)
+        {
+            Assume.That(Unix);
+            Directory.CreateDirectory(m_dir);
+            File.SetUnixFileMode(m_dir, mode);
+
+            Assert.That(new OutputWriter(m_dir, false, false).Preflight(Files()), Has.Some.Contains("can be written to by its group or by everyone"));
+
+            File.SetUnixFileMode(m_dir, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.GroupExecute);
+            Assert.That(new OutputWriter(m_dir, false, false).Preflight(Files()), Is.Empty, "0750 is fine");
+        }
+
+        [Test]
+        public void AnOutputDirectoryAnotherUserOwnsIsRefusedAndOneTheWriterMadeIsNot()
+        {
+            Assume.That(Unix && OperatingSystem.IsLinux() && Environment.UserName != "root");
+            Assert.That(new OutputWriter("/usr", false, false).Preflight(Files()), Has.Some.Contains("is not owned by you"));
+
+            new OutputWriter(m_dir, false, false).Write(Files());
+            Assert.That(new OutputWriter(m_dir, false, false).Preflight(Files()), Is.Empty, "a directory the writer made passes whatever the umask: it is not group-writable");
+        }
+
+        [Test]
         public void ADirectoryThatCannotBeWrittenToIsFoundByThePreflightAndLeavesNothingBehind()
         {
             Assume.That(Unix && Environment.UserName != "root");

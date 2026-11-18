@@ -131,6 +131,8 @@ The Windows build does not set file modes: it says so, and you keep the output d
 `--force`, and restart what uses it. New options add new secrets, **merged**: turning on `--shared-store compose` or `--metrics compose` on a later run appends the store's password to `secrets/secrets.env` and the connection to the user server's and the inventory service's secret files (`MERGED` in the summary, a comment marking what was added), creates the new secret files, and changes no value that was there. The other files (`compose.yaml`, the configuration) are not edited without `--force`: the summary says which were kept, and `--force` brings them up to date (the old ones kept as `.bak`). `--dry-run` prints every step and file and changes nothing: it makes no database
 connection and needs no password but the asset server's.
 
+**The output directory is checked before anything is written** (and in a dry run): if it exists it must be owned by you and not writable by its group or by everyone, and no directory below it that a file would go through (`secrets/`, `config/`, a process's directory) may be a symbolic link. Otherwise the run is refused with the path; grid init creates the directory it makes with mode 0755 and `secrets/` with 0700.
+
 A run that stops part way (the database went away) leaves what it did and says so; the same command goes on.
 
 ## Starting the grid
