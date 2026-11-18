@@ -71,14 +71,21 @@ namespace Halcyon.Region.Framework
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
+        /// <summary>How long a refused bridge is remembered, and how many are: a legacy notecard that cannot be bridged is not read and parsed again for every request.</summary>
+        public static readonly TimeSpan RefusedBridgeMemory = TimeSpan.FromMinutes(5);
+        public const int RefusedBridgeCapacity = 1000;
+
         private readonly MySQLNotecardRecords m_records;
         private readonly NotecardLimits m_limits;
+        private readonly TimeProvider m_clock;
+        private readonly Dictionary<UUID, DateTimeOffset> m_refusedBridges = new Dictionary<UUID, DateTimeOffset>();
 
         /// <summary>A keeper over the record <paramref name="records"/>; with none (a process whose inventory plugin did not register one) every save and copy fails closed.</summary>
-        public NotecardRecordKeeper(MySQLNotecardRecords records, NotecardLimits limits)
+        public NotecardRecordKeeper(MySQLNotecardRecords records, NotecardLimits limits, TimeProvider clock = null)
         {
             m_records = records;
             m_limits = limits ?? new NotecardLimits();
+            m_clock = clock ?? TimeProvider.System;
         }
 
         public NotecardLimits Limits { get { return m_limits; } }
@@ -195,7 +202,49 @@ namespace Halcyon.Region.Framework
                 case NotecardFindKind.NotAccepted:
                     return new NotecardCopySource { Refusal = NotecardCopyRefusal.NotAvailable };
                 default:
-                    return Bridge(notecardAsset, itemId, notecardCreator, library, readNotecardAsset, findLibraryItem);
+                    return BridgeOnce(notecardAsset, itemId, notecardCreator, library, readNotecardAsset, findLibraryItem);
+            }
+        }
+
+        /// <summary>
+        /// The bridge with a bounded negative cache keyed by the notecard's asset: a legacy notecard whose bridge was refused is refused for
+        /// <see cref="RefusedBridgeMemory"/> without reading its bytes or the inventory again, so one legacy notecard is not a cheap way to make the region read and
+        /// parse an asset for every request. Only a refusal is remembered (a bridged item has its row, a failed read is not a refusal), at most
+        /// <see cref="RefusedBridgeCapacity"/> assets (the oldest go first), in this process only. The cost: a creator who comes to hold an item they did not hold
+        /// has it bridged within five minutes, not at once.
+        /// </summary>
+        private NotecardCopySource BridgeOnce(UUID notecardAsset, UUID itemId, UUID creator, bool library, Func<byte[]> readNotecardAsset, Func<UUID, InventoryItemBase> findLibraryItem)
+        {
+            DateTimeOffset now = m_clock.GetUtcNow();
+            lock (m_refusedBridges)
+            {
+                if (m_refusedBridges.TryGetValue(notecardAsset, out DateTimeOffset until))
+                {
+                    if (until > now)
+                        return new NotecardCopySource { Refusal = NotecardCopyRefusal.NotAvailable };
+                    m_refusedBridges.Remove(notecardAsset);
+                }
+            }
+
+            NotecardCopySource source = Bridge(notecardAsset, itemId, creator, library, readNotecardAsset, findLibraryItem);
+            if (source.Row == null && source.Refusal == NotecardCopyRefusal.NotAvailable)
+                RememberRefusedBridge(notecardAsset, now);
+            return source;
+        }
+
+        private void RememberRefusedBridge(UUID notecardAsset, DateTimeOffset now)
+        {
+            lock (m_refusedBridges)
+            {
+                if (m_refusedBridges.Count >= RefusedBridgeCapacity)
+                {
+                    foreach (UUID expired in m_refusedBridges.Where(e => e.Value <= now).Select(e => e.Key).ToList())
+                        m_refusedBridges.Remove(expired);
+                    if (m_refusedBridges.Count >= RefusedBridgeCapacity)
+                        m_refusedBridges.Remove(m_refusedBridges.OrderBy(e => e.Value).First().Key);
+                }
+
+                m_refusedBridges[notecardAsset] = now + RefusedBridgeMemory;
             }
         }
 

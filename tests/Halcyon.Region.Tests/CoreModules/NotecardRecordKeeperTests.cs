@@ -304,6 +304,72 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(m_keeper.FindForCopy(UUID.Random(), item, creator, false, () => big, null).Refusal, Is.EqualTo(NotecardCopyRefusal.NotAvailable));
         }
 
+        private sealed class ManualClock : TimeProvider
+        {
+            public DateTimeOffset Now = new DateTimeOffset(2026, 11, 17, 12, 0, 0, TimeSpan.Zero);
+            public override DateTimeOffset GetUtcNow() { return Now; }
+        }
+
+        [Test]
+        public void ARefusedBridgeIsRememberedForFiveMinutesSoTheAssetIsNotReadAndParsedForEveryRequest()
+        {
+            ManualClock clock = new ManualClock();
+            m_keeper = new NotecardRecordKeeper(m_records, new NotecardLimits(), clock);
+            UUID notecard = UUID.Random(), creator = UUID.Random();
+            int reads = 0;
+            Func<byte[]> read = () => { reads++; return NotecardBytes((UUID.Random(), UUID.Random())); };
+
+            for (int i = 0; i < 20; i++)
+                Assert.That(m_keeper.FindForCopy(notecard, UUID.Random(), creator, false, read, null).Refusal, Is.EqualTo(NotecardCopyRefusal.NotAvailable));
+            Assert.That(reads, Is.EqualTo(1), "one read for twenty requests");
+
+            clock.Now += NotecardRecordKeeper.RefusedBridgeMemory + TimeSpan.FromSeconds(1);
+            m_keeper.FindForCopy(notecard, UUID.Random(), creator, false, read, null);
+            Assert.That(reads, Is.EqualTo(2), "forgotten after five minutes");
+        }
+
+        [Test]
+        public void ARefusalIsRememberedPerAssetAndASuccessOrAFailedReadIsNeverRemembered()
+        {
+            ManualClock clock = new ManualClock();
+            m_keeper = new NotecardRecordKeeper(m_records, new NotecardLimits(), clock);
+            UUID item = UUID.Random(), asset = UUID.Random(), creator = UUID.Random();
+            HeldBy(creator, item, asset);
+            UUID notecard = UUID.Random(), other = UUID.Random();
+
+            Assert.That(m_keeper.FindForCopy(notecard, UUID.Random(), creator, false, () => NotecardBytes((item, asset)), null).Refusal, Is.EqualTo(NotecardCopyRefusal.NotAvailable));
+            Assert.That(m_keeper.FindForCopy(other, item, creator, false, () => NotecardBytes((item, asset)), null).Row, Is.Not.Null, "another asset is not refused for the first one");
+            Assert.That(m_keeper.FindForCopy(other, item, creator, false, () => throw new InvalidOperationException("the row is read"), null).Row, Is.Not.Null, "and a bridged asset is read from its row");
+
+            m_records.FailReads = true;
+            UUID unreadable = UUID.Random();
+            Assert.That(m_keeper.FindForCopy(unreadable, item, creator, false, () => null, null).Refusal, Is.EqualTo(NotecardCopyRefusal.TryLater));
+            m_records.FailReads = false;
+            Assert.That(m_keeper.FindForCopy(unreadable, item, creator, false, () => NotecardBytes((item, asset)), null).Row, Is.Not.Null, "a failed read was not remembered as a refusal");
+        }
+
+        [Test]
+        public void TheRefusedBridgeMemoryHoldsAtMostAThousandAssetsAndForgetsTheOldestFirst()
+        {
+            ManualClock clock = new ManualClock();
+            m_keeper = new NotecardRecordKeeper(m_records, new NotecardLimits(), clock);
+            UUID creator = UUID.Random();
+            UUID first = UUID.Random();
+            int reads = 0;
+            Func<byte[]> read = () => { reads++; return null; };
+
+            m_keeper.FindForCopy(first, UUID.Random(), creator, false, read, null);
+            for (int i = 0; i < NotecardRecordKeeper.RefusedBridgeCapacity; i++)
+            {
+                clock.Now += TimeSpan.FromMilliseconds(1);
+                m_keeper.FindForCopy(UUID.Random(), UUID.Random(), creator, false, read, null);
+            }
+            Assert.That(reads, Is.EqualTo(NotecardRecordKeeper.RefusedBridgeCapacity + 1));
+
+            m_keeper.FindForCopy(first, UUID.Random(), creator, false, read, null);
+            Assert.That(reads, Is.EqualTo(NotecardRecordKeeper.RefusedBridgeCapacity + 2), "the oldest was forgotten to make room: the memory is bounded");
+        }
+
         [Test]
         public void ALibraryNotecardsItemIsBridgedAgainstTheLibrary()
         {
