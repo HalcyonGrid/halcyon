@@ -33,6 +33,7 @@ using System.Net.Http;
 using System.Text;
 using System.Threading.Tasks;
 using LibreMetaverse;
+using LibreMetaverse.Assets;
 using LibreMetaverse.Packets;
 using LibreMetaverse.StructuredData;
 using NUnit.Framework;
@@ -60,22 +61,6 @@ namespace Halcyon.IntegrationTests.Viewer
         private static (UUID Item, Embedded Block) Embeddable(ViewerAccount saver, string name)
         {
             return TextureItem(saver, name, Held, Held, M | C | T);
-        }
-
-        private static async Task<Row> CopyOut(ViewerSession viewer, ViewerAccount account, UUID notecardItem, UUID embeddedItem, string name, UUID objectId = default)
-        {
-            HashSet<UUID> before = new HashSet<UUID>(Items(account).Select(i => i.Id));
-            await viewer.PostCapability("CopyInventoryFromNotecard", CopyRequest(objectId, notecardItem, embeddedItem));
-            return await NewItem(account, before, name);
-        }
-
-        private static async Task<bool> RefusedCopy(ViewerSession viewer, ViewerAccount account, UUID notecardItem, UUID embeddedItem, string name, UUID objectId = default)
-        {
-            HashSet<UUID> before = new HashSet<UUID>(Items(account).Select(i => i.Id));
-            LlsdResponse copied = await viewer.PostCapability("CopyInventoryFromNotecard", CopyRequest(objectId, notecardItem, embeddedItem));
-            await Task.Delay(2500);
-            bool nothing = !Items(account).Any(i => !before.Contains(i.Id) && i.Name == name);
-            return nothing && copied.Status == HttpStatusCode.NotFound;
         }
 
         // ---- the permissions of a copy: the record, never the block ----
@@ -494,7 +479,7 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         /// <summary>
-        /// Until stage 3 every Linden-derived viewer saves a notecard as a UDP upload and then an AISv3 <c>hash_id</c> update, which the region never sees: the
+        /// A viewer that saves a notecard as a UDP upload and then an AISv3 <c>hash_id</c> update (Firestorm's fallback) makes an update the region never sees: the
         /// inventory service carries the replaced notecard's rows to the new asset (rule (b)). The resident who embedded the item has since deleted their
         /// original, so rule (a) at the upload finds nothing: only the carried row keeps the embedded item copyable after an edit of the text.
         /// </summary>
@@ -628,26 +613,65 @@ namespace Halcyon.IntegrationTests.Viewer
             }
         }
 
-        // ---- the first two tests of the old reproduction that are only evidence for the old path ----
+        // ---- smaller defects (stage 4) ----
 
         /// <summary>
-        /// The Linden viewer saves a notecard through the capabilities only when the region offers both <c>UpdateNotecardAgentInventory</c> and
-        /// <c>UpdateNotecardTaskInventory</c>. Halcyon offers the first only (until stage 3), so a save is a UDP upload then the item update naming the
+        /// A new notecard made with no transaction (the viewer's "New Notecard" over UDP, <c>CreateInventoryItem</c>) got a one-byte asset, which is not a notecard
+        /// at all: the viewer coped, the region's own readers (the check, the bridge) did not parse it. It is an empty notecard now, and is recorded as checked.
+        /// </summary>
+        [Test]
+        public async Task ANewNotecardMadeWithNoTransactionIsAnEmptyNotecardNotOneByte()
+        {
+            ViewerAccount alice = await World.CreateAccount();
+            string name = Unique("new notecard");
+
+            await using (ViewerSession viewer = await ViewerSession.LogIn(World, alice))
+            {
+                HashSet<UUID> before = new HashSet<UUID>(Items(alice).Select(i => i.Id));
+                viewer.Client.Network.SendPacket(new CreateInventoryItemPacket
+                {
+                    AgentData = new CreateInventoryItemPacket.AgentDataBlock { AgentID = viewer.Client.Self.AgentID, SessionID = viewer.Client.Self.SessionID },
+                    InventoryBlock = new CreateInventoryItemPacket.InventoryBlockBlock
+                    {
+                        CallbackID = 7, FolderID = FolderOfType(alice, FolderType.Notecard), TransactionID = UUID.Zero, NextOwnerMask = Full,
+                        Type = (sbyte)AssetType.Notecard, InvType = (sbyte)InventoryType.Notecard, WearableType = 0,
+                        Name = Utils.StringToBytes(name), Description = Utils.StringToBytes(""),
+                    },
+                });
+                Row made = await NewItem(alice, before, name);
+
+                AssetBase asset = World.Assets.GetAsset(made.Asset, AssetRequestInfo.InternalRequest());
+                Assert.That(asset, Is.Not.Null);
+                Assert.That(asset.Type, Is.EqualTo((sbyte)AssetType.Notecard));
+                Assert.That(asset.Data.Length, Is.GreaterThan(1), "more than the one byte it was");
+                AssetNotecard read = new AssetNotecard(made.Asset, asset.Data);
+                Assert.That(read.Decode(), Is.True, "a notecard the viewer and the region both parse");
+                Assert.That(read.BodyText ?? "", Is.Empty);
+                Assert.That(read.EmbeddedItems?.Count ?? 0, Is.EqualTo(0));
+                Assert.That(Count("SELECT COUNT(*) FROM notecard_checked WHERE notecard_asset = @a", ("@a", made.Asset.ToString())), Is.EqualTo(1), "recorded as checked, with nothing");
+            }
+        }
+
+        // ---- the UDP path, kept (Firestorm has a UDP fallback) ----
+
+        /// <summary>
+        /// A viewer that does not use the capabilities (the Linden viewer does only when it is offered both <c>UpdateNotecardAgentInventory</c> and
+        /// <c>UpdateNotecardTaskInventory</c>, which the region now does; Firestorm keeps a UDP fallback) saves a notecard as a UDP upload then the item update naming the
         /// transaction (AISv3 <c>hash_id</c>), and the notecard survives a relog.
         /// </summary>
         [Test]
-        public async Task ANotecardSavedTheWayALindenViewerSavesItWithoutTheTaskCapabilitySurvivesARelog()
+        public async Task ANotecardSavedTheUdpWayStillSurvivesARelogNowThatTheCapabilitiesAreOffered()
         {
             ViewerAccount alice = await World.CreateAccount();
-            string noteName = Unique("legacy save");
+            string noteName = Unique("udp save");
             UUID notecard = Seed(alice, FolderType.Notecard, UUID.Random(), AssetType.Notecard, InventoryType.Notecard, noteName, Full, Full, Full);
-            byte[] data = Notecard("Saved the old way");
+            byte[] data = Notecard("Saved the UDP way");
             UUID expected;
 
             await using (ViewerSession viewer = await ViewerSession.LogIn(World, alice))
             {
                 IDictionary<string, Uri> caps = await viewer.Capabilities("UpdateNotecardAgentInventory", "UpdateNotecardTaskInventory", "InventoryAPIv3");
-                Assert.That(caps.ContainsKey("UpdateNotecardTaskInventory"), Is.False, "the cause of the old path: this capability is not offered until stage 3");
+                Assert.That(caps.ContainsKey("UpdateNotecardTaskInventory"), Is.True, "offered: a Linden viewer would use the capabilities; this test is the viewer that does not");
 
                 UUID transaction = await viewer.Client.Assets.RequestUploadAsync(AssetType.Notecard, data, false, UUID.Random());
                 expected = UUID.Combine(transaction, viewer.Client.Self.SecureSessionID);

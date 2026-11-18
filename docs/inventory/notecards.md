@@ -1,11 +1,22 @@
 # Items embedded in notecards
 
-Handoff brief 48, from [ADR inventory/0004](adr/0004-notecard-embedded-items.md) (GitHub #110 and #163). This page starts as the stage 0
-audit: every path that stores a notecard asset, every reader of an embedded item, and the viewer facts the ADR relies on. The record, the
-bridge, the limits and the failure behaviour are described in the last section as built in stage 2 (stage 5 finishes the page).
+Handoff brief 48, from [ADR inventory/0004](adr/0004-notecard-embedded-items.md) (GitHub #110 and #163). The page has three parts: the audit of every
+path that stores a notecard asset and of every reader of an embedded item (read at the start of stage 0, with the changes stages 3 and 4 made to it marked), the
+protocol in short, and what was built: the record, the bridge, the limits, the failure behaviour and the capability that saves a notecard in an object.
 
-Status: audit as read at the start of stage 0 (2026-11-17), on the tree after the rename to `src/Halcyon.*`. "Read" means I read the code
-around the call; nothing in the tables is "not read".
+Status: the audit is as read at the start of stage 0 (2026-11-17), on the tree after the rename to `src/Halcyon.*`; "read" means I read the code around the
+call. Stage 3 added the capability of row W16 and the type check of row W11; stage 4 changed row W9's content; the rest of the table is as read.
+
+## The protocol in short
+
+A notecard is text a viewer wrote: an embedded item is a block of lines (`LLEmbeddedItems`: for each item its ID, parent, permissions, asset, type, name)
+followed by the text, with one private-use character (U+100000 plus the item's index) where the item sits. The viewer decides what to put in the block, and
+nothing at the region checked it. A click on an embedded item is a `CopyInventoryFromNotecard` request (`notecard-id`, `object-id`, `item-id`, `folder-id`,
+`callback-id`); the region made an item from the block's lines, with every permission and export. The viewer saves a notecard through
+`UpdateNotecardAgentInventory` (inventory) and `UpdateNotecardTaskInventory` (a prim's contents) **only when the region offers both**
+(`LLPreviewNotecard::saveIfNeeded`), and by a UDP upload then an item update otherwise (Firestorm keeps that fallback). What ADR inventory/0004 decided:
+the region never reads the block at a copy; a record made **when the notecard was saved**, keyed by the notecard's asset ID, says which items the saver
+stood behind, and a copy reads the record.
 
 ## The reproduction, as run at the start of stage 0
 
@@ -36,13 +47,14 @@ for every save, except the UDP upload, whose ID is `UUID.Combine(transaction, se
 | W6 | AISv3 `PATCH /item/{id}` with `hash_id` (`AisService.cs` 1066 to 1073) | stores nothing; sets the item's asset to `Combine(hash_id, secure session)`. The ID cannot be chosen, the asset is whatever W2 stored | the agent | **no**: the inventory service is not touched | none; relies on W2's check at completion. Limit: rule (b) is not available on this path, so a notecard saved this way keeps only what the saver still holds |
 | W7 | `TaskInventoryCapsModule.Create` (`CreateTaskInventoryItem`, notecard) | server-made notecard, `count 0`, text up to 64 KiB | the agent | no (a new item) | recorded as checked with nothing |
 | W8 | `LSLSystemAPI.iwMakeNotecard` | server-made notecard, `count 0`, text from the script | the script's owner | no (a new item) | recorded as checked with nothing; a failure is the script's "failed" (policy 5 of `write-failures.md`) |
-| W9 | `Scene.CreateNewInventoryItem` (UDP `CreateInventoryItem`) | `CreateAsset(..., assetType, null)`: a one-byte asset, the asset type is the viewer's | the agent | no | recorded as checked with nothing (stage 4 makes the content an empty notecard) |
+| W9 | `Scene.CreateNewInventoryItem` (UDP `CreateInventoryItem`) | `CreateAsset(..., assetType, data)`: the asset type is the viewer's; a notecard gets an **empty notecard** (stage 4: it was one byte, which no reader of notecards parsed), a landmark its text | the agent | no | recorded as checked with nothing |
 | W10 | `InventoryCapsModule.UploadCompleteHandler` (`NewFileAgentInventory`) | chooses the types from `inventory_type`: `notecard` is not one of the names it knows, so the asset and the item are stored as **textures** whatever the viewer says | the agent | no | **no path**: a notecard is never stored here (read, and pinned by a test in stage 2) |
-| W11 | `Scene.CapsUpdateTaskInventoryScriptAsset` (`UpdateScriptTask`, which `InventoryCapsModule` also registers for the notecard path) | forces `AssetType.LSLText`; its permission test is `CanEditScript`, which does not look at the item's type. A **task notecard** item named to it gets a script asset | the agent | yes | none (it stores an `LSLText` asset): the copy requires a notecard asset, so such an item has nothing to copy. Stage 3 adds the type check |
+| W11 | `Scene.CapsUpdateTaskInventoryScriptAsset` (`UpdateScriptTask`) | forces `AssetType.LSLText`; its permission test is `CanEditScript`, which does not look at the item's type. A **task notecard** item named to it got a script asset | the agent | yes | none (it stores an `LSLText` asset). **Stage 3: it refuses an item whose type is not LSL text**, and no longer dereferences an unknown prim |
 | W12 | `Scene.RezScript` (new script in a prim), `Scene.cs` object sale, take, derez, attach, baked textures, dynamic textures, animations | store objects, textures, scripts with a fixed default text and animations; the types come from the code, not from bytes the viewer chose (RezScript's script text is fixed; its type is the viewer's) | the agent | | none needed: no viewer-written bytes are stored as a notecard |
 | W13 | the default asset sets and the library (`AssetSets.xml`, `Libraries.xml`, loaded at start-up) | trusted; no record | the grid | | none: legacy notecards, bridged against the library on first use |
 | W14 | region and inventory archive loaders (`ArchiveReadRequest`, `AssetsDearchiver`, `InventoryArchiveReadRequest`; an operator's console command) | store whatever the archive holds | the operator | | none: legacy, bridged on first use against the notecard item's creator. The inventory archive loader writes no items today (`Execute` throws) |
 | W15 | give, folder give, group notice attachment, `llGiveInventory`, drop into an object, rez, take, buy, AISv3 copy, link | make an item with the **same asset ID** | | | none (ADR decision 3): the record is keyed by the asset |
+| W16 | `InventoryCapsModule.NotecardTaskInventory` and `Scene.CapsUpdateTaskInventoryNotecardAsset` (`UpdateNotecardTaskInventory`, **new in stage 3**) | the item is looked up in the named prim, must be a notecard item (never a script), and the agent must pass `CanEditNotecard` for it; the asset is typed as a notecard, whatever the viewer said, never compiled; the item is then pointed at it | the agent | yes: the task item's `AssetID` | the same call as W1: rules (a) and (b), the record written before the asset is stored and before the item points at it; a record that cannot be written refuses the save |
 
 What the rows show:
 
@@ -55,8 +67,9 @@ What the rows show:
   embedded block is read before that and is not affected. The record is made from the bytes as uploaded and the stored ones differ only in
   line endings.
 - **Rule (b) on the AISv3 path** (W6) is the one place the ADR's design cannot know the replaced item. The notecard saved there keeps the
-  entitlements rule (a) gave it at upload; with both notecard capabilities offered (stage 3) a Linden-derived viewer does not take this
-  path for notecards.
+  entitlements rule (a) gave it at upload. The inventory service therefore carries the replaced notecard's rows to the new asset on a `hash_id`
+  update (the review's fix 2). Since stage 3 the region offers both notecard capabilities, so a Linden-derived viewer does not take this path for
+  notecards at all; Firestorm's UDP fallback still can, and its item update (UDP `UpdateInventoryItem`) applies rule (b).
 
 ## Audit 2: every reader of an embedded item
 
@@ -113,3 +126,44 @@ alone.
 
 **The limits** are per-grid settings, `[Inventory] notecard_max_bytes` (default 262144, bounds 71680 to 16777216) and `notecard_max_embedded_items` (default 256,
 0 to 4096), in the region's configuration ([configuration.md](../configuration.md)). A value out of bounds is not used and the region logs one warning.
+
+## Saving a notecard in an object: `UpdateNotecardTaskInventory` (stage 3)
+
+The capability takes `{task_id, item_id}` and answers `{uploader, state: "upload"}`; the bytes are posted to the uploader URL, once. It has **its own handler**
+(`InventoryCapsModule.NotecardTaskInventory` and `TaskNotecardUpdater`, `Scene.CapsUpdateTaskInventoryNotecardAsset`) and never shares the script handler
+(`UpdateScriptTask`), which forces the asset to LSL text and compiles it.
+
+- **Who may save.** `Scene.TryFindTaskNotecardToSave` runs at the request and again when the bytes arrive: a zero object ID is refused first
+  (`CanEditNotecard` reads a zero object as "the agent's own inventory"); the prim and the item must exist and the item must be a notecard (type and inventory
+  type); then `CanEditNotecard` for that object, which is the test the transfer of the notecard applies: the object's owner (or a group role of the object's group
+  with the group's modify permission on the object), the item's owner (or a group role of the item's group), and modify and copy on the item. A **group-owned**
+  object's notecard is saved by a member of the owning group while the group's mask allows it, and by no one else; a test with a live group and a deeded object
+  covers it (`NotecardTaskCapabilityTests`).
+- **What is stored.** A notecard asset, checked and recorded as any save (the same `RecordNotecardSave`: rules (a) and (b), the saver being the agent who saved, the
+  replaced asset the task item's current one), then stored, then the item points at it. An asset whose record could not be written is not stored and the item keeps
+  its asset; the viewer is told (`state: "error"`, an alert). A save is answered `complete` with the new asset only when the notecard was stored, recorded and
+  named by the item (a failure is `error`, so the viewer never believes a save that did not happen).
+- **The script path refuses what is not a script.** `UpdateScriptTask` now refuses an item whose type is not LSL text (it used to point a task notecard at a script
+  asset, which had no record and so offered nothing to copy).
+- **UDP and capability parity.** The UDP path (`UpdateTaskInventory` with a transaction, then the task item update) stays and is checked the same way for the
+  record. It differs in who may use it: the UDP update asks `CanEditObjectInventory` (modify on the object), not `CanEditNotecard`, so it does not require modify
+  and copy on the item itself. That difference is old and was not changed; the record is made on both paths and an item that cannot be copied is the same on both.
+
+## Failure behaviour
+
+| What fails | What happens |
+| --- | --- |
+| The record cannot be written at a save | the save is refused: capability `error` and an alert; UDP upload reported failed and not stored; a UDP item update leaves the item on its old asset; `iwMakeNotecard` reports its own failure |
+| The notecard is over `notecard_max_bytes` | refused, "That notecard is too large to save." |
+| The record cannot be read at a copy | refused, "try again later"; never taken as a legacy notecard |
+| A legacy notecard whose item its creator does not hold (or a library item), or an asset not stored as a notecard, or over the size limit | refused, "That item is not available from this notecard."; remembered for 5 minutes per asset, at most 1000 assets, per region process |
+| A region whose database lacks core upgrade 14 | refuses to save a notecard and to copy out of one, and logs the MySQL error: run `hc-database --upgrade --type core` first ([upgrading.md](../upgrading.md)) |
+
+Nothing logs a notecard's text, an embedded item's name or an asset's bytes: IDs and exception types only.
+
+## `CanCopyObjectInventory`
+
+The permission hook `CanCopyObjectInventory` answered true for everyone and its only caller was the old `CopyInventoryFromNotecard`, which is why a visitor could copy
+out of a notecard in someone else's object. Stage 1 replaced the call with the transfer's own tests (`CanViewNotecard` for an inventory notecard, `CanEditNotecard`
+for one in an object). Nothing in `src/` read the hook after that (a search for `CopyObjectInventory` finds only its own delegate, event, wrapper, registration and
+handler), so it was removed with the rest.

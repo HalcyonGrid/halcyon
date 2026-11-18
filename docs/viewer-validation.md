@@ -212,3 +212,24 @@ note under it says what the reading of the viewer's behaviour was.
       *H4.* Note anything that does not draw.
 - [ ] **An unknown key is harmless.** `get_grid_info` carries `tos` and `gridstatus`, which an older viewer may not know: login and the splash work as with those keys absent. *H6.*
 - Not checked here, and not built: a terms-of-service step at login (H5: a login reply `reason = "tos"` and the viewer asking again with `agree_to_tos`). Halcyon does none of it (brief 39 decision 8).
+
+### Brief 48: items embedded in notecards
+
+The harness (`NotecardTaskCapabilityTests`, `NotecardRecordTests`, `NotecardEmbeddedItemTests`) saves and copies through a headless viewer's own requests, in the formats the
+Linden viewer's source writes. What a real viewer does has not been seen by anyone: these are the owner's checks, with Firestorm 7 (and the Linden viewer if there is time), on
+a grid that has run `hc-database --upgrade --type core` (core upgrade 14). Run the notecard-in-an-object lines twice if you can: once on a release from before this brief (where the
+region did not offer `UpdateNotecardTaskInventory` and every save was the UDP path) and once on this one (the viewer's log shows a request to `UpdateNotecardTaskInventory` and none
+to the UDP asset upload for the same save; if Firestorm still uses UDP, note it: the checks apply to both).
+
+- [ ] **A notecard saved, the avatar logged out and in, opened.** Make a notecard in your inventory, type text, embed a landmark and another notecard (drag them onto it), save, relog, open
+      it: the text and both embedded items are there.
+- [ ] **A notecard given away.** Give it to a second avatar. They open it and click the landmark (it opens, with the viewer's landmark window) and click the notecard (it opens). The copies they
+      get are in their inventory, owned by them, with the permissions the item had for a next owner (no Export on anything), and are still there after a relog.
+- [ ] **The same in an object (open question 7 of the ADR).** Put the notecard in a box, open it from the box's Content, edit the text, save, relog, open it again from the box and from your
+      inventory (the one you put in): the text of the edit is in the box's copy and your inventory's copy is as it was. Both are after, and, where you can, before, the new capability is offered.
+- [ ] **A notecard made in an object.** Press New Notecard in the box's Content, type, save, relog, open it: the text is there.
+- [ ] **An item that may not be embedded.** Drag an item whose next owner may not modify onto a notecard: the viewer refuses it.
+- [ ] **Someone else's box.** A second avatar who does not own the box opens its Content and tries to open or edit the notecard: they cannot, and cannot copy an embedded item out of it.
+- [ ] **The covenant.** Set a notecard as the estate covenant, relog, and read it from a second avatar (About Land > Covenant), also after a relog: the text is there.
+- [ ] **A group-owned box.** Deed a box with a notecard in it to a group; a member edits and saves the notecard; the member's text is there after a relog; an avatar who is not in the group cannot.
+

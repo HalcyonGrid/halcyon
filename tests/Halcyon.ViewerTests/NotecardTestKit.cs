@@ -206,6 +206,86 @@ namespace Halcyon.IntegrationTests.Viewer
             }
         }
 
+        // ---- notecards and scripts in an object (the capabilities Linden-derived viewers use) ----
+
+        private static OSDMap TaskItemRequest(UUID box, InventoryType invType, AssetType assetType, string name, string text)
+        {
+            return new OSDMap
+            {
+                ["object_id"] = OSD.FromUUID(box), ["inventory_type"] = OSD.FromInteger((int)invType),
+                ["asset_type"] = OSD.FromInteger((int)assetType), ["sub_type"] = OSD.FromInteger(0), ["name"] = OSD.FromString(name),
+                ["description"] = OSD.FromString(""), ["params"] = new OSDMap { ["text"] = OSD.FromString(text) },
+                ["permissions"] = new OSDMap { ["base"] = OSD.FromInteger(0x7fffffff), ["owner"] = OSD.FromInteger(0x7fffffff), ["everyone"] = OSD.FromInteger(0), ["group"] = OSD.FromInteger(0), ["next_owner"] = OSD.FromInteger(0x7fffffff) },
+            };
+        }
+
+        /// <summary>A notecard made in the object as the viewer's "New Note" does (<c>CreateTaskInventoryItem</c>): its item ID.</summary>
+        public static async Task<UUID> CreateTaskNotecard(ViewerSession viewer, UUID box, string name, string text = "first")
+        {
+            LlsdResponse created = await viewer.PostCapability("CreateTaskInventoryItem", TaskItemRequest(box, InventoryType.Notecard, AssetType.Notecard, name, text));
+            Assert.That(((OSDMap)created.Body)["success"].AsBoolean(), Is.True, created.Raw);
+            return ((OSDMap)created.Body)["item_id"].AsUUID();
+        }
+
+        /// <summary>A script made in the object as the viewer's "New Script" does: its item ID.</summary>
+        public static async Task<UUID> CreateTaskScript(ViewerSession viewer, UUID box, string name)
+        {
+            LlsdResponse created = await viewer.PostCapability("CreateTaskInventoryItem", TaskItemRequest(box, InventoryType.LSL, AssetType.LSLText, name, ""));
+            Assert.That(((OSDMap)created.Body)["success"].AsBoolean(), Is.True, created.Raw);
+            return ((OSDMap)created.Body)["item_id"].AsUUID();
+        }
+
+        /// <summary>The object's contents entry for an item, as <c>RequestTaskInventory</c> tells the viewer.</summary>
+        public static async Task<OSDMap> TaskEntry(ViewerSession viewer, UUID box, UUID item)
+        {
+            LlsdResponse contents = await TaskContents(viewer, box);
+            return ((OSDArray)((OSDMap)contents.Body)["contents"]).Cast<OSDMap>().Single(i => i["item_id"].AsUUID() == item);
+        }
+
+        public static async Task<UUID> TaskAsset(ViewerSession viewer, UUID box, UUID item)
+        {
+            return (await TaskEntry(viewer, box, item))["asset_id"].AsUUID();
+        }
+
+        /// <summary>
+        /// A viewer's save through a notecard or script update capability that takes a task: the request for an uploader, then the bytes. Returns the
+        /// last answer (the uploader's, or the refusal at the request when there is no uploader): <c>state</c> is <c>complete</c> when the save went through.
+        /// </summary>
+        public static async Task<OSDMap> UploadThroughTaskCapability(ViewerSession viewer, string capability, UUID taskId, UUID item, byte[] data)
+        {
+            LlsdResponse ticket = await viewer.PostCapability(capability, new OSDMap { ["task_id"] = OSD.FromUUID(taskId), ["item_id"] = OSD.FromUUID(item), ["is_script_running"] = OSD.FromInteger(0) });
+            OSDMap offered = ticket.Body as OSDMap;
+            if (ticket.Status != HttpStatusCode.OK || offered == null || offered["state"].AsString() != "upload")
+                return offered ?? new OSDMap { ["state"] = OSD.FromString("http " + (int)ticket.Status) };
+            using (HttpResponseMessage response = await Http.PostAsync(new Uri(offered["uploader"].AsString()), new ByteArrayContent(data)))
+            {
+                string answer = await response.Content.ReadAsStringAsync();
+                return OSDParser.DeserializeLLSDXml(answer) as OSDMap ?? new OSDMap { ["state"] = OSD.FromString("http " + (int)response.StatusCode) };
+            }
+        }
+
+        /// <summary>The save went through: the uploader said <c>complete</c> and named an asset.</summary>
+        public static bool Completed(OSDMap answer)
+        {
+            return answer["state"].AsString() == "complete" && answer["new_asset"].AsUUID() != UUID.Zero;
+        }
+
+        public static async Task<Row> CopyOut(ViewerSession viewer, ViewerAccount account, UUID notecardItem, UUID embeddedItem, string name, UUID objectId = default)
+        {
+            HashSet<UUID> before = new HashSet<UUID>(Items(account).Select(i => i.Id));
+            await viewer.PostCapability("CopyInventoryFromNotecard", CopyRequest(objectId, notecardItem, embeddedItem));
+            return await NewItem(account, before, name);
+        }
+
+        public static async Task<bool> RefusedCopy(ViewerSession viewer, ViewerAccount account, UUID notecardItem, UUID embeddedItem, string name, UUID objectId = default)
+        {
+            HashSet<UUID> before = new HashSet<UUID>(Items(account).Select(i => i.Id));
+            LlsdResponse copied = await viewer.PostCapability("CopyInventoryFromNotecard", CopyRequest(objectId, notecardItem, embeddedItem));
+            await Task.Delay(2500);
+            bool nothing = !Items(account).Any(i => !before.Contains(i.Id) && i.Name == name);
+            return nothing && copied.Status == HttpStatusCode.NotFound;
+        }
+
         /// <summary>What <c>copy_inventory_from_notecard</c> (llviewerinventory.cpp) posts; the folder is null: "let the sim do that".</summary>
         public static OSDMap CopyRequest(UUID objectId, UUID notecardItem, UUID embeddedItem, int callbackId = 0)
         {

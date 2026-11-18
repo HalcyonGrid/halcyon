@@ -155,6 +155,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
         {
             private static readonly string m_notecardUpdatePath = "0004/";
             private static readonly string m_notecardTaskUpdatePath = "0005/";
+            private static readonly string m_taskNotecardUpdatePath = "0006/";
 
             private UUID m_agentID;
             private Caps m_Caps;
@@ -192,6 +193,10 @@ namespace Halcyon.Region.CoreModules.Capabilities
                     requestHandler = new RestStreamHandler("POST", m_Caps.CapsBase + m_notecardUpdatePath, NoteCardAgentInventory);
                     m_Caps.RegisterHandler("UpdateNotecardAgentInventory", requestHandler);
                     m_Caps.RegisterHandler("UpdateScriptAgent", requestHandler);
+
+                    // Its own handler, never the script task handler above: a notecard in an object is stored as a notecard, checked and recorded (ADR inventory/0004).
+                    requestHandler = new RestStreamHandler("POST", m_Caps.CapsBase + m_taskNotecardUpdatePath, NotecardTaskInventory);
+                    m_Caps.RegisterHandler("UpdateNotecardTaskInventory", requestHandler);
 
                     requestHandler = new RestStreamHandler("POST", m_Caps.CapsBase + "/NewFileAgentInventory/", NewAgentInventoryRequest);
                     m_Caps.RegisterHandler("NewFileAgentInventory", requestHandler);
@@ -324,6 +329,51 @@ namespace Halcyon.Region.CoreModules.Capabilities
                 //                             LLSDHelpers.SerializeLLSDReply(uploadResponse)));
 
                 return LLSDHelpers.SerializeLLSDReply(uploadResponse);
+            }
+
+            /// <summary>
+            /// <c>UpdateNotecardTaskInventory</c>: the viewer saves a notecard in an object through this and <c>UpdateNotecardAgentInventory</c> when it is offered both
+            /// (and over UDP when it is not: that path stays). The request names the object (<c>task_id</c>) and the item (<c>item_id</c>); the answer is an uploader to
+            /// send the bytes to, or <c>state: error</c> when the item may not be saved by this agent. The permission tests run again when the bytes arrive.
+            /// </summary>
+            public string NotecardTaskInventory(string request, string path, string param, OSHttpRequest httpRequest, OSHttpResponse httpResponse)
+            {
+                try
+                {
+                    OSDMap map = (OSDMap)OSDParser.DeserializeLLSDXml(request);
+                    UUID itemID = map["item_id"].AsUUID();
+                    UUID taskID = map["task_id"].AsUUID();
+
+                    IClientAPI client = m_Scene.TryGetClientOrNull(m_agentID);
+                    SceneObjectPart part;
+                    TaskInventoryItem item;
+                    if (client == null || !m_Scene.TryFindTaskNotecardToSave(client, taskID, itemID, out part, out item))
+                        return TaskNotecardRefused();
+
+                    string uploaderPath = m_Caps.CapsBase + UUID.Random();
+                    TaskNotecardUpdater uploader = new TaskNotecardUpdater(itemID, taskID, uploaderPath, m_httpServer, TaskNotecardUpdated);
+                    m_httpServer.AddStreamHandler(new BinaryStreamHandler("POST", uploaderPath, uploader.uploaderCaps));
+
+                    return OSDParser.SerializeLLSDXmlString(new OSDMap { ["uploader"] = OSD.FromString(m_httpServer.ServerURI + uploaderPath), ["state"] = OSD.FromString("upload") });
+                }
+                catch (Exception e)
+                {
+                    // The type only: nothing in a request is worth logging whole.
+                    m_log.ErrorFormat("[UPLOAD NOTECARD TASK HANDLER]: {0} for {1}", e.GetType().Name, m_agentID);
+                }
+
+                return TaskNotecardRefused();
+            }
+
+            private static string TaskNotecardRefused()
+            {
+                return OSDParser.SerializeLLSDXmlString(new OSDMap { ["uploader"] = OSD.FromString(String.Empty), ["state"] = OSD.FromString("error") });
+            }
+
+            /// <summary>Called when the bytes of a task notecard have been uploaded.</summary>
+            public UpdateItemResponse TaskNotecardUpdated(UUID itemID, UUID primID, byte[] data)
+            {
+                return m_Scene.CapsUpdateTaskInventoryNotecardAsset(m_agentID, itemID, primID, data);
             }
 
             /// <summary>
@@ -1083,6 +1133,54 @@ namespace Halcyon.Region.CoreModules.Capabilities
                     }
 
                     return res;
+                }
+            }
+
+            /// <summary>
+            /// The uploader of <c>UpdateNotecardTaskInventory</c>: takes the notecard's bytes once. It answers <c>complete</c> with the new asset only when the notecard was
+            /// stored, recorded and the item now names it; any other outcome is <c>state: error</c>, so the viewer never believes a save that did not happen.
+            /// </summary>
+            public class TaskNotecardUpdater
+            {
+                private readonly UUID m_itemID;
+                private readonly UUID m_primID;
+                private readonly string m_uploaderPath;
+                private readonly IHttpServer m_httpListener;
+                private readonly Func<UUID, UUID, byte[], UpdateItemResponse> m_update;
+
+                public TaskNotecardUpdater(UUID itemID, UUID primID, string path, IHttpServer httpServer, Func<UUID, UUID, byte[], UpdateItemResponse> update)
+                {
+                    m_itemID = itemID;
+                    m_primID = primID;
+                    m_uploaderPath = path;
+                    m_httpListener = httpServer;
+                    m_update = update;
+                }
+
+                public string uploaderCaps(byte[] data, string path, string param)
+                {
+                    // One upload per request for an uploader: a second post to the same URL finds nothing.
+                    m_httpListener.RemoveStreamHandler("POST", m_uploaderPath);
+
+                    try
+                    {
+                        UpdateItemResponse response = m_update(m_itemID, m_primID, data);
+                        if (response.AssetId != UUID.Zero && response.AssetKind == AssetType.Notecard)
+                        {
+                            return OSDParser.SerializeLLSDXmlString(new OSDMap
+                            {
+                                ["new_asset"] = OSD.FromString(response.AssetId.ToString()),
+                                ["new_inventory_item"] = OSD.FromUUID(m_itemID),
+                                ["state"] = OSD.FromString("complete"),
+                            });
+                        }
+                    }
+                    catch (Exception e)
+                    {
+                        m_log.ErrorFormat("[UPLOAD NOTECARD TASK HANDLER]: {0}", e.GetType().Name);
+                    }
+
+                    return TaskNotecardRefused();
                 }
             }
 

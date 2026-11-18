@@ -355,7 +355,7 @@ namespace Halcyon.Region.Framework.Scenes
 
             // Retrieve group
             SceneObjectPart part = GetSceneObjectPart(primId);
-            SceneObjectGroup group = part.ParentGroup;
+            SceneObjectGroup group = part?.ParentGroup;
             if (null == group)
             {
                 m_log.ErrorFormat(
@@ -376,6 +376,15 @@ namespace Halcyon.Region.Framework.Scenes
                         + " but the item does not exist in this inventory",
                     itemId, part.Name, part.UUID);
 
+                return new UpdateItemResponse();
+            }
+
+            // This capability stores LSL text and compiles it: a notecard (or anything else that is not a script) in the object is not its to replace. The permission test
+            // above (CanEditScript) does not look at the item's type, so a notecard item named to it would have been pointed at a script asset (ADR inventory/0004).
+            if (item.Type != (int)AssetType.LSLText)
+            {
+                m_log.WarnFormat("[PRIM INVENTORY]: Script update of item {0} in prim {1} refused for {2}: the item is not a script", itemId, primId, remoteClient.AgentId);
+                remoteClient.SendAgentAlertMessage("That item is not a script.", false);
                 return new UpdateItemResponse();
             }
 
@@ -1508,6 +1517,11 @@ namespace Halcyon.Region.Framework.Scenes
                             pos.X, pos.Y, pos.Z,
                             presence.RegionHandle);
                         data = Encoding.UTF8.GetBytes(strdata);
+                    }
+                    else if (assetType == (sbyte)AssetType.Notecard)
+                    {
+                        // Not one byte: the viewer coped with that, the region's own readers of a notecard (the check, the bridge) do not parse it.
+                        data = NotecardEmbeddedItems.EmptyNotecard();
                     }
 
                     AssetBase asset = CreateAsset(name, description, assetType, data);

@@ -143,6 +143,14 @@ library inventory), not build output; `database/` holds the MySQL schema dumps.
     counter), and an observable callback reads fields only: no scene graph, no lock the frame loop takes, no database. There is no
     statistics route, console command or JSON: a number is read from the metrics backend.
 
+15. **A path that stores a notecard asset checks and records it first, and an item embedded in a notecard is never read from the notecard's bytes** (ADR
+    inventory/0004, [docs/inventory/notecards.md](docs/inventory/notecards.md)). Every save goes through `Scene.RecordNotecardSave` (or its carried or
+    server-made variants) **before** the asset is stored and before an item points at it, and a record that cannot be written refuses the save; the audit table in
+    that page lists every path, so a new one adds its row. A copy out of a notecard reads the record (`NotecardRecordKeeper`), never the block a viewer wrote, and a
+    failed read refuses the copy: it is never taken for "a notecard from before the record". A capability that replaces an item's asset checks the item's type
+    itself (a notecard capability stores notecards only, a script capability scripts only) and refuses a zero object ID before any permission test that reads zero as
+    "the agent's inventory". Never log a notecard's text, an embedded item's name or an asset's bytes: IDs and exception types.
+
 ## Canaries for operator tooling
 
 The website toolkit most grids use reads and writes the database, serves region
