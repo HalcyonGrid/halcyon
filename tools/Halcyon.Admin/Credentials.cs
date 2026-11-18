@@ -71,7 +71,7 @@ namespace Halcyon.Admin
             string token;
             if (file != null)
             {
-                token = ReadSecretFile(file, "the token file");
+                token = ReadSecretFile(file, "the token file", refuseOthers: true);
             }
             else if (inline != null)
             {
@@ -84,7 +84,7 @@ namespace Halcyon.Admin
             }
             else if (!string.IsNullOrEmpty(m_env.GetVariable(TokenFileVariable)))
             {
-                token = ReadSecretFile(m_env.GetVariable(TokenFileVariable), TokenFileVariable);
+                token = ReadSecretFile(m_env.GetVariable(TokenFileVariable), TokenFileVariable, refuseOthers: true);
             }
             else
             {
@@ -144,7 +144,7 @@ namespace Halcyon.Admin
         }
 
         /// <summary>Reads a small file that holds a secret. A token file holds the token and surrounding white space; a password file holds the password and one line break.</summary>
-        private string ReadSecretFile(string path, string what, bool trimAll = true)
+        private string ReadSecretFile(string path, string what, bool trimAll = true, bool refuseOthers = false)
         {
             if (path == "-")
                 return ReadStandardInput();
@@ -169,7 +169,12 @@ namespace Halcyon.Admin
                 UnixFileMode mode = File.GetUnixFileMode(path);
                 const UnixFileMode Others = UnixFileMode.GroupRead | UnixFileMode.GroupWrite | UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherWrite | UnixFileMode.OtherExecute;
                 if ((mode & Others) != 0)
-                    m_env.Error.WriteLine("halcyon-admin: warning: " + what + " can be read or changed by other users; make it yours alone (chmod 600).");
+                {
+                    string problem = what + ": it can be read or changed by other users; make it yours alone (chmod 600).";
+                    if (refuseOthers)
+                        throw new UsageException("Refusing to use " + problem);
+                    m_env.Error.WriteLine("halcyon-admin: warning: " + problem);
+                }
             }
 
             string text;

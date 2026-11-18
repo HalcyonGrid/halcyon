@@ -202,6 +202,9 @@ namespace Halcyon.Admin
                     }
                     Printer.Table(env.Error, command.View, answer);
                 }
+
+                if (tokenFile == null && env.OutputIsTerminal)
+                    env.Error.WriteLine("halcyon-admin: tip: this token is now on your screen and in its scrollback. --token-out FILE keeps it off both (a file only you can read).");
                 return exit;
             }
 

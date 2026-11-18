@@ -51,7 +51,7 @@ namespace Halcyon.Admin
             output.WriteLine();
             output.WriteLine("Exit codes: 0 done; 1 an error (the server refused the request, could not be reached, or a change was made but");
             output.WriteLine("revoking the account's tokens failed); 2 the command line is wrong (nothing was sent); 3 the server refused the");
-            output.WriteLine("token (401) or the token does not allow the command (403).");
+            output.WriteLine("token (401) or the token does not allow the command (403); 130 interrupted with Ctrl-C before anything was sent.");
             output.WriteLine();
             output.WriteLine("Documentation: docs/admin-cli.md, docs/admin-api.md.");
         }

@@ -173,16 +173,36 @@ namespace Halcyon.Admin.Tests
                 string file = Path.Combine(dir, "token");
                 File.WriteAllText(file, Token + "\n");
                 if (!OperatingSystem.IsWindows())
-                    File.SetUnixFileMode(file, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead);
+                    File.SetUnixFileMode(file, UnixFileMode.UserRead | UnixFileMode.UserWrite);
 
                 RecordingHandler handler = new RecordingHandler(200, "{\"tokenId\":\"x\",\"revoked\":true}");
                 CliResult result = await Cli.Run(new Dictionary<string, string> { ["HALCYON_ADMIN_URL"] = "http://127.0.0.1:9701" }, new[] { "logout", "--token-file", file }, handler: handler);
 
                 Assert.That(result.Exit, Is.EqualTo(0), result.Error);
                 Assert.That(handler.Sent.Single().Authorization, Is.EqualTo("Bearer " + Token));
-                if (!OperatingSystem.IsWindows())
-                    Assert.That(result.Error, Does.Contain("can be read or changed by other users"));
                 Assert.That(result.Error, Does.Not.Contain(Token));
+
+                if (!OperatingSystem.IsWindows())
+                {
+                    // A token file that group or others can read is refused: the token is as good as published.
+                    foreach (UnixFileMode loose in new[] { UnixFileMode.GroupRead, UnixFileMode.OtherRead, UnixFileMode.GroupWrite, UnixFileMode.OtherExecute })
+                    {
+                        File.SetUnixFileMode(file, UnixFileMode.UserRead | UnixFileMode.UserWrite | loose);
+                        RecordingHandler none = new RecordingHandler(200, "{}");
+                        foreach (Dictionary<string, string> shell in new[]
+                        {
+                            new Dictionary<string, string> { ["HALCYON_ADMIN_URL"] = "http://127.0.0.1:9701" },
+                            new Dictionary<string, string> { ["HALCYON_ADMIN_URL"] = "http://127.0.0.1:9701", ["HALCYON_ADMIN_TOKEN_FILE"] = file },
+                        })
+                        {
+                            CliResult refused = await Cli.Run(shell, shell.ContainsKey("HALCYON_ADMIN_TOKEN_FILE") ? new[] { "logout" } : new[] { "logout", "--token-file", file }, handler: none);
+                            Assert.That(refused.Exit, Is.EqualTo(2), loose.ToString());
+                            Assert.That(refused.Error, Does.Contain("chmod 600").And.Not.Contain(Token));
+                        }
+                        Assert.That(none.Sent, Is.Empty, "nothing is sent with a token that anyone could have read");
+                    }
+                    File.SetUnixFileMode(file, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+                }
 
                 Dictionary<string, string> both = new Dictionary<string, string> { ["HALCYON_ADMIN_URL"] = "http://127.0.0.1:9701" };
                 Assert.That((await Cli.Run(both, new[] { "logout", "--token-file", file, "--token", Token })).Exit, Is.EqualTo(2));

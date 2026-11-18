@@ -37,11 +37,15 @@ namespace Halcyon.Admin
                 }
 
                 index += rune.Utf16SequenceLength;
-                if (keepLineBreaks && (rune.Value == 10 || rune.Value == 13 || rune.Value == 9))
+                if (keepLineBreaks && (rune.Value == 10 || rune.Value == 9))
                 {
                     clean.Append(rune.ToString());
                     continue;
                 }
+
+                // A carriage return is dropped, not kept: alone it moves the cursor back and lets what follows overwrite what a person already read (a CRLF is a newline).
+                if (keepLineBreaks && rune.Value == 13)
+                    continue;
 
                 switch (Rune.GetUnicodeCategory(rune))
                 {

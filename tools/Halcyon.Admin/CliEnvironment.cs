@@ -50,6 +50,9 @@ namespace Halcyon.Admin
         /// <summary>Whether standard input is a terminal that a person types at (so a prompt makes sense).</summary>
         public bool InputIsTerminal { get; init; }
 
+        /// <summary>Whether standard output is a terminal (so a token printed there stays in a scrollback).</summary>
+        public bool OutputIsTerminal { get; init; }
+
         public Func<string, string> GetVariable { get; init; } = _ => null;
 
         /// <summary>Asks for a secret at the terminal without echoing it; returns null when there is no terminal to ask at.</summary>
@@ -72,6 +75,7 @@ namespace Halcyon.Admin
                 Error = Console.Error,
                 In = Console.In,
                 InputIsTerminal = !Console.IsInputRedirected,
+                OutputIsTerminal = !Console.IsOutputRedirected,
                 GetVariable = Environment.GetEnvironmentVariable,
                 ReadSecret = ReadFromTerminal,
             };

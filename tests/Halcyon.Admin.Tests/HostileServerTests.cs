@@ -162,6 +162,26 @@ namespace Halcyon.Admin.Tests
         }
 
         [Test]
+        public async Task ServerTextKeepsNewlinesAndTabsButNeverACarriageReturn()
+        {
+            CliResult result = await Cli.Run(Shell(), new[] { "region", "by-port", "9000", "--xml" }, handler: new RecordingHandler(200, "<a>\r\n\t<b/>\rEVIL</a>\u001b[2J"));
+
+            Assert.That(result.Exit, Is.EqualTo(0), result.Error);
+            Assert.That(result.Out.Replace(Environment.NewLine, "\n"), Is.EqualTo("<a>\n\t<b/>EVIL</a>?[2J\n"));
+        }
+
+        [Test]
+        public async Task AnIssuedTokenOnATerminalComesWithAHintToKeepItInAFile()
+        {
+            string[] login = { "login", "--name", "Grid Owner", "--password-env", "PW" };
+            RecordingHandler handler = new RecordingHandler(200, Login(Token));
+
+            Assert.That((await Cli.Run(Shell(), login, handler: handler, outputIsTerminal: true)).Error, Does.Contain("--token-out"));
+            Assert.That((await Cli.Run(Shell(), login.Append("--json").ToArray(), handler: handler, outputIsTerminal: true)).Error, Does.Contain("--token-out"));
+            Assert.That((await Cli.Run(Shell(), login, handler: handler, outputIsTerminal: false)).Error, Does.Not.Contain("--token-out"), "a pipe is a script, which is not nagged");
+        }
+
+        [Test]
         public async Task ARealLookingTokenStillWorks()
         {
             CliResult result = await Cli.Run(Shell(), new[] { "login", "--name", "Grid Owner", "--password-env", "PW" }, handler: new RecordingHandler(200, Login(Token)));

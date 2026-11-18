@@ -24,7 +24,7 @@ namespace Halcyon.Admin.Tests
     /// <summary>Runs the tool in process with a fixed environment, a terminal that is or is not there, and a handler of the test's choosing.</summary>
     internal static class Cli
     {
-        public static async Task<CliResult> Run(IDictionary<string, string> variables, string[] args, string input = null, Func<string, string> secrets = null, HttpMessageHandler handler = null, bool terminal = false,
+        public static async Task<CliResult> Run(IDictionary<string, string> variables, string[] args, string input = null, Func<string, string> secrets = null, HttpMessageHandler handler = null, bool terminal = false, bool outputIsTerminal = false,
             TextReader reader = null, System.Threading.CancellationToken cancel = default, Func<string, System.Threading.CancellationToken, string> cancellableSecrets = null)
         {
             StringWriter output = new StringWriter();
@@ -35,6 +35,7 @@ namespace Halcyon.Admin.Tests
                 Error = error,
                 In = reader ?? new StringReader(input ?? string.Empty),
                 InputIsTerminal = terminal,
+                OutputIsTerminal = outputIsTerminal,
                 GetVariable = name => variables != null && variables.TryGetValue(name, out string value) ? value : null,
                 ReadSecret = cancellableSecrets ?? ((prompt, _) => secrets?.Invoke(prompt)),
                 Handler = handler,
