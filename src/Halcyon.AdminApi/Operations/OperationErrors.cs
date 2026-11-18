@@ -20,6 +20,9 @@ namespace Halcyon.AdminApi.Operations
         public const string StaleRun = "stale_run";
         public const string RegionNotFound = "region_not_found";
         public const string AgentNotFound = "agent_not_found";
+
+        /// <summary>The region has no object part with that id (brief 43 stage 4).</summary>
+        public const string ObjectNotFound = "object_not_found";
         public const string JobNotFound = "job_not_found";
         public const string NotCancellable = "not_cancellable";
 
@@ -50,7 +53,7 @@ namespace Halcyon.AdminApi.Operations
         /// <summary>Every code above, for the documentation test.</summary>
         public static readonly string[] All =
         {
-            InvalidRequest, ConfirmationRequired, ConfirmationMismatch, IdempotencyKeyReused, RequestInProgress, StaleRun, RegionNotFound, AgentNotFound,
+            InvalidRequest, ConfirmationRequired, ConfirmationMismatch, IdempotencyKeyReused, RequestInProgress, StaleRun, RegionNotFound, AgentNotFound, ObjectNotFound,
             JobNotFound, NotCancellable, JobCommitted, RegionBusy, ProcessBusy, RegionRunning, RegionDisabled, TooManyRegions, RegionRegisteredElsewhere, FileNotFound, FileExists, InvalidFileName, EstateNotFound, EstateRegionRunning,
         };
 
