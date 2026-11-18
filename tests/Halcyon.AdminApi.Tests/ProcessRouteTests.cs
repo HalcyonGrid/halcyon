@@ -19,6 +19,9 @@ namespace Halcyon.AdminApi.Tests
         public const string ProcessName = "region-9000";
 
         public readonly AuthFixture Auth;
+
+        /// <summary>The process's console appender, behind the diagnostics group.</summary>
+        public readonly LogHarness Log = new LogHarness();
         public readonly List<string> Stops = new List<string>();
         public readonly List<string> Alerts = new List<string>();
         public readonly SemaphoreSlim Stopped = new SemaphoreSlim(0);
@@ -47,7 +50,7 @@ namespace Halcyon.AdminApi.Tests
                 Delay = countdownWaits ? (time, cancel) => Gate.WaitAsync(cancel) : (time, cancel) => Task.CompletedTask,
             };
 
-            Auth = new AuthFixture(configure, moreGroups: new[] { ProcessRoutes.Group(control), JobRoutes.JobsGroup(), JobRoutes.EventsGroup(TimeSpan.FromMilliseconds(300), streamLifetime) }, idempotencyStore: idempotencyStore);
+            Auth = new AuthFixture(configure, moreGroups: new[] { ProcessRoutes.Group(control), JobRoutes.JobsGroup(), JobRoutes.EventsGroup(TimeSpan.FromMilliseconds(300), streamLifetime), Halcyon.AdminApi.Diagnostics.DiagnosticsRoutes.Group(Log.Appender, new Halcyon.AdminApi.Diagnostics.DiagnosticsOptions { Heartbeat = TimeSpan.FromMilliseconds(300) }) }, idempotencyStore: idempotencyStore);
         }
 
         public int StopCount
@@ -99,6 +102,7 @@ namespace Halcyon.AdminApi.Tests
             Gate.Release(100);
             m_stopGate.Release(10);
             Auth.Dispose();
+            Log.Dispose();
         }
     }
 

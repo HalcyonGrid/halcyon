@@ -45,6 +45,9 @@ namespace Halcyon.AdminApi.Auth
         }
     }
 
+    /// <summary>The answer of <c>GET /v1/users/password-stats</c>: counts of accounts by password state, the names of <see cref="PasswordStats"/>'s. <see cref="UnsaltedLegacy"/> is part of <see cref="LegacyOnly"/>; <see cref="Total"/> is Argon2id, legacy-only and blocked.</summary>
+    public sealed record PasswordStatsView(long Argon2id, long LegacyOnly, long UnsaltedLegacy, long Blocked, long Total);
+
     /// <summary>One page of <c>GET /v1/users</c>, ordered by name. <see cref="Next"/> is the next offset, or null at the end.</summary>
     public sealed record AccountListResult(IReadOnlyList<AccountView> Users, int Offset, int Limit, int? Next);
 
