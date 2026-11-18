@@ -296,5 +296,20 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(m_archiver.InspectArchive(path, CancellationToken.None, new ArchiveLimits(10_000, 4000)).Objects, Is.EqualTo(2));
             Assert.Throws<ArchiveTooLargeException>(() => m_archiver.InspectArchive(path, CancellationToken.None, new ArchiveLimits(100, 100)), "the file itself is over the limit");
         }
+
+        [Test]
+        public async Task ACancelThatArrivesWhenTheFileIsAlreadyInPlaceChangesNothingAndTheSaveReportsSuccess()
+        {
+            AddPart("one", UUID.Random());
+            using CancellationTokenSource cancel = new CancellationTokenSource();
+            // The "saved" event fires once the file is in place: cancelling from it is a cancel at the last instant.
+            m_scene.EventManager.OnOarFileSaved += (id, message) => cancel.Cancel();
+
+            ArchiveSaveResult result = await m_archiver.SaveArchiveAsync(PathOf("last.oar"), false, null, false, cancel.Token);
+
+            Assert.That(result.Objects, Is.EqualTo(1), "the save is reported as what it was: finished");
+            Assert.That(File.Exists(PathOf("last.oar")), Is.True);
+            Assert.That(Leftovers(), Is.Empty);
+        }
     }
 }

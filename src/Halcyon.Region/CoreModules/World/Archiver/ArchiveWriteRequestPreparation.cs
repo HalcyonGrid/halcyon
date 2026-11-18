@@ -201,8 +201,13 @@ namespace Halcyon.Region.CoreModules.World.Archiver
                 m_cancel.ThrowIfCancellationRequested();
                 registration = m_cancel.Register(() =>
                 {
+                    // Once the file is in place (m_committed, set under m_gate together with the result) a cancel changes nothing: neither the file nor what the save reports.
+                    bool committed;
+                    lock (m_gate)
+                        committed = m_committed;
                     Abort();
-                    m_completion.TrySetCanceled(m_cancel);
+                    if (!committed)
+                        m_completion.TrySetCanceled(m_cancel);
                 });
                 ArchiveRegionCore();
             }
@@ -390,10 +395,11 @@ namespace Halcyon.Region.CoreModules.World.Archiver
                     if (m_tempPath != null)
                         AtomicFile.Publish(m_tempPath, m_finalPath, m_overwrite);
                     m_committed = true;
+                    // The result is set under the same lock: a cancel that comes after the file is in place finds it committed and completed, never "cancelled" with the file under its name.
+                    m_completion.TrySetResult(new ArchiveSaveResult(objects, found.Count, notFound.Count));
                 }
 
                 awre.TriggerSaved();
-                m_completion.TrySetResult(new ArchiveSaveResult(objects, found.Count, notFound.Count));
             }
             catch (OperationCanceledException)
             {
