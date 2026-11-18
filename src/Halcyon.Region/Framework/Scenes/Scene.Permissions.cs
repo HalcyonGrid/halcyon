@@ -74,7 +74,6 @@ namespace Halcyon.Region.Framework.Scenes
     public delegate bool LinkObjectHandler(UUID user, UUID objectID);
     public delegate bool DelinkObjectHandler(UUID user, UUID objectID);
     public delegate bool CreateObjectInventoryHandler(int invType, UUID objectID, UUID userID);
-    public delegate bool CopyObjectInventoryHandler(UUID itemID, UUID objectID, UUID userID);
     public delegate bool DeleteObjectInventoryHandler(UUID itemID, UUID objectID, UUID userID);
     public delegate bool CreateUserInventoryHandler(int invType, UUID userID);
     public delegate bool EditUserInventoryHandler(UUID itemID, UUID userID);
@@ -136,7 +135,6 @@ namespace Halcyon.Region.Framework.Scenes
         public event LinkObjectHandler OnLinkObject;
         public event DelinkObjectHandler OnDelinkObject;
         public event CreateObjectInventoryHandler OnCreateObjectInventory;
-        public event CopyObjectInventoryHandler OnCopyObjectInventory;
         public event DeleteObjectInventoryHandler OnDeleteObjectInventory;
         public event CreateUserInventoryHandler OnCreateUserInventory;
         public event EditUserInventoryHandler OnEditUserInventory;
@@ -813,21 +811,6 @@ namespace Halcyon.Region.Framework.Scenes
                 foreach (CreateObjectInventoryHandler h in list)
                 {
                     if (h(invType, objectID, userID) == false)
-                        return false;
-                }
-            }
-            return true;
-        }
-
-        public bool CanCopyObjectInventory(UUID itemID, UUID objectID, UUID userID)
-        {
-            CopyObjectInventoryHandler handler = OnCopyObjectInventory;
-            if (handler != null)
-            {
-                Delegate[] list = handler.GetInvocationList();
-                foreach (CopyObjectInventoryHandler h in list)
-                {
-                    if (h(itemID, objectID, userID) == false)
                         return false;
                 }
             }
