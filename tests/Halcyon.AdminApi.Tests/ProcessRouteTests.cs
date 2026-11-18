@@ -26,7 +26,7 @@ namespace Halcyon.AdminApi.Tests
         /// <summary>While set, the countdown's waits do not pass (until the token is cancelled or the gate is released).</summary>
         public readonly SemaphoreSlim Gate = new SemaphoreSlim(0);
 
-        public ProcessFixture(Action<AdminApiSettings> configure = null, bool countdownWaits = false, IIdempotencyStore idempotencyStore = null)
+        public ProcessFixture(Action<AdminApiSettings> configure = null, bool countdownWaits = false, IIdempotencyStore idempotencyStore = null, TimeSpan? streamLifetime = null)
         {
             ProcessControl control = new ProcessControl
             {
@@ -40,7 +40,7 @@ namespace Halcyon.AdminApi.Tests
                 Delay = countdownWaits ? (time, cancel) => Gate.WaitAsync(cancel) : (time, cancel) => Task.CompletedTask,
             };
 
-            Auth = new AuthFixture(configure, moreGroups: new[] { ProcessRoutes.Group(control), JobRoutes.JobsGroup(), JobRoutes.EventsGroup(TimeSpan.FromMilliseconds(300)) }, idempotencyStore: idempotencyStore);
+            Auth = new AuthFixture(configure, moreGroups: new[] { ProcessRoutes.Group(control), JobRoutes.JobsGroup(), JobRoutes.EventsGroup(TimeSpan.FromMilliseconds(300), streamLifetime) }, idempotencyStore: idempotencyStore);
         }
 
         public int StopCount

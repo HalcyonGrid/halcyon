@@ -21,15 +21,32 @@ namespace Halcyon.AdminApi.Events
     {
         public const string ContentType = "text/event-stream";
 
+        /// <summary>The most event streams one administrator holds open at once (all of this process's: a login and its service tokens count together).</summary>
+        public const int MaxStreamsPerAdministrator = 3;
+
+        /// <summary>How long a stream lives at most: a script that never reconnects cannot hold a place for ever. The client resumes with <c>Last-Event-ID</c>.</summary>
+        public static readonly TimeSpan DefaultMaxLifetime = TimeSpan.FromHours(1);
+
         /// <param name="scope">The scope the stream's token must still hold at each heartbeat.</param>
         /// <param name="noun">What the stream carries, for the refusal when too many are open ("console", "event").</param>
         /// <param name="eventName">The <c>event:</c> name of an event, or null for the default <c>message</c> event.</param>
         /// <param name="data">The event's JSON.</param>
+        /// <param name="maxLifetime">How long a stream lives at most; it then ends and the client resumes with <c>Last-Event-ID</c>.</param>
         public static async Task RunAsync<T>(HttpContext context, EventFeed<T> feed, ITokenStore store, IHostApplicationLifetime lifetime, TimeSpan heartbeat,
-            string scope, string noun, string openingComment, string eventName, Func<T, string> data) where T : class
+            string scope, string noun, string openingComment, string eventName, Func<T, string> data, TimeSpan maxLifetime) where T : class
         {
             string lastEventId = context.Request.Headers["Last-Event-ID"].Count == 1 ? context.Request.Headers["Last-Event-ID"][0] : null;
-            EventStream<T> stream = feed.Open(lastEventId);
+
+            // Per administrator (a service token carries its creator's id, so a login and the tokens it made share one budget).
+            string owner = context.Principal()?.UserId.ToString("N");
+            OpenResult opened = feed.TryOpen(lastEventId, owner, out EventStream<T> stream);
+            if (opened == OpenResult.TooManyForOwner)
+            {
+                context.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+                context.Response.Headers.RetryAfter = "5";
+                await context.Response.WriteAsJsonAsync(new ApiError(ApiError.TooManyRequests, "This administrator already has the most " + noun + " streams one may hold open; close one."));
+                return;
+            }
             if (stream == null)
             {
                 context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
@@ -41,6 +58,7 @@ namespace Halcyon.AdminApi.Events
             using (stream)
             using (CancellationTokenSource ended = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, lifetime.ApplicationStopping))
             {
+                ended.CancelAfter(maxLifetime);
                 CancellationToken cancel = ended.Token;
                 HttpResponse response = context.Response;
                 response.StatusCode = StatusCodes.Status200OK;

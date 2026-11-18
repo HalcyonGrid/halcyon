@@ -60,12 +60,15 @@ namespace Halcyon.AdminApi.Consoles
         /// <summary>The streams one process keeps open at once; past it a new one gets <c>503</c>.</summary>
         public int MaxStreams { get; set; } = 16;
 
+        /// <summary>How long one console stream lives at most; it then ends and the client resumes with <c>Last-Event-ID</c>.</summary>
+        public TimeSpan MaxStreamLifetime { get; set; } = Halcyon.AdminApi.Events.ServerSentEvents.DefaultMaxLifetime;
+
         /// <summary>The longest command line taken.</summary>
         public const int MaxCommandLength = 4096;
 
         internal void Check()
         {
-            if (Heartbeat <= TimeSpan.Zero || CommandWait <= TimeSpan.Zero || BusyWait < TimeSpan.Zero || MaxStreams < 1)
+            if (Heartbeat <= TimeSpan.Zero || CommandWait <= TimeSpan.Zero || BusyWait < TimeSpan.Zero || MaxStreams < 1 || MaxStreamLifetime <= TimeSpan.Zero)
                 throw new ArgumentOutOfRangeException(nameof(ConsoleRouteOptions), "The console route options must be positive.");
         }
     }

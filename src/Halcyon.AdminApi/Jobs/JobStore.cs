@@ -105,7 +105,7 @@ namespace Halcyon.AdminApi.Jobs
             m_clock = clock ?? TimeProvider.System;
             m_retention = retention;
             m_maxKept = maxKept;
-            Events = new EventFeed<JobEvent>(e => e.Number, EventScrollback, EventScrollback, maxEventStreams, run);
+            Events = new EventFeed<JobEvent>(e => e.Number, EventScrollback, EventScrollback, maxEventStreams, run, ServerSentEvents.MaxStreamsPerAdministrator);
         }
 
         /// <summary>The process's run tag: in every job id, every event id and <c>GET /v1/process</c>.</summary>

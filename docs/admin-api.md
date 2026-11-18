@@ -484,7 +484,7 @@ With no delay the answer is `200 {"exitCode", "runId"}`, sent **before** the pro
 A route that can take more than a few seconds answers `202 Accepted` with `Location: /v1/jobs/{id}` and `{jobId, state, kind, target}`; a client polls `GET /v1/jobs/{id}` or watches `GET /v1/events`. A job id is
 `<run>-<n>`: the process's run tag and a number, so an id from before a restart is `404 job_not_found` and says the process restarted (**jobs are per process and in its memory**: a restart ends them). Finished jobs are kept
 `[AdminApi] job_retention_minutes` (60) and at most 500 per process. `GET /v1/events` is server-sent events: `event: job` with the job document, `id: <run>-<n>`, `Last-Event-ID` to resume, `event: gap` where events were
-dropped, a heartbeat comment every 15 seconds **at which the token is checked again** (a revoked or expired token ends the stream), at most 16 streams per process. `DELETE /v1/jobs/{id}` cancels a job where its work can
+dropped, a heartbeat comment every 15 seconds **at which the token is checked again** (a revoked or expired token ends the stream), at most 16 streams per process and **at most 3 per administrator** (a login and the service tokens it made count together; a fourth is `429 too_many_requests`; the console stream is held to the same), and **a stream lives at most an hour**: it then ends, and the client reconnects with `Last-Event-ID` and loses nothing the process still keeps. `DELETE /v1/jobs/{id}` cancels a job where its work can
 stop (a countdown, a queued job) and needs the scope that started it in addition to `jobs:read`.
 
 ### `console_passthrough`
