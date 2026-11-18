@@ -243,6 +243,89 @@ namespace Halcyon.Admin.Tests
             }
         }
 
+        /// <summary>
+        /// The drift test reads the document of <see cref="RealApi.Everything"/>, a hand-written list of the route groups. This guard holds that list to the code: every place under
+        /// src/ that builds a route group is found by a scan, and its name must be one <c>Everything()</c> serves and the API's own list of group names, so a group added to the
+        /// API (brief 43's) fails here until it is in the list, and so in the document, and so has commands (or a reason in <c>NoCommand</c>).
+        /// </summary>
+        [Test]
+        public void EveryRouteGroupTheApiCodeBuildsIsOneTheDriftTestSees()
+        {
+            string src = Path.Combine(RepositoryRoot(), "src");
+            List<string> literal = new List<string>();
+            int sites = 0;
+            foreach (string file in Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories))
+            {
+                if (file.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+                    continue;
+                string text = File.ReadAllText(file);
+                sites += Regex.Matches(text, @"new\s+AdminApiRouteGroup\s*\(").Count;
+                literal.AddRange(Regex.Matches(text, @"new\s+AdminApiRouteGroup\s*\(\s*""(?<name>[a-z-]+)""").Select(m => m.Groups["name"].Value));
+            }
+
+            Assert.That(sites, Is.EqualTo(literal.Count), "a route group is built with a name that is not a literal: the scan cannot see it; use a literal");
+            Assert.That(literal, Is.Unique, "a group name is built twice");
+
+            string[] served = RealApi.Everything().Select(g => g.Name).ToArray();
+            Assert.That(served, Is.Unique);
+            Assert.That(literal, Is.EquivalentTo(served), "RealApi.Everything() must serve every route group the code builds (and none it does not)");
+            Assert.That(Halcyon.AdminApi.AdminApiRouteGroup.Names, Is.EquivalentTo(served), "AdminApiRouteGroup.Names and the groups served differ");
+
+            // And the commands: every group served has a command for each of its routes (the test above), so a group with no route at all would be invisible there.
+            Assert.That(served.Where(g => g != "console"), Is.Not.Empty);
+        }
+
+        /// <summary>
+        /// What the OpenAPI document says is required, and the values it lists as the only ones allowed, against what the command line demands. The generator marks every property of
+        /// a request model required (it does not know the API's rule), so the document can only prove the necessary half: what the command line demands, the API must too.
+        /// </summary>
+        [Test]
+        public void WhatTheCommandsRequireAndTheValuesTheyOfferAreWhatTheDocumentAllows()
+        {
+            JsonElement schemas = s_document.RootElement.GetProperty("components").GetProperty("schemas");
+            foreach ((string method, string path, JsonElement operation) in Operations())
+            {
+                CommandSpec command = CommandTable.All.SingleOrDefault(c => c.Method == method && c.Route == path);
+                if (command == null)
+                    continue;
+
+                if (operation.TryGetProperty("parameters", out JsonElement parameters))
+                {
+                    foreach (JsonElement parameter in parameters.EnumerateArray())
+                    {
+                        string name = parameter.GetProperty("name").GetString();
+                        bool required = parameter.TryGetProperty("required", out JsonElement r) && r.GetBoolean();
+                        ParamSpec spec = command.Params.SingleOrDefault(p => p.Name == name && p.In == (parameter.GetProperty("in").GetString() == "path" ? ParamIn.Path : ParamIn.Query));
+                        if (spec == null)
+                            continue; // the query parameter the tool sends for --xml
+                        if (required)
+                            Assert.That(spec.Required, Is.True, command.Name + " " + name + ": the API requires it, so does the command line");
+                        if (parameter.GetProperty("schema").TryGetProperty("enum", out JsonElement values))
+                            Assert.That(spec.Choices, Is.EquivalentTo(values.EnumerateArray().Select(v => v.GetString())), command.Name + " " + name);
+                        else
+                            Assert.That(spec.Choices, Is.Null.Or.Empty, command.Name + " " + name + " offers values the API does not list");
+                    }
+                }
+
+                if (operation.TryGetProperty("requestBody", out JsonElement requestBody))
+                {
+                    string reference = requestBody.GetProperty("content").GetProperty("application/json").GetProperty("schema").GetProperty("$ref").GetString();
+                    JsonElement schema = schemas.GetProperty(reference.Substring(reference.LastIndexOf('/') + 1));
+                    HashSet<string> required = schema.TryGetProperty("required", out JsonElement list) ? list.EnumerateArray().Select(v => v.GetString()).ToHashSet() : new HashSet<string>();
+                    foreach (ParamSpec param in command.Params.Where(p => p.In == ParamIn.Body && p.Required))
+                        Assert.That(required, Does.Contain(param.Name), command.Name + " --" + param.OptionName + " is required by the command line and not by the API's request model");
+                    foreach (JsonProperty property in schema.GetProperty("properties").EnumerateObject())
+                    {
+                        ParamSpec param = command.Params.Single(p => p.In == ParamIn.Body && p.Name == property.Name);
+                        if (property.Value.TryGetProperty("enum", out JsonElement values))
+                            Assert.That(param.Choices, Is.EquivalentTo(values.EnumerateArray().Select(v => v.GetString())), command.Name + " " + property.Name);
+                        else
+                            Assert.That(param.Choices, Is.Null.Or.Empty, command.Name + " " + property.Name + " offers values the API does not list");
+                    }
+                }
+            }
+        }
+
         private static string RepositoryRoot()
         {
             string directory = TestContext.CurrentContext.TestDirectory;
