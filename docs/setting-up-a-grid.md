@@ -79,7 +79,9 @@ or drop the account).
 
 An account of that name is made through the framework's own user data layer (the same hashing, Argon2id, and fields as the console's `create user` and the API's `POST /v1/users`, and its starting inventory), and the **`administrator` role
 template** is applied to it with the code behind `hc-database --access-apply` ([admin-api.md](admin-api.md#what-a-login-gets)): every scope an account may hold except the console's. Nothing else is needed: no process of the grid runs yet, no
-token is made, **no bootstrap token file exists** (the owner's decision of 2026-11-17). An account that already has the name is kept (its password is not changed) and gets the role again. God level plays no part in the API (ADR 0036) and
+token is made, **no bootstrap token file exists** (the owner's decision of 2026-11-17). An account that already has the name is kept (its password is not changed). **If it does not already hold the whole template, giving it the template is refused (exit 2, nothing done) unless you pass `--promote-existing`**, and then
+the step is a warning and the summary lists the grants made (the audit lines of `--access-apply`). A core schema that already has accounts, with no `secrets/secrets.env` in the output directory, is also refused (a grid key generated now would
+not match the running grid's) unless you pass `--allow-existing-grid`. God level plays no part in the API (ADR 0036) and
 grid init leaves it alone. Then you log in:
 
 ```sh

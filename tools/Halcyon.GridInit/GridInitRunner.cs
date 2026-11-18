@@ -100,7 +100,13 @@ namespace Halcyon.GridInit
                             + ": a run never changes an account's password. Give its password (HALCYON_INIT_LIMITED_USER_PASSWORD or --limited-user-password-file), or drop the account and run again. Nothing was changed.");
                     }
 
-                    adminExists = database.FindAccount(a.AdminFirstName, a.AdminLastName).HasValue;
+                    // A grid that is already there: its keys are not ours to invent, and an account that exists is not ours to promote unasked.
+                    if (!a.AllowExistingGrid && secrets.Generated.Contains(SecretNames.GridKey) && database.CountAccounts() > 0)
+                        return Wrong(env, report, new[] { "The core schema " + a.CoreSchema + " already has accounts and " + a.OutputDirectory + " has no secrets: a grid key generated now would not match the running grid's. Run this in the directory that holds the grid's secrets, or give --allow-existing-grid." });
+                    Guid? existingAdmin = database.FindAccount(a.AdminFirstName, a.AdminLastName);
+                    adminExists = existingAdmin.HasValue;
+                    if (adminExists && !a.PromoteExisting && !database.HoldsAdministratorTemplate(existingAdmin.Value))
+                        return Wrong(env, report, new[] { "The account " + a.AdminFirstName + " " + a.AdminLastName + " exists and does not hold the administrator role template: giving it every administrator scope is a decision. Give --promote-existing to do it, or name another account." });
                     if (!adminExists && string.IsNullOrEmpty(a.Secrets.AdminPassword))
                         a.Secrets.AdminPassword = Ask(env, "the password for the new administrator " + a.AdminFirstName + " " + a.AdminLastName, false);
                     if (!adminExists && !AccountRules.IsValidPassword(a.Secrets.AdminPassword))

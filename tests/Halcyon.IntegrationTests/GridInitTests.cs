@@ -342,13 +342,43 @@ namespace Halcyon.IntegrationTests
             // The same database, a new output directory, a different password: the account is the one that exists.
             Grid again = new Grid { Suffix = first.Suffix, Output = Path.Combine(m_directory, "again-" + first.Suffix) };
             Execute("DROP USER '" + first.User + "'@'%'");
-            GridInitResult result = Run(again, Answers(again, adminPassword: "a different password"));
+            GridInitResult result = Run(again, Answers(again, "a different password", RootPassword, ("allow-existing-grid", "true"), ("promote-existing", "true")));
 
             Assert.That(result.ExitCode, Is.EqualTo(0), again.Error.ToString());
             Assert.That(Query("SELECT passwordHash2 FROM users WHERE UUID = '" + id + "'", first.Core).Single(), Is.EqualTo(hash), "the password was not changed");
             Assert.That(Query("SELECT COUNT(*) FROM users WHERE username = 'Grid'", first.Core).Single(), Is.EqualTo("1"));
             Assert.That(new MySQLAdminAccess(RootConnection(first.Core)).GrantsOf(id).Select(g => g.Scope), Is.EquivalentTo(AdminScopes.Administrator));
             Assert.That(File.ReadAllText(Path.Combine(again.Output, "config", "region-9000", "Regions", "region.toml")), Does.Contain(id.ToString()));
+        }
+
+        [Test]
+        public void AnExistingAccountIsNotPromotedWithoutPromoteExistingAndAnExistingGridNeedsItsOwnFlag()
+        {
+            Grid first = NewGrid();
+            Assert.That(Run(first, Answers(first)).ExitCode, Is.EqualTo(0), first.Error.ToString());
+            Guid id = Guid.Parse(Query("SELECT UUID FROM users WHERE username = 'Grid'", first.Core).Single());
+            Execute("DELETE FROM adminapi_account_scopes WHERE userId = '" + id + "'", first.Core);
+            Execute("DROP USER '" + first.User + "'@'%'");
+
+            // Users in the database and no secrets file here: the generated grid key would not match the running grid.
+            Grid second = new Grid { Suffix = first.Suffix, Output = Path.Combine(m_directory, "second-" + first.Suffix) };
+            GridInitResult noGridFlag = Run(second, Answers(second));
+            Assert.That(noGridFlag.ExitCode, Is.EqualTo(2));
+            Assert.That(second.Error.ToString(), Does.Contain("--allow-existing-grid").And.Contain("nothing was done"));
+            Assert.That(Directory.Exists(second.Output), Is.False);
+
+            // The account exists and does not hold the template: promoting it is a decision.
+            GridInitResult noPromote = Run(second, Answers(second, AdminPassword, RootPassword, ("allow-existing-grid", "true")));
+            Assert.That(noPromote.ExitCode, Is.EqualTo(2));
+            Assert.That(second.Error.ToString(), Does.Contain("--promote-existing").And.Contain("nothing was done"));
+            Assert.That(Directory.Exists(second.Output), Is.False);
+            Assert.That(new MySQLAdminAccess(RootConnection(first.Core)).GrantsOf(id), Is.Empty, "nothing was granted");
+
+            GridInitResult promoted = Run(second, Answers(second, AdminPassword, RootPassword, ("allow-existing-grid", "true"), ("promote-existing", "true")));
+            Assert.That(promoted.ExitCode, Is.EqualTo(0), second.Error.ToString());
+            Assert.That(promoted.Report.Steps.Single(x => x.Step.Contains("administrator role template")).Outcome, Is.EqualTo(StepOutcome.Warning));
+            Assert.That(second.Out.ToString(), Does.Contain("[ADMIN API]").And.Contain("access.grant"), "the audit lines of the grants are in the summary");
+            Assert.That(new MySQLAdminAccess(RootConnection(first.Core)).GrantsOf(id).Select(g => g.Scope), Is.EquivalentTo(AdminScopes.Administrator));
         }
 
         [Test]

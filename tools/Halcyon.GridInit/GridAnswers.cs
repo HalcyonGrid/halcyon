@@ -73,6 +73,8 @@ namespace Halcyon.GridInit
             new AnswerOption { Name = "image-tag", Help = "the image tag (default: this tool's version)" },
             new AnswerOption { Name = "install-dir", Default = "/opt/halcyon", Help = "where the release archive is unpacked, for the systemd units" },
             new AnswerOption { Name = "service-user", Default = "halcyon", Help = "the account the systemd units run as (grid init does not create it)" },
+            new AnswerOption { Name = "promote-existing", IsFlag = true, InFile = false, Help = "let an existing account named by --admin-name that does not hold the administrator role template be given it (otherwise a refusal)" },
+            new AnswerOption { Name = "allow-existing-grid", IsFlag = true, InFile = false, Help = "go on although the core schema already has accounts and this output directory has no secrets (the generated grid key would not match a running grid's: use it only to rebuild the files of a grid whose keys you replace everywhere)" },
             new AnswerOption { Name = "answers", InFile = false, Help = "a TOML file of answers (a flat list of these option names; never a secret)" },
             new AnswerOption { Name = "dry-run", IsFlag = true, InFile = false, Help = "print every step and file, and change nothing (no database connection is made)" },
             new AnswerOption { Name = "force", IsFlag = true, InFile = false, Help = "replace a file that differs from what this run would write (the old one is kept as NAME.bak); generated secrets are never regenerated" },
@@ -196,6 +198,8 @@ namespace Halcyon.GridInit
         public string ServiceUser { get; private set; }
         public bool DryRun { get; private set; }
         public bool Force { get; private set; }
+        public bool PromoteExisting { get; private set; }
+        public bool AllowExistingGrid { get; private set; }
 
         /// <summary>The secret inputs; the ones a run does not need may be null.</summary>
         public SecretInputs Secrets { get; private set; } = new SecretInputs();
@@ -347,6 +351,8 @@ namespace Halcyon.GridInit
             a.ServiceUser = Match(set, "service-user", s_dbUser, "letters, digits and underscores, starting with a letter, at most 32", problems);
             a.DryRun = set.Has("dry-run");
             a.Force = set.Has("force");
+            a.PromoteExisting = set.Has("promote-existing");
+            a.AllowExistingGrid = set.Has("allow-existing-grid");
 
             if (a.Secrets.LimitedUserPassword != null && !IsSafeSecret(a.Secrets.LimitedUserPassword))
                 problems.Add("The limited account's password has a character that cannot be written to a configuration file safely (use letters, digits and - _ . ~ + / = : @ ! % ^ *, up to 128); or leave it out and one is generated.");

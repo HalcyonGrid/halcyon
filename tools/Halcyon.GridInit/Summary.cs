@@ -19,7 +19,11 @@ namespace Halcyon.GridInit
 
             output.WriteLine("Steps");
             foreach (StepResult step in report.Steps)
+            {
                 output.WriteLine("  " + Label(step.Outcome).PadRight(8) + step.Step + (string.IsNullOrEmpty(step.Detail) ? string.Empty : " (" + step.Detail + ")"));
+                foreach (string line in step.Lines)
+                    output.WriteLine("      " + line);
+            }
             output.WriteLine();
 
             output.WriteLine("Files, under " + a.OutputDirectory);

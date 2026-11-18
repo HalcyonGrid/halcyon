@@ -30,6 +30,9 @@ namespace Halcyon.GridInit
         public StepOutcome Outcome { get; init; }
 
         public string Detail { get; init; }
+
+        /// <summary>More lines to show under the step (the audit lines of a grant); never a secret.</summary>
+        public IReadOnlyList<string> Lines { get; init; } = Array.Empty<string>();
     }
 
     /// <summary>A step failed. The message is safe to print: it names what failed and never a password (it may carry the database server's own error text, which names hosts and accounts and no secret).</summary>
@@ -266,6 +269,35 @@ namespace Halcyon.GridInit
             }.ConnectionString;
         }
 
+        /// <summary>How many accounts the core schema has (0 when it or its users table does not exist yet).</summary>
+        public long CountAccounts()
+        {
+            try
+            {
+                using MySqlConnection connection = new MySqlConnection(AdminConnection());
+                connection.Open();
+                using MySqlCommand command = connection.CreateCommand();
+                command.CommandText = "SELECT COUNT(*) FROM users";
+                return Convert.ToInt64(command.ExecuteScalar(), CultureInfo.InvariantCulture);
+            }
+            catch (MySqlException e) when (e.ErrorCode == MySqlErrorCode.UnknownDatabase || e.ErrorCode == MySqlErrorCode.NoSuchTable)
+            {
+                return 0;
+            }
+            catch (MySqlException e)
+            {
+                throw new GridInitException("Could not count the accounts: " + e.Message);
+            }
+        }
+
+        /// <summary>Whether the account already holds every scope of the administrator template.</summary>
+        public bool HoldsAdministratorTemplate(Guid id)
+        {
+            MySQLAdminAccess access = new MySQLAdminAccess(AdminConnection());
+            HashSet<string> held = new HashSet<string>(access.GrantsOf(id).Select(g => g.Scope), StringComparer.Ordinal);
+            return AdminScopes.Administrator.All(held.Contains);
+        }
+
         /// <summary>The id of the account of that name, or null (also when the core schema or its users table does not exist yet: nothing to find).</summary>
         public Guid? FindAccount(string first, string last)
         {
@@ -312,6 +344,7 @@ namespace Halcyon.GridInit
             }
 
             UserProfileData existing = users.GetUserByName(m_answers.AdminFirstName, m_answers.AdminLastName);
+            bool promotedExisting = existing != null && !HoldsAdministratorTemplate(existing.ID.Guid);
             if (existing != null)
             {
                 id = existing.ID.Guid;
@@ -368,11 +401,13 @@ namespace Halcyon.GridInit
             if (code != 0)
                 throw new GridInitException("Could not give " + name + " the administrator role: " + FirstLine(error));
             int granted = ParseGranted(output);
+            string[] audit = output.Split('\n').Select(l => l.TrimEnd('\r')).Where(l => l.StartsWith("[ADMIN API]", StringComparison.Ordinal) && !l.EndsWith("already held", StringComparison.Ordinal)).ToArray();
             results.Add(new StepResult
             {
                 Step = "first administrator: the administrator role template applied",
-                Outcome = granted == 0 ? StepOutcome.Kept : StepOutcome.Done,
-                Detail = granted == 0 ? "every scope of the template is already held" : granted.ToString(CultureInfo.InvariantCulture) + " scopes granted",
+                Outcome = granted == 0 ? StepOutcome.Kept : promotedExisting ? StepOutcome.Warning : StepOutcome.Done,
+                Detail = granted == 0 ? "every scope of the template is already held" : granted.ToString(CultureInfo.InvariantCulture) + " scopes granted" + (promotedExisting ? " to an account that existed and did not hold them (--promote-existing)" : string.Empty),
+                Lines = audit,
             });
             return results;
         }
