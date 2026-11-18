@@ -394,6 +394,22 @@ namespace Halcyon
         }
 
 
+        /// <summary>
+        /// Whether the grid has this region registered at an endpoint other than this process's (another host, UDP port or HTTP port): a region that another process is serving. The grid server accepts a
+        /// registration over another's, so the admin API's online route asks first.
+        /// </summary>
+        public bool RegionRegisteredElsewhere(RegionInfo region)
+        {
+            RegionInfo known = m_commsManager.GridService.RequestNeighbourInfo(region.RegionID);
+            if (known == null)
+                return false;
+
+            bool same = String.Equals(known.ExternalHostName, region.ExternalHostName, StringComparison.OrdinalIgnoreCase)
+                && known.InternalEndPoint.Port == region.InternalEndPoint.Port
+                && known.HttpPort == m_httpServerPort;
+            return !same;
+        }
+
         /// <summary>Whether this process admits viewer logins (<c>login enable</c> and <c>login disable</c>, and the admin API's <c>/v1/process/logins</c>).</summary>
         public bool LoginsEnabled
         {

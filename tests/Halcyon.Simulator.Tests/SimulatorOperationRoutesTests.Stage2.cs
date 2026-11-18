@@ -264,11 +264,12 @@ namespace Halcyon.Simulator.Tests
         // ---- the lifecycle ----
 
         private static RegionLifecycle FakeLifecycle(Fixture f, List<string> log, Func<Guid, RegionLifecycle.Definition> definition = null, Func<RegionInfo, Scene> online = null,
-            Func<TimeSpan, CancellationToken, Task> delay = null)
+            Func<TimeSpan, CancellationToken, Task> delay = null, Func<RegionInfo, bool> registeredElsewhere = null)
         {
             bool logins = true;
             return new RegionLifecycle
             {
+                RegisteredElsewhere = registeredElsewhere,
                 FindDefinition = definition ?? (id => new RegionLifecycle.Definition(DefinitionLookup.NotThisProcess, null)),
                 Offline = scene =>
                 {
@@ -718,6 +719,35 @@ namespace Halcyon.Simulator.Tests
 
             Assert.That(log, Is.Empty);
             Assert.That(f.Scenes.Scenes.Count, Is.EqualTo(1), "the second persist failed, so the scene was not closed");
+        }
+
+        [Test]
+        public async Task OnlineIsRefusedWhileTheGridHasTheRegionRegisteredToAnotherProcessAndAcceptedWhenItIsNot()
+        {
+            List<string> log = new List<string>();
+            Guid known = Guid.NewGuid();
+            bool elsewhere = true;
+            Scene loaded = SceneHelper.CreateFullScene(FreePort(), 1501, 1500, new UUID(known), "Moved Region");
+            try
+            {
+                using Fixture f = new Fixture(0, fx => FakeLifecycle(fx, log, id => new RegionLifecycle.Definition(DefinitionLookup.Found, loaded.RegionInfo), region => loaded,
+                    registeredElsewhere: region => elsewhere));
+                string admin = await f.Token("regions:control", "jobs:read");
+
+                (HttpStatusCode refused, JsonElement body) = await f.Call(HttpMethod.Post, "/v1/running-regions", admin, new { regionId = known.ToString() });
+                Assert.That((refused, body.GetProperty("error").GetString()), Is.EqualTo((HttpStatusCode.Conflict, "region_registered_elsewhere")));
+                Assert.That(body.GetProperty("message").GetString(), Does.Contain("offline there first"));
+                Assert.That(f.Scenes.Scenes, Is.Empty, "nothing was loaded");
+
+                elsewhere = false;
+                (HttpStatusCode accepted, JsonElement job) = await f.Call(HttpMethod.Post, "/v1/running-regions", admin, new { regionId = known.ToString() });
+                Assert.That(accepted, Is.EqualTo(HttpStatusCode.Accepted));
+                await WaitForJob(f, admin, job);
+            }
+            finally
+            {
+                SceneHelper.TearDownScene(loaded);
+            }
         }
     }
 }

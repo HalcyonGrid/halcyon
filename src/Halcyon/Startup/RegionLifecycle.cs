@@ -36,6 +36,12 @@ namespace Halcyon
         /// <summary>Reads this process's definitions again and finds one by id. May take a while (the admin API source asks the user server).</summary>
         public Func<Guid, Definition> FindDefinition { get; init; }
 
+        /// <summary>
+        /// Whether the grid already has this region registered to an endpoint that is not this process's (asked of the grid server, which accepts a registration over another's today: that is not relied on).
+        /// Null: never (a host with no grid). A grid that cannot be reached answers "no", and the registration that follows fails the job.
+        /// </summary>
+        public Func<RegionInfo, bool> RegisteredElsewhere { get; init; }
+
         /// <summary>Takes a running scene out of the process. **Keeps its content**: it persists, deregisters from the grid, closes and frees the port; it deletes nothing.</summary>
         public Action<Scene> Offline { get; init; }
 
@@ -69,6 +75,7 @@ namespace Halcyon
                         return new Definition(DefinitionLookup.Found, found);
                     return new Definition(definitions.Disabled.Contains(id) ? DefinitionLookup.Disabled : DefinitionLookup.NotThisProcess, null);
                 },
+                RegisteredElsewhere = region => halcyon.RegionRegisteredElsewhere(region),
                 Offline = scene => halcyon.CloseRegion(scene),
                 Online = region => halcyon.RegionLoading.BringOnline(region),
                 LoginsEnabled = () => halcyon.LoginsEnabled,
