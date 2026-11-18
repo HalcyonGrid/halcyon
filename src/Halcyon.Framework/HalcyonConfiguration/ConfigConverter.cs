@@ -359,12 +359,15 @@ namespace Halcyon.Configuration
                 }
 
                 string reason;
-                if (line.Kind == Kind.Key && line.Skipped == null && removedIn != null && line.KeyName != null
+                if (line.Kind == Kind.Key && removedIn != null && line.KeyName != null
                     && RemovedKeys.TryGetValue(removedIn + "." + line.KeyName, out reason))
                 {
-                    line.Skipped = line.KeyName + " is removed: " + reason;
+                    // Also when an earlier pass skipped it (a repeated key, a section repeated later): the value must never reach the output,
+                    // whatever else is said about the line.
+                    line.Skipped = line.KeyName + " is removed: " + reason + (line.Skipped == null ? string.Empty : " (and " + line.Skipped + ")");
                     line.Removed = true;
-                    result.Dropped.Add(removedIn + "." + line.KeyName);
+                    if (!result.Dropped.Contains(removedIn + "." + line.KeyName))
+                        result.Dropped.Add(removedIn + "." + line.KeyName);
                 }
             }
 
@@ -379,7 +382,7 @@ namespace Halcyon.Configuration
 
                 if (line.Skipped != null)
                     result.Notes.Add("line " + line.Number + ": not converted: " + line.Skipped);
-                if (line.Junk != null)
+                if (line.Junk != null && !line.Removed)
                     result.Notes.Add("line " + line.Number + ": text after the value, which the old reader ignored: " + line.Junk);
 
                 if (line.Skipped == null)
