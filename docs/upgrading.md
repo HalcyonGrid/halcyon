@@ -19,6 +19,20 @@ release notes name each item). Items are newest first within their release. This
    It applies the numbered scripts the database has not had, records each one, and is safe to repeat ([database.md](database.md#upgrading-a-database) has the list).
 3. **Read the items below** for the release you are going to, then start the grid servers and the regions.
 
+## `outside_ip` may be a DNS name, and is checked at start-up (ADR 0030, handoff brief 31)
+
+[configuration.md](configuration.md#region-files), [containers.md](containers.md#running-with-a-public-hostname-the-proxy-tier-tls). **Nothing needs doing if `outside_ip` is unset or an IPv4 address.**
+
+A region's `outside_ip` (the address viewers send UDP to) may now be **a DNS name** as well as an IPv4 address. The region resolves the name itself, once each time it registers with the grid server (at
+start-up, and when a region is brought online inside its process), and sends the grid server the address it found: the stored `outside_ip`, the login reply, the neighbour lists and every message to a
+viewer carry an address and never a name. The name must resolve to **exactly one IPv4 address** or the region does not start (or come online), with a message that names `outside_ip` and not the value;
+nothing re-resolves while the region runs. A name that resolves to a private, loopback, link-local or carrier-grade NAT address is a warning. The same applies to the admin API's region definitions
+(`outsideIp`, 64 characters at most) and to `HALCYON_REGION_IP` and `halcyon-admin grid init --region-ip` (both keep their names; a name is now accepted where an address was required).
+
+**What can stop a start that worked before:** the value is now checked at start-up whichever form it takes. Before, a name passed the configuration load, failed at its first use and was sent to the grid server
+and to viewers as text; an IPv6 address was accepted by the admin API and could never have worked. Both are now refused when the region reads its definition (a message naming `outside_ip`, not the value), and
+an admin API definition with an IPv6 `outsideIp` that already exists stops the region that loads it. Change it to an IPv4 address or a name. The grid server does not change and takes no new field.
+
 ## The simulator does no TLS: a proxy and `[Network] public_url` (ADR 0030)
 
 Handoff brief 31, [ADR 0030](adr/0030-viewer-facing-urls-are-configured-and-tls-terminates-at-a-proxy.md), [configuration.md](configuration.md#network),

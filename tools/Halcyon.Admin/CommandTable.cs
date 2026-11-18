@@ -122,7 +122,7 @@ namespace Halcyon.Admin
                 Body("objectCapacity", ParamType.Integer, "The region's prim capacity, 0 to 1000000.", min: 0, max: 1000000),
                 Body("product", ParamType.Integer, "The region's product type, 0 to 4.", min: 0, max: 4),
                 Body("access", ParamType.Integer, "The region's maturity access, 0 or 1.", min: 0, max: 1),
-                Body("outsideIp", ParamType.String, "An address, or empty."),
+                Body("outsideIp", ParamType.String, "An IPv4 address or a DNS name the region resolves each time it registers with the grid server, or empty."),
                 Body("enabled", ParamType.Boolean, "Whether a region process starts the region. false keeps it offline across a restart."),
             });
             return fields.ToArray();

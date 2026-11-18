@@ -27,8 +27,10 @@
 #   * THE HAIRPIN. A region registers its own host name with the grid, and every server-to-server call to it (the grid server, the user
 #     server, another region, the region's own Aperture) is `http://<that name>:<port>`. With a public DNS name that call would leave the
 #     machine for the public address, which publishes no plain port, so it fails. So the regions' own host is 127.0.0.1 (the namespace they
-#     share), neither public name is ever resolved from inside the grid, and the address viewers send UDP to is given: HALCYON_REGION_IP,
-#     the regions' `outside_ip` (the address the regions' name resolves to from outside; behind a NAT, the address the router forwards from).
+#     share), nothing in the grid ever connects to either public name, and the address viewers send UDP to is given: HALCYON_REGION_IP,
+#     the regions' `outside_ip`: an IPv4 address (the address the regions' name resolves to from outside; behind a NAT, the address the
+#     router forwards from) or a DNS name. A name is looked up, never connected to, by each region when it registers with the grid server,
+#     and must have exactly one IPv4 address (the region does not start otherwise); the grid server and viewers are only ever sent the address.
 #   * The user server believes `X-Forwarded-For` from the proxy and from no one else ([UserServer] trusted_proxies: one exact address, the
 #     proxy's on the `edge` network, never 127.0.0.1, which is every local caller), so the login throttle and the trust checks see the
 #     viewer's address and not the proxy's (docs/security.md).
@@ -41,7 +43,7 @@
 # Variables (the first three are required):
 #   HALCYON_PUBLIC_HOST      the grid's DNS name (the login, Aperture, the inventory service and the grid pages)
 #   HALCYON_REGION_HOST      the regions' DNS name: a name of its own, neither derived from the grid's nor the same
-#   HALCYON_REGION_IP        the address viewers send UDP to (the regions' outside_ip)
+#   HALCYON_REGION_IP        the IPv4 address, or DNS name, viewers send UDP to (the regions' outside_ip)
 #   HALCYON_TLS              unset: certificates from the ACME authority; an email address: the same, with that ACME account contact;
 #                            `internal`: Caddy's local CA (tests only)
 #   HALCYON_BIND             the address the ports are published on, default 127.0.0.1 (0.0.0.0 for a grid anyone can reach)
@@ -60,7 +62,7 @@
 # The two names and the address, each required, in this order (the first one missing is the one named).
 x-grid-host: &grid-host ${HALCYON_PUBLIC_HOST:?set HALCYON_PUBLIC_HOST to the grid's DNS name (the login, Aperture, the inventory service and the grid pages; the certificate is for it)}
 x-region-host: &region-host ${HALCYON_REGION_HOST:?set HALCYON_REGION_HOST to the regions' DNS name, a name of its own (not the grid's, because scripts serve content from it)}
-x-region-ip: &region-ip ${HALCYON_REGION_IP:?set HALCYON_REGION_IP to the address viewers send UDP to (the regions' outside_ip)}
+x-region-ip: &region-ip ${HALCYON_REGION_IP:?set HALCYON_REGION_IP to the IPv4 address or DNS name viewers send UDP to (the regions' outside_ip)}
 
 # The base of every address a viewer is handed: https, the name and, only when the published port is not 443, the port.
 x-grid-url: &grid-url https://${HALCYON_PUBLIC_HOST:?}${HALCYON_TLS_PORT:+:}${HALCYON_TLS_PORT:-}

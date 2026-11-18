@@ -242,7 +242,7 @@ HALCYON_PUBLIC_HOST=grid.example.org HALCYON_REGION_HOST=sim.example.org HALCYON
 **Two host names, both required, neither derived from the other** (the overlay refuses to start without them): the grid's (`/login`, `/aperture`, `/inventory`, and the grid pages on the root)
 and the regions' (`/region-a`, `/region-b`: one route per region *process*, named for the process, never for a region, so moving a region between processes changes no route). The regions
 have a host of their own because a script can serve HTML from a region's address ([security.md](security.md)). A viewer logs in at `https://grid.example.org/login` (or is given only
-`https://grid.example.org`, where `/get_grid_info` is the user server's). The third variable, `HALCYON_REGION_IP`, is the address viewers send UDP to (the regions' `outside_ip`); see "The hairpin" below.
+`https://grid.example.org`, where `/get_grid_info` is the user server's). The third variable, `HALCYON_REGION_IP`, is where viewers send UDP (the regions' `outside_ip`): an IPv4 address or a DNS name; see "The hairpin" below.
 
 - **DNS records and certificates.** Two A (or AAAA) records, one per name, pointing at the machine that runs the proxy (the regions' UDP ports must be reachable at the same address, or at
   `HALCYON_REGION_IP`). Caddy gets one certificate per name by itself: ACME HTTP-01 or TLS-ALPN-01, which only need **443 reachable from the internet** (no wildcard certificate, so no
@@ -257,8 +257,8 @@ have a host of their own because a script can serve HTML from a region's address
   network (default `172.30.91.0/28`, `net` at `.2`, the proxy at `.3`: `HALCYON_EDGE_*` move them). The user server's `[UserServer] trusted_proxies` is that one proxy address and nothing
   else: **never `127.0.0.1`**, which is every local caller (a trusted proxy that sent no `X-Forwarded-For` is an unknown address), and never a range.
 - **The hairpin.** Every server-to-server call to a region is `http://<the region's host name>:<port>`. With a public DNS name that call would leave for the public address, which publishes
-  no plain port. So under TLS the regions' own host is `127.0.0.1` (the namespace they share), neither public name is ever resolved from inside the grid, and the address viewers send UDP to
-  is given, as `HALCYON_REGION_IP` (`outside_ip` in the region file: `"$HALCYON_REGION_IP"`).
+  no plain port. So under TLS the regions' own host is `127.0.0.1` (the namespace they share), nothing in the grid ever connects to either public name, and the address viewers send UDP to
+  is given, as `HALCYON_REGION_IP` (`outside_ip` in the region file: `"$HALCYON_REGION_IP"`). It is **an IPv4 address or a DNS name**: a name is only looked up, never connected to, by each region when it registers with the grid server (at start-up, and when a region is brought online in its process), and must have exactly one IPv4 address, or the region does not start or come online (the message names `outside_ip`, not the name). The grid server and viewers are sent the address, never the name; an IPv6 address is refused (a viewer is told a region's address as four bytes). A name that resolves to a private or loopback address is a warning (split-horizon DNS inside the container). Nothing re-resolves while the region runs.
 - **What is published.** 443 (`HALCYON_TLS_PORT` moves the host side, and then puts the port in every address: a test setting, because the ACME authority needs 443 itself) and the regions' UDP ports.
   The plain TCP viewer ports are not published at all.
 - **UDP is not covered.** The viewer's UDP circuit (chat, instant messages, movement, object updates) has no encryption in any viewer, and neither does any call from one Halcyon process to

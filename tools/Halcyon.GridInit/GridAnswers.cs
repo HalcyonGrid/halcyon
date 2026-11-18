@@ -49,7 +49,7 @@ namespace Halcyon.GridInit
             new AnswerOption { Name = "database-tls", Help = "whether connections to the database are encrypted: required, preferred or disabled (default: required for a database that is not on this machine; the connection library's default, preferred, for one that is)" },
             new AnswerOption { Name = "tls", Default = "none", Help = "TLS for everything a viewer is handed (ADR 0030): none (plain HTTP with a port per listener, the default), caddy (a Caddy proxy service in the Compose project on port 443, ACME certificates for --public-address and --region-address) or external (your own proxy, ingress or balancer: the same https addresses and the same routing table, written to config/proxy/Caddyfile). Needs --region-address and --region-ip" },
             new AnswerOption { Name = "region-address", Help = "with --tls: the DNS name viewers reach the regions at (a name of its own, different from --public-address: a script can serve HTML from a region's address, and cookies are scoped by host). Each region process is a route under it, /region-<port>" },
-            new AnswerOption { Name = "region-ip", Help = "with --tls: the IPv4 address viewers send UDP to (the regions' outside_ip). The regions' name is never resolved from inside the grid, so the address is given" },
+            new AnswerOption { Name = "region-ip", Help = "with --tls: the IPv4 address, or the DNS name, viewers send UDP to (the regions' outside_ip). A name is resolved by each region when it registers with the grid server (never by the proxy or the grid's other servers) and must have exactly one IPv4 address" },
             new AnswerOption { Name = "acme-email", Help = "with --tls caddy: the contact address of the ACME account (certificate expiry notices); optional" },
             new AnswerOption { Name = "trusted-proxies", Help = "with --tls external: the address(es) of your proxy, comma separated, whose X-Forwarded-For the user server believes ([UserServer] trusted_proxies: exact addresses, never a range); optional" },
             new AnswerOption { Name = "behind-tls-proxy", IsFlag = true, Help = "you put a TLS-terminating proxy in front of the published grid pages port (Compose): the pages process then does not warn about plain HTTP" },
@@ -223,7 +223,7 @@ namespace Halcyon.GridInit
         /// <summary>With <c>--tls</c>: the DNS name of the regions' host, a name of its own.</summary>
         public string RegionAddress { get; private set; }
 
-        /// <summary>With <c>--tls</c>: the address viewers send UDP to (the regions' <c>outside_ip</c>).</summary>
+        /// <summary>With <c>--tls</c>: the IPv4 address or DNS name viewers send UDP to (the regions' <c>outside_ip</c>; a region resolves a name at each registration).</summary>
         public string RegionIp { get; private set; }
 
         /// <summary>With <c>--tls caddy</c>: the ACME account's contact address, or null.</summary>
@@ -458,8 +458,8 @@ namespace Halcyon.GridInit
                 }
 
                 a.RegionIp = set.Value("region-ip");
-                if (a.RegionIp == null || !s_ipv4.IsMatch(a.RegionIp))
-                    problems.Add("--region-ip is required with --tls and must be an IPv4 address: where viewers send UDP. The regions' name is not resolved from inside the grid.");
+                if (string.IsNullOrEmpty(a.RegionIp) || !Halcyon.Framework.OutsideIpRules.IsValid(a.RegionIp))
+                    problems.Add("--region-ip is required with --tls and must be an IPv4 address or a DNS name: where viewers send UDP (the regions' outside_ip). A name is resolved by each region when it registers with the grid server, and must have exactly one IPv4 address; an IPv6 address cannot be used.");
             }
             else
             {
