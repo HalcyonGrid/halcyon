@@ -236,7 +236,6 @@ namespace Halcyon.IntegrationTests
             }
             catch (HttpRequestException e)
             {
-                File.WriteAllText("/tmp/claude-1000/-home-kf6kjg-develop-dev-halcyon-halcyon/8d84ec9f-ca8d-4c8a-ac78-b2c15e0454fc/scratchpad/sim-output.txt", m_simulator.Output());
                 Assert.Fail(e.Message + "\n" + m_simulator.OutputTail() + "\nexited: " + m_simulator.HasExited);
             }
         }
