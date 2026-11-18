@@ -22,6 +22,31 @@ namespace Halcyon.Admin
             output.WriteLine(answer == null ? "null" : answer.ToJsonString(Indented));
         }
 
+        /// <summary>
+        /// A copy of a JSON value with every string (and every property name) cleaned by <see cref="Text.Clean"/>: format, bidirectional and control characters become <c>?</c>, as in a table.
+        /// For the lines of <c>events tail --json</c>, which are not re-written as a whole answer.
+        /// </summary>
+        public static JsonNode CleanTree(JsonNode node)
+        {
+            switch (node)
+            {
+                case JsonObject obj:
+                    JsonObject clean = new JsonObject();
+                    foreach (KeyValuePair<string, JsonNode> member in obj)
+                        clean[Text.Clean(member.Key, 200)] = CleanTree(member.Value);
+                    return clean;
+                case JsonArray array:
+                    JsonArray items = new JsonArray();
+                    foreach (JsonNode item in array)
+                        items.Add(CleanTree(item));
+                    return items;
+                case JsonValue scalar when scalar.TryGetValue(out string text):
+                    return JsonValue.Create(Text.Clean(text));
+                default:
+                    return node?.DeepClone();
+            }
+        }
+
         /// <summary>Writes the answer as a table: a record (name and value) or a list (columns).</summary>
         public static void Table(TextWriter output, ViewSpec view, JsonNode answer)
         {

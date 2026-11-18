@@ -50,6 +50,28 @@ namespace Halcyon.Admin
             }
 
             bool json = OutputIsJson(line);
+            if (line.Command.Destructive)
+            {
+                // One question for every address, asked after the addresses are shown: "every region" is a lot to stop on a slip.
+                env.Error.WriteLine("halcyon-admin: about to run \"" + line.Command.Name + "\" on " + urls.Length + " address" + (urls.Length == 1 ? string.Empty : "es") + ":");
+                foreach (string url in urls)
+                    env.Error.WriteLine("  " + Text.Clean(url, 200));
+                if (!line.Has("yes"))
+                {
+                    if (!env.InputIsTerminal)
+                        throw new UsageException(line.Command.Name + " --all needs --yes when there is no terminal to ask at.");
+                    env.Error.Write("Type yes to go on: ");
+                    string answer = await env.In.ReadLineAsync(cancel).AsTask().WaitAsync(cancel);
+                    if (!string.Equals(answer?.Trim(), "yes", StringComparison.OrdinalIgnoreCase))
+                    {
+                        env.Error.WriteLine("halcyon-admin: not confirmed; nothing was sent.");
+                        return ExitCodes.Usage;
+                    }
+                }
+                for (int i = 0; i < lines.Count; i++)
+                    lines[i] = WithOption(lines[i], "yes", null);
+            }
+
             int worst = ExitCodes.Ok;
             for (int i = 0; i < lines.Count; i++)
             {
@@ -126,7 +148,10 @@ namespace Halcyon.Admin
 
             CommandSpec show = CommandTable.Find("job", "show");
             string last = null;
+            int refused = 0;
             using ApiClient client = new ApiClient(baseUri, token, env, timeout);
+            try
+            {
             while (true)
             {
                 await env.Delay(TimeSpan.FromSeconds(1), cancel);
@@ -134,11 +159,22 @@ namespace Halcyon.Admin
                 try
                 {
                     response = await client.SendAsync(new PlannedRequest { Command = show, PathAndQuery = "/v1/jobs/" + id }, cancel);
+                    refused = 0;
                 }
-                catch (ApiFailure e) when (e.Status == 0 && kind.StartsWith("process.", StringComparison.Ordinal))
+                catch (ApiFailure e) when (e.Status == 0)
                 {
-                    env.Error.WriteLine("halcyon-admin: the process stopped answering: it is stopping or restarting, as job " + Text.Clean(id, 40) + " said it would.");
-                    return ExitCodes.Ok;
+                    // No answer at all. A process that stops itself is gone when it refuses connections, and only then: three refusals in a row (not one blip, and not a timeout, which is
+                    // a process that may be alive and busy) of the stop job it was running. Anything else is an unknown, said as one.
+                    if (kind.StartsWith("process.", StringComparison.Ordinal) && e.Code == "connection_failed")
+                    {
+                        if (++refused < 3)
+                            continue;
+                        env.Error.WriteLine("halcyon-admin: the process did not answer three times in a row: it is stopping or restarting, as job " + Text.Clean(id, 40) + " said it would.");
+                        return ExitCodes.Ok;
+                    }
+
+                    env.Error.WriteLine("halcyon-admin: lost contact with the process while following job " + Text.Clean(id, 40) + " (" + Text.Clean(e.Code, 40) + "): what became of it is not known. Look with: halcyon-admin job show " + Text.Clean(id, 40));
+                    return ExitCodes.Error;
                 }
 
                 JsonNode job = ParseObject(response);
@@ -164,6 +200,14 @@ namespace Halcyon.Admin
                 JsonNode error = Member(job, "error");
                 env.Error.WriteLine("halcyon-admin: the job " + (state == "cancelled" ? "was cancelled" : "failed" + (error == null ? string.Empty : ": " + Printer.Cell(Member(error, "message")))) + ".");
                 return ExitCodes.Error;
+            }
+            }
+            catch (OperationCanceledException) when (cancel.IsCancellationRequested)
+            {
+                // Ctrl-C stops the following and nothing else: the countdown is the server's, and goes on.
+                env.Error.WriteLine("halcyon-admin: interrupted. Job " + Text.Clean(id, 40) + " is not stopped: the countdown continues on the server. To cancel it: halcyon-admin job cancel " + Text.Clean(id, 40)
+                    + (kind == "process.shutdown" ? " (or halcyon-admin process cancel-shutdown)" : kind == "process.restart" ? " (or halcyon-admin process cancel-restart)" : string.Empty) + ".");
+                return ExitCodes.Interrupted;
             }
         }
 
@@ -221,7 +265,7 @@ namespace Halcyon.Admin
             }
 
             if (json)
-                return data == null ? "null" : data.ToJsonString();
+                return data == null ? "null" : Printer.CleanTree(data).ToJsonString();
 
             string progress = Printer.Cell(Member(Member(data, "progress"), "text"));
             return Printer.Cell(Member(data, "jobId")) + "  " + Printer.Cell(Member(data, "state")) + "  " + Printer.Cell(Member(data, "kind")) + "  " + Printer.Cell(Member(data, "target"))

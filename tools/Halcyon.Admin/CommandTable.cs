@@ -401,19 +401,19 @@ namespace Halcyon.Admin
             },
             new CommandSpec
             {
-                Group = "process", Verb = "shutdown", Method = "POST", Route = "/v1/process/shutdown", Needs = "process:control", Idempotent = true, StartsJob = true, Fanout = true,
+                Group = "process", Verb = "shutdown", Method = "POST", Route = "/v1/process/shutdown", Needs = "process:control", Destructive = true, Idempotent = true, StartsJob = true, Fanout = true,
                 View = ViewSpec.Record("exitCode", "runId", "jobId", "state", "kind", "target"),
                 Summary = "Stops the process with exit code 64, every region in it included (a supervisor that restarts on any exit starts it again). With --delay-seconds, counts down first as a job.",
                 Params = StopFields(),
                 Examples = new[]
                 {
-                    "halcyon-admin process shutdown --confirm simulator-pod-1-9000 --delay-seconds 300 --message \"Maintenance\" --wait",
-                    "halcyon-admin process shutdown --all --urls http://region-a:9701,http://region-b:9701 --confirm all --idempotency-key stop-2026-11-17",
+                    "halcyon-admin process shutdown --confirm simulator-pod-1-9000 --delay-seconds 300 --message \"Maintenance\" --wait   # asks for a yes at a terminal",
+                    "halcyon-admin process shutdown --yes --all --urls http://region-a:9701,http://region-b:9701 --confirm all --idempotency-key stop-2026-11-17",
                 },
             },
             new CommandSpec
             {
-                Group = "process", Verb = "restart", Method = "POST", Route = "/v1/process/restart", Needs = "process:control", Idempotent = true, StartsJob = true, Fanout = true,
+                Group = "process", Verb = "restart", Method = "POST", Route = "/v1/process/restart", Needs = "process:control", Destructive = true, Idempotent = true, StartsJob = true, Fanout = true,
                 View = ViewSpec.Record("exitCode", "runId", "jobId", "state", "kind", "target"),
                 Summary = "Restarts the process with exit code 63: the whole process and every region in it (there is no per-region restart here). A region process only.",
                 Params = StopFields(),
