@@ -128,6 +128,9 @@ namespace Halcyon.AdminApi.Jobs
                 {
                     case JobCancelResult.Cancelled:
                         return Task.FromResult(OperationOutcome.Ok(jobs.Get(id)));
+                    case JobCancelResult.Committed:
+                        return Task.FromResult(OperationOutcome.Refused(StatusCodes.Status409Conflict, OperationErrors.JobCommitted,
+                            "That job has committed to what it does (the process will stop) and can no longer be cancelled."));
                     case JobCancelResult.NotCancellable:
                         return Task.FromResult(OperationOutcome.Refused(StatusCodes.Status409Conflict, OperationErrors.NotCancellable,
                             "That job cannot be cancelled: it has finished, or its work cannot stop part way."));

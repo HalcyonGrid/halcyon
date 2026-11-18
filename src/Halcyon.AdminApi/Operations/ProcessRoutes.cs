@@ -178,16 +178,21 @@ namespace Halcyon.AdminApi.Operations
                     if (control.Alert != null)
                         await control.Alert(lead + " in " + Describe(left) + ".");
                 }, job.Cancel);
+
+                // The point of no return: commit, or find a cancel got here first. Past it a DELETE is 409 job_committed and the process stops.
+                if (!job.TryCommit())
+                    throw new OperationCanceledException(job.Cancel);
             }
             catch (OperationCanceledException)
             {
-                if (control.Alert != null)
+                // Told only when somebody cancelled it: a process that is stopping cancels its jobs too, and nobody aborted that.
+                if (job.CancelRequested && control.Alert != null)
                     await control.Alert("The " + verb + " was aborted.");
                 throw;
             }
 
-            // The job ends with the process: stopping runs on its own thread, so the job can record that it fired.
-            _ = Task.Run(stop);
+            // The job stays running while the process stops (a real stop does not return: the process ends with the job): a DELETE in that time is 409 job_committed, never "no such countdown".
+            await Task.Run(stop);
             return result;
         }
 
@@ -206,8 +211,17 @@ namespace Halcyon.AdminApi.Operations
                 if (counting == null || !String.Equals(counting.Kind, stopOp, StringComparison.Ordinal))
                     return Task.FromResult(OperationOutcome.Refused(StatusCodes.Status404NotFound, OperationErrors.JobNotFound, "No such countdown is running."));
 
-                ops.Jobs.Cancel(counting.JobId);
-                return Task.FromResult(OperationOutcome.Ok(ops.Jobs.Get(counting.JobId)));
+                switch (ops.Jobs.Cancel(counting.JobId))
+                {
+                    case JobCancelResult.Committed:
+                        return Task.FromResult(OperationOutcome.Refused(StatusCodes.Status409Conflict, OperationErrors.JobCommitted,
+                            "The countdown is over and the process will stop: it can no longer be cancelled."));
+                    case JobCancelResult.NotCancellable:
+                    case JobCancelResult.NotFound:
+                        return Task.FromResult(OperationOutcome.Refused(StatusCodes.Status404NotFound, OperationErrors.JobNotFound, "No such countdown is running."));
+                    default:
+                        return Task.FromResult(OperationOutcome.Ok(ops.Jobs.Get(counting.JobId)));
+                }
             });
         }
     }

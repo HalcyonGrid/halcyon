@@ -23,10 +23,30 @@ namespace Halcyon.AdminApi.Jobs
     {
         private readonly Action<JobProgress> m_progress;
 
-        internal JobContext(CancellationToken cancel, Action<JobProgress> progress)
+        private readonly Func<bool> m_tryCommit;
+        private readonly Func<bool> m_cancelRequested;
+
+        internal JobContext(CancellationToken cancel, Action<JobProgress> progress, Func<bool> tryCommit, Func<bool> cancelRequested)
         {
             Cancel = cancel;
             m_progress = progress;
+            m_tryCommit = tryCommit;
+            m_cancelRequested = cancelRequested;
+        }
+
+        /// <summary>
+        /// For work that does something that cannot be taken back (stopping the process): asks to commit to it. True: the job is now committed, a <c>DELETE</c> is answered
+        /// <c>409 job_committed</c> and the work must go on to do it. False: a cancel was accepted first, and the work must not do it. Exactly one of a cancel and a commit wins.
+        /// </summary>
+        public bool TryCommit()
+        {
+            return m_tryCommit();
+        }
+
+        /// <summary>True when somebody cancelled the job (<c>DELETE</c>); false when <see cref="Cancel"/> was cancelled because the process is stopping.</summary>
+        public bool CancelRequested
+        {
+            get { return m_cancelRequested(); }
         }
 
         /// <summary>Cancelled when <c>DELETE /v1/jobs/{id}</c> is accepted, or the process is stopping. The work throws <see cref="OperationCanceledException"/> when it honours it.</summary>
@@ -46,6 +66,9 @@ namespace Halcyon.AdminApi.Jobs
         Cancelled,
         NotFound,
         NotCancellable,
+
+        /// <summary>The work has committed to something that cannot be taken back (the process will stop): it cannot be cancelled any more.</summary>
+        Committed,
     }
 
     /// <summary>
@@ -78,6 +101,9 @@ namespace Halcyon.AdminApi.Jobs
             public object Result;
             public JobError Error;
             public CancellationTokenSource Cancel;
+
+            /// <summary>0 open, 1 committed (the work will do what cannot be undone), 2 cancel requested: whichever is set first wins (Interlocked).</summary>
+            public int Latch;
 
             public JobDocument Snapshot()
             {
@@ -171,7 +197,7 @@ namespace Halcyon.AdminApi.Jobs
             {
                 if (!JobState.IsFinished(j.State))
                     j.Progress = progress;
-            }));
+            }), () => Interlocked.CompareExchange(ref job.Latch, 1, 0) == 0, () => Volatile.Read(ref job.Latch) == 2);
 
             try
             {
@@ -285,6 +311,11 @@ namespace Halcyon.AdminApi.Jobs
                     return JobCancelResult.NotFound;
                 if (JobState.IsFinished(job.State) || !job.Spec.Cancellable)
                     return JobCancelResult.NotCancellable;
+
+                // The latch decides, and it is the only thing that does: a cancel that gets here after the work committed is refused (never "cancelled" while the process still stops),
+                // and work that asks to commit after this is told it lost.
+                if (Interlocked.CompareExchange(ref job.Latch, 2, 0) == 1)
+                    return JobCancelResult.Committed;
                 cancel = job.Cancel;
             }
 
