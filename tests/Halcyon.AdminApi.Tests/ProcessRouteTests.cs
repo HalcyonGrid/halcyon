@@ -297,13 +297,13 @@ namespace Halcyon.AdminApi.Tests
 
             // The first alert goes at once; the process has not stopped.
             await WaitFor(() => f.Alerts.Count >= 1);
-            Assert.That(f.Alerts[0], Is.EqualTo("Maintenance in 60 seconds."));
+            Assert.That(f.Alerts[0], Is.EqualTo("In 60 seconds: Maintenance"));
             Assert.That(f.StopCount, Is.EqualTo(0));
 
             // Release the waits one at a time: 30, 15, then the end.
             f.Gate.Release(10);
             Assert.That(await f.Stopped.WaitAsync(TimeSpan.FromSeconds(5)), Is.True);
-            Assert.That(f.Alerts, Is.EqualTo(new[] { "Maintenance in 60 seconds.", "Maintenance in 30 seconds.", "Maintenance in 15 seconds." }));
+            Assert.That(f.Alerts, Is.EqualTo(new[] { "In 60 seconds: Maintenance", "In 30 seconds: Maintenance", "In 15 seconds: Maintenance" }));
             Assert.That(f.Stops, Is.EqualTo(new[] { "restart" }));
 
             (_, JsonElement job, _) = await f.Call(HttpMethod.Get, "/v1/jobs/" + jobId, token);

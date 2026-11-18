@@ -72,7 +72,7 @@ namespace Halcyon.AdminApi.Operations
         public const string Tag = "process";
         public const string StopJobKey = "process:stop";
         public const int MaxDelaySeconds = 24 * 60 * 60;
-        public const int MaxMessageLength = 500;
+        public const int MaxMessageLength = AlertText.CountdownMessageLength;
 
         public static AdminApiRouteGroup Group(ProcessControl control, Action<RouteGroupBuilder> more = null)
         {
@@ -139,8 +139,16 @@ namespace Halcyon.AdminApi.Operations
                 return Task.FromResult<IResult>(OperationErrors.BadRequest("Give a body with confirm (and optionally delaySeconds, message and runId)."));
             if (body.DelaySeconds != null && (body.DelaySeconds < 0 || body.DelaySeconds > MaxDelaySeconds))
                 return Task.FromResult<IResult>(OperationErrors.BadRequest("delaySeconds is from 0 to " + MaxDelaySeconds + "."));
-            if (body.Message != null && (body.Message.Length > MaxMessageLength || body.Message.Any(Char.IsControl)))
-                return Task.FromResult<IResult>(OperationErrors.BadRequest("message is at most " + MaxMessageLength + " characters, with no control characters."));
+            if (body.Message != null)
+            {
+                // The operator's text leads the countdown's alerts and is shown to agents: the alert rules apply. With no countdown there is no alert, and a text that would be dropped in
+                // silence is refused aloud instead.
+                if ((body.DelaySeconds ?? 0) == 0)
+                    return Task.FromResult<IResult>(OperationErrors.BadRequest("message is the lead of the countdown's alerts: give delaySeconds (1 to " + MaxDelaySeconds + ") too, or leave the message out."));
+                string problem = AlertText.Problem(body.Message, MaxMessageLength);
+                if (problem != null)
+                    return Task.FromResult<IResult>(OperationErrors.BadRequest("message: " + problem));
+            }
             if (body.RunId != null && body.RunId.Length > 64)
                 return Task.FromResult<IResult>(OperationErrors.BadRequest("runId is the value GET /v1/process gave."));
 
@@ -176,7 +184,7 @@ namespace Halcyon.AdminApi.Operations
                 {
                     job.Progress(delay - left, delay, left + " seconds left");
                     if (control.Alert != null)
-                        await control.Alert(lead + " in " + Describe(left) + ".");
+                        await control.Alert("In " + Describe(left) + ": " + lead);
                 }, job.Cancel);
 
                 // The point of no return: commit, or find a cancel got here first. Past it a DELETE is 409 job_committed and the process stops.

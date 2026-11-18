@@ -140,7 +140,7 @@ namespace Halcyon.Admin.Tests
             Assert.That(result.Exit, Is.EqualTo(0), result.Error);
             Assert.That(result.Error, Does.Contain("succeeded"));
             Assert.That(result.Out, Does.Contain("process.restart").And.Contain("succeeded"));
-            Assert.That(f.Alerts, Does.Contain("Maintenance in 2 minutes."));
+            Assert.That(f.Alerts, Does.Contain("In 2 minutes: Maintenance"));
             for (int i = 0; i < 100 && f.StopCount == 0; i++)
                 await Task.Delay(50);
             Assert.That(f.Stops, Is.EqualTo(new[] { "restart" }));

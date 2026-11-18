@@ -460,11 +460,15 @@ nothing. Re-apply `administrator` to the account that makes it, log in again, an
 There is no per-region restart in these routes. A supervisor that restarts a process on any exit (Compose `restart: unless-stopped`, Kubernetes) starts it again after a shutdown too: the shutdown route is a stop
 only under a supervisor that does not. Both are destructive: the body carries `"confirm": "<the process's name>"` (the `name` of `GET /v1/process`, such as `simulator-pod-1-9000`: the role, the host and the port, so two pods that listen on one port have different names).
 **`confirm` is a guard against a slip, not a secret**: anyone who may read the process (`diagnostics:read`) is told the name, and a stop that leaves `confirm` out is answered with what it must be. It stops a script from
-stopping the wrong process; it does not authorise anything, the scope `process:control` does. `delaySeconds` (0 to 86400) counts down first as a **job** (`202`, `Location: /v1/jobs/{id}`): every agent of every region is alerted at the start, at each whole minute left and at 30 and 15 seconds
-(`message`, if given, is the lead of the text), `DELETE /v1/process/restart` (or `/shutdown`, or the job) cancels it and agents are told it was aborted, and a second stop while one counts down is `409 process_busy`.
+stopping the wrong process; it does not authorise anything, the scope `process:control` does. `delaySeconds` (0 to 86400) counts down first as a **job** (`202`, `Location: /v1/jobs/{id}`): every agent of every region is alerted at the start, at each whole minute left and at 30 and 15 seconds,
+and the **time left comes first**: `In 2 minutes: <message>` (the message is at most 200 characters, so the whole stays within the 230 an alert may be; the default lead is `This server will restart`). A `message` with no `delaySeconds` is refused (`400`: there is no alert to lead), never dropped in silence, `DELETE /v1/process/restart` (or `/shutdown`, or the job) cancels it and agents are told it was aborted, and a second stop while one counts down is `409 process_busy`.
 With no delay the answer is `200 {"exitCode", "runId"}`, sent **before** the process begins to stop. **A cancel and the end of a countdown race, and exactly one wins**: when the countdown ends the job commits to the stop, and from then on a `DELETE` is `409 job_committed` (the job stays `running` while the process stops); a `DELETE` accepted first wins and the stop never happens. Agents are told "aborted" only when somebody cancelled: a process that is itself stopping cancels its countdowns and says nothing.
 
 **`runId`.** `GET /v1/process` gives the run's tag; a stop that names a `runId` which is not the current one is `409 stale_run`: a retry that lands on the process a restart started does not stop it again.
+
+### The text of an alert
+
+An alert (the three alert routes, and a countdown's message) is **at most 230 characters** (`400` with the limit named, past it: a viewer cuts a longer one) of plain text: a format character (the bidirectional overrides and isolates, zero-width space and joiners, the soft hyphen), a control character (a line break and a tab too), a line or paragraph separator, an unpaired surrogate and a private-use or unassigned code point are refused (`400`) because they would let an alert read other than it is or hide what it says. Letters, marks, digits, punctuation, symbols and emoji are text.
 
 ### Confirmation, idempotency, rate limits, audit
 

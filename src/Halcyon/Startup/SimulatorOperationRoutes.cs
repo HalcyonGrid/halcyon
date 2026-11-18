@@ -39,7 +39,7 @@ namespace Halcyon
     /// </summary>
     public static class SimulatorOperationRoutes
     {
-        public const int MaxAlertLength = 1000;
+        public const int MaxAlertLength = AlertText.MaxLength;
 
         public static IEnumerable<AdminApiRouteGroup> Groups(HalcyonBase halcyon)
         {
@@ -192,11 +192,8 @@ namespace Halcyon
 
         private static IResult Validate(AlertRequest body)
         {
-            if (body == null || String.IsNullOrWhiteSpace(body.Message))
-                return OperationErrors.BadRequest("Give message: the text of the alert, 1 to " + MaxAlertLength + " characters.");
-            if (body.Message.Length > MaxAlertLength || body.Message.Any(c => Char.IsControl(c) && c != '\n'))
-                return OperationErrors.BadRequest("message is at most " + MaxAlertLength + " characters, with no control characters other than a line break.");
-            return null;
+            string problem = AlertText.Problem(body?.Message, MaxAlertLength);
+            return problem == null ? null : OperationErrors.BadRequest("message: " + problem);
         }
 
         private static Task<IResult> AlertRegion(SceneManager scenes, string id, AlertRequest body, HttpContext context, AdminOperations ops)

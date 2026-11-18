@@ -223,6 +223,13 @@ namespace Halcyon.Simulator.Tests
         [TestCase("{\"message\":\"   \"}")]
         [TestCase("{\"message\":\"a\\u0000b\"}")]
         [TestCase("{\"message\":\"hi\",\"region\":\"x\"}")]
+        [TestCase("{\"message\":\"line\\nbreak\"}")]
+        [TestCase("{\"message\":\"tab\\there\"}")]
+        [TestCase("{\"message\":\"zero\\u200bwidth\"}")]
+        [TestCase("{\"message\":\"bidi\\u202eevil\"}")]
+        [TestCase("{\"message\":\"lone \\ud800 surrogate\"}")]
+        [TestCase("{\"message\":\"private \\ue000 use\"}")]
+        [TestCase("{\"message\":\"unassigned \\u0378\"}")]
         public async Task AnInvalidAlertIsRefusedAndNothingIsSent(string raw)
         {
             using Fixture f = new Fixture(1);
@@ -238,16 +245,31 @@ namespace Halcyon.Simulator.Tests
         }
 
         [Test]
+        public async Task AnAlertOf230CharactersIsSentAndOneOf231IsRefusedWithAClearError()
+        {
+            using Fixture f = new Fixture(1);
+            string token = await f.Token("announce:write");
+
+            (HttpStatusCode ok, _) = await f.Call(HttpMethod.Post, "/v1/process/alerts", token, new { message = new string('x', 230) });
+            (HttpStatusCode tooLong, JsonElement body) = await f.Call(HttpMethod.Post, "/v1/process/alerts", token, new { message = new string('x', 231) });
+
+            Assert.That(ok, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(tooLong, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(body.GetProperty("message").GetString(), Does.Contain("230"));
+            Assert.That(f.Dialogs[0].General.Count, Is.EqualTo(1), "only the one within the limit was sent");
+        }
+
+        [Test]
         public async Task AMessageHoldingACommandIsDataAndNothingElse()
         {
             using Fixture f = new Fixture(1);
             string token = await f.Token("announce:write");
             string region = f.Created[0].RegionInfo.RegionID.ToString();
 
-            // A line break is allowed in an alert; what follows it is still part of the text, never a second command (there is no command line here).
-            Assert.That((await f.Call(HttpMethod.Post, "/v1/running-regions/" + region + "/alerts", token, new { message = "x\nquit \"shutdown\" ${HOME}" })).Status, Is.EqualTo(HttpStatusCode.OK));
+            // Words that look like a command are text: there is no command line here.
+            Assert.That((await f.Call(HttpMethod.Post, "/v1/running-regions/" + region + "/alerts", token, new { message = "x quit \"shutdown\" ${HOME}" })).Status, Is.EqualTo(HttpStatusCode.OK));
 
-            Assert.That(f.Dialogs[0].General, Is.EqualTo(new[] { "x\nquit \"shutdown\" ${HOME}" }));
+            Assert.That(f.Dialogs[0].General, Is.EqualTo(new[] { "x quit \"shutdown\" ${HOME}" }));
             Assert.That(f.Stops, Is.Empty);
         }
 
