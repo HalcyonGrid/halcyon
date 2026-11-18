@@ -39,10 +39,27 @@ namespace Halcyon.Region.Framework.Scenes
 
         private NotecardRecordKeeper m_notecardRecords;
 
-        /// <summary>The record of the items embedded in notecards, from the process's registry unless a test set one.</summary>
+        /// <summary>Where the keeper comes from: the process's registry, which the inventory plugin fills at start-up. A test replaces it.</summary>
+        public Func<NotecardRecordKeeper> NotecardRecordsSource = NotecardRecordKeeper.FromRegistry;
+
+        /// <summary>
+        /// The record of the items embedded in notecards, from <see cref="NotecardRecordsSource"/> unless a test set one. A keeper made before the record was
+        /// registered has none and fails closed; it is not kept: the next use asks again, so a scene that was touched early heals when the plugin has registered.
+        /// </summary>
         public NotecardRecordKeeper NotecardRecords
         {
-            get { return m_notecardRecords ?? (m_notecardRecords = NotecardRecordKeeper.FromRegistry()); }
+            get
+            {
+                NotecardRecordKeeper keeper = m_notecardRecords;
+                if (keeper == null || !keeper.HasRecord)
+                {
+                    NotecardRecordKeeper resolved = NotecardRecordsSource();
+                    if (keeper == null || resolved.HasRecord)
+                        m_notecardRecords = keeper = resolved;
+                }
+
+                return keeper;
+            }
             set { m_notecardRecords = value; }
         }
 

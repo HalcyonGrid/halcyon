@@ -181,6 +181,18 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(m_keeper.RecordCarried(m_saver, UUID.Random(), data, UUID.Zero), Is.EqualTo(NotecardSaveOutcome.Recorded), "no replaced notecard: nothing to carry");
         }
 
+        [Test]
+        public void ACarriedRecordWithNoReplacedNotecardStillMarksTheNotecardCheckedAndAppliesTheSizeLimit()
+        {
+            UUID notecard = UUID.Random();
+
+            Assert.That(m_keeper.RecordCarried(m_saver, notecard, NotecardBytes(), UUID.Zero), Is.EqualTo(NotecardSaveOutcome.Recorded));
+            Assert.That(m_records.Checked.ContainsKey(notecard), "never left with no record of having been checked");
+
+            m_keeper = new NotecardRecordKeeper(m_records, new NotecardLimits(NotecardLimits.MinMaxBytes, 256));
+            Assert.That(m_keeper.RecordCarried(m_saver, UUID.Random(), new byte[NotecardLimits.MinMaxBytes + 1], UUID.Zero), Is.EqualTo(NotecardSaveOutcome.TooLarge));
+        }
+
         // ---- the copy ----
 
         [Test]
@@ -243,6 +255,23 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
+        public void TheBridgeAsksTheNotecardsCreatorAndNeverTheOneWhoIsCopying()
+        {
+            // The creator (Alice) holds the item and the requester (Bob) does not: a row, whoever asks. The requester holds it and the creator does not: refused.
+            UUID item = UUID.Random(), asset = UUID.Random();
+            UUID alice = UUID.Random(), bob = UUID.Random();
+            InventoryItemBase alices = HeldBy(alice, item, asset);
+
+            NotecardCopySource asBob = m_keeper.FindForCopy(UUID.Random(), item, alice, false, () => NotecardBytes((item, asset)), null);
+            Assert.That(asBob.Row.SaverId, Is.EqualTo(alice), "the row's saver is the creator, not the copier");
+
+            m_records.Held.Remove(alices);
+            HeldBy(bob, item, asset);
+            Assert.That(m_keeper.FindForCopy(UUID.Random(), item, alice, false, () => NotecardBytes((item, asset)), null).Refusal, Is.EqualTo(NotecardCopyRefusal.NotAvailable),
+                "Bob holding the item does not make the notecard's item copyable: the creator's inventory is what is asked");
+        }
+
+        [Test]
         public void ALegacyNotecardWhoseItemItsCreatorDoesNotHoldIsRefusedAndWritesNoRow()
         {
             UUID item = UUID.Random(), asset = UUID.Random(), notecard = UUID.Random();
@@ -292,6 +321,72 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(m_keeper.FindForCopy(UUID.Random(), item, creator, false, () => big, null).Refusal, Is.EqualTo(NotecardCopyRefusal.NotAvailable));
         }
 
+        private sealed class ManualClock : TimeProvider
+        {
+            public DateTimeOffset Now = new DateTimeOffset(2026, 11, 17, 12, 0, 0, TimeSpan.Zero);
+            public override DateTimeOffset GetUtcNow() { return Now; }
+        }
+
+        [Test]
+        public void ARefusedBridgeIsRememberedForFiveMinutesSoTheAssetIsNotReadAndParsedForEveryRequest()
+        {
+            ManualClock clock = new ManualClock();
+            m_keeper = new NotecardRecordKeeper(m_records, new NotecardLimits(), clock);
+            UUID notecard = UUID.Random(), creator = UUID.Random();
+            int reads = 0;
+            Func<byte[]> read = () => { reads++; return NotecardBytes((UUID.Random(), UUID.Random())); };
+
+            for (int i = 0; i < 20; i++)
+                Assert.That(m_keeper.FindForCopy(notecard, UUID.Random(), creator, false, read, null).Refusal, Is.EqualTo(NotecardCopyRefusal.NotAvailable));
+            Assert.That(reads, Is.EqualTo(1), "one read for twenty requests");
+
+            clock.Now += NotecardRecordKeeper.RefusedBridgeMemory + TimeSpan.FromSeconds(1);
+            m_keeper.FindForCopy(notecard, UUID.Random(), creator, false, read, null);
+            Assert.That(reads, Is.EqualTo(2), "forgotten after five minutes");
+        }
+
+        [Test]
+        public void ARefusalIsRememberedPerAssetAndASuccessOrAFailedReadIsNeverRemembered()
+        {
+            ManualClock clock = new ManualClock();
+            m_keeper = new NotecardRecordKeeper(m_records, new NotecardLimits(), clock);
+            UUID item = UUID.Random(), asset = UUID.Random(), creator = UUID.Random();
+            HeldBy(creator, item, asset);
+            UUID notecard = UUID.Random(), other = UUID.Random();
+
+            Assert.That(m_keeper.FindForCopy(notecard, UUID.Random(), creator, false, () => NotecardBytes((item, asset)), null).Refusal, Is.EqualTo(NotecardCopyRefusal.NotAvailable));
+            Assert.That(m_keeper.FindForCopy(other, item, creator, false, () => NotecardBytes((item, asset)), null).Row, Is.Not.Null, "another asset is not refused for the first one");
+            Assert.That(m_keeper.FindForCopy(other, item, creator, false, () => throw new InvalidOperationException("the row is read"), null).Row, Is.Not.Null, "and a bridged asset is read from its row");
+
+            m_records.FailReads = true;
+            UUID unreadable = UUID.Random();
+            Assert.That(m_keeper.FindForCopy(unreadable, item, creator, false, () => null, null).Refusal, Is.EqualTo(NotecardCopyRefusal.TryLater));
+            m_records.FailReads = false;
+            Assert.That(m_keeper.FindForCopy(unreadable, item, creator, false, () => NotecardBytes((item, asset)), null).Row, Is.Not.Null, "a failed read was not remembered as a refusal");
+        }
+
+        [Test]
+        public void TheRefusedBridgeMemoryHoldsAtMostAThousandAssetsAndForgetsTheOldestFirst()
+        {
+            ManualClock clock = new ManualClock();
+            m_keeper = new NotecardRecordKeeper(m_records, new NotecardLimits(), clock);
+            UUID creator = UUID.Random();
+            UUID first = UUID.Random();
+            int reads = 0;
+            Func<byte[]> read = () => { reads++; return null; };
+
+            m_keeper.FindForCopy(first, UUID.Random(), creator, false, read, null);
+            for (int i = 0; i < NotecardRecordKeeper.RefusedBridgeCapacity; i++)
+            {
+                clock.Now += TimeSpan.FromMilliseconds(1);
+                m_keeper.FindForCopy(UUID.Random(), UUID.Random(), creator, false, read, null);
+            }
+            Assert.That(reads, Is.EqualTo(NotecardRecordKeeper.RefusedBridgeCapacity + 1));
+
+            m_keeper.FindForCopy(first, UUID.Random(), creator, false, read, null);
+            Assert.That(reads, Is.EqualTo(NotecardRecordKeeper.RefusedBridgeCapacity + 2), "the oldest was forgotten to make room: the memory is bounded");
+        }
+
         [Test]
         public void ALibraryNotecardsItemIsBridgedAgainstTheLibrary()
         {
@@ -305,6 +400,39 @@ namespace Halcyon.Region.Tests.CoreModules
 
             Assert.That(source.Row.AssetId, Is.EqualTo(asset));
             Assert.That(m_keeper.FindForCopy(notecard, UUID.Random(), UUID.Random(), true, () => NotecardBytes((item, asset)), id => null).Refusal, Is.EqualTo(NotecardCopyRefusal.NotAvailable));
+        }
+
+        [Test]
+        public void ALibraryNotecardCopiedIntoAnAgentsInventoryIsBridgedAgainstTheLibraryBecauseItsCreatorIsTheLibraryOwner()
+        {
+            UUID libraryOwner = UUID.Random(), agent = UUID.Random();
+
+            Assert.That(NotecardRecordKeeper.IsLibraryNotecard(false, libraryOwner, libraryOwner), Is.True, "the copy's creator is the library owner");
+            Assert.That(NotecardRecordKeeper.IsLibraryNotecard(true, agent, libraryOwner), Is.True, "found in the library itself");
+            Assert.That(NotecardRecordKeeper.IsLibraryNotecard(false, agent, libraryOwner), Is.False, "a resident's notecard is checked against the resident");
+            Assert.That(NotecardRecordKeeper.IsLibraryNotecard(false, UUID.Zero, UUID.Zero), Is.False, "no library owner is not a match for a creator that did not parse");
+
+            // End to end through the keeper: the library holds the item; the library owner has no inventory rows.
+            UUID item = UUID.Random(), asset = UUID.Random();
+            InventoryItemBase libraryItem = new InventoryItemBase(item, libraryOwner)
+            {
+                AssetID = asset, AssetType = (int)AssetType.Texture, InvType = (int)InventoryType.Texture, BasePermissions = All3, CurrentPermissions = All3, NextPermissions = All3,
+            };
+            Assert.That(m_keeper.FindForCopy(UUID.Random(), item, libraryOwner, NotecardRecordKeeper.IsLibraryNotecard(false, libraryOwner, libraryOwner), () => NotecardBytes((item, asset)), id => id == item ? libraryItem : null).Row,
+                Is.Not.Null);
+            Assert.That(m_keeper.FindForCopy(UUID.Random(), item, libraryOwner, false, () => NotecardBytes((item, asset)), null).Refusal, Is.EqualTo(NotecardCopyRefusal.NotAvailable),
+                "against the creator's inventory instead, the library owner holds nothing");
+        }
+
+        [Test]
+        public void OnlyAnAssetStoredAsANotecardIsReadByTheBridge()
+        {
+            byte[] text = NotecardBytes((UUID.Random(), UUID.Random()));
+
+            Assert.That(NotecardRecordKeeper.LegacyNotecardBytes(new AssetBase { Type = (sbyte)AssetType.Notecard, Data = text }), Is.SameAs(text));
+            Assert.That(NotecardRecordKeeper.LegacyNotecardBytes(new AssetBase { Type = (sbyte)AssetType.LSLText, Data = text }), Is.Null, "a script asset whose bytes look like a notecard");
+            Assert.That(NotecardRecordKeeper.LegacyNotecardBytes(new AssetBase { Type = (sbyte)AssetType.Texture, Data = text }), Is.Null);
+            Assert.That(NotecardRecordKeeper.LegacyNotecardBytes(null), Is.Null, "no such asset");
         }
 
         [Test]
@@ -427,6 +555,23 @@ namespace Halcyon.Region.Tests.CoreModules
             UUID folder = UUID.Random();
 
             Assert.That(m_scene.NewItemFromNotecardRow(UUID.Random(), Row(UUID.Random(), M | C | T, M | C | T, M | C | T), folder).Folder, Is.EqualTo(folder));
+        }
+
+        [Test]
+        public void ASceneTouchedBeforeTheRecordWasRegisteredHealsOnTheNextUse()
+        {
+            int asked = 0;
+            MemoryNotecardRecords later = new MemoryNotecardRecords();
+            m_scene.NotecardRecords = null;
+            m_scene.NotecardRecordsSource = () => ++asked < 3 ? new NotecardRecordKeeper(null, null) : new NotecardRecordKeeper(later, null);
+
+            Assert.That(m_scene.NotecardRecords.HasRecord, Is.False, "the plugin has not registered yet: fails closed");
+            Assert.That(m_scene.RecordNotecardMadeByTheServer(null, UUID.Random(), UUID.Random()), Is.False);
+            Assert.That(m_scene.NotecardRecords.HasRecord, Is.True, "asked again, and the registered record is used");
+            Assert.That(m_scene.RecordNotecardMadeByTheServer(null, UUID.Random(), UUID.Random()), Is.True);
+            int askedAfterHealing = asked;
+            Assert.That(m_scene.NotecardRecords.HasRecord, Is.True);
+            Assert.That(asked, Is.EqualTo(askedAfterHealing), "a keeper that has a record is kept");
         }
     }
 }

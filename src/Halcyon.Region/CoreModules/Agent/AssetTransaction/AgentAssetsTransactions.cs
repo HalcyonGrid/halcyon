@@ -153,6 +153,21 @@ namespace Halcyon.Region.CoreModules.Agent.AssetTransaction
             return null;
         }
 
+        /// <summary>
+        /// The record for an item update that names an upload. An upload stored as a notecard was checked when it completed (rule (a)), so what is added now is
+        /// rule (b) against the asset the item replaces. An upload stored as anything else was never checked: when the item is a notecard the asset is being made
+        /// a notecard's by the update, and it gets the whole check (rule (a) and (b), marked checked) like any notecard save. False: the viewer has been told and the
+        /// item keeps its old asset.
+        /// </summary>
+        private bool RecordNotecardForUpdate(IClientAPI remoteClient, AssetXferUploader uploader, AssetBase asset, bool itemIsNotecard, UUID replacedAsset)
+        {
+            if (uploader.StoredType == (sbyte)AssetType.Notecard)
+                return Manager.MyScene.RecordNotecardCarried(remoteClient, remoteClient.AgentId, asset.FullID, asset.Data, replacedAsset);
+            if (itemIsNotecard)
+                return Manager.MyScene.RecordNotecardSave(remoteClient, remoteClient.AgentId, asset.FullID, asset.Data, replacedAsset);
+            return true;
+        }
+
         public bool RequestUpdateTaskInventoryItem(
            IClientAPI remoteClient, SceneObjectPart part, UUID transactionID, TaskInventoryItem item)
         {
@@ -176,29 +191,18 @@ namespace Halcyon.Region.CoreModules.Agent.AssetTransaction
                     "[ASSET TRANSACTIONS]: Updating task item {0} in {1} with asset in transaction {2}",
                     item.Name, part.Name, transactionID);
 
-                asset.Name = item.Name;
-                asset.Description = item.Description;
-                asset.Type = (sbyte)item.Type;
-
-                // The upload was checked when it completed (rule (a)); now the item it replaces is known (rule (b)) and the record gains what the notecard
-                // it replaces had accepted. A record that cannot be written leaves the item on its old asset (ADR inventory/0004 decision 8).
-                if (asset.Type == (sbyte)AssetType.Notecard
-                    && !Manager.MyScene.RecordNotecardCarried(remoteClient, remoteClient.AgentId, asset.FullID, asset.Data, item.AssetID))
+                // The upload is stored (and, as a notecard, recorded) when it completes, and this update never stores it again: it used to retype the
+                // asset to the item's type and store it here, which for an upload the store had refused (an object) was the first real store, as a notecard,
+                // with no check and no record. An asset that is not there leaves the item on its old asset.
+                if (!uploader.StoreUploadedAsset())
                     return;
 
-                try
-                {
-                    Manager.MyScene.CommsManager.AssetCache.AddAsset(asset, AssetRequestInfo.GenericNetRequest());
-                    if (part.Inventory.UpdateTaskInventoryItemAsset(part.UUID, item.ItemID, asset.FullID))
-                    {
-                        part.GetProperties(remoteClient);
-                    }
-                }
-                catch (AssetServerException e)
-                {
-                    remoteClient.SendAgentAlertMessage("Unable to upload asset. Please try again later.", false);
+                if (!RecordNotecardForUpdate(remoteClient, uploader, asset, item.Type == (int)AssetType.Notecard, item.AssetID))
+                    return;
 
-                    m_log.ErrorFormat("[ASSET TRANSACTIONS] Unable to update task item due to asset server error {0}", e);
+                if (part.Inventory.UpdateTaskInventoryItemAsset(part.UUID, item.ItemID, asset.FullID))
+                {
+                    part.GetProperties(remoteClient);
                 }
             });
 
@@ -243,10 +247,9 @@ namespace Halcyon.Region.CoreModules.Agent.AssetTransaction
 
                 m_log.DebugFormat("[ASSETS]: RequestUpdateInventoryItem for transaction {0}, asset {1}", transactionID, asset.FullID);
 
-                // Rule (b) of the notecard record: the item the upload replaces is known now, and the record gains what the notecard it replaces had
-                // accepted. A record that cannot be written leaves the item on its old asset (ADR inventory/0004 decision 8).
-                if (asset.Type == (sbyte)AssetType.Notecard
-                    && !Manager.MyScene.RecordNotecardCarried(remoteClient, remoteClient.AgentId, asset.FullID, asset.Data, item.AssetID))
+                // The item the upload replaces is known now (rule (b) of the notecard record, or the whole check when an upload stored as something else is
+                // made a notecard's). A record that cannot be written leaves the item on its old asset (ADR inventory/0004 decision 8).
+                if (!RecordNotecardForUpdate(remoteClient, uploader, asset, item.AssetType == (int)AssetType.Notecard, item.AssetID))
                     return;
 
                 item.AssetID = asset.FullID;

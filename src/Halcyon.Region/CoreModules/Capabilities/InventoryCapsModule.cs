@@ -914,8 +914,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
                     NotecardCopySource source = m_Scene.NotecardRecords.FindForCopy(notecardAssetID, itemID, notecardCreator, library,
                         () =>
                         {
-                            AssetBase notecard = assetCache.GetAsset(notecardAssetID, AssetRequestInfo.InternalRequest());
-                            return notecard != null && notecard.Type == (sbyte)AssetType.Notecard ? notecard.Data : null;
+                            return NotecardRecordKeeper.LegacyNotecardBytes(assetCache.GetAsset(notecardAssetID, AssetRequestInfo.InternalRequest()));
                         },
                         id => m_Scene.CommsManager.LibraryRoot.FindItem(id));
 
@@ -995,6 +994,9 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
                 assetID = notecardItem.AssetID;
                 UUID.TryParse(notecardItem.CreatorId, out creator);
+
+                // A notecard copied out of the library into the agent's inventory still has the library owner as its creator: it is bridged against the library.
+                library = NotecardRecordKeeper.IsLibraryNotecard(library, creator, m_Scene.CommsManager.LibraryRoot.Owner);
                 return true;
             }
 

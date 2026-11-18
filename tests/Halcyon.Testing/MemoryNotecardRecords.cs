@@ -62,6 +62,19 @@ namespace Halcyon.Testing
             return new NotecardFind { Kind = Checked.ContainsKey(notecardAsset) ? NotecardFindKind.NotAccepted : NotecardFindKind.Legacy };
         }
 
+        /// <summary>The calls to <see cref="CarryRows"/>: from, to.</summary>
+        public readonly List<(UUID From, UUID To)> Carried = new List<(UUID, UUID)>();
+
+        public override void CarryRows(UUID fromNotecardAsset, UUID toNotecardAsset)
+        {
+            if (FailWrites)
+                throw new NotecardRecordException();
+            Carried.Add((fromNotecardAsset, toNotecardAsset));
+            foreach (KeyValuePair<(UUID Asset, UUID Item), NotecardEmbeddedRow> row in Rows.Where(r => r.Key.Asset == fromNotecardAsset).ToList())
+                if (!Rows.ContainsKey((toNotecardAsset, row.Key.Item)))
+                    Rows[(toNotecardAsset, row.Key.Item)] = row.Value;
+        }
+
         public override void RecordBridged(UUID notecardAsset, NotecardEmbeddedRow row)
         {
             if (FailWrites)

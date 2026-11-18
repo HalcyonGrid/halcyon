@@ -79,14 +79,14 @@ namespace Halcyon.IntegrationTests.Viewer
             return new UUID(Convert.ToString(Scalar("SELECT folderID FROM inventoryfolders WHERE agentID = @a AND type = @t", ("@a", account.Id.ToString()), ("@t", (int)type))));
         }
 
-        public static UUID Seed(ViewerAccount owner, FolderType folder, UUID asset, AssetType type, InventoryType invType, string name, uint baseMask, uint current, uint next)
+        public static UUID Seed(ViewerAccount owner, FolderType folder, UUID asset, AssetType type, InventoryType invType, string name, uint baseMask, uint current, uint next, UUID creator = default)
         {
             UUID item = UUID.Random();
             Scalar("INSERT INTO inventoryitems (assetID, assetType, inventoryName, inventoryDescription, inventoryNextPermissions, inventoryCurrentPermissions, invType, creatorID, " +
                    "inventoryBasePermissions, inventoryEveryOnePermissions, creationDate, inventoryID, avatarID, parentFolderID, inventoryGroupPermissions, flags) " +
-                   "VALUES (@asset, @type, @name, '', @next, @current, @inv, @owner, @base, 0, 1, @item, @owner, @folder, 0, 0)",
+                   "VALUES (@asset, @type, @name, '', @next, @current, @inv, @creator, @base, 0, 1, @item, @owner, @folder, 0, 0)",
                 ("@asset", asset.ToString()), ("@type", (int)type), ("@name", name), ("@next", next), ("@current", current), ("@inv", (int)invType),
-                ("@owner", owner.Id.ToString()), ("@base", baseMask), ("@item", item.ToString()), ("@folder", FolderOfType(owner, folder).ToString()));
+                ("@owner", owner.Id.ToString()), ("@creator", (creator == UUID.Zero ? owner.Id : creator).ToString()), ("@base", baseMask), ("@item", item.ToString()), ("@folder", FolderOfType(owner, folder).ToString()));
             return item;
         }
 

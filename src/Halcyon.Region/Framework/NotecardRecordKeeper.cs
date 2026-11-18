@@ -71,17 +71,27 @@ namespace Halcyon.Region.Framework
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
+        /// <summary>How long a refused bridge is remembered, and how many are: a legacy notecard that cannot be bridged is not read and parsed again for every request.</summary>
+        public static readonly TimeSpan RefusedBridgeMemory = TimeSpan.FromMinutes(5);
+        public const int RefusedBridgeCapacity = 1000;
+
         private readonly MySQLNotecardRecords m_records;
         private readonly NotecardLimits m_limits;
+        private readonly TimeProvider m_clock;
+        private readonly Dictionary<UUID, DateTimeOffset> m_refusedBridges = new Dictionary<UUID, DateTimeOffset>();
 
         /// <summary>A keeper over the record <paramref name="records"/>; with none (a process whose inventory plugin did not register one) every save and copy fails closed.</summary>
-        public NotecardRecordKeeper(MySQLNotecardRecords records, NotecardLimits limits)
+        public NotecardRecordKeeper(MySQLNotecardRecords records, NotecardLimits limits, TimeProvider clock = null)
         {
             m_records = records;
             m_limits = limits ?? new NotecardLimits();
+            m_clock = clock ?? TimeProvider.System;
         }
 
         public NotecardLimits Limits { get { return m_limits; } }
+
+        /// <summary>False for a keeper made before the inventory plugin registered the record: every save and copy through it fails closed.</summary>
+        public bool HasRecord { get { return m_records != null; } }
 
         /// <summary>The keeper of this process: the record and the limits the inventory plugin registered at start-up.</summary>
         public static NotecardRecordKeeper FromRegistry()
@@ -102,14 +112,13 @@ namespace Halcyon.Region.Framework
         }
 
         /// <summary>
-        /// The rows a later step adds to a notecard asset that was checked when it was uploaded: rule (b) only, now that the item being saved is known. Writes
-        /// nothing when no item of the block was accepted in the replaced notecard.
+        /// What an item update adds to an upload that was checked when it completed: rule (b) now that the item being saved is known. Always the size check and
+        /// the checked row, also when no notecard is replaced (<paramref name="replacedAsset"/> zero), so that a notecard reaching an item by this path is never
+        /// left with no record of having been checked. Nothing is looked up in the saver's inventory.
         /// </summary>
         public NotecardSaveOutcome RecordCarried(UUID saver, UUID notecardAsset, byte[] data, UUID replacedAsset)
         {
-            if (replacedAsset == UUID.Zero)
-                return NotecardSaveOutcome.Recorded;
-            return Save(saver, notecardAsset, data, replacedAsset, false, false);
+            return Save(saver, notecardAsset, data, replacedAsset, false, true);
         }
 
         /// <summary>A notecard the server made (a script's, a new empty one): checked, with nothing embedded.</summary>
@@ -154,9 +163,6 @@ namespace Halcyon.Region.Framework
                     return NotecardSaveOutcome.TooLarge;
                 }
 
-                if (!markChecked && check.Accepted.Count == 0)
-                    return NotecardSaveOutcome.Recorded;
-
                 m_records.Record(notecardAsset, saver, check.Embedded, check.Accepted, markChecked);
                 return NotecardSaveOutcome.Recorded;
             }
@@ -164,6 +170,24 @@ namespace Halcyon.Region.Framework
             {
                 return NotecardSaveOutcome.Failed;
             }
+        }
+
+        /// <summary>
+        /// The bytes the bridge reads: the asset's, only when it exists and is stored as a notecard. An asset of another type (a script, a texture an item of
+        /// notecard type was pointed at) has nothing to bridge, whatever its bytes say.
+        /// </summary>
+        public static byte[] LegacyNotecardBytes(AssetBase asset)
+        {
+            return asset != null && asset.Type == (sbyte)AssetType.Notecard ? asset.Data : null;
+        }
+
+        /// <summary>
+        /// Whether a legacy notecard is checked against the library's inventory and not a resident's: a notecard in the library itself, or one copied from it into
+        /// an agent's inventory (AISv3 copy keeps the library owner as the item's creator, and the library owner has no inventory of their own to ask).
+        /// </summary>
+        public static bool IsLibraryNotecard(bool foundInLibrary, UUID notecardCreator, UUID libraryOwner)
+        {
+            return foundInLibrary || (libraryOwner != UUID.Zero && notecardCreator == libraryOwner);
         }
 
         /// <summary>
@@ -199,7 +223,49 @@ namespace Halcyon.Region.Framework
                 case NotecardFindKind.NotAccepted:
                     return new NotecardCopySource { Refusal = NotecardCopyRefusal.NotAvailable };
                 default:
-                    return Bridge(notecardAsset, itemId, notecardCreator, library, readNotecardAsset, findLibraryItem);
+                    return BridgeOnce(notecardAsset, itemId, notecardCreator, library, readNotecardAsset, findLibraryItem);
+            }
+        }
+
+        /// <summary>
+        /// The bridge with a bounded negative cache keyed by the notecard's asset: a legacy notecard whose bridge was refused is refused for
+        /// <see cref="RefusedBridgeMemory"/> without reading its bytes or the inventory again, so one legacy notecard is not a cheap way to make the region read and
+        /// parse an asset for every request. Only a refusal is remembered (a bridged item has its row, a failed read is not a refusal), at most
+        /// <see cref="RefusedBridgeCapacity"/> assets (the oldest go first), in this process only. The cost: a creator who comes to hold an item they did not hold
+        /// has it bridged within five minutes, not at once.
+        /// </summary>
+        private NotecardCopySource BridgeOnce(UUID notecardAsset, UUID itemId, UUID creator, bool library, Func<byte[]> readNotecardAsset, Func<UUID, InventoryItemBase> findLibraryItem)
+        {
+            DateTimeOffset now = m_clock.GetUtcNow();
+            lock (m_refusedBridges)
+            {
+                if (m_refusedBridges.TryGetValue(notecardAsset, out DateTimeOffset until))
+                {
+                    if (until > now)
+                        return new NotecardCopySource { Refusal = NotecardCopyRefusal.NotAvailable };
+                    m_refusedBridges.Remove(notecardAsset);
+                }
+            }
+
+            NotecardCopySource source = Bridge(notecardAsset, itemId, creator, library, readNotecardAsset, findLibraryItem);
+            if (source.Row == null && source.Refusal == NotecardCopyRefusal.NotAvailable)
+                RememberRefusedBridge(notecardAsset, now);
+            return source;
+        }
+
+        private void RememberRefusedBridge(UUID notecardAsset, DateTimeOffset now)
+        {
+            lock (m_refusedBridges)
+            {
+                if (m_refusedBridges.Count >= RefusedBridgeCapacity)
+                {
+                    foreach (UUID expired in m_refusedBridges.Where(e => e.Value <= now).Select(e => e.Key).ToList())
+                        m_refusedBridges.Remove(expired);
+                    if (m_refusedBridges.Count >= RefusedBridgeCapacity)
+                        m_refusedBridges.Remove(m_refusedBridges.OrderBy(e => e.Value).First().Key);
+                }
+
+                m_refusedBridges[notecardAsset] = now + RefusedBridgeMemory;
             }
         }
 

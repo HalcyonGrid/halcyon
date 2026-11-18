@@ -296,6 +296,84 @@ namespace Halcyon.IntegrationTests.Viewer
                 Assert.That(await RefusedCopy(viewer, alice, notecard, texItem, name), Is.True, "an item of notecard type that names a script asset has nothing to copy");
         }
 
+        [Test]
+        public async Task ALegacyNotecardIsBridgedAgainstItsCreatorNotAgainstWhoIsCopying()
+        {
+            ViewerAccount alice = await World.CreateAccount();
+            ViewerAccount bob = await World.CreateAccount();
+            string name = Unique("creators texture");
+            (UUID texItem, Embedded block) = Embeddable(alice, name);   // Alice holds it
+            AssetBase asset = World.AddAsset(AssetType.Notecard, Notecard("Made by Alice: ", block), Unique("legacy note"));
+            UUID bobsNote = Seed(bob, FolderType.Notecard, asset.FullID, AssetType.Notecard, InventoryType.Notecard, Unique("given legacy note"), Full, Full, Full, creator: alice.Id);
+
+            await using (ViewerSession bobViewer = await ViewerSession.LogIn(World, bob))
+            {
+                Row copy = await CopyOut(bobViewer, bob, bobsNote, texItem, name);
+
+                Assert.That(Count("SELECT COUNT(*) FROM notecard_embedded WHERE notecard_asset = @a AND item_id = @i AND saver_id = @s AND source = 2", ("@a", asset.FullID.ToString()), ("@i", texItem.ToString()), ("@s", alice.Id.ToString())), Is.EqualTo(1),
+                    "the creator, who holds the item, is the saver of the bridge row");
+                Assert.That((copy.Base, copy.Current), Is.EqualTo((M | C | T, M | C | T)), "Bob is not the saver, so a give's permissions: " + Describe(copy));
+            }
+        }
+
+        [Test]
+        public async Task ALegacyNotecardWhoseCreatorDoesNotHoldTheItemIsRefusedEvenIfTheOneCopyingDoes()
+        {
+            ViewerAccount alice = await World.CreateAccount();
+            ViewerAccount bob = await World.CreateAccount();
+            string name = Unique("copiers texture");
+            (UUID texItem, Embedded block) = Embeddable(bob, name);   // Bob holds it; Alice, the creator of the notecard, does not
+            AssetBase asset = World.AddAsset(AssetType.Notecard, Notecard("Made by Alice: ", block), Unique("legacy note"));
+            UUID bobsNote = Seed(bob, FolderType.Notecard, asset.FullID, AssetType.Notecard, InventoryType.Notecard, Unique("given legacy note"), Full, Full, Full, creator: alice.Id);
+
+            await using (ViewerSession bobViewer = await ViewerSession.LogIn(World, bob))
+                Assert.That(await RefusedCopy(bobViewer, bob, bobsNote, texItem, name), Is.True);
+        }
+
+        // ---- what a request may name ----
+
+        [Test]
+        public async Task ACopyNamingAnotherAgentsFolderPutsTheItemInTheCopiersOwnFolder()
+        {
+            ViewerAccount alice = await World.CreateAccount();
+            ViewerAccount bob = await World.CreateAccount();
+            string name = Unique("folder texture");
+            (UUID texItem, Embedded block) = Embeddable(bob, name);
+            UUID notecard = Seed(bob, FolderType.Notecard, UUID.Random(), AssetType.Notecard, InventoryType.Notecard, Unique("note"), Full, Full, Full);
+            UUID alicesFolder = FolderOfType(alice, FolderType.Notecard);
+
+            await using (ViewerSession bobViewer = await ViewerSession.LogIn(World, bob))
+            {
+                await SaveThroughCapability(bobViewer, notecard, Notecard("Folder: ", block));
+                OSDMap request = CopyRequest(UUID.Zero, notecard, texItem);
+                request["folder-id"] = OSD.FromUUID(alicesFolder);
+                HashSet<UUID> before = new HashSet<UUID>(Items(bob).Select(i => i.Id));
+                await bobViewer.PostCapability("CopyInventoryFromNotecard", request);
+                Row copy = await NewItem(bob, before, name);
+
+                Assert.That(Count("SELECT COUNT(*) FROM inventoryitems WHERE parentFolderID = @f AND inventoryName = @n", ("@f", alicesFolder.ToString()), ("@n", name)), Is.EqualTo(0), "nothing was put in Alice's folder");
+                Assert.That(Count("SELECT COUNT(*) FROM inventoryitems WHERE inventoryID = @i AND avatarID = @b", ("@i", copy.Id.ToString()), ("@b", bob.Id.ToString())), Is.EqualTo(1), "the copy is Bob's, in a folder of Bob's");
+            }
+        }
+
+        [Test]
+        public async Task ACopyNamingAnotherAgentsInventoryNotecardIsRefused()
+        {
+            ViewerAccount alice = await World.CreateAccount();
+            ViewerAccount bob = await World.CreateAccount();
+            string name = Unique("alices texture");
+            (UUID texItem, Embedded block) = Embeddable(alice, name);
+            UUID alicesNote = Seed(alice, FolderType.Notecard, UUID.Random(), AssetType.Notecard, InventoryType.Notecard, Unique("alices note"), Full, Full, Full);
+
+            await using (ViewerSession aliceViewer = await ViewerSession.LogIn(World, alice))
+            await using (ViewerSession bobViewer = await ViewerSession.LogIn(World, bob))
+            {
+                await SaveThroughCapability(aliceViewer, alicesNote, Notecard("Private: ", block));
+
+                Assert.That(await RefusedCopy(bobViewer, bob, alicesNote, texItem, name), Is.True, "Bob names Alice's item id, which is not in Bob's inventory");
+            }
+        }
+
         // ---- failure ----
 
         [Test]
@@ -412,6 +490,44 @@ namespace Halcyon.IntegrationTests.Viewer
 
                 Row copy = await CopyOut(viewer, alice, notecard, texItem, name);
                 Assert.That(copy.Asset, Is.EqualTo(block.Asset));
+            }
+        }
+
+        /// <summary>
+        /// Until stage 3 every Linden-derived viewer saves a notecard as a UDP upload and then an AISv3 <c>hash_id</c> update, which the region never sees: the
+        /// inventory service carries the replaced notecard's rows to the new asset (rule (b)). The resident who embedded the item has since deleted their
+        /// original, so rule (a) at the upload finds nothing: only the carried row keeps the embedded item copyable after an edit of the text.
+        /// </summary>
+        [Test]
+        public async Task AnEditOfTheTextThroughTheUdpUploadAndTheAisPatchKeepsTheEmbeddedItemCopyable()
+        {
+            ViewerAccount alice = await World.CreateAccount();
+            string name = Unique("edited texture");
+            (UUID texItem, Embedded block) = Embeddable(alice, name);
+            UUID notecard = Seed(alice, FolderType.Notecard, UUID.Random(), AssetType.Notecard, InventoryType.Notecard, Unique("edited note"), Full, Full, Full);
+
+            await using (ViewerSession viewer = await ViewerSession.LogIn(World, alice))
+            {
+                UUID first = await SaveThroughCapability(viewer, notecard, Notecard("Before: ", block));
+                Scalar("DELETE FROM inventoryitems WHERE inventoryID = @i", ("@i", texItem.ToString()));
+
+                IDictionary<string, Uri> caps = await viewer.Capabilities("InventoryAPIv3");
+                UUID transaction = await viewer.Client.Assets.RequestUploadAsync(AssetType.Notecard, Notecard("After the edit: ", block), false, UUID.Random());
+                UUID second = UUID.Combine(transaction, viewer.Client.Self.SecureSessionID);
+                Assert.That(Count("SELECT COUNT(*) FROM notecard_embedded WHERE notecard_asset = @a", ("@a", second.ToString())), Is.EqualTo(0), "the original is gone: rule (a) at the upload accepted nothing");
+
+                using (HttpRequestMessage patch = new HttpRequestMessage(new HttpMethod("PATCH"), caps["InventoryAPIv3"] + "/item/" + notecard))
+                {
+                    patch.Content = new StringContent(OSDParser.SerializeLLSDXmlString(new OSDMap { ["hash_id"] = OSD.FromUUID(transaction) }), Encoding.UTF8, "application/llsd+xml");
+                    using (HttpResponseMessage response = await Http.SendAsync(patch))
+                        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK), await response.Content.ReadAsStringAsync());
+                }
+
+                Assert.That(Count("SELECT COUNT(*) FROM notecard_embedded WHERE notecard_asset = @a AND item_id = @i AND saver_id = @s", ("@a", second.ToString()), ("@i", texItem.ToString()), ("@s", alice.Id.ToString())), Is.EqualTo(1),
+                    "the service carried the row of " + first + " to the new asset");
+
+                Row copy = await CopyOut(viewer, alice, notecard, texItem, name);
+                Assert.That(copy.Asset, Is.EqualTo(block.Asset), "the embedded item is still copyable after the edit");
             }
         }
 
