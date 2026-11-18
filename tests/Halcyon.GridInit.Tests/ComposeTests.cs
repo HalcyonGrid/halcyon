@@ -216,6 +216,30 @@ namespace Halcyon.GridInit.Tests
         }
 
         [Test]
+        public void DockerComposeAcceptsTheCaddyProjectWithTheProxyAloneOnTheEdgeAndNoPlainViewerPort()
+        {
+            Assume.That(HasCompose(), "docker compose is not available here: the text tests above are what ran");
+            GridPlan plan = Everything(("emit", "compose"), ("tls", "caddy"), ("public-address", "grid.example.org"), ("region-address", "sim.example.org"), ("region-ip", "203.0.113.10"));
+
+            JsonElement config = ComposeConfig(plan);
+            JsonElement services = config.GetProperty("services");
+
+            Assert.That(services.EnumerateObject().Select(p => p.Name), Does.Contain("proxy"));
+            JsonElement proxy = services.GetProperty("proxy");
+            Assert.That(proxy.GetProperty("ports").EnumerateArray().Select(p => p.GetProperty("target").GetInt32()), Is.EqualTo(new[] { 443 }));
+            Assert.That(proxy.GetProperty("networks").GetProperty("edge").GetProperty("ipv4_address").GetString(), Is.EqualTo(ComposeRenderer.EdgeProxyAddress));
+            Assert.That(proxy.GetProperty("read_only").GetBoolean(), Is.True);
+            Assert.That(proxy.GetProperty("volumes").EnumerateArray().Select(v => v.GetProperty("target").GetString()), Is.EquivalentTo(new[] { "/etc/caddy/Caddyfile", "/data" }));
+
+            JsonElement net = services.GetProperty("net");
+            Assert.That(net.GetProperty("ports").EnumerateArray().Where(p => p.GetProperty("protocol").GetString() == "tcp").Select(p => p.GetProperty("target").GetInt32()), Is.EqualTo(new[] { GridPorts.AdminApi }),
+                "no plain TCP viewer port is published: the admin API on 127.0.0.1 is the one TCP port");
+            Assert.That(net.GetProperty("networks").GetProperty("edge").GetProperty("ipv4_address").GetString(), Is.EqualTo(ComposeRenderer.EdgeNetAddress));
+            Assert.That(config.GetProperty("volumes").EnumerateObject().Select(p => p.Name), Does.Contain("proxy-data"));
+            Assert.That(services.GetProperty("userserver").GetProperty("environment").GetProperty("HALCYON__USERSERVER__TRUSTED_PROXIES").GetString(), Is.EqualTo(ComposeRenderer.EdgeProxyAddress));
+        }
+
+        [Test]
         public void DockerComposeAcceptsTheProjectAndSeesWhatWasMeant()
         {
             Assume.That(HasCompose(), "docker compose is not available here: the text tests above are what ran");

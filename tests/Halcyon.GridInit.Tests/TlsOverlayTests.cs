@@ -147,7 +147,7 @@ namespace Halcyon.GridInit.Tests
             Assert.That(Env(services, "gridpages", "HALCYON__GRIDPAGES__PUBLIC_URL"), Is.EqualTo("https://grid.example.org"));
             Assert.That(Env(services, "gridpages", "HALCYON__GRIDPAGES__LOGIN_URL"), Is.EqualTo("https://grid.example.org" + ProxyPrefixes.Login));
             Assert.That(Env(services, "userserver", "HALCYON__GRIDPAGES__PUBLIC_URL"), Is.EqualTo("https://grid.example.org"));
-            Assert.That(Env(services, "userserver", "HALCYON__GRIDINFO__LOGIN"), Is.EqualTo("https://grid.example.org" + ProxyPrefixes.Login + "/"), "the login URI a viewer is told");
+            Assert.That(Env(services, "userserver", "HALCYON__GRIDINFO__login"), Is.EqualTo("https://grid.example.org" + ProxyPrefixes.Login + "/"), "the login URI a viewer is told");
         }
 
         [Test]
