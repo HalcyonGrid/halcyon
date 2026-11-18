@@ -470,26 +470,27 @@ namespace Halcyon.Simulator.Tests
             });
             string observer = await f.Token(Halcyon.Security.AdminScopes.Observer.Where(s => s != Halcyon.Security.AdminScopes.AuthLogin).ToArray());
 
-            // Every write route of stage 2 (and the reads that need more than an observer has) is refused: nothing deleted, nobody kicked, nothing offline.
-            (HttpMethod Method, string Path, object Body)[] writes =
+            // Every route of the simulator's groups, from the endpoint metadata (a new route cannot be left out): a region:self token gets 403 from all, an observer from every route whose scope
+            // an observer does not hold; nothing is deleted, nobody is kicked, nothing goes offline.
+            var routes = f.Server.RouteEndpoints
+                .Where(e => e.Metadata.GetMetadata<Halcyon.AdminApi.Auth.AccessRule>()?.Scope != null)
+                .SelectMany(e => e.Metadata.GetMetadata<Microsoft.AspNetCore.Routing.HttpMethodMetadata>().HttpMethods.Select(m => (Method: m, Pattern: e.RoutePattern.RawText, Scope: e.Metadata.GetMetadata<Halcyon.AdminApi.Auth.AccessRule>().Scope)))
+                .Where(r => r.Pattern.StartsWith("/v1/process") || r.Pattern.StartsWith("/v1/running-regions"))
+                .ToList();
+            Assert.That(routes.Count, Is.GreaterThanOrEqualTo(24), "the process and running-regions routes (the jobs and events are the library's, tested there)");
+            int refusedToObserver = 0;
+            foreach ((string method, string pattern, string scope) in routes)
             {
-                (HttpMethod.Delete, "/v1/running-regions/" + region, new { confirm = "Region A" }),
-                (HttpMethod.Post, "/v1/running-regions", new { regionId = Guid.NewGuid().ToString() }),
-                (HttpMethod.Post, "/v1/running-regions/" + region + "/backup", null),
-                (HttpMethod.Post, "/v1/running-regions/" + region + "/nuke", new { ownerId = owner.ToString(), confirm = owner.ToString() }),
-                (HttpMethod.Post, "/v1/running-regions/" + region + "/blacklist:purge", new { kind = "owner", value = owner.ToString(), confirm = "purge" }),
-                (HttpMethod.Post, "/v1/running-regions/" + region + "/agents/" + Guid.NewGuid() + "/kick", new { message = "x" }),
-                (HttpMethod.Post, "/v1/running-regions/" + region + "/agents/" + Guid.NewGuid() + "/teleport", new { regionName = "R", x = 1, y = 1, z = 1 }),
-                (HttpMethod.Post, "/v1/process/blacklist", new { kind = "owner", value = owner.ToString() }),
-                (HttpMethod.Delete, "/v1/process/blacklist?kind=owner&value=" + owner, null),
-                (HttpMethod.Post, "/v1/process/blacklist:clear", new { confirm = "clear" }),
-                (HttpMethod.Put, "/v1/process/logins", new { enabled = false }),
-            };
-            foreach ((HttpMethod method, string path, object body) in writes)
-            {
-                Assert.That((await f.Call(method, path, self.Token, body)).Status, Is.EqualTo(HttpStatusCode.Forbidden), "region:self " + method + " " + path);
-                Assert.That((await f.Call(method, path, observer, body)).Status, Is.EqualTo(HttpStatusCode.Forbidden), "observer " + method + " " + path);
+                string path = pattern.Replace("{id}", region).Replace("{agentId}", Guid.NewGuid().ToString());
+                object body = method == "GET" ? null : new { };
+                Assert.That((await f.Call(new HttpMethod(method), path, self.Token, body)).Status, Is.EqualTo(HttpStatusCode.Forbidden), "region:self " + method + " " + pattern);
+                if (!Halcyon.Security.AdminScopes.Observer.Contains(scope))
+                {
+                    Assert.That((await f.Call(new HttpMethod(method), path, observer, body)).Status, Is.EqualTo(HttpStatusCode.Forbidden), "observer " + method + " " + pattern);
+                    refusedToObserver++;
+                }
             }
+            Assert.That(refusedToObserver, Is.GreaterThanOrEqualTo(20), "most routes change something and an observer holds none of their scopes");
 
             Assert.That(ObjectCount(f.Created[0], owner), Is.EqualTo(1));
             Assert.That(log, Is.Empty);
