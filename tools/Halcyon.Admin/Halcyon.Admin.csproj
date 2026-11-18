@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    halcyon-admin: the command-line client of the admin API (ADR 0019, 0020, handoff brief 12). A .NET console tool for
+    Windows and Linux, published as "halcyon-admin" in the release archives and the halcyon-tools image. It talks to a process's
+    /v1 API over HTTP and references nothing of Halcyon: no server assembly, no ASP.NET Core, no package. The command line is
+    parsed by a small hand-written parser over a command table (CommandTable.cs); a test holds the table to the API's own
+    /v1/openapi.json so that a route cannot be added without a command.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>halcyon-admin</AssemblyName>
+    <RootNamespace>Halcyon.Admin</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Halcyon.Admin.Tests" />
+  </ItemGroup>
+
+</Project>

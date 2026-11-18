@@ -173,6 +173,12 @@ run = "dotnet run --project src/Halcyon/Halcyon.csproj -- --convert-config"
 description = "Initialize a Halcyon database: mise run db:init -- --init --type core|rdb --host H --user U --password P"
 run = "dotnet run --project tools/Halcyon.Database/Halcyon.Database.csproj --"
 
+# The admin API's command-line client (docs/admin-cli.md):
+#   mise run admin -- --url http://127.0.0.1:9701 login --name "Grid Owner"
+[tasks.admin]
+description = "Run halcyon-admin, the admin API client: mise run admin -- user list"
+run = "dotnet run --project tools/Halcyon.Admin/Halcyon.Admin.csproj --"
+
 [tasks.clean]
 description = "Remove build output"
 run = "dotnet clean Halcyon.slnx && rm -rf artifacts"
