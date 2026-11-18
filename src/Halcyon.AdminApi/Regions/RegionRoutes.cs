@@ -53,7 +53,7 @@ namespace Halcyon.AdminApi.Regions
                 group.MapPost("", (CreateRegionRequest body, HttpContext context) => Create(definitions, body, context))
                     .RequireScope(Scopes.RegionsWrite)
                     .WithName("createRegion")
-                    .WithSummary("Creates a region definition: name (2 to 32 characters), locationX, locationY, internalPort (UDP) and externalHost are required; id (the region's UUID, to keep an existing region's), internalAddress, httpPort (the process's http_listener_port, default internalPort), ownerId, the prim limits, product, access, outsideIp and enabled are optional. 409 when the name, the location or the external host and port are taken.")
+                    .WithSummary("Creates a region definition: name (2 to 32 characters), locationX, locationY, internalPort (UDP) and externalHost are required; id (the region's UUID, to keep an existing region's), internalAddress, httpPort (the process's http_listener_port, default internalPort), ownerId, the prim limits, product, access, outsideIp (an IPv4 address or a DNS name the region resolves each time it registers with the grid server; empty for none) and enabled are optional. 409 when the name, the location or the external host and port are taken.")
                     .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status409Conflict,
                         StatusCodes.Status503ServiceUnavailable);
 
@@ -370,7 +370,7 @@ namespace Halcyon.AdminApi.Regions
             if (f.Access != null && !RegionDefinitionRules.IsValidAccess(f.Access.Value))
                 return "access must be 0 or " + RegionDefinitionRules.MaxAccess + ".";
             if (f.OutsideIp != null && !RegionDefinitionRules.IsValidOutsideIp(f.OutsideIp))
-                return "outsideIp must be an IPv4 or IPv6 address, or empty.";
+                return "outsideIp must be empty, an IPv4 address or a DNS name of at most " + RegionDefinitionRules.MaxOutsideIpLength + " characters (an IPv6 address cannot be used: viewers are sent four bytes).";
             return null;
         }
 

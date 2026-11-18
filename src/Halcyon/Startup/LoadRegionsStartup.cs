@@ -64,7 +64,19 @@ namespace Halcyon.ApplicationPlugins.LoadRegions
             //m_log.Info("[LOADREGIONS]: Load Regions addin being initialized");
 
             IRegionLoader regionLoader = CreateLoader();
-            RegionInfo[] regionsToLoad = regionLoader.LoadRegions();
+            RegionInfo[] regionsToLoad;
+            try
+            {
+                regionsToLoad = regionLoader.LoadRegions();
+            }
+            catch (Halcyon.Configuration.ConfigException e)
+            {
+                // A region definition with a value that cannot be used (outside_ip that is neither an IPv4 address nor a DNS name, ADR 0030): the message names the key, never the value.
+                m_log.FatalFormat("[LOADREGIONS]: Halting startup: {0}", e.Message);
+                Environment.Exit(1);
+                return;
+            }
+
             if (regionsToLoad == null)
             {
                 // The loader has already said why.
