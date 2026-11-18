@@ -28,6 +28,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Linq;
 using System.Reflection;
 using log4net;
 using MySqlConnector;
@@ -36,8 +37,22 @@ using Halcyon.Framework;
 
 namespace Halcyon.Data.MySQL
 {
+    /// <summary>One estate in a list: its id, its name, its owner and how many regions the map puts in it.</summary>
+    public sealed record EstateSummary(uint Id, string Name, Guid Owner, int Regions);
+
+    /// <summary>An estate as the admin API shows it: owner, managers and the regions the map puts in it. Never the estate's other settings.</summary>
+    public sealed record EstateDetail(uint Id, string Name, Guid Owner, IReadOnlyList<Guid> Managers, IReadOnlyList<Guid> Regions);
+
+    /// <summary>What assigning a region to an estate came to: whether the estate exists, and the estate the region was in before (null when it had none).</summary>
+    public sealed record EstateAssignment(bool EstateFound, uint? Previous);
+
     public class MySQLEstateStore : IEstateDataStore
     {
+        /// <summary>The most regions an estate's detail lists, and the most managers an estate may have through the admin API.</summary>
+        public const int MaxListed = 5000;
+        public const int MaxManagers = 100;
+        public const int MaxPage = 200;
+
         private static readonly ILog m_log =
             LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
@@ -536,6 +551,210 @@ namespace Halcyon.Data.MySQL
             }
         }
 
+
+        #region The admin API's reads and writes (ADR 0037, brief 43 stage 3)
+
+        // These write only what they are asked to: one column or one list, never the whole estate row, so a region process that saved the estate's other settings a moment ago is not overwritten with
+        // what this read some time earlier. A region that is running keeps the estate it loaded (its owner, its managers, the estate it is in) until it is taken offline and brought online again.
+
+        /// <summary>The estates by id, <paramref name="take"/> (at most <see cref="MaxPage"/>) from <paramref name="skip"/>, each with the number of regions the map puts in it.</summary>
+        public IReadOnlyList<EstateSummary> ListEstates(int skip, int take)
+        {
+            take = Math.Min(Math.Max(take, 1), MaxPage);
+            List<EstateSummary> estates = new List<EstateSummary>();
+
+            using (MySqlConnection conn = GetConnection())
+            {
+                using (MySqlCommand cmd = conn.CreateCommand())
+                {
+                    cmd.CommandText = "select s.EstateID, s.EstateName, s.EstateOwner, (select count(*) from estate_map m where m.EstateID = s.EstateID) as regions "
+                        + "from estate_settings s order by s.EstateID limit ?take offset ?skip";
+                    cmd.Parameters.AddValue("?take", take);
+                    cmd.Parameters.AddValue("?skip", Math.Max(skip, 0));
+
+                    using (IDataReader r = cmd.ExecuteReader())
+                    {
+                        while (r.Read())
+                        {
+                            Guid.TryParse(r["EstateOwner"].ToString(), out Guid owner);
+                            estates.Add(new EstateSummary(Convert.ToUInt32(r["EstateID"]), r["EstateName"] == DBNull.Value ? String.Empty : r["EstateName"].ToString(), owner, Convert.ToInt32(r["regions"])));
+                        }
+                    }
+                }
+            }
+
+            return estates;
+        }
+
+        /// <summary>One estate with its managers and its regions (at most <see cref="MaxListed"/>), or null when there is none.</summary>
+        public EstateDetail FindEstate(uint estateId)
+        {
+            string name;
+            Guid owner;
+            using (MySqlConnection conn = GetConnection())
+            {
+                using (MySqlCommand cmd = conn.CreateCommand())
+                {
+                    cmd.CommandText = "select EstateName, EstateOwner from estate_settings where EstateID = ?EstateID";
+                    cmd.Parameters.AddValue("?EstateID", estateId);
+                    using (IDataReader r = cmd.ExecuteReader())
+                    {
+                        if (!r.Read())
+                            return null;
+                        name = r["EstateName"] == DBNull.Value ? String.Empty : r["EstateName"].ToString();
+                        Guid.TryParse(r["EstateOwner"].ToString(), out owner);
+                    }
+                }
+            }
+
+            List<Guid> managers = LoadUUIDList(estateId, "estate_managers").Select(u => u.Guid).ToList();
+            List<Guid> regions = GetEstateRegions(estateId).Take(MaxListed).Select(u => u.Guid).ToList();
+            return new EstateDetail(estateId, name, owner, managers, regions);
+        }
+
+        /// <summary>
+        /// Whether the grid knows a region: it has a place in the estate map (it has run) or a definition (<c>region_definitions</c>, brief 11). A region that is neither is a typo, and putting it in an estate would
+        /// leave a row for nothing.
+        /// </summary>
+        public bool RegionKnown(Guid regionId)
+        {
+            using (MySqlConnection conn = GetConnection())
+            {
+                using (MySqlCommand cmd = conn.CreateCommand())
+                {
+                    cmd.CommandText = "select 1 from estate_map where RegionID = ?id union select 1 from region_definitions where id = ?id limit 1";
+                    cmd.Parameters.AddValue("?id", regionId.ToString());
+                    return cmd.ExecuteScalar() != null;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Puts a region in an estate: its place in the estate map is replaced (it was in one estate or none). One transaction, so two assignments at once leave one winner, and an estate that does not exist is
+        /// <see cref="EstateAssignment.EstateFound"/> false with nothing written.
+        /// </summary>
+        public EstateAssignment AssignRegion(Guid regionId, uint estateId)
+        {
+            using (MySqlConnection conn = GetConnection())
+            {
+                using (MySqlTransaction transaction = conn.BeginTransaction())
+                {
+                    using (MySqlCommand cmd = conn.CreateCommand())
+                    {
+                        cmd.Transaction = transaction;
+                        cmd.CommandText = "select 1 from estate_settings where EstateID = ?EstateID lock in share mode";
+                        cmd.Parameters.AddValue("?EstateID", estateId);
+                        if (cmd.ExecuteScalar() == null)
+                        {
+                            transaction.Rollback();
+                            return new EstateAssignment(false, null);
+                        }
+
+                        cmd.Parameters.Clear();
+                        cmd.CommandText = "select EstateID from estate_map where RegionID = ?RegionID for update";
+                        cmd.Parameters.AddValue("?RegionID", regionId.ToString());
+                        object before = cmd.ExecuteScalar();
+                        uint? previous = before == null ? null : Convert.ToUInt32(before);
+
+                        cmd.Parameters.Clear();
+                        cmd.CommandText = "insert into estate_map (RegionID, EstateID) values (?RegionID, ?EstateID) on duplicate key update EstateID = ?EstateID";
+                        cmd.Parameters.AddValue("?RegionID", regionId.ToString());
+                        cmd.Parameters.AddValue("?EstateID", estateId);
+                        cmd.ExecuteNonQuery();
+
+                        transaction.Commit();
+                        return new EstateAssignment(true, previous);
+                    }
+                }
+            }
+        }
+
+        /// <summary>Sets the estate's owner (one column). Returns the owner it had, or null when there is no such estate (nothing was written).</summary>
+        public Guid? SetOwner(uint estateId, Guid owner)
+        {
+            using (MySqlConnection conn = GetConnection())
+            {
+                using (MySqlTransaction transaction = conn.BeginTransaction())
+                {
+                    using (MySqlCommand cmd = conn.CreateCommand())
+                    {
+                        cmd.Transaction = transaction;
+                        cmd.CommandText = "select EstateOwner from estate_settings where EstateID = ?EstateID for update";
+                        cmd.Parameters.AddValue("?EstateID", estateId);
+                        object before = cmd.ExecuteScalar();
+                        if (before == null)
+                        {
+                            transaction.Rollback();
+                            return null;
+                        }
+
+                        cmd.Parameters.Clear();
+                        cmd.CommandText = "update estate_settings set EstateOwner = ?owner where EstateID = ?EstateID";
+                        cmd.Parameters.AddValue("?owner", owner.ToString());
+                        cmd.Parameters.AddValue("?EstateID", estateId);
+                        cmd.ExecuteNonQuery();
+                        transaction.Commit();
+
+                        Guid.TryParse(before.ToString(), out Guid previous);
+                        return previous;
+                    }
+                }
+            }
+        }
+
+        /// <summary>Replaces the estate's list of managers (one transaction, as the in-world editor saves it). Returns the managers it had, or null when there is no such estate (nothing was written).</summary>
+        public IReadOnlyList<Guid> SetManagers(uint estateId, IReadOnlyList<Guid> managers)
+        {
+            using (MySqlConnection conn = GetConnection())
+            {
+                using (MySqlTransaction transaction = conn.BeginTransaction())
+                {
+                    using (MySqlCommand cmd = conn.CreateCommand())
+                    {
+                        cmd.Transaction = transaction;
+                        cmd.CommandText = "select 1 from estate_settings where EstateID = ?EstateID for update";
+                        cmd.Parameters.AddValue("?EstateID", estateId);
+                        if (cmd.ExecuteScalar() == null)
+                        {
+                            transaction.Rollback();
+                            return null;
+                        }
+
+                        List<Guid> previous = new List<Guid>();
+                        cmd.Parameters.Clear();
+                        cmd.CommandText = "select uuid from estate_managers where EstateID = ?EstateID";
+                        cmd.Parameters.AddValue("?EstateID", estateId);
+                        using (IDataReader r = cmd.ExecuteReader())
+                        {
+                            while (r.Read())
+                            {
+                                if (Guid.TryParse(r["uuid"].ToString(), out Guid id))
+                                    previous.Add(id);
+                            }
+                        }
+
+                        cmd.Parameters.Clear();
+                        cmd.CommandText = "delete from estate_managers where EstateID = ?EstateID";
+                        cmd.Parameters.AddValue("?EstateID", estateId);
+                        cmd.ExecuteNonQuery();
+
+                        foreach (Guid manager in managers.Distinct())
+                        {
+                            cmd.Parameters.Clear();
+                            cmd.CommandText = "insert into estate_managers (EstateID, uuid) values (?EstateID, ?uuid)";
+                            cmd.Parameters.AddValue("?EstateID", estateId);
+                            cmd.Parameters.AddValue("?uuid", manager.ToString());
+                            cmd.ExecuteNonQuery();
+                        }
+
+                        transaction.Commit();
+                        return previous.Distinct().ToList();
+                    }
+                }
+            }
+        }
+
+        #endregion
 
         #region Telehub pieces
 
