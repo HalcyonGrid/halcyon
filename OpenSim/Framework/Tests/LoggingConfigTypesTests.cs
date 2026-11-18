@@ -19,7 +19,7 @@ namespace Halcyon.Framework.Tests
         private static IEnumerable<string> LoggingConfigs()
         {
             string root = MetricsCatalog.RepositoryRoot();
-            string[] skip = { "artifacts", "obj", "bin", ".git", "node_modules" };
+            string[] skip = { "artifacts", "obj", "bin", ".git", ".claude", "node_modules" };   // .claude holds other sessions' worktrees: their copies are not the repository
 
             foreach (string file in Directory.EnumerateFiles(root, "*.config", SearchOption.AllDirectories))
             {
