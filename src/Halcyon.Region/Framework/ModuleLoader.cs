@@ -142,6 +142,19 @@ namespace Halcyon.Region.Framework
             }
         }
 
+        /// <summary>Forgets the non-shared modules of a scene that has left the process (they are closed with it): so they are not initialised again, and not kept alive, by a later <see cref="PostInitialize"/>.</summary>
+        public void Release(IEnumerable<IRegionModule> modules)
+        {
+            foreach (IRegionModule module in modules)
+                m_loadedModules.Remove(module);
+        }
+
+        /// <summary>Whether a shared module of this name is loaded.</summary>
+        public bool HasSharedModule(string name)
+        {
+            return m_loadedSharedModules.ContainsKey(name);
+        }
+
         public void UnloadModule(IRegionModule rm)
         {
             rm.Close();

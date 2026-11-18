@@ -451,7 +451,7 @@ namespace Halcyon
 
             string alert = null;
             if (cmdparams.Length > 4)
-                alert = String.Format("\n{0}\n", String.Join(" ", cmdparams, 4, cmdparams.Length - 4));
+                alert = String.Join(" ", cmdparams, 4, cmdparams.Length - 4);
 
             IList agents = m_sceneManager.GetCurrentSceneAvatars();
 
@@ -467,14 +467,8 @@ namespace Halcyon
                             "Kicking user: {0,-16}{1,-16}{2,-37} in region: {3,-16}",
                             presence.Firstname, presence.Lastname, presence.UUID, regionInfo.RegionName));
 
-                    // kick client...
-                    if (alert != null)
-                        presence.ControllingClient.Kick(alert);
-                    else 
-                        presence.ControllingClient.Kick("\nThe grid manager kicked you out.\n");
-
-                    // ...and close on our side
-                    presence.Scene.IncomingCloseAgent(presence.UUID);
+                    // kick the client and close on our side (the method the admin API's kick calls too)
+                    presence.Scene.KickAgent(presence, alert);
                 }
             }
             m_console.Notice(String.Empty);
@@ -516,11 +510,8 @@ namespace Halcyon
                             "Force-teleporting user: {0,-16}{1,-16}{2,-37} in region: {3,-16}",
                             presence.Firstname, presence.Lastname, presence.UUID, regionInfo.RegionName));
 
-                    // force-teleport client...
-                    presence.ControllingClient.SendAlertMessage("The grid manager has teleported you to another location.");
-                    if (destreg != presence.Scene.RegionInfo.RegionName) // diff region?
-                        presence.ControllingClient.SendTeleportLocationStart();
-                    presence.Scene.RequestTeleportLocation(presence.ControllingClient, destreg, destpos, presence.Lookat, (uint)TeleportFlags.ViaLocation);
+                    // force-teleport client (the method the admin API's teleport calls too)
+                    presence.Scene.ForceTeleportAgent(presence, destreg, destpos);
                 }
             }
         }

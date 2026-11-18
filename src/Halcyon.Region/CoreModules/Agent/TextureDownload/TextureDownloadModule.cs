@@ -95,7 +95,12 @@ namespace Halcyon.Region.CoreModules.Agent.TextureDownload
 
         public void Close()
         {
+            // The texture thread waits on the queue for ever: tell it to end (a region taken offline in a running process would leave one behind each time).
+            m_closing = true;
+            m_queueSenders.Enqueue(null);
         }
+
+        private volatile bool m_closing;
 
         public string Name
         {
@@ -213,6 +218,8 @@ namespace Halcyon.Region.CoreModules.Agent.TextureDownload
                 while (true)
                 {
                     sender = m_queueSenders.Dequeue();
+                    if (m_closing || sender == null)
+                        return;
 
                     if (sender.Cancel)
                     {

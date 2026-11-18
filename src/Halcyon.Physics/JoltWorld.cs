@@ -69,7 +69,11 @@ namespace Halcyon.Physics
         private static readonly object s_foundationLock = new object();
         private static int s_foundationUsers;
 
-        private readonly JobSystemThreadPool m_jobs;
+        /// <summary>
+        /// The job system every world steps with: one for the process. Disposing a <c>JobSystemThreadPool</c> does not stop its worker threads (about one per core: a region taken offline and brought
+        /// online again in a running process left a set behind each time, 31 threads here), so a world takes the process's pool and never disposes it.
+        /// </summary>
+        private static JobSystemThreadPool s_jobs;
         private readonly ObjectLayerPairFilterTable m_pairFilter;
         private readonly BroadPhaseLayerInterfaceTable m_broadPhaseInterface;
         private readonly ObjectVsBroadPhaseLayerFilterTable m_objectVsBroadPhase;
@@ -174,7 +178,8 @@ namespace Halcyon.Physics
             physicsSettings.PenetrationSlop = limits.PenetrationSlop;
             System.Settings = physicsSettings;
 
-            m_jobs = new JobSystemThreadPool();
+            lock (s_foundationLock)
+                s_jobs ??= new JobSystemThreadPool();
         }
 
         /// <summary>
@@ -183,7 +188,7 @@ namespace Halcyon.Physics
         /// </summary>
         public void Step(float deltaTime)
         {
-            PhysicsUpdateError error = System.Update(deltaTime, 1, m_jobs);
+            PhysicsUpdateError error = System.Update(deltaTime, 1, s_jobs);
 
             if (error != PhysicsUpdateError.None)
                 throw new InvalidOperationException("Jolt reported " + error + ": a table sized by JoltWorldLimits is full");
@@ -406,7 +411,6 @@ namespace Halcyon.Physics
             m_disposed = true;
 
             System.Dispose();
-            m_jobs.Dispose();
 
             lock (s_foundationLock)
             {

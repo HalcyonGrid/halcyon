@@ -212,6 +212,10 @@ namespace Halcyon.Region.Communications.OGS1
         // see IGridServices
         public bool DeregisterRegion(RegionInfo regionInfo)
         {
+            // The region leaves this process's list whether or not the grid server answers, so it can be registered again (a region taken offline and
+            // brought online in a running process: ADR 0037 decision 5a). It used to stay in the list for the life of the process.
+            m_regionsOnInstance.RemoveAll(r => r.RegionID == regionInfo.RegionID);
+
             Hashtable GridParams = new Hashtable();
 
             GridParams["UUID"] = regionInfo.RegionID.ToString();

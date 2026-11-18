@@ -544,34 +544,9 @@ namespace Halcyon.Region.Framework.Scenes
             try
             {
                 nukeRunning = true;
+                // The console's nuke covers every scene of the process; the typed route is per region (Scene.NukeObjectsOwnedBy).
                 foreach (Scene scene in m_localScenes)
-                {
-                    // first disable physics to ensure CPU is available
-                    bool usePhysics = scene.PhysicsScene.Simulating;
-                    scene.PhysicsScene.Simulating = false;
-                    // anti-griefer: stop further rezzing including attaches.
-                    scene.AddBadUser(OwnerID);  // lasts 1 hour
-
-                    try
-                    {
-                        List<EntityBase> EntityList = scene.GetEntities();
-                        foreach (EntityBase ent in EntityList)
-                        {
-                            if (ent is SceneObjectGroup)
-                            {
-                                SceneObjectGroup SOG = (SceneObjectGroup)ent;
-                                // Allow UUID.Zero to represent a wildcard for all owners.
-                                if ((OwnerID == SOG.OwnerID) || ((OwnerID == UUID.Zero) && !SOG.IsAttachment))
-                                    scene.DeleteSceneObject(SOG, false, false, true);
-                            }
-                        }
-                    }
-                    finally
-                    {
-                        // don't force a region restart to reenable... and restore physics
-                        scene.PhysicsScene.Simulating = usePhysics;
-                    }
-                }
+                    scene.NukeObjectsOwnedBy(OwnerID, System.Threading.CancellationToken.None);
             }
             finally
             {
@@ -706,17 +681,14 @@ namespace Halcyon.Region.Framework.Scenes
                                     switch (operation)
                                     {
                                         case BlacklistOp.Creator:
-                                            SOG.ForEachPart(delegate(SceneObjectPart part)
-                                                {
-                                                    match |= (part.CreatorID == targetID);
-                                                });
+                                            match = Scene.MatchesBlacklistEntry(SOG, BlacklistKind.Creator, targetID, targetName);
                                             break;
                                         case BlacklistOp.Owner:
                                         case BlacklistOp.User:
-                                            match = (SOG.OwnerID == targetID);
+                                            match = Scene.MatchesBlacklistEntry(SOG, BlacklistKind.Owner, targetID, targetName);
                                             break;
                                         case BlacklistOp.Name:
-                                            match = SOG.Name.Trim().StartsWith(targetName, StringComparison.InvariantCultureIgnoreCase);
+                                            match = Scene.MatchesBlacklistEntry(SOG, BlacklistKind.Name, targetID, targetName);
                                             break;
                                     }
                                     if (match)
