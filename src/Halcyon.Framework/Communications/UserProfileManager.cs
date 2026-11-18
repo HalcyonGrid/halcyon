@@ -1587,7 +1587,8 @@ namespace Halcyon.Framework.Communications
 
             if (userProfile != null && userProfile.CurrentAgent != null)
             {
-                m_log.DebugFormat("[USER AUTH]: Verifying session {0} for {1}; current  session {2}", sessionID, userID, userProfile.CurrentAgent.SessionID);
+                // Never the session ids: a session id is a credential (docs/security.md, "What is never logged").
+                m_log.DebugFormat("[USER AUTH]: Verifying a session for {0}", userID);
                 if (userProfile.CurrentAgent != null)
                 {
                     if (userProfile.CurrentAgent.SessionID == sessionID)

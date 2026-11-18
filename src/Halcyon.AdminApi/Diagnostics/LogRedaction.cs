@@ -17,7 +17,7 @@ namespace Halcyon.AdminApi.Diagnostics
     /// <item><description>a JSON web token (<c>eyJ...</c>), a <c>Bearer</c> credential, an <c>authorization:</c> header's value;</description></item>
     /// <item><description>the user and password of a URL (<c>scheme://user:password@host</c>);</description></item>
     /// <item><description>a connection string: two or more <c>key=value;</c> pairs whose keys are connection keys (<c>Server</c>, <c>Database</c>, <c>Uid</c>, <c>Pwd</c> ...), the whole run, host included;</description></item>
-    /// <item><description>the value of a secret-named key (<c>key=value</c>, <c>key: value</c>, <c>"key":"value"</c>) where the name contains password, passwd, pwd, secret, token, key, credential, connection, authorization, hash, salt or signature, anywhere in the name and in any case;</description></item>
+    /// <item><description>the value of a secret-named key (<c>key=value</c>, <c>key: value</c>, <c>"key":"value"</c>) where the name contains password, passwd, pwd, secret, token, key, credential, connection, authorization, hash, salt, signature, session or circuit anywhere in it and in any case, or is exactly <c>ses</c> or <c>sid</c>;</description></item>
     /// <item><description>a password hash in its encoded form (<c>$argon2id$...</c>, <c>$2b$...</c>, <c>$6$...</c>);</description></item>
     /// <item><description>a secret-sized blob: 40 or more characters of base64 or base64url that mix letters and digits (an admin API token is 64), or 40 or more hexadecimal digits (a SHA-1, SHA-256 or longer digest);</description></item>
     /// <item><description>an email address.</description></item>
@@ -68,7 +68,7 @@ namespace Halcyon.AdminApi.Diagnostics
 
         // key = value where the key's name holds a secret word (at most 40 characters of name either side, so a long run of word characters costs a bounded amount).
         private static readonly Regex s_keyValue = Make(
-            @"(?<![\w.\-])(?<key>[""']?[\w.\-]{0,40}(?:password|passwd|pwd|secret|token|key|credential|connection|authorization|hash|salt|signature)[\w.\-]{0,40}[""']?)(?<sep>[ \t]*[:=][ \t]*)(?!\[redacted)(?<value>""[^""\r\n]*""|'[^'\r\n]*'|[^\s;,&""')\]}]+)");
+            @"(?<![\w.\-])(?<key>[""']?(?:[\w.\-]{0,40}(?:password|passwd|pwd|secret|token|key|credential|connection|authorization|hash|salt|signature|session|circuit)[\w.\-]{0,40}|ses|sid)[""']?)(?<sep>[ \t]*[:=][ \t]*)(?!\[redacted)(?<value>""[^""\r\n]*""|'[^'\r\n]*'|[^\s;,&""')\]}]+)");
 
         private static readonly Regex s_hash = Make(@"\$argon2(?:id|i|d)\$[^\s""']+|\$(?:1|2[abxy]?|5|6|y|7)\$[./A-Za-z0-9$,=]{6,}");
 

@@ -3977,9 +3977,9 @@ namespace Halcyon.Region.Framework.Scenes
             {
                 // Don't disable this log message - it's too helpful
                 m_log.InfoFormat(
-                    "[SCENE]: Incoming {0} agent {1} {2} {3} (circuit code {4}): {5}",
+                    "[SCENE]: Incoming {0} agent {1} {2} {3}: {4}",
                     (agent.child ? "child" : "root"), agent.FirstName, agent.LastName,
-                    agent.AgentID, agent.CircuitCode, agent.ClientVersion);
+                    agent.AgentID, agent.ClientVersion);
 
                 reason = String.Empty;
 
@@ -3995,9 +3995,9 @@ namespace Halcyon.Region.Framework.Scenes
                 }
 
                 m_log.InfoFormat(
-                    "[SCENE]: Region {0} authorized incoming {1} agent {2} {3} {4} (circuit code {5})",
+                    "[SCENE]: Region {0} authorized incoming {1} agent {2} {3} {4}",
                     RegionInfo.RegionName, (agent.child ? "child" : "root"), agent.FirstName, agent.LastName,
-                    agent.AgentID, agent.CircuitCode);
+                    agent.AgentID);
 
                 if (!agent.child) //i believe this is the case for initial login
                 {

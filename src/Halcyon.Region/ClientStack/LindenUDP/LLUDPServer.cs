@@ -737,13 +737,14 @@ namespace Halcyon.Region.ClientStack.LindenUDP
                 object[] array = new object[] { remoteEndPoint, packet };
 
                 UseCircuitCodePacket UCC = (UseCircuitCodePacket)packet;
+                UUID agentOfCircuit = UCC.CircuitCode.ID;
                 lock (connectionsInProgress)
                 {
                     if (connectionsInProgress.Add(UCC.CircuitCode.Code))
                         Util.FireAndForget(HandleUseCircuitCode, array);
                     else
-                        m_log.WarnFormat("[LLUDPSERVER]: Duplicate UseCircuitCode for {0} {1} {2}",
-                            UCC.CircuitCode.Code.ToString(), UCC.CircuitCode.SessionID.ToString(), UCC.CircuitCode.ID.ToString());
+                        // The agent only: a circuit code and a session id together open a circuit as that agent, so neither is logged (docs/security.md).
+                        m_log.WarnFormat("[LLUDPSERVER]: Duplicate UseCircuitCode for agent {0}", agentOfCircuit.ToString());
 //                HandleUseCircuitCode(array);
                 }
 
@@ -957,14 +958,12 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             try
             {
                 UUID agentID = UCC.CircuitCode.ID;
-                uint circuitCode = UCC.CircuitCode.Code;
-                UUID sessionID = UCC.CircuitCode.SessionID;
 
                 IPEndPoint remoteEndPoint = (IPEndPoint)array[0];
                 // Begin the process of adding the client to the simulator
                 if (!AddNewClient(UCC, remoteEndPoint))
                 {
-                    m_log.WarnFormat("[LLUDPSERVER]: HandleUseCircuitCode could not add new client for {0}: cc={1} ses={2}", agentID, circuitCode, sessionID);
+                    m_log.WarnFormat("[LLUDPSERVER]: HandleUseCircuitCode could not add new client for {0}", agentID);
                 }
                 // Acknowledge the UseCircuitCode packet regardless.
                 SendAckImmediate(remoteEndPoint, UCC.Header.Sequence);
@@ -1004,8 +1003,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             try
             {
                 m_log.InfoFormat(
-                        "[LLUDPSERVER]: UCC Received for client {0} circuit code {1}",
-                        useCircuitCode.CircuitCode.ID, useCircuitCode.CircuitCode.Code);
+                        "[LLUDPSERVER]: UCC Received for client {0}", agentID);
 
                 LLUDPClient udpClient = new LLUDPClient(this, m_throttleRates, m_throttle, circuitCode, agentID, remoteEndPoint, m_defaultRTO, m_maxRTO);
                 udpClient.Measurements = m_scene.StatsReporter?.Measurements;

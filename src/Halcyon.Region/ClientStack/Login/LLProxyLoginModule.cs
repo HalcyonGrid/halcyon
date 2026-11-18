@@ -187,8 +187,8 @@ namespace Halcyon.Client.Linden
                 agentData.Appearance = new AvatarAppearance((Hashtable)requestData["appearance"]);
 
             m_log.DebugFormat(
-                "[CLIENT]: Incoming connection from {0} {1} {2}, circuit {3}: {4}",
-                agentData.FirstName, agentData.LastName, agentData.AgentID, agentData.CircuitCode, agentData.ClientVersion);
+                "[CLIENT]: Incoming connection from {0} {1} {2}: {3}",
+                agentData.FirstName, agentData.LastName, agentData.AgentID, agentData.ClientVersion);
 
             if (requestData.ContainsKey("child_agent") && requestData["child_agent"].Equals("1"))
             {

@@ -50,6 +50,33 @@ namespace Halcyon.AdminApi.Tests
             ("standard base64 secret c3VwZXJzZWNyZXQr/dmFsdWUvd2l0aC9zbGFzaGVz+K2FuZCtwbHVzZXMrYWJjZGVmZ2g= end", new[] { "c3VwZXJzZWNyZXQr/dmFsdWUvd2l0aC9zbGFzaGVz+K2FuZCtwbHVzZXMrYWJjZGVmZ2g=" }),
         };
 
+        /// <summary>
+        /// A session id and a secure session id are bare UUIDs, which have no shape of their own; only the key in front of one gives it away. The code does not log them (the source guard
+        /// test), and these keys are the net under that.
+        /// </summary>
+        [TestCase("could not add client: cc=987654 ses=0a1b2c3d-1111-2222-3333-444455556666", "0a1b2c3d-1111-2222-3333-444455556666")]
+        [TestCase("login ok sid=0a1b2c3d-1111-2222-3333-444455556666 for x", "0a1b2c3d-1111-2222-3333-444455556666")]
+        [TestCase("Verifying session: 0a1b2c3d-1111-2222-3333-444455556666", "0a1b2c3d-1111-2222-3333-444455556666")]
+        [TestCase("sessionID=0a1b2c3d-1111-2222-3333-444455556666 mismatch", "0a1b2c3d-1111-2222-3333-444455556666")]
+        [TestCase("{\"SecureSessionId\":\"0a1b2c3d-1111-2222-3333-444455556666\"}", "0a1b2c3d-1111-2222-3333-444455556666")]
+        [TestCase("m_session=0a1b2c3d-1111-2222-3333-444455556666", "0a1b2c3d-1111-2222-3333-444455556666")]
+        [TestCase("circuit=4242424 opened", "4242424")]
+        [TestCase("circuitCode: 4242424 opened", "4242424")]
+        public void ASessionOrCircuitKeyHidesItsValue(string line, string secret)
+        {
+            string cleaned = LogRedaction.Redact(line);
+
+            Assert.That(cleaned, Does.Not.Contain(secret));
+            Assert.That(cleaned, Does.Contain("[redacted"));
+        }
+
+        [TestCase("processes: 3, uses=4, cases=9 and a posse=2")]
+        [TestCase("Region Plaza has 12 objects and 3 users; sidebar=open")]
+        public void TheShortSessionKeysOnlyMatchAsWholeNames(string line)
+        {
+            Assert.That(LogRedaction.Redact(line), Is.EqualTo(line));
+        }
+
         [Test]
         public void EveryHostileLineLosesItsSecrets()
         {

@@ -356,6 +356,16 @@ No password, login secret, hash, salt or placeholder is written to a log, an exc
 scan the log output of a series of logins, failures and upgrades for every one of them. Log lines name accounts and say what
 happened ("Stored the Argon2id password hash of ...", "Refusing ...: the account has only a legacy password hash").
 
+**A viewer's session id, secure session id and circuit code are credentials too** (a circuit code with a session id opens a UDP
+circuit as that agent; the secure session id signs the agent's other calls), and **no log call names one**: a mismatch is logged
+with the agent's id and the fact that it happened ("Agent/Session mismatch for agent ..."), never with either session id, and a
+circuit code is not logged at all. They are bare UUIDs and numbers, which the admin API's log stream cannot recognise by shape, so
+this is held at the source: `LogSecretGuardTests` reads every log call under `src/` (across lines, to its closing parenthesis) and
+fails when one passes an identifier that is a session id, a secure session id or a circuit code. The one exemption is
+`imSessionID`, the id of an instant-message conversation (a group chat or a conference: an id every participant already holds, not
+a login session). A new log line needing to say "which session" says which agent. The stream's redaction also hides the value of a
+key named `session`, `circuit`, `ses` or `sid` as a net, not as the rule.
+
 ## The record of what an administrator did
 
 Every admin API operation writes an audit line (`[ADMIN-API] user ... op ... outcome ...`, [admin-api.md](admin-api.md)). In the
