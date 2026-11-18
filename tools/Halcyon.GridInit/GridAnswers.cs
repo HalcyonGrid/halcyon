@@ -43,7 +43,7 @@ namespace Halcyon.GridInit
             new AnswerOption { Name = "rdb-schema", Default = "halcyon_rdb", Help = "the region schema (what the regions store)" },
             new AnswerOption { Name = "website-schema", Help = "also grant the limited account SELECT, INSERT, UPDATE and DELETE on this website schema (the website toolkit's)" },
             new AnswerOption { Name = "limited-user", Default = "halcyon", Help = "the account the grid runs as: SELECT, INSERT, UPDATE and DELETE on the schemas and nothing else" },
-            new AnswerOption { Name = "limited-user-host", Default = "%", Help = "the host part of the limited account (narrow it to the grid's address where you can)" },
+            new AnswerOption { Name = "limited-user-host", Help = "the host part of the limited account: 127.0.0.1 when the database and the grid's processes are all on this machine, otherwise % (any host that can reach the database server; narrow it to the grid's address where you can)" },
             new AnswerOption { Name = "services-database-host", Help = "the database address the grid's processes use, when it is not the one grid init connects to (default: the same; a container cannot reach 127.0.0.1 of the host)" },
             new AnswerOption { Name = "services-database-port", Help = "its port (default: the same)" },
             new AnswerOption { Name = "database-tls", Help = "whether connections to the database are encrypted: required, preferred or disabled (default: required for a database that is not on this machine; the connection library's default, preferred, for one that is)" },
@@ -72,7 +72,7 @@ namespace Halcyon.GridInit
             new AnswerOption { Name = "xmpp-admin-api-url", Help = "the XMPP server's HTTP API the bridge makes invites with (with --im-bridge)" },
             new AnswerOption { Name = "xmpp-admin-user", Help = "the account that makes invites there, user@domain (its password: HALCYON_INIT_XMPP_ADMIN_PASSWORD or --xmpp-admin-password-file)" },
             new AnswerOption { Name = "image-registry", Default = "ghcr.io/halcyongrid", Help = "where the images are, for the Compose project" },
-            new AnswerOption { Name = "image-tag", Help = "the image tag (default: this tool's version)" },
+            new AnswerOption { Name = "image-tag", Help = "the image tag of the Compose project (required with --emit compose unless this is a release build of the tool, which defaults it to its own version)" },
             new AnswerOption { Name = "install-dir", Default = "/opt/halcyon", Help = "where the release archive is unpacked, for the systemd units" },
             new AnswerOption { Name = "service-user", Default = "halcyon", Help = "the account the systemd units run as (grid init does not create it)" },
             new AnswerOption { Name = "promote-existing", IsFlag = true, InFile = false, Help = "let an existing account named by --admin-name that does not hold the administrator role template be given it (otherwise a refusal)" },
@@ -246,6 +246,9 @@ namespace Halcyon.GridInit
             a.LimitedUser = Match(set, "limited-user", s_dbUser, "letters, digits and underscores, starting with a letter, at most 32", problems);
             if (string.Equals(a.LimitedUser, a.DatabaseAdminUser, StringComparison.OrdinalIgnoreCase))
                 problems.Add("--limited-user must not be the database administrator (--database-admin-user): the grid would run with the administrator's rights.");
+            // Local grid: only this machine. Anything else (a Compose project's containers connect from the Docker network): any host, which the run says so about every time.
+            if (!set.Has("limited-user-host"))
+                set.Set("limited-user-host", IsLoopbackHost(set.Value("services-database-host") ?? set.Value("database-host")) && IsLoopbackHost(set.Value("database-host")) && IsLoopbackHost(set.Value("services-address")) ? "127.0.0.1" : "%");
             a.LimitedUserHost = Match(set, "limited-user-host", s_dbHost, "letters, digits and . _ % : -, at most 60", problems);
             a.ServicesDatabaseHost = set.Has("services-database-host") ? Host(set, "services-database-host", problems) : null;
             a.ServicesDatabasePort = set.Has("services-database-port") ? Port(set, "services-database-port", problems, 1) : 0;
@@ -360,6 +363,8 @@ namespace Halcyon.GridInit
 
             a.ImageRegistry = Match(set, "image-registry", s_registry, "a registry path such as ghcr.io/halcyongrid", problems);
             a.ImageTag = set.Has("image-tag") ? Match(set, "image-tag", s_tag, "letters, digits, . _ -, at most 128", problems) : DefaultImageTag;
+            if (a.EmitCompose && a.ImageTag == null)
+                problems.Add("--image-tag is required with --emit compose: this build of the tool is not a release build, so its own version is not a tag any registry has. Name the tag you built or pulled.");
             a.InstallDirectory = Match(set, "install-dir", s_path, "an absolute path of letters, digits and . _ - /", problems);
             a.ServiceUser = Match(set, "service-user", s_dbUser, "letters, digits and underscores, starting with a letter, at most 32", problems);
             a.DryRun = set.Has("dry-run");
@@ -397,13 +402,19 @@ namespace Halcyon.GridInit
         /// <summary>True when --im-bridge was asked for and the XMPP administrator's password was not given.</summary>
         public bool XmppPasswordMissing { get; private set; }
 
-        /// <summary>This tool's version, major.minor.patch, which the images are tagged with.</summary>
+        /// <summary>Whether this tool was published by the release workflow (<c>-p:HalcyonRelease=true</c>): only then is its own version a tag the registry has.</summary>
+        public static bool IsReleaseBuild => typeof(GridAnswers).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyMetadataAttribute), false)
+            .Cast<System.Reflection.AssemblyMetadataAttribute>().Any(m => m.Key == "HalcyonRelease" && string.Equals(m.Value, "true", StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>This tool's version, major.minor.patch, which the images are tagged with: null for a build that is not a release.</summary>
         public static string DefaultImageTag
         {
             get
             {
                 Version v = typeof(GridAnswers).Assembly.GetName().Version;
-                return v == null ? "dev" : v.Major.ToString(CultureInfo.InvariantCulture) + "." + v.Minor.ToString(CultureInfo.InvariantCulture) + "." + v.Build.ToString(CultureInfo.InvariantCulture);
+                if (v == null || !IsReleaseBuild)
+                    return null;
+                return v.Major.ToString(CultureInfo.InvariantCulture) + "." + v.Minor.ToString(CultureInfo.InvariantCulture) + "." + v.Build.ToString(CultureInfo.InvariantCulture);
             }
         }
 

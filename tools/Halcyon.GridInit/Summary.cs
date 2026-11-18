@@ -47,6 +47,8 @@ namespace Halcyon.GridInit
                 output.WriteLine();
             }
 
+            if (a.EmitCompose)
+                output.WriteLine("Images: " + a.ImageRegistry + "/halcyon-*:" + a.ImageTag + " (the tag in " + ShellQuote(a.OutputDirectory) + "/.env; `docker compose config --resolve-image-digests` shows the digests it resolves to)");
             output.WriteLine("Next steps");
             foreach (string line in NextSteps(a, report))
                 output.WriteLine("  " + line);

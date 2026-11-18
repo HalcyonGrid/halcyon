@@ -78,6 +78,7 @@ namespace Halcyon.IntegrationTests
             set.Set("admin-name", "Grid Owner");
             set.Set("output", grid.Output);
             set.Set("emit", "systemd");
+            set.Set("limited-user-host", "%");
             foreach ((string name, string value) in changes)
                 set.Set(name, value);
             return GridAnswers.From(set, new SecretInputs { DatabaseAdminPassword = rootPassword, AdminPassword = adminPassword, WhipPassword = "whip-password-1" });
@@ -354,7 +355,7 @@ namespace Halcyon.IntegrationTests
             foreach ((string name, string value) in new[]
             {
                 ("database-host", m_container.Hostname), ("database-port", Port.ToString()), ("schema", grid.Core), ("rdb-schema", grid.Rdb), ("limited-user", grid.User),
-                ("whip-host", "whip.example.org"), ("admin-name", "Grid Owner"), ("output", grid.Output), ("emit", "systemd"),
+                ("whip-host", "whip.example.org"), ("admin-name", "Grid Owner"), ("output", grid.Output), ("emit", "systemd"), ("limited-user-host", "%"),
             })
                 set.Set(name, value);
             return GridAnswers.From(set, new SecretInputs { DatabaseAdminPassword = RootPassword, AdminPassword = AdminPassword, WhipPassword = "whip-password-1", LimitedUserPassword = password });

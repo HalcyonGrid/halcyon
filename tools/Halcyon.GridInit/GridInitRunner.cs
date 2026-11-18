@@ -170,6 +170,9 @@ namespace Halcyon.GridInit
                 return Failed(env, report, "Could not write the configuration files: " + e.GetType().Name + ". What was done before it is kept; run the same command again to go on.");
             }
 
+            report.Warnings.Add("The limited database account is " + a.LimitedUser + "@" + a.LimitedUserHost + (a.LimitedUserHost == "%"
+                ? ": any host that can reach the database server may connect as it with its password. Narrow it (--limited-user-host) to the address your grid's processes connect from where you can."
+                : ": only that host may connect as it; a process of the grid on another machine cannot connect."));
             if (!writer.HasModes)
                 report.Warnings.Add("This system does not keep file modes: the secret files could not be set to 0600. Keep " + a.OutputDirectory + " in a folder only you can read.");
             foreach (FileResult kept in report.Files.Where(f => f.Outcome == FileOutcome.Kept))

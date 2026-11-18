@@ -36,7 +36,7 @@ At a terminal it asks for what is missing (the passwords without echo; the admin
 | --- | --- | --- |
 | Database | `--database-host`, `--database-port`, `--database-admin-user` | `127.0.0.1`, `3306`, `root` |
 | Schemas | `--schema`, `--rdb-schema`, `--website-schema` (the website toolkit's, optional) | `halcyon`, `halcyon_rdb`, none |
-| Limited account | `--limited-user`, `--limited-user-host` (its password is generated unless `HALCYON_INIT_LIMITED_USER_PASSWORD` is set) | `halcyon`, `%` |
+| Limited account | `--limited-user` (not the administrator), `--limited-user-host` (its password is generated unless `HALCYON_INIT_LIMITED_USER_PASSWORD` is set) | `halcyon`; `127.0.0.1` when the database and the services are all on this machine, otherwise `%` (any host: the summary warns about the host part every run) |
 | What the grid's processes use to reach the database | `--services-database-host`, `--services-database-port` (a container cannot reach `127.0.0.1` of its host: `--emit compose` needs this) | the same as `--database-host` |
 | The grid | `--grid-name`, `--grid-nick`, `--website-url` (published as the about and register pages; optional) | `Halcyon Grid`, `halcyon`, none |
 | Addresses | `--services-address` (where the regions reach the user, grid and messaging servers), `--public-address` (where viewers reach the regions, Aperture, the inventory service and the grid pages) | `127.0.0.1`, `127.0.0.1` |
@@ -48,7 +48,7 @@ At a terminal it asks for what is missing (the passwords without echo; the admin
 | Shared store | `--shared-store none`, `compose` (a Valkey service in the Compose project), or `HOST:PORT` of one you run | `none` |
 | Metrics | `--metrics none`, `compose` (Prometheus and Grafana, the Compose profile `metrics`), or the URL of an OTLP receiver | `none` |
 | Instant-message bridge | `--im-bridge` with `--xmpp-domain`, `--xmpp-server-host`, `--xmpp-admin-api-url`, `--xmpp-admin-user` | off |
-| Images (Compose) | `--image-registry`, `--image-tag` | `ghcr.io/halcyongrid`, this tool's version |
+| Images (Compose) | `--image-registry`, `--image-tag` (**required** with `--emit compose`; only a release build of the tool, one published by the release workflow, defaults it to its own version, because a development build's version is a tag no registry has) | `ghcr.io/halcyongrid`, none |
 | Units (systemd) | `--install-dir`, `--service-user` | `/opt/halcyon`, `halcyon` |
 
 **The shared store.** A grid that runs more than one copy of any service needs one Valkey or Garnet ([configuration.md](configuration.md#sharedstore), ADR 0034); one copy of everything needs none, and that is the default. Say
@@ -72,8 +72,7 @@ Each step is skipped when it is already done, so the command is safe to repeat. 
 ### The limited account, exactly
 
 `SELECT, INSERT, UPDATE, DELETE` on the core schema, on the region schema and, with `--website-schema`, on that one, and **nothing else**: no `CREATE`, `ALTER`, `DROP`, `INDEX`, `TRIGGER`, `EXECUTE`, `FILE`, no `GRANT OPTION`, no global privilege. The
-grid runs as it and as no other account (`SHOW GRANTS` shows `USAGE` and the schemas' four). That is what the Compose test grid has run on since brief 26 and what [database.md](database.md) states. The account's host part is `%` unless you
-narrow it with `--limited-user-host`. An account that exists keeps its password: a run never changes one. If it exists and its password is not in `secrets/secrets.env`, the run stops before writing anything and says so (give the password,
+grid runs as it and as no other account (`SHOW GRANTS` shows `USAGE` and the schemas' four). That is what the Compose test grid has run on since brief 26 and what [database.md](database.md) states. The account's host part is `127.0.0.1` when the database and the grid's processes are all on this machine and `%` otherwise (a Compose project's containers connect from the Docker network); `--limited-user-host` says it, and the summary prints it as a warning every run. An account that exists keeps its password: a run never changes one. If it exists and its password is not in `secrets/secrets.env`, the run stops before writing anything and says so (give the password,
 or drop the account).
 
 ### The first administrator
@@ -166,8 +165,8 @@ sudo systemctl daemon-reload && sudo systemctl start halcyon.target
 The account `--service-user` must exist and be able to read `<output>/config`; create each process's data directory for it (`sudo install -d -o halcyon <output>/data/<process>`, printed in the next steps), because the unit lets the process write there and nowhere else; the secret files are read by systemd as root. Each unit names `HALCYON_CONFIG_DIR`, `HALCYON_DATA_DIR`,
 `EnvironmentFile=` and the executable in `--install-dir`.
 
-**What the archive holds.** The release archive carries the simulator, the user, grid and messaging servers, `halcyon-admin` and `hc-database`. **Aperture, the inventory service, the offline message service, the grid pages and the bridge are
-not in it yet** (`cd.yaml` publishes six projects; they are images today): a systemd grid needs them built from source (`dotnet publish` of each project into the install directory) or run from their images. Adding them to the archive is a change to `cd.yaml` and is not made here.
+**What the archive holds.** The release archive carries the simulator, the user, grid and messaging servers, Aperture, the inventory service, the offline message service, the grid pages, the bridge, `halcyon-admin` and `hc-database` (`cd.yaml` publishes all eleven into one folder
+and attaches a `SHA256SUMS` file of the archives to the release: check it with `sha256sum -c SHA256SUMS`; the workflow has not been run).
 
 ### What the units let a process do
 

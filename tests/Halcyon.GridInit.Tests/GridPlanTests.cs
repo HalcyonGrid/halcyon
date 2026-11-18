@@ -36,7 +36,7 @@ namespace Halcyon.GridInit.Tests
         {
             List<(string, string)> all = new List<(string, string)>
             {
-                ("emit", "compose,systemd"), ("shared-store", "compose"), ("metrics", "compose"), ("im-bridge", "true"), ("xmpp-domain", "im.example.org"), ("xmpp-server-host", "xmpp.internal"),
+                ("emit", "compose,systemd"), ("image-tag", "1.0.0"), ("shared-store", "compose"), ("metrics", "compose"), ("im-bridge", "true"), ("xmpp-domain", "im.example.org"), ("xmpp-server-host", "xmpp.internal"),
                 ("xmpp-admin-api-url", "http://xmpp.internal:5281"), ("xmpp-admin-user", "invites@im.example.org"), ("regions", "3"), ("services-database-host", "db.internal"),
                 ("website-url", "https://grid.example.org/"), ("grid-name", "Example \"Grid\" <One>"), ("grid-nick", "example"),
             };

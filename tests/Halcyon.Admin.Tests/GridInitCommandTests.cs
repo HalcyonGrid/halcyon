@@ -113,12 +113,13 @@ namespace Halcyon.Admin.Tests
         [Test]
         public async Task ADryRunPrintsTheStepsTheFilesTheSecretsByNameAndTheNextStepsAndChangesNothing()
         {
-            CliResult result = await Cli.Run(Shell, Dry("--emit", "compose,systemd", "--services-database-host", "db.internal", "--shared-store", "compose", "--regions", "2", "--region-base-port", "9200"));
+            CliResult result = await Cli.Run(Shell, Dry("--emit", "compose,systemd", "--image-tag", "1.0.0", "--services-database-host", "db.internal", "--shared-store", "compose", "--regions", "2", "--region-base-port", "9200"));
 
             Assert.That(result.Exit, Is.EqualTo(0), result.Error);
             Assert.That(result.Out, Does.Contain("dry run").And.Contain("nothing was changed"));
             Assert.That(result.Out, Does.Contain("would").And.Contain("the limited account halcyon@%").And.Contain("SELECT, INSERT, UPDATE, DELETE"));
             Assert.That(result.Out, Does.Contain("compose.yaml").And.Contain("systemd/halcyon-region-9201.service").And.Contain("config/region-9200/Regions/region.toml").And.Contain("secrets/secrets.env"));
+            Assert.That(result.Out, Does.Contain("any host that can reach the database server may connect as it").And.Contain("Images: ghcr.io/halcyongrid/halcyon-*:1.0.0"));
             Assert.That(result.Out, Does.Contain("GRID_KEY").And.Contain("SHARED_STORE_PASSWORD").And.Contain("a value is never printed"));
             Assert.That(result.Out, Does.Contain("docker compose up --detach --wait").And.Contain("halcyon-admin --url http://127.0.0.1:9701 login --name 'Grid Owner'"));
             Assert.That(result.Out, Does.Contain("region create --name 'halcyon Region 2'").And.Contain("--internal-port 9201"));
