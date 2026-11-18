@@ -100,10 +100,13 @@ namespace Halcyon.Framework.Communications
             return host != null && s_host.IsMatch(host);
         }
 
-        /// <summary>The address as seen from outside, or empty (none).</summary>
+        /// <summary>
+        /// The address as seen from outside, or empty (none): an IPv4 address or a DNS name, 64 characters at most (the same rule a region applies when it reads the definition,
+        /// <see cref="OutsideIpRules"/>; the region resolves a name each time it registers with the grid server). An IPv6 address is refused: viewers are sent four bytes.
+        /// </summary>
         public static bool IsValidOutsideIp(string address)
         {
-            return address != null && (address.Length == 0 || (address.Length <= MaxOutsideIpLength && IsValidAddress(address)));
+            return address != null && (address.Length == 0 || (address.Length <= MaxOutsideIpLength && OutsideIpRules.IsValid(address)));
         }
 
         public static bool IsValidLimit(int value)

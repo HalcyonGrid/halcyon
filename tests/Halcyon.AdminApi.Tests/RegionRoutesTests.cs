@@ -269,7 +269,10 @@ namespace Halcyon.AdminApi.Tests
                     ("POST", "/v1/regions", With(Region(), "nonphysicalPrimMax", 1000001), "a limit out of range"),
                     ("POST", "/v1/regions", With(Region(), "product", 5), "a product out of range"),
                     ("POST", "/v1/regions", With(Region(), "access", 2), "an access out of range"),
-                    ("POST", "/v1/regions", With(Region(), "outsideIp", "not-an-ip"), "an outside address that is not one"),
+                    ("POST", "/v1/regions", With(Region(), "outsideIp", "not an ip"), "an outside address that is neither an address nor a name"),
+                    ("POST", "/v1/regions", With(Region(), "outsideIp", "2001:db8::1"), "an IPv6 outside address"),
+                    ("PUT", "/v1/regions/" + Someone, new { outsideIp = "2001:db8::1" }, "an IPv6 outside address"),
+                    ("PUT", "/v1/regions/" + Someone, new { outsideIp = "region-host.example.org.region-host.example.org.region-host.example.org" }, "an outside name over 64 characters"),
                     ("POST", "/v1/regions", With(Region(), "id", Guid.Empty), "the nil id"),
                     ("POST", "/v1/regions", With(Region(), "estateId", 1), "an estate, which a definition has not"),
                     ("POST", "/v1/regions", With(Region(), "status", "online"), "a status, which enabled replaces"),
@@ -302,7 +305,7 @@ namespace Halcyon.AdminApi.Tests
                     using HttpResponseMessage response = await auth.Send(new HttpMethod(method), path, both, body);
                     string text = await response.Content.ReadAsStringAsync();
                     Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest), method + " " + path + ": " + reason + ": " + text);
-                    Assert.That(text, Does.Not.Contain("Only A Name").And.Not.Contain("bad host").And.Not.Contain("Leading").And.Not.Contain("999.1.1.1").And.Not.Contain("not-an-ip"), "an answer repeats no value of the request");
+                    Assert.That(text, Does.Not.Contain("Only A Name").And.Not.Contain("bad host").And.Not.Contain("Leading").And.Not.Contain("999.1.1.1").And.Not.Contain("not an ip").And.Not.Contain("2001:db8").And.Not.Contain("region-host.example"), "an answer repeats no value of the request");
                 }
 
                 // A maker that does not hold regions:read gives away what it does not hold, before anything is read.
@@ -550,11 +553,13 @@ namespace Halcyon.AdminApi.Tests
         }
 
         [Test]
-        public void TheOutsideAddressMayBeEmptyOrAnAddress()
+        public void TheOutsideAddressMayBeEmptyAnIPv4AddressOrADnsNameButNotIPv6()
         {
             Assert.That(RegionDefinitionRules.IsValidOutsideIp(String.Empty), Is.True);
             Assert.That(RegionDefinitionRules.IsValidOutsideIp("203.0.113.9"), Is.True);
-            Assert.That(RegionDefinitionRules.IsValidOutsideIp("not-an-ip"), Is.False);
+            Assert.That(RegionDefinitionRules.IsValidOutsideIp("region-host.example.org"), Is.True);
+            Assert.That(RegionDefinitionRules.IsValidOutsideIp("not an ip"), Is.False);
+            Assert.That(RegionDefinitionRules.IsValidOutsideIp("2001:db8::1"), Is.False);
             Assert.That(RegionDefinitionRules.IsValidOutsideIp(null), Is.False);
         }
 

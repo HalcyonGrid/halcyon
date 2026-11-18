@@ -304,6 +304,51 @@ namespace Halcyon.Framework
         private RegionSettings m_regionSettings;
         //private IConfigSource m_configSource = null;
 
+        private string m_outsideIpSetting;
+
+        /// <summary>
+        /// What the region definition's <c>outside_ip</c> says: an IPv4 address or a DNS name (ADR 0030 decision 3); null when it says nothing. <see cref="SimpleRegionInfo.OutsideIP"/> is always the
+        /// IPv4 literal (or null): for an address it is the setting, for a name it is what <see cref="ResolveOutsideIp"/> found at the last registration, so a name never reaches the grid server,
+        /// a neighbour or a viewer. Set with <see cref="SetOutsideIpSetting"/>.
+        /// </summary>
+        public string OutsideIpSetting
+        {
+            get { return m_outsideIpSetting; }
+        }
+
+        /// <summary>
+        /// Takes the definition's <c>outside_ip</c> as read: an address is the outside address at once; a name leaves it unset until a registration resolves it. The value must already have passed
+        /// <see cref="OutsideIpRules.Problem"/> (the reader checks it, and throws a <see cref="ConfigException"/> that names the key).
+        /// </summary>
+        public void SetOutsideIpSetting(string setting)
+        {
+            m_outsideIpSetting = String.IsNullOrEmpty(setting) ? null : setting;
+            OutsideIP = OutsideIpRules.IsLiteral(m_outsideIpSetting) ? m_outsideIpSetting : null;
+        }
+
+        /// <summary>
+        /// Called at each registration with the grid server (start-up, and when the region is brought online in its process): resolves a name setting with <paramref name="lookup"/> (the system
+        /// resolver when null), sets <see cref="SimpleRegionInfo.OutsideIP"/> to the literal and returns it. An address is returned as it is and nothing is looked up; no setting gives null. A
+        /// name that does not give exactly one IPv4 address throws an <see cref="OutsideIpException"/> naming the key and the region, and leaves no address behind. Nothing else resolves it.
+        /// </summary>
+        public string ResolveOutsideIp(Func<string, IPAddress[]> lookup = null)
+        {
+            if (m_outsideIpSetting == null || OutsideIpRules.IsLiteral(m_outsideIpSetting))
+                return OutsideIP;
+
+            OutsideIP = null;
+            try
+            {
+                OutsideIP = OutsideIpRules.Resolve(m_outsideIpSetting, lookup ?? OutsideIpRules.SystemLookup);
+            }
+            catch (OutsideIpException e)
+            {
+                throw new OutsideIpException("Region " + RegionName + ": " + e.Message, e.InnerException);
+            }
+
+            return OutsideIP;
+        }
+
         public UUID MasterAvatarAssignedUUID = UUID.Zero;
         public string MasterAvatarFirstName = String.Empty;
         public string MasterAvatarLastName = String.Empty;
@@ -757,8 +802,7 @@ namespace Halcyon.Framework
                 m_externalHostName = Util.GetLocalHost().ToString();
             }
 
-            OutsideIP = source.Configs[sectionName].GetString("outside_ip", String.Empty);
-            if (String.IsNullOrEmpty(OutsideIP)) OutsideIP = null;
+            ReadOutsideIpSetting(source.Configs[sectionName].GetString("outside_ip", String.Empty));
 
             MasterAvatarFirstName = source.Configs[sectionName].GetString("master_avatar_first", "Test");
             MasterAvatarLastName = source.Configs[sectionName].GetString("master_avatar_last", "User");
@@ -842,7 +886,7 @@ namespace Halcyon.Framework
                                                 "Access restrictions, 0=anyone, 1=only Plus users", this.m_productAccess.ToString(), true);
 
             configMember.addConfigurationOption("outside_ip", ConfigurationOption.ConfigurationTypes.TYPE_STRING,
-                                                "The ip address as seen by the outside world", this.OutsideIP, true);
+                                                "The IPv4 address, or DNS name, as seen by the outside world", this.OutsideIpSetting ?? this.OutsideIP, true);
         }
 
         public void loadConfigurationOptions()
@@ -905,12 +949,22 @@ namespace Halcyon.Framework
                                                 "Access restrictions, 0=anyone, 1=only Plus users", "0", true);
 
             configMember.addConfigurationOption("outside_ip", ConfigurationOption.ConfigurationTypes.TYPE_STRING,
-                                                "The ip address as seen by the outside world", String.Empty, true);
+                                                "The IPv4 address, or DNS name, as seen by the outside world", String.Empty, true);
         }
 
         public bool shouldMasterAvatarDetailsBeAsked(string configuration_key)
         {
             return MasterAvatarAssignedUUID == UUID.Zero;
+        }
+
+        /// <summary>Takes the definition's <c>outside_ip</c>, whichever form it has, and stops with a <see cref="ConfigException"/> (the key named, the value not) when it is neither an IPv4 address nor a DNS name.</summary>
+        private void ReadOutsideIpSetting(string text)
+        {
+            string problem = OutsideIpRules.Problem(text);
+            if (problem != null)
+                throw new ConfigException("Region " + RegionName + ": " + problem);
+
+            SetOutsideIpSetting(text);
         }
 
         public bool handleIncomingConfiguration(string configuration_key, object configuration_result)
@@ -1012,8 +1066,7 @@ namespace Halcyon.Framework
                     }
                     break;
                 case "outside_ip":
-                    OutsideIP = (string)configuration_result;
-                    if (String.IsNullOrEmpty(OutsideIP)) OutsideIP = null;
+                    ReadOutsideIpSetting((string)configuration_result);
                     break;
             }
 

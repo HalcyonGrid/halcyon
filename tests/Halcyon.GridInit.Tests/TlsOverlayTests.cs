@@ -165,6 +165,16 @@ namespace Halcyon.GridInit.Tests
         }
 
         [Test]
+        public void TheUdpAddressMayBeADnsNameAndIsPassedToEveryRegionAsItIsForTheRegionToResolve()
+        {
+            // ADR 0030 decision 3: outside_ip is an IPv4 address or a DNS name; the overlay neither resolves nor rejects it, the region does at each registration.
+            JsonElement services = Services("HALCYON_PUBLIC_HOST=grid.example.org", "HALCYON_REGION_HOST=sim.example.org", "HALCYON_REGION_IP=udp.sim.example.org");
+
+            foreach (string region in new[] { "region-a", "region-b" })
+                Assert.That(Env(services, region, "HALCYON_REGION_IP"), Is.EqualTo("udp.sim.example.org"), region);
+        }
+
+        [Test]
         public void TheProxyIsOnAFixedAddressOfItsOwnAndTheUserServerBelievesThatAddressAndNoOther()
         {
             JsonElement services = Services(Both);

@@ -89,10 +89,30 @@ namespace Halcyon.GridInit.Tests
         }
 
         [Test]
-        public void TheAddressViewersSendUdpToIsRequiredAndIsAnAddress()
+        public void TheAddressViewersSendUdpToIsRequiredAndIsAnIPv4AddressOrADnsName()
         {
             Assert.That(Answer(("tls", "caddy"), ("region-ip", null)).Problems, Has.Some.Contain("--region-ip"));
-            Assert.That(Answer(("tls", "caddy"), ("region-ip", "sim.example.org")).Problems, Has.Some.Contain("--region-ip"), "an address, not a name: the grid's own processes must not resolve the public names");
+            Assert.That(Answer(("tls", "caddy"), ("region-ip", "2001:db8::1")).Problems, Has.Some.Contain("--region-ip"), "an IPv6 address cannot be sent to a viewer");
+            Assert.That(Answer(("tls", "caddy"), ("region-ip", "999.1.1.1")).Problems, Has.Some.Contain("--region-ip"));
+            Assert.That(Answer(("tls", "caddy"), ("region-ip", "not a name")).Problems, Has.Some.Contain("--region-ip"));
+            Assert.That(Answer(("tls", "caddy"), ("region-ip", "203.0.113.10")).Problems, Is.Empty);
+
+            // ADR 0030 decision 3: a name is accepted. The region resolves it at each registration and sends the literal; nothing else resolves it.
+            GridAnswers named = Answer(("tls", "caddy"), ("region-ip", "udp.sim.example.org"));
+            Assert.That(named.Problems, Is.Empty, string.Join("\n", named.Problems));
+            Assert.That(named.RegionIp, Is.EqualTo("udp.sim.example.org"));
+        }
+
+        [Test]
+        public void ANameForTheUdpAddressIsWrittenToTheRegionFilesForTheRegionToResolve()
+        {
+            GridPlan plan = Plan(("tls", "caddy"), ("emit", "compose"), ("region-ip", "udp.sim.example.org"));
+
+            foreach (ServiceSpec region in plan.Services.Where(s => s.IsRegion))
+            {
+                IConfig config = TomlConfigSource.Parse(Text(plan, region.ConfigDirectory + "/Regions/region.toml"), "region.toml").Configs["Region"];
+                Assert.That(config.GetString("outside_ip"), Is.EqualTo("udp.sim.example.org"), region.Name);
+            }
         }
 
         [Test]

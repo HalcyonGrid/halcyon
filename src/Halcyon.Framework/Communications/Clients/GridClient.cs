@@ -61,7 +61,9 @@ namespace Halcyon.Framework.Communications.Clients
             GridParams["region_secret"] = regionInfo.regionSecret;
             GridParams["major_interface_version"] = VersionInfo.MajorInterfaceVersion.ToString();
             GridParams["product"] = Convert.ToInt32(regionInfo.Product).ToString();
-            if (regionInfo.OutsideIP != null) GridParams["outside_ip"] = regionInfo.OutsideIP;
+            // The literal, never a name: a name setting is resolved here, at the registration (ADR 0030 decision 3).
+            string outsideIp = regionInfo.ResolveOutsideIp();
+            if (outsideIp != null) GridParams["outside_ip"] = outsideIp;
 
             if (regionInfo.MasterAvatarAssignedUUID != UUID.Zero)
                 GridParams["master_avatar_uuid"] = regionInfo.MasterAvatarAssignedUUID.ToString();

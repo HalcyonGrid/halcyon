@@ -150,8 +150,8 @@ regions', `HALCYON_REGION_HOST`. Routes are by host and path prefix:
 
 The regions have a host of their own because a script can serve HTML from a region's address, and cookies are scoped by host, not port ([docs/security.md](../../docs/security.md)).
 
-- **DNS records.** Two A (or AAAA) records, one per name, at the machine that runs the proxy. `HALCYON_REGION_IP` is the address viewers send UDP to (the regions' `outside_ip`): the address the
-  regions' name resolves to from outside, or behind a NAT the address the router forwards from. Open 443 (TCP) and the regions' UDP ports (9000 and 9001) in the firewall.
+- **DNS records.** Two A (or AAAA) records, one per name, at the machine that runs the proxy. `HALCYON_REGION_IP` is where viewers send UDP (the regions' `outside_ip`): an IPv4 address, the address the
+  regions' name resolves to from outside (behind a NAT, the address the router forwards from), or a DNS name that has exactly one IPv4 address (each region looks it up when it registers with the grid server, and does not start otherwise). Open 443 (TCP) and the regions' UDP ports (9000 and 9001) in the firewall.
 - **Certificates.** Caddy gets one certificate per name by itself (ACME HTTP-01 or TLS-ALPN-01, which need **443 reachable from the internet**; no wildcard). `HALCYON_TLS` set to an email
   address gives the ACME account a contact for expiry notices. **Where 443 is not reachable**, use DNS-01: a Caddy image with your DNS provider's module, and `tls { dns <provider> ... }`
   in your own copy of the table; the provider's token is a secret that belongs in a file or an environment variable of your own, not in this repository. The certificates and the ACME
@@ -159,7 +159,7 @@ The regions have a host of their own because a script can serve HTML from a regi
 - **The routing table is generated.** `config/proxy/Caddyfile` is written by the same code as `halcyon-admin grid init --tls caddy` (a test fails if it is edited by hand); every process's
   `public_url` is the host and prefix of a route in it.
 - **The hairpin.** Server-to-server calls to a region are `http://<its host name>:<port>`; with a public name they would leave for the public address, which publishes no plain port. So the regions'
-  own host stays `127.0.0.1` here, neither public name is resolved from inside the grid, and `HALCYON_REGION_IP` is where viewers go for UDP.
+  own host stays `127.0.0.1` here, nothing in the grid connects to either public name, and `HALCYON_REGION_IP` is where viewers go for UDP (a name there is only looked up, by each region at its registration).
 - **What is published.** 443 and the regions' UDP ports; no plain TCP viewer port. The user server believes `X-Forwarded-For` from the proxy's one fixed address on the `edge` network
   (default `172.30.91.0/28`, the proxy at `.3`) and from nothing else.
 - **UDP is not covered.** The viewer's circuit (chat, instant messages, movement) is not encrypted in any viewer, and the calls from one Halcyon process to another stay plain HTTP on the

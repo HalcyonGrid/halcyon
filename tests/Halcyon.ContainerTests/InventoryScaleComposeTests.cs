@@ -79,6 +79,12 @@ namespace Halcyon.ContainerTests
         [Test, Order(2)]
         public async Task TheBalancerAnswersOnItsPublishedPortAndSendsRequestsToBothCopies()
         {
+            // A copy that has just joined the rotation takes its share slowly (`slowstart` in haproxy.cfg: its weight grows from 0 to full over that time), and the two copies
+            // join at different moments, so 40 requests sent as soon as both are healthy go about 9 to 31, which is the ramp and not a balancing fault. The share is measured
+            // once both are at full weight, which the stats page says by the time since each last changed state.
+            await WaitUntilBothCopiesAreAtFullWeight();
+            Dictionary<string, int> before = ServedByCopy();
+
             using (HttpClient client = new HttpClient { Timeout = TimeSpan.FromSeconds(10) })
             {
                 for (int i = 0; i < 40; i++)
@@ -88,10 +94,36 @@ namespace Halcyon.ContainerTests
                 }
             }
 
-            Dictionary<string, int> served = ServedByCopy();
+            Dictionary<string, int> after = ServedByCopy();
+            Dictionary<string, int> served = after.ToDictionary(p => p.Key, p => p.Value - before.GetValueOrDefault(p.Key));
             TestContext.Out.WriteLine("requests per copy: " + String.Join(", ", served.Select(p => p.Key + "=" + p.Value)));
             Assert.That(served.Keys, Is.EquivalentTo(new[] { "inventoryserver-1", "inventoryserver-2" }));
             Assert.That(served.Values, Has.All.GreaterThanOrEqualTo(10), "round-robin: 40 requests, both copies had a good share");
+        }
+
+        /// <summary>
+        /// Waits until HAProxy has had each copy up for longer than the backend's <c>slowstart</c> (read from haproxy.cfg, so the wait follows the setting), so that both take an equal share.
+        /// </summary>
+        private async Task WaitUntilBothCopiesAreAtFullWeight()
+        {
+            string config = File.ReadAllText(Path.Combine(RepositoryRoot(), "deploy", "compose", "config", "inventory", "haproxy.cfg"));
+            Match slowstart = Regex.Match(config, @"backend inventory\b[^\r\n]*[\s\S]*?default-server [^\r\n]*\bslowstart (\d+)s");
+            Assert.That(slowstart.Success, Is.True, "haproxy.cfg gives the inventory backend a slowstart");
+            int seconds = int.Parse(slowstart.Groups[1].Value);
+
+            DateTime deadline = DateTime.UtcNow + TimeSpan.FromSeconds(seconds + 60);
+            Dictionary<string, (string Status, int SinceChange)> rows = null;
+            while (DateTime.UtcNow < deadline)
+            {
+                rows = ServerRows();
+                if (rows.Count == 2 && rows.Values.All(r => r.Status == "UP" && r.SinceChange > seconds))
+                {
+                    TestContext.Out.WriteLine("both copies up for more than the " + seconds + " s slowstart: " + String.Join(", ", rows.Select(p => p.Key + " " + p.Value.SinceChange + " s")));
+                    return;
+                }
+                await Task.Delay(500);
+            }
+            Assert.Fail("the copies were not both at full weight in time: " + (rows == null ? "no stats" : String.Join(", ", rows.Select(p => p.Key + " " + p.Value.Status + " " + p.Value.SinceChange + " s"))));
         }
 
         [Test, Order(3)]
@@ -286,10 +318,22 @@ namespace Halcyon.ContainerTests
         /// <summary>HAProxy's own count of the requests each server answered (its stats page, inside its container).</summary>
         private Dictionary<string, int> ServedByCopy()
         {
+            return ServerColumns("stot").ToDictionary(p => p.Key, p => int.Parse(p.Value[0]));
+        }
+
+        /// <summary>HAProxy's status and the seconds since it last changed, for each copy in the viewers' backend.</summary>
+        private Dictionary<string, (string Status, int SinceChange)> ServerRows()
+        {
+            return ServerColumns("status", "lastchg").ToDictionary(p => p.Key, p => (p.Value[0], int.Parse(p.Value[1])));
+        }
+
+        /// <summary>The named columns of HAProxy's stats CSV for each copy in the `inventory` backend (the viewers' one).</summary>
+        private Dictionary<string, string[]> ServerColumns(params string[] names)
+        {
             ProcessResult stats = Run(TimeSpan.FromSeconds(30), "docker", "exec", ContainerOf("inventory-lb"), "wget", "-q", "-O", "-", "http://127.0.0.1:8404/stats;csv");
             Assert.That(stats.ExitCode, Is.EqualTo(0), stats.Output);
 
-            Dictionary<string, int> served = new Dictionary<string, int>();
+            Dictionary<string, string[]> served = new Dictionary<string, string[]>();
             string[] header = null;
             foreach (string line in stats.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries))
             {
@@ -301,7 +345,7 @@ namespace Halcyon.ContainerTests
                 }
                 if (header == null || columns.Length < header.Length - 1 || columns[0] != "inventory" || !columns[1].StartsWith("inventoryserver-"))
                     continue;
-                served[columns[1]] = int.Parse(columns[Array.IndexOf(header, "stot")]);
+                served[columns[1]] = names.Select(n => columns[Array.IndexOf(header, n)]).ToArray();
             }
             return served;
         }

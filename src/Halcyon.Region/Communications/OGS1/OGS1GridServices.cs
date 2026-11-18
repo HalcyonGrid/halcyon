@@ -105,6 +105,12 @@ namespace Halcyon.Region.Communications.OGS1
             httpServer.AddStreamHandler(new XmlRpcStreamHandler("POST", Util.XmlRpcRequestPrefix("land_data"), LandData));
         }
 
+        /// <summary>
+        /// How a region's <c>outside_ip</c> that is a DNS name is looked up at each registration (ADR 0030 decision 3): the system resolver, replaced by a fake in tests. The region is the only
+        /// resolver: the grid server and viewers are only ever sent the literal.
+        /// </summary>
+        public Func<string, IPAddress[]> OutsideIpLookup { get; set; } = OutsideIpRules.SystemLookup;
+
         // see IGridServices
         public RegionCommsListener RegisterRegion(RegionInfo regionInfo)
         {
@@ -122,6 +128,14 @@ namespace Halcyon.Region.Communications.OGS1
             // A registration that fails leaves nothing behind: the region is not "already registered" for the next attempt (a region brought online in a running process after a refusal).
             try
             {
+                // One lookup for this registration, before the grid server is asked anything: a name that is not exactly one IPv4 address stops the region here (at start-up, or coming online).
+                string outsideIp = regionInfo.ResolveOutsideIp(OutsideIpLookup);
+                if (regionInfo.OutsideIpSetting != null && outsideIp != null && !OutsideIpRules.IsLiteral(regionInfo.OutsideIpSetting))
+                {
+                    string warning = OutsideIpRules.PrivateRangeWarning(outsideIp);
+                    if (warning != null)
+                        m_log.WarnFormat("[OGS1 GRID SERVICES]: Region {0}: {1}", regionInfo.RegionName, warning);
+                }
 
                 m_log.InfoFormat(
                     "[OGS1 GRID SERVICES]: Attempting to register region {0} with grid at {1}",
@@ -152,7 +166,8 @@ namespace Halcyon.Region.Communications.OGS1
 
                 GridParams["maturity"] = regionInfo.RegionSettings.Maturity.ToString();
                 GridParams["product"] = Convert.ToInt32(regionInfo.Product).ToString();
-                if (regionInfo.OutsideIP != null) GridParams["outside_ip"] = regionInfo.OutsideIP;
+                // The literal, never a name (ADR 0030 decision 3).
+                if (outsideIp != null) GridParams["outside_ip"] = outsideIp;
 
                 // Additive (ADR 0030): only when the region has a [Network] public_url, so a grid server before this field reads exactly what it always did.
                 if (regionInfo.PublicURI != null) GridParams["public_uri"] = regionInfo.PublicURI;

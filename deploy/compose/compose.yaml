@@ -48,8 +48,8 @@ x-admin-api-environment: &admin-api-environment
 x-simulator-environment: &simulator-environment
   <<: *grid-environment
   HALCYON_PUBLIC_HOST: ${HALCYON_PUBLIC_HOST:-127.0.0.1}
-  # The address viewers send UDP to, when it is not what the regions' host name resolves to for the regions themselves (the TLS overlay,
-  # compose.tls.yaml, needs it: server-to-server stays on 127.0.0.1): the regions' outside_ip. Empty (the default) leaves it unset, as before.
+  # The IPv4 address, or DNS name, viewers send UDP to, when it is not what the regions' host name resolves to for the regions themselves (the TLS overlay,
+  # compose.tls.yaml, needs it: server-to-server stays on 127.0.0.1): the regions' outside_ip (a name is resolved by each region when it registers). Empty (the default) leaves it unset, as before.
   HALCYON_REGION_IP: ${HALCYON_REGION_IP:-}
   HALCYON__STARTUP__CORE_CONNECTION_STRING: Server=mysql;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
   HALCYON__STARTUP__ESTATE_CONNECTION_STRING: Server=mysql;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
