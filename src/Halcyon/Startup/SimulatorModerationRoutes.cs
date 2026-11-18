@@ -294,7 +294,7 @@ namespace Halcyon
                 {
                     int deleted = scene.NukeObjectsOwnedBy(who, job.Cancel, (done, total) => job.Progress(done, total, "objects deleted"));
                     return (object)new DeletedResult(deleted);
-                })));
+                }), cancellable: true));
             });
         }
 
@@ -337,7 +337,7 @@ namespace Halcyon
                 {
                     int deleted = scene.PurgeBlacklistMatches(kind, uuid, name, job.Cancel, (done, total) => job.Progress(done, total, "objects deleted"));
                     return (object)new DeletedResult(deleted);
-                })));
+                }), cancellable: true));
             });
         }
     }
