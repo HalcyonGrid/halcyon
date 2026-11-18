@@ -98,6 +98,22 @@ namespace Halcyon.Framework.Tests
             Assert.That(problem, Does.Not.Contain("private-host.test"));
         }
 
+        [TestCase("sim.example:9443")]
+        [TestCase("ftp://sim.example")]
+        [TestCase("https://")]
+        [TestCase("https://user@sim.example")]
+        [TestCase("https://sim.example/path")]
+        [TestCase("https://sim.example?x=1")]
+        [TestCase("https://sim.example#top")]
+        [TestCase("https://sim.example:99999")]
+        [TestCase("https://sim example")]
+        public void EveryRefusedFormIsAFatalProblemThatNamesTheKey(string value)
+        {
+            string problem = PublicUrlSetting.Problem(Source("public_url = \"" + value + "\"\n"));
+
+            Assert.That(problem, Does.StartWith("[Network] public_url "));
+        }
+
         [TestCase("")]
         [TestCase("public_url = \"\"\n")]
         [TestCase("public_url = \"   \"\n")]

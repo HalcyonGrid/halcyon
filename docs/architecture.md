@@ -121,7 +121,8 @@ The namespaces are `Halcyon.*` (ADR 0039, brief 46 stage C; ADR 0012 had merged 
    `RegionApplicationBase`, which: creates the **storage manager** (`CreateStorageManager`: the MySQL region and estate
    stores; the null store is the tests' alone, passed by their scene helper), the client stack manager, runs `Initialize()` (connects the
    asset store, `AssetStore.FromConfig`, and loads the default asset set the first time), starts the **region HTTP server**
-   on `http_listener_port` with the health endpoints, and an HTTPS one if configured.
+   on `http_listener_port` with the health endpoints. The simulator does no TLS: a proxy in front terminates it, and `[Network] public_url`
+   is the address viewers are handed (ADR 0030).
 4. **Back in `HalcyonBase.StartupSpecific`**: statistics, the `ModuleLoader` (for the old-style modules), then
    **`RunStartupSteps`**, then `PostInitialize` on each step, then region logins are enabled and console commands added.
 5. **The steps** ([`src/Halcyon/Startup/`](../src/Halcyon/Startup/), `IStartupStep`), in the fixed order of
