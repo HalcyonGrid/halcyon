@@ -122,6 +122,12 @@ every address a viewer is handed has a setting for the proxy's address:
 root, and `https://sim.example.org/region-9000` for each region process: [the proxy tier](containers.md#running-with-a-public-hostname-the-proxy-tier-tls), [scaling.md](scaling.md#the-proxy-tier)). The proxy writes no access log, and
 what it does log carries no path, query or header, because a capability URL is a bearer secret.
 
+**A path with an encoded separator or dot is refused (400).** The proxy matches a route on the decoded, cleaned path and strips the prefix from the raw one, so `/login/..%2faperture/x` or
+`/aperture/%2e%2e/login` is routed by one reading and stripped by the other (a process would be handed a path that still carries the prefix, or one it never expected). Nothing outside the
+table is reachable that way, but a process may rely on its prefix having been removed exactly once, so each site's first rule answers 400 to any request whose path (not its query) contains `%2f`,
+`%5c` or `%2e` in any case, before any route is tried. No capability, texture, mesh or inventory URL a Halcyon process hands out contains one. The rule is in the generated Caddyfile
+(`@encoded_path`) and is tested against the pinned Caddy image.
+
 ### The regions are on a host of their own
 
 `llSetContentType` lets a script serve any content type, HTML and JavaScript included, from the address `llRequestSecureURL` returns, which is a region's `[Network] public_url`.

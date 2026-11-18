@@ -194,10 +194,17 @@ namespace Halcyon.GridInit
             if (table.TlsArgument != null)
                 c.Append("\timport halcyon_tls\n");
 
+            // A path matcher sees the decoded, cleaned path while uri strip_prefix works on the raw one, so a path that hides a separator or a dot in an escape (/login/..%2faperture/x) is
+            // routed by one reading and stripped by the other. Nothing is reachable that is not in the table, but the processes behind it are entitled to a prefix that was removed exactly once:
+            // such a request is refused before any route is tried. Only the path is looked at (the query may carry any escape), and the rule is the site's first handle.
+            c.Append("\t# A path with an encoded separator or dot (%2f, %5c, %2e) is refused before any route: the route is matched on the decoded path and the prefix stripped from the raw one (docs/security.md).\n");
+            c.Append("\t@encoded_path expression `{http.request.uri}.matches('^[^?]*%(?i:2f|5c|2e)')`\n");
+
             List<ProxyRoute> routes = table.Routes.Where(r => r.Host == host).ToList();
             foreach (ProxyRoute route in routes.Where(r => r.Prefix != null))
                 c.Append("\t@").Append(route.Name).Append(" path ").Append(route.Prefix).Append(' ').Append(route.Prefix).Append("/*\n");
 
+            c.Append("\thandle @encoded_path {\n\t\trespond 400\n\t}\n");
             foreach (ProxyRoute route in routes.Where(r => r.Prefix != null))
             {
                 c.Append("\thandle @").Append(route.Name).Append(" {\n");
