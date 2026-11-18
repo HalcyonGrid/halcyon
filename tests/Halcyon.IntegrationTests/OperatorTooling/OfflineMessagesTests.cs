@@ -186,6 +186,91 @@ namespace Halcyon.IntegrationTests.OperatorTooling
             }
         }
 
+        // The coexistence guide's two one-off statements (docs/offline-messages/toolkit-coexistence.md). The guide's text is asserted, so the test and the guide cannot drift; each
+        // runs here with one more condition on the agent, because the database is shared with other fixtures.
+        private const string ToServiceFormToPageForm = "UPDATE offlines SET offlineMessage = REPLACE(REPLACE(offlineMessage, '&', '&amp;'), '<', '&lt;') WHERE expiresAt IS NOT NULL";
+        private const string CompatFormToServiceForm = "UPDATE offlines SET offlineMessage = REPLACE(offlineMessage, '&amp;', '&') WHERE expiresAt IS NULL";
+
+        /// <summary>
+        /// The page's reply, built the way the page builds it: the stored text joined into the XML as it is (docs/grid-features.md, "The toolkit's page"). Returns the text the
+        /// region would read back from each message, or throws <see cref="System.Xml.XmlException"/> when the reply is not well-formed, which is the case in which the region drops
+        /// the whole reply and the page has already deleted the agent's rows.
+        /// </summary>
+        private static List<string> ThePagesReplyRead(MySqlConnection connection, string agent)
+        {
+            System.Text.StringBuilder reply = new System.Text.StringBuilder("<ArrayOfGridInstantMessage>");
+            using (MySqlCommand select = new MySqlCommand(ToolkitOfflineStatements.Select(agent), connection))
+            using (MySqlDataReader rows = select.ExecuteReader())
+            {
+                while (rows.Read())
+                    reply.Append("<GridInstantMessage><message>").Append(rows["offlineMessage"]).Append("</message></GridInstantMessage>");
+            }
+            reply.Append("</ArrayOfGridInstantMessage>");
+            return System.Xml.Linq.XDocument.Parse(reply.ToString()).Descendants("message").Select(e => e.Value).ToList();
+        }
+
+        private static async Task StoreThroughTheService(string agent, string text)
+        {
+            StoreResult stored = await NewStore().StoreAsync(new OfflineMessage
+            {
+                FromAgentId = Guid.NewGuid().ToString(), FromAgentName = "Sender", ToAgentId = agent, Dialog = 0, Message = text,
+                ImSessionId = Guid.NewGuid().ToString(), BinaryBucket = "", RegionId = Guid.NewGuid().ToString(), Timestamp = 1700000000,
+            }, CancellationToken.None);
+            Assert.That(stored.Stored, Is.True, stored.Reason);
+        }
+
+        private static string TheGuide()
+        {
+            return System.IO.File.ReadAllText(System.IO.Path.Combine(HalcyonDatabase.RepositoryRoot, "docs", "offline-messages", "toolkit-coexistence.md"));
+        }
+
+        [Test]
+        public async Task AServiceRowWithAnAmpersandOrABracketMakesThePagesReplyUnreadableUntilTheGuidesStatementConvertsIt()
+        {
+            string agent = CreateAccount();
+            string[] texts = { "plain", "Cafe & Co <b>\"hi\"</b> <3 &amp; &lt; end" };
+            foreach (string text in texts)
+                await StoreThroughTheService(agent, text);
+
+            using (MySqlConnection connection = OpenToolkitConnection())
+            {
+                Assert.Throws<System.Xml.XmlException>(() => ThePagesReplyRead(connection, agent),
+                    "the service stores the text as sent: the page joins it into its reply as it is, and the reply is not well-formed");
+
+                Assert.That(TheGuide(), Does.Contain(ToServiceFormToPageForm), "the guide gives this statement");
+                using (MySqlCommand convert = new MySqlCommand(ToServiceFormToPageForm + " AND toAgentId = '" + agent + "'", connection))
+                    Assert.That(convert.ExecuteNonQuery(), Is.GreaterThanOrEqualTo(1), "MySQL reports found or changed rows depending on the connector's flags");
+
+                Assert.That(ThePagesReplyRead(connection, agent), Is.EquivalentTo(texts), "after the conversion the page's reply is well-formed and every message reads back as it was sent");
+
+                new MySqlCommand(ToolkitOfflineStatements.Delete(agent), connection).ExecuteNonQuery();
+            }
+        }
+
+        [Test]
+        public async Task ARowTheRegionPostedWithTheCompatSettingReadsAsTypedOnceTheGuidesStatementConvertsIt()
+        {
+            // OfflineMessageURLCompat = "toolkit" posts a bare & as &amp;; the page stores it (and < as &lt;). The service reads a page row as written, but for &lt;, so the guide converts once.
+            string agent = CreateAccount();
+            ToolkitOfflineStatements.Message posted = new ToolkitOfflineStatements.Message { ToAgentId = agent, Text = "Tom &amp; Jerry <3 &amp;amp; literal" };
+            using (MySqlConnection connection = OpenToolkitConnection())
+            {
+                using (MySqlCommand insert = new MySqlCommand(ToolkitOfflineStatements.Insert(posted), connection))
+                    Assert.That(insert.ExecuteNonQuery(), Is.EqualTo(1));
+                Assert.That(ThePagesReplyRead(connection, agent), Is.EqualTo(new[] { "Tom & Jerry <3 &amp; literal" }), "the page's reply, as the region would read it");
+
+                Assert.That(TheGuide(), Does.Contain(CompatFormToServiceForm), "the guide gives this statement");
+                using (MySqlCommand convert = new MySqlCommand(CompatFormToServiceForm + " AND toAgentId = '" + agent + "'", connection))
+                    Assert.That(convert.ExecuteNonQuery(), Is.EqualTo(1));
+
+                // What the service now hands over for the row: the stored text with the page's &lt; undone and nothing else.
+                string stored = Convert.ToString(new MySqlCommand("SELECT offlineMessage FROM offlines WHERE toAgentId = '" + agent + "'", connection).ExecuteScalar());
+                Assert.That(Halcyon.OfflineMessages.OfflineRules.ReadStoredMessage(stored, writtenByTheToolkit: true), Is.EqualTo("Tom & Jerry <3 &amp; literal"));
+
+                new MySqlCommand(ToolkitOfflineStatements.Delete(agent), connection).ExecuteNonQuery();
+            }
+        }
+
         [Test]
         public void TheToolkitsInsertIsStillRefusedForAnEmojiOnItsThreeByteConnectionAsBefore()
         {
