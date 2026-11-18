@@ -33,6 +33,7 @@ using System.Net.Http;
 using System.Text;
 using System.Threading.Tasks;
 using LibreMetaverse;
+using LibreMetaverse.Assets;
 using LibreMetaverse.Packets;
 using LibreMetaverse.StructuredData;
 using NUnit.Framework;
@@ -609,6 +610,45 @@ namespace Halcyon.IntegrationTests.Viewer
                     return;
                 AssetBase asset = World.Assets.GetAsset(stored.Asset, AssetRequestInfo.InternalRequest());
                 Assert.That(asset?.Type, Is.Not.EqualTo((sbyte)AssetType.Notecard), "never a notecard asset");
+            }
+        }
+
+        // ---- smaller defects (stage 4) ----
+
+        /// <summary>
+        /// A new notecard made with no transaction (the viewer's "New Notecard" over UDP, <c>CreateInventoryItem</c>) got a one-byte asset, which is not a notecard
+        /// at all: the viewer coped, the region's own readers (the check, the bridge) did not parse it. It is an empty notecard now, and is recorded as checked.
+        /// </summary>
+        [Test]
+        public async Task ANewNotecardMadeWithNoTransactionIsAnEmptyNotecardNotOneByte()
+        {
+            ViewerAccount alice = await World.CreateAccount();
+            string name = Unique("new notecard");
+
+            await using (ViewerSession viewer = await ViewerSession.LogIn(World, alice))
+            {
+                HashSet<UUID> before = new HashSet<UUID>(Items(alice).Select(i => i.Id));
+                viewer.Client.Network.SendPacket(new CreateInventoryItemPacket
+                {
+                    AgentData = new CreateInventoryItemPacket.AgentDataBlock { AgentID = viewer.Client.Self.AgentID, SessionID = viewer.Client.Self.SessionID },
+                    InventoryBlock = new CreateInventoryItemPacket.InventoryBlockBlock
+                    {
+                        CallbackID = 7, FolderID = FolderOfType(alice, FolderType.Notecard), TransactionID = UUID.Zero, NextOwnerMask = Full,
+                        Type = (sbyte)AssetType.Notecard, InvType = (sbyte)InventoryType.Notecard, WearableType = 0,
+                        Name = Utils.StringToBytes(name), Description = Utils.StringToBytes(""),
+                    },
+                });
+                Row made = await NewItem(alice, before, name);
+
+                AssetBase asset = World.Assets.GetAsset(made.Asset, AssetRequestInfo.InternalRequest());
+                Assert.That(asset, Is.Not.Null);
+                Assert.That(asset.Type, Is.EqualTo((sbyte)AssetType.Notecard));
+                Assert.That(asset.Data.Length, Is.GreaterThan(1), "more than the one byte it was");
+                AssetNotecard read = new AssetNotecard(made.Asset, asset.Data);
+                Assert.That(read.Decode(), Is.True, "a notecard the viewer and the region both parse");
+                Assert.That(read.BodyText ?? "", Is.Empty);
+                Assert.That(read.EmbeddedItems?.Count ?? 0, Is.EqualTo(0));
+                Assert.That(Count("SELECT COUNT(*) FROM notecard_checked WHERE notecard_asset = @a", ("@a", made.Asset.ToString())), Is.EqualTo(1), "recorded as checked, with nothing");
             }
         }
 

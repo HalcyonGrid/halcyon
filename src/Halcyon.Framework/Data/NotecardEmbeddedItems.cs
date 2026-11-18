@@ -174,6 +174,12 @@ namespace Halcyon.Data
         private const string MagicId = "3c115e51-04f4-523c-9fa6-98aff1034730";   // LLInventoryItem's MAGIC_ID: the key of the shadow_id scramble
         private const uint ModifyCopyTransfer = (uint)(PermissionMask.Modify | PermissionMask.Copy | PermissionMask.Transfer);
 
+        /// <summary>The bytes of a notecard with no items and no text, as a viewer writes one (the content of a notecard made new with no upload).</summary>
+        public static byte[] EmptyNotecard()
+        {
+            return Encoding.UTF8.GetBytes("Linden text version 2\n{\nLLEmbeddedItems version 1\n{\ncount 0\n}\nText length 0\n}\n");
+        }
+
         /// <summary>
         /// Reads the items a notecard's block names. The size limit is checked first and nothing of an asset over it is read. The block's
         /// permissions, creator, names and flags are ignored: only the item ID, the asset ID (or the <c>shadow_id</c>, unscrambled) and the two

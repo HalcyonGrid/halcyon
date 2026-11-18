@@ -100,6 +100,19 @@ namespace Halcyon.Framework.Tests
         }
 
         [Test]
+        public void TheEmptyNotecardANewNotecardGetsParsesWithNoItemsAndIsLongerThanOneByte()
+        {
+            byte[] empty = NotecardEmbeddedItems.EmptyNotecard();
+
+            NotecardParse parse = NotecardEmbeddedItems.Parse(empty, Limits);
+
+            Assert.That(empty.Length, Is.GreaterThan(1));
+            Assert.That(parse.Status, Is.EqualTo(NotecardParseStatus.Ok), "a notecard the region's own reader parses (a one-byte asset is Unparseable)");
+            Assert.That(parse.Items, Is.Empty);
+            Assert.That(NotecardEmbeddedItems.Parse(new byte[1], Limits).Status, Is.EqualTo(NotecardParseStatus.Unparseable), "the old content, for contrast");
+        }
+
+        [Test]
         public void AnItemTheSaverHoldsIsAcceptedWithTheStoredItemsFieldsAndNeverTheBlocks()
         {
             Block b = new Block { Name = "the block's lie", Creator = UUID.Random().ToString() };

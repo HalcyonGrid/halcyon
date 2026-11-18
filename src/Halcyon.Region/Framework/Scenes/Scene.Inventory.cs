@@ -1518,6 +1518,11 @@ namespace Halcyon.Region.Framework.Scenes
                             presence.RegionHandle);
                         data = Encoding.UTF8.GetBytes(strdata);
                     }
+                    else if (assetType == (sbyte)AssetType.Notecard)
+                    {
+                        // Not one byte: the viewer coped with that, the region's own readers of a notecard (the check, the bridge) do not parse it.
+                        data = NotecardEmbeddedItems.EmptyNotecard();
+                    }
 
                     AssetBase asset = CreateAsset(name, description, assetType, data);
 
