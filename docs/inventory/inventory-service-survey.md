@@ -106,7 +106,7 @@ stores at completion only when the viewer set `StoreLocal`, lines 194-216). A gr
 
 ## 2. Every inventory read and write the region makes
 
-All of them go through `CachedUserInfo` (`OpenSim/Framework/Communications/Cache/CachedUserInfo.cs`) or straight to
+All of them go through `CachedUserInfo` (`src/Halcyon.Framework/Communications/Cache/CachedUserInfo.cs`) or straight to
 `IInventoryProviderSelector`, to `CheckedInventoryStorage` (the folder rules) or the unchecked `MySqlInventoryStorage`, and
 to MySQL. The region opens the inventory database itself (`[Inventory] inventory_connection_string`, ADR 0029). Each UDP
 inventory write from one viewer runs on that viewer's single "Inventory Writes" thread (`LLClientView.cs:604` and the
@@ -166,7 +166,7 @@ the viewer's requested folder ID while creating a folder under a different, rand
 - `addInventoryFolder` writes the folder with `REPLACE` and the version the caller set (1 for a new folder). The folder rules
   (`InventoryFolderRules`) now refuse a create with an existing ID; that check is all that keeps `REPLACE` from overwriting a row.
 - The column is `version int(11)` (`database/halcyon-core-base.sql:520`), but `InventoryFolderBase.Version` is a `ushort`
-  (`OpenSim/Framework/InventoryFolderBase.cs:90`) and the reader casts (`MysqlStorageImpl.cs:540`), so a folder bumped past
+  (`src/Halcyon.Framework/InventoryFolderBase.cs:90`) and the reader casts (`MysqlStorageImpl.cs:540`), so a folder bumped past
   65,535 times reads back lower. Firestorm then ignores or refetches (section 1). `InventoryFolderBase` is an XML-serialized type
   (`XmlSerializationGuardTests`, `SerializableInventory`).
 - The login's `cof_version` is the avatar's appearance serial (`UserLoginService.cs:382`), not the current outfit folder's

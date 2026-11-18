@@ -1,10 +1,10 @@
 using System.Collections.Generic;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
 
-namespace InWorldz.Testing
+namespace Halcyon.Testing
 {
     /// <summary>
     /// A land channel for a region with no parcels. The real land module needs a database;

@@ -30,8 +30,8 @@ using System.Collections.Generic;
 using LibreMetaverse;
 using Halcyon.Configuration;
 using NUnit.Framework;
-using OpenSim.Framework;
-using OpenSim.Region.Physics.Manager;
+using Halcyon.Framework;
+using Halcyon.Physics.Manager;
 
 namespace Halcyon.Physics.Tests
 {
@@ -53,7 +53,7 @@ namespace Halcyon.Physics.Tests
         [OneTimeSetUp]
         public void RegisterAssets()
         {
-            ProviderRegistry.Instance.RegisterInterface<AssetStore>(InWorldz.Testing.SceneHelper.CreateLocalAssetStore());
+            ProviderRegistry.Instance.RegisterInterface<AssetStore>(Halcyon.Testing.SceneHelper.CreateLocalAssetStore());
         }
 
         [SetUp]

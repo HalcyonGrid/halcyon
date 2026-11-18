@@ -3,17 +3,17 @@ using System.Collections.Generic;
 using Halcyon.Configuration;
 using Halcyon.Phlox.Types;
 using Halcyon.Phlox.VM;
-using InWorldz.Testing;
+using Halcyon.Testing;
 using LibreMetaverse;
 using NUnit.Framework;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Region.ScriptEngine.Shared.ScriptBase;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Scripting.Shared.ScriptBase;
 
 using MCompilerFrontend = Halcyon.Phlox.Glue.CompilerFrontend;
 
-namespace InWorldz.Phlox.Engine.Tests
+namespace Halcyon.Scripting.Tests
 {
     /// <summary>
     /// A script API over a stand-in scene, with a compiled (never ticked) script so that the sleeps
@@ -110,7 +110,7 @@ namespace InWorldz.Phlox.Engine.Tests
         // The chat module's listener side, which a bare test scene does not have; messages are seen through the scene event.
         private sealed class SilentWorldComm : IWorldComm
         {
-            public void SetWorkArrivedDelegate(OpenSim.Region.Framework.Interfaces.WorkArrivedDelegate workArrived) { }
+            public void SetWorkArrivedDelegate(Halcyon.Region.Framework.Interfaces.WorkArrivedDelegate workArrived) { }
             public int Listen(uint LocalID, UUID itemID, UUID hostID, int channel, string name, UUID id, string msg) { return 0; }
             public void DeliverMessage(ChatTypeEnum type, int channel, string name, UUID id, string msg, UUID DestID) { }
             public bool HasMessages() { return false; }

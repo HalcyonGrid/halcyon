@@ -2,12 +2,12 @@
 
   <!-- Scene, client and script engine stand-ins shared by the test projects. -->
   <PropertyGroup>
-    <RootNamespace>InWorldz.Testing</RootNamespace>
+    <RootNamespace>Halcyon.Testing</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../InWorldz/InWorldz.Phlox.Engine/Halcyon.Scripting.csproj" />
-    <ProjectReference Include="../../InWorldz/Halcyon.Physics/Halcyon.Physics.csproj" />
+    <ProjectReference Include="../../src/Halcyon.Scripting/Halcyon.Scripting.csproj" />
+    <ProjectReference Include="../../src/Halcyon.Physics/Halcyon.Physics.csproj" />
   </ItemGroup>
 
 </Project>

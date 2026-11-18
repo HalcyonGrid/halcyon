@@ -15,7 +15,7 @@ using LibreMetaverse;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using NUnit.Framework;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
 namespace Halcyon.AdminApi.Tests
 {
@@ -298,9 +298,9 @@ namespace Halcyon.AdminApi.Tests
         [Test]
         public void NoGodLevelIsInTheAdminApi()
         {
-            // Brief 44, "No god level in the API": nothing under InWorldz/Halcyon.AdminApi reads or names a god level except a comment that says it is gone.
+            // Brief 44, "No god level in the API": nothing under src/Halcyon.AdminApi reads or names a god level except a comment that says it is gone.
             List<string> found = new List<string>();
-            string root = System.IO.Path.Combine(RepositoryRoot().FullName, "InWorldz", "Halcyon.AdminApi");
+            string root = System.IO.Path.Combine(RepositoryRoot().FullName, "src", "Halcyon.AdminApi");
             foreach (string file in System.IO.Directory.EnumerateFiles(root, "*.cs", System.IO.SearchOption.AllDirectories))
             {
                 if (file.Contains(System.IO.Path.DirectorySeparatorChar + "obj" + System.IO.Path.DirectorySeparatorChar))

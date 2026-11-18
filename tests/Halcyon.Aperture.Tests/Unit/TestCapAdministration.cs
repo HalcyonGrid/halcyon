@@ -25,7 +25,7 @@
 
 using NUnit.Framework;
 using System;
-using InWorldz.Data.Assets.Stratus;
+using Chattel.Stratus;
 using Halcyon.Aperture;
 
 namespace Halcyon.Aperture.Tests.Unit {

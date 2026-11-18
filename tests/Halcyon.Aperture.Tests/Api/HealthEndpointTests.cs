@@ -8,11 +8,11 @@ using System.Net.Http;
 using System.Net.Sockets;
 using System.Threading.Tasks;
 using Chattel;
-using InWorldz.Data.Assets.Stratus;
+using Chattel.Stratus;
 using NUnit.Framework;
-using OpenSim.Framework.Health;
-using FrameworkHealth = framework::OpenSim.Framework.Health;
-using FrameworkHttp = framework::OpenSim.Framework.Servers.HttpServer;
+using Halcyon.Framework.Health;
+using FrameworkHealth = framework::Halcyon.Framework.Health;
+using FrameworkHttp = framework::Halcyon.Framework.Servers.HttpServer;
 
 namespace Halcyon.Aperture.Tests.Api {
 	/// <summary>

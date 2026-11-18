@@ -9,16 +9,16 @@ using System.Net.Http;
 using System.Net.Sockets;
 using System.Threading;
 using Halcyon.Security;
-using InWorldz.Testing;
+using Halcyon.Testing;
 using LibreMetaverse;
 using NUnit.Framework;
-using OpenSim.Data;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications.Capabilities;
-using OpenSim.Framework.Communications.Services;
-using OpenSim.Framework.Metrics;
-using OpenSim.Framework.Servers.HttpServer;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Data;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications.Capabilities;
+using Halcyon.Framework.Communications.Services;
+using Halcyon.Framework.Metrics;
+using Halcyon.Framework.Servers.HttpServer;
+using Halcyon.Region.Framework.Scenes;
 using XmlRpcCore;
 
 namespace Halcyon.Simulator.Tests.Metrics
@@ -147,13 +147,13 @@ namespace Halcyon.Simulator.Tests.Metrics
                 }
 
                 // Asset reads and writes by many different IDs.
-                OpenSim.Framework.AssetStore store = SceneHelper.CreateLocalAssetStore();
+                Halcyon.Framework.AssetStore store = SceneHelper.CreateLocalAssetStore();
                 for (int i = 0; i < 6; i++)
                     store.GetAsset(UUID.Random(), AssetRequestInfo.InternalRequest());
 
                 // A script that compiles, one that does not.
                 new Halcyon.Phlox.Glue.CompilerFrontend(new Halcyon.Phlox.Types.NullListener()).Compile("default { state_entry() { } }");
-                InWorldz.Phlox.Engine.ScriptingMetrics.TimeCompile(() => new Halcyon.Phlox.Glue.CompilerFrontend(new Halcyon.Phlox.Types.NullListener()).Compile("not lsl {"));
+                Halcyon.Scripting.ScriptingMetrics.TimeCompile(() => new Halcyon.Phlox.Glue.CompilerFrontend(new Halcyon.Phlox.Types.NullListener()).Compile("not lsl {"));
 
                 // Let the heartbeat run, then read the observable instruments as the exporter would.
                 Thread.Sleep(400);

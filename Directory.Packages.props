@@ -13,8 +13,8 @@
   </ItemGroup>
 
   <!--
-    Chattel and the WHIP client are built from this repository (InWorldz/Chattel,
-    InWorldz/Halcyon.Whip.Client; ADR 0026), so they have no PackageVersion here.
+    Chattel and the WHIP client are built from this repository (src/Chattel,
+    src/Halcyon.Whip.Client; ADR 0026), so they have no PackageVersion here.
   -->
 
   <ItemGroup Label="Imaging">

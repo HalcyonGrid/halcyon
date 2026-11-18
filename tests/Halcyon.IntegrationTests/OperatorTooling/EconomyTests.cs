@@ -29,13 +29,13 @@ using System;
 using System.Collections.Generic;
 using System.Net;
 using System.Net.Sockets;
-using InWorldz.Testing;
+using Halcyon.Testing;
 using LibreMetaverse;
 using MySqlConnector;
 using Halcyon.Configuration;
 using NUnit.Framework;
-using OpenSim.Region.CoreModules.Avatar.Currency;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Region.CoreModules.Avatar.Currency;
+using Halcyon.Region.Framework.Scenes;
 
 namespace Halcyon.IntegrationTests.OperatorTooling
 {

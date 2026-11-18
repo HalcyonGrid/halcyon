@@ -156,16 +156,16 @@ run = "dotnet format Halcyon.slnx"
 [tasks.pack]
 description = "Pack the NuGet packages (Chattel, Chattel-AssetTools, Halcyon.Whip.Client) into artifacts/packages"
 run = [
-  "dotnet pack InWorldz/Halcyon.Whip.Client/Halcyon.Whip.Client.csproj -c Release --output artifacts/packages",
-  "dotnet pack InWorldz/Chattel/Chattel.csproj -c Release --output artifacts/packages",
-  "dotnet pack InWorldz/Chattel-AssetTools/Chattel-AssetTools.csproj -c Release --output artifacts/packages",
+  "dotnet pack src/Halcyon.Whip.Client/Halcyon.Whip.Client.csproj -c Release --output artifacts/packages",
+  "dotnet pack src/Chattel/Chattel.csproj -c Release --output artifacts/packages",
+  "dotnet pack src/Chattel-AssetTools/Chattel-AssetTools.csproj -c Release --output artifacts/packages",
 ]
 
 # Converts INI configuration files (and region XML, and mysql_connection.ini) to TOML, beside the originals:
 #   mise run config:convert -- bin/Halcyon.ini Regions/default.xml
 [tasks."config:convert"]
 description = "Convert old configuration files to TOML: mise run config:convert -- <file>..."
-run = "dotnet run --project InWorldz/Halcyon/Halcyon.csproj -- --convert-config"
+run = "dotnet run --project src/Halcyon/Halcyon.csproj -- --convert-config"
 
 # Creates the grid databases from the schema embedded in tools/Halcyon.Database (docs/database.md):
 #   mise run db:init -- --init --type core --host localhost --user root --password secret
@@ -177,16 +177,16 @@ run = "dotnet run --project tools/Halcyon.Database/Halcyon.Database.csproj --"
 description = "Remove build output"
 run = "dotnet clean Halcyon.slnx && rm -rf artifacts"
 
-# Phlox (the LSL compiler and VM, InWorldz/Halcyon.Phlox). Its unit tests run under `mise run test`.
-# Its grammars live in InWorldz/Halcyon.Phlox/grammar; the generated C# is checked in (ADR phlox/0007).
+# Phlox (the LSL compiler and VM, src/Halcyon.Phlox). Its unit tests run under `mise run test`.
+# Its grammars live in src/Halcyon.Phlox/grammar; the generated C# is checked in (ADR phlox/0007).
 # The generator is the ANTLR 4.13.1 Java tool, downloaded once into artifacts/antlr and verified by
 # checksum. It needs Java and Python 3, which these tasks supply or expect; nothing else uses them.
 [tasks."phlox:grammar"]
 description = "Regenerate Phlox's ANTLR 4 lexer and parser from grammar/Lsl.g4"
 tools = { java = "temurin-17" }
-run = "python3 InWorldz/Halcyon.Phlox/grammar/generate-grammar.py"
+run = "python3 src/Halcyon.Phlox/grammar/generate-grammar.py"
 
 [tasks."phlox:grammar:check"]
 description = "Fail if Phlox's checked-in generated parser code is stale against the grammar"
 tools = { java = "temurin-17" }
-run = "python3 InWorldz/Halcyon.Phlox/grammar/generate-grammar.py --check"
+run = "python3 src/Halcyon.Phlox/grammar/generate-grammar.py --check"

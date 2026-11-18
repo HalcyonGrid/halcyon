@@ -33,8 +33,8 @@ using log4net.Appender;
 using log4net.Config;
 using log4net.Core;
 using NUnit.Framework;
-using OpenSim;
-using OpenSim.Framework;
+using Halcyon;
+using Halcyon.Framework;
 
 namespace Halcyon.Simulator.Tests
 {
@@ -167,7 +167,7 @@ namespace Halcyon.Simulator.Tests
         [Test]
         public void NoStandAloneKeyNoErrorLine()
         {
-            Load("[Startup]\nstorage_plugin = \"mysql\"\n[Library]\nLibraryName = \"Library\"\n");
+            Load("[Startup]\nphysical_prim = true\n[Library]\nLibraryName = \"Library\"\n");
 
             Assert.That(_log.GetEvents().Where(e => e.RenderedMessage.Contains("starts as a region of a grid")), Is.Empty);
         }
@@ -258,6 +258,42 @@ namespace Halcyon.Simulator.Tests
             Assert.That(Warnings(" is ignored: "), Is.Empty, "the new key is the live one");
         }
 
+        /// <summary>
+        /// The catalog ids that are full class names follow the namespace rename (ADR 0039, stage C): <c>Setup_OpenSim.Region...</c> is now
+        /// <c>Setup_Halcyon.Region...</c>. The old key is ignored with one warning that names the new one (a <c>disabled</c> in it would
+        /// otherwise silently stop disabling the module).
+        /// </summary>
+        [TestCase("Region.CoreModules.Agent.SceneView.SceneViewModule")]
+        [TestCase("Region.CoreModules.Capabilities.SeedCapModule")]
+        [TestCase("Region.CoreModules.Capabilities.TaskInventoryCapsModule")]
+        public void ARenamedClassNameModuleKeyIsIgnoredWithOneWarningThatNamesTheNewKey(string suffix)
+        {
+            Load("[Modules]\n\"Setup_OpenSim." + suffix + "\" = \"disabled\"\n");
+
+            string[] warnings = Warnings(" is ignored: ");
+            Assert.That(warnings, Has.Length.EqualTo(1));
+            Assert.That(warnings[0], Does.Contain("[Modules] Setup_OpenSim." + suffix + " is ignored").And.Contain("Setup_Halcyon." + suffix).And.Contain("ADR 0039"));
+
+            _log.Clear();
+            Load("[Modules]\n\"Setup_Halcyon." + suffix + "\" = \"disabled\"\n");
+            Assert.That(Warnings(" is ignored: "), Is.Empty, "the new key is the live one");
+        }
+
+        /// <summary>Every catalog id that is a full class name has an old spelling that warns, so no operator's key goes quiet.</summary>
+        [Test]
+        public void EveryClassNameIdInTheCatalogHasItsOldKeyWarned()
+        {
+            string[] ids = RegionModuleCatalog.RegionModules.Select(entry => entry.Id).Where(id => id.StartsWith("Halcyon.", StringComparison.Ordinal)).ToArray();
+            Assert.That(ids, Is.Not.Empty);
+
+            foreach (string id in ids)
+            {
+                _log.Clear();
+                Load("[Modules]\n\"Setup_OpenSim." + id.Substring("Halcyon.".Length) + "\" = \"disabled\"\n");
+                Assert.That(Warnings(" is ignored: "), Has.Length.EqualTo(1), "no warning for the old key of " + id);
+            }
+        }
+
         /// <summary>A whole section that was renamed or removed (ADR 0039): one warning for the section, whatever it holds, naming where its keys went.</summary>
         [TestCase("InWorldz.Phlox", "[Phlox]")]
         [TestCase("InWorldz.Thoosa", "[Thoosa]")]
@@ -292,46 +328,50 @@ namespace Halcyon.Simulator.Tests
         [Test]
         public void NothingIsSaidWhenNoObsoleteKeyIsSet()
         {
-            Load("[Startup]\nstorage_plugin = \"mysql\"\n[Library]\nLibraryName = \"Library\"\n");
+            Load("[Startup]\nphysical_prim = true\n[Library]\nLibraryName = \"Library\"\n");
 
             Assert.That(Warnings(" is ignored: "), Is.Empty, "the built-in defaults must not set any obsolete key");
         }
 
+        /// <summary>The region store is MySQL, always (ADR 0039, owner 2026-11-17): the setting that chose between it and the null store is ignored with one warning.</summary>
         [TestCase("mysql")]
         [TestCase("null")]
-        [TestCase("MySQL")]
-        [TestCase("Null")]
-        public void StoragePluginIsLiveAndTakesTheTwoKindsWithoutAWarning(string value)
+        [TestCase("anything else")]
+        public void StoragePluginIsIgnoredWithOneWarning(string value)
         {
-            ConfigSettings settings = Load("[Startup]\nstorage_plugin = \"" + value + "\"\n");
+            Load("[Startup]\nstorage_plugin = \"" + value + "\"\n");
 
-            Assert.That(settings.RegionStorageKind, Is.EqualTo(value));
-            Assert.That(ConfigSettings.StorageKindProblem(settings.RegionStorageKind), Is.Null);
-            Assert.That(Warnings(" is ignored: "), Is.Empty);
+            string[] warnings = Warnings(" is ignored: ");
+            Assert.That(warnings, Has.Length.EqualTo(1));
+            Assert.That(warnings[0], Does.Contain("[Startup] storage_plugin is ignored").And.Contain("the region always stores in MySQL"));
         }
 
-        /// <summary>
-        /// The old DLL names that <c>storage_plugin</c> used to take are removed (ADR 0039), not kept as aliases. A region that asked for the
-        /// null store by its old name must not quietly start a MySQL one (and the reverse), so the start-up stops and says what to write.
-        /// </summary>
-        [TestCase("OpenSim.Data.MySQL.dll")]
-        [TestCase("OpenSim.Data.Null.dll")]
-        [TestCase("sqlite")]
-        [TestCase("nullable")]
-        public void AnythingButTheTwoKindsStopsTheStartUpWithAReasonThatNamesBoth(string value)
+        /// <summary>The SMTP setting for a host name that nothing read (ADR 0039, owner 2026-11-17): ignored with one warning.</summary>
+        [Test]
+        public void TheInterObjectMailHostIsIgnoredWithOneWarning()
         {
-            string problem = ConfigSettings.StorageKindProblem(value);
+            Load("[SMTP]\ninternal_object_host = \"example.org\"\n");
 
-            Assert.That(problem, Does.Contain("[Startup] storage_plugin").And.Contain("\"mysql\"").And.Contain("\"null\"").And.Contain("ADR 0039"));
-            Assert.That(problem, Does.Not.Contain(value), "the value is not echoed");
+            string[] warnings = Warnings(" is ignored: ");
+            Assert.That(warnings, Has.Length.EqualTo(1));
+            Assert.That(warnings[0], Does.Contain("[SMTP] internal_object_host is ignored").And.Contain("llEmail always goes through SMTP"));
+        }
+
+        /// <summary>The built-in SQLite default for the region database is gone: a region with no connection string says so and stops, not with a driver's complaint.</summary>
+        [TestCase(null)]
+        [TestCase("")]
+        [TestCase("   ")]
+        public void ARegionWithNoStorageConnectionStringIsToldSo(string value)
+        {
+            string problem = ConfigSettings.StorageConnectionProblem(value);
+
+            Assert.That(problem, Does.StartWith("[Startup] storage_connection_string is not set"));
         }
 
         [Test]
-        public void StoragePluginDefaultsToMySql()
+        public void AStorageConnectionStringIsAcceptedAndNeverEchoed()
         {
-            ConfigSettings settings = Load("[Startup]\n");
-
-            Assert.That(settings.RegionStorageKind, Is.EqualTo("mysql"));
+            Assert.That(ConfigSettings.StorageConnectionProblem("Server=db;Database=halcyon;Uid=u;Pwd=secret"), Is.Null);
         }
     }
 }

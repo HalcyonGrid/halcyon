@@ -35,7 +35,7 @@ using DotNet.Testcontainers.Containers;
 using Halcyon.Configuration;
 using LibreMetaverse;
 using NUnit.Framework;
-using OpenSim.Framework;
+using Halcyon.Framework;
 using SkiaSharp;
 
 namespace Halcyon.IntegrationTests.Viewer

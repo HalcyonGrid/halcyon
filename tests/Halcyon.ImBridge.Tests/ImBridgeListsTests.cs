@@ -36,10 +36,10 @@ namespace Halcyon.ImBridge.Tests
         [Test]
         public void TheBridgeIsInEveryListOfTheImageAndTheSolution()
         {
-            Assert.That(Read("Halcyon.slnx"), Does.Contain("OpenSim/Grid/ImBridge/Halcyon.ImBridge.csproj").And.Contain("tests/Halcyon.ImBridge.Tests/Halcyon.ImBridge.Tests.csproj"));
+            Assert.That(Read("Halcyon.slnx"), Does.Contain("src/Halcyon.ImBridge/Halcyon.ImBridge.csproj").And.Contain("tests/Halcyon.ImBridge.Tests/Halcyon.ImBridge.Tests.csproj"));
 
             string dockerfile = Read("deploy", "docker", "Dockerfile");
-            Assert.That(dockerfile, Does.Contain("imbridge:OpenSim/Grid/ImBridge/Halcyon.ImBridge.csproj"), "the build loop");
+            Assert.That(dockerfile, Does.Contain("imbridge:src/Halcyon.ImBridge/Halcyon.ImBridge.csproj"), "the build loop");
             Assert.That(dockerfile, Does.Contain("FROM runtime AS halcyon-imbridge"));
             Assert.That(dockerfile, Does.Contain("COPY --chown=1654:1654 bin/imbridge.sample.toml /app/imbridge.sample.toml"));
             Assert.That(dockerfile, Does.Contain("deploy/docker/log4net.imbridge.config /app/Halcyon.ImBridge.dll.config"));

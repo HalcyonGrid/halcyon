@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using Chattel;
-using InWorldz.Data.Assets.Stratus;
+using Chattel.Stratus;
 using NSubstitute;
 using NUnit.Framework;
 

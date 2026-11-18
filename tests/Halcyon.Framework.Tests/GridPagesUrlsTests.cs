@@ -1,0 +1,202 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Xml;
+using Halcyon.Configuration;
+using NUnit.Framework;
+using Halcyon.Framework.Communications.Services;
+
+namespace Halcyon.Framework.Tests
+{
+    /// <summary>
+    /// The addresses of the grid's own pages that <c>get_grid_info</c> and <c>SimulatorFeatures</c> publish (brief 39 decision 6): filled from
+    /// <c>[GridPages] public_url</c>, and an explicit <c>[GridInfo]</c> key always wins.
+    /// </summary>
+    [TestFixture]
+    public class GridPagesUrlsTests
+    {
+        private static IConfigSource Config(string toml)
+        {
+            return TomlConfigSource.Parse(toml, "test");
+        }
+
+        /// <summary>With neither [GridInfo] nor [Network] there is still a login address: the user server's default, not the old region port.</summary>
+        [Test]
+        public void WithNoNetworkSectionTheLoginIsTheUserServersDefaultAddress()
+        {
+            GridInfoService service = new GridInfoService(Config("[Startup]\nphysical_prim = true\n"));
+
+            string reply = service.RestGetGridInfoMethod(null, null, null, null, null);
+
+            Assert.That(reply, Does.Contain("<login>http://127.0.0.1:" + ConfigSettings.DefaultUserServerHttpPort + "/</login>"));
+            Assert.That(reply, Does.Not.Contain("127.0.0.1:9000"));
+        }
+
+        private static readonly string[] AllFive = { "welcome", "about", "help", "tos", "gridstatus" };
+
+        [Test]
+        public void ThePublicUrlGivesTheFiveKeys()
+        {
+            GridPagesUrls urls = GridPagesUrls.ForGridInfo(Config("[GridPages]\npublic_url = \"http://pages.example:8009\"\n"));
+
+            Assert.That(urls.Added["welcome"], Is.EqualTo("http://pages.example:8009/splash"));
+            Assert.That(urls.Added["about"], Is.EqualTo("http://pages.example:8009/about"));
+            Assert.That(urls.Added["help"], Is.EqualTo("http://pages.example:8009/help"));
+            Assert.That(urls.Added["tos"], Is.EqualTo("http://pages.example:8009/terms"));
+            Assert.That(urls.Added["gridstatus"], Is.EqualTo("http://pages.example:8009/status"));
+            Assert.That(urls.Added.Keys, Is.EquivalentTo(AllFive));
+            Assert.That(urls.Notes, Is.Empty);
+            Assert.That(urls.Warnings, Is.Empty);
+        }
+
+        [Test]
+        public void ATrailingSlashAndAPathPrefixAreKeptTidy()
+        {
+            Assert.That(GridPagesUrls.ForGridInfo(Config("[GridPages]\npublic_url = \"https://grid.example/pages/\"\n")).Added["welcome"], Is.EqualTo("https://grid.example/pages/splash"));
+            Assert.That(GridPagesUrls.ForGridInfo(Config("[GridPages]\npublic_url = \"https://grid.example//\"\n")).Added["help"], Is.EqualTo("https://grid.example/help"));
+        }
+
+        [Test]
+        public void AnExplicitGridInfoKeyWinsAndTheWinnerIsNamedInTheNotes()
+        {
+            GridPagesUrls urls = GridPagesUrls.ForGridInfo(Config(
+                "[GridInfo]\nwelcome = \"http://toolkit.example/splash\"\n[GridPages]\npublic_url = \"http://pages.example:8009\"\n"));
+
+            Assert.That(urls.Added.ContainsKey("welcome"), Is.False, "the grid's own key is not overwritten");
+            Assert.That(urls.Added.Keys, Is.EquivalentTo(new[] { "about", "help", "tos", "gridstatus" }));
+            Assert.That(urls.Notes, Has.Count.EqualTo(1));
+            Assert.That(urls.Notes[0], Is.EqualTo("[GridInfo] welcome is set, so the grid pages' splash is not published."));
+        }
+
+        [Test]
+        public void TheKeyMatchIgnoresCaseAndAnEmptyValueStillCountsAsSet()
+        {
+            GridPagesUrls urls = GridPagesUrls.ForGridInfo(Config("[GridInfo]\nWelcome = \"\"\n[GridPages]\npublic_url = \"http://pages.example\"\n"));
+
+            Assert.That(urls.Added.ContainsKey("welcome"), Is.False);
+            Assert.That(urls.Notes, Has.Count.EqualTo(1));
+        }
+
+        [Test]
+        public void WithNoPublicUrlNothingIsPublishedAndOneWarningNamesTheKey()
+        {
+            GridPagesUrls urls = GridPagesUrls.ForGridInfo(Config("[GridInfo]\ngridname = \"x\"\n"));
+
+            Assert.That(urls.Added, Is.Empty);
+            Assert.That(urls.Warnings, Has.Count.EqualTo(1));
+            Assert.That(urls.Warnings[0], Does.Contain("[GridPages] public_url"));
+        }
+
+        [Test]
+        public void AGridThatSetsAllFiveKeysItselfIsNotWarned()
+        {
+            string toml = "[GridInfo]\n" + string.Join("", AllFive.Select(k => k + " = \"http://toolkit.example/" + k + "\"\n"));
+
+            GridPagesUrls urls = GridPagesUrls.ForGridInfo(Config(toml));
+
+            Assert.That(urls.Warnings, Is.Empty);
+            Assert.That(urls.Added, Is.Empty);
+        }
+
+        [TestCase("ftp://pages.example")]
+        [TestCase("pages.example")]
+        [TestCase("http://user:secret@pages.example")]
+        [TestCase("http://pages.example/?a=1")]
+        [TestCase("http://pages.example/#x")]
+        [TestCase("http://pages.example/a&b")]
+        [TestCase("http://pages.example/a b")]
+        [TestCase("http://pages.example/<x>")]
+        public void AnInvalidPublicUrlPublishesNothingAndTheWarningNeverRepeatsIt(string value)
+        {
+            GridPagesUrls urls = GridPagesUrls.ForGridInfo(Config("[GridPages]\npublic_url = \"" + value + "\"\n"));
+
+            Assert.That(urls.Added, Is.Empty);
+            Assert.That(urls.Warnings, Has.Count.EqualTo(1));
+            Assert.That(urls.Warnings[0], Does.Contain("[GridPages] public_url"));
+            Assert.That(urls.Warnings[0], Does.Not.Contain("secret"));
+            Assert.That(urls.Warnings[0], Does.Not.Contain("pages.example"));
+        }
+
+        [Test]
+        public void NormalizingRefusesWhatCannotBeAUrlOfTheGrid()
+        {
+            Assert.That(GridPagesUrls.TryNormalizePublicUrl("http://pages.example:8009/", out string url, out string problem), Is.True, problem);
+            Assert.That(url, Is.EqualTo("http://pages.example:8009"));
+            Assert.That(GridPagesUrls.TryNormalizePublicUrl("   ", out _, out string blank), Is.False);
+            Assert.That(blank, Is.Not.Empty);
+            Assert.That(GridPagesUrls.TryNormalizePublicUrl(new string('a', 400), out _, out _), Is.False);
+        }
+
+        [Test]
+        public void TheDestinationGuideIsThePublicUrlsDestinationsPageUnlessTheOperatorNamedOne()
+        {
+            Assert.That(GridPagesUrls.DestinationGuide(Config("[GridPages]\npublic_url = \"http://pages.example:8009\"\n"), out string note), Is.EqualTo("http://pages.example:8009/destinations"));
+            Assert.That(note, Is.Null);
+
+            string own = GridPagesUrls.DestinationGuide(Config("[SimulatorFeatures]\nDestinationGuideURI = \"http://guide.example/\"\n[GridPages]\npublic_url = \"http://pages.example:8009\"\n"), out note);
+            Assert.That(own, Is.Null, "the module keeps the operator's own value; the resolver adds nothing");
+            Assert.That(note, Is.EqualTo("[SimulatorFeatures] DestinationGuideURI is set, so the grid pages' destination guide is not published."));
+
+            Assert.That(GridPagesUrls.DestinationGuide(Config("[Startup]\n"), out note), Is.Null);
+            Assert.That(note, Is.Null);
+        }
+
+        [Test]
+        public void TheRestReplyIsWellFormedWhenAValueHoldsAnAmpersandAndIsUnchangedForTheOthers()
+        {
+            GridInfoService service = new GridInfoService(Config(
+                "[GridInfo]\ngridname = \"Tom & Jerry <Grid>\"\nlogin = \"http://login.example:8002/\"\nabout = \"http://about.example/?a=1&b=2\"\n"));
+
+            string reply = service.RestGetGridInfoMethod(null, null, null, null, null);
+
+            XmlDocument document = new XmlDocument();
+            document.LoadXml(reply);
+            Assert.That(document.SelectSingleNode("/gridinfo/gridname").InnerText, Is.EqualTo("Tom & Jerry <Grid>"));
+            Assert.That(document.SelectSingleNode("/gridinfo/about").InnerText, Is.EqualTo("http://about.example/?a=1&b=2"));
+            Assert.That(reply, Does.Contain("<login>http://login.example:8002/</login>\n"), "a value with nothing to escape is byte for byte what it was");
+            Assert.That(reply, Does.Contain("<mode>grid</mode>\n"));
+        }
+
+        [Test]
+        public void GetGridInfoCarriesThePageUrlsOnlyForTheKeysTheGridDidNotSet()
+        {
+            GridInfoService service = new GridInfoService(Config(
+                "[GridInfo]\nlogin = \"http://login.example:8002/\"\nhelp = \"http://toolkit.example/help\"\n[GridPages]\npublic_url = \"http://pages.example:8009\"\n"));
+
+            XmlDocument document = new XmlDocument();
+            document.LoadXml(service.RestGetGridInfoMethod(null, null, null, null, null));
+
+            Assert.That(document.SelectSingleNode("/gridinfo/welcome").InnerText, Is.EqualTo("http://pages.example:8009/splash"));
+            Assert.That(document.SelectSingleNode("/gridinfo/about").InnerText, Is.EqualTo("http://pages.example:8009/about"));
+            Assert.That(document.SelectSingleNode("/gridinfo/help").InnerText, Is.EqualTo("http://toolkit.example/help"), "an explicit key wins");
+            Assert.That(document.SelectSingleNode("/gridinfo/tos").InnerText, Is.EqualTo("http://pages.example:8009/terms"));
+            Assert.That(document.SelectSingleNode("/gridinfo/gridstatus").InnerText, Is.EqualTo("http://pages.example:8009/status"));
+            Assert.That(document.SelectSingleNode("/gridinfo/register"), Is.Null, "no registration or password page exists, so none is published");
+            Assert.That(document.SelectSingleNode("/gridinfo/password"), Is.Null);
+        }
+
+        [Test]
+        public void GetGridInfoPublishesNoPageUrlWithoutAPublicUrl()
+        {
+            GridInfoService service = new GridInfoService(Config("[GridInfo]\nlogin = \"http://login.example:8002/\"\n"));
+
+            XmlDocument document = new XmlDocument();
+            document.LoadXml(service.RestGetGridInfoMethod(null, null, null, null, null));
+
+            foreach (string key in AllFive)
+                Assert.That(document.SelectSingleNode("/gridinfo/" + key), Is.Null, key);
+        }
+
+        [Test]
+        public void TheXmlRpcReplyCarriesTheSameKeys()
+        {
+            GridInfoService service = new GridInfoService(Config(
+                "[GridInfo]\nlogin = \"http://login.example:8002/\"\n[GridPages]\npublic_url = \"http://pages.example:8009\"\n"));
+
+            System.Collections.Hashtable data = (System.Collections.Hashtable)service.XmlRpcGridInfoMethod(null, null).Value;
+
+            Assert.That(data["welcome"], Is.EqualTo("http://pages.example:8009/splash"));
+            Assert.That(data["tos"], Is.EqualTo("http://pages.example:8009/terms"));
+            Assert.That(data["gridstatus"], Is.EqualTo("http://pages.example:8009/status"));
+        }
+    }
+}

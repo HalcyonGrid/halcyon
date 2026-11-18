@@ -12,8 +12,8 @@ using Halcyon.AdminApi.Regions;
 using Halcyon.AdminApi.Tokens;
 using Microsoft.AspNetCore.Builder;
 using NUnit.Framework;
-using OpenSim.Data.MySQL;
-using OpenSim.Framework.Communications;
+using Halcyon.Data.MySQL;
+using Halcyon.Framework.Communications;
 
 namespace Halcyon.AdminApi.Tests
 {

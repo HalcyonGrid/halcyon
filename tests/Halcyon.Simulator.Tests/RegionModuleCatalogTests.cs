@@ -29,8 +29,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
-using OpenSim;
-using OpenSim.Region.Framework.Interfaces;
+using Halcyon;
+using Halcyon.Region.Framework.Interfaces;
 
 namespace Halcyon.Simulator.Tests
 {
@@ -57,8 +57,8 @@ namespace Halcyon.Simulator.Tests
 
         private static IEnumerable<Assembly> AssembliesWithModules()
         {
-            yield return typeof(OpenSim.Region.Framework.Scenes.Scene).Assembly;   // Halcyon.Region
-            yield return typeof(InWorldz.Phlox.Engine.EngineInterface).Assembly;   // Halcyon.Scripting
+            yield return typeof(Halcyon.Region.Framework.Scenes.Scene).Assembly;   // Halcyon.Region
+            yield return typeof(Halcyon.Scripting.EngineInterface).Assembly;   // Halcyon.Scripting
         }
 
         private static IEnumerable<Type> CatalogedTypes()
@@ -93,7 +93,7 @@ namespace Halcyon.Simulator.Tests
 
             Assert.That(missing, Is.Empty,
                 "These classes are region modules that no simulator will load. Add each to RegionModuleCatalog "
-                + "(InWorldz/Halcyon/Startup/RegionModuleCatalog.cs), delete it, or list it in NotInTheCatalogOnPurpose with the reason.");
+                + "(src/Halcyon/Startup/RegionModuleCatalog.cs), delete it, or list it in NotInTheCatalogOnPurpose with the reason.");
         }
 
         /// <summary>
@@ -104,7 +104,7 @@ namespace Halcyon.Simulator.Tests
         public void TheStubGroupsModuleIsGone()
         {
             string[] stubs = CatalogedTypes().Concat(ModulesInTheAssemblies())
-                .Where(type => type.FullName == "OpenSim.Region.CoreModules.Avatar.Groups.GroupsModule")
+                .Where(type => type.FullName == "Halcyon.Region.CoreModules.Avatar.Groups.GroupsModule")
                 .Select(type => type.FullName)
                 .Distinct()
                 .ToArray();

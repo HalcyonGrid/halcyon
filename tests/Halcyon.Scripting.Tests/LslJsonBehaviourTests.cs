@@ -6,12 +6,12 @@ using System.Linq;
 using System.Text;
 using Halcyon.Configuration;
 using Halcyon.Phlox.Types;
-using InWorldz.Testing;
+using Halcyon.Testing;
 using LibreMetaverse;
 using NUnit.Framework;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Region.Framework.Scenes;
 
-namespace InWorldz.Phlox.Engine.Tests
+namespace Halcyon.Scripting.Tests
 {
     /// <summary>
     /// Replays Fixtures/lsl-json.txt and Fixtures/lsl-json-differences.txt against llJson2List,
@@ -93,8 +93,8 @@ namespace InWorldz.Phlox.Engine.Tests
             foreach (int depth in new[] { 1001, 5000 })
             {
                 string deep = new string('[', depth) + new string(']', depth);
-                Assert.That(api.llJsonGetValue(deep, new LSLList()), Is.EqualTo(OpenSim.Region.ScriptEngine.Shared.ScriptBase.ScriptBaseClass.JSON_INVALID));
-                Assert.That(api.llJsonSetValue(deep, new LSLList(new object[] { 0 }), "x"), Is.EqualTo(OpenSim.Region.ScriptEngine.Shared.ScriptBase.ScriptBaseClass.JSON_INVALID));
+                Assert.That(api.llJsonGetValue(deep, new LSLList()), Is.EqualTo(Halcyon.Scripting.Shared.ScriptBase.ScriptBaseClass.JSON_INVALID));
+                Assert.That(api.llJsonSetValue(deep, new LSLList(new object[] { 0 }), "x"), Is.EqualTo(Halcyon.Scripting.Shared.ScriptBase.ScriptBaseClass.JSON_INVALID));
                 // not JSON as far as llJson2List can tell, so it comes back as the text itself
                 Assert.That(api.llJson2List(deep).Data, Is.EqualTo(new object[] { deep }));
             }

@@ -10,9 +10,9 @@ using Halcyon.AdminApi.Auth;
 using Halcyon.Security;
 using LibreMetaverse;
 using NUnit.Framework;
-using OpenSim.Data.MySQL;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications;
+using Halcyon.Data.MySQL;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications;
 
 namespace Halcyon.AdminApi.Tests
 {
@@ -158,7 +158,7 @@ namespace Halcyon.AdminApi.Tests
         public void ThereIsNoGodLevelAnywhereInTheAccountApi()
         {
             // God level is an in-world power (ADR 0036): no account route takes it, changes it or shows it.
-            string root = Path.Combine(RepositoryRoot().FullName, "InWorldz", "Halcyon.AdminApi", "Auth");
+            string root = Path.Combine(RepositoryRoot().FullName, "src", "Halcyon.AdminApi", "Auth");
             foreach (string name in new[] { "AccountRoutes.cs", "AccountModels.cs" })
             {
                 foreach ((string line, int number) in File.ReadAllLines(Path.Combine(root, name)).Select((l, i) => (l, i + 1)))

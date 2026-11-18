@@ -5,7 +5,7 @@ using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Threading.Tasks;
-using InWorldz.Data.Assets.Stratus;
+using Chattel.Stratus;
 using NUnit.Framework;
 
 namespace Halcyon.Aperture.Tests.Api {

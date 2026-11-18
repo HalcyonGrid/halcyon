@@ -31,8 +31,8 @@ using System.Threading;
 using LibreMetaverse;
 using Halcyon.Configuration;
 using NUnit.Framework;
-using OpenSim.Framework;
-using OpenSim.Region.Physics.Manager;
+using Halcyon.Framework;
+using Halcyon.Physics.Manager;
 
 namespace Halcyon.Physics.Tests
 {
@@ -59,7 +59,7 @@ namespace Halcyon.Physics.Tests
         [OneTimeSetUp]
         public void RegisterAssets()
         {
-            ProviderRegistry.Instance.RegisterInterface<AssetStore>(InWorldz.Testing.SceneHelper.CreateLocalAssetStore());
+            ProviderRegistry.Instance.RegisterInterface<AssetStore>(Halcyon.Testing.SceneHelper.CreateLocalAssetStore());
         }
 
         private void CreateScene(IConfigSource config)
@@ -78,7 +78,7 @@ namespace Halcyon.Physics.Tests
             for (int x = 0; x < RegionSize; x++)
                 for (int y = 0; y < RegionSize; y++)
                     map[x, y] = Ground;
-            m_scene.TerrainChannel = new OpenSim.Region.Framework.Scenes.TerrainChannel(map);
+            m_scene.TerrainChannel = new Halcyon.Region.Framework.Scenes.TerrainChannel(map);
 
             // And its region settings (water height, for hovering).
             m_scene.RegionSettings = new RegionSettings();

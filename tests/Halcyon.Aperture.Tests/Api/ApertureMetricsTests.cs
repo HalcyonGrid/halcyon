@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 using Halcyon.Simulator.Tests.Metrics;
 using Microsoft.Extensions.Diagnostics.Metrics.Testing;
 using NUnit.Framework;
-using OpenSim.Framework.Metrics;
+using Halcyon.Framework.Metrics;
 
 namespace Halcyon.Aperture.Tests.Api {
 	/// <summary>
@@ -173,8 +173,8 @@ namespace Halcyon.Aperture.Tests.Api {
 		}
 
 		private sealed class FailingAssetServer : Chattel.IAssetServer {
-			public InWorldz.Data.Assets.Stratus.StratusAsset RequestAssetSync(Guid assetID) => throw new System.IO.IOException("Connection refused");
-			public void StoreAssetSync(InWorldz.Data.Assets.Stratus.StratusAsset asset) => throw new NotSupportedException();
+			public Chattel.Stratus.StratusAsset RequestAssetSync(Guid assetID) => throw new System.IO.IOException("Connection refused");
+			public void StoreAssetSync(Chattel.Stratus.StratusAsset asset) => throw new NotSupportedException();
 			public void Dispose() {
 			}
 		}

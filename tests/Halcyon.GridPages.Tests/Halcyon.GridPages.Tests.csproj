@@ -19,7 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../OpenSim/Grid/GridPages/Halcyon.GridPages.csproj" />
+    <ProjectReference Include="../../src/Halcyon.GridPages/Halcyon.GridPages.csproj" />
   </ItemGroup>
 
   <ItemGroup>

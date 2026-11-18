@@ -1,11 +1,11 @@
 ﻿using Halcyon.Configuration;
 using LibreMetaverse;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Region.ScriptEngine.Interfaces;
-using OpenSim.Region.ScriptEngine.Shared;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Scripting.Interfaces;
+using Halcyon.Scripting.Shared;
 
-namespace InWorldz.Testing
+namespace Halcyon.Testing
 {
     public class MockScriptEngine : IScriptEngine
     {

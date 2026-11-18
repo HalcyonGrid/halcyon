@@ -27,9 +27,9 @@
 
 using System.Collections.Generic;
 using NUnit.Framework;
-using OpenSim.Region.ScriptEngine.Shared;
+using Halcyon.Scripting.Shared;
 
-namespace OpenSim.Region.ScriptEngine.Shared.Tests
+namespace Halcyon.Scripting.Shared.Tests
 {
     /// <summary>
     /// Tests the LSL_Types.list class.

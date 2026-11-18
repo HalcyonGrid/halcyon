@@ -21,8 +21,8 @@
     <PackageReference Include="protobuf-net" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="../../InWorldz/Chattel/Chattel.csproj" />
-    <ProjectReference Include="../../InWorldz/Halcyon.Whip.Client/Halcyon.Whip.Client.csproj" />
+    <ProjectReference Include="../../src/Chattel/Chattel.csproj" />
+    <ProjectReference Include="../../src/Halcyon.Whip.Client/Halcyon.Whip.Client.csproj" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Fixtures/LegacyFormats/*.hex" LogicalName="ChattelTests.Fixtures.LegacyFormats.%(Filename)%(Extension)" />

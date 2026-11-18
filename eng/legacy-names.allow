@@ -68,10 +68,10 @@ ThirdPartyLicenses/f-stop.txt                           | InWorldz Aperture     
 **                                                      | (?i)Firestorm(?:'s)?(?: viewer)?[ ,(]+(?:its |the )?OpenSim  | K3 | the viewer's own name for its build
 **                                                      | OpenSim-capable source                            | K3 | the viewer's source, as read
 **                                                      | viewers' OpenSim builds                           | K3 | the viewers' own name for their builds
-docs/developing.md                                      | Preferences, Opensim, Grid Manager                | K3 | a menu name in the viewer
 **/Scenes/Scene.cs                | case "inworldz":                                  | K3 | llGetEnv("inworldz"): a key scripts may ask a region for (an LSL-visible contract, AGENTS.md rule 6), kept on purpose in brief 46 stage B; "halcyon" is the key for this product
 **/Scenes/Scene.cs                | == "InWorldz"\) \? "1"                            | K3 | the same key's test: 1 only where [GridInfo] gridmanagement says InWorldz
 **/Chattel/CHANGELOG.md                           | InWorldz\.Whip\.Client                            | K3 | the published package's name
+**/Chattel/CHANGELOG.md                           | InWorldz\.Data\.Assets\.Stratus                   | K2 | the changelog says which namespace the Chattel 3 rename replaces
 **/Halcyon.Whip.Client/README.md                  | InWorldz\.Whip\.Client                            | K3 | the old package's published name, in the rename's upgrade note
 docs/chattel/releasing.md                               | InWorldz\.Whip\.Client                            | K3 | the old package's published name, in the rename's upgrade note
 bin/Halcyon.sample.toml                                 | opensimulator\.org/wiki/GridInfo                  | K3 | the only reference for the GridInfo protocol; stage B checks that it still resolves (no network in stage A)
@@ -87,9 +87,10 @@ docs/configuration-migration.md                         | (?i)^\| [^|]*(inworldz
 docs/configuration-migration.md                         | makes Halcyon's own code, settings and defaults say Halcyon where they said | K2 | the Upgrading list's introduction names the products it replaces
 docs/compatibility.md                                   | ^\| 15 \| \*\*Halcyon names its own                | K2 | compatibility row 15 lists the old spellings that stage B of brief 46 changed
 **/HalcyonConfiguration/ObsoleteSettings.cs             | "(Setup_InWorldz\w+|InWorldz\.(Phlox|Thoosa|PhysxPhysics))" | K2 | the old setting names that ObsoleteSettings warns about (one warning each); they are never read
-tests/Halcyon.Simulator.Tests/ObsoleteSettingsTests.cs  | (?i)InWorldz|OpenSim\.Data\.(MySQL|Null)\.dll     | K2 | tests that a removed spelling is warned about, or stops start-up, and is not read
+**/HalcyonConfiguration/ObsoleteSettings.cs             | Setup_OpenSim\.                                  | K2 | the old class-name module keys that ObsoleteSettings warns about (one warning each); they are never read
+tests/Halcyon.Simulator.Tests/ObsoleteSettingsTests.cs  | (?i)InWorldz|OpenSim\.Data\.(MySQL|Null)\.dll|Setup_OpenSim\. | K2 | tests that a removed spelling is warned about, or stops start-up, and is not read
+**/StoredFormsAreNamespaceFreeTests.cs                  | "OpenSim", "InWorldz"|Contain\("OpenSim"\)        | K2 | the test that no stored form names a product or a namespace: the names it looks for
 tests/Halcyon.Simulator.Tests/RegionModuleCatalogTests.cs | StartsWith\("InWorldz"                           | K2 | the test that no region module id carries the old product name
-tests/Halcyon.Simulator.Tests/RetiredPhysicsSettingsTests.cs | (?i)inworldz                                  | K2 | the old section name, as a value the test ignores
 tests/Halcyon.Scripting.Tests/GodFunctionsGateTests.cs  | "InWorldz\.Phlox"                                 | K2 | the test that the old section name is not read
 tests/Halcyon.Physics.Tests/JoltSceneTests.cs           | InWorldz\.PhysxPhysics                            | K2 | the test that the removed fallback section is not read
 tests/Halcyon.Scripting.Tests/HttpRequestIdentityTests.cs | (?i)inworldz(?!\.Phlox)                          | K2 | the test that the old viewer's agent is not the embedded browser
@@ -100,12 +101,10 @@ tests/Halcyon.Configuration.Tests/Snapshots/Halcyon.sample.ini.txt | .*         
 **/Corpus/repo/assets-GrafittiBoard.lsl                 | OpenSim                                           | K5 | a third-party script kept verbatim as a compiler test input
 tests/Halcyon.Phlox.Tests/FullTests/ModernCompiler.cs   | InWorldz                                          | K2 | issue references and what the old runtime did
 tests/Halcyon.Scripting.Tests/ScriptLoaderFailedCompileTests.cs | InWorldz/phlox#                           | K2 | an issue reference in the old project's tracker
-docs/viewer-support.md                                  | Its OpenSim build keeps                           | K3 | the viewer's own name for its build
 docs/viewer-support.md                                  | fully OpenSim-compatible by its own description   | K3 | what a viewer says about itself
 docs/viewer-support.md                                  | Second Life and OpenSim\.                         | K3 | what a viewer supports
 docs/viewer-support.md                                  | #ifdef OPENSIM                                    | K3 | a name in the viewer's source
 docs/viewer-support.md                                  | UDP fetch only for OpenSim                        | K3 | what a viewer does on OpenSim grids
-docs/viewer-support.md                                  | Firestorm OpenSim:                                | K3 | the viewer's own name for its build
 docs/viewer-support.md                                  | legacy Windlight only for OpenSim                 | K3 | what a viewer does on OpenSim grids
 docs/viewer-support.md                                  | Firestorm supports them on OpenSim                | K3 | what a viewer supports
 docs/viewer-support.md                                  | OpenSimulator 0\.9\.3\.0 release notes            | K3 | a source read
@@ -117,3 +116,6 @@ docs/in-world-messaging.md                              | a 2009 OpenSim module 
 **/LSLSystemAPI.cs                                      | Massively adapted by InWorldz, LLC in March 2011  | K1 | attribution header of a file adapted from another project's
 bin/Halcyon.sample.toml                                 | "Legacy" \(Match the way Halcyon used it in InWorldz\) | K2 | says which behaviour the old setting value matches
 **/Halcyon.Physics/Docs/README.md                               | InWorldz/InWorldz\.PhysxPhysics                   | K2 | the imported engine's record: where the audited code was
+**/HalcyonConfiguration/ConfigConverter.cs              | (?i)InWorldz                                      | K2 | the converter names the old sections and keys it carries across unchanged, so it can say what ADR 0039 did to each
+tests/Halcyon.Configuration.Tests/ConfigConverterTests.cs | (?i)InWorldz(?!\.Testing)                        | K2 | the tests of those notes
+docs/lsl-string-codec.md                                | is an InWorldz-era extension                      | K2 | where the function came from

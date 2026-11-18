@@ -6,16 +6,16 @@ using System.Reflection;
 using System.Text;
 using System.Xml.Serialization;
 using Halcyon.Data.Inventory.MySQL;
-using InWorldz.Testing;
+using Halcyon.Testing;
 using LibreMetaverse;
 using MySqlConnector;
 using NUnit.Framework;
-using OpenSim.Data;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Region.OptionalModules.Avatar.FlexiGroups;
+using Halcyon.Data;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Region.OptionalModules.Avatar.FlexiGroups;
 
 namespace Halcyon.IntegrationTests
 {

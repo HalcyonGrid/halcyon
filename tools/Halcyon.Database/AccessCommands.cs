@@ -4,8 +4,8 @@ using System.IO;
 using System.Linq;
 using Halcyon.Security;
 using MySqlConnector;
-using OpenSim.Data.MySQL;
-using OpenSim.Data.SimpleDB;
+using Halcyon.Data.MySQL;
+using Halcyon.Data.SimpleDB;
 
 namespace Halcyon.Database
 {

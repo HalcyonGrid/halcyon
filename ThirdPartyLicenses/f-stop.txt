@@ -1,9 +1,9 @@
-f-stop, Aperture's C# implementation, InWorldz/Halcyon.Aperture in this repository.
+f-stop, Aperture's C# implementation, src/Halcyon.Aperture in this repository.
 
 Written by Ricky Curtice as a C# re-implementation of the InWorldz Aperture and published at
 https://github.com/kf6kjg/f-stop (master at 2d2104d2f686ba3ddd2264a0b2153141593b0874, "Upgraded to
 Chattel 2.1"), from which it was imported with its history on 2026-11-13 (ADR 0027). Licensed under
-the MIT License. The text, unchanged, is in InWorldz/Halcyon.Aperture/LICENSE and follows.
+the MIT License. The text, unchanged, is in src/Halcyon.Aperture/LICENSE and follows.
 
 --------------------------------------------------------------------------------
 

@@ -1,0 +1,298 @@
+/*
+ * Copyright (c) InWorldz Halcyon Developers
+ * Copyright (c) Contributors, http://opensimulator.org/
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *     * Redistributions of source code must retain the above copyright
+ *       notice, this list of conditions and the following disclaimer.
+ *     * Redistributions in binary form must reproduce the above copyright
+ *       notice, this list of conditions and the following disclaimer in the
+ *       documentation and/or other materials provided with the distribution.
+ *     * Neither the name of the OpenSimulator Project nor the
+ *       names of its contributors may be used to endorse or promote products
+ *       derived from this software without specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE DEVELOPERS ``AS IS'' AND ANY
+ * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE CONTRIBUTORS BE LIABLE FOR ANY
+ * DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+ * LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+ * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+using System;
+using System.Collections;
+using System.Reflection;
+using log4net;
+using Halcyon.Configuration;
+using LibreMetaverse;
+using LibreMetaverse.StructuredData;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications.Services;
+using Halcyon.Framework.Servers.HttpServer;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Services.Interfaces;
+
+using OSD = LibreMetaverse.StructuredData.OSD;
+using Caps = Halcyon.Framework.Communications.Capabilities.Caps;
+
+namespace Halcyon.Region.CoreModules.Capabilities
+{
+    /// <summary>
+    /// SimulatorFeatures capability.
+    /// </summary>
+    /// <remarks>
+    /// This is required for uploading Mesh.
+    /// Since is accepts an open-ended response, we also send more information
+    /// for viewers that care to interpret it.
+    /// 
+    /// NOTE: Part of this code was adapted from the Aurora project, specifically
+    /// the normal part of the response in the capability handler.
+    /// </remarks>
+    public class SimulatorFeaturesModule : ISharedRegionModule, ISimulatorFeaturesModule
+    {
+        private static readonly ILog m_log =
+            LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
+
+        private Scene m_scene;
+
+        /// <summary>
+        /// Simulator features
+        /// </summary>
+        private OSDMap m_features = new OSDMap();
+
+        private string m_MapImageServerURL = String.Empty;
+        private string m_SearchURL = String.Empty;
+        private bool m_MeshEnabled = true;
+        private bool m_PhysicsMaterialsEnabled = true;
+        private float m_RenderMaterialsCapability = 1.0f;
+        private int m_MaxMaterialsPerTransaction = 50;
+        private bool m_DynamicPathfindingEnabled = false;
+        private bool m_ExportSupported = true;
+        private int m_whisperdistance = 10;
+        private int m_saydistance = 30;
+        private int m_shoutdistance = 100;
+        private bool m_MeshUploadAllowed = false;
+        private bool m_RenderMaterialsEnabled = true;
+        private string m_GridName = String.Empty;
+        private string m_GridNick = String.Empty;
+        private string m_GridURL = String.Empty;
+        private string m_CurrencyBaseURI = String.Empty;
+        private string m_DestinationGuideURL = String.Empty;
+        #region ISharedRegionModule Members
+
+        public void Initialize(IConfigSource source)
+        {
+            IConfig config = source.Configs["SimulatorFeatures"];
+            if (config != null)
+            {
+                m_MapImageServerURL = config.GetString("MapImageServerURI", String.Empty);
+                if (!String.IsNullOrEmpty(m_MapImageServerURL))
+                {
+                    m_MapImageServerURL = m_MapImageServerURL.Trim();
+                    if (!m_MapImageServerURL.EndsWith("/"))
+                        m_MapImageServerURL = m_MapImageServerURL + "/";
+                }
+
+                m_SearchURL = config.GetString("SearchServerURI", String.Empty);
+                m_MeshEnabled = config.GetBoolean("MeshEnabled", m_MeshEnabled);
+                m_PhysicsMaterialsEnabled = config.GetBoolean("PhysicsMaterialsEnabled", m_MeshEnabled);
+                m_RenderMaterialsCapability = config.GetFloat("RenderMaterialsCapability", m_RenderMaterialsCapability);
+                m_MaxMaterialsPerTransaction = config.GetInt("MaxMaterialsPerTransaction", m_MaxMaterialsPerTransaction);
+                m_DynamicPathfindingEnabled = config.GetBoolean("DynamicPathfindingEnabled", m_DynamicPathfindingEnabled);
+                m_ExportSupported = config.GetBoolean("ExportSupported", m_ExportSupported);
+                m_DestinationGuideURL = config.GetString("DestinationGuideURI", String.Empty).Trim();
+            }
+
+            // With the grid pages process set up ([GridPages] public_url) its destination guide is offered, unless the operator named one.
+            string pagesGuide = GridPagesUrls.DestinationGuide(source, out string guideNote);
+            if (guideNote != null)
+                m_log.Info("[SimulatorFeatures]: " + guideNote);
+            if (String.IsNullOrEmpty(m_DestinationGuideURL) && pagesGuide != null)
+                m_DestinationGuideURL = pagesGuide;
+
+            // Mesh can be uploaded only where MeshUploadFlagModule registers the capability, which reads this same key.
+            config = source.Configs["Mesh"];
+            if (config != null)
+                m_MeshUploadAllowed = config.GetBoolean("AllowMeshUpload", m_MeshUploadAllowed);
+
+            // The materials capability is there only when RenderMaterialsModule runs, which it does unless switched off.
+            config = source.Configs["RenderMaterials"];
+            if (config != null)
+                m_RenderMaterialsEnabled = config.GetBoolean("Enabled", m_RenderMaterialsEnabled);
+
+            // What the grid calls itself and where its services are, for the viewer's OpenSimExtras.
+            config = source.Configs["GridInfo"];
+            if (config != null)
+            {
+                m_GridName = config.GetString("gridname", String.Empty).Trim();
+                m_GridNick = config.GetString("gridnick", String.Empty).Trim();
+                m_GridURL = config.GetString("login", String.Empty).Trim();
+                m_CurrencyBaseURI = config.GetString("economy", String.Empty).Trim();
+            }
+
+            // Now the chat params to be returned by the SimulatorFeatures response
+            config = source.Configs["Chat"];
+            if (config != null)
+            {
+                m_whisperdistance = config.GetInt("whisper_distance", m_whisperdistance);
+                m_saydistance = config.GetInt("say_distance", m_saydistance);
+                m_shoutdistance = config.GetInt("shout_distance", m_shoutdistance);
+            }
+
+            AddDefaultFeatures();
+        }
+
+        public void AddRegion(Scene s)
+        {
+            m_scene = s;
+            m_scene.RegisterModuleInterface<ISimulatorFeaturesModule>(this);
+            m_scene.EventManager.OnRegisterCaps += RegisterCaps;
+        }
+
+        public void RemoveRegion(Scene s)
+        {
+            m_scene.EventManager.OnRegisterCaps -= RegisterCaps;
+        }
+
+        public void RegionLoaded(Scene s)
+        {
+        }
+
+        public void PostInitialize()
+        {
+        }
+
+        public void Close() 
+        { 
+        }
+
+        public string Name 
+        { 
+            get { return "SimulatorFeaturesModule"; } 
+        }
+
+        public Type ReplaceableInterface
+        {
+            get { return null; }
+        }
+
+        #endregion
+
+        /// <summary>
+        /// Add default features
+        /// </summary>
+        /// <remarks>
+        /// TODO: These should be added from other modules rather than hardcoded.
+        /// </remarks>
+        private void AddDefaultFeatures()
+        {
+            lock (m_features)
+            {
+                m_features["MeshRezEnabled"] = m_MeshEnabled;
+                m_features["MeshUploadEnabled"] = m_MeshEnabled && m_MeshUploadAllowed;
+                m_features["MeshXferEnabled"] = m_MeshEnabled;
+                m_features["PhysicsMaterialsEnabled"] = m_PhysicsMaterialsEnabled;
+                if (m_RenderMaterialsEnabled)
+                {
+                    m_features["RenderMaterialsCapability"] = m_RenderMaterialsCapability;
+                    m_features["MaxMaterialsPerTransaction"] = m_MaxMaterialsPerTransaction;
+                }
+                m_features["DynamicPathfindingEnabled"] = m_DynamicPathfindingEnabled;
+                m_features["AvatarHoverHeightEnabled"] = true;
+    
+                OSDMap typesMap = new OSDMap();
+                typesMap["convex"] = true;
+                typesMap["none"] = true;
+                typesMap["prim"] = true;
+                m_features["PhysicsShapeTypes"] = typesMap;
+    
+                // Extra information for viewers that want to use it
+                OSDMap extras = new OSDMap();
+                if (!String.IsNullOrEmpty(m_MapImageServerURL))
+                    extras["map-server-url"] = OSD.FromString(m_MapImageServerURL);
+                if (!String.IsNullOrEmpty(m_SearchURL))
+                    extras["search-server-url"] = OSD.FromString(m_SearchURL);
+                if (!String.IsNullOrEmpty(m_DestinationGuideURL))
+                    extras["destination-guide-url"] = OSD.FromString(m_DestinationGuideURL);
+                if (!String.IsNullOrEmpty(m_CurrencyBaseURI))
+                    extras["currency-base-uri"] = OSD.FromString(m_CurrencyBaseURI);
+                if (!String.IsNullOrEmpty(m_GridName))
+                    extras["GridName"] = OSD.FromString(m_GridName);
+                if (!String.IsNullOrEmpty(m_GridNick))
+                    extras["GridNick"] = OSD.FromString(m_GridNick);
+                if (!String.IsNullOrEmpty(m_GridURL))
+                    extras["GridURL"] = OSD.FromString(m_GridURL);
+                extras["ExportSupported"] = m_ExportSupported;
+                extras["whisper-range"] = m_whisperdistance;
+                extras["say-range"] = m_saydistance;
+                extras["shout-range"] = m_shoutdistance;
+                m_features["OpenSimExtras"] = extras;
+
+                m_log.InfoFormat("[SimulatorFeatures]: mesh={0} meshUpload={1} physMat={2} exp={3} map='{4}' search='{5}'", m_MeshEnabled, m_MeshEnabled && m_MeshUploadAllowed, m_PhysicsMaterialsEnabled, m_ExportSupported, m_MapImageServerURL, m_SearchURL);
+            }
+        }
+
+        public void RegisterCaps(UUID agentID, Caps caps)
+        {
+            IRequestHandler reqHandler
+                = new RestHTTPHandler("GET", "/CAPS/" + UUID.Random(), HandleSimulatorFeaturesRequest);
+
+            caps.RegisterHandler("SimulatorFeatures", reqHandler);
+        }
+
+        public bool MeshEnabled { get { return m_MeshEnabled; } }
+        public bool PhysicsMaterialsEnabled { get { return m_PhysicsMaterialsEnabled; } }
+
+        public void AddFeature(string name, OSD value)
+        {
+            lock (m_features)
+                m_features[name] = value;
+        }
+
+        public bool RemoveFeature(string name)
+        {
+            lock (m_features)
+                return m_features.Remove(name);
+        }
+
+        public bool TryGetFeature(string name, out OSD value)
+        {
+            lock (m_features)
+                return m_features.TryGetValue(name, out value);
+        }
+
+        public OSDMap GetFeatures()
+        {
+            // A copy made key by key: new OSDMap(m_features) binds to a constructor that returns an empty map.
+            OSDMap copy = new OSDMap();
+            lock (m_features)
+            {
+                foreach (System.Collections.Generic.KeyValuePair<string, OSD> feature in m_features)
+                    copy[feature.Key] = feature.Value;
+            }
+            return copy;
+        }
+
+        private Hashtable HandleSimulatorFeaturesRequest(Hashtable mDhttpMethod)
+        {
+//            m_log.DebugFormat("[SIMULATOR FEATURES MODULE]: SimulatorFeatures request");
+
+            //Send back data
+            Hashtable responsedata = new Hashtable();
+            responsedata["int_response_code"] = 200; 
+            responsedata["content_type"] = "text/plain";
+
+            lock (m_features)
+                responsedata["str_response_string"] = OSDParser.SerializeLLSDXmlString(m_features);
+
+            return responsedata;
+        }
+    }
+}

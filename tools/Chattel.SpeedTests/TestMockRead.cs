@@ -45,7 +45,7 @@ namespace SpeedTests {
 			localStorage
 				.TryGetAsset(_knownAssetId, out var junk)
 				.Returns(x => {
-					x[1] = new InWorldz.Data.Assets.Stratus.StratusAsset {
+					x[1] = new Chattel.Stratus.StratusAsset {
 						Id = _knownAssetId,
 						Name = "Adama",
 						Data = new byte[_dataSize],

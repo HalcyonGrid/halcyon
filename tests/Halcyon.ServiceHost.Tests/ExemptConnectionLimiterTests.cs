@@ -88,7 +88,7 @@ namespace Halcyon.ServiceHost.Tests
                     }
                     using (TcpClient fresh = await Connect(app))
                         Assert.That(await Ask(fresh, WithToken("/test/ok")), Does.StartWith("HTTP/1.1 200"), "a new caller with the token is served too");
-                    Assert.That(OpenSim.Framework.Health.HealthCheckCommand.Probe(TestService.BaseUrl(app) + "/health/ready", TimeSpan.FromSeconds(5)), Is.True, "--health-check passes");
+                    Assert.That(Halcyon.Framework.Health.HealthCheckCommand.Probe(TestService.BaseUrl(app) + "/health/ready", TimeSpan.FromSeconds(5)), Is.True, "--health-check passes");
                 }
                 finally
                 {

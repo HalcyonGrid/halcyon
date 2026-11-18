@@ -6,10 +6,10 @@ using log4net.Core;
 using log4net.Repository.Hierarchy;
 using MySqlConnector;
 using NUnit.Framework;
-using OpenSim.Data;
-using OpenSim.Data.MySQL;
-using OpenSim.Data.SimpleDB;
-using OpenSim.Framework;
+using Halcyon.Data;
+using Halcyon.Data.MySQL;
+using Halcyon.Data.SimpleDB;
+using Halcyon.Framework;
 
 namespace Halcyon.IntegrationTests
 {

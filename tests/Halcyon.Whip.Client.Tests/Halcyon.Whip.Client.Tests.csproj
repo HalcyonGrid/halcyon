@@ -14,6 +14,6 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="../../InWorldz/Halcyon.Whip.Client/Halcyon.Whip.Client.csproj" />
+    <ProjectReference Include="../../src/Halcyon.Whip.Client/Halcyon.Whip.Client.csproj" />
   </ItemGroup>
 </Project>

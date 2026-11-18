@@ -28,9 +28,9 @@
 using LibreMetaverse;
 
 using NUnit.Framework;
-using OpenSim.Data;
-using OpenSim.Data.MySQL;
-using OpenSim.Framework;
+using Halcyon.Data;
+using Halcyon.Data.MySQL;
+using Halcyon.Framework;
 
 namespace Halcyon.IntegrationTests
 {

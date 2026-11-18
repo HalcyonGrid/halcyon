@@ -33,10 +33,10 @@ using System.Threading.Tasks;
 using Halcyon.Data.Inventory.MySQL;
 using LibreMetaverse;
 using NUnit.Framework;
-using OpenSim.Data;
-using OpenSim.Data.SimpleDB;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications.Cache;
+using Halcyon.Data;
+using Halcyon.Data.SimpleDB;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications.Cache;
 
 namespace Halcyon.IntegrationTests
 {

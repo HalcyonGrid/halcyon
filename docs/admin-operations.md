@@ -108,7 +108,7 @@ request and response fields are in "Route sheet" below.
 
 ## Commands of every process
 
-The nine base commands are registered by `BaseOpenSimServer.StartupSpecific` when the process has a console; `help` by `CommandConsole`.
+The nine base commands are registered by `BaseHalcyonServer.StartupSpecific` when the process has a console; `help` by `CommandConsole`.
 
 | Command | What it does (from the code) | Class | Destructive | Input | Verdict | Route and scope |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -310,7 +310,7 @@ Registered by `Main.cs` (2) plus the base commands and `help`. The messaging ser
 
 ## What the old XML-RPC remote admin had that the console lacks
 
-Deleted by brief 10 stage 5 (`git show 708ccb81^:InWorldz/Halcyon/Startup/RemoteAdminStartup.cs`). The toolkit's grid manager used only
+Deleted by brief 10 stage 5 (`git show 708ccb81^:src/Halcyon/Startup/RemoteAdminStartup.cs`). The toolkit's grid manager used only
 `Console.Command` with `alert general`, restart and quit as far as ADR 0019 records (hypothesis H3: that page was read on 2026-11-12 and **not read
 again for this page**; if it calls `Region.*`, those routes move up to stage 1).
 
@@ -329,7 +329,7 @@ again for this page**; if it calls `Region.*`, those routes move up to stage 1).
 There is **no console command for estates** (nothing registers `estate_*`: estate work is in-world or in the database) and **none for a god level**
 (`create user` has no level argument and there is no `set god level`). "A typed route per command" gives neither; both are ADR 0033 and brief 11
 features, not console parity. Stage 3 builds the minimum ADR 0033 point 2.6 names (list estates, assign a region to an estate, set an owner and
-managers); `MySQLEstateData` lives in `OpenSim/Region/Data/MySQL/`, a `Halcyon.Region` path that the user server does not reference (hypothesis H5 held
+managers); `MySQLEstateData` lives in `src/Halcyon.Region/Data/MySQL/`, a `Halcyon.Region` path that the user server does not reference (hypothesis H5 held
 by reading: serving estates from the user server means moving it to `Halcyon.Framework`, which stage 3 sizes).
 
 ## Route sheet

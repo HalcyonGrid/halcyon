@@ -6,10 +6,10 @@ Chattel 3 depends on Halcyon.Whip.Client 2.
 
 | Package | Project | Version (VersionPrefix) | Tag |
 | --- | --- | --- | --- |
-| Halcyon.Whip.Client | `InWorldz/Halcyon.Whip.Client` | 2.0.0 | `whip-client/v2.0.0` |
-| Chattel, Chattel-AssetTools | `InWorldz/Chattel`, `InWorldz/Chattel-AssetTools` | 3.0.0 | `chattel/v3.0.0` |
+| Halcyon.Whip.Client | `src/Halcyon.Whip.Client` | 2.0.0 | `whip-client/v2.0.0` |
+| Chattel, Chattel-AssetTools | `src/Chattel`, `src/Chattel-AssetTools` | 3.0.0 | `chattel/v3.0.0` |
 
-Review the 3.0 breaking changes in `InWorldz/Chattel/CHANGELOG.md` and ADRs chattel/0008
+Review the 3.0 breaking changes in `src/Chattel/CHANGELOG.md` and ADRs chattel/0008
 to chattel/0011 before the first release. Halcyon.Whip.Client 2.0.0 is the 2018 rename of
 InWorldz.Whip.Client (ADR whip-client/0007); consumers of 1.1.0.6 change their `using`
 lines from `InWorldz.Whip.Client` to `Halcyon.Whip.Client`.
@@ -71,7 +71,7 @@ mise exec -- dotnet nuget push 'artifacts/packages/Chattel*.3.0.0.nupkg' --api-k
 ## Halcyon itself
 
 Halcyon builds Chattel and the WHIP client from source through project references, so it
-does not wait for a release. `OpenSim/Framework/AssetStore.cs` already runs on Chattel 3
+does not wait for a release. `src/Halcyon.Framework/AssetStore.cs` already runs on Chattel 3
 through its callback API; moving it to the task API (`GetAssetAsync` returning a task,
 `PutAssetAsync`) is a separate change (handoff brief 06's report lists what to handle:
 null reads, cancellation without rollback, disposing `SKBitmap`).

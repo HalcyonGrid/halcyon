@@ -32,7 +32,7 @@ using System.Net.Http;
 using System.Threading.Tasks;
 using LibreMetaverse;
 using NUnit.Framework;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
 namespace Halcyon.IntegrationTests.Viewer
 {

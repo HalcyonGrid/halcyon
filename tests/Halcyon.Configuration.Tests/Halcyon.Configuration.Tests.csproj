@@ -10,7 +10,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../OpenSim/Framework/Halcyon.Framework.csproj" />
+    <ProjectReference Include="../../src/Halcyon.Framework/Halcyon.Framework.csproj" />
   </ItemGroup>
 
   <ItemGroup>

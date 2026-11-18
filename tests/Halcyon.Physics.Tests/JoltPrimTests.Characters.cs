@@ -29,7 +29,7 @@ using System;
 using System.Collections.Generic;
 using LibreMetaverse;
 using NUnit.Framework;
-using OpenSim.Region.Physics.Manager;
+using Halcyon.Physics.Manager;
 
 namespace Halcyon.Physics.Tests
 {

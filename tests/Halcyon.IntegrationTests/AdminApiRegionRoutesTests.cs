@@ -18,12 +18,12 @@ using Halcyon.ServiceHost.Tests.Contract;
 using LibreMetaverse;
 using MySqlConnector;
 using NUnit.Framework;
-using OpenSim.Data;
-using OpenSim.Data.MySQL;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications;
-using OpenSim.Framework.RegionLoader.AdminApi;
-using OpenSim.Framework.RegionLoader.Web;
+using Halcyon.Data;
+using Halcyon.Data.MySQL;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications;
+using Halcyon.Framework.RegionLoader.AdminApi;
+using Halcyon.Framework.RegionLoader.Web;
 
 namespace Halcyon.IntegrationTests
 {

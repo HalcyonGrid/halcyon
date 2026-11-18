@@ -3,8 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using Halcyon.SharedStore;
 using NUnit.Framework;
-using OpenSim.Framework.Servers;
-using OpenSim.Grid.UserServer.Modules;
+using Halcyon.Framework.Servers;
+using Halcyon.Grid.UserServer.Modules;
 
 namespace Halcyon.UserServer.Tests
 {

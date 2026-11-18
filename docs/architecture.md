@@ -9,20 +9,20 @@ A grid is these programs, each started on its own, plus two things Halcyon does 
 
 | Process | Built from | What it is |
 | --- | --- | --- |
-| **Simulator** (`Halcyon`) | [`InWorldz/Halcyon/`](../InWorldz/Halcyon/) | Runs one or more regions: the scene, physics, scripts, the viewer connection. One per region server host, or several. |
-| **User server** (`Halcyon.UserServer`) | [`OpenSim/Grid/UserServer/`](../OpenSim/Grid/UserServer/) | Viewer login, user profiles and agents, friends, appearance. |
-| **Grid server** (`Halcyon.GridServer`) | [`OpenSim/Grid/GridServer/`](../OpenSim/Grid/GridServer/) | The list of regions and where they are; neighbour and map queries. |
-| **Messaging server** (`Halcyon.MessagingServer`) | [`OpenSim/Grid/MessagingServer/`](../OpenSim/Grid/MessagingServer/) | Presence only: it holds who is online and answers a handful of XML-RPC calls. **It carries no instant messages**: the sender's region delivers an IM itself (the user server's agent lookup, the grid server's region lookup, `grid_instant_message` to the recipient's region) and, for an avatar who is not logged in, hands it to the offline module ([in-world-messaging.md](in-world-messaging.md) section 2). |
-| **Aperture** (`aperture`) | [`InWorldz/Halcyon.Aperture/`](../InWorldz/Halcyon.Aperture/) | Sends textures and meshes to viewers over HTTP. Mandatory: the simulator serves none. One per region server host, or several behind a load balancer that routes by capability (stateful per instance; see [aperture/README.md](aperture/README.md#running-several-aperture-instances)). |
-| **Inventory service** (`Halcyon.InventoryServer`) | [`OpenSim/Grid/InventoryServer/`](../OpenSim/Grid/InventoryServer/) | The viewer's inventory capabilities: AISv3 (`InventoryAPIv3`, `LibraryAPIv3`) and the four fetch capabilities. One per grid, or several behind a balancer ([inventory/scaling.md](inventory/scaling.md)): its capability registrations are in the grid's shared store (ADR 0034), sent by each region to one URL; reads and writes the inventory tables the regions and the user server also write. Ports 8004 (viewers) and 8005 (regions, health). ADR inventory/0002; protocol in [inventory/api.md](inventory/api.md). |
-| **Offline message service** (`Halcyon.OfflineMessages`) | [`OpenSim/Grid/OfflineMessages/`](../OpenSim/Grid/OfflineMessages/) | Instant messages for agents who are not logged in (ADR 0033, brief 37; the name is provisional). The first process built on the shared service host, [`OpenSim/Grid/ServiceHost/`](../OpenSim/Grid/ServiceHost/) (`Halcyon.ServiceHost`, a library: health endpoints, the shutdown drain, TOML and environment configuration, the region token; [service-host.md](service-host.md)). Scaling position `shared-state` (MySQL). One port, 8008, internal. It stores a message in the shared `offlines` table (core upgrade 6) and hands it over claimed, then acknowledged (`store`, `claim`, `ack`, `stats`, `status` under `/offline/v1/`: [offline-messages/api.md](offline-messages/api.md), [ADR offline-messages/0001](offline-messages/adr/0001-offline-messages-service-and-storage.md)); the region's `OfflineMessageModule` speaks it (`[Messaging] OfflineMessageService` and `OfflineMessageToken`, set for the packaged grid by the sample and the Compose files) and keeps the website toolkit's XML protocol for `OfflineMessageURL`. |
-| **Grid pages** (`Halcyon.GridPages`) | [`OpenSim/Grid/GridPages/`](../OpenSim/Grid/GridPages/) | The grid's splash, terms of service, about, help and destination pages and its status, served to viewers and browsers with no token (ADR 0033, brief 39; the name is provisional). Stateless; port 8009, which a grid publishes behind a proxy. [grid-pages.md](grid-pages.md). |
+| **Simulator** (`Halcyon`) | [`src/Halcyon/`](../src/Halcyon/) | Runs one or more regions: the scene, physics, scripts, the viewer connection. One per region server host, or several. |
+| **User server** (`Halcyon.UserServer`) | [`src/Halcyon.UserServer/`](../src/Halcyon.UserServer/) | Viewer login, user profiles and agents, friends, appearance. |
+| **Grid server** (`Halcyon.GridServer`) | [`src/Halcyon.GridServer/`](../src/Halcyon.GridServer/) | The list of regions and where they are; neighbour and map queries. |
+| **Messaging server** (`Halcyon.MessagingServer`) | [`src/Halcyon.MessagingServer/`](../src/Halcyon.MessagingServer/) | Presence only: it holds who is online and answers a handful of XML-RPC calls. **It carries no instant messages**: the sender's region delivers an IM itself (the user server's agent lookup, the grid server's region lookup, `grid_instant_message` to the recipient's region) and, for an avatar who is not logged in, hands it to the offline module ([in-world-messaging.md](in-world-messaging.md) section 2). |
+| **Aperture** (`aperture`) | [`src/Halcyon.Aperture/`](../src/Halcyon.Aperture/) | Sends textures and meshes to viewers over HTTP. Mandatory: the simulator serves none. One per region server host, or several behind a load balancer that routes by capability (stateful per instance; see [aperture/README.md](aperture/README.md#running-several-aperture-instances)). |
+| **Inventory service** (`Halcyon.InventoryServer`) | [`src/Halcyon.InventoryServer/`](../src/Halcyon.InventoryServer/) | The viewer's inventory capabilities: AISv3 (`InventoryAPIv3`, `LibraryAPIv3`) and the four fetch capabilities. One per grid, or several behind a balancer ([inventory/scaling.md](inventory/scaling.md)): its capability registrations are in the grid's shared store (ADR 0034), sent by each region to one URL; reads and writes the inventory tables the regions and the user server also write. Ports 8004 (viewers) and 8005 (regions, health). ADR inventory/0002; protocol in [inventory/api.md](inventory/api.md). |
+| **Offline message service** (`Halcyon.OfflineMessages`) | [`src/Halcyon.OfflineMessages/`](../src/Halcyon.OfflineMessages/) | Instant messages for agents who are not logged in (ADR 0033, brief 37; the name is provisional). The first process built on the shared service host, [`src/Halcyon.ServiceHost/`](../src/Halcyon.ServiceHost/) (`Halcyon.ServiceHost`, a library: health endpoints, the shutdown drain, TOML and environment configuration, the region token; [service-host.md](service-host.md)). Scaling position `shared-state` (MySQL). One port, 8008, internal. It stores a message in the shared `offlines` table (core upgrade 6) and hands it over claimed, then acknowledged (`store`, `claim`, `ack`, `stats`, `status` under `/offline/v1/`: [offline-messages/api.md](offline-messages/api.md), [ADR offline-messages/0001](offline-messages/adr/0001-offline-messages-service-and-storage.md)); the region's `OfflineMessageModule` speaks it (`[Messaging] OfflineMessageService` and `OfflineMessageToken`, set for the packaged grid by the sample and the Compose files) and keeps the website toolkit's XML protocol for `OfflineMessageURL`. |
+| **Grid pages** (`Halcyon.GridPages`) | [`src/Halcyon.GridPages/`](../src/Halcyon.GridPages/) | The grid's splash, terms of service, about, help and destination pages and its status, served to viewers and browsers with no token (ADR 0033, brief 39; the name is provisional). Stateless; port 8009, which a grid publishes behind a proxy. [grid-pages.md](grid-pages.md). |
 | **MySQL** | not built here | The core database (users, inventory, grid, economy) and a region database per simulator. Schema in [`database/`](../database/), created by `hc-database` ([database.md](database.md)). |
 | **WHIP server** | not built here | The asset store. A simulator can use local disk instead, for development. |
 
 The three grid servers are configured by XML files of their own (`UserServer_Config.xml` and so on) and the simulator by
 `Halcyon.toml` ([configuration.md](configuration.md)). Defaults for the ports are in
-[`ConfigSettings.cs`](../OpenSim/Framework/ConfigSettings.cs): grid server 8001, user server 8002, messaging server 8006,
+[`ConfigSettings.cs`](../src/Halcyon.Framework/ConfigSettings.cs): grid server 8001, user server 8002, messaging server 8006,
 a region's HTTP listener 9000; Aperture's own default is 8000, the inventory service's are 8004 (viewers) and 8005 (regions, health), and the offline message service's is 8008 (regions, health; never published) and the grid pages' is 8009 (viewers' browsers; published behind a proxy).
 Every process can export metrics over OTLP, to a receiver of the operator's choosing (`[Metrics] otlp_endpoint`, off by default; ADR 0038,
 [metrics.md](metrics.md)); nothing is scraped and no process serves a metrics page. The simulator exports, per region, frame time, time
@@ -93,49 +93,49 @@ Arrows read "references". Nothing references upward.
 | `Halcyon.Physics` | `Halcyon.Framework` | Jolt Physics, the mesher, the decomposer. The only project that references JoltPhysicsSharp. |
 | `Halcyon.Region` | `Halcyon.Framework`, `Halcyon.Physics` | The scene graph, region modules, the viewer client stack, region persistence. **Region references Physics; Physics does not reference Region.** |
 | `Halcyon.Scripting` | `Halcyon.Phlox`, `Halcyon.Region` | Hosts Phlox in a region and implements the LSL API (`LSLSystemAPI.cs`). |
-| `Halcyon` (simulator exe) | `Halcyon.Scripting`, `Halcyon.Region`, `Halcyon.Physics`, `Halcyon.AdminApi` | The composition root: `Application`, `OpenSimBase`, the start-up steps, `RegionModuleCatalog`. The only place that knows every module. |
+| `Halcyon` (simulator exe) | `Halcyon.Scripting`, `Halcyon.Region`, `Halcyon.Physics`, `Halcyon.AdminApi` | The composition root: `Application`, `HalcyonBase`, the start-up steps, `RegionModuleCatalog`. The only place that knows every module. |
 | `Halcyon.AdminApi` | `Halcyon.Framework`, `Halcyon.SharedStore` | The `/v1` admin API (ADR 0019, 0031): its Kestrel listener, settings and error shape; the token store (`Tokens/`: `ITokenStore`, in this process or on a RESP server); the route groups: `auth` (login, logout, whoami), `tokens` (service tokens, revoke) and `console` (run a command, stream the output). A library the simulator, the user server and the grid server host. |
 | `Halcyon.SharedStore` | `Halcyon.Framework` | The grid's one connection to Valkey or Garnet and the plumbing every consumer shares (ADR 0034). The admin API and the inventory service reference it; the region does not. |
 | `Halcyon.UserServer`, `.GridServer`, `.MessagingServer` | `Halcyon.Framework`; the user and grid servers also `Halcyon.AdminApi` | Three executables, no reference to the region or the simulator. |
 | `aperture` | `Chattel`, `Halcyon.Whip.Client` | Own executable; shares no code with the simulator beyond the configuration layer and the health-endpoint files, compiled in as links. |
 | `hc-database` | nothing in Halcyon | [`tools/Halcyon.Database/`](../tools/Halcyon.Database/). |
 
-The namespaces and directories still carry the old names (ADR 0012 merged only the assemblies); ADR 0039 renames them to `Halcyon.*` and moves the directories to `src/` (handoff brief 46, stages C and D). Physics has its own record,
+The namespaces are `Halcyon.*` (ADR 0039, brief 46 stage C; ADR 0012 had merged only the assemblies); the directories still carry the old names until stage D moves them to `src/`. Physics has its own record,
 [`docs/physics/adr/`](physics/adr/README.md), and the list to check it in a viewer, [physics-validation.md](physics-validation.md).
 
 ## How the simulator starts
 
-`Application.Main` in [`Application.cs`](../InWorldz/Halcyon/Application.cs), then the constructors, then `Startup()`.
+`Application.Main` in [`Application.cs`](../src/Halcyon/Application.cs), then the constructors, then `Startup()`.
 
 1. **`Main`.** Two one-off commands return before anything starts: `--health-check` (a container probe, ADR 0028) and
    `--convert-config` ([configuration-migration.md](configuration-migration.md)). Then: the unhandled-exception hook,
    `CreateArgumentSource(args)` (the command line as a configuration layer), the PID file, log4net, culture. With
-   `[Startup] background = true` it creates `OpenSimBackground`, otherwise `HalcyonSimulator`; either way `Startup()` runs,
+   `[Startup] background = true` it creates `HalcyonBackground`, otherwise `HalcyonSimulator`; either way `Startup()` runs,
    and a foreground simulator then loops on `MainConsole.Instance.Prompt()` on the main thread.
-2. **Constructors.** `OpenSimBase` calls `ConfigurationLoader.LoadConfigSettings`: the layers (built-in defaults, master
+2. **Constructors.** `HalcyonBase` calls `ConfigurationLoader.LoadConfigSettings`: the layers (built-in defaults, master
    file, `config/*.toml`, `Halcyon.toml`, `HALCYON__` environment, command line) are merged and `ReadConfigSettings` fills
    `ConfigSettings` and `NetworkServersInfo`, warning once for each obsolete key. `HalcyonSimulator` reads the console type
    and starts the `Util.FireAndForget` thread pools. `AddHealthChecks` registers the liveness and start-up checks.
 3. **`Startup()` → `StartupSpecific()`**, a chain of overrides that each do their part and call `base`:
-   `HalcyonSimulator` makes the console and registers its commands, then calls `OpenSimBase`, which calls
+   `HalcyonSimulator` makes the console and registers its commands, then calls `HalcyonBase`, which calls
    `RegionApplicationBase`, which: creates the **storage manager** (`CreateStorageManager`: the MySQL region and estate
-   stores, or the null store when `storage_plugin` says so), the client stack manager, runs `Initialize()` (connects the
+   stores; the null store is the tests' alone, passed by their scene helper), the client stack manager, runs `Initialize()` (connects the
    asset store, `AssetStore.FromConfig`, and loads the default asset set the first time), starts the **region HTTP server**
    on `http_listener_port` with the health endpoints, and an HTTPS one if configured.
-4. **Back in `OpenSimBase.StartupSpecific`**: statistics, the `ModuleLoader` (for the old-style modules), then
+4. **Back in `HalcyonBase.StartupSpecific`**: statistics, the `ModuleLoader` (for the old-style modules), then
    **`RunStartupSteps`**, then `PostInitialize` on each step, then region logins are enabled and console commands added.
-5. **The steps** ([`InWorldz/Halcyon/Startup/`](../InWorldz/Halcyon/Startup/), `IStartupStep`), in the fixed order of
-   `RunStartupSteps`. Each has `Initialize(OpenSimBase)`, and all of them are initialized before any is post-initialized:
+5. **The steps** ([`src/Halcyon/Startup/`](../src/Halcyon/Startup/), `IStartupStep`), in the fixed order of
+   `RunStartupSteps`. Each has `Initialize(HalcyonBase)`, and all of them are initialized before any is post-initialized:
 
    | Step | `Initialize` | `PostInitialize` |
    | --- | --- | --- |
    | `RegionModulesStartup` | Registers `IRegionModulesController`; reads `[Modules]`; creates every shared module in the catalog that is not disabled and calls its `Initialize`. | Calls `PostInitialize` on the shared modules. |
    | `CommunicationsStartup` | Builds the library folder and the communications manager (`CommunicationsOGS1`, above) and registers `IUserService`. | Subscribes to region creation. |
-   | `LoadRegionsStartup` | Registers `IRegionCreator`. | **Creates the regions**: loads the definitions (`region_info_source`: `Regions/*.toml` or `*.xml`, the web server, or `adminapi`: the process's enabled definitions from the admin API, [admin-api.md](admin-api.md#how-a-region-process-reads-its-definition)), checks them against each other, `ExpectRegions`, then `OpenSimBase.CreateRegion` for each; `ModuleLoader.PostInitialize`; tells the neighbours the regions are up. A process with no enabled definition starts with no region and does none of this. |
+   | `LoadRegionsStartup` | Registers `IRegionCreator`. | **Creates the regions**: loads the definitions (`region_info_source`: `Regions/*.toml` or `*.xml`, the web server, or `adminapi`: the process's enabled definitions from the admin API, [admin-api.md](admin-api.md#how-a-region-process-reads-its-definition)), checks them against each other, `ExpectRegions`, then `HalcyonBase.CreateRegion` for each; `ModuleLoader.PostInitialize`; tells the neighbours the regions are up. A process with no enabled definition starts with no region and does none of this. |
    | `AdminApiStartup` | Reads `[AdminApi]`; when enabled, checks it (a problem stops start-up), opens the token store (an unreachable RESP server stops start-up) and builds the listener. | Starts the listener. |
    | `ChatLogFileBackend` | Registers the chat log backend. | none |
 
-6. **`CreateRegion`** (`OpenSimBase.CreateRegion` and `SetupScene`), once per region, in this order: the UDP client
+6. **`CreateRegion`** (`HalcyonBase.CreateRegion` and `SetupScene`), once per region, in this order: the UDP client
    server for the region's port; the master avatar; `CreateScene` (the `Scene`); the world map; a `JoltScene` with the
    terrain and water level; the old-style modules, then the shared ones, then `RegionModulesStartup.AddRegionToModules`
    (the new-style ones, next section); a check that a permissions module loaded; `scene.SetModuleInterfaces`; land
@@ -143,14 +143,14 @@ The namespaces and directories still carry the old names (ADR 0012 merged only t
    `CreateScriptInstances`; the scene is added to the `SceneManager`; the UDP server starts listening. A failure to
    register with the grid ends the process with exit code 1.
 
-Shutdown (`BaseOpenSimServer.Shutdown`, from the console, SIGTERM or SIGINT) turns readiness unhealthy first; then
-`OpenSimBase.ShutdownSpecific` stops the admin API's listener and closes the scene manager, which shuts each scene down (and removes it from its region
+Shutdown (`BaseHalcyonServer.Shutdown`, from the console, SIGTERM or SIGINT) turns readiness unhealthy first; then
+`HalcyonBase.ShutdownSpecific` stops the admin API's listener and closes the scene manager, which shuts each scene down (and removes it from its region
 modules), and the process exits with 0 after SIGTERM or SIGINT, 64 for an explicit shutdown, 63 for the console's restart.
 
 ## How a region module attaches to a scene, and how to add one
 
 A **region module** is a class that adds behaviour to a region: chat, terrain, capabilities, the script engine itself.
-There are three interfaces ([`OpenSim/Region/Framework/Interfaces/`](../OpenSim/Region/Framework/Interfaces/)):
+There are three interfaces ([`src/Halcyon.Region/Framework/Interfaces/`](../src/Halcyon.Region/Framework/Interfaces/)):
 
 - `INonSharedRegionModule`: one instance per region. The usual kind.
 - `ISharedRegionModule`: one instance for the whole simulator, added to every region; it also has `PostInitialize`.
@@ -160,7 +160,7 @@ There are three interfaces ([`OpenSim/Region/Framework/Interfaces/`](../OpenSim/
 `IRegionModuleBase` (the first two) is `Name`, `ReplaceableInterface`, `Initialize(IConfigSource)`, `AddRegion(Scene)`,
 `RegionLoaded(Scene)`, `RemoveRegion(Scene)` and `Close`.
 
-**Nothing is discovered.** A module runs only if [`RegionModuleCatalog`](../InWorldz/Halcyon/Startup/RegionModuleCatalog.cs)
+**Nothing is discovered.** A module runs only if [`RegionModuleCatalog`](../src/Halcyon/Startup/RegionModuleCatalog.cs)
 lists it (AGENTS.md, rule 1). The order of events for a new-style module:
 
 1. `Initialize(config)`: once at start-up for a shared module; once per region, just before `AddRegion`, for a non-shared
@@ -191,7 +191,7 @@ constructor that takes a `uint`). `<Id>` is the first argument of the catalog en
 
 ## The threads that matter
 
-Threads started with `Watchdog.StartThread` ([`Watchdog.cs`](../OpenSim/Framework/Watchdog.cs)) are watched: each calls
+Threads started with `Watchdog.StartThread` ([`Watchdog.cs`](../src/Halcyon.Framework/Watchdog.cs)) are watched: each calls
 `Watchdog.UpdateThread()` regularly and one that stops is reported.
 
 | Thread | Per | Where | What it does |
@@ -201,9 +201,9 @@ Threads started with `Watchdog.StartThread` ([`Watchdog.cs`](../OpenSim/Framewor
 | **Scene timing** (`Timing for heartbeat`) | region | `Scene.DoTiming` | Sleeps one frame length and signals the heartbeat; highest priority, so the frame rate does not depend on how long a frame took. |
 | **Backup** | region, on demand | `Scene.UpdateStorageBackup` | Writes changed objects to the region store, from a pool of up to four threads shared by all regions (`Scene Backup`), or a `BackupWriter` thread. |
 | **Physics heartbeat** and **Physics timing** | region | `JoltScene.Heartbeat`, `JoltScene.DoTiming` | The Jolt simulation thread and its timer. **All changes to the physics world go through a command queue:** any thread calls `QueueCommand` (a lock-free queue); the physics heartbeat drains it with `ProcessQueueCommands` before each `Simulate`, so Jolt is only ever touched from this one thread. What the engine changes reaches the scene through events its actors raise (for example `RequestPhysicsTerseUpdate`). |
-| **Script engine** (`MasterScheduler`) | region | `InWorldz.Phlox.Engine` | One thread that ticks the `ExecutionScheduler` (each ready script gets a time slice of VM instructions) and the script loader. The engine is a non-shared region module, so there is one per region. |
+| **Script engine** (`MasterScheduler`) | region | `Halcyon.Scripting` | One thread that ticks the `ExecutionScheduler` (each ready script gets a time slice of VM instructions) and the script loader. The engine is a non-shared region module, so there is one per region. |
 | **Script state** (`StateManager`) | region | `StateManager.WorkLoop` | Schedules the saving of script state into the region's objects. |
-| **UDP receive** | region | `OpenSimUDPBase.AsyncBeginReceive` | Socket receive callbacks (`BeginReceiveFrom`); each hands the datagram to `LLUDPServer.PacketReceived`, which decodes it and adds it to a queue. |
+| **UDP receive** | region | `UdpServerBase.AsyncBeginReceive` | Socket receive callbacks (`BeginReceiveFrom`); each hands the datagram to `LLUDPServer.PacketReceived`, which decodes it and adds it to a queue. |
 | **Incoming and outgoing packets** | region | `LLUDPServer.IncomingPacketHandler`, `OutgoingPacketHandler` | Dispatch what the receive callbacks queued (`IncomingPacketHandler`); and, per client, send what the throttles allow, resend what was not acknowledged, and send acknowledgements. |
 | **`Util.FireAndForget` pools** | process | `Util`, `WorkPool` | Two pools, `Default` (20 threads) and `LongIO` (16), for work that must not block a frame, for example finishing a viewer's `UseCircuitCode` handshake. |
 | **HTTP** | per listener | `BaseHttpServer` | An `HttpListener` with its own `WorkPool` of 2 to 64 threads; request handlers, including capabilities, run there. |

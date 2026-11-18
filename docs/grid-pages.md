@@ -1,7 +1,7 @@
 # The grid's pages: splash, terms, about, help, destinations and status
 
 A grid with no website toolkit still has a login-screen splash, terms of service, an about and a help page, a destination list and a grid status. They are
-served by one small process, `Halcyon.GridPages` (`OpenSim/Grid/GridPages/`, ADR 0033 point 4, handoff brief 39; "Halcyon.GridPages" and `[GridPages]`
+served by one small process, `Halcyon.GridPages` (`src/Halcyon.GridPages/`, ADR 0033 point 4, handoff brief 39; "Halcyon.GridPages" and `[GridPages]`
 are working names, written in one constant, `GridPagesService.LogTag`, and the project and executable name). It is built on the shared service host
 ([service-host.md](service-host.md)), writes nothing to anyone's data, and is **not** a section of the user server. A grid that does not want it does not start it.
 
@@ -127,5 +127,5 @@ rate limiting a public page needs: the host's own connection cap closes the olde
 
 `tests/Halcyon.GridPages.Tests/` (settings, the page store and its sources, the status against fake services that answer, answer `503`, hang and are not listening, the wire contract with golden files, and
 the host's health, token, path, exempt-route, start-up and process contracts, inherited); `GridPagesCoreTests` in the integration tests (the counts and the region list over MySQL); `GridInfoServiceTests`-style
-tests in `OpenSim/Framework/Tests/GridPagesUrlsTests.cs` and `SimulatorFeaturesModuleTests` (the published addresses); the grid end to end in `tests/Halcyon.ContainerTests` and the harness grid in
+tests in `tests/Halcyon.Framework.Tests/GridPagesUrlsTests.cs` and `SimulatorFeaturesModuleTests` (the published addresses); the grid end to end in `tests/Halcyon.ContainerTests` and the harness grid in
 `tests/Halcyon.ViewerTests`.

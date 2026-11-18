@@ -21,7 +21,7 @@ about what it is before depending on it.
 | Tests | 91 unit tests and 3 integration tests pass on Linux. The integration tests start MySQL in a container. |
 | Simulator | Starts as a region of a grid (the user, grid and messaging servers beside it; standalone mode is removed, ADR 0040) on Linux against MySQL, with assets on local disk or a WHIP server and Jolt physics, creates its region and serves HTTP; this is checked by integration tests and by headless viewer tests. |
 | Grid servers | Compile. Not yet started on .NET 11. |
-| Physics | **Jolt Physics, not yet tried in a viewer.** PhysX could not run off Windows; its engine has been ported to Jolt ([ADR physics/0002](docs/physics/adr/0002-jolt-physics-replaces-physx.md)) in `InWorldz/Halcyon.Physics`: prims, collisions, avatars and vehicles, checked by unit tests and by the boot test. It is the only engine ([ADR physics/0003](docs/physics/adr/0003-jolt-is-the-only-physics-engine.md)), used by the region directly ([ADR physics/0004](docs/physics/adr/0004-physics-abstractions-collapsed.md)); the old `physics` setting is ignored. What to check in a viewer is in [docs/physics-validation.md](docs/physics-validation.md). |
+| Physics | **Jolt Physics, not yet tried in a viewer.** PhysX could not run off Windows; its engine has been ported to Jolt ([ADR physics/0002](docs/physics/adr/0002-jolt-physics-replaces-physx.md)) in `src/Halcyon.Physics`: prims, collisions, avatars and vehicles, checked by unit tests and by the boot test. It is the only engine ([ADR physics/0003](docs/physics/adr/0003-jolt-is-the-only-physics-engine.md)), used by the region directly ([ADR physics/0004](docs/physics/adr/0004-physics-abstractions-collapsed.md)); the old `physics` setting is ignored. What to check in a viewer is in [docs/physics-validation.md](docs/physics-validation.md). |
 | Windows | Not built or tested on this branch yet. |
 
 The last release that runs in production is on `master` (.NET Framework 4.7.1,
@@ -96,24 +96,24 @@ troubleshooting and an operator's checklist. A grid whose website toolkit used t
 manager: [docs/website-toolkit/admin-api.md](docs/website-toolkit/admin-api.md) says how.
 
 Settings that used to name DLLs or caches to load (`asset_database`, `clientstack_plugin`,
-`inventory_plugin`, and so on) no longer select anything and are ignored with one warning each at start-up;
-`storage_plugin` is kept and chooses `mysql` (the default) or `null`, and still takes the old DLL names.
+`inventory_plugin`, `storage_plugin` and so on) no longer select anything and are ignored with one warning each at start-up;
+the region store is MySQL, always.
 See [ADR 0012](docs/adr/0012-no-runtime-plugin-loading.md).
 
 ## Repository map
 
 | Path | Contents |
 | --- | --- |
-| `OpenSim/Framework/` | Halcyon.Framework: shared by the simulator and grid servers |
-| `OpenSim/Region/` | Halcyon.Region: the scene, region modules, client stack, persistence |
-| `InWorldz/InWorldz.Phlox.Engine/` | Halcyon.Scripting: the LSL API and script engine host |
-| `InWorldz/Chattel/`, `InWorldz/Chattel-AssetTools/` | Chattel, the asset library the simulator reads and writes assets through, imported with its history and still published to NuGet (see its [README](InWorldz/Chattel/README.md)) |
-| `InWorldz/Halcyon.Whip.Client/` | The WHIP asset server client Chattel uses, imported with its history and published to NuGet |
-| `InWorldz/Halcyon.Aperture/` | Aperture, the server that sends textures and meshes to viewers, one per region server host; imported with its history from f-stop and ported to ASP.NET Core (ADR 0027). See its [README](docs/aperture/README.md) |
-| `InWorldz/Halcyon.Phlox/` | The Phlox LSL compiler and virtual machine, imported with its history (see its [README](InWorldz/Halcyon.Phlox/README.md)) |
+| `src/Halcyon.Framework/` | Halcyon.Framework: shared by the simulator and grid servers |
+| `src/Halcyon.Region/` | Halcyon.Region: the scene, region modules, client stack, persistence |
+| `src/Halcyon.Scripting/` | Halcyon.Scripting: the LSL API and script engine host |
+| `src/Chattel/`, `src/Chattel-AssetTools/` | Chattel, the asset library the simulator reads and writes assets through, imported with its history and still published to NuGet (see its [README](src/Chattel/README.md)) |
+| `src/Halcyon.Whip.Client/` | The WHIP asset server client Chattel uses, imported with its history and published to NuGet |
+| `src/Halcyon.Aperture/` | Aperture, the server that sends textures and meshes to viewers, one per region server host; imported with its history from f-stop and ported to ASP.NET Core (ADR 0027). See its [README](docs/aperture/README.md) |
+| `src/Halcyon.Phlox/` | The Phlox LSL compiler and virtual machine, imported with its history (see its [README](src/Halcyon.Phlox/README.md)) |
 | `tools/` | `hc-database`, which creates the grid databases ([docs/database.md](docs/database.md)), Phlox's command-line compiler and function-table generator |
-| `InWorldz/Halcyon/` | The simulator executable |
-| `OpenSim/Grid/` | The User, Grid and Messaging servers |
+| `src/Halcyon/` | The simulator executable |
+| `src/Halcyon.UserServer/`, `.GridServer/`, `.MessagingServer/` | The User, Grid and Messaging servers (and, beside them, `.InventoryServer/`, `.OfflineMessages/`, `.ImBridge/`, `.GridPages/` and `.ServiceHost/`, the grid's other services) |
 | `deploy/` | Container images (`docker/`) and the Compose test grid and developer grid (`compose/`); see [docs/containers.md](docs/containers.md) and [docs/developing.md](docs/developing.md) |
 | `bin/` | Run-time data: sample configuration, default assets, library inventory |
 | `database/` | The MySQL schema dumps `hc-database` embeds and loads |
@@ -138,6 +138,6 @@ Contributors and coding agents should read [AGENTS.md](AGENTS.md).
   <https://github.com/HalcyonGrid/halcyon/wiki>
 - Licence: BSD 3-Clause, see [LICENSE](LICENSE); the libraries Halcyon ships and their licences are in
   [ThirdPartyLicenses](ThirdPartyLicenses/README.md). Phlox is
-  Apache-2.0, see `InWorldz/Halcyon.Phlox/LICENSE`; Chattel is MIT, see
-  `InWorldz/Chattel/LICENSE`; the WHIP client is Apache-2.0, see
-  `InWorldz/Halcyon.Whip.Client/LICENSE`.
+  Apache-2.0, see `src/Halcyon.Phlox/LICENSE`; Chattel is MIT, see
+  `src/Chattel/LICENSE`; the WHIP client is Apache-2.0, see
+  `src/Halcyon.Whip.Client/LICENSE`.

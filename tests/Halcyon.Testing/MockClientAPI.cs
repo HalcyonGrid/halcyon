@@ -34,10 +34,10 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using LibreMetaverse;
-using OpenSim.Framework;
+using Halcyon.Framework;
 using LibreMetaverse.StructuredData;
 
-namespace InWorldz.Testing
+namespace Halcyon.Testing
 {
     public class MockClientAPI : IClientAPI
     {
@@ -1440,7 +1440,7 @@ namespace InWorldz.Testing
         {
         }
 
-        public void AfterAttachedToConnection(OpenSim.Framework.AgentCircuitData c)
+        public void AfterAttachedToConnection(Halcyon.Framework.AgentCircuitData c)
         {
         }
 

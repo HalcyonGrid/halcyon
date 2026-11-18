@@ -4,7 +4,7 @@ using System.Linq;
 using System.Text;
 using NUnit.Framework;
 
-namespace InWorldz.Phlox.Engine.Tests
+namespace Halcyon.Scripting.Tests
 {
     /// <summary>
     /// iwStringCodec "aes" as ADR scripting/0002 defines it: AES-256-GCM with a per-message key, ":HAL2" suffix as the version marker, UTF-8 plaintext.
@@ -432,7 +432,7 @@ namespace InWorldz.Phlox.Engine.Tests
         [Test]
         public void ACulturalSettingOfTheRegionDoesNotChangeWhatNamesMean()
         {
-            // OpenSim/Framework/Culture.cs sets the thread culture from configuration. In Turkish the upper case of i is not
+            // src/Halcyon.Framework/Culture.cs sets the thread culture from configuration. In Turkish the upper case of i is not
             // I once lower-cased with the current culture ("UUID" becomes "uuid" with a dotless i, which names no codec).
             var before = System.Globalization.CultureInfo.CurrentCulture;
             try

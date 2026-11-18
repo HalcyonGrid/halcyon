@@ -29,15 +29,15 @@ using LibreMetaverse;
 
 using System.Collections.Generic;
 using System.Linq;
-using InWorldz.Testing;
-using OpenSim.Region.FrameworkTests;
+using Halcyon.Testing;
+using Halcyon.Region.Tests;
 using NUnit.Framework;
-using OpenSim.Framework;
-using OpenSim.Region.CoreModules.World.Land;
-using OpenSim.Data.MySQL;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Region.Framework.Scenes.Serialization;
-using InWorldz.Region.Data.Thoosa.Engines;
+using Halcyon.Framework;
+using Halcyon.Region.CoreModules.World.Land;
+using Halcyon.Data.MySQL;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Region.Framework.Scenes.Serialization;
+using Halcyon.Region.Data.Thoosa.Engines;
 
 namespace Halcyon.IntegrationTests
 {

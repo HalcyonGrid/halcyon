@@ -32,9 +32,8 @@ using System.Threading;
 using Halcyon.Physics.Meshing;
 using JoltPhysicsSharp;
 using NUnit.Framework;
-using OpenSim.Framework;
-using OpenSim.Region.Physics.Meshing;
-using ShapeType = OpenSim.Region.Physics.Manager.ShapeType;
+using Halcyon.Framework;
+using ShapeType = Halcyon.Physics.Manager.ShapeType;
 
 namespace Halcyon.Physics.Tests
 {
@@ -57,7 +56,7 @@ namespace Halcyon.Physics.Tests
         {
             // The mesher fetches sculpt and mesh assets through the registry; these tests use
             // neither, but it looks the store up when it is built.
-            ProviderRegistry.Instance.RegisterInterface<AssetStore>(InWorldz.Testing.SceneHelper.CreateLocalAssetStore());
+            ProviderRegistry.Instance.RegisterInterface<AssetStore>(Halcyon.Testing.SceneHelper.CreateLocalAssetStore());
         }
 
         [SetUp]

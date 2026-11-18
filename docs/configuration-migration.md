@@ -86,8 +86,7 @@ setting-by-setting list is in [configuration.md](configuration.md#settings-that-
 
 ADR 0039 (handoff brief 46) makes Halcyon's own code, settings and defaults say Halcyon where they said InWorldz or OpenSim. This branch is already
 a major version, so **no old spelling is kept as an alias**: a setting under its old name is not read. Where a warning can say so, the simulator or the grid
-server logs one line per stale name (section, key or attribute) and tells you the new one; `[Startup] storage_plugin` is the one that stops start-up
-instead, because guessing which store was meant could start a database a region did not ask for. This is the whole list; the first column of each
+server logs one line per stale name (section, key or attribute) and tells you the new one. This is the whole list; the first column of each
 table is the old name.
 
 ### Settings you wrote in your files
@@ -97,7 +96,7 @@ table is the old name.
 | `["InWorldz.Phlox"]` section of `Halcyon.toml` (the script engine: `AllowGodFunctions` and the rest) | `[Phlox]`, same keys (no dot, so no quotes) | One warning; nothing in the old section is read, so `AllowGodFunctions` is off and the other keys take their defaults |
 | `["InWorldz.Thoosa"]` section (`enable_serialization_engine`) | `[Thoosa]`, same keys | One warning; the serialization engine runs even if the old section turned it off |
 | `[InWorldz.PhysxPhysics]` section (it was an accepted old name for `[Jolt]`) | `[Jolt]` | One warning; its keys are not read, so gravity and the limits take their defaults |
-| `[Startup] storage_plugin = "OpenSim.Data.MySQL.dll"` or `"OpenSim.Data.Null.dll"` | `"mysql"` or `"null"` (the default is `mysql`) | **The simulator does not start**: exit code 1 and a message that names the two words (the converter, `--convert-config`, still carries an old file's DLL name across unchanged: edit it) |
+| `[Startup] storage_plugin` (`"mysql"`, `"null"`, or an old DLL name such as the two it used to take) | removed: delete it; the region always stores in MySQL | One warning; the setting is ignored. A region with no `storage_connection_string` stops at start-up and says so (the built-in SQLite default is gone) |
 | `[Modules] Setup_InWorldzChatLogModule`, `Setup_InWorldzPhloxEngine`, `Setup_InWorldzThoosa`, `Setup_InWorldzVivoxVoice` | `Setup_ChatLogModule`, `Setup_PhloxEngine`, `Setup_Thoosa`, `Setup_VivoxVoice` | One warning each; the module loads as if the key were not there (a `disabled` in the old key no longer disables it) |
 | `database_provider` and `region_comms_provider` in `UserServer_Config.xml`, `GridServer_Config.xml`, `MessagingServer_Config.xml` (they named plug-in DLLs; nothing has loaded one since ADR 0012) | removed: delete them | One warning per attribute, naming the file; nothing was reading them |
 | `[Startup] DefaultScriptEngine = "InWorldz.Phlox"` (the default) | `Phlox` | Nothing: the value never chose an engine; delete the line |
@@ -111,29 +110,86 @@ A grid that set one of these keeps what it set.
 | The grid is called `InWorldz` where `[GridInfo]` does not say (`llGetEnv` `grid_management`, `grid_nick`, `grid_name` and `shard`) | `Halcyon` | `[GridInfo] gridmanagement`, `gridnick`, `gridname`; `[Network] shard` |
 | The login message `Welcome to InWorldz`, `Welcome to InWorldz!` and `Welcome to an InWorldz compatible grid` | one text, `Welcome to Halcyon`, on every login path | `default_startup_message` in `UserServer_Config.xml`, or the login message in the `gridsettings` table |
 | The login page's title `InWorldz Login` | `Halcyon Login` | `http_loginform.html` in the configuration directory |
-| The user server's library name `InWorldz Library` | `Halcyon Library` | `library_name` in `UserServer_Config.xml` |
+| The user server's library name `InWorldz Library` | `Library`, the name the simulator, the inventory server and the Compose file already use | `library_name` in `UserServer_Config.xml`. A viewer translates the name `Library`, so it is not `Halcyon Library` as ADR 0039 first said |
 
 ### What scripts and viewers see
 
 | Old | New | Note |
 | --- | --- | --- |
 | `llHTTPRequest` announces itself as `InWorldz LSL/<version> (Mozilla Compatible)` | `Halcyon LSL/<version> (Mozilla Compatible)` | `[Network] user_agent` still overrides it. A web service that matched the old string: set the old value there, or match the new one |
-| `[SMTP] internal_object_host` default `lsl.inworldz.local` | `lsl.halcyon.local` | Read and used by nothing (every `llEmail` goes through the SMTP server), so no script's mail changes; the old host is not accepted |
+| `[SMTP] internal_object_host` (default `lsl.inworldz.local`) | removed: delete it | One warning; nothing ever read it (every `llEmail` goes through the SMTP server), so no script's mail changes |
 | `llSetContentType` served a request whose agent contained `SecondLife` or `InWorldz` | only `SecondLife` (Firestorm's and the Cool VL Viewer's embedded browsers both send it) | The dead InWorldz viewer's agent is no longer special |
-| `llGetEnv("inworldz")` | unchanged: `1` only where `[GridInfo] gridmanagement` says `InWorldz`, otherwise empty (it no longer throws with no `[GridInfo]` section) | `llGetEnv("halcyon")` is `1` and is the key for this product |
+| `llGetEnv("inworldz")` | unchanged: `1` where `[GridInfo] gridmanagement` is unset, `Halcyon` (the default grid) or `InWorldz`, otherwise empty (it no longer throws with no `[GridInfo]` section) | A script that gates on it keeps working on a grid that set nothing. `llGetEnv("halcyon")` is `1` and is the key for this product |
 | A bot whose first or last name contained `inworldz` was refused | no longer refused for that | A grid-configurable list of reserved names is a later brief |
 | A 1.x viewer called `InWorldz Release 1.` was sent 15 wearables | sent all 16 | Imprudence still gets 15 |
 | The account types `inworldz co-founder`, `inworldz grid monkey` and `inworldz employee` counted as Plus users | they do not | `plus`, `cornerstone`, `cornerstone plus`, `founding member` and `retired founding member` still do |
 
-**The library and asset set folders** are renamed (`HalcyonLibrary` and `HalcyonAssetSet`, with the files in them, and the root folder's display name
+### Log lines, names and texts
+
+| Old | New | Where you might notice |
+| --- | --- | --- |
+| The log tags `[MySQLUserData.InWorldz]` and `[MySQLGridData.InWorldz]` | `[MySQLUserData]` and `[MySQLGridData]` | A log search or alert that matches the tag |
+| The log tags `[InWorldz.Phlox]`, `[InWorldz.Thoosa]` and `[InWorldz.PhysxPhysics]` | `[Phlox]`, `[Thoosa]` and `[Halcyon.Physics]` | The same |
+| The log line `[CURRENCY] InWorldz Currency Module is activated` | `[CURRENCY] Currency module is activated` | The same |
+| The grid server's logger name `OpenSim.Grid.GridServer` | `Halcyon.Grid.GridServer` | A log4net `<logger name="...">` filter (the other loggers follow their namespaces in stage C) |
+| The currency module's name `InWorldzCurrencyModule` | `AvatarCurrency` | A module list; nothing looks it up |
+| The Plus-parcel abandon alert "...please do so from the website at http://inworldz.com/plus/abandon" | "...please do so from the grid's website." | A viewer's alert; the web address was a dead domain |
+| The welcome notecard's text `Hello and thank you for using OpenSim. For more infomation visit ...` (`bin/assets/NotecardsAssetSet/welcomeNote.txt`) | `Hello and thank you for using Halcyon.` | **The asset id is unchanged.** A grid that already loaded the asset set keeps its stored copy (the `AssetSets.xml.loaded` marker says it was loaded); only a new grid, or one that removes the marker, gets the new text |
+
+**The library and asset set folders** are renamed (`HalcyonLibrary` and `HalcyonAssetSet`, with the files in them, and the section name
 in `Libraries.xml`); the folder and item ids are unchanged, so nothing stored changes. A configuration that names the old files
 (`LibrariesXMLFile`, `AssetSetsXMLFile`) is edited to the new paths. The shipped `bin/inventory/Libraries.xml` and `bin/assets/AssetSets.xml` are
 already.
 
-**Still to come in this brief (stage C, which renames the namespaces; this list is completed then):** the log4net appender type in `app.config` and
-`log4net.*.config` files (`OpenSim.Framework.Console.OpenSimAppender` becomes `Halcyon.Framework.Console.AnsiConsoleAppender`), the logger names an
-operator's `<logger name="OpenSim.Region...">` filter matches (every logger is named after its class's namespace, so each prefix changes), and the
-`[Modules] Setup_<Id>` keys whose id is a full class name.
+### The log4net appender, the logger names and the module keys (the namespace rename)
+
+The code's namespaces and a few type names changed too (stage C of the same brief). Three things you may have written into a file name them.
+
+**1. The console appender type.** If your own log4net file (an `app.config`, a `log4net.*.config` or the file named by `--logconfig`) uses the
+simulator's coloured console appender, rename its type; the old one no longer exists, and a log4net file that names it starts the process with no
+console output (log4net reports the missing type only on its own internal channel).
+
+| Old appender type | New | Where you might notice |
+| --- | --- | --- |
+| `<appender type="OpenSim.Framework.Console.OpenSimAppender, Halcyon.Framework">` | `<appender type="Halcyon.Framework.Console.AnsiConsoleAppender, Halcyon.Framework">` | A console that stays empty. The shipped `app.config` files and `deploy/docker/log4net.halcyon.config` already say the new name; `log4net`'s own appenders (`log4net.Appender.ConsoleAppender`, `RollingFileAppender`) are unchanged |
+
+**2. Logger names.** Almost every class logs through a logger named after its own full class name, so a `<logger name="...">` filter or level in
+your log4net file stops matching when the namespace changes. Rename the prefix; the rest of the name is the class and is unchanged, except for the five types
+renamed in the last rows. A line that says `[Tag]` in the log text did not change in this step (the tags that did are in the table above).
+
+| Old logger prefix (a namespace, so it covers everything below it) | New prefix |
+| --- | --- |
+| `OpenSim.Framework` | `Halcyon.Framework` |
+| `OpenSim.Data` | `Halcyon.Data` |
+| `OpenSim.Grid` (the grid servers and the grid services) | `Halcyon.Grid` |
+| `OpenSim.Region` (the region: scene graph, client stack, modules, communications) | `Halcyon.Region` |
+| `OpenSim.Region.Physics` | `Halcyon.Physics` (the Jolt engine's own loggers were already there) |
+| `OpenSim.Region.ScriptEngine` and `InWorldz.Phlox.Engine` | `Halcyon.Scripting` (the one script engine's assembly) |
+| `InWorldz.Region` (for example the serialization engine `InWorldz.Region.Data.Thoosa`) | `Halcyon.Region` (`Halcyon.Region.Data.Thoosa`) |
+| `InWorldz.ApplicationPlugins` and `InWorldz.VivoxVoice` | `Halcyon.ApplicationPlugins` and `Halcyon.VivoxVoice` |
+| `OpenSimProfile.Modules.OpenProfile` | `Halcyon.Region.CoreModules.Avatar.Profiles` (beside the other profile module) |
+| `OpenSim.Services`, `OpenSim.Servers`, `OpenSim.Client`, `OpenSim.ApplicationPlugins` | the same names under `Halcyon` |
+| `OpenSim` (the simulator's start-up classes: `OpenSim.Application`, `OpenSim.ConfigurationLoader`, `OpenSim.HalcyonSimulator`, ...) | `Halcyon` (`Halcyon.Application`, ...) |
+| `InWorldz.Data.Assets.Stratus` (Chattel's asset type) | `Chattel.Stratus` |
+| `OpenSim.OpenSimBase`, `OpenSim.OpenSimBackground`, `OpenSim.Framework.Servers.BaseOpenSimServer`, `OpenSim.Region.ClientStack.LindenUDP.OpenSimUDPBase`, `OpenSim.Framework.Console.OpenSimAppender` | `Halcyon.HalcyonBase`, `Halcyon.HalcyonBackground`, `Halcyon.Framework.Servers.BaseHalcyonServer`, `Halcyon.Region.ClientStack.LindenUDP.UdpServerBase`, `Halcyon.Framework.Console.AnsiConsoleAppender` |
+
+So a level for the scene classes is now set with `<logger name="Halcyon.Region.Framework.Scenes">`, and one for everything the simulator's start-up classes
+log with `<logger name="Halcyon">`. The grid server's logger `Halcyon.Grid.GridServer` was renamed in the table above and is already in the new form.
+
+**3. Region module keys that are full class names.** A region module's key in `[Modules] Setup_<Id>` is its id in the module catalog. Twelve ids
+were full class names, and follow the namespace: write the key in quotes, since it holds dots. The old key is ignored with one warning that names the new
+key, so a `disabled` written under the old name no longer disables the module (it loads), until the key is renamed. The other ids are short names
+and did not change (`FlexiGroups`, `TerrainModule`, `PlusParcelModule`, `UrlModule`, ...); the four that carried the old product's name were
+renamed in the settings table above.
+
+| Old key | New key |
+| --- | --- |
+| `"Setup_OpenSim.Region.CoreModules.Agent.SceneView.SceneViewModule"` | `"Setup_Halcyon.Region.CoreModules.Agent.SceneView.SceneViewModule"` |
+| `"Setup_OpenSim.Region.CoreModules.Capabilities.<Module>"` for `AgentPreferencesModule`, `AssetCapsModule`, `AssortedCapsModule`, `CapabilitiesModule`, `EventQueueGetModule`, `InventoryCapsModule`, `InventoryServiceModule`, `MeshUploadFlagModule`, `SeedCapModule`, `SimulatorFeaturesModule`, `TaskInventoryCapsModule` | `"Setup_Halcyon.Region.CoreModules.Capabilities.<Module>"` |
+
+Other module names a log or the module list may show also follow the namespace (the serialization engine reports `Halcyon.Region.Data.Thoosa`).
+Nothing stored carries a namespace: the databases, the region XML, the asset and script state formats and the wire formats are unchanged (brief 46's proof is
+`StoredFormsAreNamespaceFreeTests`).
 
 ## If you do nothing for one release
 

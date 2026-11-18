@@ -11,7 +11,7 @@ using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
 using LibreMetaverse;
 using NUnit.Framework;
-using OpenSim.Framework;
+using Halcyon.Framework;
 using XmlRpcCore;
 
 namespace Halcyon.IntegrationTests

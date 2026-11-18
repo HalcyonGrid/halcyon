@@ -34,8 +34,8 @@ using System.Threading.Tasks;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
 using NUnit.Framework;
-using OpenSim.Data;
-using OpenSim.Framework;
+using Halcyon.Data;
+using Halcyon.Framework;
 
 namespace Halcyon.InventoryServer.Tests
 {

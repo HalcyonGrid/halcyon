@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
-using OpenSim.Data.SimpleDB;
+using Halcyon.Data.SimpleDB;
 
 namespace Halcyon.IntegrationTests
 {

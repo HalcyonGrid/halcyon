@@ -13,9 +13,9 @@ namespace Halcyon.Scripting.Tests
         [Test]
         public void TheDefaultUserAgentNamesHalcyonAndItsVersion()
         {
-            string agent = InWorldz.Phlox.Engine.LSLSystemAPI.DefaultHttpUserAgent();
+            string agent = Halcyon.Scripting.LSLSystemAPI.DefaultHttpUserAgent();
 
-            Assert.That(agent, Is.EqualTo("Halcyon LSL/" + OpenSim.VersionInfo.Version + " (Mozilla Compatible)"));
+            Assert.That(agent, Is.EqualTo("Halcyon LSL/" + Halcyon.VersionInfo.Version + " (Mozilla Compatible)"));
         }
 
         [Test]
@@ -24,9 +24,9 @@ namespace Halcyon.Scripting.Tests
             Halcyon.Configuration.ConfigSource config = new Halcyon.Configuration.ConfigSource();
             config.AddConfig("Network").Set("user_agent", "MyGrid/1.0");
 
-            Assert.That(InWorldz.Phlox.Engine.LSLSystemAPI.HttpUserAgent(config), Is.EqualTo("MyGrid/1.0"));
-            Assert.That(InWorldz.Phlox.Engine.LSLSystemAPI.HttpUserAgent(new Halcyon.Configuration.ConfigSource()),
-                Is.EqualTo(InWorldz.Phlox.Engine.LSLSystemAPI.DefaultHttpUserAgent()));
+            Assert.That(Halcyon.Scripting.LSLSystemAPI.HttpUserAgent(config), Is.EqualTo("MyGrid/1.0"));
+            Assert.That(Halcyon.Scripting.LSLSystemAPI.HttpUserAgent(new Halcyon.Configuration.ConfigSource()),
+                Is.EqualTo(Halcyon.Scripting.LSLSystemAPI.DefaultHttpUserAgent()));
         }
 
         /// <summary>
@@ -40,7 +40,7 @@ namespace Halcyon.Scripting.Tests
         [TestCase("", false)]
         public void OnlyTheViewersOwnBrowserIsTheEmbeddedBrowser(string userAgent, bool expected)
         {
-            Assert.That(InWorldz.Phlox.Engine.LSLSystemAPI.IsEmbeddedBrowser(userAgent), Is.EqualTo(expected));
+            Assert.That(Halcyon.Scripting.LSLSystemAPI.IsEmbeddedBrowser(userAgent), Is.EqualTo(expected));
         }
 
         /// <summary>The dead InWorldz viewer's agent is no longer special: it was the one arm that named the old product.</summary>
@@ -49,7 +49,7 @@ namespace Halcyon.Scripting.Tests
         {
             string deadViewersAgent = "InWorldz Viewer/1.0";
 
-            Assert.That(InWorldz.Phlox.Engine.LSLSystemAPI.IsEmbeddedBrowser(deadViewersAgent), Is.False);
+            Assert.That(Halcyon.Scripting.LSLSystemAPI.IsEmbeddedBrowser(deadViewersAgent), Is.False);
         }
     }
 }

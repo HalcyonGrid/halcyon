@@ -1,0 +1,494 @@
+/*
+ * Copyright (c) InWorldz Halcyon Developers
+ * Copyright (c) Contributors, http://opensimulator.org/
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *     * Redistributions of source code must retain the above copyright
+ *       notice, this list of conditions and the following disclaimer.
+ *     * Redistributions in binary form must reproduce the above copyright
+ *       notice, this list of conditions and the following disclaimer in the
+ *       documentation and/or other materials provided with the distribution.
+ *     * Neither the name of the OpenSim Project nor the
+ *       names of its contributors may be used to endorse or promote products
+ *       derived from this software without specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE DEVELOPERS ``AS IS'' AND ANY
+ * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE CONTRIBUTORS BE LIABLE FOR ANY
+ * DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+ * LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+ * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Net;
+using System.Reflection;
+using System.Timers;
+
+using log4net;
+using log4net.Config;
+using Halcyon.Configuration;
+using LibreMetaverse;
+
+using Halcyon.Data;
+using Halcyon.Data.MySQL;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications;
+using Halcyon.Framework.Communications.Cache;
+using Halcyon.Framework.Console;
+using Halcyon.Framework.Health;
+using Halcyon.Framework.Servers;
+using Halcyon.Framework.Servers.HttpServer;
+using Halcyon.Grid.Framework;
+using Halcyon.Grid.UserServer.Modules;
+using System.Threading;
+
+namespace Halcyon.Grid.UserServer
+{
+    /// <summary>
+    /// Grid user server main class
+    /// </summary>
+    public class OpenUser_Main : BaseHalcyonServer, IGridServiceCore
+    {
+        private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
+
+        protected UserConfig Cfg;
+
+        protected UserDataBaseService m_userDataBaseService;
+
+        public Modules.UserManager m_userManager;
+
+        protected UserServerAvatarAppearanceModule m_avatarAppearanceModule;
+        protected UserServerFriendsModule m_friendsModule;
+
+        public UserLoginService m_loginService;
+        public MessageServersConnector m_messagesService;
+
+        protected GridInfoServiceModule m_gridInfoService;
+
+        /// <summary>Halcyon.toml with the environment over it, as read at start-up; <c>get_grid_info</c> is answered from it (<c>[GridInfo]</c>, <c>[GridPages] public_url</c>).</summary>
+        private IConfigSource m_configuration;
+
+        protected UserServerCommandModule m_consoleCommandModule;
+        protected UserServerEventDispatchModule m_eventDispatcher;
+
+        protected Halcyon.AdminApi.AdminApiServer m_adminApi;
+        private IConfig m_securityConfig;
+
+        /// <summary>[UserServer] startup_console_commands_file: a file of console commands to run at start-up.</summary>
+        private string m_startupCommandsFile;
+
+        /// <summary>[UserServer] profile_cache_seconds: how long a profile may be served without reading storage again (0 to 60, default 0).</summary>
+        private int m_profileCacheSeconds;
+
+        /// <summary>
+        /// The process's one connection to the grid's shared store (ADR 0034), from the environment as the admin API reads it ([SharedStore]
+        /// connection), or null when the grid has none (one copy of everything). The registry of messaging servers and the admin API's token store
+        /// both stand on it; it is disposed last.
+        /// </summary>
+        private Halcyon.SharedStore.SharedStoreConnection m_sharedStore;
+
+        /// <summary>[UserServer] message_server_lease_seconds: how long a messaging server's registration lives without renewal (default 180).</summary>
+        private int m_messageServerLeaseSeconds;
+
+        /// <summary>[UserServer] login_settings_cache_seconds: how long a copy keeps the login level and message of the day it read (0 to 60, default 5).</summary>
+        private int m_loginSettingsCacheSeconds;
+
+        /// <summary>[UserServer] message_server_cache_seconds: how long a copy keeps the list of messaging servers it read (0 to 60, default 5).</summary>
+        private int m_messageServerCacheSeconds;
+
+        public static void Main(string[] args)
+        {
+            // The executable is its own container health probe; nothing else may run first (ADR 0028).
+            if (HealthCheckCommand.IsRequested(args))
+            {
+                Environment.ExitCode = HealthCheckCommand.Run(args);
+                return;
+            }
+
+            // Please note that if you are changing something in this function you should check to see if you need to change the other server's Main functions as well.
+
+            // Under any circumstance other than an explicit exit the exit code should be 1.
+            Environment.ExitCode = 1;
+
+            // Worker threads must not take the operating system's culture (ADR 0025).
+            Halcyon.Framework.Culture.SetDefaultCulture();
+
+            ServicePointManager.DefaultConnectionLimit = 12;
+
+            // Add the arguments supplied when running the application to the configuration
+            var configSource = new ArgvConfigSource(args);
+
+            configSource.Alias.AddAlias("On", true);
+            configSource.Alias.AddAlias("Off", false);
+            configSource.Alias.AddAlias("True", true);
+            configSource.Alias.AddAlias("False", false);
+            configSource.Alias.AddAlias("Yes", true);
+            configSource.Alias.AddAlias("No", false);
+
+            configSource.AddSwitch("Startup", "background");
+            configSource.AddSwitch("Startup", "pidfile");
+
+            TerminalAvailability.Background = configSource.Configs["Startup"].GetBoolean("background", false);
+
+            m_log.Info("[SERVER]: Launching UserServer...");
+
+            var pidFile = new PIDFileManager(configSource.Configs["Startup"].GetString("pidfile", string.Empty));
+            XmlConfigurator.Configure();
+
+            var userserver = new OpenUser_Main();
+
+            pidFile.SetStatus(PIDFileManager.Status.Starting);
+            userserver.Startup();
+
+            pidFile.SetStatus(PIDFileManager.Status.Running);
+            userserver.Work(configSource.Configs["Startup"].GetBoolean("background", false));
+        }
+
+        public OpenUser_Main()
+        {
+            m_console = ConsoleFactory.Create("User");
+            MainConsole.Instance = m_console;
+        }
+
+        public void Work(bool background)
+        {
+            if (background)
+            {
+                WaitForProcessExit();
+            }
+            else
+            {
+                m_console.Notice("Enter help for a list of commands\n");
+
+                while (true)
+                {
+                    m_console.Prompt();
+                }
+            }
+        }
+
+        protected override void StartupSpecific()
+        {
+            // [Metrics] from the environment only, as [AdminApi]: these servers read no Halcyon.toml.
+            StartMetrics(new EnvironmentConfigSource(), "halcyon-userserver");
+            // [UserServer] shutdown_drain_seconds (default 0): read from Halcyon.toml and the environment as the other [UserServer] keys are, in StartupCoreComponents.
+
+            StartupCoreComponents();
+
+            //setup services/modules
+            StartupUserServerModules();
+
+            StartOtherComponents();
+
+            //PostInitialize the modules
+            PostInitializeModules();
+
+            // Console commands to run once the modules have registered them, before the server counts as started:
+            // the Compose grids make their test account here (ADR 0028). Not set: nothing runs.
+            if (!String.IsNullOrEmpty(m_startupCommandsFile))
+                RunCommandScript(m_startupCommandsFile);
+
+            //register http handlers and start http server
+            m_log.Info("[STARTUP]: Starting HTTP process");
+            RegisterHttpHandlers();
+            m_httpServer.Start();
+
+            // The admin API (ADR 0019, 0031), off unless HALCYON__ADMINAPI__ENABLED=true. The grid servers read [AdminApi]
+            // from the environment only: where one installation shares Halcyon.toml between a simulator and the grid
+            // servers, the simulator's [AdminApi] must not start a second listener on the same address here.
+            // It serves auth and the access routes (the accounts are here), tokens and console (this process's); its token store then backs the
+            // permission-change hook and the viewer login's throttle.
+            EnvironmentConfigSource adminApiConfig = new EnvironmentConfigSource();
+            Halcyon.AdminApi.AdminApiSettings adminApiSettings = Halcyon.AdminApi.AdminApiSettings.FromConfig(adminApiConfig);
+            Halcyon.AdminApi.Auth.AdminAccounts accounts = Halcyon.AdminApi.Auth.AdminAccounts.From(m_userDataBaseService,
+                Halcyon.AdminApi.Auth.AdminApiHosting.EstateRolesFrom(Cfg.DatabaseConnect),
+                Halcyon.AdminApi.Auth.AdminApiHosting.GrantsFrom(Cfg.DatabaseConnect));
+            System.Collections.Generic.List<Halcyon.AdminApi.AdminApiRouteGroup> adminApiGroups = new System.Collections.Generic.List<Halcyon.AdminApi.AdminApiRouteGroup>
+            {
+                Halcyon.AdminApi.Auth.AuthRoutes.Group(new Halcyon.AdminApi.Auth.AdminLogin(accounts, adminApiSettings, m_securityConfig) { TrustedProxies = m_httpServer.TrustedProxies }),
+                Halcyon.AdminApi.Auth.TokenRoutes.Group(),
+                Halcyon.AdminApi.Consoles.ConsoleRoutes.Group(m_console),
+            };
+            // The access routes (role templates, an account's scopes, who holds a scope) go where the accounts are.
+            adminApiGroups.AddRange(Halcyon.AdminApi.Auth.AdminApiHosting.AccessGroups(accounts, Cfg.DatabaseConnect, m_userDataBaseService));
+            m_adminApi = Halcyon.AdminApi.AdminApiServer.FromConfig(adminApiConfig, adminApiGroups, () => !Health.IsShuttingDown, m_sharedStore);
+            Halcyon.AdminApi.Auth.AdminApiHosting.Attach(m_adminApi, m_securityConfig, Cfg.DatabaseConnect);
+            m_adminApi?.Start();
+
+
+
+            base.StartupSpecific();
+        }
+
+        protected virtual void StartupCoreComponents()
+        {
+            Cfg = new UserConfig("USER SERVER", (Path.Combine(Util.configDir(), "UserServer_Config.xml")));
+
+            m_httpServer = new BaseHttpServer(Cfg.HttpPort, null);
+            HealthHttpHandler.Register(m_httpServer, Health);
+
+            RegisterInterface<CommandConsole>(m_console);
+            RegisterInterface<UserConfig>(Cfg);
+
+            IConfigSource defaultConfig = ConfigFiles.OpenWithLegacyFallback(Path.Combine(Util.configDir(), "Halcyon.toml"));
+            if (defaultConfig == null)
+                throw new FileNotFoundException("Halcyon.toml (or the legacy Halcyon.ini) not found in " + Path.GetFullPath(Util.configDir()));
+
+            // HALCYON__SECTION__KEY variables override the file, as they do for the simulator (ADR 0016), so that
+            // the connection string need not be in a file.
+            defaultConfig.Merge(new EnvironmentConfigSource());
+            m_configuration = defaultConfig;
+            IConfig startupConfig = defaultConfig.Configs["Startup"];
+            IConfig inventoryConfig = defaultConfig.Configs["Inventory"];
+            m_startupCommandsFile = defaultConfig.Configs["UserServer"]?.GetString("startup_console_commands_file", String.Empty);
+
+            // On a stop readiness turns 503 and the process keeps serving for this long (default 0: stops at once), so a balancer that polls readiness sends no request to a closed port.
+            ConfigureShutdownDrain(defaultConfig, "UserServer");
+
+            // A copy of the user server keeps no session, and by default no profile, so that every copy answers from the database
+            // (ADR 0032). An operator whose database cannot take the reads may allow a few seconds; that is then how stale a profile
+            // can be on every copy.
+            m_profileCacheSeconds = defaultConfig.Configs["UserServer"]?.GetInt("profile_cache_seconds", 0) ?? 0;
+            if (m_profileCacheSeconds < 0 || m_profileCacheSeconds > UserDataCaching.MaxUserServerProfileSeconds)
+                throw new InvalidOperationException("[UserServer] profile_cache_seconds is " + m_profileCacheSeconds
+                    + "; it must be from 0 to " + UserDataCaching.MaxUserServerProfileSeconds + " (0 keeps no profile in memory).");
+
+            // The registry of messaging servers (brief 35 stage 3): a lease and the time a copy keeps the list it read. A messaging server registers every
+            // 60 seconds, so a lease under 90 seconds would drop a live one between renewals; that is a warning, not an error (tests use short ones).
+            m_messageServerLeaseSeconds = defaultConfig.Configs["UserServer"]?.GetInt("message_server_lease_seconds", MessageServerDefaults.LeaseSeconds) ?? MessageServerDefaults.LeaseSeconds;
+            if (m_messageServerLeaseSeconds < MessageServerDefaults.MinLeaseSeconds || m_messageServerLeaseSeconds > MessageServerDefaults.MaxLeaseSeconds)
+                throw new InvalidOperationException("[UserServer] message_server_lease_seconds is " + m_messageServerLeaseSeconds
+                    + "; it must be from " + MessageServerDefaults.MinLeaseSeconds + " to " + MessageServerDefaults.MaxLeaseSeconds + " (default " + MessageServerDefaults.LeaseSeconds + ").");
+            if (m_messageServerLeaseSeconds < 90)
+                m_log.WarnFormat("[STARTUP]: [UserServer] message_server_lease_seconds is {0}; a messaging server registers every 60 seconds, so a lease under 90 seconds can drop a running one between renewals.", m_messageServerLeaseSeconds);
+            m_messageServerCacheSeconds = defaultConfig.Configs["UserServer"]?.GetInt("message_server_cache_seconds", MessageServerDefaults.CacheSeconds) ?? MessageServerDefaults.CacheSeconds;
+            if (m_messageServerCacheSeconds < 0 || m_messageServerCacheSeconds > MessageServerDefaults.MaxCacheSeconds)
+                throw new InvalidOperationException("[UserServer] message_server_cache_seconds is " + m_messageServerCacheSeconds
+                    + "; it must be from 0 to " + MessageServerDefaults.MaxCacheSeconds + " (default " + MessageServerDefaults.CacheSeconds + ").");
+
+            // The login level and message of the day are in MySQL; a copy reads them through a cache, which is the bound on how long another copy's change goes unseen.
+            m_loginSettingsCacheSeconds = defaultConfig.Configs["UserServer"]?.GetInt("login_settings_cache_seconds", (int)LoginSettings.DefaultCacheFor.TotalSeconds) ?? (int)LoginSettings.DefaultCacheFor.TotalSeconds;
+            if (m_loginSettingsCacheSeconds < 0 || m_loginSettingsCacheSeconds > 60)
+                throw new InvalidOperationException("[UserServer] login_settings_cache_seconds is " + m_loginSettingsCacheSeconds
+                    + "; it must be from 0 to 60 (default " + (int)LoginSettings.DefaultCacheFor.TotalSeconds + ").");
+
+            // The grid's shared store, when it has one: this process opens one connection, for the registry above and for the admin API's token store. A store
+            // that is named and cannot be reached stops the start-up (ADR 0034 point 7); none named means one copy of everything and everything in this process.
+            m_sharedStore = Halcyon.SharedStore.SharedStoreConnection.OpenFromConfig(new EnvironmentConfigSource(),
+                Halcyon.AdminApi.Tokens.RespTokenStore.RequiredFeatures | RespMessageServerStore.RequiredFeatures, "halcyon-userserver");
+
+            // Behind a layer-7 balancer every caller comes from the balancer's address, which the trusted-network checks of 31 handlers would
+            // believe. A balancer listed here is believed about who called, in X-Forwarded-For (ForwardedAddress: the rightmost entry that is
+            // not itself a listed proxy); no other peer's header is read. Empty (the default) believes no header. An invalid entry stops the start.
+            try
+            {
+                m_httpServer.TrustedProxies = TrustedProxies.Parse(defaultConfig.Configs["UserServer"]?.GetString("trusted_proxies", String.Empty));
+            }
+            catch (FormatException e)
+            {
+                throw new InvalidOperationException(e.Message, e);
+            }
+
+            if (m_httpServer.TrustedProxies.WideRanges.Count > 0)
+                m_log.WarnFormat("[STARTUP]: [UserServer] trusted_proxies lists {0}, a range wider than /8 (IPv4) or /32 (IPv6): probably too wide. List the balancer's exact addresses; "
+                    + "a region, the messaging server or the bridge inside a listed range would have its direct calls treated as proxy calls with no header and refused.",
+                    string.Join(", ", m_httpServer.TrustedProxies.WideRanges));
+
+            m_log.InfoFormat(m_httpServer.TrustedProxies.Count == 0
+                ? "[STARTUP]: Client addresses: X-Forwarded-For is not believed ([UserServer] trusted_proxies is empty); every caller is the TCP peer"
+                : "[STARTUP]: Client addresses: X-Forwarded-For is believed from {0} trusted proxy address or range entries ([UserServer] trusted_proxies)",
+                m_httpServer.TrustedProxies.Count);
+
+            // How passwords are stored and checked (ADR 0021): the user server is where grid logins are verified.
+            Halcyon.Security.PasswordVerifier.Configure(Halcyon.Security.Argon2Settings.From(defaultConfig.Configs["Security"]));
+
+            // Viewer logins are throttled by name and address (throttle_viewer_logins, default on), in this process until the
+            // admin API, if enabled, hands over its shared token store (below).
+            m_securityConfig = defaultConfig.Configs["Security"];
+            Halcyon.Security.LoginThrottle.ConfigureViewer(m_securityConfig, null);
+            Halcyon.Security.LoginGate.Configure(m_securityConfig);
+
+            ConfigSettings settings = new ConfigSettings();
+            settings.CoreConnectionString = startupConfig.GetString("core_connection_string");
+
+            ObsoleteSettings.Warn(defaultConfig);
+
+            // Everything has defaults
+            settings.InventorySource = inventoryConfig.GetString("legacy_inventory_source", settings.CoreConnectionString);
+            settings.InventorySource = inventoryConfig.GetString("inventory_connection_string", settings.InventorySource);
+
+            new Halcyon.Data.Inventory.MySQL.MySqlInventoryPlugin().Initialize(settings);
+        }
+
+        /// <summary>
+        /// Start up the user manager
+        /// </summary>
+        /// <param name="inventoryService"></param>
+        protected virtual void StartupUserServerModules()
+        {
+            m_log.Info("[STARTUP]: Establishing data connection");
+
+            //we only need core components so we can request them from here
+            IInterServiceInventoryServices inventoryService;
+            TryGet<IInterServiceInventoryServices>(out inventoryService);
+
+            CommunicationsManager commsManager = new UserServerCommsManager();
+
+            //setup database access service, for now this has to be created before the other modules.
+            m_userDataBaseService = new UserDataBaseService(commsManager, UserDataCaching.UserServer(m_profileCacheSeconds));
+            m_log.InfoFormat("[STARTUP]: User data: sessions are read from storage on every check; profile cache {0}",
+                m_profileCacheSeconds == 0 ? "off (0 seconds)" : m_profileCacheSeconds + " seconds");
+            m_userDataBaseService.Initialize(this);
+            RegisterInterface<UserDataBaseService>(m_userDataBaseService);
+
+            // Where the migration to Argon2id stands (ADR 0021), for an operator reading the log at debug level.
+            if (m_log.IsDebugEnabled)
+            {
+                Halcyon.Security.PasswordStats stats = m_userDataBaseService.GetPasswordStats();
+                if (stats != null)
+                    m_log.DebugFormat("[STARTUP]: Passwords: {0}", stats);
+            }
+
+            //TODO: change these modules so they fetch the databaseService class in the PostInitialize method
+            m_userManager = new Modules.UserManager(m_userDataBaseService);
+            m_userManager.Initialize(this);
+
+            m_avatarAppearanceModule = new UserServerAvatarAppearanceModule(m_userDataBaseService);
+            m_avatarAppearanceModule.Initialize(this);
+
+            m_friendsModule = new UserServerFriendsModule(m_userDataBaseService);
+            m_friendsModule.Initialize(this);
+
+            m_consoleCommandModule = new UserServerCommandModule();
+            m_consoleCommandModule.Initialize(this);
+
+            // The messaging servers that registered are in the grid's shared store when it has one, so every copy sends every notice to every one of them
+            // within the cache life; with none they are in this process, which is right for one copy only.
+            IMessageServerStore messageServers = m_sharedStore != null ? new RespMessageServerStore(m_sharedStore) : new MemoryMessageServerStore();
+            m_log.InfoFormat(m_sharedStore != null
+                ? "[STARTUP]: Message servers: registered in the shared store at {0} (lease {1} s, list cached {2} s)"
+                : "[STARTUP]: Message servers: registered in this process (no [SharedStore] is set; one copy of the user server only; lease {1} s)",
+                m_sharedStore?.Server, m_messageServerLeaseSeconds, m_messageServerCacheSeconds);
+            m_messagesService = new MessageServersConnector(new MessageServerRegistry(messageServers,
+                TimeSpan.FromSeconds(m_messageServerLeaseSeconds), TimeSpan.FromSeconds(m_messageServerCacheSeconds)));
+            m_messagesService.Initialize(this);
+
+            m_gridInfoService = new GridInfoServiceModule();
+            m_gridInfoService.Initialize(this, m_configuration);
+        }
+
+        protected virtual void StartOtherComponents()
+        {
+            StartupLoginService();
+            //
+            // Get the minimum defaultLevel to access to the grid
+            //
+            // The login level and message of the day are rows of gridsettings that every copy reads (brief 35 stage 4); default_loginLevel and the start-up message
+            // are what there is while no row exists. Nothing is written here: a restart must not reopen a grid an operator closed.
+            m_loginService.UseGridSettings(new MySQLGridSettings(Cfg.DatabaseConnect), (int)Cfg.DefaultUserLevel, TimeSpan.FromSeconds(m_loginSettingsCacheSeconds));
+            m_log.InfoFormat("[STARTUP]: Login level and message of the day: from gridsettings, cached {0} s (while there is no row: level {1} and the start-up message)", m_loginSettingsCacheSeconds, Cfg.DefaultUserLevel);
+
+            RegisterInterface<UserLoginService>(m_loginService); //TODO: should be done in the login service
+
+            m_eventDispatcher = new UserServerEventDispatchModule(m_userManager, m_messagesService, m_loginService);
+            m_eventDispatcher.Initialize(this);
+        }
+
+        /// <summary>
+        /// Start up the login service
+        /// </summary>
+        /// <param name="inventoryService"></param>
+        protected virtual void StartupLoginService()
+        {
+            m_loginService = new UserLoginService(
+                m_userDataBaseService, new LibraryRootFolder(Cfg.LibraryXmlfile, Cfg.LibraryName), Cfg.MapServerURI, Cfg.ProfileServerURI, Cfg, Cfg.DefaultStartupMsg, new RegionProfileServiceProxy());
+        }
+
+        protected virtual void PostInitializeModules()
+        {
+            m_consoleCommandModule.PostInitialize(); //it will register its Console command handlers in here
+            m_userDataBaseService.PostInitialize();
+            m_messagesService.PostInitialize();
+            m_eventDispatcher.PostInitialize(); //it will register event handlers in here
+            m_gridInfoService.PostInitialize();
+            m_userManager.PostInitialize();
+            m_avatarAppearanceModule.PostInitialize();
+            m_friendsModule.PostInitialize();
+        }
+
+        protected virtual void RegisterHttpHandlers()
+        {
+            m_loginService.RegisterHandlers(m_httpServer);
+
+            m_userManager.RegisterHandlers(m_httpServer);
+            m_friendsModule.RegisterHandlers(m_httpServer);
+            m_avatarAppearanceModule.RegisterHandlers(m_httpServer);
+            m_messagesService.RegisterHandlers(m_httpServer);
+            m_gridInfoService.RegisterHandlers(m_httpServer);
+        }
+
+        public override void ShutdownSpecific()
+        {
+            if (m_adminApi != null)
+                Halcyon.AdminApi.Auth.AdminApiHosting.Detach(m_securityConfig);
+            m_adminApi?.Dispose();
+            m_eventDispatcher.Close();
+            // Last: the admin API's token store and the registry stand on it.
+            m_sharedStore?.Dispose();
+        }
+
+        #region IUGAIMCore
+        protected Dictionary<Type, object> m_moduleInterfaces = new Dictionary<Type, object>();
+
+        /// <summary>
+        /// Register an Module interface.
+        /// </summary>
+        /// <typeparam name="T"></typeparam>
+        /// <param name="iface"></param>
+        public void RegisterInterface<T>(T iface)
+        {
+            lock (m_moduleInterfaces)
+            {
+                if (!m_moduleInterfaces.ContainsKey(typeof(T)))
+                {
+                    m_moduleInterfaces.Add(typeof(T), iface);
+                }
+            }
+        }
+
+        public bool TryGet<T>(out T iface)
+        {
+            if (m_moduleInterfaces.ContainsKey(typeof(T)))
+            {
+                iface = (T)m_moduleInterfaces[typeof(T)];
+                return true;
+            }
+            iface = default(T);
+            return false;
+        }
+
+        public T Get<T>()
+        {
+            return (T)m_moduleInterfaces[typeof(T)];
+        }
+
+        public BaseHttpServer GetHttpServer()
+        {
+            return m_httpServer;
+        }
+        #endregion
+
+        public void TestResponse(List<InventoryFolderBase> resp)
+        {
+            m_console.Notice("response got");
+        }
+    }
+}

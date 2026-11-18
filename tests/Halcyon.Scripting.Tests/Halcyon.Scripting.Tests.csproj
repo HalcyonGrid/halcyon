@@ -3,11 +3,11 @@
   <!-- LSL API and type semantics, tested against the scripting assembly with a stand-in scene. -->
   <PropertyGroup>
     <IsTestProject>true</IsTestProject>
-    <RootNamespace>InWorldz.Phlox.Engine.Tests</RootNamespace>
+    <RootNamespace>Halcyon.Scripting.Tests</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../InWorldz/InWorldz.Phlox.Engine/Halcyon.Scripting.csproj" />
+    <ProjectReference Include="../../src/Halcyon.Scripting/Halcyon.Scripting.csproj" />
     <ProjectReference Include="../Halcyon.Testing/Halcyon.Testing.csproj" />
   </ItemGroup>
 

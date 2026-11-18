@@ -24,7 +24,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../OpenSim/Grid/ImBridge/Halcyon.ImBridge.csproj" />
+    <ProjectReference Include="../../src/Halcyon.ImBridge/Halcyon.ImBridge.csproj" />
   </ItemGroup>
 
   <ItemGroup>
