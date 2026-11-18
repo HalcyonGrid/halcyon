@@ -38,7 +38,7 @@ namespace Halcyon.Admin
         private static readonly Regex ScopeName = new Regex("^[a-z][a-z0-9_-]{0,31}:[a-z][a-z0-9_-]{0,31}\\z", RegexOptions.CultureInvariant);
         private static readonly Regex TemplateName = new Regex("^[a-z0-9-]{2,32}\\z", RegexOptions.CultureInvariant);
         private static readonly Regex HostName = new Regex("^[A-Za-z0-9._:-]{1,255}\\z", RegexOptions.CultureInvariant);
-        private static readonly Regex ContentFile = new Regex("^[A-Za-z0-9_-][A-Za-z0-9._-]{0,254}\\z", RegexOptions.CultureInvariant);
+        private static readonly Regex ContentFile = new Regex("^[A-Za-z0-9_-][A-Za-z0-9._-]{0,199}\\z", RegexOptions.CultureInvariant);
         internal static readonly Regex JobId = new Regex("^[0-9a-f]{8}-[0-9]{1,18}\\z", RegexOptions.CultureInvariant);
         private static readonly Regex Key = new Regex("^[A-Za-z0-9._~-]{8,64}\\z", RegexOptions.CultureInvariant);
 

@@ -33,6 +33,15 @@ using log4net;
 
 namespace Halcyon.Framework.Serialization
 {
+    /// <summary>An entry, or the entries together, are larger than the limits set on the reader (a hostile or mistaken archive must not make the process read without bound).</summary>
+    public sealed class TarLimitExceededException : IOException
+    {
+        public TarLimitExceededException()
+            : base("The archive is larger than the limit.")
+        {
+        }
+    }
+
     /// <summary>
     /// Temporary code to do the bare minimum required to read a tar archive for our purposes
     /// </summary>
@@ -59,6 +68,14 @@ namespace Halcyon.Framework.Serialization
         /// Binary reader for the underlying stream
         /// </summary>
         protected BinaryReader m_br;
+
+        private long m_total;
+
+        /// <summary>The most bytes one entry may hold (the size its header declares): more is <see cref="TarLimitExceededException"/> before anything is allocated. Default: no limit.</summary>
+        public long MaxEntryBytes { get; set; } = long.MaxValue;
+
+        /// <summary>The most bytes the entries may hold together (what a gzip bomb makes the reader produce). Default: no limit.</summary>
+        public long MaxTotalBytes { get; set; } = long.MaxValue;
 
         /// <summary>
         /// Used to trim off null chars
@@ -90,6 +107,8 @@ namespace Halcyon.Framework.Serialization
 
             entryType = header.EntryType;
             filePath = header.FilePath;
+            if (header.FileSize < 0 || header.FileSize > MaxEntryBytes || (m_total += header.FileSize) > MaxTotalBytes)
+                throw new TarLimitExceededException();
             return ReadData(header.FileSize);
         }
 
@@ -112,6 +131,8 @@ namespace Halcyon.Framework.Serialization
             if (header[156] == (byte)'L')
             {
                 int longNameLength = ConvertOctalBytesToDecimal(header, 124, 11);
+                if (longNameLength < 0 || longNameLength > 4096)
+                    throw new TarLimitExceededException();
                 tarHeader.FilePath = m_asciiEncoding.GetString(ReadData(longNameLength));
                 //m_log.DebugFormat("[TAR ARCHIVE READER]: Got long file name {0}", tarHeader.FilePath);
                 header = m_br.ReadBytes(512);

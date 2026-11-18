@@ -198,7 +198,7 @@ cannot be added without a command.
   what it would replace. The archive commands start jobs: `--wait` follows one; a cancelled load leaves the region as it was unless it was past its point of no return.
 - **`archive save` and `terrain save` never replace a file** unless `--overwrite`; a failed or cancelled save leaves nothing under the name. `--store-assets` is required: true for an archive with the assets in it.
 - **Terrain numbers** (`--value`, `--amount`, `--factor`, `--min`, `--max`) are decimal meters, -10000 to 10000; `NaN` and `Infinity` are refused here. The four tile options of `terrain load` go together or not at all.
-- **`estate ...`**: point `--url` at the user server. `estate set-managers` replaces the list (`--manager ""` clears it); the answers say whether the accounts' tokens were revoked. A running region keeps the estate it loaded until it is taken offline and brought online again.
+- **`estate ...`**: point `--url` at the user server. `estate set-managers` replaces the list (`--manager ""` clears it); the answers say whether the accounts' tokens were revoked. `set-owner` and `set-managers` are refused with `estate_region_running` while a region of the estate runs (it would write the old values back): take it offline first. A running region keeps the estate it loaded until it is taken offline and brought online again.
 
 ### Examples
 

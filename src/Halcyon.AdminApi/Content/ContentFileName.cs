@@ -11,7 +11,11 @@ namespace Halcyon.AdminApi.Content
     /// </summary>
     public static class ContentFileName
     {
-        public const int MaxLength = 255;
+        /// <summary>
+        /// 200, not 255: a save writes a temporary file named <c>.partial-</c>, 32 hex digits, a dash and the name (42 characters more), and a file system refuses a name over 255 (<c>ENAMETOOLONG</c>), so
+        /// a name of 215 to 255 characters would pass validation and then fail to save.
+        /// </summary>
+        public const int MaxLength = 200;
 
         /// <summary>Why a name is not acceptable, in words for the caller (never quoting the name: it is the caller's text); null when it is.</summary>
         public static string Problem(string name)

@@ -103,6 +103,7 @@ namespace Halcyon.Region.CoreModules.World.Archiver
 
         private CancellationToken m_cancel;
         private Func<bool> m_beforeReplace;
+        private ArchiveLimits m_limits = ArchiveLimits.Default;
         private Action<int, int> m_progress;
 
         private Dictionary<UUID, UUID> m_assetCreators = null;
@@ -203,8 +204,9 @@ namespace Halcyon.Region.CoreModules.World.Archiver
         /// region settings are applied after the point of no return, with the objects). <paramref name="beforeReplace"/> is that point: called once, just before the region's terrain, settings and
         /// objects are replaced; false means the load was cancelled and nothing is replaced (<see cref="OperationCanceledException"/>). <paramref name="progress"/> gets (done, total) while the objects are put in.
         /// </summary>
-        public void Configure(CancellationToken cancel, Func<bool> beforeReplace, Action<int, int> progress)
+        public void Configure(CancellationToken cancel, Func<bool> beforeReplace, Action<int, int> progress, ArchiveLimits limits)
         {
+            m_limits = limits ?? ArchiveLimits.Default;
             m_cancel = cancel;
             m_beforeReplace = beforeReplace;
             m_progress = progress;
@@ -403,7 +405,7 @@ namespace Halcyon.Region.CoreModules.World.Archiver
 
             try
             {
-                TarArchiveReader archive = new TarArchiveReader(m_loadStream);
+                TarArchiveReader archive = new TarArchiveReader(m_loadStream) { MaxEntryBytes = m_limits.MaxEntryBytes, MaxTotalBytes = m_limits.MaxArchiveBytes };
                 TarArchiveReader.TarEntryType entryType;
                 byte[] data;
                 while ((data = archive.ReadEntry(out filePath, out entryType)) != null)
@@ -427,7 +429,7 @@ namespace Halcyon.Region.CoreModules.World.Archiver
             {
                 m_log.ErrorFormat("[ARCHIVER]: Aborting creator scan with error in archive file {0}.  {1}", filePath, e);
                 if (!record)
-                    throw new ArchiveReadFailedException();
+                    throw e is TarLimitExceededException ? new ArchiveTooLargeException() : new ArchiveReadFailedException();
             }
             finally
             {
@@ -997,7 +999,7 @@ namespace Halcyon.Region.CoreModules.World.Archiver
 
             try
             {
-                TarArchiveReader archive = new TarArchiveReader(m_loadStream);
+                TarArchiveReader archive = new TarArchiveReader(m_loadStream) { MaxEntryBytes = m_limits.MaxEntryBytes, MaxTotalBytes = m_limits.MaxArchiveBytes };
                 TarArchiveReader.TarEntryType entryType;
                 byte[] data;
                 while ((data = archive.ReadEntry(out filePath, out entryType)) != null)

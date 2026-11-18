@@ -168,7 +168,7 @@ namespace Halcyon.AdminApi.Tests
             using HttpResponseMessage response = await auth.PostLogin("Just Watching", AuthFixture.Password);
             using JsonDocument body = await Json(response);
 
-            Assert.That(TokenScopesOf(body.RootElement.GetProperty("details")), Is.EquivalentTo(new[] { Scopes.RegionsRead, Scopes.UsersRead, Scopes.AccessRead, Scopes.DiagnosticsRead, Scopes.JobsRead }));
+            Assert.That(TokenScopesOf(body.RootElement.GetProperty("details")), Is.EquivalentTo(new[] { Scopes.RegionsRead, Scopes.UsersRead, Scopes.AccessRead, Scopes.DiagnosticsRead, Scopes.JobsRead, Scopes.ContentRead, Scopes.EstatesRead }));
         }
 
         [Test]
@@ -189,7 +189,7 @@ namespace Halcyon.AdminApi.Tests
             using HttpResponseMessage response = await auth.PostLogin("Two Roles", AuthFixture.Password);
             using JsonDocument body = await Json(response);
             Assert.That(TokenScopesOf(body.RootElement.GetProperty("details")),
-                Is.EquivalentTo(new[] { Scopes.RegionsRead, Scopes.UsersRead, Scopes.AccessRead, Scopes.DiagnosticsRead, Scopes.JobsRead, Scopes.TokensAdmin }));
+                Is.EquivalentTo(new[] { Scopes.RegionsRead, Scopes.UsersRead, Scopes.AccessRead, Scopes.DiagnosticsRead, Scopes.JobsRead, Scopes.ContentRead, Scopes.EstatesRead, Scopes.TokensAdmin }));
         }
 
         [Test]
@@ -254,7 +254,7 @@ namespace Halcyon.AdminApi.Tests
             Assert.That(administrator.Scopes, Is.EquivalentTo(Scopes.AccountGrantable.Except(new[] { Scopes.ConsoleExecute, Scopes.ConsoleRead })),
                 "administrator applied equals what an account may hold, less console:execute and console:read");
             Assert.That(administrator.Scopes, Does.Contain(Scopes.AuthLogin).And.Contain(Scopes.AccessRead).And.Contain(Scopes.AccessWrite));
-            Assert.That(observer.Scopes, Is.EquivalentTo(new[] { Scopes.AuthLogin, Scopes.RegionsRead, Scopes.UsersRead, Scopes.AccessRead, Scopes.DiagnosticsRead, Scopes.JobsRead }));
+            Assert.That(observer.Scopes, Is.EquivalentTo(new[] { Scopes.AuthLogin, Scopes.RegionsRead, Scopes.UsersRead, Scopes.AccessRead, Scopes.DiagnosticsRead, Scopes.JobsRead, Scopes.ContentRead, Scopes.EstatesRead }));
             Assert.That(Scopes.Grantable, Does.Not.Contain(Scopes.AuthLogin), "no service token can be given auth:login");
             Assert.That(Scopes.AccountGrantable, Is.EquivalentTo(Scopes.Grantable.Concat(new[] { Scopes.AuthLogin })));
             Assert.That(Scopes.Grantable, Does.Not.Contain(Scopes.RegionSelf), "never from a login or a service token");

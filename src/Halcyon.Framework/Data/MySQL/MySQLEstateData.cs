@@ -630,6 +630,34 @@ namespace Halcyon.Data.MySQL
         }
 
         /// <summary>
+        /// The regions of the estate (by the estate map) that are registered with the grid now, which is what "running" means to anything but the region itself: a region deregisters when it is taken offline or
+        /// shuts down cleanly and registers when it starts. A region that crashed stays registered until it is brought online and offline again (the grid keeps no heartbeat), so this errs towards "running".
+        /// At most <see cref="MaxListed"/>.
+        /// </summary>
+        public IReadOnlyList<Guid> RunningRegions(uint estateId)
+        {
+            List<Guid> running = new List<Guid>();
+            using (MySqlConnection conn = GetConnection())
+            {
+                using (MySqlCommand cmd = conn.CreateCommand())
+                {
+                    cmd.CommandText = "select m.RegionID from estate_map m join regions r on r.uuid = m.RegionID where m.EstateID = ?EstateID limit " + MaxListed;
+                    cmd.Parameters.AddValue("?EstateID", estateId);
+                    using (IDataReader r = cmd.ExecuteReader())
+                    {
+                        while (r.Read())
+                        {
+                            if (Guid.TryParse(r["RegionID"].ToString(), out Guid id))
+                                running.Add(id);
+                        }
+                    }
+                }
+            }
+
+            return running;
+        }
+
+        /// <summary>
         /// Puts a region in an estate: its place in the estate map is replaced (it was in one estate or none). One transaction, so two assignments at once leave one winner, and an estate that does not exist is
         /// <see cref="EstateAssignment.EstateFound"/> false with nothing written.
         /// </summary>

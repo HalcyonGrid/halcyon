@@ -18,6 +18,21 @@ namespace Halcyon.AdminApi.Jobs
     /// <param name="Cancellable">Whether <c>DELETE /v1/jobs/{id}</c> can stop it (a countdown, a queued job, an archive load between objects); false: <c>409 not_cancellable</c>.</param>
     public sealed record JobSpec(string Kind, string Target, string StartingScope, string ExclusiveKey = null, bool Cancellable = true);
 
+    /// <summary>
+    /// A job's work failed and knows what to tell the caller: <see cref="Code"/> and the message are the job's error as written (never an exception's text, a path or something an operator typed). Any other
+    /// exception fails the job with the generic code <c>failed</c> and the exception's type.
+    /// </summary>
+    public sealed class JobFailedException : Exception
+    {
+        public JobFailedException(string code, string message, Exception inner)
+            : base(message, inner)
+        {
+            Code = code;
+        }
+
+        public string Code { get; }
+    }
+
     /// <summary>What a running job's work can do: observe that it was cancelled and report how far it has got.</summary>
     public sealed class JobContext
     {
@@ -209,6 +224,11 @@ namespace Halcyon.AdminApi.Jobs
             catch (OperationCanceledException)
             {
                 Transition(job, j => Finish(j, JobState.Cancelled, null, null));
+            }
+            catch (JobFailedException e)
+            {
+                m_log.ErrorFormat("[ADMIN-API]: Job {0} ({1}) failed with {2}:\n{3}", job.Id, job.Spec.Kind, (e.InnerException ?? e).GetType().FullName, (e.InnerException ?? e).StackTrace);
+                Transition(job, j => Finish(j, JobState.Failed, null, new JobError(e.Code, e.Message)));
             }
             catch (Exception e)
             {

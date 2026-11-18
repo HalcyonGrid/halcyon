@@ -290,7 +290,7 @@ namespace Halcyon.Region.CoreModules.World.Terrain
             {
                 AtomicFile.Discard(temporary);
                 m_log.Error(String.Format("[TERRAIN]: Unable to save to {0}, {1}", filename, ioe.Message));
-                throw new TerrainException(String.Format("Unable to save heightmap: {0}", ioe.Message));
+                throw new TerrainWriteException(String.Format("Unable to save heightmap: {0}", ioe.Message), ioe);
             }
             catch
             {
@@ -1025,6 +1025,27 @@ namespace Halcyon.Region.CoreModules.World.Terrain
         private void InterfaceFillTerrain(Object[] args)
         {
             Fill((double)args[0]);
+        }
+
+        public (double Min, double Max) HeightRange()
+        {
+            double min = double.MaxValue;
+            double max = double.MinValue;
+            lock (m_scene)
+            {
+                for (int x = 0; x < m_channel.Width; x++)
+                {
+                    for (int y = 0; y < m_channel.Height; y++)
+                    {
+                        double h = m_channel[x, y];
+                        if (h < min)
+                            min = h;
+                        if (h > max)
+                            max = h;
+                    }
+                }
+            }
+            return (min, max);
         }
 
         /// <summary>Sets every height to <paramref name="value"/>.</summary>

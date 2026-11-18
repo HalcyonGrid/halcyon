@@ -47,6 +47,9 @@ namespace Halcyon.Region.Framework.Interfaces
         /// </summary>
         void SaveToFile(string filename, bool overwrite);
 
+        /// <summary>The lowest and the highest height of the heightmap now.</summary>
+        (double Min, double Max) HeightRange();
+
         /// <summary>Sets every height to a value.</summary>
         void Fill(double value);
 

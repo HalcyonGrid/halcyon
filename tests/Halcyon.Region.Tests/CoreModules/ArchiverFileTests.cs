@@ -186,7 +186,7 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(m_scene.CountAllObjects(), Is.EqualTo(3));
             List<(int, int)> progress = new List<(int, int)>();
 
-            ArchiveLoadResult result = m_archiver.LoadArchive(PathOf("region.oar"), false, false, null, CancellationToken.None, () => true, (done, total) => progress.Add((done, total)));
+            ArchiveLoadResult result = m_archiver.LoadArchive(PathOf("region.oar"), false, false, null, CancellationToken.None, () => true, (done, total) => progress.Add((done, total)), ArchiveLimits.Default);
 
             Assert.That((result.ObjectsInArchive, result.ObjectsLoaded, result.Failed), Is.EqualTo((2, 2, false)));
             Assert.That(m_scene.CountAllObjects(), Is.EqualTo(2), "the load replaced the region's objects");
@@ -207,8 +207,8 @@ namespace Halcyon.Region.Tests.CoreModules
 
             using CancellationTokenSource cancel = new CancellationTokenSource();
             cancel.Cancel();
-            Assert.Throws<OperationCanceledException>(() => m_archiver.LoadArchive(PathOf("region.oar"), false, false, null, cancel.Token, () => true, null));
-            Assert.Throws<OperationCanceledException>(() => m_archiver.LoadArchive(PathOf("region.oar"), false, false, null, CancellationToken.None, () => false, null),
+            Assert.Throws<OperationCanceledException>(() => m_archiver.LoadArchive(PathOf("region.oar"), false, false, null, cancel.Token, () => true, null, ArchiveLimits.Default));
+            Assert.Throws<OperationCanceledException>(() => m_archiver.LoadArchive(PathOf("region.oar"), false, false, null, CancellationToken.None, () => false, null, ArchiveLimits.Default),
                 "the point of no return said no (a job that was cancelled)");
 
             Assert.That(m_scene.GetSceneObjectPart("keep me"), Is.Not.Null, "the region's objects are untouched");
@@ -222,7 +222,7 @@ namespace Halcyon.Region.Tests.CoreModules
             AddPart("keep me", UUID.Random());
             File.WriteAllText(PathOf("garbage.oar"), "this is not a gzip file at all, and certainly not a tar");
 
-            Assert.Throws<ArchiveLoadFailedException>(() => m_archiver.LoadArchive(PathOf("garbage.oar"), false, false, null, CancellationToken.None, () => true, null));
+            Assert.Throws<ArchiveLoadFailedException>(() => m_archiver.LoadArchive(PathOf("garbage.oar"), false, false, null, CancellationToken.None, () => true, null, ArchiveLimits.Default));
 
             Assert.That(m_scene.GetSceneObjectPart("keep me"), Is.Not.Null);
         }
@@ -236,13 +236,13 @@ namespace Halcyon.Region.Tests.CoreModules
             await m_archiver.SaveArchiveAsync(PathOf("region.oar"), false, null, false, CancellationToken.None);
             AddPart("added later", UUID.Random());
 
-            ArchiveContents contents = m_archiver.InspectArchive(PathOf("region.oar"), CancellationToken.None);
+            ArchiveContents contents = m_archiver.InspectArchive(PathOf("region.oar"), CancellationToken.None, ArchiveLimits.Default);
 
             Assert.That((contents.Objects, contents.Assets, contents.HasTerrain, contents.HasSettings), Is.EqualTo((3, 0, true, true)));
             Assert.That(m_scene.CountAllObjects(), Is.EqualTo(4));
 
             File.WriteAllText(PathOf("garbage.oar"), "not an archive");
-            Assert.Throws<ArchiveReadFailedException>(() => m_archiver.InspectArchive(PathOf("garbage.oar"), CancellationToken.None));
+            Assert.Throws<ArchiveReadFailedException>(() => m_archiver.InspectArchive(PathOf("garbage.oar"), CancellationToken.None, ArchiveLimits.Default));
         }
 
         [Test]
@@ -255,11 +255,61 @@ namespace Halcyon.Region.Tests.CoreModules
             await m_archiver.SaveArchiveAsync(PathOf("region.oar"), false, null, false, CancellationToken.None);
             int before = m_scene.CountAllObjects();
 
-            ArchiveScanResult scan = m_archiver.ScanArchive(PathOf("region.oar"), CancellationToken.None);
+            ArchiveScanResult scan = m_archiver.ScanArchive(PathOf("region.oar"), CancellationToken.None, ArchiveLimits.Default);
 
             Assert.That(scan.Creators.Select(c => (c.Id, c.Assets)), Is.EqualTo(new[] { (creator.Guid, 1) }));
             Assert.That(scan.Objects, Is.EqualTo(1));
             Assert.That(m_scene.CountAllObjects(), Is.EqualTo(before));
+        }
+
+        // ---- review F4: bounds on what an archive may make the process read, and no DTD in its XML ----
+
+        private const string EntityBomb = "<?xml version=\"1.0\"?><!DOCTYPE lolz [<!ENTITY lol \"lol\"><!ENTITY lol2 \"&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;\">]><SceneObjectGroup>&lol2;</SceneObjectGroup>";
+
+        [Test]
+        public void AnObjectDocumentWithADoctypeIsRefusedAndNoEntityIsExpanded()
+        {
+            Assert.Throws<System.Xml.XmlException>(() => Halcyon.Region.Framework.Scenes.Serialization.SceneXmlLoader.DeserializeGroupFromXml2(EntityBomb));
+            Assert.Throws<System.Xml.XmlException>(() => Halcyon.Framework.Serialization.External.RegionSettingsSerializer.Deserialize(EntityBomb.Replace("SceneObjectGroup", "RegionSettings")));
+        }
+
+        private string TwoEntryArchive()
+        {
+            string path = PathOf("two.tar.gz");
+            using (Stream stream = new System.IO.Compression.GZipStream(new FileStream(path, FileMode.Create), System.IO.Compression.CompressionMode.Compress))
+            {
+                Halcyon.Framework.Serialization.TarArchiveWriter tar = new Halcyon.Framework.Serialization.TarArchiveWriter(stream);
+                tar.WriteFile("objects/a.xml", new byte[3000]);
+                tar.WriteFile("objects/b.xml", new byte[3000]);
+                tar.Close();
+            }
+            return path;
+        }
+
+        [Test]
+        public void AnEntryOverTheLimitAndAnArchiveWhoseEntriesAddUpOverTheLimitAreRefusedWhileReading()
+        {
+            string path = TwoEntryArchive();
+
+            Assert.Throws<ArchiveTooLargeException>(() => m_archiver.InspectArchive(path, CancellationToken.None, new ArchiveLimits(1_000_000, 2000)), "an entry of 3000 bytes against a limit of 2000");
+            Assert.Throws<ArchiveTooLargeException>(() => m_archiver.InspectArchive(path, CancellationToken.None, new ArchiveLimits(5000, 4000)), "6000 bytes in all against a limit of 5000");
+            Assert.That(m_archiver.InspectArchive(path, CancellationToken.None, new ArchiveLimits(10_000, 4000)).Objects, Is.EqualTo(2));
+            Assert.Throws<ArchiveTooLargeException>(() => m_archiver.InspectArchive(path, CancellationToken.None, new ArchiveLimits(100, 100)), "the file itself is over the limit");
+        }
+
+        [Test]
+        public async Task ACancelThatArrivesWhenTheFileIsAlreadyInPlaceChangesNothingAndTheSaveReportsSuccess()
+        {
+            AddPart("one", UUID.Random());
+            using CancellationTokenSource cancel = new CancellationTokenSource();
+            // The "saved" event fires once the file is in place: cancelling from it is a cancel at the last instant.
+            m_scene.EventManager.OnOarFileSaved += (id, message) => cancel.Cancel();
+
+            ArchiveSaveResult result = await m_archiver.SaveArchiveAsync(PathOf("last.oar"), false, null, false, cancel.Token);
+
+            Assert.That(result.Objects, Is.EqualTo(1), "the save is reported as what it was: finished");
+            Assert.That(File.Exists(PathOf("last.oar")), Is.True);
+            Assert.That(Leftovers(), Is.Empty);
         }
     }
 }

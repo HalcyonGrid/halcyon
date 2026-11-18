@@ -709,7 +709,7 @@ namespace Halcyon.Admin
             {
                 Group = "terrain", Verb = "multiply", Method = "POST", Route = "/v1/running-regions/{id}/terrain:multiply", Needs = "content:write", Idempotent = true,
                 View = ViewSpec.Record(TerrainColumns),
-                Summary = "Multiplies every height of ONE region's terrain by a factor.",
+                Summary = "Multiplies every height of ONE region's terrain by a factor (0 is refused: use terrain fill).",
                 Params = new[] { RegionId(), Num("factor", "The factor, -10000 to 10000.") },
             },
             new CommandSpec
@@ -723,7 +723,7 @@ namespace Halcyon.Admin
             {
                 Group = "terrain", Verb = "rescale", Method = "POST", Route = "/v1/running-regions/{id}/terrain:rescale", Needs = "content:write", Idempotent = true,
                 View = ViewSpec.Record(TerrainColumns),
-                Summary = "Rescales ONE region's terrain to fit between two heights. Equal limits flatten it; a flat terrain has nothing to stretch.",
+                Summary = "Rescales ONE region's terrain to fit between two heights. Equal limits are refused (use terrain fill); a flat terrain has nothing to stretch.",
                 Params = new[] { RegionId(), Num("min", "The lowest height after rescaling, in meters."), Num("max", "The highest height after rescaling, in meters.") },
             },
             new CommandSpec
@@ -789,14 +789,14 @@ namespace Halcyon.Admin
             {
                 Group = "estate", Verb = "set-owner", Method = "PUT", Route = "/v1/estates/{id}/owner", Needs = "estates:write",
                 View = ViewSpec.Record("estateId", "ownerId", "previousOwnerId", "revocation"),
-                Summary = "Sets an estate's owner to an account. The old and the new owner's admin API tokens are revoked.",
+                Summary = "Sets an estate's owner to an account. Refused (estate_region_running) while any region of the estate is registered with the grid: a running region would write the old owner back, so take it offline first. The old and the new owner's admin API tokens are revoked.",
                 Params = new[] { EstateId(), Body("ownerId", ParamType.String, "The account's id (user list shows them).", required: true, arg: "USER_ID", flag: "owner-id") },
             },
             new CommandSpec
             {
                 Group = "estate", Verb = "set-managers", Method = "PUT", Route = "/v1/estates/{id}/managers", Needs = "estates:write",
                 View = ViewSpec.Record("estateId", "managers", "added", "removed", "revocation"),
-                Summary = "Replaces an estate's list of managers (0 to 100 accounts; give no --manager for none). The tokens of every manager added or removed are revoked.",
+                Summary = "Replaces an estate's list of managers (0 to 100 accounts; give no --manager for none). Refused (estate_region_running) while any region of the estate is registered with the grid. The tokens of every manager added or removed are revoked.",
                 Params = new[] { EstateId(), Body("managers", ParamType.StringList, "A manager's account id (repeat the option). A single empty value, --manager \"\", is the empty list.", required: true, flag: "manager", arg: "USER_ID") },
             },
 

@@ -457,6 +457,15 @@ namespace Halcyon.IntegrationTests
 
             // Owner and managers: the administrator's own account is one that exists.
             string account = rig.AdminUser.Guid.ToString("D");
+            // The region is running: it would write the estate's old owner and managers back at its next estate save, so the change is refused until it is offline.
+            (HttpStatusCode running, JsonElement runningBody, _) = await Call(m_users, HttpMethod.Put, "/v1/estates/" + estate.EstateID + "/owner", rig.Admin, new { ownerId = account });
+            Assert.That((running, runningBody.GetProperty("error").GetString()), Is.EqualTo((HttpStatusCode.Conflict, "estate_region_running")), m_simulator.OutputTail());
+            Assert.That((await Call(m_users, HttpMethod.Put, "/v1/estates/" + estate.EstateID + "/managers", rig.Admin, new { managers = new[] { account } })).Body.GetProperty("error").GetString(), Is.EqualTo("estate_region_running"));
+            Assert.That(store.LoadEstateSettings(new UUID(rig.RegionId)).EstateOwner, Is.EqualTo(estate.EstateOwner), "nothing was written");
+            (HttpStatusCode offline, JsonElement offlineJob, _) = await Call(http, HttpMethod.Delete, "/v1/running-regions/" + rig.RegionId, rig.Admin, new { confirm = rig.RegionName });
+            Assert.That(offline, Is.EqualTo(HttpStatusCode.Accepted));
+            await JobDone(http, rig.Admin, offlineJob);
+
             (HttpStatusCode owner, JsonElement ownerBody, _) = await Call(m_users, HttpMethod.Put, "/v1/estates/" + estate.EstateID + "/owner", rig.Admin, new { ownerId = account });
             Assert.That(owner, Is.EqualTo(HttpStatusCode.OK), ownerBody.ToString());
             Assert.That(ownerBody.GetProperty("revocation").GetString(), Is.AnyOf("applied", "recorded", "no_store", "not_needed"));

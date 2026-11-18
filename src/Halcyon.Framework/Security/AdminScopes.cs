@@ -112,13 +112,13 @@ namespace Halcyon.Security
         public static readonly IReadOnlyList<string> Administrator = AccountGrantable.Where(s => s != ConsoleExecute && s != ConsoleRead).ToArray();
 
         /// <summary><c>observer</c>: logging in, and looking, not changing. Not the console (ADR 0019, review of stage 4, F1).</summary>
-        public static readonly IReadOnlyList<string> Observer = new[] { AuthLogin, RegionsRead, UsersRead, AccessRead, DiagnosticsRead, JobsRead };
+        public static readonly IReadOnlyList<string> Observer = new[] { AuthLogin, RegionsRead, UsersRead, AccessRead, DiagnosticsRead, JobsRead, ContentRead, EstatesRead };
 
         /// <summary>The built-in templates, in code: they cannot be edited or deleted.</summary>
         public static readonly IReadOnlyList<RoleTemplate> BuiltInTemplates = new[]
         {
             new RoleTemplate(AdministratorName, "Every scope an account may hold, except the console's, as defined when it is applied.", Administrator, true),
-            new RoleTemplate(ObserverName, "Logging in and looking: regions, users, access, diagnostics and jobs, changing nothing.", Observer, true),
+            new RoleTemplate(ObserverName, "Logging in and looking: regions, users, access, diagnostics, jobs, content and estates, changing nothing.", Observer, true),
         };
 
         private static readonly Regex s_templateName = new Regex("^[a-z0-9-]{" + MinTemplateNameLength + "," + MaxTemplateNameLength + "}\\z", RegexOptions.CultureInvariant);

@@ -81,9 +81,9 @@ namespace Halcyon.Simulator.Tests
             public readonly string Region;
             public readonly SerializerGate Gate;
 
-            public ContentRig(int regions = 1)
+            public ContentRig(int regions = 1, int writeLimit = 0, Halcyon.Region.CoreModules.World.Archiver.ArchiveLimits limits = null)
             {
-                F = new Fixture(regions, content: new ContentFolder(Dir));
+                F = new Fixture(regions, content: new ContentFolder(Dir), writeLimit: writeLimit, limits: limits);
                 ConfigSource config = new ConfigSource();
                 config.AddConfig("Startup");
                 foreach (Scene scene in F.Created)
@@ -281,7 +281,7 @@ namespace Halcyon.Simulator.Tests
             Assert.That(accepted, Is.EqualTo(HttpStatusCode.Accepted));
             JsonElement failed = await WaitForJob(r.F, r.Admin, job, "failed");
 
-            Assert.That(failed.GetProperty("error").GetProperty("message").GetString(), Does.Contain("ArchiveLoadFailedException"), "the type, never the exception's text");
+            Assert.That(failed.GetProperty("error").GetProperty("code").GetString(), Is.EqualTo("load_failed_region_unchanged"), "a code and a fixed sentence, never the exception's text");
             Assert.That(scene.GetSceneObjectPart("keep me"), Is.Not.Null);
         }
 

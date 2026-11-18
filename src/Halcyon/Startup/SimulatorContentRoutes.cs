@@ -154,6 +154,21 @@ namespace Halcyon
             }
         }
 
+        /// <summary>An archive over <c>content_max_archive_mb</c> is refused before a job starts; null when it is within it.</summary>
+        private static OperationOutcome TooLarge(SimulatorContext ctx, string fullPath)
+        {
+            return ctx.Limits.Exceeds(new FileInfo(fullPath).Length)
+                ? OperationOutcome.Refused(StatusCodes.Status400BadRequest, OperationErrors.InvalidRequest, "That archive is larger than [AdminApi] content_max_archive_mb (" + ctx.Limits.MaxArchiveBytes / (1024 * 1024) + " MiB). Nothing was done.")
+                : null;
+        }
+
+        /// <summary>Not an "exists" and not a bad name: the disk, the permissions or the file system said no. The log has the exception's type.</summary>
+        private static OperationOutcome WriteFailed()
+        {
+            return OperationOutcome.Refused(StatusCodes.Status500InternalServerError, ApiError.InternalError,
+                "The file could not be written (the disk is full, the folder is not writable, or the file system refuses the name). Nothing is under the name; the process's log says why.");
+        }
+
         private static OperationOutcome NoArchiver()
         {
             return OperationOutcome.Refused(StatusCodes.Status503ServiceUnavailable, ApiError.Unavailable, "This region has no archiver loaded.");
@@ -180,11 +195,14 @@ namespace Halcyon
                 IRegionArchiverModule archiver = scene.RequestModuleInterface<IRegionArchiverModule>();
                 if (archiver == null)
                     return Task.FromResult(NoArchiver());
+                OperationOutcome large = TooLarge(ctx, resolved.FullPath);
+                if (large != null)
+                    return Task.FromResult(large);
 
                 return Task.FromResult(SimulatorLifecycleRoutes.StartRegionJob(ops, "content.archive.scan", regionId, Scopes.ContentRead, job => Task.Run(() =>
                 {
                     job.Progress(0, null, "reading the archive");
-                    ArchiveScanResult scan = archiver.ScanArchive(resolved.FullPath, job.Cancel);
+                    ArchiveScanResult scan = archiver.ScanArchive(resolved.FullPath, job.Cancel, ctx.Limits);
                     return (object)new ArchiveScanJobResult(file, scan.Objects, scan.Parts, scan.Items, scan.Creators.Select(c => new ArchiveCreatorModel(c.Id.ToString("D"), c.Assets)).ToList());
                 }), cancellable: true));
             });
@@ -229,7 +247,7 @@ namespace Halcyon
             bool reassign = body.AllowReassign == true;
             // The console's filtered load ignores groups it cannot read; the same default here, and an explicit value wins.
             bool skipErrors = body.IgnoreErrors ?? allowed != null;
-            OperationSpec spec = new OperationSpec(dryRun ? "content.archive.load.dry-run" : "content.archive.load", regionId, dryRun ? RateClass.Read : RateClass.Destructive, LoadConfirmation, body.Confirm,
+            OperationSpec spec = new OperationSpec(dryRun ? "content.archive.load.dry-run" : "content.archive.load", regionId, dryRun ? RateClass.Write : RateClass.Destructive, LoadConfirmation, body.Confirm,
                 Idempotent: !dryRun, File: file);
 
             return ops.RunAsync(context, spec, body, async () =>
@@ -240,13 +258,20 @@ namespace Halcyon
                 IRegionArchiverModule archiver = scene.RequestModuleInterface<IRegionArchiverModule>();
                 if (archiver == null)
                     return NoArchiver();
+                OperationOutcome large = TooLarge(ctx, resolved.FullPath);
+                if (large != null)
+                    return large;
 
                 if (dryRun)
                 {
                     try
                     {
-                        ArchiveContents contents = await Task.Run(() => archiver.InspectArchive(resolved.FullPath, context.RequestAborted));
+                        ArchiveContents contents = await Task.Run(() => archiver.InspectArchive(resolved.FullPath, context.RequestAborted, ctx.Limits));
                         return OperationOutcome.Ok(new ArchiveLoadDryRun(true, file, contents.Objects, contents.Assets, contents.HasTerrain, contents.HasSettings, scene.CountAllObjects()));
+                    }
+                    catch (ArchiveTooLargeException)
+                    {
+                        return OperationOutcome.Refused(StatusCodes.Status400BadRequest, OperationErrors.InvalidRequest, "That archive, or an entry of it, is larger than [AdminApi] content_max_archive_mb or content_max_entry_mb.");
                     }
                     catch (ArchiveReadFailedException)
                     {
@@ -261,9 +286,24 @@ namespace Halcyon
                 return SimulatorLifecycleRoutes.StartRegionJob(ops, "content.archive.load", regionId, Scopes.ContentWrite, job => Task.Run(() =>
                 {
                     job.Progress(0, null, "reading the archive");
-                    ArchiveLoadResult result = archiver.LoadArchive(resolved.FullPath, reassign, skipErrors, allowed, job.Cancel, job.TryCommit,
-                        (done, total) => job.Progress(done, total, "objects loaded"));
-                    return (object)new ArchiveLoadJobResult(file, result.ObjectsInArchive, result.ObjectsLoaded, result.AssetsRestored, result.AssetsFailed);
+                    bool reachedCommit = false;
+                    try
+                    {
+                        ArchiveLoadResult result = archiver.LoadArchive(resolved.FullPath, reassign, skipErrors, allowed, job.Cancel, () => reachedCommit = job.TryCommit(),
+                            (done, total) => job.Progress(done, total, "objects loaded"), ctx.Limits);
+                        return (object)new ArchiveLoadJobResult(file, result.ObjectsInArchive, result.ObjectsLoaded, result.AssetsRestored, result.AssetsFailed);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        throw;
+                    }
+                    catch (Exception e)
+                    {
+                        // Before the point of no return nothing of the region was touched; after it the terrain, the settings or the objects may be partly replaced.
+                        throw reachedCommit
+                            ? new JobFailedException("load_failed_region_may_be_changed", "The load failed after it began replacing the region's content: the region may be partly changed (its terrain and settings first, then its objects). The process's log says why.", e)
+                            : new JobFailedException("load_failed_region_unchanged", "The load failed before it changed anything: the region was not changed. The process's log says why.", e);
+                    }
                 }), cancellable: true);
             });
         }
@@ -320,7 +360,7 @@ namespace Halcyon
                     StatusCodes.Status422UnprocessableEntity, StatusCodes.Status429TooManyRequests, StatusCodes.Status503ServiceUnavailable);
 
             group.MapPost("/{id}/terrain:elevate", (string id, TerrainAmountRequest body, HttpContext context, AdminOperations ops) =>
-                    Adjust(ctx, id, "elevate", body?.Amount, context, ops, (terrain, v) => terrain.Elevate(v)))
+                    Adjust(ctx, id, "elevate", body?.Amount, context, ops, (terrain, v) => terrain.Elevate(v), (r, v) => (r.Min + v, r.Max + v)))
                 .RequireScope(Scopes.ContentWrite)
                 .WithName("elevateTerrain")
                 .WithSummary("Raises every height of ONE region's terrain by amount meters.")
@@ -329,7 +369,7 @@ namespace Halcyon
                     StatusCodes.Status422UnprocessableEntity, StatusCodes.Status429TooManyRequests, StatusCodes.Status503ServiceUnavailable);
 
             group.MapPost("/{id}/terrain:lower", (string id, TerrainAmountRequest body, HttpContext context, AdminOperations ops) =>
-                    Adjust(ctx, id, "lower", body?.Amount, context, ops, (terrain, v) => terrain.Lower(v)))
+                    Adjust(ctx, id, "lower", body?.Amount, context, ops, (terrain, v) => terrain.Lower(v), (r, v) => (r.Min - v, r.Max - v)))
                 .RequireScope(Scopes.ContentWrite)
                 .WithName("lowerTerrain")
                 .WithSummary("Lowers every height of ONE region's terrain by amount meters.")
@@ -338,7 +378,7 @@ namespace Halcyon
                     StatusCodes.Status422UnprocessableEntity, StatusCodes.Status429TooManyRequests, StatusCodes.Status503ServiceUnavailable);
 
             group.MapPost("/{id}/terrain:multiply", (string id, TerrainFactorRequest body, HttpContext context, AdminOperations ops) =>
-                    Adjust(ctx, id, "multiply", body?.Factor, context, ops, (terrain, v) => terrain.Multiply(v)))
+                    Adjust(ctx, id, "multiply", body?.Factor, context, ops, (terrain, v) => terrain.Multiply(v), (r, v) => (r.Min * v, r.Max * v)))
                 .RequireScope(Scopes.ContentWrite)
                 .WithName("multiplyTerrain")
                 .WithSummary("Multiplies every height of ONE region's terrain by factor.")
@@ -413,7 +453,16 @@ namespace Halcyon
             return active == null ? null : OperationOutcome.Busy(OperationErrors.RegionBusy, "Another job is running on this region.", active.JobId);
         }
 
-        private static async Task<OperationOutcome> Apply(SimulatorContext ctx, AdminOperations ops, Scene scene, string operation, Action<ITerrainModule> change)
+        /// <summary>Why the heights an operation would leave are not acceptable (null when they are): not finite or beyond <see cref="MaxTerrainValue"/> either way, judged on the result and not only on the operand.</summary>
+        private static string ResultProblem(double min, double max)
+        {
+            if (!Double.IsFinite(min) || !Double.IsFinite(max) || Math.Abs(min) > MaxTerrainValue || Math.Abs(max) > MaxTerrainValue)
+                return "That would leave heights outside -" + MaxTerrainValue + " to " + MaxTerrainValue + " meters (the terrain's range). Nothing was changed.";
+            return null;
+        }
+
+        private static async Task<OperationOutcome> Apply(SimulatorContext ctx, AdminOperations ops, Scene scene, string operation, Action<ITerrainModule> change,
+            Func<(double Min, double Max), (double Min, double Max)> after = null)
         {
             OperationOutcome busy = BusyRegion(ops, scene);
             if (busy != null)
@@ -421,6 +470,14 @@ namespace Halcyon
             ITerrainModule terrain = scene.RequestModuleInterface<ITerrainModule>();
             if (terrain == null)
                 return OperationOutcome.Refused(StatusCodes.Status503ServiceUnavailable, ApiError.Unavailable, "This region has no terrain module loaded.");
+
+            if (after != null)
+            {
+                (double min, double max) = after(terrain.HeightRange());
+                string problem = ResultProblem(Math.Min(min, max), Math.Max(min, max));
+                if (problem != null)
+                    return OperationOutcome.Refused(StatusCodes.Status400BadRequest, OperationErrors.InvalidRequest, problem);
+            }
 
             try
             {
@@ -434,18 +491,21 @@ namespace Halcyon
             return OperationOutcome.Ok(new TerrainResult(operation, true));
         }
 
-        private static Task<IResult> Adjust(SimulatorContext ctx, string id, string operation, double? value, HttpContext context, AdminOperations ops, Action<ITerrainModule, double> change)
+        private static Task<IResult> Adjust(SimulatorContext ctx, string id, string operation, double? value, HttpContext context, AdminOperations ops, Action<ITerrainModule, double> change,
+            Func<(double Min, double Max), double, (double Min, double Max)> after)
         {
             string problem = ValueProblem(value, operation == "multiply" ? "factor" : "amount");
             if (problem != null)
                 return Task.FromResult<IResult>(OperationErrors.BadRequest(problem));
+            if (operation == "multiply" && value == 0)
+                return Task.FromResult<IResult>(OperationErrors.BadRequest("A factor of 0 flattens the whole terrain: use terrain:fill (it needs its confirmation, and a fill at 0 is the same)."));
             Scene scene = SimulatorOperationRoutes.Find(ctx.Scenes, id);
             if (scene == null)
                 return Task.FromResult(SimulatorOperationRoutes.NoSuchRegion());
 
             double v = value.Value;
             return ops.RunAsync(context, new OperationSpec("content.terrain." + operation, scene.RegionInfo.RegionID.ToString(), RateClass.Write), new { operation, value = v },
-                () => Apply(ctx, ops, scene, operation, terrain => change(terrain, v)));
+                () => Apply(ctx, ops, scene, operation, terrain => change(terrain, v), range => after(range, v)));
         }
 
         private static Task<IResult> Simple(SimulatorContext ctx, string id, string operation, HttpContext context, AdminOperations ops, Action<ITerrainModule> change)
@@ -477,7 +537,9 @@ namespace Halcyon
                 return Task.FromResult(SimulatorOperationRoutes.NoSuchRegion());
             double min = body.Min.Value;
             double max = body.Max.Value;
-            return ops.RunAsync(context, new OperationSpec("content.terrain.rescale", scene.RegionInfo.RegionID.ToString(), RateClass.Write), body, () => Apply(ctx, ops, scene, "rescale", terrain => terrain.Rescale(min, max)));
+            if (min == max)
+                return Task.FromResult<IResult>(OperationErrors.BadRequest("Equal limits flatten the whole terrain: use terrain:fill (it needs its confirmation)."));
+            return ops.RunAsync(context, new OperationSpec("content.terrain.rescale", scene.RegionInfo.RegionID.ToString(), RateClass.Write), body, () => Apply(ctx, ops, scene, "rescale", terrain => terrain.Rescale(min, max), range => (min, max)));
         }
 
         private static Task<IResult> Fill(SimulatorContext ctx, string id, TerrainFillRequest body, HttpContext context, AdminOperations ops)
@@ -566,13 +628,21 @@ namespace Halcyon
                 {
                     await Task.Run(() => terrain.SaveToFile(resolved.FullPath, overwrite));
                 }
+                catch (TerrainWriteException)
+                {
+                    return WriteFailed();
+                }
                 catch (TerrainException)
                 {
                     return OperationOutcome.Refused(StatusCodes.Status400BadRequest, OperationErrors.InvalidRequest, "The terrain could not be saved to that file name (an extension with no format, or a format that cannot save).");
                 }
-                catch (IOException)
+                catch (IOException) when (!overwrite && File.Exists(resolved.FullPath))
                 {
                     return OperationOutcome.Refused(StatusCodes.Status409Conflict, OperationErrors.FileExists, "That file exists in the content folder: send overwrite true to replace it. Nothing was written.");
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                {
+                    return WriteFailed();
                 }
 
                 return OperationOutcome.Ok(new TerrainSaveResult(file));
