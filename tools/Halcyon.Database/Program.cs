@@ -90,7 +90,7 @@ namespace Halcyon.Database
             MySqlConnection connection;
             try
             {
-                connection = SchemaInstaller.Connect(options.Host, options.Port, options.User, options.Password);
+                connection = SchemaInstaller.Connect(options.Host, options.Port, options.User, options.Password, options.SslMode);
             }
             catch (MySqlException e)
             {
@@ -212,7 +212,7 @@ namespace Halcyon.Database
             MySqlConnection connection;
             try
             {
-                connection = SchemaInstaller.Connect(options.Host, options.Port, options.User, options.Password);
+                connection = SchemaInstaller.Connect(options.Host, options.Port, options.User, options.Password, options.SslMode);
             }
             catch (MySqlException e)
             {

@@ -93,6 +93,9 @@ namespace Halcyon.GridInit
                 database = new DatabaseSetup(a, adminPassword);
                 try
                 {
+                    IReadOnlyList<string> incomplete = database.IncompleteSchemas();
+                    if (incomplete.Count > 0)
+                        return Failed(env, report, incomplete[0] + " Nothing was changed.");
                     bool limitedExists = database.CheckConnectionAndLimitedAccount();
                     if (limitedExists && secrets.Generated.Contains(SecretNames.DatabasePassword))
                     {
@@ -100,7 +103,13 @@ namespace Halcyon.GridInit
                             + ": a run never changes an account's password. Give its password (HALCYON_INIT_LIMITED_USER_PASSWORD or --limited-user-password-file), or drop the account and run again. Nothing was changed.");
                     }
 
-                    adminExists = database.FindAccount(a.AdminFirstName, a.AdminLastName).HasValue;
+                    // A grid that is already there: its keys are not ours to invent, and an account that exists is not ours to promote unasked.
+                    if (!a.AllowExistingGrid && secrets.Generated.Contains(SecretNames.GridKey) && database.CountAccounts() > 0)
+                        return Wrong(env, report, new[] { "The core schema " + a.CoreSchema + " already has accounts and " + a.OutputDirectory + " has no secrets: a grid key generated now would not match the running grid's. Run this in the directory that holds the grid's secrets, or give --allow-existing-grid." });
+                    Guid? existingAdmin = database.FindAccount(a.AdminFirstName, a.AdminLastName);
+                    adminExists = existingAdmin.HasValue;
+                    if (adminExists && !a.PromoteExisting && !database.HoldsAdministratorTemplate(existingAdmin.Value))
+                        return Wrong(env, report, new[] { "The account " + a.AdminFirstName + " " + a.AdminLastName + " exists and does not hold the administrator role template: giving it every administrator scope is a decision. Give --promote-existing to do it, or name another account." });
                     if (!adminExists && string.IsNullOrEmpty(a.Secrets.AdminPassword))
                         a.Secrets.AdminPassword = Ask(env, "the password for the new administrator " + a.AdminFirstName + " " + a.AdminLastName, false);
                     if (!adminExists && !AccountRules.IsValidPassword(a.Secrets.AdminPassword))
@@ -140,7 +149,7 @@ namespace Halcyon.GridInit
                     report.Steps.AddRange(database.Upgrade());
                     report.Steps.AddRange(database.EnsureAdministrator(a.Secrets.AdminPassword, out Guid id));
                     adminId = id;
-                    report.Steps.Add(database.VerifyLimitedAccount(limitedPassword));
+                    report.Steps.Add(database.VerifyLimitedAccount(limitedPassword, secrets.Supplied.Contains(SecretNames.DatabasePassword)));
                 }
                 catch (GridInitException e)
                 {
@@ -161,10 +170,13 @@ namespace Halcyon.GridInit
                 return Failed(env, report, "Could not write the configuration files: " + e.GetType().Name + ". What was done before it is kept; run the same command again to go on.");
             }
 
+            report.Warnings.Add("The limited database account is " + a.LimitedUser + "@" + a.LimitedUserHost + (a.LimitedUserHost == "%"
+                ? ": any host that can reach the database server may connect as it with its password. Narrow it (--limited-user-host) to the address your grid's processes connect from where you can."
+                : ": only that host may connect as it; a process of the grid on another machine cannot connect."));
             if (!writer.HasModes)
                 report.Warnings.Add("This system does not keep file modes: the secret files could not be set to 0600. Keep " + a.OutputDirectory + " in a folder only you can read.");
             foreach (FileResult kept in report.Files.Where(f => f.Outcome == FileOutcome.Kept))
-                report.Warnings.Add(kept.Path + " exists and differs from what this run would write: it was left as it is (--force replaces it and keeps the old one as " + kept.Path + ".bak).");
+                report.Warnings.Add(kept.Path + " exists and differs from what this run would write: it was left as it is (--force replaces it and keeps the old one as " + kept.Path + ".bak; a file that an option you added since the first run changes needs --force to include it).");
 
             Summary.Write(env.Out, a, report, secrets);
             return new GridInitResult { ExitCode = 0, Report = report };

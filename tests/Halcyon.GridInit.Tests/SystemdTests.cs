@@ -85,13 +85,36 @@ namespace Halcyon.GridInit.Tests
                 var unit = Parse(plan.Files.Single(f => f.Path == "systemd/halcyon-" + service.Name + ".service").Content);
                 Assert.That(Key(unit, "[Service]", "Restart"), Is.EqualTo("on-failure"), service.Name);
                 Assert.That(Key(unit, "[Service]", "SuccessExitStatus"), Is.EqualTo("64"), service.Name);
-                Assert.That(Key(unit, "[Service]", "RestartSec"), Is.EqualTo("5"), service.Name);
+                Assert.That(Key(unit, "[Service]", "RestartSec"), Is.EqualTo("10"), service.Name);
+                Assert.That(Key(unit, "[Service]", "RestartSteps"), Is.EqualTo("5"));
+                Assert.That(Key(unit, "[Service]", "RestartMaxDelaySec"), Is.EqualTo("300"));
                 Assert.That(Key(unit, "[Service]", "TimeoutStopSec"), Is.EqualTo(service.IsRegion ? "60" : "30"), service.Name);
                 Assert.That(unit["[Service]"].Select(p => p.Key), Does.Not.Contain("RestartPreventExitStatus"), service.Name + ": exit 1 is not only a start-up problem (the unit's comment and docs say why)");
                 Assert.That(Key(unit, "[Unit]", "StartLimitBurst"), Is.EqualTo("20"), "a start-up problem that repeats ends in failed");
                 Assert.That(Key(unit, "[Unit]", "StartLimitIntervalSec"), Is.EqualTo("600"));
                 Assert.That(Key(unit, "[Service]", "Type"), Is.EqualTo("simple"));
                 Assert.That(Key(unit, "[Install]", "WantedBy"), Is.EqualTo("halcyon.target"));
+            }
+        }
+
+        [Test]
+        public void EveryUnitIsSandboxedToItsOwnDataDirectory()
+        {
+            GridPlan plan = Plan();
+            string output = Path.GetFullPath(m_dir + "/grid");
+
+            foreach (ServiceSpec service in plan.Services)
+            {
+                var unit = Parse(plan.Files.Single(f => f.Path == "systemd/halcyon-" + service.Name + ".service").Content);
+                foreach ((string key, string value) in new[]
+                {
+                    ("ProtectSystem", "strict"), ("ReadWritePaths", output + "/data/" + service.Name), ("ProtectHome", "true"), ("PrivateDevices", "true"), ("ProtectKernelTunables", "true"),
+                    ("ProtectKernelModules", "true"), ("ProtectControlGroups", "true"), ("RestrictSUIDSGID", "true"), ("RestrictNamespaces", "true"), ("LockPersonality", "true"),
+                    ("CapabilityBoundingSet", ""), ("AmbientCapabilities", ""), ("RestrictAddressFamilies", "AF_INET AF_INET6 AF_UNIX"), ("UMask", "0077"), ("NoNewPrivileges", "true"), ("PrivateTmp", "true"),
+                })
+                    Assert.That(Key(unit, "[Service]", key), Is.EqualTo(value), service.Name + " " + key);
+                Assert.That(unit["[Service]"].Select(p => p.Key), Does.Not.Contain("MemoryDenyWriteExecute"), "the JIT");
+                Assert.That(Key(unit, "[Service]", "ReadWritePaths"), Does.Not.Contain(" "), "a region may write its own directory and nothing shared");
             }
         }
 
@@ -146,6 +169,31 @@ namespace Halcyon.GridInit.Tests
             string unit = plan.Files.Single(f => f.Path == "systemd/halcyon-userserver.service").Content;
 
             Assert.That(unit, Does.Contain("\"HALCYON__METRICS__OTLP_ENDPOINT=http://otel.internal:4318/v1?a=b%%20c\""));
+        }
+
+        [Test]
+        public void AHostilePathCannotReachAUnitBecauseTheAnswerIsRefusedAndTheExecWordIsEscapedAnyway()
+        {
+            Assert.That(GridAnswers.From(Answers.Good(("emit", "systemd"), ("output", "/srv/a b")), Answers.GoodSecrets()).Problems, Is.Not.Empty);
+
+            // A path with a percent sign cannot be an answer, but a unit that did name one would still read it as one.
+            GridPlan plan = Plan(("install-dir", "/opt/ha-lcyon"));
+            Assert.That(plan.Files.Single(f => f.Path == "systemd/halcyon-gridserver.service").Content, Does.Not.Contain("$").And.Not.Contain("%%"), "nothing in a plain path needs escaping");
+            Assert.That(SystemdRenderer.ExecWord("/opt/a b/c%d$e"), Is.EqualTo("\"/opt/a b/c%%d$$e\""));
+            Assert.That(SystemdRenderer.ExecWord("/opt/plain"), Is.EqualTo("/opt/plain"));
+            Assert.That(SystemdRenderer.ExecWord("/opt/q\"x"), Is.EqualTo("\"/opt/q\\\"x\""));
+        }
+
+        [TestCase("plain/path-1.2_x", "plain/path-1.2_x")]
+        [TestCase("a b", "'a b'")]
+        [TestCase("a$(id)", "'a$(id)'")]
+        [TestCase("a;b", "'a;b'")]
+        [TestCase("it's", "'it'\\''s'")]
+        [TestCase("", "''")]
+        [TestCase("`id`", "'`id`'")]
+        public void APrintedWordIsQuotedForAShellUnlessItIsPlain(string word, string expected)
+        {
+            Assert.That(Summary.ShellQuote(word), Is.EqualTo(expected));
         }
 
         [Test]

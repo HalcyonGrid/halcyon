@@ -7,5 +7,5 @@ set -eu
 mysql --protocol=socket -uroot -p"${MYSQL_ROOT_PASSWORD}" <<SQL
 CREATE USER IF NOT EXISTS 'halcyon'@'%' IDENTIFIED BY '${HALCYON_DB_PASSWORD}';
 GRANT SELECT, INSERT, UPDATE, DELETE ON \`halcyon\`.* TO 'halcyon'@'%';
-GRANT SELECT, INSERT, UPDATE, DELETE ON \`halcyon_rdb\`.* TO 'halcyon'@'%';
+GRANT SELECT, INSERT, UPDATE, DELETE ON \`halcyon\\_rdb\`.* TO 'halcyon'@'%';
 SQL

@@ -190,8 +190,9 @@ Run Halcyon itself as a limited account that can read and write the databases an
 ```sql
 CREATE USER 'halcyon'@'%' IDENTIFIED BY 'a-long-random-password';
 GRANT SELECT, INSERT, UPDATE, DELETE ON `halcyon`.* TO 'halcyon'@'%';
-GRANT SELECT, INSERT, UPDATE, DELETE ON `halcyon_rdb`.* TO 'halcyon'@'%';
+GRANT SELECT, INSERT, UPDATE, DELETE ON `halcyon\_rdb`.* TO 'halcyon'@'%';
 -- Only for a grid that runs the website toolkit, which uses a database of its own:
+-- (an underscore in a schema name is escaped, \_, because in a GRANT it is a wildcard)
 -- GRANT SELECT, INSERT, UPDATE, DELETE ON `website`.* TO 'halcyon'@'%';
 FLUSH PRIVILEGES;
 ```

@@ -30,6 +30,9 @@ namespace Halcyon.GridInit
         public StepOutcome Outcome { get; init; }
 
         public string Detail { get; init; }
+
+        /// <summary>More lines to show under the step (the audit lines of a grant); never a secret.</summary>
+        public IReadOnlyList<string> Lines { get; init; } = Array.Empty<string>();
     }
 
     /// <summary>A step failed. The message is safe to print: it names what failed and never a password (it may carry the database server's own error text, which names hosts and accounts and no secret).</summary>
@@ -72,7 +75,7 @@ namespace Halcyon.GridInit
         {
             try
             {
-                MySqlConnection connection = SchemaInstaller.Connect(m_answers.DatabaseHost, m_answers.DatabasePort, m_answers.DatabaseAdminUser, m_adminPassword);
+                MySqlConnection connection = SchemaInstaller.Connect(m_answers.DatabaseHost, m_answers.DatabasePort, m_answers.DatabaseAdminUser, m_adminPassword, m_answers.AdminSslMode);
                 ServerSupport.Require(connection);
                 return connection;
             }
@@ -132,10 +135,50 @@ namespace Halcyon.GridInit
             yield return m_adminPassword;
             yield return "--schema";
             yield return schema;
+            if (m_answers.AdminSslMode != null)
+            {
+                yield return "--ssl-mode";
+                yield return m_answers.AdminSslMode;
+            }
+        }
+
+        /// <summary>
+        /// A schema that has some tables but not every table of its dump is a load that stopped half way (or a database that is not Halcyon's): "already has tables" must not be taken for "done".
+        /// Returns one sentence for each such schema (empty when each is empty or complete). Changes nothing.
+        /// </summary>
+        public IReadOnlyList<string> IncompleteSchemas()
+        {
+            List<string> problems = new List<string>();
+            using MySqlConnection connection = Open();
+            foreach ((string schema, SchemaKind kind) in new[] { (m_answers.CoreSchema, SchemaKind.Core), (m_answers.RdbSchema, SchemaKind.Region) })
+            {
+                HashSet<string> have = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                using (MySqlCommand command = connection.CreateCommand())
+                {
+                    command.CommandText = "SELECT table_name FROM information_schema.tables WHERE table_schema = @schema";
+                    command.Parameters.AddWithValue("@schema", schema);
+                    using MySqlDataReader reader = command.ExecuteReader();
+                    while (reader.Read())
+                        have.Add(reader.GetString(0));
+                }
+
+                if (have.Count == 0)
+                    continue;
+
+                string[] missing = Regex.Matches(Schemas.Read(kind), "CREATE TABLE `([A-Za-z0-9_]+)`").Select(m => m.Groups[1].Value).Where(t => !have.Contains(t)).Distinct().ToArray();
+                if (missing.Length > 0)
+                    problems.Add("The schema " + schema + " has " + have.Count.ToString(CultureInfo.InvariantCulture) + " tables but not all of a " + (kind == SchemaKind.Core ? "core" : "region") + " schema's (missing "
+                        + string.Join(", ", missing.Take(5)) + (missing.Length > 5 ? " and " + (missing.Length - 5).ToString(CultureInfo.InvariantCulture) + " more" : string.Empty) + "): a load that stopped half way, or a database that is not Halcyon's. Grid init never drops a schema: drop it yourself and run again.");
+            }
+            return problems;
         }
 
         public StepResult EnsureSchema(string schema, string type)
         {
+            IReadOnlyList<string> incomplete = IncompleteSchemas().Where(p => p.StartsWith("The schema " + schema + " ", StringComparison.Ordinal)).ToList();
+            if (incomplete.Count > 0)
+                throw new GridInitException(incomplete[0]);
+
             string step = "the " + (type == "core" ? "core" : "region") + " schema " + schema;
             int code = Tool(new[] { "--init", "--if-empty", "--type", type }.Concat(ConnectionArguments(schema)), out string output, out string error);
             if (code != 0)
@@ -178,6 +221,8 @@ namespace Halcyon.GridInit
             return value;
         }
 
+        // In a GRANT's database name an unescaped underscore matches any one character (`halcyon_rdb` would also grant `halcyonXrdb`): written as \_ it is an underscore.
+
         private static string HostPart(string value)
         {
             if (!s_host.IsMatch(value))
@@ -203,7 +248,7 @@ namespace Halcyon.GridInit
                     Execute(connection, "CREATE USER " + account + " IDENTIFIED BY '" + password + "'");
 
                 foreach (string schema in new[] { m_answers.CoreSchema, m_answers.RdbSchema, m_answers.WebsiteSchema }.Where(s => s != null))
-                    Execute(connection, "GRANT " + string.Join(", ", Grants) + " ON `" + Ident(schema) + "`.* TO " + account);
+                    Execute(connection, "GRANT " + string.Join(", ", Grants) + " ON `" + Ident(schema).Replace("_", "\\_") + "`.* TO " + account);
             }
             catch (MySqlException e)
             {
@@ -212,12 +257,42 @@ namespace Halcyon.GridInit
             }
 
             string where = string.Join(", ", new[] { m_answers.CoreSchema, m_answers.RdbSchema, m_answers.WebsiteSchema }.Where(s => s != null));
+            string step = "database: limited account " + m_answers.LimitedUser + "@" + m_answers.LimitedUserHost;
+            if (!existed)
+                return new StepResult { Step = step, Outcome = StepOutcome.Done, Detail = "created; " + string.Join(", ", Grants) + " on " + where + " and nothing else" };
+
+            // An account this run did not create may hold more than this run grants: say what, and never claim it holds nothing else.
+            List<string> extra = ExtraPrivileges(connection, account);
             return new StepResult
             {
-                Step = "database: limited account " + m_answers.LimitedUser + "@" + m_answers.LimitedUserHost,
-                Outcome = existed ? StepOutcome.Kept : StepOutcome.Done,
-                Detail = (existed ? "exists (its password is kept); " : "created; ") + string.Join(", ", Grants) + " on " + where + " and nothing else",
+                Step = step,
+                Outcome = extra.Count == 0 ? StepOutcome.Kept : StepOutcome.Warning,
+                Detail = "exists (its password is kept); " + string.Join(", ", Grants) + " granted on " + where + "; "
+                    + (extra.Count == 0 ? "no other privilege found on it" : extra.Count.ToString(CultureInfo.InvariantCulture) + " other grant(s) it already holds, which grid init did not make and does not remove"),
+                Lines = extra.Select(e => "it also holds: " + e).ToArray(),
             };
+        }
+
+        /// <summary>The grants of the account beyond USAGE and the four privileges on exactly the schemas of this grid (the privilege list and the schema, never the account's text).</summary>
+        private List<string> ExtraPrivileges(MySqlConnection connection, string account)
+        {
+            // SHOW GRANTS writes a schema name with its underscores escaped; an unescaped one in a grant is a wildcard and is not "exactly this schema".
+            HashSet<string> expected = new HashSet<string>(
+                new[] { m_answers.CoreSchema, m_answers.RdbSchema, m_answers.WebsiteSchema }.Where(s => s != null).Select(s => "GRANT SELECT, INSERT, UPDATE, DELETE ON `" + s.Replace("_", "\\_") + "`.*"), StringComparer.Ordinal);
+            List<string> extra = new List<string>();
+            using MySqlCommand command = connection.CreateCommand();
+            command.CommandText = "SHOW GRANTS FOR " + account;
+            using MySqlDataReader reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                string grant = reader.GetString(0);
+                int to = grant.IndexOf(" TO ", StringComparison.Ordinal);
+                string what = to > 0 ? grant.Substring(0, to) : "an unrecognised grant";
+                if (what == "GRANT USAGE ON *.*" || expected.Contains(what))
+                    continue;
+                extra.Add(what.Length > 200 ? what.Substring(0, 200) : what);
+            }
+            return extra;
         }
 
         private static void Execute(MySqlConnection connection, string sql)
@@ -228,13 +303,14 @@ namespace Halcyon.GridInit
         }
 
         /// <summary>Connects as the limited account with its password and reads one row of the core schema: a warning when it cannot (a host part narrower than this machine, a firewall), never a failure.</summary>
-        public StepResult VerifyLimitedAccount(string password)
+        public StepResult VerifyLimitedAccount(string password, bool suppliedNow)
         {
             try
             {
                 MySqlConnectionStringBuilder builder = new MySqlConnectionStringBuilder
                 {
                     Server = m_answers.DatabaseHost, Port = (uint)m_answers.DatabasePort, UserID = m_answers.LimitedUser, Password = password, Database = m_answers.CoreSchema, Pooling = false,
+                    SslMode = m_answers.AdminSslMode == null ? MySqlSslMode.Preferred : Enum.Parse<MySqlSslMode>(m_answers.AdminSslMode),
                 };
                 using MySqlConnection connection = new MySqlConnection(builder.ConnectionString);
                 connection.Open();
@@ -245,6 +321,9 @@ namespace Halcyon.GridInit
             }
             catch (MySqlException e)
             {
+                // A password the operator gave this run that the server refuses is a failure (the grid would not start); one generated or kept may only be a host part that does not include this machine.
+                if (suppliedNow && e.ErrorCode == MySqlErrorCode.AccessDenied)
+                    throw new GridInitException("The limited account " + m_answers.LimitedUser + "@" + m_answers.LimitedUserHost + " refused the password given for it (MySQL error 1045): it is wrong, or the account's host part does not include this machine.");
                 return new StepResult
                 {
                     Step = "database: the limited account can read the core schema",
@@ -261,7 +340,37 @@ namespace Halcyon.GridInit
             return new MySqlConnectionStringBuilder
             {
                 Server = m_answers.DatabaseHost, Port = (uint)m_answers.DatabasePort, UserID = m_answers.DatabaseAdminUser, Password = m_adminPassword, Database = m_answers.CoreSchema, Pooling = false,
+                SslMode = m_answers.AdminSslMode == null ? MySqlSslMode.Preferred : Enum.Parse<MySqlSslMode>(m_answers.AdminSslMode),
             }.ConnectionString;
+        }
+
+        /// <summary>How many accounts the core schema has (0 when it or its users table does not exist yet).</summary>
+        public long CountAccounts()
+        {
+            try
+            {
+                using MySqlConnection connection = new MySqlConnection(AdminConnection());
+                connection.Open();
+                using MySqlCommand command = connection.CreateCommand();
+                command.CommandText = "SELECT COUNT(*) FROM users";
+                return Convert.ToInt64(command.ExecuteScalar(), CultureInfo.InvariantCulture);
+            }
+            catch (MySqlException e) when (e.ErrorCode == MySqlErrorCode.UnknownDatabase || e.ErrorCode == MySqlErrorCode.NoSuchTable)
+            {
+                return 0;
+            }
+            catch (MySqlException e)
+            {
+                throw new GridInitException("Could not count the accounts: " + e.Message);
+            }
+        }
+
+        /// <summary>Whether the account already holds every scope of the administrator template.</summary>
+        public bool HoldsAdministratorTemplate(Guid id)
+        {
+            MySQLAdminAccess access = new MySQLAdminAccess(AdminConnection());
+            HashSet<string> held = new HashSet<string>(access.GrantsOf(id).Select(g => g.Scope), StringComparer.Ordinal);
+            return AdminScopes.Administrator.All(held.Contains);
         }
 
         /// <summary>The id of the account of that name, or null (also when the core schema or its users table does not exist yet: nothing to find).</summary>
@@ -310,6 +419,7 @@ namespace Halcyon.GridInit
             }
 
             UserProfileData existing = users.GetUserByName(m_answers.AdminFirstName, m_answers.AdminLastName);
+            bool promotedExisting = existing != null && !HoldsAdministratorTemplate(existing.ID.Guid);
             if (existing != null)
             {
                 id = existing.ID.Guid;
@@ -366,11 +476,13 @@ namespace Halcyon.GridInit
             if (code != 0)
                 throw new GridInitException("Could not give " + name + " the administrator role: " + FirstLine(error));
             int granted = ParseGranted(output);
+            string[] audit = output.Split('\n').Select(l => l.TrimEnd('\r')).Where(l => l.StartsWith("[ADMIN API]", StringComparison.Ordinal) && !l.EndsWith("already held", StringComparison.Ordinal)).ToArray();
             results.Add(new StepResult
             {
                 Step = "first administrator: the administrator role template applied",
-                Outcome = granted == 0 ? StepOutcome.Kept : StepOutcome.Done,
-                Detail = granted == 0 ? "every scope of the template is already held" : granted.ToString(CultureInfo.InvariantCulture) + " scopes granted",
+                Outcome = granted == 0 ? StepOutcome.Kept : promotedExisting ? StepOutcome.Warning : StepOutcome.Done,
+                Detail = granted == 0 ? "every scope of the template is already held" : granted.ToString(CultureInfo.InvariantCulture) + " scopes granted" + (promotedExisting ? " to an account that existed and did not hold them (--promote-existing)" : string.Empty),
+                Lines = audit,
             });
             return results;
         }

@@ -152,7 +152,7 @@ namespace Halcyon.GridInit.Tests
         [Test]
         public void WithoutOptionsTheProjectIsTheGridAndNothingElse()
         {
-            GridAnswers a = GridAnswers.From(Answers.Good(("emit", "compose"), ("services-database-host", "db.internal"), ("output", m_dir + "/grid")), Answers.GoodSecrets());
+            GridAnswers a = GridAnswers.From(Answers.Good(("emit", "compose"), ("image-tag", "1.0.0"), ("services-database-host", "db.internal"), ("output", m_dir + "/grid")), Answers.GoodSecrets());
             GridPlan plan = GridPlanTests.PlanOf(a);
             string compose = Text(plan, "compose.yaml");
 

@@ -78,6 +78,7 @@ namespace Halcyon.IntegrationTests
             set.Set("admin-name", "Grid Owner");
             set.Set("output", grid.Output);
             set.Set("emit", "systemd");
+            set.Set("limited-user-host", "%");
             foreach ((string name, string value) in changes)
                 set.Set(name, value);
             return GridAnswers.From(set, new SecretInputs { DatabaseAdminPassword = rootPassword, AdminPassword = adminPassword, WhipPassword = "whip-password-1" });
@@ -166,7 +167,7 @@ namespace Halcyon.IntegrationTests
             string dml = "GRANT SELECT, INSERT, UPDATE, DELETE ON `";
             Assert.That(grants, Has.Count.EqualTo(4), string.Join("\n", grants));
             Assert.That(grants, Has.Some.StartsWith("GRANT USAGE ON *.*"));
-            Assert.That(grants.Where(g => g.StartsWith(dml, StringComparison.Ordinal)).Select(g => g.Substring(dml.Length, g.IndexOf('`', dml.Length) - dml.Length)),
+            Assert.That(grants.Where(g => g.StartsWith(dml, StringComparison.Ordinal)).Select(g => g.Substring(dml.Length, g.IndexOf('`', dml.Length) - dml.Length).Replace("\\_", "_")),
                 Is.EquivalentTo(new[] { grid.Core, grid.Rdb, "site_" + grid.Suffix }));
             Assert.That(string.Join("\n", grants), Does.Not.Contain("GRANT OPTION").And.Not.Contain("ALL PRIVILEGES"));
 
@@ -206,6 +207,23 @@ namespace Halcyon.IntegrationTests
                 using MySqlCommand drop = new MySqlCommand("DROP TABLE t", c);
                 Assert.Throws<MySqlException>(() => drop.ExecuteNonQuery());
             }
+        }
+
+        [Test]
+        public void AnUnderscoreInASchemaNameIsNotAWildcardInTheGrant()
+        {
+            // GRANT ... ON `rdb_x`.* matches `rdbXx` unless the underscore is escaped: a sibling schema the account must have no access to.
+            Grid grid = NewGrid();
+            Assert.That(Run(grid, Answers(grid)).ExitCode, Is.EqualTo(0), grid.Error.ToString());
+            string sibling = grid.Rdb.Replace('_', 'X');
+            Execute("CREATE DATABASE " + sibling);
+            Execute("CREATE TABLE secret (id INT)", sibling);
+            Execute("INSERT INTO secret VALUES (1)", sibling);
+
+            using MySqlConnection c = new MySqlConnection(LimitedConnection(grid, grid.Core));
+            c.Open();
+            using MySqlCommand read = new MySqlCommand("SELECT * FROM " + sibling + ".secret", c);
+            Assert.Throws<MySqlException>(() => read.ExecuteScalar(), "the account reads a schema it was never granted");
         }
 
         private void Execute(string sql, string database = null)
@@ -299,6 +317,36 @@ namespace Halcyon.IntegrationTests
             Assert.That(Query("SELECT COUNT(*) FROM users", connection: LimitedConnection(grid, grid.Core)).Single(), Is.EqualTo("1"));
         }
 
+        [Test]
+        public void AnExistingLimitedAccountWithMorePrivilegesIsWarnedAboutAndNeverCalledNothingElse()
+        {
+            Grid grid = NewGrid();
+            Execute("CREATE USER '" + grid.User + "'@'%' IDENTIFIED BY 'known-password-1'");
+            Execute("GRANT FILE ON *.* TO '" + grid.User + "'@'%' WITH GRANT OPTION");
+            Execute("GRANT SELECT ON mysql.* TO '" + grid.User + "'@'%'");
+
+            GridInitResult result = Run(grid, GridAnswersWithLimitedPassword(grid, "known-password-1"));
+
+            Assert.That(result.ExitCode, Is.EqualTo(0), grid.Error.ToString());
+            StepResult step = result.Report.Steps.Single(s => s.Step.StartsWith("database: limited account", StringComparison.Ordinal));
+            Assert.That(step.Outcome, Is.EqualTo(StepOutcome.Warning));
+            Assert.That(string.Join("\n", step.Lines), Does.Contain("FILE").And.Contain("`mysql`"));
+            Assert.That(step.Detail, Does.Not.Contain("nothing else"));
+            Assert.That(grid.Out.ToString(), Does.Contain("it also holds").And.Not.Contain("and nothing else"));
+        }
+
+        [Test]
+        public void ASuppliedLimitedPasswordThatTheServerRefusesIsAFailure()
+        {
+            Grid grid = NewGrid();
+            Execute("CREATE USER '" + grid.User + "'@'%' IDENTIFIED BY 'the-real-password-1'");
+
+            GridInitResult result = Run(grid, GridAnswersWithLimitedPassword(grid, "a-wrong-password-1"));
+
+            Assert.That(result.ExitCode, Is.EqualTo(1));
+            Assert.That(grid.Error.ToString(), Does.Contain("refused the password").And.Not.Contain("a-wrong-password-1").And.Not.Contain("the-real-password-1"));
+        }
+
         private GridAnswers GridAnswersWithLimitedPassword(Grid grid, string password)
         {
             GridAnswers a = Answers(grid);
@@ -307,7 +355,7 @@ namespace Halcyon.IntegrationTests
             foreach ((string name, string value) in new[]
             {
                 ("database-host", m_container.Hostname), ("database-port", Port.ToString()), ("schema", grid.Core), ("rdb-schema", grid.Rdb), ("limited-user", grid.User),
-                ("whip-host", "whip.example.org"), ("admin-name", "Grid Owner"), ("output", grid.Output), ("emit", "systemd"),
+                ("whip-host", "whip.example.org"), ("admin-name", "Grid Owner"), ("output", grid.Output), ("emit", "systemd"), ("limited-user-host", "%"),
             })
                 set.Set(name, value);
             return GridAnswers.From(set, new SecretInputs { DatabaseAdminPassword = RootPassword, AdminPassword = AdminPassword, WhipPassword = "whip-password-1", LimitedUserPassword = password });
@@ -325,13 +373,66 @@ namespace Halcyon.IntegrationTests
             // The same database, a new output directory, a different password: the account is the one that exists.
             Grid again = new Grid { Suffix = first.Suffix, Output = Path.Combine(m_directory, "again-" + first.Suffix) };
             Execute("DROP USER '" + first.User + "'@'%'");
-            GridInitResult result = Run(again, Answers(again, adminPassword: "a different password"));
+            GridInitResult result = Run(again, Answers(again, "a different password", RootPassword, ("allow-existing-grid", "true"), ("promote-existing", "true")));
 
             Assert.That(result.ExitCode, Is.EqualTo(0), again.Error.ToString());
             Assert.That(Query("SELECT passwordHash2 FROM users WHERE UUID = '" + id + "'", first.Core).Single(), Is.EqualTo(hash), "the password was not changed");
             Assert.That(Query("SELECT COUNT(*) FROM users WHERE username = 'Grid'", first.Core).Single(), Is.EqualTo("1"));
             Assert.That(new MySQLAdminAccess(RootConnection(first.Core)).GrantsOf(id).Select(g => g.Scope), Is.EquivalentTo(AdminScopes.Administrator));
             Assert.That(File.ReadAllText(Path.Combine(again.Output, "config", "region-9000", "Regions", "region.toml")), Does.Contain(id.ToString()));
+        }
+
+        [Test]
+        public void AnExistingAccountIsNotPromotedWithoutPromoteExistingAndAnExistingGridNeedsItsOwnFlag()
+        {
+            Grid first = NewGrid();
+            Assert.That(Run(first, Answers(first)).ExitCode, Is.EqualTo(0), first.Error.ToString());
+            Guid id = Guid.Parse(Query("SELECT UUID FROM users WHERE username = 'Grid'", first.Core).Single());
+            Execute("DELETE FROM adminapi_account_scopes WHERE userId = '" + id + "'", first.Core);
+            Execute("DROP USER '" + first.User + "'@'%'");
+
+            // Users in the database and no secrets file here: the generated grid key would not match the running grid.
+            Grid second = new Grid { Suffix = first.Suffix, Output = Path.Combine(m_directory, "second-" + first.Suffix) };
+            GridInitResult noGridFlag = Run(second, Answers(second));
+            Assert.That(noGridFlag.ExitCode, Is.EqualTo(2));
+            Assert.That(second.Error.ToString(), Does.Contain("--allow-existing-grid").And.Contain("nothing was done"));
+            Assert.That(Directory.Exists(second.Output), Is.False);
+
+            // The account exists and does not hold the template: promoting it is a decision.
+            GridInitResult noPromote = Run(second, Answers(second, AdminPassword, RootPassword, ("allow-existing-grid", "true")));
+            Assert.That(noPromote.ExitCode, Is.EqualTo(2));
+            Assert.That(second.Error.ToString(), Does.Contain("--promote-existing").And.Contain("nothing was done"));
+            Assert.That(Directory.Exists(second.Output), Is.False);
+            Assert.That(new MySQLAdminAccess(RootConnection(first.Core)).GrantsOf(id), Is.Empty, "nothing was granted");
+
+            GridInitResult promoted = Run(second, Answers(second, AdminPassword, RootPassword, ("allow-existing-grid", "true"), ("promote-existing", "true")));
+            Assert.That(promoted.ExitCode, Is.EqualTo(0), second.Error.ToString());
+            Assert.That(promoted.Report.Steps.Single(x => x.Step.Contains("administrator role template")).Outcome, Is.EqualTo(StepOutcome.Warning));
+            Assert.That(second.Out.ToString(), Does.Contain("[ADMIN API]").And.Contain("access.grant"), "the audit lines of the grants are in the summary");
+            Assert.That(new MySQLAdminAccess(RootConnection(first.Core)).GrantsOf(id).Select(g => g.Scope), Is.EquivalentTo(AdminScopes.Administrator));
+        }
+
+        [Test]
+        public void AHalfLoadedSchemaIsRefusedBeforeAnythingIsWrittenAndACompleteOneStillIsLeftAlone()
+        {
+            Grid grid = NewGrid();
+            // An interrupted load: a database with a table or two of the dump and not the rest.
+            Execute("CREATE DATABASE " + grid.Core);
+            Execute("CREATE TABLE users (UUID varchar(36))", grid.Core);
+            Execute("CREATE TABLE regions (uuid varchar(36))", grid.Core);
+
+            GridInitResult result = Run(grid, Answers(grid));
+
+            Assert.That(result.ExitCode, Is.EqualTo(1));
+            Assert.That(grid.Error.ToString(), Does.Contain("has 2 tables but not all of a core schema's").And.Contain("never drops a schema").And.Contain("Nothing was changed"));
+            Assert.That(Directory.Exists(grid.Output), Is.False);
+            Assert.That(Query("SELECT COUNT(*) FROM mysql.user WHERE User = '" + grid.User + "'").Single(), Is.EqualTo("0"));
+            Assert.That(Query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '" + grid.Core + "'").Single(), Is.EqualTo("2"), "nothing was loaded over it");
+
+            // Once it is dropped the same command makes a complete one, and a rerun leaves a complete schema alone.
+            Execute("DROP DATABASE " + grid.Core);
+            Assert.That(Run(grid, Answers(grid)).ExitCode, Is.EqualTo(0), grid.Error.ToString());
+            Assert.That(Run(grid, Answers(grid, null)).ExitCode, Is.EqualTo(0), grid.Error.ToString());
         }
 
         [Test]

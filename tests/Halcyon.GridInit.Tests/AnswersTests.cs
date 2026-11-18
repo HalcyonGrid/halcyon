@@ -30,6 +30,7 @@ namespace Halcyon.GridInit.Tests
         [TestCase("schema", "bad name", "--schema must be")]
         [TestCase("schema", "halcyon_rdb", "must differ")]
         [TestCase("limited-user", "x'; DROP USER 'root", "--limited-user must be")]
+        [TestCase("limited-user", "root", "must not be the database administrator")]
         [TestCase("limited-user-host", "%' OR '1", "--limited-user-host must be")]
         [TestCase("database-host", "host name", "--database-host must be")]
         [TestCase("database-port", "0", "--database-port must be")]
@@ -43,10 +44,18 @@ namespace Halcyon.GridInit.Tests
         [TestCase("emit", "helm", "--emit helm is not built")]
         [TestCase("emit", "docker", "--emit takes")]
         [TestCase("shared-store", "compose", "--shared-store compose adds a service")]
+        [TestCase("emit", "compose", "--image-tag is required with --emit compose")]
         [TestCase("shared-store", "not a store", "--shared-store is none")]
         [TestCase("metrics", "compose", "--metrics compose adds services")]
         [TestCase("metrics", "ftp://x", "--metrics is none")]
         [TestCase("image-tag", "bad tag", "--image-tag must be")]
+        [TestCase("output", "/srv/my grid", "--output must be a path of letters")]
+        [TestCase("output", "/srv/grid$(id)", "--output must be a path of letters")]
+        [TestCase("output", "/srv/grid;rm -rf /", "--output must be a path of letters")]
+        [TestCase("output", "/srv/100%grid", "--output must be a path of letters")]
+        [TestCase("output", "/srv/gr\"id", "--output must be a path of letters")]
+        [TestCase("output", "/srv/gr'id", "--output must be a path of letters")]
+        [TestCase("output", "/srv/gr\nid", "--output must be a path of letters")]
         [TestCase("install-dir", "relative/dir", "--install-dir must be")]
         public void AWrongAnswerIsNamedAndNothingIsAssumed(string option, string value, string problem)
         {
@@ -66,6 +75,25 @@ namespace Halcyon.GridInit.Tests
         }
 
         [Test]
+        public void TheLimitedAccountsHostIsThisMachineWhenEverythingIsAndAnyHostOtherwiseAndAnExplicitOneWins()
+        {
+            Assert.That(Answers.Make().LimitedUserHost, Is.EqualTo("127.0.0.1"), "database, services and processes all on this machine");
+            Assert.That(Answers.Make(("database-host", "db.example.org")).LimitedUserHost, Is.EqualTo("%"));
+            Assert.That(Answers.Make(("services-database-host", "db.internal")).LimitedUserHost, Is.EqualTo("%"), "the Compose path: containers connect from the Docker network");
+            Assert.That(Answers.Make(("services-address", "10.0.0.5")).LimitedUserHost, Is.EqualTo("%"));
+            Assert.That(Answers.Make(("limited-user-host", "10.0.0.%")).LimitedUserHost, Is.EqualTo("10.0.0.%"));
+        }
+
+        [Test]
+        public void ThisBuildIsNotAReleaseSoItHasNoDefaultImageTagAndTheComposeProjectNeedsOne()
+        {
+            Assert.That(GridAnswers.IsReleaseBuild, Is.False, "only the release workflow sets -p:HalcyonRelease=true");
+            Assert.That(GridAnswers.DefaultImageTag, Is.Null);
+            Assert.That(Answers.Make(("emit", "systemd")).Problems, Is.Empty, "units have no image");
+            Assert.That(Answers.Make(("emit", "compose"), ("image-tag", "1.2.3")).Problems.Where(p => p.Contains("image-tag")), Is.Empty);
+        }
+
+        [Test]
         public void HelmIsRefusedAndSaysWhatItWaitsFor()
         {
             GridAnswers a = Answers.Make(("emit", "helm"));
@@ -77,7 +105,7 @@ namespace Halcyon.GridInit.Tests
         [Test]
         public void ComposeAndSystemdMayBeAskedForTogether()
         {
-            GridAnswers a = Answers.Make(("emit", "compose,systemd"), ("shared-store", "compose"), ("metrics", "compose"));
+            GridAnswers a = Answers.Make(("emit", "compose,systemd"), ("image-tag", "1.0.0"), ("shared-store", "compose"), ("metrics", "compose"));
 
             Assert.That(a.Problems, Is.Empty);
             Assert.That(a.EmitCompose && a.EmitSystemd, Is.True);
@@ -110,6 +138,23 @@ namespace Halcyon.GridInit.Tests
             GridAnswers ok = GridAnswers.From(set, new SecretInputs { WhipPassword = "whip-password-1", XmppAdminPassword = "xmpp-password-1" });
             Assert.That(ok.Problems, Is.Empty, string.Join("\n", ok.Problems));
             Assert.That(ok.ImBridge, Is.True);
+        }
+
+        [TestCase("a@b")]
+        [TestCase("a/b")]
+        [TestCase("a:b")]
+        [TestCase("a%40b")]
+        [TestCase("a?b")]
+        [TestCase("a#b")]
+        public void AWhipPasswordThatWouldBreakTheUrlIsRefusedAndNeverQuoted(string password)
+        {
+            SecretInputs secrets = Answers.GoodSecrets();
+            secrets.WhipPassword = password;
+
+            GridAnswers a = GridAnswers.From(Answers.Good(), secrets);
+
+            Assert.That(a.Problems, Has.Some.Contains("whip:// URL"));
+            Assert.That(string.Join("\n", a.Problems), Does.Not.Contain(password));
         }
 
         [Test]

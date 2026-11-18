@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Globalization;
 using System.Text;
 
 namespace Halcyon.GridInit
@@ -19,6 +20,9 @@ namespace Halcyon.GridInit
 
         /// <summary>Existed and differed; replaced because of <c>--force</c>, the old one kept as <c>.bak</c>.</summary>
         Replaced,
+
+        /// <summary>An existing secret environment file that lacked variables a later run needs (a new option): the missing ones were appended and no existing value was touched.</summary>
+        Merged,
 
         /// <summary>Dry run: would be created.</summary>
         WouldCreate,
@@ -90,6 +94,11 @@ namespace Halcyon.GridInit
                 }
             }
 
+            if (problems.Count > 0)
+                return problems;
+
+            // Secrets go under this directory: it is ours alone, and nothing below it is a link that sends them somewhere else.
+            problems.AddRange(CheckDirectories(files));
             if (problems.Count > 0 || m_dryRun)
                 return problems;
 
@@ -109,6 +118,62 @@ namespace Halcyon.GridInit
                 problems.Add("Nothing can be written under " + probe + ": " + e.GetType().Name + ".");
             }
             return problems;
+        }
+
+        private IEnumerable<string> CheckDirectories(IEnumerable<PlannedFile> files)
+        {
+            if (!Directory.Exists(m_root) || OperatingSystem.IsWindows())
+                yield break;
+
+            UnixFileMode mode = GetMode(m_root);
+            if ((mode & (UnixFileMode.GroupWrite | UnixFileMode.OtherWrite)) != 0)
+                yield return "The output directory " + m_root + " can be written to by its group or by everyone (mode " + Convert.ToString((int)mode, 8) + "): secrets would go into a directory others can change. Make it yours alone (chmod 750 or 700).";
+            long owner = OwnerOf(m_root);
+            if (owner >= 0 && owner != GetEffectiveUserId())
+                yield return "The output directory " + m_root + " is not owned by you (user id " + owner.ToString(CultureInfo.InvariantCulture) + " owns it): another user could replace what is written to it.";
+
+            HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (PlannedFile file in files)
+            {
+                string current = m_root;
+                string[] parts = file.Path.Split('/');
+                for (int i = 0; i < parts.Length - 1; i++)
+                {
+                    current = System.IO.Path.Combine(current, parts[i]);
+                    if (!seen.Add(current))
+                        continue;
+                    if (new DirectoryInfo(current).LinkTarget != null || new FileInfo(current).LinkTarget != null)
+                        yield return "The output subdirectory " + current + " is a symbolic link: a file written through it would land somewhere else. Remove the link or choose another --output.";
+                }
+            }
+        }
+
+        [System.Runtime.InteropServices.DllImport("libc", EntryPoint = "geteuid")]
+        private static extern uint GeteuidNative();
+
+        [System.Runtime.InteropServices.DllImport("libc", EntryPoint = "stat", SetLastError = true)]
+        private static extern int StatNative(string path, byte[] buffer);
+
+        private static long GetEffectiveUserId() => OperatingSystem.IsLinux() ? GeteuidNative() : -1;
+
+        /// <summary>The owner's user id of a path on Linux (x86-64 and arm64 layouts of struct stat); -1 when it cannot be read, which skips the check.</summary>
+        private static long OwnerOf(string path)
+        {
+            if (!OperatingSystem.IsLinux())
+                return -1;
+            try
+            {
+                System.Runtime.InteropServices.Architecture arch = System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture;
+                int offset = arch == System.Runtime.InteropServices.Architecture.X64 ? 28 : arch == System.Runtime.InteropServices.Architecture.Arm64 ? 24 : -1;
+                if (offset < 0)
+                    return -1;
+                byte[] buffer = new byte[256];
+                return StatNative(path, buffer) == 0 ? BitConverter.ToUInt32(buffer, offset) : -1;
+            }
+            catch (Exception e) when (e is DllNotFoundException || e is EntryPointNotFoundException)
+            {
+                return -1;
+            }
         }
 
         private string Resolve(string relative)
@@ -145,6 +210,14 @@ namespace Halcyon.GridInit
                     return new FileResult { Path = file.Path, Secret = file.Secret, Outcome = FileOutcome.Unchanged, Note = note };
                 }
 
+                // A secret file gains the variables a new option needs, and never changes one it has: appended, in place of a refusal that would leave the directory half old and half new.
+                if (!m_force && file.Secret && file.Path.EndsWith(".env", StringComparison.Ordinal))
+                {
+                    List<string> added = MergeMissing(target, file);
+                    if (added.Count > 0)
+                        return new FileResult { Path = file.Path, Secret = true, Outcome = FileOutcome.Merged, Note = "added " + string.Join(", ", added) };
+                }
+
                 if (!m_force || file.CreateOnly)
                     return new FileResult { Path = file.Path, Secret = file.Secret, Outcome = FileOutcome.Kept };
 
@@ -155,6 +228,28 @@ namespace Halcyon.GridInit
 
             WriteNew(target, file);
             return new FileResult { Path = file.Path, Secret = file.Secret, Outcome = FileOutcome.Created };
+        }
+
+        private List<string> MergeMissing(string target, PlannedFile file)
+        {
+            FileInfo info = new FileInfo(target);
+            if (!info.Exists || info.LinkTarget != null)
+                return new List<string>();
+
+            string existing = File.ReadAllText(target, Encoding.UTF8);
+            Dictionary<string, string> have = EnvFile.Parse(existing);
+            List<KeyValuePair<string, string>> missing = EnvFile.Parse(file.Content).Where(p => !have.ContainsKey(p.Key)).ToList();
+            if (missing.Count == 0)
+                return new List<string>();
+
+            StringBuilder text = new StringBuilder(existing);
+            if (!existing.EndsWith("\n", StringComparison.Ordinal))
+                text.Append('\n');
+            text.Append("# added by a later halcyon-admin grid init (a new option); no value above this line was changed\n");
+            foreach (KeyValuePair<string, string> pair in missing)
+                text.Append(pair.Key).Append('=').Append(pair.Value).Append('\n');
+            WriteNew(target, new PlannedFile { Path = file.Path, Content = text.ToString(), Secret = true }, overwrite: true);
+            return missing.Select(p => p.Key).ToList();
         }
 
         private static bool SameContent(string target, string content)
@@ -211,7 +306,12 @@ namespace Halcyon.GridInit
             if (parent != null && parent.Length >= m_root.Length)
                 EnsureDirectory(parent, secret && parent.Length > m_root.Length);
             else if (!Directory.Exists(m_root))
-                Directory.CreateDirectory(m_root);
+            {
+                if (!OperatingSystem.IsWindows())
+                    Directory.CreateDirectory(m_root, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
+                else
+                    Directory.CreateDirectory(m_root);
+            }
 
             if (!OperatingSystem.IsWindows())
                 Directory.CreateDirectory(directory, secret ? UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute : UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
@@ -219,7 +319,7 @@ namespace Halcyon.GridInit
                 Directory.CreateDirectory(directory);
         }
 
-        private void WriteNew(string target, PlannedFile file)
+        private void WriteNew(string target, PlannedFile file, bool overwrite = false)
         {
             string directory = System.IO.Path.GetDirectoryName(target);
             EnsureDirectory(directory, file.Secret);
@@ -241,7 +341,7 @@ namespace Halcyon.GridInit
                 // The creation mode is cut by the umask: set the mode that was meant.
                 if (m_unixModes)
                     SetMode(temp, file.Secret ? UnixFileMode.UserRead | UnixFileMode.UserWrite : UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
-                File.Move(temp, target, overwrite: false);
+                File.Move(temp, target, overwrite);
             }
             catch
             {

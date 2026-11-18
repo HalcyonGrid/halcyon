@@ -14,7 +14,7 @@ namespace Halcyon.GridInit
     ///
     /// <para><b>Exit codes</b> (the owner's decision of 2026-11-16, <c>docs/containers.md</c> "Signals, shutdown and grace periods", <c>docs/service-host.md</c> "Exit codes"): a process exits 0 on SIGTERM
     /// (<c>systemctl stop</c>), 63 on the restart command and 64 on the shutdown command. So every unit has <c>Restart=on-failure</c> (63 and every crash come back: a non-zero exit, a signal, a timeout),
-    /// <c>SuccessExitStatus=64</c> (the shutdown command is a clean stop: not restarted, not "failed"), <c>RestartSec=5</c> and <c>TimeoutStopSec</c> equal to the grace period the Compose test grid uses
+    /// <c>SuccessExitStatus=64</c> (the shutdown command is a clean stop: not restarted, not "failed"), <c>RestartSec=10</c> with a backoff and <c>TimeoutStopSec</c> equal to the grace period the Compose test grid uses
     /// (60 for a region, which persists its objects, 30 for the others).</para>
     ///
     /// <para><b><c>RestartPreventExitStatus=1</c> is not used, for any unit, and that is a departure from the brief</b>, which asked for it only where every process exits 1 for start-up problems alone.
@@ -46,6 +46,21 @@ namespace Halcyon.GridInit
         private static string Safe(string text) => new string(text.Where(c => char.IsLetterOrDigit(c) || c == '-' || c == '_').ToArray());
 
         /// <summary>A value for an <c>Environment=</c> line: systemd expands % specifiers in it, so a percent sign is doubled, and the assignment is quoted.</summary>
+        /// <summary>A percent sign in a unit is a specifier: doubled, it is a percent sign.</summary>
+        private static string Specifiers(string text) => text.Replace("%", "%%");
+
+        /// <summary>
+        /// A word of ExecStart=: systemd expands specifiers (<c>%</c>) and environment references (<c>$</c>) in it and splits it at spaces. Paths and arguments here are validated to be plain, and a word is still
+        /// written so that they could not be read otherwise: <c>%</c> and <c>$</c> doubled, and double quotes around a word with a space or a quote.
+        /// </summary>
+        internal static string ExecWord(string text)
+        {
+            string escaped = text.Replace("%", "%%").Replace("$", "$$");
+            if (escaped.IndexOfAny(new[] { ' ', '\t', '"', '\'', '\\' }) < 0)
+                return escaped;
+            return "\"" + escaped.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
+        }
+
         private static string Assignment(string key, string value)
         {
             string escaped = value.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("%", "%%");
@@ -81,18 +96,25 @@ namespace Halcyon.GridInit
             if (service.Name == "aperture")
                 u.Append(Assignment("HALCYON__ASSETSREAD__CACHEPATH", output + "/data/aperture/cache")).Append('\n');
             if (service.SecretFile != null)
-                u.Append("EnvironmentFile=").Append(output).Append('/').Append(service.SecretFile).Append('\n');
+                u.Append("EnvironmentFile=").Append(Specifiers(output + "/" + service.SecretFile)).Append('\n');
 
-            u.Append("ExecStart=").Append(install).Append('/').Append(service.Executable);
+            u.Append("ExecStart=").Append(ExecWord(install + "/" + service.Executable));
             foreach (string argument in service.Arguments)
-                u.Append(' ').Append(argument.Replace("{config}", config ?? string.Empty).Replace("{install}", install));
+                u.Append(' ').Append(ExecWord(argument.Replace("{config}", config ?? string.Empty).Replace("{install}", install)));
             u.Append('\n');
 
             u.Append("Restart=on-failure\n");
             u.Append("SuccessExitStatus=64\n");
-            u.Append("RestartSec=5\n");
+            // A backoff: 10 s, growing in 5 steps to 300 s (systemd 254 and later; an older systemd ignores RestartSteps and RestartMaxDelaySec with a warning and restarts every 10 s).
+            u.Append("RestartSec=10\nRestartSteps=5\nRestartMaxDelaySec=300\n");
             u.Append("TimeoutStopSec=").Append(service.GraceSeconds.ToString(CultureInfo.InvariantCulture)).Append('\n');
-            u.Append("NoNewPrivileges=true\nPrivateTmp=true\n\n");
+            // What the process may touch: the release archive and the configuration are read-only, its own data directory is the only place it writes, no capability, no device, no home,
+            // no kernel setting, no new namespace, only the address families a grid uses. Not MemoryDenyWriteExecute: the .NET JIT needs a mapping that is writable and then executable.
+            u.Append("NoNewPrivileges=true\nPrivateTmp=true\nProtectSystem=strict\n");
+            u.Append("ReadWritePaths=").Append(Specifiers(output)).Append("/data/").Append(service.Name).Append('\n');
+            u.Append("ProtectHome=true\nPrivateDevices=true\nProtectKernelTunables=true\nProtectKernelModules=true\nProtectControlGroups=true\n");
+            u.Append("RestrictSUIDSGID=true\nRestrictNamespaces=true\nLockPersonality=true\nCapabilityBoundingSet=\nAmbientCapabilities=\n");
+            u.Append("RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX\nUMask=0077\n\n");
 
             u.Append("[Install]\nWantedBy=halcyon.target\n");
             return u.ToString();

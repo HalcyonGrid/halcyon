@@ -11,6 +11,9 @@
     <OutputType>Exe</OutputType>
     <AssemblyName>halcyon-admin</AssemblyName>
     <RootNamespace>Halcyon.Admin</RootNamespace>
+    <!-- grid init reaches hc-database's code through Halcyon.GridInit, so publishing this executable sees hc-database's deps.json and runtimeconfig.json (an executable's own files) from
+         two build outputs and stops with NETSDK1152, which broke the container build. They are the same files and nothing reads them from here, so the duplicate is not an error. -->
+    <ErrorOnDuplicatePublishOutputFiles>false</ErrorOnDuplicatePublishOutputFiles>
   </PropertyGroup>
 
   <ItemGroup>

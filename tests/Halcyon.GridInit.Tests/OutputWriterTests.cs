@@ -111,6 +111,29 @@ namespace Halcyon.GridInit.Tests
         }
 
         [Test]
+        public void ASecretEnvironmentFileGainsMissingVariablesAndNeverChangesOneItHas()
+        {
+            Assume.That(Unix);
+            PlannedFile first = new PlannedFile { Path = "secrets/a.env", Secret = true, Content = "# h\nA=1\nB=2\n" };
+            new OutputWriter(m_dir, false, false).Write(new[] { first });
+
+            IReadOnlyList<FileResult> results = new OutputWriter(m_dir, false, false).Write(new[] { new PlannedFile { Path = "secrets/a.env", Secret = true, Content = "# h\nA=changed\nB=2\nC=3\n" } });
+
+            string path = Path.Combine(m_dir, "secrets", "a.env");
+            Assert.That(results[0].Outcome, Is.EqualTo(FileOutcome.Merged));
+            Assert.That(results[0].Note, Is.EqualTo("added C"));
+            Dictionary<string, string> now = EnvFile.Parse(File.ReadAllText(path));
+            Assert.That(now["A"], Is.EqualTo("1"), "an existing value is never changed");
+            Assert.That(now["C"], Is.EqualTo("3"));
+            Assert.That(File.GetUnixFileMode(path), Is.EqualTo(UnixFileMode.UserRead | UnixFileMode.UserWrite));
+            Assert.That(Directory.EnumerateFiles(m_dir, "*.bak*", SearchOption.AllDirectories), Is.Empty);
+
+            // Nothing missing and a value that differs: kept, as before. With --force the whole file is replaced and the old one kept.
+            Assert.That(new OutputWriter(m_dir, false, false).Write(new[] { new PlannedFile { Path = "secrets/a.env", Secret = true, Content = "A=9\nB=2\nC=3\n" } })[0].Outcome, Is.EqualTo(FileOutcome.Kept));
+            Assert.That(new OutputWriter(m_dir, true, false).Write(new[] { new PlannedFile { Path = "secrets/a.env", Secret = true, Content = "A=9\nB=2\nC=3\n" } })[0].Outcome, Is.EqualTo(FileOutcome.Replaced));
+        }
+
+        [Test]
         public void ABackupOfASecretIsAsPrivateAsTheSecret()
         {
             Assume.That(Unix);
@@ -171,6 +194,60 @@ namespace Halcyon.GridInit.Tests
             Assert.That(problems, Has.Count.EqualTo(1));
             Assert.That(problems[0], Does.Contain("is a file, not a directory"));
             File.Delete(m_dir);
+        }
+
+        [Test]
+        public void ASymbolicLinkInPlaceOfAnOutputSubdirectoryIsRefusedBeforeAnythingIsWritten()
+        {
+            Assume.That(Unix);
+            string elsewhere = Path.Combine(Path.GetTempPath(), "halcyon-elsewhere-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(elsewhere);
+            try
+            {
+                Directory.CreateDirectory(m_dir);
+                File.SetUnixFileMode(m_dir, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+                Directory.CreateSymbolicLink(Path.Combine(m_dir, "secrets"), elsewhere);
+
+                IReadOnlyList<string> problems = new OutputWriter(m_dir, false, false).Preflight(Files());
+                Assert.That(problems, Has.Some.Contains("is a symbolic link"));
+                Assert.That(problems.First(), Does.Contain(Path.Combine(m_dir, "secrets")));
+                Assert.That(Directory.EnumerateFileSystemEntries(elsewhere), Is.Empty);
+                Assert.That(new OutputWriter(m_dir, false, true).Preflight(Files()), Has.Some.Contains("is a symbolic link"), "a dry run says so too");
+
+                // A link deeper down (config/a) is found as well.
+                File.Delete(Path.Combine(m_dir, "secrets"));
+                Directory.CreateDirectory(Path.Combine(m_dir, "config"));
+                Directory.CreateSymbolicLink(Path.Combine(m_dir, "config", "a"), elsewhere);
+                Assert.That(new OutputWriter(m_dir, false, false).Preflight(Files()), Has.Some.Contains("is a symbolic link"));
+            }
+            finally
+            {
+                Directory.Delete(elsewhere, true);
+            }
+        }
+
+        [TestCase(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute | UnixFileMode.OtherRead | UnixFileMode.OtherWrite | UnixFileMode.OtherExecute)]
+        [TestCase(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.GroupWrite | UnixFileMode.GroupExecute)]
+        public void AnOutputDirectoryThatGroupOrEveryoneCanWriteToIsRefused(UnixFileMode mode)
+        {
+            Assume.That(Unix);
+            Directory.CreateDirectory(m_dir);
+            File.SetUnixFileMode(m_dir, mode);
+
+            Assert.That(new OutputWriter(m_dir, false, false).Preflight(Files()), Has.Some.Contains("can be written to by its group or by everyone"));
+
+            File.SetUnixFileMode(m_dir, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.GroupExecute);
+            Assert.That(new OutputWriter(m_dir, false, false).Preflight(Files()), Is.Empty, "0750 is fine");
+        }
+
+        [Test]
+        public void AnOutputDirectoryAnotherUserOwnsIsRefusedAndOneTheWriterMadeIsNot()
+        {
+            Assume.That(Unix && OperatingSystem.IsLinux() && Environment.UserName != "root");
+            Assert.That(new OutputWriter("/usr", false, false).Preflight(Files()), Has.Some.Contains("is not owned by you"));
+
+            new OutputWriter(m_dir, false, false).Write(Files());
+            Assert.That(new OutputWriter(m_dir, false, false).Preflight(Files()), Is.Empty, "a directory the writer made passes whatever the umask: it is not group-writable");
         }
 
         [Test]

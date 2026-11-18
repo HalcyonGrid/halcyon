@@ -36,7 +36,7 @@ namespace Halcyon.GridInit.Tests
         {
             List<(string, string)> all = new List<(string, string)>
             {
-                ("emit", "compose,systemd"), ("shared-store", "compose"), ("metrics", "compose"), ("im-bridge", "true"), ("xmpp-domain", "im.example.org"), ("xmpp-server-host", "xmpp.internal"),
+                ("emit", "compose,systemd"), ("image-tag", "1.0.0"), ("shared-store", "compose"), ("metrics", "compose"), ("im-bridge", "true"), ("xmpp-domain", "im.example.org"), ("xmpp-server-host", "xmpp.internal"),
                 ("xmpp-admin-api-url", "http://xmpp.internal:5281"), ("xmpp-admin-user", "invites@im.example.org"), ("regions", "3"), ("services-database-host", "db.internal"),
                 ("website-url", "https://grid.example.org/"), ("grid-name", "Example \"Grid\" <One>"), ("grid-nick", "example"),
             };
@@ -169,13 +169,44 @@ namespace Halcyon.GridInit.Tests
             string password = plan.Secrets[SecretNames.DatabasePassword];
 
             Dictionary<string, string> user = EnvFile.Parse(Text(plan, "secrets/userserver.env"));
-            Assert.That(user["HALCYON_CORE_CONNECTION"], Is.EqualTo("Server=db.internal;Port=3307;Database=core1;User ID=gridrun;Password=" + password + ";Pooling=True;Min Pool Size=0;"));
+            Assert.That(user["HALCYON_CORE_CONNECTION"], Is.EqualTo("Server=db.internal;Port=3307;Database=core1;User ID=gridrun;Password=" + password + ";Pooling=True;Min Pool Size=0;SslMode=Required;"));
 
             Dictionary<string, string> regions = EnvFile.Parse(Text(plan, "secrets/regions.env"));
             Assert.That(regions["HALCYON__STARTUP__STORAGE_CONNECTION_STRING"], Does.Contain("Database=regions1;"));
-            Assert.That(regions["HALCYON__STARTUP__RDB_CONNECTION_TEMPLATE"], Is.EqualTo("Database=regions1;User ID=gridrun;Password=" + password + ";Pooling=True;Min Pool Size=0;"));
+            Assert.That(regions["HALCYON__STARTUP__RDB_CONNECTION_TEMPLATE"], Is.EqualTo("Database=regions1;User ID=gridrun;Password=" + password + ";Pooling=True;Min Pool Size=0;SslMode=Required;"));
             Assert.That(regions["HALCYON__PROFILE__PROFILECONNSTRING"], Does.Contain("Min Pool Size=5;"));
             Assert.That(regions["HALCYON__NETWORK__ASSET_SERVER_URL"], Is.EqualTo("whip://whip-password-1@whip.example.org:32700"));
+        }
+
+        [Test]
+        public void ADatabaseThatIsNotOnThisMachineIsReachedOverTlsAndOneThatIsDoesNotAskForIt()
+        {
+            string remote = EnvFile.Parse(Text(PlanOf(Answers.Make(("database-host", "db.example.org"))), "secrets/userserver.env"))["HALCYON_CORE_CONNECTION"];
+            Assert.That(remote, Does.EndWith("Min Pool Size=0;SslMode=Required;"));
+            GridPlan local = PlanOf(Answers.Make());
+            Assert.That(EnvFile.Parse(Text(local, "secrets/userserver.env"))["HALCYON_CORE_CONNECTION"], Does.Not.Contain("SslMode"));
+            Assert.That(EnvFile.Parse(Text(local, "secrets/regions.env"))["HALCYON__STARTUP__RDB_CONNECTION_TEMPLATE"], Does.Not.Contain("SslMode"));
+
+            // The processes' address decides theirs, grid init's own connection follows --database-host; --database-tls overrides both.
+            GridAnswers split = Answers.Make(("database-host", "127.0.0.1"), ("services-database-host", "db.internal"));
+            Assert.That(split.AdminSslMode, Is.Null);
+            Assert.That(split.ProcessSslMode, Is.EqualTo("Required"));
+            GridPlan remoteTemplate = PlanOf(Answers.Make(("database-host", "db.example.org")));
+            Assert.That(EnvFile.Parse(Text(remoteTemplate, "secrets/regions.env"))["HALCYON__STARTUP__RDB_CONNECTION_TEMPLATE"], Does.EndWith("SslMode=Required;"));
+            Assert.That(EnvFile.Parse(Text(PlanOf(Answers.Make(("database-host", "db.example.org"), ("database-tls", "disabled"))), "secrets/userserver.env"))["HALCYON_CORE_CONNECTION"], Does.EndWith("SslMode=None;"));
+            Assert.That(EnvFile.Parse(Text(PlanOf(Answers.Make(("database-tls", "required"))), "secrets/userserver.env"))["HALCYON_CORE_CONNECTION"], Does.EndWith("SslMode=Required;"));
+            Assert.That(Answers.Make(("database-tls", "maybe")).Problems, Has.Some.Contains("--database-tls is required, preferred or disabled"));
+        }
+
+        [Test]
+        public void TheGridPagesKeepTheirPlainHttpWarningUnlessAProxyIsDeclared()
+        {
+            GridAnswers plain = GridAnswers.From(Answers.Good(("emit", "compose"), ("services-database-host", "db.internal"), ("image-tag", "1.0.0")), Answers.GoodSecrets());
+            GridAnswers proxied = GridAnswers.From(Answers.Good(("emit", "compose"), ("services-database-host", "db.internal"), ("image-tag", "1.0.0"), ("behind-tls-proxy", "true")), Answers.GoodSecrets());
+
+            Assert.That(PlanOf(plain).Services.Single(s => s.Name == "gridpages").ComposeEnv.Select(p => p.Key), Does.Not.Contain("HALCYON__GRIDPAGES__BEHIND_TLS_PROXY"));
+            Assert.That(PlanOf(proxied).Services.Single(s => s.Name == "gridpages").ComposeEnv.Select(p => p.Key), Does.Contain("HALCYON__GRIDPAGES__BEHIND_TLS_PROXY"));
+            Assert.That(PlanOf(plain).Services.Single(s => s.Name == "offlinemessages").ComposeEnv.Select(p => p.Key), Does.Contain("HALCYON__OFFLINEMESSAGES__BEHIND_TLS_PROXY"), "an internal port that is not published stays acknowledged");
         }
 
         [Test]
@@ -286,6 +317,44 @@ namespace Halcyon.GridInit.Tests
 
             GridAnswers systemd = GridAnswers.From(Answers.Good(("emit", "systemd")), Answers.GoodSecrets());
             Assert.That(GridPlanner.Check(systemd), Is.Empty, "units on the machine reach a database on 127.0.0.1");
+        }
+
+        [Test]
+        public void AFeatureAddedOnALaterRunAddsItsSecretsAndLeavesEveryExistingOneAlone()
+        {
+            string output = Path.Combine(Path.GetTempPath(), "halcyon-merge-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                (string, string)[] basics = { ("output", output), ("services-database-host", "db.internal") };
+                GridAnswers one = GridAnswers.From(Answers.Good(basics), Answers.GoodSecrets());
+                SecretSet first = SecretSet.Resolve(one, new Dictionary<string, string>(), new SecretGenerator(), new List<string>());
+                new OutputWriter(output, false, false).Write(GridPlanner.Plan(one, first, AdminId).Files);
+                string userBefore = File.ReadAllText(Path.Combine(output, "secrets", "userserver.env"));
+
+                // Run two: the store and the metrics are added, with no --force. The secrets come from the file, as the runner reads them.
+                GridAnswers two = GridAnswers.From(Answers.Good(basics.Concat(new[] { ("emit", "compose"), ("shared-store", "compose"), ("metrics", "compose") }).ToArray()), Answers.GoodSecrets());
+                Dictionary<string, string> stored = EnvFile.Parse(File.ReadAllText(Path.Combine(output, "secrets", "secrets.env")));
+                List<string> problems = new List<string>();
+                SecretSet second = SecretSet.Resolve(two, stored, new SecretGenerator(), problems);
+                Assert.That(problems, Is.Empty);
+                IReadOnlyList<FileResult> results = new OutputWriter(output, false, false).Write(GridPlanner.Plan(two, second, AdminId).Files.Where(f => f.Secret));
+
+                Dictionary<string, string> secrets = EnvFile.Parse(File.ReadAllText(Path.Combine(output, "secrets", "secrets.env")));
+                foreach (string name in stored.Keys)
+                    Assert.That(secrets[name], Is.EqualTo(stored[name]), name + " was changed");
+                Assert.That(secrets.Keys, Does.Contain(SecretNames.SharedStorePassword).And.Contain(SecretNames.GrafanaPassword));
+                Assert.That(results.Single(r => r.Path == "secrets/secrets.env").Outcome, Is.EqualTo(FileOutcome.Merged));
+                Assert.That(results.Single(r => r.Path == "secrets/userserver.env").Outcome, Is.EqualTo(FileOutcome.Merged), "the user server now has the store's connection");
+                Assert.That(File.ReadAllText(Path.Combine(output, "secrets", "userserver.env")), Does.StartWith(userBefore).And.Contain("HALCYON__SHAREDSTORE__CONNECTION=valkey:6379,password=" + secrets[SecretNames.SharedStorePassword]));
+                Assert.That(results.Single(r => r.Path == "secrets/valkey.env").Outcome, Is.EqualTo(FileOutcome.Created));
+                Assert.That(results.Single(r => r.Path == "secrets/grafana.env").Outcome, Is.EqualTo(FileOutcome.Created));
+                Assert.That(results.Single(r => r.Path == "secrets/gridserver.env").Outcome, Is.EqualTo(FileOutcome.Unchanged));
+            }
+            finally
+            {
+                if (Directory.Exists(output))
+                    Directory.Delete(output, true);
+            }
         }
 
         [Test]

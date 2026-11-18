@@ -105,8 +105,13 @@ namespace Halcyon.GridInit
                 problems.Add("In the Compose project every process shares one network namespace and meets on 127.0.0.1: --services-address must be 127.0.0.1 with --emit compose (the processes of a grid on several machines are configured by hand).");
             if (a.EmitCompose && (IsLoopback(a.ProcessDatabaseHost)))
                 problems.Add("A container cannot reach 127.0.0.1 of its host: give --services-database-host the address the containers reach the database at (for example the host's address, or a Docker network alias).");
-            if (a.EmitSystemd && !System.IO.Path.GetFullPath(a.OutputDirectory).StartsWith('/'))
-                problems.Add("A systemd unit names the paths of the machine it runs on: run grid init on a Linux machine, or give --output as an absolute /path of the machine the units will run on.");
+            if (a.EmitSystemd)
+            {
+                // A unit is installed as root and names this path: the absolute form (the current directory is part of it for a relative --output) must be as plain as --output is.
+                string full = System.IO.Path.GetFullPath(a.OutputDirectory);
+                if (!full.StartsWith('/') || !System.Text.RegularExpressions.Regex.IsMatch(full, "^[A-Za-z0-9._/-]{1,300}\\z"))
+                    problems.Add("A systemd unit names the paths of the machine it runs on, and is installed as root: give --output as an absolute /path of letters, digits and . _ - / on a Linux machine (the absolute form of the one given is not that).");
+            }
             return problems;
         }
 
@@ -167,10 +172,12 @@ namespace Halcyon.GridInit
 
         private static string Connection(GridAnswers a, SecretSet s, string schema, int minPool) =>
             "Server=" + a.ProcessDatabaseHost + ";Port=" + a.ProcessDatabasePort.ToString(CultureInfo.InvariantCulture) + ";Database=" + schema + ";User ID=" + a.LimitedUser + ";Password="
-            + s[SecretNames.DatabasePassword] + ";Pooling=True;Min Pool Size=" + minPool.ToString(CultureInfo.InvariantCulture) + ";";
+            + s[SecretNames.DatabasePassword] + ";Pooling=True;Min Pool Size=" + minPool.ToString(CultureInfo.InvariantCulture) + ";" + Ssl(a);
+
+        private static string Ssl(GridAnswers a) => a.ProcessSslMode == null ? string.Empty : "SslMode=" + a.ProcessSslMode + ";";
 
         private static string Template(GridAnswers a, SecretSet s) =>
-            "Database=" + a.RdbSchema + ";User ID=" + a.LimitedUser + ";Password=" + s[SecretNames.DatabasePassword] + ";" + CoreOptions;
+            "Database=" + a.RdbSchema + ";User ID=" + a.LimitedUser + ";Password=" + s[SecretNames.DatabasePassword] + ";" + CoreOptions + Ssl(a);
 
         private static string StoreConnection(GridAnswers a, SecretSet s)
         {
@@ -265,7 +272,9 @@ namespace Halcyon.GridInit
             Add(pages.Secrets, "HALCYON__GRIDPAGES__CORE_CONNECTION_STRING", Connection(a, s, a.CoreSchema, 0));
             Add(pages.Env, "HALCYON__GRIDPAGES__PUBLIC_URL", "http://" + a.PublicAddress + ":" + GridPorts.GridPages.ToString(CultureInfo.InvariantCulture));
             Add(pages.Env, "HALCYON__GRIDPAGES__LOGIN_URL", "http://" + a.PublicAddress + ":" + GridPorts.UserServer.ToString(CultureInfo.InvariantCulture));
-            Add(pages.ComposeEnv, "HALCYON__GRIDPAGES__BEHIND_TLS_PROXY", "true");
+            // The pages port is published to viewers' browsers: the plain-HTTP warning stays unless the operator says a TLS-terminating proxy is in front.
+            if (a.BehindTlsProxy)
+                Add(pages.ComposeEnv, "HALCYON__GRIDPAGES__BEHIND_TLS_PROXY", "true");
             Common(pages);
             list.Add(pages);
 

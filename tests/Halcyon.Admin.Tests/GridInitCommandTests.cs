@@ -113,15 +113,16 @@ namespace Halcyon.Admin.Tests
         [Test]
         public async Task ADryRunPrintsTheStepsTheFilesTheSecretsByNameAndTheNextStepsAndChangesNothing()
         {
-            CliResult result = await Cli.Run(Shell, Dry("--emit", "compose,systemd", "--services-database-host", "db.internal", "--shared-store", "compose", "--regions", "2", "--region-base-port", "9200"));
+            CliResult result = await Cli.Run(Shell, Dry("--emit", "compose,systemd", "--image-tag", "1.0.0", "--services-database-host", "db.internal", "--shared-store", "compose", "--regions", "2", "--region-base-port", "9200"));
 
             Assert.That(result.Exit, Is.EqualTo(0), result.Error);
             Assert.That(result.Out, Does.Contain("dry run").And.Contain("nothing was changed"));
             Assert.That(result.Out, Does.Contain("would").And.Contain("the limited account halcyon@%").And.Contain("SELECT, INSERT, UPDATE, DELETE"));
             Assert.That(result.Out, Does.Contain("compose.yaml").And.Contain("systemd/halcyon-region-9201.service").And.Contain("config/region-9200/Regions/region.toml").And.Contain("secrets/secrets.env"));
+            Assert.That(result.Out, Does.Contain("any host that can reach the database server may connect as it").And.Contain("Images: ghcr.io/halcyongrid/halcyon-*:1.0.0"));
             Assert.That(result.Out, Does.Contain("GRID_KEY").And.Contain("SHARED_STORE_PASSWORD").And.Contain("a value is never printed"));
-            Assert.That(result.Out, Does.Contain("docker compose up --detach --wait").And.Contain("halcyon-admin --url http://127.0.0.1:9701 login --name \"Grid Owner\""));
-            Assert.That(result.Out, Does.Contain("region create --name \"halcyon Region 2\"").And.Contain("--internal-port 9201"));
+            Assert.That(result.Out, Does.Contain("docker compose up --detach --wait").And.Contain("halcyon-admin --url http://127.0.0.1:9701 login --name 'Grid Owner'"));
+            Assert.That(result.Out, Does.Contain("region create --name 'halcyon Region 2'").And.Contain("--internal-port 9201"));
             Assert.That(Directory.Exists(m_dir), Is.False);
             NoSecretIn(result);
         }
@@ -157,7 +158,7 @@ namespace Halcyon.Admin.Tests
                 new[] { "grid", "init", "--dry-run", "--answers", answers, "--grid-nick", "fromflag", "--output", Path.Combine(m_dir, "grid") });
 
             Assert.That(result.Exit, Is.EqualTo(0), result.Error);
-            Assert.That(result.Out, Does.Contain("halcyon-admin --url http://127.0.0.1:9701 login --name \"File Admin\"").And.Contain("region-9002"), "the environment's 3 regions beat the file's 2");
+            Assert.That(result.Out, Does.Contain("halcyon-admin --url http://127.0.0.1:9701 login --name 'File Admin'").And.Contain("region-9002"), "the environment's 3 regions beat the file's 2");
             Assert.That(result.Out, Does.Contain("fromflag Region 1"), "the flag's nick beat the file's");
 
             File.WriteAllText(answers, "whip-password = \"hunter2-hunter2\"\n");
@@ -175,7 +176,7 @@ namespace Halcyon.Admin.Tests
 
             Assert.That(asked.Exit, Is.EqualTo(0), asked.Error);
             Assert.That(asked.Error, Does.Contain("The WHIP asset server's address:").And.Contain("The first administrator's avatar name"));
-            Assert.That(asked.Out, Does.Contain("login --name \"Prompt Admin\""));
+            Assert.That(asked.Out, Does.Contain("login --name 'Prompt Admin'"));
 
             CliResult never = await Cli.Run(new Dictionary<string, string> { ["HALCYON_INIT_WHIP_PASSWORD"] = "whip-secret-value-1" },
                 new[] { "grid", "init", "--dry-run", "--non-interactive", "--output", Path.Combine(m_dir, "grid") }, input: "whip.example.org\nPrompt Admin\n", terminal: true);

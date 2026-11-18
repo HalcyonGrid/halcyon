@@ -322,7 +322,7 @@ namespace Halcyon.ContainerTests
             Assert.That(users.Trim().Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0), Is.EqualTo(new[] { "halcyon" }), users);
 
             string grants = Mysql("mysql", "SHOW GRANTS FOR 'halcyon'@'%'");
-            Assert.That(grants, Does.Contain("GRANT SELECT, INSERT, UPDATE, DELETE ON `halcyon`.*").And.Contain("GRANT SELECT, INSERT, UPDATE, DELETE ON `halcyon_rdb`.*"));
+            Assert.That(grants, Does.Contain("GRANT SELECT, INSERT, UPDATE, DELETE ON `halcyon`.*").And.Contain("GRANT SELECT, INSERT, UPDATE, DELETE ON `halcyon\\\\_rdb`.*")); // mysql -B writes the backslash doubled
             Assert.That(grants, Does.Not.Contain("ALL PRIVILEGES").And.Not.Contain("GRANT OPTION"));
         }
 

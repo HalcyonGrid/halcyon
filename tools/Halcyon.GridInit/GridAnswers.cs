@@ -43,9 +43,11 @@ namespace Halcyon.GridInit
             new AnswerOption { Name = "rdb-schema", Default = "halcyon_rdb", Help = "the region schema (what the regions store)" },
             new AnswerOption { Name = "website-schema", Help = "also grant the limited account SELECT, INSERT, UPDATE and DELETE on this website schema (the website toolkit's)" },
             new AnswerOption { Name = "limited-user", Default = "halcyon", Help = "the account the grid runs as: SELECT, INSERT, UPDATE and DELETE on the schemas and nothing else" },
-            new AnswerOption { Name = "limited-user-host", Default = "%", Help = "the host part of the limited account (narrow it to the grid's address where you can)" },
+            new AnswerOption { Name = "limited-user-host", Help = "the host part of the limited account: 127.0.0.1 when the database and the grid's processes are all on this machine, otherwise % (any host that can reach the database server; narrow it to the grid's address where you can)" },
             new AnswerOption { Name = "services-database-host", Help = "the database address the grid's processes use, when it is not the one grid init connects to (default: the same; a container cannot reach 127.0.0.1 of the host)" },
             new AnswerOption { Name = "services-database-port", Help = "its port (default: the same)" },
+            new AnswerOption { Name = "database-tls", Help = "whether connections to the database are encrypted: required, preferred or disabled (default: required for a database that is not on this machine; the connection library's default, preferred, for one that is)" },
+            new AnswerOption { Name = "behind-tls-proxy", IsFlag = true, Help = "you put a TLS-terminating proxy in front of the published grid pages port (Compose): the pages process then does not warn about plain HTTP" },
             new AnswerOption { Name = "grid-name", Default = "Halcyon Grid", Help = "the grid's long name" },
             new AnswerOption { Name = "grid-nick", Default = "halcyon", Help = "the grid's short name" },
             new AnswerOption { Name = "website-url", Help = "the grid's web site, if it has one (published as the about and register pages; optional)" },
@@ -70,9 +72,11 @@ namespace Halcyon.GridInit
             new AnswerOption { Name = "xmpp-admin-api-url", Help = "the XMPP server's HTTP API the bridge makes invites with (with --im-bridge)" },
             new AnswerOption { Name = "xmpp-admin-user", Help = "the account that makes invites there, user@domain (its password: HALCYON_INIT_XMPP_ADMIN_PASSWORD or --xmpp-admin-password-file)" },
             new AnswerOption { Name = "image-registry", Default = "ghcr.io/halcyongrid", Help = "where the images are, for the Compose project" },
-            new AnswerOption { Name = "image-tag", Help = "the image tag (default: this tool's version)" },
+            new AnswerOption { Name = "image-tag", Help = "the image tag of the Compose project (required with --emit compose unless this is a release build of the tool, which defaults it to its own version)" },
             new AnswerOption { Name = "install-dir", Default = "/opt/halcyon", Help = "where the release archive is unpacked, for the systemd units" },
             new AnswerOption { Name = "service-user", Default = "halcyon", Help = "the account the systemd units run as (grid init does not create it)" },
+            new AnswerOption { Name = "promote-existing", IsFlag = true, InFile = false, Help = "let an existing account named by --admin-name that does not hold the administrator role template be given it (otherwise a refusal)" },
+            new AnswerOption { Name = "allow-existing-grid", IsFlag = true, InFile = false, Help = "go on although the core schema already has accounts and this output directory has no secrets (the generated grid key would not match a running grid's: use it only to rebuild the files of a grid whose keys you replace everywhere)" },
             new AnswerOption { Name = "answers", InFile = false, Help = "a TOML file of answers (a flat list of these option names; never a secret)" },
             new AnswerOption { Name = "dry-run", IsFlag = true, InFile = false, Help = "print every step and file, and change nothing (no database connection is made)" },
             new AnswerOption { Name = "force", IsFlag = true, InFile = false, Help = "replace a file that differs from what this run would write (the old one is kept as NAME.bak); generated secrets are never regenerated" },
@@ -196,6 +200,17 @@ namespace Halcyon.GridInit
         public string ServiceUser { get; private set; }
         public bool DryRun { get; private set; }
         public bool Force { get; private set; }
+        public bool PromoteExisting { get; private set; }
+
+        /// <summary>The declared TLS-terminating proxy in front of the published grid pages.</summary>
+        public bool BehindTlsProxy { get; private set; }
+
+        /// <summary>None, Preferred or Required for grid init's own connection to the database, or null for the library's default.</summary>
+        public string AdminSslMode { get; private set; }
+
+        /// <summary>The same for the connection strings the grid's processes are given.</summary>
+        public string ProcessSslMode { get; private set; }
+        public bool AllowExistingGrid { get; private set; }
 
         /// <summary>The secret inputs; the ones a run does not need may be null.</summary>
         public SecretInputs Secrets { get; private set; } = new SecretInputs();
@@ -229,6 +244,11 @@ namespace Halcyon.GridInit
                 problems.Add("--schema and --rdb-schema must differ: the two schemas have tables of the same names.");
             a.WebsiteSchema = set.Has("website-schema") ? Match(set, "website-schema", s_schema, "letters, digits and underscores, starting with a letter, at most 64", problems) : null;
             a.LimitedUser = Match(set, "limited-user", s_dbUser, "letters, digits and underscores, starting with a letter, at most 32", problems);
+            if (string.Equals(a.LimitedUser, a.DatabaseAdminUser, StringComparison.OrdinalIgnoreCase))
+                problems.Add("--limited-user must not be the database administrator (--database-admin-user): the grid would run with the administrator's rights.");
+            // Local grid: only this machine. Anything else (a Compose project's containers connect from the Docker network): any host, which the run says so about every time.
+            if (!set.Has("limited-user-host"))
+                set.Set("limited-user-host", IsLoopbackHost(set.Value("services-database-host") ?? set.Value("database-host")) && IsLoopbackHost(set.Value("database-host")) && IsLoopbackHost(set.Value("services-address")) ? "127.0.0.1" : "%");
             a.LimitedUserHost = Match(set, "limited-user-host", s_dbHost, "letters, digits and . _ % : -, at most 60", problems);
             a.ServicesDatabaseHost = set.Has("services-database-host") ? Host(set, "services-database-host", problems) : null;
             a.ServicesDatabasePort = set.Has("services-database-port") ? Port(set, "services-database-port", problems, 1) : 0;
@@ -243,8 +263,8 @@ namespace Halcyon.GridInit
             a.WhipPort = Port(set, "whip-port", problems, 1);
             if (string.IsNullOrEmpty(a.Secrets.WhipPassword))
                 a.WhipPasswordMissing = true;
-            else if (!IsSafeSecret(a.Secrets.WhipPassword))
-                problems.Add("The asset server's password has a character that cannot be written to a configuration file safely (use letters, digits and - _ . ~ + / = : @ ! % ^ *, up to 128).");
+            else if (!IsSafeSecret(a.Secrets.WhipPassword) || !s_whipPassword.IsMatch(a.Secrets.WhipPassword))
+                problems.Add("The asset server's password has a character that cannot be written safely into a whip:// URL (use letters, digits and . _ ~ + = ! * -, up to 128: no @, /, :, ?, # or %).");
 
             a.RegionCount = Int(set, "regions", problems, 1, MaxRegions);
             a.RegionBasePort = Port(set, "region-base-port", problems, 1024);
@@ -284,7 +304,7 @@ namespace Halcyon.GridInit
             if (!AccountRules.IsValidEmail(a.AdminEmail))
                 problems.Add("--admin-email is not an email address.");
 
-            a.OutputDirectory = Text(set, "output", problems, 1, 400);
+            a.OutputDirectory = Match(set, "output", s_outPath, "a path of letters, digits and . _ - / only (no space, quote, $, % or other character a shell or a unit would read specially), at most 300 characters", problems);
 
             foreach (string kind in (set.Value("emit") ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {
@@ -343,10 +363,26 @@ namespace Halcyon.GridInit
 
             a.ImageRegistry = Match(set, "image-registry", s_registry, "a registry path such as ghcr.io/halcyongrid", problems);
             a.ImageTag = set.Has("image-tag") ? Match(set, "image-tag", s_tag, "letters, digits, . _ -, at most 128", problems) : DefaultImageTag;
+            if (a.EmitCompose && a.ImageTag == null)
+                problems.Add("--image-tag is required with --emit compose: this build of the tool is not a release build, so its own version is not a tag any registry has. Name the tag you built or pulled.");
             a.InstallDirectory = Match(set, "install-dir", s_path, "an absolute path of letters, digits and . _ - /", problems);
             a.ServiceUser = Match(set, "service-user", s_dbUser, "letters, digits and underscores, starting with a letter, at most 32", problems);
             a.DryRun = set.Has("dry-run");
             a.Force = set.Has("force");
+            a.PromoteExisting = set.Has("promote-existing");
+            a.BehindTlsProxy = set.Has("behind-tls-proxy");
+            string tls = set.Value("database-tls");
+            if (tls != null && tls != "required" && tls != "preferred" && tls != "disabled")
+            {
+                problems.Add("--database-tls is required, preferred or disabled.");
+            }
+            else
+            {
+                string explicitMode = tls == null ? null : tls == "required" ? "Required" : tls == "preferred" ? "Preferred" : "None";
+                a.AdminSslMode = explicitMode ?? (IsLoopbackHost(a.DatabaseHost) ? null : "Required");
+                a.ProcessSslMode = explicitMode ?? (IsLoopbackHost(a.ProcessDatabaseHost) ? null : "Required");
+            }
+            a.AllowExistingGrid = set.Has("allow-existing-grid");
 
             if (a.Secrets.LimitedUserPassword != null && !IsSafeSecret(a.Secrets.LimitedUserPassword))
                 problems.Add("The limited account's password has a character that cannot be written to a configuration file safely (use letters, digits and - _ . ~ + / = : @ ! % ^ *, up to 128); or leave it out and one is generated.");
@@ -358,19 +394,27 @@ namespace Halcyon.GridInit
             return a;
         }
 
+        private static bool IsLoopbackHost(string host) => host == "localhost" || (host != null && host.StartsWith("127.", StringComparison.Ordinal));
+
         /// <summary>True when the asset server's password was not given (it is required by a run that writes; a rerun finds it in the secrets file).</summary>
         public bool WhipPasswordMissing { get; private set; }
 
         /// <summary>True when --im-bridge was asked for and the XMPP administrator's password was not given.</summary>
         public bool XmppPasswordMissing { get; private set; }
 
-        /// <summary>This tool's version, major.minor.patch, which the images are tagged with.</summary>
+        /// <summary>Whether this tool was published by the release workflow (<c>-p:HalcyonRelease=true</c>): only then is its own version a tag the registry has.</summary>
+        public static bool IsReleaseBuild => typeof(GridAnswers).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyMetadataAttribute), false)
+            .Cast<System.Reflection.AssemblyMetadataAttribute>().Any(m => m.Key == "HalcyonRelease" && string.Equals(m.Value, "true", StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>This tool's version, major.minor.patch, which the images are tagged with: null for a build that is not a release.</summary>
         public static string DefaultImageTag
         {
             get
             {
                 Version v = typeof(GridAnswers).Assembly.GetName().Version;
-                return v == null ? "dev" : v.Major.ToString(CultureInfo.InvariantCulture) + "." + v.Minor.ToString(CultureInfo.InvariantCulture) + "." + v.Build.ToString(CultureInfo.InvariantCulture);
+                if (v == null || !IsReleaseBuild)
+                    return null;
+                return v.Major.ToString(CultureInfo.InvariantCulture) + "." + v.Minor.ToString(CultureInfo.InvariantCulture) + "." + v.Build.ToString(CultureInfo.InvariantCulture);
             }
         }
 
@@ -393,9 +437,11 @@ namespace Halcyon.GridInit
         private static readonly Regex s_jid = new Regex("^[A-Za-z0-9._-]{1,64}@[A-Za-z0-9]([A-Za-z0-9.-]{0,120}[A-Za-z0-9])?\\z", RegexOptions.CultureInvariant);
         private static readonly Regex s_registry = new Regex("^[a-z0-9]([a-z0-9._:/-]{0,200})\\z", RegexOptions.CultureInvariant);
         private static readonly Regex s_tag = new Regex("^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}\\z", RegexOptions.CultureInvariant);
+        private static readonly Regex s_outPath = new Regex("^[A-Za-z0-9._/-]{1,300}\\z", RegexOptions.CultureInvariant);
         private static readonly Regex s_path = new Regex("^/[A-Za-z0-9_./-]{0,200}\\z", RegexOptions.CultureInvariant);
         private static readonly Regex s_regionPrefix = new Regex("^[A-Za-z0-9 _-]{1,60}\\z", RegexOptions.CultureInvariant);
         private static readonly Regex s_safeUrl = new Regex("^[A-Za-z0-9._~:/?&=%+@!*-]{1,300}\\z", RegexOptions.CultureInvariant);
+        private static readonly Regex s_whipPassword = new Regex("^[A-Za-z0-9._~+=!*-]{1,128}\\z", RegexOptions.CultureInvariant);
         private static readonly Regex s_safeSecret = new Regex("^[A-Za-z0-9_.~+/=:@!%^*-]{1,128}\\z", RegexOptions.CultureInvariant);
 
         private static string Text(AnswerSet set, string name, List<string> problems, int min, int max)
