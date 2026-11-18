@@ -95,6 +95,17 @@ namespace Halcyon.Region.CoreModules.Capabilities
         {
             m_Scene.EventManager.OnRegisterCaps -= OnRegisterCaps;
             m_Scene.EventManager.OnDeregisterCaps -= OnDeregisterCaps;
+
+            // The region is going: a poll that waits is answered with a 404 and nothing in flight is kept.
+            List<EventQueueGetRequestHandler> all;
+            lock (queues)
+            {
+                all = new List<EventQueueGetRequestHandler>(queues.Values);
+                queues.Clear();
+            }
+
+            foreach (EventQueueGetRequestHandler queue in all)
+                queue.DumpQueue();
         }
 
         public void RegionLoaded(Scene scene)
@@ -310,39 +321,77 @@ namespace Halcyon.Region.CoreModules.Capabilities
         #endregion
 
 
+        /// <summary>
+        /// One agent's event-queue capability. The queue itself, with the last batch kept until the viewer's <c>ack</c> names its id, is <see cref="EventQueueBatches"/>; this
+        /// class is the polls: it holds at most one waiting poll, answers it when an event comes or after 15 seconds with the 502 a viewer polls again on, and reads each
+        /// poll's <c>ack</c> (ADR 0030 decision 10).
+        /// </summary>
         protected class EventQueueGetRequestHandler : BaseRequestHandler, IAsyncRequestHandler
         {
-            private object m_eqLock; 
+            private object m_eqLock;
             private readonly UUID m_agentID;
             private readonly Caps m_Caps;
-            private Queue<OSD> m_highPriorityItems;
-            private Queue<OSD> m_Items;
+            private EventQueueBatches m_batches;
             private AsyncHttpRequest m_Request;
-            private int m_SequenceNumber;
+            private long m_loggedDrops;
 
-            public EventQueueGetRequestHandler(string httpMethod, string path, UUID agentID, Caps caps, int debugLevel) 
+            public EventQueueGetRequestHandler(string httpMethod, string path, UUID agentID, Caps caps, int debugLevel)
                 : base(httpMethod, path, "EventQueueGetHandler", "AsyncRequest")
             {
                 m_eqLock = new object();
                 m_agentID = agentID;
                 m_Caps = caps;
-                m_highPriorityItems = new Queue<OSD>();
-                m_Items = new Queue<OSD>();
                 Random rnd = new Random(Environment.TickCount);
-                m_SequenceNumber = rnd.Next(30000000);
+                m_batches = new EventQueueBatches(rnd.Next(30000000));
                 DebugLevel = debugLevel;
             }
-            
+
             public int DebugLevel { get; set; }
 
             public bool isQueueValid
             {
-                get { return (m_Items != null); }
+                get { return (m_batches != null); }
+            }
+
+            /// <summary>The <c>ack</c> of a poll's body, <c>{ ack, done }</c> as LLSD XML; null when it has none or the body is not what a viewer sends. The body is never logged.</summary>
+            internal static int? ParseAck(string body)
+            {
+                // A real body is under 100 bytes; anything large is not a viewer's poll and is not parsed.
+                if (string.IsNullOrWhiteSpace(body) || body.Length > 1024)
+                    return null;
+
+                try
+                {
+                    OSDMap map = OSDParser.DeserializeLLSDXml(body) as OSDMap;
+                    OSD ack;
+                    if (map != null && map.TryGetValue("ack", out ack) && ack.Type == OSDType.Integer)
+                        return ack.AsInteger();
+                }
+                catch (Exception)
+                {
+                    // not LLSD: a poll with no ack
+                }
+
+                return null;
+            }
+
+            private static Hashtable EmptyPollResponse()
+            {
+                /*
+                ** The format of this response is important. If its not setup this way the client will
+                ** stop polling for new events.  http://wiki.secondlife.com/wiki/EventQueueGet
+                */
+                Hashtable responsedata = new Hashtable();
+                responsedata["int_response_code"] = 502;
+                responsedata["content_type"] = "text/plain";
+                responsedata["str_response_string"] = "Upstream error: ";
+                responsedata["error_status_text"] = "Upstream error:";
+                responsedata["http_protocol_version"] = "1.0";
+                return responsedata;
             }
 
             private void TimeoutHandler(AsyncHttpRequest pRequest)
             {
-                UUID sessionid = pRequest.AgentID;
                 Hashtable eventsToSend = null;
 
                 lock (m_eqLock)
@@ -363,9 +412,10 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
             public void Handle(IHttpServer server, string path, OSHttpRequest httpRequest, OSHttpResponse httpResponse)
             {
-                AsyncHttpRequest pendingRequest = null;
-                AsyncHttpRequest eventQueueRequest = 
+                AsyncHttpRequest replaced = null;
+                AsyncHttpRequest eventQueueRequest =
                     new AsyncHttpRequest(server, httpRequest, httpResponse, m_agentID, TimeoutHandler, m_timeout);
+                int? ack = ParseAck(eventQueueRequest.RequestData["body"] as string);
                 Hashtable responseToSend = null;
 
                 lock (m_eqLock)
@@ -377,21 +427,25 @@ namespace Halcyon.Region.CoreModules.Capabilities
                         return;
                     }
 
-                    pendingRequest = m_Request;
-                    m_Request = eventQueueRequest;
+                    // The viewer says which batch it has: that one is done with, and anything older is sent again.
+                    m_batches.Acknowledge(ack);
 
-                    if ((pendingRequest == null) && (m_highPriorityItems.Count > 0 || m_Items.Count > 0))
-                    {
-                        pendingRequest = m_Request;
-                        m_Request = null;
-                        responseToSend = GetEvents(pendingRequest);
-                    }
+                    // Only one poll waits. A viewer that polls again has lost the connection of the one before (its answer could not be read), so the older one is
+                    // answered as a timeout instead of being left open.
+                    replaced = m_Request;
+                    m_Request = null;
+
+                    if (m_batches.HasWork)
+                        responseToSend = GetEvents(eventQueueRequest);
+                    else
+                        m_Request = eventQueueRequest;
                 }
+
+                if (replaced != null)
+                    replaced.SendResponse(EmptyPollResponse());
 
                 if (responseToSend != null)
-                {
-                    pendingRequest.SendResponse(responseToSend);
-                }
+                    eventQueueRequest.SendResponse(responseToSend);
             }
 
             public void Enqueue(OSD ev, bool highPriority)
@@ -407,13 +461,16 @@ namespace Halcyon.Region.CoreModules.Capabilities
                         return;
                     }
 
-                    if (highPriority)
+                    if (m_batches.Enqueue(ev, highPriority))
                     {
-                        m_highPriorityItems.Enqueue(ev);
-                    }
-                    else
-                    {
-                        m_Items.Enqueue(ev);
+                        // A viewer that has stopped polling: say so once, then every thousand, never what was dropped.
+                        if (m_loggedDrops == 0 || m_batches.DroppedPending - m_loggedDrops >= 1000)
+                        {
+                            m_loggedDrops = m_batches.DroppedPending;
+                            m_log.WarnFormat(
+                                "[EVENTQUEUE]: The queue for {0} in region {1} holds {2} events and the viewer is not taking them: the oldest are dropped ({3} so far)",
+                                m_agentID, m_Caps.RegionName, m_batches.MaxPending, m_batches.DroppedPending);
+                        }
                     }
 
                     if (m_Request != null)
@@ -439,10 +496,8 @@ namespace Halcyon.Region.CoreModules.Capabilities
                 {
                     if (isQueueValid == true)
                     {
-                        m_highPriorityItems.Clear();
-                        m_highPriorityItems = null;
-                        m_Items.Clear();
-                        m_Items = null;
+                        m_batches.Clear();
+                        m_batches = null;
                     }
 
                     // If a request is pending signal it.  The response handler will send a 404
@@ -477,44 +532,39 @@ namespace Halcyon.Region.CoreModules.Capabilities
                         return responsedata;
                     }
 
-                    if (m_highPriorityItems.Count == 0 && m_Items.Count == 0)
+                    int id;
+                    OSDArray array;
+                    bool resent;
+                    if (!m_batches.TryTake(out id, out array, out resent))
                     {
-                        /*
-                        ** The format of this response is important. If its not setup this way the client will
-                        ** stop polling for new events.  http://wiki.secondlife.com/wiki/EventQueueGet
-                        */
-                        responsedata["int_response_code"] = 502;
-                        responsedata["content_type"] = "text/plain";
-                        responsedata["str_response_string"] = "Upstream error: ";
-                        responsedata["error_status_text"] = "Upstream error:";
-                        responsedata["http_protocol_version"] = "1.0";
-
                         if (DebugLevel > 0)
                         {
                             m_log.DebugFormat(
                                 "[EVENT QUEUE GET MODULE]: Eq TIMEOUT/502 to client {0} in region {1}",
-                                m_agentID, 
+                                m_agentID,
                                 m_Caps.RegionName);
                         }
 
-                        return responsedata;
+                        return EmptyPollResponse();
                     }
 
-                    // Return the events we have queued
-                    OSDArray array = new OSDArray();
-
-                    //if there are no high priority items, then dequeue the normal
-                    //priority items
-                    if (!DequeueIntoArray(m_highPriorityItems, array))
+                    if (DebugLevel > 0)
                     {
-                        DequeueIntoArray(m_Items, array);
+                        foreach (OSD element in array)
+                        {
+                            OSDMap ev = element as OSDMap;
+                            if (ev != null)
+                            {
+                                m_log.DebugFormat(
+                                    "[EVENT QUEUE GET MODULE]: Eq {0} {1} to client {2} in region {3}",
+                                    resent ? "OUT AGAIN" : "OUT", ev["message"], m_agentID, m_Caps.RegionName);
+                            }
+                        }
                     }
-
-                    // m_log.ErrorFormat("[EVENTQUEUE]: Responding with {0} events to viewer.", array.Count.ToString());
 
                     OSDMap events = new OSDMap();
                     events.Add("events", array);
-                    events.Add("id", new OSDInteger(m_SequenceNumber));
+                    events.Add("id", new OSDInteger(id));
 
                     responsedata["int_response_code"] = 200;
                     responsedata["content_type"] = "application/xml";
@@ -538,32 +588,6 @@ namespace Halcyon.Region.CoreModules.Capabilities
                     return responsedata;
                 }
             }
-
-            private bool DequeueIntoArray(Queue<OSD> queue, OSDArray array)
-            {
-                OSD element = null;
-                bool hadItems = queue.Count > 0;
-
-                while (queue.Count > 0)
-                    {
-                    element = queue.Dequeue();
-
-                        array.Add(element);
-                        m_SequenceNumber++;
-
-                        if ((DebugLevel > 0) && (element is OSDMap))
-                        {
-                            OSDMap ev = (OSDMap)element;
-                            m_log.DebugFormat(
-                                "[EVENT QUEUE GET MODULE]: Eq OUT {0} to client {1} in region {2}",
-                                    ev["message"],
-                                m_agentID,
-                                    m_Caps.RegionName);
-                        }
-                    }
-
-                return hadItems;
-                }
-            }
         }
+    }
 }

@@ -66,7 +66,7 @@ namespace Halcyon.IntegrationTests.Viewer
             "tutorial_setting", "login-flags", "global-textures", "adult_compliant",
         };
 
-        private static readonly HttpClient s_http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+        private static readonly HttpClient s_http = new HttpClient(TestTrust.Handler()) { Timeout = TimeSpan.FromSeconds(60) };
 
         public GridClient Client { get; private set; }
         public ViewerAccount Account { get; private set; }
@@ -131,14 +131,18 @@ namespace Halcyon.IntegrationTests.Viewer
         /// </summary>
         /// <param name="start">"last", "home" or a <c>uri:Region&amp;x&amp;y&amp;z</c> start location.</param>
         /// <param name="prepare">Called with the new client before it logs in, to hook an event that fires during the login (an offline message arrives within moments of it).</param>
-        public static async Task<ViewerSession> LogIn(ViewerWorld world, ViewerAccount account, string start = "last", Action<GridClient> prepare = null)
+        /// <param name="loginUri">The login URI to use instead of the world's (the https address of a test TLS proxy, ADR 0030); null for the world's own.</param>
+        public static async Task<ViewerSession> LogIn(ViewerWorld world, ViewerAccount account, string start = "last", Action<GridClient> prepare = null, string loginUri = null)
         {
             ViewerSession session = new ViewerSession { World = world, Account = account, Client = new GridClient() };
+            // A test that put a TLS proxy in front trusts that proxy's root for this client (on top of what the system trusts, and nothing else).
+            if (TestTrust.CaBundlePath != null)
+                session.Client.Settings.Security.CaBundlePath = TestTrust.CaBundlePath;
             prepare?.Invoke(session.Client);
 
             try
             {
-                using (LoginTranslator translator = new LoginTranslator(world.LoginUri))
+                using (LoginTranslator translator = new LoginTranslator(loginUri ?? world.LoginUri))
                 {
                     LoginParams parameters = session.Client.Network.DefaultLoginParams(account.First, account.Last, account.Password, "HalcyonViewerTests", "1.0.0");
                     parameters.URI = translator.Uri.ToString();

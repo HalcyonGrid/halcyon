@@ -47,7 +47,7 @@ namespace Halcyon.IntegrationTests.Viewer
     /// </summary>
     internal sealed class LoginTranslator : IDisposable
     {
-        private static readonly HttpClient s_http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+        private static readonly HttpClient s_http = new HttpClient(TestTrust.Handler()) { Timeout = TimeSpan.FromSeconds(60) };
 
         private readonly HttpListener m_listener = new HttpListener();
         private readonly string m_loginUri;

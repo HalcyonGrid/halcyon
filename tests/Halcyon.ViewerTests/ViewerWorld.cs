@@ -100,6 +100,9 @@ namespace Halcyon.IntegrationTests.Viewer
         /// <summary>The two copies of the offline message service.</summary>
         public ChildProcess[] OfflineServices { get { return m_offline; } }
         public int SimulatorPort { get; private set; }
+
+        /// <summary>Aperture's port (it listens on the loopback address).</summary>
+        public int AperturePort { get { return m_aperturePort; } }
         public Guid RegionId { get; private set; }
 
         /// <summary>The grid server's address, for a process that calls it as a region does (the instant-message bridge).</summary>
@@ -254,9 +257,10 @@ namespace Halcyon.IntegrationTests.Viewer
         /// <param name="name">The region's name, unique in the grid</param>
         /// <param name="regionX">Its location; the shared simulator's region is at 1000,1000</param>
         /// <param name="configure">Changes to the simulator's configuration, after the world's own</param>
-        public async Task<ChildProcess> StartRegion(string name, int regionX, Action<ConfigSource> configure)
+        /// <param name="httpPort">The region's HTTP port, or 0 for a free one (a test that puts a proxy in front needs it beforehand).</param>
+        public async Task<ChildProcess> StartRegion(string name, int regionX, Action<ConfigSource> configure, int httpPort = 0)
         {
-            int port = ChildProcess.FreeTcpPort();
+            int port = httpPort != 0 ? httpPort : ChildProcess.FreeTcpPort();
             ChildProcess simulator = m_grid.StartSimulator(port, Guid.NewGuid(), WhipServer.Url, config =>
             {
                 ConfigureSimulator(config);
@@ -298,6 +302,26 @@ namespace Halcyon.IntegrationTests.Viewer
 
             Guid id = await m_grid.CreateUser(first, last, password);
             return new ViewerAccount(first, last, password, new UUID(id));
+        }
+
+        /// <summary>
+        /// An account that has logged in before. A first login ignores the start location and goes to the default region, so a test that logs in to a region of its own
+        /// (<c>uri:Region&amp;x&amp;y&amp;z</c>) makes its account a returning one.
+        /// </summary>
+        public async Task<ViewerAccount> CreateReturningAccount()
+        {
+            ViewerAccount account = await CreateAccount();
+            using (MySqlConnector.MySqlConnection connection = new MySqlConnector.MySqlConnection(HalcyonDatabase.CoreConnectionString))
+            {
+                await connection.OpenAsync();
+                using (MySqlConnector.MySqlCommand command = new MySqlConnector.MySqlCommand("UPDATE users SET lastLogin = UNIX_TIMESTAMP() WHERE UUID = @id", connection))
+                {
+                    command.Parameters.AddWithValue("@id", account.Id.ToString());
+                    await command.ExecuteNonQueryAsync();
+                }
+            }
+
+            return account;
         }
 
         /// <summary>

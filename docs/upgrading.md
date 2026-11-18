@@ -78,6 +78,13 @@ called over TLS has to be behind a proxy that is the only way to the port.
 
 **For the website toolkit's author** (to send on): nothing it reads changes.
 
+## The event queue sends a batch again until the viewer acknowledges it (ADR 0030)
+
+**Nothing needs doing.** A viewer's event-queue poll carries an `ack`, the id of the last batch it received; the region used to ignore it and lose a batch that a cut connection
+had in flight. It now keeps the last batch until an `ack` names its id and sends it again under the same id when the `ack` is older ([scaling.md](scaling.md#the-proxy-tier)). A viewer
+or bot that does not send an `ack` at all (from before acks) is sent its first batch once more, and then not again: a chat line may reach such a client twice, once. At most 4096
+events wait for a viewer that has stopped polling; the oldest are dropped past that, with one warning in the log (before, the queue grew without a limit).
+
 ## Typed admin operations: regions, sessions, moderation and the grid's settings (handoff brief 43 stage 2)
 
 [ADR 0037](adr/0037-typed-operations-in-the-admin-api.md), [admin-api.md](admin-api.md). No database upgrade: the new settings are rows of the `gridsettings` table of core upgrade 13.

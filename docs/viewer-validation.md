@@ -233,3 +233,48 @@ to the UDP asset upload for the same save; if Firestorm still uses UDP, note it:
 - [ ] **The covenant.** Set a notecard as the estate covenant, relog, and read it from a second avatar (About Land > Covenant), also after a relog: the text is there.
 - [ ] **A group-owned box.** Deed a box with a notecard in it to a group; a member edits and saves the notecard; the member's text is there after a relog; an avatar who is not in the group cannot.
 
+
+### Brief 31: TLS in front of the grid (ADR 0030)
+
+Automated: `TlsViewerTests` (the pinned Caddy in `tls internal` mode in the layout of ADR 0030 decision 9, two host names and a route per region process; a headless viewer logs in over
+https, and the login's seed, every capability of the seed response and every URL on the event queue (the neighbour's seed, a teleport's) are https on the proxy under their prefix; inventory,
+a texture and a mesh load over https; a client that does not know the proxy's root refuses it), `NeighbourTests` and `TlsComposeTests` (the Compose grid with `compose.tls.yaml`). None of
+them can say that a real viewer is content. LibreMetaverse 3.3.0 does not connect to a neighbour region it is told about (`EventQueueTap` does what a viewer does), so a viewer's behaviour
+at a region border through the proxy is only as proved as that.
+
+The event queue (`EventQueueGetModule`) keeps the last batch it sent until the viewer's next poll acknowledges it and sends it again when it does not; `EventQueueGetModuleTests`
+and `EventQueueBatchesTests` prove that, and this checklist can only show that nothing is repeated at the viewer.
+
+- [ ] **Firestorm against a public hostname.** Run the grid with `compose.tls.yaml` on a host that has two DNS names (the grid's and the regions') pointing at it, port 443 reachable and a real
+      certificate from the ACME authority (not `HALCYON_TLS=internal`), or the same from `halcyon-admin grid init --tls caddy`. Enter the grid's login address, `https://GRIDNAME/login`
+      (or just the grid's name: the viewer asks `/get_grid_info` there), and check: no certificate warning at login, at a teleport to the second region, or at a region border; the
+      inventory opens; textures and meshes load, including the second time with a fresh cache; an upload works (a texture, a notecard save); the grid pages open from the splash screen;
+      chat and instant messages arrive; a notification that comes while you are teleporting (an IM, a group notice) arrives once, not twice; the viewer's log shows no `http://`
+      address handed by the grid. Watch the texture and mesh loading on a busy region: **this is the check of the viewer's per-host connection limits** (below).
+      Then repeat with `HALCYON_TLS=internal`: Firestorm refuses the certificate until its `NoVerifySSLCert` debug setting is on (the setting is the viewer's, not the grid's).
+- [ ] **Two hosts against a port per listener, in Firestorm.** If textures or meshes load visibly slower than on a grid without the proxy, or the inventory stalls while a region is rezzing,
+      note it with the viewer version and the region's size: it is the case the measurement below could not reach. A port per listener is still valid configuration (`public_url` with a port and no
+      prefix for each listener; the Compose files do not use it).
+
+What was measured (`TlsLoadMeasurementTests`, an explicit test: `dotnet test tests/Halcyon.ViewerTests --filter FullyQualifiedName~TlsLoadMeasurementTests`; the numbers below are one run on a
+developer machine with Caddy in a container and everything on loopback, and mean only that): a burst of 480 texture requests (1.3 KB each), 160 mesh requests (2 KB each) and 100 inventory
+requests, every request started at once, by a .NET `HttpClient` that limits its connections per host and port, median of five runs, milliseconds:
+
+| Connections per host and port | Layout | Whole burst | Mean inventory request | Mean texture request |
+| --- | --- | --- | --- | --- |
+| 2 | no proxy | 1192 | 44 | 601 |
+| 2 | two hosts, one port, a prefix per listener | 1399 | 670 | 699 |
+| 2 | a port per listener | 1240 | 48 | 612 |
+| 8 | no proxy | 887 | 16 | 421 |
+| 8 | two hosts | 914 | 400 | 422 |
+| 8 | a port per listener | 916 | 23 | 423 |
+| 32 | no proxy | 918 | 10 | 442 |
+| 32 | two hosts | 912 | 392 | 440 |
+| 32 | a port per listener | 909 | 25 | 440 |
+
+What it shows, and no more: for this client, in a burst, **requests to the inventory service wait in the same per-host queue as the textures and meshes when both are on the grid's host** (an
+inventory request took 400 to 670 ms against 10 to 48 ms with a port each), while the textures and meshes themselves took about the same in every layout once the client may open eight connections
+or more (at two connections the two-host layout took 17% longer for the whole burst). It does not show what Firestorm's limits and HTTP stack do, what a wide-area connection does, or anything
+about large assets: a first attempt with 100 to 200 KB textures and meshes took 30.0 seconds per burst at two connections in every run, with no proxy at all, which was not explained (an
+agent-bandwidth throttle at Aperture is the guess, not a finding), so the test uses small assets and measures requests and connections, not bytes. HTTP/2 (which Caddy offers) was not
+measured: the client spoke HTTP/1.1.

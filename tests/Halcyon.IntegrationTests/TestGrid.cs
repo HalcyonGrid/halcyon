@@ -161,6 +161,15 @@ namespace Halcyon.IntegrationTests
             return System.Threading.Interlocked.Increment(ref s_nextRegionX);
         }
 
+        /// <summary>
+        /// The first of <paramref name="count"/> consecutive region X values no other simulator of this test run has used or will use: a test that puts regions next to each other
+        /// takes a block, with a margin of unused locations on each side so that no other test's region is a neighbour of its own (a viewer is told about every neighbour).
+        /// </summary>
+        public static int UniqueRegionXBlock(int count)
+        {
+            return System.Threading.Interlocked.Add(ref s_nextRegionX, count) - count + 1;
+        }
+
         /// <summary>The run directory of a simulator this grid started (its Halcyon.toml and its Regions folder).</summary>
         public string RunDirectoryOf(ChildProcess simulator)
         {
