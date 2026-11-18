@@ -329,8 +329,9 @@
     http_listener_port = 9000
     hostname = "192.168.147.100"
 
-    # The address viewers are handed for everything this region serves itself: the seed capability and every capability behind it,
-    #  uploads, and the seed capability in a teleport or a crossing. Set it when a proxy that terminates TLS (Caddy in the Compose
+    # The address viewers are handed for everything this region serves itself: every capability in its seed response and uploads (and
+    #  this region's own seed in a crossing out of it). The seed in the login response and in a teleport to another region still
+    #  carry http://host:port until the grid server carries this address too (ADR 0030, a later stage). Set it when a proxy that terminates TLS (Caddy in the Compose
     #  grid, an ingress with cert-manager on Kubernetes, nginx, HAProxy) sits in front of this port; the simulator does no TLS itself
     #  (the http_listener_ssl settings are removed, ADR 0030). Written scheme://host[:port], no path; a bad value stops the simulator.
     #  Unset: http://<hostname>:<http_listener_port>, as before. Other Halcyon processes still reach this region at that address.
