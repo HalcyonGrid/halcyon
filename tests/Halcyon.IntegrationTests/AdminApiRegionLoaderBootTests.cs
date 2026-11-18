@@ -129,7 +129,7 @@ namespace Halcyon.IntegrationTests
         }
 
         /// <summary>A simulator that reads its region from the API: its Regions directory holds a different region, to show that the definition, not the file, decides.</summary>
-        private void StartTheSimulator(int httpPort, int regionPort, string token, IDictionary<string, string> extraEnvironment = null)
+        private void StartTheSimulator(int httpPort, int regionPort, string token, IDictionary<string, string> extraEnvironment = null, Action<IConfigSource> moreConfig = null)
         {
             Dictionary<string, string> environment = new Dictionary<string, string>();
             environment[EnvironmentConfigSource.VariableName("Startup", "adminapi_token")] = token;
@@ -145,6 +145,7 @@ namespace Halcyon.IntegrationTests
                 startup.Set("region_info_source", "adminapi");
                 startup.Set("adminapi_url", m_url);
                 startup.Set("adminapi_attempts", 2);
+                moreConfig?.Invoke(config);
             }, regionName: "The Region In The File", environment: environment, regionPort: regionPort);
 
             Assert.That(File.ReadAllText(Path.Combine(m_grid.RunDirectoryOf(m_simulator), "Halcyon.toml")), Does.Not.Contain(token), "the token is in the environment, never in the file");
@@ -274,6 +275,110 @@ namespace Halcyon.IntegrationTests
             Assert.That(m_simulator.ExitCode, Is.EqualTo(1), m_simulator.OutputTail());
             Assert.That(m_simulator.Output(), Does.Contain("No region definition is for port " + httpPort), m_simulator.OutputTail());
             Assert.That(m_simulator.Output(), Does.Not.Contain("[LOADREGIONS]: Creating Region"));
+        }
+
+        private static long RegionRowsInTheGrid(Guid regionId)
+        {
+            using MySqlConnector.MySqlConnection connection = new MySqlConnector.MySqlConnection(HalcyonDatabase.CoreConnectionString);
+            connection.Open();
+            using MySqlConnector.MySqlCommand command = new MySqlConnector.MySqlCommand("SELECT COUNT(*) FROM regions WHERE uuid = @region", connection);
+            command.Parameters.AddWithValue("@region", regionId.ToString());
+            return Convert.ToInt64(command.ExecuteScalar());
+        }
+
+        private static void Sql(string sql)
+        {
+            using MySqlConnector.MySqlConnection connection = new MySqlConnector.MySqlConnection(HalcyonDatabase.CoreConnectionString);
+            connection.Open();
+            using MySqlConnector.MySqlCommand command = new MySqlConnector.MySqlCommand(sql, connection);
+            command.ExecuteNonQuery();
+        }
+
+        [Test]
+        public async Task AProcessStartedWithNoRegionBringsOneOnlineWhenItsDefinitionIsEnabledAndARegistrationThatFailsDoesNotEndTheProcess()
+        {
+            int httpPort = ChildProcess.FreeTcpPort();
+            int regionPort = ChildProcess.FreeUdpPort();
+            int apiPort = ChildProcess.FreeTcpPort();
+            string resp = m_valkey.Hostname + ":" + m_valkey.GetMappedPublicPort(6379);
+            (Guid id, string token) = await DefineARegion(httpPort, regionPort, "Brought Online", enabled: false);
+            string control = (await m_store.CreateAsync(new NewPrincipal
+            {
+                Kind = PrincipalKind.Service, UserId = Guid.NewGuid(), UserName = "Online Tester", Label = "online test",
+                Scopes = new[] { AdminScopes.RegionsControl, AdminScopes.RegionsRead, AdminScopes.JobsRead },
+            })).Token;
+
+            StartTheSimulator(httpPort, regionPort, token, null, config =>
+            {
+                IConfig api = config.Configs["AdminApi"] ?? config.AddConfig("AdminApi");
+                api.Set("enabled", true);
+                api.Set("listen", "127.0.0.1:" + apiPort);
+                api.Set("token_store", "resp");
+                api.Set("console_passthrough", false);
+                IConfig store = config.Configs["SharedStore"] ?? config.AddConfig("SharedStore");
+                store.Set("connection", resp);
+            });
+            await m_simulator.WaitForOutput("serving 0 region", TimeSpan.FromSeconds(120));
+            await m_simulator.WaitForOutput("[ADMIN API]: Listening on", TimeSpan.FromSeconds(60));
+            using HttpClient simulator = new HttpClient { BaseAddress = new Uri("http://127.0.0.1:" + apiPort), Timeout = TimeSpan.FromSeconds(60) };
+
+            async Task<(HttpStatusCode Status, JsonElement Body)> Simulator(HttpMethod method, string path, object body = null)
+            {
+                using HttpRequestMessage request = new HttpRequestMessage(method, path);
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", control);
+                if (body != null)
+                    request.Content = JsonContent.Create(body);
+                using HttpResponseMessage response = await simulator.SendAsync(request);
+                string text = await response.Content.ReadAsStringAsync();
+                return (response.StatusCode, text.Length == 0 ? default : JsonDocument.Parse(text).RootElement.Clone());
+            }
+
+            async Task Finish(JsonElement accepted, string state)
+            {
+                string job = accepted.GetProperty("jobId").GetString();
+                for (int i = 0; i < 300; i++)
+                {
+                    JsonElement now = (await Simulator(HttpMethod.Get, "/v1/jobs/" + job)).Body;
+                    string current = now.GetProperty("state").GetString();
+                    if (current == "succeeded" || current == "failed")
+                    {
+                        Assert.That(current, Is.EqualTo(state), now.ToString() + m_simulator.OutputTail());
+                        return;
+                    }
+                    await Task.Delay(200);
+                }
+                Assert.Fail("the job did not finish");
+            }
+
+            // A disabled definition is refused; enabled, it is brought online in a process that started with nothing (the shared modules start-up skipped are set up first).
+            (HttpStatusCode disabled, JsonElement disabledBody) = await Simulator(HttpMethod.Post, "/v1/running-regions", new { regionId = id.ToString() });
+            Assert.That((disabled, disabledBody.GetProperty("error").GetString()), Is.EqualTo((HttpStatusCode.Conflict, "region_disabled")), m_simulator.OutputTail());
+            await Call(HttpMethod.Put, "/v1/regions/" + id, new { enabled = true });
+
+            // A registration the grid server refuses ends the job, not the process.
+            Sql("INSERT INTO gridsettings (name, value, updated) VALUES ('registration_enabled', 'false', UNIX_TIMESTAMP()) ON DUPLICATE KEY UPDATE value = 'false'");
+            try
+            {
+                (HttpStatusCode refused, JsonElement refusedJob) = await Simulator(HttpMethod.Post, "/v1/running-regions", new { regionId = id.ToString() });
+                Assert.That(refused, Is.EqualTo(HttpStatusCode.Accepted), refusedJob.ToString());
+                await Finish(refusedJob, "failed");
+                Assert.That(m_simulator.HasExited, Is.False, "a registration that fails while a region is brought online does not exit the process: " + m_simulator.OutputTail());
+                Assert.That((await Simulator(HttpMethod.Get, "/v1/running-regions")).Body.GetProperty("regions").GetArrayLength(), Is.EqualTo(0), "the half-made scene was closed");
+                Assert.That(await ChildProcess.TryGetStatus("http://127.0.0.1:" + httpPort + "/health/live"), Is.EqualTo(200));
+            }
+            finally
+            {
+                Sql("DELETE FROM gridsettings WHERE name = 'registration_enabled'");
+            }
+
+            (HttpStatusCode accepted, JsonElement job) = await Simulator(HttpMethod.Post, "/v1/running-regions", new { regionId = id.ToString() });
+            Assert.That(accepted, Is.EqualTo(HttpStatusCode.Accepted), job.ToString());
+            await Finish(job, "succeeded");
+            JsonElement running = (await Simulator(HttpMethod.Get, "/v1/running-regions")).Body.GetProperty("regions");
+            Assert.That((running.GetArrayLength(), running[0].GetProperty("id").GetString()), Is.EqualTo((1, id.ToString())));
+            Assert.That(RegionRowsInTheGrid(id), Is.EqualTo(1), "the grid server lists the region");
+            Assert.That(m_simulator.HasExited, Is.False);
+            Assert.That(m_simulator.Output(), Does.Not.Contain("APPLICATION EXCEPTION DETECTED").And.Not.Contain("NullReferenceException"));
         }
     }
 }
