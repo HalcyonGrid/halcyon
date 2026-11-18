@@ -181,7 +181,9 @@ Which region modules run. For each catalog entry `Setup_<Id>`: `disabled`, or `<
 | Key | Default | What it does |
 | --- | --- | --- |
 | `inventory_connection_string` | `legacy_inventory_source` | MySQL connection string for inventory. |
-| `legacy_inventory_source` | the `core_connection_string` | Where inventory lives when `inventory_connection_string` is not set. |
+| `legacy_inventory_source` | the `core_connection_string` | Where inventory lives when `inventory_connection_string` is not set. The notecard record's two tables (core upgrade 14, [database.md](database.md)) must be in this database. |
+| `notecard_max_bytes` | `262144` (256 KiB) | The largest notecard asset a save may store, in bytes (a bound of 71680 to 16777216; the largest text a notecard may hold is 64 KiB). A save over it is refused and the viewer is told; nothing is stored. A legacy notecard over it is not bridged (its embedded items cannot be copied out). A value outside the bound is not used: the default is, and the region logs one warning. [inventory/notecards.md](inventory/notecards.md). |
+| `notecard_max_embedded_items` | `256` | How many items embedded in a notecard a save checks (0 to 4096; the first ones in the notecard, the rest are kept in the text and cannot be copied out). `0` accepts none. A value outside the bound is not used: the default is, and the region logs one warning. |
 
 ## [InventoryService]
 
