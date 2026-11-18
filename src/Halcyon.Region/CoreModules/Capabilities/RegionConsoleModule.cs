@@ -267,11 +267,5 @@ namespace Halcyon.Region.CoreModules.Capabilities
         {
             m_consoleModule.SendConsoleOutput(m_agentID, text);
         }
-
-        private void OnMakeChildAgent(ScenePresence presence)
-        {
-            if (presence.UUID == m_agentID)
-                StopFollowing();
-        }
     }
 }

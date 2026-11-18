@@ -269,7 +269,6 @@ namespace Halcyon.Region.CoreModules.Agent.Xfer
             public ulong XferID = 0;
 
             private bool _sendComplete;
-            private ulong _transferQueuedOn = Util.GetLongTickCount();
             private ulong _lastWindowTransmission = Util.GetLongTickCount();
             private ulong _xferTimeoutTime;
             private uint _windowLeftEdge = 0;

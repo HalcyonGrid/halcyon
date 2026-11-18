@@ -1044,22 +1044,6 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
             return null;
         }
 
-        private SceneObjectPart findPrimID(uint localID)
-        {
-            lock (m_scenel)
-            {
-                foreach (Scene objectScene in m_scenel.Values)
-                {
-                    SceneObjectPart part = objectScene.GetSceneObjectPart(localID);
-                    if (part != null)
-                    {
-                        return part;
-                    }
-                }
-            }
-            return null;
-        }
-
         private string resolveAgentName(UUID agentID)
         {
             // try avatar username surname

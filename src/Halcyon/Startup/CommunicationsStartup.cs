@@ -44,7 +44,6 @@ namespace Halcyon.ApplicationPlugins.CreateCommsManager
 {
     public class CommunicationsStartup : IStartupStep
     {
-        private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
         #region IStartupStep Members
 

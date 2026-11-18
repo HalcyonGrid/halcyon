@@ -48,11 +48,6 @@ namespace Halcyon.Region.CoreModules.Avatar.Inventory.Archiver
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
-        /// <value>
-        /// Used to select all inventory nodes in a folder but not the folder itself
-        /// </value>
-        private const string STAR_WILDCARD = "*";
-
         private InventoryArchiverModule m_module;
         private CachedUserInfo m_userInfo;
         private string m_invPath;        

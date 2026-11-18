@@ -51,8 +51,6 @@ namespace Halcyon.Region.CoreModules.Scripting.EmailModules
         private IConfigSource m_Config;
         private int m_MaxQueueSize = 50; // maximum size of an object mail queue
         private Dictionary<UUID, List<Email>> m_MailQueues = new Dictionary<UUID, List<Email>>();
-        private Dictionary<UUID, DateTime> m_LastGetEmailCall = new Dictionary<UUID, DateTime>();
-        private TimeSpan m_QueueTimeout = new TimeSpan(2, 0, 0); // 2 hours without llGetNextEmail drops the queue
 
         // Database support
         private ConnectionFactory _connectionFactory;
@@ -183,18 +181,6 @@ namespace Halcyon.Region.CoreModules.Scripting.EmailModules
             get { return true; }
         }
 
-        /// <summary>
-        /// Delay function using thread in seconds
-        /// </summary>
-        /// <param name="seconds"></param>
-        private void DelayInSeconds(int delay)
-        {
-            delay = (int)((float)delay * 1000);
-            if (delay == 0)
-                return;
-            System.Threading.Thread.Sleep(delay);
-        }
-
         public static uint DateTime2UnixTime(DateTime when)
         {
             long elapsed = DateTime.Now.Ticks - mTicksToEpoch;
@@ -204,12 +190,6 @@ namespace Halcyon.Region.CoreModules.Scripting.EmailModules
         public static DateTime UnixTime2DateTime(uint when)
         {
             return new DateTime(mTicksToEpoch + when);
-        }
-
-        private bool IsLocal(UUID objectID)
-        {
-            UUID unused;
-            return (null != findPrim(objectID, out unused));
         }
 
         private SceneObjectPart findPrim(UUID objectID, out UUID regionUUID)

@@ -449,41 +449,6 @@ namespace Halcyon.Region.CoreModules.World.Permissions
         }
 
         /// <summary>
-        /// Parse a user set configuration setting
-        /// </summary>
-        /// <param name="config"></param>
-        /// <param name="settingName"></param>
-        /// <param name="defaultValue">The default value for this attribute</param>
-        /// <returns>The parsed value</returns>
-        private static UserSet ParseUserSetConfigSetting(IConfig config, string settingName, UserSet defaultValue)
-        {
-            UserSet userSet = defaultValue;
-            
-            string rawSetting = config.GetString(settingName, defaultValue.ToString());
-            
-            // Temporary measure to allow 'gods' to be specified in config for consistency's sake.  In the long term
-            // this should disappear.
-            if ("gods" == rawSetting.ToLower())
-                rawSetting = UserSet.Administrators.ToString();
-            
-            // Doing it this was so that we can do a case insensitive conversion
-            try
-            {
-                userSet = (UserSet)Enum.Parse(typeof(UserSet), rawSetting, true);
-            }
-            catch 
-            {
-                m_log.ErrorFormat(
-                    "[PERMISSIONS]: {0} is not a valid {1} value, setting to {2}",
-                    rawSetting, settingName, userSet);
-            }            
-            
-            m_log.DebugFormat("[PERMISSIONS]: {0} {1}", settingName, userSet);
-            
-            return userSet;
-        }
-
-        /// <summary>
         /// Is the given user an a god level user?
         /// </summary>
         /// <param name="user"></param>

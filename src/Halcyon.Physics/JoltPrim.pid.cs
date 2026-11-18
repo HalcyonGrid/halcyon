@@ -69,11 +69,6 @@ namespace Halcyon.Physics
         private const float AT_TARGET_TOLERANCE_SQUARED = AT_TARGET_TOLERANCE * AT_TARGET_TOLERANCE;
 
         /// <summary>
-        /// Determined through experimentation on the SL grid
-        /// </summary>
-        private const float MOVE_TO_TARGET_DAMPING_MULTIPLIER = 0.095f;
-
-        /// <summary>
         /// Tolerance/fudge allowed for hover height before forces will be applied to correct the object's altitude
         /// </summary>
         private const float AT_HOVER_HEIGHT_TOLERANCE = 0.05f;

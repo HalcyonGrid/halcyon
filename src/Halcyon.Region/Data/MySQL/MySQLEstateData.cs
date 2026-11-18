@@ -42,8 +42,6 @@ namespace Halcyon.Data.MySQL
         private static readonly ILog m_log =
             LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
-        private const string m_waitTimeoutSelect = "select @@wait_timeout";
-
         private string m_connectionString;
 
         private FieldInfo[] m_Fields;

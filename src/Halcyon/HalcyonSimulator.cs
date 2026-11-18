@@ -63,11 +63,6 @@ namespace Halcyon
         /// Prompt to use for simulator command line.
         /// </summary>
 
-        /// <summary>
-        /// Regex for parsing out special characters in the prompt.
-        /// </summary>
-        private Regex m_consolePromptRegex = new Regex(@"([^\\])\\(\w)", RegexOptions.Compiled);
-
         private string m_timedScript = "disabled";
         private Timer m_scriptTimer;
 

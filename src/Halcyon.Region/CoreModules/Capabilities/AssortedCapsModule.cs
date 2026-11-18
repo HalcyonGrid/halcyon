@@ -46,8 +46,6 @@ namespace Halcyon.Region.CoreModules.Capabilities
 {
     public class AssortedCapsModule : INonSharedRegionModule
     {
-        private static readonly ILog m_log = 
-            LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
         private Scene m_Scene;
 
