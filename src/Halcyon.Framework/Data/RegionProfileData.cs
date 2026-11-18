@@ -107,6 +107,20 @@ namespace Halcyon.Data
         }
 
         /// <summary>
+        /// What <c>regions.serverURI</c> holds, as a public address, or null. The column was in the schema and unused by this code, and a database migrated from the OpenSim lineage may hold the
+        /// region's own <c>http://ip:port/</c> there: that is the private-network address (<see cref="httpServerURI"/>), not a public one, and handing it out as <c>public_uri</c> would hand
+        /// a stale address to viewers for a region that never re-registered, so a value equal to it is none. Anything that is not a valid public address is none too.
+        /// </summary>
+        public static string ReadStoredPublicUri(string stored, string serverHostName, uint httpPort)
+        {
+            if (!PublicUrlSetting.TryNormalize(stored, out string normalized, out string _))
+                return null;
+
+            string legacy = "http://" + serverHostName + ":" + httpPort;
+            return String.Equals(normalized, legacy, StringComparison.OrdinalIgnoreCase) ? null : normalized;
+        }
+
+        /// <summary>
         /// The base of the seed capability a <b>viewer</b> is handed for this region: <see cref="PublicUri"/> when there is one, else <see cref="httpServerURI"/>.
         /// Calls from one Halcyon process to another use <see cref="httpServerURI"/>.
         /// </summary>

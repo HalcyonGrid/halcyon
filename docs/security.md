@@ -118,6 +118,10 @@ every address a viewer is handed has a setting for the proxy's address:
 | textures and meshes | each region's `[Startup] aperture_server_url` | Aperture's port (8000), or the balancer in front of several |
 | inventory | each region's `[InventoryService] public_url` | the inventory service's viewer port (8004), or its balancer |
 
+**The layout the Compose grid and `grid init` write** is one proxy tier on port 443 with two names, and every row above is a route of it (`https://grid.example.org/login`, `/aperture`, `/inventory`, the grid pages on the
+root, and `https://sim.example.org/region-9000` for each region process: [the proxy tier](containers.md#running-with-a-public-hostname-the-proxy-tier-tls), [scaling.md](scaling.md#the-proxy-tier)). The proxy writes no access log, and
+what it does log carries no path, query or header, because a capability URL is a bearer secret.
+
 ### The regions are on a host of their own
 
 `llSetContentType` lets a script serve any content type, HTML and JavaScript included, from the address `llRequestSecureURL` returns, which is a region's `[Network] public_url`.

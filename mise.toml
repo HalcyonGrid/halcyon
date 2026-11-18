@@ -57,7 +57,13 @@ run = "docker rm -f $(docker ps -aq --filter label=halcyon.integration-tests=mys
 description = "Build the images, bring up the Compose test grid and the developer grid in turn, check them, and take them down (needs Docker; minutes)"
 # The developer grid runs the build output, so the solution is built as well as the images.
 depends = ["build", "images:build"]
-run = "dotnet test tests/Halcyon.ContainerTests/Halcyon.ContainerTests.csproj"
+# The TLS proxy tier has its own task below: it brings a second whole grid up (about a minute and a half more).
+run = "dotnet test tests/Halcyon.ContainerTests/Halcyon.ContainerTests.csproj --filter \"Category!=Tls\""
+
+[tasks."test:containers:tls"]
+description = "Bring the Compose test grid up behind its TLS proxy tier (compose.tls.yaml, Caddy's internal CA: tests only), check the wiring, and take it down (needs Docker and the images; a minute and a half)"
+depends = ["images:build"]
+run = "dotnet test tests/Halcyon.ContainerTests/Halcyon.ContainerTests.csproj --filter Category=Tls"
 
 [tasks."test:all"]
 description = "Run every test"

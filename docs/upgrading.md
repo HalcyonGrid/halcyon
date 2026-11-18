@@ -34,11 +34,20 @@ Put a TLS-terminating proxy (Caddy, an ingress with cert-manager, nginx, HAProxy
 
 **New, optional: `[Network] public_url`.** The address viewers are handed for everything the region serves itself (`scheme://host[:port][/prefix]`: the prefix is stripped by your proxy
 and only put in front of every path handed to a viewer). Unset, every address a viewer is handed is what it was. A bad value stops the simulator at start-up with a message that
-names the setting. A region sends it to the grid server (`public_uri` in `simulator_login`), which stores it in `regions.serverURI` (a column that was in the schema and unused: no
-schema change, no core upgrade) and returns it with every region it describes, so the seed capability in the login response and in a teleport to another region is the public address
+names the setting. A region sends it to the grid server (`public_uri` in `simulator_login`), which stores it in `regions.serverURI` (a column that was in the schema, unused by this code: no
+schema change, no core upgrade; **a database migrated from the OpenSim lineage may hold the region's own `http://ip:port/` in it**, which the grid server reads as no public address, so nothing needs cleaning, but you can `UPDATE regions SET serverURI = NULL` to be tidy) and returns it with every region it describes, so the seed capability in the login response and in a teleport to another region is the public address
 too. **Run the grid server and the user server from this release for that**: an older grid server ignores the field (the seed is then `http://host:port`, as before), and an older region
 sends none. A region whose `public_url` is `https` while `aperture_server_url` or `[InventoryService] public_url` is not logs one start-up warning naming both, and so does a region
 whose `public_url` has the same host as `[GridPages] public_url` (put the regions on a host name of their own: [security.md](security.md#the-regions-are-on-a-host-of-their-own)).
+
+**A TLS proxy tier in the Compose grid and in `grid init`.** `deploy/compose/compose.tls.yaml` is an overlay that puts Caddy (ACME certificates) on port 443 in front of every viewer-facing
+listener, routed by host and path prefix: `HALCYON_PUBLIC_HOST` (the grid's name: `/login`, `/aperture`, `/inventory`, the grid pages) and `HALCYON_REGION_HOST` (the regions' name: `/region-a`,
+`/region-b`, one route per region process) are both required and neither is derived from the other, and so is `HALCYON_REGION_IP`, the address viewers send UDP to. Each process's `public_url` is
+the host and prefix of its route; the plain TCP viewer ports are no longer published; the user server trusts the proxy's one address for `X-Forwarded-For` (`[UserServer] trusted_proxies`). Without
+the overlay the Compose grid is unchanged. **New in the Compose test grid's region files:** `outside_ip = "$HALCYON_REGION_IP"` (empty by default, so unset as before); a grid of your own that copies
+those files needs nothing. `halcyon-admin grid init --tls none|caddy|external` (default `none`) writes the same for a grid of your own, with `--region-address`, `--region-ip`, `--acme-email` and
+`--trusted-proxies`, and a routing table in `config/proxy/Caddyfile`. The proxy is the only new thing to run; the viewer's UDP circuit and every call from one Halcyon process to another are not
+covered by TLS. Nothing needs migrating: no schema, no stored format.
 
 **`llRequestSecureURL` now works when `[Network] public_url` is `https`** (a deliberate LSL change: it answered `URL_REQUEST_DENIED` always in practice before). It returns
 `{public_url}/lslhttps/<key>/`, served by the region's one listener. Without an `https` `public_url` it answers `URL_REQUEST_DENIED`, as before, so a script that handled

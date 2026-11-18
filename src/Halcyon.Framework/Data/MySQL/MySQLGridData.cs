@@ -121,11 +121,12 @@ namespace Halcyon.Data.MySQL
 
                 // The address a viewer reaches the region at (ADR 0030): null for a region with no [Network] public_url. A stored value that is not a valid
                 // address (the column is shared with other tooling) reads as none.
-                if (!reader.IsDBNull(reader.GetOrdinal("serverURI")))
-                    retval.PublicUri = (string)reader["serverURI"];
+                // What migrated OpenSim-lineage data may hold (the region's own http://ip:port/) is none (ReadStoredPublicUri); it needs the host and port, read below.
+                string storedPublicUri = reader.IsDBNull(reader.GetOrdinal("serverURI")) ? null : (string)reader["serverURI"];
 
                 retval.httpPort = Convert.ToUInt32(reader["serverHttpPort"].ToString());
                 retval.remotingPort = Convert.ToUInt32(reader["serverRemotingPort"].ToString());
+                retval.PublicUri = RegionProfileData.ReadStoredPublicUri(storedPublicUri, retval.serverHostName, retval.httpPort);
 
                 // Location
                 retval.regionLocX = Convert.ToUInt32(reader["locX"].ToString());

@@ -128,13 +128,54 @@ docker compose -f deploy/compose/compose.yaml -f deploy/compose/compose.inventor
 `inventoryserver` is not started; `inventoryserver-1`, `inventoryserver-2` and `inventory-lb` are, and the balancer publishes 8004
 (`HALCYON_INVENTORY_PORT` changes the host side). [docs/containers.md](../../docs/containers.md) describes it.
 
+## Behind a TLS proxy, with a public hostname (optional)
+
+By default the grid is plain HTTP on 127.0.0.1: no certificate authority will issue a certificate for that, and Firestorm rejects a self-signed one. With two public DNS names, an
+overlay puts **one proxy tier, Caddy on port 443,** in front of every viewer-facing HTTP listener, with automatic certificates (ADR 0030):
+
+```sh
+HALCYON_PUBLIC_HOST=grid.example.org HALCYON_REGION_HOST=sim.example.org HALCYON_REGION_IP=203.0.113.10 HALCYON_BIND=0.0.0.0 \
+  docker compose -f deploy/compose/compose.yaml -f deploy/compose/compose.tls.yaml up --wait
+```
+
+Without the overlay nothing changes. **Two names, both required, neither made from the other** (the overlay will not start without them): the grid's, `HALCYON_PUBLIC_HOST`, and the
+regions', `HALCYON_REGION_HOST`. Routes are by host and path prefix:
+
+| Host | Prefix | Listener |
+| --- | --- | --- |
+| the grid's | `/login` (and `/get_grid_info`) | the user server: the login URI to give a viewer is `https://grid.example.org/login` |
+| the grid's | `/aperture`, `/inventory` | Aperture; the inventory service's viewer port |
+| the grid's | none | the grid pages |
+| the regions' | `/region-a`, `/region-b` | one route per region **process**, never per region: moving a region to another process changes no route |
+
+The regions have a host of their own because a script can serve HTML from a region's address, and cookies are scoped by host, not port ([docs/security.md](../../docs/security.md)).
+
+- **DNS records.** Two A (or AAAA) records, one per name, at the machine that runs the proxy. `HALCYON_REGION_IP` is the address viewers send UDP to (the regions' `outside_ip`): the address the
+  regions' name resolves to from outside, or behind a NAT the address the router forwards from. Open 443 (TCP) and the regions' UDP ports (9000 and 9001) in the firewall.
+- **Certificates.** Caddy gets one certificate per name by itself (ACME HTTP-01 or TLS-ALPN-01, which need **443 reachable from the internet**; no wildcard). `HALCYON_TLS` set to an email
+  address gives the ACME account a contact for expiry notices. **Where 443 is not reachable**, use DNS-01: a Caddy image with your DNS provider's module, and `tls { dns <provider> ... }`
+  in your own copy of the table; the provider's token is a secret that belongs in a file or an environment variable of your own, not in this repository. The certificates and the ACME
+  account key are in the `proxy-data` volume and nowhere else: never in the repository, an image, `/config` or a log, and the proxy writes no access log (a capability URL is a bearer secret).
+- **The routing table is generated.** `config/proxy/Caddyfile` is written by the same code as `halcyon-admin grid init --tls caddy` (a test fails if it is edited by hand); every process's
+  `public_url` is the host and prefix of a route in it.
+- **The hairpin.** Server-to-server calls to a region are `http://<its host name>:<port>`; with a public name they would leave for the public address, which publishes no plain port. So the regions'
+  own host stays `127.0.0.1` here, neither public name is resolved from inside the grid, and `HALCYON_REGION_IP` is where viewers go for UDP.
+- **What is published.** 443 and the regions' UDP ports; no plain TCP viewer port. The user server believes `X-Forwarded-For` from the proxy's one fixed address on the `edge` network
+  (default `172.30.91.0/28`, the proxy at `.3`) and from nothing else.
+- **UDP is not covered.** The viewer's circuit (chat, instant messages, movement) is not encrypted in any viewer, and the calls from one Halcyon process to another stay plain HTTP on the
+  private network.
+- **Firestorm** needs nothing for a real certificate. `HALCYON_TLS=internal` (Caddy's own authority; the automated tests use it) gives a certificate no viewer trusts: Firestorm refuses it unless
+  you turn on its `NoVerifySSLCert` debug setting, which turns every certificate check off.
+- Variables and the limits (it does not combine with the other overlays yet): the header of `compose.tls.yaml`. `mise run test:containers:tls` runs `TlsComposeTests` against it
+  ([docs/containers.md](../../docs/containers.md#running-with-a-public-hostname-the-proxy-tier-tls) has the rest, [docs/scaling.md](../../docs/scaling.md#the-proxy-tier) the shapes that keep the tier redundant).
+
 ## Settings you may change
 
 Set them in the environment or in a `.env` file beside `compose.yaml`.
 
 | Variable | Default | What |
 | --- | --- | --- |
-| `HALCYON_PUBLIC_HOST` | `127.0.0.1` | The address regions advertise to viewers. |
+| `HALCYON_PUBLIC_HOST` | `127.0.0.1` | The address regions advertise to viewers. With the TLS overlay: the grid's DNS name (required), with `HALCYON_REGION_HOST` and `HALCYON_REGION_IP`, above. |
 | `HALCYON_BIND` | `127.0.0.1` | The host address the ports are published on. |
 | `HALCYON_LOGIN_PORT` | `8002` | The host port of the login. |
 | `HALCYON_APERTURE_PORT`, `HALCYON_INVENTORY_PORT`, `HALCYON_REGION_A_PORT`, `HALCYON_REGION_B_PORT` | `8000`, `8004`, `9000`, `9001` | The host port of Aperture, the inventory service's viewer port and the two regions (TCP and UDP). The grid still advertises 9000, 9001 and 8004, so moving them is for a client that is told the ports (the tests that run beside a developer's grid), not for a viewer. |
