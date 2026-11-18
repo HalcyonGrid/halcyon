@@ -78,9 +78,9 @@ estates, regions, servers, page content, OAR clean-up).
 | # | Feature | Status | Today |
 | --- | --- | --- | --- |
 | 10 | Friends: list, rights, calling cards, online status | Complete | `FriendsModule`, `FriendPermissionsModule`, `UserServerFriendsModule`, `userfriends`; presence through the messaging server |
-| 11 | Friend offers, answers and calling cards for an agent who is offline | Partial | An offer or answer is an instant message; when the target is offline it is stored only if row 13 works. The friendship itself is stored when it is accepted |
+| 11 | Friend offers, answers and calling cards for an agent who is offline | Complete (brief 37) | An offer or answer is an instant message; when the target is offline the built-in offline message service (row 13) stores it (the friendship dialogs are on its allow-list, 90 days) and replays it at the next login. The friendship itself is stored when it is accepted. Whether the accept and decline paths give the offerer a calling card after a replay was read, not run |
 | 12 | Instant messages to an online agent | Complete | `InstantMessageModule`, `MessageTransferModule` (looks the agent up in the user server, then calls the region that has them) |
-| 13 | Offline instant messages | Toolkit only | `OfflineMessageModule` posts to `[Messaging] OfflineMessageURL`; nothing in this repository serves it. See "Offline messages" below |
+| 13 | Offline instant messages | Complete (brief 37) | The built-in offline message service (`Halcyon.OfflineMessages`, port 8008, `shared-state`): the region's `OfflineMessageModule` stores through `[Messaging] OfflineMessageService` and, at login, claims, delivers in order and acknowledges; the sample sets the address, so the packaged grid has it with no URL typed. `OfflineMessageURL` still speaks the toolkit's page. See "Offline messages" below, [offline-messages/api.md](offline-messages/api.md) and [offline-messages/toolkit-coexistence.md](offline-messages/toolkit-coexistence.md) |
 | 14 | Groups: create, roles, membership, invitations, notices, profile, search | Complete | `FlexiGroupsModule` with `NativeGroupDataProvider` (the `osgroup*` and `osrole` tables, written by every simulator directly). **No setting is needed since brief 38**: no `[Groups]` section means groups on, in the core database; an unreachable group database stops the region with one line, and after start-up is an Error line and an alert, not silence. Run with two simulator processes by `GroupTests` (create, invite and accept, notice with and without an item, roles and powers, eject); 26 handlers audited against the viewer's meaning of each power, the checks and their bounds in [groups.md](groups.md). Invitations expire (`InviteTtlDays`, 90); the notice list is for members; roles are pushed to the members in the process. Not done: group money (row 17), a default group for a new account (row 7) |
 | 15 | Group chat | Partial | `XmlRpcGroupsMessaging`: sessions tracked in memory in each simulator process, each member reached through the message transfer module. **Run with members in two processes (brief 38)**: delivery both ways, a dropped session, a member without `JoinChat`, an offline member not tried; 3 to 8 ms a message; one instant message for each online member in another process. Not tested: the participant list across processes and a member who changes process being invited again. Chat is never stored ([groups.md](groups.md)) |
 | 16 | Group-owned land, objects and inventory items | Complete | Parcel deeds to a group (`LandManagementModule`), object group, `IsGroupMember`; **the inventory service now reads `osgroupmembership`** (brief 38 stage 4: one primary key lookup, never cached, `503` when it cannot be made), so an item's group set through AISv3 takes for a member ([compatibility.md](compatibility.md), "A viewer sets an item's group") |
@@ -179,8 +179,8 @@ with a missing URL, the row says "not tried in a viewer". The minimum is the bas
 | 6 | Names are first and last only; a viewer's display-name requests get no answer | Brief 20's display-name items | M (briefed) | none new |
 | 7 | A new resident has a default appearance, an empty-ish inventory and no group; home is fixed | `[NewAccounts]` settings applied by the account service to every creation path: start region and home region by name, a default group by name, and a starter folder of the library account whose items are copied (through the inventory rules) and optionally worn | M | brief 11 (account service), row 14 |
 | 9 | No terms page and no acceptance | A page from the grid pages module (row 45), linked from `[GridInfo]`; for self-registration a checked box and a stored acceptance time | S | grid services process |
-| 11 | An offer, an acceptance or a decline sent to an offline agent is lost; the sender is told nothing | Stored and replayed by row 13's service, with the friendship dialogs in its allow-list | in row 13 | row 13 |
-| 13 | The sample turns the module on with no URL: it logs "Module was enabled, but no URL is given, disabling" at start; an instant message to an offline agent answers the sender "Unable to send instant message. User is not logged in."; group invitations and notices to offline members are not delivered | The built-in offline message service (below) | L | grid services process, scaling rule |
+| 11 | An offer, an acceptance or a decline sent to an offline agent is lost; the sender is told nothing | Stored and replayed by row 13's service, with the friendship dialogs in its allow-list **done 2026-11-17 (brief 37)** | in row 13 | row 13 |
+| 13 | (Before brief 37.) The sample turned the module on with no URL: it logged "Module was enabled, but no URL is given, disabling" at start; an instant message to an offline agent answers the sender "Unable to send instant message. User is not logged in."; group invitations and notices to offline members are not delivered | The built-in offline message service (below) **done 2026-11-17 (brief 37): the process, the claim and acknowledge protocol, the region module and the end-to-end viewer tests; the sample turns it on, so a new grid has it** | L | grid services process, scaling rule |
 | 14 | Groups fail until `[Groups] NativeProviderConnString` is set (the sample ships `SERVER`/`DATABASE` placeholders); a new resident is in no group | Default the provider's connection to the core database, say so at start-up and refuse nothing silently; the default group of row 7; offline invitations and notices through row 13; a viewer test with groups on | S to M | row 13, row 7 **done 2026-11-17 (brief 38): defaults to the core database, loud at start-up, an alert after; a new resident is still in no group (the default group of row 7 is brief 4)** |
 | 15 | Not verified with members in two simulator processes: each process keeps its own session list in memory (`m_agentsInGroupSession`) | A viewer-harness test with two simulator processes and members in each; fix what it finds | M | the viewer test harness (brief 14), scaling rule (regions are exempt; the state is per simulator by nature) **done 2026-11-17 (brief 38): two simulator processes were run; nothing needed state shared between regions** |
 | 16 | A group set on an item through the inventory service does not take | The inventory service reads `osgroupmembership` with a short, stated cache bound (ADR 0032 point 4) | S to M | scaling rule **done 2026-11-17 (brief 38 stage 4): the inventory service reads `osgroupmembership` with no cache (the bound is none)** |
@@ -209,7 +209,9 @@ with a missing URL, the row says "not tried in a viewer". The minimum is the bas
 
 ## Offline messages
 
-### How it works today
+### How it worked before brief 37 (and still does for `OfflineMessageURL`)
+
+This is the module and the toolkit's page as they were read on 2026-11-16, kept because a grid on `OfflineMessageURL` still runs the page. The region's side has since changed in four ways, none of them on the wire: the module also speaks the built-in service's protocol, the legacy calls have a 15-second timeout, nothing is fetched from the page until the avatar is a root agent (so the twelve-second path below is closed), and a reply the module cannot read is logged with the warning that the page may have deleted the queue.
 
 - **The region.** `OfflineMessageModule` (`src/Halcyon.Region/CoreModules/Avatar/InstantMessage/OfflineMessageModule.cs`) runs when
   `[Messaging] OfflineMessageModule = "OfflineMessageModule"` and `OfflineMessageURL` is not empty. With the module named and no
@@ -248,115 +250,62 @@ with a missing URL, the row says "not tried in a viewer". The minimum is the bas
 - **A group notice stored offline carries only its notice id**; the notice is rebuilt from `osgroupnotice` when it is replayed
   (`GroupNoticeBuckets`, brief 33). Core upgrade 2 made `offlines.binaryBucket` `text` so the bucket fits.
 
-### What a built-in service should do
+### What was built (brief 37, 2026-11-17)
 
-The design below is the basic version. It keeps the shape that exists (a region module, a URL, the `offlines` table) and
-changes what is wrong with it.
+Built and merged: the service, the region side, the harness tests and the coexistence guide. It follows the shape this page proposed (the `offlines` table extended by a numbered core upgrade, a region
+module that claims and acknowledges, a token, per-message expiry, caps), and differs from the proposal in the points listed after the summary. The protocol is [offline-messages/api.md](offline-messages/api.md); the
+decisions are [ADR offline-messages/0001](offline-messages/adr/0001-offline-messages-service-and-storage.md); moving between the toolkit's page and the service is
+[offline-messages/toolkit-coexistence.md](offline-messages/toolkit-coexistence.md).
 
-**Where it runs.** A module of the grid services process (ADR 0033), reached by the region's HTTP client. It passes ADR 0029's
-two tests: it is grid data, not scene data, and the UDP side stays in the region as a thin relay (the module).
+- **A process of its own**, `Halcyon.OfflineMessages` (`src/Halcyon.OfflineMessages/`, image `halcyon-offlinemessages`, port 8008, internal, never published), on the shared library `Halcyon.ServiceHost`
+  ([service-host.md](service-host.md): health endpoints, the shutdown drain, TOML and environment configuration, the region token). `scaling: shared-state` (MySQL), tested with two real copies over one database. `[OfflineMessages]` in
+  `offlinemessages.toml` ([configuration.md](configuration.md)); there is no `enabled` key (a grid that does not want it does not start the process).
+- **Storage**: core upgrade 6 (`offline-messages`) adds `id` (the primary key), `expiresAt`, `claimId`, `claimUntil` and `attempts` to `offlines`, widens `fromAgentName` to 64 characters and adds the `offlinesenderrate` table. The page's
+  four statements run unchanged against it (a canary).
+- **The wire**: JSON under `/offline/v1/` (`store`, `claim`, `ack`, `stats`, `status`), `Authorization: Bearer`, golden files for every reply.
+- **Delivery**: at login the region waits for the avatar to be a root agent (nothing is claimed before), claims, hands each message to the scene in order, and acknowledges what it handed over; only then is a row deleted. A region that dies
+  loses nothing (the lease lapses and the next login claims again); the honest bound is at-least-once ([api.md](offline-messages/api.md), "Delivery, in plain words"). Claimed again once after 30 seconds, for a message stored while the first pass ran.
+- **What is stored**: ordinary messages (30 days), friend and inventory offers and answers, group invitations and notices (90 days; a notice carries its notice id and is rebuilt from `osgroupnotice`), messages from objects (7 days).
+  **Never**: typing, teleport requests and lures, group chat.
+- **Limits**: 200 messages a mailbox, 20 from one sender to one recipient, 60 stores an hour from one sender, 2,048 bytes of text and of bucket, an allow-list of dialogs, a token. At the cap an ordinary message or an offer or notice makes room
+  by removing an unclaimed ordinary message; the offers, invitations and notices together may hold half of a mailbox.
+- **The region**: `[Messaging] OfflineMessageService` and `OfflineMessageToken` for the service, `OfflineMessageURL` for the toolkit's page (its XML protocol kept, with a 15-second timeout, the same root-agent wait and, opt-in,
+  `OfflineMessageURLCompat = "toolkit"` for the bare-ampersand loss); both set is a conflict and the module does not run; neither set is off with one warning naming both. **The sample sets the service's address**, so the packaged grid has offline
+  messages with no URL typed (ADR 0033 point 6; this is how a baseline feature "works with no URL set").
+- **Metrics**: like every service on the host it exports OTLP when `[Metrics] otlp_endpoint` is set, as `halcyon-offlinemessages` ([metrics.md](metrics.md)); it records the runtime and HTTP server meters only and adds no instrument of its own.
 
-**Storage.** The `offlines` table, extended by a numbered core upgrade script that only adds and widens, so the toolkit's page
-keeps working against the same table and a grid can switch either way without losing queued messages:
+**Where it differs from what this page proposed** (the code is right; this list is the reconciliation):
 
-| Change | Why |
-| --- | --- |
-| `id` bigint unsigned, auto increment, primary key | delivery in the order stored; a handle for acknowledging one message |
-| `expiresAt` int unsigned null, indexed | the time to live per message; a null (a row the toolkit wrote) is read as `messageTimestamp` plus the default |
-| `claimId` char(36) null, `claimUntil` int unsigned null, `attempts` tinyint unsigned default 0 | the lease that makes delivery acknowledged (below) |
-| `fromAgentName` to varchar(64); `offlineMessage` and `fromAgentName` to utf8mb4 | a full name fits; an emoji is stored |
+1. **Not a module of a grid services process.** The proposal's `Halcyon.GridServices` with an `[OfflineMessages]` module did not happen: ADR 0033 point 4 (one process per responsibility, a shared library) won, so the token is
+   `[OfflineMessages] token` (and `OfflineMessageToken` in the region), not a `[GridServices] region_token`, and the API page is `docs/offline-messages/api.md`, not `docs/grid-services/api.md`.
+2. **The region waits for the root agent first, then claims** (the proposal claimed, then waited). Both lose nothing; this one holds no lease while waiting and no claim is made for an avatar who never arrives.
+3. **Every claim counts one attempt** (the proposal counted a failed hand-over). A message handed out `max_attempts` (3) times and not acknowledged is no longer claimed and stays until it expires; a message that fails in the region costs one attempt a login,
+   however many rounds the login makes.
+4. **The hourly limit is a table**, `offlinesenderrate`, in fixed one-hour windows, not a count from `messageTimestamp` (a count of rows forgets a sender who sends, is delivered and sends again). A burst at the edge of an hour can double.
+5. **The caps are a bound, not a lock.** A cap can be exceeded by at most the number of stores for one recipient in flight at the moment (measured: a cap of 10 under 100 stores in waves of ten left 10 to 19 rows). The strict single statement deadlocks under InnoDB's locks, so it
+   was not used.
+6. **Making room is stricter than proposed**: a mailbox at the cap makes room for an ordinary message or an offer or notice, never for a message from an object; room is made by removing a plain message first, then an object message, never one a region holds and never an offer, invitation or notice.
+7. **The allow-list is by dialog name and the claim enforces it too**, so a row the toolkit wrote of a dialog the service never stores (a lure) is never handed out. `TaskInventoryOffered` is stored (an object giving an item), which the proposal's table did not list.
+8. **A recipient check**: a message for an id that is not an account is refused `unknown_recipient`, so a flood of junk rows for ids that never log in is not stored.
+9. **Order**: ids are the order stored; one sender's messages stay in order because the region stores them one at a time for a pair (the message transfer module's grid send was changed to chain per pair as well). Two senders' messages have no defined order between them.
+10. **The page's rows**: `expiresAt IS NULL` expires at its own timestamp plus `ttl_days_system`; the service turns the page's `&lt;` back into `<` for those rows only.
+11. **A neither-set grid**: the proposal's "neither set means off" holds for a hand-written configuration; the packaged grid is not that case because the sample sets the service.
+12. **`stats`, not a status count**: `GET /offline/v1/stats` (`stored`, `claimed`, `expired`, `exhausted`) is for an operator; `status` says only which service and contract answer.
 
-The toolkit's insert names its columns and its select and delete do not need the new ones, so an extra column with a default does
-not disturb it; `OfflineMessagesTests` is extended to run its statements against the upgraded table (the schema canary changes
-on purpose, with the usual line in `docs/upgrading.md`).
-
-**What is stored, per message.** A fixed allow-list of dialogs, each with its own time to live and its own class for the cap:
-
-| Class | Dialogs | Time to live |
-| --- | --- | --- |
-| Person to person | plain message | `ttl_days` (30) |
-| Offers and answers | friendship offered, accepted, declined; inventory offered; group invitation | `ttl_days_system` (90) |
-| Group notice | group notice (stored as its notice id; the notice is rebuilt from `osgroupnotice`, brief 33) | `ttl_days_system` |
-| Object to owner | a message from an object (`llInstantMessage`) | `ttl_days_object` (7) |
-| Never stored | typing, teleport requests and lures, group chat | none (a lure to an agent who logs in a week later is wrong) |
-
-**Limits against abuse.** All of them settings, all enforced by counting rows in MySQL, so they hold across copies:
-`max_per_agent` (200 stored for one recipient); `max_per_sender_per_agent` (20: one sender cannot fill a mailbox); `max_per_sender_per_hour`
-(60: counted from `messageTimestamp`); `max_message_bytes` (the viewer cannot send more than 1024 bytes anyway, so a bound
-against other callers); a name and a dialog that are not valid are refused. At a limit the service answers `mailbox_full` or
-`rate_limited`, and the region tells a sender of a plain message ("Message not saved: their mailbox is full"). At the cap an
-ordinary message, a notice or a friend or inventory offer first makes room by dropping an unclaimed ordinary message (then one from an object), so a grid operator's
-notice is not lost to a full mailbox of chat; the offers, invitations and notices together may hold only half of a mailbox, so a crowd of strangers cannot fill it with them. Calls from a region carry a shared token (`[GridServices] region_token`),
-which the toolkit's page never asked for.
-
-**Delivery on login, in order, confirmed.**
-1. The region module claims on login (`POST claim`): one statement marks the agent's oldest rows (up to 100, not expired, not claimed or claim lapsed, fewer than `max_attempts` attempts) with a new `claimId` and `claimUntil = now + claim_lease_seconds` (120), and the service returns exactly those rows in `id` order. Two claims for the same agent at once get disjoint sets, because the marking is one atomic update.
-2. The module waits for the agent to be a root agent (it hooks the root-agent event; it no longer sleeps two seconds and polls), raises `TriggerIncomingInstantMessage` for each message in order, and collects the ids it handed to the viewer's circuit.
-3. It acknowledges those ids (`POST ack`, with the `claimId`): the service deletes exactly those rows. A message whose handler threw is not acknowledged and counts an attempt; after `max_attempts` (3) it is left to expire and logged with its id.
-4. If the region dies, or the agent leaves, before the acknowledgement, the lease lapses and the next login claims the rows again. Nothing is deleted on a read. The honest bound: "delivered" means handed to the viewer's reliable circuit, which the region cannot see acknowledged; a viewer that drops in the next seconds can still lose a message that was acknowledged.
-5. Close the login race: a message stored between the first claim and the agent's presence being recorded would wait for the next login, so the module claims once more 30 seconds after the first.
-6. Brief 20's `ReadOfflineMsgs` capability (a viewer asking for its messages over HTTP) calls the same claim and acknowledgement, with the HTTP reply as the delivery.
-
-**Escaping done right.** The service speaks JSON on its own protocol (below) and writes XML for the legacy protocol only through an XML
-writer from the `GridInstantMessage` type, never by joining strings; text is stored as it was sent, and escaping is the writer's
-job on the way out. Control characters the viewer cannot show are removed on the way in. A stored message that cannot be written
-out is skipped and logged with its id, never allowed to fail the others.
-
-**The wire format** is a contract from its first release (ADR 0029 point 5): versioned (`/offline/v1/...`), JSON, documented in
-`docs/grid-services/api.md`, with a contract test. Calls: `store`, `claim`, `ack`, and a `status` count for the operator.
-
-**Scaling position: `scaling: shared-state`** (ADR 0032). Any copy answers any call; the state is the `offlines` rows in MySQL;
-a claim is one atomic update, so two copies never hand the same row to two regions; the purge of expired rows is idempotent
-(`DELETE ... WHERE expiresAt < now LIMIT n`) and runs on every copy, and reads ignore expired rows so correctness never depends on
-it; there is no cache and no in-memory per-agent state; the counters for the limits are counted from rows, so they are the same
-across copies; the service is reached only by regions, through a configured base URL (a balancer is fine), so no viewer URL is
-involved; SIGTERM turns readiness to 503 first (ADR 0028). The shared store (brief 34) is not needed; if it exists when this is
-built, the per-hour counter may live there. The brief's tests include two copies behind one MySQL claiming for the same agent at once.
-
-**Configuration.**
-
-```toml
-# Halcyon.toml, on each region server
-[Messaging]
-OfflineMessageModule = "OfflineMessageModule"
-OfflineMessageService = "https://services.example.org"   # the grid services process, or its balancer
-# OfflineMessageURL = "https://site.example.org/offline.aspx"   # the toolkit's page, as today; set one, not both
-# The token comes from HALCYON__GRIDSERVICES__REGION_TOKEN (the same one the other region calls use)
-
-# the grid services process
-[OfflineMessages]
-enabled = true
-ttl_days = 30
-ttl_days_system = 90
-ttl_days_object = 7
-max_per_agent = 200
-max_per_sender_per_agent = 20
-max_per_sender_per_hour = 60
-claim_lease_seconds = 120
-max_attempts = 3
-purge_interval_seconds = 3600
-```
-
-With neither `OfflineMessageService` nor `OfflineMessageURL` set the module stays off and says so once at start-up (as now, but
-as a warning that names both settings); with both set the region refuses to start the module and says which two keys conflict.
+**Not built, and why.** The **`ReadOfflineMsgs` capability** (brief 20 item 4: it uses `claim` and `ack` with the HTTP reply as the delivery). **Email of offline messages** (skipped by the owner; the instant-message bridge is the replacement). **A per-region token** (one token opens every
+mailbox, ADR 0033's accepted position; [api.md](offline-messages/api.md), "Trust model"). **The service speaking the page's XML protocol** (no region needs it; the bridge is its own legacy-protocol endpoint and has a `service` upstream that claims and acknowledges).
+**The shared store** (not needed). **Instruments of its own** (counts of stores, refusals and claims would be the first; none exists).
 
 ### A grid that keeps using the toolkit's page
 
-Nothing is taken away from it. `OfflineMessageURL` is still read, and when it is the module speaks the toolkit's protocol:
-`<url>/SaveMessage/` and `<url>/RetrieveMessages/` with `GridInstantMessage` XML, a boolean reply, the whole queue returned
-and deleted by the page, as in the "today" section. That protocol is added to the canaries (ADR 0018): a test serves the
-toolkit's replies and checks what the module sends and accepts. The table changes above are additive or widening, so the page
-and the built-in service can read the same rows, which makes moving from one to the other a change of two settings.
-The built-in guarantees (acknowledged delivery, order, limits, the ampersand) belong to the built-in service, not to the page.
-
-Two mitigations for a grid that stays on the page, both in the brief and both opt-in:
-`OfflineMessageURLCompat = "toolkit"` makes the region write `&` as `&amp;` in the message it posts to a legacy URL, which the page
-then stores and returns in a form that reads back as `&` (it costs a service that stores text correctly a visible `&amp;`); and the
-log line the module writes when a retrieval reply fails to parse says that the page may have deleted the agent's queue.
+Nothing is taken away from it. `OfflineMessageURL` is still read, and when it is the module speaks the toolkit's protocol (`POST text/xml` to `<url>/SaveMessage/` and `<url>/RetrieveMessages/`, the `<UUID><Guid>` body, a boolean
+reply, the whole queue returned and deleted by the page) with the bytes unchanged; `OfflineBucketTransportTests` and the module's tests serve the page's replies and check what the module sends and accepts (ADR 0018). The table changes are additive or widening, so the
+page and the service can read the same rows, which makes moving from one to the other a change of settings plus one upgrade, and **back** needs a drain first (the service's rows are not safe for the page's reply): all of it, and the guarantees that belong to
+the service and not to the page, is in [offline-messages/toolkit-coexistence.md](offline-messages/toolkit-coexistence.md).
 
 ## Where the first steps lead, in order
 
-1. The offline message service and the grid services process it needs (the first module, and the pattern the others copy).
+1. The offline message service and the shared service host it is built on (**done 2026-11-17, brief 37**; the host is the pattern the others copy, [service-host.md](service-host.md)).
 2. Groups that work out of the box.
 3. The grid's pages: splash, terms, about, status, destinations (small, and visible on first run).
 4. Account set-up defaults (brief 11 first).
@@ -377,7 +326,7 @@ and the third is small, reuses the process the first creates, and completes what
 handoff's rule (Sonnet for a defined build, a fresh-context review where data or security is at stake, Opus where a design is
 open). Every brief that adds or changes a grid-side service states its scaling position in one line.
 
-**1. Built-in offline message service, and the grid services process (recommended)**
+**1. Built-in offline message service, and the grid services process (done 2026-11-17, handoff brief 37; the text below is what was proposed, and "What was built" above says where the result differs)**
 - Model: Sonnet, then a fresh-context review of the storage change and the protocol. Size: L (two stages: the process, then the module).
 - Depends on: ADR 0033 accepted; brief 33 (done); ADR 0028 (health, images), 0029, 0032. Not alongside a session editing `OfflineMessageModule.cs`, `database/upgrades/` or `deploy/compose/`; brief 20 item 4 (`ReadOfflineMsgs`) runs after it and uses its claim and acknowledgement.
 - Delivers: the process (`Halcyon.GridServices`, name the owner's; settings, health endpoints, image, Compose entry, the region token); the `[OfflineMessages]` module; the core upgrade script (next free core number is `0005` as of the merge of brief 10 stage 3 (pending revocations are 0004, bot outfits 0003); check); the region module's claim, acknowledgement and `OfflineMessageService` setting, with the legacy protocol kept and a canary; `docs/grid-services/api.md`; tests including two copies behind one MySQL.
@@ -451,6 +400,5 @@ design it.
 - **The toolkit** was read at version 0.9.7 only. Its cap of 51, delete after reply, `<` replacement, and the absence of
   `mute.aspx` and of any write to `events` were confirmed in that source on 2026-11-16 (`offline.aspx.vb` lines 201, 225 and
   445; the page list). A grid running another version may differ.
-- **The default timeout** of the region's offline HTTP calls: the code sets none, and the value that then applies is the
-  framework's, which was not checked.
+- **The default timeout** of the region's legacy offline HTTP calls: the old code set none, and the value that then applied (the framework's) was not checked; the legacy calls now have a 15-second timeout of their own.
 - **The size estimates** are estimates in the sense of [scaling.md](scaling.md); none was prototyped.
