@@ -151,10 +151,12 @@ shape.
 (`shutdown_drain_seconds`) answers 503 there and stops receiving viewers before it stops answering. The inventory service's viewer port has no health endpoint, so its route probes the
 internal port (8005). With one backend per route a probe that fails means a 503 from the proxy, not a hang.
 
-**A known gap: the event queue does not keep what it sent.** `EventQueueGetModule` takes events off the queue as it writes a response, and it never reads the `ack` the viewer sends with each
-poll. A batch in flight when a connection is cut, by a dying proxy or by anything else, is lost; that is so with no proxy at all, and the tier does not make it worse, but redundancy is only
-as good as the failover, and this is where a failover drops data. The fix (the region keeps the last batch until a poll's `ack` names its id, and sends it again under the same id when the
-`ack` is older) is part of ADR 0030 and is not built yet.
+**The event queue keeps what it sent until the viewer says it has it.** A viewer's event-queue poll carries an `ack`, the id of the last batch it received. The region keeps the batch it last
+sent and sends it again under the same id when a poll's `ack` is older, so a batch in flight when a connection is cut, by a dying proxy or by anything else, is not lost: the viewer polls
+again, through any proxy, and gets it. Nothing is kept for long and nothing grows: one batch is kept per viewer, at most 4096 events wait for a viewer that is not polling (the oldest
+normal-priority events are dropped first, then the oldest high-priority ones, with one warning in the log naming the agent and the count, never the events), a batch that is still not acked
+after three more sends is given up, and a client that has never acked anything (from before acks) has no batch kept for it after the first send again, so it is not repeated at it. The
+region's `debug eq 1` logs a batch sent again as `OUT AGAIN`.
 
 **The proxy tier carries the textures.** It is where most of the bytes go (every texture and mesh); it scales by adding instances. An operator who would rather not pay that can point
 `[Startup] aperture_server_url` at a balancer of its own on another host: nothing in Halcyon assumes one or the other.
