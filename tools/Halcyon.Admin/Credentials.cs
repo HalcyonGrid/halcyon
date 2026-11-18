@@ -15,6 +15,9 @@ namespace Halcyon.Admin
         /// <summary>What a token looks like: the base64url characters the API issues (64 of them). A value that does not is refused before it is put in a header.</summary>
         private static readonly Regex TokenShape = new Regex("^[A-Za-z0-9_-]{16,256}\\z", RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
+        /// <summary>Whether <paramref name="text"/> has the shape of a token the API issues. Held to what the tool will send, and to what it will print or write: a token the server hands back is checked the same way.</summary>
+        public static bool IsToken(string text) => text != null && TokenShape.IsMatch(text);
+
         public const string DefaultUrl = "http://127.0.0.1:9701";
         public const string UrlVariable = "HALCYON_ADMIN_URL";
         public const string TokenVariable = "HALCYON_ADMIN_TOKEN";
@@ -89,7 +92,7 @@ namespace Halcyon.Admin
             }
 
             token = token.Trim();
-            if (!TokenShape.IsMatch(token))
+            if (!IsToken(token))
                 throw new UsageException("The token does not look like a token (it is 16 to 256 letters, digits, - and _).");
             return token;
         }

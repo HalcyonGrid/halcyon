@@ -140,9 +140,11 @@ namespace Halcyon.Admin
             int exit = ExitCodes.Ok;
             if (command.IssuesToken)
             {
-                string token = (answer as JsonObject)?["token"]?.GetValue<string>();
+                string token = StringOf((answer as JsonObject)?["token"]);
                 if (string.IsNullOrEmpty(token))
                     throw new ApiFailure(response.Status, "bad_answer", "The server's answer holds no token.");
+                if (!Credentials.IsToken(token))
+                    throw new ApiFailure(response.Status, "bad_answer", "The server's answer holds something that is not a token; it is neither printed nor written.");
 
                 if (tokenFile != null)
                 {
@@ -206,6 +208,12 @@ namespace Halcyon.Admin
                 default:
                     return ExitCodes.Ok;
             }
+        }
+
+        /// <summary>A node as a string, or null when it is absent or not a JSON string (a server may send any type).</summary>
+        private static string StringOf(JsonNode node)
+        {
+            return node is JsonValue value && value.TryGetValue(out string text) ? text : null;
         }
 
         private static int ReportFailure(CliEnvironment env, ApiFailure failure, bool json)
