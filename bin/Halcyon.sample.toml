@@ -71,6 +71,14 @@
     # The special string "disabled" disables this.
     # timer_Script = "disabled"
 
+    # A region archive (OAR) to load into this region once, when the region is
+    #  empty: no objects and the terrain a new region is given. A relative path
+    #  is read from the configuration directory. Never over content, and never
+    #  again: the file seed/<region UUID>.done under the data directory says it
+    #  has been used. For a test grid that comes with a world; leave it unset
+    #  on a real grid. A process that runs more than one region must not set it.
+    #seed_oar = "seed/region-a.oar"
+
     # ##
     # ## REGIONS
     # ##
