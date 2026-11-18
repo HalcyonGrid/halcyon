@@ -61,9 +61,9 @@ Sample: `bin/Halcyon.sample.toml`. `tests/Halcyon.Configuration.Tests` pins what
 
 Namespaces are Halcyon's (ADR 0039, stage C of handoff brief 46): the assembly `Halcyon.<Name>` declares `Halcyon.<Name>.*` (the region assembly `Halcyon.Region.*`, the
 script engine `Halcyon.Scripting.*`, the physics engine `Halcyon.Physics.*`, the simulator executable `Halcyon`, Chattel's asset type `Chattel.Stratus`); the directories follow in stage D.
-Phlox's namespace is `Halcyon.Phlox`. **New code, text and settings say Halcyon; the old names survive only where ADR 0039 allows, and the guard test enforces it**
-(`tests/Halcyon.Repository.Tests`, which reads `eng/legacy-names.allow`; it reports in this branch until the end of stage D and then fails the build). Every new line, a comment, a default,
-a log tag, a setting or a doc, says Halcyon, and a name that must stay goes in the allow-list with its category and reason.
+Phlox's namespace is `Halcyon.Phlox`. **New code, text and settings say Halcyon; the old names survive only where ADR 0039 allows** (the licence and copyright lines, the ADRs, other people's names such as
+`OpenSimExtras` and a viewer's own product names, and identifiers stored in data). Every new line, a comment, a default, a log tag, a setting or a doc, says Halcyon. There is no
+guard test and no rename script: the rename is done and reviewers keep it that way.
 The physics engine is `src/Halcyon.Physics/` (Jolt Physics, ADR physics/0002), ported
 from the PhysX plugin, which is gone. `bin/` holds run-time data (sample config, default assets,
 library inventory), not build output; `database/` holds the MySQL schema dumps.
@@ -135,7 +135,7 @@ library inventory), not build output; `database/` holds the MySQL schema dumps.
 14. **A metric is recorded with `System.Diagnostics.Metrics`, in its area's metrics class, and is in the catalog** (ADR 0038,
     [docs/metrics.md](docs/metrics.md)). One class per meter (`RegionMetrics`, `HttpMetrics`, ...), its instruments static fields, its
     meter named in `MetricsExport.HalcyonMeterNames` and its class in `MetricsGuardTests`; no wrapper or interface around `Meter`
-    (rule 2). Its row in `docs/metrics.md` is added in the same commit (the guard test fails otherwise). An attribute is a value from
+    (rule 2). Its row in `docs/metrics.md` is added in the same commit (the metrics guard test fails otherwise). An attribute is a value from
     a short fixed list or the process's regions, **never an ID (other than the region's), a path or free text**: `http.route` is a
     handler's name. Never `Add` per packet or per agent update (keep an `Interlocked` total and publish it through an observable
     counter), and an observable callback reads fields only: no scene graph, no lock the frame loop takes, no database. There is no
