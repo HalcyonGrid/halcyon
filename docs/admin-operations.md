@@ -5,7 +5,7 @@ console's command lines were the only operator interface until the `/v1` API, an
 [ADR 0019](adr/0019-one-admin-api-opaque-tokens.md) (Amendment 2) and [ADR 0037](adr/0037-typed-operations-in-the-admin-api.md) remove at the end. This page
 is the audit that makes that possible: **every command of every process that has a console, with a verdict**. Nothing is dropped silently.
 
-**Status.** Written by stage 0 of handoff brief 43 (docs only; nothing here is built). The routes in the "typed route" column are **proposals** that
+**Status.** Written by stage 0 of handoff brief 43 (docs only). **Stage 1 has built** the process routes (`GET /v1/process`, `POST` and `DELETE` of `/v1/process/shutdown` and `/restart`), the alert routes, `GET /v1/running-regions` with its agents, and the jobs and events they stand on ([admin-api.md](admin-api.md#typed-operations)); every other route below is still a proposal. The routes in the "typed route" column are **proposals** that
 stages 1 to 5 build; their scopes are in [ADR 0037](adr/0037-typed-operations-in-the-admin-api.md) (Proposed, for the owner to accept). Every row was
 checked against the code at commit `2be90d6a` (the tip of `modernize/dotnet11` with brief 44 merged); where a row rests on reading and was not run,
 or is a guess, it says so ("hypothesis").
