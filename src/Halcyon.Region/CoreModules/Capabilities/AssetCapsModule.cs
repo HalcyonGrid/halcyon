@@ -119,6 +119,12 @@ namespace Halcyon.Region.CoreModules.Capabilities
             if (problem != null)
                 throw new InvalidOperationException("[APERTURE] " + problem);
 
+            // [Network] public_url and aperture_server_url are both addresses a viewer is handed: an https seed with http textures is a half-secure grid.
+            string schemeWarning = PublicUrlSetting.SchemeWarning(PublicUrlSetting.Read(source), "[Startup] " + ApertureRegionSettings.PublicUrlKey,
+                m_settings.PublicBaseUrl, "textures and meshes");
+            if (schemeWarning != null)
+                m_log.Warn("[APERTURE] " + schemeWarning);
+
             m_explicitInstances = m_settings.ControlUrls.Count > 0 ? m_settings.ControlUrls.ToArray() : null;
             m_control = new ApertureControl(m_settings.Token, m_timing, m_handler);
         }
@@ -291,7 +297,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
                     BakedTextureUploader uploader = new BakedTextureUploader(m_Caps, uploaderPath, assetCache, layerDecoder);
                     m_Caps.HttpListener.AddStreamHandler(new BinaryStreamHandler("POST", uploaderPath, uploader.BakedTextureUploaded));
 
-                    string uploaderURL = m_Caps.HttpListener.ServerURI + uploaderPath;
+                    string uploaderURL = m_Caps.HttpListener.PublicServerURI + uploaderPath;
                     LLSDAssetUploadResponse uploadResponse = new LLSDAssetUploadResponse();
                     uploadResponse.uploader = uploaderURL;
                     uploadResponse.state = "upload";

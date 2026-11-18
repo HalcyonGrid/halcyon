@@ -29,6 +29,7 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using Halcyon.Configuration;
+using Halcyon.Framework;
 using log4net;
 using LibreMetaverse;
 using Halcyon.Region.Framework.Interfaces;
@@ -99,6 +100,11 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
             if (settings.Warning != null)
                 m_log.Warn("[INVENTORY SERVICE]: " + settings.Warning);
+
+            string schemeWarning = PublicUrlSetting.SchemeWarning(PublicUrlSetting.Read(source), "[" + InventoryServiceSettings.Section + "] public_url",
+                settings.PublicUrl, "inventory");
+            if (schemeWarning != null)
+                m_log.Warn("[INVENTORY SERVICE]: " + schemeWarning);
 
             m_publicUrl = settings.PublicUrl;
             m_controlUrl = settings.ControlUrl;

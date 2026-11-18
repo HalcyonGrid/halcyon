@@ -49,6 +49,12 @@ namespace Halcyon.Framework.Servers.HttpServer
         string ServerURI { get; }
 
         /// <summary>
+        /// The address a viewer is handed for what this server serves (capabilities, uploads): <c>[Network] public_url</c> when set (a proxy that
+        /// terminates TLS), else <see cref="ServerURI"/>. Server-to-server callers use <see cref="ServerURI"/> (ADR 0030).
+        /// </summary>
+        string PublicServerURI { get; }
+
+        /// <summary>
         /// The hostname (external IP or dns name) that this server is on (without http(s)://)
         /// </summary>
         string HostName { get; set; }

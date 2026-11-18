@@ -291,7 +291,7 @@ namespace Halcyon.Region.Framework.Scenes
 
         public async Task<Tuple<EstablishPresenceResult, string>> EstablishChildConnectionToRegionAsync(ScenePresence avatar, AgentCircuitData a, SimpleRegionInfo reg)
         {
-            string capsPath = CapsUtil.GetFullCapsSeedURL(reg.InsecurePublicHTTPServerURI, a.CapsPath);
+            string capsPath = reg.SeedCapabilityUrl(a.CapsPath);
 
             Tuple<bool, string> createResult = await m_interregionCommsOut.SendCreateRemoteChildAgentAsync(reg, a);
 

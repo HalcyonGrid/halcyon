@@ -168,6 +168,29 @@ namespace Halcyon.Framework.Servers.HttpServer
             }
         }
 
+        private string m_publicUrl;
+
+        /// <summary>
+        /// <c>[Network] public_url</c> (ADR 0030): the address viewers reach this listener at when a proxy terminates TLS in front of it,
+        /// <c>scheme://host[:port]</c> with no trailing slash, already validated (<see cref="Halcyon.Framework.PublicUrlSetting"/>); null or empty when none.
+        /// It changes only <see cref="PublicServerURI"/>.
+        /// </summary>
+        public string PublicUrl
+        {
+            get { return m_publicUrl; }
+            set { m_publicUrl = String.IsNullOrEmpty(value) ? null : value; }
+        }
+
+        /// <summary>
+        /// The address a <b>viewer</b> is handed for what this listener serves: the seed response's capabilities and the upload URLs. It is
+        /// <see cref="PublicUrl"/> when one is set and <see cref="ServerURI"/> when not, so with nothing configured it is what it always was.
+        /// Everything one Halcyon process calls on another, and <c>llRequestURL</c>, stay on <see cref="ServerURI"/> (ADR 0030 points 3 and 6).
+        /// </summary>
+        public string PublicServerURI
+        {
+            get { return m_publicUrl ?? ServerURI; }
+        }
+
         public bool IsRunning
         {
             get { return m_httpListener.IsListening; }

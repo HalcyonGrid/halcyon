@@ -72,6 +72,7 @@ namespace Halcyon.Framework
             RegionID = new UUID(snap.RegionID);
             RemotingAddress = snap.RemotingAddress;
             m_outsideIP = snap.OutsideIP;
+            m_publicUri = String.IsNullOrEmpty(snap.PublicURI) ? null : snap.PublicURI;
         }
 
         public SimpleRegionInfo(uint regionLocX, uint regionLocY, IPEndPoint internalEndPoint, string externalUri)
@@ -103,6 +104,7 @@ namespace Halcyon.Framework
             m_httpPort = ConvertFrom.HttpPort;
             m_allow_alternate_ports = ConvertFrom.m_allow_alternate_ports;
             RemotingAddress = ConvertFrom.RemotingAddress;
+            m_publicUri = ConvertFrom.PublicURI;
             RegionID = UUID.Zero;
         }
 
@@ -121,6 +123,35 @@ namespace Halcyon.Framework
         public string InsecurePublicHTTPServerURI
         {
             get { return "http://" + ExternalHostName + ":" + HttpPort; }
+        }
+
+        private string m_publicUri;
+
+        /// <summary>
+        /// The address a viewer reaches this region at when a proxy terminates TLS for it (<c>[Network] public_url</c>, ADR 0030), <c>scheme://host[:port]</c>
+        /// with no trailing slash; null when the region has none. A region's own is set at start-up; a neighbour's is what the grid server stored for it
+        /// (<c>public_uri</c>, stage 2 of handoff brief 31) or what the region that sent a remote presence knew. Never used for a call from one Halcyon
+        /// process to another: that is <see cref="InsecurePublicHTTPServerURI"/>.
+        /// </summary>
+        public string PublicURI
+        {
+            get { return m_publicUri; }
+            set { m_publicUri = String.IsNullOrEmpty(value) ? null : value; }
+        }
+
+        /// <summary>
+        /// The address a <b>viewer</b> is handed for this region (its seed capability in a teleport or a crossing): <see cref="PublicURI"/> when there is one,
+        /// else <see cref="InsecurePublicHTTPServerURI"/>, so with no public address it is what it always was.
+        /// </summary>
+        public string PublicHTTPServerURI
+        {
+            get { return m_publicUri ?? InsecurePublicHTTPServerURI; }
+        }
+
+        /// <summary>The seed capability of an agent's presence in this region, as a viewer is told it: on <see cref="PublicHTTPServerURI"/>.</summary>
+        public string SeedCapabilityUrl(string capsPath)
+        {
+            return CapsUtil.GetFullCapsSeedURL(PublicHTTPServerURI, capsPath);
         }
 
         /// <summary>
@@ -245,7 +276,8 @@ namespace Halcyon.Framework
                 RegionLocX = m_regionLocX,
                 RegionLocY = m_regionLocY,
                 RemotingAddress = RemotingAddress,
-                RemotingPort = m_remotingPort
+                RemotingPort = m_remotingPort,
+                PublicURI = m_publicUri
             };
         }
     }
@@ -359,6 +391,7 @@ namespace Halcyon.Framework
             m_remotingPort = ConvertFrom.RemotingPort;
             m_allow_alternate_ports = ConvertFrom.m_allow_alternate_ports;
             RemotingAddress = ConvertFrom.RemotingAddress;
+            PublicURI = ConvertFrom.PublicURI;
             RegionID = UUID.Zero;
         }
 
@@ -1007,6 +1040,9 @@ namespace Halcyon.Framework
 
             if (OutsideIP != null) args["outside_ip"] = OSD.FromString(OutsideIP);
 
+            // Additive and only when there is one: a region before this field reads exactly the map it always did (ADR 0030 point 4).
+            if (PublicURI != null) args["public_uri"] = OSD.FromString(PublicURI);
+
             return args;
         }
 
@@ -1021,6 +1057,8 @@ namespace Halcyon.Framework
                 ExternalHostName = args["external_host_name"].AsString();
             if (args.ContainsKey("http_port"))
                 UInt32.TryParse(args["http_port"].AsString(), out m_httpPort);
+            if (args.ContainsKey("public_uri"))
+                PublicURI = args["public_uri"].AsString();
 
             if (args.ContainsKey("region_xloc"))
             {

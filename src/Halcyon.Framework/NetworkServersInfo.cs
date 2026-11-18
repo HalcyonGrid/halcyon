@@ -53,6 +53,12 @@ namespace Halcyon.Framework
 
         public string MessagingURL = String.Empty;
 
+        /// <summary>
+        /// <c>[Network] public_url</c> (ADR 0030): the address viewers are handed for everything this region serves, <c>scheme://host[:port]</c>, validated
+        /// and with no trailing slash; null when unset, which means <c>http://HostName:HttpListenerPort</c>.
+        /// </summary>
+        public string PublicUrl = null;
+
         public NetworkServersInfo()
         {
         }
@@ -60,6 +66,11 @@ namespace Halcyon.Framework
         public void loadFromConfiguration(IConfigSource config)
         {
             var networkConfigSection = config.Configs["Network"];
+
+            string publicUrlProblem = PublicUrlSetting.Problem(config);
+            if (publicUrlProblem != null)
+                throw new ConfigException(publicUrlProblem);
+            PublicUrl = PublicUrlSetting.Read(config);
 
             HostName = networkConfigSection.GetString("hostname", Util.RetrieveListenAddress());
             HttpListenerPort = (uint) networkConfigSection.GetInt("http_listener_port", (int) ConfigSettings.DefaultRegionHttpPort);

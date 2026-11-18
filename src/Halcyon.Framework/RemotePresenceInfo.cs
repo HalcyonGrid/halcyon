@@ -78,7 +78,7 @@ namespace Halcyon.Framework
         {
             get
             {
-                return CapsUtil.GetFullCapsSeedURL(RegionInfo.InsecurePublicHTTPServerURI, CapsPath);
+                return RegionInfo.SeedCapabilityUrl(CapsPath);
             }
         }
     }
