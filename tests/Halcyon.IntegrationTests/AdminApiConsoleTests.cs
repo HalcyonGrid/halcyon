@@ -171,7 +171,7 @@ namespace Halcyon.IntegrationTests
             using (HttpResponseMessage capabilities = await http.GetAsync("/v1/capabilities"))
             {
                 JsonElement groups = JsonDocument.Parse(await capabilities.Content.ReadAsStringAsync()).RootElement.GetProperty("groups");
-                Assert.That(groups.EnumerateArray().Select(e => e.GetString()), Is.EquivalentTo(new[] { "tokens", "console", "process", "running-regions", "jobs", "events" }), m_simulator.OutputTail());
+                Assert.That(groups.EnumerateArray().Select(e => e.GetString()), Is.EquivalentTo(new[] { "tokens", "console", "process", "running-regions", "jobs", "events", "diagnostics" }), m_simulator.OutputTail());
             }
             using (HttpResponseMessage login = await http.PostAsJsonAsync("/v1/auth/login", new { name = "Console " + last, password = Password }))
                 Assert.That(login.StatusCode, Is.EqualTo(HttpStatusCode.NotFound), "a region serves no auth");

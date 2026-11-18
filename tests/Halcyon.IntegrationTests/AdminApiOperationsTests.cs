@@ -156,7 +156,7 @@ namespace Halcyon.IntegrationTests
             using (HttpResponseMessage capabilities = await http.GetAsync("/v1/capabilities"))
             {
                 JsonElement groups = JsonDocument.Parse(await capabilities.Content.ReadAsStringAsync()).RootElement.GetProperty("groups");
-                Assert.That(groups.EnumerateArray().Select(e => e.GetString()), Is.EquivalentTo(new[] { "tokens", "process", "running-regions", "jobs", "events" }), m_simulator.OutputTail());
+                Assert.That(groups.EnumerateArray().Select(e => e.GetString()), Is.EquivalentTo(new[] { "tokens", "process", "running-regions", "jobs", "events", "diagnostics" }), m_simulator.OutputTail());
             }
 
             string admin = await Login(region);
@@ -266,6 +266,87 @@ namespace Halcyon.IntegrationTests
         {
             ExecResult keys = await m_valkey.ExecAsync(new[] { "valkey-cli", "--scan", "--pattern", "halcyon:adminidem:*" });
             return keys.Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length;
+        }
+
+        /// <summary>Reads the data lines of a server-sent event stream until a line satisfies <paramref name="until"/> (or the time is up); everything read is kept.</summary>
+        private static async Task<List<JsonElement>> ReadLog(HttpClient http, string path, string token, Func<JsonElement, bool> until, TimeSpan timeout, Func<Task> whileOpen = null)
+        {
+            using HttpRequestMessage request = With(HttpMethod.Get, path, token);
+            using HttpResponseMessage response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            using StreamReader reader = new StreamReader(await response.Content.ReadAsStreamAsync(), Encoding.UTF8);
+            List<JsonElement> seen = new List<JsonElement>();
+            using CancellationTokenSource limit = new CancellationTokenSource(timeout);
+            bool acted = false;
+            while (true)
+            {
+                string line = await reader.ReadLineAsync(limit.Token);
+                Assert.That(line, Is.Not.Null, "the stream ended");
+                if (!acted && whileOpen != null)
+                {
+                    acted = true;
+                    await whileOpen();
+                }
+                if (!line.StartsWith("data: ", StringComparison.Ordinal))
+                    continue;
+                JsonElement entry = JsonDocument.Parse(line.Substring(6)).RootElement.Clone();
+                if (!entry.TryGetProperty("text", out _))
+                    continue;
+                seen.Add(entry);
+                if (until(entry))
+                    return seen;
+            }
+        }
+
+        [Test]
+        public async Task TheRealProcessesStreamTheirLogCleanAndTheLevelIsSetThroughTheApi()
+        {
+            Region region = await StartSimulator();
+            using HttpClient http = region.Http;
+            string admin = await Login(region);
+            string reader = await ServiceToken(admin, "diagnostics:read");
+            string writer = await ServiceToken(admin, "diagnostics:write");
+            string everything = await ServiceToken(admin, "diagnostics:read", "diagnostics:write", "announce:write", "jobs:read");
+
+            // The scrollback is the process's real log, since it started: the region's creation is in it, as a log line and not as anything a command printed.
+            List<JsonElement> scrollback = await ReadLog(http, "/v1/diagnostics/log", reader, e => e.GetProperty("text").GetString().Contains("[LOADREGIONS]: Creating Region"), TimeSpan.FromSeconds(30));
+            Assert.That(scrollback.Select(e => e.GetProperty("level").GetString()), Has.All.Matches<string>(l => l == "DEBUG" || l == "INFO" || l == "WARN" || l == "ERROR" || l == "FATAL"));
+            Assert.That(scrollback.Select(e => e.GetProperty("line").GetInt64()), Is.Ordered.Ascending);
+
+            // The level: the writer sets it and the reader cannot; the next thing the process logs follows it.
+            Assert.That((await Call(http, HttpMethod.Put, "/v1/diagnostics/log-level", reader, new { level = "DEBUG" })).Status, Is.EqualTo(HttpStatusCode.Forbidden));
+            (HttpStatusCode refusedStatus, _, _) = await Call(http, HttpMethod.Put, "/v1/diagnostics/log-level", writer, new { level = "OFF" });
+            Assert.That(refusedStatus, Is.EqualTo(HttpStatusCode.BadRequest), "the route does not silence the console");
+            (HttpStatusCode setStatus, JsonElement set, _) = await Call(http, HttpMethod.Put, "/v1/diagnostics/log-level", writer, new { level = "INFO" });
+            Assert.That(setStatus, Is.EqualTo(HttpStatusCode.OK), m_simulator.OutputTail());
+            Assert.That(set.GetProperty("level").GetString(), Is.EqualTo("INFO"));
+            await m_simulator.WaitForOutput("op diagnostics.log-level.info target log outcome ok", TimeSpan.FromSeconds(10));
+
+            // A live line: an alert is audited at INFO, and the line reaches the stream while it is open, without the alert's text (and nothing is a command's output).
+            List<JsonElement> live = await ReadLog(http, "/v1/diagnostics/log", reader, e => e.GetProperty("text").GetString().Contains("op announce.process"), TimeSpan.FromSeconds(30),
+                async () => Assert.That((await Call(http, HttpMethod.Post, "/v1/process/alerts", everything, new { message = "DIAGNOSTICS-ALERT-TEXT" })).Status, Is.EqualTo(HttpStatusCode.OK)));
+
+            // What it all carried, and what the answers carried: no token, no password, no alert text, and no capability path (the real process's startup logs the ones it registers: they must be cleaned).
+            string seen = string.Join("\n", scrollback.Concat(live).Select(e => e.GetProperty("text").GetString()));
+            Assert.That(seen, Does.Not.Contain(admin).And.Not.Contain(reader).And.Not.Contain(writer).And.Not.Contain(everything).And.Not.Contain(Password).And.Not.Contain("DIAGNOSTICS-ALERT-TEXT"));
+            Assert.That(System.Text.RegularExpressions.Regex.Matches(seen, "/CAPS/(?!\\[redacted)\\S").Count, Is.EqualTo(0), "no capability path survives in the real log");
+
+            // The user server, a process of its own, has the group and its own log (its own run, its own numbers).
+            string usersReader = await ServiceToken(admin, "diagnostics:read");
+            List<JsonElement> userLog = await ReadLog(m_users, "/v1/diagnostics/log", usersReader, e => e.GetProperty("line").GetInt64() >= 1, TimeSpan.FromSeconds(30));
+            Assert.That(userLog, Is.Not.Empty);
+
+            // A revoked token ends an open stream at its next heartbeat.
+            using HttpRequestMessage open = With(HttpMethod.Get, "/v1/diagnostics/log", reader);
+            using HttpResponseMessage stream = await http.SendAsync(open, HttpCompletionOption.ResponseHeadersRead);
+            using StreamReader lines = new StreamReader(await stream.Content.ReadAsStreamAsync(), Encoding.UTF8);
+            (HttpStatusCode revoked, _, _) = await Call(m_users, HttpMethod.Post, "/v1/tokens/revoke-all?user=" + (await WhoAmI(admin)), admin);
+            Assert.That(revoked, Is.EqualTo(HttpStatusCode.OK));
+            using CancellationTokenSource limit = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+            while (await lines.ReadLineAsync(limit.Token) != null)
+            {
+            }
+            Assert.That((await Call(http, HttpMethod.Get, "/v1/diagnostics/log", reader)).Status, Is.EqualTo(HttpStatusCode.Unauthorized));
         }
 
         [Test]
