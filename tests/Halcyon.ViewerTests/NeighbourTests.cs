@@ -24,11 +24,42 @@ namespace Halcyon.IntegrationTests.Viewer
         [OneTimeSetUp]
         public async Task StartTwoNeighbours()
         {
-            int x = TestGrid.UniqueRegionX();
+            int x = TestGrid.UniqueRegionXBlock(6) + 2;   // two unused locations on each side
             m_nameA = "Neighbour A " + x;
             m_nameB = "Neighbour B " + (x + 1);
             m_regionB = await World.StartRegion(m_nameB, x + 1, config => { });
             m_regionA = await World.StartRegion(m_nameA, x, config => { });
+        }
+
+        /// <summary>How many times the first region has logged that the neighbour never got the viewer's circuit.</summary>
+        private int Waits()
+        {
+            return System.Text.RegularExpressions.Regex.Matches(m_regionA.Output(), "Waiting for viewer connection").Count;
+        }
+
+        /// <summary>
+        /// The failure the stage 2a worker saw ('[REMOTEPRESENCE] Waiting for viewer connection ... failed: (500)' from the neighbour, a viewer that never reached it) is this: LibreMetaverse
+        /// 3.3.0 is told about the neighbour and does not connect to it, the neighbour waits ten seconds for a circuit and answers the first region 500, and the first region asks again.
+        /// It is the harness's client and not the region: the test below, whose client connects as a real viewer does, has no wait. If LibreMetaverse learns to connect by itself this test
+        /// fails, and <see cref="EventQueueTap"/>'s connecting can go.
+        /// </summary>
+        [Test]
+        public async Task LibreMetaverseDoesNotConnectToTheNeighbourByItselfSoTheNeighbourWaitsForACircuitThatDoesNotComeAndAnswersNo()
+        {
+            ViewerAccount account = await World.CreateReturningAccount();
+
+            int before = Waits();
+            EventQueueTap tap = null;
+            await using (ViewerSession viewer = await ViewerSession.LogIn(World, account, "uri:" + m_nameA + "&128&128&30", client => tap = EventQueueTap.Attach(client, connectNeighbours: false)))
+            {
+                DateTime deadline = DateTime.UtcNow.AddSeconds(40);
+                while (Waits() == before && DateTime.UtcNow < deadline)
+                    await Task.Delay(250);
+
+                Assert.That(tap.Names(), Does.Contain("EnableSimulator").And.Contain("EstablishAgentCommunication"), "the region told the viewer");
+                Assert.That(viewer.Client.Network.Simulators.Count, Is.EqualTo(1), "and the client did not connect to the neighbour");
+                Assert.That(Waits(), Is.GreaterThan(before), "so the neighbour answered 500 after its wait");
+            }
         }
 
         [Test]
@@ -36,22 +67,20 @@ namespace Halcyon.IntegrationTests.Viewer
         {
             ViewerAccount account = await World.CreateReturningAccount();
 
+            int before = Waits();
             EventQueueTap tap = null;
             await using (ViewerSession viewer = await ViewerSession.LogIn(World, account, "uri:" + m_nameA + "&128&128&30", client => tap = EventQueueTap.Attach(client, connectNeighbours: true)))
             {
-                DateTime deadline = DateTime.UtcNow.AddSeconds(40);
-                while (viewer.Client.Network.Simulators.Count < 2 && DateTime.UtcNow < deadline)
-                    await Task.Delay(100);
-
-                Assert.That(viewer.Client.Network.Simulators.Count, Is.EqualTo(2), "the viewer connected to the neighbour. Event queue messages: " + tap.Names() + "\n" + m_regionA.OutputTail() + "\n" + m_regionB.OutputTail());
+                Assert.That(await EventQueueTap.WaitForSimulator(viewer.Client, m_nameB), Is.Not.Null,
+                    "the viewer connected to the neighbour. Event queue messages: " + tap.Names() + "\n" + m_regionA.OutputTail() + "\n" + m_regionB.OutputTail());
 
                 // The neighbour told the first region the viewer arrived, so it answered at once: not a 500 after the ten seconds it waits.
                 await Task.Delay(500);
-                Assert.That(m_regionA.OutputTail(), Does.Not.Contain("Waiting for viewer connection"));
+                Assert.That(Waits(), Is.EqualTo(before));
 
-                // And each of the two messages came once: the viewer's acknowledgements keep the queue from sending a batch again (ADR 0030 decision 10).
-                Assert.That(tap.Messages.Count(m => m.Name == "EnableSimulator"), Is.EqualTo(1), tap.Names());
-                Assert.That(tap.Messages.Count(m => m.Name == "EstablishAgentCommunication"), Is.EqualTo(1), tap.Names());
+                // And each region was named once: the viewer's acknowledgements keep the queue from sending a batch again (ADR 0030 decision 10).
+                Assert.That(tap.EnabledEndpoints(), Is.Unique, tap.Names());
+                Assert.That(tap.Messages.Count(m => m.Name == "EstablishAgentCommunication"), Is.EqualTo(tap.EnabledEndpoints().Length), tap.Names());
             }
         }
     }

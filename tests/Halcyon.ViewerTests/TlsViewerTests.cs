@@ -56,7 +56,7 @@ namespace Halcyon.IntegrationTests.Viewer
 
             int proxyPort = TestProxy.FreePort();
             int[] regionPorts = ChildProcess.FreeTcpPorts(2);
-            m_xA = TestGrid.UniqueRegionX();
+            m_xA = TestGrid.UniqueRegionXBlock(6) + 2;   // two unused locations on each side
             m_nameA = "Tls Region A " + m_xA;
             m_nameB = "Tls Region B " + (m_xA + 1);
 
@@ -178,10 +178,7 @@ namespace Halcyon.IntegrationTests.Viewer
 
                 // The neighbour: the event queue told the viewer about region B (EnableSimulator, EstablishAgentCommunication with B's seed capability), the viewer's circuit reached it,
                 // and B's seed capability is on the proxy under B's own prefix.
-                DateTime deadline = DateTime.UtcNow.AddSeconds(40);
-                while (viewer.Client.Network.Simulators.Count < 2 && DateTime.UtcNow < deadline)
-                    await Task.Delay(100);
-                Assert.That(viewer.Client.Network.Simulators.Count, Is.EqualTo(2), "the viewer connected to the neighbour. Messages: " + tap[0].Names() + "\n" + Logs());
+                Assert.That(await EventQueueTap.WaitForSimulator(viewer.Client, m_nameB), Is.Not.Null, "the viewer connected to the neighbour. Messages: " + tap[0].Names() + "\n" + Logs());
                 (string Message, string Url)[] urls = tap[0].Urls().ToArray();
                 Assert.That(urls.Any(u => u.Message == "EstablishAgentCommunication" && new Uri(u.Url).AbsolutePath.StartsWith("/" + PrefixB + "/CAPS/")), Is.True,
                     "the neighbour's seed capability is under its prefix: " + string.Join(", ", urls.Select(u => u.Url)));
@@ -226,10 +223,8 @@ namespace Halcyon.IntegrationTests.Viewer
 
             await using (ViewerSession viewer = await LogInToA(account, tap))
             {
-                DateTime deadline = DateTime.UtcNow.AddSeconds(40);
-                while (viewer.Client.Network.Simulators.Count < 2 && DateTime.UtcNow < deadline)
-                    await Task.Delay(100);
-                Simulator neighbour = viewer.Client.Network.Simulators.Single(s => s.Name == m_nameB);
+                Simulator neighbour = await EventQueueTap.WaitForSimulator(viewer.Client, m_nameB);
+                Assert.That(neighbour, Is.Not.Null, "the viewer connected to the neighbour. Messages: " + tap[0].Names() + "\n" + Logs());
 
                 bool arrived = await viewer.Client.Self.TeleportAsync(neighbour.Handle, new Vector3(100, 100, 30));
 

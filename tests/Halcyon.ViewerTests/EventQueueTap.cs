@@ -61,6 +61,40 @@ namespace Halcyon.IntegrationTests.Viewer
             return tap;
         }
 
+        /// <summary>
+        /// Waits for the client to be connected to the named region (its circuit up and the region's handshake in, which gives the simulator its name); null when it is not within the time.
+        /// A grid of this suite holds every region the other fixtures started, so a region may have more neighbours than the one a test made: wait for the one by name.
+        /// </summary>
+        public static async System.Threading.Tasks.Task<Simulator> WaitForSimulator(GridClient client, string name, int seconds = 40)
+        {
+            DateTime deadline = DateTime.UtcNow.AddSeconds(seconds);
+            while (DateTime.UtcNow < deadline)
+            {
+                Simulator found = client.Network.Simulators.FirstOrDefault(s => s.Name == name);
+                if (found != null)
+                    return found;
+                await System.Threading.Tasks.Task.Delay(100);
+            }
+
+            return null;
+        }
+
+        /// <summary>The address (<c>ip:port</c>) of every simulator an <c>EnableSimulator</c> message named, in order: a region the viewer was told about twice shows twice.</summary>
+        public string[] EnabledEndpoints()
+        {
+            List<string> endpoints = new List<string>();
+            foreach ((string name, OSDMap body) in Messages.Where(m => m.Name == "EnableSimulator"))
+            {
+                foreach (OSD info in (OSDArray)body["SimulatorInfo"])
+                {
+                    OSDMap block = (OSDMap)info;
+                    endpoints.Add(new IPAddress(block["IP"].AsBinary()) + ":" + block["Port"].AsInteger());
+                }
+            }
+
+            return endpoints.ToArray();
+        }
+
         /// <summary>The event queue messages received so far, in order: the event's name and its body as the region wrote it.</summary>
         public (string Name, OSDMap Body)[] Messages
         {
