@@ -47,15 +47,33 @@ namespace Halcyon.Framework.Tests
             Assert.That(LinesMatching(@"\.ServerURI\b(?!\s*\()"), Is.EquivalentTo(new Dictionary<string, int> { { "UrlModule.cs", 2 }, { "RegionApplicationBase.cs", 1 } }));
         }
 
+        /// <summary>
+        /// <c>RegionProfileData.httpServerURI</c> is the region's private-network address (<c>http://host:port/</c>); <c>ViewerHttpServerURI</c> is what a viewer is handed (the region's public address
+        /// when it registered one). A reader of the first that hands the result to a viewer, or a reader of the second that calls another process, is the mistake ADR 0030 point 3 names.
+        /// </summary>
+        [Test]
+        public void TheRegionProfilesPrivateAddressIsReadOnlyWhereOneProcessCallsAnotherAndItsViewerAddressOnlyForTheLoginSeed()
+        {
+            // Server to server: the user server's calls to a region (logoff, the expect-user and the like, lines of UserLoginService), the grid server's contact check, the messaging server's presence call.
+            Assert.That(LinesMatching(@"\.httpServerURI\b"), Is.EquivalentTo(new Dictionary<string, int>
+            {
+                { "UserLoginService.cs", 7 }, { "GridXmlRpcModule.cs", 1 }, { "PresenceInformer.cs", 2 },
+            }), "a new reader of httpServerURI must be a call from one Halcyon process to another and is added here with the reason; what a viewer is handed is ViewerHttpServerURI");
+
+            // The one thing a viewer is handed from a region profile: the seed capability in the login response.
+            Assert.That(LinesMatching(@"\.ViewerHttpServerURI\b"), Is.EquivalentTo(new Dictionary<string, int> { { "UserLoginService.cs", 1 } }),
+                "a viewer-facing site that reads a RegionProfileData reads ViewerHttpServerURI; a new one is added here with the reason");
+        }
+
         [Test]
         public void AnAddressBuiltFromAHostAndPortIsOnlyWhereTheAuditFoundIt()
         {
             // "http://" + host + ":" + port outside this list is a new URL built by hand: if a viewer can be handed it, it must come from PublicServerURI or
             // PublicHTTPServerURI; if it is a call to another process it is added here with the reason. Every entry is server to server, a definition of the
-            // listener's or the region's own address, or (LSLSystemAPI) the XML-RPC channel a script opens, which the script's author chose.
+            // listener's or the region's own address (RegionProfileData: its httpServerURI, and the legacy form a stored serverURI is compared with, which is never handed out), or (LSLSystemAPI) the XML-RPC channel a script opens, which the script's author chose.
             Dictionary<string, int> expected = new Dictionary<string, int>
             {
-                { "RegionClient.cs", 7 }, { "RegionProfileData.cs", 1 }, { "HGNetworkServersInfo.cs", 1 }, { "Util.cs", 1 }, { "RegionInfo.cs", 1 },
+                { "RegionClient.cs", 7 }, { "RegionProfileData.cs", 2 }, { "HGNetworkServersInfo.cs", 1 }, { "Util.cs", 1 }, { "RegionInfo.cs", 1 },
                 { "BaseHttpServer.cs", 2 }, { "GridClient.cs", 1 }, { "InterMessageUserServerModule.cs", 4 }, { "OGS1GridServices.cs", 1 },
                 { "FriendsModule.cs", 2 }, { "MessageTransferModule.cs", 1 }, { "WorldMapModule.cs", 1 }, { "LSLSystemAPI.cs", 1 },
             };

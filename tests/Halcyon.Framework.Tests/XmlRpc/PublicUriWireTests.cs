@@ -72,6 +72,37 @@ namespace Halcyon.Framework.Tests.XmlRpc
             Assert.That(profile.ViewerHttpServerURI, Is.EqualTo("http://sim.internal:9000/"));
         }
 
+        /// <summary>
+        /// <c>regions.serverURI</c> was in the schema and unused by this code, but a database migrated from the OpenSim lineage may hold the region's own <c>http://ip:port/</c> there. That is not
+        /// a public address (it is what the region is reached at on the private network): read from storage it is none, so the map block and the search do not hand it out as <c>public_uri</c>.
+        /// </summary>
+        [TestCase("http://10.0.0.5:9000/", "10.0.0.5", 9000u)]
+        [TestCase("http://10.0.0.5:9000", "10.0.0.5", 9000u)]
+        [TestCase("HTTP://Sim.Internal:9000/", "sim.internal", 9000u)]
+        public void AStoredValueThatIsTheRegionsOwnLegacyHttpAddressIsNone(string stored, string host, uint port)
+        {
+            Assert.That(RegionProfileData.ReadStoredPublicUri(stored, host, port), Is.Null);
+        }
+
+        [TestCase("https://sim.example:9443", "10.0.0.5", 9000u, "https://sim.example:9443")]
+        [TestCase("https://10.0.0.5:9000/", "10.0.0.5", 9000u, "https://10.0.0.5:9000")]
+        [TestCase("http://sim.example/east", "10.0.0.5", 9000u, "http://sim.example/east")]
+        [TestCase("http://10.0.0.6:9000/", "10.0.0.5", 9000u, "http://10.0.0.6:9000")]
+        [TestCase("http://10.0.0.5:9001/", "10.0.0.5", 9000u, "http://10.0.0.5:9001")]
+        public void AStoredPublicAddressThatIsNotTheLegacyFormIsKeptNormalized(string stored, string host, uint port, string expected)
+        {
+            Assert.That(RegionProfileData.ReadStoredPublicUri(stored, host, port), Is.EqualTo(expected));
+        }
+
+        [TestCase(null)]
+        [TestCase("")]
+        [TestCase("not a url")]
+        [TestCase("https://user:pw@sim.example")]
+        public void NothingOrJunkInStorageIsNone(string stored)
+        {
+            Assert.That(RegionProfileData.ReadStoredPublicUri(stored, "10.0.0.5", 9000u), Is.Null);
+        }
+
         [Test]
         public void ARegionKeepsItsPublicAddressThroughTheProfileAndBack()
         {
