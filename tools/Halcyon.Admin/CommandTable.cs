@@ -69,6 +69,21 @@ namespace Halcyon.Admin
 
         private static ParamSpec Message() => Body("message", ParamType.String, "The text of the alert (1 to 230 characters of plain text).", required: true, arg: "TEXT");
 
+
+        private static ParamSpec Confirm(string help) => Body("confirm", ParamType.String, help, arg: "TEXT");
+
+        private static ParamSpec DryRun(string what) => Body("dryRun", ParamType.Switch, "Count " + what + " and do nothing.", flag: "dry-run");
+
+        private static ParamSpec AgentId() => Id("agentId", "AGENT_ID", "The agent's id (running-region agents shows them).");
+
+        private static ParamSpec BlacklistKind() => Body("kind", ParamType.String, "owner (objects of an owner), creator (objects with a part by a creator), name (objects whose name starts with the text) or user (kicked, refused entry).", required: true, arg: "KIND");
+
+        private static ParamSpec BlacklistValue() => Body("value", ParamType.String, "The UUID (or, for a name entry, the text).", required: true, arg: "VALUE");
+
+        private static readonly string[] JobAcceptedColumns = { "jobId", "state", "kind", "target" };
+
+        private static readonly string[] Locations = { "locations" };
+
         private static readonly string[] OutcomeFields = { "changed", "state", "revoked", "revocation", "note" };
 
         private static readonly ViewSpec RegionRecord = ViewSpec.Record("id", "name", "locationX", "locationY", "externalHost", "internalAddress", "internalPort", "httpPort", "ownerId", "enabled",
@@ -478,6 +493,203 @@ namespace Halcyon.Admin
                 Params = new[] { RegionId() },
             },
 
+            // The lifecycle of a running region (brief 43 stage 2, ADR 0037 decision 5a): a region goes offline and online inside its process, which stays up. Offline deletes nothing.
+            new CommandSpec
+            {
+                Group = "running-region", Verb = "backup", Method = "POST", Route = "/v1/running-regions/{id}/backup", Needs = "regions:control", Idempotent = true, StartsJob = true,
+                View = ViewSpec.Record(JobAcceptedColumns),
+                Summary = "Persists every changed object of a running region now, as a job (one at a time per region).",
+                Params = new[] { RegionId() },
+            },
+            new CommandSpec
+            {
+                Group = "running-region", Verb = "stop", Method = "DELETE", Route = "/v1/running-regions/{id}", Needs = "regions:control", Destructive = true, Idempotent = true, StartsJob = true, KeepStoppedOption = true,
+                View = ViewSpec.Record("jobId", "state", "kind", "target", "dryRun", "regionName", "agents"),
+                Summary = "Takes a running region offline inside its process, which stays up: the agents are logged out, the objects are persisted, the region leaves the grid. It deletes nothing. A job. With --keep-stopped it also disables the region's definition so it stays offline across a restart.",
+                Params = new[]
+                {
+                    RegionId(),
+                    Confirm("The region's name (running-region show): the guard against the wrong region. Left out, the server says what it must be."),
+                    Body("delaySeconds", ParamType.Integer, "Count down this many seconds first (0 to 86400), alerting the region's agents; the job can be cancelled while it counts. Default: now.", min: 0, max: 86400, flag: "delay-seconds"),
+                    Body("message", ParamType.String, "What the agents are told (at most 200 characters; needs --delay-seconds).", arg: "TEXT"),
+                    DryRun("the agents that would be logged out"),
+                },
+                Examples = new[]
+                {
+                    "halcyon-admin running-region stop 123e4567-e89b-12d3-a456-426614174000 --confirm \"Plaza\" --delay-seconds 300 --message \"Maintenance\" --wait",
+                    "halcyon-admin running-region stop REGION_ID --confirm Plaza --keep-stopped --definitions-url http://userserver:9701 --yes",
+                },
+            },
+            new CommandSpec
+            {
+                Group = "running-region", Verb = "start", Method = "POST", Route = "/v1/running-regions", Needs = "regions:control", Idempotent = true, StartsJob = true,
+                View = ViewSpec.Record(JobAcceptedColumns),
+                Summary = "Brings a region this process is configured for online (its region file or definition), as a job: 404 for one that is not this process's, 409 for one that is running, one whose definition is disabled (region update --enabled true first) or while this process already runs a region.",
+                Params = new[] { Body("regionId", ParamType.String, "The id of the region to bring online (region list shows the definitions).", required: true, arg: "REGION_ID", flag: "region-id") },
+            },
+
+            // The logins of a region process.
+            new CommandSpec
+            {
+                Group = "process", Verb = "logins", Method = "GET", Route = "/v1/process/logins", Needs = "regions:read", Fanout = true,
+                View = ViewSpec.Record("enabled"),
+                Summary = "Shows whether this process admits viewer logins.",
+            },
+            new CommandSpec
+            {
+                Group = "process", Verb = "set-logins", Method = "PUT", Route = "/v1/process/logins", Needs = "regions:control", Fanout = true,
+                View = ViewSpec.Record("enabled"),
+                Summary = "Turns this process's viewer logins on or off (agents already in a region stay). Idempotent.",
+                Params = new[] { Body("enabled", ParamType.Boolean, "true to admit logins, false to refuse them.", required: true, arg: "true|false") },
+            },
+
+            // Sessions: an agent, by id.
+            new CommandSpec
+            {
+                Group = "agent", Verb = "kick", Method = "POST", Route = "/v1/running-regions/{id}/agents/{agentId}/kick", Needs = "sessions:write", Idempotent = true,
+                View = ViewSpec.Record("kicked"),
+                Summary = "Kicks one agent, by id, from one running region: it is told, and its circuit is closed.",
+                Params = new[] { RegionId(), AgentId(), Body("message", ParamType.String, "What the agent is shown (1 to 230 characters of plain text). Default: a standard text.", arg: "TEXT") },
+            },
+            new CommandSpec
+            {
+                Group = "agent", Verb = "teleport", Method = "POST", Route = "/v1/running-regions/{id}/agents/{agentId}/teleport", Needs = "sessions:write", Idempotent = true,
+                View = ViewSpec.Record("requested"),
+                Summary = "Force-teleports one agent, by id, to a region (by name) and a position in it. Whether the destination exists is the grid's answer to the viewer.",
+                Params = new[]
+                {
+                    RegionId(), AgentId(),
+                    Body("regionName", ParamType.String, "The destination region's name.", required: true, arg: "NAME", flag: "region-name"),
+                    Body("x", ParamType.Integer, "X in the region, 0 to 255.", required: true, min: 0, max: 255),
+                    Body("y", ParamType.Integer, "Y in the region, 0 to 255.", required: true, min: 0, max: 255),
+                    Body("z", ParamType.Integer, "Z (altitude), 0 to 4000.", required: true, min: 0, max: 4000),
+                },
+            },
+            new CommandSpec
+            {
+                Group = "agent", Verb = "logoff", Method = "POST", Route = "/v1/users/{id}/logoff", Needs = "sessions:write", Idempotent = true,
+                View = ViewSpec.Record("loggedOff"),
+                Summary = "Logs an account off the grid, by account id (point --url at the user server): the region it is in is told to log the agent off, and the agent is marked offline.",
+                Params = new[] { Id("id", "USER_ID", "The account's id (user list shows them)."), Body("message", ParamType.String, "What the agent is shown (1 to 230 characters of plain text). Default: a standard text.", arg: "TEXT") },
+            },
+
+            // Moderation. Adding an entry deletes nothing; `nuke` and `blacklist purge` are the only routes that delete content, per region.
+            new CommandSpec
+            {
+                Group = "blacklist", Verb = "list", Method = "GET", Route = "/v1/process/blacklist", Needs = "diagnostics:read",
+                View = ViewSpec.Rows("entries", "kind", "value"),
+                Summary = "Lists the blacklist this process's regions enforce.",
+            },
+            new CommandSpec
+            {
+                Group = "blacklist", Verb = "add", Method = "POST", Route = "/v1/process/blacklist", Needs = "moderation:write", Idempotent = true,
+                View = ViewSpec.Record("added", "persisted"),
+                Summary = "Adds a blacklist entry to every region of the process. It deletes nothing: objects already there stay until blacklist purge.",
+                Params = new[] { BlacklistKind(), BlacklistValue() },
+            },
+            new CommandSpec
+            {
+                Group = "blacklist", Verb = "remove", Method = "DELETE", Route = "/v1/process/blacklist", Needs = "moderation:write",
+                View = ViewSpec.Record("removed"),
+                Summary = "Removes one blacklist entry (a kind and a value).",
+                Params = new[]
+                {
+                    Query("kind", ParamType.String, "owner, creator, name or user.", arg: "KIND", required: true),
+                    Query("value", ParamType.String, "The entry's UUID (or text).", arg: "VALUE", required: true),
+                },
+            },
+            new CommandSpec
+            {
+                Group = "blacklist", Verb = "clear", Method = "POST", Route = "/v1/process/blacklist:clear", Needs = "moderation:write", Destructive = true, Idempotent = true,
+                View = ViewSpec.Record("cleared"),
+                Summary = "Removes every blacklist entry of every kind: it lifts every ban.",
+                Params = new[] { Confirm("The word clear: the guard. Left out, the server says what it must be.") },
+            },
+            new CommandSpec
+            {
+                Group = "blacklist", Verb = "purge", Method = "POST", Route = "/v1/running-regions/{id}/blacklist:purge", Needs = "moderation:write", Destructive = true, Idempotent = true, StartsJob = true,
+                View = ViewSpec.Record("jobId", "state", "kind", "target", "dryRun", "objects", "prims"),
+                Summary = "Deletes the objects one blacklist entry names from ONE region, from the region and the database, as a job. --dry-run counts them.",
+                Params = new[]
+                {
+                    RegionId(), BlacklistKind(), BlacklistValue(),
+                    Confirm("The word purge: the guard. Left out, the server says what it must be."),
+                    DryRun("the objects"),
+                },
+            },
+            new CommandSpec
+            {
+                Verb = "nuke", Method = "POST", Route = "/v1/running-regions/{id}/nuke", Needs = "moderation:write", Destructive = true, Idempotent = true, StartsJob = true,
+                View = ViewSpec.Record("jobId", "state", "kind", "target", "dryRun", "objects", "prims"),
+                Summary = "Deletes every object of one owner from ONE region, from the region and the database, as a job; the owner is also barred from rezzing for an hour. --dry-run counts them and deletes nothing.",
+                Params = new[]
+                {
+                    RegionId(),
+                    Body("ownerId", ParamType.String, "The owner's UUID, or all for every owner's objects (attachments spared).", required: true, arg: "UUID|all", flag: "owner-id"),
+                    Confirm("The same text as --owner-id (a lower-case UUID, or all): the guard. Left out, the server says what it must be."),
+                    DryRun("the objects"),
+                },
+                Examples = new[] { "halcyon-admin nuke REGION_ID --owner-id 123e4567-e89b-12d3-a456-426614174000 --confirm 123e4567-e89b-12d3-a456-426614174000 --dry-run" },
+            },
+
+            // The grid's settings: shared by every copy of the service, so none of these sets one copy's memory (ADR 0037, AGENTS.md rule 13).
+            new CommandSpec
+            {
+                Group = "grid", Verb = "login", Method = "GET", Route = "/v1/grid/login", Needs = "diagnostics:read",
+                View = ViewSpec.Record("minLevel", "text"),
+                Summary = "Shows the grid's login level (a god level: an account below it cannot log in to a viewer) and its message of the day (point --url at the user server).",
+            },
+            new CommandSpec
+            {
+                Group = "grid", Verb = "set-login", Method = "PUT", Route = "/v1/grid/login", Needs = "grid:write", NeedsABodyProperty = true,
+                View = ViewSpec.Record("minLevel", "text"),
+                Summary = "Sets the grid's login level, its message of the day or both, for every copy of the user server. --min-level 0 reopens the grid.",
+                Params = new[]
+                {
+                    Body("minLevel", ParamType.Integer, "The god level an account needs to log in to a viewer, 0 or more.", min: 0, max: int.MaxValue, flag: "min-level", arg: "N"),
+                    Body("text", ParamType.String, "The message of the day (at most 2048 characters).", arg: "TEXT"),
+                },
+            },
+            new CommandSpec
+            {
+                Group = "grid", Verb = "default-regions", Method = "GET", Route = "/v1/grid/default-regions", Needs = "diagnostics:read",
+                View = ViewSpec.Record(Locations),
+                Summary = "Shows where a returning user is sent when the region they asked for is down.",
+            },
+            new CommandSpec
+            {
+                Group = "grid", Verb = "set-default-regions", Method = "PUT", Route = "/v1/grid/default-regions", Needs = "grid:write",
+                View = ViewSpec.Record(Locations),
+                Summary = "Replaces that list, for every copy of the user server (at most 100 locations, each \"Region Name/x/y/z\"). --location \"\" makes it empty.",
+                Params = new[] { Body("locations", ParamType.StringList, "A location, Region Name/x/y/z; repeat the option for each.", required: true, arg: "LOCATION", flag: "location") },
+            },
+            new CommandSpec
+            {
+                Group = "grid", Verb = "default-logins", Method = "GET", Route = "/v1/grid/default-logins", Needs = "diagnostics:read",
+                View = ViewSpec.Record(Locations),
+                Summary = "Shows where a new account first logs in.",
+            },
+            new CommandSpec
+            {
+                Group = "grid", Verb = "set-default-logins", Method = "PUT", Route = "/v1/grid/default-logins", Needs = "grid:write",
+                View = ViewSpec.Record(Locations),
+                Summary = "Replaces that list, for every copy of the user server. --location \"\" makes it empty.",
+                Params = new[] { Body("locations", ParamType.StringList, "A location, Region Name/x/y/z; repeat the option for each.", required: true, arg: "LOCATION", flag: "location") },
+            },
+            new CommandSpec
+            {
+                Group = "grid", Verb = "registration", Method = "GET", Route = "/v1/grid/registration", Needs = "diagnostics:read",
+                View = ViewSpec.Record("enabled"),
+                Summary = "Shows whether regions may register with the grid server (point --url at the grid server).",
+            },
+            new CommandSpec
+            {
+                Group = "grid", Verb = "set-registration", Method = "PUT", Route = "/v1/grid/registration", Needs = "grid:write",
+                View = ViewSpec.Record("enabled"),
+                Summary = "Turns region registration on or off for every copy of the grid server. Off, a registered region that restarts cannot register again either.",
+                Params = new[] { Body("enabled", ParamType.Boolean, "true to allow registration, false to refuse it.", required: true, arg: "true|false") },
+            },
+
             // Jobs: what long operations run as.
             new CommandSpec
             {
@@ -523,7 +735,10 @@ namespace Halcyon.Admin
             ("im", "The instant-message bridge's links to phones (point --url at the bridge)"),
             ("process", "The process: what it is, stopping and restarting it (point --url at a region process; --all for several)"),
             ("alert", "Alerts to agents: a process, a running region or one agent (a region process)"),
-            ("running-region", "The regions a process is running now, and their agents (a region process)"),
+            ("running-region", "The regions a process is running now: list, show, agents, backup, stop (offline) and start (online) (a region process)"),
+            ("agent", "An agent: kick, teleport (a region process) or log off the grid (the user server)"),
+            ("blacklist", "The blacklist a region process enforces: list, add, remove, clear, purge (nuke is a command of its own)"),
+            ("grid", "The grid's settings, shared by every copy: login level and message, default regions and logins (user server), registration (grid server)"),
             ("job", "Jobs: what long operations run as: list, show, cancel"),
             ("events", "The stream of job changes"),
         };

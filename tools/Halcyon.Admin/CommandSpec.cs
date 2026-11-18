@@ -38,6 +38,12 @@ namespace Halcyon.Admin
         Secret,
         /// <summary>A job's id: the process's run tag (8 lower-case hex digits), a dash and a number.</summary>
         JobId,
+
+        /// <summary>A repeatable option, sent as a JSON array of strings (each value is one string, commas and all). A single empty value is the empty list.</summary>
+        StringList,
+
+        /// <summary>An option with no value (<c>--dry-run</c>): present, it sends <c>true</c>; absent, the property is left out.</summary>
+        Switch,
     }
 
     /// <summary>One argument of a command: a path segment, a query parameter or a body property of the route it calls.</summary>
@@ -155,6 +161,9 @@ namespace Halcyon.Admin
 
         /// <summary>The operation is on one process, and "every region" is the client's work (ADR 0037 decision 13): <c>--all</c> calls each address of <c>--urls</c> (or HALCYON_ADMIN_URLS) in turn.</summary>
         public bool Fanout { get; init; }
+
+        /// <summary>The command also takes <c>--keep-stopped</c> and <c>--definitions-url</c>: before it takes a region offline it sets the region's definition to <c>enabled: false</c> at the other address (the definitions are the user server's), so the region stays offline across a restart (ADR 0037 decision 5a).</summary>
+        public bool KeepStoppedOption { get; init; }
 
         /// <summary>The route is a server-sent event stream (<c>events tail</c>): printed as it comes, at most <c>--max-events</c> events, until Ctrl-C or the server ends it.</summary>
         public bool Streams { get; init; }

@@ -172,6 +172,15 @@ namespace Halcyon.Admin
                 case ParamType.Boolean:
                     body.WriteBoolean(param.Name, Value(param, values[0]) == "true");
                     break;
+                case ParamType.Switch:
+                    body.WriteBoolean(param.Name, true);
+                    break;
+                case ParamType.StringList:
+                    body.WriteStartArray(param.Name);
+                    foreach (string item in values.Where(v => v.Length > 0))
+                        body.WriteStringValue(Value(param, item));
+                    body.WriteEndArray();
+                    break;
                 case ParamType.ScopeList:
                     body.WriteStartArray(param.Name);
                     foreach (string scope in values.SelectMany(v => v.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)).Distinct(StringComparer.Ordinal))
