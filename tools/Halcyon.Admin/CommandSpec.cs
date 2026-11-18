@@ -36,6 +36,8 @@ namespace Halcyon.Admin
         DateTime,
         /// <summary>A secret (a password): never an option value; read from the terminal, <c>--NAME-env</c> or <c>--NAME-file</c>.</summary>
         Secret,
+        /// <summary>A job's id: the process's run tag (8 lower-case hex digits), a dash and a number.</summary>
+        JobId,
     }
 
     /// <summary>One argument of a command: a path segment, a query parameter or a body property of the route it calls.</summary>
@@ -144,6 +146,18 @@ namespace Halcyon.Admin
 
         /// <summary>A body with no property to send is a usage error (an update with nothing to update).</summary>
         public bool NeedsABodyProperty { get; init; }
+
+        /// <summary>The route accepts an <c>Idempotency-Key</c> (ADR 0037 decision 9): <c>--idempotency-key KEY</c> sends it, and a repeat is answered with the first answer.</summary>
+        public bool Idempotent { get; init; }
+
+        /// <summary>The route may start a job (<c>202</c>): <c>--wait</c> follows it to its end and exits with how it ended.</summary>
+        public bool StartsJob { get; init; }
+
+        /// <summary>The operation is on one process, and "every region" is the client's work (ADR 0037 decision 13): <c>--all</c> calls each address of <c>--urls</c> (or HALCYON_ADMIN_URLS) in turn.</summary>
+        public bool Fanout { get; init; }
+
+        /// <summary>The route is a server-sent event stream (<c>events tail</c>): printed as it comes, at most <c>--max-events</c> events, until Ctrl-C or the server ends it.</summary>
+        public bool Streams { get; init; }
 
         /// <summary>The answer is not JSON (the toolkit's region XML): <c>--xml</c> asks for it.</summary>
         public bool CanBeXml { get; init; }

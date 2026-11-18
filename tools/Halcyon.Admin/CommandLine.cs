@@ -73,6 +73,20 @@ namespace Halcyon.Admin
             }
             if (command.CanBeXml)
                 options["xml"] = false;
+            if (command.Idempotent)
+                options["idempotency-key"] = true;
+            if (command.StartsJob)
+                options["wait"] = false;
+            if (command.Fanout)
+            {
+                options["all"] = false;
+                options["urls"] = true;
+            }
+            if (command.Streams)
+            {
+                options["max-events"] = true;
+                options["last-event-id"] = true;
+            }
             return options;
         }
 

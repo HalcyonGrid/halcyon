@@ -134,6 +134,16 @@ namespace Halcyon.Admin.Tests
                 group => AccountRoutes.Map(group, new NoStorageUsers(), new MySQLAdminAccounts(Unreachable))));
             groups.Add(RegionRoutes.Group(new MySQLRegionDefinitions(Unreachable)));
             groups.Add(ImRoutes.Group(new ImStore(Unreachable)));
+
+            // A region process's typed operations (brief 43): process, running-regions, jobs and events. The scenes and the process's controls are not needed to describe them.
+            groups.AddRange(SimulatorOperationRoutes.Groups(new Halcyon.Region.Framework.Scenes.SceneManager(), new Halcyon.AdminApi.Operations.ProcessControl
+            {
+                Name = "simulator-9000",
+                Version = "test",
+                StartedAt = DateTimeOffset.UtcNow,
+                Shutdown = () => { },
+                Restart = () => { },
+            }));
             return groups;
         }
 

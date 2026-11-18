@@ -145,9 +145,20 @@ namespace Halcyon.Admin.Tests
                 if (command == null)
                     continue;
 
-                JsonProperty success = operation.GetProperty("responses").EnumerateObject().First(r => r.Name.StartsWith("2", StringComparison.Ordinal));
-                JsonElement answer = Schema(schemas, success.Value.GetProperty("content").GetProperty("application/json").GetProperty("schema"));
+                // Every success the route can answer with (a stop is 200 or 202 with a job): a column may be in any of them, and the table shows what is present.
+                List<JsonElement> answers = operation.GetProperty("responses").EnumerateObject().Where(r => r.Name.StartsWith("2", StringComparison.Ordinal))
+                    .Select(r => Schema(schemas, r.Value.GetProperty("content").EnumerateObject().First().Value.GetProperty("schema"))).ToList();
+                Assert.That(answers, Is.Not.Empty, command.Name);
+                JsonElement answer = answers[0];
                 JsonElement properties = answer.GetProperty("properties");
+                if (answers.Count > 1)
+                {
+                    Assert.That(command.View.Path, Is.Null, command.Name);
+                    Assert.That(command.View.List, Is.Null, command.Name);
+                    foreach (string column in command.View.Columns)
+                        Assert.That(answers.Any(a => a.GetProperty("properties").TryGetProperty(column, out _)), Is.True, command.Name + " shows " + column + ", which no answer of the route has");
+                    continue;
+                }
 
                 if (command.View.Path != null)
                 {

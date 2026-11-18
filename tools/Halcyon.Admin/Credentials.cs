@@ -20,6 +20,7 @@ namespace Halcyon.Admin
 
         public const string DefaultUrl = "http://127.0.0.1:9701";
         public const string UrlVariable = "HALCYON_ADMIN_URL";
+        public const string UrlsVariable = "HALCYON_ADMIN_URLS";
         public const string TokenVariable = "HALCYON_ADMIN_TOKEN";
         public const string TokenFileVariable = "HALCYON_ADMIN_TOKEN_FILE";
 

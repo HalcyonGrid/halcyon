@@ -12,7 +12,7 @@ namespace Halcyon.Admin
     /// The tool: parse, build the request, resolve the address and the token, ask for confirmation, send, print, and turn the outcome into an exit code
     /// (<see cref="ExitCodes"/>). The one place that sends a request, prints an error and decides an exit code, so a command group is one more block of the command table.
     /// </summary>
-    internal static class AdminCli
+    internal static partial class AdminCli
     {
         public static async Task<int> RunAsync(string[] args, CliEnvironment env, CancellationToken cancel = default)
         {
@@ -80,10 +80,23 @@ namespace Halcyon.Admin
                 return ExitCodes.Ok;
             }
 
+            if (line.Command.Fanout && line.Has("all"))
+                return await RunAll(line, env, cancel, state);
+            if (line.Has("urls"))
+                throw new UsageException("--urls goes with --all.");
+            return await RunOne(line, env, cancel, state);
+        }
+
+        /// <summary>One command against one address: build, confirm, send, print.</summary>
+        private static async Task<int> RunOne(ParsedCommandLine line, CliEnvironment env, CancellationToken cancel, RunState state)
+        {
             CommandSpec command = line.Command;
             bool json = OutputIsJson(line);
             try
             {
+                if (line.Value("confirm") == "all")
+                    throw new UsageException("--confirm all goes with --all: a process's confirmation is its own name (process info shows it).");
+
                 int seconds = 30;
                 if (line.Has("timeout") && (!int.TryParse(line.Value("timeout"), NumberStyles.None, CultureInfo.InvariantCulture, out seconds) || seconds < 1 || seconds > 3600))
                     throw new UsageException("--timeout must be a number of seconds from 1 to 3600.");
@@ -104,11 +117,19 @@ namespace Halcyon.Admin
                 }
 
                 state.Sent = true;
+                if (command.Streams)
+                    return await Tail(env, plan, line, baseUri, token, json, TimeSpan.FromSeconds(seconds), cancel);
+
                 ApiResponse response;
                 using (ApiClient client = new ApiClient(baseUri, token, env, TimeSpan.FromSeconds(seconds)))
                     response = await client.SendAsync(plan, cancel);
 
-                return Show(env, command, response, json, tokenFile, plan.Xml);
+                int code = Show(env, command, response, json, tokenFile, plan.Xml);
+                if (response.Replayed)
+                    env.Error.WriteLine("halcyon-admin: note: the server had already answered this --idempotency-key; this is its first answer and nothing ran again.");
+                if (command.StartsJob && line.Has("wait") && response.Status == 202 && code == ExitCodes.Ok)
+                    code = await Follow(env, response, baseUri, token, json, TimeSpan.FromSeconds(seconds), cancel);
+                return code;
             }
             catch (ApiFailure e)
             {
