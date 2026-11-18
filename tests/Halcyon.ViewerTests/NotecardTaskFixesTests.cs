@@ -164,6 +164,30 @@ namespace Halcyon.IntegrationTests.Viewer
             return ((OSDMap)(await TaskContents(viewer, box)).Body)["inventory_serial"].AsInteger();
         }
 
+        // ---- 3: a refused save through the agent capability is an error, not a completed save ----
+
+        /// <summary>
+        /// A save the region refuses (the notecard is not modifiable) was answered <c>complete</c> with a zero asset, which a viewer takes for a notecard that was saved.
+        /// It is <c>state: error</c>, as the task capability answers, and the item keeps its asset.
+        /// </summary>
+        [Test]
+        public async Task ARefusedSaveThroughTheAgentCapabilityIsAnErrorNotACompletedSave()
+        {
+            ViewerAccount alice = await World.CreateAccount();
+            UUID asset = UUID.Random();
+            uint noModify = C | T | V;
+            UUID locked = Seed(alice, FolderType.Notecard, asset, AssetType.Notecard, InventoryType.Notecard, Unique("locked note"), Full, noModify, noModify);
+
+            await using (ViewerSession viewer = await ViewerSession.LogIn(World, alice))
+            {
+                OSDMap answer = await UploadThroughAgentCapability(viewer, locked, Notecard("not saved"));
+
+                Assert.That(answer["state"].AsString(), Is.EqualTo("error"), answer.ToString());
+                Assert.That(Completed(answer), Is.False);
+                Assert.That(Items(alice).Single(i => i.Id == locked).Asset, Is.EqualTo(asset), "the item keeps its asset");
+            }
+        }
+
         /// <summary>An upload stored as one type is not made the asset of an item of another: a script upload for a notecard item and a notecard upload for a script item.</summary>
         [Test]
         public async Task AnUploadOfAnotherTypeIsNotMadeATaskItemsAssetOverUdp()

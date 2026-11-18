@@ -296,6 +296,15 @@ namespace Halcyon.IntegrationTests.Viewer
             return now;
         }
 
+        /// <summary>A save through <c>UpdateNotecardAgentInventory</c> whose answer is returned whatever it is (<see cref="SaveThroughCapability"/> asserts <c>complete</c>).</summary>
+        public static async Task<OSDMap> UploadThroughAgentCapability(ViewerSession viewer, UUID item, byte[] data)
+        {
+            LlsdResponse ticket = await viewer.PostCapability("UpdateNotecardAgentInventory", new OSDMap { ["item_id"] = OSD.FromUUID(item) });
+            OSDMap offered = (OSDMap)ticket.Body;
+            using (HttpResponseMessage response = await Http.PostAsync(new Uri(offered["uploader"].AsString()), new ByteArrayContent(data)))
+                return (OSDMap)OSDParser.DeserializeLLSDXml(await response.Content.ReadAsStringAsync());
+        }
+
         /// <summary>The save went through: the uploader said <c>complete</c> and named an asset.</summary>
         public static bool Completed(OSDMap answer)
         {
