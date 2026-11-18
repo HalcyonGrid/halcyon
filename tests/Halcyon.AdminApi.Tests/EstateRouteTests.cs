@@ -263,32 +263,41 @@ namespace Halcyon.AdminApi.Tests
         }
 
         [Test]
-        public async Task EachRouteNeedsExactlyItsOwnScopeAndAnObserverCanChangeNothing()
+        public async Task EveryEstateRouteFoundFromTheEndpointMetadataRequiresExactlyItsScopeAndAReadRouteNeverNeedsAWriteScope()
         {
             using Fixture f = new Fixture();
             Guid account = Guid.NewGuid();
             f.Estates[7] = ("Seven", account, new List<Guid>());
             f.Accounts.Add(account);
+
+            // From the metadata, so a route added to the group later is tried too, and a mis-scoped one fails: a GET reads (estates:read), everything else writes (estates:write).
+            var routes = f.Auth.Api.Server.RouteEndpoints
+                .Where(e => e.RoutePattern.RawText == "/v1/estates" || e.RoutePattern.RawText.StartsWith("/v1/estates/"))
+                .SelectMany(e => e.Metadata.GetMetadata<Microsoft.AspNetCore.Routing.HttpMethodMetadata>().HttpMethods.Select(m => (Method: m, Pattern: e.RoutePattern.RawText, Scope: e.Metadata.GetMetadata<AccessRule>().Scope)))
+                .ToList();
+            Assert.That(routes.Count, Is.GreaterThanOrEqualTo(5), "list, show, put region, put owner, put managers");
+            foreach ((string method, string pattern, string scope) in routes)
+                Assert.That(scope, Is.EqualTo(method == "GET" ? "estates:read" : "estates:write"), method + " " + pattern + " is named with the wrong scope");
+
             string reader = await f.Token("estates:read");
             string writer = await f.Token("estates:write");
-            string others = await f.Token(AdminScopes.Grantable.Where(s => !s.StartsWith("estates:")).ToArray());
-
-            foreach ((HttpMethod method, string path, object body, string scope) in new (HttpMethod, string, object, string)[]
+            string others = await f.Token(AdminScopes.Grantable.Where(sc => !sc.StartsWith("estates:")).ToArray());
+            foreach ((string method, string pattern, string scope) in routes)
             {
-                (HttpMethod.Get, "/v1/estates", null, "estates:read"),
-                (HttpMethod.Get, "/v1/estates/7", null, "estates:read"),
-                (HttpMethod.Put, "/v1/estates/7/regions/" + Guid.NewGuid(), null, "estates:write"),
-                (HttpMethod.Put, "/v1/estates/7/owner", new { ownerId = account.ToString() }, "estates:write"),
-                (HttpMethod.Put, "/v1/estates/7/managers", new { managers = new[] { account.ToString() } }, "estates:write"),
-            })
-            {
+                string path = pattern.Replace("{id}", "7").Replace("{regionId}", Guid.NewGuid().ToString());
+                object body = pattern.EndsWith("/owner") ? new { ownerId = account.ToString() } : pattern.EndsWith("/managers") ? new { managers = new[] { account.ToString() } } : null;
+                HttpMethod http = new HttpMethod(method);
                 string held = scope == "estates:read" ? reader : writer;
                 string wrong = scope == "estates:read" ? writer : reader;
-                Assert.That((await f.Call(method, path, null, body)).Status, Is.EqualTo(HttpStatusCode.Unauthorized), method + " " + path);
-                Assert.That((await f.Call(method, path, wrong, body)).Status, Is.EqualTo(HttpStatusCode.Forbidden), method + " " + path + ": the other estates scope");
-                Assert.That((await f.Call(method, path, others, body)).Status, Is.EqualTo(HttpStatusCode.Forbidden), method + " " + path + ": every scope but the estates ones");
-                Assert.That((await f.Call(method, path, held, body)).Status, Is.Not.EqualTo(HttpStatusCode.Forbidden), method + " " + path + ": its own scope");
+                string where = method + " " + pattern;
+
+                Assert.That((await f.Call(http, path, null, body)).Status, Is.EqualTo(HttpStatusCode.Unauthorized), where + ", no token");
+                Assert.That((await f.Call(http, path, wrong, body)).Status, Is.EqualTo(HttpStatusCode.Forbidden), where + ", the other estates scope");
+                Assert.That((await f.Call(http, path, others, body)).Status, Is.EqualTo(HttpStatusCode.Forbidden), where + ", every scope but the estates ones");
+                Assert.That((await f.Call(http, path, held, body)).Status, Is.Not.EqualTo(HttpStatusCode.Forbidden), where + ", its own scope");
             }
+
+            Assert.That(f.Estates[7].Owner, Is.EqualTo(account), "no refused request changed the estate");
         }
     }
 }
