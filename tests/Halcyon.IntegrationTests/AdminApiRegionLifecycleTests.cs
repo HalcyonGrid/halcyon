@@ -458,5 +458,37 @@ namespace Halcyon.IntegrationTests
             Assert.That((await Call(one, HttpMethod.Get, "/v1/running-regions", first.Admin)).Body.GetProperty("regions").GetArrayLength(), Is.EqualTo(0), "process 1 serves nothing");
             Assert.That(processOne.HasExited, Is.False);
         }
+
+        [Test]
+        public async Task AnOfflineJobAndTheConsolesRemoveRegionAtTheSameTimeCloseTheSceneOnceAndKeepEveryObject()
+        {
+            // The console's remove-region takes the same gate as the jobs and a scene that has already left is not closed again.
+            Region region = await StartSimulator(consolePassthrough: true);
+            using HttpClient http = region.Http;
+
+            Task<(HttpStatusCode Status, JsonElement Body, HttpResponseMessage Response)> offline = Call(http, HttpMethod.Delete, "/v1/running-regions/" + region.Id, region.Admin, new { confirm = region.Name });
+            Task<(HttpStatusCode Status, JsonElement Body, HttpResponseMessage Response)> console = Call(http, HttpMethod.Post, "/v1/console/commands", region.Admin, new { command = "remove-region " + region.Name });
+            await Task.WhenAll(offline, console);
+            if (offline.Result.Status == HttpStatusCode.Accepted)
+            {
+                // Whichever closed it first, the job ends (it may find the region already gone) and nothing is closed twice.
+                string job = offline.Result.Body.GetProperty("jobId").GetString();
+                for (int i = 0; i < 100; i++)
+                {
+                    string state = (await Call(http, HttpMethod.Get, "/v1/jobs/" + job, region.Admin)).Body.GetProperty("state").GetString();
+                    if (state == "succeeded" || state == "failed" || state == "cancelled")
+                        break;
+                    await Task.Delay(200);
+                }
+            }
+
+            for (int i = 0; i < 100 && (await Call(http, HttpMethod.Get, "/v1/running-regions", region.Admin)).Body.GetProperty("regions").GetArrayLength() > 0; i++)
+                await Task.Delay(200);
+            Assert.That((await Call(http, HttpMethod.Get, "/v1/running-regions", region.Admin)).Body.GetProperty("regions").GetArrayLength(), Is.EqualTo(0));
+            Assert.That(m_simulator.HasExited, Is.False, m_simulator.OutputTail());
+            Assert.That(ObjectsInDatabase(region.Id), Is.EqualTo(SeededObjects));
+            Assert.That(m_simulator.Output(), Does.Not.Contain("NullReferenceException").And.Not.Contain("APPLICATION EXCEPTION DETECTED"), "the scene was closed once");
+            Assert.That(RegionsKnownToTheGrid(region.Id), Is.EqualTo(0));
+        }
     }
 }
