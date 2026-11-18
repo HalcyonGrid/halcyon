@@ -14,6 +14,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Built first so GridInitComposeTests can run the executable (`dotnet halcyon-admin.dll`); not referenced as code. -->
+    <ProjectReference Include="../../tools/Halcyon.Admin/Halcyon.Admin.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="NUnit" />
     <PackageReference Include="NUnit3TestAdapter" />

@@ -58,6 +58,11 @@ To work on the code with a grid running, `mise run grid:dev` runs the same grid 
 the services it changed, and one service can be run on your machine under `dotnet watch` or a debugger. See
 [docs/developing.md](docs/developing.md).
 
+### Setting up a grid of your own
+
+`halcyon-admin grid init` creates a working grid in one command: the database and its schemas, a limited database account, the first administrator, every process's configuration, generated secrets in files only
+their process reads, and a Compose project or systemd units. [docs/setting-up-a-grid.md](docs/setting-up-a-grid.md) is the guide, from nothing to a running grid.
+
 ### Running a simulator
 
 A simulator needs MySQL with the Halcyon schema: a core database and a region database, which
@@ -122,6 +127,7 @@ See [ADR 0012](docs/adr/0012-no-runtime-plugin-loading.md).
 | `docs/phlox/` | Phlox's architecture, migration status and bytecode notes |
 | `docs/compatibility.md` | What the common website toolkit and other operator tooling depend on, and the canary tests that fail when it changes |
 | `docs/admin-api.md` | The `/v1` admin API, which replaced the remote console, the XML-RPC remote admin and their JWTs (ADR 0019): concepts, token store setup, examples, troubleshooting, operator's checklist |
+| `docs/setting-up-a-grid.md` | Setting up a grid with `halcyon-admin grid init`: what you bring, the answers, what it does in order, the limited account, the first administrator, the secrets, the Compose project and the systemd units, and what it does by hand |
 | `docs/admin-cli.md` | `halcyon-admin`, the command-line client of the admin API: connection, tokens and secrets, output and exit codes, every command with examples |
 | `docs/website-toolkit/` | Recipes for the website toolkit's authors and operators; `admin-api.md` moves its grid manager from the removed remote admin to the admin API |
 | `docs/containers.md` | The container images, the health endpoints, configuration and what a process writes |

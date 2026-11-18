@@ -1,0 +1,384 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using Halcyon.Data.Inventory.MySQL;
+using Halcyon.Data.MySQL;
+using Halcyon.Database;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications;
+using Halcyon.Security;
+using LibreMetaverse;
+using MySqlConnector;
+
+namespace Halcyon.GridInit
+{
+    public enum StepOutcome
+    {
+        Done,
+        Kept,
+        Would,
+        Warning,
+    }
+
+    public sealed class StepResult
+    {
+        public string Step { get; init; }
+
+        public StepOutcome Outcome { get; init; }
+
+        public string Detail { get; init; }
+    }
+
+    /// <summary>A step failed. The message is safe to print: it names what failed and never a password (it may carry the database server's own error text, which names hosts and accounts and no secret).</summary>
+    public sealed class GridInitException : Exception
+    {
+        public GridInitException(string message)
+            : base(message)
+        {
+        }
+    }
+
+    /// <summary>
+    /// What grid init does to the database, in order: the two schemas (hc-database's code, in this process, <c>--init --if-empty</c>: a schema that has tables is left alone), the limited
+    /// account and its grants, the upgrade scripts (<c>--upgrade</c>, whatever exists: no list of them here), and the first administrator (the framework's user data layer and
+    /// <c>MySQLAdminAccess</c>, the library behind <c>hc-database --access-apply</c>: direct database mode, no process of the grid needed). Every step is safe to repeat.
+    ///
+    /// <para><b>The database administrator's credential</b> is read from the environment, a file or a prompt by the caller, held here only as a connection string for the length of the run, and never
+    /// written, logged or put in an exception. (hc-database is called with it as an argument in this process's memory, not on a command line another process could read.)</para>
+    ///
+    /// <para><b>The limited account</b> gets SELECT, INSERT, UPDATE and DELETE on the core schema, the region schema and, if asked, a website schema, and nothing else: no CREATE, ALTER, DROP,
+    /// INDEX, TRIGGER, EXECUTE, FILE, GRANT OPTION, no global privilege. That is what the Compose test grid has run on since brief 26 (<c>deploy/compose/config/mysql/10-halcyon-user.sh</c>) and what docs/database.md states.</para>
+    /// </summary>
+    public sealed class DatabaseSetup
+    {
+        private static readonly Regex s_identifier = new Regex("^[A-Za-z][A-Za-z0-9_]{0,63}\\z", RegexOptions.CultureInvariant);
+        private static readonly Regex s_host = new Regex("^[A-Za-z0-9_.%:-]{1,60}\\z", RegexOptions.CultureInvariant);
+
+        private readonly GridAnswers m_answers;
+        private readonly string m_adminPassword;
+
+        public DatabaseSetup(GridAnswers answers, string databaseAdminPassword)
+        {
+            m_answers = answers;
+            m_adminPassword = databaseAdminPassword ?? string.Empty;
+        }
+
+        public static IReadOnlyList<string> Grants => new[] { "SELECT", "INSERT", "UPDATE", "DELETE" };
+
+        private MySqlConnection Open()
+        {
+            try
+            {
+                MySqlConnection connection = SchemaInstaller.Connect(m_answers.DatabaseHost, m_answers.DatabasePort, m_answers.DatabaseAdminUser, m_adminPassword);
+                ServerSupport.Require(connection);
+                return connection;
+            }
+            catch (MySqlException e)
+            {
+                throw new GridInitException("Unable to connect to the database as " + m_answers.DatabaseAdminUser + " at " + m_answers.DatabaseHost + ":" + m_answers.DatabasePort.ToString(CultureInfo.InvariantCulture) + ": " + e.Message);
+            }
+            catch (InvalidOperationException e)
+            {
+                throw new GridInitException(e.Message);
+            }
+        }
+
+        /// <summary>Connects as the administrator (and checks it is MySQL, not MariaDB) and says whether the limited account exists. Changes nothing: run before anything is written.</summary>
+        public bool CheckConnectionAndLimitedAccount()
+        {
+            using MySqlConnection connection = Open();
+            return LimitedAccountExists(connection);
+        }
+
+        private bool LimitedAccountExists(MySqlConnection connection)
+        {
+            try
+            {
+                using MySqlCommand command = connection.CreateCommand();
+                command.CommandText = "SELECT COUNT(*) FROM mysql.user WHERE User = @user AND Host = @host";
+                command.Parameters.AddWithValue("@user", m_answers.LimitedUser);
+                command.Parameters.AddWithValue("@host", m_answers.LimitedUserHost);
+                return Convert.ToInt64(command.ExecuteScalar(), CultureInfo.InvariantCulture) > 0;
+            }
+            catch (MySqlException e)
+            {
+                throw new GridInitException("The database administrator cannot read the account list (mysql.user): " + e.Message);
+            }
+        }
+
+        // ---- the schemas and the upgrade ---------------------------------------------------------------------------------------------------------------
+
+        private int Tool(IEnumerable<string> arguments, out string output, out string error)
+        {
+            StringWriter o = new StringWriter(), e = new StringWriter();
+            int code = Halcyon.Database.Program.Run(arguments.ToArray(), o, e);
+            output = o.ToString();
+            error = e.ToString();
+            return code;
+        }
+
+        private IEnumerable<string> ConnectionArguments(string schema)
+        {
+            yield return "--host";
+            yield return m_answers.DatabaseHost;
+            yield return "--port";
+            yield return m_answers.DatabasePort.ToString(CultureInfo.InvariantCulture);
+            yield return "--user";
+            yield return m_answers.DatabaseAdminUser;
+            yield return "--password";
+            yield return m_adminPassword;
+            yield return "--schema";
+            yield return schema;
+        }
+
+        public StepResult EnsureSchema(string schema, string type)
+        {
+            string step = "the " + (type == "core" ? "core" : "region") + " schema " + schema;
+            int code = Tool(new[] { "--init", "--if-empty", "--type", type }.Concat(ConnectionArguments(schema)), out string output, out string error);
+            if (code != 0)
+                throw new GridInitException("Could not create " + step + ": " + FirstLine(error));
+            bool left = output.Contains("left as it is", StringComparison.Ordinal);
+            return new StepResult { Step = "database: " + step, Outcome = left ? StepOutcome.Kept : StepOutcome.Done, Detail = left ? "already has tables: left as it is" : "created and loaded" };
+        }
+
+        public IReadOnlyList<StepResult> Upgrade()
+        {
+            List<StepResult> results = new List<StepResult>();
+            foreach ((string schema, string type) in new[] { (m_answers.CoreSchema, "core"), (m_answers.RdbSchema, "rdb") })
+            {
+                int code = Tool(new[] { "--upgrade", "--type", type }.Concat(ConnectionArguments(schema)), out string output, out string error);
+                if (code != 0)
+                    throw new GridInitException("Could not upgrade the " + type + " schema " + schema + ": " + FirstLine(error));
+                int applied = output.Split('\n').Count(l => l.StartsWith("Applied ", StringComparison.Ordinal));
+                results.Add(new StepResult
+                {
+                    Step = "database: upgrade scripts of " + schema,
+                    Outcome = applied == 0 ? StepOutcome.Kept : StepOutcome.Done,
+                    Detail = applied == 0 ? "up to date" : applied.ToString(CultureInfo.InvariantCulture) + " applied",
+                });
+            }
+            return results;
+        }
+
+        private static string FirstLine(string text)
+        {
+            string line = (text ?? string.Empty).Split('\n').FirstOrDefault(l => l.Trim().Length > 0) ?? "no message";
+            return line.Trim();
+        }
+
+        // ---- the limited account ---------------------------------------------------------------------------------------------------------------------
+
+        private static string Ident(string value)
+        {
+            if (!s_identifier.IsMatch(value))
+                throw new GridInitException("A name that is not a plain identifier was about to be written into SQL: refused.");
+            return value;
+        }
+
+        private static string HostPart(string value)
+        {
+            if (!s_host.IsMatch(value))
+                throw new GridInitException("A host that is not a plain host pattern was about to be written into SQL: refused.");
+            return value;
+        }
+
+        /// <summary>
+        /// Creates the limited account when it does not exist and grants it SELECT, INSERT, UPDATE and DELETE on the schemas. An account that exists keeps its password (the run never changes one) and is
+        /// only granted again, which MySQL does idempotently.
+        /// </summary>
+        public StepResult EnsureLimitedAccount(string password)
+        {
+            if (!GridAnswers.IsSafeSecret(password))
+                throw new GridInitException("The limited account's password has a character that cannot be written into SQL safely.");
+
+            using MySqlConnection connection = Open();
+            string account = "'" + Ident(m_answers.LimitedUser) + "'@'" + HostPart(m_answers.LimitedUserHost) + "'";
+            bool existed = LimitedAccountExists(connection);
+            try
+            {
+                if (!existed)
+                    Execute(connection, "CREATE USER " + account + " IDENTIFIED BY '" + password + "'");
+
+                foreach (string schema in new[] { m_answers.CoreSchema, m_answers.RdbSchema, m_answers.WebsiteSchema }.Where(s => s != null))
+                    Execute(connection, "GRANT " + string.Join(", ", Grants) + " ON `" + Ident(schema) + "`.* TO " + account);
+            }
+            catch (MySqlException e)
+            {
+                // The statement carries the password; the server's message may quote it. Say what failed and nothing of it.
+                throw new GridInitException("Could not create or grant the limited account " + m_answers.LimitedUser + " (MySQL error " + ((int)e.ErrorCode).ToString(CultureInfo.InvariantCulture) + ").");
+            }
+
+            string where = string.Join(", ", new[] { m_answers.CoreSchema, m_answers.RdbSchema, m_answers.WebsiteSchema }.Where(s => s != null));
+            return new StepResult
+            {
+                Step = "database: limited account " + m_answers.LimitedUser + "@" + m_answers.LimitedUserHost,
+                Outcome = existed ? StepOutcome.Kept : StepOutcome.Done,
+                Detail = (existed ? "exists (its password is kept); " : "created; ") + string.Join(", ", Grants) + " on " + where + " and nothing else",
+            };
+        }
+
+        private static void Execute(MySqlConnection connection, string sql)
+        {
+            using MySqlCommand command = connection.CreateCommand();
+            command.CommandText = sql;
+            command.ExecuteNonQuery();
+        }
+
+        /// <summary>Connects as the limited account with its password and reads one row of the core schema: a warning when it cannot (a host part narrower than this machine, a firewall), never a failure.</summary>
+        public StepResult VerifyLimitedAccount(string password)
+        {
+            try
+            {
+                MySqlConnectionStringBuilder builder = new MySqlConnectionStringBuilder
+                {
+                    Server = m_answers.DatabaseHost, Port = (uint)m_answers.DatabasePort, UserID = m_answers.LimitedUser, Password = password, Database = m_answers.CoreSchema, Pooling = false,
+                };
+                using MySqlConnection connection = new MySqlConnection(builder.ConnectionString);
+                connection.Open();
+                using MySqlCommand command = connection.CreateCommand();
+                command.CommandText = "SELECT COUNT(*) FROM users";
+                command.ExecuteScalar();
+                return new StepResult { Step = "database: the limited account can read the core schema", Outcome = StepOutcome.Done, Detail = "checked from this machine" };
+            }
+            catch (MySqlException e)
+            {
+                return new StepResult
+                {
+                    Step = "database: the limited account can read the core schema",
+                    Outcome = StepOutcome.Warning,
+                    Detail = "could not be checked from this machine (MySQL error " + ((int)e.ErrorCode).ToString(CultureInfo.InvariantCulture) + "): the account's host part " + m_answers.LimitedUserHost + " may not include this machine; the grid's processes connect from where it does",
+                };
+            }
+        }
+
+        // ---- the first administrator -----------------------------------------------------------------------------------------------------------------
+
+        private string AdminConnection()
+        {
+            return new MySqlConnectionStringBuilder
+            {
+                Server = m_answers.DatabaseHost, Port = (uint)m_answers.DatabasePort, UserID = m_answers.DatabaseAdminUser, Password = m_adminPassword, Database = m_answers.CoreSchema, Pooling = false,
+            }.ConnectionString;
+        }
+
+        /// <summary>The id of the account of that name, or null (also when the core schema or its users table does not exist yet: nothing to find).</summary>
+        public Guid? FindAccount(string first, string last)
+        {
+            try
+            {
+                using MySqlConnection connection = new MySqlConnection(AdminConnection());
+                connection.Open();
+                using MySqlCommand command = connection.CreateCommand();
+                command.CommandText = "SELECT UUID FROM users WHERE username = @first AND lastname = @last";
+                command.Parameters.AddWithValue("@first", first);
+                command.Parameters.AddWithValue("@last", last);
+                object found = command.ExecuteScalar();
+                return found != null && Guid.TryParse(Convert.ToString(found, CultureInfo.InvariantCulture), out Guid id) ? id : null;
+            }
+            catch (MySqlException e) when (e.ErrorCode == MySqlErrorCode.UnknownDatabase || e.ErrorCode == MySqlErrorCode.NoSuchTable)
+            {
+                return null;
+            }
+            catch (MySqlException e)
+            {
+                throw new GridInitException("Could not look for the account " + first + " " + last + ": " + e.Message);
+            }
+        }
+
+        /// <summary>
+        /// The first administrator: the account is made through the framework's user data layer (the same fields and the same Argon2id hashing as the console's <c>create user</c> and the API's
+        /// <c>POST /v1/users</c>) when no account has that name, with its starting inventory; an account that exists is left as it is (its password is not changed). Then the <c>administrator</c> role
+        /// template is applied with <c>hc-database --access-apply</c>'s code, which grants each scope the account lacks and nothing else. A login with <c>halcyon-admin login</c> is all that is left.
+        /// </summary>
+        public IReadOnlyList<StepResult> EnsureAdministrator(string password, out Guid id)
+        {
+            List<StepResult> results = new List<StepResult>();
+            string name = m_answers.AdminFirstName + " " + m_answers.AdminLastName;
+            string connect = AdminConnection();
+
+            MySQLUserData users = new MySQLUserData();
+            try
+            {
+                users.Initialize(connect);
+            }
+            catch (Exception e) when (e is InvalidOperationException || e is MySqlException)
+            {
+                throw new GridInitException("The core schema is not ready for accounts: " + FirstLine(e.Message));
+            }
+
+            UserProfileData existing = users.GetUserByName(m_answers.AdminFirstName, m_answers.AdminLastName);
+            if (existing != null)
+            {
+                id = existing.ID.Guid;
+                results.Add(new StepResult { Step = "first administrator: the account " + name, Outcome = StepOutcome.Kept, Detail = "exists (id " + id + "; its password is not changed)" });
+            }
+            else
+            {
+                if (!AccountRules.IsValidPassword(password))
+                    throw new GridInitException("The first administrator's password must be 8 to 128 characters with no control character.");
+
+                UUID uuid = UUID.Random();
+                PasswordVerifier.Default.HashNewPassword(password, out string phc, out string placeholder);
+                UserProfileData user = new UserProfileData
+                {
+                    HomeLocation = new Vector3(128, 128, 100),
+                    ID = uuid,
+                    FirstName = m_answers.AdminFirstName,
+                    SurName = m_answers.AdminLastName,
+                    PasswordHash = placeholder,
+                    PasswordSalt = string.Empty,
+                    PasswordHash2 = phc,
+                    PasswordScheme = 1,
+                    PasswordMarker = placeholder,
+                    Created = Util.UnixTimeSinceEpoch(),
+                    HomeLookAt = new Vector3(100, 100, 100),
+                    HomeRegionX = (uint)m_answers.RegionLocationX,
+                    HomeRegionY = (uint)m_answers.RegionLocationY,
+                    Email = m_answers.AdminEmail ?? string.Empty,
+                };
+
+                users.AddNewUserProfile(user);
+                if (users.GetUserByUUID(uuid) == null)
+                    throw new GridInitException("The account " + name + " could not be created (the user data layer stored nothing; see its log).");
+                id = uuid.Guid;
+
+                string inventory = "its starting inventory was made";
+                StepOutcome outcome = StepOutcome.Done;
+                try
+                {
+                    MySqlInventoryStorage storage = new MySqlInventoryStorage(connect);
+                    foreach (InventoryFolderBase folder in Halcyon.Data.InventorySkeleton.Create(uuid))
+                        storage.CreateFolder(folder);
+                }
+                catch (Exception e) when (e is InventoryStorageException || e is MySqlException)
+                {
+                    inventory = "its inventory could not be made; its first login builds it";
+                    outcome = StepOutcome.Warning;
+                }
+
+                results.Add(new StepResult { Step = "first administrator: the account " + name, Outcome = outcome, Detail = "created (id " + id + "); " + inventory });
+            }
+
+            int code = Tool(new[] { "--access-apply", "administrator", "--account", name }.Concat(ConnectionArguments(m_answers.CoreSchema)), out string output, out string error);
+            if (code != 0)
+                throw new GridInitException("Could not give " + name + " the administrator role: " + FirstLine(error));
+            int granted = ParseGranted(output);
+            results.Add(new StepResult
+            {
+                Step = "first administrator: the administrator role template applied",
+                Outcome = granted == 0 ? StepOutcome.Kept : StepOutcome.Done,
+                Detail = granted == 0 ? "every scope of the template is already held" : granted.ToString(CultureInfo.InvariantCulture) + " scopes granted",
+            });
+            return results;
+        }
+
+        private static int ParseGranted(string output)
+        {
+            Match m = Regex.Match(output, "Applied the template administrator to account [0-9a-f-]+: (\\d+) granted");
+            return m.Success ? int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) : 0;
+        }
+    }
+}

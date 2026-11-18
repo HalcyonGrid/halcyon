@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    grid init (ADR 0020 point 5, handoff brief 12 stage 2): the library behind `halcyon-admin grid init`. It turns a handful of answers into a
+    working grid: the database and its schemas (hc-database's code, in process), a limited database account, the first administrator (the framework's
+    data layer, direct database mode), every process's configuration, secrets generated with a cryptographic generator into files only their
+    process reads (mode 0600), and, on request, systemd units or a Compose project. A library and not part of the API client, so that it can be
+    tested without a terminal and so that the client (tools/Halcyon.Admin) keeps its API-only code apart from the code that touches a database.
+  -->
+  <PropertyGroup>
+    <RootNamespace>Halcyon.GridInit</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Halcyon.GridInit.Tests" />
+    <InternalsVisibleTo Include="Halcyon.IntegrationTests" />
+    <InternalsVisibleTo Include="Halcyon.Admin.Tests" />
+    <InternalsVisibleTo Include="halcyon-admin" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Halcyon.Database/Halcyon.Database.csproj" />
+    <ProjectReference Include="../../src/Halcyon.Framework/Halcyon.Framework.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The metrics profile's files are the Compose test grid's own, embedded as they are, so that the two cannot drift. -->
+    <EmbeddedResource Include="../../deploy/compose/config/prometheus/prometheus.yml" LogicalName="metrics/prometheus.yml" />
+    <EmbeddedResource Include="../../deploy/compose/config/grafana/provisioning/dashboards/halcyon.yaml" LogicalName="metrics/grafana/provisioning/dashboards/halcyon.yaml" />
+    <EmbeddedResource Include="../../deploy/compose/config/grafana/provisioning/datasources/prometheus.yaml" LogicalName="metrics/grafana/provisioning/datasources/prometheus.yaml" />
+    <EmbeddedResource Include="../../deploy/compose/config/grafana/dashboards/halcyon-overview.json" LogicalName="metrics/grafana/dashboards/halcyon-overview.json" />
+  </ItemGroup>
+
+</Project>
