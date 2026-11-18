@@ -101,6 +101,9 @@ namespace Halcyon.AdminApi.Operations
         public const string IdempotencyKeyHeader = "Idempotency-Key";
         public const string ReplayHeader = "Idempotent-Replay";
 
+        /// <summary><c>Idempotency-Record: not-stored</c>: the operation was done and answered, but the record that would replay the answer to a retry could not be kept.</summary>
+        public const string RecordHeader = "Idempotency-Record";
+
         private static readonly Regex s_key = new Regex("^[A-Za-z0-9._~-]{8,64}\\z", RegexOptions.CultureInvariant);
         private static readonly JsonSerializerOptions s_json = new JsonSerializerOptions(JsonSerializerDefaults.Web);
         private static readonly TimeSpan s_window = TimeSpan.FromMinutes(1);
@@ -186,7 +189,7 @@ namespace Halcyon.AdminApi.Operations
                 if (!allowed)
                 {
                     if (idempotencyKey != null)
-                        await m_idempotency.ReleaseAsync(idempotencyKey);
+                        await TryRelease(idempotencyKey);
                     AdminAudit.Write(principal, spec.Op, spec.Target, AuditOutcome.Refused);
                     context.Response.Headers.RetryAfter = Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
                     return OperationErrors.Error(StatusCodes.Status429TooManyRequests, ApiError.TooManyRequests, "Too many requests of this kind; try again after the time in Retry-After.");
@@ -200,24 +203,37 @@ namespace Halcyon.AdminApi.Operations
                 catch
                 {
                     if (idempotencyKey != null)
-                        await m_idempotency.ReleaseAsync(idempotencyKey);
+                        await TryRelease(idempotencyKey);
                     AdminAudit.Write(principal, spec.Op, spec.Target, AuditOutcome.Failed);
                     throw;
                 }
 
+                // From here the work has been done (or refused): a store that fails now must not turn the answer into "nothing was done". The answer is the operation's own; if only
+                // its record could not be kept, a header says so (a retry with the same key would run again, which the caller can now know).
                 string json = JsonSerializer.Serialize(outcome.Body, s_json);
+                bool recorded = true;
                 if (idempotencyKey != null)
                 {
-                    if (outcome.Succeeded)
-                        await m_idempotency.CompleteAsync(idempotencyKey, bodyHash, outcome.Status, json, outcome.Location);
-                    else
-                        await m_idempotency.ReleaseAsync(idempotencyKey);
+                    try
+                    {
+                        if (outcome.Succeeded)
+                            await m_idempotency.CompleteAsync(idempotencyKey, bodyHash, outcome.Status, json, outcome.Location);
+                        else
+                            await m_idempotency.ReleaseAsync(idempotencyKey);
+                    }
+                    catch (Exception e) when (IsStoreFailure(e))
+                    {
+                        recorded = false;
+                        m_log.WarnFormat("[ADMIN-API]: The answer of {0} was given, but its idempotency record could not be stored ({1}).", spec.Op, e.GetType().Name);
+                    }
                 }
 
                 AdminAudit.Write(principal, spec.Op, spec.Target, outcome.Succeeded ? AuditOutcome.Ok : AuditOutcome.Refused, outcome.JobId);
+                if (!recorded && outcome.Succeeded)
+                    context.Response.Headers[RecordHeader] = "not-stored";
                 return Answer(context, outcome.Status, json, outcome.Location, outcome.AfterResponse);
             }
-            catch (Exception e) when (e is TokenStoreUnavailableException || e is SharedStoreUnavailableException)
+            catch (Exception e) when (IsStoreFailure(e))
             {
                 AdminAudit.Write(principal, spec.Op, spec.Target, AuditOutcome.Failed);
                 return OperationErrors.Error(StatusCodes.Status503ServiceUnavailable, ApiError.Unavailable, "The store the API keeps its state in cannot be reached; nothing was done.");
@@ -245,9 +261,26 @@ namespace Halcyon.AdminApi.Operations
 
                 return await read();
             }
-            catch (Exception e) when (e is TokenStoreUnavailableException || e is SharedStoreUnavailableException)
+            catch (Exception e) when (IsStoreFailure(e))
             {
                 return OperationErrors.Error(StatusCodes.Status503ServiceUnavailable, ApiError.Unavailable, "The store the API keeps its state in cannot be reached.");
+            }
+        }
+
+        private static bool IsStoreFailure(Exception e)
+        {
+            return e is TokenStoreUnavailableException || e is SharedStoreUnavailableException;
+        }
+
+        /// <summary>Frees a reservation as well as can be done: a store that is away leaves it to lapse (60 seconds), and the answer in hand is still given.</summary>
+        private async Task TryRelease(string key)
+        {
+            try
+            {
+                await m_idempotency.ReleaseAsync(key);
+            }
+            catch (Exception e) when (IsStoreFailure(e))
+            {
             }
         }
 
