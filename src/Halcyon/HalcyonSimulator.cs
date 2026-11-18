@@ -192,10 +192,6 @@ namespace Halcyon
                                           "trust reload",
                                           "Reloads the trust configuration for the trust manager", HandleTrustReload);
 
-            m_console.Commands.AddCommand("region", false, "clear assets",
-                                          "clear assets",
-                                          "Clear the asset cache", HandleClearAssets);
-
             m_console.Commands.AddCommand("region", false, "force update",
                                           "force update",
                                           "Force the update of all objects on clients",
@@ -420,25 +416,13 @@ namespace Halcyon
                                           "modules list",
                                           "List modules", HandleModules);
 
-            m_console.Commands.AddCommand("region", false, "modules load",
-                                          "modules load <name>",
-                                          "Load a module", HandleModules);
-
             m_console.Commands.AddCommand("region", false, "modules unload",
                                           "modules unload <name>",
                                           "Unload a module", HandleModules);
 
-            m_console.Commands.AddCommand("region", false, "Add-InventoryHost",
-                                          "Add-InventoryHost <host>",
-                                          String.Empty, RunCommand);
-
             m_console.Commands.AddCommand("region", false, "get script status",
                                           "get script status [itemid]",
                                           "Returns information about the run state of the given script", GetScriptStatus);
-
-            m_console.Commands.AddCommand("region", false, "trace script",
-                                          "trace script [itemid]",
-                                          "Returns information about the run state of the given script", TraceScript);
 
             m_console.Commands.AddCommand("region", false, "trace disable all",
                                           "trace disable all",
@@ -562,11 +546,6 @@ namespace Halcyon
         private void HandleTrustReload(string module, string[] args)
         {
             TrustManager.Instance.ReloadTrustLists();
-        }
-
-        private void HandleClearAssets(string module, string[] args)
-        {
-            //NOP
         }
 
         private void HandleForceUpdate(string module, string[] args)
@@ -720,9 +699,6 @@ namespace Halcyon
                                 }
                             }
                         }
-                        break;
-                    case "load":
-                        m_console.Notice("Modules can no longer be loaded from a DLL at run time. The modules a simulator runs are listed in RegionModuleCatalog.");
                         break;
                 }
             }
@@ -1105,11 +1081,6 @@ namespace Halcyon
             {
                 module.DisableScriptTraces();
             }
-        }
-
-        public void TraceScript(string mod, string[] cmd)
-        {
-
         }
 
         public void GetScriptStatus(string mod, string[] cmd)

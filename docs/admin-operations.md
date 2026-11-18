@@ -261,10 +261,10 @@ The terrain commander (`terrain <name>`): the console runs it in the selected re
 
 | Command | What it does (from the code) | Verdict | Reason |
 | --- | --- | --- | --- |
-| `clear assets` | `HandleClearAssets` is an empty method ("NOP") | **dead** | AGENTS.md rule 7: the simulator caches no assets |
-| `trace script [itemId]` | `TraceScript` is an empty method | **dead** | does nothing |
-| `Add-InventoryHost <host>` | registered to `RunCommand`, which has no case for it | **dead** | does nothing |
-| `modules load <name>` | prints that modules can no longer be loaded at run time | **dead** | ADR 0012: no run-time loading |
+| `clear assets` | `HandleClearAssets` is an empty method ("NOP") | **dead** | AGENTS.md rule 7: the simulator caches no assets. **Deleted 2026-11-17** (handler and registration) |
+| `trace script [itemId]` | `TraceScript` is an empty method | **dead** | does nothing. **Deleted 2026-11-17** (handler and registration; `trace disable all` stays) |
+| `Add-InventoryHost <host>` | registered to `RunCommand`, which has no case for it | **dead** | does nothing. **Deleted 2026-11-17** (the registration) |
+| `modules load <name>` | prints that modules can no longer be loaded at run time | **dead** | ADR 0012: no run-time loading. **Deleted 2026-11-17** (the registration and the `load` case of `HandleModules`; `modules list` and `modules unload` stay) |
 | `trust reload` | re-reads `trustednetworks.txt` (the default list if the file is missing) | **not relevant** | The list only gates the user server's messaging-server calls (`MessageServersConnector`); a restart rereads it. Doubt: reloading without a restart; with several user server copies it would be per copy |
 | `sun`, and `sun year_length\|day_length\|day_night_offset\|update_interval\|day_time_sun_hour_scale` (6 registrations, one row) | prints or sets a sun parameter of the selected region in memory | **not relevant** | The same settings are `[Sun]` keys read at start; a change is lost at restart. Doubt: live tuning of the day length; the owner decides |
 | `wind`, `wind base wind_plugin <name>` (3), `wind base wind_update_rate`, and each plugin's parameters (`SimpleRandomWind` 1, `ZephyrWind` 6, `ConfigurableWind` 5): 17 registrations, one row | prints or sets a wind parameter or the active plugin of the selected region in memory | **not relevant** | The same settings are `[Wind]` keys read at start; a change is lost at restart. Same doubt as `sun` |
@@ -286,7 +286,7 @@ Registered by `UserServerCommandModule` (12) plus the nine base commands and `he
 | `default regions [file]` | with no file, logs this copy's list of fallback region locations; with a file, **replaces the list from a file on the server's disk**, in memory | grid setting | replaces the list | optional path | **route**, blocked on shared settings: a typed list, no path (finding 6, a new finding) | `GET`, `PUT /v1/grid/default-regions`, `grid:write` (the read `diagnostics:read`) |
 | `default logins [file]` | the same for the first-login locations of new accounts | grid setting | replaces the list | optional path | **route**, blocked as above | `GET`, `PUT /v1/grid/default-logins`, `grid:write` |
 | `logoff-user <first> <last> <message>` | looks the user up, finds the region they are on through the grid server, tells it to log them off and marks the agent offline | session | ends the session | names, message | **route** (by user id; a `users` group route: brief 11's group takes it) | `POST /v1/users/{id}/logoff`, `sessions:write` |
-| `test-inventory` | posts `RootFolders` for the last account created in this session to the inventory URL and ignores the answer | developer-only | no | none | **dead**: a probe whose result nothing reads (`m_lastCreatedUser` is empty unless an account was just created) | none |
+| `test-inventory` | posts `RootFolders` for the last account created in this session to the inventory URL and ignores the answer | developer-only | no | none | **dead**: a probe whose result nothing reads (`m_lastCreatedUser` is empty unless an account was just created). **Deleted 2026-11-17** (the registration, the case and the field) | none |
 | `trust reload` | as the simulator's | | | | **not relevant** (see above) | none |
 
 ## Grid server

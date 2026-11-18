@@ -49,8 +49,6 @@ namespace Halcyon.Grid.UserServer
         protected UserDataBaseService m_userDataBaseService;
         protected UserLoginService m_loginService;
 
-        protected UUID m_lastCreatedUser = UUID.Random();
-
         protected IGridServiceCore m_core;
 
         public UserServerCommandModule()
@@ -126,10 +124,6 @@ namespace Halcyon.Grid.UserServer
             m_console.Commands.AddCommand("userserver", false, "login text",
                     "login text <text>",
                     "Set the text users will see on login", HandleLoginCommand);
-
-            m_console.Commands.AddCommand("userserver", false, "test-inventory",
-                    "test-inventory",
-                    "Perform a test inventory transaction", RunCommand);
 
             m_console.Commands.AddCommand("userserver", false, "logoff-user",
                     "logoff-user <first> <last> <message>",
@@ -246,9 +240,10 @@ namespace Halcyon.Grid.UserServer
 
             if (null == m_userDataBaseService.GetUserProfile(firstName, lastName))
             {
-                m_lastCreatedUser = setUuid == UUID.Zero
-                    ? m_userDataBaseService.AddUser(firstName, lastName, password, email, regX, regY)
-                    : m_userDataBaseService.AddUser(firstName, lastName, password, email, regX, regY, setUuid);
+                if (setUuid == UUID.Zero)
+                    m_userDataBaseService.AddUser(firstName, lastName, password, email, regX, regY);
+                else
+                    m_userDataBaseService.AddUser(firstName, lastName, password, email, regX, regY, setUuid);
             }
             else if (existingIsFine)
             {
@@ -402,14 +397,6 @@ namespace Halcyon.Grid.UserServer
                 case "show":
                     if (cmdparams.Length >= 1 && cmdparams[0] == "password-stats")
                         m_console.Notice(DescribePasswordStats(m_userDataBaseService));
-                    break;
-
-                case "test-inventory":
-                    //  RestObjectPosterResponse<List<InventoryFolderBase>> requester = new RestObjectPosterResponse<List<InventoryFolderBase>>();
-                    // requester.ReturnResponseVal = TestResponse;
-                    // requester.BeginPostObject<UUID>(m_userManager._config.InventoryUrl + "RootFolders/", m_lastCreatedUser);
-                    SynchronousRestObjectPoster.BeginPostObject<UUID, List<InventoryFolderBase>>(
-                        "POST", m_cfg.InventoryUrl + "RootFolders/", m_lastCreatedUser);
                     break;
 
                 case "logoff-user":
