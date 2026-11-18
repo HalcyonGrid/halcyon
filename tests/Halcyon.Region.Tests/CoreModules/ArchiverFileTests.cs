@@ -298,6 +298,25 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
+        public async Task ALoadPutsTheTerrainOfTheArchiveIntoPhysicsBeforeItsObjectsGoIn()
+        {
+            // The terrain the archive carries is far above the one the region has. Physical objects that go in with it must find the new ground under them: the physics terrain is replaced when the
+            // load applies the terrain, not at the scene's next terrain tick (a second or more later, by when a physical box that fell on the old ground has fallen through the new one and is returned).
+            for (int x = 0; x < 256; x++)
+                for (int y = 0; y < 256; y++)
+                    m_scene.Heightmap[x, y] = 60.0;
+            AddPart("one", UUID.Random());
+            await m_archiver.SaveArchiveAsync(PathOf("region.oar"), false, null, false, CancellationToken.None);
+
+            m_archiver.LoadArchive(PathOf("region.oar"), false, false, null, CancellationToken.None, () => true, null, ArchiveLimits.Default);
+
+            // The ray cast goes through the physics thread's queue, behind the terrain command the load queued.
+            var hits = m_scene.PhysicsScene.RayCastWorld(new Vector3(100f, 100f, 200f), new Vector3(0f, 0f, -1f), 300f, 1);
+            Assert.That(hits, Has.Count.EqualTo(1));
+            Assert.That(hits[0].Position.Z, Is.EqualTo(60f).Within(0.5f), "the physics terrain is the archive's");
+        }
+
+        [Test]
         public async Task ACancelThatArrivesWhenTheFileIsAlreadyInPlaceChangesNothingAndTheSaveReportsSuccess()
         {
             AddPart("one", UUID.Random());

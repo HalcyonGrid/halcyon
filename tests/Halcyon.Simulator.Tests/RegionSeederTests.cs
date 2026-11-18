@@ -103,12 +103,17 @@ namespace Halcyon.Simulator.Tests
             Directory.CreateDirectory(m_dataDir);
             m_oar = Path.Combine(m_dir, "world.oar");
 
-            // The world: three objects and a terrain that is not the default one.
+            // The world: four objects, one of them no-copy, and a terrain that is not the default one.
             m_source = NewScene(UUID.Random(), null, out TerrainModule sourceTerrain, out m_sourceArchiver);
             UUID owner = m_owner;
             AddPart(m_source, "one", owner);
             AddPart(m_source, "two", owner);
             AddPart(m_source, "three", owner);
+            // An object that cannot be copied: the world has one (the no-copy cube), and a load that is not told to reassign owners leaves such objects out.
+            SceneObjectPart noCopy = AddPart(m_source, "no-copy", owner);
+            noCopy.BaseMask &= ~(uint)PermissionMask.Copy;
+            noCopy.OwnerMask &= ~(uint)PermissionMask.Copy;
+            noCopy.NextOwnerMask &= ~(uint)PermissionMask.Copy;
             for (int x = 0; x < 256; x++)
                 for (int y = 0; y < 256; y++)
                     m_source.Heightmap[x, y] = 25.0 + (x / 256.0);
@@ -185,10 +190,20 @@ namespace Halcyon.Simulator.Tests
             SeedOutcome outcome = RegionSeeder.Seed(m_target, m_oar, m_dataDir);
 
             Assert.That(outcome, Is.EqualTo(SeedOutcome.Seeded));
-            Assert.That(m_target.CountAllObjects(), Is.EqualTo(3));
+            Assert.That(m_target.CountAllObjects(), Is.EqualTo(4));
             Assert.That(m_target.Heightmap[100, 100], Is.EqualTo(25.0 + (100 / 256.0)).Within(0.01), "the archive's terrain is in the region");
             Assert.That(File.Exists(Marker), Is.True);
             Assert.That(m_target.GetEntities().OfType<SceneObjectGroup>().Select(g => g.OwnerID), Has.All.EqualTo(m_owner), "an owner the grid knows keeps the objects");
+        }
+
+        [Test]
+        public void ANoCopyObjectOfTheArchiveIsSeededToo()
+        {
+            // The seed is loaded with reassignment on (an owner the grid does not know becomes the estate owner), and that is what lets a no-copy object in: a load without it keeps no-copy
+            // objects out of a region (the rule that stops a second load of an archive from copying them).
+            RegionSeeder.Seed(m_target, m_oar, m_dataDir);
+
+            Assert.That(m_target.GetEntities().OfType<SceneObjectGroup>().Select(g => g.Name), Does.Contain("no-copy"));
         }
 
         [Test]
@@ -196,7 +211,7 @@ namespace Halcyon.Simulator.Tests
         {
             RegionSeeder.Seed(m_target, m_oar, m_dataDir);
 
-            Assert.That(m_store.Stored, Has.Count.EqualTo(3), "the objects were persisted, not left for the next backup cycle");
+            Assert.That(m_store.Stored, Has.Count.EqualTo(4), "the objects were persisted, not left for the next backup cycle");
             Tuple<double[,], int> stored = m_store.LastTerrain;
             Assert.That(stored.Item1, Is.Not.Null, "the terrain was persisted");
             Assert.That(stored.Item1[100, 100], Is.EqualTo(25.0 + (100 / 256.0)).Within(0.01));
@@ -317,7 +332,7 @@ namespace Halcyon.Simulator.Tests
             Assert.That(RegionSeeder.Seed(m_target, Path.Combine(m_dir, "not-there.oar"), m_dataDir), Is.EqualTo(SeedOutcome.Failed));
 
             Assert.That(RegionSeeder.Seed(m_target, m_oar, m_dataDir), Is.EqualTo(SeedOutcome.Seeded));
-            Assert.That(m_target.CountAllObjects(), Is.EqualTo(3));
+            Assert.That(m_target.CountAllObjects(), Is.EqualTo(4));
         }
 
         [Test]
