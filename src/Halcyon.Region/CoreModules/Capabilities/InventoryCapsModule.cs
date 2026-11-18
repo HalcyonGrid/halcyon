@@ -44,6 +44,7 @@ using LibreMetaverse.Assets;
 
 using Halcyon.Data;
 using Halcyon.Framework;
+using Halcyon.Framework.Communications.Cache;
 using Halcyon.Framework.Servers.HttpServer;
 using Halcyon.Framework.Communications.Capabilities;
 using Halcyon.Region.Framework;
@@ -869,123 +870,85 @@ namespace Halcyon.Region.CoreModules.Capabilities
             }
 
             /// <summary>
-            /// Called by the CopyInventoryFromNotecard caps handler.
+            /// Called by the CopyInventoryFromNotecard caps handler: a click on an item embedded in a notecard. The notecard must be one the
+            /// agent may read (the tests the transfer of the notecard's own asset applies), the item must be one it names, and the copy is made as
+            /// a give would (ADR inventory/0004 point 4). The viewer's <c>callback-id</c> comes back on the created item, which is what makes a
+            /// copied notecard or landmark open. Never logs a name or text: ids only.
             /// </summary>
-            /// <param name="request"></param>
-            /// <param name="path"></param>
-            /// <param name="param"></param>
             public string CopyInventoryFromNotecard(string request, string path, string param, OSHttpRequest httpRequest, OSHttpResponse httpResponse)
             {
                 Hashtable response = new Hashtable();
                 response["int_response_code"] = 404;
                 response["content_type"] = "text/plain";
                 response["str_response_string"] = String.Empty;
+                httpResponse.StatusCode = 404;   // every way out but the copy itself is a refusal or a failure
 
                 IClientAPI client = m_Scene.TryGetClientOrNull(m_Caps.AgentID);
                 if (client == null)
                     return LLSDHelpers.SerializeLLSDReply(response);
 
                 try
-                {        
+                {
                     OSDMap content = (OSDMap)OSDParser.DeserializeLLSDXml(request);
                     UUID objectID = content["object-id"].AsUUID();
                     UUID notecardID = content["notecard-id"].AsUUID();
                     UUID folderID = content["folder-id"].AsUUID();
                     UUID itemID = content["item-id"].AsUUID();
+                    uint callbackID = content.ContainsKey("callback-id") ? content["callback-id"].AsUInteger() : 0;
 
                     // m_log.InfoFormat("[CAPS]: CopyInventoryFromNotecard, FolderID:{0}, ItemID:{1}, NotecardID:{2}, ObjectID:{3}", folderID, itemID, notecardID, objectID);
 
-                    InventoryItemBase notecardItem = null;
-                    IInventoryStorage inventoryService = m_inventoryProviderSelector.GetProvider();
-
-                    // Is this an objects task inventory?
-                    if (objectID != UUID.Zero)
+                    UUID notecardAssetID;
+                    if (!TryOpenNotecard(objectID, notecardID, out notecardAssetID))
                     {
-                        SceneObjectPart part = m_Scene.GetSceneObjectPart(objectID);
-                        if (part != null)
+                        m_log.WarnFormat("[CAPS]: CopyInventoryFromNotecard refused: {0} may not read notecard {1} (object {2})", m_agentID, notecardID, objectID);
+                        client.SendAlertMessage("Failed to retrieve item");
+                        return LLSDHelpers.SerializeLLSDReply(response);
+                    }
+
+                    // Lookup up the notecard asset
+                    AssetBase asset = m_Scene.CommsManager.AssetCache.GetAsset(notecardAssetID, AssetRequestInfo.InternalRequest());
+                    if (asset == null)
+                    {
+                        m_log.ErrorFormat("[CAPS]: CopyInventoryFromNotecard could not find asset {0} of notecard {1} for {2}", notecardAssetID, notecardID, m_agentID);
+                        client.SendAlertMessage("Failed to retrieve item");
+                        return LLSDHelpers.SerializeLLSDReply(response);
+                    }
+
+                    InventoryItemBase item = null;
+                    AssetNotecard notecardAsset = new AssetNotecard(UUID.Zero, asset.Data);
+                    notecardAsset.Decode();
+                    foreach (InventoryItem notecardObjectItem in notecardAsset.EmbeddedItems)
+                    {
+                        if (notecardObjectItem.UUID == itemID)
                         {
-                            TaskInventoryItem item = part.Inventory.GetInventoryItem(notecardID);
-                            if (m_Scene.Permissions.CanCopyObjectInventory(notecardID, objectID, m_Caps.AgentID))
-                            {
-                                notecardItem = new InventoryItemBase(notecardID, m_agentID) { AssetID = item.AssetID };
-                            }
+                            item = NewItemFromEmbeddedBlock(notecardObjectItem, folderID);
+                            break;
                         }
                     }
-                    // else its in inventory directly
-                    else
+
+                    if (item == null)
                     {
-                        notecardItem = inventoryService.GetItem(notecardID, UUID.Zero);
+                        client.SendAlertMessage("That item is not available from this notecard.");
+                        return LLSDHelpers.SerializeLLSDReply(response);
                     }
 
-                    if ((notecardItem != null) && (notecardItem.Owner == m_agentID))
+                    bool copied = false;
+                    if (!InventoryWriteGuard.Run(client, "Copying a notecard item " + item.ID + " for " + m_Caps.AgentID, () => copied = m_Scene.AddInventoryItem(m_Caps.AgentID, item)) || !copied)
                     {
-                        // Lookup up the notecard asset
-                        AssetStore assetCache = m_Scene.CommsManager.AssetCache;
-                        AssetBase asset = assetCache.GetAsset(notecardItem.AssetID, AssetRequestInfo.InternalRequest());
-
-                        if (asset != null)
-                        {
-                            AssetNotecard notecardAsset = new AssetNotecard(UUID.Zero, asset.Data);
-                            notecardAsset.Decode();
-
-                            InventoryItemBase item = null;
-                            foreach (InventoryItem notecardObjectItem in notecardAsset.EmbeddedItems)
-                            {
-                                if (notecardObjectItem.UUID == itemID)
-                                {
-                                    item = new InventoryItemBase(UUID.Random(), m_Caps.AgentID);
-                                    item.CreatorId = notecardObjectItem.CreatorID.ToString();
-                                    item.CreationDate = Util.UnixTimeSinceEpoch();
-                                    item.GroupID = notecardObjectItem.GroupID;
-                                    item.AssetID = notecardObjectItem.AssetUUID;
-                                    item.Name = notecardObjectItem.Name;
-                                    item.Description = notecardObjectItem.Description;
-                                    item.AssetType = (int)notecardObjectItem.AssetType;
-                                    item.InvType = (int)notecardObjectItem.InventoryType;
-                                    item.Folder = folderID;
-
-                                    //item.BasePermissions = (uint)notecardObjectItem.Permissions.BaseMask;
-                                    item.BasePermissions = (uint)(PermissionMask.All | PermissionMask.Export);
-                                    item.CurrentPermissions = (uint)(PermissionMask.All | PermissionMask.Export);
-                                    item.GroupPermissions = (uint)PermissionMask.None;
-                                    item.EveryOnePermissions = (uint)PermissionMask.None;
-                                    item.NextPermissions = (uint)PermissionMask.All;
-                                    break;
-                                }
-                            }
-
-                            if (item != null)
-                            {
-                                bool copied = false;
-                                if (!InventoryWriteGuard.Run(client, "Copying a notecard item " + item.ID + " for " + m_Caps.AgentID, () => copied = m_Scene.AddInventoryItem(m_Caps.AgentID, item)) || !copied)
-                                {
-                                    // The guard has logged it and alerted the viewer; the reply is the one of the failure case below.
-                                    return LLSDHelpers.SerializeLLSDReply(response);
-                                }
-                                // m_log.InfoFormat("[CAPS]: SendInventoryItemCreateUpdate ItemID:{0}, AssetID:{1}", item.ID, item.AssetID);
-                                client.SendInventoryItemCreateUpdate(item,0);
-                                response["int_response_code"] = 200;
-                                return LLSDHelpers.SerializeLLSDReply(response);
-                            }
-                        }
-                        else
-                        {
-                            m_log.ErrorFormat("[CAPS]: CopyInventoryFromNotecard could not find asset {0} for '{1}' owned by {2}", notecardItem.AssetID, notecardItem.Name, notecardItem.Owner);
-                        }
+                        // The guard has logged it and alerted the viewer; the reply is the one of the failure case below.
+                        return LLSDHelpers.SerializeLLSDReply(response);
                     }
-                    else
-                    {
-                        if (notecardItem == null)
-                            m_log.ErrorFormat("[CAPS]: CopyInventoryFromNotecard could not find notecard {0} in object {1} item {2} in folder {3} for {4}",
-                                notecardID, objectID, itemID, folderID, m_agentID);
-                        else
-                        if (notecardItem.Owner != m_agentID)
-                            m_log.ErrorFormat("[CAPS]: CopyInventoryFromNotecard notecard '{0}' owned by {1} NOT {2}", notecardItem.Name, notecardItem.Owner, m_agentID);
-                    }
+                    // m_log.InfoFormat("[CAPS]: SendInventoryItemCreateUpdate ItemID:{0}, AssetID:{1}", item.ID, item.AssetID);
+                    client.SendInventoryItemCreateUpdate(item, callbackID);
+                    response["int_response_code"] = 200;
+                    httpResponse.StatusCode = 200;
+                    return LLSDHelpers.SerializeLLSDReply(response);
                 }
                 catch (Exception e)
                 {
-                    m_log.ErrorFormat("[CAPS]: CopyInventoryFromNotecard : {0}", e.ToString());
+                    // The type only: the exception's text can carry the notecard's.
+                    m_log.ErrorFormat("[CAPS]: CopyInventoryFromNotecard for {0} failed: {1}", m_agentID, e.GetType().Name);
                 }
 
                 // Failure case
@@ -993,6 +956,97 @@ namespace Halcyon.Region.CoreModules.Capabilities
                 return LLSDHelpers.SerializeLLSDReply(response);
             }
 
+            /// <summary>
+            /// The notecard is one the agent may read, by the tests that serve its asset (<c>LLClientView.HandleTransferRequest</c>): an
+            /// inventory notecard (the agent's own, or the library's) passes <c>CanViewNotecard</c>, a notecard in an object exists there and
+            /// passes <c>CanEditNotecard</c> for that object. Either way the item is of notecard type.
+            /// </summary>
+            private bool TryOpenNotecard(UUID objectID, UUID notecardID, out UUID assetID)
+            {
+                assetID = UUID.Zero;
+
+                if (objectID != UUID.Zero)
+                {
+                    SceneObjectPart part = m_Scene.GetSceneObjectPart(objectID);
+                    TaskInventoryItem taskItem = part?.Inventory.GetInventoryItem(notecardID);
+                    if (taskItem == null || taskItem.Type != (int)AssetType.Notecard || taskItem.InvType != (int)InventoryType.Notecard)
+                        return false;
+                    if (!m_Scene.Permissions.CanEditNotecard(notecardID, objectID, m_agentID))
+                        return false;
+
+                    assetID = taskItem.AssetID;
+                    return true;
+                }
+
+                CachedUserInfo userInfo = m_Scene.CommsManager.UserService.GetUserDetails(m_agentID);
+                InventoryItemBase notecardItem = userInfo?.FindItem(notecardID, true) ?? m_Scene.CommsManager.LibraryRoot.FindItem(notecardID);
+                if (notecardItem == null || notecardItem.AssetType != (int)AssetType.Notecard || notecardItem.InvType != (int)InventoryType.Notecard)
+                    return false;
+                if (!m_Scene.Permissions.CanViewNotecard(notecardID, UUID.Zero, m_agentID))
+                    return false;
+
+                assetID = notecardItem.AssetID;
+                return true;
+            }
+
+            /// <summary>
+            /// The copy of an item from the notecard's own block (stage 1 of handoff brief 48: the block is still what is read, so a modified
+            /// viewer can forge it; the record of stage 2 replaces it). Owned by the agent; the permissions are a give's
+            /// (<c>CalcItemPermsFromInvItem</c>: base and current cut by next-owner, everyone and group none) unless the agent is the block's
+            /// owner, who keeps the block's. The export bit is never added.
+            /// </summary>
+            private InventoryItemBase NewItemFromEmbeddedBlock(InventoryItem embedded, UUID requestedFolder)
+            {
+                InventoryItemBase item = new InventoryItemBase(UUID.Random(), m_agentID);
+                item.CreatorId = embedded.CreatorID.ToString();
+                item.CreationDate = Util.UnixTimeSinceEpoch();
+                item.GroupID = UUID.Zero;
+                item.AssetID = embedded.AssetUUID;
+                item.Name = embedded.Name;
+                item.Description = embedded.Description;
+                item.AssetType = (int)embedded.AssetType;
+                item.InvType = (int)embedded.InventoryType;
+                item.Folder = OwnFolderOrDefault(requestedFolder);
+
+                InventoryItemBase source = new InventoryItemBase
+                {
+                    InvType = item.InvType,
+                    BasePermissions = (uint)embedded.Permissions.BaseMask,
+                    CurrentPermissions = (uint)embedded.Permissions.OwnerMask,
+                    NextPermissions = (uint)embedded.Permissions.NextOwnerMask,
+                };
+                bool ownBlock = embedded.OwnerID == m_agentID;
+                m_Scene.CalcItemPermsFromInvItem(item, source, !ownBlock);
+                item.GroupPermissions = (uint)PermissionMask.None;
+                item.EveryOnePermissions = (uint)PermissionMask.None;
+                item.GroupID = UUID.Zero;
+                item.NextPermissions = source.NextPermissions;
+                if (ownBlock)
+                {
+                    // Nothing is above what the block says, and export is not something a copy gains.
+                    const uint export = (uint)PermissionMask.Export;
+                    item.BasePermissions &= ~export;
+                    item.CurrentPermissions &= ~export;
+                }
+                return item;
+            }
+
+            /// <summary>The folder the viewer named when it is one of the agent's, else none: the store then picks the type's default folder.</summary>
+            private UUID OwnFolderOrDefault(UUID requestedFolder)
+            {
+                if (requestedFolder == UUID.Zero)
+                    return UUID.Zero;
+                try
+                {
+                    CachedUserInfo userInfo = m_Scene.CommsManager.UserService.GetUserDetails(m_agentID);
+                    InventoryFolderBase folder = userInfo?.GetFolderAttributesChecked(requestedFolder);
+                    return folder != null && folder.Owner == m_agentID ? requestedFolder : UUID.Zero;
+                }
+                catch (InventoryStorageException)
+                {
+                    return UUID.Zero;
+                }
+            }
 
             public class AssetUploader
             {
