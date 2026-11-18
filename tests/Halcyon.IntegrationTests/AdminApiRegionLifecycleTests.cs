@@ -402,5 +402,93 @@ namespace Halcyon.IntegrationTests
             Assert.That(ObjectsInDatabase(region.Id), Is.EqualTo(SeededObjects), "the console no longer deletes the region's objects when it removes the region");
             Assert.That(RegionsKnownToTheGrid(region.Id), Is.EqualTo(0));
         }
+
+        private static long HttpPortTheGridKnows(Guid regionId)
+        {
+            using MySqlConnection connection = new MySqlConnection(HalcyonDatabase.CoreConnectionString);
+            connection.Open();
+            using MySqlCommand command = new MySqlCommand("SELECT serverHttpPort FROM regions WHERE uuid = @region", connection);
+            command.Parameters.AddWithValue("@region", regionId.ToString());
+            return Convert.ToInt64(command.ExecuteScalar());
+        }
+
+        [Test]
+        public async Task ARegionMovedThroughTheOnlineRouteIsRefusedWhileAnotherProcessServesItAndAcceptedAfterwardsWithEveryObject()
+        {
+            // Process 1 serves the region (with objects). Process 2 serves a region of its own, takes it offline, and is then pointed at the first region's definition (its region file is rewritten).
+            Region first = await StartSimulator();
+            ChildProcess processOne = m_simulator;
+            int x = (int)(await RegionLocationX(first));
+            Region second = await StartSimulator();
+            ChildProcess processTwo = m_simulator;
+            using HttpClient one = first.Http;
+            using HttpClient two = second.Http;
+            Assert.That(second.HttpPort, Is.Not.EqualTo(first.HttpPort));
+
+            (_, JsonElement ownOffline, _) = await Call(two, HttpMethod.Delete, "/v1/running-regions/" + second.Id, second.Admin, new { confirm = second.Name });
+            await WaitForJob(two, second.Admin, ownOffline);
+
+            string file = Path.Combine(m_grid.RunDirectoryOf(processTwo), "Regions", "test.toml");
+            string text = File.ReadAllText(file);
+            text = System.Text.RegularExpressions.Regex.Replace(text, "sim_UUID = \"[^\"]*\"", "sim_UUID = \"" + first.Id + "\"");
+            text = System.Text.RegularExpressions.Regex.Replace(text, "sim_name = \"[^\"]*\"", "sim_name = \"" + first.Name + "\"");
+            text = System.Text.RegularExpressions.Regex.Replace(text, "sim_location_x = \"?\\d+\"?", "sim_location_x = \"" + x + "\"");
+            File.WriteAllText(file, text);
+            Assert.That(text, Does.Contain(first.Id.ToString()), "the region file of process 2 now describes the first region");
+
+            // Refused while process 1 serves it: nothing is loaded, and process 1 is untouched.
+            (HttpStatusCode refused, JsonElement refusedBody, _) = await Call(two, HttpMethod.Post, "/v1/running-regions", second.Admin, new { regionId = first.Id.ToString() });
+            Assert.That(refused, Is.EqualTo(HttpStatusCode.Conflict), refusedBody.ToString() + processTwo.OutputTail());
+            Assert.That(refusedBody.GetProperty("error").GetString(), Is.EqualTo("region_registered_elsewhere"));
+            Assert.That((await Call(two, HttpMethod.Get, "/v1/running-regions", second.Admin)).Body.GetProperty("regions").GetArrayLength(), Is.EqualTo(0));
+            Assert.That(await ObjectsInTheScene(first), Is.EqualTo(SeededObjects));
+            Assert.That(HttpPortTheGridKnows(first.Id), Is.EqualTo(first.HttpPort), "the grid still points at process 1");
+
+            // Offline in process 1, then online in process 2.
+            (_, JsonElement offline, _) = await Call(one, HttpMethod.Delete, "/v1/running-regions/" + first.Id, first.Admin, new { confirm = first.Name });
+            await WaitForJob(one, first.Admin, offline);
+            (HttpStatusCode online, JsonElement onlineJob, _) = await Call(two, HttpMethod.Post, "/v1/running-regions", second.Admin, new { regionId = first.Id.ToString() });
+            Assert.That(online, Is.EqualTo(HttpStatusCode.Accepted), onlineJob.ToString() + processTwo.OutputTail());
+            await WaitForJob(two, second.Admin, onlineJob);
+
+            Region moved = second with { Id = first.Id, Name = first.Name };
+            Assert.That(await ObjectsInTheScene(moved), Is.EqualTo(SeededObjects), "process 2 serves every object");
+            Assert.That(ObjectsInDatabase(first.Id), Is.EqualTo(SeededObjects));
+            Assert.That(HttpPortTheGridKnows(first.Id), Is.EqualTo(second.HttpPort), "the grid points at process 2 only");
+            Assert.That((await Call(one, HttpMethod.Get, "/v1/running-regions", first.Admin)).Body.GetProperty("regions").GetArrayLength(), Is.EqualTo(0), "process 1 serves nothing");
+            Assert.That(processOne.HasExited, Is.False);
+        }
+
+        [Test]
+        public async Task AnOfflineJobAndTheConsolesRemoveRegionAtTheSameTimeCloseTheSceneOnceAndKeepEveryObject()
+        {
+            // The console's remove-region takes the same gate as the jobs and a scene that has already left is not closed again.
+            Region region = await StartSimulator(consolePassthrough: true);
+            using HttpClient http = region.Http;
+
+            Task<(HttpStatusCode Status, JsonElement Body, HttpResponseMessage Response)> offline = Call(http, HttpMethod.Delete, "/v1/running-regions/" + region.Id, region.Admin, new { confirm = region.Name });
+            Task<(HttpStatusCode Status, JsonElement Body, HttpResponseMessage Response)> console = Call(http, HttpMethod.Post, "/v1/console/commands", region.Admin, new { command = "remove-region " + region.Name });
+            await Task.WhenAll(offline, console);
+            if (offline.Result.Status == HttpStatusCode.Accepted)
+            {
+                // Whichever closed it first, the job ends (it may find the region already gone) and nothing is closed twice.
+                string job = offline.Result.Body.GetProperty("jobId").GetString();
+                for (int i = 0; i < 100; i++)
+                {
+                    string state = (await Call(http, HttpMethod.Get, "/v1/jobs/" + job, region.Admin)).Body.GetProperty("state").GetString();
+                    if (state == "succeeded" || state == "failed" || state == "cancelled")
+                        break;
+                    await Task.Delay(200);
+                }
+            }
+
+            for (int i = 0; i < 100 && (await Call(http, HttpMethod.Get, "/v1/running-regions", region.Admin)).Body.GetProperty("regions").GetArrayLength() > 0; i++)
+                await Task.Delay(200);
+            Assert.That((await Call(http, HttpMethod.Get, "/v1/running-regions", region.Admin)).Body.GetProperty("regions").GetArrayLength(), Is.EqualTo(0));
+            Assert.That(m_simulator.HasExited, Is.False, m_simulator.OutputTail());
+            Assert.That(ObjectsInDatabase(region.Id), Is.EqualTo(SeededObjects));
+            Assert.That(m_simulator.Output(), Does.Not.Contain("NullReferenceException").And.Not.Contain("APPLICATION EXCEPTION DETECTED"), "the scene was closed once");
+            Assert.That(RegionsKnownToTheGrid(region.Id), Is.EqualTo(0));
+        }
     }
 }

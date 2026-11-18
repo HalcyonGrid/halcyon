@@ -36,6 +36,12 @@ namespace Halcyon
         /// <summary>Reads this process's definitions again and finds one by id. May take a while (the admin API source asks the user server).</summary>
         public Func<Guid, Definition> FindDefinition { get; init; }
 
+        /// <summary>
+        /// Whether the grid already has this region registered to an endpoint that is not this process's (asked of the grid server, which accepts a registration over another's today: that is not relied on).
+        /// Null: never (a host with no grid). A grid that cannot be reached answers "no", and the registration that follows fails the job.
+        /// </summary>
+        public Func<RegionInfo, bool> RegisteredElsewhere { get; init; }
+
         /// <summary>Takes a running scene out of the process. **Keeps its content**: it persists, deregisters from the grid, closes and frees the port; it deletes nothing.</summary>
         public Action<Scene> Offline { get; init; }
 
@@ -52,7 +58,7 @@ namespace Halcyon
         public Func<TimeSpan, CancellationToken, Task> Delay { get; init; } = (time, cancel) => Task.Delay(time, cancel);
 
         /// <summary>Only one region lifecycle change runs at a time in a process (the scene lists, the grid registration and the client stack are not for two at once).</summary>
-        public SemaphoreSlim Gate { get; } = new SemaphoreSlim(1, 1);
+        public SemaphoreSlim Gate { get; init; } = new SemaphoreSlim(1, 1);
 
         /// <summary>The real one: the simulator's own close path, definitions loader and login switch.</summary>
         public static RegionLifecycle ForHalcyon(HalcyonBase halcyon)
@@ -69,10 +75,12 @@ namespace Halcyon
                         return new Definition(DefinitionLookup.Found, found);
                     return new Definition(definitions.Disabled.Contains(id) ? DefinitionLookup.Disabled : DefinitionLookup.NotThisProcess, null);
                 },
+                RegisteredElsewhere = region => halcyon.RegionRegisteredElsewhere(region),
                 Offline = scene => halcyon.CloseRegion(scene),
                 Online = region => halcyon.RegionLoading.BringOnline(region),
                 LoginsEnabled = () => halcyon.LoginsEnabled,
                 SetLogins = enabled => halcyon.ProcessLogin(enabled),
+                Gate = halcyon.RegionLifecycleGate,
             };
         }
 

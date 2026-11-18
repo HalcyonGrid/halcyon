@@ -34,6 +34,9 @@ namespace Halcyon.AdminApi.Operations
 
         /// <summary>This process runs one region at a time (several regions per simulator are not supported yet): take the running one offline first, or start another process.</summary>
         public const string TooManyRegions = "too_many_regions";
+
+        /// <summary>The grid already has that region registered to another process's endpoint: take it offline there first, then online here.</summary>
+        public const string RegionRegisteredElsewhere = "region_registered_elsewhere";
         public const string FileNotFound = "file_not_found";
         public const string FileExists = "file_exists";
         public const string InvalidFileName = "invalid_file_name";
@@ -42,7 +45,7 @@ namespace Halcyon.AdminApi.Operations
         public static readonly string[] All =
         {
             InvalidRequest, ConfirmationRequired, ConfirmationMismatch, IdempotencyKeyReused, RequestInProgress, StaleRun, RegionNotFound, AgentNotFound,
-            JobNotFound, NotCancellable, JobCommitted, RegionBusy, ProcessBusy, RegionRunning, RegionDisabled, TooManyRegions, FileNotFound, FileExists, InvalidFileName,
+            JobNotFound, NotCancellable, JobCommitted, RegionBusy, ProcessBusy, RegionRunning, RegionDisabled, TooManyRegions, RegionRegisteredElsewhere, FileNotFound, FileExists, InvalidFileName,
         };
 
         public static JsonHttpResult<ApiError> Error(int status, string code, string message)

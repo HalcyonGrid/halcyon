@@ -175,8 +175,8 @@ cannot be added without a command.
 - **A destructive command asks** (`--yes`, or a typed yes at a terminal) **and the server wants `--confirm`**: a region's name for `running-region stop`, the owner's UUID (or `all`) for `nuke`, `purge` for `blacklist purge` and `clear` for `blacklist clear`.
   Left out, the server says what it must be. **`nuke` and `blacklist purge` are the only commands that delete content, one region at a time**; `--dry-run` counts what they would delete and does nothing.
 - **`running-region stop` deletes nothing**: the region goes offline inside its process (the process stays up), its objects stay in the database, and `running-region start --region-id ID` brings it back (here or in another process: that
-  is how a region is moved). **`--keep-stopped --definitions-url URL`** also sets the region's definition to `enabled: false` at the other address first (the definitions are the user server's), so the region stays offline across a
-  restart; if that call fails nothing is taken offline. There is no per-region restart command (docs/admin-api.md says why).
+  is how a region is moved). **`--keep-stopped --definitions-url URL`** also sets the region's definition to `enabled: false` at the other address once the stop is accepted (the definitions are the user server's), so the region stays offline across a
+  restart; a refused stop leaves the definition alone, and a definition that cannot be disabled after an accepted stop is said and exits non-zero. There is no per-region restart command (docs/admin-api.md says why).
 - **`grid ...` writes the shared data**: point `--url` at the user server (login, default regions and logins) or the grid server (registration). `--location ""` makes a list empty.
 - `--dry-run` is a switch (no value).
 

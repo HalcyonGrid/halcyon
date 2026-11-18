@@ -201,5 +201,72 @@ namespace Halcyon.AdminApi.Tests
             f.LogoffAnswer = LogoffResult.NoAgentRecord;
             Assert.That((await f.Call(HttpMethod.Post, "/v1/users/" + user + "/logoff", logger)).Body.GetProperty("error").GetString(), Is.EqualTo("agent_not_found"));
         }
+
+        // ---- the scope of every route, derived from the endpoint metadata (a new route cannot be left out) ----
+
+        private static List<(string Method, string Pattern, string Scope)> GridRoutesOf(Fixture f)
+        {
+            List<(string, string, string)> routes = new List<(string, string, string)>();
+            foreach (Microsoft.AspNetCore.Routing.RouteEndpoint endpoint in f.Auth.Api.Server.RouteEndpoints)
+            {
+                AccessRule rule = endpoint.Metadata.GetMetadata<AccessRule>();
+                string pattern = endpoint.RoutePattern.RawText.TrimEnd('/');
+                if (rule == null || rule.Anonymous || rule.Scope == null || !(pattern.StartsWith("/v1/grid") || pattern.EndsWith("/logoff")))
+                    continue;
+                foreach (string method in endpoint.Metadata.GetMetadata<Microsoft.AspNetCore.Routing.HttpMethodMetadata>().HttpMethods)
+                    routes.Add((method, pattern, rule.Scope));
+            }
+            return routes;
+        }
+
+        private static string Snapshot(Fixture f)
+        {
+            return f.Level + "|" + f.Text + "|" + String.Join(",", f.Regions) + "|" + String.Join(",", f.Logins) + "|" + f.Registration + "|" + f.LoggedOff.Count;
+        }
+
+        [TestCase(false, 7)]
+        [TestCase(true, 2)]
+        public async Task EveryGridRouteRequiresExactlyItsScopeAndNothingChangesWithAnyOtherAndARegionSelfTokenAndAnObserverAreRefused(bool gridServer, int expected)
+        {
+            using Fixture f = new Fixture(gridServer);
+            List<(string Method, string Pattern, string Scope)> routes = GridRoutesOf(f);
+            Assert.That(routes.Count, Is.EqualTo(expected), string.Join(", ", routes.Select(r => r.Method + " " + r.Pattern)) + ": login (2), the two lists (4) and the log-off (1) of the user server; registration (2) of the grid server");
+            string before = Snapshot(f);
+
+            Halcyon.AdminApi.Tokens.IssuedToken self = await f.Auth.Store.CreateAsync(new Halcyon.AdminApi.Tokens.NewPrincipal
+            {
+                Kind = Halcyon.AdminApi.Tokens.PrincipalKind.Region,
+                UserId = Guid.NewGuid(),
+                UserName = "region",
+                Scopes = new[] { Halcyon.Security.AdminScopes.RegionSelf },
+                RegionPort = 9000,
+                RegionHost = "127.0.0.1",
+                Label = "test",
+                Origin = "test",
+            });
+            string observer = await f.Token(Halcyon.Security.AdminScopes.Observer.Where(s => s != Halcyon.Security.AdminScopes.AuthLogin).ToArray());
+
+            foreach ((string method, string pattern, string scope) in routes)
+            {
+                string path = pattern.Replace("{id}", Guid.NewGuid().ToString());
+                HttpMethod http = new HttpMethod(method);
+                object body = method == "GET" ? null : new { };
+                string where = method + " " + pattern + " (" + scope + ")";
+
+                Assert.That((await f.Call(http, path, null, body)).Status, Is.EqualTo(HttpStatusCode.Unauthorized), where + ", no token");
+                string allButOne = await f.Token(Halcyon.Security.AdminScopes.Grantable.Where(s => s != scope).ToArray());
+                Assert.That((await f.Call(http, path, allButOne, body)).Status, Is.EqualTo(HttpStatusCode.Forbidden), where + ", every scope but its own");
+                Assert.That(Snapshot(f), Is.EqualTo(before), where + ": a refused request changed nothing");
+                Assert.That((await f.Call(http, path, self.Token, body)).Status, Is.EqualTo(HttpStatusCode.Forbidden), where + ", a region:self token");
+                if (scope != "diagnostics:read")
+                    Assert.That((await f.Call(http, path, observer, body)).Status, Is.EqualTo(HttpStatusCode.Forbidden), where + ", an observer");
+
+                string only = await f.Token(scope);
+                HttpStatusCode allowed = (await f.Call(http, path, only, body)).Status;
+                Assert.That(allowed, Is.Not.EqualTo(HttpStatusCode.Unauthorized), where + ", its own scope alone");
+                Assert.That(allowed, Is.Not.EqualTo(HttpStatusCode.Forbidden), where + ", its own scope alone");
+                before = Snapshot(f); // the route that was allowed may have changed its own setting
+            }
+        }
     }
 }

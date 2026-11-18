@@ -87,7 +87,7 @@ namespace Halcyon.Testing
 
         /// <summary>As above, with <paramref name="configure"/> run on the scene's configuration before the scene reads it.</summary>
         public static Scene CreateFullScene(ushort httpPort, uint xloc, uint yloc, LibreMetaverse.UUID? regionId, string regionName,
-            System.Action<Halcyon.Configuration.IConfigSource> configure)
+            System.Action<Halcyon.Configuration.IConfigSource> configure, Halcyon.Region.Framework.Interfaces.IRegionDataStore store = null)
         {
             var config = new Halcyon.Configuration.ConfigSource();
             config.AddConfig("Startup");
@@ -111,7 +111,7 @@ namespace Halcyon.Testing
 
             var restComms = new RESTInterregionComms();
             gridSvc.UnitTest_SetCommsOut(restComms);
-            var storage = new Halcyon.Region.Framework.StorageManager("null", "", "");
+            var storage = store != null ? new Halcyon.Region.Framework.StorageManager(store) : new Halcyon.Region.Framework.StorageManager("null", "", "");
             Scene scene = new Scene(regionInfo, commsManager, gridSvc, storage,
                     new Halcyon.Region.Framework.ModuleLoader(config), false, false, config);
             restComms.Initialize_Unittest(scene);

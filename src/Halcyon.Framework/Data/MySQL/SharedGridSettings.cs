@@ -125,21 +125,26 @@ namespace Halcyon.Data.MySQL
     }
 
     /// <summary>
-    /// Whether regions may register with the grid server, shared by every copy of it: the row <c>registration_enabled</c> of <c>gridsettings</c> (<c>true</c> or <c>false</c>), or the configuration
+    /// Whether regions may register with the grid server, shared by every copy of it: the row <c>registration_enabled</c> of <c>gridsettings</c> (<c>true</c> or <c>false</c>, in any case, trimmed), or the configuration
     /// (<c>allow_region_registration</c>) while there is no row. **Off refuses every simulator login request, so a registered region that restarts cannot register again**, not only new ones
-    /// (<c>GridXmlRpcModule</c>). A row that is neither word (written by hand) is the configuration, with one warning.
+    /// (<c>GridXmlRpcModule</c>). A row that is neither word (written by hand) is the configuration (open by default, so it does **not** close registration), with the warning repeated every minute.
     /// </summary>
     public sealed class RegistrationSetting
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
+        private static readonly TimeSpan WarnEvery = TimeSpan.FromMinutes(1);
+
         private readonly SharedGridSetting m_setting;
         private readonly bool m_configured;
+        private readonly TimeProvider m_time;
+        private long m_warnedAt;
         private bool m_warned;
 
         public RegistrationSetting(MySQLGridSettings store, bool configured, TimeSpan cacheFor, TimeProvider time = null)
         {
-            m_setting = new SharedGridSetting(store, GridSettingNames.RegistrationEnabled, cacheFor, time);
+            m_time = time ?? TimeProvider.System;
+            m_setting = new SharedGridSetting(store, GridSettingNames.RegistrationEnabled, cacheFor, m_time);
             m_configured = configured;
         }
 
@@ -150,15 +155,19 @@ namespace Halcyon.Data.MySQL
                 string value = m_setting.Value;
                 if (value == null)
                     return m_configured;
-                if (String.Equals(value, "true", StringComparison.Ordinal))
+                string word = value.Trim();
+                if (String.Equals(word, "true", StringComparison.OrdinalIgnoreCase))
                     return true;
-                if (String.Equals(value, "false", StringComparison.Ordinal))
+                if (String.Equals(word, "false", StringComparison.OrdinalIgnoreCase))
                     return false;
 
-                if (!m_warned)
+                // Not a word: the configured value applies (by default registration is open, so a bad row does not close it), and the log says so every minute for as long as the row stays wrong.
+                long now = m_time.GetTimestamp();
+                if (!m_warned || m_time.GetElapsedTime(m_warnedAt, now) >= WarnEvery)
                 {
                     m_warned = true;
-                    m_log.WarnFormat("[GRID SETTINGS]: The row {0} of gridsettings is neither true nor false, so the configured value applies.", GridSettingNames.RegistrationEnabled);
+                    m_warnedAt = now;
+                    m_log.WarnFormat("[GRID SETTINGS]: The row {0} of gridsettings is neither true nor false, so the configured value (allow_region_registration) applies. Set it with PUT /v1/grid/registration.", GridSettingNames.RegistrationEnabled);
                 }
                 return m_configured;
             }

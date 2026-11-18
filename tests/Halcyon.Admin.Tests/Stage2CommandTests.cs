@@ -57,7 +57,7 @@ namespace Halcyon.Admin.Tests
         }
 
         [Test]
-        public async Task KeepStoppedDisablesTheDefinitionAtTheOtherAddressBeforeTheRegionGoesOffline()
+        public async Task KeepStoppedDisablesTheDefinitionAtTheOtherAddressAfterTheStopWasAccepted()
         {
             RecordingHandler handler = new RecordingHandler(req => req.Method.Method == "PUT" ? (200, "{\"id\":\"" + Region + "\",\"name\":\"Plaza\"}", null) : (202, "{\"jobId\":\"0a0a0a0a-1\",\"state\":\"queued\",\"kind\":\"regions.offline\",\"target\":\"" + Region + "\"}", null));
 
@@ -66,24 +66,38 @@ namespace Halcyon.Admin.Tests
             Assert.That(result.Exit, Is.EqualTo(0), result.Error);
             Assert.That(handler.Sent.Select(s => (s.Method, s.Uri)), Is.EqualTo(new[]
             {
-                ("PUT", "http://127.0.0.1:9702/v1/regions/" + Region),
                 ("DELETE", "http://127.0.0.1:9701/v1/running-regions/" + Region),
-            }), "the definition first, then the region, each at its own address");
-            Assert.That(handler.Sent[0].Body, Is.EqualTo("{\"enabled\":false}"));
-            using JsonDocument stop = JsonDocument.Parse(handler.Sent[1].Body);
+                ("PUT", "http://127.0.0.1:9702/v1/regions/" + Region),
+            }), "the region first, and the definition once the stop was accepted");
+            Assert.That(handler.Sent[1].Body, Is.EqualTo("{\"enabled\":false}"));
+            using JsonDocument stop = JsonDocument.Parse(handler.Sent[0].Body);
             Assert.That(stop.RootElement.GetProperty("confirm").GetString(), Is.EqualTo("Plaza"));
             Assert.That(result.Error, Does.Contain("stays offline across a restart"));
         }
 
-        [Test]
-        public async Task KeepStoppedTakesNothingOfflineWhenTheDefinitionCannotBeChanged()
+        [TestCase(400, "confirmation_required")]
+        [TestCase(409, "confirmation_mismatch")]
+        [TestCase(404, "region_not_found")]
+        [TestCase(409, "region_busy")]
+        public async Task KeepStoppedLeavesTheDefinitionAloneWhenTheStopIsRefused(int status, string code)
         {
-            RecordingHandler handler = new RecordingHandler(403, "{\"error\":\"forbidden\",\"message\":\"no\"}");
+            RecordingHandler handler = new RecordingHandler(status, "{\"error\":\"" + code + "\",\"message\":\"no\"}");
 
             CliResult result = await Cli.Run(Shell(), new[] { "running-region", "stop", Region, "--confirm", "Plaza", "--keep-stopped", "--definitions-url", "http://127.0.0.1:9702", "--yes" }, handler: handler);
 
             Assert.That(result.Exit, Is.Not.EqualTo(0));
-            Assert.That(handler.Sent.Select(s => s.Method), Is.EqualTo(new[] { "PUT" }), "the stop was not sent");
+            Assert.That(handler.Sent.Select(s => s.Method), Is.EqualTo(new[] { "DELETE" }), "the definition was not touched");
+        }
+
+        [Test]
+        public async Task AStopThatStandsButWhoseDefinitionCannotBeDisabledSaysSoAndExitsNonZero()
+        {
+            RecordingHandler handler = new RecordingHandler(req => req.Method.Method == "PUT" ? (403, "{\"error\":\"forbidden\",\"message\":\"no\"}", null) : (202, "{\"jobId\":\"0a0a0a0a-1\",\"state\":\"queued\",\"kind\":\"k\",\"target\":\"t\"}", null));
+
+            CliResult result = await Cli.Run(Shell(), new[] { "running-region", "stop", Region, "--confirm", "Plaza", "--keep-stopped", "--definitions-url", "http://127.0.0.1:9702", "--yes" }, handler: handler);
+
+            Assert.That(result.Exit, Is.Not.EqualTo(0));
+            Assert.That(result.Error, Does.Contain("stop was accepted").And.Contain("definition could not be disabled"));
         }
 
         [TestCase("--keep-stopped")]

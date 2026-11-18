@@ -127,7 +127,7 @@ namespace Halcyon
             group.MapPost("", (OnlineRequest body, HttpContext context, AdminOperations ops) => Online(ctx, body, context, ops))
                 .RequireScope(Scopes.RegionsControl)
                 .WithName("bringRegionOnline")
-                .WithSummary("Loads a region this process is configured for (its region file, or a definition assigned to it) and that is not running: it registers with the grid and opens to logins, as a job. 404 region_not_found for a region that is not this process's, 409 region_running for one that is, 409 region_disabled for a definition whose enabled is false (enable it first: PUT /v1/regions/{id}), 409 too_many_regions while this process already runs one.")
+                .WithSummary("Loads a region this process is configured for (its region file, or a definition assigned to it) and that is not running: it registers with the grid and opens to logins, as a job. 404 region_not_found for a region that is not this process's, 409 region_running for one that is, 409 region_disabled for a definition whose enabled is false (enable it first: PUT /v1/regions/{id}), 409 too_many_regions while this process already runs one, 409 region_registered_elsewhere while the grid has it registered to another process (offline there first).")
                 .Produces<JobAccepted>(StatusCodes.Status202Accepted)
                 .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status404NotFound, StatusCodes.Status409Conflict,
                     StatusCodes.Status422UnprocessableEntity, StatusCodes.Status429TooManyRequests, StatusCodes.Status503ServiceUnavailable);
@@ -236,6 +236,12 @@ namespace Halcyon
                 foreach (ScenePresence agent in SimulatorOperationRoutes.RootAgents(scene))
                     scene.KickAgent(agent, lead);
 
+                // Persist again once the agents are out: what was edited between the first persist and the kick (a script, an agent's last second) is saved too, and if this one fails the region
+                // stays up (the agents are out, nothing is lost: the objects are still marked changed). What is left is what the scene's own close persists last: a script's edit in the
+                // milliseconds between this persist and the close. That final persist cannot fail the close (it has begun); a failure of it is logged.
+                if (!await Task.Run(scene.BackupNow))
+                    throw new BackupFailedException();
+
                 await Task.Run(() => ctx.Lifecycle.Offline(scene));
                 return new RegionJobResult(regionId, name, "offline");
             }
@@ -271,6 +277,13 @@ namespace Halcyon
                         return OperationOutcome.Refused(StatusCodes.Status409Conflict, OperationErrors.RegionDisabled, "That region's definition is disabled: enable it first (PUT /v1/regions/{id} with enabled true).");
                     case DefinitionLookup.SourceUnavailable:
                         return OperationOutcome.Refused(StatusCodes.Status503ServiceUnavailable, ApiError.Unavailable, "This process's region definitions could not be read; its log says why.");
+                }
+
+                // Another process serves it: the grid server would take a second registration over the first, and two processes would serve one region. Offline there first.
+                if (ctx.Lifecycle.RegisteredElsewhere != null && await Task.Run(() => ctx.Lifecycle.RegisteredElsewhere(definition.Region)))
+                {
+                    return OperationOutcome.Refused(StatusCodes.Status409Conflict, OperationErrors.RegionRegisteredElsewhere,
+                        "The grid has this region registered to another process: take it offline there first (DELETE /v1/running-regions/{id}), then bring it online here.");
                 }
 
                 return StartRegionJob(ops, "regions.online", regionId, Scopes.RegionsControl, job => BringOnline(ctx, definition.Region, regionId));

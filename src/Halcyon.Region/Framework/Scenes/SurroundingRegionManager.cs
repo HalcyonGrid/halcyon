@@ -271,6 +271,20 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
+        /// Ends the heartbeat timer and removes the three HTTP handlers (the scene is closing). The timer is rooted by the runtime's timer queue and its callback holds this manager and so the
+        /// scene, and a handler holds it from the HTTP server: left behind, each closed region stayed in memory.
+        /// </summary>
+        public void Close()
+        {
+            Timer timer = System.Threading.Interlocked.Exchange(ref _regionHeartbeatTimer, null);
+            timer?.Dispose();
+
+            _scene.CommsManager.HttpServer.RemoveStreamHandler("POST", HEARTBEAT_HANDLER_URL);
+            _scene.CommsManager.HttpServer.RemoveStreamHandler("POST", UP_HANDLER_URL);
+            _scene.CommsManager.HttpServer.RemoveStreamHandler("POST", DOWN_HANDLER_URL);
+        }
+
+        /// <summary>
         /// Sends the region down notification to our known neighbors
         /// </summary>
         public void SendRegionDownToNeighbors()
