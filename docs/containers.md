@@ -25,7 +25,7 @@ and named `<registry>/halcyon-<name>`, by default `ghcr.io/halcyongrid/halcyon-<
 | `halcyon-offlinemessages` | instant messages for agents who are not logged in, one per grid or several behind a balancer ([service-host.md](service-host.md)) | 8008 (regions and health; **never publish it**) | `offlinemessages.toml`, optionally |
 | `halcyon-gridpages` | the grid's splash, terms, about, help and destination pages and its status, public with no token, one per grid or several behind a balancer ([grid-pages.md](grid-pages.md)) | 8009 (viewers' browsers and health; **publish it, behind a TLS-terminating proxy**) | `gridpages.toml`, optionally, and the page files in `/config/pages` |
 | `halcyon-imbridge` | in-world instant messages on a resident's phone, through an XMPP server the grid runs beside it ([in-world-messaging.md](in-world-messaging.md)); one per grid or several behind a balancer, every copy connects as the same component | 8011 (regions and health; **never publish it**) | `imbridge.toml`, optionally |
-| `halcyon-tools` | `hc-database` (`halcyon-admin` joins it later); a one-shot command, not a server | none | none |
+| `halcyon-tools` | `hc-database` (the entry point) and `halcyon-admin` (`docker run --entrypoint dotnet halcyon-tools /app/halcyon-admin.dll ...`; [admin-cli.md](admin-cli.md)); one-shot commands, not servers | none | none |
 
 Every image has the same base, so a node pulls it once:
 
