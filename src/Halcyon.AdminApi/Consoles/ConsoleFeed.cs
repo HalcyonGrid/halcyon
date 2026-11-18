@@ -1,10 +1,9 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
-using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Channels;
+using Halcyon.AdminApi.Events;
 using Halcyon.Framework;
 
 namespace Halcyon.AdminApi.Consoles
@@ -16,7 +15,8 @@ namespace Halcyon.AdminApi.Consoles
     /// The console output of this process, as the admin API sees it (brief 10 stage 4): every line the console reports
     /// (<see cref="ICommandConsole.OnOutput"/>: log lines and command output alike) is numbered, kept in a scrollback of the
     /// last <see cref="ScrollbackLines"/> (as the old remote console kept), handed to every open stream, and added to the
-    /// capture of the command whose work wrote it (<see cref="Capture"/>).
+    /// capture of the command whose work wrote it (<see cref="Capture"/>). The numbering, scrollback, resume and gaps are the
+    /// generic <see cref="EventFeed{T}"/>'s (brief 43 stage 1: the job event stream is its other user).
     ///
     /// The output event runs inside the console's (and the log's) writing, on whatever thread wrote: nothing here blocks,
     /// logs or throws there.
@@ -33,24 +33,23 @@ namespace Halcyon.AdminApi.Consoles
         public const int StreamBacklog = 1000;
 
         private readonly ICommandConsole m_console;
-        private readonly int m_maxStreams;
-        private readonly object m_lock = new object();
-        private readonly Queue<ConsoleLine> m_scrollback = new Queue<ConsoleLine>(ScrollbackLines);
-        private readonly List<Channel<ConsoleLine>> m_streams = new List<Channel<ConsoleLine>>();
+        private readonly EventFeed<ConsoleLine> m_events;
         private readonly AsyncLocal<CommandCapture> m_capture = new AsyncLocal<CommandCapture>();
-        private long m_last;
-        private bool m_disposed;
+        private int m_disposed;
 
         public ConsoleFeed(ICommandConsole console, int maxStreams)
         {
             m_console = console ?? throw new ArgumentNullException(nameof(console));
             if (maxStreams < 1)
                 throw new ArgumentOutOfRangeException(nameof(maxStreams));
-            m_maxStreams = maxStreams;
 
-            // Random per feed (so per process start): an event id from an earlier run of the process is told apart from one of this run.
-            Instance = Convert.ToHexString(RandomNumberGenerator.GetBytes(4)).ToLowerInvariant();
+            m_events = new EventFeed<ConsoleLine>(line => line.Line, ScrollbackLines, StreamBacklog, maxStreams);
             m_console.OnOutput += OnOutput;
+        }
+
+        internal EventFeed<ConsoleLine> Events
+        {
+            get { return m_events; }
         }
 
         /// <summary>The console this feed reads.</summary>
@@ -60,18 +59,21 @@ namespace Halcyon.AdminApi.Consoles
         }
 
         /// <summary>Tells this run of the process's line numbers apart from another's in an event id.</summary>
-        public string Instance { get; }
+        public string Instance
+        {
+            get { return m_events.Instance; }
+        }
 
         /// <summary>The number of the last line written; 0 before any.</summary>
         public long LastLine
         {
-            get { lock (m_lock) return m_last; }
+            get { return m_events.Last; }
         }
 
         /// <summary>The streams open now.</summary>
         public int OpenStreams
         {
-            get { lock (m_lock) return m_streams.Count; }
+            get { return m_events.OpenStreams; }
         }
 
         private void OnOutput(string text)
@@ -82,19 +84,9 @@ namespace Halcyon.AdminApi.Consoles
                 if (text.Length > MaxLineLength)
                     text = text.Substring(0, MaxLineLength) + " [cut]";
 
-                lock (m_lock)
-                {
-                    if (m_disposed)
-                        return;
-
-                    // Numbered and handed on under the lock, so every stream sees the lines in their order.
-                    ConsoleLine line = new ConsoleLine(++m_last, text);
-                    if (m_scrollback.Count == ScrollbackLines)
-                        m_scrollback.Dequeue();
-                    m_scrollback.Enqueue(line);
-                    foreach (Channel<ConsoleLine> stream in m_streams)
-                        stream.Writer.TryWrite(line);
-                }
+                // Numbered and handed on under the feed's lock, so every stream sees the lines in their order.
+                if (m_events.Publish(number => new ConsoleLine(number, text)) == null)
+                    return;
 
                 m_capture.Value?.Add(text);
             }
@@ -137,7 +129,7 @@ namespace Halcyon.AdminApi.Consoles
         /// </summary>
         public string EventId(ConsoleLine line)
         {
-            return Instance + "-" + line.Line.ToString(CultureInfo.InvariantCulture);
+            return m_events.EventId(line);
         }
 
         /// <summary>
@@ -146,104 +138,45 @@ namespace Halcyon.AdminApi.Consoles
         /// </summary>
         public ConsoleStream Open(string lastEventId)
         {
-            if (String.IsNullOrEmpty(lastEventId))
-                lastEventId = null;
-            long? after = After(lastEventId);
-            lock (m_lock)
-            {
-                if (m_disposed || m_streams.Count >= m_maxStreams)
-                    return null;
-
-                Channel<ConsoleLine> channel = Channel.CreateBounded<ConsoleLine>(new BoundedChannelOptions(StreamBacklog)
-                {
-                    FullMode = BoundedChannelFullMode.DropOldest,
-                    SingleReader = true,
-                    SingleWriter = false,
-                });
-                m_streams.Add(channel);
-
-                long from = after ?? 0;
-                List<ConsoleLine> backlog = m_scrollback.Where(l => l.Line > from).ToList();
-
-                // Missed: lines after the one named that are no longer kept; unknown (null) when the id is of another run.
-                long? missed;
-                if (lastEventId == null)
-                    missed = 0;
-                else if (after == null)
-                    missed = null;
-                else
-                    missed = Math.Max(0, (backlog.Count > 0 ? backlog[0].Line : m_last + 1) - from - 1);
-
-                // Where the stream counts gaps from: the line resumed after, so the first line sent shows what is gone; for a new
-                // stream, or one resuming another run, just before the first line it gets.
-                long start = after ?? (backlog.Count > 0 ? backlog[0].Line - 1 : m_last);
-                return new ConsoleStream(this, channel, backlog, missed, start);
-            }
-        }
-
-        internal void Close(Channel<ConsoleLine> channel)
-        {
-            lock (m_lock)
-                m_streams.Remove(channel);
-            channel.Writer.TryComplete();
-        }
-
-        /// <summary>The line number a <c>Last-Event-ID</c> of this run names, or null (none, malformed, or another run's).</summary>
-        private long? After(string lastEventId)
-        {
-            if (String.IsNullOrEmpty(lastEventId) || lastEventId.Length > 64)
-                return null;
-            int dash = lastEventId.IndexOf('-');
-            if (dash <= 0 || !String.Equals(lastEventId.Substring(0, dash), Instance, StringComparison.Ordinal))
-                return null;
-            if (!Int64.TryParse(lastEventId.Substring(dash + 1), NumberStyles.None, CultureInfo.InvariantCulture, out long line))
-                return null;
-            return Math.Min(line, LastLine);
+            EventStream<ConsoleLine> stream = m_events.Open(lastEventId);
+            return stream == null ? null : new ConsoleStream(stream);
         }
 
         public void Dispose()
         {
-            List<Channel<ConsoleLine>> streams;
-            lock (m_lock)
-            {
-                if (m_disposed)
-                    return;
-                m_disposed = true;
-                streams = m_streams.ToList();
-                m_streams.Clear();
-            }
+            if (Interlocked.Exchange(ref m_disposed, 1) != 0)
+                return;
 
             m_console.OnOutput -= OnOutput;
-            foreach (Channel<ConsoleLine> stream in streams)
-                stream.Writer.TryComplete();
+            m_events.Dispose();
         }
     }
 
     /// <summary>One open stream of a <see cref="ConsoleFeed"/>: the scrollback it starts with, then the lines as they come.</summary>
     internal sealed class ConsoleStream : IDisposable
     {
-        private readonly ConsoleFeed m_feed;
-        private readonly Channel<ConsoleLine> m_channel;
-        private long m_last;
+        private readonly EventStream<ConsoleLine> m_stream;
 
-        public ConsoleStream(ConsoleFeed feed, Channel<ConsoleLine> channel, IReadOnlyList<ConsoleLine> backlog, long? missed, long start)
+        public ConsoleStream(EventStream<ConsoleLine> stream)
         {
-            m_feed = feed;
-            m_channel = channel;
-            Backlog = backlog;
-            MissedAtStart = missed;
-            m_last = start;
+            m_stream = stream;
         }
 
         /// <summary>The scrollback lines to send first, each through <see cref="Gap"/> like the lines that follow.</summary>
-        public IReadOnlyList<ConsoleLine> Backlog { get; }
+        public IReadOnlyList<ConsoleLine> Backlog
+        {
+            get { return m_stream.Backlog; }
+        }
 
         /// <summary>Lines after the resumed-from one that are no longer kept: 0 when none, null when unknown (an id of another run).</summary>
-        public long? MissedAtStart { get; }
+        public long? MissedAtStart
+        {
+            get { return m_stream.MissedAtStart; }
+        }
 
         public ChannelReader<ConsoleLine> Reader
         {
-            get { return m_channel.Reader; }
+            get { return m_stream.Reader; }
         }
 
         /// <summary>
@@ -252,16 +185,12 @@ namespace Halcyon.AdminApi.Consoles
         /// </summary>
         public long? Gap(ConsoleLine line)
         {
-            if (line.Line <= m_last)
-                return null;
-            long gap = line.Line - m_last - 1;
-            m_last = line.Line;
-            return gap;
+            return m_stream.Gap(line);
         }
 
         public void Dispose()
         {
-            m_feed.Close(m_channel);
+            m_stream.Dispose();
         }
     }
 
