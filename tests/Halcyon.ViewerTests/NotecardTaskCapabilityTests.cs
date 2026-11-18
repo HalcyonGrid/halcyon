@@ -50,12 +50,12 @@ namespace Halcyon.IntegrationTests.Viewer
     {
         private const uint Held = M | C | T | V;
 
-        private static long Count(string sql, params (string Name, object Value)[] parameters)
+        internal static long Count(string sql, params (string Name, object Value)[] parameters)
         {
             return Convert.ToInt64(Scalar(sql, parameters));
         }
 
-        private static (UUID Item, Embedded Block) Embeddable(ViewerAccount saver, string name)
+        internal static (UUID Item, Embedded Block) Embeddable(ViewerAccount saver, string name)
         {
             return TextureItem(saver, name, Held, Held, M | C | T);
         }
@@ -264,7 +264,7 @@ namespace Halcyon.IntegrationTests.Viewer
         /// An object of Alice's with a task notecard in it, set to a group, then deeded to it when asked, with the group's permissions on it. A resident's view of
         /// the object does not name the resident as its owner once it is the group's.
         /// </summary>
-        private static async Task<(Primitive Box, UUID Note)> GroupObject(Resident alice, UUID group, bool deed, PermissionMask groupMask)
+        internal static async Task<(Primitive Box, UUID Note)> GroupObject(Resident alice, UUID group, bool deed, PermissionMask groupMask)
         {
             ViewerSession viewer = alice.Session;
             Primitive box = await RezBox(viewer, alice.Account);
@@ -282,7 +282,7 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         /// <summary>The item Bob holds, made before his first login (the region caches an agent's inventory when they log in).</summary>
-        private static Task<Resident> ResidentHolding(string who, string textureName, Action<(UUID Item, Embedded Block)> held)
+        internal static Task<Resident> ResidentHolding(string who, string textureName, Action<(UUID Item, Embedded Block)> held)
         {
             return NewResident(who, false, account => held(TextureItem(account, textureName, Held, Held, M | C | T)));
         }
