@@ -255,6 +255,23 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
+        public void TheBridgeAsksTheNotecardsCreatorAndNeverTheOneWhoIsCopying()
+        {
+            // The creator (Alice) holds the item and the requester (Bob) does not: a row, whoever asks. The requester holds it and the creator does not: refused.
+            UUID item = UUID.Random(), asset = UUID.Random();
+            UUID alice = UUID.Random(), bob = UUID.Random();
+            InventoryItemBase alices = HeldBy(alice, item, asset);
+
+            NotecardCopySource asBob = m_keeper.FindForCopy(UUID.Random(), item, alice, false, () => NotecardBytes((item, asset)), null);
+            Assert.That(asBob.Row.SaverId, Is.EqualTo(alice), "the row's saver is the creator, not the copier");
+
+            m_records.Held.Remove(alices);
+            HeldBy(bob, item, asset);
+            Assert.That(m_keeper.FindForCopy(UUID.Random(), item, alice, false, () => NotecardBytes((item, asset)), null).Refusal, Is.EqualTo(NotecardCopyRefusal.NotAvailable),
+                "Bob holding the item does not make the notecard's item copyable: the creator's inventory is what is asked");
+        }
+
+        [Test]
         public void ALegacyNotecardWhoseItemItsCreatorDoesNotHoldIsRefusedAndWritesNoRow()
         {
             UUID item = UUID.Random(), asset = UUID.Random(), notecard = UUID.Random();

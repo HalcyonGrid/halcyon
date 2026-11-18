@@ -296,6 +296,84 @@ namespace Halcyon.IntegrationTests.Viewer
                 Assert.That(await RefusedCopy(viewer, alice, notecard, texItem, name), Is.True, "an item of notecard type that names a script asset has nothing to copy");
         }
 
+        [Test]
+        public async Task ALegacyNotecardIsBridgedAgainstItsCreatorNotAgainstWhoIsCopying()
+        {
+            ViewerAccount alice = await World.CreateAccount();
+            ViewerAccount bob = await World.CreateAccount();
+            string name = Unique("creators texture");
+            (UUID texItem, Embedded block) = Embeddable(alice, name);   // Alice holds it
+            AssetBase asset = World.AddAsset(AssetType.Notecard, Notecard("Made by Alice: ", block), Unique("legacy note"));
+            UUID bobsNote = Seed(bob, FolderType.Notecard, asset.FullID, AssetType.Notecard, InventoryType.Notecard, Unique("given legacy note"), Full, Full, Full, creator: alice.Id);
+
+            await using (ViewerSession bobViewer = await ViewerSession.LogIn(World, bob))
+            {
+                Row copy = await CopyOut(bobViewer, bob, bobsNote, texItem, name);
+
+                Assert.That(Count("SELECT COUNT(*) FROM notecard_embedded WHERE notecard_asset = @a AND item_id = @i AND saver_id = @s AND source = 2", ("@a", asset.FullID.ToString()), ("@i", texItem.ToString()), ("@s", alice.Id.ToString())), Is.EqualTo(1),
+                    "the creator, who holds the item, is the saver of the bridge row");
+                Assert.That((copy.Base, copy.Current), Is.EqualTo((M | C | T, M | C | T)), "Bob is not the saver, so a give's permissions: " + Describe(copy));
+            }
+        }
+
+        [Test]
+        public async Task ALegacyNotecardWhoseCreatorDoesNotHoldTheItemIsRefusedEvenIfTheOneCopyingDoes()
+        {
+            ViewerAccount alice = await World.CreateAccount();
+            ViewerAccount bob = await World.CreateAccount();
+            string name = Unique("copiers texture");
+            (UUID texItem, Embedded block) = Embeddable(bob, name);   // Bob holds it; Alice, the creator of the notecard, does not
+            AssetBase asset = World.AddAsset(AssetType.Notecard, Notecard("Made by Alice: ", block), Unique("legacy note"));
+            UUID bobsNote = Seed(bob, FolderType.Notecard, asset.FullID, AssetType.Notecard, InventoryType.Notecard, Unique("given legacy note"), Full, Full, Full, creator: alice.Id);
+
+            await using (ViewerSession bobViewer = await ViewerSession.LogIn(World, bob))
+                Assert.That(await RefusedCopy(bobViewer, bob, bobsNote, texItem, name), Is.True);
+        }
+
+        // ---- what a request may name ----
+
+        [Test]
+        public async Task ACopyNamingAnotherAgentsFolderPutsTheItemInTheCopiersOwnFolder()
+        {
+            ViewerAccount alice = await World.CreateAccount();
+            ViewerAccount bob = await World.CreateAccount();
+            string name = Unique("folder texture");
+            (UUID texItem, Embedded block) = Embeddable(bob, name);
+            UUID notecard = Seed(bob, FolderType.Notecard, UUID.Random(), AssetType.Notecard, InventoryType.Notecard, Unique("note"), Full, Full, Full);
+            UUID alicesFolder = FolderOfType(alice, FolderType.Notecard);
+
+            await using (ViewerSession bobViewer = await ViewerSession.LogIn(World, bob))
+            {
+                await SaveThroughCapability(bobViewer, notecard, Notecard("Folder: ", block));
+                OSDMap request = CopyRequest(UUID.Zero, notecard, texItem);
+                request["folder-id"] = OSD.FromUUID(alicesFolder);
+                HashSet<UUID> before = new HashSet<UUID>(Items(bob).Select(i => i.Id));
+                await bobViewer.PostCapability("CopyInventoryFromNotecard", request);
+                Row copy = await NewItem(bob, before, name);
+
+                Assert.That(Count("SELECT COUNT(*) FROM inventoryitems WHERE parentFolderID = @f AND inventoryName = @n", ("@f", alicesFolder.ToString()), ("@n", name)), Is.EqualTo(0), "nothing was put in Alice's folder");
+                Assert.That(Count("SELECT COUNT(*) FROM inventoryitems WHERE inventoryID = @i AND avatarID = @b", ("@i", copy.Id.ToString()), ("@b", bob.Id.ToString())), Is.EqualTo(1), "the copy is Bob's, in a folder of Bob's");
+            }
+        }
+
+        [Test]
+        public async Task ACopyNamingAnotherAgentsInventoryNotecardIsRefused()
+        {
+            ViewerAccount alice = await World.CreateAccount();
+            ViewerAccount bob = await World.CreateAccount();
+            string name = Unique("alices texture");
+            (UUID texItem, Embedded block) = Embeddable(alice, name);
+            UUID alicesNote = Seed(alice, FolderType.Notecard, UUID.Random(), AssetType.Notecard, InventoryType.Notecard, Unique("alices note"), Full, Full, Full);
+
+            await using (ViewerSession aliceViewer = await ViewerSession.LogIn(World, alice))
+            await using (ViewerSession bobViewer = await ViewerSession.LogIn(World, bob))
+            {
+                await SaveThroughCapability(aliceViewer, alicesNote, Notecard("Private: ", block));
+
+                Assert.That(await RefusedCopy(bobViewer, bob, alicesNote, texItem, name), Is.True, "Bob names Alice's item id, which is not in Bob's inventory");
+            }
+        }
+
         // ---- failure ----
 
         [Test]
