@@ -114,9 +114,18 @@ every address a viewer is handed has a setting for the proxy's address:
 | What the viewer is given | Set | Proxy in front of |
 | --- | --- | --- |
 | the login URI | the viewer's grid manager entry or login URI (`https://...`) | the user server's port (8002) |
-| the region's capabilities and uploads (the login response's seed and a teleport to another region's seed follow in stage 2 of ADR 0030) | each region's `[Network] public_url` | that region's `http_listener_port` |
+| the region's seed capability (in the login response, a teleport or a crossing: the grid server carries the region's public address), its capabilities and uploads | each region's `[Network] public_url` | that region's `http_listener_port` |
 | textures and meshes | each region's `[Startup] aperture_server_url` | Aperture's port (8000), or the balancer in front of several |
 | inventory | each region's `[InventoryService] public_url` | the inventory service's viewer port (8004), or its balancer |
+
+### The regions are on a host of their own
+
+`llSetContentType` lets a script serve any content type, HTML and JavaScript included, from the address `llRequestSecureURL` returns, which is a region's `[Network] public_url`.
+That is a resident's content, and it must not share a **host** with anything that keeps a cookie or a login: the grid's pages, the website toolkit, any page an operator adds.
+Cookies are scoped by host and ignore the port, so a separate port is not a separate host; only a separate name is (`grid.example.org` for the grid, `sim.example.org` for the
+regions, or the region on its own sub-domain). Capabilities on the same host as scripts are harmless: they are bearer URLs and use no cookie. The simulator warns once at start-up when
+`[Network] public_url` and `[GridPages] public_url` have the same host (it names both keys and quotes neither value: it is a warning, because a private or test grid may not care); it cannot
+see the website toolkit's address, so this paragraph is where an operator who runs one reads the rule. A path prefix (`https://sim.example.org/east`) keeps the host and is no help here.
 
 Give them all the same scheme: a region whose `[Network] public_url` is `https` while `aperture_server_url` or `[InventoryService] public_url` is not set to
 `https` logs one start-up warning naming both, because a viewer would then fetch half of what it needs in the clear. `public_url` unset is what it always was
