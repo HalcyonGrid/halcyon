@@ -217,12 +217,42 @@ namespace Halcyon.GridInit
             }
 
             string where = string.Join(", ", new[] { m_answers.CoreSchema, m_answers.RdbSchema, m_answers.WebsiteSchema }.Where(s => s != null));
+            string step = "database: limited account " + m_answers.LimitedUser + "@" + m_answers.LimitedUserHost;
+            if (!existed)
+                return new StepResult { Step = step, Outcome = StepOutcome.Done, Detail = "created; " + string.Join(", ", Grants) + " on " + where + " and nothing else" };
+
+            // An account this run did not create may hold more than this run grants: say what, and never claim it holds nothing else.
+            List<string> extra = ExtraPrivileges(connection, account);
             return new StepResult
             {
-                Step = "database: limited account " + m_answers.LimitedUser + "@" + m_answers.LimitedUserHost,
-                Outcome = existed ? StepOutcome.Kept : StepOutcome.Done,
-                Detail = (existed ? "exists (its password is kept); " : "created; ") + string.Join(", ", Grants) + " on " + where + " and nothing else",
+                Step = step,
+                Outcome = extra.Count == 0 ? StepOutcome.Kept : StepOutcome.Warning,
+                Detail = "exists (its password is kept); " + string.Join(", ", Grants) + " granted on " + where + "; "
+                    + (extra.Count == 0 ? "no other privilege found on it" : extra.Count.ToString(CultureInfo.InvariantCulture) + " other grant(s) it already holds, which grid init did not make and does not remove"),
+                Lines = extra.Select(e => "it also holds: " + e).ToArray(),
             };
+        }
+
+        /// <summary>The grants of the account beyond USAGE and the four privileges on exactly the schemas of this grid (the privilege list and the schema, never the account's text).</summary>
+        private List<string> ExtraPrivileges(MySqlConnection connection, string account)
+        {
+            // SHOW GRANTS writes a schema name with its underscores escaped; an unescaped one in a grant is a wildcard and is not "exactly this schema".
+            HashSet<string> expected = new HashSet<string>(
+                new[] { m_answers.CoreSchema, m_answers.RdbSchema, m_answers.WebsiteSchema }.Where(s => s != null).Select(s => "GRANT SELECT, INSERT, UPDATE, DELETE ON `" + s.Replace("_", "\\_") + "`.*"), StringComparer.Ordinal);
+            List<string> extra = new List<string>();
+            using MySqlCommand command = connection.CreateCommand();
+            command.CommandText = "SHOW GRANTS FOR " + account;
+            using MySqlDataReader reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                string grant = reader.GetString(0);
+                int to = grant.IndexOf(" TO ", StringComparison.Ordinal);
+                string what = to > 0 ? grant.Substring(0, to) : "an unrecognised grant";
+                if (what == "GRANT USAGE ON *.*" || expected.Contains(what))
+                    continue;
+                extra.Add(what.Length > 200 ? what.Substring(0, 200) : what);
+            }
+            return extra;
         }
 
         private static void Execute(MySqlConnection connection, string sql)
@@ -233,7 +263,7 @@ namespace Halcyon.GridInit
         }
 
         /// <summary>Connects as the limited account with its password and reads one row of the core schema: a warning when it cannot (a host part narrower than this machine, a firewall), never a failure.</summary>
-        public StepResult VerifyLimitedAccount(string password)
+        public StepResult VerifyLimitedAccount(string password, bool suppliedNow)
         {
             try
             {
@@ -250,6 +280,9 @@ namespace Halcyon.GridInit
             }
             catch (MySqlException e)
             {
+                // A password the operator gave this run that the server refuses is a failure (the grid would not start); one generated or kept may only be a host part that does not include this machine.
+                if (suppliedNow && e.ErrorCode == MySqlErrorCode.AccessDenied)
+                    throw new GridInitException("The limited account " + m_answers.LimitedUser + "@" + m_answers.LimitedUserHost + " refused the password given for it (MySQL error 1045): it is wrong, or the account's host part does not include this machine.");
                 return new StepResult
                 {
                     Step = "database: the limited account can read the core schema",

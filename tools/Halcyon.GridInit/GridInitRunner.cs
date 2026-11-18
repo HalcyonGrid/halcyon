@@ -146,7 +146,7 @@ namespace Halcyon.GridInit
                     report.Steps.AddRange(database.Upgrade());
                     report.Steps.AddRange(database.EnsureAdministrator(a.Secrets.AdminPassword, out Guid id));
                     adminId = id;
-                    report.Steps.Add(database.VerifyLimitedAccount(limitedPassword));
+                    report.Steps.Add(database.VerifyLimitedAccount(limitedPassword, secrets.Supplied.Contains(SecretNames.DatabasePassword)));
                 }
                 catch (GridInitException e)
                 {

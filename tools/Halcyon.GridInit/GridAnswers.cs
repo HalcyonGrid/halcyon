@@ -233,6 +233,8 @@ namespace Halcyon.GridInit
                 problems.Add("--schema and --rdb-schema must differ: the two schemas have tables of the same names.");
             a.WebsiteSchema = set.Has("website-schema") ? Match(set, "website-schema", s_schema, "letters, digits and underscores, starting with a letter, at most 64", problems) : null;
             a.LimitedUser = Match(set, "limited-user", s_dbUser, "letters, digits and underscores, starting with a letter, at most 32", problems);
+            if (string.Equals(a.LimitedUser, a.DatabaseAdminUser, StringComparison.OrdinalIgnoreCase))
+                problems.Add("--limited-user must not be the database administrator (--database-admin-user): the grid would run with the administrator's rights.");
             a.LimitedUserHost = Match(set, "limited-user-host", s_dbHost, "letters, digits and . _ % : -, at most 60", problems);
             a.ServicesDatabaseHost = set.Has("services-database-host") ? Host(set, "services-database-host", problems) : null;
             a.ServicesDatabasePort = set.Has("services-database-port") ? Port(set, "services-database-port", problems, 1) : 0;

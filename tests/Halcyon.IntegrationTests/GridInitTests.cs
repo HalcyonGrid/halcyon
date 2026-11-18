@@ -316,6 +316,36 @@ namespace Halcyon.IntegrationTests
             Assert.That(Query("SELECT COUNT(*) FROM users", connection: LimitedConnection(grid, grid.Core)).Single(), Is.EqualTo("1"));
         }
 
+        [Test]
+        public void AnExistingLimitedAccountWithMorePrivilegesIsWarnedAboutAndNeverCalledNothingElse()
+        {
+            Grid grid = NewGrid();
+            Execute("CREATE USER '" + grid.User + "'@'%' IDENTIFIED BY 'known-password-1'");
+            Execute("GRANT FILE ON *.* TO '" + grid.User + "'@'%' WITH GRANT OPTION");
+            Execute("GRANT SELECT ON mysql.* TO '" + grid.User + "'@'%'");
+
+            GridInitResult result = Run(grid, GridAnswersWithLimitedPassword(grid, "known-password-1"));
+
+            Assert.That(result.ExitCode, Is.EqualTo(0), grid.Error.ToString());
+            StepResult step = result.Report.Steps.Single(s => s.Step.StartsWith("database: limited account", StringComparison.Ordinal));
+            Assert.That(step.Outcome, Is.EqualTo(StepOutcome.Warning));
+            Assert.That(string.Join("\n", step.Lines), Does.Contain("FILE").And.Contain("`mysql`"));
+            Assert.That(step.Detail, Does.Not.Contain("nothing else"));
+            Assert.That(grid.Out.ToString(), Does.Contain("it also holds").And.Not.Contain("and nothing else"));
+        }
+
+        [Test]
+        public void ASuppliedLimitedPasswordThatTheServerRefusesIsAFailure()
+        {
+            Grid grid = NewGrid();
+            Execute("CREATE USER '" + grid.User + "'@'%' IDENTIFIED BY 'the-real-password-1'");
+
+            GridInitResult result = Run(grid, GridAnswersWithLimitedPassword(grid, "a-wrong-password-1"));
+
+            Assert.That(result.ExitCode, Is.EqualTo(1));
+            Assert.That(grid.Error.ToString(), Does.Contain("refused the password").And.Not.Contain("a-wrong-password-1").And.Not.Contain("the-real-password-1"));
+        }
+
         private GridAnswers GridAnswersWithLimitedPassword(Grid grid, string password)
         {
             GridAnswers a = Answers(grid);

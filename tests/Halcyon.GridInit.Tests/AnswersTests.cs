@@ -30,6 +30,7 @@ namespace Halcyon.GridInit.Tests
         [TestCase("schema", "bad name", "--schema must be")]
         [TestCase("schema", "halcyon_rdb", "must differ")]
         [TestCase("limited-user", "x'; DROP USER 'root", "--limited-user must be")]
+        [TestCase("limited-user", "root", "must not be the database administrator")]
         [TestCase("limited-user-host", "%' OR '1", "--limited-user-host must be")]
         [TestCase("database-host", "host name", "--database-host must be")]
         [TestCase("database-port", "0", "--database-port must be")]
