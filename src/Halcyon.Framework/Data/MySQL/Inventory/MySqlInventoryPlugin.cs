@@ -53,6 +53,10 @@ namespace Halcyon.Data.Inventory.MySQL
             // ProviderRegistry.Instance.RegisterInterface<IInventoryStoragePlugin>(this);
             _storageSelector = new InventoryProviders(_storage);
             ProviderRegistry.Instance.RegisterInterface<InventoryProviders>(_storageSelector);
+
+            // The record of the items embedded in notecards lives with the inventory (core upgrade 14), and so do its limits (ADR inventory/0004).
+            ProviderRegistry.Instance.RegisterInterface<Halcyon.Data.MySQL.MySQLNotecardRecords>(new Halcyon.Data.MySQL.MySQLNotecardRecords(settings.InventorySource));
+            ProviderRegistry.Instance.RegisterInterface<NotecardLimits>(settings.NotecardLimits ?? new NotecardLimits());
         }
 
         public IInventoryStorage GetStorage()

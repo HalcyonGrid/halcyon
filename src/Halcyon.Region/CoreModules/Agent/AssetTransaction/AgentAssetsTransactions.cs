@@ -180,6 +180,12 @@ namespace Halcyon.Region.CoreModules.Agent.AssetTransaction
                 asset.Description = item.Description;
                 asset.Type = (sbyte)item.Type;
 
+                // The upload was checked when it completed (rule (a)); now the item it replaces is known (rule (b)) and the record gains what the notecard
+                // it replaces had accepted. A record that cannot be written leaves the item on its old asset (ADR inventory/0004 decision 8).
+                if (asset.Type == (sbyte)AssetType.Notecard
+                    && !Manager.MyScene.RecordNotecardCarried(remoteClient, remoteClient.AgentId, asset.FullID, asset.Data, item.AssetID))
+                    return;
+
                 try
                 {
                     Manager.MyScene.CommsManager.AssetCache.AddAsset(asset, AssetRequestInfo.GenericNetRequest());
@@ -236,6 +242,13 @@ namespace Halcyon.Region.CoreModules.Agent.AssetTransaction
                     return;
 
                 m_log.DebugFormat("[ASSETS]: RequestUpdateInventoryItem for transaction {0}, asset {1}", transactionID, asset.FullID);
+
+                // Rule (b) of the notecard record: the item the upload replaces is known now, and the record gains what the notecard it replaces had
+                // accepted. A record that cannot be written leaves the item on its old asset (ADR inventory/0004 decision 8).
+                if (asset.Type == (sbyte)AssetType.Notecard
+                    && !Manager.MyScene.RecordNotecardCarried(remoteClient, remoteClient.AgentId, asset.FullID, asset.Data, item.AssetID))
+                    return;
+
                 item.AssetID = asset.FullID;
 
                 //wait for completion of the write to avoid reversion

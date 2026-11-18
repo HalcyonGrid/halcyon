@@ -33,6 +33,7 @@ using LibreMetaverse;
 using Halcyon.Framework;
 using Halcyon.Framework.Communications.Cache;
 using Halcyon.Region.Framework;
+using Halcyon.Region.Framework.Scenes;
 
 namespace Halcyon.Region.CoreModules.Agent.AssetTransaction
 {
@@ -203,9 +204,16 @@ namespace Halcyon.Region.CoreModules.Agent.AssetTransaction
             if (m_stored)
                 return true;
 
+            // A notecard is checked and recorded before it is stored, whoever it is saved for later: an AISv3 update names this upload by its transaction and
+            // the region never sees that item (ADR inventory/0004 decision 3). A record that cannot be written, or a notecard over the size limit, means the
+            // upload failed and the asset is not stored; the viewer has been told. The check here is rule (a); rule (b) follows when an item names the upload.
+            Scene scene = m_userTransactions.Manager.MyScene;
+            if (m_asset.Type == (sbyte)AssetType.Notecard && !scene.RecordNotecardSave(ourClient, ourClient.AgentId, m_asset.FullID, m_asset.Data, UUID.Zero))
+                return false;
+
             try
             {
-                m_userTransactions.Manager.MyScene.CommsManager.AssetCache.AddAsset(m_asset, AssetRequestInfo.GenericNetRequest());
+                scene.CommsManager.AssetCache.AddAsset(m_asset, AssetRequestInfo.GenericNetRequest());
                 m_stored = true;
                 return true;
             }

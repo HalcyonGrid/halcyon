@@ -417,6 +417,18 @@ namespace Halcyon.Region.CoreModules.Capabilities
                 asset.Description = description;
                 asset.Type = (sbyte)assetType;
                 asset.Data = data;
+
+                // A notecard made here embeds nothing: recorded as checked, before it is stored (ADR inventory/0004 decision 3).
+                if (isNotecard)
+                {
+                    ScenePresence saver = m_scene.GetScenePresence(m_agentID);
+                    if (!m_scene.RecordNotecardMadeByTheServer(saver?.ControllingClient, m_agentID, asset.FullID))
+                    {
+                        message = "The item could not be created. Please try again later.";
+                        return null;
+                    }
+                }
+
                 try
                 {
                     m_scene.CommsManager.AssetCache.AddAsset(asset, AssetRequestInfo.GenericNetRequest());

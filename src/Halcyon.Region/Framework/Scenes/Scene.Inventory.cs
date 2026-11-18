@@ -262,6 +262,14 @@ namespace Halcyon.Region.Framework.Scenes
                     AssetBase asset =
                         CreateAsset(item.Name, item.Description, (sbyte)item.AssetType, data);
 
+                    // A notecard is checked and recorded before it is stored and before the item points at it (ADR inventory/0004 decision 3). The
+                    // asset's type is what decides, not the item's inventory type: UpdateScriptAgent shares this path.
+                    if (asset.Type == (sbyte)AssetType.Notecard
+                        && !RecordNotecardSave(remoteClient, remoteClient.AgentId, asset.FullID, data, item.AssetID))
+                    {
+                        return new UpdateItemResponse();
+                    }
+
                     try
                     {
                         CommsManager.AssetCache.AddAsset(asset, AssetRequestInfo.GenericNetRequest());
@@ -1503,6 +1511,10 @@ namespace Halcyon.Region.Framework.Scenes
                     }
 
                     AssetBase asset = CreateAsset(name, description, assetType, data);
+
+                    // A new notecard (nothing embedded) is recorded as checked, before it is stored (ADR inventory/0004 decision 3).
+                    if (asset.Type == (sbyte)AssetType.Notecard && !RecordNotecardMadeByTheServer(remoteClient, remoteClient.AgentId, asset.FullID))
+                        return;
 
                     try
                     {
