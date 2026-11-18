@@ -254,6 +254,22 @@ namespace Halcyon.Simulator.Tests
         }
 
         [Test]
+        public async Task AnEmptyListOfAllowedIdsOrCreatorsIsRefusedAndNothingIsLoadedOrWritten()
+        {
+            using ContentRig r = new ContentRig();
+            AddCopyable(r.F.Created[0], UUID.Random(), "keep me");
+            File.WriteAllText(r.PathOf("some.oar"), "x");
+
+            // A filtered load that allows nobody would delete every object and load none: not the same as leaving the filter out.
+            (HttpStatusCode load, JsonElement loadBody) = await r.F.Call(HttpMethod.Post, r.Base("archives:load"), r.Admin, new { file = "some.oar", confirm = "load", allowedIds = new string[0] });
+            Assert.That((load, loadBody.GetProperty("error").GetString()), Is.EqualTo((HttpStatusCode.BadRequest, "invalid_request")));
+            Assert.That((await r.F.Call(HttpMethod.Post, r.Base("archives:save"), r.Admin, new { file = "new.oar", storeAssets = true, allowedCreators = new string[0] })).Status, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That((await r.F.Call(HttpMethod.Post, r.Base("archives:load"), r.Admin, new { file = "some.oar", confirm = "load", allowedIds = new[] { "not-a-uuid" } })).Status, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(r.Files(), Is.EqualTo(new[] { "some.oar" }));
+            Assert.That(r.F.Created[0].GetSceneObjectPart("keep me"), Is.Not.Null);
+        }
+
+        [Test]
         public async Task AnArchiveThatCannotBeReadFailsTheLoadJobAndLeavesTheRegionAsItWas()
         {
             using ContentRig r = new ContentRig();

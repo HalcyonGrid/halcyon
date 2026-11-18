@@ -195,8 +195,9 @@ namespace Halcyon
             parsed = null;
             if (ids == null)
                 return null;
-            if (ids.Count > MaxListedIds)
-                return field + " has at most " + MaxListedIds + " ids.";
+            // An empty list is not "no filter": a filtered load that allows nobody would delete the region's objects and load none, and a portable archive of no creator's assets is no archive. Leave the field out.
+            if (ids.Count == 0 || ids.Count > MaxListedIds)
+                return field + " is a list of 1 to " + MaxListedIds + " UUIDs (leave it out for none).";
 
             parsed = new HashSet<UUID>();
             foreach (string text in ids)
