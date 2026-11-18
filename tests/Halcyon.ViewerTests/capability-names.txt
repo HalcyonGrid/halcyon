@@ -29,6 +29,7 @@ SimulatorFeatures
 UpdateAgentInformation
 UpdateAgentLanguage
 UpdateNotecardAgentInventory
+UpdateNotecardTaskInventory
 UpdateScriptAgent
 UpdateScriptTask
 UploadBakedTexture

@@ -478,7 +478,7 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         /// <summary>
-        /// Until stage 3 every Linden-derived viewer saves a notecard as a UDP upload and then an AISv3 <c>hash_id</c> update, which the region never sees: the
+        /// A viewer that saves a notecard as a UDP upload and then an AISv3 <c>hash_id</c> update (Firestorm's fallback) makes an update the region never sees: the
         /// inventory service carries the replaced notecard's rows to the new asset (rule (b)). The resident who embedded the item has since deleted their
         /// original, so rule (a) at the upload finds nothing: only the carried row keeps the embedded item copyable after an edit of the text.
         /// </summary>
@@ -612,26 +612,26 @@ namespace Halcyon.IntegrationTests.Viewer
             }
         }
 
-        // ---- the first two tests of the old reproduction that are only evidence for the old path ----
+        // ---- the UDP path, kept (Firestorm has a UDP fallback) ----
 
         /// <summary>
-        /// The Linden viewer saves a notecard through the capabilities only when the region offers both <c>UpdateNotecardAgentInventory</c> and
-        /// <c>UpdateNotecardTaskInventory</c>. Halcyon offers the first only (until stage 3), so a save is a UDP upload then the item update naming the
+        /// A viewer that does not use the capabilities (the Linden viewer does only when it is offered both <c>UpdateNotecardAgentInventory</c> and
+        /// <c>UpdateNotecardTaskInventory</c>, which the region now does; Firestorm keeps a UDP fallback) saves a notecard as a UDP upload then the item update naming the
         /// transaction (AISv3 <c>hash_id</c>), and the notecard survives a relog.
         /// </summary>
         [Test]
-        public async Task ANotecardSavedTheWayALindenViewerSavesItWithoutTheTaskCapabilitySurvivesARelog()
+        public async Task ANotecardSavedTheUdpWayStillSurvivesARelogNowThatTheCapabilitiesAreOffered()
         {
             ViewerAccount alice = await World.CreateAccount();
-            string noteName = Unique("legacy save");
+            string noteName = Unique("udp save");
             UUID notecard = Seed(alice, FolderType.Notecard, UUID.Random(), AssetType.Notecard, InventoryType.Notecard, noteName, Full, Full, Full);
-            byte[] data = Notecard("Saved the old way");
+            byte[] data = Notecard("Saved the UDP way");
             UUID expected;
 
             await using (ViewerSession viewer = await ViewerSession.LogIn(World, alice))
             {
                 IDictionary<string, Uri> caps = await viewer.Capabilities("UpdateNotecardAgentInventory", "UpdateNotecardTaskInventory", "InventoryAPIv3");
-                Assert.That(caps.ContainsKey("UpdateNotecardTaskInventory"), Is.False, "the cause of the old path: this capability is not offered until stage 3");
+                Assert.That(caps.ContainsKey("UpdateNotecardTaskInventory"), Is.True, "offered: a Linden viewer would use the capabilities; this test is the viewer that does not");
 
                 UUID transaction = await viewer.Client.Assets.RequestUploadAsync(AssetType.Notecard, data, false, UUID.Random());
                 expected = UUID.Combine(transaction, viewer.Client.Self.SecureSessionID);

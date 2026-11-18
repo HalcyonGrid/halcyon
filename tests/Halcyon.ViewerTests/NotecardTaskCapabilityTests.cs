@@ -248,9 +248,21 @@ namespace Halcyon.IntegrationTests.Viewer
 
         // ---- an object owned by a group ----
 
+        /// <summary>The properties the region sent for the object after a selection (the region answers one), once they satisfy <paramref name="done"/>.</summary>
+        private static async Task<Primitive.ObjectProperties> Fresh(ViewerSession viewer, uint localId, Func<Primitive.ObjectProperties, bool> done, string what)
+        {
+            return await Eventually(() =>
+            {
+                Simulator sim = viewer.Client.Network.CurrentSim;
+                viewer.Client.Objects.SelectObject(sim, localId);
+                Primitive prim;
+                return sim.ObjectsPrimitives.TryGetValue(localId, out prim) ? prim.Properties : null;
+            }, what, done: properties => properties != null && done(properties));
+        }
+
         /// <summary>
-        /// An object of Alice's set to a group, with a task notecard in it, deeded to the group when asked, and the group's permissions on it. Returns the object,
-        /// the notecard and the viewer's own idea of who owns it (the properties the region sent after the last change).
+        /// An object of Alice's with a task notecard in it, set to a group, then deeded to it when asked, with the group's permissions on it. A resident's view of
+        /// the object does not name the resident as its owner once it is the group's.
         /// </summary>
         private static async Task<(Primitive Box, UUID Note)> GroupObject(Resident alice, UUID group, bool deed, PermissionMask groupMask)
         {
@@ -259,94 +271,115 @@ namespace Halcyon.IntegrationTests.Viewer
             Simulator sim = viewer.Client.Network.CurrentSim;
             UUID note = await CreateTaskNotecard(viewer, box.ID, Unique("group note"));
             viewer.Client.Objects.SetObjectsGroup(sim, new List<uint> { box.LocalID }, group);
-            await Eventually(() => Properties(viewer, box.LocalID)?.GroupID == group, "the object set to the group", done: set => set);
+            await Fresh(viewer, box.LocalID, p => p.GroupID == group, "the object set to the group");
             viewer.Client.Objects.SetPermissions(sim, new List<uint> { box.LocalID }, PermissionWho.Group, groupMask, true);
             if (deed)
             {
                 viewer.Client.Objects.DeedObject(sim, box.LocalID, group);
-                // The properties a viewer is sent for a group-owned object do not name the resident any more (the owner is the group, or none).
-                await Eventually(() => Properties(viewer, box.LocalID)?.OwnerID != alice.Id, "the object deeded to the group", done: deeded => deeded);
+                await Fresh(viewer, box.LocalID, p => p.OwnerID != alice.Id, "the object deeded to the group");
             }
             return (box, note);
         }
 
-        private static Primitive.ObjectProperties Properties(ViewerSession viewer, uint localId)
+        /// <summary>The item Bob holds, made before his first login (the region caches an agent's inventory when they log in).</summary>
+        private static Task<Resident> ResidentHolding(string who, string textureName, Action<(UUID Item, Embedded Block)> held)
         {
-            Primitive prim;
-            return viewer.Client.Network.CurrentSim.ObjectsPrimitives.TryGetValue(localId, out prim) ? prim.Properties : null;
+            return NewResident(who, false, account => held(TextureItem(account, textureName, Held, Held, M | C | T)));
         }
 
+        /// <summary>
+        /// The owning group's member saves the notecard, a stranger may not; and what the member embedded is what the object's notecard now offers (the copy reads the
+        /// record of the asset the item names, so it proves the item was pointed at the new asset: the viewer cannot read the asset of an item the group owns).
+        /// </summary>
         [Test]
-        public async Task AMemberOfTheGroupThatOwnsTheObjectMayEditItsNotecardAndAStrangerAndAMemberWithoutTheGroupsModifyMayNot()
+        public async Task AMemberOfTheGroupThatOwnsTheObjectMayEditItsNotecardAndAStrangerMayNot()
         {
+            string name = Unique("bobs texture");
+            (UUID Item, Embedded Block) bobsTexture = default;
             await using (Resident alice = await NewResident("Alice", false))
-            await using (Resident bob = await NewResident("Bob", false))
+            await using (Resident bob = await ResidentHolding("Bob", name, held => bobsTexture = held))
             await using (Resident carol = await NewResident("Carol", false))
             {
                 UUID group = await CreateGroup(alice);
                 await JoinThroughInvitation(alice, bob, group);
-
                 (Primitive box, UUID note) = await GroupObject(alice, group, deed: true, groupMask: PermissionMask.Modify | PermissionMask.Copy | PermissionMask.Move);
-                UUID before = await TaskAsset(alice.Session, box.ID, note);
+                long checkedBefore = Count("SELECT COUNT(*) FROM notecard_checked");
 
                 OSDMap stranger = await UploadThroughTaskCapability(carol.Session, "UpdateNotecardTaskInventory", box.ID, note, Notecard("Carol is in no group"));
                 Assert.That(Completed(stranger), Is.False, "not a member of the group that owns the object: " + stranger);
-                Assert.That(await TaskAsset(alice.Session, box.ID, note), Is.EqualTo(before));
+                Assert.That(Count("SELECT COUNT(*) FROM notecard_checked"), Is.EqualTo(checkedBefore), "nothing was checked or stored for the refused save");
 
-                OSDMap member = await UploadThroughTaskCapability(bob.Session, "UpdateNotecardTaskInventory", box.ID, note, Notecard("Bob is a member"));
+                OSDMap member = await UploadThroughTaskCapability(bob.Session, "UpdateNotecardTaskInventory", box.ID, note, Notecard("Bob is a member: ", bobsTexture.Block));
                 Assert.That(Completed(member), Is.True, "a member of the owning group, whose mask allows the group to modify: " + member);
                 UUID saved = member["new_asset"].AsUUID();
-                Assert.That(await TaskAsset(alice.Session, box.ID, note), Is.EqualTo(saved));
-                Assert.That(Count("SELECT COUNT(*) FROM notecard_checked WHERE notecard_asset = @a", ("@a", saved.ToString())), Is.EqualTo(1));
+                Assert.That(Count("SELECT COUNT(*) FROM notecard_embedded WHERE notecard_asset = @a AND item_id = @i AND saver_id = @s", ("@a", saved.ToString()), ("@i", bobsTexture.Item.ToString()), ("@s", bob.Id.ToString())), Is.EqualTo(1),
+                    "recorded, with Bob as the saver");
+
+                Row copy = await CopyOut(bob.Session, bob.Account, note, bobsTexture.Item, name, box.ID);
+                Assert.That(copy.Asset, Is.EqualTo(bobsTexture.Block.Asset), "the object's notecard names the saved asset, so its record answers");
+                Assert.That(await RefusedCopy(carol.Session, carol.Account, note, bobsTexture.Item, name, box.ID), Is.True, "and the stranger cannot copy out of it either");
             }
         }
 
+        /// <summary>The same object and member as the test above with the group's mask lacking modify: the one thing that differs, and the save is refused.</summary>
         [Test]
         public async Task AMemberIsRefusedWhenTheGroupsMaskOfTheDeededObjectDoesNotAllowModify()
         {
+            string name = Unique("bobs texture");
+            (UUID Item, Embedded Block) bobsTexture = default;
             await using (Resident alice = await NewResident("Alice", false))
-            await using (Resident bob = await NewResident("Bob", false))
+            await using (Resident bob = await ResidentHolding("Bob", name, held => bobsTexture = held))
             {
                 UUID group = await CreateGroup(alice);
                 await JoinThroughInvitation(alice, bob, group);
-
                 (Primitive box, UUID note) = await GroupObject(alice, group, deed: true, groupMask: PermissionMask.Copy | PermissionMask.Move);
-                UUID before = await TaskAsset(alice.Session, box.ID, note);
+                long checkedBefore = Count("SELECT COUNT(*) FROM notecard_checked");
 
-                OSDMap member = await UploadThroughTaskCapability(bob.Session, "UpdateNotecardTaskInventory", box.ID, note, Notecard("Bob may not"));
+                OSDMap member = await UploadThroughTaskCapability(bob.Session, "UpdateNotecardTaskInventory", box.ID, note, Notecard("Bob may not: ", bobsTexture.Block));
 
                 Assert.That(Completed(member), Is.False, member.ToString());
-                Assert.That(await TaskAsset(alice.Session, box.ID, note), Is.EqualTo(before));
+                Assert.That(Count("SELECT COUNT(*) FROM notecard_checked"), Is.EqualTo(checkedBefore), "nothing was checked or stored");
+                Assert.That(await RefusedCopy(bob.Session, bob.Account, note, bobsTexture.Item, name, box.ID), Is.True, "and the notecard does not offer his item");
             }
         }
 
         /// <summary>
-        /// A group's notecard is saved by a member, who is not whoever embedded the item: what the earlier save embedded stays copyable (rule (b) keeps the row with
-        /// its saver), and the member's own inventory adds nothing they do not hold (rule (a) is the saver's).
+        /// An object of Alice's that is only shared with the group (not deeded): a member with the group's modify saves a notecard Alice embedded an item in. What the replaced
+        /// notecard accepted is carried with its saver (rule (b)); an item of Alice's that it never accepted and Bob does not hold is not added by his save (rule (a) is the
+        /// saver's); and Bob copies Alice's item out of it with a give's permissions, not hers.
         /// </summary>
         [Test]
         public async Task AMembersSaveKeepsWhatTheOwnersEarlierSaveEmbeddedAndAddsNothingTheMemberDoesNotHold()
         {
-            await using (Resident alice = await NewResident("Alice", false))
+            string name = Unique("alices texture");
+            string otherName = Unique("alices other texture");
+            (UUID Item, Embedded Block) alicesTexture = default, alicesOther = default;
+            await using (Resident alice = await NewResident("Alice", false, account =>
+            {
+                alicesTexture = TextureItem(account, name, Held, Held, M | C | T);
+                alicesOther = TextureItem(account, otherName, Held, Held, M | C | T);
+            }))
             await using (Resident bob = await NewResident("Bob", false))
             {
-                string name = Unique("group texture");
-                (UUID texItem, Embedded block) = Embeddable(alice.Account, name);
-                (UUID otherItem, Embedded otherBlock) = Embeddable(alice.Account, Unique("alices other texture"));
                 UUID group = await CreateGroup(alice);
                 await JoinThroughInvitation(alice, bob, group);
                 (Primitive box, UUID note) = await GroupObject(alice, group, deed: false, groupMask: PermissionMask.Modify | PermissionMask.Copy | PermissionMask.Move);
 
-                Assert.That(Completed(await UploadThroughTaskCapability(alice.Session, "UpdateNotecardTaskInventory", box.ID, note, Notecard("Alice first: ", block))), Is.True);
+                Assert.That(Completed(await UploadThroughTaskCapability(alice.Session, "UpdateNotecardTaskInventory", box.ID, note, Notecard("Alice first: ", alicesTexture.Block))), Is.True);
 
-                OSDMap member = await UploadThroughTaskCapability(bob.Session, "UpdateNotecardTaskInventory", box.ID, note, Notecard("Bob edits: ", block, otherBlock));
+                OSDMap member = await UploadThroughTaskCapability(bob.Session, "UpdateNotecardTaskInventory", box.ID, note, Notecard("Bob edits: ", alicesTexture.Block, alicesOther.Block));
                 Assert.That(Completed(member), Is.True, member.ToString());
                 UUID saved = member["new_asset"].AsUUID();
 
-                Assert.That(Count("SELECT COUNT(*) FROM notecard_embedded WHERE notecard_asset = @a AND item_id = @i AND saver_id = @s", ("@a", saved.ToString()), ("@i", texItem.ToString()), ("@s", alice.Id.ToString())), Is.EqualTo(1),
+                Assert.That(Count("SELECT COUNT(*) FROM notecard_embedded WHERE notecard_asset = @a AND item_id = @i AND saver_id = @s", ("@a", saved.ToString()), ("@i", alicesTexture.Item.ToString()), ("@s", alice.Id.ToString())), Is.EqualTo(1),
                     "the row of the replaced notecard is carried, with its saver");
-                Assert.That(Count("SELECT COUNT(*) FROM notecard_embedded WHERE notecard_asset = @a AND item_id = @i", ("@a", saved.ToString()), ("@i", otherItem.ToString())), Is.EqualTo(0),
+                Assert.That(Count("SELECT COUNT(*) FROM notecard_embedded WHERE notecard_asset = @a AND item_id = @i", ("@a", saved.ToString()), ("@i", alicesOther.Item.ToString())), Is.EqualTo(0),
                     "an item Bob does not hold and the replaced notecard never accepted is not added by his save");
+
+                Row copy = await CopyOut(bob.Session, bob.Account, note, alicesTexture.Item, name, box.ID);
+                Assert.That(copy.Next, Is.EqualTo(M | C | T));
+                Assert.That(copy.Base & Export, Is.EqualTo(0u), "no export");
+                Assert.That(await RefusedCopy(bob.Session, bob.Account, note, alicesOther.Item, otherName, box.ID), Is.True, "the item that was not accepted stays in the text only");
             }
         }
     }

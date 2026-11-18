@@ -27,6 +27,7 @@
 
 using System;
 using LibreMetaverse;
+using Halcyon.Data;
 using Halcyon.Data.MySQL;
 using Halcyon.Framework;
 
@@ -83,6 +84,92 @@ namespace Halcyon.Region.Framework.Scenes
         public bool RecordNotecardMadeByTheServer(IClientAPI client, UUID saver, UUID notecardAsset)
         {
             return AnswerNotecardSave(client, notecardAsset, NotecardRecords.RecordNone(saver, notecardAsset));
+        }
+
+        /// <summary>
+        /// The notecard item in an object that <paramref name="remoteClient"/> may save (<c>UpdateNotecardTaskInventory</c>): the object and the item exist, the item is a
+        /// notecard (never a script or anything else: this capability stores nothing but notecards), and the agent may edit it by the same test the transfer of the notecard
+        /// applies (<c>CanEditNotecard</c>: the object's and the item's owner or group, and modify and copy on the item). A zero object id is refused before that test, which
+        /// reads it as "the agent's own inventory". The viewer is told why when there is a reason it can act on.
+        /// </summary>
+        public bool TryFindTaskNotecardToSave(IClientAPI remoteClient, UUID primId, UUID itemId, out SceneObjectPart part, out TaskInventoryItem item)
+        {
+            part = null;
+            item = null;
+            if (primId == UUID.Zero || itemId == UUID.Zero)
+                return false;
+
+            SceneObjectPart found = GetSceneObjectPart(primId);
+            if (found == null || found.ParentGroup == null)
+                return false;
+
+            TaskInventoryItem candidate = found.Inventory.GetInventoryItem(itemId);
+            if (candidate == null)
+                return false;
+
+            if (candidate.Type != (int)AssetType.Notecard || candidate.InvType != (int)InventoryType.Notecard)
+            {
+                remoteClient.SendAgentAlertMessage("That item is not a notecard.", false);
+                return false;
+            }
+
+            if (!Permissions.CanEditNotecard(itemId, primId, remoteClient.AgentId))
+            {
+                remoteClient.SendAgentAlertMessage("Insufficient permissions to edit notecard", false);
+                return false;
+            }
+
+            part = found;
+            item = candidate;
+            return true;
+        }
+
+        /// <summary>
+        /// Capability originating call to save a notecard in a prim's (task's) inventory: the same path as a notecard in the agent's inventory for the record (the check
+        /// at save, rules (a) and (b) against the notecard the item names now, the record written before the asset is stored and before the item points at it), and never
+        /// the script path (nothing is typed as LSL or compiled). Answers an empty response when nothing was saved: the item keeps its asset and the viewer has been told.
+        /// </summary>
+        public UpdateItemResponse CapsUpdateTaskInventoryNotecardAsset(IClientAPI remoteClient, UUID itemId, UUID primId, byte[] data)
+        {
+            SceneObjectPart part;
+            TaskInventoryItem item;
+            if (!TryFindTaskNotecardToSave(remoteClient, primId, itemId, out part, out item))
+                return new UpdateItemResponse();
+
+            AssetBase asset = CreateAsset(item.Name, item.Description, (sbyte)AssetType.Notecard, data);
+
+            if (!RecordNotecardSave(remoteClient, remoteClient.AgentId, asset.FullID, data, item.AssetID))
+                return new UpdateItemResponse();
+
+            try
+            {
+                CommsManager.AssetCache.AddAsset(asset, AssetRequestInfo.GenericNetRequest());
+            }
+            catch (AssetServerException e)
+            {
+                m_log.ErrorFormat("[PRIM INVENTORY]: Unable to update notecard {0} in prim {1}: the asset write failed: {2}", itemId, primId, e.GetType().Name);
+                remoteClient.SendAgentAlertMessage("Unable to update notecard asset. Try again later.", false);
+                return new UpdateItemResponse();
+            }
+
+            if (!part.Inventory.UpdateTaskInventoryItemAsset(part.UUID, item.ItemID, asset.FullID))
+                return new UpdateItemResponse();   // the item left the object since the check: nothing points at the asset
+
+            part.GetProperties(remoteClient);
+            return new UpdateItemResponse(asset.FullID, AssetType.Notecard);
+        }
+
+        /// <summary><see cref="CapsUpdateTaskInventoryNotecardAsset(IClientAPI, UUID, UUID, byte[])"/> for the agent whose capability it is, when they are in this region.</summary>
+        public UpdateItemResponse CapsUpdateTaskInventoryNotecardAsset(UUID avatarId, UUID itemId, UUID primId, byte[] data)
+        {
+            IClientAPI client = TryGetClientOrNull(avatarId);
+            if (client == null)
+            {
+                m_log.ErrorFormat("[PRIM INVENTORY]: Avatar {0} cannot be found to update a notecard in a prim", avatarId);
+                return new UpdateItemResponse();
+            }
+
+            return CapsUpdateTaskInventoryNotecardAsset(client, itemId, primId, data);
         }
 
         private bool AnswerNotecardSave(IClientAPI client, UUID notecardAsset, NotecardSaveOutcome outcome)
