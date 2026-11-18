@@ -29,7 +29,7 @@ namespace Halcyon.AdminApi.Operations
     /// for a destructive one, what <c>confirm</c> must be and what was given. <c>File</c> is a content route's file name, already checked by <c>ContentFileName</c> (the audit line's one free-form field, safe because that set has no separator, space or control character); null otherwise. <c>Subject</c> is the id of the agent, owner or user the operation acts on (a kick, a
     /// teleport, a nuke, a blacklist entry that is an id), written to the audit line as <c>subject &lt;id&gt;</c>: an id, never a name or text.
     /// </summary>
-    public sealed record OperationSpec(string Op, string Target, RateClass Rate, string ConfirmExpected = null, string ConfirmGiven = null, bool Idempotent = true, Guid? Subject = null, string File = null);
+    public sealed record OperationSpec(string Op, string Target, RateClass Rate, string ConfirmExpected = null, string ConfirmGiven = null, bool Idempotent = true, Guid? Subject = null, string File = null, bool AuditFirst = false);
 
     /// <summary>How an operation ended, as <see cref="AdminOperations.RunAsync"/> answers and records it.</summary>
     public sealed class OperationOutcome
@@ -195,6 +195,9 @@ namespace Halcyon.AdminApi.Operations
                     context.Response.Headers.RetryAfter = Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
                     return OperationErrors.Error(StatusCodes.Status429TooManyRequests, ApiError.TooManyRequests, "Too many requests of this kind; try again after the time in Retry-After.");
                 }
+
+                if (spec.AuditFirst)
+                    Audit(principal, spec, AuditOutcome.Started);
 
                 OperationOutcome outcome;
                 try

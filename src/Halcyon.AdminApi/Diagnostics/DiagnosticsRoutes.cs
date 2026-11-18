@@ -76,6 +76,9 @@ namespace Halcyon.AdminApi.Diagnostics
 
             LogFeed feed = appender == null ? null : new LogFeed(appender, options.MaxStreams);
 
+            // The level this route sets (and the console's) is a threshold, and the audit lines are written at INFO: without this, raising it would hide the record of who raised it.
+            appender?.AlwaysShow(AdminAudit.LoggerName);
+
             return new AdminApiRouteGroup("diagnostics", group =>
             {
                 group.WithTags(Tag);
@@ -115,7 +118,7 @@ namespace Halcyon.AdminApi.Diagnostics
                 return Task.FromResult<IResult>(OperationErrors.BadRequest("level: give DEBUG, INFO, WARN or ERROR."));
 
             Level level = name switch { "DEBUG" => Level.Debug, "INFO" => Level.Info, "WARN" => Level.Warn, _ => Level.Error };
-            return ops.RunAsync(context, new OperationSpec("diagnostics.log-level." + name.ToLowerInvariant(), "log", RateClass.Write, Idempotent: false), body, () =>
+            return ops.RunAsync(context, new OperationSpec("diagnostics.log-level." + name.ToLowerInvariant(), "log", RateClass.Write, Idempotent: false, AuditFirst: true), body, () =>
             {
                 string previous = (appender.Threshold ?? Level.All).Name;
                 appender.Threshold = level;

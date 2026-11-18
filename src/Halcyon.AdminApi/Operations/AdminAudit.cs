@@ -9,6 +9,9 @@ namespace Halcyon.AdminApi.Operations
         Ok,
         Refused,
         Failed,
+
+        /// <summary>Written <b>before</b> an operation that declares <see cref="OperationSpec.AuditFirst"/> runs, so a change that can reduce what is logged is itself on the record first.</summary>
+        Started,
     }
 
     /// <summary>
@@ -22,7 +25,13 @@ namespace Halcyon.AdminApi.Operations
     /// </summary>
     public static class AdminAudit
     {
-        private static readonly log4net.ILog m_log = log4net.LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
+        private static readonly log4net.ILog m_log = log4net.LogManager.GetLogger(typeof(AdminAudit));
+
+        /// <summary>
+        /// The name of the audit logger. The console appender is told to show it whatever its threshold (<c>AnsiConsoleAppender.AlwaysShow</c>), so raising the console's level, which
+        /// <c>PUT /v1/diagnostics/log-level</c> may do, never hides an audit line from the terminal, <c>docker logs</c> or the log stream.
+        /// </summary>
+        public static readonly string LoggerName = typeof(AdminAudit).FullName;
 
         // Letters, digits and ".", "_", "-", ":" (a region id, a process name, "all"): no space, no control character, no quote.
         private static readonly Regex s_word = new Regex("^[A-Za-z0-9._:-]{1,64}\\z", RegexOptions.CultureInvariant);

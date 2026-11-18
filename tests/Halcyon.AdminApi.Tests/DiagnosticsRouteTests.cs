@@ -459,6 +459,70 @@ namespace Halcyon.AdminApi.Tests
         }
 
         [Test]
+        public async Task AuditLinesReachTheConsoleAndTheStreamAtEveryPermittedLevel()
+        {
+            using DiagnosticsFixture f = new DiagnosticsFixture();
+            f.Log.AttachToRepository();
+            List<string> tap = new List<string>();
+            f.Log.Appender.LogLine += (utc, level, text) => { lock (tap) tap.Add(text); };
+            string token = await f.ServiceToken("diagnostics:read", "diagnostics:write");
+            using EventReader stream = await EventReader.Open(f.Auth.Http, token);
+
+            int changes = 0;
+            foreach (string level in new[] { "ERROR", "WARN", "INFO", "DEBUG" })
+            {
+                lock (tap)
+                    tap.Clear();
+                Assert.That((await f.SetLevel(token, new { level })).Status, Is.EqualTo(HttpStatusCode.OK));
+                Assert.That((await f.SetLevel(token, new { level = "ERROR" })).Status, Is.EqualTo(HttpStatusCode.OK));
+                Assert.That((await f.SetLevel(token, new { level })).Status, Is.EqualTo(HttpStatusCode.OK));
+                changes += 3;
+
+                string[] audit;
+                lock (tap)
+                    audit = tap.Where(t => t.Contains("[ADMIN-API] user")).ToArray();
+                // Three changes, each with the line written before it is applied and the line that records its end, all of them, whatever the level became.
+                string all = "at the console, after setting " + level + ":\n" + string.Join("\n", audit);
+                Assert.That(audit.Count(a => a.Contains("outcome started")), Is.EqualTo(3), all);
+                Assert.That(audit.Count(a => a.Contains("outcome ok")), Is.EqualTo(3), all);
+                Assert.That(audit[0], Does.Contain("outcome started"), "the change is written before it is applied");
+            }
+
+            // The stream saw the same, including what was logged while the level was ERROR.
+            List<string> seen = new List<string>();
+            DateTime until = DateTime.UtcNow + Wait;
+            while (DateTime.UtcNow < until && seen.Count(t => t.Contains("outcome ok")) < changes)
+            {
+                (_, JsonElement line) = await stream.NextLine(Wait);
+                string text = line.GetProperty("text").GetString();
+                if (text.Contains("[ADMIN-API] user"))
+                    seen.Add(text);
+            }
+            Assert.That(seen.Count(t => t.Contains("outcome ok")), Is.EqualTo(changes), "every audit line, at every level, reached the stream");
+            Assert.That(seen.Count(t => t.Contains("outcome started")), Is.EqualTo(changes));
+        }
+
+        [Test]
+        public async Task OnlyTheAuditLoggerIsExemptFromTheLevel()
+        {
+            using DiagnosticsFixture f = new DiagnosticsFixture();
+            f.Log.AttachToRepository();
+            string token = await f.ServiceToken("diagnostics:write");
+            await f.SetLevel(token, new { level = "ERROR" });
+            List<string> tap = new List<string>();
+            f.Log.Appender.LogLine += (utc, level, text) => { lock (tap) tap.Add(text); };
+
+            log4net.LogManager.GetLogger(typeof(DiagnosticsRouteTests)).Info("[ADMIN-API] user - an ordinary logger that looks like the audit");
+            log4net.LogManager.GetLogger(typeof(DiagnosticsRouteTests)).Error("an error still shows");
+
+            lock (tap)
+            {
+                Assert.That(tap, Has.Count.EqualTo(1));
+                Assert.That(tap[0], Does.Contain("an error still shows"));
+            }
+        }
+
+        [Test]
         public async Task ALevelChangeIsRateLimitedAsAWrite()
         {
             using DiagnosticsFixture f = new DiagnosticsFixture(s => s.RateLimitWritePerMinute = 3);

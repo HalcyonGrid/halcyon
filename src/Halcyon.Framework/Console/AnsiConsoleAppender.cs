@@ -26,8 +26,10 @@
  */
 
 using System;
+using System.Linq;
 using log4net.Appender;
 using log4net.Core;
+using log4net.Filter;
 
 namespace Halcyon.Framework.Console
 {
@@ -53,6 +55,46 @@ namespace Halcyon.Framework.Console
         /// logging call on whatever thread logged: a subscriber must not block, log or throw (a subscriber that throws is skipped for that line).
         /// </summary>
         public event LogLineDelegate LogLine;
+
+        private volatile string[] m_alwaysShown = Array.Empty<string>();
+
+        /// <summary>
+        /// Names of loggers whose events this appender accepts <b>whatever its <c>Threshold</c></b> (its filters still apply): the admin API's audit logger, so that the level of the
+        /// console, which an operator or <c>PUT /v1/diagnostics/log-level</c> may raise, can never hide the record of who did what. A container's only log is this appender's output.
+        /// </summary>
+        public void AlwaysShow(string loggerName)
+        {
+            if (String.IsNullOrEmpty(loggerName))
+                throw new ArgumentException("A logger name is required.", nameof(loggerName));
+
+            lock (this)
+            {
+                string[] names = m_alwaysShown;
+                if (Array.IndexOf(names, loggerName) < 0)
+                    m_alwaysShown = names.Append(loggerName).ToArray();
+            }
+        }
+
+        /// <summary>The threshold is not applied to an event of an <see cref="AlwaysShow"/> logger; the filter chain is.</summary>
+        protected override bool FilterEvent(LoggingEvent loggingEvent)
+        {
+            if (loggingEvent != null && Array.IndexOf(m_alwaysShown, loggingEvent.LoggerName) >= 0)
+            {
+                for (IFilter filter = FilterHead; filter != null; filter = filter.Next)
+                {
+                    switch (filter.Decide(loggingEvent))
+                    {
+                        case FilterDecision.Deny:
+                            return false;
+                        case FilterDecision.Accept:
+                            return true;
+                    }
+                }
+                return true;
+            }
+
+            return base.FilterEvent(loggingEvent);
+        }
 
         override protected void Append(LoggingEvent le)
         {
