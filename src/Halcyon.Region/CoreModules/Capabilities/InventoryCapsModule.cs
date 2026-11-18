@@ -1224,6 +1224,14 @@ namespace Halcyon.Region.CoreModules.Capabilities
                         response = handlerUpdateItem(inv, data);
                     }
 
+                    if (response.AssetId == UUID.Zero)
+                    {
+                        // Nothing was saved (refused, or the store failed: the viewer has been told why). It used to be answered "complete" with a zero asset, which a
+                        // viewer takes for a saved notecard or script.
+                        httpListener.RemoveStreamHandler("POST", uploaderPath);
+                        return OSDParser.SerializeLLSDXmlString(new OSDMap { ["uploader"] = OSD.FromString(String.Empty), ["state"] = OSD.FromString("error") });
+                    }
+
                     if (response.AssetKind == AssetType.LSLText)
                     {
                         if (response.SaveErrors != null && response.SaveErrors.Count > 0)
