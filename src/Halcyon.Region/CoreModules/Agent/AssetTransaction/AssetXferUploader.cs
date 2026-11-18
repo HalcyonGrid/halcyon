@@ -53,6 +53,7 @@ namespace Halcyon.Region.CoreModules.Agent.AssetTransaction
         private string m_name = String.Empty;
         private bool m_storeLocal;
         private bool m_stored;
+        private sbyte m_storedType;
         private AgentAssetTransactions m_userTransactions;
         private uint nextPerm = 0;
         private IClientAPI ourClient;
@@ -215,6 +216,7 @@ namespace Halcyon.Region.CoreModules.Agent.AssetTransaction
             {
                 scene.CommsManager.AssetCache.AddAsset(m_asset, AssetRequestInfo.GenericNetRequest());
                 m_stored = true;
+                m_storedType = m_asset.Type;
                 return true;
             }
             catch (AssetServerException e)
@@ -223,26 +225,31 @@ namespace Halcyon.Region.CoreModules.Agent.AssetTransaction
                 ourClient.SendAgentAlertMessage("Unable to upload asset. Please try again later.", false);
                 return false;
             }
+            catch (NotSupportedException)
+            {
+                // A type the store does not take from the network (an object): nothing is stored, and the upload is not complete.
+                m_log.ErrorFormat("[ASSET TRANSACTIONS]: The store refused the asset of transaction {0}: its type is not accepted from a viewer", TransactionID);
+                ourClient.SendAgentAlertMessage("Unable to upload asset.", false);
+                return false;
+            }
         }
+
+        /// <summary>The type the asset was stored as: what an item update that names this upload can rely on having been checked (a notecard) or not.</summary>
+        public sbyte StoredType { get { return m_storedType; } }
 
         protected void SendCompleteMessage()
         {
-            m_finished = true;
-            if (m_createItem)
-            {
-                // The asset is stored (and a notecard recorded) first: when that fails the upload is reported failed here too, not only when no item was asked for.
-                if (!DoCreateItem(m_createItemCallback))
-                {
-                    ourClient.SendAssetUploadCompleteMessage(m_asset.Type, false, UUID.Zero);
-                    return;
-                }
-            }
-            else if (!StoreUploadedAsset())
+            // The upload is finished only once its asset is stored (and a notecard recorded): what waits for a finished upload (an item update that
+            // names the transaction, the data a caller asks for) never sees an asset that is not there, and cannot store it itself under another type.
+            // The asset is stored first, also when an item is asked for: when that fails the upload is reported failed.
+            bool stored = m_createItem ? DoCreateItem(m_createItemCallback) : StoreUploadedAsset();
+            if (!stored)
             {
                 ourClient.SendAssetUploadCompleteMessage(m_asset.Type, false, UUID.Zero);
                 return;
             }
 
+            m_finished = true;
             ourClient.SendAssetUploadCompleteMessage(m_asset.Type, true, m_asset.FullID);
             m_log.DebugFormat("[ASSET TRANSACTIONS]: Uploaded asset data for transaction {0}", TransactionID);
 
@@ -342,7 +349,7 @@ namespace Halcyon.Region.CoreModules.Agent.AssetTransaction
         /// <returns>null if the asset has not finished uploading</returns>
         public AssetBase GetAssetData()
         {
-            if (m_finished)
+            if (m_finished && m_stored)
             {
                 return m_asset;
             }
@@ -352,7 +359,7 @@ namespace Halcyon.Region.CoreModules.Agent.AssetTransaction
 
         public void TriggerWhenUploadComplete(UploadCompleteDelegate callback)
         {
-            if (m_finished && callback != null)
+            if (m_finished && m_stored && callback != null)
             {
                 callback(m_asset);
                 m_assetUploadedDelegate = null; // we've used this one

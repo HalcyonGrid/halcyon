@@ -181,6 +181,18 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(m_keeper.RecordCarried(m_saver, UUID.Random(), data, UUID.Zero), Is.EqualTo(NotecardSaveOutcome.Recorded), "no replaced notecard: nothing to carry");
         }
 
+        [Test]
+        public void ACarriedRecordWithNoReplacedNotecardStillMarksTheNotecardCheckedAndAppliesTheSizeLimit()
+        {
+            UUID notecard = UUID.Random();
+
+            Assert.That(m_keeper.RecordCarried(m_saver, notecard, NotecardBytes(), UUID.Zero), Is.EqualTo(NotecardSaveOutcome.Recorded));
+            Assert.That(m_records.Checked.ContainsKey(notecard), "never left with no record of having been checked");
+
+            m_keeper = new NotecardRecordKeeper(m_records, new NotecardLimits(NotecardLimits.MinMaxBytes, 256));
+            Assert.That(m_keeper.RecordCarried(m_saver, UUID.Random(), new byte[NotecardLimits.MinMaxBytes + 1], UUID.Zero), Is.EqualTo(NotecardSaveOutcome.TooLarge));
+        }
+
         // ---- the copy ----
 
         [Test]

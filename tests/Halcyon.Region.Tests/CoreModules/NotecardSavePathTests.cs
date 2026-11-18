@@ -182,6 +182,66 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(m_records.Rows.ContainsKey((asset, item)), "rule (b): the item the replaced notecard accepted is accepted in this one");
         }
 
+        /// <summary>
+        /// The reviewer's bypass: the upload names a type the store refuses from the network (Object), so nothing is stored; the UDP task item update then
+        /// names the transaction for a notecard item, and the update's own store used to be the first real store, as a notecard, with no check and no record.
+        /// </summary>
+        [Test]
+        public void ForgedNotecardBytesUploadedAsAnObjectCannotBeRetypedIntoAnUnrecordedNotecardByATaskUpdate()
+        {
+            UUID earlier = UUID.Random(), asset = UUID.Random(), transaction = UUID.Random();
+            SceneObjectPart part = new SceneObjectPart(m_agent, PrimitiveBaseShape.CreateBox(), new Vector3(10, 10, 10), Quaternion.Identity, Vector3.Zero, false) { Name = "box" };
+            m_scene.AddNewSceneObject(new SceneObjectGroup(part), false);
+            TaskInventoryItem note = new TaskInventoryItem
+            {
+                ItemID = UUID.Random(), Name = "note", Type = (int)AssetType.Notecard, InvType = (int)InventoryType.Notecard, OwnerID = m_agent, CreatorID = m_agent,
+                AssetID = earlier, BasePermissions = (uint)PermissionMask.All, CurrentPermissions = (uint)PermissionMask.All,
+            };
+            part.Inventory.AddInventoryItem(note, false, false);
+            MockClientAPI client = new MockClientAPI { AgentId = m_agent };
+            AgentAssetTransactions transactions = new AgentAssetTransactions(m_agent, m_module);
+
+            try
+            {
+                // The UDP packet handler catches what the store throws; the exception is not the point, what is left behind is.
+                transactions.RequestXferUploader(transaction).Initialize(client, asset, transaction, (sbyte)AssetType.Object, Notecard(UUID.Random(), UUID.Random()), false, false);
+            }
+            catch (NotSupportedException)
+            {
+            }
+            transactions.RequestUpdateTaskInventoryItem(client, part, transaction, part.Inventory.GetInventoryItem(note.ItemID));
+
+            AssetBase stored = StoredAsset(asset);
+            Assert.That(stored == null || m_records.Checked.ContainsKey(asset), Is.True, "a notecard is never stored with no check and no record");
+            Assert.That(part.Inventory.GetInventoryItem(note.ItemID).AssetID, Is.EqualTo(earlier), "the item keeps its old asset");
+            Assert.That(client.UploadsCompleted.Single().Success, Is.False, "the upload that could not be stored is not reported complete");
+        }
+
+        /// <summary>An upload stored as a texture (so never checked) that a task update makes a notecard's gets the whole check, not only rule (b).</summary>
+        [Test]
+        public void AnUploadStoredAsATextureThatATaskUpdateMakesANotecardIsCheckedAndRecordedAsASave()
+        {
+            UUID item = UUID.Random(), texture = UUID.Random(), earlier = UUID.Random(), asset = UUID.Random(), transaction = UUID.Random();
+            Hold(item, texture);
+            SceneObjectPart part = new SceneObjectPart(m_agent, PrimitiveBaseShape.CreateBox(), new Vector3(10, 10, 10), Quaternion.Identity, Vector3.Zero, false) { Name = "box" };
+            m_scene.AddNewSceneObject(new SceneObjectGroup(part), false);
+            TaskInventoryItem note = new TaskInventoryItem
+            {
+                ItemID = UUID.Random(), Name = "note", Type = (int)AssetType.Notecard, InvType = (int)InventoryType.Notecard, OwnerID = m_agent, CreatorID = m_agent,
+                AssetID = earlier, BasePermissions = (uint)PermissionMask.All, CurrentPermissions = (uint)PermissionMask.All,
+            };
+            part.Inventory.AddInventoryItem(note, false, false);
+            MockClientAPI client = new MockClientAPI { AgentId = m_agent };
+            AgentAssetTransactions transactions = new AgentAssetTransactions(m_agent, m_module);
+
+            transactions.RequestXferUploader(transaction).Initialize(client, asset, transaction, (sbyte)AssetType.Texture, Notecard(item, texture), false, false);
+            Assert.That(m_records.Checked, Is.Empty, "uploaded as a texture: not checked at completion");
+            transactions.RequestUpdateTaskInventoryItem(client, part, transaction, part.Inventory.GetInventoryItem(note.ItemID));
+
+            Assert.That(m_records.Checked.ContainsKey(asset), Is.True, "made a notecard's by the update: checked");
+            Assert.That(m_records.Rows.ContainsKey((asset, item)), Is.True, "rule (a) ran for the saver");
+        }
+
         [Test]
         public void ATaskNotecardWhoseRecordCannotBeWrittenKeepsItsOldAsset()
         {

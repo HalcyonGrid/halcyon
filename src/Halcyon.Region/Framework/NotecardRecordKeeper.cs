@@ -102,14 +102,13 @@ namespace Halcyon.Region.Framework
         }
 
         /// <summary>
-        /// The rows a later step adds to a notecard asset that was checked when it was uploaded: rule (b) only, now that the item being saved is known. Writes
-        /// nothing when no item of the block was accepted in the replaced notecard.
+        /// What an item update adds to an upload that was checked when it completed: rule (b) now that the item being saved is known. Always the size check and
+        /// the checked row, also when no notecard is replaced (<paramref name="replacedAsset"/> zero), so that a notecard reaching an item by this path is never
+        /// left with no record of having been checked. Nothing is looked up in the saver's inventory.
         /// </summary>
         public NotecardSaveOutcome RecordCarried(UUID saver, UUID notecardAsset, byte[] data, UUID replacedAsset)
         {
-            if (replacedAsset == UUID.Zero)
-                return NotecardSaveOutcome.Recorded;
-            return Save(saver, notecardAsset, data, replacedAsset, false, false);
+            return Save(saver, notecardAsset, data, replacedAsset, false, true);
         }
 
         /// <summary>A notecard the server made (a script's, a new empty one): checked, with nothing embedded.</summary>
@@ -153,9 +152,6 @@ namespace Halcyon.Region.Framework
                     m_log.WarnFormat("[NOTECARD RECORD]: A notecard of {0} bytes from {1} is over the limit of {2} and was refused.", data?.Length ?? 0, saver, m_limits.MaxBytes);
                     return NotecardSaveOutcome.TooLarge;
                 }
-
-                if (!markChecked && check.Accepted.Count == 0)
-                    return NotecardSaveOutcome.Recorded;
 
                 m_records.Record(notecardAsset, saver, check.Embedded, check.Accepted, markChecked);
                 return NotecardSaveOutcome.Recorded;
