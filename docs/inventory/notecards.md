@@ -133,10 +133,10 @@ The capability takes `{task_id, item_id}` and answers `{uploader, state: "upload
 (`InventoryCapsModule.NotecardTaskInventory` and `TaskNotecardUpdater`, `Scene.CapsUpdateTaskInventoryNotecardAsset`) and never shares the script handler
 (`UpdateScriptTask`), which forces the asset to LSL text and compiles it.
 
-- **Who may save.** `Scene.TryFindTaskNotecardToSave` runs at the request and again when the bytes arrive: a zero object ID is refused first
-  (`CanEditNotecard` reads a zero object as "the agent's own inventory"); the prim and the item must exist and the item must be a notecard (type and inventory
+- **Who may save.** `Scene.TryFindTaskNotecardToSave` runs at the request and again when the bytes arrive: the prim and the item must exist (a zero or unknown object finds
+  no prim, so `CanEditNotecard`, which reads a zero object as "the agent's own inventory", is never asked about one) and the item must be a notecard (type and inventory
   type); then `CanEditNotecard` for that object, which is the test the transfer of the notecard applies: the object's owner (or a group role of the object's group
-  with the group's modify permission on the object), the item's owner (or a group role of the item's group), and modify and copy on the item. A **group-owned**
+  with the group's modify permission on the object), the item's owner (or a member of the item's group **when the item's own group permissions carry modify and copy**: an item its owner never shared with the group stays private whoever is in the object's group), and modify and copy on the item. A **group-owned**
   object's notecard is saved by a member of the owning group while the group's mask allows it, and by no one else; a test with a live group and a deeded object
   covers it (`NotecardTaskCapabilityTests`).
 - **What is stored.** A notecard asset, checked and recorded as any save (the same `RecordNotecardSave`: rules (a) and (b), the saver being the agent who saved, the
@@ -146,8 +146,9 @@ The capability takes `{task_id, item_id}` and answers `{uploader, state: "upload
 - **The script path refuses what is not a script.** `UpdateScriptTask` now refuses an item whose type is not LSL text (it used to point a task notecard at a script
   asset, which had no record and so offered nothing to copy).
 - **UDP and capability parity.** The UDP path (`UpdateTaskInventory` with a transaction, then the task item update) stays and is checked the same way for the
-  record. It differs in who may use it: the UDP update asks `CanEditObjectInventory` (modify on the object), not `CanEditNotecard`, so it does not require modify
-  and copy on the item itself. That difference is old and was not changed; the record is made on both paths and an item that cannot be copied is the same on both.
+  record. A transactional update of a notecard item also needs `CanEditNotecard` (it asked only `CanEditObjectInventory`, modify on the object, before the review
+  of stage 3), and the upload's stored type must match the item's (a notecard item takes a notecard upload, a script item a script upload); a refused update applies
+  nothing. The record is made on both paths and an item that cannot be copied is the same on both.
 
 ## Failure behaviour
 
@@ -167,3 +168,18 @@ The permission hook `CanCopyObjectInventory` answered true for everyone and its 
 out of a notecard in someone else's object. Stage 1 replaced the call with the transfer's own tests (`CanViewNotecard` for an inventory notecard, `CanEditNotecard`
 for one in an object). Nothing in `src/` read the hook after that (a search for `CopyObjectInventory` finds only its own delegate, event, wrapper, registration and
 handler), so it was removed with the rest.
+
+## Known limits and follow-ups (the stage 3 review)
+
+- **An attachment is an object like any other.** A notecard in an object that someone else is wearing can be saved by a member of the object's group when the object's
+  group mask, the item's group permissions and the item's own permissions allow it (the in-world meaning of sharing with a group); nothing here treats a worn object
+  differently.
+- **The uploader a ticket creates stays registered until its bytes arrive.** `UpdateNotecardTaskInventory`, like the older uploaders (`UpdateNotecardAgentInventory`,
+  `UpdateScriptTask`, `NewFileAgentInventory`), registers a handler for a ticket and removes it only when a POST comes; a ticket that is never used is not removed, and
+  tickets are not rate limited. The URL is a random capability the agent alone was given. A clean-up of uploaders that were never used, and a limit on how many an
+  agent may hold, is a follow-up for all of them together, not done here.
+- **The UDP path and the capability now agree on who may replace a task notecard's asset** (`CanEditNotecard`, and the upload's stored type must match the item's
+  type), but the UDP path still accepts a name or permission change of such an item from anyone who may change the object's contents.
+- **A task notecard or script is served only as the item's own asset** (`HandleTransferRequest`); a viewer that has no asset ID for an item a group owns asks with a
+  zero ID, which is resolved to the item's asset for an editor.
+

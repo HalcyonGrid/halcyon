@@ -12003,15 +12003,26 @@ namespace Halcyon.Region.ClientStack.LindenUDP
                     }
 
 //                    m_log.WarnFormat("[ASSETS]: HandleTransferRequest {0} from item {1} in prim {2}", requestID, itemID, taskID);
-                    if (tii.Type == (int)AssetType.LSLText)
+                    if (tii.Type == (int)AssetType.LSLText || tii.Type == (int)AssetType.Notecard)
                     {
-                        if (!((Scene)m_scene).Permissions.CanEditScript(itemID, taskID, AgentId))
+                        bool mayRead = tii.Type == (int)AssetType.LSLText
+                            ? ((Scene)m_scene).Permissions.CanEditScript(itemID, taskID, AgentId)
+                            : ((Scene)m_scene).Permissions.CanEditNotecard(itemID, taskID, AgentId);
+                        if (!mayRead)
                             return true;
-                    }
-                    else if (tii.Type == (int)AssetType.Notecard)
-                    {
-                        if (!((Scene)m_scene).Permissions.CanEditNotecard(itemID, taskID, AgentId))
+
+                        // Being allowed to edit this item is no leave to read another asset by naming its ID: only the item's own is served. A viewer
+                        // has a zero ID for an item whose owner is a group (RequestTaskInventory tells only the owner an asset ID); for an editor that
+                        // is the item's own asset, which is put into the request so what is fetched is what was checked.
+                        if (requestID == UUID.Zero)
+                        {
+                            transfer.TransferInfo.Params = (byte[])transfer.TransferInfo.Params.Clone();
+                            tii.AssetID.ToBytes(transfer.TransferInfo.Params, 80);
+                        }
+                        else if (tii.AssetID != requestID)
+                        {
                             return true;
+                        }
                     }
                     else
                     {

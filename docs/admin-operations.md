@@ -78,8 +78,7 @@ These findings shape the typed routes; each was read in the code.
    in). No typed route returns a capability path or a handler key.
 10. **The login level is a god-level number.** `login level <n>` refuses viewer logins by accounts whose god level is below `n` (`LoginService`,
     `userProfile.GodLevel < m_minLoginLevel`). That is the in-world meaning of god level that ADR 0036 leaves alone; the typed route keeps the
-    behaviour and says so. A second, older way to set it exists: the user server's XML-RPC method `set_login_params`, authenticated by an avatar's
-    password and god level 200 or more (`UserLoginService.XmlRPCSetLoginParams`); it is outside the admin API and is a finding for the owner.
+    behaviour and says so. A second, older way to set it existed, the user server's XML-RPC method `set_login_params` (authenticated by an avatar's password and god level 200 or more); **it is removed** (brief 43 stage 2, ADR 0037): `PUT /v1/grid/login` replaces it.
 11. **`show threads` prints one line in a release build**: `ThreadTracker` records threads only `#if DEBUG`, so `GetThreadsReport()` answers "Thread
     tracking is only enabled in DEBUG mode." The row is therefore "not relevant". (Revised 2026-11-17: `ThreadTracker`, `GetThreadsReport()` and the command are deleted; no operator reads a thread list from a release build.)
 

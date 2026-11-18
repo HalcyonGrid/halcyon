@@ -23,6 +23,9 @@ namespace Halcyon.Testing
         public bool FailReads;
         public bool FailWrites;
 
+        /// <summary>Run by <see cref="Record"/> before it writes: a test that changes the world between the check of a save and the write of its record.</summary>
+        public Action OnRecord;
+
         public MemoryNotecardRecords()
         {
         }
@@ -44,6 +47,7 @@ namespace Halcyon.Testing
 
         public override void Record(UUID notecardAsset, UUID saver, int embeddedCount, IReadOnlyCollection<NotecardEmbeddedRow> accepted, bool markChecked = true)
         {
+            OnRecord?.Invoke();
             if (FailWrites)
                 throw new NotecardRecordException();
             if (markChecked && !Checked.ContainsKey(notecardAsset))

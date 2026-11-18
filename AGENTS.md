@@ -148,8 +148,8 @@ library inventory), not build output; `database/` holds the MySQL schema dumps.
     server-made variants) **before** the asset is stored and before an item points at it, and a record that cannot be written refuses the save; the audit table in
     that page lists every path, so a new one adds its row. A copy out of a notecard reads the record (`NotecardRecordKeeper`), never the block a viewer wrote, and a
     failed read refuses the copy: it is never taken for "a notecard from before the record". A capability that replaces an item's asset checks the item's type
-    itself (a notecard capability stores notecards only, a script capability scripts only) and refuses a zero object ID before any permission test that reads zero as
-    "the agent's inventory". Never log a notecard's text, an embedded item's name or an asset's bytes: IDs and exception types.
+    itself (a notecard capability stores notecards only, a script capability scripts only) and looks the object up before asking a permission test that reads a zero object
+    as "the agent's inventory" (`CanEditNotecard`): a zero ID finds no object, so it never reaches the test. Never log a notecard's text, an embedded item's name or an asset's bytes: IDs and exception types.
 
 ## Canaries for operator tooling
 

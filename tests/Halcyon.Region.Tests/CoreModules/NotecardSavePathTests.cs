@@ -217,9 +217,12 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(client.UploadsCompleted.Single().Success, Is.False, "the upload that could not be stored is not reported complete");
         }
 
-        /// <summary>An upload stored as a texture (so never checked) that a task update makes a notecard's gets the whole check, not only rule (b).</summary>
+        /// <summary>
+        /// An upload stored as a texture (so never checked) is not made a task notecard's asset by the update (brief 48 review fix 2: the stored type must match the item's),
+        /// so nothing is checked, nothing is recorded and the item keeps its asset.
+        /// </summary>
         [Test]
-        public void AnUploadStoredAsATextureThatATaskUpdateMakesANotecardIsCheckedAndRecordedAsASave()
+        public void AnUploadStoredAsATextureIsNotMadeATaskNotecardsAssetByTheUpdate()
         {
             UUID item = UUID.Random(), texture = UUID.Random(), earlier = UUID.Random(), asset = UUID.Random(), transaction = UUID.Random();
             Hold(item, texture);
@@ -238,8 +241,8 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(m_records.Checked, Is.Empty, "uploaded as a texture: not checked at completion");
             transactions.RequestUpdateTaskInventoryItem(client, part, transaction, part.Inventory.GetInventoryItem(note.ItemID));
 
-            Assert.That(m_records.Checked.ContainsKey(asset), Is.True, "made a notecard's by the update: checked");
-            Assert.That(m_records.Rows.ContainsKey((asset, item)), Is.True, "rule (a) ran for the saver");
+            Assert.That(m_records.Checked, Is.Empty, "not made a notecard's, so not checked or recorded");
+            Assert.That(part.Inventory.GetInventoryItem(note.ItemID).AssetID, Is.EqualTo(earlier), "the item keeps its asset");
         }
 
         [Test]

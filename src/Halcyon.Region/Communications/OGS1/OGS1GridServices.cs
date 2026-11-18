@@ -119,97 +119,107 @@ namespace Halcyon.Region.Communications.OGS1
 
             m_regionsOnInstance.Add(regionInfo);
 
-            m_log.InfoFormat(
-                "[OGS1 GRID SERVICES]: Attempting to register region {0} with grid at {1}",
-                regionInfo.RegionName, serversInfo.GridURL);
-
-            Hashtable GridParams = new Hashtable();
-            // Login / Authentication
-
-            GridParams["authkey"] = serversInfo.GridSendKey;
-            GridParams["recvkey"] = serversInfo.GridRecvKey;
-            GridParams["UUID"] = regionInfo.RegionID.ToString();
-            GridParams["sim_ip"] = regionInfo.ExternalHostName;
-            GridParams["sim_port"] = regionInfo.InternalEndPoint.Port.ToString();
-            GridParams["region_locx"] = regionInfo.RegionLocX.ToString();
-            GridParams["region_locy"] = regionInfo.RegionLocY.ToString();
-            GridParams["sim_name"] = regionInfo.RegionName;
-            GridParams["http_port"] = serversInfo.HttpListenerPort.ToString();
-            GridParams["remoting_port"] = ConfigSettings.DefaultRegionRemotingPort.ToString();
-            GridParams["map-image-id"] = regionInfo.RegionSettings.TerrainImageID.ToString();
-            GridParams["originUUID"] = regionInfo.originRegionID.ToString();
-            GridParams["region_secret"] = regionInfo.regionSecret;
-            GridParams["major_interface_version"] = VersionInfo.MajorInterfaceVersion.ToString();
-
-            if (regionInfo.MasterAvatarAssignedUUID != UUID.Zero)
-                GridParams["master_avatar_uuid"] = regionInfo.MasterAvatarAssignedUUID.ToString();
-            else
-                GridParams["master_avatar_uuid"] = regionInfo.EstateSettings.EstateOwner.ToString();
-
-            GridParams["maturity"] = regionInfo.RegionSettings.Maturity.ToString();
-            GridParams["product"] = Convert.ToInt32(regionInfo.Product).ToString();
-            if (regionInfo.OutsideIP != null) GridParams["outside_ip"] = regionInfo.OutsideIP;
-
-            // Additive (ADR 0030): only when the region has a [Network] public_url, so a grid server before this field reads exactly what it always did.
-            if (regionInfo.PublicURI != null) GridParams["public_uri"] = regionInfo.PublicURI;
-
-            // Package into an XMLRPC Request
-            ArrayList SendParams = new ArrayList();
-            SendParams.Add(GridParams);
-
-            // Send Request
-            string methodName = "simulator_login";
-            XmlRpcRequest GridReq = new XmlRpcRequest(methodName, SendParams);
-            XmlRpcResponse GridResp;
-            
+            // A registration that fails leaves nothing behind: the region is not "already registered" for the next attempt (a region brought online in a running process after a refusal).
             try
-            {                
-                // The timeout should always be significantly larger than the timeout for the grid server to request
-                // the initial status of the region before confirming registration.
-                GridResp = GridReq.Send(Util.XmlRpcRequestURI(serversInfo.GridURL, methodName), 90000);
-            }
-            catch (Exception e)
             {
-                Exception e2
-                    = new Exception(
-                        String.Format(
-                            "Unable to register region with grid at {0}. Grid service not running?", 
-                            serversInfo.GridURL),
-                        e);
-
-                throw e2;
-            }
-
-            Hashtable GridRespData = (Hashtable)GridResp.Value;
-            // Hashtable griddatahash = GridRespData;
-
-            // Process Response
-            if (GridRespData.ContainsKey("error"))
-            {
-                string errorstring = (string) GridRespData["error"];
-
-                Exception e = new Exception(
-                    String.Format("Unable to connect to grid at {0}: {1}", serversInfo.GridURL, errorstring));
-
-                throw e;
-            }
-            else
-            {
-                if (GridRespData.ContainsKey("allow_forceful_banlines"))
-                {
-                    if ((string) GridRespData["allow_forceful_banlines"] != "TRUE")
-                    {
-                        if (!m_queuedGridSettings.ContainsKey("allow_forceful_banlines"))
-                            m_queuedGridSettings.Add("allow_forceful_banlines", "FALSE");
-                    }
-                }
 
                 m_log.InfoFormat(
-                    "[OGS1 GRID SERVICES]: Region {0} successfully registered with grid at {1}",
+                    "[OGS1 GRID SERVICES]: Attempting to register region {0} with grid at {1}",
                     regionInfo.RegionName, serversInfo.GridURL);
-            }
+
+                Hashtable GridParams = new Hashtable();
+                // Login / Authentication
+
+                GridParams["authkey"] = serversInfo.GridSendKey;
+                GridParams["recvkey"] = serversInfo.GridRecvKey;
+                GridParams["UUID"] = regionInfo.RegionID.ToString();
+                GridParams["sim_ip"] = regionInfo.ExternalHostName;
+                GridParams["sim_port"] = regionInfo.InternalEndPoint.Port.ToString();
+                GridParams["region_locx"] = regionInfo.RegionLocX.ToString();
+                GridParams["region_locy"] = regionInfo.RegionLocY.ToString();
+                GridParams["sim_name"] = regionInfo.RegionName;
+                GridParams["http_port"] = serversInfo.HttpListenerPort.ToString();
+                GridParams["remoting_port"] = ConfigSettings.DefaultRegionRemotingPort.ToString();
+                GridParams["map-image-id"] = regionInfo.RegionSettings.TerrainImageID.ToString();
+                GridParams["originUUID"] = regionInfo.originRegionID.ToString();
+                GridParams["region_secret"] = regionInfo.regionSecret;
+                GridParams["major_interface_version"] = VersionInfo.MajorInterfaceVersion.ToString();
+
+                if (regionInfo.MasterAvatarAssignedUUID != UUID.Zero)
+                    GridParams["master_avatar_uuid"] = regionInfo.MasterAvatarAssignedUUID.ToString();
+                else
+                    GridParams["master_avatar_uuid"] = regionInfo.EstateSettings.EstateOwner.ToString();
+
+                GridParams["maturity"] = regionInfo.RegionSettings.Maturity.ToString();
+                GridParams["product"] = Convert.ToInt32(regionInfo.Product).ToString();
+                if (regionInfo.OutsideIP != null) GridParams["outside_ip"] = regionInfo.OutsideIP;
+
+                // Additive (ADR 0030): only when the region has a [Network] public_url, so a grid server before this field reads exactly what it always did.
+                if (regionInfo.PublicURI != null) GridParams["public_uri"] = regionInfo.PublicURI;
+
+                // Package into an XMLRPC Request
+                ArrayList SendParams = new ArrayList();
+                SendParams.Add(GridParams);
+
+                // Send Request
+                string methodName = "simulator_login";
+                XmlRpcRequest GridReq = new XmlRpcRequest(methodName, SendParams);
+                XmlRpcResponse GridResp;
             
-            return m_localBackend.RegisterRegion(regionInfo);
+                try
+                {                
+                    // The timeout should always be significantly larger than the timeout for the grid server to request
+                    // the initial status of the region before confirming registration.
+                    GridResp = GridReq.Send(Util.XmlRpcRequestURI(serversInfo.GridURL, methodName), 90000);
+                }
+                catch (Exception e)
+                {
+                    Exception e2
+                        = new Exception(
+                            String.Format(
+                                "Unable to register region with grid at {0}. Grid service not running?", 
+                                serversInfo.GridURL),
+                            e);
+
+                    throw e2;
+                }
+
+                Hashtable GridRespData = (Hashtable)GridResp.Value;
+                // Hashtable griddatahash = GridRespData;
+
+                // Process Response
+                if (GridRespData.ContainsKey("error"))
+                {
+                    string errorstring = (string) GridRespData["error"];
+
+                    Exception e = new Exception(
+                        String.Format("Unable to connect to grid at {0}: {1}", serversInfo.GridURL, errorstring));
+
+                    throw e;
+                }
+                else
+                {
+                    if (GridRespData.ContainsKey("allow_forceful_banlines"))
+                    {
+                        if ((string) GridRespData["allow_forceful_banlines"] != "TRUE")
+                        {
+                            if (!m_queuedGridSettings.ContainsKey("allow_forceful_banlines"))
+                                m_queuedGridSettings.Add("allow_forceful_banlines", "FALSE");
+                        }
+                    }
+
+                    m_log.InfoFormat(
+                        "[OGS1 GRID SERVICES]: Region {0} successfully registered with grid at {1}",
+                        regionInfo.RegionName, serversInfo.GridURL);
+                }
+            
+                return m_localBackend.RegisterRegion(regionInfo);
+            }
+            catch
+            {
+                m_regionsOnInstance.RemoveAll(r => r.RegionID == regionInfo.RegionID);
+                throw;
+            }
         }
 
         // see IGridServices

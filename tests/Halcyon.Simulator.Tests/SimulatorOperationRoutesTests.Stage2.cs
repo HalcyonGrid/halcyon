@@ -264,11 +264,12 @@ namespace Halcyon.Simulator.Tests
         // ---- the lifecycle ----
 
         private static RegionLifecycle FakeLifecycle(Fixture f, List<string> log, Func<Guid, RegionLifecycle.Definition> definition = null, Func<RegionInfo, Scene> online = null,
-            Func<TimeSpan, CancellationToken, Task> delay = null)
+            Func<TimeSpan, CancellationToken, Task> delay = null, Func<RegionInfo, bool> registeredElsewhere = null)
         {
             bool logins = true;
             return new RegionLifecycle
             {
+                RegisteredElsewhere = registeredElsewhere,
                 FindDefinition = definition ?? (id => new RegionLifecycle.Definition(DefinitionLookup.NotThisProcess, null)),
                 Offline = scene =>
                 {
@@ -469,32 +470,285 @@ namespace Halcyon.Simulator.Tests
             });
             string observer = await f.Token(Halcyon.Security.AdminScopes.Observer.Where(s => s != Halcyon.Security.AdminScopes.AuthLogin).ToArray());
 
-            // Every write route of stage 2 (and the reads that need more than an observer has) is refused: nothing deleted, nobody kicked, nothing offline.
-            (HttpMethod Method, string Path, object Body)[] writes =
+            // Every route of the simulator's groups, from the endpoint metadata (a new route cannot be left out): a region:self token gets 403 from all, an observer from every route whose scope
+            // an observer does not hold; nothing is deleted, nobody is kicked, nothing goes offline.
+            var routes = f.Server.RouteEndpoints
+                .Where(e => e.Metadata.GetMetadata<Halcyon.AdminApi.Auth.AccessRule>()?.Scope != null)
+                .SelectMany(e => e.Metadata.GetMetadata<Microsoft.AspNetCore.Routing.HttpMethodMetadata>().HttpMethods.Select(m => (Method: m, Pattern: e.RoutePattern.RawText, Scope: e.Metadata.GetMetadata<Halcyon.AdminApi.Auth.AccessRule>().Scope)))
+                .Where(r => r.Pattern.StartsWith("/v1/process") || r.Pattern.StartsWith("/v1/running-regions"))
+                .ToList();
+            Assert.That(routes.Count, Is.GreaterThanOrEqualTo(24), "the process and running-regions routes (the jobs and events are the library's, tested there)");
+            int refusedToObserver = 0;
+            foreach ((string method, string pattern, string scope) in routes)
             {
-                (HttpMethod.Delete, "/v1/running-regions/" + region, new { confirm = "Region A" }),
-                (HttpMethod.Post, "/v1/running-regions", new { regionId = Guid.NewGuid().ToString() }),
-                (HttpMethod.Post, "/v1/running-regions/" + region + "/backup", null),
-                (HttpMethod.Post, "/v1/running-regions/" + region + "/nuke", new { ownerId = owner.ToString(), confirm = owner.ToString() }),
-                (HttpMethod.Post, "/v1/running-regions/" + region + "/blacklist:purge", new { kind = "owner", value = owner.ToString(), confirm = "purge" }),
-                (HttpMethod.Post, "/v1/running-regions/" + region + "/agents/" + Guid.NewGuid() + "/kick", new { message = "x" }),
-                (HttpMethod.Post, "/v1/running-regions/" + region + "/agents/" + Guid.NewGuid() + "/teleport", new { regionName = "R", x = 1, y = 1, z = 1 }),
-                (HttpMethod.Post, "/v1/process/blacklist", new { kind = "owner", value = owner.ToString() }),
-                (HttpMethod.Delete, "/v1/process/blacklist?kind=owner&value=" + owner, null),
-                (HttpMethod.Post, "/v1/process/blacklist:clear", new { confirm = "clear" }),
-                (HttpMethod.Put, "/v1/process/logins", new { enabled = false }),
-            };
-            foreach ((HttpMethod method, string path, object body) in writes)
-            {
-                Assert.That((await f.Call(method, path, self.Token, body)).Status, Is.EqualTo(HttpStatusCode.Forbidden), "region:self " + method + " " + path);
-                Assert.That((await f.Call(method, path, observer, body)).Status, Is.EqualTo(HttpStatusCode.Forbidden), "observer " + method + " " + path);
+                string path = pattern.Replace("{id}", region).Replace("{agentId}", Guid.NewGuid().ToString());
+                object body = method == "GET" ? null : new { };
+                Assert.That((await f.Call(new HttpMethod(method), path, self.Token, body)).Status, Is.EqualTo(HttpStatusCode.Forbidden), "region:self " + method + " " + pattern);
+                if (!Halcyon.Security.AdminScopes.Observer.Contains(scope))
+                {
+                    Assert.That((await f.Call(new HttpMethod(method), path, observer, body)).Status, Is.EqualTo(HttpStatusCode.Forbidden), "observer " + method + " " + pattern);
+                    refusedToObserver++;
+                }
             }
+            Assert.That(refusedToObserver, Is.GreaterThanOrEqualTo(15), "most routes change something and an observer holds none of their scopes");
 
             Assert.That(ObjectCount(f.Created[0], owner), Is.EqualTo(1));
             Assert.That(log, Is.Empty);
             Assert.That(f.Scenes.Scenes.Count, Is.EqualTo(1));
             Assert.That((await f.Call(HttpMethod.Get, "/v1/process/logins", observer)).Body.GetProperty("enabled").GetBoolean(), Is.True, "an observer can look, and logins were not switched");
             Assert.That((await f.Call(HttpMethod.Get, "/v1/process/blacklist", observer)).Status, Is.EqualTo(HttpStatusCode.OK));
+        }
+
+        // ---- review fixes: the name entry ----
+
+        [TestCase("\u200b")]
+        [TestCase("\u00ad")]
+        [TestCase("abc\u200b")]
+        [TestCase("a\u0301bc")]
+        [TestCase("ab")]
+        [TestCase("  ab  ")]
+        [TestCase("ab\u2028c")]
+        [TestCase("\ue000abc")]
+        public async Task AnIgnorableOrTooShortNameEntryIsRefusedByAddPurgeAndRemoveAndNothingIsDeleted(string value)
+        {
+            using DataDirectory data = new DataDirectory();
+            using Fixture f = new Fixture(1);
+            string admin = await f.Token("moderation:write", "jobs:read");
+            AddObject(f.Created[0], UUID.Random(), "Anything at all");
+            string region = RegionId(f, 0);
+
+            Assert.That((await f.Call(HttpMethod.Post, "/v1/process/blacklist", admin, new { kind = "name", value })).Status, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That((await f.Call(HttpMethod.Post, "/v1/running-regions/" + region + "/blacklist:purge", admin, new { kind = "name", value, confirm = "purge", dryRun = true })).Status, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That((await f.Call(HttpMethod.Post, "/v1/running-regions/" + region + "/blacklist:purge", admin, new { kind = "name", value, confirm = "purge" })).Status, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(ObjectCount(f.Created[0]), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ANameEntryThatIgnoresCharactersWouldMatchEverythingSoTheMatchersAreOrdinalAndAnEmptyEntryMatchesNothing()
+        {
+            using Fixture f = new Fixture(1);
+            Scene scene = f.Created[0];
+            scene.AddBlacklistedName("\u200b");
+            scene.AddBlacklistedName("");
+            Assert.That(scene.IsBlacklistedName("Any object"), Is.False, "an invariant-culture comparison ignores U+200B and matches every name");
+
+            UUID owner = UUID.Random();
+            AddObject(scene, owner, "Spam box");
+            SceneObjectGroup group = scene.GetEntities().OfType<SceneObjectGroup>().Single();
+            Assert.That(Scene.MatchesBlacklistEntry(group, BlacklistKind.Name, UUID.Zero, "\u200b"), Is.False);
+            Assert.That(Scene.MatchesBlacklistEntry(group, BlacklistKind.Name, UUID.Zero, "SPAM"), Is.True, "case is still ignored");
+        }
+
+        [Test]
+        public async Task APurgeThatWouldDeleteMoreThanHalfTheRegionNeedsConfirmManyAndADryRunShowsTheCount()
+        {
+            using DataDirectory data = new DataDirectory();
+            using Fixture f = new Fixture(1);
+            string admin = await f.Token("moderation:write", "jobs:read");
+            for (int i = 0; i < 4; i++)
+                AddObject(f.Created[0], UUID.Random(), "Spam " + i);
+            AddObject(f.Created[0], UUID.Random(), "Keeper");
+            string path = "/v1/running-regions/" + RegionId(f, 0) + "/blacklist:purge";
+
+            (_, JsonElement dry) = await f.Call(HttpMethod.Post, path, admin, new { kind = "name", value = "Spam", confirm = "purge", dryRun = true });
+            Assert.That((dry.GetProperty("objects").GetInt32(), dry.GetProperty("total").GetInt32()), Is.EqualTo((4, 5)), "the dry run says how many of how many");
+
+            (HttpStatusCode refused, JsonElement body) = await f.Call(HttpMethod.Post, path, admin, new { kind = "name", value = "Spam", confirm = "purge" });
+            Assert.That(refused, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(body.GetProperty("message").GetString(), Does.Contain("confirmMany"));
+            Assert.That(ObjectCount(f.Created[0]), Is.EqualTo(5), "nothing was deleted");
+
+            (HttpStatusCode accepted, JsonElement job) = await f.Call(HttpMethod.Post, path, admin, new { kind = "name", value = "Spam", confirm = "purge", confirmMany = true });
+            Assert.That(accepted, Is.EqualTo(HttpStatusCode.Accepted));
+            await WaitForJob(f, admin, job);
+            Assert.That(ObjectCount(f.Created[0]), Is.EqualTo(1));
+        }
+
+        [Test]
+        public async Task ARemovalWhoseFileCannotBeWrittenSaysSoAndTheEntryIsGoneAllTheSame()
+        {
+            string value = UUID.Random().ToString();
+            using DataDirectory data = new DataDirectory();
+            using Fixture f = new Fixture(1);
+            string admin = await f.Token("moderation:write", "diagnostics:read");
+            {
+                Assert.That((await f.Call(HttpMethod.Post, "/v1/process/blacklist", admin, new { kind = "owner", value })).Body.GetProperty("persisted").GetBoolean(), Is.True);
+
+                // The data directory is now a plain file: nothing can be written under it.
+                string notADirectory = Path.Combine(data.Path, "a-file");
+                File.WriteAllText(notADirectory, "x");
+                Environment.SetEnvironmentVariable("HALCYON_DATA_DIR", notADirectory);
+
+                (HttpStatusCode status, JsonElement body) = await f.Call(HttpMethod.Delete, "/v1/process/blacklist?kind=owner&value=" + value, admin);
+                Assert.That(status, Is.EqualTo(HttpStatusCode.OK));
+                Assert.That((body.GetProperty("removed").GetBoolean(), body.GetProperty("persisted").GetBoolean()), Is.EqualTo((true, false)));
+                Assert.That((await f.Call(HttpMethod.Get, "/v1/process/blacklist", admin)).Body.GetProperty("entries").GetArrayLength(), Is.EqualTo(0));
+            }
+        }
+
+        [Test]
+        public async Task TheBlacklistCanBeReadOnTheRezPathWhileTheRouteChangesIt()
+        {
+            using DataDirectory data = new DataDirectory();
+            using Fixture f = new Fixture(1);
+            Scene scene = f.Created[0];
+            using CancellationTokenSource stop = new CancellationTokenSource();
+            Exception failure = null;
+            Task reader = Task.Run(() =>
+            {
+                try
+                {
+                    while (!stop.IsCancellationRequested)
+                    {
+                        scene.IsBlacklistedName("Some object name");
+                        scene.IsBlacklistedOwner(UUID.Random());
+                        scene.GetBlacklistEntries();
+                    }
+                }
+                catch (Exception e)
+                {
+                    failure = e;
+                }
+            });
+
+            for (int i = 0; i < 300 && failure == null; i++)
+            {
+                scene.AddBlacklistEntry(BlacklistKind.Name, UUID.Zero, "entry " + i);
+                scene.AddBlacklistEntry(BlacklistKind.Owner, UUID.Random(), null);
+                if (i % 3 == 0)
+                    scene.BlacklistClear();
+            }
+            stop.Cancel();
+            await reader;
+
+            Assert.That(failure, Is.Null, "the lists are read and changed under one lock: " + failure);
+        }
+
+        // ---- review fixes: the persist before the close ----
+
+        private static SceneObjectGroup AddChangedObject(Scene scene, string name)
+        {
+            SceneObjectPart part = SceneUtil.RandomSOP(name, (uint)Random.Shared.Next(100, 100000));
+            part.OwnerID = UUID.Random();
+            SceneObjectGroup group = new SceneObjectGroup(part);
+            scene.AddNewSceneObject(group, true);
+            return group;
+        }
+
+        [Test]
+        public async Task TheEditsThatLiveOnlyInTheSceneAreFlushedBeforeTheRegionIsClosed()
+        {
+            List<string> log = new List<string>();
+            RecordingDataStore store = new RecordingDataStore();
+            using Fixture f = new Fixture(1, fx => FakeLifecycle(fx, log), store);
+            string admin = await f.Token("regions:control", "jobs:read");
+            SceneObjectGroup recent = AddChangedObject(f.Created[0], "Only in the scene");
+            Assert.That(store.Stored, Is.Empty, "not written to the database yet");
+
+            (HttpStatusCode accepted, JsonElement job) = await f.Call(HttpMethod.Delete, "/v1/running-regions/" + RegionId(f, 0), admin, new { confirm = "Region A" });
+            Assert.That(accepted, Is.EqualTo(HttpStatusCode.Accepted));
+            await WaitForJob(f, admin, job);
+
+            Assert.That(store.Stored, Does.Contain(recent.UUID), "the edit was persisted before the scene closed");
+            Assert.That(log, Is.EqualTo(new[] { "offline Region A" }));
+        }
+
+        [Test]
+        public async Task AFailedBackupLeavesTheRegionUpAndItsObjectsMarkedChangedSoALaterBackupStoresThem()
+        {
+            List<string> log = new List<string>();
+            RecordingDataStore store = new RecordingDataStore { Failing = true };
+            using Fixture f = new Fixture(1, fx => FakeLifecycle(fx, log), store);
+            string admin = await f.Token("regions:control", "jobs:read");
+            SceneObjectGroup recent = AddChangedObject(f.Created[0], "Must not be lost");
+            string path = "/v1/running-regions/" + RegionId(f, 0);
+
+            (_, JsonElement offline) = await f.Call(HttpMethod.Delete, path, admin, new { confirm = "Region A" });
+            JsonElement failed = await WaitForJob(f, admin, offline, "failed");
+            Assert.That(failed.GetProperty("error").GetProperty("message").GetString(), Does.Contain("BackupFailedException"));
+            Assert.That(log, Is.Empty, "the region was not closed over changes the database does not have");
+            Assert.That(f.Scenes.Scenes.Count, Is.EqualTo(1));
+            (_, JsonElement backup) = await f.Call(HttpMethod.Post, path + "/backup", admin);
+            await WaitForJob(f, admin, backup, "failed");
+
+            store.Failing = false;
+            (_, JsonElement again) = await f.Call(HttpMethod.Post, path + "/backup", admin);
+            await WaitForJob(f, admin, again);
+            Assert.That(store.Stored, Does.Contain(recent.UUID), "unchanged by the failures: the object was still marked changed");
+        }
+
+        [Test]
+        public async Task AnEditMadeAfterTheFirstPersistIsPersistedAgainAndAFailureOfThatSecondPersistLeavesTheRegionUp()
+        {
+            List<string> log = new List<string>();
+            RecordingDataStore store = new RecordingDataStore();
+            using Fixture f = new Fixture(1, fx => FakeLifecycle(fx, log), store);
+            string admin = await f.Token("regions:control", "jobs:read");
+            AddChangedObject(f.Created[0], "Before");
+            SceneObjectGroup late = null;
+            store.OnStore = call =>
+            {
+                if (call == 1)
+                    late = AddChangedObject(f.Created[0], "In the gap");
+            };
+            string path = "/v1/running-regions/" + RegionId(f, 0);
+
+            (_, JsonElement job) = await f.Call(HttpMethod.Delete, path, admin, new { confirm = "Region A" });
+            await WaitForJob(f, admin, job);
+            Assert.That(store.Stored, Does.Contain(late.UUID), "the edit made in the gap was not lost");
+            Assert.That(log, Is.EqualTo(new[] { "offline Region A" }));
+        }
+
+        [Test]
+        public async Task ASecondPersistThatFailsFailsTheOfflineAndTheRegionStaysUp()
+        {
+            List<string> log = new List<string>();
+            RecordingDataStore store = new RecordingDataStore();
+            using Fixture f = new Fixture(1, fx => FakeLifecycle(fx, log), store);
+            string admin = await f.Token("regions:control", "jobs:read");
+            AddChangedObject(f.Created[0], "Before");
+            store.OnStore = call =>
+            {
+                if (call == 1)
+                    AddChangedObject(f.Created[0], "In the gap");
+                if (call == 2)
+                    store.Failing = true;
+            };
+
+            (_, JsonElement job) = await f.Call(HttpMethod.Delete, "/v1/running-regions/" + RegionId(f, 0), admin, new { confirm = "Region A" });
+            await WaitForJob(f, admin, job, "failed");
+
+            Assert.That(log, Is.Empty);
+            Assert.That(f.Scenes.Scenes.Count, Is.EqualTo(1), "the second persist failed, so the scene was not closed");
+        }
+
+        [Test]
+        public async Task OnlineIsRefusedWhileTheGridHasTheRegionRegisteredToAnotherProcessAndAcceptedWhenItIsNot()
+        {
+            List<string> log = new List<string>();
+            Guid known = Guid.NewGuid();
+            bool elsewhere = true;
+            Scene loaded = SceneHelper.CreateFullScene(FreePort(), 1501, 1500, new UUID(known), "Moved Region");
+            try
+            {
+                using Fixture f = new Fixture(0, fx => FakeLifecycle(fx, log, id => new RegionLifecycle.Definition(DefinitionLookup.Found, loaded.RegionInfo), region => loaded,
+                    registeredElsewhere: region => elsewhere));
+                string admin = await f.Token("regions:control", "jobs:read");
+
+                (HttpStatusCode refused, JsonElement body) = await f.Call(HttpMethod.Post, "/v1/running-regions", admin, new { regionId = known.ToString() });
+                Assert.That((refused, body.GetProperty("error").GetString()), Is.EqualTo((HttpStatusCode.Conflict, "region_registered_elsewhere")));
+                Assert.That(body.GetProperty("message").GetString(), Does.Contain("offline there first"));
+                Assert.That(f.Scenes.Scenes, Is.Empty, "nothing was loaded");
+
+                elsewhere = false;
+                (HttpStatusCode accepted, JsonElement job) = await f.Call(HttpMethod.Post, "/v1/running-regions", admin, new { regionId = known.ToString() });
+                Assert.That(accepted, Is.EqualTo(HttpStatusCode.Accepted));
+                await WaitForJob(f, admin, job);
+            }
+            finally
+            {
+                SceneHelper.TearDownScene(loaded);
+            }
         }
     }
 }

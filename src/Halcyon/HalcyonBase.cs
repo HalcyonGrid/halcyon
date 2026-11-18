@@ -394,6 +394,22 @@ namespace Halcyon
         }
 
 
+        /// <summary>
+        /// Whether the grid has this region registered at an endpoint other than this process's (another host, UDP port or HTTP port): a region that another process is serving. The grid server accepts a
+        /// registration over another's, so the admin API's online route asks first.
+        /// </summary>
+        public bool RegionRegisteredElsewhere(RegionInfo region)
+        {
+            RegionInfo known = m_commsManager.GridService.RequestNeighbourInfo(region.RegionID);
+            if (known == null)
+                return false;
+
+            bool same = String.Equals(known.ExternalHostName, region.ExternalHostName, StringComparison.OrdinalIgnoreCase)
+                && known.InternalEndPoint.Port == region.InternalEndPoint.Port
+                && known.HttpPort == m_httpServerPort;
+            return !same;
+        }
+
         /// <summary>Whether this process admits viewer logins (<c>login enable</c> and <c>login disable</c>, and the admin API's <c>/v1/process/logins</c>).</summary>
         public bool LoginsEnabled
         {
@@ -589,6 +605,10 @@ namespace Halcyon
         /// </summary>
         public void CloseRegion(Scene scene)
         {
+            // Already closed (by an offline job that finished first): nothing to do, and a scene is never closed twice.
+            if (!m_sceneManager.Scenes.Contains(scene))
+                return;
+
             // only need to check this if we are not at the
             // root level
             if ((m_sceneManager.CurrentScene != null) &&
@@ -621,9 +641,20 @@ namespace Halcyon
                 m_moduleLoader.Release(modules);
         }
 
+        /// <summary>One region lifecycle change at a time in this process: the admin API's offline, online and backup jobs and the console's <c>remove-region</c> all take it (no double close).</summary>
+        public System.Threading.SemaphoreSlim RegionLifecycleGate { get; } = new System.Threading.SemaphoreSlim(1, 1);
+
         public void RemoveRegion(Scene scene, bool cleanup)
         {
-            CloseRegion(scene);
+            RegionLifecycleGate.Wait();
+            try
+            {
+                CloseRegion(scene);
+            }
+            finally
+            {
+                RegionLifecycleGate.Release();
+            }
 
             if (!cleanup)
                 return;

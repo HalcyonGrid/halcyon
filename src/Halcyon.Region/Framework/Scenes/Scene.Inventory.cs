@@ -2188,6 +2188,15 @@ namespace Halcyon.Region.Framework.Scenes
                 }
                 else // Updating existing item with new perms etc
                 {
+                    // A new asset for a notecard in an object is no easier to give than through UpdateNotecardTaskInventory: the same test, CanEditNotecard
+                    // (the object's and the item's owner or group, modify and copy on the item), not only the right to change the object's contents. Nothing of
+                    // a refused update is applied.
+                    if (transactionID != UUID.Zero && currentItem.Type == (int)AssetType.Notecard && !Permissions.CanEditNotecard(itemID, part.UUID, remoteClient.AgentId))
+                    {
+                        remoteClient.SendAgentAlertMessage("Insufficient permissions to edit notecard", false);
+                        return;
+                    }
+
                     // Enforce the item update contents (fixes exploit, Mantis #611)
                     LimitItemUpdate(itemInfo, currentItem);
                     // The group too: only one the agent is in (as for an inventory item); the rest of the update applies.
