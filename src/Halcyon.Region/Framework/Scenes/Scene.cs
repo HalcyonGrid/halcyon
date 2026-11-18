@@ -1030,9 +1030,10 @@ namespace Halcyon.Region.Framework.Scenes
         // This causes the region to restart immediatley.
         public void RestartNow()
         {
-            // Let's issue a full server restart request.
-            m_log.Error("[REGION]: Firing Region Restart Command");
-            MainConsole.Instance.RunCommand("restart");
+            // The process restarts, with every region in it (there is no per-region restart): the process answers this request with the one
+            // RestartProcess() the console's restart command calls too. This used to run the console command through MainConsole (ADR 0037 decision 5).
+            m_log.Error("[REGION]: Asking the process to restart");
+            EventManager.TriggerRestartProcessRequested();
         }
 
         public void SetSceneCoreDebug(bool ScriptEngine, bool CollisionEvents, bool PhysicsEngine)

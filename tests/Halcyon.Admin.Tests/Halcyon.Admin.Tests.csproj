@@ -16,6 +16,8 @@
     <!-- The server side, only to start a real admin API in process and read its OpenAPI document; the tool itself references none of it. -->
     <ProjectReference Include="../../src/Halcyon.AdminApi/Halcyon.AdminApi.csproj" />
     <ProjectReference Include="../../src/Halcyon.ImBridge/Halcyon.ImBridge.csproj" />
+    <!-- The simulator's own route groups (process, running-regions, jobs, events: brief 43), which call the scenes and so live in the executable. -->
+    <ProjectReference Include="../../src/Halcyon/Halcyon.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -232,3 +232,16 @@ These settle the questions the stage 0 audit put to the owner. Where one contrad
    the other login writers go: the typed route replaces it, and the god-level-by-password check is removed with it (ADR 0036).
 5. **Deleted as not relevant** (as the audit proposed): the XML and XML2 object formats and the `export` commander, `load iar` and `save iar`, the `sun`, `wind` and `tree`
    commands, `trust reload` and `terrain effect`.
+
+## Stage 1 as built (2026-11-17)
+
+Handoff brief 43 stage 1 built the plumbing and the toolkit's operations. Where the build chose something this record left open, or differs from its text:
+
+- **`process_busy` and `request_in_progress` are two codes this record did not list.** A second shutdown or restart while one counts down is `409 process_busy` (the process's own `region_busy`, with the running job's address); a repeat of an `Idempotency-Key` whose first request is still being served is `409 request_in_progress` (the retry should come back in a second and will get the first's answer). A pending key lapses after 60 seconds, so a crashed request does not hold it.
+- **The process's name is `simulator-<http port>`, `userserver-<port>` and `gridserver-<port>`**: what `confirm` must be for a shutdown or restart, so a request meant for one region process cannot stop another on the same host.
+- **A countdown alerts at the start with the whole time, at each whole minute left, and at 30 and 15 seconds** (`Countdown.Marks`), a simplification of the old region restart's 15-second steps and the old remote admin's minute-by-minute messages; the operator's `message` leads the text.
+- **Rate counters use the token store's throttle counters** (`halcyon:throttle:adminrate:<user>:<class>`, `INCR` with a fixed minute), so they are in the shared store with the RESP token store and per process with the memory one, and no new store feature was needed. **Idempotency records** are `halcyon:adminidem:<sha256>` (`SET NX PX`, hypothesis H7 held on Valkey 9.1 and Garnet 2.2.12).
+- **Reads count against the read limit and are not audited**; every operation that changes something, and every refusal of one, writes the audit line. A refused request (a bad body, a missing or wrong `confirm`, a replay) counts nothing.
+- **`DELETE /v1/jobs/{id}` is `jobs:read` plus the scope that started the job**, decided inside the route, so the route's one scope in the code, the OpenAPI document and the docs is `jobs:read`; a token holding only `jobs:read` gets `403 forbidden` and nothing is cancelled.
+- **`console_passthrough` is checked in `AdminApiServer`** (a `console` group is dropped when it is off), so every host honours it with no host code.
+- **Reading `GET /v1/running-regions` needs `regions:read`** and a running region's agents `diagnostics:read`, as the route sheet says.

@@ -749,9 +749,8 @@ namespace Halcyon
                     break;
 
                 case "restart":
-                    // Let's issue a full server shutdown and let the management tools take care of the restart.
-                    // Use a status of 63 (0b00111111) to indicate that this "error" is an explicit restart request and not a real error.
-                    Shutdown(63);
+                    // A full server shutdown, and the management tools take care of the restart (exit code 63: an explicit request, not an error).
+                    RestartProcess();
                     break;
 
                 case "predecode-j2k":

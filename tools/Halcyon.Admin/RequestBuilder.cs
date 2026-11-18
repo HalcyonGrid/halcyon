@@ -22,6 +22,9 @@ namespace Halcyon.Admin
         public string Body { get; init; }
 
         public bool Xml { get; init; }
+
+        /// <summary>The <c>Idempotency-Key</c> to send, or null.</summary>
+        public string IdempotencyKey { get; init; }
     }
 
     /// <summary>
@@ -35,6 +38,8 @@ namespace Halcyon.Admin
         private static readonly Regex ScopeName = new Regex("^[a-z][a-z0-9_-]{0,31}:[a-z][a-z0-9_-]{0,31}\\z", RegexOptions.CultureInvariant);
         private static readonly Regex TemplateName = new Regex("^[a-z0-9-]{2,32}\\z", RegexOptions.CultureInvariant);
         private static readonly Regex HostName = new Regex("^[A-Za-z0-9._:-]{1,255}\\z", RegexOptions.CultureInvariant);
+        internal static readonly Regex JobId = new Regex("^[0-9a-f]{8}-[0-9]{1,18}\\z", RegexOptions.CultureInvariant);
+        private static readonly Regex Key = new Regex("^[A-Za-z0-9._~-]{8,64}\\z", RegexOptions.CultureInvariant);
 
         public static PlannedRequest Build(CommandSpec command, ParsedCommandLine line, Credentials credentials)
         {
@@ -84,6 +89,10 @@ namespace Halcyon.Admin
                 body.WriteEndObject();
             }
 
+            string key = command.Idempotent ? line.Value("idempotency-key") : null;
+            if (key != null && !Key.IsMatch(key))
+                throw new UsageException("--idempotency-key must be 8 to 64 characters from letters, digits and . _ ~ -.");
+
             bool xml = command.CanBeXml && line.Has("xml");
             if (xml)
                 query.Add("format=regionxml");
@@ -92,7 +101,7 @@ namespace Halcyon.Admin
                 throw new UsageException("Nothing to change: give at least one option. Usage: " + Help.UsageLine(command));
 
             string bodyText = command.HasBody ? Encoding.UTF8.GetString(bodyBytes.ToArray()) : null;
-            return new PlannedRequest { Command = command, PathAndQuery = path + (query.Count > 0 ? "?" + string.Join("&", query) : string.Empty), Body = bodyText, Xml = xml };
+            return new PlannedRequest { Command = command, PathAndQuery = path + (query.Count > 0 ? "?" + string.Join("&", query) : string.Empty), Body = bodyText, Xml = xml, IdempotencyKey = key };
         }
 
         private static string Segment(ParamSpec param, string value)
@@ -111,6 +120,10 @@ namespace Halcyon.Admin
                     if (!Guid.TryParseExact(value, "D", out Guid id))
                         throw Bad(param, "must be an id like 123e4567-e89b-12d3-a456-426614174000");
                     return id.ToString("D");
+                case ParamType.JobId:
+                    if (!JobId.IsMatch(value))
+                        throw Bad(param, "must be a job id like 0a1b2c3d-1 (job list shows them)");
+                    return value;
                 case ParamType.TokenId:
                     if (!TokenId.IsMatch(value))
                         throw Bad(param, "must be the 32 hex characters of a token's identifier (token list shows them), not the token");

@@ -99,6 +99,15 @@ namespace Halcyon
         /// <summary>The admin API's step (ADR 0019), kept to stop the listener first at shutdown.</summary>
         private AdminApiStartup m_adminApiStartup;
 
+        /// <summary>
+        /// The name of this process in the admin API (ADR 0037): <c>simulator-</c> and its HTTP listener port, which is what <c>confirm</c> must be for a shutdown or a restart, so a request meant for
+        /// one region process cannot stop another.
+        /// </summary>
+        public string AdminProcessName
+        {
+            get { return "simulator-" + m_httpServerPort; }
+        }
+
         /// <value>
         /// The config information passed into the region server.
         /// </value>        
@@ -519,6 +528,8 @@ namespace Halcyon
             }
 
             scene.EventManager.OnShutdown += delegate() { ShutdownRegion(scene); };
+            // A scene asks for a restart (an estate manager's countdown ran out): the process restarts, every region in it with it (ADR 0037 decision 5).
+            scene.EventManager.OnRestartProcessRequested += RestartProcess;
 
             mscene = scene;
             return clientServer;

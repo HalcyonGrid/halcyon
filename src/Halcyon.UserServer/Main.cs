@@ -216,6 +216,16 @@ namespace Halcyon.Grid.UserServer
                 Halcyon.AdminApi.Auth.AuthRoutes.Group(new Halcyon.AdminApi.Auth.AdminLogin(accounts, adminApiSettings, m_securityConfig) { TrustedProxies = m_httpServer.TrustedProxies }),
                 Halcyon.AdminApi.Auth.TokenRoutes.Group(),
                 Halcyon.AdminApi.Consoles.ConsoleRoutes.Group(m_console),
+                // The process routes (shutdown, no restart) and the jobs and their event stream: every API-hosting process serves them (ADR 0037).
+                Halcyon.AdminApi.Operations.ProcessRoutes.Group(new Halcyon.AdminApi.Operations.ProcessControl
+                {
+                    Name = "userserver-" + Cfg.HttpPort,
+                    Version = VersionInfo.Version,
+                    StartedAt = StartedAt,
+                    Shutdown = () => Shutdown(),
+                }),
+                Halcyon.AdminApi.Jobs.JobRoutes.JobsGroup(),
+                Halcyon.AdminApi.Jobs.JobRoutes.EventsGroup(),
             };
             // The access routes (role templates, an account's scopes, who holds a scope) go where the accounts are.
             adminApiGroups.AddRange(Halcyon.AdminApi.Auth.AdminApiHosting.AccessGroups(accounts, Cfg.DatabaseConnect, m_userDataBaseService));

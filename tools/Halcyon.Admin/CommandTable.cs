@@ -50,6 +50,25 @@ namespace Halcyon.Admin
             }
         }
 
+        /// <summary>The body of a shutdown or restart: the process's name as <c>confirm</c> (the server says what it must be when it is left out), an optional countdown, an alert text and a run id.</summary>
+        private static ParamSpec[] StopFields() => new[]
+        {
+            Body("delaySeconds", ParamType.Integer, "Count down this many seconds first (0 to 86400): agents are alerted and the countdown is a job that can be cancelled. Default: stop now.", min: 0, max: 86400, flag: "delay-seconds"),
+            Body("message", ParamType.String, "The lead of the countdown's alerts (at most 500 characters).", arg: "TEXT"),
+            Body("runId", ParamType.String, "The run id from process info: a request for another run is refused (a retry that lands on the process a restart started).", arg: "RUN_ID", flag: "run-id"),
+            Body("confirm", ParamType.String, "The process's name, from process info: the guard against stopping the wrong process. With --all, \"all\" uses each process's own name. Left out, the server says what it must be.", arg: "NAME"),
+        };
+
+        private static readonly string[] JobColumns = { "jobId", "kind", "target", "state", "createdAt", "startedAt", "finishedAt", "progress", "result", "error" };
+
+        private static readonly string[] RunningRegionColumns = { "id", "name", "locationX", "locationY", "port", "maturity", "agentCount" };
+
+        private static ParamSpec RegionId() => Id("id", "REGION_ID", "The running region's id (running-region list shows them).");
+
+        private static ParamSpec JobArg() => new ParamSpec { Name = "id", In = ParamIn.Path, Type = ParamType.JobId, Required = true, Arg = "JOB_ID", Help = "The job's id (job list shows them; an id is only good until the process restarts)." };
+
+        private static ParamSpec Message() => Body("message", ParamType.String, "The text of the alert (1 to 1000 characters).", required: true, arg: "TEXT");
+
         private static readonly string[] OutcomeFields = { "changed", "state", "revoked", "revocation", "note" };
 
         private static readonly ViewSpec RegionRecord = ViewSpec.Record("id", "name", "locationX", "locationY", "externalHost", "internalAddress", "internalPort", "httpPort", "ownerId", "enabled",
@@ -371,6 +390,124 @@ namespace Halcyon.Admin
                 Summary = "Revokes a link. The row stays and the phone account is left on the XMPP server for you to remove; the phone is not told.",
                 Params = new[] { Id("avatarId", "AVATAR_ID", "The avatar's id.") },
             },
+
+            // The process (brief 43, ADR 0037): what it is, and stopping it. These act on the process the address names: "every region" is one call to each region process (--all).
+            new CommandSpec
+            {
+                Group = "process", Verb = "info", Method = "GET", Route = "/v1/process", Needs = "diagnostics:read", Fanout = true,
+                View = ViewSpec.Record("name", "version", "startedAt", "uptimeSeconds", "runId", "regions", "exitCodes"),
+                Summary = "Shows the process: its name (what --confirm must be for a stop), version, uptime, run id, the regions it hosts and what its exit codes mean.",
+                Examples = new[] { "halcyon-admin --url http://127.0.0.1:9701 process info" },
+            },
+            new CommandSpec
+            {
+                Group = "process", Verb = "shutdown", Method = "POST", Route = "/v1/process/shutdown", Needs = "process:control", Idempotent = true, StartsJob = true, Fanout = true,
+                View = ViewSpec.Record("exitCode", "runId", "jobId", "state", "kind", "target"),
+                Summary = "Stops the process with exit code 64, every region in it included (a supervisor that restarts on any exit starts it again). With --delay-seconds, counts down first as a job.",
+                Params = StopFields(),
+                Examples = new[]
+                {
+                    "halcyon-admin process shutdown --confirm simulator-9000 --delay-seconds 300 --message \"Maintenance\" --wait",
+                    "halcyon-admin process shutdown --all --urls http://region-a:9701,http://region-b:9701 --confirm all --idempotency-key stop-2026-11-17",
+                },
+            },
+            new CommandSpec
+            {
+                Group = "process", Verb = "restart", Method = "POST", Route = "/v1/process/restart", Needs = "process:control", Idempotent = true, StartsJob = true, Fanout = true,
+                View = ViewSpec.Record("exitCode", "runId", "jobId", "state", "kind", "target"),
+                Summary = "Restarts the process with exit code 63: the whole process and every region in it (there is no per-region restart here). A region process only.",
+                Params = StopFields(),
+                Examples = new[] { "halcyon-admin process restart --confirm simulator-9000 --delay-seconds 120 --wait" },
+            },
+            new CommandSpec
+            {
+                Group = "process", Verb = "cancel-shutdown", Method = "DELETE", Route = "/v1/process/shutdown", Needs = "process:control", Fanout = true,
+                View = ViewSpec.Record(JobColumns),
+                Summary = "Cancels the countdown of a shutdown that has not fired; agents are told it was aborted.",
+            },
+            new CommandSpec
+            {
+                Group = "process", Verb = "cancel-restart", Method = "DELETE", Route = "/v1/process/restart", Needs = "process:control", Fanout = true,
+                View = ViewSpec.Record(JobColumns),
+                Summary = "Cancels the countdown of a restart that has not fired; agents are told it was aborted.",
+            },
+
+            // Alerts to agents.
+            new CommandSpec
+            {
+                Group = "alert", Verb = "process", Method = "POST", Route = "/v1/process/alerts", Needs = "announce:write", Idempotent = true, Fanout = true,
+                View = ViewSpec.Record("delivered"),
+                Summary = "Sends a general alert to every agent of every region this process runs. To alert several processes, use --all.",
+                Params = new[] { Message() },
+                Examples = new[] { "halcyon-admin alert process --message \"Restart in 5 minutes\"" },
+            },
+            new CommandSpec
+            {
+                Group = "alert", Verb = "region", Method = "POST", Route = "/v1/running-regions/{id}/alerts", Needs = "announce:write", Idempotent = true,
+                View = ViewSpec.Record("delivered"),
+                Summary = "Sends a general alert to every agent of one running region.",
+                Params = new[] { RegionId(), Message() },
+            },
+            new CommandSpec
+            {
+                Group = "alert", Verb = "agent", Method = "POST", Route = "/v1/running-regions/{id}/agents/{agentId}/alerts", Needs = "announce:write", Idempotent = true,
+                View = ViewSpec.Record("delivered"),
+                Summary = "Sends an alert to one agent, by id, in one running region.",
+                Params = new[] { RegionId(), Id("agentId", "AGENT_ID", "The agent's id (running-region agents shows them)."), Message() },
+            },
+
+            // The regions a process is running now (not definitions: those are `region`).
+            new CommandSpec
+            {
+                Group = "running-region", Verb = "list", Method = "GET", Route = "/v1/running-regions", Needs = "regions:read",
+                View = ViewSpec.Rows("regions", RunningRegionColumns),
+                Summary = "Lists the regions this process is running now.",
+            },
+            new CommandSpec
+            {
+                Group = "running-region", Verb = "show", Method = "GET", Route = "/v1/running-regions/{id}", Needs = "regions:read",
+                View = ViewSpec.Record(RunningRegionColumns),
+                Summary = "Shows one running region.",
+                Params = new[] { RegionId() },
+            },
+            new CommandSpec
+            {
+                Group = "running-region", Verb = "agents", Method = "GET", Route = "/v1/running-regions/{id}/agents", Needs = "diagnostics:read",
+                View = ViewSpec.Rows("agents", "id", "name", "kind"),
+                Summary = "Lists the agents in a running region: id, name and kind (root, child or bot).",
+                Params = new[] { RegionId() },
+            },
+
+            // Jobs: what long operations run as.
+            new CommandSpec
+            {
+                Group = "job", Verb = "list", Method = "GET", Route = "/v1/jobs", Needs = "jobs:read",
+                View = ViewSpec.Rows("jobs", "jobId", "kind", "target", "state", "createdAt", "finishedAt"),
+                Summary = "Lists this process's jobs, newest first (at most 200; finished ones are kept an hour).",
+            },
+            new CommandSpec
+            {
+                Group = "job", Verb = "show", Method = "GET", Route = "/v1/jobs/{id}", Needs = "jobs:read",
+                View = ViewSpec.Record(JobColumns),
+                Summary = "Shows one job: its state, progress, result or error.",
+                Params = new[] { JobArg() },
+            },
+            new CommandSpec
+            {
+                Group = "job", Verb = "cancel", Method = "DELETE", Route = "/v1/jobs/{id}", Needs = "jobs:read",
+                View = ViewSpec.Record(JobColumns),
+                Summary = "Cancels a job where its work can stop (a countdown). Needs the scope that started the job as well as jobs:read.",
+                Params = new[] { JobArg() },
+            },
+
+            // The stream of job events.
+            new CommandSpec
+            {
+                Group = "events", Verb = "tail", Method = "GET", Route = "/v1/events", Needs = "jobs:read", Streams = true,
+                View = ViewSpec.Record("jobId", "kind", "target", "state", "progress"),
+                Summary = "Prints every job's changes as they happen, one line each, until --max-events, Ctrl-C or the server ends the stream (a revoked token ends it).",
+                Examples = new[] { "halcyon-admin events tail --max-events 20", "halcyon-admin events tail --json" },
+            },
         };
 
         private static ParamSpec ScopeArg() => new ParamSpec { Name = "scope", In = ParamIn.Path, Type = ParamType.Scope, Required = true, Arg = "SCOPE", Help = "A scope name, for example users:read." };
@@ -384,6 +521,11 @@ namespace Halcyon.Admin
             ("role-template", "Role templates: lists of scopes that access apply copies onto an account"),
             ("access", "Who may do what: an account's scopes, applying a template, granting and removing, who holds a scope"),
             ("im", "The instant-message bridge's links to phones (point --url at the bridge)"),
+            ("process", "The process: what it is, stopping and restarting it (point --url at a region process; --all for several)"),
+            ("alert", "Alerts to agents: a process, a running region or one agent (a region process)"),
+            ("running-region", "The regions a process is running now, and their agents (a region process)"),
+            ("job", "Jobs: what long operations run as: list, show, cancel"),
+            ("events", "The stream of job changes"),
         };
 
         public static CommandSpec Find(string group, string verb)

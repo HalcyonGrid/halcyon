@@ -67,6 +67,41 @@ namespace Halcyon.AdminApi
         public const int DefaultSessionIdleMinutes = 60;
         public const int DefaultSessionAbsoluteHours = 12;
 
+        /// <summary>How long a finished job is kept (ADR 0037 decision 6).</summary>
+        public const int DefaultJobRetentionMinutes = 60;
+
+        public const int MaxJobRetentionMinutes = 7 * 24 * 60;
+
+        /// <summary>The ceiling of every rate limit setting: a limit above it is a mistake, 0 turns the class off.</summary>
+        public const int MaxRateLimitPerMinute = 100_000;
+
+        public const int DefaultRateLimitReadPerMinute = 300;
+        public const int DefaultRateLimitWritePerMinute = 60;
+        public const int DefaultRateLimitDestructivePerMinute = 6;
+        public const int DefaultRateLimitAnnouncePerMinute = 10;
+
+        /// <summary>
+        /// Whether the console routes (<c>POST /v1/console/commands</c>, <c>GET /v1/console/stream</c>) are served (ADR 0037 decision 14). Default true as
+        /// built: off, neither route is registered (404), and <c>GET /v1/capabilities</c> and the OpenAPI document do not list <c>console</c>. The local
+        /// console is not touched. The passthrough is removed at the end of brief 43, and this setting with it.
+        /// </summary>
+        public bool ConsolePassthrough { get; set; } = true;
+
+        /// <summary>Finished jobs are kept this long (<c>[AdminApi] job_retention_minutes</c>).</summary>
+        public int JobRetentionMinutes { get; set; } = DefaultJobRetentionMinutes;
+
+        /// <summary>Requests per administrator per minute for reads (0: no limit). A refused request counts nothing.</summary>
+        public int RateLimitReadPerMinute { get; set; } = DefaultRateLimitReadPerMinute;
+
+        /// <summary>Requests per administrator per minute for operations that change something.</summary>
+        public int RateLimitWritePerMinute { get; set; } = DefaultRateLimitWritePerMinute;
+
+        /// <summary>Requests per administrator per minute for destructive operations.</summary>
+        public int RateLimitDestructivePerMinute { get; set; } = DefaultRateLimitDestructivePerMinute;
+
+        /// <summary>Requests per administrator per minute for alerts, which reach every agent: the spam route.</summary>
+        public int RateLimitAnnouncePerMinute { get; set; } = DefaultRateLimitAnnouncePerMinute;
+
         /// <summary>Whether the process serves the API at all. Off by default.</summary>
         public bool Enabled { get; set; }
 
@@ -194,6 +229,12 @@ namespace Halcyon.AdminApi
                 settings.RemovedAdminMinGodLevel = config.GetString("admin_min_god_level", String.Empty);
             settings.SessionIdleMinutes = config.GetInt("session_idle_minutes", settings.SessionIdleMinutes);
             settings.SessionAbsoluteHours = config.GetInt("session_absolute_hours", settings.SessionAbsoluteHours);
+            settings.ConsolePassthrough = config.GetBoolean("console_passthrough", settings.ConsolePassthrough);
+            settings.JobRetentionMinutes = config.GetInt("job_retention_minutes", settings.JobRetentionMinutes);
+            settings.RateLimitReadPerMinute = config.GetInt("rate_limit_read_per_minute", settings.RateLimitReadPerMinute);
+            settings.RateLimitWritePerMinute = config.GetInt("rate_limit_write_per_minute", settings.RateLimitWritePerMinute);
+            settings.RateLimitDestructivePerMinute = config.GetInt("rate_limit_destructive_per_minute", settings.RateLimitDestructivePerMinute);
+            settings.RateLimitAnnouncePerMinute = config.GetInt("rate_limit_announce_per_minute", settings.RateLimitAnnouncePerMinute);
 
             return settings;
         }
@@ -298,6 +339,21 @@ namespace Halcyon.AdminApi
 
             if (SessionAbsoluteHours < 1)
                 yield return "[AdminApi] session_absolute_hours must be at least 1.";
+
+            if (JobRetentionMinutes < 1 || JobRetentionMinutes > MaxJobRetentionMinutes)
+                yield return "[AdminApi] job_retention_minutes must be from 1 to " + MaxJobRetentionMinutes + ".";
+
+            foreach ((string name, int value) in new[]
+            {
+                ("rate_limit_read_per_minute", RateLimitReadPerMinute),
+                ("rate_limit_write_per_minute", RateLimitWritePerMinute),
+                ("rate_limit_destructive_per_minute", RateLimitDestructivePerMinute),
+                ("rate_limit_announce_per_minute", RateLimitAnnouncePerMinute),
+            })
+            {
+                if (value < 0 || value > MaxRateLimitPerMinute)
+                    yield return "[AdminApi] " + name + " must be from 0 (no limit) to " + MaxRateLimitPerMinute + ".";
+            }
         }
     }
 }

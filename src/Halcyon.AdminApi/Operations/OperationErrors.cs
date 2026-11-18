@@ -1,0 +1,52 @@
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
+
+namespace Halcyon.AdminApi.Operations
+{
+    /// <summary>
+    /// The error codes of the typed operations (ADR 0037 decision 12), next to <see cref="ApiError"/>'s own and the access routes'. Public, because
+    /// the simulator's route groups (it sees the scenes, the library does not: ADR 0031) answer with them too. Every answer is
+    /// <c>{ "error", "message" }</c>; a message never carries a token, a secret, an operator-typed name or an exception's text.
+    /// </summary>
+    public static class OperationErrors
+    {
+        public const string InvalidRequest = "invalid_request";
+        public const string ConfirmationRequired = "confirmation_required";
+        public const string ConfirmationMismatch = "confirmation_mismatch";
+        public const string IdempotencyKeyReused = "idempotency_key_reused";
+
+        /// <summary>A request with this <c>Idempotency-Key</c> is still being served: try again shortly (the answer will then be the first's).</summary>
+        public const string RequestInProgress = "request_in_progress";
+        public const string StaleRun = "stale_run";
+        public const string RegionNotFound = "region_not_found";
+        public const string AgentNotFound = "agent_not_found";
+        public const string JobNotFound = "job_not_found";
+        public const string NotCancellable = "not_cancellable";
+        public const string RegionBusy = "region_busy";
+
+        /// <summary>A shutdown or restart of this process is already counting down (the process's own <c>region_busy</c>).</summary>
+        public const string ProcessBusy = "process_busy";
+        public const string RegionRunning = "region_running";
+        public const string RegionDisabled = "region_disabled";
+        public const string FileNotFound = "file_not_found";
+        public const string FileExists = "file_exists";
+        public const string InvalidFileName = "invalid_file_name";
+
+        /// <summary>Every code above, for the documentation test.</summary>
+        public static readonly string[] All =
+        {
+            InvalidRequest, ConfirmationRequired, ConfirmationMismatch, IdempotencyKeyReused, RequestInProgress, StaleRun, RegionNotFound, AgentNotFound,
+            JobNotFound, NotCancellable, RegionBusy, ProcessBusy, RegionRunning, RegionDisabled, FileNotFound, FileExists, InvalidFileName,
+        };
+
+        public static JsonHttpResult<ApiError> Error(int status, string code, string message)
+        {
+            return TypedResults.Json(new ApiError(code, message), statusCode: status);
+        }
+
+        public static JsonHttpResult<ApiError> BadRequest(string message)
+        {
+            return Error(StatusCodes.Status400BadRequest, InvalidRequest, message);
+        }
+    }
+}

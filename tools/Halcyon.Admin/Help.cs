@@ -25,6 +25,14 @@ namespace Halcyon.Admin
             }
             if (command.Destructive)
                 line.Append(" [--yes]");
+            if (command.Idempotent)
+                line.Append(" [--idempotency-key KEY]");
+            if (command.StartsJob)
+                line.Append(" [--wait]");
+            if (command.Fanout)
+                line.Append(" [--all [--urls URL,URL,...]]");
+            if (command.Streams)
+                line.Append(" [--max-events N] [--last-event-id ID]");
             if (command.IssuesToken)
                 line.Append(" [--token-out FILE [--force]]");
             if (command.CanBeXml)
@@ -97,7 +105,7 @@ namespace Halcyon.Admin
             }
 
             ParamSpec[] options = command.Params.Where(p => !p.Positional).ToArray();
-            if (options.Length > 0 || command.Destructive || command.IssuesToken || command.CanBeXml)
+            if (options.Length > 0 || command.Destructive || command.IssuesToken || command.CanBeXml || command.Idempotent || command.StartsJob || command.Fanout || command.Streams)
             {
                 output.WriteLine();
                 output.WriteLine("Options:");
@@ -119,6 +127,20 @@ namespace Halcyon.Admin
                 {
                     output.WriteLine("  " + "--token-out FILE".PadRight(26) + "Write the token to this file (mode 0600) and not to the terminal.");
                     output.WriteLine("  " + "--force".PadRight(26) + "Replace the file --token-out names if it exists.");
+                }
+                if (command.Idempotent)
+                    output.WriteLine("  " + "--idempotency-key KEY".PadRight(26) + "8 to 64 characters: a retry with the same key gets the first answer and runs nothing again (kept 24 hours).");
+                if (command.StartsJob)
+                    output.WriteLine("  " + "--wait".PadRight(26) + "If the server starts a job, follow it to its end: progress on standard error, exit 0 only if it succeeded.");
+                if (command.Fanout)
+                {
+                    output.WriteLine("  " + "--all".PadRight(26) + "Do it on every address of --urls in turn (\"every region\" is a call to each region process); --confirm all takes each process's own name.");
+                    output.WriteLine("  " + "--urls URL,URL,...".PadRight(26) + "The addresses for --all (or set " + Credentials.UrlsVariable + ").");
+                }
+                if (command.Streams)
+                {
+                    output.WriteLine("  " + "--max-events N".PadRight(26) + "Stop after this many events (1 to 100000, default 1000). Ctrl-C stops it too.");
+                    output.WriteLine("  " + "--last-event-id ID".PadRight(26) + "Resume after this event id (from an earlier run of this command).");
                 }
                 if (command.CanBeXml)
                     output.WriteLine("  " + "--xml".PadRight(26) + "Print the region XML of the enabled definitions, as the website toolkit's loader reads it.");

@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -37,6 +39,9 @@ namespace Halcyon.Admin
 
         /// <summary>How long the server asked to wait before asking again, if it said.</summary>
         public TimeSpan? RetryAfter { get; init; }
+
+        /// <summary>The server said this is the answer it already gave to the same <c>Idempotency-Key</c> (<c>Idempotent-Replay: true</c>): nothing ran again.</summary>
+        public bool Replayed { get; init; }
     }
 
     /// <summary>
@@ -96,16 +101,80 @@ namespace Halcyon.Admin
             }
         }
 
-        private async Task<ApiResponse> SendOnce(PlannedRequest plan, CancellationToken cancel)
+        private HttpRequestMessage CreateRequest(PlannedRequest plan, string accept)
         {
             Uri uri = new Uri(m_baseUri.GetLeftPart(UriPartial.Authority) + m_baseUri.AbsolutePath.TrimEnd('/') + plan.PathAndQuery);
-            using HttpRequestMessage request = new HttpRequestMessage(new HttpMethod(plan.Command.Method), uri);
-            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(plan.Xml ? "text/xml" : "application/json"));
+            HttpRequestMessage request = new HttpRequestMessage(new HttpMethod(plan.Command.Method), uri);
+            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(accept));
             request.Headers.UserAgent.Add(new ProductInfoHeaderValue("halcyon-admin", typeof(ApiClient).Assembly.GetName().Version?.ToString(3) ?? "0"));
             if (plan.Command.NeedsToken)
                 request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", m_token);
+            if (plan.IdempotencyKey != null)
+                request.Headers.TryAddWithoutValidation("Idempotency-Key", plan.IdempotencyKey);
             if (plan.Body != null)
                 request.Content = new StringContent(plan.Body, new UTF8Encoding(false), "application/json");
+            return request;
+        }
+
+        /// <summary>
+        /// Opens a server-sent event stream and hands each event to <paramref name="onEvent"/> (which returns false to stop) until the server ends the stream, the callback stops it or
+        /// <paramref name="cancel"/> is cancelled (which throws <see cref="OperationCanceledException"/>). The timeout bounds the wait for the answer's headers only: a stream is meant to last.
+        /// </summary>
+        public async Task StreamAsync(PlannedRequest plan, string lastEventId, Func<SseEvent, bool> onEvent, CancellationToken cancel)
+        {
+            using HttpRequestMessage request = CreateRequest(plan, "text/event-stream");
+            if (lastEventId != null)
+                request.Headers.TryAddWithoutValidation("Last-Event-ID", lastEventId);
+
+            HttpResponseMessage response;
+            using (CancellationTokenSource headers = CancellationTokenSource.CreateLinkedTokenSource(cancel))
+            {
+                headers.CancelAfter(m_timeout);
+                try
+                {
+                    response = await m_http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, headers.Token);
+                }
+                catch (OperationCanceledException) when (!cancel.IsCancellationRequested)
+                {
+                    throw new ApiFailure(0, "timeout", "No answer within " + (int)m_timeout.TotalSeconds + " seconds (--timeout changes that).");
+                }
+                catch (HttpRequestException e)
+                {
+                    throw new ApiFailure(0, "connection_failed", "Could not reach " + Text.Clean(m_baseUri.Authority, 100) + ": " + Text.Clean(Reason(e), 120) + ".");
+                }
+            }
+
+            using (response)
+            {
+                int status = (int)response.StatusCode;
+                if (status >= 300 && status < 400)
+                    throw new ApiFailure(status, "unexpected_redirect", "The server answered with a redirect, which is not followed (the token would go with it). Check the address given with --url.");
+                if (status < 200 || status >= 300)
+                    throw ToFailure(new ApiResponse { Status = status, Body = await ReadLimited(response, cancel) });
+                if (response.Content.Headers.ContentType?.MediaType != "text/event-stream")
+                    throw new ApiFailure(status, "bad_answer", "The server's answer is not an event stream.");
+
+                try
+                {
+                    using Stream body = await response.Content.ReadAsStreamAsync(cancel);
+                    SseReader reader = new SseReader(body);
+                    SseEvent next;
+                    while ((next = await reader.ReadAsync(cancel)) != null)
+                    {
+                        if (!onEvent(next))
+                            return;
+                    }
+                }
+                catch (IOException)
+                {
+                    throw new ApiFailure(0, "connection_failed", "The connection to " + Text.Clean(m_baseUri.Authority, 100) + " broke.");
+                }
+            }
+        }
+
+        private async Task<ApiResponse> SendOnce(PlannedRequest plan, CancellationToken cancel)
+        {
+            using HttpRequestMessage request = CreateRequest(plan, plan.Xml ? "text/xml" : "application/json");
 
             using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
             timeout.CancelAfter(m_timeout);
@@ -119,7 +188,8 @@ namespace Halcyon.Admin
                     throw new ApiFailure(status, "unexpected_redirect", "The server answered with a redirect, which is not followed (the token would go with it). Check the address given with --url.");
 
                 string body = await ReadLimited(response, timeout.Token);
-                return new ApiResponse { Status = status, Body = body, RetryAfter = retryAfter };
+                bool replayed = response.Headers.TryGetValues("Idempotent-Replay", out IEnumerable<string> replay) && replay.Contains("true");
+                return new ApiResponse { Status = status, Body = body, RetryAfter = retryAfter, Replayed = replayed };
             }
             catch (OperationCanceledException) when (!cancel.IsCancellationRequested)
             {
@@ -167,7 +237,7 @@ namespace Halcyon.Admin
         /// <summary>The server's <c>{ "error", "message" }</c>, or a code made of the status when the body is not that.</summary>
         private static ApiFailure ToFailure(ApiResponse response)
         {
-            string code = null, message = null;
+            string code = null, message = null, expected = null;
             try
             {
                 using JsonDocument document = JsonDocument.Parse(response.Body);
@@ -177,6 +247,9 @@ namespace Halcyon.Admin
                         code = error.GetString();
                     if (document.RootElement.TryGetProperty("message", out JsonElement text) && text.ValueKind == JsonValueKind.String)
                         message = text.GetString();
+                    // A destructive operation without its confirm says what the field must be: the one extra field of an error.
+                    if (document.RootElement.TryGetProperty("expected", out JsonElement want) && want.ValueKind == JsonValueKind.String)
+                        expected = want.GetString();
                 }
             }
             catch (JsonException)
@@ -186,6 +259,8 @@ namespace Halcyon.Admin
 
             code = string.IsNullOrWhiteSpace(code) ? "http_" + response.Status : Text.Clean(code, 64);
             message = string.IsNullOrWhiteSpace(message) ? "The server answered " + response.Status + " and not with an error of the API's shape." : Text.Clean(message, 400);
+            if (!string.IsNullOrWhiteSpace(expected))
+                message += " (--confirm must be \"" + Text.Clean(expected, 100) + "\")";
             return new ApiFailure(response.Status, code, message);
         }
     }

@@ -40,6 +40,18 @@ namespace Halcyon.Security
         /// <summary>The instant-message bridge's links: revoking one (handoff brief 41). No route creates a link.</summary>
         public const string ImWrite = "im:write";
 
+        /// <summary>A general alert to a region's or a process's agents, or to one agent (ADR 0037, handoff brief 43).</summary>
+        public const string AnnounceWrite = "announce:write";
+
+        /// <summary>Shutdown and restart of a process, and cancelling their countdown (ADR 0037).</summary>
+        public const string ProcessControl = "process:control";
+
+        /// <summary>What the typed read routes show of a process (its identity and run id, its running regions' agents), never a secret (ADR 0037).</summary>
+        public const string DiagnosticsRead = "diagnostics:read";
+
+        /// <summary>Reading a job and the stream of job events (ADR 0037). Cancelling a job needs the scope that started it.</summary>
+        public const string JobsRead = "jobs:read";
+
         /// <summary>What a region process uses to read its own definition (ADR 0020). Never from a login, never granted to an account, never in a service token made here.</summary>
         public const string RegionSelf = "region:self";
 
@@ -54,13 +66,15 @@ namespace Halcyon.Security
         /// <summary>Every scope the code knows.</summary>
         public static readonly IReadOnlyList<string> All = new[]
         {
-            AuthLogin, ConsoleExecute, ConsoleRead, RegionsRead, RegionsWrite, UsersRead, UsersWrite, TokensAdmin, AccessRead, AccessWrite, ImRead, ImWrite, RegionSelf,
+            AuthLogin, ConsoleExecute, ConsoleRead, RegionsRead, RegionsWrite, UsersRead, UsersWrite, TokensAdmin, AccessRead, AccessWrite, ImRead, ImWrite,
+            AnnounceWrite, ProcessControl, DiagnosticsRead, JobsRead, RegionSelf,
         };
 
         /// <summary>The scopes a service token may be given (by someone who holds each of them): <c>auth:login</c> and <c>region:self</c> are not among them.</summary>
         public static readonly IReadOnlyList<string> Grantable = new[]
         {
             ConsoleExecute, ConsoleRead, RegionsRead, RegionsWrite, UsersRead, UsersWrite, TokensAdmin, AccessRead, AccessWrite, ImRead, ImWrite,
+            AnnounceWrite, ProcessControl, DiagnosticsRead, JobsRead,
         };
 
         /// <summary>The scopes an account may hold: the service-token scopes and <c>auth:login</c>. Never <c>region:self</c>.</summary>
@@ -74,13 +88,13 @@ namespace Halcyon.Security
         public static readonly IReadOnlyList<string> Administrator = AccountGrantable.Where(s => s != ConsoleExecute && s != ConsoleRead).ToArray();
 
         /// <summary><c>observer</c>: logging in, and looking, not changing. Not the console (ADR 0019, review of stage 4, F1).</summary>
-        public static readonly IReadOnlyList<string> Observer = new[] { AuthLogin, RegionsRead, UsersRead, AccessRead };
+        public static readonly IReadOnlyList<string> Observer = new[] { AuthLogin, RegionsRead, UsersRead, AccessRead, DiagnosticsRead, JobsRead };
 
         /// <summary>The built-in templates, in code: they cannot be edited or deleted.</summary>
         public static readonly IReadOnlyList<RoleTemplate> BuiltInTemplates = new[]
         {
             new RoleTemplate(AdministratorName, "Every scope an account may hold, except the console's, as defined when it is applied.", Administrator, true),
-            new RoleTemplate(ObserverName, "Logging in and looking: regions, users and access, changing nothing.", Observer, true),
+            new RoleTemplate(ObserverName, "Logging in and looking: regions, users, access, diagnostics and jobs, changing nothing.", Observer, true),
         };
 
         private static readonly Regex s_templateName = new Regex("^[a-z0-9-]{" + MinTemplateNameLength + "," + MaxTemplateNameLength + "}\\z", RegexOptions.CultureInvariant);

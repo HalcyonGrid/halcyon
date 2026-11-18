@@ -53,6 +53,10 @@ namespace Halcyon.AdminApi.Auth
         public const string AccessWrite = AdminScopes.AccessWrite;
         public const string ImRead = AdminScopes.ImRead;
         public const string ImWrite = AdminScopes.ImWrite;
+        public const string AnnounceWrite = AdminScopes.AnnounceWrite;
+        public const string ProcessControl = AdminScopes.ProcessControl;
+        public const string DiagnosticsRead = AdminScopes.DiagnosticsRead;
+        public const string JobsRead = AdminScopes.JobsRead;
 
         /// <summary>What a region process uses to read its own definition (ADR 0020). Never from a login and never in a service token made here.</summary>
         public const string RegionSelf = AdminScopes.RegionSelf;

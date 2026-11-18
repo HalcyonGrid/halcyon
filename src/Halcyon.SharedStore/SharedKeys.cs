@@ -136,10 +136,16 @@ namespace Halcyon.SharedStore
         /// <summary>The largest value of a registry entry: a URI and two keys of at most 256 characters each, as JSON.</summary>
         public const int MessageServerMaxValueBytes = 1536;
 
+        /// <summary>
+        /// The admin API's idempotency records (ADR 0037 decision 9, handoff brief 43): <c>halcyon:adminidem:&lt;SHA-256 of administrator id, route and key&gt;</c>, the recorded answer of a typed
+        /// operation as JSON, set with <c>SET NX PX</c> and kept 24 hours. The answer holds no secret: the same body the caller was given.
+        /// </summary>
+        public static readonly SharedKeyNamespace AdminIdempotency = new SharedKeyNamespace("adminidem", SharedKeyRule.Hex);
+
         /// <summary>The start-up probe's own keys.</summary>
         public static readonly SharedKeyNamespace Probe = new SharedKeyNamespace("probe", SharedKeyRule.Hex);
 
-        private static readonly SharedKeyNamespace[] s_all = { Token, TokenId, Tokens, NotBefore, Throttle, Registration, ImRate, MessageServer, MessageServerIndex, Probe };
+        private static readonly SharedKeyNamespace[] s_all = { Token, TokenId, Tokens, NotBefore, Throttle, Registration, ImRate, MessageServer, MessageServerIndex, AdminIdempotency, Probe };
 
         /// <summary>Every namespace.</summary>
         public static IReadOnlyList<SharedKeyNamespace> All

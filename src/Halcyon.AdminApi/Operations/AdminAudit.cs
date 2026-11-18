@@ -1,0 +1,59 @@
+using System;
+using System.Text.RegularExpressions;
+using Halcyon.AdminApi.Tokens;
+
+namespace Halcyon.AdminApi.Operations
+{
+    public enum AuditOutcome
+    {
+        Ok,
+        Refused,
+        Failed,
+    }
+
+    /// <summary>
+    /// The one place an operation's audit line is written (ADR 0037 decision 10), so no route formats its own:
+    /// <c>[ADMIN-API] user &lt;id&gt; token &lt;tokenId&gt; kind &lt;user|service&gt; op &lt;op&gt; target &lt;target&gt; outcome &lt;ok|refused|failed&gt; job &lt;id|-&gt;</c>.
+    /// It names the administrator by id, never by name, and carries <b>no free text</b>: not an alert's message, a kick's reason, a name an operator typed, a
+    /// password, a token, a hash or a capability path. The operation and the target are checked against a closed character set before they are written
+    /// (a value outside it is written as <c>(invalid)</c>), so no request field can forge a second line. The one exception is a content route's file name
+    /// (<c>file &lt;name&gt;</c>), which is safe because the file-name rules (decision 8) have refused every character outside their set already.
+    /// </summary>
+    public static class AdminAudit
+    {
+        private static readonly log4net.ILog m_log = log4net.LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
+
+        // Letters, digits and ".", "_", "-", ":" (a region id, a process name, "all"): no space, no control character, no quote.
+        private static readonly Regex s_word = new Regex("^[A-Za-z0-9._:-]{1,64}\\z", RegexOptions.CultureInvariant);
+
+        // The content file-name rule of ADR 0037 decision 8: one segment of letters, digits, "-", "_" and ".", at most 255 characters.
+        private static readonly Regex s_file = new Regex("^[A-Za-z0-9_-][A-Za-z0-9._-]{0,254}\\z", RegexOptions.CultureInvariant);
+
+        /// <param name="op">The operation's name, a constant of the route ("process.restart").</param>
+        /// <param name="target">A region id, a process name or <c>all</c>; never text an operator typed.</param>
+        /// <param name="jobId">The job the operation started, or null.</param>
+        /// <param name="file">A content file's name, already validated by the file-name rules; null for every other operation.</param>
+        public static void Write(PrincipalDocument principal, string op, string target, AuditOutcome outcome, string jobId = null, string file = null)
+        {
+            try
+            {
+                string who = principal == null
+                    ? "user - token - kind -"
+                    : "user " + principal.UserId.ToString("D") + " token " + principal.TokenId + " kind " + principal.Kind.ToString().ToLowerInvariant();
+                string line = "[ADMIN-API] " + who + " op " + Word(op) + " target " + Word(target) + " outcome " + outcome.ToString().ToLowerInvariant()
+                    + " job " + (jobId == null ? "-" : Word(jobId))
+                    + (file == null ? String.Empty : " file " + (s_file.IsMatch(file) ? file : "(invalid)"));
+                m_log.Info(line);
+            }
+            catch (Exception)
+            {
+                // An audit line is never worth failing an operation for.
+            }
+        }
+
+        private static string Word(string value)
+        {
+            return value != null && s_word.IsMatch(value) ? value : "(invalid)";
+        }
+    }
+}

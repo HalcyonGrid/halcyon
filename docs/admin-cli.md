@@ -71,8 +71,7 @@ applied within seconds, and until then the old tokens still work: exit 0, with a
 work: exit 1, with the command that revokes them), `no_store` (this process has no token store) or `not_needed` (nothing was removed). `revoked` is true only for `applied`.
 
 **Destructive commands** (`user delete`, `region delete`, `role-template delete`, `access remove-all`, `token revoke-all`, `im revoke`) ask `Type yes to go on` at a terminal; in a
-script they need `--yes`, and without it exit with 2. (Brief 43's typed operations will carry the server-side `confirm` field and `--dry-run`, `--idempotency-key`, `--wait` and
-`--all`; those are different from this client-side question and arrive with their routes.) **`--yes` is a safety net against slips, not authorisation**: it stops a mistyped id or an unattended script from running a destructive command by accident, and it grants nothing; the token's scopes and the server's own rules decide what is allowed.
+script they need `--yes`, and without it exit with 2. (The typed operations of brief 43 are guarded by the server-side `confirm` field instead, with `--idempotency-key`, `--wait` and `--all`: [below](#typed-operations); they do not ask. A `--dry-run` arrives with the routes that can count what they would do: none of the first set can.) **`--yes` is a safety net against slips, not authorisation**: it stops a mistyped id or an unattended script from running a destructive command by accident, and it grants nothing; the token's scopes and the server's own rules decide what is allowed.
 
 **Retries.** A read (`GET`) and `login` are tried again, at most twice, when the server answers `503` with a `Retry-After` of at most ten seconds (`429` for a read as
 well); nothing else is ever repeated, so a write is never sent twice.
@@ -107,6 +106,36 @@ it needs. Ids are the dashed UUIDs the API gives (`user list` shows them); a val
 | `access show ID`, `access holders SCOPE` | `GET /v1/users/{id}/scopes`, `GET /v1/scopes/{scope}/holders` | `access:read` |
 | `access apply ID --template NAME`, `access grant ID SCOPE`, `access remove ID SCOPE`, `access remove-all ID` | `POST .../scopes:apply`, `PUT`/`DELETE .../scopes/{scope}`, `DELETE .../scopes` | `access:write` |
 | `im list [--state S]`, `im show AVATAR_ID`, `im revoke AVATAR_ID` | `GET`, `DELETE /v1/im/links...` | `im:read`, `im:write` |
+| `process info` | `GET /v1/process` | `diagnostics:read` |
+| `process shutdown [--confirm NAME] [--delay-seconds N] [--message T] [--run-id ID]` | `POST /v1/process/shutdown` | `process:control` |
+| `process restart [--confirm NAME] [--delay-seconds N] [--message T] [--run-id ID]` | `POST /v1/process/restart` | `process:control` |
+| `process cancel-shutdown`, `process cancel-restart` | `DELETE /v1/process/shutdown`, `DELETE /v1/process/restart` | `process:control` |
+| `alert process --message T` | `POST /v1/process/alerts` | `announce:write` |
+| `alert region REGION_ID --message T`, `alert agent REGION_ID AGENT_ID --message T` | `POST /v1/running-regions/{id}/alerts`, `POST .../agents/{agentId}/alerts` | `announce:write` |
+| `running-region list`, `running-region show REGION_ID` | `GET /v1/running-regions...` | `regions:read` |
+| `running-region agents REGION_ID` | `GET /v1/running-regions/{id}/agents` | `diagnostics:read` |
+| `job list`, `job show JOB_ID`, `job cancel JOB_ID` | `GET /v1/jobs`, `GET`, `DELETE /v1/jobs/{id}` | `jobs:read` (a cancel also needs the scope that started the job) |
+| `events tail [--max-events N] [--last-event-id ID]` | `GET /v1/events` | `jobs:read` |
+
+### Typed operations
+
+The commands of the typed operations ([admin-api.md](admin-api.md#typed-operations)) act on **the process the address names**: a region process serves `process`, `alert`, `running-region`, `job` and `events`, the user server and the grid server serve `process` (shutdown only), `job` and `events`. `capabilities` shows which. A running region is `running-region`, never `region` (a definition).
+
+- **`--confirm NAME`** is the server's guard for a stop: the process's name from `process info`. Left out, the server refuses and the error says what it must be (`--confirm must be "simulator-9000"`). A stop does not ask a question: the field is the confirmation.
+- **`--delay-seconds N`** counts down first: the server answers `202` with a job, agents are alerted, and `process cancel-restart` (or `cancel-shutdown`, or `job cancel`) stops it.
+- **`--wait`** follows that job: it polls `job show` each second, says each change of state or progress on standard error, prints the finished job, and exits **0 only if the job succeeded** (1 for a failed or cancelled one). A process that stops answering while its own stop job runs is the job doing what it said, and the tool says so and exits 0. Following needs `jobs:read` as well as `process:control`.
+- **`--idempotency-key KEY`** (8 to 64 letters, digits and `. _ ~ -`) is sent as the `Idempotency-Key` header: a retry with the same key gets the first answer (the same job id) and runs nothing again, and the tool says so on standard error. The tool itself never repeats a write.
+- **`--all [--urls URL,URL,...]`** (or `HALCYON_ADMIN_URLS`) does the operation on each address in turn: "every region" is a call to each region process, which is the client's work (one token works on every process that shares the grid's RESP store). Every address is checked before anything is sent; each result is under a `== URL` line; an address that fails does not stop the rest, and the exit code is 0 only if all succeeded (3 if any was refused for the token, else 1). **`--confirm all`** takes each process's own name from its `process info`, because you named the addresses; a fixed `--confirm` is one process's name and the others refuse it. With a key, each address gets its own suffix (`KEY.1`, `KEY.2`), since a record is per route and key in a store the processes share. Only the operations on one process take `--all` (`process`, `alert process`).
+- **`events tail`** prints each job change as one line (`--json`: one JSON object per line) as it happens, until `--max-events` (default 1000, at most 100000), Ctrl-C or the server ends the stream (a revoked token ends it at its next heartbeat); the first two end with exit 0. `--last-event-id` resumes after an event id. A line over 64 KiB, an event over 256 KiB or an event that is not JSON is a bad answer (exit 1), every character is cleaned as everything the server sends is, and the timeout applies to the answer's start, not to the stream.
+
+```sh
+halcyon-admin process info                                    # the name, the run id, the regions it hosts
+halcyon-admin alert process --message "Restart in 5 minutes"
+halcyon-admin process restart --confirm simulator-9000 --delay-seconds 300 --message "Restart" --wait
+halcyon-admin process cancel-restart                          # changed your mind
+halcyon-admin process shutdown --all --urls http://region-a:9701,http://region-b:9701 --confirm all --idempotency-key maint-2026-11-17
+halcyon-admin events tail --max-events 50
+```
 
 What has no command, on purpose: the console routes (`POST /v1/console/commands`, `GET /v1/console/stream`: the owner wants no remote console and no need for one, ADR 0019
 Amendment 2; brief 43 removes the routes and builds typed commands in their place), a god level (an in-world power and no part of the API, ADR 0036) and account statistics
@@ -182,6 +211,6 @@ The tool is `tools/Halcyon.Admin` (assembly `halcyon-admin`, no package and no r
 family is one more block of `CommandTable.All`** (`CommandTable.cs`): the route, the scope it needs as `docs/admin-api.md` writes it, its arguments (a path value, a query
 parameter or a body property, each with the type it is checked as) and the fields a table shows. `CommandTableTests` then holds the block to `/v1/openapi.json` (route,
 parameters, body properties and their types, answer fields) and to the docs' route table; a route that should have no command goes in `CommandTable.NoCommand` with its reason.
-Brief 43 adds its families this way, and its scopes appear in `token create --scope` with no change (a scope is any name the server accepts). Tests: `tests/Halcyon.Admin.Tests`
+Brief 43 adds its families this way (a `CommandSpec` may say `Idempotent`, `StartsJob`, `Fanout` or `Streams`, which add `--idempotency-key`, `--wait`, `--all` and the stream options; the work is in `AdminCli.Operations.cs`), and its scopes appear in `token create --scope` with no change (a scope is any name the server accepts). `RealApi.Everything()` (in the tests) lists the route groups of every process, the simulator's included, and `CommandTableTests` fails for a group in the code that is not in it. Tests: `tests/Halcyon.Admin.Tests`
 (the parser, the help, exit codes, what is sent and printed, the table against the API, the tool against an in-process API and a RESP token store in a container, the built
 executable) and `AdminCliTests` in the integration tests (the commands against MySQL).
