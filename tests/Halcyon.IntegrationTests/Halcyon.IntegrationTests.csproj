@@ -17,6 +17,7 @@
     <ProjectReference Include="../Halcyon.Testing/Halcyon.Testing.csproj" />
     <!-- The login's source of grants (AdminApiHosting.GrantsFrom) is run against a real MySQL. -->
     <ProjectReference Include="../../src/Halcyon.AdminApi/Halcyon.AdminApi.csproj" />
+    <ProjectReference Include="../../tools/Halcyon.Admin/Halcyon.Admin.csproj" />
     <!-- The schema loader is used as code, and the tool is started as a child process. -->
     <ProjectReference Include="../../tools/Halcyon.Database/Halcyon.Database.csproj" />
     <!-- Built first so the boot test can start it; not referenced as code. -->

@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Halcyon.Admin.Tests" />
+    <InternalsVisibleTo Include="Halcyon.IntegrationTests" />
   </ItemGroup>
 
 </Project>
