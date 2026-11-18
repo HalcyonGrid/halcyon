@@ -105,6 +105,8 @@ namespace Halcyon.GridInit
                 problems.Add("In the Compose project every process shares one network namespace and meets on 127.0.0.1: --services-address must be 127.0.0.1 with --emit compose (the processes of a grid on several machines are configured by hand).");
             if (a.EmitCompose && (IsLoopback(a.ProcessDatabaseHost)))
                 problems.Add("A container cannot reach 127.0.0.1 of its host: give --services-database-host the address the containers reach the database at (for example the host's address, or a Docker network alias).");
+            if (a.EmitSystemd && !System.IO.Path.GetFullPath(a.OutputDirectory).StartsWith('/'))
+                problems.Add("A systemd unit names the paths of the machine it runs on: run grid init on a Linux machine, or give --output as an absolute /path of the machine the units will run on.");
             return problems;
         }
 
@@ -133,7 +135,15 @@ namespace Halcyon.GridInit
             foreach (PlannedFile file in ConfigFiles(a, services, adminId))
                 files.Add(file);
 
-            return new GridPlan { Answers = a, Secrets = secrets, Services = services, Files = files, AdminId = adminId };
+            GridPlan plan = new GridPlan { Answers = a, Secrets = secrets, Services = services, Files = files, AdminId = adminId };
+            if (!a.EmitSystemd && !a.EmitCompose)
+                return plan;
+
+            // The deployments are rendered from the plan's own services and files, and added to it.
+            List<PlannedFile> all = new List<PlannedFile>(files);
+            if (a.EmitSystemd)
+                all.AddRange(SystemdRenderer.Render(plan));
+            return new GridPlan { Answers = a, Secrets = secrets, Services = services, Files = all, AdminId = adminId };
         }
 
         // ---- the secrets -------------------------------------------------------------------------------------------------------------------------------
