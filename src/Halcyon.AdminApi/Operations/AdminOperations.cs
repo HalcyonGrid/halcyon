@@ -269,7 +269,7 @@ namespace Halcyon.AdminApi.Operations
 
         private static bool IsStoreFailure(Exception e)
         {
-            return e is TokenStoreUnavailableException || e is SharedStoreUnavailableException;
+            return e is TokenStoreUnavailableException || e is SharedStoreUnavailableException || e is IdempotencyStoreFullException;
         }
 
         /// <summary>Frees a reservation as well as can be done: a store that is away leaves it to lapse (60 seconds), and the answer in hand is still given.</summary>
