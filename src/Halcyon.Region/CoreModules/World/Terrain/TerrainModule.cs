@@ -1027,6 +1027,27 @@ namespace Halcyon.Region.CoreModules.World.Terrain
             Fill((double)args[0]);
         }
 
+        public (double Min, double Max) HeightRange()
+        {
+            double min = double.MaxValue;
+            double max = double.MinValue;
+            lock (m_scene)
+            {
+                for (int x = 0; x < m_channel.Width; x++)
+                {
+                    for (int y = 0; y < m_channel.Height; y++)
+                    {
+                        double h = m_channel[x, y];
+                        if (h < min)
+                            min = h;
+                        if (h > max)
+                            max = h;
+                    }
+                }
+            }
+            return (min, max);
+        }
+
         /// <summary>Sets every height to <paramref name="value"/>.</summary>
         public void Fill(double value)
         {

@@ -320,7 +320,7 @@ namespace Halcyon
                     StatusCodes.Status422UnprocessableEntity, StatusCodes.Status429TooManyRequests, StatusCodes.Status503ServiceUnavailable);
 
             group.MapPost("/{id}/terrain:elevate", (string id, TerrainAmountRequest body, HttpContext context, AdminOperations ops) =>
-                    Adjust(ctx, id, "elevate", body?.Amount, context, ops, (terrain, v) => terrain.Elevate(v)))
+                    Adjust(ctx, id, "elevate", body?.Amount, context, ops, (terrain, v) => terrain.Elevate(v), (r, v) => (r.Min + v, r.Max + v)))
                 .RequireScope(Scopes.ContentWrite)
                 .WithName("elevateTerrain")
                 .WithSummary("Raises every height of ONE region's terrain by amount meters.")
@@ -329,7 +329,7 @@ namespace Halcyon
                     StatusCodes.Status422UnprocessableEntity, StatusCodes.Status429TooManyRequests, StatusCodes.Status503ServiceUnavailable);
 
             group.MapPost("/{id}/terrain:lower", (string id, TerrainAmountRequest body, HttpContext context, AdminOperations ops) =>
-                    Adjust(ctx, id, "lower", body?.Amount, context, ops, (terrain, v) => terrain.Lower(v)))
+                    Adjust(ctx, id, "lower", body?.Amount, context, ops, (terrain, v) => terrain.Lower(v), (r, v) => (r.Min - v, r.Max - v)))
                 .RequireScope(Scopes.ContentWrite)
                 .WithName("lowerTerrain")
                 .WithSummary("Lowers every height of ONE region's terrain by amount meters.")
@@ -338,7 +338,7 @@ namespace Halcyon
                     StatusCodes.Status422UnprocessableEntity, StatusCodes.Status429TooManyRequests, StatusCodes.Status503ServiceUnavailable);
 
             group.MapPost("/{id}/terrain:multiply", (string id, TerrainFactorRequest body, HttpContext context, AdminOperations ops) =>
-                    Adjust(ctx, id, "multiply", body?.Factor, context, ops, (terrain, v) => terrain.Multiply(v)))
+                    Adjust(ctx, id, "multiply", body?.Factor, context, ops, (terrain, v) => terrain.Multiply(v), (r, v) => (r.Min * v, r.Max * v)))
                 .RequireScope(Scopes.ContentWrite)
                 .WithName("multiplyTerrain")
                 .WithSummary("Multiplies every height of ONE region's terrain by factor.")
@@ -413,7 +413,16 @@ namespace Halcyon
             return active == null ? null : OperationOutcome.Busy(OperationErrors.RegionBusy, "Another job is running on this region.", active.JobId);
         }
 
-        private static async Task<OperationOutcome> Apply(SimulatorContext ctx, AdminOperations ops, Scene scene, string operation, Action<ITerrainModule> change)
+        /// <summary>Why the heights an operation would leave are not acceptable (null when they are): not finite or beyond <see cref="MaxTerrainValue"/> either way, judged on the result and not only on the operand.</summary>
+        private static string ResultProblem(double min, double max)
+        {
+            if (!Double.IsFinite(min) || !Double.IsFinite(max) || Math.Abs(min) > MaxTerrainValue || Math.Abs(max) > MaxTerrainValue)
+                return "That would leave heights outside -" + MaxTerrainValue + " to " + MaxTerrainValue + " meters (the terrain's range). Nothing was changed.";
+            return null;
+        }
+
+        private static async Task<OperationOutcome> Apply(SimulatorContext ctx, AdminOperations ops, Scene scene, string operation, Action<ITerrainModule> change,
+            Func<(double Min, double Max), (double Min, double Max)> after = null)
         {
             OperationOutcome busy = BusyRegion(ops, scene);
             if (busy != null)
@@ -421,6 +430,14 @@ namespace Halcyon
             ITerrainModule terrain = scene.RequestModuleInterface<ITerrainModule>();
             if (terrain == null)
                 return OperationOutcome.Refused(StatusCodes.Status503ServiceUnavailable, ApiError.Unavailable, "This region has no terrain module loaded.");
+
+            if (after != null)
+            {
+                (double min, double max) = after(terrain.HeightRange());
+                string problem = ResultProblem(Math.Min(min, max), Math.Max(min, max));
+                if (problem != null)
+                    return OperationOutcome.Refused(StatusCodes.Status400BadRequest, OperationErrors.InvalidRequest, problem);
+            }
 
             try
             {
@@ -434,18 +451,21 @@ namespace Halcyon
             return OperationOutcome.Ok(new TerrainResult(operation, true));
         }
 
-        private static Task<IResult> Adjust(SimulatorContext ctx, string id, string operation, double? value, HttpContext context, AdminOperations ops, Action<ITerrainModule, double> change)
+        private static Task<IResult> Adjust(SimulatorContext ctx, string id, string operation, double? value, HttpContext context, AdminOperations ops, Action<ITerrainModule, double> change,
+            Func<(double Min, double Max), double, (double Min, double Max)> after)
         {
             string problem = ValueProblem(value, operation == "multiply" ? "factor" : "amount");
             if (problem != null)
                 return Task.FromResult<IResult>(OperationErrors.BadRequest(problem));
+            if (operation == "multiply" && value == 0)
+                return Task.FromResult<IResult>(OperationErrors.BadRequest("A factor of 0 flattens the whole terrain: use terrain:fill (it needs its confirmation, and a fill at 0 is the same)."));
             Scene scene = SimulatorOperationRoutes.Find(ctx.Scenes, id);
             if (scene == null)
                 return Task.FromResult(SimulatorOperationRoutes.NoSuchRegion());
 
             double v = value.Value;
             return ops.RunAsync(context, new OperationSpec("content.terrain." + operation, scene.RegionInfo.RegionID.ToString(), RateClass.Write), new { operation, value = v },
-                () => Apply(ctx, ops, scene, operation, terrain => change(terrain, v)));
+                () => Apply(ctx, ops, scene, operation, terrain => change(terrain, v), range => after(range, v)));
         }
 
         private static Task<IResult> Simple(SimulatorContext ctx, string id, string operation, HttpContext context, AdminOperations ops, Action<ITerrainModule> change)
@@ -477,7 +497,9 @@ namespace Halcyon
                 return Task.FromResult(SimulatorOperationRoutes.NoSuchRegion());
             double min = body.Min.Value;
             double max = body.Max.Value;
-            return ops.RunAsync(context, new OperationSpec("content.terrain.rescale", scene.RegionInfo.RegionID.ToString(), RateClass.Write), body, () => Apply(ctx, ops, scene, "rescale", terrain => terrain.Rescale(min, max)));
+            if (min == max)
+                return Task.FromResult<IResult>(OperationErrors.BadRequest("Equal limits flatten the whole terrain: use terrain:fill (it needs its confirmation)."));
+            return ops.RunAsync(context, new OperationSpec("content.terrain.rescale", scene.RegionInfo.RegionID.ToString(), RateClass.Write), body, () => Apply(ctx, ops, scene, "rescale", terrain => terrain.Rescale(min, max), range => (min, max)));
         }
 
         private static Task<IResult> Fill(SimulatorContext ctx, string id, TerrainFillRequest body, HttpContext context, AdminOperations ops)

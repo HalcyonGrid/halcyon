@@ -709,7 +709,7 @@ namespace Halcyon.Admin
             {
                 Group = "terrain", Verb = "multiply", Method = "POST", Route = "/v1/running-regions/{id}/terrain:multiply", Needs = "content:write", Idempotent = true,
                 View = ViewSpec.Record(TerrainColumns),
-                Summary = "Multiplies every height of ONE region's terrain by a factor.",
+                Summary = "Multiplies every height of ONE region's terrain by a factor (0 is refused: use terrain fill).",
                 Params = new[] { RegionId(), Num("factor", "The factor, -10000 to 10000.") },
             },
             new CommandSpec
@@ -723,7 +723,7 @@ namespace Halcyon.Admin
             {
                 Group = "terrain", Verb = "rescale", Method = "POST", Route = "/v1/running-regions/{id}/terrain:rescale", Needs = "content:write", Idempotent = true,
                 View = ViewSpec.Record(TerrainColumns),
-                Summary = "Rescales ONE region's terrain to fit between two heights. Equal limits flatten it; a flat terrain has nothing to stretch.",
+                Summary = "Rescales ONE region's terrain to fit between two heights. Equal limits are refused (use terrain fill); a flat terrain has nothing to stretch.",
                 Params = new[] { RegionId(), Num("min", "The lowest height after rescaling, in meters."), Num("max", "The highest height after rescaling, in meters.") },
             },
             new CommandSpec

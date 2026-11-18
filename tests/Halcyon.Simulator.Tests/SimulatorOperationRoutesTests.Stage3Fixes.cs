@@ -56,5 +56,45 @@ namespace Halcyon.Simulator.Tests
 
             Assert.That(ObjectCount(scene, owner), Is.EqualTo(2), "the object already deleted stays deleted, the rest were left");
         }
+
+        // ---- F3: a terrain operation is judged by its result, and the ones that flatten the terrain are a fill ----
+
+        [Test]
+        public async Task AMultiplyByZeroAndARescaleToOneHeightAreRefusedAndPointAtFillAndTheTerrainIsUntouched()
+        {
+            using ContentRig r = new ContentRig();
+            Scene scene = r.F.Created[0];
+            Assert.That((await r.F.Call(HttpMethod.Post, r.Base("terrain:fill"), r.Admin, new { value = 20.0, confirm = "fill" })).Status, Is.EqualTo(HttpStatusCode.OK));
+            scene.Heightmap[3, 3] = 30.0;
+
+            (HttpStatusCode zero, JsonElement zeroBody) = await r.F.Call(HttpMethod.Post, r.Base("terrain:multiply"), r.Admin, new { factor = 0 });
+            (HttpStatusCode same, JsonElement sameBody) = await r.F.Call(HttpMethod.Post, r.Base("terrain:rescale"), r.Admin, new { min = 5, max = 5 });
+
+            Assert.That((zero, same), Is.EqualTo((HttpStatusCode.BadRequest, HttpStatusCode.BadRequest)));
+            Assert.That(zeroBody.GetProperty("message").GetString(), Does.Contain("terrain:fill"));
+            Assert.That(sameBody.GetProperty("message").GetString(), Does.Contain("terrain:fill"));
+            Assert.That((scene.Heightmap[3, 3], scene.Heightmap[9, 9]), Is.EqualTo((30.0, 20.0)), "the terrain is untouched");
+        }
+
+        [TestCase("terrain:elevate", "{\"amount\":2000}", 9000.0)]
+        [TestCase("terrain:lower", "{\"amount\":2000}", -9000.0)]
+        [TestCase("terrain:multiply", "{\"factor\":1000}", 20.0)]
+        [TestCase("terrain:multiply", "{\"factor\":-1000}", 20.0)]
+        [TestCase("terrain:rescale", "{\"min\":0,\"max\":10001}", 20.0)]
+        public async Task AnOperationWhoseResultLeavesTheRangeIsRefusedEvenWhenItsOperandIsInRange(string route, string json, double start)
+        {
+            using ContentRig r = new ContentRig();
+            Scene scene = r.F.Created[0];
+            Assert.That((await r.F.Call(HttpMethod.Post, r.Base("terrain:fill"), r.Admin, new { value = start, confirm = "fill" })).Status, Is.EqualTo(HttpStatusCode.OK));
+            scene.Heightmap[3, 3] = start + 1;
+
+            using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, r.Base(route));
+            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", r.Admin);
+            request.Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+            using HttpResponseMessage response = await r.F.Http.SendAsync(request);
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest), await response.Content.ReadAsStringAsync());
+            Assert.That((scene.Heightmap[3, 3], scene.Heightmap[9, 9]), Is.EqualTo((start + 1, start)), "nothing changed");
+        }
     }
 }

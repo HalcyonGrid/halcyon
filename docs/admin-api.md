@@ -442,9 +442,9 @@ Neither needs a token, nor does `GET /v1/health`.
 | `POST /v1/running-regions/{id}/terrain:fill` `{"value": 21, "confirm": "fill"}` | `content:write` | Sets every height to `value` (meters, -10000 to 10000). **Replaces the terrain**: destructive (`confirm` is `fill`). Answers at once `{"operation", "applied": true}`; `409 region_busy` while a job holds the region |
 | `POST /v1/running-regions/{id}/terrain:elevate` `{"amount": 4.5}` | `content:write` | Raises every height by `amount` meters. Answers at once |
 | `POST /v1/running-regions/{id}/terrain:lower` `{"amount": 4.5}` | `content:write` | Lowers every height by `amount` meters |
-| `POST /v1/running-regions/{id}/terrain:multiply` `{"factor": 2}` | `content:write` | Multiplies every height by `factor` |
+| `POST /v1/running-regions/{id}/terrain:multiply` `{"factor": 2}` | `content:write` | Multiplies every height by `factor`; `0` is `400` (it flattens the terrain: use `terrain:fill`) |
 | `POST /v1/running-regions/{id}/terrain:flip` `{"direction": "x"}` | `content:write` | Mirrors the terrain about the `x` or `y` axis |
-| `POST /v1/running-regions/{id}/terrain:rescale` `{"min": 0, "max": 100}` | `content:write` | Rescales the heights to fit between `min` and `max`; equal limits flatten the terrain at that height; a flat terrain has nothing to stretch (`400`) |
+| `POST /v1/running-regions/{id}/terrain:rescale` `{"min": 0, "max": 100}` | `content:write` | Rescales the heights to fit between `min` and `max`; equal limits are `400` (they flatten the terrain: use `terrain:fill`); a flat terrain has nothing to stretch (`400`) |
 | `POST /v1/running-regions/{id}/terrain:bake` | `content:write` | Saves the current terrain as the region's revert map (replacing the old one) |
 | `POST /v1/running-regions/{id}/terrain:revert` `{"confirm": "revert"}` | `content:write` | Loads the revert map (what `bake` last saved, or the terrain as it was last loaded) into the terrain. **Replaces the terrain**: destructive (`confirm` is `revert`) |
 | `POST /v1/running-regions/{id}/terrain:load` `{"file": "terrain.png", "confirm": "load", "fileWidth": 4, "fileHeight": 4, "startX": 1000, "startY": 1000}` | `content:write` | Loads a heightmap file from the content folder (the extension chooses the format; the file must be the region's size). **Replaces the terrain**: destructive (`confirm` is `load`). The four optional numbers together load one section of a larger file: its size in regions and the region coordinates of its first section (`400` when this region is not inside it) |
@@ -591,7 +591,7 @@ objects put in. After the point of no return a `DELETE /v1/jobs/{id}` is `409 jo
 objects are not loaded (the console's rule). `dryRun` counts what the archive holds without loading it (it reads the whole file, so it takes about as long as reading it).
 
 **Terrain routes answer at once** and take the region's lock; they are refused with `409 region_busy` while a job holds the region (an archive load replaces the terrain at its point of no return). A changed heightmap is
-sent to the region's viewers at once and written to the database with the region's next terrain tick. Heights are meters, within -10000 and 10000. `fill`, `revert` and `load` replace the terrain and need `confirm`.
+sent to the region's viewers at once and written to the database with the region's next terrain tick. Heights are meters, within -10000 and 10000: **an operation is judged by its result** (the heights it would leave must be finite and within that range, so an elevate of 2000 on terrain at 9000 is `400` and changes nothing), not only by its operand. `fill`, `revert` and `load` replace the terrain and need `confirm`.
 
 **The XML object formats (`save xml`, `load xml2`), the `export` commander and the inventory archives have no route** (the owner's decision, ADR 0037): content is an OAR and a heightmap. The audit line of a content
 route carries the file's name (`file <name>`; the one free-form field, safe because the rules above have refused every character outside their set) and never the folder's path.

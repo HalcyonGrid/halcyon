@@ -287,6 +287,7 @@ Handoff brief 43 stage 3 built the content routes, the estates and the CLI comma
 
 - **`nuke` and `blacklist:purge` are cancellable between objects**, as decision 6 says (they were started with `cancellable: false`, so `DELETE /v1/jobs/{id}` was `409 not_cancellable`). A cancelled one keeps what it already deleted and leaves the rest; the one-hour rez bar `nuke` (and a `user` purge) sets stays.
 - **Estate owner and managers are refused while a region of the estate runs** (`409 estate_region_running`). A region writes `replace into estate_settings` with the values it loaded (and its manager list) at its next in-world estate save, which would silently undo the API's change (a removed compromised owner would return). "Running" is "registered with the grid": the estate map joined to the grid's `regions` table (the user server needs no address of a region). A crashed region stays registered until it is brought online and offline again, so the check errs towards refusing; the operator takes the regions offline, changes the estate and brings them online. The assignment of a region to an estate is not refused (a region never writes the map back).
+- **Terrain operations are judged by their result** (the heights left must be finite and within -10000 to 10000, the range recorded for the terrain format's float heights and the viewer), and `terrain:multiply` by 0 and `terrain:rescale` with equal limits are `400` (they flatten the terrain without `confirm`; use `terrain:fill`).
 
 ### Owner decisions of 2026-11-18
 
