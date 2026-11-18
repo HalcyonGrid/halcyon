@@ -269,7 +269,7 @@ namespace Halcyon.IntegrationTests.Viewer
             ViewerSession viewer = alice.Session;
             Primitive box = await RezBox(viewer, alice.Account);
             Simulator sim = viewer.Client.Network.CurrentSim;
-            UUID note = await CreateTaskNotecard(viewer, box.ID, Unique("group note"));
+            UUID note = await CreateTaskNotecard(viewer, box.ID, Unique("group note"), groupMask: (uint)(PermissionMask.Modify | PermissionMask.Copy | PermissionMask.Move));   // shared with the group, as the viewer's default does
             viewer.Client.Objects.SetObjectsGroup(sim, new List<uint> { box.LocalID }, group);
             await Fresh(viewer, box.LocalID, p => p.GroupID == group, "the object set to the group");
             viewer.Client.Objects.SetPermissions(sim, new List<uint> { box.LocalID }, PermissionWho.Group, groupMask, true);

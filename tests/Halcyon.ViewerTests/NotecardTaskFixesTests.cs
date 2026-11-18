@@ -130,8 +130,8 @@ namespace Halcyon.IntegrationTests.Viewer
                 ViewerSession viewer = alice.Session;
                 Primitive box = await RezBox(viewer, alice.Account);
                 Simulator sim = viewer.Client.Network.CurrentSim;
-                UUID editable = await CreateTaskNotecard(viewer, box.ID, Unique("editable note"));
-                UUID noModify = await CreateTaskNotecard(viewer, box.ID, Unique("no-modify note"), nextOwner: (uint)(PermissionMask.Copy | PermissionMask.Transfer | PermissionMask.Move));
+                UUID editable = await CreateTaskNotecard(viewer, box.ID, Unique("editable note"), groupMask: (uint)(PermissionMask.Modify | PermissionMask.Copy));
+                UUID noModify = await CreateTaskNotecard(viewer, box.ID, Unique("no-modify note"), nextOwner: (uint)(PermissionMask.Copy | PermissionMask.Transfer | PermissionMask.Move), groupMask: (uint)(PermissionMask.Modify | PermissionMask.Copy));
                 viewer.Client.Objects.SetObjectsGroup(sim, new List<uint> { box.LocalID }, group);
                 await Fresh(viewer, box.LocalID, p => p.GroupID == group, "the object set to the group");
                 viewer.Client.Objects.SetPermissions(sim, new List<uint> { box.LocalID }, PermissionWho.Group, PermissionMask.Modify | PermissionMask.Copy | PermissionMask.Move, true);
@@ -185,6 +185,43 @@ namespace Halcyon.IntegrationTests.Viewer
                 Assert.That(answer["state"].AsString(), Is.EqualTo("error"), answer.ToString());
                 Assert.That(Completed(answer), Is.False);
                 Assert.That(Items(alice).Single(i => i.Id == locked).Asset, Is.EqualTo(asset), "the item keeps its asset");
+            }
+        }
+
+        // ---- 4: a group's member edits an item the group was given modify and copy on ----
+
+        /// <summary>
+        /// <c>CanEditNotecard</c>'s group branch looked at the member, the object's group mask and the item's own permissions, but never at the item's <b>group</b>
+        /// permissions: an item its owner never shared with the group (group mask none) was open to every member of the group the object is set to. The item's group
+        /// mask must carry modify and copy. The shared item beside it is the control. Both cases: an object only set to the group, and one deeded to it.
+        /// </summary>
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task AGroupMemberMayNotEditAnItemTheGroupWasNotGivenModifyAndCopyOn(bool deeded)
+        {
+            await using (Resident alice = await NewResident("Alice", false))
+            await using (Resident bob = await NewResident("Bob", false))
+            {
+                UUID group = await CreateGroup(alice);
+                await JoinThroughInvitation(alice, bob, group);
+                ViewerSession viewer = alice.Session;
+                Primitive box = await RezBox(viewer, alice.Account);
+                Simulator sim = viewer.Client.Network.CurrentSim;
+                UUID shared = await CreateTaskNotecard(viewer, box.ID, Unique("shared note"), groupMask: (uint)(PermissionMask.Modify | PermissionMask.Copy));
+                UUID modifyOnly = await CreateTaskNotecard(viewer, box.ID, Unique("modify-only note"), groupMask: (uint)PermissionMask.Modify);
+                UUID privateNote = await CreateTaskNotecard(viewer, box.ID, Unique("private note"));
+                viewer.Client.Objects.SetObjectsGroup(sim, new List<uint> { box.LocalID }, group);
+                await Fresh(viewer, box.LocalID, p => p.GroupID == group, "the object set to the group");
+                viewer.Client.Objects.SetPermissions(sim, new List<uint> { box.LocalID }, PermissionWho.Group, PermissionMask.Modify | PermissionMask.Copy | PermissionMask.Move, true);
+                if (deeded)
+                {
+                    viewer.Client.Objects.DeedObject(sim, box.LocalID, group);
+                    await Fresh(viewer, box.LocalID, p => p.OwnerID != alice.Id, "the object deeded to the group");
+                }
+
+                Assert.That(Completed(await UploadThroughTaskCapability(bob.Session, "UpdateNotecardTaskInventory", box.ID, shared, Notecard("shared"))), Is.True, "control: the item the group may modify and copy");
+                Assert.That(Completed(await UploadThroughTaskCapability(bob.Session, "UpdateNotecardTaskInventory", box.ID, modifyOnly, Notecard("modify only"))), Is.False, "modify without copy is not enough");
+                Assert.That(Completed(await UploadThroughTaskCapability(bob.Session, "UpdateNotecardTaskInventory", box.ID, privateNote, Notecard("private"))), Is.False, "an item never shared with the group stays private");
             }
         }
 

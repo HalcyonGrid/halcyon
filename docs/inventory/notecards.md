@@ -136,7 +136,7 @@ The capability takes `{task_id, item_id}` and answers `{uploader, state: "upload
 - **Who may save.** `Scene.TryFindTaskNotecardToSave` runs at the request and again when the bytes arrive: a zero object ID is refused first
   (`CanEditNotecard` reads a zero object as "the agent's own inventory"); the prim and the item must exist and the item must be a notecard (type and inventory
   type); then `CanEditNotecard` for that object, which is the test the transfer of the notecard applies: the object's owner (or a group role of the object's group
-  with the group's modify permission on the object), the item's owner (or a group role of the item's group), and modify and copy on the item. A **group-owned**
+  with the group's modify permission on the object), the item's owner (or a member of the item's group **when the item's own group permissions carry modify and copy**: an item its owner never shared with the group stays private whoever is in the object's group), and modify and copy on the item. A **group-owned**
   object's notecard is saved by a member of the owning group while the group's mask allows it, and by no one else; a test with a live group and a deeded object
   covers it (`NotecardTaskCapabilityTests`).
 - **What is stored.** A notecard asset, checked and recorded as any save (the same `RecordNotecardSave`: rules (a) and (b), the saver being the agent who saved, the

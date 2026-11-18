@@ -208,21 +208,21 @@ namespace Halcyon.IntegrationTests.Viewer
 
         // ---- notecards and scripts in an object (the capabilities Linden-derived viewers use) ----
 
-        private static OSDMap TaskItemRequest(UUID box, InventoryType invType, AssetType assetType, string name, string text, uint nextOwner = 0x7fffffff)
+        private static OSDMap TaskItemRequest(UUID box, InventoryType invType, AssetType assetType, string name, string text, uint nextOwner = 0x7fffffff, uint groupMask = 0)
         {
             return new OSDMap
             {
                 ["object_id"] = OSD.FromUUID(box), ["inventory_type"] = OSD.FromInteger((int)invType),
                 ["asset_type"] = OSD.FromInteger((int)assetType), ["sub_type"] = OSD.FromInteger(0), ["name"] = OSD.FromString(name),
                 ["description"] = OSD.FromString(""), ["params"] = new OSDMap { ["text"] = OSD.FromString(text) },
-                ["permissions"] = new OSDMap { ["base"] = OSD.FromInteger(0x7fffffff), ["owner"] = OSD.FromInteger(0x7fffffff), ["everyone"] = OSD.FromInteger(0), ["group"] = OSD.FromInteger(0), ["next_owner"] = OSD.FromInteger((int)nextOwner) },
+                ["permissions"] = new OSDMap { ["base"] = OSD.FromInteger(0x7fffffff), ["owner"] = OSD.FromInteger(0x7fffffff), ["everyone"] = OSD.FromInteger(0), ["group"] = OSD.FromInteger((int)groupMask), ["next_owner"] = OSD.FromInteger((int)nextOwner) },
             };
         }
 
         /// <summary>A notecard made in the object as the viewer's "New Note" does (<c>CreateTaskInventoryItem</c>): its item ID.</summary>
-        public static async Task<UUID> CreateTaskNotecard(ViewerSession viewer, UUID box, string name, string text = "first", uint nextOwner = 0x7fffffff)
+        public static async Task<UUID> CreateTaskNotecard(ViewerSession viewer, UUID box, string name, string text = "first", uint nextOwner = 0x7fffffff, uint groupMask = 0)
         {
-            LlsdResponse created = await viewer.PostCapability("CreateTaskInventoryItem", TaskItemRequest(box, InventoryType.Notecard, AssetType.Notecard, name, text, nextOwner));
+            LlsdResponse created = await viewer.PostCapability("CreateTaskInventoryItem", TaskItemRequest(box, InventoryType.Notecard, AssetType.Notecard, name, text, nextOwner, groupMask));
             Assert.That(((OSDMap)created.Body)["success"].AsBoolean(), Is.True, created.Raw);
             return ((OSDMap)created.Body)["item_id"].AsUUID();
         }

@@ -1282,6 +1282,12 @@ namespace Halcyon.Region.CoreModules.World.Permissions
 
                     if( !IsAgentInGroupRole(ti.GroupID, user, 0) )
                     return false;
+
+                    // The item's own group permissions: an item whose owner never shared it with the group stays private to the owner, whoever is in the group
+                    // the object is set to.
+                    const uint groupEdit = (uint)(PermissionMask.Modify | PermissionMask.Copy);
+                    if ((ti.GroupPermissions & groupEdit) != groupEdit)
+                        return false;
                 }
 
                 // Require full perms
