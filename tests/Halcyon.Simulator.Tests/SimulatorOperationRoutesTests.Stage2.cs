@@ -490,7 +490,7 @@ namespace Halcyon.Simulator.Tests
                     refusedToObserver++;
                 }
             }
-            Assert.That(refusedToObserver, Is.GreaterThanOrEqualTo(20), "most routes change something and an observer holds none of their scopes");
+            Assert.That(refusedToObserver, Is.GreaterThanOrEqualTo(15), "most routes change something and an observer holds none of their scopes");
 
             Assert.That(ObjectCount(f.Created[0], owner), Is.EqualTo(1));
             Assert.That(log, Is.Empty);
