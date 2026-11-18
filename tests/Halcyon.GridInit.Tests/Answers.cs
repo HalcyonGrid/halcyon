@@ -11,7 +11,12 @@ namespace Halcyon.GridInit.Tests
             set.Set("whip-host", "whip.example.org");
             set.Set("admin-name", "Grid Owner");
             foreach ((string name, string value) in changes)
-                set.Set(name, value);
+            {
+                if (value == null)
+                    set.Remove(name);
+                else
+                    set.Set(name, value);
+            }
             return set;
         }
 

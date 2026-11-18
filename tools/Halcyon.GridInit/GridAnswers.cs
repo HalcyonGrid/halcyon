@@ -462,6 +462,8 @@ namespace Halcyon.GridInit
 
         public void Set(string name, string value) => m_values[name] = value;
 
+        public void Remove(string name) => m_values.Remove(name);
+
         /// <summary>A set holding every option's default, for the other sources to be laid over.</summary>
         public static AnswerSet WithDefaults()
         {

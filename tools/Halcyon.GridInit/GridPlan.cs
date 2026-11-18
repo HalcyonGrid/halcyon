@@ -143,6 +143,8 @@ namespace Halcyon.GridInit
             List<PlannedFile> all = new List<PlannedFile>(files);
             if (a.EmitSystemd)
                 all.AddRange(SystemdRenderer.Render(plan));
+            if (a.EmitCompose)
+                all.AddRange(ComposeRenderer.Render(plan));
             return new GridPlan { Answers = a, Secrets = secrets, Services = services, Files = all, AdminId = adminId };
         }
 
@@ -264,7 +266,6 @@ namespace Halcyon.GridInit
             Add(pages.Env, "HALCYON__GRIDPAGES__PUBLIC_URL", "http://" + a.PublicAddress + ":" + GridPorts.GridPages.ToString(CultureInfo.InvariantCulture));
             Add(pages.Env, "HALCYON__GRIDPAGES__LOGIN_URL", "http://" + a.PublicAddress + ":" + GridPorts.UserServer.ToString(CultureInfo.InvariantCulture));
             Add(pages.ComposeEnv, "HALCYON__GRIDPAGES__BEHIND_TLS_PROXY", "true");
-            Add(pages.ComposeEnv, "HALCYON__GRIDPAGES__CONTENT_DIR", "/config/pages");
             Common(pages);
             list.Add(pages);
 

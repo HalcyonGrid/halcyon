@@ -241,7 +241,6 @@ namespace Halcyon.GridInit.Tests
             // Settings the deployment adds that the test grid does not set, and the sample that documents each key.
             Dictionary<string, string> extra = new Dictionary<string, string>
             {
-                ["HALCYON__GRIDPAGES__CONTENT_DIR"] = "bin/gridpages.sample.toml:content_dir",
                 ["HALCYON__OFFLINEMESSAGES__LISTEN_ADDRESS"] = "bin/offlinemessages.sample.toml:listen_address",
             };
 
