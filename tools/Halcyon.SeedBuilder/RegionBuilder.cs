@@ -146,6 +146,32 @@ namespace Halcyon.SeedBuilder
             part.TextColor = Color.FromArgb(0, red, green, blue);
         }
 
+        /// <summary>The object is physical: it falls, rolls and is pushed.</summary>
+        public static void Physical(SceneObjectGroup group)
+        {
+            group.RootPart.ObjectFlags |= (uint)PrimFlags.Physics;
+        }
+
+        /// <summary>The object cannot be copied by anyone (by its owner and by the next owner): taking it removes it from the world, rezzing it removes it from the inventory.</summary>
+        public static void NoCopy(SceneObjectGroup group)
+        {
+            foreach (SceneObjectPart part in group.GetParts())
+            {
+                part.BaseMask &= ~(uint)PermissionMask.Copy;
+                part.OwnerMask &= ~(uint)PermissionMask.Copy;
+                part.NextOwnerMask &= ~(uint)PermissionMask.Copy;
+            }
+        }
+
+        /// <summary>Puts a default texture of the grid, with whatever <paramref name="configure"/> sets on it (repeats, offsets, rotation, colour, glow, full bright), on every face of the part that has none of its own.</summary>
+        public static void Texture(SceneObjectPart part, UUID textureId, Action<Primitive.TextureEntryFace> configure = null)
+        {
+            Primitive.TextureEntry textures = part.Shape.Textures;
+            textures.DefaultTexture.TextureID = textureId;
+            configure?.Invoke(textures.DefaultTexture);
+            part.Shape.Textures = textures;
+        }
+
         // ---- inside -----------------------------------------------------------------------------------------
 
         /// <summary>A script from the content directory, in the part's inventory; it starts when the region starts the object.</summary>
@@ -158,12 +184,27 @@ namespace Halcyon.SeedBuilder
         }
 
         /// <summary>A notecard from the content directory, in the part's inventory.</summary>
-        public void AddNotecard(SceneObjectPart part, string cardName)
+        public void AddNotecard(SceneObjectPart part, string cardName, string itemName)
         {
             byte[] card = Notecard(m_content.Notecard(cardName));
             UUID assetId = SeedIds.ForContent("notecard/" + cardName, card);
             m_assets[assetId] = new SeedAsset(assetId, AssetType.Notecard, card);
-            AddItem(part, cardName, AssetType.Notecard, InventoryType.Notecard, assetId, Full);
+            AddItem(part, itemName, AssetType.Notecard, InventoryType.Notecard, assetId, Full);
+        }
+
+        /// <summary>
+        /// A small box in the part's inventory as an object item, with every permission: what a giver hands over. The object is stored in the asset's XML form, the one a region reads from an inventory
+        /// object that is not in the binary form.
+        /// </summary>
+        public void AddObjectItem(SceneObjectPart part, string itemName, Vector3 size)
+        {
+            SceneObjectPart cube = NewPart("gift/" + part.UUID + "/" + itemName, itemName, PrimitiveBaseShape.CreateBox(), size);
+            cube.GroupPosition = Vector3.Zero;
+            SceneObjectGroup gift = new SceneObjectGroup(cube);
+            byte[] xml = new UTF8Encoding(false).GetBytes(Halcyon.Region.Framework.Scenes.Serialization.SceneObjectSerializer.ToOriginalXmlFormat(gift, false));
+            UUID assetId = SeedIds.ForContent("object/" + itemName, xml);
+            m_assets[assetId] = new SeedAsset(assetId, AssetType.Object, xml);
+            AddItem(part, itemName, AssetType.Object, InventoryType.Object, assetId, Full);
         }
 
         /// <summary>An item of any type in the part's inventory, for an asset the archive carries or a default asset of the grid.</summary>

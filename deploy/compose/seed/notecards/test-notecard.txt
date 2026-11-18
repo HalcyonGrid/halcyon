@@ -1,0 +1,6 @@
+Halcyon test world
+
+This notecard was given to you by the giver box in Region A.
+It is the "give" line of the release checklist: it is in your inventory, in the Notecards folder, and you may copy, modify and transfer it.
+
+The cube that came with it is in your Objects folder. Rez it, take it again, give it away.

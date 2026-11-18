@@ -31,7 +31,7 @@ namespace Halcyon.SeedBuilder.Tests
     /// </summary>
     [TestFixture]
     [NonParallelizable]
-    public sealed class SeedWorldTests
+    public sealed partial class SeedWorldTests
     {
         // Region settings are applied by a load and the region then tells its viewers; the scene of these tests has no estate module (the archive has no settings, but the load asks).
         private sealed class QuietEstateModule : IEstateModule
