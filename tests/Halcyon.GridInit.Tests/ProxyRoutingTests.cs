@@ -236,6 +236,61 @@ namespace Halcyon.GridInit.Tests
             }
         }
 
+        // The automated viewer tests' proxy (tests/Halcyon.ViewerTests) is rendered by the same code: its own port instead of 443, upstreams that are test doubles with no
+        // /health/ready, and one that answers only to its own Host.
+        private static string TestProxyCaddyfile()
+        {
+            return CaddyfileRenderer.Render(new ProxyTable
+            {
+                GridHost = "grid.localhost",
+                RegionHost = "sim.localhost",
+                TlsArgument = "internal",
+                HttpsPort = 18443,
+                HealthListener = false,
+                Routes = new[]
+                {
+                    new ProxyRoute { Name = "userserver", Host = ProxyHost.Grid, Prefix = ProxyPrefixes.Login, Upstream = "127.0.0.1:8002", HealthCheck = false },
+                    new ProxyRoute { Name = "inventory", Host = ProxyHost.Grid, Prefix = ProxyPrefixes.Inventory, Upstream = "127.0.0.1:8004", HealthCheck = false, UpstreamHostHeader = true },
+                    new ProxyRoute { Name = "region-a", Host = ProxyHost.Regions, Prefix = "/region-a", Upstream = "127.0.0.1:9000" },
+                },
+            });
+        }
+
+        [Test]
+        public void ThePortTheProxyListensOnIsAGlobalOptionOnlyWhenOneIsGiven()
+        {
+            Assert.That(TestProxyCaddyfile(), Does.Contain("\thttps_port 18443\n"));
+            Assert.That(Caddyfile(), Does.Not.Contain("https_port"), "443 is Caddy's own default: the committed table says nothing of it");
+        }
+
+        [Test]
+        public void ARouteThatHasNoHealthEndpointIsNotProbedAndTheOthersStillAre()
+        {
+            string site = Site(TestProxyCaddyfile(), "grid.localhost");
+
+            Assert.That(Block(site, "@userserver"), Does.Not.Contain("health_"));
+            Assert.That(Block(site, "@inventory"), Does.Not.Contain("health_"));
+            Assert.That(Block(Site(TestProxyCaddyfile(), "sim.localhost"), "@region-a"), Does.Contain("health_uri /health/ready"));
+        }
+
+        [Test]
+        public void ARouteMayTellItsUpstreamItsOwnAddressAsTheHostAndTheOthersForwardTheClientsHostUntouched()
+        {
+            string site = Site(TestProxyCaddyfile(), "grid.localhost");
+
+            Assert.That(Block(site, "@inventory"), Does.Contain("header_up Host {upstream_hostport}"));
+            Assert.That(Block(site, "@userserver"), Does.Not.Contain("header_up"));
+        }
+
+        [Test]
+        public void ARouteLeftAtTheDefaultsRendersExactlyAsBefore()
+        {
+            string site = Site(Caddyfile(), "grid.example.org");
+
+            Assert.That(site, Does.Not.Contain("header_up"));
+            Assert.That(Block(site, "@aperture"), Does.Contain("health_uri /health/ready").And.Contain("health_status 2xx"));
+        }
+
         private static string Block(string site, string matcher)
         {
             Match m = Regex.Match(site, "\\thandle " + Regex.Escape(matcher) + " \\{\\n(?<body>(?:\\t\\t.*\\n|\\t\\t\\t.*\\n)*?)\\t\\}\\n");

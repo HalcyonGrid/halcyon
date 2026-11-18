@@ -23,6 +23,7 @@
     <Compile Include="../Halcyon.IntegrationTests/HalcyonDatabase.cs" Link="Shared/HalcyonDatabase.cs" />
     <Compile Include="../Halcyon.IntegrationTests/WhipServer.cs" Link="Shared/WhipServer.cs" />
     <Compile Include="../Halcyon.IntegrationTests/TestGrid.cs" Link="Shared/TestGrid.cs" />
+    <Compile Include="../Halcyon.IntegrationTests/TestProxy.cs" Link="Shared/TestProxy.cs" />
     <!-- The scripted XMPP phone and the stand-in push component of the bridge's container tests, for the bridge's round trip through a real region (ImBridgeRoundTripTests). -->
     <Compile Include="../Halcyon.ContainerTests/TestPhone.cs" Link="Shared/TestPhone.cs" />
   </ItemGroup>
@@ -31,6 +32,8 @@
     <ProjectReference Include="../../src/Halcyon.Framework/Halcyon.Framework.csproj" />
     <!-- The schema loader is used as code. -->
     <ProjectReference Include="../../tools/Halcyon.Database/Halcyon.Database.csproj" />
+    <!-- The proxy tier's routing table is rendered by the code that writes the Compose grid's (TestProxy). -->
+    <ProjectReference Include="../../tools/Halcyon.GridInit/Halcyon.GridInit.csproj" />
     <!-- Built first so the tests can start them; not referenced as code. -->
     <ProjectReference Include="../../src/Halcyon/Halcyon.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../../src/Halcyon.Aperture/Halcyon.Aperture.csproj" ReferenceOutputAssembly="false" />

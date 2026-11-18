@@ -35,6 +35,12 @@ namespace Halcyon.GridInit
 
         /// <summary>Whether the prefix is removed before the request is forwarded (it is: the process knows nothing of it). False for a path the process serves on the root (<c>/get_grid_info</c>).</summary>
         public bool StripPrefix { get; init; } = true;
+
+        /// <summary>Whether the proxy probes the upstream's <c>/health/ready</c> (every Halcyon process answers it). False only for an upstream that is a test double with none (the viewer tests' balancer).</summary>
+        public bool HealthCheck { get; init; } = true;
+
+        /// <summary>Whether the upstream is sent its own <c>host:port</c> as the Host header instead of the client's. Halcyon's processes accept any host; the viewer tests' balancer, an <c>HttpListener</c> on 127.0.0.1, answers only to its own.</summary>
+        public bool UpstreamHostHeader { get; init; }
     }
 
     /// <summary>The prefixes of decision 9's table. They are examples there and settings here: the processes' <c>public_url</c>s are written from these, so the proxy and the processes cannot disagree.</summary>
@@ -76,6 +82,9 @@ namespace Halcyon.GridInit
 
         /// <summary>Whether the proxy answers its own health on 127.0.0.1:2020 (the container's probe). A proxy on a machine of its own may not want the listener.</summary>
         public bool HealthListener { get; init; } = true;
+
+        /// <summary>The port every site is served on, when it is not Caddy's own 443 (the viewer tests' proxy shares a machine with other things). Null leaves Caddy's default.</summary>
+        public int? HttpsPort { get; init; }
     }
 
     /// <summary>The routes of the grid's listeners, from the list of its processes.</summary>
@@ -147,6 +156,8 @@ namespace Halcyon.GridInit
             c.Append("{\n");
             c.Append("\t# The admin endpoint is off, and the only state is the certificate store below, in the proxy's data volume (AGENTS.md rule 11).\n");
             c.Append("\tadmin off\n");
+            if (table.HttpsPort.HasValue)
+                c.Append("\thttps_port ").Append(table.HttpsPort.Value.ToString(CultureInfo.InvariantCulture)).Append('\n');
             c.Append("\tstorage file_system ").Append(table.StorageDirectory).Append('\n');
             c.Append("\t# HTTP/1.1 and HTTP/2: the viewers' HTTP stacks speak those, and there is no UDP listener to publish.\n");
             c.Append("\tservers {\n\t\tprotocols h1 h2\n\t}\n");
@@ -209,12 +220,17 @@ namespace Halcyon.GridInit
         private static void ReverseProxy(StringBuilder c, ProxyRoute route)
         {
             c.Append("\t\treverse_proxy ").Append(route.Upstream).Append(" {\n");
-            c.Append("\t\t\thealth_uri /health/ready\n");
-            if (route.HealthPort.HasValue)
-                c.Append("\t\t\thealth_port ").Append(route.HealthPort.Value.ToString(CultureInfo.InvariantCulture)).Append('\n');
-            c.Append("\t\t\thealth_interval 2s\n");
-            c.Append("\t\t\thealth_timeout 2s\n");
-            c.Append("\t\t\thealth_status 2xx\n");
+            if (route.UpstreamHostHeader)
+                c.Append("\t\t\theader_up Host {upstream_hostport}\n");
+            if (route.HealthCheck)
+            {
+                c.Append("\t\t\thealth_uri /health/ready\n");
+                if (route.HealthPort.HasValue)
+                    c.Append("\t\t\thealth_port ").Append(route.HealthPort.Value.ToString(CultureInfo.InvariantCulture)).Append('\n');
+                c.Append("\t\t\thealth_interval 2s\n");
+                c.Append("\t\t\thealth_timeout 2s\n");
+                c.Append("\t\t\thealth_status 2xx\n");
+            }
             c.Append("\t\t}\n");
         }
     }
