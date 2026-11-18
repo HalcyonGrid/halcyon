@@ -49,6 +49,9 @@ namespace Halcyon.Region.CoreModules.Scripting.LSLHttp
         public string url;
         public UUID urlcode;
         public List<UUID> requests;
+
+        /// <summary>True for a <c>llRequestSecureURL</c> URL (handlers under <c>/lslhttps/</c>): what decides its path, never a search of the URL's text.</summary>
+        public bool isSecure;
     }
 
     public class RequestData
@@ -207,6 +210,7 @@ namespace Halcyon.Region.CoreModules.Scripting.LSLHttp
                     engine = engine,
                     url = url,
                     urlcode = urlcode,
+                    isSecure = true,
                     requests = new List<UUID>()
                 };
 
@@ -413,8 +417,7 @@ namespace Halcyon.Region.CoreModules.Scripting.LSLHttp
         private void RemoveUrl(UrlData data)
         {
             string url = data.url;
-            bool is_ssl = url.Contains("lslhttps");
-            string protocol = (is_ssl ? c_SecurePath : c_InsecurePath);
+            string protocol = (data.isSecure ? c_SecurePath : c_InsecurePath);
 
             foreach (string method in new[] { "POST", "GET", "PUT", "DELETE" })
                 m_HttpServer.RemoveStreamHandler(method, protocol + data.urlcode.ToString() + "/");
@@ -422,7 +425,8 @@ namespace Halcyon.Region.CoreModules.Scripting.LSLHttp
 
         private string URLFromURI(string uri)
         {
-            bool is_ssl = uri.Contains("lslhttps");
+            // The request's path starts with the scheme's prefix; what follows the key (path info, a query) may say anything and is not looked at.
+            bool is_ssl = uri.StartsWith(c_SecurePath, StringComparison.Ordinal);
 
             int pos1 = uri.IndexOf("/");// /lslhttp
             int pos2 = uri.IndexOf("/", pos1 + 1);// /lslhttp/
@@ -469,10 +473,12 @@ namespace Halcyon.Region.CoreModules.Scripting.LSLHttp
                 {
                     m_UrlMap.TryGetValue(url, out urlData);
 
-                    // Returning NULL sends a 404 from the base server
+                    // The one answer for a key this module does not hold is the 404: nothing goes on to use the missing URL.
                     if (urlData == null)
+                    {
                         asyncRequest.SendResponse(server.SendHTML404(httpResponse));
-                        
+                        return;
+                    }
                 }
 
                 //for llGetHttpHeader support we need to store original URI here
