@@ -445,5 +445,56 @@ namespace Halcyon.Simulator.Tests
             Assert.That(log, Is.Empty, "no refused request took a region offline");
             Assert.That(f.Scenes.Scenes.Count, Is.EqualTo(1));
         }
+
+        [Test]
+        public async Task ARegionSelfTokenAndAnObserverCannotChangeAnythingThroughTheSimulatorsRoutes()
+        {
+            List<string> log = new List<string>();
+            using DataDirectory data = new DataDirectory();
+            using Fixture f = new Fixture(1, fx => FakeLifecycle(fx, log));
+            string region = RegionId(f, 0);
+            UUID owner = UUID.Random();
+            AddObject(f.Created[0], owner, "must survive");
+
+            Halcyon.AdminApi.Tokens.IssuedToken self = await f.Store.CreateAsync(new Halcyon.AdminApi.Tokens.NewPrincipal
+            {
+                Kind = Halcyon.AdminApi.Tokens.PrincipalKind.Region,
+                UserId = Guid.NewGuid(),
+                UserName = "region",
+                Scopes = new[] { Halcyon.Security.AdminScopes.RegionSelf },
+                RegionPort = 9000,
+                RegionHost = "127.0.0.1",
+                Label = "test",
+                Origin = "test",
+            });
+            string observer = await f.Token(Halcyon.Security.AdminScopes.Observer.Where(s => s != Halcyon.Security.AdminScopes.AuthLogin).ToArray());
+
+            // Every write route of stage 2 (and the reads that need more than an observer has) is refused: nothing deleted, nobody kicked, nothing offline.
+            (HttpMethod Method, string Path, object Body)[] writes =
+            {
+                (HttpMethod.Delete, "/v1/running-regions/" + region, new { confirm = "Region A" }),
+                (HttpMethod.Post, "/v1/running-regions", new { regionId = Guid.NewGuid().ToString() }),
+                (HttpMethod.Post, "/v1/running-regions/" + region + "/backup", null),
+                (HttpMethod.Post, "/v1/running-regions/" + region + "/nuke", new { ownerId = owner.ToString(), confirm = owner.ToString() }),
+                (HttpMethod.Post, "/v1/running-regions/" + region + "/blacklist:purge", new { kind = "owner", value = owner.ToString(), confirm = "purge" }),
+                (HttpMethod.Post, "/v1/running-regions/" + region + "/agents/" + Guid.NewGuid() + "/kick", new { message = "x" }),
+                (HttpMethod.Post, "/v1/running-regions/" + region + "/agents/" + Guid.NewGuid() + "/teleport", new { regionName = "R", x = 1, y = 1, z = 1 }),
+                (HttpMethod.Post, "/v1/process/blacklist", new { kind = "owner", value = owner.ToString() }),
+                (HttpMethod.Delete, "/v1/process/blacklist?kind=owner&value=" + owner, null),
+                (HttpMethod.Post, "/v1/process/blacklist:clear", new { confirm = "clear" }),
+                (HttpMethod.Put, "/v1/process/logins", new { enabled = false }),
+            };
+            foreach ((HttpMethod method, string path, object body) in writes)
+            {
+                Assert.That((await f.Call(method, path, self.Token, body)).Status, Is.EqualTo(HttpStatusCode.Forbidden), "region:self " + method + " " + path);
+                Assert.That((await f.Call(method, path, observer, body)).Status, Is.EqualTo(HttpStatusCode.Forbidden), "observer " + method + " " + path);
+            }
+
+            Assert.That(ObjectCount(f.Created[0], owner), Is.EqualTo(1));
+            Assert.That(log, Is.Empty);
+            Assert.That(f.Scenes.Scenes.Count, Is.EqualTo(1));
+            Assert.That((await f.Call(HttpMethod.Get, "/v1/process/logins", observer)).Body.GetProperty("enabled").GetBoolean(), Is.True, "an observer can look, and logins were not switched");
+            Assert.That((await f.Call(HttpMethod.Get, "/v1/process/blacklist", observer)).Status, Is.EqualTo(HttpStatusCode.OK));
+        }
     }
 }

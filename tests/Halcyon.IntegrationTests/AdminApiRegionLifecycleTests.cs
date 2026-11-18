@@ -135,14 +135,14 @@ namespace Halcyon.IntegrationTests
             return Convert.ToInt64(command.ExecuteScalar());
         }
 
-        private async Task<Region> StartSimulator(bool consolePassthrough = false)
+        private async Task<Region> StartSimulator(bool consolePassthrough = false, Guid? existingRegion = null, int? locationX = null)
         {
             string last = WebsiteAccountTests.UniqueSurname();
             UUID admin = WebsiteAccountTests.RegisterLikeTheWebsite("Lifecycle", last, Password, "lifecycle-" + last + "@example.org", godLevel: 250);
             AdminAccessSupport.GrantEverything(admin);
 
-            Guid regionId = Guid.NewGuid();
-            UUID owner = SeedObjects(regionId);
+            Guid regionId = existingRegion ?? Guid.NewGuid();
+            UUID owner = existingRegion == null ? SeedObjects(regionId) : UUID.Zero;
 
             int httpPort = ChildProcess.FreeTcpPort();
             int apiPort = ChildProcess.FreeTcpPort();
@@ -158,7 +158,7 @@ namespace Halcyon.IntegrationTests
                 api.Set("rate_limit_destructive_per_minute", 0);
                 Halcyon.Configuration.IConfig store = config.Configs["SharedStore"] ?? config.AddConfig("SharedStore");
                 store.Set("connection", resp);
-            }, TestGrid.UniqueRegionX());
+            }, locationX ?? TestGrid.UniqueRegionX());
 
             await m_simulator.WaitForHttp("http://127.0.0.1:" + httpPort + "/health/live", TimeSpan.FromSeconds(120));
             await m_simulator.WaitForOutput("[LOADREGIONS]: Creating Region", TimeSpan.FromSeconds(60));
@@ -355,6 +355,52 @@ namespace Halcyon.IntegrationTests
             Assert.That(RegionsKnownToTheGrid(region.Id), Is.EqualTo(1));
             Assert.That(m_simulator.Output(), Does.Contain("op moderation.nuke target " + region.Id + " outcome ok"));
             Assert.That(m_simulator.Output(), Does.Contain(" subject " + region.Owner), "the audit names the owner by id");
+        }
+
+        [Test]
+        public async Task ARegionTakenOutOfOneProcessAndLoadedByAnotherKeepsEveryObject()
+        {
+            // The basic way to balance load (the owner's decision of 2026-11-17): the region leaves one process and another loads it; nothing may be lost on the way.
+            Region first = await StartSimulator();
+            int x = (int)(await RegionLocationX(first));
+            using HttpClient http = first.Http;
+            Assert.That(await ObjectsInTheScene(first), Is.EqualTo(SeededObjects));
+
+            (HttpStatusCode offline, JsonElement job, _) = await Call(http, HttpMethod.Delete, "/v1/running-regions/" + first.Id, first.Admin, new { confirm = first.Name });
+            Assert.That(offline, Is.EqualTo(HttpStatusCode.Accepted));
+            await WaitForJob(http, first.Admin, job);
+            Assert.That(ObjectsInDatabase(first.Id), Is.EqualTo(SeededObjects), "the objects are in the database when the region has left the process");
+            m_simulator.Dispose();
+
+            Region second = await StartSimulator(existingRegion: first.Id, locationX: x);
+            using HttpClient secondHttp = second.Http;
+            Assert.That(second.HttpPort, Is.Not.EqualTo(first.HttpPort));
+            Assert.That(await ObjectsInTheScene(second), Is.EqualTo(SeededObjects), "the second process found every object");
+            Assert.That(RegionsKnownToTheGrid(first.Id), Is.EqualTo(1));
+        }
+
+        private static async Task<long> RegionLocationX(Region region)
+        {
+            (_, JsonElement body, _) = await Call(region.Http, HttpMethod.Get, "/v1/running-regions/" + region.Id, region.Admin);
+            return body.GetProperty("locationX").GetInt64();
+        }
+
+        [Test]
+        public async Task TheConsolesRemoveRegionKeepsEveryObjectToo()
+        {
+            // The console's remove-region used to delete every object first, rows included (the owner's decision of 2026-11-17: a bug). It runs the same close path as the route now.
+            Region region = await StartSimulator(consolePassthrough: true);
+            using HttpClient http = region.Http;
+            Assert.That(ObjectsInDatabase(region.Id), Is.EqualTo(SeededObjects));
+
+            (HttpStatusCode ran, JsonElement body, _) = await Call(http, HttpMethod.Post, "/v1/console/commands", region.Admin, new { command = "remove-region " + region.Name });
+            Assert.That(ran, Is.EqualTo(HttpStatusCode.OK), body.ToString() + m_simulator.OutputTail());
+
+            for (int i = 0; i < 100 && (await Call(http, HttpMethod.Get, "/v1/running-regions", region.Admin)).Body.GetProperty("regions").GetArrayLength() > 0; i++)
+                await Task.Delay(200);
+            Assert.That((await Call(http, HttpMethod.Get, "/v1/running-regions", region.Admin)).Body.GetProperty("regions").GetArrayLength(), Is.EqualTo(0));
+            Assert.That(ObjectsInDatabase(region.Id), Is.EqualTo(SeededObjects), "the console no longer deletes the region's objects when it removes the region");
+            Assert.That(RegionsKnownToTheGrid(region.Id), Is.EqualTo(0));
         }
     }
 }
