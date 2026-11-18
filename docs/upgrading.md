@@ -84,6 +84,13 @@ called over TLS has to be behind a proxy that is the only way to the port.
 
 - **The console's saves are written whole or not at all**: `save oar` and `terrain save` write a temporary file (`.partial-*`) next to the name and rename it when complete, so a failed save leaves the old file (it used to truncate it first),
   and `terrain save` to an extension with no format is an error (it did nothing).
+- **What the atomic save does not do, that the old one did** (the console's `save oar` and `terrain save` write a temporary file next to the name and rename it over it):
+  - **A symbolic link at the name is replaced, not written through**: the target file is no longer overwritten (the link becomes a file).
+  - **A single-file bind mount fails** (`EBUSY`: a file mounted into a container cannot be renamed over); mount the directory instead.
+  - **A directory that is not writable fails**, even where the file itself was (the temporary file is made in the directory), and so does a **pipe or device such as `/dev/stdout`** (it is replaced by a regular file, or the rename is refused).
+  - **A name over about 200 characters fails** (the temporary name adds 42 and a file system refuses over 255).
+  - **A crash or a kill mid-save leaves a `.partial-*` file** beside the name (the content folder removes them at start-up; the console's saves do not, and nothing cleans outside the content folder): delete them by hand.
+  - **Free space for a second copy** is needed while the save runs when it replaces a large file.
 - **`terrain rescale` of a flat heightmap is an error** (it divided by zero), and its maximum was wrong when the first height was the highest.
 - **An archive load applies the archive's terrain and region settings with its objects**, after the whole archive has been read (the console's load applied them as it read); a load that fails while reading no longer leaves the terrain replaced.
 - **The estate data layer is in `Halcyon.Framework`** (namespaces `Halcyon.Data.MySQL`, `Halcyon.Data`); the XML-RPC and database behaviour are unchanged. A running region keeps the estate it loaded until it is taken offline and brought online again:
