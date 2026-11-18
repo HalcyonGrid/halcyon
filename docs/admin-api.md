@@ -480,6 +480,8 @@ An alert (the three alert routes, and a countdown's message) is **at most 230 ch
 - **Rate limits** per administrator (a service token counts with its creator) and class, over a fixed minute, in the same store: `rate_limit_read_per_minute` 300, `rate_limit_write_per_minute` 60, `rate_limit_destructive_per_minute` 6,
   `rate_limit_announce_per_minute` 10 (an alert reaches every agent: the spam route), each `0` (no limit) to 100000. Past it `429 too_many_requests` with `Retry-After`. A refused request (`400`, `401`, `403`, a confirmation, an
   idempotency replay) counts nothing; reads are counted and not audited.
+- **What is not limited and what is audited.** A refused `confirm` (`400` or `409`), a replay of an `Idempotency-Key` and any other refused request are **audited but not counted against the rate limits**: a loop of wrong confirmations is not slowed (it does nothing), and the audit line says `refused`. An estate manager's in-world **"restart region"** still ends in the same restart: it restarts **the whole process and every region in it** (there is no per-region restart), through the same one restart as the route, with no `confirm`, no rate limit and no typed audit line (the viewer is the interface, and the estate permission is the guard).
+- **Who can see who is in a region.** `diagnostics:read` (which the **`observer`** template holds) reads `GET /v1/running-regions/{id}/agents`: the ids, names and kinds (root, child, bot) of **every agent of every running region of the process**, child agents and bots included. That is live presence data about residents. It is a deliberate first version (the owner may narrow it later, for example to a scope of its own); grant `observer` accordingly.
 - **Audit.** Every operation writes one line: `[ADMIN-API] user <id> token <tokenId> kind <user|service> op <operation> target <region id or process name> outcome <ok|refused|failed> job <id|->`. It names the administrator by
   id and carries **no free text**: not an alert's message, a name an operator typed, a token, a password or a capability path. One helper writes it.
 
@@ -496,6 +498,8 @@ stop (a countdown, a queued job) and needs the scope that started it in addition
 `[AdminApi] console_passthrough` (default `true`; environment `HALCYON__ADMINAPI__CONSOLE_PASSTHROUGH`). Set to `false`, neither console route is served (`404`), and `GET /v1/capabilities` and the OpenAPI document do not
 list `console`; the process's own terminal console is untouched. The console routes and this setting are removed at the end of brief 43, when no operator task needs the console ([the console](#the-console)).
 
+**Until then, plainly: with `console_passthrough` on (the default), the typed operations are not a boundary.** Anyone who holds `console:execute` can run `quit`, `restart`, `alert general` and any other console command, so they **bypass `process:control`, `confirm`, the rate limits, the idempotency keys and the typed audit line** (the console's own audit line names only the first word of the command). `administrator` does not hold `console:execute`, and no template does; an account that holds it was given it one scope at a time (or by core upgrade 7, which gave every scope to an account of god level 250 or more). A grid that has moved its toolkit to the typed routes should set `console_passthrough = false` and remove `console:execute` and `console:read` from every account and service token.
+
 ## The console
 
 These two routes stand in for the remote console (`/StartSession/` and its polling) and the XML-RPC remote admin's
@@ -511,8 +515,8 @@ nothing but command runners, and the website toolkit's grid manager uses them fo
 - **The typed routes come first, family by family**, each calling the service or module method directly and never building a
   command line, so no command-line injection exists. As they land this page lists them, and the toolkit recipe moves to them.
 - **The passthrough is removed at the end** (ADR 0019, Amendment 2: the owner wants no remote access to the console and no need for
-  it). Until the typed routes cover the command set, `[AdminApi] console_passthrough` (default `true`, as built; it is not read
-  yet: the routes are served whenever the API is on) exists only so the toolkit recipe keeps working; the last stage of the brief
+  it). Until the typed routes cover the command set, `[AdminApi] console_passthrough` **is read now and its default is `true`** (the existing toolkit
+  behaviour: a grid that has not set it serves both console routes); `false` turns them off ([below](#console_passthrough)). It exists so the toolkit recipe keeps working; the last stage of the brief
   that completes the coverage removes both routes, the scopes `console:execute` and `console:read`, their grants and the setting,
   and says so in the release notes. The local console is not affected.
 - **`console:execute` is arbitrary administration**: a token holding it can run anything the console can, destructive commands
