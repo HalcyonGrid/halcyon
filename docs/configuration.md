@@ -82,7 +82,7 @@ How the process starts and the settings that belong to no one module.
 | `MinimumTimeBeforePersistenceConsidered` | `60` | Seconds a changed object waits before the next backup sweep considers it. |
 | `MaximumTimeBeforePersistenceConsidered` | `600` | Seconds after which a changed object is written in the next sweep whatever else is happening. |
 | `AllowScriptCrossing` | `false` | Let scripts keep running when their object crosses into another region. |
-| `StrictAccessControl` | `true` | Read into the scene, which nothing consults: no effect. |
+| `StrictAccessControl` | `true` | `false` skips the region access check (`Scene.AuthorizeUserInRegion`) for agents and for objects entering the region. Leave it `true`. |
 | `enableflyslow` | `false` | Allow the slower flying speed some viewers can select. |
 | `enableprejump` | `false` | Allow the viewer's pre-jump animation. |
 | `DefaultScriptEngine` | `Phlox` | The name of the script engine the scene starts scripts with. Phlox is the only engine. |
@@ -174,7 +174,6 @@ Which region modules run. For each catalog entry `Setup_<Id>`: `disabled`, or `<
 | Key | Default | What it does |
 | --- | --- | --- |
 | `Setup_<Id>` | none | `<Id>` is the module's name in `RegionModuleCatalog`. `disabled` stops it loading. |
-| `UserServices` | none | Read by `RemoteUserServicesConnector`, which does nothing else. `LocalUserServicesConnector` (it read `[UserService] ConnectionString` directly) is removed with standalone mode (ADR 0040) and ignored with one warning. |
 
 ## [Inventory]
 
@@ -795,10 +794,9 @@ Ignored settings do no harm and are not an error, except where noted.
 | `[Startup] Stats_URI` | Ignored with one warning for one release (ADR 0038, brief 45). It named a path at which the simulator served its statistics as JSON; that JSON, the path made from the simulator's secret and the console's `show stats` are removed. Statistics are exported as metrics over OTLP (`[Metrics] otlp_endpoint`, [metrics.md](metrics.md)). |
 | `[Network] SSLCertFile` | Ignored with one warning for one release (owner, 2026-11-16). It verified the remote console's and remote admin's JWTs, which are removed (ADR 0019), and it stood in for `http_listener_ssl_cert`, which the HTTPS server does not use either (it looks its certificate up by `http_listener_cn`). |
 | `[AdminApi] admin_min_god_level` | One warning when the API's process starts, whatever the value, and no error. **Removed** (ADR 0036): who may use the admin API follows the scopes an account was granted, and god level plays no part. The upgrade (core upgrade 7) granted every scope to every account of god level 250 or more; give an account in a lower band access with `hc-database --access-apply observer --account "First Last"` ([admin-api.md](admin-api.md#what-a-login-gets)). |
-| `[Network] inventory_server_url`, `secure_inventory_server`, `remoting_listener_port`, `use_https` | Read into `NetworkServersInfo` and used by nothing. |
-| `[Startup] StrictAccessControl` | Read into the scene and consulted by nothing. |
+| `[Network] inventory_server_url`, `secure_inventory_server`, `use_https` | Ignored: nothing reads them. `remoting_listener_port` is still read: its value goes to the grid server as the region's `remoting_port`. |
 | `[Startup] gridmode = true` | One warning at start-up (ADR 0040): the simulator always runs as a grid region. `gridmode = false`, or a value that is not true or false, is not ignored: it stops start-up with exit code 1 and the reason. |
-| `[StandAlone] accounts_authenticate`, `welcome_message`, `inventory_connection_string`, `user_source`, `asset_source`, `map_server_uri`, `profile_server_uri`, `dump_assets_to_file`; `[StandAlone] default_location_x`, `default_location_y` and `[Network] default_location_x`, `default_location_y`; `[Modules] UserServices = "LocalUserServicesConnector"` | One warning each at start-up: standalone mode is removed (ADR 0040) and nothing reads them. The user server holds the accounts, their start region and the login message; a region reads the friend permissions from `[Startup] core_connection_string`; `dump_assets_to_file` is gone with its code. A configuration with any `[StandAlone]` key also gets one error-level line saying that standalone mode is removed and the process starts as a region of a grid. |
+| `[StandAlone] accounts_authenticate`, `welcome_message`, `inventory_connection_string`, `user_source`, `asset_source`, `map_server_uri`, `profile_server_uri`, `dump_assets_to_file`; `[StandAlone] default_location_x`, `default_location_y` and `[Network] default_location_x`, `default_location_y`; `[Modules] UserServices` (any value: the module it chose is gone) | One warning each at start-up: standalone mode is removed (ADR 0040) and nothing reads them. The user server holds the accounts, their start region and the login message; a region reads the friend permissions from `[Startup] core_connection_string`; `dump_assets_to_file` is gone with its code. A configuration with any `[StandAlone]` key also gets one error-level line saying that standalone mode is removed and the process starts as a region of a grid. |
 | `[StandAlone] LibraryName`, `LibrariesXMLFile`, `AssetSetsXMLFile` | **Still read**, with one warning each that names `[Library]`, when `[Library]` lacks the key; ignored with a warning when it has it. Move them to `[Library]`. |
 | The sections and keys renamed by ADR 0039: the script engine's and the serialization engine's old sections, the PhysX engine's old section (it was a fallback for `[Jolt]`), the four `[Modules] Setup_` keys of modules whose names carried the old product's name, `[Startup] storage_plugin` (the region always stores in MySQL), `[SMTP] internal_object_host` (nothing read it), and `database_provider` and `region_comms_provider` in the grid servers' files | One warning each when the simulator or the grid server starts (one per section, whatever it holds). Nothing in them is read: the new section and key names, and the old ones, are in [configuration-migration.md](configuration-migration.md#upgrading-to-the-halcyon-names). |
 
@@ -987,4 +985,4 @@ Compared on 2026-11-15.
 **Worth a look**
 
 - `[Statistics.Binary]`: `packet_headers_period_seconds` is only tested for; the value read is `region_stats_period_seconds`.
-- `[Startup] StrictAccessControl` and the `[Network]` keys above are read and unused.
+- The `[Network]` keys `inventory_server_url`, `secure_inventory_server` and `use_https` are ignored.

@@ -112,6 +112,8 @@ namespace Halcyon.Simulator.Tests
         [TestCase("JWT", "enabled", "true")]
         [TestCase("JWT", "enabled", "false")]
         [TestCase("Startup", "Stats_URI", "stats")]
+        [TestCase("Modules", "UserServices", "LocalUserServicesConnector")]
+        [TestCase("Modules", "UserServices", "RemoteUserServicesConnector")]
         public void AnObsoleteKeyIsIgnoredWithOneWarningNamingIt(string section, string key, string value)
         {
             Load("[" + section + "]\n" + key + " = \"" + value + "\"\n");
@@ -119,21 +121,6 @@ namespace Halcyon.Simulator.Tests
             string[] warnings = Warnings(" is ignored: ");
             Assert.That(warnings, Has.Length.EqualTo(1));
             Assert.That(warnings[0], Does.Contain("[" + section + "] " + key + " is ignored"));
-        }
-
-        /// <summary>The standalone user connector was chosen by name (ADR 0040): only that value of <c>[Modules] UserServices</c> is obsolete.</summary>
-        [Test]
-        public void TheLocalUserServicesConnectorIsIgnoredWithOneWarningAndTheRemoteOneIsNot()
-        {
-            Load("[Modules]\nUserServices = \"LocalUserServicesConnector\"\n");
-            string[] warnings = Warnings(" is ignored: ");
-            Assert.That(warnings, Has.Length.EqualTo(1));
-            Assert.That(warnings[0], Does.Contain("[Modules] UserServices = \"LocalUserServicesConnector\" is ignored"));
-            Assert.That(warnings[0], Does.Contain("standalone mode is removed (ADR 0040)"));
-
-            _log.Clear();
-            Load("[Modules]\nUserServices = \"RemoteUserServicesConnector\"\n");
-            Assert.That(Warnings(" is ignored: "), Is.Empty);
         }
 
         /// <summary>Every standalone-only key at once: one warning each, every one saying why (ADR 0040).</summary>

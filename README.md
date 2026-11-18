@@ -111,7 +111,7 @@ See [ADR 0012](docs/adr/0012-no-runtime-plugin-loading.md).
 | `src/Halcyon.Whip.Client/` | The WHIP asset server client Chattel uses, imported with its history and published to NuGet |
 | `src/Halcyon.Aperture/` | Aperture, the server that sends textures and meshes to viewers, one per region server host; imported with its history from f-stop and ported to ASP.NET Core (ADR 0027). See its [README](docs/aperture/README.md) |
 | `src/Halcyon.Phlox/` | The Phlox LSL compiler and virtual machine, imported with its history (see its [README](src/Halcyon.Phlox/README.md)) |
-| `tools/` | `hc-database`, which creates the grid databases ([docs/database.md](docs/database.md)), Phlox's command-line compiler and function-table generator |
+| `tools/` | `hc-database`, which creates the grid databases ([docs/database.md](docs/database.md)), `halcyon-admin`, the admin API's command-line client ([docs/admin-cli.md](docs/admin-cli.md)), Phlox's command-line compiler and function-table generator |
 | `src/Halcyon/` | The simulator executable |
 | `src/Halcyon.UserServer/`, `.GridServer/`, `.MessagingServer/` | The User, Grid and Messaging servers (and, beside them, `.InventoryServer/`, `.OfflineMessages/`, `.ImBridge/`, `.GridPages/` and `.ServiceHost/`, the grid's other services) |
 | `deploy/` | Container images (`docker/`) and the Compose test grid and developer grid (`compose/`); see [docs/containers.md](docs/containers.md) and [docs/developing.md](docs/developing.md) |
@@ -122,6 +122,7 @@ See [ADR 0012](docs/adr/0012-no-runtime-plugin-loading.md).
 | `docs/phlox/` | Phlox's architecture, migration status and bytecode notes |
 | `docs/compatibility.md` | What the common website toolkit and other operator tooling depend on, and the canary tests that fail when it changes |
 | `docs/admin-api.md` | The `/v1` admin API, which replaced the remote console, the XML-RPC remote admin and their JWTs (ADR 0019): concepts, token store setup, examples, troubleshooting, operator's checklist |
+| `docs/admin-cli.md` | `halcyon-admin`, the command-line client of the admin API: connection, tokens and secrets, output and exit codes, every command with examples |
 | `docs/website-toolkit/` | Recipes for the website toolkit's authors and operators; `admin-api.md` moves its grid manager from the removed remote admin to the admin API |
 | `docs/containers.md` | The container images, the health endpoints, configuration and what a process writes |
 | `docs/developing.md` | Running a grid while you work: the developer grid, one service on the host, the debugger, hot reload |

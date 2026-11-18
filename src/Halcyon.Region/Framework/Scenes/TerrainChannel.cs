@@ -445,10 +445,6 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         // Pass the deltas between point1 and the corner and point2 and the corner
-        private Vector3 TriangleSlope(Vector3 delta1, Vector3 delta2)
-        {
-            return NormalToSlope(TriangleNormal(delta1, delta2));
-        }
 
         public Vector3 CalculateNormalAt(float xPos, float yPos) // 3-point triangle surface normal
         {

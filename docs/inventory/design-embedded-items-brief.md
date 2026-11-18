@@ -43,7 +43,8 @@ changes code, and deletes the reproduction it replaced; at the end the reproduct
 4. Notecard bytes are stored as uploaded; nothing rewrites stored assets.
 5. Legacy notecards (no record) go through the one-time bridge against the notecard item's creator (or the library); the owner's
    answer to the ADR's question 1 decides what happens when the bridge fails.
-6. Limits: 256 KiB per notecard asset, 256 embedded items checked (or the owner's numbers).
+6. Limits: **per-grid settings**, defaulting to 256 KiB per notecard asset and 256 embedded items checked (the owner's answer, 2026-11-17: no number of their own; tunable per grid).
+7. Owner answers of 2026-11-17: legacy notecards whose items cannot be bridged are **refused**; the masks rule is all three of base, current and next; the saver keeps their own masks; copies already made with `All | Export` are left alone.
 
 ## Stages
 

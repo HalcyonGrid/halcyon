@@ -31,7 +31,6 @@ using Microsoft.Extensions.Caching.Memory;
 
 namespace Halcyon.Aperture {
 	internal class CapAdministration {
-		private static readonly log4net.ILog LOG = log4net.LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
 
 		private readonly ConcurrentDictionary<Guid, Capability> _caps = new ConcurrentDictionary<Guid, Capability>();
 

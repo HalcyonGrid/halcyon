@@ -388,11 +388,6 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
 
         #region Incoming calls from remote instances
 
-        private string GenerateAuthentication()
-        {
-            return Util.StringToBase64(_gridSendKey + ":" + _gridSendKey);
-        }
-
         /**
          * Agent-related incoming calls
          */
@@ -763,18 +758,11 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
             if (args.ContainsKey("itemid"))
                 itemID = args["itemid"].AsUUID();
 
-            //UUID regionID = m_localBackend.GetRegionID(regionhandle);
-
             // This is the meaning of PUT object
             bool result = m_localBackend.SendCreateObject(regionhandle, userID, itemID);
 
             responsedata["int_response_code"] = 200;
             responsedata["str_response_string"] = result.ToString();
-        }
-
-        private void DoUpdateEstateInfo(UUID regionID)
-        {
-            m_localBackend.SendUpdateEstateInfo(regionID);
         }
 
         private long GetNonceID(NameValueCollection headers)
@@ -1105,28 +1093,6 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                 m_log.Debug("[REST COMMS]: Authorization header not found");
 
             return false;
-        }
-
-        bool VerifyKey(UUID userID, string authority, string key)
-        {
-            string[] parts = authority.Split(':');
-            IPAddress ipaddr = IPAddress.None;
-            uint port = 0;
-            if (parts.Length <= 2)
-                ipaddr = Util.GetHostFromDNS(parts[0]);
-            if (parts.Length == 2)
-                UInt32.TryParse(parts[1], out port);
-
-            // local authority, local call
-            if (m_thisIP.Equals(ipaddr) && (m_aScene.RegionInfo.HttpPort == port))
-            {
-                // A region with no authority of its own to ask refuses the key; it does not fail with a null reference.
-                IAuthentication local = m_aScene.CommsManager.UserAdminService as IAuthentication;
-                return local != null && local.VerifyKey(userID, key);
-            }
-            // remote call
-            else
-                return AuthClient.VerifyKey("http://" + authority, userID, key);
         }
 
 

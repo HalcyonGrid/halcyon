@@ -72,7 +72,6 @@ namespace Halcyon.Scripting
         protected float m_ScriptDelayFactor = 1.0f;
         protected float m_MinTimerInterval = 0.01f;
         
-        private DateTime m_timer = DateTime.Now;
         private IClientAPI m_waitingForScriptAnswer = null; // we need to know more than if there's an outstanding request, also WHICH LLCV has an answer handler set.
         private bool m_automaticLinkPermission = false;
         private IMessageTransferModule m_TransferModule = null;
@@ -6284,24 +6283,6 @@ namespace Halcyon.Scripting
         }
 
         // Helper functions to understand if object has cut, hollow, dimple, and other affecting number of faces
-        private void hasCutHollowDimpleProfileCut(int primType, PrimitiveBaseShape shape, out bool hasCut, out bool hasHollow,
-            out bool hasDimple, out bool hasProfileCut)
-        {
-            if (primType == ScriptBaseClass.PRIM_TYPE_BOX
-                ||
-                primType == ScriptBaseClass.PRIM_TYPE_CYLINDER
-                ||
-                primType == ScriptBaseClass.PRIM_TYPE_PRISM)
-
-                hasCut = (shape.ProfileBegin > 0) || (shape.ProfileEnd > 0);
-            else
-                hasCut = (shape.PathBegin > 0) || (shape.PathEnd > 0);
-
-            hasHollow = shape.ProfileHollow > 0;
-            hasDimple = (shape.ProfileBegin > 0) || (shape.ProfileEnd > 0); // taken from llSetPrimitiveParms
-            hasProfileCut = hasDimple; // is it the same thing?
-
-        }
 
         public int llGetNumberOfSides()
         {

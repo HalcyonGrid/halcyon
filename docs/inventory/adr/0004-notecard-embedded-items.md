@@ -1,6 +1,6 @@
 # 0004. Items embedded in notecards: a record made when the notecard is saved, read when an item is copied out
 
-- Status: Proposed
+- Status: Accepted (2026-11-17, the owner, with the answers below; open question 7 is a Firestorm run still to do)
 - Date: 2026-11-17
 - Concerns: GitHub issues #110 ("Embedded notecard missing from the database") and #163 (task-notecard uploads; inventory loss with newer viewers)
 - Builds on: inventory/0002 (point 9, the upload a viewer names by `hash_id`; point 12, the permissions a recipient gets), [docs/inventory/write-failures.md](../write-failures.md) (a write that fails throws)
@@ -352,6 +352,16 @@ advance. A failed **read** of the record is never taken as "legacy": it refuses 
    them; nothing found explains the name part, and #110 should be closed only once a run on a current viewer shows it gone.
 7. **Firestorm run**: confirm on your Firestorm 7 run that a notecard edited, saved, relogged and reopened keeps its text, in
    inventory and in an object, before and after `UpdateNotecardTaskInventory` is offered (the lines are in the brief).
+
+## Answers of the owner, 2026-11-17
+
+1. **Legacy items that cannot be bridged: refuse.** No exception for landmarks, textures, sounds or animations.
+2. **Limits are per-grid settings, defaulting to 256 KiB per notecard asset and 256 embedded items.** The owner has no number of their own; the defaults stand until a grid changes them (a setting in the inventory service's and the region's configuration, documented with its default and its bounds, and stated in the upgrade notes).
+3. **The masks rule: all three of base, current and next** must carry modify, copy and transfer for an item to pass.
+4. **The saver's own copy keeps the saver's own masks.**
+5. **Copies already made with `All | Export` are left alone.**
+6. **The covenant's "unless the name was completely different":** the owner has no viewer, version or steps for it. #110 is closed only once a run on a current viewer shows the symptom gone.
+7. **Firestorm run:** still to be done by the owner (the lines are in the brief).
 
 ## Evidence
 

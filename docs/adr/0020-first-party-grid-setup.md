@@ -50,3 +50,10 @@ Point 2 is built ([admin-api.md](../admin-api.md#region-definitions-through-the-
 - **The loader refuses to start a process with a wrong region** (a refused token, an unknown port, an unreadable definition, an answer for another port, definitions on several hosts without `adminapi_host`) and **asks again, with a bounded back-off, only
   when the API is away** (connection error, timeout, `5xx`, `429`).
 - **The website toolkit's region XML is served by the same route** (`?format=regionxml`), the enabled definitions only, so a toolkit grid can move the definitions to Halcyon before it moves the loader; the web loader gained an optional header for the token.
+
+## Note (2026-11-17, handoff brief 12 stage 1: the client)
+
+Point 4's client half is built as `halcyon-admin` ([admin-cli.md](../admin-cli.md)), with the commands of the routes that exist, and four changes that later decisions made: **no `user godlevel`**
+(god level is no part of the API, ADR 0036), **no `console run`** (the console routes are removed by brief 43, ADR 0019 Amendment 2 and ADR 0037), **`access` and `role-template`** commands
+for ADR 0036's routes, and **`im list|show|revoke`** for the instant-message bridge's links. It is an API client only: it has no `--direct` database mode, which belongs to `grid init`
+(stage 2). The command line is parsed by a small hand-written parser rather than System.CommandLine (see the document). `grid init`, point 5, is unchanged and not yet built.

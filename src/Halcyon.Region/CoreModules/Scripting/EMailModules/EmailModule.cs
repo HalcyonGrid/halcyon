@@ -57,9 +57,6 @@ namespace Halcyon.Region.CoreModules.Scripting.EmailModules
         private string SMTP_SERVER_LOGIN = String.Empty;
         private string SMTP_SERVER_PASSWORD = String.Empty;
 
-        private Dictionary<UUID, DateTime> m_LastGetEmailCall = new Dictionary<UUID, DateTime>();
-        private TimeSpan m_QueueTimeout = new TimeSpan(2, 0, 0); // 2 hours without llGetNextEmail drops the queue
-
         // Scenes by Region Handle
         private Dictionary<ulong, Scene> m_Scenes =
             new Dictionary<ulong, Scene>();
@@ -147,18 +144,6 @@ namespace Halcyon.Region.CoreModules.Scripting.EmailModules
         public bool IsSharedModule
         {
             get { return true; }
-        }
-
-        /// <summary>
-        /// Delay function using thread in seconds
-        /// </summary>
-        /// <param name="seconds"></param>
-        private void DelayInSeconds(int delay)
-        {
-            delay = (int)((float)delay * 1000);
-            if (delay == 0)
-                return;
-            System.Threading.Thread.Sleep(delay);
         }
 
         // This function returns the first region name found in ObjectRegionName even if the object is not found.

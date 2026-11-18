@@ -47,20 +47,6 @@ namespace Halcyon.Framework
             return value;
         }
 
-        private double[] Values()
-        {
-            lock (mQueue)
-            {
-                double[] ret = new double[mQueue.Count];
-                int n = 0;
-                foreach (T item in mQueue)
-                {
-                    ret[n++] = Value(item);
-                }
-                return ret;
-            }
-        }
-
         public void Add(T item)
         {
             lock (mQueue)

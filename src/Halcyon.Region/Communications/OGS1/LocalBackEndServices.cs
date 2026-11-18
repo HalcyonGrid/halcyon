@@ -36,7 +36,7 @@ using Halcyon.Framework.Communications;
 
 namespace Halcyon.Region.Communications.OGS1
 {
-    public class LocalBackEndServices : IGridServices
+    public class LocalBackEndServices
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
@@ -44,10 +44,6 @@ namespace Halcyon.Region.Communications.OGS1
 
         protected Dictionary<ulong, RegionCommsListener> m_regionListeners =
             new Dictionary<ulong, RegionCommsListener>();
-
-        // private Dictionary<ulong, RegionInfo> m_remoteRegionInfoCache = new Dictionary<ulong, RegionInfo>();
-
-        private Dictionary<string, string> m_queuedGridSettings = new Dictionary<string, string>();
 
         public string _gdebugRegionName = String.Empty;
 
@@ -58,23 +54,10 @@ namespace Halcyon.Region.Communications.OGS1
         }
         private bool m_regionLoginsEnabled;
 
-        public bool CheckRegion(string address, uint port)
-        {
-            return true;
-        }
-
         public string gdebugRegionName
         {
             get { return _gdebugRegionName; }
             set { _gdebugRegionName = value; }
-        }
-
-        public string _rdebugRegionName = String.Empty;
-
-        public string rdebugRegionName
-        {
-            get { return _rdebugRegionName; }
-            set { _rdebugRegionName = value; }
         }
 
         /// <summary>
@@ -140,58 +123,6 @@ namespace Halcyon.Region.Communications.OGS1
         }
 
         /// <summary>
-        /// </summary>
-        /// <param name="regionInfo"></param>
-        /// <returns></returns>
-        public List<SimpleRegionInfo> RequestNeighbours(uint x, uint y)
-        {
-            // m_log.Debug("Finding Neighbours to " + regionInfo.RegionHandle);
-            List<SimpleRegionInfo> neighbours = new List<SimpleRegionInfo>();
-
-            foreach (RegionInfo reg in m_regions.Values)
-            {
-                // m_log.Debug("CommsManager- RequestNeighbours() checking region " + reg.RegionLocX + " , "+ reg.RegionLocY);
-                if (reg.RegionLocX != x || reg.RegionLocY != y)
-                {
-                    //m_log.Debug("CommsManager- RequestNeighbours() - found a different region in list, checking location");
-                    if ((reg.RegionLocX > (x - 2)) && (reg.RegionLocX < (x + 2)))
-                    {
-                        if ((reg.RegionLocY > (y - 2)) && (reg.RegionLocY < (y + 2)))
-                        {
-                                neighbours.Add(reg);
-                        }
-                    }
-                }
-            }
-            return neighbours;
-        }
-
-        // More efficient call to see if there is a neighbour there, than fetching all neighbours and DNS lookups
-        // Return true if region at (x,y) has (nx,ny) as a neighbour.
-        public bool HasNeighbour(uint x, uint y, uint nx, uint ny)
-        {
-            foreach (RegionInfo reg in m_regions.Values)
-            {
-                // m_log.Debug("CommsManager- RequestNeighbours() checking region " + reg.RegionLocX + " , "+ reg.RegionLocY);
-                if (reg.RegionLocX != x || reg.RegionLocY != y)
-                {
-                    //m_log.Debug("CommsManager- RequestNeighbours() - found a different region in list, checking location");
-                    if ((reg.RegionLocX > (x - 2)) && (reg.RegionLocX < (x + 2)))
-                    {
-                        if ((reg.RegionLocY > (y - 2)) && (reg.RegionLocY < (y + 2)))
-                        {
-                            if ((nx == reg.RegionLocX) && (ny == reg.RegionLocY))
-                                return true;
-                        }
-                    }
-                }
-            }
-
-            return false;
-        }
-
-
-        /// <summary>
         /// Get information about a neighbouring region
         /// </summary>
         /// <param name="regionHandle"></param>
@@ -205,105 +136,6 @@ namespace Halcyon.Region.Communications.OGS1
             
             return null;
         }
-
-        /// <summary>
-        /// Get information about a neighbouring region
-        /// </summary>
-        /// <param name="regionHandle"></param>
-        /// <returns></returns>        
-        public RegionInfo RequestNeighbourInfo(UUID regionID)
-        {
-            // TODO add a dictionary for faster lookup
-            foreach (RegionInfo info in m_regions.Values)
-            {
-                if (info.RegionID == regionID)
-                    return info;
-            }
-            
-            return null;
-        }
-
-        /// <summary>
-        /// Get information about a neighbouring region
-        /// </summary>
-        /// <param name="regionHandle"></param>
-        /// <returns></returns>
-        public RegionInfo RequestNeighbourInfo(string name)
-        {
-            foreach (RegionInfo info in m_regions.Values)
-            {
-                if (info.RegionName == name)
-                    return info;
-            }
-
-            return null;
-        }
-
-        /// <summary>
-        /// Get information about the closet region given a region name.
-        /// </summary>
-        /// <param name="regionName"></param>
-        /// <returns></returns>
-        public RegionInfo RequestClosestRegion(string regionName)
-        {
-            foreach (RegionInfo regInfo in m_regions.Values)
-            {
-                if (regInfo.RegionName == regionName)
-                    return regInfo;
-            }
-            return null;
-        }
-
-        /// <summary>
-        ///
-        /// </summary>
-        /// <param name="minX"></param>
-        /// <param name="minY"></param>
-        /// <param name="maxX"></param>
-        /// <param name="maxY"></param>
-        /// <returns></returns>
-        public List<MapBlockData> RequestNeighbourMapBlocks(int minX, int minY, int maxX, int maxY)
-        {
-            List<MapBlockData> mapBlocks = new List<MapBlockData>();
-            foreach (RegionInfo regInfo in m_regions.Values)
-            {
-                if (((regInfo.RegionLocX >= minX) && (regInfo.RegionLocX <= maxX)) &&
-                    ((regInfo.RegionLocY >= minY) && (regInfo.RegionLocY <= maxY)))
-                {
-                    MapBlockData map = new MapBlockData();
-                    map.Name = regInfo.RegionName;
-                    map.X = (ushort) regInfo.RegionLocX;
-                    map.Y = (ushort) regInfo.RegionLocY;
-                    map.WaterHeight = (byte) regInfo.RegionSettings.WaterHeight;
-                    map.MapImageId = regInfo.RegionSettings.TerrainImageID;
-                    map.Agents = 1;
-                    map.RegionFlags = 72458694;
-                    map.Access = regInfo.AccessLevel;
-                    mapBlocks.Add(map);
-                }
-            }
-            return mapBlocks;
-        }
-
-        // This function is only here to keep this class in line with the Grid Interface.
-        // It never gets called.
-        public virtual Dictionary<string, string> GetGridSettings()
-        {
-            Dictionary<string, string> returnGridSettings = new Dictionary<string, string>();
-            lock (m_queuedGridSettings)
-            {
-                returnGridSettings = m_queuedGridSettings;
-                m_queuedGridSettings.Clear();
-            }
-
-            return returnGridSettings;
-        }
-
-        public virtual void SetForcefulBanlistsDisallowed()
-        {
-            m_queuedGridSettings.Add("allow_forceful_banlines", "FALSE");
-        }
-
 
         public void TriggerExpectUser(ulong regionHandle, AgentCircuitData agent)
         {
@@ -366,33 +198,6 @@ namespace Halcyon.Region.Communications.OGS1
 
 //            m_log.Debug("[INTERREGION]: RequestLandData didn't find land data locally.");
             return null;
-        }
-
-        public List<RegionInfo> RequestNamedRegions(string name, int maxNumber)
-        {
-            List<RegionInfo> regions = new List<RegionInfo>();
-            foreach (RegionInfo info in m_regions.Values)
-            {
-                if (info.RegionName.StartsWith(name, StringComparison.InvariantCultureIgnoreCase))
-                {
-                    regions.Add(info);
-                    if (regions.Count >= maxNumber) break;
-                }
-            }
-
-            return regions;
-        }
-
-
-
-        public System.Threading.Tasks.Task<List<SimpleRegionInfo>> RequestNeighbors2Async(uint x, uint y, int maxDD)
-        {
-            //we only allow one region per process
-            var task = new System.Threading.Tasks.Task<List<SimpleRegionInfo>>(() => { return new List<SimpleRegionInfo>(); });
-
-            task.Start();
-
-            return task;
         }
     }
 }

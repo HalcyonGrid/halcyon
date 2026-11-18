@@ -1,0 +1,407 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Halcyon.Admin
+{
+    /// <summary>
+    /// Every command of halcyon-admin, one per route of the admin API that exists today, and the routes that have none on purpose. A group of routes is a group of
+    /// commands: brief 43's typed operations (alerts, process and region lifecycle, sessions, moderation, content, diagnostics, jobs) are each one more block here.
+    /// <c>CommandTableTests</c> holds this table to <c>/v1/openapi.json</c> of a process serving every group and to the route table of docs/admin-api.md:
+    /// a route that is neither a command nor in <see cref="NoCommand"/> fails the build.
+    /// </summary>
+    internal static class CommandTable
+    {
+        /// <summary>Routes of the API that have no command, and why. The test fails for a route in neither list, and for an entry here that has gone from the API.</summary>
+        public static readonly IReadOnlyDictionary<string, string> NoCommand = new Dictionary<string, string>
+        {
+            ["POST /v1/console/commands"] = "ADR 0019 Amendment 2 and ADR 0037: the owner wants no remote console and no need for one; brief 43 stage 5 removes the route. The typed commands that replace it arrive with their routes.",
+            ["GET /v1/console/stream"] = "As the console's commands: the remote console is removed at the end of brief 43, and the log stream has its own typed route there.",
+        };
+
+        private const int MaxOffset = 100000;
+
+        private static ParamSpec Id(string name, string arg, string help) => new ParamSpec { Name = name, In = ParamIn.Path, Type = ParamType.Guid, Required = true, Arg = arg, Help = help };
+
+        private static ParamSpec Body(string name, ParamType type, string help, bool required = false, string arg = null, string flag = null, long min = long.MinValue, long max = long.MaxValue)
+            => new ParamSpec { Name = name, In = ParamIn.Body, Type = type, Required = required, Arg = arg ?? DefaultArg(type), Help = help, Flag = flag, Min = min, Max = max };
+
+        private static ParamSpec Query(string name, ParamType type, string help, string arg = null, string flag = null, long min = long.MinValue, long max = long.MaxValue, bool required = false)
+            => new ParamSpec { Name = name, In = ParamIn.Query, Type = type, Required = required, Arg = arg ?? DefaultArg(type), Help = help, Flag = flag, Min = min, Max = max };
+
+        private static ParamSpec Limit() => Query("limit", ParamType.Integer, "How many to list (1 to 200, default 50).", min: 1, max: 200);
+
+        private static ParamSpec Offset() => Query("offset", ParamType.Integer, "Where in the list to start (0 to " + MaxOffset + "); the answer's next offset continues it.", min: 0, max: MaxOffset);
+
+        private static ParamSpec Password(string help, bool confirm) => new ParamSpec { Name = "password", In = ParamIn.Body, Type = ParamType.Secret, Required = true, Arg = "PASSWORD", Help = help, Confirm = confirm };
+
+        private static string DefaultArg(ParamType type)
+        {
+            switch (type)
+            {
+                case ParamType.Integer: return "N";
+                case ParamType.Boolean: return "true|false";
+                case ParamType.Guid: return "UUID";
+                case ParamType.Scope: return "SCOPE";
+                case ParamType.ScopeList: return "SCOPE";
+                case ParamType.DateTime: return "WHEN";
+                case ParamType.Host: return "HOST";
+                default: return "TEXT";
+            }
+        }
+
+        private static readonly string[] OutcomeFields = { "changed", "state", "revoked", "revocation", "note" };
+
+        private static readonly ViewSpec RegionRecord = ViewSpec.Record("id", "name", "locationX", "locationY", "externalHost", "internalAddress", "internalPort", "httpPort", "ownerId", "enabled",
+            "allowAlternatePorts", "nonphysicalPrimMax", "physicalPrimMax", "clampPrimSize", "objectCapacity", "product", "access", "outsideIp", "created", "updated");
+
+        private static readonly string[] RegionColumns = { "id", "name", "locationX", "locationY", "externalHost", "internalPort", "httpPort", "enabled" };
+
+        /// <summary>The fields a region definition takes, on create (all of them) and on update (the same, none required).</summary>
+        private static ParamSpec[] RegionFields(bool create)
+        {
+            List<ParamSpec> fields = new List<ParamSpec>();
+            if (create)
+                fields.Add(Body("id", ParamType.Guid, "The definition's id. Leave it out for a new, empty region; give the id a region already has (a toolkit grid's, or one this grid ran) to keep its stored objects, parcels and terrain."));
+            fields.AddRange(new[]
+            {
+                Body("name", ParamType.String, "The region's name, 2 to 32 characters.", create),
+                Body("locationX", ParamType.Integer, "Grid X of the region, 0 to 1048575.", create, min: 0, max: 1048575),
+                Body("locationY", ParamType.Integer, "Grid Y of the region, 0 to 1048575.", create, min: 0, max: 1048575),
+                Body("internalAddress", ParamType.String, "The address the region's UDP socket binds (default 0.0.0.0)."),
+                Body("internalPort", ParamType.Integer, "The region's UDP port, 1 to 65535.", create, min: 1, max: 65535),
+                Body("externalHost", ParamType.Host, "The name or address viewers and neighbours reach the region at.", create),
+                Body("httpPort", ParamType.Integer, "The process's http_listener_port (default: the UDP port); the definition is found by it.", min: 1, max: 65535),
+                Body("allowAlternatePorts", ParamType.Boolean, "Whether a viewer may reach the region on another port."),
+                Body("ownerId", ParamType.Guid, "The account that owns the region (an account's id, from user list).", create),
+                Body("nonphysicalPrimMax", ParamType.Integer, "The most non-physical prims in an object, 0 to 1000000.", min: 0, max: 1000000),
+                Body("physicalPrimMax", ParamType.Integer, "The most physical prims in an object, 0 to 1000000.", min: 0, max: 1000000),
+                Body("clampPrimSize", ParamType.Boolean, "Whether prim sizes are clamped."),
+                Body("objectCapacity", ParamType.Integer, "The region's prim capacity, 0 to 1000000.", min: 0, max: 1000000),
+                Body("product", ParamType.Integer, "The region's product type, 0 to 4.", min: 0, max: 4),
+                Body("access", ParamType.Integer, "The region's maturity access, 0 or 1.", min: 0, max: 1),
+                Body("outsideIp", ParamType.String, "An address, or empty."),
+                Body("enabled", ParamType.Boolean, "Whether a region process starts the region. false keeps it offline across a restart."),
+            });
+            return fields.ToArray();
+        }
+
+        public static readonly IReadOnlyList<CommandSpec> All = new[]
+        {
+            // The process.
+            new CommandSpec
+            {
+                Verb = "health", Method = "GET", Route = "/v1/health", Needs = "nothing",
+                Summary = "Whether the API is up (no token needed).", View = ViewSpec.Record("status"),
+                Examples = new[] { "halcyon-admin health --url http://127.0.0.1:9701" },
+            },
+            new CommandSpec
+            {
+                Verb = "capabilities", Method = "GET", Route = "/v1/capabilities", Needs = "nothing",
+                Summary = "The route groups this process serves (no token needed).", View = ViewSpec.Record("groups"),
+            },
+
+            // Logging in and out.
+            new CommandSpec
+            {
+                Verb = "login", Method = "POST", Route = "/v1/auth/login", Needs = "nothing", IssuesToken = true, View = ViewSpec.TokenDetails(),
+                Summary = "Logs in as an avatar that holds the auth:login scope and prints the token (a login token lapses after an hour unused and after twelve hours in any case).",
+                Params = new[]
+                {
+                    Body("name", ParamType.String, "The avatar's name, \"First Last\".", required: true, arg: "\"First Last\""),
+                    Password("The password is asked for at the terminal without echo, or read from the variable (--password-env) or file (--password-file) you name.", confirm: false),
+                },
+                Examples = new[]
+                {
+                    "halcyon-admin login --name \"Grid Owner\"                          # asks for the password; prints the token",
+                    "export HALCYON_ADMIN_TOKEN=$(halcyon-admin login --name \"Grid Owner\" --password-env GRID_PASSWORD)",
+                    "halcyon-admin login --name \"Grid Owner\" --token-out ~/.halcyon-token   # the token goes to a file only you can read",
+                },
+            },
+            new CommandSpec
+            {
+                Verb = "logout", Method = "POST", Route = "/v1/auth/logout", Needs = "a token", View = ViewSpec.Record("tokenId", "revoked"),
+                Summary = "Revokes the token this command line carries.",
+            },
+            new CommandSpec
+            {
+                Group = "token", Verb = "whoami", Method = "GET", Route = "/v1/auth/whoami", Needs = "a token",
+                Summary = "What the token holds: its account, scopes, estate roles and lifetimes. Never the token itself.",
+                View = ViewSpec.Record("tokenId", "kind", "userId", "userName", "scopes", "estateRoles", "issuedAt", "expiresAt", "idleTimeoutSeconds", "label", "origin", "regionPort"),
+            },
+
+            // Service tokens.
+            new CommandSpec
+            {
+                Group = "token", Verb = "create", Method = "POST", Route = "/v1/tokens", Needs = "tokens:admin", IssuesToken = true, View = ViewSpec.TokenDetails(),
+                Summary = "Makes a service token for automation (a grid website) and prints it; it is shown this once. It holds no more than the scopes you give, which you must hold yourself.",
+                Params = new[]
+                {
+                    Body("label", ParamType.String, "A name for the token, to tell it from others in token list.", required: true),
+                    Body("scopes", ParamType.ScopeList, "A scope the token holds; repeat the option, or give a comma-separated list (1 to 16 in all).", required: true, arg: "SCOPE", flag: "scope"),
+                    Body("expiresAt", ParamType.DateTime, "When the token stops working (at least a minute ahead, at most ten years; ISO 8601, for example 2027-01-01T00:00:00Z). Without it the token lasts until revoked."),
+                },
+                Examples = new[] { "halcyon-admin token create --label \"website\" --scope users:read --scope users:write --token-out /etc/website/halcyon-token" },
+            },
+            new CommandSpec
+            {
+                Group = "token", Verb = "list", Method = "GET", Route = "/v1/tokens", Needs = "tokens:admin", View = ViewSpec.Rows("tokens", "tokenId", "kind", "label", "scopes", "expiresAt", "lastUsedAt"),
+                Summary = "Lists an account's live tokens (yours unless --user names another account).",
+                Params = new[] { Query("user", ParamType.Guid, "The account whose tokens to list (an id); default: your own.") },
+            },
+            new CommandSpec
+            {
+                Group = "token", Verb = "revoke", Method = "DELETE", Route = "/v1/tokens/{id}", Needs = "tokens:admin", View = ViewSpec.Record("tokenId", "revoked"),
+                Summary = "Revokes one token by its identifier (the 32 characters token list shows; never the token).",
+                Params = new[] { new ParamSpec { Name = "id", In = ParamIn.Path, Type = ParamType.TokenId, Required = true, Arg = "TOKEN_ID", Help = "The token's identifier." } },
+            },
+            new CommandSpec
+            {
+                Group = "token", Verb = "revoke-all", Method = "POST", Route = "/v1/tokens/revoke-all", Needs = "tokens:admin", Destructive = true, View = ViewSpec.Record("userId", "notValidBefore"),
+                Summary = "Revokes every token an account holds, service tokens it made included, in every process at once; logging in again afterwards works.",
+                Params = new[] { Query("user", ParamType.Guid, "The account whose tokens to revoke (an id).", required: true) },
+            },
+
+            // Accounts.
+            new CommandSpec
+            {
+                Group = "user", Verb = "create", Method = "POST", Route = "/v1/users", Needs = "users:write", View = ViewSpec.Record("id", "name", "email", "state", "created", "inventory"),
+                Summary = "Creates an account with its starting inventory. It holds no scope: give it access with access apply.",
+                Params = new[]
+                {
+                    Body("firstName", ParamType.String, "First name, 2 to 32 ASCII letters or digits.", required: true, arg: "NAME", flag: "first"),
+                    Body("lastName", ParamType.String, "Last name, 2 to 32 ASCII letters or digits.", required: true, arg: "NAME", flag: "last"),
+                    Password("The password (8 to 128 characters) is asked for twice at the terminal without echo, or read from --password-env or --password-file.", confirm: true),
+                    Body("email", ParamType.String, "An email address (optional)."),
+                    Body("startRegionX", ParamType.Integer, "Grid X of the region the account starts in (default 1000).", min: 0, max: 1048575),
+                    Body("startRegionY", ParamType.Integer, "Grid Y of the region the account starts in (default 1000).", min: 0, max: 1048575),
+                },
+                Examples = new[] { "halcyon-admin user create --first Jane --last Doe --email jane@example.org --password-env JANE_PASSWORD" },
+            },
+            new CommandSpec
+            {
+                Group = "user", Verb = "list", Method = "GET", Route = "/v1/users", Needs = "users:read", View = ViewSpec.Rows("users", "id", "name", "email", "state", "lastLogin"),
+                Summary = "Lists accounts a page at a time.",
+                Params = new[]
+                {
+                    Query("name", ParamType.String, "One word (a first or last name beginning with it) or two (a first and last name beginning with them)."),
+                    Query("email", ParamType.String, "The exact email address."),
+                    Limit(), Offset(),
+                },
+            },
+            new CommandSpec
+            {
+                Group = "user", Verb = "show", Method = "GET", Route = "/v1/users/{id}", Needs = "users:read", View = ViewSpec.Record("id", "firstName", "lastName", "email", "state", "created", "lastLogin"),
+                Summary = "Shows one account.",
+                Params = new[] { Id("id", "USER_ID", "The account's id (from user list).") },
+            },
+            new CommandSpec
+            {
+                Group = "user", Verb = "passwd", Method = "PUT", Route = "/v1/users/{id}/password", Needs = "users:write", View = ViewSpec.Record("id", "changed", "state", "revoked", "revocation", "note"),
+                Summary = "Sets an account's password and revokes its tokens. A blocked account stays blocked.",
+                Params = new[]
+                {
+                    Id("id", "USER_ID", "The account's id."),
+                    Password("The new password (8 to 128 characters), asked for twice at the terminal without echo, or read from --password-env or --password-file.", confirm: true),
+                },
+            },
+            new CommandSpec
+            {
+                Group = "user", Verb = "block", Method = "POST", Route = "/v1/users/{id}/block", Needs = "users:write", View = ViewSpec.Record("id", "changed", "state", "revoked", "revocation", "note"),
+                Summary = "Blocks an account (it cannot log in, to a viewer or the API) and revokes its tokens.",
+                Params = new[] { Id("id", "USER_ID", "The account's id.") },
+            },
+            new CommandSpec
+            {
+                Group = "user", Verb = "unblock", Method = "POST", Route = "/v1/users/{id}/unblock", Needs = "users:write", View = ViewSpec.Record("id", "changed", "state", "revoked", "revocation", "note"),
+                Summary = "Unblocks an account.",
+                Params = new[] { Id("id", "USER_ID", "The account's id.") },
+            },
+            new CommandSpec
+            {
+                Group = "user", Verb = "delete", Method = "DELETE", Route = "/v1/users/{id}", Needs = "users:write", Destructive = true, View = ViewSpec.Record("id", "changed", "state", "revoked", "revocation", "note"),
+                Summary = "Soft-deletes an account: blocked for good, its password and email replaced, its tokens revoked; every row and the name are kept.",
+                Params = new[] { Id("id", "USER_ID", "The account's id.") },
+            },
+
+            // Region definitions.
+            new CommandSpec
+            {
+                Group = "region", Verb = "create", Method = "POST", Route = "/v1/regions", Needs = "regions:write", View = RegionRecord,
+                Summary = "Creates a region definition: what a region process needs to start a region. It starts nothing.",
+                Params = RegionFields(create: true),
+                Examples = new[] { "halcyon-admin region create --name \"Welcome Island\" --location-x 1000 --location-y 1000 --internal-port 9000 --external-host sim.example.org --owner-id <account id>" },
+            },
+            new CommandSpec
+            {
+                Group = "region", Verb = "list", Method = "GET", Route = "/v1/regions", Needs = "regions:read", View = ViewSpec.Rows("regions", RegionColumns),
+                Summary = "Lists region definitions a page at a time.",
+                Params = new[] { Query("name", ParamType.String, "The beginning of a region's name."), Limit(), Offset() },
+            },
+            new CommandSpec
+            {
+                Group = "region", Verb = "show", Method = "GET", Route = "/v1/regions/{id}", Needs = "regions:read", View = RegionRecord,
+                Summary = "Shows one region definition.",
+                Params = new[] { Id("id", "REGION_ID", "The definition's id (from region list).") },
+            },
+            new CommandSpec
+            {
+                Group = "region", Verb = "by-port", Method = "GET", Route = "/v1/regions/by-port/{port}", Needs = "regions:read or region:self", CanBeXml = true, View = ViewSpec.Rows("regions", RegionColumns),
+                Summary = "Lists the definitions of the process whose HTTP listener is on a port, disabled ones included (what a region process reads at start-up). --xml prints the website toolkit's region XML of the enabled ones instead.",
+                Params = new[]
+                {
+                    new ParamSpec { Name = "port", In = ParamIn.Path, Type = ParamType.Integer, Required = true, Arg = "PORT", Help = "The process's http_listener_port.", Min = 1, Max = 65535 },
+                    Query("host", ParamType.Host, "Only the definitions on this external host (for a grid where two hosts use one port number)."),
+                },
+            },
+            new CommandSpec
+            {
+                Group = "region", Verb = "update", Method = "PUT", Route = "/v1/regions/{id}", Needs = "regions:write", NeedsABodyProperty = true, View = RegionRecord,
+                Summary = "Changes the fields you give and no others. A running region keeps what it loaded; --enabled false keeps a region offline across a restart.",
+                Params = new[] { Id("id", "REGION_ID", "The definition's id.") }.Concat(RegionFields(create: false)).ToArray(),
+                Examples = new[] { "halcyon-admin region update <id> --enabled false" },
+            },
+            new CommandSpec
+            {
+                Group = "region", Verb = "delete", Method = "DELETE", Route = "/v1/regions/{id}", Needs = "regions:write", Destructive = true, View = ViewSpec.Record("id", "deleted", "note"),
+                Summary = "Deletes the definition: the row only. A running region, its content and the grid's record of it are untouched.",
+                Params = new[] { Id("id", "REGION_ID", "The definition's id.") },
+            },
+            new CommandSpec
+            {
+                Group = "region", Verb = "token", Method = "POST", Route = "/v1/regions/{id}/tokens", Needs = "tokens:admin", IssuesToken = true, View = ViewSpec.TokenDetails(),
+                Summary = "Makes the region:self token of a definition's process and prints it (shown once). The token reads the definitions of that port and host and nothing else; you need tokens:admin and regions:read.",
+                Params = new[]
+                {
+                    Id("id", "REGION_ID", "The definition's id."),
+                    Body("expiresAt", ParamType.DateTime, "When the token stops working (ISO 8601). Not with --expires-in-days."),
+                    Body("expiresInDays", ParamType.Integer, "Days until the token stops working, 1 to 3650 (recommended for a grid that rotates tokens). Without either the token lasts until revoked.", min: 1, max: 3650),
+                },
+                Examples = new[] { "halcyon-admin region token <id> --expires-in-days 90 --token-out region-a.token" },
+            },
+
+            // Access: role templates and an account's scopes.
+            new CommandSpec
+            {
+                Group = "role-template", Verb = "list", Method = "GET", Route = "/v1/role-templates", Needs = "access:read", View = ViewSpec.Rows("templates", "name", "builtIn", "description", "scopes"),
+                Summary = "Lists the role templates: the built-ins (administrator, observer) first, then the custom ones. A template is a list of scopes that access apply copies onto an account.",
+                Params = new[] { Limit(), Offset() },
+            },
+            new CommandSpec
+            {
+                Group = "role-template", Verb = "show", Method = "GET", Route = "/v1/role-templates/{name}", Needs = "access:read", View = ViewSpec.Record("name", "builtIn", "description", "scopes"),
+                Summary = "Shows one role template.",
+                Params = new[] { new ParamSpec { Name = "name", In = ParamIn.Path, Type = ParamType.TemplateName, Required = true, Arg = "NAME", Help = "The template's name." } },
+            },
+            new CommandSpec
+            {
+                Group = "role-template", Verb = "put", Method = "PUT", Route = "/v1/role-templates/{name}", Needs = "access:write", View = ViewSpec.Record("name", "builtIn", "description", "scopes"),
+                Summary = "Creates or replaces a custom template. It changes no account and revokes nothing; you must hold every scope of the old list and of the new one.",
+                Params = new[]
+                {
+                    new ParamSpec { Name = "name", In = ParamIn.Path, Type = ParamType.TemplateName, Required = true, Arg = "NAME", Help = "The template's name: 2 to 32 lower-case letters, digits and dashes." },
+                    Body("description", ParamType.String, "What the template is for.", required: true),
+                    Body("scopes", ParamType.ScopeList, "A scope on the list; repeat the option, or give a comma-separated list.", required: true, arg: "SCOPE", flag: "scope"),
+                },
+            },
+            new CommandSpec
+            {
+                Group = "role-template", Verb = "delete", Method = "DELETE", Route = "/v1/role-templates/{name}", Needs = "access:write", Destructive = true, View = ViewSpec.Record("name", "deleted"),
+                Summary = "Deletes a custom template. It changes no account.",
+                Params = new[] { new ParamSpec { Name = "name", In = ParamIn.Path, Type = ParamType.TemplateName, Required = true, Arg = "NAME", Help = "The template's name." } },
+            },
+            new CommandSpec
+            {
+                Group = "access", Verb = "show", Method = "GET", Route = "/v1/users/{id}/scopes", Needs = "access:read", View = ViewSpec.Rows("scopes", "scope", "via", "granted", "grantedBy"),
+                Summary = "Shows the scopes an account holds.",
+                Params = new[] { Id("id", "USER_ID", "The account's id.") },
+            },
+            new CommandSpec
+            {
+                Group = "access", Verb = "apply", Method = "POST", Route = "/v1/users/{id}/scopes:apply", Needs = "access:write", View = ViewSpec.Record("userId", "template", "granted", "alreadyHeld", "skipped", "note"),
+                Summary = "Applies a role template: grants the account each scope on its list that it lacks, and that is all. You must hold every scope of the template. observer and administrator include auth:login, so the account can log in at once.",
+                Params = new[]
+                {
+                    Id("id", "USER_ID", "The account's id."),
+                    Body("template", ParamType.TemplateName, "The template's name (administrator, observer, or a custom one).", required: true, arg: "NAME"),
+                },
+                Examples = new[] { "halcyon-admin access apply <account id> --template observer" },
+            },
+            new CommandSpec
+            {
+                Group = "access", Verb = "grant", Method = "PUT", Route = "/v1/users/{id}/scopes/{scope}", Needs = "access:write", View = ViewSpec.Record("userId", "scope", "changed", "revoked", "revocation", "note"),
+                Summary = "Grants one scope you hold; safe to repeat. Revokes nothing: the account logs in again to use it.",
+                Params = new[] { Id("id", "USER_ID", "The account's id."), ScopeArg() },
+            },
+            new CommandSpec
+            {
+                Group = "access", Verb = "remove", Method = "DELETE", Route = "/v1/users/{id}/scopes/{scope}", Needs = "access:write", View = ViewSpec.Record("userId", "scope", "changed", "revoked", "revocation", "note"),
+                Summary = "Removes one scope you hold and revokes the account's tokens. Refused (last_holder) when no other account that can log in would hold the scope.",
+                Params = new[] { Id("id", "USER_ID", "The account's id."), ScopeArg() },
+            },
+            new CommandSpec
+            {
+                Group = "access", Verb = "remove-all", Method = "DELETE", Route = "/v1/users/{id}/scopes", Needs = "access:write", Destructive = true, View = ViewSpec.Record("userId", "removed", "revoked", "revocation", "note"),
+                Summary = "Removes every scope of an account and revokes its tokens. Refused whole when the account holds a scope you lack, or would leave a scope with no holder.",
+                Params = new[] { Id("id", "USER_ID", "The account's id.") },
+            },
+            new CommandSpec
+            {
+                Group = "access", Verb = "holders", Method = "GET", Route = "/v1/scopes/{scope}/holders", Needs = "access:read", View = ViewSpec.Rows("holders", "userId", "counts", "via", "granted", "grantedBy"),
+                Summary = "Lists the accounts (by id) that hold a scope; counts says whether the holder can log in and is not blocked.",
+                Params = new[] { ScopeArg(), Limit(), Offset() },
+            },
+
+            // The instant-message bridge's links (served by the bridge process: point --url at it).
+            new CommandSpec
+            {
+                Group = "im", Verb = "list", Method = "GET", Route = "/v1/im/links", Needs = "im:read", View = ViewSpec.Rows("links", "avatarId", "state", "account", "createdAt", "activatedAt", "lastUsedAt"),
+                Summary = "Lists the links between avatars and phone accounts (served by the instant-message bridge: point --url at its admin API).",
+                Params = new[] { Query("state", ParamType.String, "Only links in this state: pending, active or revoked."), Limit(), Offset() },
+            },
+            new CommandSpec
+            {
+                Group = "im", Verb = "show", Method = "GET", Route = "/v1/im/links/{avatarId}", Needs = "im:read", View = ViewSpec.Record("avatarId", "state", "account", "createdAt", "activatedAt", "lastUsedAt", "inviteExpiresAt"),
+                Summary = "Shows one link.",
+                Params = new[] { Id("avatarId", "AVATAR_ID", "The avatar's id.") },
+            },
+            new CommandSpec
+            {
+                Group = "im", Verb = "revoke", Method = "DELETE", Route = "/v1/im/links/{avatarId}", Needs = "im:write", Destructive = true, View = ViewSpec.Record("avatarId", "state", "changed", "note"),
+                Summary = "Revokes a link. The row stays and the phone account is left on the XMPP server for you to remove; the phone is not told.",
+                Params = new[] { Id("avatarId", "AVATAR_ID", "The avatar's id.") },
+            },
+        };
+
+        private static ParamSpec ScopeArg() => new ParamSpec { Name = "scope", In = ParamIn.Path, Type = ParamType.Scope, Required = true, Arg = "SCOPE", Help = "A scope name, for example users:read." };
+
+        /// <summary>The groups, in the order the help lists them, with the line the help gives each.</summary>
+        public static readonly IReadOnlyList<(string Name, string Summary)> Groups = new[]
+        {
+            ("token", "Service tokens: make, list, revoke; and what the token in use holds"),
+            ("user", "Accounts: create, list, show, set a password, block, unblock, delete"),
+            ("region", "Region definitions: create, list, show, update, delete, and the region:self token of a region process"),
+            ("role-template", "Role templates: lists of scopes that access apply copies onto an account"),
+            ("access", "Who may do what: an account's scopes, applying a template, granting and removing, who holds a scope"),
+            ("im", "The instant-message bridge's links to phones (point --url at the bridge)"),
+        };
+
+        public static CommandSpec Find(string group, string verb)
+        {
+            return All.FirstOrDefault(c => string.Equals(c.Group, group, StringComparison.Ordinal) && string.Equals(c.Verb, verb, StringComparison.Ordinal));
+        }
+
+        public static bool IsGroup(string word)
+        {
+            return All.Any(c => c.Group != null && string.Equals(c.Group, word, StringComparison.Ordinal));
+        }
+
+        public static IEnumerable<CommandSpec> InGroup(string group)
+        {
+            return All.Where(c => string.Equals(c.Group, group, StringComparison.Ordinal));
+        }
+
+        /// <summary>The commands with no group.</summary>
+        public static IEnumerable<CommandSpec> TopLevel => All.Where(c => c.Group == null);
+    }
+}

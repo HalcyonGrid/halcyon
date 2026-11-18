@@ -136,19 +136,5 @@ namespace Halcyon.Region.CoreModules.World.WorldMap
             remoteClient.SendMapBlock(blocks, flags);
         }
 
-        private bool IsHypergridOn()
-        {
-            return false;
-        }
-
-        private Scene GetClientScene(IClientAPI client)
-        {
-            foreach (Scene s in m_scenes)
-            {
-                if (client.Scene.RegionInfo.RegionHandle == s.RegionInfo.RegionHandle)
-                    return s;
-            }
-            return m_scene;
-        }
     }
 }

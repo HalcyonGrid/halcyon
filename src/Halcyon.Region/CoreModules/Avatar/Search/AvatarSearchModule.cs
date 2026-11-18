@@ -86,27 +86,10 @@ namespace Halcyon.Region.CoreModules.Avatar.Search
         // status flags embedded in search replay messages of classifieds, events, groups, and places.
         // Places
         private const uint STATUS_SEARCH_PLACES_NONE                = 0x0;
-        private const uint STATUS_SEARCH_PLACES_BANNEDWORD = 0x1 << 0;
-        private const uint STATUS_SEARCH_PLACES_SHORTSTRING = 0x1 << 1;
         private const uint STATUS_SEARCH_PLACES_FOUNDNONE = 0x1 << 2;
-        private const uint STATUS_SEARCH_PLACES_SEARCHDISABLED = 0x1 << 3;
-        private const uint STATUS_SEARCH_PLACES_ESTATEEMPTY = 0x1 << 4;
         // Events
-        private const uint STATUS_SEARCH_EVENTS_NONE = 0x0;
-        private const uint STATUS_SEARCH_EVENTS_BANNEDWORD = 0x1 << 0;
-        private const uint STATUS_SEARCH_EVENTS_SHORTSTRING = 0x1 << 1;
-        private const uint STATUS_SEARCH_EVENTS_FOUNDNONE = 0x1 << 2;
-        private const uint STATUS_SEARCH_EVENTS_SEARCHDISABLED = 0x1 << 3;
-        private const uint STATUS_SEARCH_EVENTS_NODATEOFFSET = 0x1 << 4;
-        private const uint STATUS_SEARCH_EVENTS_NOCATEGORY = 0x1 << 5;
-        private const uint STATUS_SEARCH_EVENTS_NOQUERY = 0x1 << 6;
 
         //Classifieds
-        private const uint STATUS_SEARCH_CLASSIFIEDS_NONE = 0x0;
-        private const uint STATUS_SEARCH_CLASSIFIEDS_BANNEDWORD = 0x1 << 0;
-        private const uint STATUS_SEARCH_CLASSIFIEDS_SHORTSTRING = 0x1 << 1;
-        private const uint STATUS_SEARCH_CLASSIFIEDS_FOUNDNONE = 0x1 << 2;
-        private const uint STATUS_SEARCH_CLASSIFIEDS_SEARCHDISABLED = 0x1 << 3;
 
         public void Initialize(Scene scene, IConfigSource config)
         {
@@ -160,11 +143,6 @@ namespace Halcyon.Region.CoreModules.Avatar.Search
             }
 
             _rdbCacheTime = DateTime.Now;
-        }
-
-        private void RefreshList(ISimpleDB rdb, string query, Dictionary<string, object> parms, List<Dictionary<string, string>> results)
-        {
-            results.AddRange(rdb.QueryWithResults(query, parms));
         }
 
         private const int MAX_RESULTS = 100;

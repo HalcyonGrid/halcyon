@@ -35,6 +35,7 @@ RUN --mount=type=cache,target=/root/.nuget/packages \
         offlinemessages:src/Halcyon.OfflineMessages/Halcyon.OfflineMessages.csproj \
         gridpages:src/Halcyon.GridPages/Halcyon.GridPages.csproj \
         imbridge:src/Halcyon.ImBridge/Halcyon.ImBridge.csproj \
+        tools:tools/Halcyon.Admin/Halcyon.Admin.csproj \
         tools:tools/Halcyon.Database/Halcyon.Database.csproj; \
     do \
         dotnet publish "${project#*:}" -c Release -r linux-x64 --no-self-contained \
@@ -213,8 +214,9 @@ ENTRYPOINT ["dotnet", "/app/Halcyon.ImBridge.dll"]
 # It reads /config/imbridge.toml, and HALCYON__IMBRIDGE__* variables over it.
 
 
-# ---- the tools: hc-database (brief 12 adds halcyon-admin) -----------------------------------------------
-# A one-shot command line tool, not a server: no health endpoint, so no HEALTHCHECK.
+# ---- the tools: hc-database and halcyon-admin ----------------------------------------------------------
+# Two one-shot command line tools, not servers: no health endpoint, so no HEALTHCHECK. The entry point is hc-database;
+# halcyon-admin is run with: docker run --entrypoint dotnet halcyon-tools /app/halcyon-admin.dll ...
 
 FROM runtime AS halcyon-tools
 COPY --from=build --chown=1654:1654 /out/tools/ /app/

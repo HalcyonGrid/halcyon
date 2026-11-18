@@ -1,0 +1,187 @@
+# halcyon-admin: the admin API's command-line client
+
+For grid operators. `halcyon-admin` talks to the [admin API](admin-api.md) of a Halcyon process over HTTP: it logs in, makes and revokes tokens, creates and manages
+accounts, gives and takes access, defines regions and makes a region process's token, and lists and revokes the instant-message bridge's links. It is a client and
+nothing else: it has no database access and no web interface (the command line and `GET /v1/openapi.json` are the interface; a website or a GUI is a toolkit's job).
+It ships in the release archives (`halcyon-admin`, `halcyon-admin.exe`), in the `halcyon-tools` image
+([containers.md](containers.md)), and runs from a checkout with `mise run admin -- <arguments>`.
+
+Setting up a grid from nothing (`grid init`, which also makes the first administrator) is a later session of the same brief and is not part of this tool yet. Until it
+lands, the first administrator gets access from the server with `hc-database --access-apply administrator --account "First Last"`
+([admin-api.md](admin-api.md#what-a-login-gets)); after that everything below works through the API.
+
+**There is no bootstrap token file** (the owner's decision, 2026-11-17: the one-time token the API would consume at first start is dropped). `grid init`, the next session, creates the first administrator's account and applies the `administrator` role template to it through the access data layer (the library behind `hc-database`'s access commands, in direct database mode), and the operator then runs `halcyon-admin login`; a region process's `region:self` token is made afterwards with `region token`.
+
+## Where it connects, and who it is
+
+| What | Option | Variable | Default |
+| --- | --- | --- | --- |
+| The API's address | `--url URL` | `HALCYON_ADMIN_URL` | `http://127.0.0.1:9701` (the API's default listen address) |
+| The token | `--token-file FILE` or `--token TOKEN` | `HALCYON_ADMIN_TOKEN`, or `HALCYON_ADMIN_TOKEN_FILE` for a file | asked for at a terminal, without echo |
+
+Each process has its own API and listener: the user server serves login, tokens, accounts, access and region definitions; the instant-message bridge serves `im` on its own
+address. Point `--url` at the process whose routes you mean (`halcyon-admin capabilities` lists what the one you reached serves). A path in the address (a reverse proxy's
+prefix) is kept. The address must be an `http` or `https` address with **no credentials, query or fragment** (refused otherwise); an `http` address that is not this machine
+gets one warning, because the token crosses the network in the clear. The tool never follows a redirect (the token would go with it).
+
+**Certificates and proxies.** An `https` address is checked against the system's trusted authorities. .NET honours `SSL_CERT_FILE` and `SSL_CERT_DIR` on Linux and macOS, so an API behind a private CA works today: point one of them at the CA's certificate (a file of PEM certificates, or a directory of them) in the environment of the command. There is **no `--insecure` option and none that turns certificate checking off, and there never will be**, and the tool **never reads a proxy from the environment** (`HTTP_PROXY`, `HTTPS_PROXY` and the like are ignored; it connects directly): a token must go only where you said. An operator who must cross a proxy puts a TLS-terminating reverse proxy in front of the API instead.
+
+**A token is a secret and is never an option value, with one exception.** In order of preference: `--token-file` (a file only you can read; one line; `-` is standard input) or
+`HALCYON_ADMIN_TOKEN_FILE`; the environment variable `HALCYON_ADMIN_TOKEN`; the prompt. `--token TOKEN` works but warns once, because a command line is visible in
+process lists and shell history. A token file that group or others can read or change is **refused** (exit 2, nothing sent: `chmod 600` it); a password file that others can read gets a warning. A token is sent only to the routes that need one, only in
+`Authorization: Bearer`, and is never printed, logged or put in an error. Passwords are never an option value at all: `login`, `user create` and `user passwd` ask at the
+terminal without echo (twice, when you are choosing one), or read the variable named by `--password-env NAME`, or the file named by `--password-file FILE` (`-` is standard input).
+
+### Getting a token
+
+```sh
+# A login token (an hour idle, twelve in all). Standard output is the token and nothing else:
+export HALCYON_ADMIN_TOKEN=$(halcyon-admin login --name "Grid Owner")
+
+# Into a file only you can read (mode 0600, written before the request, so a path that cannot be used is found before a token exists):
+halcyon-admin login --name "Grid Owner" --token-out ~/.halcyon-token
+halcyon-admin --token-file ~/.halcyon-token token whoami
+
+# A service token for a website, with the scopes it needs and no more, and a year to live:
+halcyon-admin token create --label website --scope users:read --scope users:write --expires-at 2027-11-17 --token-out /etc/website/halcyon-token
+```
+
+Every command that issues a token (`login`, `token create`, `region token`) prints it **once**, bare, on standard output (details such as its identifier, scopes and
+expiry go to standard error); on a terminal it adds a hint to use `--token-out`, since a token printed there stays in the screen's scrollback; the token the server sends back is checked to have the shape of a token (16 to 256 letters, digits, `-` and `_`) before it is printed or written, so a broken or hostile server cannot put anything else on your terminal; with `--token-out FILE` it goes to the file instead and appears nowhere else (`--force` replaces an existing file; without it an existing file is
+refused before anything is sent). With `--output json` the whole answer is on standard output, the token included (or `"[written to the file given to --token-out]"` when it went to a file).
+
+## Output and exit codes
+
+`--output table` (the default) prints a record as `name  value` lines and a list as aligned columns, with the next page's `--offset` when there is one; `--output json` (or
+`--json`) prints the server's answer as JSON. Errors go to standard error: `halcyon-admin: <code>: <message> (HTTP <status>)`, or, with `--output json`, the API's own
+`{ "error": "<code>", "message": "..." }`. Everything the server sends is cleaned before it reaches a terminal (control characters, escape sequences and the bidirectional
+overrides become `?`); JSON output is re-written by a JSON writer, which escapes them.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | Done |
+| 1 | An error: the server answered one (`400`, `404`, `409`, `5xx`, ...), could not be reached or did not answer in `--timeout` seconds (default 30), or **a change was made but revoking the account's tokens failed** (below) |
+| 2 | The command line is wrong (an unknown command or option, a missing or malformed argument, no token or password to be had, a destructive command without `--yes` and without a terminal): nothing was sent |
+| 130 | Interrupted with Ctrl-C at a prompt (a password, a token or a confirmation) or before anything was sent: nothing was sent. Interrupted while a request was in flight, the request is aborted and the exit code is 1 with a note that the server may have carried it out |
+| 3 | The server refused the token (`401`: unknown, expired or revoked) or the token does not allow the command (`403`); a failed login is `401` too |
+
+**The honest outcome.** A change that ends an account's access (`user passwd`, `block`, `delete`, `access remove`, `access remove-all`) answers with what happened to the
+account's tokens, and the table shows it as the server said it: `revocation` is `applied` (revoked in every process), `recorded` (the token store was away; it is recorded and
+applied within seconds, and until then the old tokens still work: exit 0, with a note), `failed` (the change **is made** but the tokens were **not** revoked and still
+work: exit 1, with the command that revokes them), `no_store` (this process has no token store) or `not_needed` (nothing was removed). `revoked` is true only for `applied`.
+
+**Destructive commands** (`user delete`, `region delete`, `role-template delete`, `access remove-all`, `token revoke-all`, `im revoke`) ask `Type yes to go on` at a terminal; in a
+script they need `--yes`, and without it exit with 2. (Brief 43's typed operations will carry the server-side `confirm` field and `--dry-run`, `--idempotency-key`, `--wait` and
+`--all`; those are different from this client-side question and arrive with their routes.) **`--yes` is a safety net against slips, not authorisation**: it stops a mistyped id or an unattended script from running a destructive command by accident, and it grants nothing; the token's scopes and the server's own rules decide what is allowed.
+
+**Retries.** A read (`GET`) and `login` are tried again, at most twice, when the server answers `503` with a `Retry-After` of at most ten seconds (`429` for a read as
+well); nothing else is ever repeated, so a write is never sent twice.
+
+## Commands
+
+`halcyon-admin --help` lists them, `halcyon-admin <group> --help` a group's, `halcyon-admin <group> <command> --help` a command's options, the route it calls and the scope
+it needs. Ids are the dashed UUIDs the API gives (`user list` shows them); a value that is not what its argument must be is refused before it reaches a URL or a body.
+
+| Command | Route | Needs |
+| --- | --- | --- |
+| `health` | `GET /v1/health` | nothing |
+| `capabilities` | `GET /v1/capabilities` | nothing |
+| `login --name "First Last"` | `POST /v1/auth/login` | nothing (the account must hold `auth:login`) |
+| `logout` | `POST /v1/auth/logout` | a token |
+| `token whoami` | `GET /v1/auth/whoami` | a token |
+| `token create --label L --scope S ... [--expires-at WHEN]` | `POST /v1/tokens` | `tokens:admin` |
+| `token list [--user ID]` | `GET /v1/tokens` | `tokens:admin` |
+| `token revoke TOKEN_ID` | `DELETE /v1/tokens/{id}` | `tokens:admin` |
+| `token revoke-all --user ID` | `POST /v1/tokens/revoke-all` | `tokens:admin` |
+| `user create --first F --last L [--email E] [--start-region-x X --start-region-y Y]` | `POST /v1/users` | `users:write` |
+| `user list [--name N] [--email E] [--limit N] [--offset N]` | `GET /v1/users` | `users:read` |
+| `user show ID` | `GET /v1/users/{id}` | `users:read` |
+| `user passwd ID` | `PUT /v1/users/{id}/password` | `users:write` |
+| `user block ID`, `user unblock ID`, `user delete ID` | `POST .../block`, `POST .../unblock`, `DELETE /v1/users/{id}` | `users:write` |
+| `region create --name N --location-x X --location-y Y --internal-port P --external-host H --owner-id ID [...]` | `POST /v1/regions` | `regions:write` |
+| `region list [--name N]`, `region show ID`, `region by-port PORT [--host H] [--xml]` | `GET /v1/regions...` | `regions:read` (`by-port` also `region:self`) |
+| `region update ID [--field value ...]`, `region delete ID` | `PUT`, `DELETE /v1/regions/{id}` | `regions:write` |
+| `region token ID [--expires-in-days N]` | `POST /v1/regions/{id}/tokens` | `tokens:admin` (and `regions:read`) |
+| `role-template list`, `role-template show NAME` | `GET /v1/role-templates...` | `access:read` |
+| `role-template put NAME --description D --scope S ...`, `role-template delete NAME` | `PUT`, `DELETE /v1/role-templates/{name}` | `access:write` |
+| `access show ID`, `access holders SCOPE` | `GET /v1/users/{id}/scopes`, `GET /v1/scopes/{scope}/holders` | `access:read` |
+| `access apply ID --template NAME`, `access grant ID SCOPE`, `access remove ID SCOPE`, `access remove-all ID` | `POST .../scopes:apply`, `PUT`/`DELETE .../scopes/{scope}`, `DELETE .../scopes` | `access:write` |
+| `im list [--state S]`, `im show AVATAR_ID`, `im revoke AVATAR_ID` | `GET`, `DELETE /v1/im/links...` | `im:read`, `im:write` |
+
+What has no command, on purpose: the console routes (`POST /v1/console/commands`, `GET /v1/console/stream`: the owner wants no remote console and no need for one, ADR 0019
+Amendment 2; brief 43 removes the routes and builds typed commands in their place), a god level (an in-world power and no part of the API, ADR 0036) and account statistics
+(there is no such route yet). A test (`CommandTableTests`) compares this table with the API's OpenAPI document and the route table of [admin-api.md](admin-api.md), so a route
+cannot be added without a command.
+
+### Examples
+
+```sh
+halcyon-admin --url http://127.0.0.1:9701 health
+halcyon-admin capabilities
+
+# Accounts. The password comes from a variable, not the command line.
+halcyon-admin user create --first Jane --last Doe --email jane@example.org --password-env JANE_PASSWORD
+halcyon-admin user list --name "Jane Doe"
+halcyon-admin user show 123e4567-e89b-12d3-a456-426614174000
+halcyon-admin user passwd 123e4567-e89b-12d3-a456-426614174000          # asks twice, without echo
+halcyon-admin user block 123e4567-e89b-12d3-a456-426614174000
+halcyon-admin user unblock 123e4567-e89b-12d3-a456-426614174000
+halcyon-admin user delete 123e4567-e89b-12d3-a456-426614174000 --yes
+
+# Access. An account holds scopes; a role template is a list that apply copies onto it.
+halcyon-admin role-template list
+halcyon-admin access apply 123e4567-e89b-12d3-a456-426614174000 --template observer
+halcyon-admin access show 123e4567-e89b-12d3-a456-426614174000
+halcyon-admin access grant 123e4567-e89b-12d3-a456-426614174000 regions:write
+halcyon-admin access remove 123e4567-e89b-12d3-a456-426614174000 regions:write   # revokes the account's tokens
+halcyon-admin access holders users:write
+halcyon-admin role-template put regions-editor --description "Edits regions" --scope regions:read --scope regions:write
+halcyon-admin role-template delete regions-editor --yes
+
+# Regions: the definition, then the token its process holds.
+halcyon-admin region create --name "Welcome Island" --location-x 1000 --location-y 1000 --internal-port 9000 --external-host sim.example.org --owner-id <account id>
+halcyon-admin region token <region id> --expires-in-days 90 --token-out region-a.token
+halcyon-admin region by-port 9000 --xml --token-file region-a.token       # what the toolkit's loader reads
+halcyon-admin region update <region id> --enabled false                    # offline across a restart
+halcyon-admin region delete <region id> --yes
+
+# Service tokens.
+halcyon-admin token list
+halcyon-admin token revoke 0123456789abcdef0123456789abcdef
+halcyon-admin token revoke-all --user 123e4567-e89b-12d3-a456-426614174000 --yes
+halcyon-admin logout
+
+# The instant-message bridge has its own API address.
+halcyon-admin --url http://bridge.internal:9701 im list --state active
+halcyon-admin --url http://bridge.internal:9701 im revoke 123e4567-e89b-12d3-a456-426614174000 --yes
+```
+
+In a script, branch on the exit code and read the JSON:
+
+```sh
+id=$(halcyon-admin user create --first Jane --last Doe --password-env JANE_PASSWORD --json | jq -r .id) || exit
+halcyon-admin access apply "$id" --template observer --json
+```
+
+## Troubleshooting
+
+| You see | It means |
+| --- | --- |
+| `connection_failed` (exit 1) | Nothing answered at the address: the process is down, the address or port is wrong, or the API is off (`[AdminApi] enabled`). `capabilities` and `health` need no token and show whether you reached the API |
+| `unauthorized` (3) | The token is unknown, expired, or was revoked (a logout, a password change, a removed scope): log in again |
+| `invalid_credentials` (3) | The name or password is wrong, or the account does not hold `auth:login`: the API does not say which |
+| `forbidden` (3) | The token lacks the scope the command needs (`halcyon-admin <command> --help` names it) or, for access and account changes, a scope the change would grant, remove or take over |
+| `not_found` and `HTTP 404` (1) | The process you reached does not serve that group (`capabilities` lists them): the user server serves `user`, `region`, `access` and `role-template`, the bridge only `im` |
+| `unavailable` (1) | The process cannot reach its token store or database; a read is retried by itself |
+| `halcyon-admin: no token` (2) | None of `--token-file`, `--token`, `HALCYON_ADMIN_TOKEN`, `HALCYON_ADMIN_TOKEN_FILE` is set and there is no terminal to ask at |
+
+## For whoever changes it
+
+The tool is `tools/Halcyon.Admin` (assembly `halcyon-admin`, no package and no reference to any other Halcyon project; a hand-written parser, because System.CommandLine 3.0.0
+(stable since 2026-11-10, maintained) exits 1 on a parse error where this tool's contract is 2 and its table of commands is simpler as data than as builder calls). **A route
+family is one more block of `CommandTable.All`** (`CommandTable.cs`): the route, the scope it needs as `docs/admin-api.md` writes it, its arguments (a path value, a query
+parameter or a body property, each with the type it is checked as) and the fields a table shows. `CommandTableTests` then holds the block to `/v1/openapi.json` (route,
+parameters, body properties and their types, answer fields) and to the docs' route table; a route that should have no command goes in `CommandTable.NoCommand` with its reason.
+Brief 43 adds its families this way, and its scopes appear in `token create --scope` with no change (a scope is any name the server accepts). Tests: `tests/Halcyon.Admin.Tests`
+(the parser, the help, exit codes, what is sent and printed, the table against the API, the tool against an in-process API and a RESP token store in a container, the built
+executable) and `AdminCliTests` in the integration tests (the commands against MySQL).
