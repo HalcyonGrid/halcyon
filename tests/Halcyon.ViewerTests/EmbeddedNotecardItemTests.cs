@@ -39,7 +39,7 @@ using LibreMetaverse.Packets;
 using LibreMetaverse.StructuredData;
 using MySqlConnector;
 using NUnit.Framework;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
 namespace Halcyon.IntegrationTests.Viewer
 {

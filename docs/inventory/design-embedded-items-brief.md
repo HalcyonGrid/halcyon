@@ -17,7 +17,7 @@ throws, `InventoryWriteGuard`; done), the item rules of inventory/0002 point 12 
 done). Not alongside a session editing `InventoryCapsModule.cs`, `Scene.Inventory.cs`, `AssetXferUploader.cs`,
 `AgentAssetsTransactions.cs` or `PermissionsModule.cs`; not alongside anything that removes UDP inventory handlers (the old
 notecard save path must stay). Check the open branches with
-`git diff --stat <base>...<branch> -- OpenSim/Region/CoreModules/Capabilities OpenSim/Region/Framework/Scenes OpenSim/Region/CoreModules/Agent`.
+`git diff --stat <base>...<branch> -- src/Halcyon.Region/CoreModules/Capabilities src/Halcyon.Region/Framework/Scenes src/Halcyon.Region/CoreModules/Agent`.
 
 ## Context
 
