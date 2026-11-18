@@ -118,6 +118,7 @@ token's scopes do not depend on it, ADR 0036.)
 | `announce:write` | A general alert to a running region's agents or to every region of a process, and an alert to one agent ([below](#typed-operations)). Served by a region process |
 | `process:control` | Shutting down and restarting a process, and cancelling the countdown of either ([below](#typed-operations)). Served by every process that hosts the API (the restart by a region process only). **Stops the whole process** |
 | `diagnostics:read` | What a process says about itself and its regions, never a secret: `GET /v1/process` (its name, version, uptime, run id, its regions and what its exit codes mean) and a running region's agents (id, name and kind). A capability path is never returned |
+| `diagnostics:write` | Setting the level of the process's console log (`PUT /v1/diagnostics/log-level`, [below](#diagnostics)): `DEBUG`, `INFO`, `WARN` or `ERROR` only. A write, so the `observer` template does not hold it. Served by every process that hosts the API |
 | `jobs:read` | Reading a job and the stream of job events. Cancelling a job needs the scope that started it as well (the route decides: `jobs:read` alone gets `403`) |
 | `regions:control` | The lifecycle of a **running** region ([below](#typed-operations)): backup now, take it offline or bring a defined one online in its process, and the process's viewer logins on or off. **Separate from `regions:write`** (a definition is a row; this takes a live region away), so a token that may edit definitions cannot also do this. Served by a region process |
 | `sessions:write` | Kick an agent from a region, teleport an agent (a region process), and log an agent off the grid (the user server) |
@@ -148,7 +149,7 @@ and there is no un-apply: removing access is removing scopes. Two templates are 
 
 | Template | Scopes |
 | --- | --- |
-| `administrator` | `auth:login`, `regions:read`, `regions:write`, `users:read`, `users:write`, `tokens:admin`, `access:read`, `access:write`, `im:read`, `im:write`, `announce:write`, `process:control`, `diagnostics:read`, `jobs:read`, `regions:control`, `sessions:write`, `moderation:write`, `grid:write`, `content:read`, `content:write`, `estates:read`, `estates:write` |
+| `administrator` | `auth:login`, `regions:read`, `regions:write`, `users:read`, `users:write`, `tokens:admin`, `access:read`, `access:write`, `im:read`, `im:write`, `announce:write`, `process:control`, `diagnostics:read`, `diagnostics:write`, `jobs:read`, `regions:control`, `sessions:write`, `moderation:write`, `grid:write`, `content:read`, `content:write`, `estates:read`, `estates:write` |
 | `observer` | `auth:login`, `regions:read`, `users:read`, `access:read`, `diagnostics:read`, `jobs:read`, `content:read`, `estates:read` |
 
 `administrator` is every scope an account may hold **as the code defines them at the moment it is applied**, except `console:execute` and

@@ -56,6 +56,7 @@ namespace Halcyon.AdminApi.Auth
         public const string AnnounceWrite = AdminScopes.AnnounceWrite;
         public const string ProcessControl = AdminScopes.ProcessControl;
         public const string DiagnosticsRead = AdminScopes.DiagnosticsRead;
+        public const string DiagnosticsWrite = AdminScopes.DiagnosticsWrite;
         public const string JobsRead = AdminScopes.JobsRead;
         public const string RegionsControl = AdminScopes.RegionsControl;
         public const string SessionsWrite = AdminScopes.SessionsWrite;

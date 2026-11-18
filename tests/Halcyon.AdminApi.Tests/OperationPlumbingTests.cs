@@ -342,7 +342,7 @@ namespace Halcyon.AdminApi.Tests
         [Test]
         public void TheNewScopesAreGrantableAndTheTemplatesGetThem()
         {
-            string[] added = { "announce:write", "process:control", "diagnostics:read", "jobs:read", "regions:control", "sessions:write", "moderation:write", "grid:write", "content:read", "content:write", "estates:read", "estates:write" };
+            string[] added = { "announce:write", "process:control", "diagnostics:read", "jobs:read", "regions:control", "sessions:write", "moderation:write", "grid:write", "content:read", "content:write", "estates:read", "estates:write", "diagnostics:write" };
             foreach (string scope in added)
             {
                 Assert.That(Halcyon.Security.AdminScopes.IsKnown(scope), Is.True, scope);
@@ -353,7 +353,7 @@ namespace Halcyon.AdminApi.Tests
             Assert.That(Halcyon.Security.AdminScopes.Observer, Does.Contain("diagnostics:read").And.Contain("jobs:read"));
             Assert.That(Halcyon.Security.AdminScopes.Observer, Does.Not.Contain("announce:write").And.Not.Contain("process:control").And.Not.Contain("console:read"));
             Assert.That(Halcyon.Security.AdminScopes.Observer, Does.Contain("content:read").And.Contain("estates:read"), "the owner's decision of 2026-11-18: an observer may look at content and estates");
-            Assert.That(Halcyon.Security.AdminScopes.Observer, Does.Not.Contain("content:write").And.Not.Contain("estates:write"), "and change nothing");
+            Assert.That(Halcyon.Security.AdminScopes.Observer, Does.Not.Contain("content:write").And.Not.Contain("estates:write").And.Not.Contain("diagnostics:write"), "and change nothing (the log level is a write)");
         }
     }
 }
