@@ -39,7 +39,7 @@ namespace Halcyon.AdminApi.Content
     public sealed class ContentFolder
     {
         /// <summary>A temporary file's name begins with this. No name <see cref="ContentFileName"/> accepts starts with a dot, so no request can name one.</summary>
-        public const string TemporaryPrefix = ".partial-";
+        public const string TemporaryPrefix = Halcyon.Framework.AtomicFile.TemporaryPrefix;
 
         /// <summary>The listing's cap: more files than this are not listed, and the answer says so.</summary>
         public const int MaxListed = 1000;
@@ -138,7 +138,7 @@ namespace Halcyon.AdminApi.Content
         /// <summary>A path for a save's temporary file: in the folder, named so that the loaders' choice by extension still sees the real one.</summary>
         public string TemporaryPathFor(string name)
         {
-            return Path.Combine(m_root, TemporaryPrefix + Guid.NewGuid().ToString("N") + "-" + name);
+            return Halcyon.Framework.AtomicFile.TemporaryPathFor(Path.Combine(m_root, name));
         }
 
         /// <summary>
@@ -147,33 +147,7 @@ namespace Halcyon.AdminApi.Content
         /// </summary>
         public void Publish(string temporaryPath, string targetPath, bool overwrite)
         {
-            try
-            {
-                File.Move(temporaryPath, targetPath, overwrite);
-            }
-            catch
-            {
-                Discard(temporaryPath);
-                throw;
-            }
-        }
-
-        /// <summary>Removes a temporary file; never throws.</summary>
-        public static void Discard(string temporaryPath)
-        {
-            try
-            {
-                if (temporaryPath != null && File.Exists(temporaryPath))
-                    File.Delete(temporaryPath);
-            }
-            catch (IOException e)
-            {
-                m_log.WarnFormat("[ADMIN API]: Could not remove a temporary file from the content folder ({0}).", e.GetType().Name);
-            }
-            catch (UnauthorizedAccessException e)
-            {
-                m_log.WarnFormat("[ADMIN API]: Could not remove a temporary file from the content folder ({0}).", e.GetType().Name);
-            }
+            Halcyon.Framework.AtomicFile.Publish(temporaryPath, targetPath, overwrite);
         }
 
         private ContentResolution Inside(string name)

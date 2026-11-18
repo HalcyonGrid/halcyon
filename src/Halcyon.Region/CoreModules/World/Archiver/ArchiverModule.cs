@@ -34,6 +34,8 @@ using Halcyon.Region.Framework.Interfaces;
 using Halcyon.Region.Framework.Scenes;
 using LibreMetaverse;
 using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace Halcyon.Region.CoreModules.World.Archiver
 {
@@ -107,6 +109,53 @@ namespace Halcyon.Region.CoreModules.World.Archiver
         public void ArchiveRegion(Stream saveStream, Guid requestId)
         {
             new ArchiveWriteRequestPreparation(m_scene, saveStream, requestId).ArchiveRegion();
+        }
+
+        public Task<ArchiveSaveResult> SaveArchiveAsync(string fullPath, bool storeAssets, IEnumerable<UUID> allowedCreators, bool overwrite, CancellationToken cancel)
+        {
+            ArchiveWriteRequestPreparation request;
+            try
+            {
+                m_log.InfoFormat("[ARCHIVER]: Writing archive for region {0}", m_scene.RegionInfo.RegionName);
+                request = new ArchiveWriteRequestPreparation(m_scene, fullPath, Guid.Empty, storeAssets || allowedCreators != null, overwrite, cancel);
+                if (allowedCreators != null)
+                    request.AllowCreators(allowedCreators);
+                request.ArchiveRegion();
+            }
+            catch (OperationCanceledException)
+            {
+                return Task.FromCanceled<ArchiveSaveResult>(cancel);
+            }
+            catch (Exception e)
+            {
+                return Task.FromException<ArchiveSaveResult>(e);
+            }
+
+            return request.Completion;
+        }
+
+        public ArchiveLoadResult LoadArchive(string fullPath, bool allowUserReassignment, bool skipErrorGroups, HashSet<UUID> allowedIds, CancellationToken cancel, Func<bool> beforeReplace, Action<int, int> progress)
+        {
+            m_log.InfoFormat("[ARCHIVER]: Loading archive to region {0}", m_scene.RegionInfo.RegionName);
+
+            ArchiveReadRequest request = new ArchiveReadRequest(m_config, m_scene, fullPath, false, Guid.Empty, allowUserReassignment, skipErrorGroups, m_debug);
+            request.Configure(cancel, beforeReplace, progress);
+            ArchiveLoadResult result = request.Load(allowedIds);
+            if (result.Failed)
+                throw new ArchiveLoadFailedException();
+            return result;
+        }
+
+        public ArchiveScanResult ScanArchive(string fullPath, CancellationToken cancel)
+        {
+            ArchiveReadRequest request = new ArchiveReadRequest(m_config, m_scene, fullPath, false, Guid.Empty, false, true, m_debug);
+            request.Configure(cancel, null, null);
+            return request.Scan(false);
+        }
+
+        public ArchiveContents InspectArchive(string fullPath, CancellationToken cancel)
+        {
+            return ArchiveInspector.Inspect(fullPath, cancel);
         }
 
         public void ScanArchiveForAssetCreatorIDs(string loadPath)

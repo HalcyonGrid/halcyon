@@ -1,0 +1,265 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Halcyon.Configuration;
+using Halcyon.Framework;
+using Halcyon.Region.CoreModules.World.Archiver;
+using Halcyon.Region.CoreModules.World.Serializer;
+using Halcyon.Region.CoreModules.World.Terrain;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Testing;
+using LibreMetaverse;
+using NUnit.Framework;
+
+namespace Halcyon.Region.Tests.CoreModules
+{
+    /// <summary>
+    /// The archiver's file operations as the admin API's content routes use them (ADR 0037 decision 8, brief 43 stage 3): a save is written to a temporary file and renamed when it is complete (a failed
+    /// or cancelled save leaves nothing under the name), a load touches nothing of the region until the whole archive has been read (so a cancelled or failed load leaves the region as it was), and a
+    /// scan or an inspection changes nothing.
+    /// </summary>
+    [TestFixture]
+    public class ArchiverFileTests
+    {
+        // Region settings are applied by a load and the region then tells its viewers (the estate module does); the scene of these tests has none.
+        private sealed class QuietEstateModule : IEstateModule
+        {
+            public string Name { get { return "Quiet estate module"; } }
+            public bool IsSharedModule { get { return false; } }
+            public void Initialize(Scene scene, IConfigSource source) { }
+            public void PostInitialize() { }
+            public void Close() { }
+            public uint GetRegionFlags() { return 0; }
+            public bool IsManager(UUID avatarID) { return false; }
+            public void sendRegionHandshakeToAll() { }
+            public EstateResult EstateBanUser(UUID user, bool isBanned) { return EstateResult.Success; }
+            public EstateResult EstateAllowUser(UUID user, bool isAllowed) { return EstateResult.Success; }
+            public EstateResult EstateAllowGroup(UUID group, bool isAllowed) { return EstateResult.Success; }
+            public EstateResult EstateQueryBannedUser(UUID user) { return EstateResult.Success; }
+            public EstateResult EstateQueryAllowedUser(UUID user) { return EstateResult.Success; }
+            public EstateResult EstateQueryAllowedGroup(UUID group) { return EstateResult.Success; }
+        }
+
+        private readonly IConfigSource m_config = CreateConfig();
+        private Scene m_scene;
+        private ArchiverModule m_archiver;
+        private TerrainModule m_terrain;
+        private string m_dir;
+
+        private static IConfigSource CreateConfig()
+        {
+            var config = new ConfigSource();
+            config.AddConfig("Startup");
+            return config;
+        }
+
+        [SetUp]
+        public void SetUp()
+        {
+            m_dir = Path.Combine(Path.GetTempPath(), "halcyon-archiver-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(m_dir);
+            m_scene = SceneHelper.CreateFullScene(9000, 1000, 1000);
+            m_terrain = new TerrainModule();
+            m_terrain.Initialize(m_config);
+            m_terrain.AddRegion(m_scene);
+            new SerializerModule().Initialize(m_scene, m_config);
+            m_scene.RegisterModuleInterface<IEstateModule>(new QuietEstateModule());
+            m_archiver = new ArchiverModule();
+            m_archiver.Initialize(m_scene, m_config);
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            m_archiver.Close();
+            SceneHelper.TearDownScene(m_scene);
+            if (Directory.Exists(m_dir))
+                Directory.Delete(m_dir, true);
+        }
+
+        private string PathOf(string name)
+        {
+            return Path.Combine(m_dir, name);
+        }
+
+        private SceneObjectPart AddPart(string name, UUID owner, UUID creator = default)
+        {
+            var part = new SceneObjectPart(owner, PrimitiveBaseShape.CreateSphere(), new Vector3(10, 20, 30), Quaternion.Identity, Vector3.Zero, false) { Name = name };
+            if (creator != UUID.Zero)
+                part.CreatorID = creator;
+            m_scene.AddNewSceneObject(new SceneObjectGroup(part), false);
+            return part;
+        }
+
+        private IEnumerable<string> Leftovers()
+        {
+            return Directory.EnumerateFiles(m_dir, AtomicFile.TemporaryPrefix + "*");
+        }
+
+        [Test]
+        public async Task ASaveIsWrittenThroughATemporaryFileAndRenamedWhenComplete()
+        {
+            AddPart("one", UUID.Random());
+            AddPart("two", UUID.Random());
+            List<bool> fileWasThereWhenAnnounced = new List<bool>();
+            m_scene.EventManager.OnOarFileSaved += (id, message) => fileWasThereWhenAnnounced.Add(File.Exists(PathOf("region.oar")));
+
+            ArchiveSaveResult result = await m_archiver.SaveArchiveAsync(PathOf("region.oar"), false, null, false, CancellationToken.None);
+
+            Assert.That(result.Objects, Is.EqualTo(2));
+            Assert.That(File.Exists(PathOf("region.oar")), Is.True);
+            Assert.That(new FileInfo(PathOf("region.oar")).Length, Is.GreaterThan(0));
+            Assert.That(Leftovers(), Is.Empty, "no temporary file is left");
+            Assert.That(fileWasThereWhenAnnounced, Is.EqualTo(new[] { true }), "the saved event fires once, after the file is in place");
+        }
+
+        [Test]
+        public async Task ASaveWithoutOverwriteNeverReplacesAnExistingFileAndLeavesNothingBehind()
+        {
+            AddPart("one", UUID.Random());
+            File.WriteAllText(PathOf("taken.oar"), "the first file");
+
+            await Assert.ThrowsAsync<IOException>(async () => await m_archiver.SaveArchiveAsync(PathOf("taken.oar"), false, null, false, CancellationToken.None));
+
+            Assert.That(File.ReadAllText(PathOf("taken.oar")), Is.EqualTo("the first file"), "the first file is as it was");
+            Assert.That(Leftovers(), Is.Empty);
+
+            ArchiveSaveResult replaced = await m_archiver.SaveArchiveAsync(PathOf("taken.oar"), false, null, true, CancellationToken.None);
+            Assert.That(replaced.Objects, Is.EqualTo(1));
+            Assert.That(new FileInfo(PathOf("taken.oar")).Length, Is.GreaterThan("the first file".Length), "overwrite replaces the file whole");
+            Assert.That(Leftovers(), Is.Empty);
+        }
+
+        [Test]
+        public async Task ACancelledSaveLeavesNothingUnderItsName()
+        {
+            AddPart("one", UUID.Random());
+            using CancellationTokenSource cancel = new CancellationTokenSource();
+            cancel.Cancel();
+
+            await Assert.CatchAsync<OperationCanceledException>(async () => await m_archiver.SaveArchiveAsync(PathOf("never.oar"), false, null, false, cancel.Token));
+
+            Assert.That(File.Exists(PathOf("never.oar")), Is.False);
+            Assert.That(Directory.EnumerateFileSystemEntries(m_dir), Is.Empty, "not even a temporary file");
+        }
+
+        [Test]
+        public async Task ASaveThatFailsLeavesNothingUnderItsName()
+        {
+            AddPart("one", UUID.Random());
+
+            await Assert.ThrowsAsync<DirectoryNotFoundException>(async () => await m_archiver.SaveArchiveAsync(PathOf(Path.Combine("missing", "x.oar")), false, null, false, CancellationToken.None));
+
+            Assert.That(Directory.EnumerateFileSystemEntries(m_dir), Is.Empty);
+        }
+
+        [Test]
+        public void TheConsolesPathSaveIsAtomicToo()
+        {
+            AddPart("one", UUID.Random());
+            ManualResetEventSlim done = new ManualResetEventSlim(false);
+            m_scene.EventManager.OnOarFileSaved += (id, message) => done.Set();
+            File.WriteAllText(PathOf("console.oar"), "older");
+
+            m_archiver.ArchiveRegion(PathOf("console.oar"), false);
+
+            Assert.That(done.Wait(20000), Is.True);
+            Assert.That(new FileInfo(PathOf("console.oar")).Length, Is.GreaterThan("older".Length), "the console's save replaces the file, as it always did, whole");
+            Assert.That(Leftovers(), Is.Empty);
+        }
+
+        [Test]
+        public async Task ALoadPutsTheObjectsAndTheTerrainBackAndSaysHowMany()
+        {
+            AddPart("one", UUID.Random());
+            AddPart("two", UUID.Random());
+            m_scene.Heightmap[10, 10] = 31.5;
+            await m_archiver.SaveArchiveAsync(PathOf("region.oar"), false, null, false, CancellationToken.None);
+
+            // Change the region so that finding the archive's content afterwards proves the load put it there.
+            m_scene.Heightmap[10, 10] = 5.0;
+            AddPart("extra", UUID.Random());
+            Assert.That(m_scene.CountAllObjects(), Is.EqualTo(3));
+            List<(int, int)> progress = new List<(int, int)>();
+
+            ArchiveLoadResult result = m_archiver.LoadArchive(PathOf("region.oar"), false, false, null, CancellationToken.None, () => true, (done, total) => progress.Add((done, total)));
+
+            Assert.That((result.ObjectsInArchive, result.ObjectsLoaded, result.Failed), Is.EqualTo((2, 2, false)));
+            Assert.That(m_scene.CountAllObjects(), Is.EqualTo(2), "the load replaced the region's objects");
+            Assert.That(m_scene.GetSceneObjectPart("extra"), Is.Null);
+            Assert.That(m_scene.Heightmap[10, 10], Is.EqualTo(31.5).Within(0.01), "and its terrain");
+            Assert.That(progress.Last(), Is.EqualTo((2, 2)));
+            Assert.That(progress.Select(p => p.Item1), Is.Ordered);
+        }
+
+        [Test]
+        public async Task ALoadCancelledBeforeItsPointOfNoReturnLeavesTheRegionAsItWas()
+        {
+            AddPart("one", UUID.Random());
+            m_scene.Heightmap[10, 10] = 31.5;
+            await m_archiver.SaveArchiveAsync(PathOf("region.oar"), false, null, false, CancellationToken.None);
+            m_scene.Heightmap[10, 10] = 5.0;
+            AddPart("keep me", UUID.Random());
+
+            using CancellationTokenSource cancel = new CancellationTokenSource();
+            cancel.Cancel();
+            Assert.Throws<OperationCanceledException>(() => m_archiver.LoadArchive(PathOf("region.oar"), false, false, null, cancel.Token, () => true, null));
+            Assert.Throws<OperationCanceledException>(() => m_archiver.LoadArchive(PathOf("region.oar"), false, false, null, CancellationToken.None, () => false, null),
+                "the point of no return said no (a job that was cancelled)");
+
+            Assert.That(m_scene.GetSceneObjectPart("keep me"), Is.Not.Null, "the region's objects are untouched");
+            Assert.That(m_scene.CountAllObjects(), Is.EqualTo(2));
+            Assert.That(m_scene.Heightmap[10, 10], Is.EqualTo(5.0).Within(0.01), "and so is its terrain: it is applied after the point of no return, with the objects");
+        }
+
+        [Test]
+        public void AnArchiveThatCannotBeReadFailsTheLoadAndLeavesTheRegionAsItWas()
+        {
+            AddPart("keep me", UUID.Random());
+            File.WriteAllText(PathOf("garbage.oar"), "this is not a gzip file at all, and certainly not a tar");
+
+            Assert.Throws<ArchiveLoadFailedException>(() => m_archiver.LoadArchive(PathOf("garbage.oar"), false, false, null, CancellationToken.None, () => true, null));
+
+            Assert.That(m_scene.GetSceneObjectPart("keep me"), Is.Not.Null);
+        }
+
+        [Test]
+        public async Task AnInspectionCountsWhatTheArchiveHoldsAndChangesNothing()
+        {
+            AddPart("one", UUID.Random());
+            AddPart("two", UUID.Random());
+            AddPart("three", UUID.Random());
+            await m_archiver.SaveArchiveAsync(PathOf("region.oar"), false, null, false, CancellationToken.None);
+            AddPart("added later", UUID.Random());
+
+            ArchiveContents contents = m_archiver.InspectArchive(PathOf("region.oar"), CancellationToken.None);
+
+            Assert.That((contents.Objects, contents.Assets, contents.HasTerrain, contents.HasSettings), Is.EqualTo((3, 0, true, true)));
+            Assert.That(m_scene.CountAllObjects(), Is.EqualTo(4));
+
+            File.WriteAllText(PathOf("garbage.oar"), "not an archive");
+            Assert.Throws<ArchiveReadFailedException>(() => m_archiver.InspectArchive(PathOf("garbage.oar"), CancellationToken.None));
+        }
+
+        [Test]
+        public async Task AScanNamesTheCreatorsOfTheAssetsTheObjectsUseAndChangesNothing()
+        {
+            UUID creator = UUID.Random();
+            SceneObjectPart part = AddPart("mesh", UUID.Random(), creator);
+            part.Shape.SculptType = (byte)SculptType.Mesh;
+            part.Shape.SculptTexture = UUID.Random();
+            await m_archiver.SaveArchiveAsync(PathOf("region.oar"), false, null, false, CancellationToken.None);
+            int before = m_scene.CountAllObjects();
+
+            ArchiveScanResult scan = m_archiver.ScanArchive(PathOf("region.oar"), CancellationToken.None);
+
+            Assert.That(scan.Creators.Select(c => (c.Id, c.Assets)), Is.EqualTo(new[] { (creator.Guid, 1) }));
+            Assert.That(scan.Objects, Is.EqualTo(1));
+            Assert.That(m_scene.CountAllObjects(), Is.EqualTo(before));
+        }
+    }
+}

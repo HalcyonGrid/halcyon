@@ -62,8 +62,12 @@ namespace Halcyon.Region.CoreModules.World.Archiver
         protected IRegionSerializerModule m_serializer;
         private IInventoryObjectSerializer m_inventorySerializer;
 
-        public AssetsArchiver(TarArchiveWriter archiveWriter, Scene scene)
+        private readonly Func<bool> m_aborted;
+
+        /// <param name="aborted">True once the save was abandoned (cancelled or failed) and its stream closed: an asset that arrives after that is dropped, never written to a closed stream.</param>
+        public AssetsArchiver(TarArchiveWriter archiveWriter, Scene scene, Func<bool> aborted = null)
         {
+            m_aborted = aborted;
             m_archiveWriter = archiveWriter;
             ISerializationEngine engine;
 
@@ -81,9 +85,19 @@ namespace Halcyon.Region.CoreModules.World.Archiver
         /// </summary>
         /// <param name="archive"></param>
         public void WriteAsset(AssetBase asset)
-        {            
-            //WriteMetadata(archive);
-            WriteData(asset);
+        {
+            if (m_aborted != null && m_aborted())
+                return;
+
+            try
+            {
+                //WriteMetadata(archive);
+                WriteData(asset);
+            }
+            catch (Exception) when (m_aborted != null && m_aborted())
+            {
+                // The save was abandoned while this asset was being written: the stream is closed and the file is discarded.
+            }
         }
 
         /// <summary>
