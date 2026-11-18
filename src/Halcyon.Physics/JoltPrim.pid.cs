@@ -281,7 +281,6 @@ namespace Halcyon.Physics
 
                 if (Math.Abs(velWithZOnly.Z) <= (MIN_HOVER_DAMPING_VEL_BEFORE_ZEROING * hoverDamping))
                 {
-                    //_dynActor.LinearVelocity = new PhysX.Math.Vector3(_dynActor.LinearVelocity.X, _dynActor.LinearVelocity.Y, 0.0f) * hoverDamping;
                     AddLinearVelocityChange(-velWithZOnly * hoverDamping);
                 }
                 else

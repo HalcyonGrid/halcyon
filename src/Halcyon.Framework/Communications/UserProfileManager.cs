@@ -671,8 +671,6 @@ namespace Halcyon.Framework.Communications
         /// <returns></returns>
         protected CachedUserInfo NewCachedUserInfo(UserProfileData userProfile, List<FriendListItem> friends)
         {
-//            if ((friends == null) && (m_commsManager.UserService != null))
-//                friends = m_commsManager.UserService.GetUserFriendList(userProfile.ID);
             return new CachedUserInfo(m_commsManager, userProfile, friends);
         }
 

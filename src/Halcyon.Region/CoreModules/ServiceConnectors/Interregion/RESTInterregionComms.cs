@@ -758,8 +758,6 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
             if (args.ContainsKey("itemid"))
                 itemID = args["itemid"].AsUUID();
 
-            //UUID regionID = m_localBackend.GetRegionID(regionhandle);
-
             // This is the meaning of PUT object
             bool result = m_localBackend.SendCreateObject(regionhandle, userID, itemID);
 
