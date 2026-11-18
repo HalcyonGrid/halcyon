@@ -32,6 +32,7 @@ using LibreMetaverse;
 using LibreMetaverse.StructuredData;
 using NUnit.Framework;
 using Halcyon.Data;
+using Halcyon.Data.MySQL;
 using Halcyon.Framework;
 
 namespace Halcyon.InventoryServer.Tests
@@ -752,6 +753,105 @@ namespace Halcyon.InventoryServer.Tests
             InventoryItemBase stored = m_store.Item(m_shirt.ID);
             Assert.That(stored.AssetID, Is.EqualTo(UUID.Combine(transaction, m_session)));
             Assert.That(stored.Flags, Is.EqualTo(4u), "flags as the four bytes viewers send");
+        }
+
+        /// <summary>The notecard record in memory: the rows by (asset, item), and a switch that makes a carry fail the way the real store does.</summary>
+        private sealed class CarriedRows : MySQLNotecardRecords
+        {
+            public readonly Dictionary<(UUID Asset, UUID Item), NotecardEmbeddedRow> Rows = new Dictionary<(UUID, UUID), NotecardEmbeddedRow>();
+            public bool Fail;
+            public int Calls;
+
+            public override void CarryRows(UUID fromNotecardAsset, UUID toNotecardAsset)
+            {
+                Calls++;
+                if (Fail)
+                    throw new NotecardRecordException();
+                foreach (KeyValuePair<(UUID Asset, UUID Item), NotecardEmbeddedRow> row in Rows.Where(r => r.Key.Asset == fromNotecardAsset).ToList())
+                    if (!Rows.ContainsKey((toNotecardAsset, row.Key.Item)))
+                        Rows[(toNotecardAsset, row.Key.Item)] = row.Value;
+            }
+        }
+
+        private AisService WithNotecardRecords(CarriedRows records)
+        {
+            m_ais = new AisService(new CheckedInventoryStorage(m_store), m_library, agent => m_worn, 1000, null, records);
+            return m_ais;
+        }
+
+        private static NotecardEmbeddedRow EmbeddedRow(UUID saver)
+        {
+            return new NotecardEmbeddedRow
+            {
+                ItemId = UUID.Random(), AssetId = UUID.Random(), AssetType = (int)AssetType.Texture, InvType = (int)InventoryType.Texture, Name = "embedded", SaverId = saver,
+                BaseMask = 0x7E000, CurrentMask = 0x7E000, NextMask = 0x7E000,
+            };
+        }
+
+        [Test]
+        public void AnUpdateWithAHashIdThatReplacesANotecardCarriesTheReplacedAssetsRowsToTheNewAsset()
+        {
+            // Rule (b) for a save the region never sees: the viewer uploaded the edited text over UDP and names it here.
+            CarriedRows records = new CarriedRows();
+            WithNotecardRecords(records);
+            InventoryItemBase note = Item("a notecard", m_clothing, AssetType.Notecard, InventoryType.Notecard);
+            NotecardEmbeddedRow earlier = EmbeddedRow(UUID.Random());
+            records.Rows[(note.AssetID, earlier.ItemId)] = earlier;
+            UUID transaction = UUID.Random();
+
+            AssertOk(Ais("PATCH", "item/" + note.ID, new OSDMap { ["hash_id"] = OSD.FromUUID(transaction) }));
+
+            UUID newAsset = UUID.Combine(transaction, m_session);
+            Assert.That(m_store.Item(note.ID).AssetID, Is.EqualTo(newAsset));
+            Assert.That(records.Rows[(newAsset, earlier.ItemId)], Is.SameAs(earlier), "the same row: the earlier saver and masks, whether or not anyone holds the original now");
+        }
+
+        [Test]
+        public void ARowsCarryFailureRefusesTheUpdateAndTheNotecardKeepsItsAsset()
+        {
+            CarriedRows records = new CarriedRows { Fail = true };
+            WithNotecardRecords(records);
+            InventoryItemBase note = Item("a notecard", m_clothing, AssetType.Notecard, InventoryType.Notecard);
+
+            AisResult result = Ais("PATCH", "item/" + note.ID, new OSDMap { ["hash_id"] = OSD.FromUUID(UUID.Random()), ["name"] = OSD.FromString("renamed too") });
+
+            Assert.That(result.Status, Is.EqualTo(503), "fails closed: the change did not complete");
+            Assert.That(m_store.Item(note.ID).AssetID, Is.EqualTo(note.AssetID), "nothing of the patch was applied");
+            Assert.That(m_store.Item(note.ID).Name, Is.EqualTo("a notecard"));
+        }
+
+        [Test]
+        public void AnUpdateWithAHashIdThatIsNotANotecardCarriesNothing()
+        {
+            CarriedRows records = new CarriedRows();
+            WithNotecardRecords(records);
+
+            AssertOk(Ais("PATCH", "item/" + m_shirt.ID, new OSDMap { ["hash_id"] = OSD.FromUUID(UUID.Random()) }));
+
+            Assert.That(records.Calls, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void AnUpdateOfANotecardWithNoHashIdCarriesNothing()
+        {
+            CarriedRows records = new CarriedRows();
+            WithNotecardRecords(records);
+            InventoryItemBase note = Item("a notecard", m_clothing, AssetType.Notecard, InventoryType.Notecard);
+
+            AssertOk(Ais("PATCH", "item/" + note.ID, new OSDMap { ["name"] = OSD.FromString("renamed") }));
+
+            Assert.That(records.Calls, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void AServiceWithNoNotecardRecordStillAppliesAHashIdUpdate()
+        {
+            InventoryItemBase note = Item("a notecard", m_clothing, AssetType.Notecard, InventoryType.Notecard);
+            UUID transaction = UUID.Random();
+
+            AssertOk(Ais("PATCH", "item/" + note.ID, new OSDMap { ["hash_id"] = OSD.FromUUID(transaction) }));
+
+            Assert.That(m_store.Item(note.ID).AssetID, Is.EqualTo(UUID.Combine(transaction, m_session)));
         }
 
         [Test]

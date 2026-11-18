@@ -415,6 +415,44 @@ namespace Halcyon.IntegrationTests.Viewer
             }
         }
 
+        /// <summary>
+        /// Until stage 3 every Linden-derived viewer saves a notecard as a UDP upload and then an AISv3 <c>hash_id</c> update, which the region never sees: the
+        /// inventory service carries the replaced notecard's rows to the new asset (rule (b)). The resident who embedded the item has since deleted their
+        /// original, so rule (a) at the upload finds nothing: only the carried row keeps the embedded item copyable after an edit of the text.
+        /// </summary>
+        [Test]
+        public async Task AnEditOfTheTextThroughTheUdpUploadAndTheAisPatchKeepsTheEmbeddedItemCopyable()
+        {
+            ViewerAccount alice = await World.CreateAccount();
+            string name = Unique("edited texture");
+            (UUID texItem, Embedded block) = Embeddable(alice, name);
+            UUID notecard = Seed(alice, FolderType.Notecard, UUID.Random(), AssetType.Notecard, InventoryType.Notecard, Unique("edited note"), Full, Full, Full);
+
+            await using (ViewerSession viewer = await ViewerSession.LogIn(World, alice))
+            {
+                UUID first = await SaveThroughCapability(viewer, notecard, Notecard("Before: ", block));
+                Scalar("DELETE FROM inventoryitems WHERE inventoryID = @i", ("@i", texItem.ToString()));
+
+                IDictionary<string, Uri> caps = await viewer.Capabilities("InventoryAPIv3");
+                UUID transaction = await viewer.Client.Assets.RequestUploadAsync(AssetType.Notecard, Notecard("After the edit: ", block), false, UUID.Random());
+                UUID second = UUID.Combine(transaction, viewer.Client.Self.SecureSessionID);
+                Assert.That(Count("SELECT COUNT(*) FROM notecard_embedded WHERE notecard_asset = @a", ("@a", second.ToString())), Is.EqualTo(0), "the original is gone: rule (a) at the upload accepted nothing");
+
+                using (HttpRequestMessage patch = new HttpRequestMessage(new HttpMethod("PATCH"), caps["InventoryAPIv3"] + "/item/" + notecard))
+                {
+                    patch.Content = new StringContent(OSDParser.SerializeLLSDXmlString(new OSDMap { ["hash_id"] = OSD.FromUUID(transaction) }), Encoding.UTF8, "application/llsd+xml");
+                    using (HttpResponseMessage response = await Http.SendAsync(patch))
+                        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK), await response.Content.ReadAsStringAsync());
+                }
+
+                Assert.That(Count("SELECT COUNT(*) FROM notecard_embedded WHERE notecard_asset = @a AND item_id = @i AND saver_id = @s", ("@a", second.ToString()), ("@i", texItem.ToString()), ("@s", alice.Id.ToString())), Is.EqualTo(1),
+                    "the service carried the row of " + first + " to the new asset");
+
+                Row copy = await CopyOut(viewer, alice, notecard, texItem, name);
+                Assert.That(copy.Asset, Is.EqualTo(block.Asset), "the embedded item is still copyable after the edit");
+            }
+        }
+
         [Test]
         public async Task ATaskNotecardSavedTheOldWayIsRecordedAndOnlyThoseWhoMayReadItCopyOutOfIt()
         {

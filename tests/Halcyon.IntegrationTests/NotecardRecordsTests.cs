@@ -161,6 +161,27 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
+        public void TheRowsOfAReplacedNotecardAreCarriedToTheNewAssetAsTheyAreAndACarryOfNothingWritesNothing()
+        {
+            UUID from = UUID.Random(), to = UUID.Random();
+            NotecardEmbeddedRow row = Row(UUID.Random(), "carried");
+            row.Source = NotecardEmbeddedRow.SourceBridged;
+            m_records.Record(from, row.SaverId, 1, new[] { row });
+
+            m_records.CarryRows(from, to);
+            m_records.CarryRows(from, to);
+            m_records.CarryRows(UUID.Random(), UUID.Random());
+
+            NotecardEmbeddedRow carried = m_records.Find(to, row.ItemId).Row;
+            Assert.That((carried.SaverId, carried.Name, carried.BaseMask, carried.Source), Is.EqualTo((row.SaverId, "carried", row.BaseMask, 2)), "the earlier saver, masks and source");
+            Assert.That(Scalar("SELECT COUNT(*) FROM notecard_embedded WHERE notecard_asset = @a", ("@a", to.ToString())), Is.EqualTo(1), "a retry changes nothing");
+            Assert.That(Scalar("SELECT COUNT(*) FROM notecard_checked WHERE notecard_asset = @a", ("@a", to.ToString())), Is.EqualTo(0), "carrying does not mark the new asset checked");
+
+            MySQLNotecardRecords away = new MySQLNotecardRecords(HalcyonDatabase.ServerConnectionString + "Database=halcyon_no_such_database;");
+            Assert.Throws<NotecardRecordException>(() => away.CarryRows(from, UUID.Random()));
+        }
+
+        [Test]
         public void TheRowsOfANotecardAreReadForRuleB()
         {
             UUID asset = UUID.Random();

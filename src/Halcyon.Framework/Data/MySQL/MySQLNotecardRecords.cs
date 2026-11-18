@@ -271,6 +271,28 @@ namespace Halcyon.Data.MySQL
             });
         }
 
+        /// <summary>
+        /// Rule (b) for a save the region never sees (an AISv3 update that names an upload, ADR inventory/0004 decision 3): the rows of the notecard asset an item
+        /// replaces are carried to the asset that replaces it, each as it is (its saver, masks and source), with <c>INSERT IGNORE</c> so that a retry or a row the
+        /// region already wrote for the new asset changes nothing. Nothing is written when the replaced asset has no rows.
+        /// </summary>
+        /// <exception cref="NotecardRecordException">The write did not complete; nothing of it is stored.</exception>
+        public virtual void CarryRows(UUID fromNotecardAsset, UUID toNotecardAsset)
+        {
+            Guard("carry the rows of a notecard", () =>
+            {
+                using (ISimpleDB conn = m_connections.GetConnection())
+                {
+                    conn.QueryNoResults("INSERT IGNORE INTO notecard_embedded (notecard_asset, item_id, asset_id, asset_type, inv_type, flags, name, description, creator_id, saver_id, "
+                        + "base_mask, current_mask, next_mask, source, created) SELECT ?to, item_id, asset_id, asset_type, inv_type, flags, name, description, creator_id, saver_id, "
+                        + "base_mask, current_mask, next_mask, source, created FROM notecard_embedded WHERE notecard_asset = ?from",
+                        new Dictionary<string, object> { ["?from"] = fromNotecardAsset.ToString(), ["?to"] = toNotecardAsset.ToString() });
+                }
+
+                return 0;
+            });
+        }
+
         private static void InsertRow(ISimpleDB conn, UUID notecardAsset, NotecardEmbeddedRow row)
         {
             conn.QueryNoResults("INSERT IGNORE INTO notecard_embedded (notecard_asset, item_id, asset_id, asset_type, inv_type, flags, name, description, creator_id, saver_id, "

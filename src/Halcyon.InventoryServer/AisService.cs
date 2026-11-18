@@ -33,6 +33,7 @@ using log4net;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
 using Halcyon.Data;
+using Halcyon.Data.MySQL;
 using Halcyon.Framework;
 
 namespace Halcyon.InventoryServer
@@ -114,6 +115,7 @@ namespace Halcyon.InventoryServer
         private readonly Func<UUID, ICollection<UUID>> m_wornItems;
         private readonly Func<UUID, UUID, bool> m_isGroupMember;
         private readonly int m_maxObjects;
+        private readonly MySQLNotecardRecords m_notecards;
 
         /// <param name="storage">The checked inventory storage.</param>
         /// <param name="library">The library, or null for none.</param>
@@ -124,9 +126,15 @@ namespace Halcyon.InventoryServer
         /// update sets a group other than the stored one, or the group-owned flag, and never cached. It throws when it cannot tell, and the
         /// update is then refused with 503. With none (null) a change to another group is not made: the stored group is kept.
         /// </param>
+        /// <param name="notecardRecords">
+        /// The record of the items embedded in notecards (core upgrade 14): an update that sets a notecard item's asset from an upload carries the rows of the asset it
+        /// replaces to the new one (ADR inventory/0004 decision 3, rule (b)), and an update whose rows cannot be carried is not applied. Null: none is carried
+        /// (a process with no record).
+        /// </param>
         public AisService(ICheckedInventoryStorage storage, InventoryFolderImpl library, Func<UUID, ICollection<UUID>> wornItems, int maxObjects,
-            Func<UUID, UUID, bool> isGroupMember = null)
+            Func<UUID, UUID, bool> isGroupMember = null, MySQLNotecardRecords notecardRecords = null)
         {
+            m_notecards = notecardRecords;
             m_storage = storage ?? throw new ArgumentNullException(nameof(storage));
             m_library = library;
             m_wornItems = wornItems ?? (agent => Array.Empty<UUID>());
@@ -1070,6 +1078,24 @@ namespace Halcyon.InventoryServer
                 if ((stored.CurrentPermissions & (uint)PermissionMask.Modify) == 0)
                     return AisResult.Refused(403, "The item cannot be modified.", AisLlsd.Item(stored));
                 item.AssetID = UUID.Combine(value.AsUUID(), request.SecureSessionId);
+
+                // A notecard saved this way never passes through the region's item update, so the rows of the notecard it replaces are carried here, in the
+                // inventory database the region's record lives in (ADR inventory/0004 decision 3, rule (b): the same rows, with their earlier saver and masks, so
+                // an edit of the text keeps the embedded items copyable). The service does not read assets; it carries every row of the replaced asset. A carry
+                // that fails refuses the update: the item keeps its old asset, as it does in the region.
+                if (m_notecards != null && stored.AssetType == (int)AssetType.Notecard && stored.AssetID != UUID.Zero && stored.AssetID != item.AssetID)
+                {
+                    try
+                    {
+                        m_notecards.CarryRows(stored.AssetID, item.AssetID);
+                    }
+                    catch (NotecardRecordException)
+                    {
+                        // The record logged the cause once; ids only here.
+                        m_log.ErrorFormat("[AIS]: The embedded-item rows of notecard asset {0} could not be carried for {1}; the update of item {2} was refused", stored.AssetID, request.AgentId, itemId);
+                        return AisResult.Error(503, WriteNotCompleted);
+                    }
+                }
             }
 
             UUID newParent = stored.Folder;

@@ -148,7 +148,8 @@ namespace Halcyon.InventoryServer
             try
             {
                 using (ManualResetEventSlim stop = new ManualResetEventSlim(false))
-                using (InventoryServer server = new InventoryServer(settings, storage, library, null, worn.WornItems, registrations, membership.IsMember))
+                using (InventoryServer server = new InventoryServer(settings, storage, library, null, worn.WornItems, registrations, membership.IsMember,
+                    new Halcyon.Data.MySQL.MySQLNotecardRecords(settings.InventoryConnectionString)))
                 using (new ShutdownSignals(signal =>
                 {
                     m_log.InfoFormat("[INVENTORY SERVER]: {0} received, stopping", signal);
