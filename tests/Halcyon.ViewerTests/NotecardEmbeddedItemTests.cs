@@ -42,9 +42,9 @@ using static Halcyon.IntegrationTests.Viewer.NotecardTestKit;
 namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
-    /// <c>CopyInventoryFromNotecard</c> (handoff brief 48, stage 1; GitHub #110): who may copy an item out of a notecard, what the copy
-    /// carries, and what it is refused for. Each of these was red against the code before stage 1 (the brief's report says how). The record
-    /// that makes the copy independent of the notecard's bytes is stage 2; these tests hold for it too.
+    /// <c>CopyInventoryFromNotecard</c> (handoff brief 48, stage 1; GitHub #110): who may copy an item out of a notecard, and what it is
+    /// refused for. Each of these was red against the code before stage 1. The permissions of a copy, the record and the bridge are in
+    /// <c>NotecardRecordTests</c>: stage 2 reads the record, never the block, so a test of the block's masks is not here.
     /// </summary>
     [TestFixture]
     public class NotecardEmbeddedItemTests
@@ -129,68 +129,6 @@ namespace Halcyon.IntegrationTests.Viewer
                 await viewer.PostCapability("CopyInventoryFromNotecard", CopyRequest(UUID.Zero, notecard, texItem, 4242));
                 await Halcyon.IntegrationTests.Viewer.LoginTests.WaitFor(() => !callbacks.IsEmpty, "the created item to reach the viewer", 15);
                 Assert.That(callbacks.First(), Is.EqualTo(4242u), "the viewer's callback never runs");
-            }
-        }
-
-        /// <summary>
-        /// Security. The resident who saved the notecard held a texture copy/transfer only, with next owner transfer only. The copy out of
-        /// their own notecard was base and current <c>0x9E000</c> (modify, copy, transfer, move and export): the block was ignored.
-        /// </summary>
-        [Test]
-        public async Task AnEmbeddedItemCopiedOutIsNeverMorePermissiveThanTheItemTheSaverHeld()
-        {
-            ViewerAccount alice = await World.CreateAccount();
-            string texName = Unique("no-mod texture");
-            (UUID texItem, Embedded record) = TextureItem(alice, texName, C | T | V, C | T | V, T | V);
-            UUID notecard = Seed(alice, FolderType.Notecard, UUID.Random(), AssetType.Notecard, InventoryType.Notecard, Unique("note"), Full, Full, Full);
-
-            await using (ViewerSession viewer = await ViewerSession.LogIn(World, alice))
-            {
-                await SaveThroughCapability(viewer, notecard, Notecard("See: ", record));
-
-                HashSet<UUID> before = new HashSet<UUID>(Items(alice).Select(i => i.Id));
-                LlsdResponse copied = await viewer.PostCapability("CopyInventoryFromNotecard", CopyRequest(UUID.Zero, notecard, texItem));
-                Row copy = await NewItem(alice, before, texName);
-                TestContext.Out.WriteLine("copy status " + copied.Status + "; copy: " + Describe(copy));
-
-                Assert.That(copy.Base & M, Is.EqualTo(0u), "the copy gained modify the item never had: " + Describe(copy));
-                Assert.That(copy.Base & Export, Is.EqualTo(0u), "the copy gained export: " + Describe(copy));
-            }
-        }
-
-        /// <summary>
-        /// The give rule on a copy by someone else: Alice's notecard names a texture whose next owner may copy and transfer but not
-        /// modify; Bob, given the notecard, copies it out and gets what the next owner may have, with no export. (The block is still what
-        /// is read in stage 1, so this holds against an honest block; the record of stage 2 holds against a forged one.)
-        /// </summary>
-        [Test]
-        public async Task ACopyByAnotherResidentIsCutByTheNextOwnerMaskAndHasNoExport()
-        {
-            ViewerAccount alice = await World.CreateAccount();
-            ViewerAccount bob = await World.CreateAccount();
-            string texName = Unique("given texture");
-            (UUID texItem, Embedded record) = TextureItem(alice, texName, Full, Full, Full);
-            record.Next = C | T | V;
-            string noteName = Unique("given note");
-            UUID notecard = Seed(alice, FolderType.Notecard, UUID.Random(), AssetType.Notecard, InventoryType.Notecard, noteName, Full, Full, Full);
-
-            await using (ViewerSession aliceViewer = await ViewerSession.LogIn(World, alice))
-            await using (ViewerSession bobViewer = await ViewerSession.LogIn(World, bob))
-            {
-                await SaveThroughCapability(aliceViewer, notecard, Notecard("A gift: ", record));
-                HashSet<UUID> bobBefore = new HashSet<UUID>(Items(bob).Select(i => i.Id));
-                aliceViewer.Client.Inventory.GiveItem(notecard, noteName, AssetType.Notecard, bob.Id, false);
-                Row bobsNote = await NewItem(bob, bobBefore, noteName);
-
-                bobBefore = new HashSet<UUID>(Items(bob).Select(i => i.Id));
-                await bobViewer.PostCapability("CopyInventoryFromNotecard", CopyRequest(UUID.Zero, bobsNote.Id, texItem));
-                Row copy = await NewItem(bob, bobBefore, texName);
-                TestContext.Out.WriteLine("Bob's copy: " + Describe(copy));
-
-                Assert.That(copy.Base & ~(C | T | V), Is.EqualTo(0u), "base above the block's next-owner mask: " + Describe(copy));
-                Assert.That(copy.Current & ~(C | T | V), Is.EqualTo(0u), "current above the block's next-owner mask: " + Describe(copy));
-                Assert.That(copy.Base & Export, Is.EqualTo(0u), "export: " + Describe(copy));
-                Assert.That(copy.Everyone, Is.EqualTo(0u));
             }
         }
 

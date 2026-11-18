@@ -899,39 +899,39 @@ namespace Halcyon.Region.CoreModules.Capabilities
                     // m_log.InfoFormat("[CAPS]: CopyInventoryFromNotecard, FolderID:{0}, ItemID:{1}, NotecardID:{2}, ObjectID:{3}", folderID, itemID, notecardID, objectID);
 
                     UUID notecardAssetID;
-                    if (!TryOpenNotecard(objectID, notecardID, out notecardAssetID))
+                    UUID notecardCreator;
+                    bool library;
+                    if (!TryOpenNotecard(objectID, notecardID, out notecardAssetID, out notecardCreator, out library))
                     {
                         m_log.WarnFormat("[CAPS]: CopyInventoryFromNotecard refused: {0} may not read notecard {1} (object {2})", m_agentID, notecardID, objectID);
                         client.SendAlertMessage("Failed to retrieve item");
                         return LLSDHelpers.SerializeLLSDReply(response);
                     }
 
-                    // Lookup up the notecard asset
-                    AssetBase asset = m_Scene.CommsManager.AssetCache.GetAsset(notecardAssetID, AssetRequestInfo.InternalRequest());
-                    if (asset == null)
+                    // The record made when the notecard was saved decides, never the notecard's bytes (ADR inventory/0004 point 4). Only a notecard saved
+                    // before the record existed is read, once, by the bridge.
+                    AssetStore assetCache = m_Scene.CommsManager.AssetCache;
+                    NotecardCopySource source = m_Scene.NotecardRecords.FindForCopy(notecardAssetID, itemID, notecardCreator, library,
+                        () =>
+                        {
+                            AssetBase notecard = assetCache.GetAsset(notecardAssetID, AssetRequestInfo.InternalRequest());
+                            return notecard != null && notecard.Type == (sbyte)AssetType.Notecard ? notecard.Data : null;
+                        },
+                        id => m_Scene.CommsManager.LibraryRoot.FindItem(id));
+
+                    if (source.Refusal == NotecardCopyRefusal.TryLater)
                     {
-                        m_log.ErrorFormat("[CAPS]: CopyInventoryFromNotecard could not find asset {0} of notecard {1} for {2}", notecardAssetID, notecardID, m_agentID);
-                        client.SendAlertMessage("Failed to retrieve item");
+                        client.SendAlertMessage("That item could not be copied right now. Please try again later.");
                         return LLSDHelpers.SerializeLLSDReply(response);
                     }
 
-                    InventoryItemBase item = null;
-                    AssetNotecard notecardAsset = new AssetNotecard(UUID.Zero, asset.Data);
-                    notecardAsset.Decode();
-                    foreach (InventoryItem notecardObjectItem in notecardAsset.EmbeddedItems)
-                    {
-                        if (notecardObjectItem.UUID == itemID)
-                        {
-                            item = NewItemFromEmbeddedBlock(notecardObjectItem, folderID);
-                            break;
-                        }
-                    }
-
-                    if (item == null)
+                    if (source.Row == null)
                     {
                         client.SendAlertMessage("That item is not available from this notecard.");
                         return LLSDHelpers.SerializeLLSDReply(response);
                     }
+
+                    InventoryItemBase item = m_Scene.NewItemFromNotecardRow(m_agentID, source.Row, OwnFolderOrDefault(folderID));
 
                     bool copied = false;
                     if (!InventoryWriteGuard.Run(client, "Copying a notecard item " + item.ID + " for " + m_Caps.AgentID, () => copied = m_Scene.AddInventoryItem(m_Caps.AgentID, item)) || !copied)
@@ -961,9 +961,11 @@ namespace Halcyon.Region.CoreModules.Capabilities
             /// inventory notecard (the agent's own, or the library's) passes <c>CanViewNotecard</c>, a notecard in an object exists there and
             /// passes <c>CanEditNotecard</c> for that object. Either way the item is of notecard type.
             /// </summary>
-            private bool TryOpenNotecard(UUID objectID, UUID notecardID, out UUID assetID)
+            private bool TryOpenNotecard(UUID objectID, UUID notecardID, out UUID assetID, out UUID creator, out bool library)
             {
                 assetID = UUID.Zero;
+                creator = UUID.Zero;
+                library = false;
 
                 if (objectID != UUID.Zero)
                 {
@@ -975,60 +977,25 @@ namespace Halcyon.Region.CoreModules.Capabilities
                         return false;
 
                     assetID = taskItem.AssetID;
+                    creator = taskItem.CreatorID;
                     return true;
                 }
 
                 CachedUserInfo userInfo = m_Scene.CommsManager.UserService.GetUserDetails(m_agentID);
-                InventoryItemBase notecardItem = userInfo?.FindItem(notecardID, true) ?? m_Scene.CommsManager.LibraryRoot.FindItem(notecardID);
+                InventoryItemBase notecardItem = userInfo?.FindItem(notecardID, true);
+                if (notecardItem == null)
+                {
+                    notecardItem = m_Scene.CommsManager.LibraryRoot.FindItem(notecardID);
+                    library = notecardItem != null;
+                }
                 if (notecardItem == null || notecardItem.AssetType != (int)AssetType.Notecard || notecardItem.InvType != (int)InventoryType.Notecard)
                     return false;
                 if (!m_Scene.Permissions.CanViewNotecard(notecardID, UUID.Zero, m_agentID))
                     return false;
 
                 assetID = notecardItem.AssetID;
+                UUID.TryParse(notecardItem.CreatorId, out creator);
                 return true;
-            }
-
-            /// <summary>
-            /// The copy of an item from the notecard's own block (stage 1 of handoff brief 48: the block is still what is read, so a modified
-            /// viewer can forge it; the record of stage 2 replaces it). Owned by the agent; the permissions are a give's
-            /// (<c>CalcItemPermsFromInvItem</c>: base and current cut by next-owner, everyone and group none) unless the agent is the block's
-            /// owner, who keeps the block's. The export bit is never added.
-            /// </summary>
-            private InventoryItemBase NewItemFromEmbeddedBlock(InventoryItem embedded, UUID requestedFolder)
-            {
-                InventoryItemBase item = new InventoryItemBase(UUID.Random(), m_agentID);
-                item.CreatorId = embedded.CreatorID.ToString();
-                item.CreationDate = Util.UnixTimeSinceEpoch();
-                item.GroupID = UUID.Zero;
-                item.AssetID = embedded.AssetUUID;
-                item.Name = embedded.Name;
-                item.Description = embedded.Description;
-                item.AssetType = (int)embedded.AssetType;
-                item.InvType = (int)embedded.InventoryType;
-                item.Folder = OwnFolderOrDefault(requestedFolder);
-
-                InventoryItemBase source = new InventoryItemBase
-                {
-                    InvType = item.InvType,
-                    BasePermissions = (uint)embedded.Permissions.BaseMask,
-                    CurrentPermissions = (uint)embedded.Permissions.OwnerMask,
-                    NextPermissions = (uint)embedded.Permissions.NextOwnerMask,
-                };
-                bool ownBlock = embedded.OwnerID == m_agentID;
-                m_Scene.CalcItemPermsFromInvItem(item, source, !ownBlock);
-                item.GroupPermissions = (uint)PermissionMask.None;
-                item.EveryOnePermissions = (uint)PermissionMask.None;
-                item.GroupID = UUID.Zero;
-                item.NextPermissions = source.NextPermissions;
-                if (ownBlock)
-                {
-                    // Nothing is above what the block says, and export is not something a copy gains.
-                    const uint export = (uint)PermissionMask.Export;
-                    item.BasePermissions &= ~export;
-                    item.CurrentPermissions &= ~export;
-                }
-                return item;
             }
 
             /// <summary>The folder the viewer named when it is one of the agent's, else none: the store then picks the type's default folder.</summary>
