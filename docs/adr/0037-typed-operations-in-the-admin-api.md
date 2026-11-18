@@ -291,6 +291,7 @@ Handoff brief 43 stage 3 built the content routes, the estates and the CLI comma
 - **An archive is read within bounds** (`[AdminApi] content_max_archive_mb`, default 2048, covers the file's size and the decompressed bytes of all entries; `content_max_entry_mb`, default 256; the console's commands use the defaults), the XML of an archive's objects and region settings refuses a DOCTYPE (`DtdProcessing.Prohibit`, no resolver), and a dry run of a load is charged as a write.
 - **The result of a `content.*` job is redacted for a caller without `content:read`** (`JobRoutes.ForCaller`, on the list, a job, a cancel's answer and the event stream): `jobs:read` alone must not show file names or what an archive held.
 - **`content_directory` is checked at start-up** (`ContentDirectoryRules`, in `AdminApiSettings.Problems()`): the API does not start when it is, or contains, the configuration or data directory, or holds a `*.ini` file or `blacklist.txt`; the message names the setting and the reason and quotes no content. The folder is per process.
+- **A failed load says whether it reached the point of no return** in the job's error code (`load_failed_region_unchanged`, `load_failed_region_may_be_changed`; `JobFailedException` carries a code and a fixed sentence to the job, never an exception's text).
 
 ### Owner decisions of 2026-11-18
 
