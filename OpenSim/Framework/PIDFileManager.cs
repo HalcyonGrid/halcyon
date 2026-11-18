@@ -32,7 +32,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Text;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     /// <summary>
     /// Creates a file with this processes PID and status as the given pidfile or, if null, processname.pid

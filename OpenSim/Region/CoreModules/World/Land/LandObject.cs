@@ -30,12 +30,12 @@ using System.Collections.Generic;
 using System.Reflection;
 using log4net;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Framework.Communications.Cache;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Framework.Communications.Cache;
 
-namespace OpenSim.Region.CoreModules.World.Land
+namespace Halcyon.Region.CoreModules.World.Land
 {
     /// <summary>
     /// Keeps track of a specific piece of land's information
@@ -224,10 +224,10 @@ namespace OpenSim.Region.CoreModules.World.Land
         /// </summary>
         public static byte RoutingAfterUpdate(byte oldRouting, Vector3 oldLandingPoint, byte requestedRouting, Vector3 requestedLandingPoint)
         {
-            if (oldRouting == OpenSim.Region.Framework.Scenes.LandingType.Anywhere && requestedRouting == OpenSim.Region.Framework.Scenes.LandingType.Anywhere
+            if (oldRouting == Halcyon.Region.Framework.Scenes.LandingType.Anywhere && requestedRouting == Halcyon.Region.Framework.Scenes.LandingType.Anywhere
                 && requestedLandingPoint != Vector3.Zero && requestedLandingPoint != oldLandingPoint)
             {
-                return OpenSim.Region.Framework.Scenes.LandingType.LandingPoint;
+                return Halcyon.Region.Framework.Scenes.LandingType.LandingPoint;
             }
 
             return requestedRouting;

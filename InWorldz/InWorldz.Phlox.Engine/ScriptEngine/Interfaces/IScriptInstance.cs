@@ -27,7 +27,7 @@
 
 using System;
 
-namespace OpenSim.Region.ScriptEngine.Interfaces
+namespace Halcyon.Scripting.Interfaces
 {
     public enum StateSource
     {

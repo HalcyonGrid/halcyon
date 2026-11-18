@@ -35,11 +35,11 @@ using log4net;
 using Halcyon.Configuration;
 using XmlRpcCore;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Framework.Servers;
-using OpenSim.Framework.Servers.HttpServer;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Framework;
+using Halcyon.Framework.Servers;
+using Halcyon.Framework.Servers.HttpServer;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
 
 /*****************************************************
  *
@@ -74,7 +74,7 @@ using OpenSim.Region.Framework.Scenes;
  *
  * **************************************************/
 
-namespace OpenSim.Region.CoreModules.Scripting.XMLRPC
+namespace Halcyon.Region.CoreModules.Scripting.XMLRPC
 {
     public class XMLRPCModule : IRegionModule, IXMLRPC
     {

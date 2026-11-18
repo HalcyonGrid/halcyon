@@ -4,7 +4,7 @@ using System.IO;
 using System.Text;
 using NUnit.Framework;
 
-namespace InWorldz.Phlox.Engine.Tests
+namespace Halcyon.Scripting.Tests
 {
     /// <summary>
     /// Reads and writes the tab-separated fixture files of the iwStringCodec tests. Every field is ASCII: a

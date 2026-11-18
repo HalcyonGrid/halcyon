@@ -1,7 +1,7 @@
 using System;
 using System.Text.RegularExpressions;
 
-namespace OpenSim.Framework.Communications
+namespace Halcyon.Framework.Communications
 {
     /// <summary>
     /// What an account created through the admin API (<c>POST /v1/users</c>, handoff brief 11) must look like: the one place the rules live, so the
@@ -9,7 +9,7 @@ namespace OpenSim.Framework.Communications
     /// (the website toolkit's, the old console's) are never checked against these rules, only new ones.
     ///
     /// <para>Names are ASCII letters and digits, 2 to 32 characters each: the viewer joins them with a space or a dot, so neither can hold one, and
-    /// the columns are three-byte utf8 (<see cref="OpenSim.Data.MySQL.IdentifierText"/>), so nothing outside the Basic Multilingual Plane can be stored.
+    /// the columns are three-byte utf8 (<see cref="Halcyon.Data.MySQL.IdentifierText"/>), so nothing outside the Basic Multilingual Plane can be stored.
     /// An email is optional, printable ASCII, one <c>@</c> with a dotted domain, at most 250 characters (the column's width). A password is 8 to 128
     /// characters with no control character. None of these values is ever put in an error message.</para>
     /// </summary>

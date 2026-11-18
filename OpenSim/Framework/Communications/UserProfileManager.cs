@@ -34,10 +34,10 @@ using log4net;
 using XmlRpcCore;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
-using OpenSim.Data;
-using OpenSim.Framework.Communications.Cache;
+using Halcyon.Data;
+using Halcyon.Framework.Communications.Cache;
 
-namespace OpenSim.Framework.Communications
+namespace Halcyon.Framework.Communications
 {
     /// <summary>
     /// Base class for user management (create, read, etc)
@@ -1134,7 +1134,7 @@ namespace OpenSim.Framework.Communications
         /// <param name="lookat"></param>
         public virtual void LogOffUser(UUID uuid, UUID regionid, ulong regionhandle, Vector3 position, Vector3 lookat)
         {
-            OpenSim.Framework.Communications.Services.LoginMetrics.Logout();
+            Halcyon.Framework.Communications.Services.LoginMetrics.Logout();
 
             UserProfileData userProfile = GetUserProfile(uuid, true);
 

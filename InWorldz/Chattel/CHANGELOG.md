@@ -5,6 +5,7 @@
 - Target .NET 10 and .NET 11 instead of .NET Framework 4.6.1. Consumers must use a supported modern .NET runtime.
 - Remove Rackspace Cloud Files support and `AssetServerCF`. Use the WHIP or local-storage backend.
 - Replace `StratusAssetExtensions.ToImage<T>()` with `ToImage()`, which returns a disposable `SkiaSharp.SKBitmap`. Update callers to dispose the returned bitmap.
+- Rename the namespace `InWorldz.Data.Assets.Stratus` to `Chattel.Stratus` (the `StratusAsset` type and its extensions). Consumers change their `using` and any fully qualified name; the stored and wire bytes are unchanged (protobuf-net field numbers, pinned by the legacy-format fixtures in `TestLegacyFormats`).
 - Move to SDK-style projects and central NuGet package versions. The published `InWorldz.Whip.Client` package remains a temporary compatibility dependency pending its own modernization.
 
 - Add cancellable task-based `GetAssetAsync` and `PutAssetAsync`, plus optional `IAsyncAssetServer` for asynchronous transports. Cancellation stops the caller's wait; accepted writes continue and may succeed afterward.

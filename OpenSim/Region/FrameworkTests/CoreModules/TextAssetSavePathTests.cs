@@ -1,12 +1,12 @@
 using System;
 using System.Linq;
 using System.Text;
-using InWorldz.Testing;
+using Halcyon.Testing;
 using LibreMetaverse;
 using NUnit.Framework;
-using OpenSim.Framework;
-using OpenSim.Region.CoreModules.Agent.AssetTransaction;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Framework;
+using Halcyon.Region.CoreModules.Agent.AssetTransaction;
+using Halcyon.Region.Framework.Scenes;
 
 namespace Halcyon.Region.Tests.CoreModules
 {

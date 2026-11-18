@@ -31,9 +31,9 @@ using System.Reflection;
 using System.Net;
 using System.Text;
 using log4net;
-using OpenSim.Framework.Servers.HttpServer;
+using Halcyon.Framework.Servers.HttpServer;
 
-namespace OpenSim.Framework.Servers
+namespace Halcyon.Framework.Servers
 {
     public class MainServer
     {

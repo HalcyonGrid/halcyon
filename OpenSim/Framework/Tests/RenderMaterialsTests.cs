@@ -2,7 +2,7 @@ using NUnit.Framework;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
 
-namespace OpenSim.Framework.Tests
+namespace Halcyon.Framework.Tests
 {
     [TestFixture]
     public class RenderMaterialsTests

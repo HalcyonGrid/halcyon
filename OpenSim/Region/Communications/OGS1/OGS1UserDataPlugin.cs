@@ -37,13 +37,13 @@ using log4net;
 using XmlRpcCore;
 using ProtoBuf;
 using LibreMetaverse;
-using OpenSim.Data;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications;
-using OpenSim.Framework.Communications.Clients;
-using OpenSim.Framework.Communications.Messages;
+using Halcyon.Data;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications;
+using Halcyon.Framework.Communications.Clients;
+using Halcyon.Framework.Communications.Messages;
 
-namespace OpenSim.Region.Communications.OGS1
+namespace Halcyon.Region.Communications.OGS1
 {
     public class OGS1UserDataPlugin : IUserDataPlugin
     {

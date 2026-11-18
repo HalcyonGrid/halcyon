@@ -31,7 +31,7 @@ using System.Collections.Generic;
 using XmlRpcCore;
 using LibreMetaverse;
 
-namespace OpenSim.Framework.Communications.Clients
+namespace Halcyon.Framework.Communications.Clients
 {
     public class AuthClient
     {

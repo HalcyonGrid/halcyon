@@ -27,7 +27,7 @@
 
 using LibreMetaverse;
 
-namespace OpenSim.Region.Framework.Scenes.Scripting
+namespace Halcyon.Region.Framework.Scenes.Scripting
 {
     public interface IScriptHost
     {

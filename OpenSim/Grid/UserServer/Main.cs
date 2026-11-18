@@ -37,25 +37,25 @@ using log4net.Config;
 using Halcyon.Configuration;
 using LibreMetaverse;
 
-using OpenSim.Data;
-using OpenSim.Data.MySQL;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications;
-using OpenSim.Framework.Communications.Cache;
-using OpenSim.Framework.Console;
-using OpenSim.Framework.Health;
-using OpenSim.Framework.Servers;
-using OpenSim.Framework.Servers.HttpServer;
-using OpenSim.Grid.Framework;
-using OpenSim.Grid.UserServer.Modules;
+using Halcyon.Data;
+using Halcyon.Data.MySQL;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications;
+using Halcyon.Framework.Communications.Cache;
+using Halcyon.Framework.Console;
+using Halcyon.Framework.Health;
+using Halcyon.Framework.Servers;
+using Halcyon.Framework.Servers.HttpServer;
+using Halcyon.Grid.Framework;
+using Halcyon.Grid.UserServer.Modules;
 using System.Threading;
 
-namespace OpenSim.Grid.UserServer
+namespace Halcyon.Grid.UserServer
 {
     /// <summary>
     /// Grid user server main class
     /// </summary>
-    public class OpenUser_Main : BaseOpenSimServer, IGridServiceCore
+    public class OpenUser_Main : BaseHalcyonServer, IGridServiceCore
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
@@ -119,7 +119,7 @@ namespace OpenSim.Grid.UserServer
             Environment.ExitCode = 1;
 
             // Worker threads must not take the operating system's culture (ADR 0025).
-            OpenSim.Framework.Culture.SetDefaultCulture();
+            Halcyon.Framework.Culture.SetDefaultCulture();
 
             ServicePointManager.DefaultConnectionLimit = 12;
 

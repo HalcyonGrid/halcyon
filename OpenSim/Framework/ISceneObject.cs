@@ -29,7 +29,7 @@ using System.Collections.Generic;
 using System.Xml;
 using LibreMetaverse;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     public interface ISceneObject
     {

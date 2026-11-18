@@ -31,14 +31,14 @@ using System.Reflection;
 using LibreMetaverse;
 using LibreMetaverse.Packets;
 using log4net;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications.Cache;
-using OpenSim.Region.Framework.Scenes.Types;
-using OpenSim.Region.Physics.Manager;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications.Cache;
+using Halcyon.Region.Framework.Scenes.Types;
+using Halcyon.Physics.Manager;
 using System.Threading;
 using Halcyon.Physics;
 
-namespace OpenSim.Region.Framework.Scenes
+namespace Halcyon.Region.Framework.Scenes
 {
     public delegate void ObjectDuplicateDelegate(EntityBase original, EntityBase clone);
 
@@ -273,7 +273,7 @@ namespace OpenSim.Region.Framework.Scenes
             // if physical, make sure we're above the ground by at least 10 cm
             if ((sceneObject.RootPart.Flags & PrimFlags.Physics) != 0)
             {
-                OpenSim.Framework.Geom.Box bbox = sceneObject.BoundingBox();
+                Halcyon.Framework.Geom.Box bbox = sceneObject.BoundingBox();
                 float groundHeight = m_parentScene.Heightmap.CalculateHeightAt(sceneObject.AbsolutePosition.X, sceneObject.AbsolutePosition.Y);
                 if (sceneObject.AbsolutePosition.Z + bbox.Size.Z <= groundHeight)
                 {
@@ -438,7 +438,7 @@ namespace OpenSim.Region.Framework.Scenes
                 }
             }
 
-            m_parentScene.MarkMapTileTainted(OpenSim.Region.Framework.Interfaces.WorldMapTaintReason.PrimChange);
+            m_parentScene.MarkMapTileTainted(Halcyon.Region.Framework.Interfaces.WorldMapTaintReason.PrimChange);
         }
 
         protected internal void RemoveFromUpdateList(SceneObjectGroup obj)
@@ -1118,7 +1118,7 @@ namespace OpenSim.Region.Framework.Scenes
         ///
         /// FIXME: The only user of the method right now is Caps.cs, in order to resolve a client API since it can't
         /// use the ScenePresence.  This could be better solved in a number of ways - we could establish an
-        /// OpenSim.Framework.IScenePresence, or move the caps code into a region package (which might be the more
+        /// Halcyon.Framework.IScenePresence, or move the caps code into a region package (which might be the more
         /// suitable solution).
         /// </summary>
         /// <param name="agentId"></param>

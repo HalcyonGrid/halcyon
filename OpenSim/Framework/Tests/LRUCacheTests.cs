@@ -34,7 +34,7 @@ using NUnit.Framework;
 
 using LibreMetaverse;
 
-namespace OpenSim.Framework.Tests
+namespace Halcyon.Framework.Tests
 {
     [TestFixture]
     class LRUCacheTests

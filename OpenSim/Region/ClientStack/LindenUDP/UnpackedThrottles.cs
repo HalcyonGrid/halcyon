@@ -35,7 +35,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace OpenSim.Region.ClientStack.LindenUDP
+namespace Halcyon.Region.ClientStack.LindenUDP
 {
     /// <summary>
     /// Client throttles not yet packed into a byte array. 

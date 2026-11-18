@@ -35,7 +35,7 @@ using System.IO.Compression;
 using System.Linq;
 using System.Text;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     public class FileCompressor
     {

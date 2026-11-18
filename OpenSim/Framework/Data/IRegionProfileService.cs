@@ -30,7 +30,7 @@ using System.Collections.Generic;
 using System.Text;
 using LibreMetaverse;
 
-namespace OpenSim.Data
+namespace Halcyon.Data
 {
     public interface IRegionProfileService
     {

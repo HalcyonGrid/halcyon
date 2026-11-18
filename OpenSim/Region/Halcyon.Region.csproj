@@ -6,7 +6,7 @@
     ends. Physics (Jolt) and meshing are in Halcyon.Physics, which this references.
   -->
   <PropertyGroup>
-    <RootNamespace>OpenSim.Region</RootNamespace>
+    <RootNamespace>Halcyon.Region</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>

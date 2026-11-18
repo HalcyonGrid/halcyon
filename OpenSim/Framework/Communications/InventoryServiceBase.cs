@@ -29,10 +29,10 @@ using System.Collections.Generic;
 using System.Reflection;
 using log4net;
 using LibreMetaverse;
-using OpenSim.Data;
+using Halcyon.Data;
 using System;
 
-namespace OpenSim.Framework.Communications
+namespace Halcyon.Framework.Communications
 {
     /// <summary>
     /// Abstract base class used by local and grid implementations of an inventory service.

@@ -2,7 +2,7 @@ using NUnit.Framework;
 
 using LibreMetaverse;
 
-namespace OpenSim.Framework.Tests
+namespace Halcyon.Framework.Tests
 {
     /// <summary>
     /// The teleport link in an inventory offer's message (HalcyonGrid/halcyon#139): a grid that has not set

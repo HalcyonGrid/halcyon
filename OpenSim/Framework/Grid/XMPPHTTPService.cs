@@ -30,9 +30,9 @@ using System.IO;
 using System.Reflection;
 using log4net;
 using LibreMetaverse;
-using OpenSim.Framework.Servers.HttpServer;
+using Halcyon.Framework.Servers.HttpServer;
 
-namespace OpenSim.Grid.Framework
+namespace Halcyon.Grid.Framework
 {
     public class XMPPHTTPStreamHandler : BaseStreamHandler
     {

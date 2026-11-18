@@ -28,7 +28,7 @@
 using System;
 using LibreMetaverse;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     [Serializable]
     public class sLLVector3

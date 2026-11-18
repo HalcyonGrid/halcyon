@@ -24,7 +24,7 @@
 // THE SOFTWARE.
 
 using System;
-using InWorldz.Data.Assets.Stratus;
+using Chattel.Stratus;
 
 namespace Chattel {
 	/// <summary>

@@ -1,16 +1,16 @@
 using Halcyon.Configuration;
-using InWorldz.Testing;
+using Halcyon.Testing;
 using LibreMetaverse;
 using NUnit.Framework;
-using OpenSim.Framework;
-using OpenSim.Region.CoreModules.World.Permissions;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Region.FrameworkTests;
-using OpenSim.Region.ScriptEngine.Shared.ScriptBase;
+using Halcyon.Framework;
+using Halcyon.Region.CoreModules.World.Permissions;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Region.Tests;
+using Halcyon.Scripting.Shared.ScriptBase;
 
 using MCompilerFrontend = Halcyon.Phlox.Glue.CompilerFrontend;
 
-namespace InWorldz.Phlox.Engine.Tests
+namespace Halcyon.Scripting.Tests
 {
     /// <summary>
     /// The gate of the god functions against the real permissions module (finding 1 of the review of bot outfits and the

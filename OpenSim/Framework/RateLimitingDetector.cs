@@ -34,7 +34,7 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     /// <summary>
     /// Provides a limit to the number of successive calls that can be made

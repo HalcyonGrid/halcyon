@@ -37,10 +37,10 @@ using LibreMetaverse.StructuredData;
 
 using log4net;
 
-using OpenSim.Framework.Communications.Messages;
+using Halcyon.Framework.Communications.Messages;
 using System.Threading.Tasks;
 
-namespace OpenSim.Framework.Communications.Clients
+namespace Halcyon.Framework.Communications.Clients
 {
     public class RegionClient
     {

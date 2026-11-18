@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using MySqlConnector;
 using NUnit.Framework;
-using OpenSim.Data.MySQL;
+using Halcyon.Data.MySQL;
 
 namespace Halcyon.IntegrationTests
 {

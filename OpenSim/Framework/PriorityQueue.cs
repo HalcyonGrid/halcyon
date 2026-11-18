@@ -6,7 +6,7 @@
 using System.Collections.Generic;
 using System.Threading;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     public class PriorityQueue<T>
     {

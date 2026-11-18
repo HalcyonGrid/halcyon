@@ -26,13 +26,13 @@
  */
 
 using System;
-using InWorldz.Testing;
+using Halcyon.Testing;
 using LibreMetaverse;
 using NUnit.Framework;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Scenes;
 
-namespace OpenSim.Region.FrameworkTests
+namespace Halcyon.Region.Tests
 {
     /// <summary>
     /// The first rez after a transfer (ADR inventory/0002 point 12): the parts get the item's permissions, not its

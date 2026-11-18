@@ -1,6 +1,6 @@
 using XmlRpcCore;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     public static class XmlRpcRequestExtensions
     {

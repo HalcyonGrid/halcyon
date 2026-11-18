@@ -27,7 +27,7 @@
 
 using LibreMetaverse;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     /// <summary>
     /// Copy-with-one-component-changed helpers for the LibreMetaverse math and colour types.

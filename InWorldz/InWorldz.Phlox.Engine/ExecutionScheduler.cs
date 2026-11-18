@@ -36,11 +36,11 @@ using log4net;
 using System.Reflection;
 
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Interfaces;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Interfaces;
 using System.IO;
 
-namespace InWorldz.Phlox.Engine
+namespace Halcyon.Scripting
 {
     /// <summary>
     /// Schedules the execution of all the scripts running in a simulator
@@ -301,7 +301,7 @@ namespace InWorldz.Phlox.Engine
         
         private void PerformAsyncCall(Halcyon.Phlox.Glue.SyscallShim.LongRunSyscallDelegate syscallDelegate)
         {
-            //OpenSim.Framework.Util.FireAndForget(delegate(object obj) { syscallDelegate(); });
+            //Halcyon.Framework.Util.FireAndForget(delegate(object obj) { syscallDelegate(); });
             _asyncCallPool.Queue(
                 delegate() 
                 {
@@ -467,7 +467,7 @@ namespace InWorldz.Phlox.Engine
                     //compare the time the state was captured on to the time the timer was scheduled
                     //subtract the difference from the sleeper and add a new wakeup
                     Int64 preSaveWaitAmount = (Int64)interp.ScriptState.StateCapturedOn - (Int64)interp.ScriptState.TimerLastScheduledOn;
-                    UInt64 readyOn = (UInt64)((Int64)OpenSim.Framework.Util.GetLongTickCount() + ((Int64)interp.ScriptState.TimerInterval - preSaveWaitAmount));
+                    UInt64 readyOn = (UInt64)((Int64)Halcyon.Framework.Util.GetLongTickCount() + ((Int64)interp.ScriptState.TimerInterval - preSaveWaitAmount));
                     this.SetAndTrackTimer(interp, readyOn, true);
                 }
 
@@ -651,7 +651,7 @@ namespace InWorldz.Phlox.Engine
 
             if (!fromStateRestore)
             {
-                script.ScriptState.TimerLastScheduledOn = OpenSim.Framework.Util.GetLongTickCount();
+                script.ScriptState.TimerLastScheduledOn = Halcyon.Framework.Util.GetLongTickCount();
             }
 
             //we've reset the timer, so we need to pull any events that were part
@@ -729,7 +729,7 @@ namespace InWorldz.Phlox.Engine
                     else
                     {
                         script.ScriptState.RunState = Halcyon.Phlox.VM.RuntimeState.Status.Sleeping;
-                        script.ScriptState.NextWakeup = OpenSim.Framework.Util.GetLongTickCount() + (UInt64)ret.Delay;
+                        script.ScriptState.NextWakeup = Halcyon.Framework.Util.GetLongTickCount() + (UInt64)ret.Delay;
                         this.SetAndTrackSleep(script, script.ScriptState.NextWakeup);
                     }
 
@@ -949,7 +949,7 @@ namespace InWorldz.Phlox.Engine
                     {
                         ItemId = movedScript.ItemId,
                         EventToPost = SleepingScript.WakingEvent.Touch,
-                        ReadyOn = OpenSim.Framework.Util.GetLongTickCount() + TOUCH_REPEAT_INTERVAL
+                        ReadyOn = Halcyon.Framework.Util.GetLongTickCount() + TOUCH_REPEAT_INTERVAL
                     });
 
                 _touchSleepHandles.Add(movedScript.ItemId, newHandle);
@@ -967,7 +967,7 @@ namespace InWorldz.Phlox.Engine
 
         private void CheckForRunnableSleepingScripts()
         {
-            UInt64 now = OpenSim.Framework.Util.GetLongTickCount();
+            UInt64 now = Halcyon.Framework.Util.GetLongTickCount();
 
             while (_sleepingScripts.Count > 0)
             {
@@ -1480,7 +1480,7 @@ namespace InWorldz.Phlox.Engine
 
             this.UnregisterScriptFromNotifications(script);
             script.OnUnload(unloadReason, ldFlag);
-            script.ScriptState.StateCapturedOn = OpenSim.Framework.Util.GetLongTickCount();
+            script.ScriptState.StateCapturedOn = Halcyon.Framework.Util.GetLongTickCount();
         }
 
         private void DisableScript(Halcyon.Phlox.VM.Interpreter script, EnableDisableFlag flag)
@@ -1791,7 +1791,7 @@ namespace InWorldz.Phlox.Engine
         {
             if (script.ScriptState.TimerInterval > 0)
             {
-                UInt64 tickCountNow = OpenSim.Framework.Util.GetLongTickCount();
+                UInt64 tickCountNow = Halcyon.Framework.Util.GetLongTickCount();
                 UInt64 readyOn = tickCountNow + (UInt64)script.ScriptState.TimerInterval;
 
                 C5.IPriorityQueueHandle<SleepingScript> existingHandle;

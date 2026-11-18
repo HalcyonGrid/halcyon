@@ -25,9 +25,9 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-using OpenSim.Framework.Communications;
+using Halcyon.Framework.Communications;
 
-namespace OpenSim.Grid.UserServer
+namespace Halcyon.Grid.UserServer
 {        
     public class UserServerCommsManager : CommunicationsManager
     {        

@@ -29,11 +29,11 @@ using System;
 using System.Collections.Generic;
 
 using Halcyon.Configuration;
-using OpenSim.Framework;
+using Halcyon.Framework;
 using LibreMetaverse;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Region.Framework.Scenes;
 
-namespace OpenSim.Region.Framework.Interfaces
+namespace Halcyon.Region.Framework.Interfaces
 {
     public interface IWindModelPlugin : IDisposable
     {

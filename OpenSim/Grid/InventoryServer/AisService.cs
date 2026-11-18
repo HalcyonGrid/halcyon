@@ -32,8 +32,8 @@ using System.Reflection;
 using log4net;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
-using OpenSim.Data;
-using OpenSim.Framework;
+using Halcyon.Data;
+using Halcyon.Framework;
 
 namespace Halcyon.InventoryServer
 {

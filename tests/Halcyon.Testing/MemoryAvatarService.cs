@@ -1,10 +1,10 @@
 using System.Collections.Generic;
 using System.Linq;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications;
 
-namespace InWorldz.Testing
+namespace Halcyon.Testing
 {
     /// <summary>
     /// An avatar service that keeps bot outfits in memory, as the user server's database does: what is saved is a copy

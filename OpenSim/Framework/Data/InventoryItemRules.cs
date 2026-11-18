@@ -27,9 +27,9 @@
 
 using System;
 using LibreMetaverse;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
-namespace OpenSim.Data
+namespace Halcyon.Data
 {
     /// <summary>Why <see cref="InventoryItemRules.CheckUpdate"/> refused an item update.</summary>
     public enum InventoryItemRule

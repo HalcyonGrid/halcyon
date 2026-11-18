@@ -32,12 +32,12 @@ using System.Threading;
 using log4net;
 using LibreMetaverse;
 
-namespace OpenSim.Region.ClientStack.LindenUDP
+namespace Halcyon.Region.ClientStack.LindenUDP
 {
     /// <summary>
     /// Base UDP server
     /// </summary>
-    public abstract class OpenSimUDPBase
+    public abstract class UdpServerBase
     {
         private static readonly ILog m_log = LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
 
@@ -78,7 +78,7 @@ namespace OpenSim.Region.ClientStack.LindenUDP
         /// <summary>
         /// Pool of UDP buffers to use for receive operations 
         /// </summary>
-        private OpenSim.Framework.ObjectPool<UDPPacketBuffer> _recvBufferPool = new OpenSim.Framework.ObjectPool<UDPPacketBuffer>(MAX_POOLED_BUFFERS);
+        private Halcyon.Framework.ObjectPool<UDPPacketBuffer> _recvBufferPool = new Halcyon.Framework.ObjectPool<UDPPacketBuffer>(MAX_POOLED_BUFFERS);
 
         /// <summary>
         /// UDP socket buffer size
@@ -90,7 +90,7 @@ namespace OpenSim.Region.ClientStack.LindenUDP
         /// </summary>
         /// <param name="bindAddress">Local IP address to bind the server to</param>
         /// <param name="port">Port to listening for incoming UDP packets on</param>
-        public OpenSimUDPBase(IPAddress bindAddress, int port)
+        public UdpServerBase(IPAddress bindAddress, int port)
         {
             m_localBindAddress = bindAddress;
             m_udpPort = port;

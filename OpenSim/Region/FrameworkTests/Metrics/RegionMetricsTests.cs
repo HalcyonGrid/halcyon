@@ -7,15 +7,15 @@ using System.Net;
 using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
-using OpenSim.Region.ClientStack.LindenUDP;
-using InWorldz.Testing;
+using Halcyon.Region.ClientStack.LindenUDP;
+using Halcyon.Testing;
 using LibreMetaverse;
 using Microsoft.Extensions.Diagnostics.Metrics.Testing;
 using NUnit.Framework;
 using Halcyon.Simulator.Tests.Metrics;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Region.Framework.Scenes;
 
-namespace OpenSim.Region.FrameworkTests.Metrics
+namespace Halcyon.Region.Tests.Metrics
 {
     /// <summary>
     /// The region's instruments (ADR 0038, docs/metrics.md, brief 45 stage B): the value and the attributes for a known input, per

@@ -35,16 +35,16 @@ using log4net;
 using Halcyon.Configuration;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications.Capabilities;
-using OpenSim.Framework.Servers.HttpServer;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
-using Caps=OpenSim.Framework.Communications.Capabilities.Caps;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications.Capabilities;
+using Halcyon.Framework.Servers.HttpServer;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using Caps=Halcyon.Framework.Communications.Capabilities.Caps;
 using OSDArray=LibreMetaverse.StructuredData.OSDArray;
 using OSDMap=LibreMetaverse.StructuredData.OSDMap;
 
-namespace OpenSim.Region.CoreModules.World.WorldMap
+namespace Halcyon.Region.CoreModules.World.WorldMap
 {
     public class WorldMapModule : INonSharedRegionModule, IWorldMapModule
     {

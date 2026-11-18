@@ -235,7 +235,7 @@ namespace Halcyon.Aperture {
 				}
 			}
 
-			void assetHandler(InWorldz.Data.Assets.Stratus.StratusAsset asset) {
+			void assetHandler(Chattel.Stratus.StratusAsset asset) {
 				answer(rangeBad ? ApertureMetrics.BadRequest : ApertureMetrics.Success, AssetReply.Create(capId, asset, ranges, rangeBad, metricKind));
 			}
 

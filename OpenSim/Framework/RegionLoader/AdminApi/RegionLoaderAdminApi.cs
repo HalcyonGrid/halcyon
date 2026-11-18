@@ -39,7 +39,7 @@ using System.Xml;
 using Halcyon.Configuration;
 using log4net;
 
-namespace OpenSim.Framework.RegionLoader.AdminApi
+namespace Halcyon.Framework.RegionLoader.AdminApi
 {
     /// <summary>
     /// Loads this process's region definitions from the admin API (<c>region_info_source = "adminapi"</c>, ADR 0020 point 2, handoff brief 11 stage 2):
@@ -330,7 +330,7 @@ namespace OpenSim.Framework.RegionLoader.AdminApi
         /// <summary>A region's name for a log line: the name if the API would have accepted it, else a placeholder (a name is data from a server, and may hold a line break or an escape sequence).</summary>
         private static string Shown(string name)
         {
-            return OpenSim.Framework.Communications.RegionDefinitionRules.IsValidName(name) ? name : "(a name the API would not accept)";
+            return Halcyon.Framework.Communications.RegionDefinitionRules.IsValidName(name) ? name : "(a name the API would not accept)";
         }
 
         /// <summary>One definition as the API answered it, typed: anything that is not what its field must be is a <see cref="FormatException"/>.</summary>
@@ -360,14 +360,14 @@ namespace OpenSim.Framework.RegionLoader.AdminApi
             {
                 if (OwnerId == Guid.Empty)
                     return "has no owner (ownerId is the nil UUID): the simulator would look for, or make, an account called Test User";
-                if (!OpenSim.Framework.Communications.RegionDefinitionRules.IsValidName(Name))
+                if (!Halcyon.Framework.Communications.RegionDefinitionRules.IsValidName(Name))
                     return "has a name the API would not accept";
-                if (!OpenSim.Framework.Communications.RegionDefinitionRules.IsValidCoordinate(LocationX) || !OpenSim.Framework.Communications.RegionDefinitionRules.IsValidCoordinate(LocationY))
+                if (!Halcyon.Framework.Communications.RegionDefinitionRules.IsValidCoordinate(LocationX) || !Halcyon.Framework.Communications.RegionDefinitionRules.IsValidCoordinate(LocationY))
                     return "has a location out of range";
-                if (!OpenSim.Framework.Communications.RegionDefinitionRules.IsValidPort(InternalPort) || !OpenSim.Framework.Communications.RegionDefinitionRules.IsValidPort(HttpPort))
+                if (!Halcyon.Framework.Communications.RegionDefinitionRules.IsValidPort(InternalPort) || !Halcyon.Framework.Communications.RegionDefinitionRules.IsValidPort(HttpPort))
                     return "has a port out of range";
-                if (!OpenSim.Framework.Communications.RegionDefinitionRules.IsValidAddress(InternalAddress) || !OpenSim.Framework.Communications.RegionDefinitionRules.IsValidExternalHost(ExternalHost)
-                    || !OpenSim.Framework.Communications.RegionDefinitionRules.IsValidOutsideIp(OutsideIp))
+                if (!Halcyon.Framework.Communications.RegionDefinitionRules.IsValidAddress(InternalAddress) || !Halcyon.Framework.Communications.RegionDefinitionRules.IsValidExternalHost(ExternalHost)
+                    || !Halcyon.Framework.Communications.RegionDefinitionRules.IsValidOutsideIp(OutsideIp))
                     return "has an address or host the API would not accept";
                 return null;
             }

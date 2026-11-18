@@ -35,7 +35,7 @@ using System.Text;
 
 using Halcyon.Phlox.Types;
 
-namespace InWorldz.Phlox.Engine
+namespace Halcyon.Scripting
 {
     /// <summary>
     /// Notifies more than one listener of compiler status

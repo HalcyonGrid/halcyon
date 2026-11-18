@@ -34,7 +34,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace OpenSim.Region.Framework.Interfaces
+namespace Halcyon.Region.Framework.Interfaces
 {
     /// <summary>
     /// An interface that allows operations to be performed on all the CAPS objects

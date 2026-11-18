@@ -30,14 +30,14 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Threading;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.ScriptEngine.Interfaces;
-using OpenSim.Region.ScriptEngine.Shared;
-using OpenSim.Region.ScriptEngine.Shared.Api.Plugins;
-using Timer=OpenSim.Region.ScriptEngine.Shared.Api.Plugins.Timer;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Scripting.Interfaces;
+using Halcyon.Scripting.Shared;
+using Halcyon.Scripting.Shared.Api.Plugins;
+using Timer=Halcyon.Scripting.Shared.Api.Plugins.Timer;
 
-namespace OpenSim.Region.ScriptEngine.Shared.Api
+namespace Halcyon.Scripting.Shared.Api
 {
     /// <summary>
     /// Handles LSL commands that takes long time and returns an event, for example timers, HTTP requests, etc.

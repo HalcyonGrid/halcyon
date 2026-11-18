@@ -4,7 +4,7 @@ using System.Diagnostics.Metrics;
 using Halcyon.Phlox.VM;
 using log4net;
 
-namespace InWorldz.Phlox.Engine
+namespace Halcyon.Scripting
 {
     /// <summary>
     /// The script engine's metrics (ADR 0038, docs/metrics.md, the <c>Halcyon.Scripting</c> meter): how long compiling a script takes and

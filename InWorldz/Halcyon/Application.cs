@@ -32,11 +32,11 @@ using System.Reflection;
 using log4net;
 using log4net.Config;
 using Halcyon.Configuration;
-using OpenSim.Framework;
-using OpenSim.Framework.Console;
-using OpenSim.Framework.Health;
+using Halcyon.Framework;
+using Halcyon.Framework.Console;
+using Halcyon.Framework.Health;
 
-namespace OpenSim
+namespace Halcyon
 {
     /// <summary>
     /// Starting class for the Halcyon region simulator
@@ -59,9 +59,9 @@ namespace OpenSim
         public static string m_crashDir = "crashes";
 
         /// <summary>
-        /// The simulator.  This could be a HalcyonSimulator or an OpenSimBackground depending on the configuration
+        /// The simulator.  This could be a HalcyonSimulator or an HalcyonBackground depending on the configuration
         /// </summary>
-        private static OpenSimBase m_sim = null;
+        private static HalcyonBase m_sim = null;
 
         /// <summary>
         /// The command line as configuration: every switch the simulator accepts, as [Startup] keys,
@@ -177,7 +177,7 @@ namespace OpenSim
 
             if (background)
             {
-                m_sim = new OpenSimBackground(configSource);
+                m_sim = new HalcyonBackground(configSource);
                 pidFile.SetStatus(PIDFileManager.Status.Running);
                 m_sim.Startup();
             }

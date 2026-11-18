@@ -28,7 +28,7 @@
 using System.Collections.Generic;
 using LibreMetaverse;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     /// <summary>
     /// Used to serialize a whole inventory for transfer over the network.

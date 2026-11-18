@@ -27,7 +27,7 @@
 
 using LibreMetaverse;
 
-namespace OpenSim.Framework.Communications
+namespace Halcyon.Framework.Communications
 {
     /// <summary>
     /// Defines all the operations one can perform on a user's inventory.

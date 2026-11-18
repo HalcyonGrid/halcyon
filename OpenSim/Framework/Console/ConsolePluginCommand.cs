@@ -27,7 +27,7 @@
 
 using System;
 
-namespace OpenSim.Framework.Console
+namespace Halcyon.Framework.Console
 {
     public delegate void ConsoleCommand(string[] comParams);
 
@@ -54,7 +54,7 @@ namespace OpenSim.Framework.Console
         /// <summary>
         /// Construct a new ConsolePluginCommand
         ///
-        /// for use with OpenSim.RegisterConsolePluginCommand(myCmd);
+        /// for use with Halcyon.RegisterConsolePluginCommand(myCmd);
         ///
         /// </summary>
         /// <param name="command">in the form of "showme new commands"</param>
@@ -72,7 +72,7 @@ namespace OpenSim.Framework.Console
         /// At least a higher number for "show plugin status" then "show" would return
         /// This is used to have multi length command verbs
         ///
-        /// @see OpenSim.RunPluginCommands
+        /// @see Halcyon.RunPluginCommands
         /// It will only run the one with the highest number
         ///
         /// </summary>

@@ -33,12 +33,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using OpenSim.Framework.Communications.Cache;
-using OpenSim.Framework.Servers.HttpServer;
-using OpenSim.Region.CoreModules.ServiceConnectors.Interregion;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Framework.Communications.Cache;
+using Halcyon.Framework.Servers.HttpServer;
+using Halcyon.Region.CoreModules.ServiceConnectors.Interregion;
+using Halcyon.Region.Framework.Scenes;
 
-namespace InWorldz.Testing
+namespace Halcyon.Testing
 {
     public class SceneHelper
     {
@@ -46,10 +46,10 @@ namespace InWorldz.Testing
         {
             //2130706433 = 127.0.0.1
             BaseHttpServer server = new BaseHttpServer(httpPort, new System.Net.IPAddress(2130706433));
-            var commsManager = new OpenSim.Framework.Communications.CommunicationsManager(new OpenSim.Framework.NetworkServersInfo(), server,
+            var commsManager = new Halcyon.Framework.Communications.CommunicationsManager(new Halcyon.Framework.NetworkServersInfo(), server,
                     CreateLocalAssetStore(), new LibraryRootFolder(".", "Library"));
             var gridSvc = new SceneCommunicationService(commsManager);
-            var regionInfo =  new OpenSim.Framework.RegionInfo(xloc, yloc,
+            var regionInfo =  new Halcyon.Framework.RegionInfo(xloc, yloc,
                     new System.Net.IPEndPoint(new System.Net.IPAddress(2130706433), 9001),
                     "localhost");
 
@@ -97,11 +97,11 @@ namespace InWorldz.Testing
             BaseHttpServer server = new BaseHttpServer(httpPort, new System.Net.IPAddress(2130706433));
             var assetStore = CreateLocalAssetStore();
             // The mesher and others fetch the asset store from the registry, as the simulator registers it.
-            OpenSim.Framework.ProviderRegistry.Instance.RegisterInterface<OpenSim.Framework.AssetStore>(assetStore);
-            var commsManager = new TestCommunicationsManager(new OpenSim.Framework.NetworkServersInfo(), server,
+            Halcyon.Framework.ProviderRegistry.Instance.RegisterInterface<Halcyon.Framework.AssetStore>(assetStore);
+            var commsManager = new TestCommunicationsManager(new Halcyon.Framework.NetworkServersInfo(), server,
                     assetStore, new LibraryRootFolder(".", "Library"));
             var gridSvc = new SceneCommunicationService(commsManager);
-            var regionInfo = new OpenSim.Framework.RegionInfo(xloc, yloc,
+            var regionInfo = new Halcyon.Framework.RegionInfo(xloc, yloc,
                     new System.Net.IPEndPoint(new System.Net.IPAddress(2130706433), 9001),
                     "localhost");
             if (regionId.HasValue)
@@ -111,16 +111,16 @@ namespace InWorldz.Testing
 
             var restComms = new RESTInterregionComms();
             gridSvc.UnitTest_SetCommsOut(restComms);
-            var storage = new OpenSim.Region.Framework.StorageManager("null", "", "");
+            var storage = new Halcyon.Region.Framework.StorageManager("null", "", "");
             Scene scene = new Scene(regionInfo, commsManager, gridSvc, storage,
-                    new OpenSim.Region.Framework.ModuleLoader(config), false, false, config);
+                    new Halcyon.Region.Framework.ModuleLoader(config), false, false, config);
             restComms.Initialize_Unittest(scene);
             server.Start();
 
             scene.LandChannel = new NoParcelsLandChannel();
             scene.LoadWorldMap();
             // The null store has no terrain to load; the simulator would generate a default one.
-            if (scene.Heightmap == null) scene.Heightmap = new OpenSim.Region.Framework.Scenes.TerrainChannel();
+            if (scene.Heightmap == null) scene.Heightmap = new Halcyon.Region.Framework.Scenes.TerrainChannel();
             var physics = new Halcyon.Physics.JoltScene();
             physics.Initialize(config, scene.RegionInfo.RegionID);
             scene.PhysicsScene = physics;
@@ -145,11 +145,11 @@ namespace InWorldz.Testing
         /// An asset store with no asset server behind it: Chattel's local storage in a
         /// throwaway directory. Real reads and writes, nothing shared between test runs.
         /// </summary>
-        public static OpenSim.Framework.AssetStore CreateLocalAssetStore()
+        public static Halcyon.Framework.AssetStore CreateLocalAssetStore()
         {
             string directory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "halcyon-test-assets-" + System.Guid.NewGuid().ToString("N"));
             System.IO.Directory.CreateDirectory(directory);
-            return new OpenSim.Framework.AssetStore(new Chattel.ChattelConfiguration(directory));
+            return new Halcyon.Framework.AssetStore(new Chattel.ChattelConfiguration(directory));
         }
     }
 }

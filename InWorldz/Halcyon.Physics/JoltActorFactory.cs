@@ -31,7 +31,7 @@
 
 using System;
 using JoltPhysicsSharp;
-using OpenSim.Region.Physics.Manager;
+using Halcyon.Physics.Manager;
 
 namespace Halcyon.Physics
 {

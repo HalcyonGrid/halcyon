@@ -26,12 +26,12 @@
  */
 
 using Halcyon.Configuration;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications.Services;
-using OpenSim.Framework.Servers.HttpServer;
-using OpenSim.Grid.Framework;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications.Services;
+using Halcyon.Framework.Servers.HttpServer;
+using Halcyon.Grid.Framework;
 
-namespace OpenSim.Grid.UserServer.Modules
+namespace Halcyon.Grid.UserServer.Modules
 {
     public class GridInfoServiceModule
     {

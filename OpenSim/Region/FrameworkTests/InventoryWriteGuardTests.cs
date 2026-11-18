@@ -1,15 +1,15 @@
 using System;
 using System.Linq;
-using InWorldz.Testing;
+using Halcyon.Testing;
 using LibreMetaverse;
 using log4net.Appender;
 using log4net.Core;
 using log4net.Repository.Hierarchy;
 using NUnit.Framework;
-using OpenSim.Framework;
-using OpenSim.Region.Framework;
+using Halcyon.Framework;
+using Halcyon.Region.Framework;
 
-namespace OpenSim.Region.FrameworkTests
+namespace Halcyon.Region.Tests
 {
     /// <summary>What a viewer-facing handler does with a failed inventory write (handoff brief 36).</summary>
     [TestFixture]

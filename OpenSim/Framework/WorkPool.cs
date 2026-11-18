@@ -4,7 +4,7 @@ using System.Reflection;
 using System.Threading;
 using log4net;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     /// <summary>
     /// A work item queued on a <see cref="WorkPool"/>.

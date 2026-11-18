@@ -1,15 +1,15 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using InWorldz.Testing;
+using Halcyon.Testing;
 using LibreMetaverse;
 using NUnit.Framework;
 using XmlRpcCore;
-using OpenSim.Framework;
-using OpenSim.Region.CoreModules.Agent.BotManager;
-using OpenSim.Region.CoreModules.Avatar.InstantMessage;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Framework;
+using Halcyon.Region.CoreModules.Agent.BotManager;
+using Halcyon.Region.CoreModules.Avatar.InstantMessage;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
 
 namespace Halcyon.Region.Tests.CoreModules
 {

@@ -26,7 +26,7 @@
  */
 
 using System;
-namespace OpenSim.Grid.Framework
+namespace Halcyon.Grid.Framework
 {
     public interface IInterServiceUserService
     {

@@ -29,10 +29,10 @@ using System.Reflection;
 using System.Text;
 using log4net;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications.Cache;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications.Cache;
 
-namespace OpenSim.Framework.Communications.Osp
+namespace Halcyon.Framework.Communications.Osp
 {    
     /// <summary>
     /// Resolves profile anchors (OSPA).  An OSPA is a string used to provide information for 

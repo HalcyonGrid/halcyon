@@ -30,7 +30,7 @@ using LibreMetaverse;
 using LibreMetaverse.Interfaces;
 using LibreMetaverse.Packets;
 
-namespace OpenSim.Region.ClientStack.LindenUDP
+namespace Halcyon.Region.ClientStack.LindenUDP
 {
     /// <summary>
     /// A serialized packet on its way to a client: the data, who it is for, its throttle

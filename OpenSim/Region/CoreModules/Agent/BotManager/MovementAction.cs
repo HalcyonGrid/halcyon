@@ -33,11 +33,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using LibreMetaverse;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Framework;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Framework;
 
-namespace OpenSim.Region.CoreModules.Agent.BotManager
+namespace Halcyon.Region.CoreModules.Agent.BotManager
 {
     public abstract class MovementAction
     {

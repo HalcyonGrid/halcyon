@@ -2,8 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
-using OpenSim.Data.MySQL;
-using OpenSim.Grid.UserServer.Modules;
+using Halcyon.Data.MySQL;
+using Halcyon.Grid.UserServer.Modules;
 
 namespace Halcyon.UserServer.Tests
 {

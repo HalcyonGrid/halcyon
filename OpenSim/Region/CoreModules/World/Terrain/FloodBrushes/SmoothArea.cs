@@ -25,10 +25,10 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Interfaces;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Interfaces;
 
-namespace OpenSim.Region.CoreModules.World.Terrain.FloodBrushes
+namespace Halcyon.Region.CoreModules.World.Terrain.FloodBrushes
 {
     public class SmoothArea : ITerrainFloodEffect
     {

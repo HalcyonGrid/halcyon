@@ -26,10 +26,10 @@
  */
 
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Scenes;
 
-namespace OpenSim.Region.Framework.Interfaces    
+namespace Halcyon.Region.Framework.Interfaces    
 {
     /// <summary>
     /// Interface to a class that is capable of creating entities

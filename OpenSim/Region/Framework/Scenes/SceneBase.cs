@@ -32,14 +32,14 @@ using System.Threading;
 using LibreMetaverse;
 using log4net;
 using Halcyon.Configuration;
-using OpenSim.Framework;
-using OpenSim.Framework.Console;
-using OpenSim.Framework.Communications.Cache;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Interfaces;
+using Halcyon.Framework;
+using Halcyon.Framework.Console;
+using Halcyon.Framework.Communications.Cache;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Interfaces;
 using System.Threading.Tasks;
 
-namespace OpenSim.Region.Framework.Scenes
+namespace Halcyon.Region.Framework.Scenes
 {
     public abstract class SceneBase : IScene
     {

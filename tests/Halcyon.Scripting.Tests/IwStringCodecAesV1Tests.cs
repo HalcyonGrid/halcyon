@@ -4,7 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using NUnit.Framework;
 
-namespace InWorldz.Phlox.Engine.Tests
+namespace Halcyon.Scripting.Tests
 {
     /// <summary>
     /// iwStringCodec "aes" (the CBC format) and "aes-key" as recorded in Fixtures/iwstringcodec-aes-v1.txt,

@@ -42,22 +42,22 @@ using LibreMetaverse.Messages.Linden;
 using LibreMetaverse.StructuredData;
 using LibreMetaverse.Assets;
 
-using OpenSim.Data;
-using OpenSim.Framework;
-using OpenSim.Framework.Servers.HttpServer;
-using OpenSim.Framework.Communications.Capabilities;
-using OpenSim.Region.Framework;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Region.Framework.Scenes.Serialization;
+using Halcyon.Data;
+using Halcyon.Framework;
+using Halcyon.Framework.Servers.HttpServer;
+using Halcyon.Framework.Communications.Capabilities;
+using Halcyon.Region.Framework;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Region.Framework.Scenes.Serialization;
 
-using OpenSim.Region.Physics.Manager;
+using Halcyon.Physics.Manager;
 
-using Caps = OpenSim.Framework.Communications.Capabilities.Caps;
+using Caps = Halcyon.Framework.Communications.Capabilities.Caps;
 using OSDMap = LibreMetaverse.StructuredData.OSDMap;
 using OSDArray = LibreMetaverse.StructuredData.OSDArray;
 
-namespace OpenSim.Region.CoreModules.Capabilities
+namespace Halcyon.Region.CoreModules.Capabilities
 {
     public delegate void UpLoadedAsset(
         string assetName, string description, UUID assetID, UUID inventoryItem, UUID parentFolder,

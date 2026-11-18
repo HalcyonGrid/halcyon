@@ -15,7 +15,7 @@ using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using OpenSim.Framework.Health;
+using Halcyon.Framework.Health;
 
 namespace Halcyon.ServiceHost
 {

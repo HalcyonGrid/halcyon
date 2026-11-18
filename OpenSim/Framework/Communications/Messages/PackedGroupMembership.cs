@@ -35,7 +35,7 @@ using System.Text;
 using ProtoBuf;
 using LibreMetaverse;
 
-namespace OpenSim.Framework.Communications.Messages
+namespace Halcyon.Framework.Communications.Messages
 {
     /// <summary>
     /// Group membership data for the crossing/teleporting avatar

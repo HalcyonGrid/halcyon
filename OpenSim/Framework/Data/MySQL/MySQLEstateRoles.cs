@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using LibreMetaverse;
-using OpenSim.Data.SimpleDB;
+using Halcyon.Data.SimpleDB;
 
-namespace OpenSim.Data.MySQL
+namespace Halcyon.Data.MySQL
 {
     /// <summary>
     /// The estates an account owns (<c>estate_settings.EstateOwner</c>) or manages (<c>estate_managers</c>), read from the core

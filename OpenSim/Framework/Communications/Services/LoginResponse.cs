@@ -34,7 +34,7 @@ using XmlRpcCore;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
 
-namespace OpenSim.Framework.Communications.Services
+namespace Halcyon.Framework.Communications.Services
 {
     /// <summary>
     /// A temp class to handle login response.

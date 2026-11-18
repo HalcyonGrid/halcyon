@@ -31,13 +31,13 @@ using System.Reflection;
 using log4net;
 using Halcyon.Configuration;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
 
-using OpenSim.Region.CoreModules.World.Wind;
+using Halcyon.Region.CoreModules.World.Wind;
 
-namespace OpenSim.Region.CoreModules
+namespace Halcyon.Region.CoreModules
 {
     public class WindModule : IWindModule
     {
@@ -89,7 +89,7 @@ namespace OpenSim.Region.CoreModules
                 m_frame = 0;
 
                 // Register all the Wind Model Plug-ins
-                foreach (IWindModelPlugin windPlugin in new IWindModelPlugin[] { new OpenSim.Region.CoreModules.World.Wind.Plugins.ConfigurableWind(), new OpenSim.Region.CoreModules.World.Wind.Plugins.SimpleRandomWind(), new OpenSim.Region.CoreModules.World.Wind.Plugins.ZephyrWind() })
+                foreach (IWindModelPlugin windPlugin in new IWindModelPlugin[] { new Halcyon.Region.CoreModules.World.Wind.Plugins.ConfigurableWind(), new Halcyon.Region.CoreModules.World.Wind.Plugins.SimpleRandomWind(), new Halcyon.Region.CoreModules.World.Wind.Plugins.ZephyrWind() })
                 {
                     m_log.InfoFormat("[WIND] Found Plugin: {0}", windPlugin.Name);
                     m_availableWindPlugins.Add(windPlugin.Name, windPlugin);

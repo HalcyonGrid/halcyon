@@ -27,7 +27,7 @@
 
 using LibreMetaverse;
 
-namespace OpenSim.Region.Interfaces
+namespace Halcyon.Region.Interfaces
 {
     public interface ITerrainChannel
     {

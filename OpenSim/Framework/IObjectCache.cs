@@ -5,7 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     /// <summary>
     ///     Specifies the fields that have been changed when sending a prim or

@@ -31,10 +31,10 @@ using System.Collections.Generic;
 using System.Reflection;
 using log4net;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications;
 
-namespace OpenSim.Region.Communications.OGS1
+namespace Halcyon.Region.Communications.OGS1
 {
     public class LocalBackEndServices : IGridServices
     {

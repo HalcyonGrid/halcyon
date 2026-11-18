@@ -5,12 +5,12 @@ using System.Threading.Tasks;
 using Halcyon.AdminApi.Tokens;
 using Halcyon.Security;
 using LibreMetaverse;
-using OpenSim.Framework;
+using Halcyon.Framework;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
-using OpenSim.Data.MySQL;
+using Halcyon.Data.MySQL;
 
 namespace Halcyon.AdminApi.Auth
 {

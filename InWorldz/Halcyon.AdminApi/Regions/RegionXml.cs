@@ -4,8 +4,8 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Xml;
-using OpenSim.Data.MySQL;
-using OpenSim.Framework.Communications;
+using Halcyon.Data.MySQL;
+using Halcyon.Framework.Communications;
 
 namespace Halcyon.AdminApi.Regions
 {

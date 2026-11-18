@@ -1,7 +1,7 @@
 using System;
 using System.Text.RegularExpressions;
 
-namespace OpenSim.Framework.Console
+namespace Halcyon.Framework.Console
 {
     /// <summary>
     /// Secrets in console text. A command that has to show a secret to the operator at the terminal (<c>config get</c> of a

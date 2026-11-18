@@ -28,10 +28,10 @@
 using System;
 using System.Collections.Generic;
 using Halcyon.Configuration;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
 
-namespace OpenSim.Region.CoreModules.Avatar.Combat.CombatModule
+namespace Halcyon.Region.CoreModules.Avatar.Combat.CombatModule
 {
     public class CombatModule : IRegionModule
     {

@@ -33,10 +33,10 @@ using System.Collections.Generic;
 using LibreMetaverse;
 using log4net;
 using System.Reflection;
-using OpenSim.Framework;
-using OpenSim.Data.SimpleDB;
+using Halcyon.Framework;
+using Halcyon.Data.SimpleDB;
 
-namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
+namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
 {
     class NativeGroupDataProvider : IGroupDataProvider
     {
@@ -372,7 +372,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             
         }
 
-        public OpenSim.Framework.GroupRecord GetGroupRecord(GroupRequestID requestID, LibreMetaverse.UUID GroupID, string GroupName)
+        public Halcyon.Framework.GroupRecord GetGroupRecord(GroupRequestID requestID, LibreMetaverse.UUID GroupID, string GroupName)
         {
             using (ISimpleDB db = GetConnection())
             {
@@ -420,12 +420,12 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             }
         }
 
-        private OpenSim.Framework.GroupRecord MapGroupRecordFromResult(Dictionary<string, string> result)
+        private Halcyon.Framework.GroupRecord MapGroupRecordFromResult(Dictionary<string, string> result)
         {
             //osgroup.GroupID, osgroup.Name, Charter, InsigniaID, FounderID, MembershipFee, " +
             //"OpenEnrollment, ShowInList, AllowPublish, MaturePublish, OwnerRoleID
 
-            OpenSim.Framework.GroupRecord record = new OpenSim.Framework.GroupRecord();
+            Halcyon.Framework.GroupRecord record = new Halcyon.Framework.GroupRecord();
             record.GroupID = new UUID(result["GroupID"]);
             record.GroupName = result["Name"];
             record.Charter = result["Charter"];
@@ -456,9 +456,9 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
         /// nothing, so one packet cannot list every group or make the database evaluate a regular expression a stranger wrote. At most a hundred
         /// are answered (brief 38 review, item 4).
         /// </summary>
-        public List<OpenSim.Framework.DirGroupsReplyData> FindGroups(GroupRequestID requestID, string search)
+        public List<Halcyon.Framework.DirGroupsReplyData> FindGroups(GroupRequestID requestID, string search)
         {
-            List<OpenSim.Framework.DirGroupsReplyData> replyData = new List<OpenSim.Framework.DirGroupsReplyData>();
+            List<Halcyon.Framework.DirGroupsReplyData> replyData = new List<Halcyon.Framework.DirGroupsReplyData>();
 
             search = (search ?? String.Empty).Trim();
             if (search.Length > MaximumSearchLength)
@@ -494,9 +494,9 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             return replyData;
         }
 
-        private OpenSim.Framework.DirGroupsReplyData MapGroupReplyDataFromResult(Dictionary<string, string> result)
+        private Halcyon.Framework.DirGroupsReplyData MapGroupReplyDataFromResult(Dictionary<string, string> result)
         {
-            OpenSim.Framework.DirGroupsReplyData replyData = new OpenSim.Framework.DirGroupsReplyData();
+            Halcyon.Framework.DirGroupsReplyData replyData = new Halcyon.Framework.DirGroupsReplyData();
             replyData.groupID = new UUID(result["GroupID"]);
             replyData.groupName = result["Name"];
             replyData.members = Int32.Parse(result["Members"]);
@@ -504,12 +504,12 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             return replyData;
         }
 
-        public List<OpenSim.Framework.GroupMembersData> GetGroupMembers(GroupRequestID requestID, LibreMetaverse.UUID GroupID, bool ownersOnly)
+        public List<Halcyon.Framework.GroupMembersData> GetGroupMembers(GroupRequestID requestID, LibreMetaverse.UUID GroupID, bool ownersOnly)
         {
             using (ISimpleDB db = GetConnection())
             {
                 if (db == null)
-                    return new List<OpenSim.Framework.GroupMembersData>();
+                    return new List<Halcyon.Framework.GroupMembersData>();
 
                 string query = " SELECT osgroupmembership.AgentID" +
                                 " , osgroupmembership.Contribution, osgroupmembership.ListInProfile, osgroupmembership.AcceptNotices" +
@@ -532,7 +532,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
 
                 //map the group member data first into a dict so that it'll be easy to search to fill
                 //the agent powers
-                Dictionary<string, OpenSim.Framework.GroupMembersData> memberData = new Dictionary<string, OpenSim.Framework.GroupMembersData>();
+                Dictionary<string, Halcyon.Framework.GroupMembersData> memberData = new Dictionary<string, Halcyon.Framework.GroupMembersData>();
                 foreach (Dictionary<string, string> result in results)
                 {
                     GroupMembersData member = this.MapGroupMemberFromResult(result);
@@ -553,23 +553,23 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                 {
                     if (memberData.ContainsKey(result["AgentID"]))
                     {
-                        OpenSim.Framework.GroupMembersData currMemberData = memberData[result["AgentID"]];
+                        Halcyon.Framework.GroupMembersData currMemberData = memberData[result["AgentID"]];
                         currMemberData.AgentPowers = ulong.Parse(result["AgentPowers"]);
                         memberData[result["AgentID"]] = currMemberData;
                     }
                 }
 
-                return new List<OpenSim.Framework.GroupMembersData>(memberData.Values);
+                return new List<Halcyon.Framework.GroupMembersData>(memberData.Values);
             }
         }
 
-        private OpenSim.Framework.GroupMembersData MapGroupMemberFromResult(Dictionary<string, string> result)
+        private Halcyon.Framework.GroupMembersData MapGroupMemberFromResult(Dictionary<string, string> result)
         {
             //SELECT osgroupmembership.AgentID" +
             //" , osgroupmembership.Contribution, osgroupmembership.ListInProfile, osgroupmembership.AcceptNotices" +
             //" , osgroupmembership.SelectedRoleID, osrole.Title
             
-            OpenSim.Framework.GroupMembersData membersData = new OpenSim.Framework.GroupMembersData();
+            Halcyon.Framework.GroupMembersData membersData = new Halcyon.Framework.GroupMembersData();
             membersData.AgentID = new UUID(result["AgentID"]);
             membersData.Contribution = Int32.Parse(result["Contribution"]);
             membersData.ListInProfile = result["ListInProfile"] == "1";
@@ -757,9 +757,9 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             }
         }
 
-        public List<OpenSim.Framework.GroupRolesData> GetGroupRoles(GroupRequestID requestID, LibreMetaverse.UUID GroupID)
+        public List<Halcyon.Framework.GroupRolesData> GetGroupRoles(GroupRequestID requestID, LibreMetaverse.UUID GroupID)
         {
-            List<OpenSim.Framework.GroupRolesData> foundRoles = new List<OpenSim.Framework.GroupRolesData>();
+            List<Halcyon.Framework.GroupRolesData> foundRoles = new List<Halcyon.Framework.GroupRolesData>();
 
             using (ISimpleDB db = GetConnection())
             {
@@ -789,12 +789,12 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             return foundRoles;
         }
 
-        private OpenSim.Framework.GroupRolesData MapGroupRolesDataFromResult(Dictionary<string, string> result)
+        private Halcyon.Framework.GroupRolesData MapGroupRolesDataFromResult(Dictionary<string, string> result)
         {
             //osrole.RoleID, osrole.Name, osrole.Title, osrole.Description, osrole.Powers, " +
             //count(osgrouprolemembership.AgentID) as Members
 
-            OpenSim.Framework.GroupRolesData rolesData = new OpenSim.Framework.GroupRolesData();
+            Halcyon.Framework.GroupRolesData rolesData = new Halcyon.Framework.GroupRolesData();
             rolesData.RoleID = new UUID(result["RoleID"]);
             rolesData.Name = result["Name"];
             rolesData.Title = result["Title"];
@@ -830,7 +830,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             return roleMembersData;
         }
 
-        public List<OpenSim.Framework.GroupRoleMembersData> GetGroupRoleMembers(GroupRequestID requestID, LibreMetaverse.UUID GroupID)
+        public List<Halcyon.Framework.GroupRoleMembersData> GetGroupRoleMembers(GroupRequestID requestID, LibreMetaverse.UUID GroupID)
         {
             string query
                 =   " SELECT osrole.RoleID, osgrouprolemembership.AgentID " +
@@ -841,7 +841,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
 
             Dictionary<string, object> parms = new Dictionary<string, object>();
             parms.Add("?groupID", GroupID);
-            List<OpenSim.Framework.GroupRoleMembersData> foundMembersData = new List<OpenSim.Framework.GroupRoleMembersData>();
+            List<Halcyon.Framework.GroupRoleMembersData> foundMembersData = new List<Halcyon.Framework.GroupRoleMembersData>();
 
             using (ISimpleDB db = GetConnection())
             {
@@ -858,9 +858,9 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             return foundMembersData;
         }
 
-        private OpenSim.Framework.GroupRoleMembersData MapFoundMembersDataFromResult(Dictionary<string, string> result)
+        private Halcyon.Framework.GroupRoleMembersData MapFoundMembersDataFromResult(Dictionary<string, string> result)
         {
-            OpenSim.Framework.GroupRoleMembersData mappedData = new OpenSim.Framework.GroupRoleMembersData();
+            Halcyon.Framework.GroupRoleMembersData mappedData = new Halcyon.Framework.GroupRoleMembersData();
             mappedData.MemberID = new UUID(result["AgentID"]);
             mappedData.RoleID = new UUID(result["RoleID"]);
 
@@ -1439,9 +1439,9 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             }
         }
 
-        public List<OpenSim.Framework.GroupRolesData> GetAgentGroupRoles(GroupRequestID requestID, LibreMetaverse.UUID AgentID, LibreMetaverse.UUID GroupID)
+        public List<Halcyon.Framework.GroupRolesData> GetAgentGroupRoles(GroupRequestID requestID, LibreMetaverse.UUID AgentID, LibreMetaverse.UUID GroupID)
         {
-            List<OpenSim.Framework.GroupRolesData> foundGroupRoles = new List<OpenSim.Framework.GroupRolesData>();
+            List<Halcyon.Framework.GroupRolesData> foundGroupRoles = new List<Halcyon.Framework.GroupRolesData>();
 
             using (ISimpleDB db = GetConnection())
             {
@@ -1541,7 +1541,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             }
         }
 
-        public OpenSim.Framework.GroupMembershipData GetAgentActiveMembership(GroupRequestID requestID, LibreMetaverse.UUID AgentID)
+        public Halcyon.Framework.GroupMembershipData GetAgentActiveMembership(GroupRequestID requestID, LibreMetaverse.UUID AgentID)
         {
             using (ISimpleDB db = GetConnection())
             {
@@ -1572,14 +1572,14 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                 UUID groupID = new UUID(groupResults[0]["GroupID"]);
                 Dictionary<string, string> powersResult = FindGroupPowersForAgent(db, groupID, AgentID);
 
-                OpenSim.Framework.GroupMembershipData foundMembership
+                Halcyon.Framework.GroupMembershipData foundMembership
                     = this.MapGroupMembershipDataFromResult(groupResults[0], powersResult);
 
                 return foundMembership;
             }
         }
 
-        private OpenSim.Framework.GroupMembershipData MapGroupMembershipDataFromResult(Dictionary<string, string> groupResult, 
+        private Halcyon.Framework.GroupMembershipData MapGroupMembershipDataFromResult(Dictionary<string, string> groupResult, 
             Dictionary<string, string> powerResult)
         {
             // osgroup.GroupID, osgroup.Name as GroupName, osgroup.Charter, osgroup.InsigniaID, " +
@@ -1587,7 +1587,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             //"osgroup.AllowPublish, osgroup.MaturePublish, osgroupmembership.Contribution, " + 
             //"osgroupmembership.ListInProfile, osgroupmembership.AcceptNotices, osgroupmembership.SelectedRoleID, osrole.Title
 
-            OpenSim.Framework.GroupMembershipData foundMembership = new OpenSim.Framework.GroupMembershipData();
+            Halcyon.Framework.GroupMembershipData foundMembership = new Halcyon.Framework.GroupMembershipData();
             foundMembership.GroupID = new UUID(groupResult["GroupID"]);
             foundMembership.GroupName = groupResult["GroupName"];
             foundMembership.Charter = groupResult["Charter"];
@@ -1678,7 +1678,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             }
         }
 
-        public OpenSim.Framework.GroupMembershipData GetAgentGroupMembership(GroupRequestID requestID, LibreMetaverse.UUID AgentID, LibreMetaverse.UUID GroupID)
+        public Halcyon.Framework.GroupMembershipData GetAgentGroupMembership(GroupRequestID requestID, LibreMetaverse.UUID AgentID, LibreMetaverse.UUID GroupID)
         {
             //TODO?  Refactor?  This is very similar to another method, just different params and queries
             using (ISimpleDB db = GetConnection())
@@ -1709,7 +1709,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
 
                 Dictionary<string, string> powersResult = FindGroupPowersForAgent(db, GroupID, AgentID);
 
-                OpenSim.Framework.GroupMembershipData foundMembership
+                Halcyon.Framework.GroupMembershipData foundMembership
                     = this.MapGroupMembershipDataFromResult(groupResults[0], powersResult);
 
                 return foundMembership;
@@ -1760,12 +1760,12 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
             }
         }
 
-        public List<OpenSim.Framework.GroupMembershipData> GetAgentGroupMemberships(GroupRequestID requestID, LibreMetaverse.UUID AgentID)
+        public List<Halcyon.Framework.GroupMembershipData> GetAgentGroupMemberships(GroupRequestID requestID, LibreMetaverse.UUID AgentID)
         {
             using (ISimpleDB db = GetConnection())
             {
                 if (db == null)
-                    return new List<OpenSim.Framework.GroupMembershipData>();
+                    return new List<Halcyon.Framework.GroupMembershipData>();
 
 
                 string query =  " SELECT osgroup.GroupID, osgroup.Name as GroupName, osgroup.Charter, osgroup.InsigniaID, osgroup.FounderID, osgroup.MembershipFee, osgroup.OpenEnrollment, osgroup.ShowInList, osgroup.AllowPublish, osgroup.MaturePublish" +
@@ -1784,7 +1784,7 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
 
                 //map the group data first into a dict so that it'll be easy to search to fill
                 //the group powers
-                Dictionary<string, OpenSim.Framework.GroupMembershipData> membershipData = new Dictionary<string, OpenSim.Framework.GroupMembershipData>();
+                Dictionary<string, Halcyon.Framework.GroupMembershipData> membershipData = new Dictionary<string, Halcyon.Framework.GroupMembershipData>();
                 foreach (Dictionary<string, string> result in results)
                 {
                     membershipData.Add(result["GroupID"], this.MapGroupMembershipDataFromResult(result, null));
@@ -1802,12 +1802,12 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
                 {
                     if (result.ContainsKey("GroupID") && membershipData.ContainsKey(result["GroupID"]))
                     {
-                        OpenSim.Framework.GroupMembershipData currMembershipData = membershipData[result["GroupID"]];
+                        Halcyon.Framework.GroupMembershipData currMembershipData = membershipData[result["GroupID"]];
                         currMembershipData.GroupPowers = ulong.Parse(result["GroupPowers"]);
                     }
                 }
 
-                return new List<OpenSim.Framework.GroupMembershipData>(membershipData.Values);
+                return new List<Halcyon.Framework.GroupMembershipData>(membershipData.Values);
             }
         }
 
@@ -1915,9 +1915,9 @@ namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
         }
 
         // This fetches a summary list of all notices in the group.
-        public List<OpenSim.Framework.GroupNoticeData> GetGroupNotices(GroupRequestID requestID, LibreMetaverse.UUID GroupID)
+        public List<Halcyon.Framework.GroupNoticeData> GetGroupNotices(GroupRequestID requestID, LibreMetaverse.UUID GroupID)
         {
-            List<OpenSim.Framework.GroupNoticeData> foundNotices = new List<OpenSim.Framework.GroupNoticeData>();
+            List<Halcyon.Framework.GroupNoticeData> foundNotices = new List<Halcyon.Framework.GroupNoticeData>();
 
             using (ISimpleDB db = GetConnection())
             {

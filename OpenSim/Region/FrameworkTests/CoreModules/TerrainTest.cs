@@ -27,13 +27,13 @@
 
 using System;
 using NUnit.Framework;
-using InWorldz.Testing;
+using Halcyon.Testing;
 using LibreMetaverse;
-using OpenSim.Region.CoreModules.World.Terrain;
-using OpenSim.Region.CoreModules.World.Terrain.PaintBrushes;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Region.CoreModules.World.Terrain;
+using Halcyon.Region.CoreModules.World.Terrain.PaintBrushes;
+using Halcyon.Region.Framework.Scenes;
 
-namespace OpenSim.Region.FrameworkTests.CoreModules
+namespace Halcyon.Region.Tests.CoreModules
 {
     [TestFixture]
     public class TerrainTest

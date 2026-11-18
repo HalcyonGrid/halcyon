@@ -30,12 +30,12 @@ using System.IO;
 using System.Reflection;
 using LibreMetaverse;
 using log4net;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Interfaces;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Interfaces;
 using System.Collections.Generic;
 using System.Xml;
 
-namespace OpenSim.Region.Framework.Scenes
+namespace Halcyon.Region.Framework.Scenes
 {
     public partial class SceneObjectGroup : EntityBase
     {

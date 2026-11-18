@@ -33,14 +33,14 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Region.Framework;
-using OpenSim.Region.Framework.Interfaces;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Region.Framework;
+using Halcyon.Region.Framework.Interfaces;
 using LibreMetaverse;
 using System.Threading;
 
-namespace InWorldz.Phlox.Engine
+namespace Halcyon.Scripting
 {
     internal class LoadUnloadRequest
     {

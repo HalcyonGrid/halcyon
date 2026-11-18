@@ -3,7 +3,7 @@
   <!-- Grid service: user accounts, login and inventory. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <RootNamespace>OpenSim.Grid.UserServer</RootNamespace>
+    <RootNamespace>Halcyon.Grid.UserServer</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>

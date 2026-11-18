@@ -4,7 +4,7 @@ using System.Text;
 using Halcyon.Security;
 using NUnit.Framework;
 
-namespace OpenSim.Framework.Tests.Security
+namespace Halcyon.Framework.Tests.Security
 {
     /// <summary>The decision of ADR 0021 points 5 and 6, on profiles built in memory: no database, no storage.</summary>
     [TestFixture]

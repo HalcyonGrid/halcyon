@@ -29,7 +29,7 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
-using InWorldz.Data.Assets.Stratus;
+using Chattel.Stratus;
 using ProtoBuf;
 
 namespace Chattel {

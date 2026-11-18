@@ -32,7 +32,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 
-namespace OpenSim.Data.SimpleDB
+namespace Halcyon.Data.SimpleDB
 {
     public interface ITransaction : IDisposable
     {

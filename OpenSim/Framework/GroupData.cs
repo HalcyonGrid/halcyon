@@ -28,7 +28,7 @@
 
 using LibreMetaverse;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     public class GroupRecord
     {

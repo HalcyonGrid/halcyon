@@ -25,11 +25,11 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-using OpenSim.Region.CoreModules.World.Terrain;
-using OpenSim.Region.CoreModules.World.Terrain.FileLoaders;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Region.CoreModules.World.Terrain;
+using Halcyon.Region.CoreModules.World.Terrain.FileLoaders;
+using Halcyon.Region.Framework.Scenes;
 
-namespace OpenSim.Region.CoreModules.World.Serializer
+namespace Halcyon.Region.CoreModules.World.Serializer
 {
     internal class SerializeTerrain : IFileSerializer
     {

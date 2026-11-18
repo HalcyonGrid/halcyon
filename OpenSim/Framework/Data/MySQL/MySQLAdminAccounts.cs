@@ -3,10 +3,10 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using Halcyon.Security;
-using OpenSim.Data.SimpleDB;
-using OpenSim.Framework.Communications;
+using Halcyon.Data.SimpleDB;
+using Halcyon.Framework.Communications;
 
-namespace OpenSim.Data.MySQL
+namespace Halcyon.Data.MySQL
 {
     /// <summary>An account as the admin API shows it (<c>users</c>): never a hash, a salt, a placeholder or a god level. <see cref="Blocked"/> is the website's two markers (<see cref="PasswordVerifier.IsBlocked(string, string, string)"/>).</summary>
     public sealed record AccountRow(Guid Id, string FirstName, string LastName, string Email, int Created, int LastLogin, bool Blocked);

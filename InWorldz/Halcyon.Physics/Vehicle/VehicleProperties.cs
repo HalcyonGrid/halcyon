@@ -33,7 +33,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using ProtoBuf;
-using OpenSim.Region.Physics.Manager.Vehicle;
+using Halcyon.Physics.Manager.Vehicle;
 
 namespace Halcyon.Physics.Vehicle
 {

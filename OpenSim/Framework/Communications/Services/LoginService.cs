@@ -40,11 +40,11 @@ using XmlRpcCore;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
 using Halcyon.Security;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications.Cache;
-using OpenSim.Data;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications.Cache;
+using Halcyon.Data;
 
-namespace OpenSim.Framework.Communications.Services
+namespace Halcyon.Framework.Communications.Services
 {
     public abstract class LoginService
     {

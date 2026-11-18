@@ -22,9 +22,9 @@ namespace Halcyon.UserServer.Tests
             m_appender.ActivateOptions();
             foreach (System.Reflection.Assembly assembly in new[]
             {
-                typeof(OpenSim.Grid.UserServer.Modules.MessageServerRegistry).Assembly,
+                typeof(Halcyon.Grid.UserServer.Modules.MessageServerRegistry).Assembly,
                 typeof(Halcyon.SharedStore.SharedStoreConnection).Assembly,
-                typeof(OpenSim.Framework.Util).Assembly,
+                typeof(Halcyon.Framework.Util).Assembly,
             })
             {
                 Hierarchy repository = (Hierarchy)log4net.LogManager.GetRepository(assembly);

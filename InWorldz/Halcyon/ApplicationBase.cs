@@ -30,7 +30,7 @@
 
 using System;
 
-namespace OpenSim
+namespace Halcyon
 {
     public class ApplicationBase
     {

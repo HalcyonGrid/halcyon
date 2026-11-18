@@ -34,7 +34,7 @@ using System.Reflection;
 using log4net;
 using LibreMetaverse;
 
-namespace OpenSim.Framework.Servers.HttpServer
+namespace Halcyon.Framework.Servers.HttpServer
 {
     public class AsyncHttpRequest
     {

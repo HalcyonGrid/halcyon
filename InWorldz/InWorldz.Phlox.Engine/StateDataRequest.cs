@@ -37,9 +37,9 @@ using System.Threading;
 using log4net;
 using LibreMetaverse;
 using Halcyon.Phlox.Serialization;
-using OpenSim.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Interfaces;
 
-namespace InWorldz.Phlox.Engine
+namespace Halcyon.Scripting
 {
     /// <summary>
     /// A request for state data from a running script

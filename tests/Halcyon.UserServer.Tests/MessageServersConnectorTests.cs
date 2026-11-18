@@ -7,9 +7,9 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using NUnit.Framework;
-using OpenSim.Framework.Servers;
-using OpenSim.Grid.Framework;
-using OpenSim.Grid.UserServer.Modules;
+using Halcyon.Framework.Servers;
+using Halcyon.Grid.Framework;
+using Halcyon.Grid.UserServer.Modules;
 
 namespace Halcyon.UserServer.Tests
 {
@@ -81,7 +81,7 @@ namespace Halcyon.UserServer.Tests
         public T Get<T>() { throw new NotSupportedException(); }
         public void RegisterInterface<T>(T iface) { }
         public bool TryGet<T>(out T iface) { iface = default; return false; }
-        public OpenSim.Framework.Servers.HttpServer.BaseHttpServer GetHttpServer() { return null; }
+        public Halcyon.Framework.Servers.HttpServer.BaseHttpServer GetHttpServer() { return null; }
     }
 
     /// <summary>The user server's notice loop against messaging servers that misbehave (brief 35 review, item 1): it must outlive every one of them.</summary>

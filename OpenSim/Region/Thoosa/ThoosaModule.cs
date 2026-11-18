@@ -28,14 +28,14 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Scenes.Serialization;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Scenes.Serialization;
 using System;
 using System.Reflection;
 using System.Collections.Generic;
 
-namespace InWorldz.Region.Data.Thoosa
+namespace Halcyon.Region.Data.Thoosa
 {
     public class ThoosaModule : ISharedRegionModule
     {
@@ -50,7 +50,7 @@ namespace InWorldz.Region.Data.Thoosa
 
         public string Name
         {
-            get { return "InWorldz.Region.Data.Thoosa"; }
+            get { return "Halcyon.Region.Data.Thoosa"; }
         }
 
         public System.Type ReplaceableInterface
@@ -120,8 +120,8 @@ namespace InWorldz.Region.Data.Thoosa
             ProtoBuf.Meta.RuntimeTypeModel.Default[typeof(LibreMetaverse.Quaternion)].CompileInPlace();
             ProtoBuf.Meta.RuntimeTypeModel.Default[typeof(Dictionary<System.Guid, byte[]>)].CompileInPlace();
             ProtoBuf.Meta.RuntimeTypeModel.Default[typeof(LibreMetaverse.PrimFlags)].CompileInPlace();
-            ProtoBuf.Meta.RuntimeTypeModel.Default[typeof(OpenSim.Framework.ProfileShape)].CompileInPlace();
-            ProtoBuf.Meta.RuntimeTypeModel.Default[typeof(OpenSim.Framework.HollowShape)].CompileInPlace();
+            ProtoBuf.Meta.RuntimeTypeModel.Default[typeof(Halcyon.Framework.ProfileShape)].CompileInPlace();
+            ProtoBuf.Meta.RuntimeTypeModel.Default[typeof(Halcyon.Framework.HollowShape)].CompileInPlace();
             ProtoBuf.Meta.RuntimeTypeModel.Default[typeof(System.Tuple<Serialization.SceneObjectGroupSnapshot, Serialization.ItemPermissionBlockSnapshot>)].CompileInPlace();
             
             
@@ -136,15 +136,15 @@ namespace InWorldz.Region.Data.Thoosa
         {
         }
 
-        public void AddRegion(OpenSim.Region.Framework.Scenes.Scene scene)
+        public void AddRegion(Halcyon.Region.Framework.Scenes.Scene scene)
         {
         }
 
-        public void RemoveRegion(OpenSim.Region.Framework.Scenes.Scene scene)
+        public void RemoveRegion(Halcyon.Region.Framework.Scenes.Scene scene)
         {
         }
 
-        public void RegionLoaded(OpenSim.Region.Framework.Scenes.Scene scene)
+        public void RegionLoaded(Halcyon.Region.Framework.Scenes.Scene scene)
         {
         }
     }

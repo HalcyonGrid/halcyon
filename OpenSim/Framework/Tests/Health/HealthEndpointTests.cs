@@ -7,10 +7,10 @@ using System.Text;
 using System.Threading;
 using log4net.Core;
 using NUnit.Framework;
-using OpenSim.Framework.Health;
-using OpenSim.Framework.Servers.HttpServer;
+using Halcyon.Framework.Health;
+using Halcyon.Framework.Servers.HttpServer;
 
-namespace OpenSim.Framework.Tests.Health
+namespace Halcyon.Framework.Tests.Health
 {
     /// <summary>The health endpoints on the real BaseHttpServer: the stack the simulator and grid servers use.</summary>
     [TestFixture]

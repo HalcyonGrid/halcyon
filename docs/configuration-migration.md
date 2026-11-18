@@ -141,10 +141,55 @@ in `Libraries.xml`); the folder and item ids are unchanged, so nothing stored ch
 (`LibrariesXMLFile`, `AssetSetsXMLFile`) is edited to the new paths. The shipped `bin/inventory/Libraries.xml` and `bin/assets/AssetSets.xml` are
 already.
 
-**Still to come in this brief (stage C, which renames the namespaces; this list is completed then):** the log4net appender type in `app.config` and
-`log4net.*.config` files (`OpenSim.Framework.Console.OpenSimAppender` becomes `Halcyon.Framework.Console.AnsiConsoleAppender`), the logger names an
-operator's `<logger name="OpenSim.Region...">` filter matches (every logger is named after its class's namespace, so each prefix changes), and the
-`[Modules] Setup_<Id>` keys whose id is a full class name.
+### The log4net appender, the logger names and the module keys (the namespace rename)
+
+The code's namespaces and a few type names changed too (stage C of the same brief). Three things you may have written into a file name them.
+
+**1. The console appender type.** If your own log4net file (an `app.config`, a `log4net.*.config` or the file named by `--logconfig`) uses the
+simulator's coloured console appender, rename its type; the old one no longer exists, and a log4net file that names it starts the process with no
+console output (log4net reports the missing type only on its own internal channel).
+
+| Old appender type | New | Where you might notice |
+| --- | --- | --- |
+| `<appender type="OpenSim.Framework.Console.OpenSimAppender, Halcyon.Framework">` | `<appender type="Halcyon.Framework.Console.AnsiConsoleAppender, Halcyon.Framework">` | A console that stays empty. The shipped `app.config` files and `deploy/docker/log4net.halcyon.config` already say the new name; `log4net`'s own appenders (`log4net.Appender.ConsoleAppender`, `RollingFileAppender`) are unchanged |
+
+**2. Logger names.** Almost every class logs through a logger named after its own full class name, so a `<logger name="...">` filter or level in
+your log4net file stops matching when the namespace changes. Rename the prefix; the rest of the name is the class and is unchanged, except for the five types
+renamed in the last rows. A line that says `[Tag]` in the log text did not change in this step (the tags that did are in the table above).
+
+| Old logger prefix (a namespace, so it covers everything below it) | New prefix |
+| --- | --- |
+| `OpenSim.Framework` | `Halcyon.Framework` |
+| `OpenSim.Data` | `Halcyon.Data` |
+| `OpenSim.Grid` (the grid servers and the grid services) | `Halcyon.Grid` |
+| `OpenSim.Region` (the region: scene graph, client stack, modules, communications) | `Halcyon.Region` |
+| `OpenSim.Region.Physics` | `Halcyon.Physics` (the Jolt engine's own loggers were already there) |
+| `OpenSim.Region.ScriptEngine` and `InWorldz.Phlox.Engine` | `Halcyon.Scripting` (the one script engine's assembly) |
+| `InWorldz.Region` (for example the serialization engine `InWorldz.Region.Data.Thoosa`) | `Halcyon.Region` (`Halcyon.Region.Data.Thoosa`) |
+| `InWorldz.ApplicationPlugins` and `InWorldz.VivoxVoice` | `Halcyon.ApplicationPlugins` and `Halcyon.VivoxVoice` |
+| `OpenSimProfile.Modules.OpenProfile` | `Halcyon.Region.CoreModules.Avatar.Profiles` (beside the other profile module) |
+| `OpenSim.Services`, `OpenSim.Servers`, `OpenSim.Client`, `OpenSim.ApplicationPlugins` | the same names under `Halcyon` |
+| `OpenSim` (the simulator's start-up classes: `OpenSim.Application`, `OpenSim.ConfigurationLoader`, `OpenSim.HalcyonSimulator`, ...) | `Halcyon` (`Halcyon.Application`, ...) |
+| `InWorldz.Data.Assets.Stratus` (Chattel's asset type) | `Chattel.Stratus` |
+| `OpenSim.OpenSimBase`, `OpenSim.OpenSimBackground`, `OpenSim.Framework.Servers.BaseOpenSimServer`, `OpenSim.Region.ClientStack.LindenUDP.OpenSimUDPBase`, `OpenSim.Framework.Console.OpenSimAppender` | `Halcyon.HalcyonBase`, `Halcyon.HalcyonBackground`, `Halcyon.Framework.Servers.BaseHalcyonServer`, `Halcyon.Region.ClientStack.LindenUDP.UdpServerBase`, `Halcyon.Framework.Console.AnsiConsoleAppender` |
+
+So a level for the scene classes is now set with `<logger name="Halcyon.Region.Framework.Scenes">`, and one for everything the simulator's start-up classes
+log with `<logger name="Halcyon">`. The grid server's logger `Halcyon.Grid.GridServer` was renamed in the table above and is already in the new form.
+
+**3. Region module keys that are full class names.** A region module's key in `[Modules] Setup_<Id>` is its id in the module catalog. Twelve ids
+were full class names, and follow the namespace: write the key in quotes, since it holds dots. The old key is ignored with one warning that names the new
+key, so a `disabled` written under the old name no longer disables the module (it loads), until the key is renamed. The other ids are short names
+and did not change (`FlexiGroups`, `TerrainModule`, `PlusParcelModule`, `UrlModule`, ...); the four that carried the old product's name were
+renamed in the settings table above.
+
+| Old key | New key |
+| --- | --- |
+| `"Setup_OpenSim.Region.CoreModules.Agent.SceneView.SceneViewModule"` | `"Setup_Halcyon.Region.CoreModules.Agent.SceneView.SceneViewModule"` |
+| `"Setup_OpenSim.Region.CoreModules.Capabilities.<Module>"` for `AgentPreferencesModule`, `AssetCapsModule`, `AssortedCapsModule`, `CapabilitiesModule`, `EventQueueGetModule`, `InventoryCapsModule`, `InventoryServiceModule`, `MeshUploadFlagModule`, `SeedCapModule`, `SimulatorFeaturesModule`, `TaskInventoryCapsModule` | `"Setup_Halcyon.Region.CoreModules.Capabilities.<Module>"` |
+
+Other module names a log or the module list may show also follow the namespace (the serialization engine reports `Halcyon.Region.Data.Thoosa`).
+Nothing stored carries a namespace: the databases, the region XML, the asset and script state formats and the wire formats are unchanged (brief 46's proof is
+`StoredFormsAreNamespaceFreeTests`).
 
 ## If you do nothing for one release
 

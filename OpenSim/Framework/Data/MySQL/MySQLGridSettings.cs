@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using MySqlConnector;
-using OpenSim.Data.SimpleDB;
+using Halcyon.Data.SimpleDB;
 
-namespace OpenSim.Data.MySQL
+namespace Halcyon.Data.MySQL
 {
     /// <summary>The names of the rows of <c>gridsettings</c> (core upgrade 13).</summary>
     public static class GridSettingNames

@@ -33,8 +33,8 @@ using log4net.Appender;
 using log4net.Config;
 using log4net.Core;
 using NUnit.Framework;
-using OpenSim;
-using OpenSim.Framework;
+using Halcyon;
+using Halcyon.Framework;
 
 namespace Halcyon.Simulator.Tests
 {
@@ -256,6 +256,42 @@ namespace Halcyon.Simulator.Tests
             _log.Clear();
             Load("[Modules]\n" + newKey + " = \"disabled\"\n");
             Assert.That(Warnings(" is ignored: "), Is.Empty, "the new key is the live one");
+        }
+
+        /// <summary>
+        /// The catalog ids that are full class names follow the namespace rename (ADR 0039, stage C): <c>Setup_OpenSim.Region...</c> is now
+        /// <c>Setup_Halcyon.Region...</c>. The old key is ignored with one warning that names the new one (a <c>disabled</c> in it would
+        /// otherwise silently stop disabling the module).
+        /// </summary>
+        [TestCase("Region.CoreModules.Agent.SceneView.SceneViewModule")]
+        [TestCase("Region.CoreModules.Capabilities.SeedCapModule")]
+        [TestCase("Region.CoreModules.Capabilities.TaskInventoryCapsModule")]
+        public void ARenamedClassNameModuleKeyIsIgnoredWithOneWarningThatNamesTheNewKey(string suffix)
+        {
+            Load("[Modules]\n\"Setup_OpenSim." + suffix + "\" = \"disabled\"\n");
+
+            string[] warnings = Warnings(" is ignored: ");
+            Assert.That(warnings, Has.Length.EqualTo(1));
+            Assert.That(warnings[0], Does.Contain("[Modules] Setup_OpenSim." + suffix + " is ignored").And.Contain("Setup_Halcyon." + suffix).And.Contain("ADR 0039"));
+
+            _log.Clear();
+            Load("[Modules]\n\"Setup_Halcyon." + suffix + "\" = \"disabled\"\n");
+            Assert.That(Warnings(" is ignored: "), Is.Empty, "the new key is the live one");
+        }
+
+        /// <summary>Every catalog id that is a full class name has an old spelling that warns, so no operator's key goes quiet.</summary>
+        [Test]
+        public void EveryClassNameIdInTheCatalogHasItsOldKeyWarned()
+        {
+            string[] ids = RegionModuleCatalog.RegionModules.Select(entry => entry.Id).Where(id => id.StartsWith("Halcyon.", StringComparison.Ordinal)).ToArray();
+            Assert.That(ids, Is.Not.Empty);
+
+            foreach (string id in ids)
+            {
+                _log.Clear();
+                Load("[Modules]\n\"Setup_OpenSim." + id.Substring("Halcyon.".Length) + "\" = \"disabled\"\n");
+                Assert.That(Warnings(" is ignored: "), Has.Length.EqualTo(1), "no warning for the old key of " + id);
+            }
         }
 
         /// <summary>A whole section that was renamed or removed (ADR 0039): one warning for the section, whatever it holds, naming where its keys went.</summary>

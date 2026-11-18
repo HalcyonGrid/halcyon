@@ -35,17 +35,17 @@ using Halcyon.Configuration;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
 using log4net;
-using OpenSim.Framework;
-using OpenSim.Framework.Servers.HttpServer;
-using OpenSim.Region.Framework;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Framework;
+using Halcyon.Framework.Servers.HttpServer;
+using Halcyon.Region.Framework;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
 
-using Caps = OpenSim.Framework.Communications.Capabilities.Caps;
+using Caps = Halcyon.Framework.Communications.Capabilities.Caps;
 using OSDMap = LibreMetaverse.StructuredData.OSDMap;
 using OSDArray = LibreMetaverse.StructuredData.OSDArray;
 
-namespace OpenSim.Region.CoreModules.Capabilities
+namespace Halcyon.Region.CoreModules.Capabilities
 {
     /// <summary>
     /// The task (prim) inventory capabilities the current viewers use in place of the UDP and Xfer path

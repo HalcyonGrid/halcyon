@@ -28,19 +28,19 @@
 using System;
 using System.IO;
 using System.Threading;
-using InWorldz.Testing;
+using Halcyon.Testing;
 using LibreMetaverse;
 using Halcyon.Configuration;
 using NUnit.Framework;
-using OpenSim.Framework;
-using OpenSim.Framework.Serialization;
-using OpenSim.Region.CoreModules.World.Archiver;
-using OpenSim.Region.CoreModules.World.Terrain;
-using OpenSim.Region.CoreModules.World.Serializer;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Region.Framework.Scenes.Serialization;
+using Halcyon.Framework;
+using Halcyon.Framework.Serialization;
+using Halcyon.Region.CoreModules.World.Archiver;
+using Halcyon.Region.CoreModules.World.Terrain;
+using Halcyon.Region.CoreModules.World.Serializer;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Region.Framework.Scenes.Serialization;
 
-namespace OpenSim.Region.FrameworkTests.CoreModules
+namespace Halcyon.Region.Tests.CoreModules
 {
     [TestFixture]
     public class ArchiverTests

@@ -32,11 +32,11 @@ using log4net;
 using Halcyon.Configuration;
 using XmlRpcCore;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
 
-namespace OpenSim.Region.CoreModules.Avatar.InstantMessage
+namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
 {
     public class PresenceModule : IRegionModule, IPresenceModule
     {

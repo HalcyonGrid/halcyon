@@ -28,7 +28,7 @@
 using System.Collections.Generic;
 using LibreMetaverse;
 
-namespace OpenSim.Grid.MessagingServer.Modules
+namespace Halcyon.Grid.MessagingServer.Modules
 {
     // This is a wrapper for a List<UUID> so it can be happily stored in a hashtable.
     public class PresenceBackreferenceEntry

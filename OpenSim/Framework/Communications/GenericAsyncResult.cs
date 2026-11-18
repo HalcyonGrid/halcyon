@@ -28,7 +28,7 @@
 using System;
 using System.Threading;
 
-namespace OpenSim.Framework.Communications
+namespace Halcyon.Framework.Communications
 {
     internal class SimpleAsyncResult : IAsyncResult
     {

@@ -28,7 +28,7 @@
 using LibreMetaverse;
 using LibreMetaverse.Packets;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     /// <summary>
     /// Enapsulate statistics for a simulator/scene.

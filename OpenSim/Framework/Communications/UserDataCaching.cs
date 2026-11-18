@@ -1,6 +1,6 @@
 using System;
 
-namespace OpenSim.Framework.Communications
+namespace Halcyon.Framework.Communications
 {
     /// <summary>
     /// What a <see cref="UserProfileManager"/> may remember of what it reads from storage, said by whoever creates it

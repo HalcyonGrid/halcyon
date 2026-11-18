@@ -5,9 +5,9 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using Halcyon.Configuration;
 using NUnit.Framework;
-using OpenSim.Framework.Communications.Cache;
+using Halcyon.Framework.Communications.Cache;
 
-namespace OpenSim.Framework.Tests
+namespace Halcyon.Framework.Tests
 {
     /// <summary>
     /// The library's folder and item ids and the shipped asset sets' asset ids are stored in every grid's inventory and must never change

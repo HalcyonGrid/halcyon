@@ -27,9 +27,9 @@
 
 using System;
 using System.Collections.Generic;
-using OpenSim.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Interfaces;
 
-namespace OpenSim.Region.CoreModules.Framework.InterfaceCommander
+namespace Halcyon.Region.CoreModules.Framework.InterfaceCommander
 {
     /// <summary>
     /// A single function call encapsulated in a class which enforces arguments when passing around as Object[]'s.

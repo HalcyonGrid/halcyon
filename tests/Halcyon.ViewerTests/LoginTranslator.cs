@@ -32,7 +32,7 @@ using System.Net.Http;
 using System.Text;
 using System.Threading.Tasks;
 using LibreMetaverse.StructuredData;
-using OpenSim.Framework;
+using Halcyon.Framework;
 using XmlRpcCore;
 
 namespace Halcyon.IntegrationTests.Viewer

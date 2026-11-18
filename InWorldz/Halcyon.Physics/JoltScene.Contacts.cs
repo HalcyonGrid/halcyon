@@ -32,7 +32,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using JoltPhysicsSharp;
-using OpenSim.Region.Physics.Manager;
+using Halcyon.Physics.Manager;
 
 namespace Halcyon.Physics
 {

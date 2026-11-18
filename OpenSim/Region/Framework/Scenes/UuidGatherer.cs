@@ -32,10 +32,10 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using log4net;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Scenes.Serialization;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Scenes.Serialization;
 
-namespace OpenSim.Region.Framework.Scenes
+namespace Halcyon.Region.Framework.Scenes
 {
     /// <summary>
     /// Gather uuids for a given entity.

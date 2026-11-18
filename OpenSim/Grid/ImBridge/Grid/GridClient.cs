@@ -7,7 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Xml;
 using log4net;
-using OpenSim.Framework;
+using Halcyon.Framework;
 using XmlRpcCore;
 
 namespace Halcyon.ImBridge.Grid

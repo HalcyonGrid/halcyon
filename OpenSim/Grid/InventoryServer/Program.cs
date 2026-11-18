@@ -36,11 +36,11 @@ using Halcyon.Data.Inventory.MySQL;
 using Halcyon.SharedStore;
 using log4net;
 using log4net.Config;
-using OpenSim.Data;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications.Cache;
-using OpenSim.Framework.Health;
-using OpenSim.Framework.Metrics;
+using Halcyon.Data;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications.Cache;
+using Halcyon.Framework.Health;
+using Halcyon.Framework.Metrics;
 
 namespace Halcyon.InventoryServer
 {
@@ -110,7 +110,7 @@ namespace Halcyon.InventoryServer
             }
 
             // ADR 0038: off unless [Metrics] otlp_endpoint is set. Stopped after the drain and the listeners, so the last values are sent.
-            IDisposable export = MetricsExport.Start(metrics, "halcyon-inventory", OpenSim.VersionInfo.Version);
+            IDisposable export = MetricsExport.Start(metrics, "halcyon-inventory", Halcyon.VersionInfo.Version);
 
             ICheckedInventoryStorage storage = new CheckedInventoryStorage(new MySqlInventoryStorage(settings.InventoryConnectionString));
 

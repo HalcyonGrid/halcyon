@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Halcyon.Security;
-using OpenSim.Data.MySQL;
+using Halcyon.Data.MySQL;
 
 namespace Halcyon.AdminApi.Auth
 {

@@ -32,7 +32,7 @@ using System.Net;
 using log4net;
 using LibreMetaverse;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     /// <summary>
     /// Maps from client AgentID and RemoteEndPoint values to IClientAPI

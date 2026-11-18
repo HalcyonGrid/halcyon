@@ -28,15 +28,15 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-using OpenSim.Framework;
+using Halcyon.Framework;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using OpenSim.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Interfaces;
 
-namespace OpenSim.Region.Framework.Connection
+namespace Halcyon.Region.Framework.Connection
 {
     /// <summary>
     /// Object representing the whole of an avatar connection. This object

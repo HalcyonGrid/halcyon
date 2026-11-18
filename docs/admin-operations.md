@@ -108,7 +108,7 @@ request and response fields are in "Route sheet" below.
 
 ## Commands of every process
 
-The nine base commands are registered by `BaseOpenSimServer.StartupSpecific` when the process has a console; `help` by `CommandConsole`.
+The nine base commands are registered by `BaseHalcyonServer.StartupSpecific` when the process has a console; `help` by `CommandConsole`.
 
 | Command | What it does (from the code) | Class | Destructive | Input | Verdict | Route and scope |
 | --- | --- | --- | --- | --- | --- | --- |

@@ -1,6 +1,6 @@
 using System;
 
-namespace OpenSim.Data.MySQL
+namespace Halcyon.Data.MySQL
 {
     /// <summary>
     /// Account names, region names and the other identifier columns are three-byte utf8 (utf8mb3), on purpose: the login lookup and

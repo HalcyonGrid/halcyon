@@ -33,13 +33,13 @@ using System.Reflection;
 using System.Xml;
 using log4net;
 using LibreMetaverse;
-using OpenSim.Data;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications;
-using OpenSim.Framework.Servers.HttpServer;
-using OpenSim.Grid.Framework;
+using Halcyon.Data;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications;
+using Halcyon.Framework.Servers.HttpServer;
+using Halcyon.Grid.Framework;
 
-namespace OpenSim.Grid.GridServer.Modules
+namespace Halcyon.Grid.GridServer.Modules
 {
     public class GridRestModule
     {

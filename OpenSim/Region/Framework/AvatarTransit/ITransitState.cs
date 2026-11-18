@@ -34,7 +34,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace OpenSim.Region.Framework.AvatarTransit
+namespace Halcyon.Region.Framework.AvatarTransit
 {
     /// <summary>
     /// Desribes a state that an avatar can be in for inbound or outbound transit

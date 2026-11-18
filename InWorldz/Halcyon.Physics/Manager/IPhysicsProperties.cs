@@ -34,7 +34,7 @@ using System.Linq;
 using System.Text;
 using LibreMetaverse;
 
-namespace OpenSim.Region.Physics.Manager
+namespace Halcyon.Physics.Manager
 {
     /// <summary>
     /// Stores prim specific persistent physics properties

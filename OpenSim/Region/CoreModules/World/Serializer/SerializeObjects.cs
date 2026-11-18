@@ -30,10 +30,10 @@ using System.IO;
 using System.IO.Compression;
 using System.Text;
 using System.Xml;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Region.Framework.Scenes.Serialization;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Region.Framework.Scenes.Serialization;
 
-namespace OpenSim.Region.CoreModules.World.Serializer
+namespace Halcyon.Region.CoreModules.World.Serializer
 {
     internal class SerializeObjects : IFileSerializer
     {

@@ -1,4 +1,4 @@
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     /// <summary>
     /// What storing a bot outfit came to. A write that is refused or fails is not "done": the script that asked is told.

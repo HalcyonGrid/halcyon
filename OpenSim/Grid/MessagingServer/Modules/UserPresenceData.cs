@@ -28,10 +28,10 @@
 using System;
 using System.Collections.Generic;
 using LibreMetaverse;
-using OpenSim.Data;
-using OpenSim.Framework;
+using Halcyon.Data;
+using Halcyon.Framework;
 
-namespace OpenSim.Grid.MessagingServer
+namespace Halcyon.Grid.MessagingServer
 {
     public class UserPresenceData
     {

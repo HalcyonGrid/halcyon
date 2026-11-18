@@ -1,6 +1,6 @@
 using Halcyon.Configuration;
 
-namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
+namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
 {
     /// <summary>
     /// What the [Groups] section says, read in one place for the groups module and group chat, so

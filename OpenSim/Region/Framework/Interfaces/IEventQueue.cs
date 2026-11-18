@@ -31,7 +31,7 @@ using LibreMetaverse.Messages.Linden;
 using LibreMetaverse.Packets;
 using LibreMetaverse.StructuredData;
 
-namespace OpenSim.Region.Framework.Interfaces
+namespace Halcyon.Region.Framework.Interfaces
 {
     public interface IEventQueue
     {

@@ -31,14 +31,14 @@ using System.Reflection;
 using System.Threading;
 using log4net;
 using Halcyon.Configuration;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
-namespace OpenSim
+namespace Halcyon
 {
     public class ConfigurationLoader
     {
         protected ConfigSettings m_configSettings;
-        protected OpenSimConfigSource m_config;
+        protected HalcyonConfigSource m_config;
         protected NetworkServersInfo m_networkServersInfo;
 
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
@@ -47,7 +47,7 @@ namespace OpenSim
         {
         }
 
-        public OpenSimConfigSource LoadConfigSettings(IConfigSource configSource, out ConfigSettings configSettings,
+        public HalcyonConfigSource LoadConfigSettings(IConfigSource configSource, out ConfigSettings configSettings,
                                                       out NetworkServersInfo networkInfo)
         {
             m_configSettings = configSettings = new ConfigSettings();
@@ -67,7 +67,7 @@ namespace OpenSim
             string configDirName = Path.Combine(Util.configDir(),
                 SettingWithOldName(startupConfig, "config_directory", "inidirectory", "config"));
 
-            m_config = new OpenSimConfigSource();
+            m_config = new HalcyonConfigSource();
             m_config.Source = new ConfigSource();
             m_config.Source.Merge(DefaultConfig());
 
@@ -170,7 +170,7 @@ namespace OpenSim
         /// <param name="path">Full path to the file</param>
         /// <param name="m_config">The current configuration source</param>
         /// <returns>True if a file was found and read</returns>
-        private bool ReadConfig(string layer, string path, OpenSimConfigSource m_config)
+        private bool ReadConfig(string layer, string path, HalcyonConfigSource m_config)
         {
             ConfigSource file;
             string usedPath;
@@ -191,7 +191,7 @@ namespace OpenSim
             m_log.InfoFormat("[CONFIG] Layer: {0} {1}", layer, Path.GetFullPath(usedPath));
 
             // The metrics receiver's token is a secret: the environment may set it, a file may not (ADR 0038).
-            string headersInFile = OpenSim.Framework.Metrics.MetricsSettings.FileProblem(file, Path.GetFullPath(usedPath));
+            string headersInFile = Halcyon.Framework.Metrics.MetricsSettings.FileProblem(file, Path.GetFullPath(usedPath));
             if (headersInFile != null)
             {
                 m_log.FatalFormat("[CONFIG] {0}", headersInFile);

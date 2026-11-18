@@ -30,9 +30,9 @@ using System.IO;
 using System.Reflection;
 using Halcyon.Configuration;
 using log4net;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
-namespace OpenSim.Data.MySQL
+namespace Halcyon.Data.MySQL
 {
     /// <summary>
     /// An interface to the log database for MySQL

@@ -9,14 +9,14 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using Halcyon.Configuration;
 using Halcyon.ServiceHost.Tests.Contract;
-using InWorldz.Testing;
+using Halcyon.Testing;
 using LibreMetaverse;
 using log4net.Core;
 using NUnit.Framework;
-using OpenSim.Framework;
-using OpenSim.Region.CoreModules.Avatar.InstantMessage;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Framework;
+using Halcyon.Region.CoreModules.Avatar.InstantMessage;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
 
 namespace Halcyon.Region.Tests.CoreModules
 {

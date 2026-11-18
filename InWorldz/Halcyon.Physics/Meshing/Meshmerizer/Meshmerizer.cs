@@ -28,8 +28,8 @@
 
 using System;
 using System.Collections.Generic;
-using OpenSim.Framework;
-using OpenSim.Region.Physics.Manager;
+using Halcyon.Framework;
+using Halcyon.Physics.Manager;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
 using PrimMesher;
@@ -38,7 +38,7 @@ using System.Reflection;
 using System.IO;
 using System.IO.Compression;
 
-namespace OpenSim.Region.Physics.Meshing
+namespace Halcyon.Physics.Meshing
 {
     public class Meshmerizer
     {

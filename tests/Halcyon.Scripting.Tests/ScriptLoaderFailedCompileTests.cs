@@ -1,11 +1,11 @@
 using System.Collections.Generic;
 using LibreMetaverse;
 using NUnit.Framework;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Interfaces;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Interfaces;
 using Halcyon.Phlox.VM;
 
-namespace InWorldz.Phlox.Engine.Tests
+namespace Halcyon.Scripting.Tests
 {
     /// <summary>
     /// A script whose new version fails to compile is not running (InWorldz/phlox#23, second half; brief 23 item 1). The loader

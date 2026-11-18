@@ -4,7 +4,7 @@ using System.Linq;
 using System.Text;
 using NUnit.Framework;
 
-namespace InWorldz.Phlox.Engine.Tests
+namespace Halcyon.Scripting.Tests
 {
     /// <summary>
     /// iwStringCodec "aes" as ADR scripting/0002 defines it: AES-256-GCM with a per-message key, ":HAL2" suffix as the version marker, UTF-8 plaintext.

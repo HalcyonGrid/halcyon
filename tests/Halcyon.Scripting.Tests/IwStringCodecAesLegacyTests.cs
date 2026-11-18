@@ -5,7 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using NUnit.Framework;
 
-namespace InWorldz.Phlox.Engine.Tests
+namespace Halcyon.Scripting.Tests
 {
     /// <summary>
     /// The old (CBC) format of iwStringCodec "aes" after ADR scripting/0002: read when the call passes its "vector" (with the

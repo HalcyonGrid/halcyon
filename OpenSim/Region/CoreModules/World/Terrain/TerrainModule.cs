@@ -32,16 +32,16 @@ using System.Reflection;
 using log4net;
 using Halcyon.Configuration;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Region.CoreModules.Framework.InterfaceCommander;
-using OpenSim.Region.CoreModules.World.Terrain.FileLoaders;
-using OpenSim.Region.CoreModules.World.Terrain.FloodBrushes;
-using OpenSim.Region.CoreModules.World.Terrain.PaintBrushes;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Region.Interfaces;
+using Halcyon.Framework;
+using Halcyon.Region.CoreModules.Framework.InterfaceCommander;
+using Halcyon.Region.CoreModules.World.Terrain.FileLoaders;
+using Halcyon.Region.CoreModules.World.Terrain.FloodBrushes;
+using Halcyon.Region.CoreModules.World.Terrain.PaintBrushes;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Region.Interfaces;
 
-namespace OpenSim.Region.CoreModules.World.Terrain
+namespace Halcyon.Region.CoreModules.World.Terrain
 {
     public class TerrainModule : INonSharedRegionModule, ICommandableModule, ITerrainModule
     {
@@ -371,7 +371,7 @@ namespace OpenSim.Region.CoreModules.World.Terrain
 
             // Effects used to be discovered by scanning the DLLs in a Terrain/ directory.
             // There is one, and it is compiled in.
-            InstallPlugin("ChannelDigger", new OpenSim.Region.Modules.Terrain.Extensions.DefaultEffects.Effects.ChannelDigger());
+            InstallPlugin("ChannelDigger", new Halcyon.Region.Modules.Terrain.Extensions.DefaultEffects.Effects.ChannelDigger());
         }
 
         public void InstallPlugin(string pluginName, ITerrainEffect effect)

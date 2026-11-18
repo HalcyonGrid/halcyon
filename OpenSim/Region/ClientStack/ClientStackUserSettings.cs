@@ -25,7 +25,7 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-namespace OpenSim.Region.ClientStack
+namespace Halcyon.Region.ClientStack
 {
     /// <summary>
     /// Allow users to tweak parameters for the client stack.

@@ -102,7 +102,7 @@ namespace Halcyon.AdminApi.Tests
             Auth.AdminLogin login = new Auth.AdminLogin(new TestAccounts().Accounts(), new AdminApiSettings());
             IEnumerable<AdminApiRouteGroup> groups = new[]
             {
-                Auth.AuthRoutes.Group(login), Auth.TokenRoutes.Group(), Consoles.ConsoleRoutes.Group(new OpenSim.Framework.Console.CommandConsole("Test")),
+                Auth.AuthRoutes.Group(login), Auth.TokenRoutes.Group(), Consoles.ConsoleRoutes.Group(new Halcyon.Framework.Console.CommandConsole("Test")),
             };
             using ApiServerFixture api = new ApiServerFixture(groups: groups);
             using JsonDocument document = await OpenApiTests.FetchDocument(api);

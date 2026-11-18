@@ -3,7 +3,7 @@ using System.IO;
 using System.Xml.Linq;
 using Halcyon.Configuration;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     /// <summary>
     /// Reads the small XML data files that list named groups of settings: the asset set lists and the library

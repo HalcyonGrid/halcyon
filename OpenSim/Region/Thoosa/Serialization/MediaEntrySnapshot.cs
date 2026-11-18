@@ -34,7 +34,7 @@ using System.Linq;
 using System.Text;
 using ProtoBuf;
 
-namespace InWorldz.Region.Data.Thoosa.Serialization
+namespace Halcyon.Region.Data.Thoosa.Serialization
 {
     /// <summary>
     /// Snapshot of an LibreMetaverse.MediaEntry
@@ -135,7 +135,7 @@ namespace InWorldz.Region.Data.Thoosa.Serialization
             };
         }
 
-        public static MediaEntrySnapshot[] SnapshotArrayFromList(OpenSim.Framework.PrimitiveBaseShape.PrimMedia mediaList)
+        public static MediaEntrySnapshot[] SnapshotArrayFromList(Halcyon.Framework.PrimitiveBaseShape.PrimMedia mediaList)
         {
             if (mediaList == null) return null;
 
@@ -153,11 +153,11 @@ namespace InWorldz.Region.Data.Thoosa.Serialization
             return snapList.ToArray();
         }
 
-        public static OpenSim.Framework.PrimitiveBaseShape.PrimMedia SnapshotArrayToList(MediaEntrySnapshot[] snapList)
+        public static Halcyon.Framework.PrimitiveBaseShape.PrimMedia SnapshotArrayToList(MediaEntrySnapshot[] snapList)
         {
             if (snapList == null) return null;
 
-            var mediaList = new OpenSim.Framework.PrimitiveBaseShape.PrimMedia(snapList.Length);
+            var mediaList = new Halcyon.Framework.PrimitiveBaseShape.PrimMedia(snapList.Length);
             mediaList.New(snapList.Length);
             int index = 0;
             foreach (var snap in snapList)

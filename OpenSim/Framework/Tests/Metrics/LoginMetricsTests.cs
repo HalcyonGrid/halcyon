@@ -11,11 +11,11 @@ using Halcyon.Simulator.Tests.Metrics;
 using LibreMetaverse;
 using Microsoft.Extensions.Diagnostics.Metrics.Testing;
 using NUnit.Framework;
-using OpenSim.Data;
-using OpenSim.Framework.Communications.Services;
+using Halcyon.Data;
+using Halcyon.Framework.Communications.Services;
 using XmlRpcCore;
 
-namespace OpenSim.Framework.Tests.Metrics
+namespace Halcyon.Framework.Tests.Metrics
 {
     /// <summary>
     /// The login's instruments (ADR 0038, docs/metrics.md, brief 45 stage B): a login refused for each outcome that does not need a
@@ -289,7 +289,7 @@ namespace OpenSim.Framework.Tests.Metrics
         }
 
         /// <summary>A user manager with no store: a logout of an agent it does not know.</summary>
-        private sealed class NoUsers : OpenSim.Framework.Communications.UserProfileManager
+        private sealed class NoUsers : Halcyon.Framework.Communications.UserProfileManager
         {
             public NoUsers() : base(null) { }
             public override UserProfileData GetUserProfile(UUID uuid, bool forceRefresh) { return null; }

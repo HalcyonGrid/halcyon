@@ -29,7 +29,7 @@ using System;
 using System.Collections.Generic;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
 namespace Halcyon.InventoryServer
 {
@@ -87,7 +87,7 @@ namespace Halcyon.InventoryServer
                 ["desc"] = OSD.FromString(item.Description ?? String.Empty),
                 ["type"] = OSD.FromInteger(item.AssetType),
                 ["inv_type"] = OSD.FromInteger(item.InvType),
-                ["flags"] = Mask(OpenSim.Data.InventoryItemRules.FlagsForViewer(item)),
+                ["flags"] = Mask(Halcyon.Data.InventoryItemRules.FlagsForViewer(item)),
                 ["created_at"] = OSD.FromInteger(item.CreationDate),
                 ["permissions"] = new OSDMap
                 {
@@ -97,7 +97,7 @@ namespace Halcyon.InventoryServer
                     ["group_id"] = OSD.FromUUID(item.GroupID),
                     ["is_owner_group"] = OSD.FromBoolean(item.GroupOwned),
                     ["base_mask"] = Mask(item.BasePermissions),
-                    ["owner_mask"] = Mask(OpenSim.Data.InventoryItemRules.OwnerMaskForViewer(item)),
+                    ["owner_mask"] = Mask(Halcyon.Data.InventoryItemRules.OwnerMaskForViewer(item)),
                     ["group_mask"] = Mask(item.GroupPermissions),
                     ["everyone_mask"] = Mask(item.EveryOnePermissions),
                     ["next_owner_mask"] = Mask(item.NextPermissions),
@@ -234,7 +234,7 @@ namespace Halcyon.InventoryServer
 
         /// <summary>
         /// Applies the fields of a viewer's item LLSD (a whole item or only what changed) to a copy of the stored item, for
-        /// <see cref="OpenSim.Data.InventoryItemRules.CheckUpdate"/>, which decides which of them may change. A field that
+        /// <see cref="Halcyon.Data.InventoryItemRules.CheckUpdate"/>, which decides which of them may change. A field that
         /// is absent keeps the stored value. The parent, <c>hash_id</c> and the asset are not applied here.
         /// </summary>
         public static InventoryItemBase ApplyItemFields(InventoryItemBase stored, OSDMap update)

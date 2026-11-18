@@ -27,9 +27,9 @@
 
 using System.Collections.Generic;
 using LibreMetaverse;
-using OpenSim.Framework.Communications.Cache;
+using Halcyon.Framework.Communications.Cache;
 
-namespace OpenSim.Framework.Communications
+namespace Halcyon.Framework.Communications
 {
     /// <summary>
     /// Callback used when a user's inventory is received from the inventory service

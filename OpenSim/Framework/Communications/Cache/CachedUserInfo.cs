@@ -31,9 +31,9 @@ using System.Reflection;
 using System.Text;
 using log4net;
 using LibreMetaverse;
-using OpenSim.Data;
+using Halcyon.Data;
 
-namespace OpenSim.Framework.Communications.Cache
+namespace Halcyon.Framework.Communications.Cache
 {
     internal delegate void AddItemDelegate(InventoryItemBase itemInfo);
     internal delegate void UpdateItemDelegate(InventoryItemBase itemInfo);

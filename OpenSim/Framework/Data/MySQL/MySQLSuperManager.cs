@@ -27,7 +27,7 @@
 
 using System.Threading;
 
-namespace OpenSim.Data.MySQL
+namespace Halcyon.Data.MySQL
 {
     public class MySQLSuperManager
     {

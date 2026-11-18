@@ -28,7 +28,7 @@
 using System;
 using LibreMetaverse;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     /// <summary>
     /// Represents an item in a task inventory

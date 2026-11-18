@@ -32,10 +32,10 @@ using System.Reflection;
 using System.Threading;
 using log4net;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Data.SimpleDB;
+using Halcyon.Framework;
+using Halcyon.Data.SimpleDB;
 
-namespace OpenSim.Data.MySQL
+namespace Halcyon.Data.MySQL
 {
     /// <summary>
     /// A MySQL Interface for the Grid Server

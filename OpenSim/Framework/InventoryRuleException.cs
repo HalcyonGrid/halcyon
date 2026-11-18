@@ -27,10 +27,10 @@
 
 using System;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     /// <summary>
-    /// A folder change that the inventory rules (<c>OpenSim.Data.InventoryFolderRules</c>) refused: it would damage the
+    /// A folder change that the inventory rules (<c>Halcyon.Data.InventoryFolderRules</c>) refused: it would damage the
     /// account's inventory, whoever asked. The rule is in <see cref="Rule"/>; the refusal has already been logged.
     /// </summary>
     public class InventoryRuleException : InventoryStorageException

@@ -28,8 +28,8 @@
 using System;
 using LibreMetaverse;
 using NUnit.Framework;
-using OpenSim.Region.Physics.Manager;
-using OpenSim.Region.Physics.Manager.Vehicle;
+using Halcyon.Physics.Manager;
+using Halcyon.Physics.Manager.Vehicle;
 
 namespace Halcyon.Physics.Tests
 {

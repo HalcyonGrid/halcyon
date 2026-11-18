@@ -33,7 +33,7 @@ using System.Collections.Generic;
 using System.Text;
 using NUnit.Framework;
 
-namespace OpenSim.Framework.Servers.HttpServer.Tests
+namespace Halcyon.Framework.Servers.HttpServer.Tests
 {
     [TestFixture]
     public class BaseRequestHandlerTests

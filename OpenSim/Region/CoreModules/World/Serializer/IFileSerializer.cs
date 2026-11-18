@@ -25,9 +25,9 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Region.Framework.Scenes;
 
-namespace OpenSim.Region.CoreModules.World.Serializer
+namespace Halcyon.Region.CoreModules.World.Serializer
 {
     internal interface IFileSerializer
     {

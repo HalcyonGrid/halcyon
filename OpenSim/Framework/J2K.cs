@@ -29,7 +29,7 @@ using System;
 using CoreJ2K.Skia;
 using SkiaSharp;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     /// <summary>
     /// Byte range of one quality layer inside a JPEG 2000 codestream.

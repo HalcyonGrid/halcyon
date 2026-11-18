@@ -32,11 +32,11 @@ using System.Text.RegularExpressions;
 using log4net;
 using Halcyon.Configuration;
 using LibreMetaverse;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Data.SimpleDB;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Data.SimpleDB;
 
-namespace OpenSim.Region.CoreModules.Scripting.EmailModules
+namespace Halcyon.Region.CoreModules.Scripting.EmailModules
 {
     public class GetEmailModule : IGetEmailModule
     {

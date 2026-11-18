@@ -26,7 +26,7 @@
  */
 using LibreMetaverse;
 
-namespace OpenSim.Region.Framework.Interfaces
+namespace Halcyon.Region.Framework.Interfaces
 {
     public interface IServiceRequest
     {

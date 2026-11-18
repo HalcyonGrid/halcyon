@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using MySqlConnector;
-using OpenSim.Data.SimpleDB;
+using Halcyon.Data.SimpleDB;
 
-namespace OpenSim.Data.MySQL
+namespace Halcyon.Data.MySQL
 {
     /// <summary>
     /// A region definition (<c>region_definitions</c>, core upgrade 8): what a region process needs to start a region, the attributes of the region XML
@@ -72,7 +72,7 @@ namespace OpenSim.Data.MySQL
     /// The admin API's reads and writes of region definitions in the core database (handoff brief 11 stage 2). The unique keys (name, the pair of
     /// coordinates, and the pair of external host and UDP port) are the database's, so two requests at once cannot both pass: the loser gets the
     /// matching <see cref="RegionOutcome"/>. An update writes only the fields given, so two updates of different fields do not undo each other.
-    /// Nothing here checks who asks or whether a value is allowed (<see cref="OpenSim.Framework.Communications.RegionDefinitionRules"/> is the route's) and nothing logs a value.
+    /// Nothing here checks who asks or whether a value is allowed (<see cref="Halcyon.Framework.Communications.RegionDefinitionRules"/> is the route's) and nothing logs a value.
     /// </summary>
     public sealed class MySQLRegionDefinitions
     {

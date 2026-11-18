@@ -26,10 +26,10 @@
  */
 
 using System.Collections.Generic;
-using OpenSim.Data;
+using Halcyon.Data;
 using LibreMetaverse;
 
-namespace OpenSim.Framework.Communications.Osp
+namespace Halcyon.Framework.Communications.Osp
 {
     /// <summary>
     /// Wrap other inventory data plugins so that we can perform OSP related post processing for items

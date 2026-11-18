@@ -25,7 +25,7 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-namespace OpenSim.Framework.Communications.Limit
+namespace Halcyon.Framework.Communications.Limit
 {
     /// <summary>
     /// Strategy which polices no limits

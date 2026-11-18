@@ -27,11 +27,11 @@
 
 using LibreMetaverse;
 using Halcyon.Configuration;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
 
-namespace OpenSim.Region.CoreModules.Agent.TextureSender
+namespace Halcyon.Region.CoreModules.Agent.TextureSender
 {
     /// <summary>
     /// Tells the texture sender where the quality layers of a JPEG 2000 texture begin and end,

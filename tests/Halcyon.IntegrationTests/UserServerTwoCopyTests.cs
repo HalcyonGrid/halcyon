@@ -6,8 +6,8 @@ using System.Threading.Tasks;
 using LibreMetaverse;
 using MySqlConnector;
 using NUnit.Framework;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications.Clients;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications.Clients;
 using XmlRpcCore;
 
 namespace Halcyon.IntegrationTests

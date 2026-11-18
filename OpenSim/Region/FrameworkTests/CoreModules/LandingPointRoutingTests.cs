@@ -1,9 +1,9 @@
 using LibreMetaverse;
 using NUnit.Framework;
-using OpenSim.Region.CoreModules.World.Land;
-using LandingType = OpenSim.Region.Framework.Scenes.LandingType;
+using Halcyon.Region.CoreModules.World.Land;
+using LandingType = Halcyon.Region.Framework.Scenes.LandingType;
 
-namespace OpenSim.Region.FrameworkTests.CoreModules
+namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
     /// Setting a parcel's landing point switches its teleport routing from Anywhere to Landing Point

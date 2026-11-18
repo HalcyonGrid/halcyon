@@ -28,7 +28,7 @@
 using System.Collections.Generic;
 using LibreMetaverse;
 
-namespace OpenSim.Framework.Communications
+namespace Halcyon.Framework.Communications
 {
     public interface IMessagingService
     {

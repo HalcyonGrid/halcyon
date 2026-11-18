@@ -27,7 +27,7 @@
 
 using LibreMetaverse;
 
-namespace OpenSim.Region.Framework.Scenes
+namespace Halcyon.Region.Framework.Scenes
 {
     /// <summary>A part's five permission masks.</summary>
     public struct PartPermissionMasks

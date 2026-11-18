@@ -34,10 +34,10 @@ using MimeKit;
 using log4net;
 using Halcyon.Configuration;
 using LibreMetaverse;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
 
-namespace OpenSim.Region.CoreModules.Scripting.EmailModules
+namespace Halcyon.Region.CoreModules.Scripting.EmailModules
 {
     public class EmailModule : IEmailModule
     {

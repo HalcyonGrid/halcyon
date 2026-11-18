@@ -35,10 +35,10 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading.Tasks;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Interfaces;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Interfaces;
 
-namespace OpenSim.Region.Framework.Connection
+namespace Halcyon.Region.Framework.Connection
 {
     /// <summary>
     /// Manages connections from the viewer through all stages of connection 

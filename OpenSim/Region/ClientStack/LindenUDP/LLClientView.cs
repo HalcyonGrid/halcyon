@@ -39,19 +39,19 @@ using LibreMetaverse;
 using LibreMetaverse.Packets;
 using TransactionInfoBlock = LibreMetaverse.Packets.MoneyBalanceReplyPacket.TransactionInfoBlock;
 using LibreMetaverse.Messages.Linden;
-using OpenSim.Framework;
-using OpenSim.Framework.Client;
-using OpenSim.Framework.Communications.Cache;
-using OpenSim.Framework.Communications;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Framework;
+using Halcyon.Framework.Client;
+using Halcyon.Framework.Communications.Cache;
+using Halcyon.Framework.Communications;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
 using Timer=System.Timers.Timer;
 using Halcyon.Configuration;
 using System.Drawing;
 using LibreMetaverse.StructuredData;
 using System.Threading.Tasks;
 
-namespace OpenSim.Region.ClientStack.LindenUDP
+namespace Halcyon.Region.ClientStack.LindenUDP
 {
     public delegate bool PacketMethod(IClientAPI simClient, Packet packet);
 
@@ -831,7 +831,7 @@ namespace OpenSim.Region.ClientStack.LindenUDP
         {
             return (simClient, packet) =>
             {
-                using (OpenSim.Region.Framework.InventoryWriteGuard.OneAlertPerRequest(simClient))
+                using (Halcyon.Region.Framework.InventoryWriteGuard.OneAlertPerRequest(simClient))
                 {
                     return handler(simClient, packet);
                 }
@@ -12739,7 +12739,7 @@ namespace OpenSim.Region.ClientStack.LindenUDP
             IEventQueue eq = this.Scene.RequestModuleInterface<IEventQueue>();
             if (eq != null)
             {
-                eq.Enqueue(OpenSim.Region.CoreModules.Capabilities.EventQueueHelper.BuildEvent("AvatarGroupsReply", llsd), this.AgentId);
+                eq.Enqueue(Halcyon.Region.CoreModules.Capabilities.EventQueueHelper.BuildEvent("AvatarGroupsReply", llsd), this.AgentId);
             }
         }
 

@@ -30,7 +30,7 @@ using System.Collections.Generic;
 using System.IO;
 using LibreMetaverse;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     public class EstateSettings
     {

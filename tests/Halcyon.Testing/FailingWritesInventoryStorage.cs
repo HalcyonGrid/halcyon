@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using LibreMetaverse;
-using OpenSim.Data;
-using OpenSim.Framework;
+using Halcyon.Data;
+using Halcyon.Framework;
 
-namespace InWorldz.Testing
+namespace Halcyon.Testing
 {
     /// <summary>
     /// A decorator for tests (handoff brief 36): reads, and the writes it is not told to fail, pass through to the wrapped

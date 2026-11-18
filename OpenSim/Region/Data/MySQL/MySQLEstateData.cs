@@ -32,10 +32,10 @@ using System.Reflection;
 using log4net;
 using MySqlConnector;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Interfaces;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Interfaces;
 
-namespace OpenSim.Data.MySQL
+namespace Halcyon.Data.MySQL
 {
     public class MySQLEstateStore : IEstateDataStore
     {

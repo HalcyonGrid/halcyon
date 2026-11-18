@@ -28,7 +28,7 @@
 using LibreMetaverse;
 using System.Collections.Generic;
 
-namespace OpenSim.Framework.Communications
+namespace Halcyon.Framework.Communications
 {
     public interface IAvatarService
     {

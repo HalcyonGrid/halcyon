@@ -32,7 +32,7 @@ using LibreMetaverse;
 using LibreMetaverse.Packets;
 using log4net;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
 
     public sealed class PacketPool

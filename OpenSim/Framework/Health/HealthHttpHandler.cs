@@ -1,7 +1,7 @@
 using System.IO;
-using OpenSim.Framework.Servers.HttpServer;
+using Halcyon.Framework.Servers.HttpServer;
 
-namespace OpenSim.Framework.Health
+namespace Halcyon.Framework.Health
 {
     /// <summary>
     /// Serves one health endpoint (one path, one of GET and HEAD) on a <see cref="BaseHttpServer"/>.

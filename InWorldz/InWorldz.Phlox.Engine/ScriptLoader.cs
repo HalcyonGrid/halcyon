@@ -32,7 +32,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using OpenSim.Framework;
+using Halcyon.Framework;
 using System.IO;
 
 using LibreMetaverse;
@@ -42,9 +42,9 @@ using System.Reflection;
 using System.Diagnostics;
 
 using Halcyon.Phlox.Serialization;
-using OpenSim.Region.ScriptEngine.Shared.Api;
+using Halcyon.Scripting.Shared.Api;
 
-namespace InWorldz.Phlox.Engine
+namespace Halcyon.Scripting
 {
     /// <summary>
     /// Loads a script. Searches for it from the most efficient source (bytecode already in memory)
@@ -727,10 +727,10 @@ namespace InWorldz.Phlox.Engine
             {
                 switch (loadRequest.StateSource)
                 {
-                    case OpenSim.Region.Framework.ScriptStateSource.RegionLocalDisk:
+                    case Halcyon.Region.Framework.ScriptStateSource.RegionLocalDisk:
                         return _stateManager.LoadStateFromDisk(loadRequest.ItemId);
 
-                    case OpenSim.Region.Framework.ScriptStateSource.PrimData:
+                    case Halcyon.Region.Framework.ScriptStateSource.PrimData:
                         return _stateManager.LoadStateFromPrim(loadRequest.ItemId, loadRequest.OldItemId, loadRequest.Prim);
                 }
 

@@ -31,13 +31,13 @@ using System.IO;
 using System.Reflection;
 using System.Threading;
 using Chattel;
-using InWorldz.Data.Assets.Stratus;
+using Chattel.Stratus;
 using LibreMetaverse;
 using LibreMetaverse.Packets;
 using log4net;
 using Halcyon.Configuration;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     /// <summary>
     /// The simulator's access to assets. Reads and writes go to the asset servers through
@@ -339,7 +339,7 @@ namespace OpenSim.Framework
             m_log.Info("[ASSETS]: Storing the default asset set");
 
             int failed = 0;
-            new OpenSim.Framework.AssetLoader.Filesystem.AssetLoaderFileSystem().ForEachDefaultXmlAsset(assetSetsXml, delegate(AssetBase asset)
+            new Halcyon.Framework.AssetLoader.Filesystem.AssetLoaderFileSystem().ForEachDefaultXmlAsset(assetSetsXml, delegate(AssetBase asset)
             {
                 try
                 {

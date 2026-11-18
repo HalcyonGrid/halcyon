@@ -27,7 +27,7 @@
 
 using LibreMetaverse;
 
-namespace OpenSim.Region.Physics.Manager
+namespace Halcyon.Physics.Manager
 {
     /// <summary>
     /// One hit of a ray cast (<c>JoltScene.RayCastWorld</c>). <see cref="CollisionActor"/> is null for the terrain.

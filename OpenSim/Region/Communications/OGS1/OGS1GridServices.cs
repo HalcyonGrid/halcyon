@@ -35,12 +35,12 @@ using System.Security.Authentication;
 using log4net;
 using XmlRpcCore;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications;
-using OpenSim.Framework.Servers.HttpServer;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications;
+using Halcyon.Framework.Servers.HttpServer;
 using System.Threading.Tasks;
 
-namespace OpenSim.Region.Communications.OGS1
+namespace Halcyon.Region.Communications.OGS1
 {
     public class OGS1GridServices : IGridServices
     {

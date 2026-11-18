@@ -30,11 +30,11 @@ using System.Reflection;
 using log4net;
 using Halcyon.Configuration;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
 
-namespace OpenSim.Region.CoreModules.Avatar.Vegetation
+namespace Halcyon.Region.CoreModules.Avatar.Vegetation
 {
     public class VegetationModule : IRegionModule, IVegetationModule
     { 

@@ -8,7 +8,7 @@ using System.Collections.Generic;
 using System.Text;
 using System.Data;
 
-namespace OpenSim.Data.SimpleDB
+namespace Halcyon.Data.SimpleDB
 {
     /// <summary>
     /// Returns a simple interface to any DB

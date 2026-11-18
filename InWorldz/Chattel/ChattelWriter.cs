@@ -30,7 +30,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using InWorldz.Data.Assets.Stratus;
+using Chattel.Stratus;
 
 namespace Chattel {
 	public sealed class ChattelWriter {

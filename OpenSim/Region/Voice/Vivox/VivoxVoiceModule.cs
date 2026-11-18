@@ -38,16 +38,16 @@ using LibreMetaverse;
 using log4net;
 using Halcyon.Configuration;
 using XmlRpcCore;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
-using OpenSim.Framework.Communications.Capabilities;
-using OpenSim.Framework.Servers;
-using OpenSim.Framework.Servers.HttpServer;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
-using Caps = OpenSim.Framework.Communications.Capabilities.Caps;
+using Halcyon.Framework.Communications.Capabilities;
+using Halcyon.Framework.Servers;
+using Halcyon.Framework.Servers.HttpServer;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using Caps = Halcyon.Framework.Communications.Capabilities.Caps;
 
-namespace InWorldz.VivoxVoice
+namespace Halcyon.VivoxVoice
 {
     public class VivoxVoiceModule : ISharedRegionModule
     {

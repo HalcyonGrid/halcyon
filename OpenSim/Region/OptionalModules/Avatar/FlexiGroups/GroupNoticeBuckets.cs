@@ -4,7 +4,7 @@ using System.Text;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
 
-namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
+namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
 {
     /// <summary>
     /// What a group notice's binary bucket looks like in each place it travels (brief 33), in one place: the bucket a

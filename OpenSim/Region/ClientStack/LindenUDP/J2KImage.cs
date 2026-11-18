@@ -29,13 +29,13 @@ using System;
 using System.Collections.Generic;
 using LibreMetaverse;
 using LibreMetaverse.Imaging;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Interfaces;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Interfaces;
 using log4net;
 using System.Reflection;
 using System.Threading;
 
-namespace OpenSim.Region.ClientStack.LindenUDP
+namespace Halcyon.Region.ClientStack.LindenUDP
 {
     /// <summary>
     /// Stores information about a current texture download and a reference to the texture asset

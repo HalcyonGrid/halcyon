@@ -38,11 +38,11 @@ using System.Threading;
 using System.Threading.Tasks;
 using log4net;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications.Capabilities;
-using OpenSim.Region.Framework.Interfaces;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications.Capabilities;
+using Halcyon.Region.Framework.Interfaces;
 
-namespace OpenSim.Region.Framework.Scenes
+namespace Halcyon.Region.Framework.Scenes
 {
     /// <summary>
     /// Tracks the presences an avatar has on our known neighbor regions

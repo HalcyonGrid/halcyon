@@ -29,7 +29,7 @@ using System.Collections.Generic;
 using LibreMetaverse;
 using System.Threading.Tasks;
 
-namespace OpenSim.Framework.Communications
+namespace Halcyon.Framework.Communications
 {
     public interface IGridServices
     {

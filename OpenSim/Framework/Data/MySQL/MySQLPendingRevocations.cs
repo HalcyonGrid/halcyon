@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Halcyon.Security;
-using OpenSim.Data.SimpleDB;
+using Halcyon.Data.SimpleDB;
 
-namespace OpenSim.Data.MySQL
+namespace Halcyon.Data.MySQL
 {
     /// <summary>
     /// The pending token revocations (review F4) in the core database's <c>adminapi_pending_revocations</c> table (core upgrade

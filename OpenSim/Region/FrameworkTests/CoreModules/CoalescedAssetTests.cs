@@ -1,14 +1,14 @@
 using System.Collections.Generic;
 using System.Linq;
-using InWorldz.Testing;
+using Halcyon.Testing;
 using LibreMetaverse;
 using NUnit.Framework;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Region.Framework.Scenes.Serialization;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Region.Framework.Scenes.Serialization;
 
-namespace OpenSim.Region.FrameworkTests.CoreModules
+namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
     /// Whether an object asset holds one object or several (a coalesced object, what taking more than one selected object
@@ -65,7 +65,7 @@ namespace OpenSim.Region.FrameworkTests.CoreModules
         [Test]
         public void ACoalescedBinaryAssetIsCoalescedAndASingleObjectIsNot()
         {
-            var engine = new InWorldz.Region.Data.Thoosa.Engines.SerializationEngine();
+            var engine = new Halcyon.Region.Data.Thoosa.Engines.SerializationEngine();
             ProviderRegistry.Instance.RegisterInterface<ISerializationEngine>(engine);
             byte[] several = engine.InventoryObjectSerializer.SerializeCoalescedObjToInventoryBytes(Coalesced(), SerializationFlags.None);
             byte[] one = engine.InventoryObjectSerializer.SerializeGroupToInventoryBytes(Group("Single"), SerializationFlags.None);

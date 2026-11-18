@@ -29,7 +29,7 @@
  */
 
 using System;
-using OpenSim.Region.Physics.Manager;
+using Halcyon.Physics.Manager;
 
 namespace Halcyon.Physics
 {
@@ -42,7 +42,7 @@ namespace Halcyon.Physics
         public delegate void RequestPersistence();
         public delegate void ComplexityError(string errorMessage);
         public delegate CameraData GetCameraData();
-        public delegate OpenSim.Framework.Geom.Box RequestOBB();
+        public delegate Halcyon.Framework.Geom.Box RequestOBB();
 
 #pragma warning disable 67 // OnNeedsPersistence is subscribed to but never raised; see RequestPhysicsNeedsPersistence
         public event RequestPersistence OnNeedsPersistence;
@@ -81,7 +81,7 @@ namespace Halcyon.Physics
             RequestPhysicsTerseUpdate();
         }
 
-        public OpenSim.Framework.Geom.Box DoRequestOBB()
+        public Halcyon.Framework.Geom.Box DoRequestOBB()
         {
             RequestOBB handler = OnPhysicsRequestingOBB;
             if (handler != null)

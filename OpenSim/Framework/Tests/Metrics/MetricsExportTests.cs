@@ -10,13 +10,13 @@ using System.Threading.Tasks;
 using Halcyon.Configuration;
 using log4net.Core;
 using NUnit.Framework;
-using OpenSim.Framework.Metrics;
-using OpenSim.Framework.Tests.Health;
+using Halcyon.Framework.Metrics;
+using Halcyon.Framework.Tests.Health;
 using OpenTelemetry;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 
-namespace OpenSim.Framework.Tests.Metrics
+namespace Halcyon.Framework.Tests.Metrics
 {
     /// <summary>
     /// The export (ADR 0038): off with no endpoint, a pipeline that carries the three resource attributes, and, over a real socket,

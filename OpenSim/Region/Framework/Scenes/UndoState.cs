@@ -30,9 +30,9 @@ using System.Linq;
 using LibreMetaverse;
 using log4net;
 using System.Reflection;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
-namespace OpenSim.Region.Framework.Scenes
+namespace Halcyon.Region.Framework.Scenes
 {
     public class UndoState
     {

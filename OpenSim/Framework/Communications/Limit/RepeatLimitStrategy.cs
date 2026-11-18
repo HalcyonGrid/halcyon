@@ -27,7 +27,7 @@
 
 using System.Collections.Generic;
 
-namespace OpenSim.Framework.Communications.Limit
+namespace Halcyon.Framework.Communications.Limit
 {
     /// <summary>
     /// Limit requests by discarding them after they've been repeated a certain number of times.

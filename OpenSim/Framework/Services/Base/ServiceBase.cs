@@ -30,9 +30,9 @@ using System.Collections.Generic;
 using System.Reflection;
 using log4net;
 using Halcyon.Configuration;
-using OpenSim.Services.Interfaces;
+using Halcyon.Services.Interfaces;
 
-namespace OpenSim.Services.Base
+namespace Halcyon.Services.Base
 {
     public class ServiceBase
     {

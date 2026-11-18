@@ -3,7 +3,7 @@ using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using log4net;
 
-namespace OpenSim.Framework.Communications.Services
+namespace Halcyon.Framework.Communications.Services
 {
     /// <summary>
     /// The viewer login's metrics (ADR 0038, docs/metrics.md, the <c>Halcyon.Login</c> meter): one count and one duration per attempt, by

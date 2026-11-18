@@ -3,18 +3,18 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using Halcyon.Configuration;
-using InWorldz.Testing;
+using Halcyon.Testing;
 using LibreMetaverse;
 using NSubstitute;
 using NUnit.Framework;
-using OpenSim.Data;
-using OpenSim.Framework;
-using OpenSim.Region.CoreModules.Agent.BotManager;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Region.Framework.Scenes.Serialization;
+using Halcyon.Data;
+using Halcyon.Framework;
+using Halcyon.Region.CoreModules.Agent.BotManager;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Region.Framework.Scenes.Serialization;
 
-namespace OpenSim.Region.FrameworkTests.CoreModules
+namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
     /// Saved bot outfits made from items of a prim's inventory (brief 23 item 6; HalcyonGrid/phlox#9): what the bot manager
@@ -299,7 +299,7 @@ namespace OpenSim.Region.FrameworkTests.CoreModules
 
         private ILandObject Parcel()
         {
-            var parcel = new OpenSim.Region.CoreModules.World.Land.LandObject(m_owner, false, m_scene);
+            var parcel = new Halcyon.Region.CoreModules.World.Land.LandObject(m_owner, false, m_scene);
             parcel.setSimulatorObjectMaxOverride(_ => 100000);
             return parcel;
         }

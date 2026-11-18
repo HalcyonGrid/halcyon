@@ -41,16 +41,16 @@ using LibreMetaverse;
 using TransactionInfoBlock = LibreMetaverse.Packets.MoneyBalanceReplyPacket.TransactionInfoBlock;
 using log4net;
 using Halcyon.Configuration;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Framework.Servers.HttpServer;
-using OpenSim.Framework.Communications.Cache;
-using OpenSim.Region.CoreModules.Avatar.Dialog;
-using OpenSim.Data.SimpleDB;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Framework.Servers.HttpServer;
+using Halcyon.Framework.Communications.Cache;
+using Halcyon.Region.CoreModules.Avatar.Dialog;
+using Halcyon.Data.SimpleDB;
 
 
-namespace OpenSim.Region.CoreModules.Avatar.Currency
+namespace Halcyon.Region.CoreModules.Avatar.Currency
 {
     public class AvatarCurrency : IMoneyModule, IRegionModule
     {
@@ -79,7 +79,7 @@ namespace OpenSim.Region.CoreModules.Avatar.Currency
         private float EnergyEfficiency = 0f;
         //private ObjectPaid handlerOnObjectPaid;
 
-        private int ObjectCapacity = OpenSim.Framework.RegionInfo.DEFAULT_REGION_PRIM_LIMIT;
+        private int ObjectCapacity = Halcyon.Framework.RegionInfo.DEFAULT_REGION_PRIM_LIMIT;
         private int ObjectCount = 0;
         private int PriceEnergyUnit = 0;
         private int PriceGroupCreate = 0;
@@ -146,7 +146,7 @@ namespace OpenSim.Region.CoreModules.Avatar.Currency
             const int DEFAULT_PRICE_PARCEL_RENT = 1;
             const int DEFAULT_PRICE_GROUP_CREATE = -1;
 
-            ObjectCapacity = economyConfig.GetInt("ObjectCapacity", OpenSim.Framework.RegionInfo.DEFAULT_REGION_PRIM_LIMIT);
+            ObjectCapacity = economyConfig.GetInt("ObjectCapacity", Halcyon.Framework.RegionInfo.DEFAULT_REGION_PRIM_LIMIT);
             PriceEnergyUnit = economyConfig.GetInt("PriceEnergyUnit", DEFAULT_PRICE_ENERGY_UNIT);
             PriceObjectClaim = economyConfig.GetInt("PriceObjectClaim", DEFAULT_PRICE_OBJECT_CLAIM);
             PricePublicObjectDecay = economyConfig.GetInt("PricePublicObjectDecay", DEFAULT_PRICE_PUBLIC_OBJECT_DECAY);

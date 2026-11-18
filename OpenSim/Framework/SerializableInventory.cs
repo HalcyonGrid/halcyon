@@ -28,7 +28,7 @@
 using System.Collections;
 using System.Xml.Serialization;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     /*
      * .Net has some issues, serializing a dictionary, so we cannot reuse the InventoryFolder

@@ -33,13 +33,13 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Scenes;
 using LibreMetaverse;
 using log4net;
 using System.Reflection;
 
-namespace OpenSim.Region.Framework.AvatarTransit
+namespace Halcyon.Region.Framework.AvatarTransit
 {
     /// <summary>
     /// Class in charge of avatars moving between regions

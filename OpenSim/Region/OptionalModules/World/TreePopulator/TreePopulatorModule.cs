@@ -32,11 +32,11 @@ using System.Timers;
 using LibreMetaverse;
 using log4net;
 using Halcyon.Configuration;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
 
-namespace OpenSim.Region.OptionalModules.World.TreePopulator
+namespace Halcyon.Region.OptionalModules.World.TreePopulator
 {
     /// <summary>
     /// Version 2.01 - Very hacky compared to the original. Will fix original and release as 0.3 later.

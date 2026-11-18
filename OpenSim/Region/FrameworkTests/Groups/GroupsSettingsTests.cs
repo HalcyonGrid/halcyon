@@ -1,11 +1,11 @@
 using System;
 using System.Reflection;
 using Halcyon.Configuration;
-using InWorldz.Testing;
+using Halcyon.Testing;
 using NUnit.Framework;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Region.FrameworkTests.CoreModules;
-using OpenSim.Region.OptionalModules.Avatar.FlexiGroups;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Region.Tests.CoreModules;
+using Halcyon.Region.OptionalModules.Avatar.FlexiGroups;
 
 namespace Halcyon.Region.Tests.Groups
 {

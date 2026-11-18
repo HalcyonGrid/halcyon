@@ -30,14 +30,14 @@ using System.Collections.Generic;
 using System.Reflection;
 using log4net;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications;
-using OpenSim.Framework.Console;
-using OpenSim.Framework.Servers.HttpServer;
-using OpenSim.Grid.Framework;
-using OpenSim.Grid.UserServer.Modules;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications;
+using Halcyon.Framework.Console;
+using Halcyon.Framework.Servers.HttpServer;
+using Halcyon.Grid.Framework;
+using Halcyon.Grid.UserServer.Modules;
 
-namespace OpenSim.Grid.UserServer
+namespace Halcyon.Grid.UserServer
 {
     public class UserServerCommandModule
     {

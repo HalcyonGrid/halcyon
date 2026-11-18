@@ -28,7 +28,7 @@
 using System;
 using System.Net;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     public class HGNetworkServersInfo
     {

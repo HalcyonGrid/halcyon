@@ -28,13 +28,13 @@
 using System;
 using System.Collections.Generic;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications.Cache;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Region.ScriptEngine.Shared;
-using OpenSim.Region.ScriptEngine.Shared.Api;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications.Cache;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Scripting.Shared;
+using Halcyon.Scripting.Shared.Api;
 
-namespace OpenSim.Region.ScriptEngine.Shared.Api.Plugins
+namespace Halcyon.Scripting.Shared.Api.Plugins
 {
     public class SensorRepeat
     {

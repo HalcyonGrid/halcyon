@@ -2,14 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
-using InWorldz.Testing;
+using Halcyon.Testing;
 using LibreMetaverse;
 using MySqlConnector;
 using NUnit.Framework;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Region.OptionalModules.Avatar.FlexiGroups;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Region.OptionalModules.Avatar.FlexiGroups;
 
 namespace Halcyon.IntegrationTests
 {
@@ -106,7 +106,7 @@ namespace Halcyon.IntegrationTests
         {
             UUID agent = UUID.Random();
             UserProfileData profile = new UserProfileData { ID = agent, FirstName = name, SurName = "Lifecycle" + agent.ToString().Substring(0, 8) };
-            ((OpenSim.Framework.Communications.UserProfileManager)m_scene.CommsManager.UserService).PreloadUserCache(profile);
+            ((Halcyon.Framework.Communications.UserProfileManager)m_scene.CommsManager.UserService).PreloadUserCache(profile);
             MockClientAPI client = new MockClientAPI { AgentId = agent, SessionId = UUID.Random(), Scene = m_scene };
 
             // The member list joins the agents table, so an account without a row would not be a member to it.

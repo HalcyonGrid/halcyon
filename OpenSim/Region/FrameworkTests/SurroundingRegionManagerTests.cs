@@ -38,12 +38,12 @@ using System.Threading.Tasks;
 using NUnit.Framework;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
-using OpenSim.Framework;
+using Halcyon.Framework;
 using KellermanSoftware.CompareNetObjects;
 using System.Threading;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Region.Framework.Scenes;
 
-namespace OpenSim.Region.FrameworkTests
+namespace Halcyon.Region.Tests
 {
     [TestFixture]
     class SurroundingRegionManagerTests
@@ -56,7 +56,7 @@ namespace OpenSim.Region.FrameworkTests
         [SetUp]
         public void Setup()
         {
-            mockScene = InWorldz.Testing.SceneHelper.CreateScene(9000, 1000, 1000);
+            mockScene = Halcyon.Testing.SceneHelper.CreateScene(9000, 1000, 1000);
             srm = mockScene.SurroundingRegions;
             srm.OnNeighborStateChange += srm_OnNeighborStateChange;
         }
@@ -77,7 +77,7 @@ namespace OpenSim.Region.FrameworkTests
         [TearDown]
         public void TearDown()
         {
-            InWorldz.Testing.SceneHelper.TearDownScene(mockScene);
+            Halcyon.Testing.SceneHelper.TearDownScene(mockScene);
         }
 
         public static void SendCreateRegionMessage(uint xloc, uint yloc, ushort receiverServerPort, ushort regionServerport)

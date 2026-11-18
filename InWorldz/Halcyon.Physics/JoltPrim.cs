@@ -37,9 +37,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using OpenSim.Region.Physics.Manager;
-using OpenSim.Region.Physics.Manager.Vehicle;
-using OpenSim.Framework;
+using Halcyon.Physics.Manager;
+using Halcyon.Physics.Manager.Vehicle;
+using Halcyon.Framework;
 using System.Threading;
 using log4net;
 using System.Reflection;
@@ -169,7 +169,7 @@ namespace Halcyon.Physics
         private LibreMetaverse.Vector3 _velocity;
         private LibreMetaverse.Vector3 _angularVelocity;
         private LibreMetaverse.Vector3 _acceleration;
-        private OpenSim.Framework.Geom.Box _OBBobject = new OpenSim.Framework.Geom.Box(LibreMetaverse.Vector3.Zero, LibreMetaverse.Vector3.Zero);
+        private Halcyon.Framework.Geom.Box _OBBobject = new Halcyon.Framework.Geom.Box(LibreMetaverse.Vector3.Zero, LibreMetaverse.Vector3.Zero);
 
         private float _mass;
 
@@ -894,7 +894,7 @@ namespace Halcyon.Physics
             }
         }
 
-        public OpenSim.Framework.PrimitiveBaseShape Shape
+        public Halcyon.Framework.PrimitiveBaseShape Shape
         {
             set 
             {
@@ -1179,7 +1179,7 @@ namespace Halcyon.Physics
             }
         }
 
-        public OpenSim.Framework.Geom.Box OBBobject
+        public Halcyon.Framework.Geom.Box OBBobject
         {
             get
             {
@@ -2187,7 +2187,7 @@ namespace Halcyon.Physics
         private static void AddMassPart(List<MassPart> parts, PhysicsShape shape, LibreMetaverse.Vector3 localPos,
             LibreMetaverse.Quaternion localRot, float density)
         {
-            if (shape == null || shape.JoltShape == null || shape.Type == OpenSim.Region.Physics.Manager.ShapeType.TriMesh) return;
+            if (shape == null || shape.JoltShape == null || shape.Type == Halcyon.Physics.Manager.ShapeType.TriMesh) return;
 
             Shape joltShape = shape.JoltShape;
             MassProperties mp = joltShape.MassProperties;
@@ -3346,7 +3346,7 @@ namespace Halcyon.Physics
         /// </summary>
         internal void SuspendPhysicsSync()
         {
-            this.SuspendPhysicsSync(OpenSim.Framework.Util.GetLongTickCount());
+            this.SuspendPhysicsSync(Halcyon.Framework.Util.GetLongTickCount());
         }
 
         internal void SuspendPhysicsSync(ulong suspendTime)
@@ -3452,7 +3452,7 @@ namespace Halcyon.Physics
             //indicates we're resuming without suspending
             if (_suspendedOn == 0) return;
 
-            ulong elapsed = Math.Min(OpenSim.Framework.Util.GetLongTickCount() - _suspendedOn, MAX_INTERPOLATION_TIME);
+            ulong elapsed = Math.Min(Halcyon.Framework.Util.GetLongTickCount() - _suspendedOn, MAX_INTERPOLATION_TIME);
 
             //nothing to do
             if (elapsed == 0) return;

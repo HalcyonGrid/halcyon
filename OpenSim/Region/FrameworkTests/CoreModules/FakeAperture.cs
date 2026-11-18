@@ -10,7 +10,7 @@ using log4net.Appender;
 using log4net.Core;
 using log4net.Repository.Hierarchy;
 
-namespace OpenSim.Region.FrameworkTests.CoreModules
+namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
     /// Several Aperture instances in memory, behind one HTTP handler that picks the instance by the request's host and
@@ -162,7 +162,7 @@ namespace OpenSim.Region.FrameworkTests.CoreModules
 
         public RegionLogCapture(Level threshold)
         {
-            m_repository = (Hierarchy)log4net.LogManager.GetRepository(typeof(OpenSim.Region.CoreModules.Capabilities.ApertureControl).Assembly);
+            m_repository = (Hierarchy)log4net.LogManager.GetRepository(typeof(Halcyon.Region.CoreModules.Capabilities.ApertureControl).Assembly);
             m_previousLevel = m_repository.Root.Level;
             m_appender.Threshold = threshold;
             m_appender.ActivateOptions();

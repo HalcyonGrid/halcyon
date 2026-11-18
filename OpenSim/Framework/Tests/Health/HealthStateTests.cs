@@ -2,9 +2,9 @@ using System;
 using System.Linq;
 using log4net.Core;
 using NUnit.Framework;
-using OpenSim.Framework.Health;
+using Halcyon.Framework.Health;
 
-namespace OpenSim.Framework.Tests.Health
+namespace Halcyon.Framework.Tests.Health
 {
     [TestFixture]
     public class HealthStateTests

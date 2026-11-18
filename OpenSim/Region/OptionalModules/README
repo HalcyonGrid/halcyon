@@ -1,4 +1,4 @@
-= OpenSim.Region.OptionalModules =
+= Halcyon.Region.OptionalModules =
 
 The modules in this part of the source tree are candidates for
 forge. For the time being, until we have reached consensus on

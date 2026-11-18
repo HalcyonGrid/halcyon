@@ -27,7 +27,7 @@
 using System;
 using System.Threading;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     public sealed class LocklessQueue<T>
     {

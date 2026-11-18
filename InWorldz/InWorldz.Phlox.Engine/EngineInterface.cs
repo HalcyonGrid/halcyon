@@ -33,22 +33,22 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.ScriptEngine.Interfaces;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Scripting.Interfaces;
+using Halcyon.Region.Framework.Scenes;
 using log4net;
 using System.Reflection;
 
 using Halcyon.Phlox.Glue;
 using Halcyon.Phlox.Types;
-using OpenSim.Framework;
+using Halcyon.Framework;
 using LibreMetaverse;
 using Halcyon.Configuration;
 using System.Threading;
-using OpenSim.Region.Framework;
-using OpenSim.Region.CoreModules.Capabilities;
+using Halcyon.Region.Framework;
+using Halcyon.Region.CoreModules.Capabilities;
 
-namespace InWorldz.Phlox.Engine
+namespace Halcyon.Scripting
 {
     public delegate void WorkArrivedDelegate();
 
@@ -338,7 +338,7 @@ namespace InWorldz.Phlox.Engine
             }
         }
 
-        void EventManager_OnCompileScript(string scriptSource, OpenSim.Region.Framework.Interfaces.ICompilationListener compListener)
+        void EventManager_OnCompileScript(string scriptSource, Halcyon.Region.Framework.Interfaces.ICompilationListener compListener)
         {
             //compile script to get error output only, do not start a run
             CompilerFrontend frontEnd = new CompilerFrontend(new CompilationListenerAdaptor(compListener));
@@ -355,7 +355,7 @@ namespace InWorldz.Phlox.Engine
             _exeScheduler.ChangeEnabledStatus(itemID, EnableDisableFlag.GeneralEnable);
         }
 
-        void EventManager_OnGetScriptRunning(OpenSim.Framework.IClientAPI controllingClient, 
+        void EventManager_OnGetScriptRunning(Halcyon.Framework.IClientAPI controllingClient, 
             LibreMetaverse.UUID objectID, LibreMetaverse.UUID itemID)
         {
             _exeScheduler.PostScriptInfoRequest(new ScriptInfoRequest(itemID, ScriptInfoRequest.Type.ScriptRunningRequest,
@@ -417,7 +417,7 @@ namespace InWorldz.Phlox.Engine
                 PostOnRez = (startFlags & ScriptStartFlags.PostOnRez) != 0,
                 ChangedRegionStart = (startFlags & ScriptStartFlags.ChangedRegionStart) != 0,
                 StartParam = startParam,
-                StateSource = (OpenSim.Region.Framework.ScriptStateSource)stateSource,
+                StateSource = (Halcyon.Region.Framework.ScriptStateSource)stateSource,
                 Listener = listener,
                 StartLocalDisabled = startDisabled,
                 StartGlobalDisabled = (startFlags & ScriptStartFlags.StartGloballyDisabled) != 0,
@@ -454,7 +454,7 @@ namespace InWorldz.Phlox.Engine
                 PostOnRez = (startFlags & ScriptStartFlags.PostOnRez) != 0,
                 ChangedRegionStart = (startFlags & ScriptStartFlags.ChangedRegionStart) != 0,
                 StartParam = startParam,
-                StateSource = (OpenSim.Region.Framework.ScriptStateSource)stateSource,
+                StateSource = (Halcyon.Region.Framework.ScriptStateSource)stateSource,
                 Listener = listener,
                 StartLocalDisabled = startDisabled,
                 StartGlobalDisabled = (startFlags & ScriptStartFlags.StartGloballyDisabled) != 0,
@@ -489,7 +489,7 @@ namespace InWorldz.Phlox.Engine
             throw new NotImplementedException();
         }
 
-        public OpenSim.Region.Framework.Scenes.Scene World
+        public Halcyon.Region.Framework.Scenes.Scene World
         {
             get { return _scene; }
         }
@@ -499,7 +499,7 @@ namespace InWorldz.Phlox.Engine
             get { return this; }
         }
 
-        Halcyon.Phlox.VM.DetectVariables DetectParamsToDetectVariables(OpenSim.Region.ScriptEngine.Shared.DetectParams parm)
+        Halcyon.Phlox.VM.DetectVariables DetectParamsToDetectVariables(Halcyon.Scripting.Shared.DetectParams parm)
         {
             return new Halcyon.Phlox.VM.DetectVariables
             {
@@ -524,7 +524,7 @@ namespace InWorldz.Phlox.Engine
 
         }
 
-        Halcyon.Phlox.VM.DetectVariables[] DetectParamsArrayToDetectVariablesArray(OpenSim.Region.ScriptEngine.Shared.DetectParams[] parms)
+        Halcyon.Phlox.VM.DetectVariables[] DetectParamsArrayToDetectVariablesArray(Halcyon.Scripting.Shared.DetectParams[] parms)
         {
             if (parms == null)
             {
@@ -540,7 +540,7 @@ namespace InWorldz.Phlox.Engine
             return retVars;
         }
 
-        public bool PostScriptEvent(LibreMetaverse.UUID itemID, OpenSim.Region.ScriptEngine.Shared.EventParams parms)
+        public bool PostScriptEvent(LibreMetaverse.UUID itemID, Halcyon.Scripting.Shared.EventParams parms)
         {
             FunctionSig eventInfo = _eventList.GetEventByName(parms.EventName);
             Halcyon.Phlox.VM.DetectVariables[] detectVars = this.DetectParamsArrayToDetectVariablesArray(parms.DetectParams);
@@ -559,7 +559,7 @@ namespace InWorldz.Phlox.Engine
             return true;
         }
 
-        public bool PostObjectEvent(uint localID, OpenSim.Region.ScriptEngine.Shared.EventParams parms)
+        public bool PostObjectEvent(uint localID, Halcyon.Scripting.Shared.EventParams parms)
         {
             SceneObjectPart part = World.SceneGraph.GetPrimByLocalId(localID);
             if (part != null)
@@ -575,7 +575,7 @@ namespace InWorldz.Phlox.Engine
             return false;
         }
 
-        public OpenSim.Region.ScriptEngine.Shared.DetectParams GetDetectParams(LibreMetaverse.UUID item, int number)
+        public Halcyon.Scripting.Shared.DetectParams GetDetectParams(LibreMetaverse.UUID item, int number)
         {
             throw new NotImplementedException();
         }
@@ -644,7 +644,7 @@ namespace InWorldz.Phlox.Engine
             throw new NotImplementedException();
         }
 
-        public void UpdateTouchData(uint localId, OpenSim.Region.ScriptEngine.Shared.DetectParams[] det)
+        public void UpdateTouchData(uint localId, Halcyon.Scripting.Shared.DetectParams[] det)
         {
             SceneObjectPart part = World.SceneGraph.GetPrimByLocalId(localId);
             if (part != null)
@@ -787,12 +787,12 @@ namespace InWorldz.Phlox.Engine
 
         public bool PostScriptEvent(LibreMetaverse.UUID itemID, string name, object[] args)
         {
-            return this.PostScriptEvent(itemID, new OpenSim.Region.ScriptEngine.Shared.EventParams(name, args, null));
+            return this.PostScriptEvent(itemID, new Halcyon.Scripting.Shared.EventParams(name, args, null));
         }
 
         public bool PostObjectEvent(uint localId, string name, object[] args)
         {
-            return this.PostObjectEvent(localId, new OpenSim.Region.ScriptEngine.Shared.EventParams(name, args, null));
+            return this.PostObjectEvent(localId, new Halcyon.Scripting.Shared.EventParams(name, args, null));
         }
 
         #endregion

@@ -41,9 +41,9 @@ using Halcyon.Data.Inventory.MySQL;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
 using NUnit.Framework;
-using OpenSim.Data;
-using OpenSim.Framework;
-using OpenSim.Region.CoreModules.Capabilities;
+using Halcyon.Data;
+using Halcyon.Framework;
+using Halcyon.Region.CoreModules.Capabilities;
 
 namespace Halcyon.IntegrationTests
 {

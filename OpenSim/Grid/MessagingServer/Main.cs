@@ -37,20 +37,20 @@ using log4net.Config;
 using Halcyon.Configuration;
 using LibreMetaverse;
 
-using OpenSim.Framework;
-using OpenSim.Framework.Console;
-using OpenSim.Framework.Health;
-using OpenSim.Framework.Servers;
-using OpenSim.Framework.Servers.HttpServer;
-using OpenSim.Grid.Framework;
-using OpenSim.Grid.MessagingServer.Modules;
+using Halcyon.Framework;
+using Halcyon.Framework.Console;
+using Halcyon.Framework.Health;
+using Halcyon.Framework.Servers;
+using Halcyon.Framework.Servers.HttpServer;
+using Halcyon.Grid.Framework;
+using Halcyon.Grid.MessagingServer.Modules;
 using System.Threading;
 
-namespace OpenSim.Grid.MessagingServer
+namespace Halcyon.Grid.MessagingServer
 {
     /// <summary>
     /// </summary>
-    public class OpenMessage_Main : BaseOpenSimServer, IGridServiceCore
+    public class OpenMessage_Main : BaseHalcyonServer, IGridServiceCore
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
@@ -81,7 +81,7 @@ namespace OpenSim.Grid.MessagingServer
             Environment.ExitCode = 1;
 
             // Worker threads must not take the operating system's culture (ADR 0025).
-            OpenSim.Framework.Culture.SetDefaultCulture();
+            Halcyon.Framework.Culture.SetDefaultCulture();
 
             ServicePointManager.DefaultConnectionLimit = 12;
 

@@ -25,7 +25,7 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-namespace OpenSim.Region.ClientStack
+namespace Halcyon.Region.ClientStack
 {    
     /// <summary>
     /// Represent throttle settings for a client stack.  These settings are in bytes per second

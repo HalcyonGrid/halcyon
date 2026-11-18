@@ -1,16 +1,16 @@
 using System;
 using System.IO;
 using NUnit.Framework;
-using OpenSim.Framework;
-using OpenSim.Region.CoreModules.Scripting.DynamicTexture;
-using OpenSim.Region.CoreModules.Scripting.VectorRender;
-using OpenSim.Region.CoreModules.World.Terrain.FileLoaders;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Region.Interfaces;
+using Halcyon.Framework;
+using Halcyon.Region.CoreModules.Scripting.DynamicTexture;
+using Halcyon.Region.CoreModules.Scripting.VectorRender;
+using Halcyon.Region.CoreModules.World.Terrain.FileLoaders;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Region.Interfaces;
 using SkiaSharp;
 
-namespace OpenSim.Region.FrameworkTests
+namespace Halcyon.Region.Tests
 {
     /// <summary>
     /// Headless checks of the SkiaSharp based image handling: the JPEG 2000 facade, the vector
@@ -181,7 +181,7 @@ namespace OpenSim.Region.FrameworkTests
         public void UnsupportedTerrainFormatsThrowNotSupported(string format, bool canLoad)
         {
             Type type = typeof(GenericImageLoader).Assembly.GetType(
-                "OpenSim.Region.CoreModules.World.Terrain.FileLoaders." + format);
+                "Halcyon.Region.CoreModules.World.Terrain.FileLoaders." + format);
             Assert.IsNotNull(type);
             GenericImageLoader loader = (GenericImageLoader)Activator.CreateInstance(type);
 

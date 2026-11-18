@@ -25,7 +25,7 @@
 
 using System;
 using System.Text.RegularExpressions;
-using InWorldz.Data.Assets.Stratus;
+using Chattel.Stratus;
 
 namespace Chattel {
 	public struct AssetFilter {

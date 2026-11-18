@@ -9,9 +9,9 @@ using System.Threading.Tasks;
 using System.Xml;
 using System.Xml.Serialization;
 using LibreMetaverse;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
-namespace OpenSim.Region.CoreModules.Avatar.InstantMessage
+namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
 {
     /// <summary>
     /// The legacy offline protocol, the one the website toolkit's offline page speaks and the one <c>OfflineMessageURL</c> keeps (brief 37 decision 23): <c>POST text/xml</c> to

@@ -4,7 +4,7 @@ using Halcyon.Configuration;
 using Halcyon.Security;
 using NUnit.Framework;
 
-namespace OpenSim.Framework.Tests.Security
+namespace Halcyon.Framework.Tests.Security
 {
     /// <summary>The bound on logins checked at once (review F10).</summary>
     [TestFixture]

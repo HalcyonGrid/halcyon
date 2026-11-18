@@ -37,7 +37,7 @@ using System.Threading;
 using log4net;
 using System.Reflection;
 
-namespace InWorldz.Phlox.Engine
+namespace Halcyon.Scripting
 {
     /// <summary>
     /// The scheduler ticks the DoWork methods on the loader and the ExecutionScheduler
@@ -139,7 +139,7 @@ namespace InWorldz.Phlox.Engine
 
                         if (minDate != UInt64.MaxValue)
                         {
-                            Int64 waitSpan = (Int64)minDate - (Int64)OpenSim.Framework.Util.GetLongTickCount();
+                            Int64 waitSpan = (Int64)minDate - (Int64)Halcyon.Framework.Util.GetLongTickCount();
                             if (waitSpan > 0)
                             {
                                 if (waitSpan > int.MaxValue)

@@ -29,7 +29,7 @@ using System;
 using LibreMetaverse;
 using ProtoBuf;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     [ProtoContract]
     public class FriendListItem

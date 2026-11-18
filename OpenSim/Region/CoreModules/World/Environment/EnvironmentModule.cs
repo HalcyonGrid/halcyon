@@ -28,19 +28,19 @@
 using System;
 using System.Reflection;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications;
-using OpenSim.Framework.Communications.Capabilities;
-using OpenSim.Framework.Servers.HttpServer;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications;
+using Halcyon.Framework.Communications.Capabilities;
+using Halcyon.Framework.Servers.HttpServer;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
 using log4net;
 using Halcyon.Configuration;
 
-//using Capabilities = OpenSim.Framework.Communications.Capabilities;
-using Caps = OpenSim.Framework.Communications.Capabilities.Caps;
+//using Capabilities = Halcyon.Framework.Communications.Capabilities;
+using Caps = Halcyon.Framework.Communications.Capabilities.Caps;
 
-namespace OpenSim.Region.CoreModules.World.LightShare
+namespace Halcyon.Region.CoreModules.World.LightShare
 {
 
     public class EnvironmentModule : INonSharedRegionModule, IEnvironmentModule

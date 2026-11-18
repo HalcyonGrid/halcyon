@@ -29,9 +29,9 @@ using System;
 using System.Runtime.Serialization;
 using System.Security.Permissions;
 using LibreMetaverse;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
-namespace OpenSim.Region.Framework.Scenes
+namespace Halcyon.Region.Framework.Scenes
 {
     public delegate bool BoolDelegate();
 

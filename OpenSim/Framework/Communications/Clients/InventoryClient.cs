@@ -27,12 +27,12 @@
  */
 
 using System;
-using OpenSim.Framework.Servers;
-using OpenSim.Framework.Servers.HttpServer;
+using Halcyon.Framework.Servers;
+using Halcyon.Framework.Servers.HttpServer;
 
 using LibreMetaverse;
 
-namespace OpenSim.Framework.Communications.Clients
+namespace Halcyon.Framework.Communications.Clients
 {
     public class InventoryClient
     {

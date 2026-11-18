@@ -93,14 +93,14 @@ Arrows read "references". Nothing references upward.
 | `Halcyon.Physics` | `Halcyon.Framework` | Jolt Physics, the mesher, the decomposer. The only project that references JoltPhysicsSharp. |
 | `Halcyon.Region` | `Halcyon.Framework`, `Halcyon.Physics` | The scene graph, region modules, the viewer client stack, region persistence. **Region references Physics; Physics does not reference Region.** |
 | `Halcyon.Scripting` | `Halcyon.Phlox`, `Halcyon.Region` | Hosts Phlox in a region and implements the LSL API (`LSLSystemAPI.cs`). |
-| `Halcyon` (simulator exe) | `Halcyon.Scripting`, `Halcyon.Region`, `Halcyon.Physics`, `Halcyon.AdminApi` | The composition root: `Application`, `OpenSimBase`, the start-up steps, `RegionModuleCatalog`. The only place that knows every module. |
+| `Halcyon` (simulator exe) | `Halcyon.Scripting`, `Halcyon.Region`, `Halcyon.Physics`, `Halcyon.AdminApi` | The composition root: `Application`, `HalcyonBase`, the start-up steps, `RegionModuleCatalog`. The only place that knows every module. |
 | `Halcyon.AdminApi` | `Halcyon.Framework`, `Halcyon.SharedStore` | The `/v1` admin API (ADR 0019, 0031): its Kestrel listener, settings and error shape; the token store (`Tokens/`: `ITokenStore`, in this process or on a RESP server); the route groups: `auth` (login, logout, whoami), `tokens` (service tokens, revoke) and `console` (run a command, stream the output). A library the simulator, the user server and the grid server host. |
 | `Halcyon.SharedStore` | `Halcyon.Framework` | The grid's one connection to Valkey or Garnet and the plumbing every consumer shares (ADR 0034). The admin API and the inventory service reference it; the region does not. |
 | `Halcyon.UserServer`, `.GridServer`, `.MessagingServer` | `Halcyon.Framework`; the user and grid servers also `Halcyon.AdminApi` | Three executables, no reference to the region or the simulator. |
 | `aperture` | `Chattel`, `Halcyon.Whip.Client` | Own executable; shares no code with the simulator beyond the configuration layer and the health-endpoint files, compiled in as links. |
 | `hc-database` | nothing in Halcyon | [`tools/Halcyon.Database/`](../tools/Halcyon.Database/). |
 
-The namespaces and directories still carry the old names (ADR 0012 merged only the assemblies); ADR 0039 renames them to `Halcyon.*` and moves the directories to `src/` (handoff brief 46, stages C and D). Physics has its own record,
+The namespaces are `Halcyon.*` (ADR 0039, brief 46 stage C; ADR 0012 had merged only the assemblies); the directories still carry the old names until stage D moves them to `src/`. Physics has its own record,
 [`docs/physics/adr/`](physics/adr/README.md), and the list to check it in a viewer, [physics-validation.md](physics-validation.md).
 
 ## How the simulator starts
@@ -110,32 +110,32 @@ The namespaces and directories still carry the old names (ADR 0012 merged only t
 1. **`Main`.** Two one-off commands return before anything starts: `--health-check` (a container probe, ADR 0028) and
    `--convert-config` ([configuration-migration.md](configuration-migration.md)). Then: the unhandled-exception hook,
    `CreateArgumentSource(args)` (the command line as a configuration layer), the PID file, log4net, culture. With
-   `[Startup] background = true` it creates `OpenSimBackground`, otherwise `HalcyonSimulator`; either way `Startup()` runs,
+   `[Startup] background = true` it creates `HalcyonBackground`, otherwise `HalcyonSimulator`; either way `Startup()` runs,
    and a foreground simulator then loops on `MainConsole.Instance.Prompt()` on the main thread.
-2. **Constructors.** `OpenSimBase` calls `ConfigurationLoader.LoadConfigSettings`: the layers (built-in defaults, master
+2. **Constructors.** `HalcyonBase` calls `ConfigurationLoader.LoadConfigSettings`: the layers (built-in defaults, master
    file, `config/*.toml`, `Halcyon.toml`, `HALCYON__` environment, command line) are merged and `ReadConfigSettings` fills
    `ConfigSettings` and `NetworkServersInfo`, warning once for each obsolete key. `HalcyonSimulator` reads the console type
    and starts the `Util.FireAndForget` thread pools. `AddHealthChecks` registers the liveness and start-up checks.
 3. **`Startup()` → `StartupSpecific()`**, a chain of overrides that each do their part and call `base`:
-   `HalcyonSimulator` makes the console and registers its commands, then calls `OpenSimBase`, which calls
+   `HalcyonSimulator` makes the console and registers its commands, then calls `HalcyonBase`, which calls
    `RegionApplicationBase`, which: creates the **storage manager** (`CreateStorageManager`: the MySQL region and estate
    stores; the null store is the tests' alone, passed by their scene helper), the client stack manager, runs `Initialize()` (connects the
    asset store, `AssetStore.FromConfig`, and loads the default asset set the first time), starts the **region HTTP server**
    on `http_listener_port` with the health endpoints, and an HTTPS one if configured.
-4. **Back in `OpenSimBase.StartupSpecific`**: statistics, the `ModuleLoader` (for the old-style modules), then
+4. **Back in `HalcyonBase.StartupSpecific`**: statistics, the `ModuleLoader` (for the old-style modules), then
    **`RunStartupSteps`**, then `PostInitialize` on each step, then region logins are enabled and console commands added.
 5. **The steps** ([`InWorldz/Halcyon/Startup/`](../InWorldz/Halcyon/Startup/), `IStartupStep`), in the fixed order of
-   `RunStartupSteps`. Each has `Initialize(OpenSimBase)`, and all of them are initialized before any is post-initialized:
+   `RunStartupSteps`. Each has `Initialize(HalcyonBase)`, and all of them are initialized before any is post-initialized:
 
    | Step | `Initialize` | `PostInitialize` |
    | --- | --- | --- |
    | `RegionModulesStartup` | Registers `IRegionModulesController`; reads `[Modules]`; creates every shared module in the catalog that is not disabled and calls its `Initialize`. | Calls `PostInitialize` on the shared modules. |
    | `CommunicationsStartup` | Builds the library folder and the communications manager (`CommunicationsOGS1`, above) and registers `IUserService`. | Subscribes to region creation. |
-   | `LoadRegionsStartup` | Registers `IRegionCreator`. | **Creates the regions**: loads the definitions (`region_info_source`: `Regions/*.toml` or `*.xml`, the web server, or `adminapi`: the process's enabled definitions from the admin API, [admin-api.md](admin-api.md#how-a-region-process-reads-its-definition)), checks them against each other, `ExpectRegions`, then `OpenSimBase.CreateRegion` for each; `ModuleLoader.PostInitialize`; tells the neighbours the regions are up. A process with no enabled definition starts with no region and does none of this. |
+   | `LoadRegionsStartup` | Registers `IRegionCreator`. | **Creates the regions**: loads the definitions (`region_info_source`: `Regions/*.toml` or `*.xml`, the web server, or `adminapi`: the process's enabled definitions from the admin API, [admin-api.md](admin-api.md#how-a-region-process-reads-its-definition)), checks them against each other, `ExpectRegions`, then `HalcyonBase.CreateRegion` for each; `ModuleLoader.PostInitialize`; tells the neighbours the regions are up. A process with no enabled definition starts with no region and does none of this. |
    | `AdminApiStartup` | Reads `[AdminApi]`; when enabled, checks it (a problem stops start-up), opens the token store (an unreachable RESP server stops start-up) and builds the listener. | Starts the listener. |
    | `ChatLogFileBackend` | Registers the chat log backend. | none |
 
-6. **`CreateRegion`** (`OpenSimBase.CreateRegion` and `SetupScene`), once per region, in this order: the UDP client
+6. **`CreateRegion`** (`HalcyonBase.CreateRegion` and `SetupScene`), once per region, in this order: the UDP client
    server for the region's port; the master avatar; `CreateScene` (the `Scene`); the world map; a `JoltScene` with the
    terrain and water level; the old-style modules, then the shared ones, then `RegionModulesStartup.AddRegionToModules`
    (the new-style ones, next section); a check that a permissions module loaded; `scene.SetModuleInterfaces`; land
@@ -143,8 +143,8 @@ The namespaces and directories still carry the old names (ADR 0012 merged only t
    `CreateScriptInstances`; the scene is added to the `SceneManager`; the UDP server starts listening. A failure to
    register with the grid ends the process with exit code 1.
 
-Shutdown (`BaseOpenSimServer.Shutdown`, from the console, SIGTERM or SIGINT) turns readiness unhealthy first; then
-`OpenSimBase.ShutdownSpecific` stops the admin API's listener and closes the scene manager, which shuts each scene down (and removes it from its region
+Shutdown (`BaseHalcyonServer.Shutdown`, from the console, SIGTERM or SIGINT) turns readiness unhealthy first; then
+`HalcyonBase.ShutdownSpecific` stops the admin API's listener and closes the scene manager, which shuts each scene down (and removes it from its region
 modules), and the process exits with 0 after SIGTERM or SIGINT, 64 for an explicit shutdown, 63 for the console's restart.
 
 ## How a region module attaches to a scene, and how to add one
@@ -201,9 +201,9 @@ Threads started with `Watchdog.StartThread` ([`Watchdog.cs`](../OpenSim/Framewor
 | **Scene timing** (`Timing for heartbeat`) | region | `Scene.DoTiming` | Sleeps one frame length and signals the heartbeat; highest priority, so the frame rate does not depend on how long a frame took. |
 | **Backup** | region, on demand | `Scene.UpdateStorageBackup` | Writes changed objects to the region store, from a pool of up to four threads shared by all regions (`Scene Backup`), or a `BackupWriter` thread. |
 | **Physics heartbeat** and **Physics timing** | region | `JoltScene.Heartbeat`, `JoltScene.DoTiming` | The Jolt simulation thread and its timer. **All changes to the physics world go through a command queue:** any thread calls `QueueCommand` (a lock-free queue); the physics heartbeat drains it with `ProcessQueueCommands` before each `Simulate`, so Jolt is only ever touched from this one thread. What the engine changes reaches the scene through events its actors raise (for example `RequestPhysicsTerseUpdate`). |
-| **Script engine** (`MasterScheduler`) | region | `InWorldz.Phlox.Engine` | One thread that ticks the `ExecutionScheduler` (each ready script gets a time slice of VM instructions) and the script loader. The engine is a non-shared region module, so there is one per region. |
+| **Script engine** (`MasterScheduler`) | region | `Halcyon.Scripting` | One thread that ticks the `ExecutionScheduler` (each ready script gets a time slice of VM instructions) and the script loader. The engine is a non-shared region module, so there is one per region. |
 | **Script state** (`StateManager`) | region | `StateManager.WorkLoop` | Schedules the saving of script state into the region's objects. |
-| **UDP receive** | region | `OpenSimUDPBase.AsyncBeginReceive` | Socket receive callbacks (`BeginReceiveFrom`); each hands the datagram to `LLUDPServer.PacketReceived`, which decodes it and adds it to a queue. |
+| **UDP receive** | region | `UdpServerBase.AsyncBeginReceive` | Socket receive callbacks (`BeginReceiveFrom`); each hands the datagram to `LLUDPServer.PacketReceived`, which decodes it and adds it to a queue. |
 | **Incoming and outgoing packets** | region | `LLUDPServer.IncomingPacketHandler`, `OutgoingPacketHandler` | Dispatch what the receive callbacks queued (`IncomingPacketHandler`); and, per client, send what the throttles allow, resend what was not acknowledged, and send acknowledgements. |
 | **`Util.FireAndForget` pools** | process | `Util`, `WorkPool` | Two pools, `Default` (20 threads) and `LongIO` (16), for work that must not block a frame, for example finishing a viewer's `UseCircuitCode` handshake. |
 | **HTTP** | per listener | `BaseHttpServer` | An `HttpListener` with its own `WorkPool` of 2 to 64 threads; request handlers, including capabilities, run there. |

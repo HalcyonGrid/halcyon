@@ -25,7 +25,7 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-namespace OpenSim.Grid.MessagingServer.Modules
+namespace Halcyon.Grid.MessagingServer.Modules
 {
     class PresenceService
     {

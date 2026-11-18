@@ -26,13 +26,13 @@
  */
 
 using System;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.CoreModules.Scripting.HttpRequest;
-using OpenSim.Region.ScriptEngine.Shared;
-using OpenSim.Region.ScriptEngine.Interfaces;
-using OpenSim.Region.ScriptEngine.Shared.Api;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.CoreModules.Scripting.HttpRequest;
+using Halcyon.Scripting.Shared;
+using Halcyon.Scripting.Interfaces;
+using Halcyon.Scripting.Shared.Api;
 
-namespace OpenSim.Region.ScriptEngine.Shared.Api.Plugins
+namespace Halcyon.Scripting.Shared.Api.Plugins
 {
     public class HttpRequest
     {

@@ -32,12 +32,12 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using OpenSim.Region.Physics.Manager.Vehicle;
-using OpenSim.Framework;
+using Halcyon.Physics.Manager.Vehicle;
+using Halcyon.Framework;
 using LibreMetaverse;
 using log4net;
 using System.Reflection;
-using OpenSim.Region.Physics.Manager;
+using Halcyon.Physics.Manager;
 
 namespace Halcyon.Physics.Vehicle
 {
@@ -540,7 +540,7 @@ namespace Halcyon.Physics.Vehicle
         }
         #endregion
 
-        private OpenSim.Region.Physics.Manager.CameraData _camData = new OpenSim.Region.Physics.Manager.CameraData { Valid = false };
+        private Halcyon.Physics.Manager.CameraData _camData = new Halcyon.Physics.Manager.CameraData { Valid = false };
 
         //
         // Main simulation entry point, called every physics frame (nominally 64x/sec).
@@ -1567,13 +1567,13 @@ namespace Halcyon.Physics.Vehicle
             float height        = _props.ParamsFloat[FloatParams.VehicleHoverHeight];
             float tau           = _props.ParamsFloat[FloatParams.VehicleHoverTimescale];
             float efficiency    = _props.ParamsFloat[FloatParams.VehicleHoverEfficiency];
-            OpenSim.Region.Physics.Manager.PIDHoverFlag hovertype = OpenSim.Region.Physics.Manager.PIDHoverFlag.None;
+            Halcyon.Physics.Manager.PIDHoverFlag hovertype = Halcyon.Physics.Manager.PIDHoverFlag.None;
 
             // Remove hover if the tau exceeds the max timescale.
             // Special case for legacy scripts: height<=0 nd eff=0 means no hover.
             if (tau >= VehicleLimits.MaxHoverTimescale || (height<=0 && efficiency==0))
             {
-                if ((_actor.GetHoverType() & OpenSim.Region.Physics.Manager.PIDHoverFlag.Vehicle)  != 0)
+                if ((_actor.GetHoverType() & Halcyon.Physics.Manager.PIDHoverFlag.Vehicle)  != 0)
                 {
                     _props.ParamsFloat[FloatParams.VehicleHoverTimescale] = VehicleLimits.MaxHoverTimescale;
                     _actor.ClearHover();
@@ -1585,28 +1585,28 @@ namespace Halcyon.Physics.Vehicle
                 // Global hover overrides water and ground
                 if ((_props.Flags & VehicleFlags.HoverGlobalHeight) != 0)
                 {
-                    hovertype = OpenSim.Region.Physics.Manager.PIDHoverFlag.Global;
+                    hovertype = Halcyon.Physics.Manager.PIDHoverFlag.Global;
                 }
                 else
                 {
                     // Vehicles can hover over ground, water, or both.
                     // These flags are inverted -- WaterOnly means not terrain, TerrainOnly means not water.
                     // Crazily, both flags set or both clear means hover both.
-                    hovertype = OpenSim.Region.Physics.Manager.PIDHoverFlag.Water | OpenSim.Region.Physics.Manager.PIDHoverFlag.Ground;
+                    hovertype = Halcyon.Physics.Manager.PIDHoverFlag.Water | Halcyon.Physics.Manager.PIDHoverFlag.Ground;
                     if ((_props.Flags & (VehicleFlags.HoverWaterOnly | VehicleFlags.HoverTerrainOnly)) != (VehicleFlags.HoverWaterOnly | VehicleFlags.HoverTerrainOnly))
                     {
                         if ((_props.Flags & VehicleFlags.HoverWaterOnly) != 0)
-                            hovertype &= ~OpenSim.Region.Physics.Manager.PIDHoverFlag.Ground;
+                            hovertype &= ~Halcyon.Physics.Manager.PIDHoverFlag.Ground;
                         if ((_props.Flags & VehicleFlags.HoverTerrainOnly) != 0)
-                            hovertype &= ~OpenSim.Region.Physics.Manager.PIDHoverFlag.Water;
+                            hovertype &= ~Halcyon.Physics.Manager.PIDHoverFlag.Water;
                     }
                 }
 
                 // Hovering up-only applies to all modes.
                 if ((_props.Flags & VehicleFlags.HoverUpOnly) != 0)
-                    hovertype |= OpenSim.Region.Physics.Manager.PIDHoverFlag.UpOnly;
+                    hovertype |= Halcyon.Physics.Manager.PIDHoverFlag.UpOnly;
 
-                hovertype |= OpenSim.Region.Physics.Manager.PIDHoverFlag.Vehicle;
+                hovertype |= Halcyon.Physics.Manager.PIDHoverFlag.Vehicle;
                 _actor.SetHover(hovertype, height, tau, efficiency);
             }
             //m_log.DebugFormat("[SetVehicleHover] {0} height={1} tau={2} eff={3} flags={4}", hovertype, height, tau, efficiency,_props.Flags);
@@ -2193,13 +2193,13 @@ namespace Halcyon.Physics.Vehicle
         // Get the ground height beneath the vehicle.
         internal float GetGroundHeightBeneathVehicle()
         {
-            return _actor.Position.Z - _actor.GetHeightAbove(OpenSim.Region.Physics.Manager.PIDHoverFlag.Ground);
+            return _actor.Position.Z - _actor.GetHeightAbove(Halcyon.Physics.Manager.PIDHoverFlag.Ground);
         }
 
         // Get the water height beneath the vehicle.
         internal float GetWaterHeightBeneathVehicle()
         {
-            return _actor.Position.Z - _actor.GetHeightAbove(OpenSim.Region.Physics.Manager.PIDHoverFlag.Water);
+            return _actor.Position.Z - _actor.GetHeightAbove(Halcyon.Physics.Manager.PIDHoverFlag.Water);
         }
 
         //  .

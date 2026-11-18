@@ -27,9 +27,9 @@
 
 using System;
 using LibreMetaverse;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
-namespace OpenSim.Region.CoreModules.World.Estate
+namespace Halcyon.Region.CoreModules.World.Estate
 {
 
     public class EstateTerrainXferHandler

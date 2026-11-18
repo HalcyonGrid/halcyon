@@ -27,16 +27,16 @@
 
 using log4net;
 using System;
-using OpenSim.Region.ScriptEngine.Shared;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Region.Framework.Interfaces;
+using Halcyon.Scripting.Shared;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Region.Framework.Interfaces;
 using LibreMetaverse;
 using Halcyon.Configuration;
-using OpenSim.Region.ScriptEngine.Interfaces;
-using OpenSim.Framework;
+using Halcyon.Scripting.Interfaces;
+using Halcyon.Framework;
 using System.Collections.Generic;
 
-namespace OpenSim.Region.ScriptEngine.Interfaces
+namespace Halcyon.Scripting.Interfaces
 {
     /// <summary>
     /// An interface for a script API module to communicate with

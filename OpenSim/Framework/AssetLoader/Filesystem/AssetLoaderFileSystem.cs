@@ -37,7 +37,7 @@ using LibreMetaverse;
 /// <summary>
 /// Loads assets from the filesystem location.  Not yet a plugin, though it should be.
 /// </summary>
-namespace OpenSim.Framework.AssetLoader.Filesystem
+namespace Halcyon.Framework.AssetLoader.Filesystem
 {
     public class AssetLoaderFileSystem : IAssetLoader
     {

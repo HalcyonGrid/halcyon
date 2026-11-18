@@ -2,7 +2,7 @@
 
   <!-- Scene, client and script engine stand-ins shared by the test projects. -->
   <PropertyGroup>
-    <RootNamespace>InWorldz.Testing</RootNamespace>
+    <RootNamespace>Halcyon.Testing</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>

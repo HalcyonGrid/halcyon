@@ -34,9 +34,9 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using log4net;
-using OpenSim.Data;
+using Halcyon.Data;
 using LibreMetaverse;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
 namespace Halcyon.Data.Inventory.MySQL
 {

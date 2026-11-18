@@ -25,12 +25,12 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-using OpenSim.Framework;
+using Halcyon.Framework;
 
-namespace OpenSim
+namespace Halcyon
 {
     /// <summary>
-    /// One step of the simulator's start-up sequence (<see cref="OpenSimBase"/>.RunStartupSteps).
+    /// One step of the simulator's start-up sequence (<see cref="HalcyonBase"/>.RunStartupSteps).
     /// The steps are a fixed, ordered list: nothing is discovered or loaded by name.
     /// </summary>
     public interface IStartupStep
@@ -38,8 +38,8 @@ namespace OpenSim
         /// <summary>
         /// Runs the step. Steps run in list order, each before the next one starts.
         /// </summary>
-        /// <param name="openSim">The Application instance</param>
-        void Initialize(OpenSimBase openSim);
+        /// <param name="halcyon">The Application instance</param>
+        void Initialize(HalcyonBase halcyon);
 
         /// <summary>
         /// Called, in list order, once every step has been initialized

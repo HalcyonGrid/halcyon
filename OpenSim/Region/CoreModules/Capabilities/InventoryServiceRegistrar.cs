@@ -34,7 +34,7 @@ using System.Threading;
 using log4net;
 using LibreMetaverse;
 
-namespace OpenSim.Region.CoreModules.Capabilities
+namespace Halcyon.Region.CoreModules.Capabilities
 {
     /// <summary>
     /// Tells the inventory service which capability belongs to which agent (ADR inventory/0002 point 4): ADDCAP when a

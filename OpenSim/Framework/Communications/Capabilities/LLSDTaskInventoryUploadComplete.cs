@@ -27,7 +27,7 @@
 
 using LibreMetaverse;
 
-namespace OpenSim.Framework.Communications.Capabilities
+namespace Halcyon.Framework.Communications.Capabilities
 {
     [OSDMap]
     public class LLSDTaskInventoryUploadComplete

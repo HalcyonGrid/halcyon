@@ -29,10 +29,10 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using LibreMetaverse;
-using OpenSim.Framework.Communications.Cache;
-using OpenSim.Framework.Servers.HttpServer;
+using Halcyon.Framework.Communications.Cache;
+using Halcyon.Framework.Servers.HttpServer;
 
-namespace OpenSim.Framework.Communications
+namespace Halcyon.Framework.Communications
 {
     /// <summary>
     /// This class manages references to the non-region services (asset, user, etc.)

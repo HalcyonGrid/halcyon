@@ -29,24 +29,24 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
-using InWorldz.Testing;
+using Halcyon.Testing;
 using LibreMetaverse;
 using log4net.Appender;
 using log4net.Core;
 using log4net.Repository.Hierarchy;
 using NUnit.Framework;
-using OpenSim.Data;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications;
-using OpenSim.Framework.Communications.Cache;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Data;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications;
+using Halcyon.Framework.Communications.Cache;
+using Halcyon.Region.Framework.Scenes;
 using Halcyon.Data.Inventory.MySQL;
 
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
     /// The rules that keep a folder change from damaging an account's inventory (handoff brief 27 item 3), exercised through
-    /// the Scene's handlers for the viewer's UDP messages, against MySQL: the rules live in OpenSim.Data.InventoryFolderRules,
+    /// the Scene's handlers for the viewer's UDP messages, against MySQL: the rules live in Halcyon.Data.InventoryFolderRules,
     /// applied by CheckedInventoryStorage, and these tests show the handlers reach them. Purges are checked against the
     /// checked storage as well, because the Scene runs them on another thread.
     /// </summary>
@@ -243,8 +243,8 @@ namespace Halcyon.IntegrationTests
         public void TheArchiveLoaderStopsWhenTheRulesRefuseAFolder()
         {
             CachedUserInfo user = m_scene.CommsManager.UserService.GetUserDetails(m_agent);
-            OpenSim.Region.CoreModules.Avatar.Inventory.Archiver.InventoryArchiveReadRequest request =
-                new OpenSim.Region.CoreModules.Avatar.Inventory.Archiver.InventoryArchiveReadRequest(user, "/", (System.IO.Stream)null, m_scene.CommsManager);
+            Halcyon.Region.CoreModules.Avatar.Inventory.Archiver.InventoryArchiveReadRequest request =
+                new Halcyon.Region.CoreModules.Avatar.Inventory.Archiver.InventoryArchiveReadRequest(user, "/", (System.IO.Stream)null, m_scene.CommsManager);
             // A destination that is not in the agent's inventory: the first folder cannot be created.
             InventoryFolderImpl nowhere = new InventoryFolderImpl { ID = UUID.Random(), Owner = m_agent, Name = "nowhere" };
             Dictionary<string, InventoryFolderImpl> created = new Dictionary<string, InventoryFolderImpl>();
@@ -542,13 +542,13 @@ namespace Halcyon.IntegrationTests
         {
             // ADR inventory/0002 point 12: the region no longer refuses a permission change on an object item whose asset
             // still names its previous owner ("until it has been rezzed in-world by you at least once"). Before, this was refused.
-            SceneObjectPart part = OpenSim.Region.FrameworkTests.SceneUtil.RandomSOP("given", 1);
+            SceneObjectPart part = Halcyon.Region.Tests.SceneUtil.RandomSOP("given", 1);
             part.OwnerID = UUID.Random();
             SceneObjectGroup group = new SceneObjectGroup(part);
             AssetBase asset = new AssetBase(UUID.Random(), "given")
             {
                 Type = (sbyte)AssetType.Object,
-                Data = LibreMetaverse.Utils.StringToBytes(OpenSim.Region.Framework.Scenes.Serialization.SceneObjectSerializer.ToOriginalXmlFormat(group, OpenSim.Region.Framework.Interfaces.StopScriptReason.None)),
+                Data = LibreMetaverse.Utils.StringToBytes(Halcyon.Region.Framework.Scenes.Serialization.SceneObjectSerializer.ToOriginalXmlFormat(group, Halcyon.Region.Framework.Interfaces.StopScriptReason.None)),
             };
             m_scene.CommsManager.AssetCache.AddAsset(asset, AssetRequestInfo.InternalRequest());
 
@@ -597,7 +597,7 @@ namespace Halcyon.IntegrationTests
         }
 
         /// <summary>Stands in for the asset transaction module: takes the item the region hands it and says it was handled.</summary>
-        private sealed class CapturingTransactions : OpenSim.Region.Framework.Interfaces.IAgentAssetTransactions
+        private sealed class CapturingTransactions : Halcyon.Region.Framework.Interfaces.IAgentAssetTransactions
         {
             public InventoryItemBase Item;
 
@@ -636,14 +636,14 @@ namespace Halcyon.IntegrationTests
             update.InvType = (int)InventoryType.Object;           // nor the type
 
             CapturingTransactions transactions = new CapturingTransactions();
-            m_scene.RegisterModuleInterface<OpenSim.Region.Framework.Interfaces.IAgentAssetTransactions>(transactions);
+            m_scene.RegisterModuleInterface<Halcyon.Region.Framework.Interfaces.IAgentAssetTransactions>(transactions);
             try
             {
                 m_scene.UpdateInventoryItemAsset(m_client, UUID.Random(), item.ID, update);
             }
             finally
             {
-                m_scene.UnregisterModuleInterface<OpenSim.Region.Framework.Interfaces.IAgentAssetTransactions>(transactions);
+                m_scene.UnregisterModuleInterface<Halcyon.Region.Framework.Interfaces.IAgentAssetTransactions>(transactions);
             }
 
             Assert.That(transactions.Item, Is.Not.Null, "the transaction module was asked");

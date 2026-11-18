@@ -34,7 +34,7 @@ using System.Xml;
 using log4net;
 using LibreMetaverse;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     public class ConfigurationMember
     {
@@ -525,9 +525,9 @@ namespace OpenSim.Framework
             // as an XML node, is XML, which the grid servers' own files and the web region loader still use.
             if (!String.IsNullOrEmpty(fileName)
                 && String.Equals(System.IO.Path.GetExtension(fileName), ".toml", StringComparison.OrdinalIgnoreCase))
-                return new OpenSim.Framework.Configuration.Toml.TomlConfiguration();
+                return new Halcyon.Framework.Configuration.Toml.TomlConfiguration();
 
-            return new OpenSim.Framework.Configuration.XML.XmlConfiguration();
+            return new Halcyon.Framework.Configuration.XML.XmlConfiguration();
         }
     }
 }

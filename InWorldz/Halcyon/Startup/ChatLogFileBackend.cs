@@ -32,12 +32,12 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using OpenSim.Framework;
-using OpenSim;
+using Halcyon.Framework;
+using Halcyon;
 using Halcyon.Configuration;
 using System.IO;
 
-namespace InWorldz.ApplicationPlugins.ChatLog
+namespace Halcyon.ApplicationPlugins.ChatLog
 {
     /// <summary>
     /// Implements a logging frontend that logs all messages to a file
@@ -65,9 +65,9 @@ namespace InWorldz.ApplicationPlugins.ChatLog
 
         #region IStartupStep Members
 
-        public void Initialize(OpenSimBase openSim)
+        public void Initialize(HalcyonBase halcyon)
         {
-            IConfig config = openSim.ConfigSource.Source.Configs["ChatLogModule"];
+            IConfig config = halcyon.ConfigSource.Source.Configs["ChatLogModule"];
             if (config == null) return;
 
             m_enabled = config.GetString("Backend", String.Empty) == "FileBackend";

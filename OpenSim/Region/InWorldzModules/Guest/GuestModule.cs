@@ -32,15 +32,15 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
 using Halcyon.Configuration;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications.Cache;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications.Cache;
 using System.Text.RegularExpressions;
 
-namespace InWorldz.ApplicationPlugins.GuestModule
+namespace Halcyon.ApplicationPlugins.GuestModule
 {
     /// <summary>
     /// Implements a guest functionality that removes certain rights from avatars that are logging in as guests

@@ -1,8 +1,8 @@
 using System.Linq;
 using LibreMetaverse;
 using NUnit.Framework;
-using OpenSim.Data.MySQL;
-using OpenSim.Framework;
+using Halcyon.Data.MySQL;
+using Halcyon.Framework;
 
 namespace Halcyon.IntegrationTests
 {

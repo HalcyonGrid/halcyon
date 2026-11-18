@@ -4,10 +4,10 @@ using System.Collections.Generic;
 using System.Net;
 using System.Net.Sockets;
 using NUnit.Framework;
-using OpenSim.Framework.Servers.HttpServer;
+using Halcyon.Framework.Servers.HttpServer;
 using XmlRpcCore;
 
-namespace OpenSim.Framework.Tests.XmlRpc
+namespace Halcyon.Framework.Tests.XmlRpc
 {
     /// <summary>
     /// Both XML-RPC entry points append the caller's endpoint, the URL and the X-Forwarded-For value to the

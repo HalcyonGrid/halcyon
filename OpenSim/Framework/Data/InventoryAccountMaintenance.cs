@@ -30,9 +30,9 @@ using System.Linq;
 using System.Reflection;
 using log4net;
 using LibreMetaverse;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
-namespace OpenSim.Data
+namespace Halcyon.Data
 {
     /// <summary>
     /// What the login does to an account's inventory before it reads the skeleton for the response (brief 27 items 2

@@ -89,7 +89,7 @@ namespace Halcyon.IntegrationTests.Viewer
                 new System.Collections.Hashtable { { "avatar_uuid", account.Id.ToString() }, { "god_level", level.ToString() } },
             });
             using (HttpResponseMessage response = await s_http.PostAsync(World.LoginUri,
-                new StringContent(OpenSim.Framework.XmlRpcWire.Serialize(request), System.Text.Encoding.UTF8, "text/xml")))
+                new StringContent(Halcyon.Framework.XmlRpcWire.Serialize(request), System.Text.Encoding.UTF8, "text/xml")))
             {
                 string answer = await response.Content.ReadAsStringAsync();
                 Assert.That(answer, Does.Not.Contain("fault").And.Not.Contain("error"), "making " + account + " a god: " + answer);

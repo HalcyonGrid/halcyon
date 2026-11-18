@@ -29,7 +29,7 @@
  */
 
 using System;
-using OpenSim.Region.Physics.Manager;
+using Halcyon.Physics.Manager;
 using ProtoBuf;
 
 namespace Halcyon.Physics
@@ -96,7 +96,7 @@ namespace Halcyon.Physics
 
         internal static IMaterial FindImpl(LibreMetaverse.Material materialEnum)
         {
-            return MaterialsByOMVEnum[OpenSim.Framework.Util.Clamp<int>((int)materialEnum, 0, MaterialsByOMVEnum.Length - 1)];
+            return MaterialsByOMVEnum[Halcyon.Framework.Util.Clamp<int>((int)materialEnum, 0, MaterialsByOMVEnum.Length - 1)];
         }
 
         /// <summary>

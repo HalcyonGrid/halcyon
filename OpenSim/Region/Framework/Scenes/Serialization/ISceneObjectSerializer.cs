@@ -33,7 +33,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
-namespace OpenSim.Region.Framework.Scenes.Serialization
+namespace Halcyon.Region.Framework.Scenes.Serialization
 {
     /// <summary>
     /// Interface to provide serialization for scene objects (groups, prims)

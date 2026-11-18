@@ -27,7 +27,7 @@
 
 using System;
 
-namespace OpenSim.Region.ClientStack.LindenUDP
+namespace Halcyon.Region.ClientStack.LindenUDP
 {
     /// <summary>
     /// A hierarchical token bucket for bandwidth throttling. See

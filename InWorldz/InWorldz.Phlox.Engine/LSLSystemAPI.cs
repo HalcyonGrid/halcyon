@@ -23,36 +23,36 @@ using log4net;
 using LibreMetaverse;
 using LibreMetaverse.Packets;
 using LibreMetaverse.StructuredData;
-using OpenSim;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications.Cache;
-using OpenSim.Framework.Geom;
-using OpenSim.Framework.Servers;
-using OpenSim.Region.CoreModules;
-using OpenSim.Region.CoreModules.World.Land;
-using OpenSim.Region.CoreModules.World.Terrain;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Region.Physics.Manager;
-using OpenSim.Region.Physics.Manager.Vehicle;
-using OpenSim.Region.ScriptEngine.Shared;
-using OpenSim.Region.ScriptEngine.Shared.Api.Plugins;
-using OpenSim.Region.ScriptEngine.Shared.ScriptBase;
-using OpenSim.Region.ScriptEngine.Interfaces;
+using Halcyon;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications.Cache;
+using Halcyon.Framework.Geom;
+using Halcyon.Framework.Servers;
+using Halcyon.Region.CoreModules;
+using Halcyon.Region.CoreModules.World.Land;
+using Halcyon.Region.CoreModules.World.Terrain;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Physics.Manager;
+using Halcyon.Physics.Manager.Vehicle;
+using Halcyon.Scripting.Shared;
+using Halcyon.Scripting.Shared.Api.Plugins;
+using Halcyon.Scripting.Shared.ScriptBase;
+using Halcyon.Scripting.Interfaces;
 
 using LSL_List = Halcyon.Phlox.Types.LSLList;
 using LSL_Rotation = LibreMetaverse.Quaternion;
 using LSL_Vector = LibreMetaverse.Vector3;
 
 using System.Reflection;
-using OpenSim.Region.ScriptEngine.Shared.Api;
-using OpenSim.Region.Interfaces;
+using Halcyon.Scripting.Shared.Api;
+using Halcyon.Region.Interfaces;
 using JoltPrim = Halcyon.Physics.JoltPrim;
 using JoltCharacter = Halcyon.Physics.JoltCharacter;
 
-namespace InWorldz.Phlox.Engine
+namespace Halcyon.Scripting
 {
-    using Util = OpenSim.Framework.Util;
+    using Util = Halcyon.Framework.Util;
 
     public class LSLSystemAPI : Halcyon.Phlox.Glue.ISystemAPI
     {
@@ -151,7 +151,7 @@ namespace InWorldz.Phlox.Engine
                 if (delay == 0)
                     return;
 
-                _thisScript.ScriptState.NextWakeup = OpenSim.Framework.Util.GetLongTickCount() + (UInt64)delay;
+                _thisScript.ScriptState.NextWakeup = Halcyon.Framework.Util.GetLongTickCount() + (UInt64)delay;
                 _thisScript.ScriptState.RunState = Halcyon.Phlox.VM.RuntimeState.Status.Sleeping;
             }
         }
@@ -373,97 +373,97 @@ namespace InWorldz.Phlox.Engine
             switch (evt)
             {
                 case Halcyon.Phlox.Types.SupportedEventList.Events.AT_ROT_TARGET:
-                    return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.at_rot_target;
+                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.at_rot_target;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.AT_TARGET:
-                    return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.at_target;
+                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.at_target;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.ATTACH:
-                    return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.attach;
+                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.attach;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.BOT_UPDATE:
-                    return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.bot_update;
+                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.bot_update;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.COLLISION:
-                    return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.collision;
+                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.collision;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.COLLISION_END:
-                    return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.collision_end;
+                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.collision_end;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.COLLISION_START:
-                    return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.collision_start;
+                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.collision_start;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.CONTROL:
-                    return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.control;
+                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.control;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.DATASERVER:
-                    return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.dataserver;
+                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.dataserver;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.EMAIL:
-                    return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.email;
+                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.email;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.HTTP_RESPONSE:
-                    return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.http_response;
+                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.http_response;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.LAND_COLLISION:
-                    return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.land_collision;
+                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.land_collision;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.LAND_COLLISION_END:
-                    return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.land_collision_end;
+                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.land_collision_end;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.LAND_COLLISION_START:
-                    return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.land_collision_start;
+                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.land_collision_start;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.LISTEN:
-                    return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.listen;
+                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.listen;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.MONEY:
-                    return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.money;
+                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.money;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.MOVING_END:
-                    return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.moving_end;
+                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.moving_end;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.MOVING_START:
-                    return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.moving_start;
+                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.moving_start;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.NOT_AT_ROT_TARGET:
-                    return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.not_at_rot_target;
+                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.not_at_rot_target;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.NOT_AT_TARGET:
-                    return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.not_at_target;
+                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.not_at_target;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.OBJECT_REZ:
-                    return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.object_rez;
+                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.object_rez;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.REMOTE_DATA:
-                    return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.remote_data;
+                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.remote_data;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.RUN_TIME_PERMISSIONS:
-                    return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.run_time_permissions;
+                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.run_time_permissions;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.STATE_ENTRY:
-                    return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.state_entry;
+                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.state_entry;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.STATE_EXIT:
-                    return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.state_exit;
+                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.state_exit;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.TIMER:
-                    return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.timer;
+                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.timer;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.TOUCH:
-                    return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.touch;
+                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.touch;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.TOUCH_END:
-                    return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.touch_end;
+                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.touch_end;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.TOUCH_START:
-                    return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.touch_start;
+                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.touch_start;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.CHANGED:
-                    return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.changed;
+                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.changed;
 
                 case Halcyon.Phlox.Types.SupportedEventList.Events.TRANSACTION_RESULT:
-                    return (int)OpenSim.Region.Framework.Scenes.ScriptEvents.transaction_result;
+                    return (int)Halcyon.Region.Framework.Scenes.ScriptEvents.transaction_result;
             }
 
             return 0;
@@ -3519,7 +3519,7 @@ namespace InWorldz.Phlox.Engine
 
             // if a script was specified, start it now
             if (includesScripts)
-                part.ParentGroup.CreateScriptInstances(param, OpenSim.Region.Framework.ScriptStartFlags.PostOnRez, m_host.ParentGroup.Scene.DefaultScriptEngine, 0, null);
+                part.ParentGroup.CreateScriptInstances(param, Halcyon.Region.Framework.ScriptStartFlags.PostOnRez, m_host.ParentGroup.Scene.DefaultScriptEngine, 0, null);
 
             // Notify the rezzer part that the new group was created
             m_ScriptEngine.PostObjectEvent(m_host.LocalId, new EventParams(
@@ -6548,7 +6548,7 @@ namespace InWorldz.Phlox.Engine
 
         public LSL_Vector llGetSunDirection()
         {
-            // sunPosition estate setting is set in OpenSim.Region.CoreModules.SunModule
+            // sunPosition estate setting is set in Halcyon.Region.CoreModules.SunModule
             Vector3 SunFloatVector3 = World.RegionInfo.RegionSettings.SunVector;
 
             return new LSL_Vector(SunFloatVector3.X, SunFloatVector3.Y, SunFloatVector3.Z);
@@ -18973,7 +18973,7 @@ namespace InWorldz.Phlox.Engine
 
                 Notecard nc = new Notecard();
                 nc.lastRef = DateTime.Now;
-                nc.text = ParseText(OpenSim.Framework.Util.SplitArray(data, (byte)'\n'));
+                nc.text = ParseText(Halcyon.Framework.Util.SplitArray(data, (byte)'\n'));
                 m_Notecards[assetID] = nc;
             }
         }

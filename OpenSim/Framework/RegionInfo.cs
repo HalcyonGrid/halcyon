@@ -35,7 +35,7 @@ using LibreMetaverse;
 using LibreMetaverse.StructuredData;
 using ProtoBuf;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     public class SimpleRegionInfo : IEquatable<SimpleRegionInfo>
     {

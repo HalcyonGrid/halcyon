@@ -26,10 +26,10 @@
  */
 
 using System;
-using OpenSim.Framework;
+using Halcyon.Framework;
 using Halcyon.Configuration;
 
-namespace OpenSim.Region.ClientStack.LindenUDP
+namespace Halcyon.Region.ClientStack.LindenUDP
 {
     /// <summary>
     /// Holds drip rates and maximum burst rates for throttling with hierarchical

@@ -38,7 +38,7 @@ using System.Threading.Tasks;
 using log4net;
 using LibreMetaverse;
 
-namespace OpenSim.Region.CoreModules.Capabilities
+namespace Halcyon.Region.CoreModules.Capabilities
 {
     /// <summary>
     /// How long the region's side of Aperture's control protocol waits and retries. The defaults are the ones the region

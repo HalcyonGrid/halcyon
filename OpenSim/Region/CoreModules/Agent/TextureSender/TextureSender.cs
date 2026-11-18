@@ -28,10 +28,10 @@
 using System;
 using System.Reflection;
 using log4net;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Interfaces;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Interfaces;
 
-namespace OpenSim.Region.CoreModules.Agent.TextureSender
+namespace Halcyon.Region.CoreModules.Agent.TextureSender
 {
     /// <summary>
     /// A TextureSender handles the process of receiving a texture requested by the client from the

@@ -30,11 +30,11 @@ using System.IO;
 using System.Reflection;
 using log4net;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications.Cache;
-using OpenSim.Region.Framework;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications.Cache;
+using Halcyon.Region.Framework;
 
-namespace OpenSim.Region.CoreModules.Agent.AssetTransaction
+namespace Halcyon.Region.CoreModules.Agent.AssetTransaction
 {
     public class AssetXferUploader
     {

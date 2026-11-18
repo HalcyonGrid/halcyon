@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 using XmlRpcCore;
 using NUnit.Framework;
 
-namespace OpenSim.Framework.Tests.XmlRpc
+namespace Halcyon.Framework.Tests.XmlRpc
 {
     /// <summary>
     /// Pins the XML-RPC text Halcyon puts on the wire. The messages between the simulator and

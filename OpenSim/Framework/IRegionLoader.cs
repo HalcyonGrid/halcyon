@@ -27,7 +27,7 @@
 
 using Halcyon.Configuration;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     public interface IRegionLoader
     {

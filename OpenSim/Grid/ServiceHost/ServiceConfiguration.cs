@@ -6,7 +6,7 @@ using System.Linq;
 using System.Reflection;
 using Halcyon.Configuration;
 using log4net;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
 namespace Halcyon.ServiceHost
 {
@@ -71,7 +71,7 @@ namespace Halcyon.ServiceHost
                 return null;
 
             // The metrics receiver's token is a secret too: [Metrics] otlp_headers (ADR 0038, docs/metrics.md).
-            string headers = OpenSim.Framework.Metrics.MetricsSettings.FileProblem(config, configPath);
+            string headers = Halcyon.Framework.Metrics.MetricsSettings.FileProblem(config, configPath);
             if (headers != null)
             {
                 m_log.FatalFormat("[{0}]: {1}", logTag, headers);

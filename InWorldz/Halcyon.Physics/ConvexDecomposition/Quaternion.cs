@@ -27,7 +27,7 @@
 
 using System;
 
-namespace OpenSim.Region.Physics.ConvexDecompositionDotNet
+namespace Halcyon.Physics.ConvexDecompositionDotNet
 {
     public class Quaternion : float4
     {

@@ -30,12 +30,12 @@ using System.Collections.Generic;
 using System.IO;
 using Halcyon.Configuration;
 using LibreMetaverse;
-using OpenSim.Region.CoreModules.Framework.InterfaceCommander;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Region.Framework.Scenes.Serialization;
+using Halcyon.Region.CoreModules.Framework.InterfaceCommander;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Region.Framework.Scenes.Serialization;
 
-namespace OpenSim.Region.CoreModules.World.Serializer
+namespace Halcyon.Region.CoreModules.World.Serializer
 {
     public class SerializerModule : IRegionModule, IRegionSerializerModule
     {

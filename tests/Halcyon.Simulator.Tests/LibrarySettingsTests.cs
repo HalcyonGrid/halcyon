@@ -6,8 +6,8 @@ using log4net.Appender;
 using log4net.Config;
 using log4net.Core;
 using NUnit.Framework;
-using OpenSim;
-using OpenSim.Framework;
+using Halcyon;
+using Halcyon.Framework;
 
 namespace Halcyon.Simulator.Tests
 {

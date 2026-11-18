@@ -34,13 +34,13 @@ using System.Text;
 using System.Xml;
 using log4net;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Framework.Serialization;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Data;
+using Halcyon.Framework;
+using Halcyon.Framework.Serialization;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Data;
 
-namespace OpenSim.Region.CoreModules.World.Archiver
+namespace Halcyon.Region.CoreModules.World.Archiver
 {
     /// <summary>
     /// Prepare to write out an archive.

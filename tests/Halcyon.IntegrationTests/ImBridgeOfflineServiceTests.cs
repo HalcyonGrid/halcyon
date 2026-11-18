@@ -16,7 +16,7 @@ using Halcyon.ImBridge.Tests;
 using Halcyon.ImBridge.Xmpp;
 using Halcyon.ServiceHost;
 using NUnit.Framework;
-using OpenSim.Framework;
+using Halcyon.Framework;
 using static Halcyon.IntegrationTests.OfflineTestSupport;
 
 namespace Halcyon.IntegrationTests

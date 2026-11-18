@@ -34,17 +34,17 @@ using System.Reflection;
 using log4net;
 using Halcyon.Configuration;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
-using Box = OpenSim.Framework.Geom.Box;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using Box = Halcyon.Framework.Geom.Box;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
-using OpenSim.Region.Physics.Manager;
+using Halcyon.Physics.Manager;
 using JoltCharacter = Halcyon.Physics.JoltCharacter;
 
-namespace OpenSim.Region.CoreModules.Agent.SceneView
+namespace Halcyon.Region.CoreModules.Agent.SceneView
 {
     /// <summary>
     /// A Culling Module for ScenePresences.
@@ -138,8 +138,8 @@ namespace OpenSim.Region.CoreModules.Agent.SceneView
         private ScenePresence m_presence;
         private int m_perfMonMS;
         private int m_timeBeforeChildAgentUpdate;
-        private OpenSim.Region.Framework.Scenes.Types.UpdateQueue m_partsUpdateQueue =
-            new OpenSim.Region.Framework.Scenes.Types.UpdateQueue();
+        private Halcyon.Region.Framework.Scenes.Types.UpdateQueue m_partsUpdateQueue =
+            new Halcyon.Region.Framework.Scenes.Types.UpdateQueue();
         private Dictionary<uint, ScenePartUpdate> m_updateTimes = new Dictionary<uint, ScenePartUpdate>();
         private List<UUID> m_presencesInView = new List<UUID>();
         private bool[,] m_TerrainCulling = new bool[16, 16];

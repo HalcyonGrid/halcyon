@@ -27,11 +27,11 @@
 
 using System;
 using System.Collections.Generic;
-using OpenSim.Framework;
-using OpenSim.Region.Physics.ConvexDecompositionDotNet;
+using Halcyon.Framework;
+using Halcyon.Physics.ConvexDecompositionDotNet;
 using LibreMetaverse;
 
-namespace OpenSim.Region.Physics.Manager
+namespace Halcyon.Physics.Manager
 {
     // Values for level of detail to be passed to the mesher.
     // Values origionally chosen for the LOD of sculpties (the sqrt(width*heigth) of sculpt texture)

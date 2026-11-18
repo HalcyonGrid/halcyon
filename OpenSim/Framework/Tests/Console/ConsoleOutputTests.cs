@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using NUnit.Framework;
-using OpenSim.Framework.Console;
+using Halcyon.Framework.Console;
 
-namespace OpenSim.Framework.Tests.Console
+namespace Halcyon.Framework.Tests.Console
 {
     /// <summary>
     /// What a console reports through its output event, which the admin API's console routes read (handoff brief 10 stage 4),

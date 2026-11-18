@@ -5,7 +5,7 @@ using System.Diagnostics.Metrics;
 using System.Text.RegularExpressions;
 using log4net;
 
-namespace OpenSim.Framework.Servers.HttpServer
+namespace Halcyon.Framework.Servers.HttpServer
 {
     /// <summary>
     /// The older HTTP server's request metric (ADR 0038, docs/metrics.md, the <c>Halcyon.Http</c> meter): the same

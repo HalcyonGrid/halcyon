@@ -31,13 +31,13 @@ using System.Collections.Generic;
 using System.Reflection;
 using LibreMetaverse;
 using log4net;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications.Cache;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes.Scripting;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications.Cache;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes.Scripting;
 using System.Text;
 
-namespace OpenSim.Region.Framework.Scenes
+namespace Halcyon.Region.Framework.Scenes
 {
     public class SceneObjectPartInventory : IEntityInventory
     {

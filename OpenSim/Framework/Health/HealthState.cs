@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using log4net;
 
-namespace OpenSim.Framework.Health
+namespace Halcyon.Framework.Health
 {
     /// <summary>Which probe a check belongs to (ADR 0028).</summary>
     public enum HealthCheckKind

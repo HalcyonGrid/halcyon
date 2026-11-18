@@ -29,8 +29,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using LibreMetaverse;
-using OpenSim.Data;
-using OpenSim.Framework;
+using Halcyon.Data;
+using Halcyon.Framework;
 
 namespace Halcyon.InventoryServer.Tests
 {

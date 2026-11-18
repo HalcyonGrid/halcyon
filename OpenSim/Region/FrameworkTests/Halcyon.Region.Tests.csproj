@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <IsTestProject>true</IsTestProject>
-    <RootNamespace>OpenSim.Region.FrameworkTests</RootNamespace>
+    <RootNamespace>Halcyon.Region.Tests</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>
@@ -14,6 +14,11 @@
     <Compile Include="../../../tests/Halcyon.ServiceHost.Tests/Contract/LogCapture.cs" Link="Shared/LogCapture.cs" />
     <!-- The catalog parser of the metrics guard (docs/metrics.md): every attribute a test records is checked against the catalog. -->
     <Compile Include="../../../tests/Halcyon.Simulator.Tests/Metrics/MetricsCatalog.cs" Link="Shared/MetricsCatalog.cs" />
+  </ItemGroup>
+
+  <!-- Bytes and XML written by the code before the namespace rename (brief 46 C4): StoredFormsAreNamespaceFreeTests reads them. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Fixtures/StoredForms/*" LogicalName="Halcyon.Region.Tests.Fixtures.StoredForms.%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

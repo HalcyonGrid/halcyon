@@ -3,7 +3,7 @@
   <!-- Grid service: region registration and the grid map. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <RootNamespace>OpenSim.Grid.GridServer</RootNamespace>
+    <RootNamespace>Halcyon.Grid.GridServer</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>

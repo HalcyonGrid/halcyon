@@ -32,13 +32,13 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using OpenSim.Region.Framework.Scenes.Serialization;
+using Halcyon.Region.Framework.Scenes.Serialization;
 
-namespace InWorldz.Region.Data.Thoosa.Engines
+namespace Halcyon.Region.Data.Thoosa.Engines
 {
     public class MiscObjectSerializer : IMiscObjectSerializer 
     {
-        public byte[] SerializeKeyframeAnimationToBytes(OpenSim.Framework.KeyframeAnimation kfa)
+        public byte[] SerializeKeyframeAnimationToBytes(Halcyon.Framework.KeyframeAnimation kfa)
         {
             if (kfa == null)
                 return null;
@@ -47,7 +47,7 @@ namespace InWorldz.Region.Data.Thoosa.Engines
             return kfaSnap.ToBytes();
         }
 
-        public OpenSim.Framework.KeyframeAnimation DeserializeKeyframeAnimationFromBytes(byte[] kfaBytes)
+        public Halcyon.Framework.KeyframeAnimation DeserializeKeyframeAnimationFromBytes(byte[] kfaBytes)
         {
             if (kfaBytes == null)
                 return null;

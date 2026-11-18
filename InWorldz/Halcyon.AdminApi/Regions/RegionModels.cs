@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using OpenSim.Data.MySQL;
+using Halcyon.Data.MySQL;
 
 namespace Halcyon.AdminApi.Regions
 {

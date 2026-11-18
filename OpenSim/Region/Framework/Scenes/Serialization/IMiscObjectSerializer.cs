@@ -33,7 +33,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
-namespace OpenSim.Region.Framework.Scenes.Serialization
+namespace Halcyon.Region.Framework.Scenes.Serialization
 {
     /// <summary>
     /// Serializer that handles miscellaneous objects that may need to be serialized separately
@@ -45,13 +45,13 @@ namespace OpenSim.Region.Framework.Scenes.Serialization
         /// </summary>
         /// <param name="kfa"></param>
         /// <returns></returns>
-        byte[] SerializeKeyframeAnimationToBytes(OpenSim.Framework.KeyframeAnimation kfa);
+        byte[] SerializeKeyframeAnimationToBytes(Halcyon.Framework.KeyframeAnimation kfa);
 
         /// <summary>
         /// Deserializes the given bytes into a keyframe animation
         /// </summary>
         /// <param name="kfaBytes"></param>
         /// <returns></returns>
-        OpenSim.Framework.KeyframeAnimation DeserializeKeyframeAnimationFromBytes(byte[] kfaBytes);
+        Halcyon.Framework.KeyframeAnimation DeserializeKeyframeAnimationFromBytes(byte[] kfaBytes);
     }
 }

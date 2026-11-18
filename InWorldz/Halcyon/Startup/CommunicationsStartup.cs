@@ -29,18 +29,18 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using log4net;
-using OpenSim.Data;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications;
-using OpenSim.Framework.Communications.Services;
-using OpenSim.Framework.Communications.Cache;
-using OpenSim.Framework.Communications.Osp;
-using OpenSim.Framework.Servers;
-using OpenSim.Framework.Servers.HttpServer;
-//using OpenSim.Region.Communications.Hypergrid;
-using OpenSim.Region.Communications.OGS1;
+using Halcyon.Data;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications;
+using Halcyon.Framework.Communications.Services;
+using Halcyon.Framework.Communications.Cache;
+using Halcyon.Framework.Communications.Osp;
+using Halcyon.Framework.Servers;
+using Halcyon.Framework.Servers.HttpServer;
+//using Halcyon.Region.Communications.Hypergrid;
+using Halcyon.Region.Communications.OGS1;
 
-namespace OpenSim.ApplicationPlugins.CreateCommsManager
+namespace Halcyon.ApplicationPlugins.CreateCommsManager
 {
     public class CommunicationsStartup : IStartupStep
     {
@@ -48,7 +48,7 @@ namespace OpenSim.ApplicationPlugins.CreateCommsManager
 
         #region IStartupStep Members
 
-        protected OpenSimBase m_openSim;
+        protected HalcyonBase m_halcyon;
 
         protected BaseHttpServer m_httpServer;
 
@@ -57,15 +57,15 @@ namespace OpenSim.ApplicationPlugins.CreateCommsManager
 
         protected IRegionCreator m_regionCreator;
 
-        public void Initialize(OpenSimBase openSim)
+        public void Initialize(HalcyonBase halcyon)
         {
-            m_openSim = openSim;
-            m_httpServer = openSim.HttpServer;
+            m_halcyon = halcyon;
+            m_httpServer = halcyon.HttpServer;
 
-            InitializeCommsManager(openSim);
+            InitializeCommsManager(halcyon);
             if (m_commsManager != null)
             {
-                m_openSim.ApplicationRegistry.RegisterInterface<IUserService>(m_commsManager.UserService);
+                m_halcyon.ApplicationRegistry.RegisterInterface<IUserService>(m_commsManager.UserService);
             }
 
 
@@ -73,7 +73,7 @@ namespace OpenSim.ApplicationPlugins.CreateCommsManager
 
         public void PostInitialize()
         {
-            if (m_openSim.ApplicationRegistry.TryGet<IRegionCreator>(out m_regionCreator))
+            if (m_halcyon.ApplicationRegistry.TryGet<IRegionCreator>(out m_regionCreator))
             {
                 m_regionCreator.OnNewRegionCreated += RegionCreated;
             }
@@ -89,20 +89,20 @@ namespace OpenSim.ApplicationPlugins.CreateCommsManager
             }
         }
 
-        protected void InitializeCommsManager(OpenSimBase openSim)
+        protected void InitializeCommsManager(HalcyonBase halcyon)
         {
-            LibraryRootFolder libraryRootFolder = new LibraryRootFolder(m_openSim.ConfigurationSettings.LibrariesXMLFile, m_openSim.ConfigurationSettings.LibraryName);
+            LibraryRootFolder libraryRootFolder = new LibraryRootFolder(m_halcyon.ConfigurationSettings.LibrariesXMLFile, m_halcyon.ConfigurationSettings.LibraryName);
 
             InitializeGridServices(libraryRootFolder);
 
-            openSim.CommunicationsManager = m_commsManager;
+            halcyon.CommunicationsManager = m_commsManager;
         }
 
         protected virtual void InitializeGridServices(LibraryRootFolder libraryRootFolder)
         {
             m_commsManager
-                = new CommunicationsOGS1(m_openSim.NetServersInfo, m_httpServer, m_openSim.AssetCache, libraryRootFolder,
-                    m_openSim.ConfigurationSettings);
+                = new CommunicationsOGS1(m_halcyon.NetServersInfo, m_httpServer, m_halcyon.AssetCache, libraryRootFolder,
+                    m_halcyon.ConfigurationSettings);
 
             m_httpServer.AddStreamHandler(new HalcyonSimulator.SimStatusHandler());
         }

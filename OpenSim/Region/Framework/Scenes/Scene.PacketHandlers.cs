@@ -29,11 +29,11 @@ using System.Collections.Generic;
 using System.Threading;
 using LibreMetaverse;
 using LibreMetaverse.Packets;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications;
-using OpenSim.Framework.Communications.Cache;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications;
+using Halcyon.Framework.Communications.Cache;
 
-namespace OpenSim.Region.Framework.Scenes
+namespace Halcyon.Region.Framework.Scenes
 {
     public partial class Scene
     {

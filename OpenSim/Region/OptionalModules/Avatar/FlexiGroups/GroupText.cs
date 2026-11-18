@@ -2,7 +2,7 @@ using System;
 using System.Globalization;
 using System.Text;
 
-namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
+namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
 {
     /// <summary>
     /// The text a resident types, as it is stored: no control (Cc), format (Cf: bidi overrides, zero width), surrogate (Cs, the unpaired ones: a pair is one

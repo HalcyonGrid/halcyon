@@ -28,7 +28,7 @@
 using System.Collections.Generic;
 using LibreMetaverse;
 
-namespace OpenSim.Framework.Serialization
+namespace Halcyon.Framework.Serialization
 {
     /// <summary>
     /// Constants for the archiving module

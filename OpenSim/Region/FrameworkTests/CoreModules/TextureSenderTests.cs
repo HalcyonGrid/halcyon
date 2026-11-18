@@ -28,11 +28,11 @@
 using System;
 using NUnit.Framework;
 using LibreMetaverse;
-using OpenSim.Framework;
-using InWorldz.Testing;
-using OpenSim.Region.CoreModules.Agent.TextureSender;
+using Halcyon.Framework;
+using Halcyon.Testing;
+using Halcyon.Region.CoreModules.Agent.TextureSender;
 
-namespace OpenSim.Region.FrameworkTests.CoreModules
+namespace Halcyon.Region.Tests.CoreModules
 {
     [TestFixture]
     public class UserTextureSenderTests

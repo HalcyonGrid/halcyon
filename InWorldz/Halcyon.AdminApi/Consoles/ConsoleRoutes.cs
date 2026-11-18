@@ -13,8 +13,8 @@ using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Hosting;
-using OpenSim.Framework;
-using OpenSim.Framework.Console;
+using Halcyon.Framework;
+using Halcyon.Framework.Console;
 
 namespace Halcyon.AdminApi.Consoles
 {

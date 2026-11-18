@@ -35,7 +35,7 @@ using System.Text;
 using ProtoBuf;
 using LibreMetaverse;
 
-namespace OpenSim.Framework.Communications.Messages
+namespace Halcyon.Framework.Communications.Messages
 {
     /// <summary>
     /// Message that corresponds to a PUT on /agent2/. This indicates a user is crossing over

@@ -29,7 +29,7 @@ using System.Globalization;
 using System.Text;
 using LibreMetaverse;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     /// <summary>
     /// Scripts and notecards are stored with "\n" line endings, as in Second Life (HalcyonGrid/halcyon#3 and #5).

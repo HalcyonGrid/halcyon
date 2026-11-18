@@ -25,7 +25,7 @@
 
 using NUnit.Framework;
 using System;
-using InWorldz.Data.Assets.Stratus;
+using Chattel.Stratus;
 using ChattelAssetTools;
 using SkiaSharp;
 using System.IO;

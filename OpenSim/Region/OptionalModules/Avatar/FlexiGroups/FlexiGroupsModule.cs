@@ -38,18 +38,18 @@ using Halcyon.Configuration;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
 
-using OpenSim.Data;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications.Cache;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Region.CoreModules.Capabilities;
+using Halcyon.Data;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications.Cache;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Region.CoreModules.Capabilities;
 
 using DirFindFlags = LibreMetaverse.DirectoryManager.DirFindFlags;
 using System.Text.RegularExpressions;
 
 
-namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
+namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
 {
     public class FlexiGroupsModule : ISharedRegionModule, IGroupsModule
     {

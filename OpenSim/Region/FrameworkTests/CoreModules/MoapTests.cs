@@ -30,17 +30,17 @@ using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using System.Threading;
-using InWorldz.Testing;
+using Halcyon.Testing;
 using Halcyon.Configuration;
 using NUnit.Framework;
 using LibreMetaverse;
 using LibreMetaverse.Assets;
-using OpenSim.Framework;
-using OpenSim.Region.CoreModules.World.Media.Moap;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Region.Framework.Scenes.Serialization;
+using Halcyon.Framework;
+using Halcyon.Region.CoreModules.World.Media.Moap;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Region.Framework.Scenes.Serialization;
 
-namespace OpenSim.Region.FrameworkTests.CoreModules
+namespace Halcyon.Region.Tests.CoreModules
 {
     [TestFixture]
     public class MoapTests

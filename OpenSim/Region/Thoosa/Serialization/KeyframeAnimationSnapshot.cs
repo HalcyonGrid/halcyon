@@ -35,7 +35,7 @@ using System.Linq;
 using System.Text;
 using System.IO;
 
-namespace InWorldz.Region.Data.Thoosa.Serialization
+namespace Halcyon.Region.Data.Thoosa.Serialization
 {
     [ProtoContract]
     public class KeyframeAnimationSnapshot
@@ -63,13 +63,13 @@ namespace InWorldz.Region.Data.Thoosa.Serialization
         [ProtoMember(11)]
         public LibreMetaverse.Quaternion[] RotationList { get; set; }
 
-        public OpenSim.Framework.KeyframeAnimation ToKeyframeAnimation()
+        public Halcyon.Framework.KeyframeAnimation ToKeyframeAnimation()
         {
-            return new OpenSim.Framework.KeyframeAnimation()
+            return new Halcyon.Framework.KeyframeAnimation()
             {
                 CurrentAnimationPosition = this.CurrentAnimationPosition,
-                CurrentMode = (OpenSim.Framework.KeyframeAnimation.Modes)this.CurrentMode,
-                CurrentCommand = (OpenSim.Framework.KeyframeAnimation.Commands)this.CurrentCommand,
+                CurrentMode = (Halcyon.Framework.KeyframeAnimation.Modes)this.CurrentMode,
+                CurrentCommand = (Halcyon.Framework.KeyframeAnimation.Commands)this.CurrentCommand,
                 InitialPosition = this.InitialPosition,
                 InitialRotation = this.InitialRotation,
                 PingPongForwardMotion = this.PingPongForwardMotion,
@@ -81,7 +81,7 @@ namespace InWorldz.Region.Data.Thoosa.Serialization
             };
         }
 
-        public static KeyframeAnimationSnapshot FromKeyframeAnimation(OpenSim.Framework.KeyframeAnimation keyframeAnimation)
+        public static KeyframeAnimationSnapshot FromKeyframeAnimation(Halcyon.Framework.KeyframeAnimation keyframeAnimation)
         {
             if (keyframeAnimation == null)
                 return null;

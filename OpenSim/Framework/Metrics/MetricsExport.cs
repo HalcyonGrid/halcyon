@@ -7,7 +7,7 @@ using OpenTelemetry.Exporter;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 
-namespace OpenSim.Framework.Metrics
+namespace Halcyon.Framework.Metrics
 {
     /// <summary>
     /// Starts the export of a process's metrics over OTLP (ADR 0038, docs/metrics.md). Metrics themselves are recorded with

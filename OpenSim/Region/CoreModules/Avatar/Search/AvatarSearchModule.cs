@@ -42,14 +42,14 @@ using DirFindFlags = LibreMetaverse.DirectoryManager.DirFindFlags;
 using log4net;
 using Halcyon.Configuration;
 using XmlRpcCore;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Framework.Communications.Cache;
-using OpenSim.Data.SimpleDB;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Framework.Communications.Cache;
+using Halcyon.Data.SimpleDB;
 
 
-namespace OpenSim.Region.CoreModules.Avatar.Search
+namespace Halcyon.Region.CoreModules.Avatar.Search
 {
     public class AvatarSearchModule : IRegionModule
     {

@@ -30,12 +30,12 @@
 
 using System;
 using System.Collections.Generic;
-using OpenSim.Region.Physics.Manager;
+using Halcyon.Physics.Manager;
 using log4net;
 using System.Reflection;
 using System.Threading;
-using OpenSim.Framework;
-using OpenSim.Region.Interfaces;
+using Halcyon.Framework;
+using Halcyon.Region.Interfaces;
 
 namespace Halcyon.Physics
 {
@@ -87,8 +87,8 @@ namespace Halcyon.Physics
         private uint _lastSimulate;
         private int _frameNum;
 
-        private OpenSim.Framework.LocklessQueue<Commands.ICommand> _currentCommandQueue = new OpenSim.Framework.LocklessQueue<Commands.ICommand>();
-        private OpenSim.Framework.LocklessQueue<Commands.ICommand> _waitingCommandQueue = new OpenSim.Framework.LocklessQueue<Commands.ICommand>();
+        private Halcyon.Framework.LocklessQueue<Commands.ICommand> _currentCommandQueue = new Halcyon.Framework.LocklessQueue<Commands.ICommand>();
+        private Halcyon.Framework.LocklessQueue<Commands.ICommand> _waitingCommandQueue = new Halcyon.Framework.LocklessQueue<Commands.ICommand>();
 
         private HashSet<JoltPrim> _allPrims = new HashSet<JoltPrim>();
         private HashSet<JoltPrim> _dynPrims = new HashSet<JoltPrim>();
@@ -214,7 +214,7 @@ namespace Halcyon.Physics
             }
         }
 
-        public OpenSim.Region.Interfaces.ITerrainChannel TerrainChannel { get; set; }
+        public Halcyon.Region.Interfaces.ITerrainChannel TerrainChannel { get; set; }
 
         public RegionSettings RegionSettings { get; set; }
 
@@ -228,8 +228,8 @@ namespace Halcyon.Physics
             }
         }
 
-        OpenSim.Region.Physics.Meshing.Meshmerizer _mesher;
-        public OpenSim.Region.Physics.Meshing.Meshmerizer Mesher 
+        Halcyon.Physics.Meshing.Meshmerizer _mesher;
+        public Halcyon.Physics.Meshing.Meshmerizer Mesher 
         {
             get
             {
@@ -337,7 +337,7 @@ namespace Halcyon.Physics
             _ = s_preloaded.Value;
 
             _regionId = regionId;
-            _mesher = new OpenSim.Region.Physics.Meshing.Meshmerizer();
+            _mesher = new Halcyon.Physics.Meshing.Meshmerizer();
 
             m_log.Info("[Halcyon.Physics] Creating Jolt scene");
 
@@ -635,7 +635,7 @@ namespace Halcyon.Physics
 
         private bool ProcessQueueCommands()
         {
-            OpenSim.Framework.LocklessQueue<Commands.ICommand> oldCurrentQueue = Interlocked.Exchange<OpenSim.Framework.LocklessQueue<Commands.ICommand>>(ref _currentCommandQueue, _waitingCommandQueue);
+            Halcyon.Framework.LocklessQueue<Commands.ICommand> oldCurrentQueue = Interlocked.Exchange<Halcyon.Framework.LocklessQueue<Commands.ICommand>>(ref _currentCommandQueue, _waitingCommandQueue);
 
             try
             {

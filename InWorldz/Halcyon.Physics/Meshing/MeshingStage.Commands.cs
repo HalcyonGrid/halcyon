@@ -30,7 +30,7 @@
 
 using System;
 using System.Collections.Generic;
-using OpenSim.Region.Physics.Manager;
+using Halcyon.Physics.Manager;
 
 namespace Halcyon.Physics.Meshing
 {
@@ -42,7 +42,7 @@ namespace Halcyon.Physics.Meshing
         internal struct MeshingQueueItem : IMeshingQueueItem
         {
             public string PrimName;
-            public OpenSim.Framework.PrimitiveBaseShape Shape;
+            public Halcyon.Framework.PrimitiveBaseShape Shape;
             public LibreMetaverse.Vector3 Size;
             public float LOD;
             public MeshingCompleteDelegate CompletedDelegate;

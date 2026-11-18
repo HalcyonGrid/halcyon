@@ -32,7 +32,7 @@ using LibreMetaverse.Packets;
 using LibreMetaverse.StructuredData;
 using LibreMetaverse.Messages.Linden;
 
-namespace OpenSim.Region.CoreModules.Capabilities
+namespace Halcyon.Region.CoreModules.Capabilities
 {
     public class EventQueueHelper
     {

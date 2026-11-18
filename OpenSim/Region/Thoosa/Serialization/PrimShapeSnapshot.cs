@@ -33,10 +33,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using ProtoBuf;
-using OpenSim.Framework;
+using Halcyon.Framework;
 using LibreMetaverse;
 
-namespace InWorldz.Region.Data.Thoosa.Serialization
+namespace Halcyon.Region.Data.Thoosa.Serialization
 {
     /// <summary>
     /// Protobuf serializable PrimitiveBaseShape

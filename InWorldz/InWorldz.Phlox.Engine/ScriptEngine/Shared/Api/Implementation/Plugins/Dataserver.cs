@@ -29,10 +29,10 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using LibreMetaverse;
-using OpenSim.Region.ScriptEngine.Shared;
-using OpenSim.Region.ScriptEngine.Shared.Api;
+using Halcyon.Scripting.Shared;
+using Halcyon.Scripting.Shared.Api;
 
-namespace OpenSim.Region.ScriptEngine.Shared.Api.Plugins
+namespace Halcyon.Scripting.Shared.Api.Plugins
 {
     public class Dataserver
     {

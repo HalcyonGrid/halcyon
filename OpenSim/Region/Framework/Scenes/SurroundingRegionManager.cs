@@ -33,16 +33,16 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using OpenSim.Framework;
+using Halcyon.Framework;
 using log4net;
 using System.Reflection;
 using System.Threading;
 using System.Net;
 using LibreMetaverse.StructuredData;
-using OpenSim.Framework.Servers.HttpServer;
+using Halcyon.Framework.Servers.HttpServer;
 using System.IO;
 
-namespace OpenSim.Region.Framework.Scenes
+namespace Halcyon.Region.Framework.Scenes
 {
     /// <summary>
     /// Manages communications, monitoring, and events from regions surrounding this one

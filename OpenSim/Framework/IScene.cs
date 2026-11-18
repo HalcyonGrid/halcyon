@@ -26,11 +26,11 @@
  */
 
 using LibreMetaverse;
-//using OpenSim.Framework.Console;
+//using Halcyon.Framework.Console;
 using Halcyon.Configuration;
 using System.Threading.Tasks;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     // Subscribed to by name throughout the region code; the lower-case name predates the C# convention.
 #pragma warning disable CS8981

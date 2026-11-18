@@ -41,7 +41,7 @@ namespace SpeedTests {
 			var config = new ChattelConfiguration(LOCAL_STORAGE_DIR_INFO.FullName);
 			_reader = new ChattelReader(config);
 
-			ChattelCleanup.CreateLocalStorageEntry(LOCAL_STORAGE_DIR_INFO, new InWorldz.Data.Assets.Stratus.StratusAsset {
+			ChattelCleanup.CreateLocalStorageEntry(LOCAL_STORAGE_DIR_INFO, new Chattel.Stratus.StratusAsset {
 				Id = _knownAssetId = Guid.NewGuid(),
 				Name = "Adama",
 				Data = new byte[_dataSize],

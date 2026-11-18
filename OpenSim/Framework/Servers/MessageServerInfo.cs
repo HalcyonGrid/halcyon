@@ -27,7 +27,7 @@
 
 using System.Collections.Generic;
 
-namespace OpenSim.Framework.Servers
+namespace Halcyon.Framework.Servers
 {
     public class MessageServerInfo
     {

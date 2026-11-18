@@ -31,18 +31,18 @@ using System.Collections.Generic;
 using System.Reflection;
 using LibreMetaverse;
 using log4net;
-using OpenSim.Framework;
-using OpenSim.Framework.Client;
-using OpenSim.Framework.Communications.Cache;
-using OpenSim.Framework.Geom;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Physics.Manager;
-using OpenSim.Region.Framework.Scenes.Serialization;
+using Halcyon.Framework;
+using Halcyon.Framework.Client;
+using Halcyon.Framework.Communications.Cache;
+using Halcyon.Framework.Geom;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Physics.Manager;
+using Halcyon.Region.Framework.Scenes.Serialization;
 using System.Threading.Tasks;
 using System.Linq;
 using Halcyon.Physics;
 
-namespace OpenSim.Region.Framework.Scenes
+namespace Halcyon.Region.Framework.Scenes
 {
     enum ScriptControlled : uint
     {

@@ -13,7 +13,7 @@ namespace Halcyon.Security
     /// Where a revocation is kept while the token store cannot be reached (review F4): the permission change is already stored,
     /// and its tokens must not outlive it. Written when the revocation could not be applied, read at start-up, cleared once
     /// applied. Two implementations: <see cref="MemoryPendingRevocations"/> (this process only, for a host with no core
-    /// database) and <c>OpenSim.Data.MySQL.MySQLPendingRevocations</c> (the core database, which survives a restart and which
+    /// database) and <c>Halcyon.Data.MySQL.MySQLPendingRevocations</c> (the core database, which survives a restart and which
     /// every process of a grid can read).
     /// </summary>
     public interface IPendingRevocations

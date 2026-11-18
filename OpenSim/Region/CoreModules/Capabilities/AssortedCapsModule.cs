@@ -34,16 +34,16 @@ using log4net;
 using Halcyon.Configuration;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
-using OpenSim.Framework;
-using OpenSim.Framework.Servers;
-using OpenSim.Framework.Servers.HttpServer;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Services.Interfaces;
+using Halcyon.Framework;
+using Halcyon.Framework.Servers;
+using Halcyon.Framework.Servers.HttpServer;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Services.Interfaces;
 
-using Caps = OpenSim.Framework.Communications.Capabilities.Caps;
+using Caps = Halcyon.Framework.Communications.Capabilities.Caps;
 
-namespace OpenSim.Region.CoreModules.Capabilities
+namespace Halcyon.Region.CoreModules.Capabilities
 {
     public class AssortedCapsModule : INonSharedRegionModule
     {

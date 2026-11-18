@@ -29,7 +29,7 @@ using System;
 using System.Globalization;
 using System.Threading;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     public class Culture
     {

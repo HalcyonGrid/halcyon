@@ -29,14 +29,14 @@
  */
 
 using LibreMetaverse;
-using OpenSim.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Interfaces;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace OpenSim.Region.CoreModules.Capabilities
+namespace Halcyon.Region.CoreModules.Capabilities
 {
     /// <summary>
     /// Implements capability control for a user
@@ -54,7 +54,7 @@ namespace OpenSim.Region.CoreModules.Capabilities
 
         public void PauseTraffic()
         {
-            OpenSim.Framework.Communications.Capabilities.Caps userCaps = _capsModule.GetCapsForUser(_userId);
+            Halcyon.Framework.Communications.Capabilities.Caps userCaps = _capsModule.GetCapsForUser(_userId);
             if (userCaps != null)
             {
                 userCaps.PauseTraffic();
@@ -63,7 +63,7 @@ namespace OpenSim.Region.CoreModules.Capabilities
 
         public void ResumeTraffic()
         {
-            OpenSim.Framework.Communications.Capabilities.Caps userCaps = _capsModule.GetCapsForUser(_userId);
+            Halcyon.Framework.Communications.Capabilities.Caps userCaps = _capsModule.GetCapsForUser(_userId);
             if (userCaps != null)
             {
                 userCaps.ResumeTraffic();
@@ -72,7 +72,7 @@ namespace OpenSim.Region.CoreModules.Capabilities
 
         public void SetMaxBandwidth(int bwMax)
         {
-            OpenSim.Framework.Communications.Capabilities.Caps userCaps = _capsModule.GetCapsForUser(_userId);
+            Halcyon.Framework.Communications.Capabilities.Caps userCaps = _capsModule.GetCapsForUser(_userId);
             if (userCaps != null)
             {
                 userCaps.SetMaxBandwidth(bwMax);

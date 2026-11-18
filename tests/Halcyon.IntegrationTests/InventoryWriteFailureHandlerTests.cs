@@ -5,24 +5,24 @@ using System.Reflection;
 using System.Threading;
 using Halcyon.Data.Inventory.MySQL;
 using Halcyon.Security;
-using InWorldz.Testing;
+using Halcyon.Testing;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
 using log4net.Appender;
 using log4net.Core;
 using log4net.Repository.Hierarchy;
 using NUnit.Framework;
-using OpenSim.Data;
-using OpenSim.Data.MySQL;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications;
-using OpenSim.Framework.Communications.Cache;
-using OpenSim.Region.CoreModules.Agent.AssetTransaction;
-using OpenSim.Region.CoreModules.Avatar.Gestures;
-using OpenSim.Region.CoreModules.Avatar.Inventory.Archiver;
-using OpenSim.Region.CoreModules.Avatar.Inventory.Transfer;
-using OpenSim.Region.Framework;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Data;
+using Halcyon.Data.MySQL;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications;
+using Halcyon.Framework.Communications.Cache;
+using Halcyon.Region.CoreModules.Agent.AssetTransaction;
+using Halcyon.Region.CoreModules.Avatar.Gestures;
+using Halcyon.Region.CoreModules.Avatar.Inventory.Archiver;
+using Halcyon.Region.CoreModules.Avatar.Inventory.Transfer;
+using Halcyon.Region.Framework;
+using Halcyon.Region.Framework.Scenes;
 
 namespace Halcyon.IntegrationTests
 {
@@ -938,11 +938,11 @@ namespace Halcyon.IntegrationTests
 
         private sealed class RefusingAssetServer : Chattel.IAssetServer
         {
-            public InWorldz.Data.Assets.Stratus.StratusAsset RequestAssetSync(Guid assetID) { return null; }
+            public Chattel.Stratus.StratusAsset RequestAssetSync(Guid assetID) { return null; }
             private int m_stored;
             /// <summary>The first <c>Accept</c> writes work, then every one fails.</summary>
             public int Accept = 0;
-            public void StoreAssetSync(InWorldz.Data.Assets.Stratus.StratusAsset asset)
+            public void StoreAssetSync(Chattel.Stratus.StratusAsset asset)
             {
                 if (m_stored++ >= Accept)
                     throw new InvalidOperationException("the asset server is down (test)");
@@ -952,13 +952,13 @@ namespace Halcyon.IntegrationTests
 
         private void MeshUpload(UUID item, UUID folder, bool assetStoreFails = false, int acceptedWrites = 0)
         {
-            Type handlerType = typeof(OpenSim.Region.CoreModules.Capabilities.InventoryCapsModule).GetNestedType("InventoryCapsHandler", BindingFlags.NonPublic);
-            OpenSim.Framework.Communications.Capabilities.Caps caps = new OpenSim.Framework.Communications.Capabilities.Caps(m_scene.CommsManager.HttpServer, "/caps/", m_agent, "test");
+            Type handlerType = typeof(Halcyon.Region.CoreModules.Capabilities.InventoryCapsModule).GetNestedType("InventoryCapsHandler", BindingFlags.NonPublic);
+            Halcyon.Framework.Communications.Capabilities.Caps caps = new Halcyon.Framework.Communications.Capabilities.Caps(m_scene.CommsManager.HttpServer, "/caps/", m_agent, "test");
             object handler = Activator.CreateInstance(handlerType, new object[] { m_scene, m_agent, caps });
             if (assetStoreFails)
             {
                 // An asset store whose upstream server refuses every write: AddAsset throws AssetServerException.
-                OpenSim.Framework.AssetStore broken = new OpenSim.Framework.AssetStore(new Chattel.ChattelConfiguration((string)null, new RefusingAssetServer { Accept = acceptedWrites }));
+                Halcyon.Framework.AssetStore broken = new Halcyon.Framework.AssetStore(new Chattel.ChattelConfiguration((string)null, new RefusingAssetServer { Accept = acceptedWrites }));
                     handlerType.GetField("m_assetCache", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(handler, broken);
             }
             try
@@ -968,7 +968,7 @@ namespace Halcyon.IntegrationTests
                     "uploaded mesh", "d", UUID.Random(), item, folder, MeshUploadRequest(), "object", "", PermissionMask.All, PermissionMask.None, PermissionMask.None,
                 });
             }
-            catch (TargetInvocationException e) when (e.InnerException is AssetServerException || e.InnerException is OpenSim.Framework.AssetServerException)
+            catch (TargetInvocationException e) when (e.InnerException is AssetServerException || e.InnerException is Halcyon.Framework.AssetServerException)
             {
                 // The upload failed on the asset service: what the caps layer does with it is not this test's business.
             }
@@ -1016,8 +1016,8 @@ namespace Halcyon.IntegrationTests
 
         private void CapsUpload(UUID item, UUID folder)
         {
-            Type handlerType = typeof(OpenSim.Region.CoreModules.Capabilities.InventoryCapsModule).GetNestedType("InventoryCapsHandler", BindingFlags.NonPublic);
-            OpenSim.Framework.Communications.Capabilities.Caps caps = new OpenSim.Framework.Communications.Capabilities.Caps(m_scene.CommsManager.HttpServer, "/caps/", m_agent, "test");
+            Type handlerType = typeof(Halcyon.Region.CoreModules.Capabilities.InventoryCapsModule).GetNestedType("InventoryCapsHandler", BindingFlags.NonPublic);
+            Halcyon.Framework.Communications.Capabilities.Caps caps = new Halcyon.Framework.Communications.Capabilities.Caps(m_scene.CommsManager.HttpServer, "/caps/", m_agent, "test");
             object handler = Activator.CreateInstance(handlerType, new object[] { m_scene, m_agent, caps });
             handlerType.GetMethod("UploadCompleteHandler").Invoke(handler, new object[]
             {

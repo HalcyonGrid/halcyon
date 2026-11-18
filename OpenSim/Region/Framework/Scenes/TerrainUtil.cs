@@ -26,10 +26,10 @@
  */
 
 using System;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Interfaces;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Interfaces;
 
-namespace OpenSim.Region.Framework.Scenes
+namespace Halcyon.Region.Framework.Scenes
 {
     public static class TerrainUtil
     {

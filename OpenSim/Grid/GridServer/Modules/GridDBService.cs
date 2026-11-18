@@ -34,13 +34,13 @@ using System.Xml;
 using log4net;
 using XmlRpcCore;
 using LibreMetaverse;
-using OpenSim.Data;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications;
-using OpenSim.Framework.Servers;
+using Halcyon.Data;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications;
+using Halcyon.Framework.Servers;
 
 
-namespace OpenSim.Grid.GridServer.Modules
+namespace Halcyon.Grid.GridServer.Modules
 {
     public class GridDBService : IRegionProfileService
     {
@@ -59,11 +59,11 @@ namespace OpenSim.Grid.GridServer.Modules
         /// </param>
         public void AddPlugin(string connect)
         {
-            OpenSim.Data.MySQL.MySQLGridData gridData = new OpenSim.Data.MySQL.MySQLGridData();
+            Halcyon.Data.MySQL.MySQLGridData gridData = new Halcyon.Data.MySQL.MySQLGridData();
             gridData.Initialize(connect);
             _plugins = new List<IGridDataPlugin> { gridData };
 
-            OpenSim.Data.MySQL.MySQLLogData logData = new OpenSim.Data.MySQL.MySQLLogData();
+            Halcyon.Data.MySQL.MySQLLogData logData = new Halcyon.Data.MySQL.MySQLLogData();
             logData.Initialize(connect);
             _logplugins = new List<ILogDataPlugin> { logData };
         }
@@ -230,7 +230,7 @@ namespace OpenSim.Grid.GridServer.Modules
             DataResponse insertResponse = DataResponse.RESPONSE_ERROR;
             foreach (IGridDataPlugin plugin in _plugins)
             {
-                //OpenSim.Data.MySQL.MySQLGridData dbengine = new OpenSim.Data.MySQL.MySQLGridData();
+                //Halcyon.Data.MySQL.MySQLGridData dbengine = new Halcyon.Data.MySQL.MySQLGridData();
                 try
                 {
                     //Nice are we not using multiple databases?

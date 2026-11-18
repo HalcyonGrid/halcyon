@@ -33,7 +33,7 @@ using System.Collections.Generic;
 
 using LibreMetaverse;
 
-namespace OpenSim.Region.Framework.Interfaces
+namespace Halcyon.Region.Framework.Interfaces
 {
     /// <summary>
     /// This maintains the relationship between a UUID and a user name.

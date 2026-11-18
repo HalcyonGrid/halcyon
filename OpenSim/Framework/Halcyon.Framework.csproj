@@ -6,7 +6,7 @@
     data access (users, grid, inventory) on MySQL.
   -->
   <PropertyGroup>
-    <RootNamespace>OpenSim.Framework</RootNamespace>
+    <RootNamespace>Halcyon.Framework</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>

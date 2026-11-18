@@ -36,8 +36,8 @@ using System.Threading.Tasks;
 using LibreMetaverse;
 using Halcyon.Configuration;
 using NUnit.Framework;
-using OpenSim.Framework;
-using OpenSim.Region.CoreModules.Capabilities;
+using Halcyon.Framework;
+using Halcyon.Region.CoreModules.Capabilities;
 
 namespace Halcyon.IntegrationTests
 {

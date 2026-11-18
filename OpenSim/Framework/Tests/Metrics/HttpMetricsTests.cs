@@ -9,11 +9,11 @@ using Halcyon.Simulator.Tests.Metrics;
 using LibreMetaverse;
 using Microsoft.Extensions.Diagnostics.Metrics.Testing;
 using NUnit.Framework;
-using OpenSim.Framework.Communications.Capabilities;
-using OpenSim.Framework.Servers.HttpServer;
+using Halcyon.Framework.Communications.Capabilities;
+using Halcyon.Framework.Servers.HttpServer;
 using XmlRpcCore;
 
-namespace OpenSim.Framework.Tests.Metrics
+namespace Halcyon.Framework.Tests.Metrics
 {
     /// <summary>
     /// The older HTTP server's request metric (ADR 0038, docs/metrics.md, brief 45 stage B): a request to a handler, to an XML-RPC method,

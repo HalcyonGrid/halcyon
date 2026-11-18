@@ -28,7 +28,7 @@
 // The version comes from Directory.Build.props: VersionPrefix is Major.Minor.Patch and the
 // revision (fourth) field is the number of days since 2000-01-01 at build time.
 
-namespace OpenSim
+namespace Halcyon
 {
     using System;
    

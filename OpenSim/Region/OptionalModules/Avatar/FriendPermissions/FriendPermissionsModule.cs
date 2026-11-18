@@ -5,20 +5,20 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Framework;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Framework;
 using log4net;
 using System.Reflection;
-using OpenSim.Data.SimpleDB;
+using Halcyon.Data.SimpleDB;
 using Halcyon.Configuration;
 
-namespace OpenSim.Region.OptionalModules.Avatar.FriendPermissions
+namespace Halcyon.Region.OptionalModules.Avatar.FriendPermissions
 {
     public class FriendPermissionsModule : INonSharedRegionModule
     {
         //private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
-        private OpenSim.Region.Framework.Scenes.Scene m_scene = null;
+        private Halcyon.Region.Framework.Scenes.Scene m_scene = null;
 
         //connection factory 
         private ConnectionFactory _connFactory;
@@ -62,18 +62,18 @@ namespace OpenSim.Region.OptionalModules.Avatar.FriendPermissions
             
         }
 
-        public void AddRegion(OpenSim.Region.Framework.Scenes.Scene scene)
+        public void AddRegion(Halcyon.Region.Framework.Scenes.Scene scene)
         {
             scene.EventManager.OnNewClient += OnNewClient;
             m_scene = scene;
         }
 
-        public void RemoveRegion(OpenSim.Region.Framework.Scenes.Scene scene)
+        public void RemoveRegion(Halcyon.Region.Framework.Scenes.Scene scene)
         {
             
         }
 
-        public void RegionLoaded(OpenSim.Region.Framework.Scenes.Scene scene)
+        public void RegionLoaded(Halcyon.Region.Framework.Scenes.Scene scene)
         {
             
         }

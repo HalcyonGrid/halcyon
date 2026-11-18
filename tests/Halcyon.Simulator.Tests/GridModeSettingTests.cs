@@ -1,7 +1,7 @@
 using System;
 using Halcyon.Configuration;
 using NUnit.Framework;
-using OpenSim;
+using Halcyon;
 
 namespace Halcyon.Simulator.Tests
 {

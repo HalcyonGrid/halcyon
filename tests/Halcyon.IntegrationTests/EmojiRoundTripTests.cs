@@ -5,7 +5,7 @@ using System.Text;
 using Halcyon.Database;
 using MySqlConnector;
 using NUnit.Framework;
-using OpenSim.Data.SimpleDB;
+using Halcyon.Data.SimpleDB;
 
 namespace Halcyon.IntegrationTests
 {

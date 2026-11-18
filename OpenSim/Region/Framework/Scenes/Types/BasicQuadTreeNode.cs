@@ -27,9 +27,9 @@
 
 using System;
 using System.Collections.Generic;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Region.Framework.Scenes;
 
-namespace OpenSim.Region.Framework.Scenes.Types
+namespace Halcyon.Region.Framework.Scenes.Types
 {
     public class BasicQuadTreeNode
     {

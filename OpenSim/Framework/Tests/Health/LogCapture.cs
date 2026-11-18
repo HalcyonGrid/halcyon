@@ -5,7 +5,7 @@ using log4net.Appender;
 using log4net.Core;
 using log4net.Repository.Hierarchy;
 
-namespace OpenSim.Framework.Tests.Health
+namespace Halcyon.Framework.Tests.Health
 {
     /// <summary>
     /// Collects what Halcyon.Framework logs at or above a level, so a test can assert on log lines
@@ -19,7 +19,7 @@ namespace OpenSim.Framework.Tests.Health
 
         public LogCapture(Level threshold)
         {
-            m_repository = (Hierarchy)log4net.LogManager.GetRepository(typeof(OpenSim.Framework.Util).Assembly);
+            m_repository = (Hierarchy)log4net.LogManager.GetRepository(typeof(Halcyon.Framework.Util).Assembly);
             m_previousLevel = m_repository.Root.Level;
             m_appender.Threshold = threshold;
             m_appender.ActivateOptions();

@@ -1,6 +1,6 @@
 using System;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     /// <summary>
     /// Whether anyone can answer a question on the console. Under a container manager or a service

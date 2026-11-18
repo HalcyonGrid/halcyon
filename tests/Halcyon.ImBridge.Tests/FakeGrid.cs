@@ -9,7 +9,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Halcyon.ImBridge.Data;
-using OpenSim.Framework;
+using Halcyon.Framework;
 using XmlRpcCore;
 
 namespace Halcyon.ImBridge.Tests

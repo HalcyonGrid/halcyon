@@ -30,10 +30,10 @@ using System.Collections.Generic;
 using Halcyon.AdminApi;
 using Halcyon.AdminApi.Auth;
 using Halcyon.AdminApi.Consoles;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications;
 
-namespace OpenSim
+namespace Halcyon
 {
     /// <summary>
     /// Hosts the admin API (ADR 0019, 0031) when <c>[AdminApi] enabled = true</c>; otherwise does nothing. The settings are
@@ -46,11 +46,11 @@ namespace OpenSim
         private AdminApiServer m_server;
         private Halcyon.Configuration.IConfig m_security;
 
-        public void Initialize(OpenSimBase openSim)
+        public void Initialize(HalcyonBase halcyon)
         {
-            m_security = openSim.ConfigSource.Source.Configs["Security"];
-            m_server = AdminApiServer.FromConfig(openSim.ConfigSource.Source, RouteGroups(openSim, m_security), () => !openSim.Health.IsShuttingDown);
-            AdminApiHosting.Attach(m_server, m_security, openSim.ConfigurationSettings.CoreConnectionString);
+            m_security = halcyon.ConfigSource.Source.Configs["Security"];
+            m_server = AdminApiServer.FromConfig(halcyon.ConfigSource.Source, RouteGroups(halcyon, m_security), () => !halcyon.Health.IsShuttingDown);
+            AdminApiHosting.Attach(m_server, m_security, halcyon.ConfigurationSettings.CoreConnectionString);
         }
 
         /// <summary>
@@ -58,7 +58,7 @@ namespace OpenSim
         /// user server's, which serves <c>auth</c>, the access routes and <c>regions</c>; a token from it works here when both share a RESP
         /// store (ADR 0040).
         /// </summary>
-        private static IEnumerable<AdminApiRouteGroup> RouteGroups(OpenSimBase openSim, Halcyon.Configuration.IConfig security)
+        private static IEnumerable<AdminApiRouteGroup> RouteGroups(HalcyonBase halcyon, Halcyon.Configuration.IConfig security)
         {
             List<AdminApiRouteGroup> groups = new List<AdminApiRouteGroup>();
             groups.Add(TokenRoutes.Group());

@@ -30,12 +30,12 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.Text;
 using log4net;
-using OpenSim.Framework;
-using OpenSim.Framework.Console;
-using OpenSim.Grid.Framework;
-using OpenSim.Grid;
+using Halcyon.Framework;
+using Halcyon.Framework.Console;
+using Halcyon.Grid.Framework;
+using Halcyon.Grid;
 
-namespace OpenSim.Grid.GridServer.Modules
+namespace Halcyon.Grid.GridServer.Modules
 {
     public class GridServerPlugin : IGridPlugin
     {

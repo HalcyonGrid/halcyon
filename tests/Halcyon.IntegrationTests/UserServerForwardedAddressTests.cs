@@ -9,7 +9,7 @@ using System.Text;
 using System.Threading.Tasks;
 using MySqlConnector;
 using NUnit.Framework;
-using OpenSim.Framework;
+using Halcyon.Framework;
 using XmlRpcCore;
 
 namespace Halcyon.IntegrationTests

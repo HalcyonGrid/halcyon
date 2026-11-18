@@ -5,7 +5,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     /// <summary>
     /// The proxies a server trusts to say, in <c>X-Forwarded-For</c>, who really called (brief 35 stage 2): the addresses and CIDR ranges of

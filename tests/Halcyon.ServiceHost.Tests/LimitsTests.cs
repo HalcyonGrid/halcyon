@@ -283,7 +283,7 @@ namespace Halcyon.ServiceHost.Tests
                     }
 
                     // The executable's own probe (the container's HEALTHCHECK) is a plain GET from a new connection as well.
-                    Assert.That(OpenSim.Framework.Health.HealthCheckCommand.Probe(url + "/health/ready", TimeSpan.FromSeconds(5)), Is.True, "--health-check passes too");
+                    Assert.That(Halcyon.Framework.Health.HealthCheckCommand.Probe(url + "/health/ready", TimeSpan.FromSeconds(5)), Is.True, "--health-check passes too");
 
                     // A caller with the token, on a new connection, is served: the idle ones make room.
                     using (TcpClient caller = await Connect(app))

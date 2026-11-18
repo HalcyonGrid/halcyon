@@ -14,7 +14,7 @@ using Halcyon.AdminApi.Auth;
 using Halcyon.AdminApi.Consoles;
 using Halcyon.AdminApi.Tokens;
 using NUnit.Framework;
-using OpenSim.Framework.Console;
+using Halcyon.Framework.Console;
 
 namespace Halcyon.AdminApi.Tests
 {

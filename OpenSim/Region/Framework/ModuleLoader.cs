@@ -31,10 +31,10 @@ using System.IO;
 using System.Reflection;
 using log4net;
 using Halcyon.Configuration;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
 
-namespace OpenSim.Region.Framework
+namespace Halcyon.Region.Framework
 {
     public class ModuleLoader
     {

@@ -10,7 +10,7 @@ using Halcyon.AdminApi.Auth;
 using Halcyon.AdminApi.Tokens;
 using Halcyon.Security;
 using NUnit.Framework;
-using OpenSim.Data.MySQL;
+using Halcyon.Data.MySQL;
 
 namespace Halcyon.AdminApi.Tests
 {

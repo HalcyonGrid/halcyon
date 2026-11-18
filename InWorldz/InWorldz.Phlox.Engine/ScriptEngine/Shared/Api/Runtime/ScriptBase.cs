@@ -30,10 +30,10 @@ using System.Threading;
 using System.Reflection;
 using System.Collections;
 using System.Collections.Generic;
-using OpenSim.Region.ScriptEngine.Interfaces;
-using OpenSim.Region.ScriptEngine.Shared;
+using Halcyon.Scripting.Interfaces;
+using Halcyon.Scripting.Shared;
 
-namespace OpenSim.Region.ScriptEngine.Shared.ScriptBase
+namespace Halcyon.Scripting.Shared.ScriptBase
 {
     public partial class ScriptBaseClass
     {

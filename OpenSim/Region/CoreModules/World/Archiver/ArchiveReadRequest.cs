@@ -34,20 +34,20 @@ using System.Reflection;
 using System.Text;
 using log4net;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Framework.Serialization;
-using OpenSim.Framework.Serialization.External;
-using OpenSim.Framework.Communications.Cache;
-using OpenSim.Region.CoreModules.World.Terrain;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Region.Framework;
-using OpenSim.Data.SimpleDB;
+using Halcyon.Framework;
+using Halcyon.Framework.Serialization;
+using Halcyon.Framework.Serialization.External;
+using Halcyon.Framework.Communications.Cache;
+using Halcyon.Region.CoreModules.World.Terrain;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Region.Framework;
+using Halcyon.Data.SimpleDB;
 using System.Data;
 using Halcyon.Configuration;
-using OpenSim.Region.Framework.Scenes.Serialization;
+using Halcyon.Region.Framework.Scenes.Serialization;
 
-namespace OpenSim.Region.CoreModules.World.Archiver
+namespace Halcyon.Region.CoreModules.World.Archiver
 {
     /// <summary>
     /// Handles an individual archive read request

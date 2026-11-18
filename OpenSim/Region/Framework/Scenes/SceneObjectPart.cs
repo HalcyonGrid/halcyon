@@ -67,15 +67,15 @@ using System.Xml.Serialization;
 using log4net;
 using LibreMetaverse;
 using LibreMetaverse.Packets;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes.Scripting;
-using OpenSim.Region.Physics.Manager;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes.Scripting;
+using Halcyon.Physics.Manager;
 using System.Threading;
 using JoltScene = Halcyon.Physics.JoltScene;
 using JoltPrim = Halcyon.Physics.JoltPrim;
 
-namespace OpenSim.Region.Framework.Scenes
+namespace Halcyon.Region.Framework.Scenes
 {       
     #region Enumerations
 
@@ -98,7 +98,7 @@ namespace OpenSim.Region.Framework.Scenes
     }
 
     // I don't really know where to put this except here.
-    // Can't access the OpenSim.Region.ScriptEngine.Common.LSL_BaseClass.Changed constants
+    // Can't access the Halcyon.Scripting.Common.LSL_BaseClass.Changed constants
     [Flags]
     public enum ExtraParamType
     {
@@ -1521,11 +1521,11 @@ namespace OpenSim.Region.Framework.Scenes
             }
         }
 
-        private OpenSim.Framework.Geom.Box GetBoundingBox(bool isRelative)
+        private Halcyon.Framework.Geom.Box GetBoundingBox(bool isRelative)
         {
             // Check for the simpler case of root prim since it's all root-relative. ;)
             if (isRelative && IsRootPart())
-                return new OpenSim.Framework.Geom.Box(Vector3.Zero, this.Scale);
+                return new Halcyon.Framework.Geom.Box(Vector3.Zero, this.Scale);
 
             List<Vector3> corners = new List<Vector3>();
             Vector3 scale = this.Scale / 2.0f;
@@ -1555,10 +1555,10 @@ namespace OpenSim.Region.Framework.Scenes
 
             // Dimensions/sizes (rscale values) of the prim must be positive, but max-min should be.
             Vector3 offset = isRelative ? this.OffsetPosition : this.AbsolutePosition;
-            return new OpenSim.Framework.Geom.Box(offset, rscale);
+            return new Halcyon.Framework.Geom.Box(offset, rscale);
         }
 
-        public OpenSim.Framework.Geom.Box BoundingBox
+        public Halcyon.Framework.Geom.Box BoundingBox
         {
             get
             {
@@ -1568,7 +1568,7 @@ namespace OpenSim.Region.Framework.Scenes
 
         // This returns the bounding box with the rotation applied and corners transformed.
         // This returns info completely relative to the root prim's position and orientation.
-        public OpenSim.Framework.Geom.Box RelativeBoundingBox
+        public Halcyon.Framework.Geom.Box RelativeBoundingBox
         {
             get
             {
@@ -2186,7 +2186,7 @@ namespace OpenSim.Region.Framework.Scenes
             this.CheckForScriptCollisionEventsAndSubscribe();
         }
 
-        OpenSim.Framework.Geom.Box PhysActor_OnPhysicsRequestingOBB()
+        Halcyon.Framework.Geom.Box PhysActor_OnPhysicsRequestingOBB()
         {
             return this.ParentGroup.RelativeBoundingBox(false);
         }

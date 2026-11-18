@@ -19,7 +19,7 @@ after a copy that was never made, a payment followed an item that was never crea
 
 ## The policy
 
-1. **A failed write throws `OpenSim.Framework.InventoryWriteFailedException`**, a sealed subclass of
+1. **A failed write throws `Halcyon.Framework.InventoryWriteFailedException`**, a sealed subclass of
    `InventoryStorageException`, with the fixed message "The inventory store did not complete the change." and no inner
    exception, no error details, no SQL, no name, no id. The cause is logged once, at the throw site
    (`MysqlStorageImpl.Write`): the write's description (a verb and ids), the number of attempts and, for a MySQL error, its

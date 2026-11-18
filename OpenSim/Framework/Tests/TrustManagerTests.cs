@@ -3,7 +3,7 @@ using System.IO;
 using System.Net;
 using NUnit.Framework;
 
-namespace OpenSim.Framework.Tests
+namespace Halcyon.Framework.Tests
 {
     /// <summary>
     /// What "trusted" means for the 31 trust-guarded user server handlers (brief 35 stage 2): the list and its text prefix matching are

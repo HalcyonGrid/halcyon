@@ -40,10 +40,10 @@ using System.IO;
 using log4net;
 using System.Reflection;
 using Microsoft.Data.Sqlite;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Framework;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Framework;
 
-namespace InWorldz.Phlox.Engine
+namespace Halcyon.Scripting
 {
     /// <summary>
     /// Manages the state of scripts and maintains a list of scripts that need 

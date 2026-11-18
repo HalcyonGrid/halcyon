@@ -32,13 +32,13 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
 using Halcyon.Configuration;
 using LibreMetaverse;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
-namespace InWorldz.ApplicationPlugins.ChatLog
+namespace Halcyon.ApplicationPlugins.ChatLog
 {
     /// <summary>
     /// Implements a logging frontend that logs all outgoing messages to clients
@@ -50,7 +50,7 @@ namespace InWorldz.ApplicationPlugins.ChatLog
     /// 
     /// into Halcyon.ini.
     /// </summary>
-    public class InWorldzChatLogModule : INonSharedRegionModule
+    public class ChatLogModule : INonSharedRegionModule
     {
         #region Declares
 

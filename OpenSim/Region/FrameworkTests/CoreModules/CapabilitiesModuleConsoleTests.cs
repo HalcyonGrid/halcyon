@@ -4,15 +4,15 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Sockets;
-using InWorldz.Testing;
+using Halcyon.Testing;
 using LibreMetaverse;
 using NUnit.Framework;
-using OpenSim.Framework;
-using OpenSim.Framework.Console;
-using OpenSim.Region.CoreModules.Capabilities;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Region.FrameworkTests.CoreModules;
-using Caps = OpenSim.Framework.Communications.Capabilities.Caps;
+using Halcyon.Framework;
+using Halcyon.Framework.Console;
+using Halcyon.Region.CoreModules.Capabilities;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Region.Tests.CoreModules;
+using Caps = Halcyon.Framework.Communications.Capabilities.Caps;
 
 namespace Halcyon.Region.Tests.CoreModules
 {
@@ -32,7 +32,7 @@ namespace Halcyon.Region.Tests.CoreModules
         private CommandConsole m_console;
         private List<string> m_event;
         private CapabilitiesModule m_module;
-        private OpenSim.Framework.Servers.HttpServer.BaseHttpServer m_previousServer;
+        private Halcyon.Framework.Servers.HttpServer.BaseHttpServer m_previousServer;
         private ushort m_port;
 
         [SetUp]
@@ -46,10 +46,10 @@ namespace Halcyon.Region.Tests.CoreModules
             m_scene = SceneHelper.CreateScene(port, 1000, 1000);
 
             // The capabilities register their handlers with the main HTTP server.
-            m_previousServer = OpenSim.Framework.Servers.MainServer.Instance;
-            OpenSim.Framework.Servers.HttpServer.BaseHttpServer server = (OpenSim.Framework.Servers.HttpServer.BaseHttpServer)m_scene.CommsManager.HttpServer;
-            OpenSim.Framework.Servers.MainServer.AddHttpServer(server);
-            OpenSim.Framework.Servers.MainServer.Instance = server;
+            m_previousServer = Halcyon.Framework.Servers.MainServer.Instance;
+            Halcyon.Framework.Servers.HttpServer.BaseHttpServer server = (Halcyon.Framework.Servers.HttpServer.BaseHttpServer)m_scene.CommsManager.HttpServer;
+            Halcyon.Framework.Servers.MainServer.AddHttpServer(server);
+            Halcyon.Framework.Servers.MainServer.Instance = server;
             m_previousConsole = MainConsole.Instance;
             m_console = new CommandConsole("Test");
             MainConsole.Instance = m_console;
@@ -65,9 +65,9 @@ namespace Halcyon.Region.Tests.CoreModules
         {
             MainConsole.Instance = m_previousConsole;
             // Back to the server that was the main one, if it is still registered (a removed one cannot be set again).
-            if (m_previousServer != null && OpenSim.Framework.Servers.MainServer.Servers.ContainsValue(m_previousServer))
-                OpenSim.Framework.Servers.MainServer.Instance = m_previousServer;
-            OpenSim.Framework.Servers.MainServer.RemoveHttpServer(m_port);
+            if (m_previousServer != null && Halcyon.Framework.Servers.MainServer.Servers.ContainsValue(m_previousServer))
+                Halcyon.Framework.Servers.MainServer.Instance = m_previousServer;
+            Halcyon.Framework.Servers.MainServer.RemoveHttpServer(m_port);
             SceneHelper.TearDownScene(m_scene);
         }
 

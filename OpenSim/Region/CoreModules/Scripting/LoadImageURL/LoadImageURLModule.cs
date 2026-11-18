@@ -32,14 +32,14 @@ using System.Net;
 using Halcyon.Configuration;
 using LibreMetaverse;
 using LibreMetaverse.Imaging;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
 using log4net;
 using SkiaSharp;
 using System.Reflection;
 
-namespace OpenSim.Region.CoreModules.Scripting.LoadImageURL
+namespace Halcyon.Region.CoreModules.Scripting.LoadImageURL
 {
     public class LoadImageURLModule : IRegionModule, IDynamicTextureRender
     {

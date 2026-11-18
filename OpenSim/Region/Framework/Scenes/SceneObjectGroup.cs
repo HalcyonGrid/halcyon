@@ -34,16 +34,16 @@ using System.Xml;
 using System.Xml.Serialization;
 using LibreMetaverse;
 using LibreMetaverse.Packets;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Physics.Manager;
-using OpenSim.Framework.Geom;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Physics.Manager;
+using Halcyon.Framework.Geom;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
 using JoltPrim = Halcyon.Physics.JoltPrim;
 
-namespace OpenSim.Region.Framework.Scenes
+namespace Halcyon.Region.Framework.Scenes
 {
     struct ScriptPosTarget
     {
@@ -612,10 +612,10 @@ namespace OpenSim.Region.Framework.Scenes
             }
 
             if (physicsTriggered &&
-                (val.Z < OpenSim.Region.Framework.Scenes.Scene.NEGATIVE_OFFWORLD_Z ||
-                val.Z > OpenSim.Region.Framework.Scenes.Scene.POSITIVE_OFFWORLD_Z))
+                (val.Z < Halcyon.Region.Framework.Scenes.Scene.NEGATIVE_OFFWORLD_Z ||
+                val.Z > Halcyon.Region.Framework.Scenes.Scene.POSITIVE_OFFWORLD_Z))
             {
-                if (IsBelowGround || val.Z > OpenSim.Region.Framework.Scenes.Scene.POSITIVE_OFFWORLD_Z)
+                if (IsBelowGround || val.Z > Halcyon.Region.Framework.Scenes.Scene.POSITIVE_OFFWORLD_Z)
                 {
                     m_rootPart.PhysActor.Suspend();
 

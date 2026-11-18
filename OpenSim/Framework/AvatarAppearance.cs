@@ -33,7 +33,7 @@ using LibreMetaverse;
 using LibreMetaverse.StructuredData;
 using log4net;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     /// <summary>
     /// Contains the Avatar's Appearance and methods to manipulate the appearance.

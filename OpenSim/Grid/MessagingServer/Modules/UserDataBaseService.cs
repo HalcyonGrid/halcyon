@@ -26,10 +26,10 @@
  */
 
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications;
 
-namespace OpenSim.Grid.MessagingServer.Modules
+namespace Halcyon.Grid.MessagingServer.Modules
 {
     public class UserDataBaseService : UserProfileManager
     {

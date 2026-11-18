@@ -133,7 +133,7 @@ namespace Halcyon.ServiceHost.Tests
         public void ARelativeFileIsRelativeToTheConfigurationDirectory()
         {
             string name = "halcyon-rotation-" + Guid.NewGuid().ToString("N") + ".secret";
-            string path = Path.Combine(OpenSim.Framework.Util.configDir(), name);
+            string path = Path.Combine(Halcyon.Framework.Util.configDir(), name);
             try
             {
                 File.WriteAllText(path, NewToken + "\n");

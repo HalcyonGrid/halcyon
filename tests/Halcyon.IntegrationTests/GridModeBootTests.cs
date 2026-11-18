@@ -43,7 +43,7 @@ namespace Halcyon.IntegrationTests
     ///
     /// The grid servers read UserServer_Config.xml, GridServer_Config.xml and
     /// MessagingServer_Config.xml from the working directory and ask on the console for anything
-    /// missing, so each is given a complete file (ConfigurationMember in OpenSim.Framework).
+    /// missing, so each is given a complete file (ConfigurationMember in Halcyon.Framework).
     /// </summary>
     [TestFixture]
     public class GridModeBootTests

@@ -30,7 +30,7 @@ using System.Collections.Generic;
 using System.IO;
 using Halcyon.Configuration;
 
-namespace OpenSim.Framework.RegionLoader.Filesystem
+namespace Halcyon.Framework.RegionLoader.Filesystem
 {
     public class RegionLoaderFileSystem : IRegionLoader
     {

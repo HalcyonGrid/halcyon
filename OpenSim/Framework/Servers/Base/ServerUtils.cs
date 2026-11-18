@@ -34,10 +34,10 @@ using System.Text;
 using System.Web;
 using System.Collections.Generic;
 using log4net;
-using OpenSim.Framework;
+using Halcyon.Framework;
 using LibreMetaverse;
 
-namespace OpenSim.Servers.Base
+namespace Halcyon.Servers.Base
 {
     public static class ServerUtils
     {

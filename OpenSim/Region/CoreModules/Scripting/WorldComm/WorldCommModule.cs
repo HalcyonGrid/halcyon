@@ -30,9 +30,9 @@ using System.Collections;
 using System.Collections.Generic;
 using Halcyon.Configuration;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
 
 // using log4net;
 // using System.Reflection;
@@ -83,7 +83,7 @@ using OpenSim.Region.Framework.Scenes;
  *
  * **************************************************/
 
-namespace OpenSim.Region.CoreModules.Scripting.WorldComm
+namespace Halcyon.Region.CoreModules.Scripting.WorldComm
 {
     public class WorldCommModule : IRegionModule, IWorldComm
     {

@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <IsTestProject>true</IsTestProject>
-    <RootNamespace>OpenSim.Framework.Tests</RootNamespace>
+    <RootNamespace>Halcyon.Framework.Tests</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>

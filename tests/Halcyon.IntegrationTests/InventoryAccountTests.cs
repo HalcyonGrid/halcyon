@@ -31,8 +31,8 @@ using System.Linq;
 using LibreMetaverse;
 using MySqlConnector;
 using NUnit.Framework;
-using OpenSim.Data;
-using OpenSim.Framework;
+using Halcyon.Data;
+using Halcyon.Framework;
 using Halcyon.Data.Inventory.MySQL;
 
 namespace Halcyon.IntegrationTests

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using LibreMetaverse;
 
-namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
+namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
 {
     /// <summary>
     /// Pushes of one group's data to its online members, at most one a second for each group, with the last request always honoured

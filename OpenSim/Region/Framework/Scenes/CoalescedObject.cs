@@ -31,11 +31,11 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
-using OpenSim.Framework;
+using Halcyon.Framework;
 using LibreMetaverse;
-using OpenSim.Framework.Geom;
+using Halcyon.Framework.Geom;
 
-namespace OpenSim.Region.Framework.Scenes
+namespace Halcyon.Region.Framework.Scenes
 {
     public class CoalescedObject
     {

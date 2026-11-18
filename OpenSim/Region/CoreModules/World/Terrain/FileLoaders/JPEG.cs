@@ -27,11 +27,11 @@
 
 using System;
 using System.IO;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Interfaces;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Interfaces;
 using SkiaSharp;
 
-namespace OpenSim.Region.CoreModules.World.Terrain.FileLoaders
+namespace Halcyon.Region.CoreModules.World.Terrain.FileLoaders
 {
     public class JPEG : ITerrainLoader
     {

@@ -12,7 +12,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Text;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     /// <summary>
     /// Implements a least recently used cache.  Basically a linked list with hash indexes and a 

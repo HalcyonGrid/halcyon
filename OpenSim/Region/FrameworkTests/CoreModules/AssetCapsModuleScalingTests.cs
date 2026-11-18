@@ -2,14 +2,14 @@ using System;
 using System.Linq;
 using System.Threading;
 using Halcyon.Configuration;
-using InWorldz.Testing;
+using Halcyon.Testing;
 using LibreMetaverse;
 using NUnit.Framework;
-using OpenSim.Region.CoreModules.Capabilities;
-using OpenSim.Region.Framework.Scenes;
-using Caps = OpenSim.Framework.Communications.Capabilities.Caps;
+using Halcyon.Region.CoreModules.Capabilities;
+using Halcyon.Region.Framework.Scenes;
+using Caps = Halcyon.Framework.Communications.Capabilities.Caps;
 
-namespace OpenSim.Region.FrameworkTests.CoreModules
+namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
     /// Running several Aperture instances behind a load balancer (ADR 0027, amendment of 2026-11-16, the owner): the three
@@ -33,7 +33,7 @@ namespace OpenSim.Region.FrameworkTests.CoreModules
         public void SetUp()
         {
             m_scene = SceneHelper.CreateScene(9160, 1000, 1000);
-            ((OpenSim.Framework.Servers.HttpServer.BaseHttpServer)m_scene.CommsManager.HttpServer).HostName = "127.0.0.1";
+            ((Halcyon.Framework.Servers.HttpServer.BaseHttpServer)m_scene.CommsManager.HttpServer).HostName = "127.0.0.1";
         }
 
         [TearDown]

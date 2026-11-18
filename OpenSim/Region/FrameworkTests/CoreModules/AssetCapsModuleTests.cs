@@ -2,12 +2,12 @@ using System;
 using System.Net;
 using System.Net.Sockets;
 using Halcyon.Configuration;
-using InWorldz.Testing;
+using Halcyon.Testing;
 using LibreMetaverse;
 using NUnit.Framework;
-using Caps = OpenSim.Framework.Communications.Capabilities.Caps;
-using OpenSim.Region.CoreModules.Capabilities;
-using OpenSim.Region.Framework.Scenes;
+using Caps = Halcyon.Framework.Communications.Capabilities.Caps;
+using Halcyon.Region.CoreModules.Capabilities;
+using Halcyon.Region.Framework.Scenes;
 
 namespace Halcyon.Region.Tests.CoreModules
 {
@@ -99,7 +99,7 @@ namespace Halcyon.Region.Tests.CoreModules
 
             scene = SceneHelper.CreateScene(9158, 1000, 1000);
             // The URLs Aperture's address is built from (host and port): the fake listens on the loopback.
-            ((OpenSim.Framework.Servers.HttpServer.BaseHttpServer)scene.CommsManager.HttpServer).HostName = "127.0.0.1";
+            ((Halcyon.Framework.Servers.HttpServer.BaseHttpServer)scene.CommsManager.HttpServer).HostName = "127.0.0.1";
             AssetCapsModule module = new AssetCapsModule();
             module.Initialize(With(toml.Replace("{port}", apertureLocalPort.ToString())));
             module.AddRegion(scene);
@@ -137,7 +137,7 @@ namespace Halcyon.Region.Tests.CoreModules
             Scene scene = SceneHelper.CreateScene(9159, 1000, 1000);
             try
             {
-                ((OpenSim.Framework.Servers.HttpServer.BaseHttpServer)scene.CommsManager.HttpServer).HostName = "127.0.0.1";
+                ((Halcyon.Framework.Servers.HttpServer.BaseHttpServer)scene.CommsManager.HttpServer).HostName = "127.0.0.1";
                 // A port nothing listens on: the loopback refuses the connection.
                 TcpListener probe = new TcpListener(IPAddress.Loopback, 0);
                 probe.Start();

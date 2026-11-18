@@ -32,9 +32,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using OpenSim.Region.Framework.Scenes.Serialization;
+using Halcyon.Region.Framework.Scenes.Serialization;
 
-namespace InWorldz.Region.Data.Thoosa.Engines
+namespace Halcyon.Region.Data.Thoosa.Engines
 {
     public class SerializationEngine : ISerializationEngine
     {

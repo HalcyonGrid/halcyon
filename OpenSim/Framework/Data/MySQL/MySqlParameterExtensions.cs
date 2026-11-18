@@ -29,7 +29,7 @@ using System;
 using LibreMetaverse;
 using MySqlConnector;
 
-namespace OpenSim.Data
+namespace Halcyon.Data
 {
     /// <summary>
     /// Parameter binding with the leniency the data layer was written against.

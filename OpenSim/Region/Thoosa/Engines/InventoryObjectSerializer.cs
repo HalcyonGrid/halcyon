@@ -33,9 +33,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
-using OpenSim.Region.Framework.Scenes.Serialization;
+using Halcyon.Region.Framework.Scenes.Serialization;
 
-namespace InWorldz.Region.Data.Thoosa.Engines
+namespace Halcyon.Region.Data.Thoosa.Engines
 {
     /// <summary>
     /// Engine that is capable of serializing objects in a format that is appropriate for inventory storage
@@ -79,7 +79,7 @@ namespace InWorldz.Region.Data.Thoosa.Engines
         /// </summary>
         /// <param name="group"></param>
         /// <returns></returns>
-        public byte[] SerializeGroupToInventoryBytes(OpenSim.Region.Framework.Scenes.SceneObjectGroup group, SerializationFlags flags)
+        public byte[] SerializeGroupToInventoryBytes(Halcyon.Region.Framework.Scenes.SceneObjectGroup group, SerializationFlags flags)
         {
             Serialization.SceneObjectGroupSnapshot snap = Serialization.SceneObjectGroupSnapshot.FromSceneObjectGroup(group, flags);
 
@@ -97,7 +97,7 @@ namespace InWorldz.Region.Data.Thoosa.Engines
         /// </summary>
         /// <param name="bytes"></param>
         /// <returns></returns>
-        public OpenSim.Region.Framework.Scenes.SceneObjectGroup DeserializeGroupFromInventoryBytes(byte[] bytes)
+        public Halcyon.Region.Framework.Scenes.SceneObjectGroup DeserializeGroupFromInventoryBytes(byte[] bytes)
         {
             CheckHeader(bytes, HeaderTestFlag.CheckValidGroup | HeaderTestFlag.ThrowOnFailedCheck);
 
@@ -107,7 +107,7 @@ namespace InWorldz.Region.Data.Thoosa.Engines
             return snap.ToSceneObjectGroup();
         }
 
-        public byte[] SerializeCoalescedObjToInventoryBytes(OpenSim.Region.Framework.Scenes.CoalescedObject csog, SerializationFlags flags)
+        public byte[] SerializeCoalescedObjToInventoryBytes(Halcyon.Region.Framework.Scenes.CoalescedObject csog, SerializationFlags flags)
         {
             Serialization.CoalescedObjectSnapshot snap = Serialization.CoalescedObjectSnapshot.FromCoalescedObject(csog, flags);
 
@@ -120,7 +120,7 @@ namespace InWorldz.Region.Data.Thoosa.Engines
             }
         }
 
-        public OpenSim.Region.Framework.Scenes.CoalescedObject DeserializeCoalescedObjFromInventoryBytes(byte[] bytes)
+        public Halcyon.Region.Framework.Scenes.CoalescedObject DeserializeCoalescedObjFromInventoryBytes(byte[] bytes)
         {
             this.CheckHeader(bytes, HeaderTestFlag.CheckValidCoalesced | HeaderTestFlag.ThrowOnFailedCheck);
 

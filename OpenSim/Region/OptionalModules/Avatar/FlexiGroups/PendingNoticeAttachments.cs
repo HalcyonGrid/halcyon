@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using LibreMetaverse;
 
-namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
+namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
 {
     /// <summary>
     /// The notices with an attachment that this process has told a member about and not yet heard an answer to: the notice

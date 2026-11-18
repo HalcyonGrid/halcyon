@@ -34,10 +34,10 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 using NUnit.Framework;
-using OpenSim.Framework;
+using Halcyon.Framework;
 using LibreMetaverse;
 
-namespace OpenSim.Framework.Tests
+namespace Halcyon.Framework.Tests
 {
     [TestFixture]
     class ByteBufferPoolTests

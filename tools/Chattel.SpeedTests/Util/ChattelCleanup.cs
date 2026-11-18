@@ -24,7 +24,7 @@
 // THE SOFTWARE.
 using System;
 using System.IO;
-using InWorldz.Data.Assets.Stratus;
+using Chattel.Stratus;
 
 namespace SpeedTests {
 	public static class ChattelCleanup {

@@ -27,10 +27,10 @@
 
 using System;
 using System.IO;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Interfaces;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Interfaces;
 
-namespace OpenSim.Region.CoreModules.World.Terrain.FileLoaders
+namespace Halcyon.Region.CoreModules.World.Terrain.FileLoaders
 {
     /// <summary>
     /// TIFF terrain loader. Neither reading nor writing is supported, because

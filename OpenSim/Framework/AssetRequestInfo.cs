@@ -34,7 +34,7 @@ using System.Text;
 using LibreMetaverse;
 using LibreMetaverse.Packets;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     /// <summary>
     /// Carries information about an asset request

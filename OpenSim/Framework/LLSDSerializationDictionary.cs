@@ -36,7 +36,7 @@ using System.IO;
 using System.Xml;
 using LibreMetaverse;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     /// <summary>
     /// LLSDSerializationDictionary is a light(er) weight serializer from Aurora-sim

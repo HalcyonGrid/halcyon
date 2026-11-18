@@ -32,7 +32,7 @@ using System.Xml.Serialization;
 
 using LibreMetaverse;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     public class LandAccessEntry
     {

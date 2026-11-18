@@ -30,9 +30,9 @@ using System.Net;
 using System.Reflection;
 using log4net;
 using Halcyon.Configuration;
-using OpenSim.Framework;
+using Halcyon.Framework;
 
-namespace OpenSim.Region.ClientStack
+namespace Halcyon.Region.ClientStack
 {
     public class ClientStackManager
     {
@@ -63,7 +63,7 @@ namespace OpenSim.Region.ClientStack
             IPAddress _listenIP, ref uint port, int proxyPortOffset, bool allow_alternate_port, IConfigSource configSource,
             AssetStore assetCache)
         {            
-            IClientNetworkServer server = new OpenSim.Region.ClientStack.LindenUDP.LLUDPServerShim();
+            IClientNetworkServer server = new Halcyon.Region.ClientStack.LindenUDP.LLUDPServerShim();
             server.Initialize(_listenIP, ref port, proxyPortOffset, allow_alternate_port, configSource);
             return server;
         }

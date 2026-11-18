@@ -25,10 +25,10 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-using InWorldz.ApplicationPlugins.ChatLog;
-using OpenSim.ApplicationPlugins.CreateCommsManager;
-using OpenSim.ApplicationPlugins.LoadRegions;
-using OpenSim.ApplicationPlugins.RegionModulesController;
+using Halcyon.ApplicationPlugins.ChatLog;
+using Halcyon.ApplicationPlugins.CreateCommsManager;
+using Halcyon.ApplicationPlugins.LoadRegions;
+using Halcyon.ApplicationPlugins.RegionModulesController;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -40,27 +40,27 @@ using System.Threading;
 using log4net;
 using Halcyon.Configuration;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications;
-using OpenSim.Framework.Communications.Services;
-using OpenSim.Framework.Communications.Cache;
-using OpenSim.Framework.Console;
-using OpenSim.Framework.Health;
-using OpenSim.Framework.Servers;
-using OpenSim.Framework.Servers.HttpServer;
-using OpenSim.Region.ClientStack;
-using OpenSim.Region.Framework;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Region.Physics.Manager;
-using OpenSim.Region.Interfaces;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications;
+using Halcyon.Framework.Communications.Services;
+using Halcyon.Framework.Communications.Cache;
+using Halcyon.Framework.Console;
+using Halcyon.Framework.Health;
+using Halcyon.Framework.Servers;
+using Halcyon.Framework.Servers.HttpServer;
+using Halcyon.Region.ClientStack;
+using Halcyon.Region.Framework;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Physics.Manager;
+using Halcyon.Region.Interfaces;
 
-namespace OpenSim
+namespace Halcyon
 {
     /// <summary>
     /// Common simulator code
     /// </summary>
-    public class OpenSimBase : RegionApplicationBase
+    public class HalcyonBase : RegionApplicationBase
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
@@ -102,13 +102,13 @@ namespace OpenSim
         /// <value>
         /// The config information passed into the region server.
         /// </value>        
-        public OpenSimConfigSource ConfigSource
+        public HalcyonConfigSource ConfigSource
         {
             get { return m_config; }
             set { m_config = value; }
         }
 
-        protected OpenSimConfigSource m_config;
+        protected HalcyonConfigSource m_config;
 
         public List<IClientNetworkServer> ClientServers
         {
@@ -142,7 +142,7 @@ namespace OpenSim
         /// Constructor.
         /// </summary>
         /// <param name="configSource"></param>
-        public OpenSimBase(IConfigSource configSource) : base()
+        public HalcyonBase(IConfigSource configSource) : base()
         {
             LoadConfigSettings(configSource);
             AddHealthChecks();
@@ -268,7 +268,7 @@ namespace OpenSim
             base.StartupSpecific();
 
             // Aperture sends every texture and mesh (ADR 0027 point 9), so a region without it configured does not start.
-            string apertureProblem = OpenSim.Region.CoreModules.Capabilities.AssetCapsModule.ApertureConfigurationProblem(m_config.Source);
+            string apertureProblem = Halcyon.Region.CoreModules.Capabilities.AssetCapsModule.ApertureConfigurationProblem(m_config.Source);
             if (apertureProblem != null)
             {
                 m_log.FatalFormat("[STARTUP]: {0}", apertureProblem);
@@ -465,7 +465,7 @@ namespace OpenSim
 
             // The god functions of the script engine are made for a grid that enforces permissions (finding 1 of the review of
             // the bot outfits and the god functions): with them on and every check bypassed, a region does not start.
-            string godProblem = InWorldz.Phlox.Engine.EngineInterface.GodFunctionsConfigurationProblem(m_config.Source, scene.Permissions.BypassPermissions());
+            string godProblem = Halcyon.Scripting.EngineInterface.GodFunctionsConfigurationProblem(m_config.Source, scene.Permissions.BypassPermissions());
             if (godProblem != null)
             {
                 m_log.FatalFormat("[STARTUP]: {0}", godProblem);
@@ -805,7 +805,7 @@ namespace OpenSim
     }
 
     
-    public class OpenSimConfigSource
+    public class HalcyonConfigSource
     {
         public IConfigSource Source;
 

@@ -1,10 +1,10 @@
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications;
-using OpenSim.Framework.Communications.Cache;
-using OpenSim.Framework.Servers.HttpServer;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications;
+using Halcyon.Framework.Communications.Cache;
+using Halcyon.Framework.Servers.HttpServer;
 
-namespace InWorldz.Testing
+namespace Halcyon.Testing
 {
     /// <summary>
     /// A communications manager with a user service that knows nobody, so code that looks up

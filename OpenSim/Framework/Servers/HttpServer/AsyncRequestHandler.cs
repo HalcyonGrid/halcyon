@@ -27,7 +27,7 @@
 
 using System.Collections;
 
-namespace OpenSim.Framework.Servers.HttpServer
+namespace Halcyon.Framework.Servers.HttpServer
 {
     public class AsyncRequestHandler : BaseRequestHandler, IAsyncRequestHandler
     {

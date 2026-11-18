@@ -29,8 +29,8 @@ using System;
 using System.IO;
 using NUnit.Framework;
 using Halcyon.Configuration;
-using OpenSim;
-using OpenSim.Framework;
+using Halcyon;
+using Halcyon.Framework;
 
 namespace Halcyon.Simulator.Tests
 {
@@ -93,7 +93,7 @@ namespace Halcyon.Simulator.Tests
         }
 
         /// <summary>The real command-line parsing, then the real ConfigurationLoader.</summary>
-        private static OpenSimConfigSource Load(string[] args, out ConfigSettings settings, out NetworkServersInfo network)
+        private static HalcyonConfigSource Load(string[] args, out ConfigSettings settings, out NetworkServersInfo network)
         {
             return new ConfigurationLoader().LoadConfigSettings(Application.CreateArgumentSource(args), out settings, out network);
         }
@@ -116,7 +116,7 @@ namespace Halcyon.Simulator.Tests
         [TestCaseSource(nameof(s_launchLines))]
         public void MasterIsReadFirstAndTheRegionFileOverridesIt(string launchLine)
         {
-            OpenSimConfigSource config = Load(Split(launchLine), out ConfigSettings settings, out NetworkServersInfo network);
+            HalcyonConfigSource config = Load(Split(launchLine), out ConfigSettings settings, out NetworkServersInfo network);
 
             IConfig startup = config.Source.Configs["Startup"];
             Assert.That(startup.GetString("from_master"), Is.EqualTo("yes"), "a key only the master has is kept");
@@ -134,7 +134,7 @@ namespace Halcyon.Simulator.Tests
         {
             // Literally the setup guide's launch line. Only Windows reads a backslash as a separator;
             // on Linux an operator writes ../Halcyon.ini (the forms above).
-            OpenSimConfigSource config = Load(new[] { "--inimaster=..\\Halcyon.ini", "--inifile=Region.ini" }, out _, out _);
+            HalcyonConfigSource config = Load(new[] { "--inimaster=..\\Halcyon.ini", "--inifile=Region.ini" }, out _, out _);
 
             Assert.That(config.Source.Configs["Startup"].GetString("from_master"), Is.EqualTo("yes"));
             Assert.That(config.Source.Configs["Startup"].GetString("shared"), Is.EqualTo("region"));
@@ -143,7 +143,7 @@ namespace Halcyon.Simulator.Tests
         [Test]
         public void ADefaultsKeyThatNeitherFileSetsIsKept()
         {
-            OpenSimConfigSource config = Load(Split("--inimaster=../Halcyon.ini --inifile=Region.ini"), out _, out _);
+            HalcyonConfigSource config = Load(Split("--inimaster=../Halcyon.ini --inifile=Region.ini"), out _, out _);
 
             Assert.That(config.Source.Configs["Startup"].GetBoolean("EventQueue"), Is.True);
         }
@@ -151,7 +151,7 @@ namespace Halcyon.Simulator.Tests
         [Test]
         public void TheRegionFileAloneWorksWithoutAMaster()
         {
-            OpenSimConfigSource config = Load(Split("--inifile Region.ini"), out _, out NetworkServersInfo network);
+            HalcyonConfigSource config = Load(Split("--inifile Region.ini"), out _, out NetworkServersInfo network);
 
             IConfig startup = config.Source.Configs["Startup"];
             Assert.That(startup.GetString("shared"), Is.EqualTo("region"));
@@ -165,7 +165,7 @@ namespace Halcyon.Simulator.Tests
             string master = Path.Combine(_root, "Halcyon.ini");
             string region = Path.Combine(_regionDir, "Region.ini");
 
-            OpenSimConfigSource config = Load(new[] { "--inimaster=" + master, "--inifile=" + region }, out _, out _);
+            HalcyonConfigSource config = Load(new[] { "--inimaster=" + master, "--inifile=" + region }, out _, out _);
 
             Assert.That(config.Source.Configs["Startup"].GetString("from_master"), Is.EqualTo("yes"));
             Assert.That(config.Source.Configs["Startup"].GetString("shared"), Is.EqualTo("region"));
@@ -177,7 +177,7 @@ namespace Halcyon.Simulator.Tests
             // Region.ini is looked up in the folder the region starts in, not next to the master.
             File.WriteAllText(Path.Combine(_root, "Region.ini"), "[Startup]\n    shared = \"wrong one\"\n");
 
-            OpenSimConfigSource config = Load(Split("--inimaster=../Halcyon.ini --inifile=Region.ini"), out _, out _);
+            HalcyonConfigSource config = Load(Split("--inimaster=../Halcyon.ini --inifile=Region.ini"), out _, out _);
 
             Assert.That(config.Source.Configs["Startup"].GetString("shared"), Is.EqualTo("region"));
         }
@@ -194,7 +194,7 @@ namespace Halcyon.Simulator.Tests
                 "    http_listener_port = 9500\n" +
                 "    internal_ip = \"%RegIntIP%\"\n");
 
-            OpenSimConfigSource config = Load(Split("--inimaster=../Halcyon.ini --inifile=Region.ini"), out _, out _);
+            HalcyonConfigSource config = Load(Split("--inimaster=../Halcyon.ini --inifile=Region.ini"), out _, out _);
 
             Assert.That(config.Source.Configs["Startup"].GetString("regionload_webserver_url"), Is.EqualTo("%WebsiteURL%/Regxml.aspx?Port=[Port]"));
             Assert.That(config.Source.Configs["Network"].GetString("internal_ip"), Is.EqualTo("%RegIntIP%"));

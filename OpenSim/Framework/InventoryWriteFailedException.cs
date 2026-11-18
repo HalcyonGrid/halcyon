@@ -1,6 +1,6 @@
 using System;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     /// <summary>
     /// A write the inventory store did not complete: the transaction did not commit, after the deadlock reruns were used up

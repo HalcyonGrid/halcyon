@@ -37,7 +37,7 @@ using System.Text;
 using ProtoBuf;
 using LibreMetaverse;
 
-namespace OpenSim.Framework.Communications.Messages
+namespace Halcyon.Framework.Communications.Messages
 {
     /// <summary>
     /// Message that corresponds to the response from a GET on /get_user_friend_list2/. This returns a List<FriendListItem> to the caller.

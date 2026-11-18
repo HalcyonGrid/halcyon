@@ -28,10 +28,10 @@
 using System;
 using System.Collections.Generic;
 
-using OpenSim.Framework;
+using Halcyon.Framework;
 using LibreMetaverse;
 
-namespace OpenSim.Services.Interfaces
+namespace Halcyon.Services.Interfaces
 {
     public interface ILibraryService
     {

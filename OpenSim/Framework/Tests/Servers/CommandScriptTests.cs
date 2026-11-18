@@ -1,8 +1,8 @@
 using System;
 using NUnit.Framework;
-using OpenSim.Framework.Servers;
+using Halcyon.Framework.Servers;
 
-namespace OpenSim.Framework.Tests.Servers
+namespace Halcyon.Framework.Tests.Servers
 {
     /// <summary>
     /// A line of a console command file may hold ${NAME}, replaced by the environment variable of that name, so the file
@@ -25,20 +25,20 @@ namespace OpenSim.Framework.Tests.Servers
         {
             Environment.SetEnvironmentVariable(Variable, "s3cret");
 
-            Assert.That(BaseOpenSimServer.ExpandEnvironment("ensure user Test User ${" + Variable + "} 1000 1000 a@b.c"),
+            Assert.That(BaseHalcyonServer.ExpandEnvironment("ensure user Test User ${" + Variable + "} 1000 1000 a@b.c"),
                 Is.EqualTo("ensure user Test User s3cret 1000 1000 a@b.c"));
         }
 
         [Test]
         public void AVariableThatIsNotSetIsLeftAsWritten()
         {
-            Assert.That(BaseOpenSimServer.ExpandEnvironment("create user ${" + Variable + "}"), Is.EqualTo("create user ${" + Variable + "}"));
+            Assert.That(BaseHalcyonServer.ExpandEnvironment("create user ${" + Variable + "}"), Is.EqualTo("create user ${" + Variable + "}"));
         }
 
         [Test]
         public void ALineWithNoReferenceIsUnchanged()
         {
-            Assert.That(BaseOpenSimServer.ExpandEnvironment("create user Jo Bloggs pw $1 2 3"), Is.EqualTo("create user Jo Bloggs pw $1 2 3"));
+            Assert.That(BaseHalcyonServer.ExpandEnvironment("create user Jo Bloggs pw $1 2 3"), Is.EqualTo("create user Jo Bloggs pw $1 2 3"));
         }
     }
 }

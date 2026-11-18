@@ -5,7 +5,7 @@ using LibreMetaverse;
 using LibreMetaverse.StructuredData;
 using NUnit.Framework;
 
-namespace OpenSim.Framework.Tests
+namespace Halcyon.Framework.Tests
 {
     /// <summary>
     /// What a saved bot outfit remembers about each attachment beyond its point, item and asset (brief 23 item 6): where the

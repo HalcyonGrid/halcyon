@@ -32,10 +32,10 @@ using System.Reflection;
 using log4net;
 using LibreMetaverse;
 
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.CoreModules.World.Wind;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.CoreModules.World.Wind;
 
-namespace OpenSim.Region.CoreModules.World.Wind.Plugins
+namespace Halcyon.Region.CoreModules.World.Wind.Plugins
 {
     class ConfigurableWind : IWindModelPlugin
     {
@@ -79,7 +79,7 @@ namespace OpenSim.Region.CoreModules.World.Wind.Plugins
 
         #region IWindModelPlugin Members
 
-        public void WindConfig(OpenSim.Region.Framework.Scenes.Scene scene, Halcyon.Configuration.IConfig windConfig)
+        public void WindConfig(Halcyon.Region.Framework.Scenes.Scene scene, Halcyon.Configuration.IConfig windConfig)
         {
             if (windConfig != null)
             {

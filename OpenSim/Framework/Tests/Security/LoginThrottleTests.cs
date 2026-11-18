@@ -6,7 +6,7 @@ using Halcyon.Configuration;
 using Halcyon.Security;
 using NUnit.Framework;
 
-namespace OpenSim.Framework.Tests.Security
+namespace Halcyon.Framework.Tests.Security
 {
     /// <summary>The login throttle (ADR 0019 point 6, ADR 0021 point 9) on counters in memory.</summary>
     [TestFixture]

@@ -33,9 +33,9 @@ using System.Collections.Generic;
 using System.Text;
 using Halcyon.Configuration;
 using log4net;
-using OpenSim.Data.SimpleDB;
+using Halcyon.Data.SimpleDB;
 
-namespace OpenSim.Region.OptionalModules.Avatar.FlexiGroups
+namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
 {
     class ProviderFactory
     {

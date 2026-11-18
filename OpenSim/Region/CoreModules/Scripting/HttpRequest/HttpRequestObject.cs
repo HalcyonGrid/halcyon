@@ -38,11 +38,11 @@ using System.Text;
 using System.Threading.Tasks;
 using log4net;
 using LibreMetaverse;
-using OpenSim.Framework;
-using OpenSim.Framework.Servers.HttpServer;
-using OpenSim.Region.Framework.Interfaces;
+using Halcyon.Framework;
+using Halcyon.Framework.Servers.HttpServer;
+using Halcyon.Region.Framework.Interfaces;
 
-namespace OpenSim.Region.CoreModules.Scripting.HttpRequest
+namespace Halcyon.Region.CoreModules.Scripting.HttpRequest
 {
     public class HttpRequestObject : IServiceRequest
     {

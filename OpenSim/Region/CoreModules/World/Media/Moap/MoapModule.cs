@@ -38,19 +38,19 @@ using Halcyon.Configuration;
 using LibreMetaverse;
 using LibreMetaverse.Messages.Linden;
 using LibreMetaverse.StructuredData;
-using OpenSim.Framework;
-using OpenSim.Framework.Communications.Capabilities;
-using OpenSim.Framework.Servers;
-using OpenSim.Framework.Servers.HttpServer;
-using OpenSim.Region.Framework.Interfaces;
-using OpenSim.Region.Framework.Scenes;
-using OpenSim.Services.Interfaces;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications.Capabilities;
+using Halcyon.Framework.Servers;
+using Halcyon.Framework.Servers.HttpServer;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Services.Interfaces;
 
-using Caps = OpenSim.Framework.Communications.Capabilities.Caps;
+using Caps = Halcyon.Framework.Communications.Capabilities.Caps;
 using OSDArray = LibreMetaverse.StructuredData.OSDArray;
 using OSDMap = LibreMetaverse.StructuredData.OSDMap;
 
-namespace OpenSim.Region.CoreModules.World.Media.Moap
+namespace Halcyon.Region.CoreModules.World.Media.Moap
 {
     public class MoapModule : INonSharedRegionModule, IMoapModule
     {

@@ -29,7 +29,7 @@ using System;
 using System.Collections.Generic;
 using System.Xml;
 
-namespace OpenSim.Framework
+namespace Halcyon.Framework
 {
     public delegate void CommandDelegate(string module, string[] cmd);
 
@@ -70,8 +70,8 @@ namespace OpenSim.Framework
         /// <summary>
         /// Marks a registered command (given as it was added: "config set") as one an admin API caller may not run: it reads
         /// or writes the process's configuration, or reads another command's lines from a file. Run through the API
-        /// (<see cref="OpenSim.Framework.Console.ConsoleBase.AsApiCaller"/>) it is refused with
-        /// <see cref="OpenSim.Framework.Console.CommandForbiddenException"/> before it runs; at the console it runs as always.
+        /// (<see cref="Halcyon.Framework.Console.ConsoleBase.AsApiCaller"/>) it is refused with
+        /// <see cref="Halcyon.Framework.Console.CommandForbiddenException"/> before it runs; at the console it runs as always.
         /// </summary>
         void RestrictToTerminal(string command);
 
