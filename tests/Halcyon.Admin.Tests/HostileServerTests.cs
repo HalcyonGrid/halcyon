@@ -63,6 +63,104 @@ namespace Halcyon.Admin.Tests
             AssertNoControlCharacters(result.Out + result.Error);
         }
 
+        private sealed class CutShortStream : Stream
+        {
+            private int m_sent;
+
+            public override int Read(byte[] buffer, int offset, int count)
+            {
+                if (m_sent > 0)
+                    throw new IOException("the connection closed with secret-text in this message");
+                m_sent = Math.Min(count, 10);
+                for (int i = 0; i < m_sent; i++)
+                    buffer[offset + i] = (byte)'{';
+                return m_sent;
+            }
+
+            public override bool CanRead => true;
+            public override bool CanSeek => false;
+            public override bool CanWrite => false;
+            public override long Length => throw new NotSupportedException();
+            public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+            public override void Flush() { }
+            public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+            public override void SetLength(long value) => throw new NotSupportedException();
+            public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        }
+
+        private sealed class CutShortHandler : HttpMessageHandler
+        {
+            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, System.Threading.CancellationToken cancel)
+                => Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StreamContent(new CutShortStream()) });
+        }
+
+        [Test]
+        public async Task AnAnswerCutShortIsAConnectionErrorNotAStackTrace()
+        {
+            CliResult result = await Cli.Run(Shell(), new[] { "user", "show", Id }, handler: new CutShortHandler());
+
+            Assert.That(result.Exit, Is.EqualTo(1));
+            Assert.That(result.Error, Does.Contain("connection_failed").And.Not.Contain("   at ").And.Not.Contain("secret-text"));
+        }
+
+        [Test]
+        public async Task AnythingUnforeseenIsOneLineWithTheTypeNameAndNoMessage()
+        {
+            RecordingHandler handler = new RecordingHandler(_ => throw new InvalidOperationException("secret-text"));
+            CliResult result = await Cli.Run(Shell(), new[] { "user", "show", Id }, handler: handler);
+
+            Assert.That(result.Exit, Is.EqualTo(1));
+            Assert.That(result.Error, Does.Contain("InvalidOperationException").And.Not.Contain("secret-text").And.Not.Contain("   at "));
+            Assert.That(result.Error.TrimEnd().Split('\n').Length, Is.EqualTo(1));
+        }
+
+        [TestCase("{\"id\":\"x\",\"revocation\":5}")]
+        [TestCase("{\"id\":\"x\",\"revocation\":{\"a\":1}}")]
+        [TestCase("{\"id\":\"x\",\"revocation\":[\"failed\"]}")]
+        [TestCase("{\"id\":\"x\",\"revocation\":true}")]
+        [TestCase("[]")]
+        [TestCase("5")]
+        [TestCase("null")]
+        [TestCase("{\"id\":\"x\",\"id\":\"y\"}")]
+        [TestCase("{\"id\":")]
+        public async Task AnAnswerOfTheWrongShapeIsAnHonestBadAnswerAndNeverACrash(string body)
+        {
+            CliResult result = await Cli.Run(Shell(), new[] { "user", "block", Id }, handler: new RecordingHandler(200, body));
+
+            Assert.That(result.Exit, Is.EqualTo(1), result.Out + result.Error);
+            Assert.That(result.Error, Does.Contain("bad_answer").And.Not.Contain("   at "));
+        }
+
+        [Test]
+        public async Task AFailedRevocationIsStillTheRevocationMessageWhateverElseIsWrongWithTheAnswer()
+        {
+            CliResult result = await Cli.Run(Shell(), new[] { "user", "block", Id }, handler: new RecordingHandler(200, "{\"revocation\":\"failed\",\"note\":7,\"changed\":\"yes\",\"state\":{\"a\":1}}"));
+
+            Assert.That(result.Exit, Is.EqualTo(1));
+            Assert.That(result.Error, Does.Contain("NOT revoked"));
+        }
+
+        [TestCase("{\"users\":\"x\",\"next\":null}")]
+        [TestCase("{\"users\":{\"a\":1}}")]
+        public async Task AListThatIsNotAListIsABadAnswer(string body)
+        {
+            CliResult result = await Cli.Run(Shell(), new[] { "user", "list" }, handler: new RecordingHandler(200, body));
+
+            Assert.That(result.Exit, Is.EqualTo(1));
+            Assert.That(result.Error, Does.Contain("bad_answer"));
+        }
+
+        [Test]
+        public async Task ATokenAnswerWithTheWrongTypesIsABadAnswer()
+        {
+            foreach (string body in new[] { "{\"token\":5}", "{\"token\":null}", "{\"token\":[\"a\"]}", "[]" })
+            {
+                CliResult result = await Cli.Run(Shell(), new[] { "login", "--name", "Grid Owner", "--password-env", "PW" }, handler: new RecordingHandler(200, body));
+                Assert.That(result.Exit, Is.EqualTo(1), body);
+                Assert.That(result.Error, Does.Contain("bad_answer").And.Not.Contain("   at "), body);
+            }
+        }
+
         [Test]
         public async Task ARealLookingTokenStillWorks()
         {

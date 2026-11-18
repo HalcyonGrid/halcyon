@@ -34,6 +34,12 @@ namespace Halcyon.Admin
                 env.Error.WriteLine("halcyon-admin: cancelled.");
                 return ExitCodes.Error;
             }
+            catch (Exception e)
+            {
+                // The last resort: the type of what went wrong and nothing it says (an exception's text may quote what a server or a file held).
+                env.Error.WriteLine("halcyon-admin: unexpected_error: " + Text.Clean(e.GetType().Name, 80) + ".");
+                return ExitCodes.Error;
+            }
         }
 
         private static async Task<int> RunCore(string[] args, CliEnvironment env, CancellationToken cancel)
@@ -130,17 +136,23 @@ namespace Halcyon.Admin
             JsonNode answer;
             try
             {
-                answer = JsonNode.Parse(response.Body);
+                answer = JsonNode.Parse(response.Body, documentOptions: new JsonDocumentOptions { AllowDuplicateProperties = false });
             }
-            catch (JsonException)
+            catch (Exception e) when (e is JsonException || e is ArgumentException || e is InvalidOperationException)
             {
-                throw new ApiFailure(response.Status, "bad_answer", "The server's answer is not JSON.");
+                // Not JSON, nested too deep, or a name given twice (which the node parser refuses).
+                throw new ApiFailure(response.Status, "bad_answer", "The server's answer is not JSON of the shape the API sends.");
             }
+
+            if (answer is not JsonObject root)
+                throw new ApiFailure(response.Status, "bad_answer", "The server's answer is not a JSON object.");
+            if (!command.IssuesToken)
+                CheckShape(response.Status, command.View, root);
 
             int exit = ExitCodes.Ok;
             if (command.IssuesToken)
             {
-                string token = StringOf((answer as JsonObject)?["token"]);
+                string token = StringOf(Member(answer, "token"));
                 if (string.IsNullOrEmpty(token))
                     throw new ApiFailure(response.Status, "bad_answer", "The server's answer holds no token.");
                 if (!Credentials.IsToken(token))
@@ -154,7 +166,7 @@ namespace Halcyon.Admin
                     }
                     catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException)
                     {
-                        string id = (answer as JsonObject)?["details"]?["tokenId"]?.GetValue<string>();
+                        string id = StringOf(Member(Member(answer, "details"), "tokenId"));
                         env.Error.WriteLine("halcyon-admin: the token was issued but could not be written (" + Text.Clean(e.GetType().Name, 60) + "). It is lost: revoke it with halcyon-admin token revoke " + Text.Clean(id, 40) + ".");
                         return ExitCodes.Error;
                     }
@@ -193,8 +205,15 @@ namespace Halcyon.Admin
         /// </summary>
         private static int Outcome(CliEnvironment env, JsonNode answer)
         {
-            string revocation = (answer as JsonObject)?["revocation"]?.GetValue<string>();
-            switch (revocation)
+            JsonNode word = Member(answer, "revocation");
+            if (word != null && StringOf(word) == null)
+            {
+                // The field is there and is not a word: the table showed what the server sent, and it is not known whether the account's tokens were revoked.
+                env.Error.WriteLine("halcyon-admin: bad_answer: the server's revocation field is not one of its words, so it is not known whether the account's tokens were revoked. Check with halcyon-admin token list --user <the account's id>.");
+                return ExitCodes.Error;
+            }
+
+            switch (StringOf(word))
             {
                 case "failed":
                     env.Error.WriteLine("halcyon-admin: the change was made, but the account's tokens were NOT revoked and still work. Revoke them: halcyon-admin token revoke-all --user <the account's id>.");
@@ -208,6 +227,27 @@ namespace Halcyon.Admin
                 default:
                     return ExitCodes.Ok;
             }
+        }
+
+        /// <summary>A member of an object, or null when the node is not an object or has no such member (a server may send any type).</summary>
+        private static JsonNode Member(JsonNode node, string name)
+        {
+            return node is JsonObject obj && obj.TryGetPropertyValue(name, out JsonNode value) ? value : null;
+        }
+
+        /// <summary>Held before anything is printed: a list answer whose list is not a list, or a record whose nested record is not an object, is a bad answer and not a table of nothing.</summary>
+        private static void CheckShape(int status, ViewSpec view, JsonObject answer)
+        {
+            JsonNode subject = answer;
+            if (view.Path != null)
+            {
+                subject = Member(answer, view.Path);
+                if (subject is not JsonObject)
+                    throw new ApiFailure(status, "bad_answer", "The server's answer lacks the object \"" + view.Path + "\".");
+            }
+
+            if (view.List != null && Member(subject, view.List) is not JsonArray)
+                throw new ApiFailure(status, "bad_answer", "The server's answer lacks the list \"" + view.List + "\".");
         }
 
         /// <summary>A node as a string, or null when it is absent or not a JSON string (a server may send any type).</summary>

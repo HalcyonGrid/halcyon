@@ -125,6 +125,11 @@ namespace Halcyon.Admin
             {
                 throw new ApiFailure(0, "timeout", "No answer within " + (int)m_timeout.TotalSeconds + " seconds (--timeout changes that).");
             }
+            catch (IOException)
+            {
+                // The body stopped or broke part way (an HttpIOException from the response stream): no text of the exception, which a server or a proxy shaped.
+                throw new ApiFailure(0, "connection_failed", "The connection broke before the whole answer from " + Text.Clean(m_baseUri.Authority, 100) + " arrived.");
+            }
             catch (HttpRequestException e)
             {
                 throw new ApiFailure(0, "connection_failed", "Could not reach " + Text.Clean(m_baseUri.Authority, 100) + ": " + Text.Clean(Reason(e), 120) + ".");
