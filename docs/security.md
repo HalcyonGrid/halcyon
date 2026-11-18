@@ -140,6 +140,14 @@ table is reachable that way, but a process may rely on its prefix having been re
   separate-container design (the alternative, the proxy inside the namespace, would clash on the ports); do not treat the edge network as trusted, and keep the
   admin API's own authentication strong.
 
+**What the generated proxy sets, and what it leaves to you.** It sets `strict_sni_host` (a request whose `Host` is not the name the client asked for in the TLS handshake is a 421) and a
+10-second `read_header` timeout (a client that dribbles its headers cannot hold a connection). It deliberately sets **no request-body limit and no body or write timeout**: a texture, a mesh or an
+asset upload on a slow link is legitimate, the capabilities' limits are the processes', and a value that fits one grid would break another. An operator who wants them takes the generated table as
+a start and adds `request_body { max_size ... }` inside a site and `read_body`/`write` under `timeouts`, sized to the largest upload the grid allows and the slowest link it serves. It also
+sets **no `Strict-Transport-Security` header**: HSTS is per host name and remembered by browsers for its whole lifetime, which would lock out an operator who runs plain `http` on the same name
+beside it (a viewer ignores it). An operator whose grid pages are https only adds `header Strict-Transport-Security "max-age=31536000"` to the grid's site; not to the regions' host, whose
+content is a resident's.
+
 ### The regions are on a host of their own
 
 `llSetContentType` lets a script serve any content type, HTML and JavaScript included, from the address `llRequestSecureURL` returns, which is a region's `[Network] public_url`.

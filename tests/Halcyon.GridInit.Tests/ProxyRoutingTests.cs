@@ -55,6 +55,19 @@ namespace Halcyon.GridInit.Tests
         }
 
         [Test]
+        public void TheGlobalServerOptionsRefuseAHostThatIsNotTheNameTheClientConnectedToAndBoundHowLongHeadersTake()
+        {
+            string caddyfile = Caddyfile();
+            string servers = Regex.Match(caddyfile, "(?s)\tservers \\{\n.*?\n\t\\}\n").Value;
+
+            Assert.That(servers, Does.Contain("strict_sni_host"), "a request whose Host is not the TLS server name is a 421");
+            Assert.That(servers, Does.Contain("timeouts {\n\t\t\tread_header 10s\n\t\t}"), "the headers of a request (a slow client holding a connection) are bounded");
+            Assert.That(servers, Does.Not.Contain("read_body").And.Not.Contain("write"), "body and response times are the operator's choice: an upload or a texture on a slow link is legitimate");
+            Assert.That(caddyfile, Does.Not.Contain("request_body"), "no body limit: the limits of the capabilities are the processes' own");
+            Assert.That(caddyfile, Does.Not.Contain("Strict-Transport-Security"), "HSTS is the operator's option (docs/security.md)");
+        }
+
+        [Test]
         public void EverySiteRefusesAnEncodedPathSeparatorOrDotBeforeAnyRouteIsTried()
         {
             // The path matcher sees the decoded, cleaned path and uri strip_prefix removes the prefix from the raw one: the two can disagree about a path that hides a separator or a dot in an

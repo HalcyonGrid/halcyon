@@ -152,6 +152,16 @@ namespace Halcyon.GridInit.Tests
             Assert.That(m_loginRequests.Count + m_apertureRequests.Count + m_regionARequests.Count + m_regionBRequests.Count, Is.EqualTo(0), "no upstream was reached");
         }
 
+        [Test]
+        public void ARequestWhoseHostIsNotTheNameItWasSentToIsRefused()
+        {
+            // The TLS server name says one site and the Host header another: that is how a client rides a certificate and a connection into the wrong site (domain fronting).
+            Response r = Get(RegionHost, "/login/x", GridHost);
+
+            Assert.That(r.Status, Is.EqualTo(421));
+            Assert.That(m_loginRequests.Count, Is.EqualTo(0));
+        }
+
         private sealed class Response
         {
             public int Status;

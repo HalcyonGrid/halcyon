@@ -160,7 +160,9 @@ namespace Halcyon.GridInit
                 c.Append("\thttps_port ").Append(table.HttpsPort.Value.ToString(CultureInfo.InvariantCulture)).Append('\n');
             c.Append("\tstorage file_system ").Append(table.StorageDirectory).Append('\n');
             c.Append("\t# HTTP/1.1 and HTTP/2: the viewers' HTTP stacks speak those, and there is no UDP listener to publish.\n");
-            c.Append("\tservers {\n\t\tprotocols h1 h2\n\t}\n");
+            c.Append("\t# strict_sni_host: a request whose Host is not the name the client sent in the TLS handshake is a 421 (one certificate and connection cannot be used to reach the other host's site).\n");
+            c.Append("\t# The headers of a request must arrive within 10 s. Body and response times are left at Caddy's defaults on purpose: an upload or a texture on a slow link is legitimate (docs/security.md).\n");
+            c.Append("\tservers {\n\t\tprotocols h1 h2\n\t\tstrict_sni_host\n\t\ttimeouts {\n\t\t\tread_header 10s\n\t\t}\n\t}\n");
             c.Append("\t# Only 443 is published: no redirect listener on 80.\n");
             c.Append("\tauto_https disable_redirects\n");
             c.Append("\t# A capability URL is a bearer secret and a login is carried in headers: nothing the proxy logs (an error is logged with its request) carries a request's path, query or headers.\n");
