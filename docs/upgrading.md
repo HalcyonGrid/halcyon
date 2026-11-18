@@ -19,6 +19,33 @@ release notes name each item). Items are newest first within their release. This
    It applies the numbered scripts the database has not had, records each one, and is safe to repeat ([database.md](database.md#upgrading-a-database) has the list).
 3. **Read the items below** for the release you are going to, then start the grid servers and the regions.
 
+## The simulator does no TLS: a proxy and `[Network] public_url` (ADR 0030)
+
+Handoff brief 31, [ADR 0030](adr/0030-viewer-facing-urls-are-configured-and-tls-terminates-at-a-proxy.md), [configuration.md](configuration.md#network),
+[security.md](security.md#do-put-tls-on-the-login-url). **Nothing needs doing if you never set the `http_listener_ssl` keys.**
+
+**What you must do if you set any of `[Network] http_listener_ssl`, `http_listener_sslport`, `http_listener_cn`, `http_listener_ssl_cert`, `http_listener_ssl_passwd`
+or `https_ssl_protocol`:** they are removed and each is **ignored with one warning** for one release (no value is quoted in the log: one is a password). The simulator's
+HTTPS listener could not work on Linux and failed without a word (the handshake fails and nothing is logged), so there is nothing to keep. **The simulator does no TLS.**
+Put a TLS-terminating proxy (Caddy, an ingress with cert-manager, nginx, HAProxy) in front of each viewer-facing port and set `[Network] public_url` (and
+`[Startup] aperture_server_url`, `[InventoryService] public_url`) to the proxy's `https://` addresses; keep the plain ports off the internet.
+**On Windows**, an operator who bound a certificate with `netsh http add sslcert` may have had a working HTTPS port: replace it with a proxy and `public_url`.
+`Halcyon --convert-config` no longer carries the six lines into the TOML it writes: it comments them out (without their values) and says so.
+
+**New, optional: `[Network] public_url`.** The address viewers are handed for everything the region serves itself (`scheme://host[:port]`, no path). Unset, every
+address a viewer is handed is what it was. A bad value stops the simulator at start-up with a message that names the setting. **It is not complete on its own yet:** the
+seed capability in the login response and in a teleport to another region still carry `http://host:port` until the grid server carries a region's public address
+too (stage 2 of the work); the capabilities in the seed response, the uploads and a region's own seed in a crossing out of it carry `public_url` now. A region whose
+`public_url` is `https` while `aperture_server_url` or `[InventoryService] public_url` is not logs one start-up warning naming both.
+
+**`llRequestSecureURL` now works when `[Network] public_url` is `https`** (a deliberate LSL change: it answered `URL_REQUEST_DENIED` always in practice before). It returns
+`{public_url}/lslhttps/<key>/`, served by the region's one listener. Without an `https` `public_url` it answers `URL_REQUEST_DENIED`, as before, so a script that handled
+the denial is unaffected on a grid with no `https` `public_url`. `llRequestURL` is unchanged (`http://` on the region's own address). Script authors should know that
+`/lslhttps/` is also reachable on the region's plain internal port, like every other capability URL: the key in the path is the secret, and a script that must only be
+called over TLS has to be behind a proxy that is the only way to the port.
+
+**For the website toolkit's author** (to send on): nothing it reads changes.
+
 ## Items embedded in notecards (core upgrade 14)
 
 Handoff brief 48, [ADR inventory/0004](inventory/adr/0004-notecard-embedded-items.md), [inventory/notecards.md](inventory/notecards.md).

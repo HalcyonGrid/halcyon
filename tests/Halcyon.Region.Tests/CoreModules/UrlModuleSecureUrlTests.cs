@@ -183,6 +183,64 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(m_server.GetStreamHandlerKeys().Any(k => k.Contains("/lslhttp/" + code)), Is.False);
         }
 
+        /// <summary>A path after the key that contains the word "lslhttps" (or "lslhttp") must not change which URL a request belongs to.</summary>
+        [TestCase(false, "/lslhttps/x")]
+        [TestCase(false, "/a/lslhttps/b?q=lslhttps")]
+        [TestCase(true, "/lslhttp/x")]
+        [TestCase(true, "/lslhttps/x")]
+        public void APathThatNamesTheOtherSchemeStillReachesTheScript(bool secure, string tail)
+        {
+            StartModule("https://sim.example:9443");
+            UUID code = secure ? m_module.RequestSecureURL(m_engine, m_host, UUID.Random()) : m_module.RequestURL(m_engine, m_host, UUID.Random());
+            string prefix = secure ? "/lslhttps/" : "/lslhttp/";
+
+            using (HttpClient client = new HttpClient())
+            {
+                Task<HttpResponseMessage> call = client.GetAsync("http://127.0.0.1:" + m_port + prefix + code + tail);
+
+                DateTime deadline = DateTime.UtcNow.AddSeconds(10);
+                while (m_engine.Events.Count < 2 && DateTime.UtcNow < deadline)
+                    System.Threading.Thread.Sleep(20);
+                Assert.That(m_engine.Events.Count, Is.EqualTo(2), "the script got the request");
+
+                string[] request = LastEvent();
+                m_module.HttpResponse(UUID.Parse(request[0]), 200, "ok");
+                Assert.That((int)call.GetAwaiter().GetResult().StatusCode, Is.EqualTo(200));
+            }
+        }
+
+        [Test]
+        public void ASecureUrlIsReleasedAsASecureUrlWhateverItsTextHolds()
+        {
+            StartModule("https://sim.example:9443");
+            UUID secure = m_module.RequestSecureURL(m_engine, m_host, UUID.Random());
+            string url = LastEvent()[2];
+
+            m_module.ReleaseURL(url);
+
+            Assert.That(m_server.GetStreamHandlerKeys().Any(k => k.Contains(secure.ToString())), Is.False);
+        }
+
+        [Test]
+        public void ARequestForAKeyTheModuleDoesNotHoldIsAnsweredOnceWithA404AndLogsNothing()
+        {
+            StartModule(null);
+            UUID unknown = UUID.Random();
+            // A handler left over for a key the module has dropped (the window between a script's reset and the handler's removal).
+            m_server.AddStreamHandler(new AsyncRequestHandler("GET", "/lslhttp/" + unknown + "/", m_module.AsyncHttpRequest, "HTTP-IN-GET", "test"));
+
+            using (RegionLogCapture log = new RegionLogCapture(log4net.Core.Level.Warn))
+            using (HttpClient client = new HttpClient())
+            {
+                HttpResponseMessage response = client.GetAsync("http://127.0.0.1:" + m_port + "/lslhttp/" + unknown + "/").GetAwaiter().GetResult();
+
+                Assert.That((int)response.StatusCode, Is.EqualTo(404));
+                System.Threading.Thread.Sleep(300);
+                Assert.That(log.Messages.Where(m => m.Contains("http-in request failed")), Is.Empty,
+                    "the 404 is the answer: nothing goes on to dereference the missing URL and send a 500 as well");
+            }
+        }
+
         [Test]
         public void TheRemovedHttpsListenerSettingsAreNotReadAnyMore()
         {

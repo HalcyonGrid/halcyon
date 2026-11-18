@@ -262,6 +262,33 @@ namespace Halcyon.Configuration.Tests
                 Assert.That(result.Notes.Any(n => n.Contains("secret")), Is.False, "a password in an obsolete line is not repeated in a note");
         }
 
+        /// <summary>
+        /// A removed key that is also skipped for another reason (a repeated key, or a section repeated later) must still never put its value in the
+        /// output: the value may be a password.
+        /// </summary>
+        [TestCase("[Network]\nhttp_listener_ssl_passwd = hunter2\nhttp_listener_ssl_passwd = hunter3\nhttp_listener_port = 9000\n")]
+        [TestCase("[Network]\nhttp_listener_ssl_passwd = hunter2\n[Other]\na = 1\n[Network]\nhttp_listener_port = 9000\nhttp_listener_ssl_passwd = hunter3\n")]
+        [TestCase("[Network]\nhttp_listener_ssl_passwd = hunter2\nhttp_listener_port = 9000\n[Network]\nhttp_listener_port = 9000\n")]
+        public void ARemovedKeyThatIsAlsoRepeatedNeverLeaksItsValue(string ini)
+        {
+            ConversionResult result = ConfigConverter.ConvertIni(ini, "Halcyon.ini");
+
+            Assert.That(result.Errors, Is.Empty, string.Join("\n", result.Errors));
+            Assert.That(result.Toml, Does.Not.Contain("hunter"), "no value of a removed key in the output");
+            Assert.That(string.Join("\n", result.Notes), Does.Not.Contain("hunter"), "nor in a note");
+            ConfigSource converted = TomlConfigSource.Parse(result.Toml, "converted");
+            Assert.That(converted.Configs["Network"].Contains("http_listener_ssl_passwd"), Is.False);
+            Assert.That(result.Dropped, Is.EqualTo(new[] { "Network.http_listener_ssl_passwd" }), "named once");
+        }
+
+        [Test]
+        public void ARepeatedRemovedKeyKeepsTheMoreInformativeSkipText()
+        {
+            ConversionResult result = ConfigConverter.ConvertIni("[Network]\nhttp_listener_ssl = true\nhttp_listener_ssl = false\n", "Halcyon.ini");
+
+            Assert.That(result.Notes, Has.Some.Contain("line 3").And.Contain("repeats line 2").And.Contain("removed"), string.Join("\n", result.Notes));
+        }
+
         [Test]
         public void TheSameNameInAnotherSectionIsAnOrdinaryKey()
         {

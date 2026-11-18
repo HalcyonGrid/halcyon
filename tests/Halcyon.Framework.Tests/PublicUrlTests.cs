@@ -311,6 +311,44 @@ namespace Halcyon.Framework.Tests
             Assert.That(unpacked.PublicURI, Is.EqualTo("https://sim.example:9443"));
         }
 
+        /// <summary>
+        /// A neighbour's public address arrives from a peer (the grid server's reply, another region's snapshot or OSD map) and ends up in a capability a viewer is
+        /// handed, so it is held to the same rule as the setting: anything else is dropped and the region reads as today's <c>http://host:port</c>.
+        /// </summary>
+        [TestCase("https://user:pw@sim.example")]
+        [TestCase("https://sim.example/evil/path")]
+        [TestCase("https://sim.example\nhttps://evil.example")]
+        [TestCase("https://sim.example?x=1")]
+        [TestCase("javascript:alert(1)")]
+        [TestCase("ftp://sim.example")]
+        [TestCase("https://sim example")]
+        public void AHostilePublicAddressFromAPeerIsDropped(string hostile)
+        {
+            SimpleRegionInfoSnapshot snapshot = Region(null).ToSnapshot();
+            snapshot.PublicURI = hostile;
+            SimpleRegionInfo fromSnapshot = new SimpleRegionInfo(snapshot);
+            Assert.That(fromSnapshot.PublicHTTPServerURI, Is.EqualTo("http://sim.internal:9000"), "snapshot");
+
+            LibreMetaverse.StructuredData.OSDMap packed = Region(null).PackRegionInfoData();
+            packed["public_uri"] = LibreMetaverse.StructuredData.OSD.FromString(hostile);
+            RegionInfo unpacked = new RegionInfo();
+            unpacked.UnpackRegionInfoData(packed);
+            Assert.That(unpacked.PublicURI, Is.Null, "OSD map");
+
+            RegionInfo set = new RegionInfo();
+            set.PublicURI = hostile;
+            Assert.That(set.PublicURI, Is.Null, "setter");
+        }
+
+        [Test]
+        public void AGoodPublicAddressFromAPeerIsTakenNormalized()
+        {
+            SimpleRegionInfoSnapshot snapshot = Region(null).ToSnapshot();
+            snapshot.PublicURI = "HTTPS://sim.example:9443/";
+
+            Assert.That(new SimpleRegionInfo(snapshot).PublicHTTPServerURI, Is.EqualTo("https://sim.example:9443"));
+        }
+
         private static SimpleRegionInfoSnapshot RoundTrip(SimpleRegionInfoSnapshot snapshot)
         {
             MemoryStream stream = new MemoryStream();

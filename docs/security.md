@@ -114,7 +114,7 @@ every address a viewer is handed has a setting for the proxy's address:
 | What the viewer is given | Set | Proxy in front of |
 | --- | --- | --- |
 | the login URI | the viewer's grid manager entry or login URI (`https://...`) | the user server's port (8002) |
-| the region's capabilities, uploads, a teleport's or crossing's seed | each region's `[Network] public_url` | that region's `http_listener_port` |
+| the region's capabilities and uploads (the login response's seed and a teleport to another region's seed follow in stage 2 of ADR 0030) | each region's `[Network] public_url` | that region's `http_listener_port` |
 | textures and meshes | each region's `[Startup] aperture_server_url` | Aperture's port (8000), or the balancer in front of several |
 | inventory | each region's `[InventoryService] public_url` | the inventory service's viewer port (8004), or its balancer |
 
