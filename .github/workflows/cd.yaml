@@ -1,7 +1,8 @@
 name: CD
 
 # Publishes a release when a version tag (v1.2.3) is pushed: self-contained builds of the
-# simulator and the three grid servers for Linux and Windows, attached to a draft GitHub
+# simulator, the grid servers, Aperture, the inventory, offline message, grid pages and instant-message
+# processes and the two command-line tools for Linux and Windows, with a SHA256SUMS file beside them, attached to a draft GitHub
 # release for a human to review and publish.
 #
 # The version comes from the tag and overrides VersionPrefix in Directory.Build.props.
@@ -52,11 +53,17 @@ jobs:
             src/Halcyon.UserServer/Halcyon.UserServer.csproj \
             src/Halcyon.GridServer/Halcyon.GridServer.csproj \
             src/Halcyon.MessagingServer/Halcyon.MessagingServer.csproj \
+            src/Halcyon.Aperture/Halcyon.Aperture.csproj \
+            src/Halcyon.InventoryServer/Halcyon.InventoryServer.csproj \
+            src/Halcyon.OfflineMessages/Halcyon.OfflineMessages.csproj \
+            src/Halcyon.GridPages/Halcyon.GridPages.csproj \
+            src/Halcyon.ImBridge/Halcyon.ImBridge.csproj \
             tools/Halcyon.Admin/Halcyon.Admin.csproj \
             tools/Halcyon.Database/Halcyon.Database.csproj
           do
+            # HalcyonRelease marks a release build: halcyon-admin grid init may then default the image tag to this version.
             mise exec -- dotnet publish "$project" -c Release -r "${{ matrix.rid }}" --self-contained true \
-              -p:VersionPrefix="$HALCYON_VERSION" -o "publish/halcyon"
+              -p:VersionPrefix="$HALCYON_VERSION" -p:HalcyonRelease=true -o "publish/halcyon"
           done
           # Run-time data the servers read from their working directory.
           cp -r bin/assets bin/inventory bin/data database ThirdPartyLicenses publish/halcyon/
@@ -80,6 +87,22 @@ jobs:
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
             || gh release create "$GITHUB_REF_NAME" --draft --generate-notes --title "Halcyon ${HALCYON_VERSION}"
           gh release upload "$GITHUB_REF_NAME" halcyon-"${HALCYON_VERSION}"-"${{ matrix.rid }}".* --clobber
+
+  checksums:
+    name: Publish SHA256SUMS
+    needs: publish
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checksums of the archives on the draft release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir sums && cd sums
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --pattern 'halcyon-*'
+          sha256sum halcyon-* > SHA256SUMS
+          gh release upload "$GITHUB_REF_NAME" SHA256SUMS --repo "$GITHUB_REPOSITORY" --clobber
 
   images:
     name: Publish container images
