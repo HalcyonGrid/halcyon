@@ -44,6 +44,12 @@ namespace Halcyon.Admin
 
         /// <summary>An option with no value (<c>--dry-run</c>): present, it sends <c>true</c>; absent, the property is left out.</summary>
         Switch,
+
+        /// <summary>A finite decimal number (terrain heights, in meters), sent as a JSON number.</summary>
+        Number,
+
+        /// <summary>A file's name in the process's content folder (never a path): the server's rules, checked here first so that a mistake costs no request.</summary>
+        FileName,
     }
 
     /// <summary>One argument of a command: a path segment, a query parameter or a body property of the route it calls.</summary>

@@ -56,10 +56,11 @@ namespace Halcyon
 
     public sealed record TerrainConfirmRequest(string Confirm);
 
-    /// <summary>One section of a larger heightmap file: the file's size in regions and the region coordinates of its first section (the console's <c>terrain load-tile</c>).</summary>
-    public sealed record TerrainTile(int? FileWidth, int? FileHeight, int? StartX, int? StartY);
-
-    public sealed record TerrainLoadRequest(string File, TerrainTile Tile, string Confirm);
+    /// <summary>
+    /// The body of <c>POST /v1/running-regions/{id}/terrain:load</c>. The four optional numbers together load one section of a larger heightmap file (the console's <c>terrain load-tile</c>): the file's width and
+    /// height in regions and the region coordinates of its first section; all four or none.
+    /// </summary>
+    public sealed record TerrainLoadRequest(string File, string Confirm, int? FileWidth, int? FileHeight, int? StartX, int? StartY);
 
     public sealed record TerrainSaveRequest(string File, bool? Overwrite);
 
@@ -381,7 +382,7 @@ namespace Halcyon
                 .RequireScope(Scopes.ContentWrite)
                 .Destructive(LoadConfirmation)
                 .WithName("loadTerrain")
-                .WithSummary("Loads a heightmap file from the content folder into ONE region's terrain, REPLACING it (the extension chooses the format; the file must be the region's size). tile loads one section of a larger file. Answers at once.")
+                .WithSummary("Loads a heightmap file from the content folder into ONE region's terrain, REPLACING it (the extension chooses the format; the file must be the region's size). fileWidth, fileHeight, startX and startY together load one section of a larger file. Answers at once.")
                 .Produces<TerrainResult>(StatusCodes.Status200OK)
                 .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status404NotFound, StatusCodes.Status409Conflict,
                     StatusCodes.Status422UnprocessableEntity, StatusCodes.Status429TooManyRequests, StatusCodes.Status503ServiceUnavailable);
@@ -509,9 +510,9 @@ namespace Halcyon
             IResult name = CheckName(body.File);
             if (name != null)
                 return Task.FromResult(name);
-            TerrainTile tile = body.Tile;
-            if (tile != null && (tile.FileWidth is not > 0 or > 4096 || tile.FileHeight is not > 0 or > 4096 || tile.StartX is not >= 0 || tile.StartY is not >= 0))
-                return Task.FromResult<IResult>(OperationErrors.BadRequest("tile is fileWidth and fileHeight (1 to 4096 regions) and startX and startY (the region coordinates of the file's first section, 0 or more)."));
+            bool tiled = body.FileWidth != null || body.FileHeight != null || body.StartX != null || body.StartY != null;
+            if (tiled && (body.FileWidth is not > 0 or > 4096 || body.FileHeight is not > 0 or > 4096 || body.StartX is not >= 0 || body.StartY is not >= 0))
+                return Task.FromResult<IResult>(OperationErrors.BadRequest("A tile is all of fileWidth and fileHeight (1 to 4096 regions) and startX and startY (the region coordinates of the file's first section, 0 or more), or none of them."));
             Scene scene = SimulatorOperationRoutes.Find(ctx.Scenes, id);
             if (scene == null)
                 return Task.FromResult(SimulatorOperationRoutes.NoSuchRegion());
@@ -526,10 +527,10 @@ namespace Halcyon
                 bool inTile = true;
                 OperationOutcome outcome = await Apply(ctx, ops, scene, "load", terrain =>
                 {
-                    if (tile == null)
+                    if (!tiled)
                         terrain.LoadFromFile(resolved.FullPath);
                     else
-                        inTile = terrain.LoadFromFile(resolved.FullPath, tile.FileWidth.Value, tile.FileHeight.Value, tile.StartX.Value, tile.StartY.Value);
+                        inTile = terrain.LoadFromFile(resolved.FullPath, body.FileWidth.Value, body.FileHeight.Value, body.StartX.Value, body.StartY.Value);
                 });
                 return inTile ? outcome : OperationOutcome.Refused(StatusCodes.Status400BadRequest, OperationErrors.InvalidRequest, "This region is not inside the tile that file covers: nothing was loaded.");
             });

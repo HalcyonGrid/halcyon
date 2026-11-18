@@ -15,7 +15,8 @@ namespace Halcyon.AdminApi.Estates
 {
     public sealed record EstateSummaryModel(uint Id, string Name, string OwnerId, int Regions);
 
-    public sealed record EstateListModel(IReadOnlyList<EstateSummaryModel> Estates);
+    /// <summary>One page of <c>GET /v1/estates</c>, by id. <see cref="Next"/> is the next offset, or null at the end.</summary>
+    public sealed record EstateListModel(IReadOnlyList<EstateSummaryModel> Estates, int Offset, int Limit, int? Next);
 
     /// <summary>An estate: its owner, its managers and the regions the estate map puts in it.</summary>
     public sealed record EstateModel(uint Id, string Name, string OwnerId, IReadOnlyList<string> Managers, IReadOnlyList<string> Regions);
@@ -90,8 +91,13 @@ namespace Halcyon.AdminApi.Estates
                     {
                         if (offset < 0 || offset > 100000 || limit < 1 || limit > MySQLEstateStore.MaxPage)
                             return Task.FromResult<IResult>(OperationErrors.BadRequest("limit is 1 to " + MySQLEstateStore.MaxPage + " and offset 0 to 100000."));
-                        return ops.ReadAsync(context, () => Task.FromResult<IResult>(TypedResults.Ok(
-                            new EstateListModel(control.List(offset ?? 0, limit ?? DefaultPage).Select(e => new EstateSummaryModel(e.Id, e.Name, e.Owner.ToString("D"), e.Regions)).ToList()))));
+                        int skip = offset ?? 0;
+                        int take = limit ?? DefaultPage;
+                        return ops.ReadAsync(context, () =>
+                        {
+                            List<EstateSummaryModel> page = control.List(skip, take).Select(e => new EstateSummaryModel(e.Id, e.Name, e.Owner.ToString("D"), e.Regions)).ToList();
+                            return Task.FromResult<IResult>(TypedResults.Ok(new EstateListModel(page, skip, take, page.Count == take ? skip + take : null)));
+                        });
                     })
                     .RequireScope(Scopes.EstatesRead)
                     .WithName("listEstates")

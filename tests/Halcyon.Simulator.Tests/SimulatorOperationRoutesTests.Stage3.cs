@@ -565,7 +565,7 @@ namespace Halcyon.Simulator.Tests
             Assert.That(Height(scene, 4, 9), Is.EqualTo(1.0), "nothing was loaded");
             Assert.That((await r.F.Call(HttpMethod.Post, r.Base("terrain:load"), r.Admin, new { file = "terrain.r32", confirm = "load" })).Status, Is.EqualTo(HttpStatusCode.OK));
             Assert.That(Height(scene, 4, 9), Is.EqualTo(33.0).Within(0.01));
-            (HttpStatusCode outside, _) = await r.F.Call(HttpMethod.Post, r.Base("terrain:load"), r.Admin, new { file = "terrain.r32", confirm = "load", tile = new { fileWidth = 1, fileHeight = 1, startX = 5000, startY = 5000 } });
+            (HttpStatusCode outside, _) = await r.F.Call(HttpMethod.Post, r.Base("terrain:load"), r.Admin, new { file = "terrain.r32", confirm = "load", fileWidth = 1, fileHeight = 1, startX = 5000, startY = 5000 });
             Assert.That(outside, Is.EqualTo(HttpStatusCode.BadRequest), "this region is not in that tile");
             Assert.That((await r.F.Call(HttpMethod.Post, r.Base("terrain:save"), r.Admin, new { file = "terrain.r32", overwrite = true })).Status, Is.EqualTo(HttpStatusCode.OK));
             Assert.That(r.Files(), Is.EqualTo(new[] { "terrain.r32" }));

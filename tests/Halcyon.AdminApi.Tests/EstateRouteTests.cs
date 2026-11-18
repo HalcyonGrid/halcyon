@@ -133,7 +133,10 @@ namespace Halcyon.AdminApi.Tests
                 Assert.That((await f.Call(HttpMethod.Get, "/v1/estates/" + Uri.EscapeDataString(bad), reader)).Status, Is.EqualTo(HttpStatusCode.NotFound), bad);
             Assert.That((await f.Call(HttpMethod.Get, "/v1/estates?limit=0", reader)).Status, Is.EqualTo(HttpStatusCode.BadRequest));
             Assert.That((await f.Call(HttpMethod.Get, "/v1/estates?limit=201", reader)).Status, Is.EqualTo(HttpStatusCode.BadRequest));
-            Assert.That((await f.Call(HttpMethod.Get, "/v1/estates?offset=1&limit=1", reader)).Body.GetProperty("estates").GetArrayLength(), Is.EqualTo(1));
+            (_, JsonElement page) = await f.Call(HttpMethod.Get, "/v1/estates?offset=0&limit=1", reader);
+            Assert.That((page.GetProperty("estates").GetArrayLength(), page.GetProperty("next").GetInt32()), Is.EqualTo((1, 1)), "a full page says where the next starts");
+            (_, JsonElement last) = await f.Call(HttpMethod.Get, "/v1/estates?offset=1&limit=5", reader);
+            Assert.That((last.GetProperty("estates").GetArrayLength(), last.GetProperty("next").ValueKind), Is.EqualTo((1, JsonValueKind.Null)), "a short page is the end");
         }
 
         [Test]
