@@ -261,7 +261,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
                     m_httpServer.AddStreamHandler(new BinaryStreamHandler("POST", capsBase + uploaderPath, uploader.uploaderCaps));
 
-                    string uploaderURL = m_httpServer.ServerURI + capsBase + uploaderPath;
+                    string uploaderURL = m_httpServer.PublicServerURI + capsBase + uploaderPath;
                     LLSDAssetUploadResponse uploadResponse = new LLSDAssetUploadResponse();
                     uploadResponse.uploader = uploaderURL;
                     uploadResponse.state = "upload";
@@ -318,7 +318,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
                 uploader.OnUpLoad += ItemUpdated;
 
                 m_httpServer.AddStreamHandler(new BinaryStreamHandler("POST", capsBase + uploaderPath, uploader.uploaderCaps));
-                string uploaderURL = m_httpServer.ServerURI + capsBase + uploaderPath;
+                string uploaderURL = m_httpServer.PublicServerURI + capsBase + uploaderPath;
 
                 LLSDAssetUploadResponse uploadResponse = new LLSDAssetUploadResponse();
                 uploadResponse.uploader = uploaderURL;
@@ -544,7 +544,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
                 }
 
                 string uploaderPath = Util.RandomClass.Next(5000, 8000).ToString("0000");
-                string uploaderURL = m_Caps.HttpListener.ServerURI + m_Caps.CapsBase + uploaderPath;
+                string uploaderURL = m_Caps.HttpListener.PublicServerURI + m_Caps.CapsBase + uploaderPath;
                 AssetUploader uploader =
                     new AssetUploader(assetName, assetDes, newAsset, newInvItem, parentFolder, inventory_type,
                                       asset_type, nextOwnerPerm, groupPerm, everyonePerm, 

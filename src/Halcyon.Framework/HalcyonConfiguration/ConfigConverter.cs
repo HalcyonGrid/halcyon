@@ -14,6 +14,9 @@ namespace Halcyon.Configuration
         public string Toml = string.Empty;
         public readonly List<string> Notes = new List<string>();
         public readonly List<string> Errors = new List<string>();
+
+        /// <summary>The <c>Section.key</c> of each setting that was not converted because the simulator removed it (commented out in the output, with a note).</summary>
+        public readonly List<string> Dropped = new List<string>();
         public int Sections;
         public int Keys;
         public int Strings;
@@ -197,6 +200,7 @@ namespace Halcyon.Configuration
             public string Junk;             // text after the value that the old reader ignored
 
             public string Skipped;          // non-null: the reason this line is commented out rather than converted
+            public bool Removed;            // a setting the simulator removed (RemovedKeys): commented out without its value
         }
 
         private static List<Line> Split(string text)
@@ -344,6 +348,26 @@ namespace Halcyon.Configuration
                     line.Skipped = "in a section that is repeated later; the old reader keeps only the last";
             }
 
+            // Settings the simulator removed are not carried across (ADR 0030): commented out with the reason, and without the value (it may be a password).
+            string removedIn = null;
+            foreach (Line line in lines)
+            {
+                if (line.Kind == Kind.Section)
+                {
+                    removedIn = line.SectionName.Trim('"');
+                    continue;
+                }
+
+                string reason;
+                if (line.Kind == Kind.Key && line.Skipped == null && removedIn != null && line.KeyName != null
+                    && RemovedKeys.TryGetValue(removedIn + "." + line.KeyName, out reason))
+                {
+                    line.Skipped = line.KeyName + " is removed: " + reason;
+                    line.Removed = true;
+                    result.Dropped.Add(removedIn + "." + line.KeyName);
+                }
+            }
+
             if (result.Errors.Count > 0)
                 return;
 
@@ -367,6 +391,21 @@ namespace Halcyon.Configuration
                 }
             }
         }
+
+        private const string HttpsListenerGone =
+            "the region's HTTPS listener could not work on Linux and failed silently, so it is gone (ADR 0030); set [Network] public_url to the address viewers reach "
+            + "the region at and put a TLS-terminating proxy in front of its port (docs/configuration.md, docs/containers.md)";
+
+        /// <summary>The settings the simulator removed, as <c>Section.key</c> (case-insensitive), and why. The converter leaves them out, commented, and says so.</summary>
+        private static readonly Dictionary<string, string> RemovedKeys = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            { "Network.http_listener_ssl", HttpsListenerGone },
+            { "Network.http_listener_sslport", HttpsListenerGone },
+            { "Network.http_listener_cn", HttpsListenerGone },
+            { "Network.http_listener_ssl_cert", HttpsListenerGone },
+            { "Network.http_listener_ssl_passwd", HttpsListenerGone },
+            { "Network.https_ssl_protocol", HttpsListenerGone },
+        };
 
         /// <summary>
         /// What ADR 0039 did to a section or setting the converter carries across by its old name (it translates no names), or null. The
@@ -418,8 +457,10 @@ namespace Halcyon.Configuration
             {
                 if (line.Skipped != null)
                 {
-                    output.Append(line.Indent).Append("# (not converted: ").Append(line.Skipped).Append(") ")
-                        .Append(line.Content.Substring(line.Indent.Length)).Append(line.Ending);
+                    output.Append(line.Indent).Append("# (not converted: ").Append(line.Skipped).Append(")");
+                    if (!line.Removed)
+                        output.Append(' ').Append(line.Content.Substring(line.Indent.Length));
+                    output.Append(line.Ending);
                     continue;
                 }
 
@@ -583,11 +624,19 @@ namespace Halcyon.Configuration
 
                 string[] keys = section.GetKeys();
                 string[] values = section.GetValues();
-                if (other.GetKeys().Length != keys.Length)
-                    result.Errors.Add("internal check failed: [" + section.Name + "] has " + keys.Length + " keys in the original and " + other.GetKeys().Length + " in the conversion");
+                int dropped = keys.Count(k => result.Dropped.Contains(section.Name + "." + k, StringComparer.OrdinalIgnoreCase));
+                if (other.GetKeys().Length != keys.Length - dropped)
+                    result.Errors.Add("internal check failed: [" + section.Name + "] has " + (keys.Length - dropped) + " keys in the original and " + other.GetKeys().Length + " in the conversion");
 
                 for (int i = 0; i < keys.Length; i++)
                 {
+                    if (result.Dropped.Contains(section.Name + "." + keys[i], StringComparer.OrdinalIgnoreCase))
+                    {
+                        if (other.Contains(keys[i]))
+                            result.Errors.Add("internal check failed: [" + section.Name + "] " + keys[i] + " is removed and is still in the conversion");
+                        continue;
+                    }
+
                     if (!other.Contains(keys[i]) || other.GetString(keys[i]) != values[i])
                         result.Errors.Add("internal check failed: [" + section.Name + "] " + keys[i] + " does not read back as " + values[i]);
                 }

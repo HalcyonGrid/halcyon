@@ -77,5 +77,12 @@ namespace Halcyon.Framework
 
         [ProtoMember(11)]
         public string OutsideIP;
+
+        /// <summary>
+        /// The address a viewer reaches the region at when a proxy terminates TLS for it (<c>[Network] public_url</c>, ADR 0030). Absent from the bytes a
+        /// region before this field writes, and not written when the region has none: the reader then uses <c>http://host:port</c>, as before.
+        /// </summary>
+        [ProtoMember(12)]
+        public string PublicURI;
     }
 }

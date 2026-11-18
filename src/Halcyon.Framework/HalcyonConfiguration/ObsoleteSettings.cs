@@ -8,7 +8,8 @@ namespace Halcyon.Configuration
     /// Settings that used to choose a plug-in DLL or a cache class, and now choose nothing: nothing is loaded by name
     /// any more (and <c>use_aperture_server</c>, which Aperture being mandatory leaves nothing to switch), the settings
     /// of the remote console, the XML-RPC remote admin and the JWT code, which are removed (ADR 0019 point 8), and <c>Stats_URI</c>
-    /// (the statistics JSON is removed: ADR 0038 point 8). A configuration
+    /// (the statistics JSON is removed: ADR 0038 point 8), and the six settings of the region's HTTPS listener (<c>http_listener_ssl</c> and its companions:
+    /// the listener is removed, ADR 0030, and <c>[Network] public_url</c> with a proxy replaces it). A configuration
     /// that still has one keeps working, and gets one warning per key that says so.
     /// </summary>
     public static class ObsoleteSettings
@@ -22,6 +23,10 @@ namespace Halcyon.Configuration
             "JWTs and the XML-RPC remote admin are removed (ADR 0019); the admin API's login and service tokens replace them (docs/admin-api.md)";
 
         private const string StandaloneGone = "standalone mode is removed (ADR 0040)";
+
+        private const string HttpsListenerGone =
+            "the region's HTTPS listener is removed (ADR 0030): it could not work on Linux and failed silently. Set [Network] public_url to the address viewers reach "
+            + "the region at (https://..., where a proxy terminates TLS for it) and put a TLS-terminating proxy in front of the region's port; docs/configuration.md and docs/containers.md say how";
 
         private const string Renamed = "renamed by ADR 0039 (Halcyon names its own code), with no old spelling kept";
 
@@ -61,7 +66,13 @@ namespace Halcyon.Configuration
             ("Network", "ConsoleAllowedOrigin", null, RemoteConsoleGone + "; [AdminApi] allowed_origins names the origins that may call the API from a browser"),
             ("JWT", "enabled", null, JwtGone),
             ("Startup", "Stats_URI", null, "statistics are exported as metrics over OTLP (ADR 0038, docs/metrics.md); the statistics JSON is no longer served"),
-            ("Network", "SSLCertFile", null, JwtGone + "; it no longer stands in for http_listener_ssl_cert either (the HTTPS server looks its certificate up by http_listener_cn)"),
+            ("Network", "SSLCertFile", null, JwtGone),
+            ("Network", "http_listener_ssl", null, HttpsListenerGone),
+            ("Network", "http_listener_sslport", null, HttpsListenerGone),
+            ("Network", "http_listener_cn", null, HttpsListenerGone),
+            ("Network", "http_listener_ssl_cert", null, HttpsListenerGone),
+            ("Network", "http_listener_ssl_passwd", null, HttpsListenerGone),
+            ("Network", "https_ssl_protocol", null, HttpsListenerGone),
         };
 
         /// <summary>

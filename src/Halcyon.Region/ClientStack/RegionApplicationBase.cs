@@ -99,37 +99,14 @@ namespace Halcyon.Region.ClientStack
             // Main HTTP server first
             m_httpServer = new BaseHttpServer(m_httpServerPort, null);
             m_httpServer.HostName = m_networkServersInfo.HostName; 
+            m_httpServer.PublicUrl = m_networkServersInfo.PublicUrl;
             MainServer.AddHttpServer(m_httpServer);
             HealthHttpHandler.Register(m_httpServer, Health);
 
             m_log.InfoFormat("[REGION]: Starting HTTP server on {0}:{1}", m_httpServer.HostName, m_httpServerPort);
+            if (m_httpServer.PublicUrl != null)
+                m_log.InfoFormat("[REGION]: Viewers are handed {0} for this server's capabilities ([Network] public_url); other Halcyon processes still reach it at {1}.", m_httpServer.PublicUrl, m_httpServer.ServerURI);
             m_httpServer.Start();
-
-            // If specified configure an ssl server for use as well
-            // you need a Cert Request/Signed pair installed in the MY store with the CN specified
-            if (m_networkServersInfo.HttpUsesSSL)
-            {
-                if (m_networkServersInfo.HttpListenerPort == m_networkServersInfo.httpSSLPort)
-                {
-                    m_log.Error("[HTTP]: HTTP Server config failed.   HTTP Server and HTTPS server must be on different ports");
-                }
-                else
-                {
-                    /// XXX Should also support specifying an IP Address
-                    BaseHttpServer secureServer = new BaseHttpServer(m_networkServersInfo.httpSSLPort, null);
-                    secureServer.HostName = m_networkServersInfo.HostName;
-
-                    if (m_networkServersInfo.HttpSSLCN != null)
-                        secureServer.SetSecureParams(m_networkServersInfo.HttpSSLCN, m_networkServersInfo.sslProtocol);
-                    else
-                        secureServer.SetSecureParams(m_networkServersInfo.HttpSSLCert, m_networkServersInfo.HttpSSLPassword, m_networkServersInfo.sslProtocol);
-
-                    MainServer.AddHttpServer(secureServer);
-
-                    m_log.Info("[REGION]: Starting HTTPS server");
-                    secureServer.Start();
-                }
-            }
 
             base.StartupSpecific();
         }

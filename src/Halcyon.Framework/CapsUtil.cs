@@ -53,18 +53,6 @@ namespace Halcyon.Framework
             return UUID.Random().ToString();
         }
 
-        /// <summary>
-        /// Returns the full caps seed URL given a host and caps object path
-        /// </summary>
-        /// <param name="hostName">Server hostname</param>
-        /// <param name="port">Server HTTP port</param>
-        /// <param name="capsObjectPath">Caps object path for this server</param>
-        /// <returns></returns>
-        public static string GetFullCapsSeedURL(string hostName, uint port, string capsObjectPath)
-        {
-            return "http://" + hostName + ":" + port.ToString() + GetCapsSeedPath(capsObjectPath);
-        }
-
         static private readonly char[] charsToTrim = new char[] { '/', ' ' };
 
         /// <summary>

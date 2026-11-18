@@ -25,7 +25,6 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-using System.Security.Authentication;
 using System.Collections;
 
 namespace Halcyon.Framework.Servers.HttpServer
@@ -39,14 +38,15 @@ namespace Halcyon.Framework.Servers.HttpServer
         uint Port { get; }
 
         /// <summary>
-        /// Whether this server is running with HTTPS
-        /// </summary>
-        bool Secure { get; }
-
-        /// <summary>
         /// A well-formed URI for the host region server (namely "http://ExternalHostName:Port)
         /// </summary>
         string ServerURI { get; }
+
+        /// <summary>
+        /// The address a viewer is handed for what this server serves (capabilities, uploads): <c>[Network] public_url</c> when set (a proxy that
+        /// terminates TLS), else <see cref="ServerURI"/>. Server-to-server callers use <see cref="ServerURI"/> (ADR 0030).
+        /// </summary>
+        string PublicServerURI { get; }
 
         /// <summary>
         /// The hostname (external IP or dns name) that this server is on (without http(s)://)
@@ -54,7 +54,7 @@ namespace Halcyon.Framework.Servers.HttpServer
         string HostName { get; set; }
 
         /// <summary>
-        /// The hostname (external IP or dns name) that this server is on (with http(s)://)
+        /// The hostname (external IP or dns name) that this server is on (with http://)
         /// </summary>
         string FullHostName { get; }
 
@@ -63,21 +63,6 @@ namespace Halcyon.Framework.Servers.HttpServer
         /// </summary>
         bool IsRunning { get; }
 
-        /// <summary>
-        /// Set the settings needed to run with HTTPS enabled
-        /// </summary>
-        /// <param name="path"></param>
-        /// <param name="password"></param>
-        /// <param name="protocol"></param>
-        void SetSecureParams(string path, string password, SslProtocols protocol);
-
-        /// <summary>
-        /// Set the settings needed to run with HTTPS enabled
-        /// </summary>
-        /// <param name="SSLCommonName"></param>
-        /// <param name="protocol"></param>
-        void SetSecureParams(string SSLCommonName, SslProtocols protocol);
-        
         /// <summary>
         /// Add a handler for an HTTP request.
         /// </summary>

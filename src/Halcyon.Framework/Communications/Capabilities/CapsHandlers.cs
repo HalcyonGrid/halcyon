@@ -149,7 +149,7 @@ namespace Halcyon.Framework.Communications.Capabilities
         public Hashtable GetCapsDetails(bool excludeSeed)
         {
             Hashtable caps = new Hashtable();
-            string baseUrl = m_httpListener.ServerURI;
+            string baseUrl = m_httpListener.PublicServerURI;
 
             lock (m_capsHandlers)
             {

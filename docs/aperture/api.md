@@ -162,7 +162,7 @@ simulator could notice (ADR 0027 point 3). Every difference that remains is here
 | `REMCAP` while requests are held for the capability | They are never answered | They are answered from the store as the capability goes | A held connection that never completes is a defect. |
 | `ADDCAP` with a bandwidth that is not a whole number | An uncaught exception for text; a negative number is accepted | 400 | A defect. |
 | Unserved assets and the negative cache | None | An asset of a type that is not served is remembered for `NegativeCacheItemLifetimeSeconds` | f-stop's cache, kept. |
-| `UseSSL` | None | None: Kestrel would need a certificate, and the simulator hands viewers `http://` URLs | |
+| `UseSSL` | None | None: Aperture terminates no TLS (Kestrel would need a certificate). A proxy in front does, and the simulator hands viewers `[Startup] aperture_server_url`, which is then `https://...` (ADR 0030) | |
 | An asset server that is down when Aperture starts | Starts, answers 500 until connected | Waits, retrying every 5 seconds, and logs each failure | Chattel's WHIP client connects when it is created. |
 | Asset cache | An in-memory LRU of `cache_size` bytes | Chattel's disk cache in `CachePath` | Chattel is how Halcyon caches assets (ADR 0026). |
 | Cloud Files | Supported | Not supported | Chattel 3 dropped it; no known grid used it through Aperture. |

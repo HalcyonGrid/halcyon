@@ -95,6 +95,17 @@ Not built here: the test grid builds a WHIP server from its own Dockerfile and a
 
 `hc-database --init --if-empty` and `--upgrade` are jobs an operator runs once per database, not services. `--upgrade` records each script in `schema_version`; two runs at the same time could both see a script as not yet applied (**read**, not run). A MySQL `GET_LOCK` around the run is the fix (ADR 0032 point 3, "shared by claiming"). Size S.
 
+## The addresses viewers are handed
+
+Per instance, no shared state (ADR 0030, ADR 0032 point 5). Every address a viewer is handed is plain configuration of the process that hands it, so
+any number of copies of a service sit behind one proxy or balancer and all hand out the same address: a region's `[Network] public_url` (its seed
+capability, the capabilities it serves itself, uploads), `[Startup] aperture_server_url` (textures and meshes) and `[InventoryService] public_url`
+(inventory), each of which may name a balancer's address and none of which assumes one instance behind it. A region's public address reaches the
+others through the grid server's `regions.serverURI` (a stored column, shared in MySQL), which is stage 2 of the work. The TLS proxy itself is
+stateless apart from its certificate store (Caddy's is a named volume, AGENTS.md rule 11); several proxy instances need a shared store or per-host DNS-01,
+which is the operator's choice. Halcyon does no TLS and no ACME; what it hands viewers is the proxy's address, and every call from one Halcyon process to
+another stays on `http://{host}:{port}` on the private network.
+
 ## Work to make it scale
 
 The follow-ups, in the order the audit suggests, each sized so a brief can be written from it. None is started. Each brief states its position (`scaling: ...`) and includes a test with two copies against one MySQL.

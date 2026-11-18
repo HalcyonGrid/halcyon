@@ -107,6 +107,27 @@ true of the viewer protocol and no storage scheme changes it. Serve the login UR
 nginx or HAProxy in front of the user server's port, and an `https://` login URI in the viewers) and keep the user server's
 plain port off the internet.
 
+**Halcyon terminates no TLS and does no ACME itself** (ADR 0030): a proxy does both, and Halcyon's part is to hand viewers the proxy's address.
+Capability URLs are bearer secrets too (the secret is the path: inventory, uploads, the event queue, textures), so they need the same protection, and
+every address a viewer is handed has a setting for the proxy's address:
+
+| What the viewer is given | Set | Proxy in front of |
+| --- | --- | --- |
+| the login URI | the viewer's grid manager entry or login URI (`https://...`) | the user server's port (8002) |
+| the region's capabilities, uploads, a teleport's or crossing's seed | each region's `[Network] public_url` | that region's `http_listener_port` |
+| textures and meshes | each region's `[Startup] aperture_server_url` | Aperture's port (8000), or the balancer in front of several |
+| inventory | each region's `[InventoryService] public_url` | the inventory service's viewer port (8004), or its balancer |
+
+Give them all the same scheme: a region whose `[Network] public_url` is `https` while `aperture_server_url` or `[InventoryService] public_url` is not set to
+`https` logs one start-up warning naming both, because a viewer would then fetch half of what it needs in the clear. `public_url` unset is what it always was
+(`http://host:port`). Other Halcyon processes keep reaching each other at `http://host:port` on the private network, so that traffic (a region to the grid servers,
+to another region, to WHIP and MySQL) is a private-network matter, not a public-certificate one: keep those ports off the internet. **Not covered:** the viewer's UDP
+circuit (chat, instant messages, movement, object updates) has no encryption in any viewer, and nothing here changes that.
+
+Behind a proxy the user server must be told whose `X-Forwarded-For` to believe, or every login counts under the proxy's address: see
+[The caller's address and a load balancer](#the-callers-address-and-a-load-balancer). A certificate, a private key or an ACME account key is never kept in this
+repository, a log or a command line; the Compose grid's Caddy keeps its certificates in a named volume.
+
 ## Throttled logins
 
 Viewer logins are throttled (`throttle_viewer_logins`, on by default), and so are logins to the admin API

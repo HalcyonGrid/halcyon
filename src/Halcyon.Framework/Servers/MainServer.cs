@@ -178,8 +178,8 @@ namespace Halcyon.Framework.Servers
                 foreach (BaseHttpServer httpServer in m_Servers.Values)
                 {
                     handlers.AppendFormat(
-                        "Registered HTTP{0} Handlers for server at {1}:{1}\n", 
-                        httpServer.Secure ? "S" : String.Empty, httpServer.ListenIPAddress, httpServer.Port);
+                        "Registered HTTP Handlers for server at {0}:{1}\n",
+                        httpServer.ListenIPAddress, httpServer.Port);
         
                     handlers.AppendFormat("* XMLRPC:\n");
                     foreach (String s in httpServer.GetXmlRpcHandlerKeys())

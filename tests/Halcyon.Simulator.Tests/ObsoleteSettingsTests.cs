@@ -215,6 +215,54 @@ namespace Halcyon.Simulator.Tests
                 "SSLCertFile is ignored now (owner, 2026-11-16): it verified JWTs and stood in for an unused certificate setting");
         }
 
+        /// <summary>
+        /// ADR 0030 point 5: the region's HTTPS listener could not work on Linux and failed silently, so it and its six settings are removed. Each setting
+        /// present gets one warning that names <c>public_url</c> and a proxy; no value is quoted (one of them is a password).
+        /// </summary>
+        [TestCase("http_listener_ssl", "true")]
+        [TestCase("http_listener_ssl", "false")]
+        [TestCase("http_listener_sslport", "9001")]
+        [TestCase("http_listener_cn", "\"sim.example\"")]
+        [TestCase("http_listener_ssl_cert", "\"sim.pfx\"")]
+        [TestCase("http_listener_ssl_passwd", "\"hunter2\"")]
+        [TestCase("https_ssl_protocol", "\"Tls12\"")]
+        public void AnHttpsListenerSettingIsIgnoredWithOneWarningThatNamesPublicUrlAndAProxy(string key, string value)
+        {
+            Load("[Network]\nhttp_listener_port = 9000\n" + key + " = " + value + "\n");
+
+            string[] warnings = Warnings(" is ignored: ");
+            Assert.That(warnings, Has.Length.EqualTo(1), string.Join("\n", warnings));
+            Assert.That(warnings[0], Does.Contain("[Network] " + key));
+            Assert.That(warnings[0], Does.Contain("public_url").And.Contain("proxy").And.Contain("ADR 0030"));
+            Assert.That(warnings[0], Does.Not.Contain("hunter2"), "a password is never echoed");
+        }
+
+        [Test]
+        public void AConfigurationWithNoneOfThemIsNotWarnedAboutThem()
+        {
+            Load("[Network]\nhttp_listener_port = 9000\npublic_url = \"https://sim.example:9443\"\n");
+
+            Assert.That(Warnings("http_listener"), Is.Empty);
+            Assert.That(Warnings("https_ssl_protocol"), Is.Empty);
+        }
+
+        [Test]
+        public void AllSixAtOnceGiveSixWarnings()
+        {
+            Load("[Network]\nhttp_listener_ssl = true\nhttp_listener_sslport = 9001\nhttp_listener_cn = \"x\"\nhttp_listener_ssl_cert = \"x\"\n"
+                + "http_listener_ssl_passwd = \"x\"\nhttps_ssl_protocol = \"Tls12\"\n");
+
+            Assert.That(Warnings(" is ignored: "), Has.Length.EqualTo(6));
+        }
+
+        [Test]
+        public void AnHttpsListenerStillAskedForDoesNotStartOneAndTheLoaderDoesNotReadTheKeys()
+        {
+            ConfigSettings settings = Load("[Network]\nhttp_listener_ssl = true\nhttp_listener_sslport = 9001\nhttp_listener_cn = \"x\"\n");
+
+            Assert.That(settings, Is.Not.Null, "the simulator starts: the settings only warn");
+        }
+
         /// <summary>ADR 0038 point 8: the statistics JSON is removed; the warning says what replaces it.</summary>
         [Test]
         public void StatsUriIsIgnoredAndTheWarningSaysWhatReplacesIt()

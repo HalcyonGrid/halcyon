@@ -75,9 +75,10 @@ namespace Halcyon.Region.CoreModules.Scripting.LSLHttp
         private const int m_TotalUrls = 15000;
         private const int m_DefaultTimeout = 25 * 1000;         // 25 sec timeout
 
-        private uint https_port = 0;
-        private IHttpServer m_HttpServer = null;
-        private IHttpServer m_HttpsServer = null;
+        private BaseHttpServer m_HttpServer = null;
+
+        private const string c_InsecurePath = "/lslhttp/";
+        private const string c_SecurePath = "/lslhttps/";
 
         public Type ReplaceableInterface
         {
@@ -91,9 +92,6 @@ namespace Halcyon.Region.CoreModules.Scripting.LSLHttp
 
         public void Initialize(IConfigSource config)
         {
-            bool ssl_enabled = config.Configs["Network"].GetBoolean("http_listener_ssl", false);
-            if (ssl_enabled)
-                https_port = (uint)config.Configs["Network"].GetInt("http_listener_sslport", ((int)ConfigSettings.DefaultRegionHttpPort + 1));
         }
 
         public void PostInitialize()
@@ -104,14 +102,9 @@ namespace Halcyon.Region.CoreModules.Scripting.LSLHttp
         {
             if (m_HttpServer == null)
             {
-                // There can only be one
+                // There can only be one. The region has one listener: an https URL is the same listener behind a proxy that terminates
+                // TLS ([Network] public_url, ADR 0030), not a second listener.
                 m_HttpServer = MainServer.Instance;
-
-                // We can use the https if it is enabled
-                if (https_port > 0)
-                {
-                    m_HttpsServer = MainServer.GetHttpServer(https_port);
-                }
             }
 
             scene.RegisterModuleInterface<IUrlModule>(this);
@@ -151,7 +144,7 @@ namespace Halcyon.Region.CoreModules.Scripting.LSLHttp
                     return urlcode;
                 }
 
-                url = m_HttpServer.ServerURI + "/lslhttp/" + urlcode.ToString() + "/";
+                url = m_HttpServer.ServerURI + c_InsecurePath + urlcode.ToString() + "/";
 
                 UrlData urlData = new UrlData
                 {
@@ -166,23 +159,32 @@ namespace Halcyon.Region.CoreModules.Scripting.LSLHttp
                 m_UrlMap[url] = urlData;
             }
 
-            string uri = "/lslhttp/" + urlcode.ToString() + "/";
-            m_HttpServer.AddStreamHandler(new AsyncRequestHandler("POST", uri, AsyncHttpRequest, "HTTP-IN-POST", "Http In Request Handler (Asynch)"));
-            m_HttpServer.AddStreamHandler(new AsyncRequestHandler("GET", uri, AsyncHttpRequest,  "HTTP-IN-GET", "Http In Request Handler (Asynch)")); 
-            m_HttpServer.AddStreamHandler(new AsyncRequestHandler("PUT", uri, AsyncHttpRequest,  "HTTP-IN-PUT", "Http In Request Handler (Asynch)")); 
-            m_HttpServer.AddStreamHandler(new AsyncRequestHandler("DELETE", uri, AsyncHttpRequest,  "HTTP-IN-DELETE", "Http In Request Handler (Asynch)")); 
+            AddHandlers(c_InsecurePath + urlcode.ToString() + "/");
 
             engine.PostScriptEvent(itemID, "http_request", new Object[] { urlcode.ToString(), "URL_REQUEST_GRANTED", url });
 
             return urlcode;
         }
 
+        private void AddHandlers(string uri)
+        {
+            m_HttpServer.AddStreamHandler(new AsyncRequestHandler("POST", uri, AsyncHttpRequest, "HTTP-IN-POST", "Http In Request Handler (Asynch)"));
+            m_HttpServer.AddStreamHandler(new AsyncRequestHandler("GET", uri, AsyncHttpRequest, "HTTP-IN-GET", "Http In Request Handler (Asynch)"));
+            m_HttpServer.AddStreamHandler(new AsyncRequestHandler("PUT", uri, AsyncHttpRequest, "HTTP-IN-PUT", "Http In Request Handler (Asynch)"));
+            m_HttpServer.AddStreamHandler(new AsyncRequestHandler("DELETE", uri, AsyncHttpRequest, "HTTP-IN-DELETE", "Http In Request Handler (Asynch)"));
+        }
+
+        /// <summary>
+        /// <c>llRequestSecureURL</c> (ADR 0030 point 6). It is granted when <c>[Network] public_url</c> is <c>https</c> (a proxy terminates TLS in front of the region's one
+        /// listener): the URL is on the public address and its handlers are under <c>/lslhttps/</c> on that listener. With no <c>https</c> public address there is no
+        /// secure URL to give, and the script is told <c>URL_REQUEST_DENIED</c>, as it always was.
+        /// </summary>
         public UUID RequestSecureURL(IScriptModule engine, SceneObjectPart host, UUID itemID)
         {
             UUID urlcode = UUID.Random();
             string url = String.Empty;
 
-            if (m_HttpsServer == null)
+            if (m_HttpServer == null || m_HttpServer.PublicUrl == null || !m_HttpServer.PublicUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
             {
                 engine.PostScriptEvent(itemID, "http_request", new Object[] { urlcode.ToString(), "URL_REQUEST_DENIED", String.Empty });
                 return urlcode;
@@ -196,7 +198,7 @@ namespace Halcyon.Region.CoreModules.Scripting.LSLHttp
                     return urlcode;
                 }
 
-                url = m_HttpsServer.ServerURI + "/lslhttps/" + urlcode.ToString() + "/";
+                url = m_HttpServer.PublicServerURI + c_SecurePath + urlcode.ToString() + "/";
 
                 UrlData urlData = new UrlData
                 {
@@ -211,11 +213,7 @@ namespace Halcyon.Region.CoreModules.Scripting.LSLHttp
                 m_UrlMap[url] = urlData;
             }
 
-            string uri = "/lslhttps/" + urlcode.ToString() + "/";
-            m_HttpServer.AddStreamHandler(new AsyncRequestHandler("POST", uri, AsyncHttpRequest, "HTTP-IN-POST", "Http In Request Handler (Asynch)"));
-            m_HttpServer.AddStreamHandler(new AsyncRequestHandler("GET", uri, AsyncHttpRequest, "HTTP-IN-GET", "Http In Request Handler (Asynch)"));
-            m_HttpServer.AddStreamHandler(new AsyncRequestHandler("PUT", uri, AsyncHttpRequest,  "HTTP-IN-PUT", "Http In Request Handler (Asynch)")); 
-            m_HttpServer.AddStreamHandler(new AsyncRequestHandler("DELETE", uri, AsyncHttpRequest,  "HTTP-IN-DELETE", "Http In Request Handler (Asynch)")); 
+            AddHandlers(c_SecurePath + urlcode.ToString() + "/");
 
             engine.PostScriptEvent(itemID, "http_request", new Object[] { urlcode.ToString(), "URL_REQUEST_GRANTED", url });
 
@@ -416,10 +414,10 @@ namespace Halcyon.Region.CoreModules.Scripting.LSLHttp
         {
             string url = data.url;
             bool is_ssl = url.Contains("lslhttps");
-            string protocol = (is_ssl ? "/lslhttps/" : "/lslhttp/");
+            string protocol = (is_ssl ? c_SecurePath : c_InsecurePath);
 
-            m_HttpServer.RemoveStreamHandler("POST", protocol + data.urlcode.ToString() + "/");
-            m_HttpServer.RemoveStreamHandler("GET", protocol + data.urlcode.ToString() + "/");
+            foreach (string method in new[] { "POST", "GET", "PUT", "DELETE" })
+                m_HttpServer.RemoveStreamHandler(method, protocol + data.urlcode.ToString() + "/");
         }
 
         private string URLFromURI(string uri)
@@ -434,7 +432,7 @@ namespace Halcyon.Region.CoreModules.Scripting.LSLHttp
             if (!is_ssl)
                 return (m_HttpServer.ServerURI + uri_tmp);
             else
-                return (m_HttpsServer.ServerURI + uri_tmp);
+                return (m_HttpServer.PublicServerURI + uri_tmp);
         }
 
         #region PolledService Interface

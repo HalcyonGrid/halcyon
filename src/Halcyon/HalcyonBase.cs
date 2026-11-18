@@ -446,6 +446,8 @@ namespace Halcyon
 
             // set initial ServerURI
             regionInfo.HttpPort = m_httpServerPort;
+            // The address a viewer is handed for this region (a proxy's, [Network] public_url); null leaves http://host:port (ADR 0030).
+            regionInfo.PublicURI = m_networkServersInfo.PublicUrl;
             
             if (!String.IsNullOrEmpty(proxyUrl) && (portadd_flag))
             {

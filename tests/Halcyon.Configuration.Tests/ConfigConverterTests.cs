@@ -43,10 +43,13 @@ namespace Halcyon.Configuration.Tests
             foreach (IConfig section in legacy.Configs)
             {
                 IConfig other = converted.Configs[section.Name];
-                Assert.That(other.GetKeys(), Is.EqualTo(section.GetKeys()), "keys of [" + section.Name + "]");
-                Assert.That(other.GetValues(), Is.EqualTo(section.GetValues()), "values of [" + section.Name + "]");
 
-                foreach (string key in section.GetKeys())
+                // A key the simulator removed (ADR 0030) is commented out of the output on purpose: the rest must still read back exactly.
+                int[] kept = Enumerable.Range(0, section.GetKeys().Length).Where(i => !result.Dropped.Contains(section.Name + "." + section.GetKeys()[i], StringComparer.OrdinalIgnoreCase)).ToArray();
+                Assert.That(other.GetKeys(), Is.EqualTo(kept.Select(i => section.GetKeys()[i]).ToArray()), "keys of [" + section.Name + "]");
+                Assert.That(other.GetValues(), Is.EqualTo(kept.Select(i => section.GetValues()[i]).ToArray()), "values of [" + section.Name + "]");
+
+                foreach (string key in other.GetKeys())
                 {
                     Assert.That(Outcome(() => other.GetBoolean(key)), Is.EqualTo(Outcome(() => section.GetBoolean(key))), key + " as boolean");
                     Assert.That(Outcome(() => other.GetInt(key)), Is.EqualTo(Outcome(() => section.GetInt(key))), key + " as int");
@@ -90,6 +93,8 @@ namespace Halcyon.Configuration.Tests
             "Inventory.inventory_plugin", "StandAlone.userDatabase_plugin", "Startup.use_aperture_server",
             "Groups.Provider", "Groups.NativeProviderDBType", "Groups.NativeProviderConnString",
             "Network.default_location_x", "Network.default_location_y", "Startup.storage_plugin",
+            // The region's HTTPS listener is removed (ADR 0030): the keys are gone from the shipped sample; [Network] public_url replaces them.
+            "Network.http_listener_ssl", "Network.http_listener_cn", "Network.http_listener_sslport", "Network.http_listener_ssl_cert",
         };
 
         /// <summary>
@@ -227,6 +232,55 @@ namespace Halcyon.Configuration.Tests
         public void NothingIsSaidAboutNamesThatAreNotOld()
         {
             Assert.That(ConfigConverter.ConvertIni("[Phlox]\na = 1\n[Startup]\nphysical_prim = true\n", "Halcyon.ini").Notes, Is.Empty);
+        }
+
+        /// <summary>
+        /// The HTTPS listener's settings are removed (ADR 0030 point 5: the spike showed they cannot work on Linux and fail silently). The converter does not carry them
+        /// across: each is commented out with the reason, and a note names <c>public_url</c> and a proxy as the replacement.
+        /// </summary>
+        [TestCase("http_listener_ssl", "false")]
+        [TestCase("http_listener_ssl", "true")]
+        [TestCase("http_listener_sslport", "9001")]
+        [TestCase("http_listener_cn", "localhost")]
+        [TestCase("http_listener_ssl_cert", "")]
+        [TestCase("http_listener_ssl_passwd", "secret")]
+        [TestCase("https_ssl_protocol", "Tls12")]
+        public void ARemovedHttpsListenerKeyIsCommentedOutAndNotConverted(string key, string value)
+        {
+            string ini = "[Network]\nhttp_listener_port = 9000\n" + key + " = " + value + "\n";
+
+            ConversionResult result = ConfigConverter.ConvertIni(ini, "Halcyon.ini");
+
+            Assert.That(result.Errors, Is.Empty, string.Join("\n", result.Errors));
+            ConfigSource converted = TomlConfigSource.Parse(result.Toml, "converted");
+            Assert.That(converted.Configs["Network"].Contains(key), Is.False, "the removed key is not in the output");
+            Assert.That(converted.Configs["Network"].GetInt("http_listener_port"), Is.EqualTo(9000), "its neighbours are untouched");
+            Assert.That(result.Toml, Does.Contain("# (not converted: ").And.Contain("ADR 0030"), "commented out, with the reason");
+            Assert.That(result.Notes, Has.Some.Contain("line 3").And.Contain(key).And.Contain("public_url"), string.Join("\n", result.Notes));
+            Assert.That(result.Dropped, Is.EqualTo(new[] { "Network." + key }));
+            if (value == "secret")
+                Assert.That(result.Notes.Any(n => n.Contains("secret")), Is.False, "a password in an obsolete line is not repeated in a note");
+        }
+
+        [Test]
+        public void TheSameNameInAnotherSectionIsAnOrdinaryKey()
+        {
+            string toml = AssertEquivalent("[Other]\nhttp_listener_ssl = true\n");
+
+            Assert.That(toml, Does.Contain("http_listener_ssl = true"));
+        }
+
+        [Test]
+        public void TheFrozenIniSampleConvertsWithNoHttpsListenerKeyLeft()
+        {
+            string ini = File.ReadAllText(Path.Combine(RepositoryRoot(), "tests/Halcyon.Configuration.Tests/Fixtures/Halcyon.sample.ini"));
+
+            ConversionResult result = ConfigConverter.ConvertIni(ini, "Halcyon.sample.ini");
+
+            ConfigSource converted = TomlConfigSource.Parse(result.Toml, "converted");
+            foreach (string key in new[] { "http_listener_ssl", "http_listener_sslport", "http_listener_cn", "http_listener_ssl_cert" })
+                Assert.That(converted.Configs["Network"].Contains(key), Is.False, key);
+            Assert.That(result.Dropped, Is.EquivalentTo(new[] { "Network.http_listener_ssl", "Network.http_listener_sslport", "Network.http_listener_cn", "Network.http_listener_ssl_cert" }));
         }
 
         [Test]

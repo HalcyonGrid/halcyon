@@ -329,16 +329,15 @@
     http_listener_port = 9000
     hostname = "192.168.147.100"
 
-    # ssl config: Experimental!  The auto https config only really works for
-    #  certain on Windows XP at this time.
-    # You need a Cert Request/Signed pair installed in the MY store with
-    #  the CN specified below.
-    # You can use https on other platforms, but you'll need to configure the
-    #  httpapi yourself for now.
-    http_listener_ssl = false # Also create a SSL server
-    http_listener_cn = "localhost" # Use the cert with the common name
-    http_listener_sslport = 9001 # Use this port for SSL connections
-    http_listener_ssl_cert = "" # Currently unused, but will be used for OSHttpServer
+    # The address viewers are handed for everything this region serves itself: the seed capability and every capability behind it,
+    #  uploads, and the seed capability in a teleport or a crossing. Set it when a proxy that terminates TLS (Caddy in the Compose
+    #  grid, an ingress with cert-manager on Kubernetes, nginx, HAProxy) sits in front of this port; the simulator does no TLS itself
+    #  (the http_listener_ssl settings are removed, ADR 0030). Written scheme://host[:port], no path; a bad value stops the simulator.
+    #  Unset: http://<hostname>:<http_listener_port>, as before. Other Halcyon processes still reach this region at that address.
+    #  With an https value llRequestSecureURL works (it answered URL_REQUEST_DENIED always before); llRequestURL is unchanged.
+    #  [Startup] aperture_server_url and [InventoryService] public_url are the same kind of address for textures and inventory:
+    #  keep their schemes the same as this one (the simulator warns when they differ).
+    #public_url = "https://sim.example.org:9443"
 
     # The URL and access keys for the grid server (Halcyon.GridServer)
     grid_server_url = "http://192.168.147.100:8001"

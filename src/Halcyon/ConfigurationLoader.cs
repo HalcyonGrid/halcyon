@@ -318,6 +318,13 @@ namespace Halcyon
             m_configSettings.LibrariesXMLFile = LibrarySetting("LibrariesXMLFile", string.Format(".{0}inventory{0}Libraries.xml", Path.DirectorySeparatorChar));
             m_configSettings.AssetSetsXMLFile = LibrarySetting("AssetSetsXMLFile", string.Format(".{0}assets{0}AssetSets.xml", Path.DirectorySeparatorChar));
 
+            string publicUrlProblem = PublicUrlSetting.Problem(m_config.Source);
+            if (publicUrlProblem != null)
+            {
+                m_log.FatalFormat("[CONFIG] {0}", publicUrlProblem);
+                Environment.Exit(1);
+            }
+
             m_networkServersInfo.loadFromConfiguration(m_config.Source);
 
             m_configSettings.CoreConnectionString = startupConfig.GetString("core_connection_string");
