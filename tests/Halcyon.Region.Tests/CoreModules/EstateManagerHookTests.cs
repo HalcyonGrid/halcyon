@@ -8,6 +8,7 @@ using NUnit.Framework;
 using Halcyon.Framework;
 using Halcyon.Region.CoreModules.World.Estate;
 using Halcyon.Region.Framework;
+using Halcyon.Data;
 using Halcyon.Region.Framework.Interfaces;
 using Halcyon.Region.Framework.Scenes;
 

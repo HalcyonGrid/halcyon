@@ -308,9 +308,23 @@ namespace Halcyon.AdminApi.Tests
         }
 
         [Test]
+        public void TheContentDirectoryDefaultsUnderTheDataDirectoryAndIsReadFromTheConfiguration()
+        {
+            Assert.That(new AdminApiSettings().ResolvedContentDirectory(), Is.EqualTo(System.IO.Path.GetFullPath(System.IO.Path.Combine(Halcyon.Framework.Util.dataDir(), "admin-content"))));
+
+            string absolute = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "somewhere-else");
+            Halcyon.Configuration.TomlConfigSource source = Halcyon.Configuration.TomlConfigSource.Parse("[AdminApi]\ncontent_directory = '" + absolute + "'\n", "test.toml");
+            Assert.That(AdminApiSettings.FromConfig(source, new System.Collections.Hashtable()).ResolvedContentDirectory(), Is.EqualTo(absolute));
+
+            Halcyon.Configuration.TomlConfigSource relative = Halcyon.Configuration.TomlConfigSource.Parse("[AdminApi]\ncontent_directory = \"archives\"\n", "test.toml");
+            Assert.That(AdminApiSettings.FromConfig(relative, new System.Collections.Hashtable()).ResolvedContentDirectory(),
+                Is.EqualTo(System.IO.Path.GetFullPath(System.IO.Path.Combine(Halcyon.Framework.Util.dataDir(), "archives"))), "a relative path is under the data directory (rule 11)");
+        }
+
+        [Test]
         public void TheNewScopesAreGrantableAndTheTemplatesGetThem()
         {
-            string[] added = { "announce:write", "process:control", "diagnostics:read", "jobs:read", "regions:control", "sessions:write", "moderation:write", "grid:write" };
+            string[] added = { "announce:write", "process:control", "diagnostics:read", "jobs:read", "regions:control", "sessions:write", "moderation:write", "grid:write", "content:read", "content:write", "estates:read", "estates:write" };
             foreach (string scope in added)
             {
                 Assert.That(Halcyon.Security.AdminScopes.IsKnown(scope), Is.True, scope);
@@ -320,6 +334,8 @@ namespace Halcyon.AdminApi.Tests
 
             Assert.That(Halcyon.Security.AdminScopes.Observer, Does.Contain("diagnostics:read").And.Contain("jobs:read"));
             Assert.That(Halcyon.Security.AdminScopes.Observer, Does.Not.Contain("announce:write").And.Not.Contain("process:control").And.Not.Contain("console:read"));
+            Assert.That(Halcyon.Security.AdminScopes.Observer, Does.Not.Contain("content:read").And.Not.Contain("content:write").And.Not.Contain("estates:write"),
+                "content:read reads every archive an administrator left in the content folder, so an observer does not hold it");
         }
     }
 }

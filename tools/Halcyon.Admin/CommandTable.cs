@@ -74,6 +74,14 @@ namespace Halcyon.Admin
 
         private static ParamSpec DryRun(string what) => Body("dryRun", ParamType.Switch, "Count " + what + " and do nothing.", flag: "dry-run");
 
+        private static ParamSpec File() => Body("file", ParamType.FileName, "The name of a file in the process's content folder (archive list shows them): a name, never a path. The administrator puts files there and collects them by their own means.", required: true, arg: "NAME");
+
+        private static ParamSpec Num(string name, string help, bool required = true) => Body(name, ParamType.Number, help, required: required, arg: "METERS");
+
+        private static ParamSpec EstateId() => new ParamSpec { Name = "id", In = ParamIn.Path, Type = ParamType.Integer, Required = true, Arg = "ESTATE_ID", Min = 1, Max = uint.MaxValue, Help = "The estate's id (estate list shows them)." };
+
+        private static readonly string[] TerrainColumns = { "operation", "applied" };
+
         private static ParamSpec AgentId() => Id("agentId", "AGENT_ID", "The agent's id (running-region agents shows them).");
 
         private static ParamSpec BlacklistKind() => Body("kind", ParamType.String, "owner (objects of an owner), creator (objects with a part by a creator), name (objects whose name starts with the text) or user (kicked, refused entry).", required: true, arg: "KIND");
@@ -633,6 +641,165 @@ namespace Halcyon.Admin
                 Examples = new[] { "halcyon-admin nuke REGION_ID --owner-id 123e4567-e89b-12d3-a456-426614174000 --confirm 123e4567-e89b-12d3-a456-426614174000 --dry-run" },
             },
 
+            // Content (brief 43 stage 3, ADR 0037 decision 8): a file name in the process's content folder, never a path; every route names its region by id.
+            new CommandSpec
+            {
+                Group = "archive", Verb = "list", Method = "GET", Route = "/v1/process/content", Needs = "content:read",
+                View = ViewSpec.Rows("files", "name", "size", "modified"),
+                Summary = "Lists the files in this process's content folder (point --url at a region process): the archives and heightmaps an administrator has put there, and what a save wrote.",
+            },
+            new CommandSpec
+            {
+                Group = "archive", Verb = "scan", Method = "POST", Route = "/v1/running-regions/{id}/archives:scan", Needs = "content:read", Idempotent = true, StartsJob = true,
+                View = ViewSpec.Record(JobAcceptedColumns),
+                Summary = "Reads an archive in the content folder and reports who created the assets its objects use, as a job. Changes nothing.",
+                Params = new[] { RegionId(), File() },
+            },
+            new CommandSpec
+            {
+                Group = "archive", Verb = "load", Method = "POST", Route = "/v1/running-regions/{id}/archives:load", Needs = "content:write", Destructive = true, Idempotent = true, StartsJob = true,
+                View = ViewSpec.Record("jobId", "state", "kind", "target", "dryRun", "file", "archiveObjects", "archiveAssets", "replacesTerrain", "replacesSettings", "regionObjects"),
+                Summary = "Loads an archive from the content folder into ONE region, REPLACING its objects (no-copy ones stay), terrain and settings, as a job. A job cancelled before it has read the whole archive leaves the region as it was. --dry-run counts what it holds and would replace.",
+                Params = new[]
+                {
+                    RegionId(), File(),
+                    Confirm("The word load: the guard. Left out, the server says what it must be."),
+                    Body("allowReassign", ParamType.Switch, "Give objects whose owner is not an account on this grid to the estate owner instead.", flag: "allow-reassign"),
+                    Body("ignoreErrors", ParamType.Switch, "Skip objects that cannot be read instead of stopping (a filtered load does by default).", flag: "ignore-errors"),
+                    Body("allowedIds", ParamType.StringList, "A filtered load: only objects owned or created by this id (repeat the option; up to 1000).", flag: "allowed-id", arg: "UUID"),
+                    DryRun("what the archive holds and what would be replaced"),
+                },
+                Examples = new[] { "halcyon-admin archive load REGION_ID --file plaza.oar --confirm load --dry-run", "halcyon-admin archive load REGION_ID --file plaza.oar --confirm load --wait" },
+            },
+            new CommandSpec
+            {
+                Group = "archive", Verb = "save", Method = "POST", Route = "/v1/running-regions/{id}/archives:save", Needs = "content:write", Idempotent = true, StartsJob = true,
+                View = ViewSpec.Record(JobAcceptedColumns),
+                Summary = "Saves ONE region to an archive in the content folder, as a job. Written under a temporary name and renamed when complete: a failed or cancelled save leaves nothing under the name. An existing file is refused unless --overwrite.",
+                Params = new[]
+                {
+                    RegionId(), File(),
+                    Body("storeAssets", ParamType.Boolean, "true to include the assets (a larger archive), false for the objects, terrain and settings only.", required: true, flag: "store-assets"),
+                    Body("overwrite", ParamType.Switch, "Replace the file if it exists."),
+                    Body("allowedCreators", ParamType.StringList, "A portable archive: assets included, only those this creator made (repeat the option; up to 1000).", flag: "allowed-creator", arg: "UUID"),
+                },
+            },
+            new CommandSpec
+            {
+                Group = "terrain", Verb = "fill", Method = "POST", Route = "/v1/running-regions/{id}/terrain:fill", Needs = "content:write", Destructive = true, Idempotent = true,
+                View = ViewSpec.Record(TerrainColumns),
+                Summary = "Sets every height of ONE region's terrain to a value, REPLACING the terrain.",
+                Params = new[] { RegionId(), Num("value", "The height in meters, -10000 to 10000."), Confirm("The word fill: the guard. Left out, the server says what it must be.") },
+            },
+            new CommandSpec
+            {
+                Group = "terrain", Verb = "elevate", Method = "POST", Route = "/v1/running-regions/{id}/terrain:elevate", Needs = "content:write", Idempotent = true,
+                View = ViewSpec.Record(TerrainColumns),
+                Summary = "Raises every height of ONE region's terrain by an amount.",
+                Params = new[] { RegionId(), Num("amount", "Meters to add, -10000 to 10000.") },
+            },
+            new CommandSpec
+            {
+                Group = "terrain", Verb = "lower", Method = "POST", Route = "/v1/running-regions/{id}/terrain:lower", Needs = "content:write", Idempotent = true,
+                View = ViewSpec.Record(TerrainColumns),
+                Summary = "Lowers every height of ONE region's terrain by an amount.",
+                Params = new[] { RegionId(), Num("amount", "Meters to take away, -10000 to 10000.") },
+            },
+            new CommandSpec
+            {
+                Group = "terrain", Verb = "multiply", Method = "POST", Route = "/v1/running-regions/{id}/terrain:multiply", Needs = "content:write", Idempotent = true,
+                View = ViewSpec.Record(TerrainColumns),
+                Summary = "Multiplies every height of ONE region's terrain by a factor.",
+                Params = new[] { RegionId(), Num("factor", "The factor, -10000 to 10000.") },
+            },
+            new CommandSpec
+            {
+                Group = "terrain", Verb = "flip", Method = "POST", Route = "/v1/running-regions/{id}/terrain:flip", Needs = "content:write", Idempotent = true,
+                View = ViewSpec.Record(TerrainColumns),
+                Summary = "Mirrors ONE region's terrain about the x or y axis.",
+                Params = new[] { RegionId(), Body("direction", ParamType.String, "x or y.", required: true, arg: "x|y") },
+            },
+            new CommandSpec
+            {
+                Group = "terrain", Verb = "rescale", Method = "POST", Route = "/v1/running-regions/{id}/terrain:rescale", Needs = "content:write", Idempotent = true,
+                View = ViewSpec.Record(TerrainColumns),
+                Summary = "Rescales ONE region's terrain to fit between two heights. Equal limits flatten it; a flat terrain has nothing to stretch.",
+                Params = new[] { RegionId(), Num("min", "The lowest height after rescaling, in meters."), Num("max", "The highest height after rescaling, in meters.") },
+            },
+            new CommandSpec
+            {
+                Group = "terrain", Verb = "bake", Method = "POST", Route = "/v1/running-regions/{id}/terrain:bake", Needs = "content:write", Idempotent = true,
+                View = ViewSpec.Record(TerrainColumns),
+                Summary = "Saves ONE region's current terrain as its revert map (replacing the old revert map).",
+                Params = new[] { RegionId() },
+            },
+            new CommandSpec
+            {
+                Group = "terrain", Verb = "revert", Method = "POST", Route = "/v1/running-regions/{id}/terrain:revert", Needs = "content:write", Destructive = true, Idempotent = true,
+                View = ViewSpec.Record(TerrainColumns),
+                Summary = "Loads ONE region's revert map (what bake last saved, or the terrain as it was last loaded) into its terrain, REPLACING the terrain.",
+                Params = new[] { RegionId(), Confirm("The word revert: the guard. Left out, the server says what it must be.") },
+            },
+            new CommandSpec
+            {
+                Group = "terrain", Verb = "load", Method = "POST", Route = "/v1/running-regions/{id}/terrain:load", Needs = "content:write", Destructive = true, Idempotent = true,
+                View = ViewSpec.Record(TerrainColumns),
+                Summary = "Loads a heightmap file from the content folder into ONE region's terrain, REPLACING it (the extension chooses the format: .r32, .raw, .png, .bmp, .tif ...). The four --file-width ... --start-y options together load one section of a larger file.",
+                Params = new[]
+                {
+                    RegionId(), File(),
+                    Confirm("The word load: the guard. Left out, the server says what it must be."),
+                    Body("fileWidth", ParamType.Integer, "A tile load: the file's width in regions (1 to 4096).", min: 1, max: 4096, flag: "file-width"),
+                    Body("fileHeight", ParamType.Integer, "A tile load: the file's height in regions (1 to 4096).", min: 1, max: 4096, flag: "file-height"),
+                    Body("startX", ParamType.Integer, "A tile load: the region X coordinate of the file's first section.", min: 0, max: 1048575, flag: "start-x"),
+                    Body("startY", ParamType.Integer, "A tile load: the region Y coordinate of the file's first section.", min: 0, max: 1048575, flag: "start-y"),
+                },
+            },
+            new CommandSpec
+            {
+                Group = "terrain", Verb = "save", Method = "POST", Route = "/v1/running-regions/{id}/terrain:save", Needs = "content:write", Idempotent = true,
+                View = ViewSpec.Record("file"),
+                Summary = "Saves ONE region's terrain to a heightmap file in the content folder (the extension chooses the format), through a temporary file. An existing file is refused unless --overwrite.",
+                Params = new[] { RegionId(), File(), Body("overwrite", ParamType.Switch, "Replace the file if it exists.") },
+            },
+
+            // Estates (brief 43 stage 3): the user server serves them.
+            new CommandSpec
+            {
+                Group = "estate", Verb = "list", Method = "GET", Route = "/v1/estates", Needs = "estates:read",
+                View = ViewSpec.Rows("estates", "id", "name", "ownerId", "regions"),
+                Summary = "Lists the estates, a page at a time (point --url at the user server).",
+                Params = new[] { Limit(), Offset() },
+            },
+            new CommandSpec
+            {
+                Group = "estate", Verb = "show", Method = "GET", Route = "/v1/estates/{id}", Needs = "estates:read",
+                View = ViewSpec.Record("id", "name", "ownerId", "managers", "regions"),
+                Summary = "Shows one estate: its owner, its managers and the regions in it.",
+                Params = new[] { EstateId() },
+            },
+            new CommandSpec
+            {
+                Group = "estate", Verb = "put-region", Method = "PUT", Route = "/v1/estates/{id}/regions/{regionId}", Needs = "estates:write",
+                View = ViewSpec.Record("estateId", "regionId", "previousEstateId", "revocation"),
+                Summary = "Puts a region in an estate, replacing the one it was in. A region that is running keeps the estate it loaded until it is taken offline and brought online again.",
+                Params = new[] { EstateId(), Id("regionId", "REGION_ID", "The region's id (region list shows the definitions; a region that has run is known too).") },
+            },
+            new CommandSpec
+            {
+                Group = "estate", Verb = "set-owner", Method = "PUT", Route = "/v1/estates/{id}/owner", Needs = "estates:write",
+                View = ViewSpec.Record("estateId", "ownerId", "previousOwnerId", "revocation"),
+                Summary = "Sets an estate's owner to an account. The old and the new owner's admin API tokens are revoked.",
+                Params = new[] { EstateId(), Body("ownerId", ParamType.String, "The account's id (user list shows them).", required: true, arg: "USER_ID", flag: "owner-id") },
+            },
+            new CommandSpec
+            {
+                Group = "estate", Verb = "set-managers", Method = "PUT", Route = "/v1/estates/{id}/managers", Needs = "estates:write",
+                View = ViewSpec.Record("estateId", "managers", "added", "removed", "revocation"),
+                Summary = "Replaces an estate's list of managers (0 to 100 accounts; give no --manager for none). The tokens of every manager added or removed are revoked.",
+                Params = new[] { EstateId(), Body("managers", ParamType.StringList, "A manager's account id (repeat the option). A single empty value, --manager \"\", is the empty list.", required: true, flag: "manager", arg: "USER_ID") },
+            },
+
             // The grid's settings: shared by every copy of the service, so none of these sets one copy's memory (ADR 0037, AGENTS.md rule 13).
             new CommandSpec
             {
@@ -739,6 +906,9 @@ namespace Halcyon.Admin
             ("running-region", "The regions a process is running now: list, show, agents, backup, stop (offline) and start (online) (a region process)"),
             ("agent", "An agent: kick, teleport (a region process) or log off the grid (the user server)"),
             ("blacklist", "The blacklist a region process enforces: list, add, remove, clear, purge (nuke is a command of its own)"),
+            ("archive", "Archives in a region process's content folder: list, scan, load, save (a file name, never a path)"),
+            ("terrain", "A running region's terrain: fill, elevate, lower, multiply, flip, rescale, bake, revert, load, save (a region process)"),
+            ("estate", "Estates: list, show, put a region in an estate, set the owner and the managers (the user server)"),
             ("grid", "The grid's settings, shared by every copy: login level and message, default regions and logins (user server), registration (grid server)"),
             ("job", "Jobs: what long operations run as: list, show, cancel"),
             ("events", "The stream of job changes"),

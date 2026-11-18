@@ -29,6 +29,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
+using System.Threading;
 using System.Xml;
 using log4net;
 using LibreMetaverse;
@@ -77,8 +78,12 @@ namespace Halcyon.Region.CoreModules.World.Archiver
             m_requestId = requestId;
         }
 
-        protected internal void ReceivedAllAssets(
-            ICollection<UUID> assetsFoundUuids, ICollection<UUID> assetsNotFoundUuids)
+        /// <summary>
+        /// Writes the rest of the archive once the assets are in (region settings, terrain, each object) and closes the writer, which closes the stream. Returns the number of objects written. Throws
+        /// <see cref="OperationCanceledException"/> between objects when <paramref name="cancel"/> is cancelled: the caller discards what was written. The "saved" event is the caller's, after the file is in place.
+        /// </summary>
+        protected internal int ReceivedAllAssets(
+            ICollection<UUID> assetsFoundUuids, ICollection<UUID> assetsNotFoundUuids, CancellationToken cancel = default)
         {
             /*
             foreach (UUID uuid in assetsNotFoundUuids)
@@ -110,8 +115,10 @@ namespace Halcyon.Region.CoreModules.World.Archiver
             m_log.InfoFormat("[ARCHIVER]: Added terrain information to archive.");
 
             // Write out scene object metadata
+            int written = 0;
             foreach (SceneObjectGroup sceneObject in m_sceneObjects)
             {
+                cancel.ThrowIfCancellationRequested();
                 //m_log.DebugFormat("[ARCHIVER]: Saving {0} {1}, {2}", entity.Name, entity.UUID, entity.GetType());
 
                 Vector3 position = sceneObject.AbsolutePosition;
@@ -125,6 +132,7 @@ namespace Halcyon.Region.CoreModules.World.Archiver
                         sceneObject.UUID);
 
                 m_archiveWriter.WriteFile(filename, serializedObject);
+                written++;
             }
 
             m_log.InfoFormat("[ARCHIVER]: Added scene objects to archive.");
@@ -132,7 +140,12 @@ namespace Halcyon.Region.CoreModules.World.Archiver
             m_archiveWriter.Close();
 
             m_log.InfoFormat("[ARCHIVER]: Wrote out Halcyon archive for {0}", m_scene.RegionInfo.RegionName);
+            return written;
+        }
 
+        /// <summary>Tells the scene's listeners that the archive has been written (and, for a file, is in place).</summary>
+        protected internal void TriggerSaved()
+        {
             m_scene.EventManager.TriggerOarFileSaved(m_requestId, String.Empty);
         }
 

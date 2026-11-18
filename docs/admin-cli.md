@@ -138,6 +138,15 @@ it needs. Ids are the dashed UUIDs the API gives (`user list` shows them); a val
 | `blacklist clear [--confirm clear]` | `POST /v1/process/blacklist:clear` | `moderation:write` |
 | `blacklist purge REGION_ID --kind K --value V [--confirm purge] [--dry-run]` | `POST /v1/running-regions/{id}/blacklist:purge` | `moderation:write` |
 | `nuke REGION_ID --owner-id UUID\|all [--confirm TEXT] [--dry-run]` | `POST /v1/running-regions/{id}/nuke` | `moderation:write` |
+| `archive list` | `GET /v1/process/content` | `content:read` |
+| `archive scan REGION_ID --file NAME` | `POST /v1/running-regions/{id}/archives:scan` | `content:read` |
+| `archive load REGION_ID --file NAME [--confirm load] [--dry-run] [--allow-reassign] [--ignore-errors] [--allowed-id UUID ...]` | `POST /v1/running-regions/{id}/archives:load` | `content:write` |
+| `archive save REGION_ID --file NAME --store-assets true\|false [--overwrite] [--allowed-creator UUID ...]` | `POST /v1/running-regions/{id}/archives:save` | `content:write` |
+| `terrain fill REGION_ID --value M [--confirm fill]`, `terrain revert REGION_ID [--confirm revert]` | `POST /v1/running-regions/{id}/terrain:fill`, `:revert` | `content:write` |
+| `terrain elevate REGION_ID --amount M`, `terrain lower ...`, `terrain multiply REGION_ID --factor F`, `terrain flip REGION_ID --direction x\|y`, `terrain rescale REGION_ID --min M --max M`, `terrain bake REGION_ID` | `POST /v1/running-regions/{id}/terrain:elevate`, `:lower`, `:multiply`, `:flip`, `:rescale`, `:bake` | `content:write` |
+| `terrain load REGION_ID --file NAME [--confirm load] [--file-width N --file-height N --start-x N --start-y N]`, `terrain save REGION_ID --file NAME [--overwrite]` | `POST /v1/running-regions/{id}/terrain:load`, `:save` | `content:write` |
+| `estate list`, `estate show ESTATE_ID` | `GET /v1/estates`, `GET /v1/estates/{id}` (the user server) | `estates:read` |
+| `estate put-region ESTATE_ID REGION_ID`, `estate set-owner ESTATE_ID --owner-id UUID`, `estate set-managers ESTATE_ID [--manager UUID ...]` | `PUT /v1/estates/{id}/regions/{regionId}`, `/owner`, `/managers` (the user server) | `estates:write` |
 | `grid login`, `grid set-login [--min-level N] [--text T]` | `GET`, `PUT /v1/grid/login` (the user server) | `diagnostics:read`, `grid:write` |
 | `grid default-regions`, `grid set-default-regions --location L ...` | `GET`, `PUT /v1/grid/default-regions` (the user server) | `diagnostics:read`, `grid:write` |
 | `grid default-logins`, `grid set-default-logins --location L ...` | `GET`, `PUT /v1/grid/default-logins` (the user server) | `diagnostics:read`, `grid:write` |
@@ -173,12 +182,23 @@ cannot be added without a command.
 **Stage 2 commands** (sessions, moderation, region lifecycle, the grid's settings):
 
 - **A destructive command asks** (`--yes`, or a typed yes at a terminal) **and the server wants `--confirm`**: a region's name for `running-region stop`, the owner's UUID (or `all`) for `nuke`, `purge` for `blacklist purge` and `clear` for `blacklist clear`.
-  Left out, the server says what it must be. **`nuke` and `blacklist purge` are the only commands that delete content, one region at a time**; `--dry-run` counts what they would delete and does nothing.
+  Left out, the server says what it must be. **`nuke`, `blacklist purge` and (stage 3) `archive load` are the commands that delete or replace content, one region at a time**; `--dry-run` counts what they would delete or replace and does nothing.
 - **`running-region stop` deletes nothing**: the region goes offline inside its process (the process stays up), its objects stay in the database, and `running-region start --region-id ID` brings it back (here or in another process: that
   is how a region is moved). **`--keep-stopped --definitions-url URL`** also sets the region's definition to `enabled: false` at the other address once the stop is accepted (the definitions are the user server's), so the region stays offline across a
   restart; a refused stop leaves the definition alone, and a definition that cannot be disabled after an accepted stop is said and exits non-zero. There is no per-region restart command (docs/admin-api.md says why).
 - **`grid ...` writes the shared data**: point `--url` at the user server (login, default regions and logins) or the grid server (registration). `--location ""` makes a list empty.
 - `--dry-run` is a switch (no value).
+
+**Stage 3 commands** (archives, terrain, estates):
+
+- **A file is a name in the process's content folder, never a path** (`--file plaza.oar`): `archive list` shows what the administrator has put there, and the tool refuses anything with a separator, a drive letter, a leading or trailing dot, `..` or a space before it
+  sends a request (the server's rules are the authority; [admin-api.md](admin-api.md#content-archives-and-terrain)). The administrator puts a file there and collects one by their own means: there is no upload or download command. Point `--url` at the
+  region process; one process's folder is not another's.
+- **`archive load`, `terrain load`, `terrain fill` and `terrain revert` replace content and ask first** (`--yes`, or a typed yes at a terminal), and the server wants `--confirm load`, `fill` or `revert`. `archive load --dry-run` counts what the archive holds and
+  what it would replace. The archive commands start jobs: `--wait` follows one; a cancelled load leaves the region as it was unless it was past its point of no return.
+- **`archive save` and `terrain save` never replace a file** unless `--overwrite`; a failed or cancelled save leaves nothing under the name. `--store-assets` is required: true for an archive with the assets in it.
+- **Terrain numbers** (`--value`, `--amount`, `--factor`, `--min`, `--max`) are decimal meters, -10000 to 10000; `NaN` and `Infinity` are refused here. The four tile options of `terrain load` go together or not at all.
+- **`estate ...`**: point `--url` at the user server. `estate set-managers` replaces the list (`--manager ""` clears it); the answers say whether the accounts' tokens were revoked. A running region keeps the estate it loaded until it is taken offline and brought online again.
 
 ### Examples
 

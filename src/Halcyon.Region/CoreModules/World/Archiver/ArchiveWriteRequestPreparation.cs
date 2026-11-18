@@ -31,6 +31,8 @@ using System.IO;
 using System.IO.Compression;
 using System.Reflection;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Xml;
 using log4net;
 using LibreMetaverse;
@@ -73,14 +75,77 @@ namespace Halcyon.Region.CoreModules.World.Archiver
         }
 
         /// <summary>
-        /// Constructor
+        /// Constructor. The archive is written to a temporary file next to <paramref name="savePath"/> and renamed over it when it is complete (<see cref="AtomicFile"/>), replacing what is there:
+        /// a save that fails leaves the old file as it was, and no half-written file is ever under the name.
         /// </summary>
         public ArchiveWriteRequestPreparation(Scene scene, string savePath, Guid requestId, bool storeAssets)
+            : this(scene, savePath, requestId, storeAssets, true, default)
+        {
+        }
+
+        /// <param name="overwrite">Whether the finished file may replace one that is there: false, an existing file stays and the save fails with <see cref="IOException"/> (two saves to one name: one wins).</param>
+        /// <param name="cancel">Cancelling abandons the save and removes the temporary file; once the file is in place a cancel changes nothing.</param>
+        public ArchiveWriteRequestPreparation(Scene scene, string savePath, Guid requestId, bool storeAssets, bool overwrite, CancellationToken cancel)
         {
             m_scene = scene;
-            m_saveStream = new GZipStream(new FileStream(savePath, FileMode.Create), CompressionMode.Compress);
+            m_finalPath = Path.GetFullPath(savePath);
+            m_tempPath = AtomicFile.TemporaryPathFor(m_finalPath);
+            m_overwrite = overwrite;
+            m_cancel = cancel;
+            m_saveStream = new GZipStream(new FileStream(m_tempPath, FileMode.CreateNew), CompressionMode.Compress);
             m_requestId = requestId;
             m_storeAssets = storeAssets;
+        }
+
+        /// <summary>The creators whose assets the archive may carry (a portable archive): empty means every creator.</summary>
+        public void AllowCreators(IEnumerable<UUID> creatorIds)
+        {
+            foreach (UUID creatorId in creatorIds)
+                m_allowedCreatorIds.Add(creatorId);
+        }
+
+        /// <summary>
+        /// Completes when the archive is written and, for a file, in place under its name; faults with the error that stopped it, and is cancelled when it was cancelled first. Set by
+        /// <see cref="ArchiveRegion"/>, possibly before it returns (an archive with no assets is finished at once).
+        /// </summary>
+        public Task<ArchiveSaveResult> Completion
+        {
+            get { return m_completion.Task; }
+        }
+
+        private readonly string m_finalPath;
+        private readonly string m_tempPath;
+        private readonly bool m_overwrite = true;
+        private readonly CancellationToken m_cancel;
+        private readonly TaskCompletionSource<ArchiveSaveResult> m_completion = new TaskCompletionSource<ArchiveSaveResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly object m_gate = new object();
+        private TarArchiveWriter m_archiveWriter;
+        private volatile bool m_aborted;
+        private bool m_committed;
+
+        /// <summary>Abandons the save: closes the stream, removes the temporary file. Does nothing once the file is in place.</summary>
+        private void Abort()
+        {
+            lock (m_gate)
+            {
+                if (m_committed || m_aborted)
+                    return;
+                m_aborted = true;
+            }
+
+            try
+            {
+                if (m_archiveWriter != null)
+                    m_archiveWriter.Close();
+                else
+                    m_saveStream.Dispose();
+            }
+            catch (Exception e)
+            {
+                m_log.DebugFormat("[ARCHIVER]: Closing an abandoned archive: {0}", e.GetType().Name);
+            }
+
+            AtomicFile.Discard(m_tempPath);
         }
         
         /// <summary>
@@ -129,7 +194,42 @@ namespace Halcyon.Region.CoreModules.World.Archiver
         /// </summary>
         /// <exception cref="System.IO.IOException">if there was an io problem with creating the file</exception>
         public void ArchiveRegion()
-        {            
+        {
+            CancellationTokenRegistration registration = default;
+            try
+            {
+                m_cancel.ThrowIfCancellationRequested();
+                registration = m_cancel.Register(() =>
+                {
+                    Abort();
+                    m_completion.TrySetCanceled(m_cancel);
+                });
+                ArchiveRegionCore();
+            }
+            catch (OperationCanceledException)
+            {
+                Abort();
+                m_completion.TrySetCanceled(m_cancel);
+                throw;
+            }
+            catch (Exception e)
+            {
+                Abort();
+                m_completion.TrySetException(e);
+                throw;
+            }
+            finally
+            {
+                // A save still waiting for assets keeps its registration until it ends: the registration is released when the completion is.
+                if (m_completion.Task.IsCompleted)
+                    registration.Dispose();
+                else
+                    m_completion.Task.ContinueWith(_ => registration.Dispose(), TaskScheduler.Default);
+            }
+        }
+
+        private void ArchiveRegionCore()
+        {
             Dictionary<UUID, int> assetUuids = new Dictionary<UUID, int>();
 
             List<EntityBase> entities = m_scene.GetEntities();
@@ -232,6 +332,7 @@ namespace Halcyon.Region.CoreModules.World.Archiver
                 sceneObjects.Count, assetUuids.Count);
 
             TarArchiveWriter archiveWriter = new TarArchiveWriter(m_saveStream);
+            m_archiveWriter = archiveWriter;
             
             // Asynchronously request all the assets required to perform this archive operation
             ArchiveWriteRequestExecution awre
@@ -266,8 +367,45 @@ namespace Halcyon.Region.CoreModules.World.Archiver
             }
 
             new AssetsRequest(
-                new AssetsArchiver(archiveWriter, m_scene), assetUuids.Keys, 
-                m_scene.CommsManager.AssetCache, awre.ReceivedAllAssets).Execute();
+                new AssetsArchiver(archiveWriter, m_scene, () => m_aborted), assetUuids.Keys, 
+                m_scene.CommsManager.AssetCache, (found, notFound) => FinishArchive(awre, found, notFound)).Execute();
+        }
+
+        /// <summary>Everything but the assets is written; puts the file in place and completes the request (or discards it, if the save was abandoned or failed).</summary>
+        private void FinishArchive(ArchiveWriteRequestExecution awre, ICollection<UUID> found, ICollection<UUID> notFound)
+        {
+            try
+            {
+                if (m_aborted)
+                    return;
+                m_cancel.ThrowIfCancellationRequested();
+
+                int objects = awre.ReceivedAllAssets(found, notFound, m_cancel);
+
+                lock (m_gate)
+                {
+                    // The point of no return: from here a cancel changes nothing, the file is in place.
+                    if (m_aborted)
+                        return;
+                    if (m_tempPath != null)
+                        AtomicFile.Publish(m_tempPath, m_finalPath, m_overwrite);
+                    m_committed = true;
+                }
+
+                awre.TriggerSaved();
+                m_completion.TrySetResult(new ArchiveSaveResult(objects, found.Count, notFound.Count));
+            }
+            catch (OperationCanceledException)
+            {
+                Abort();
+                m_completion.TrySetCanceled(m_cancel);
+            }
+            catch (Exception e)
+            {
+                m_log.ErrorFormat("[ARCHIVER]: Terminating archive creation with {0}", e);
+                Abort();
+                m_completion.TrySetException(e);
+            }
         }
 
         private C5.HashSet<UUID> CollectCreatedAssetIdsFromUserInventories()

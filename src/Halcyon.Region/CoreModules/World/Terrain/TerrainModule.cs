@@ -238,36 +238,64 @@ namespace Halcyon.Region.CoreModules.World.Terrain
         }
 
         /// <summary>
-        /// Saves the current heightmap to a specified file.
+        /// Saves the current heightmap to a specified file, replacing it.
         /// </summary>
         /// <param name="filename">The destination filename</param>
         public void SaveToFile(string filename)
         {
+            SaveToFile(filename, true);
+        }
+
+        /// <summary>
+        /// Saves the current heightmap to a file through a temporary file that is renamed when it is written (<see cref="AtomicFile"/>): a save that fails leaves nothing under the name and the
+        /// old file as it was. The extension chooses the format; one with no loader, or a loader that cannot save, is a <see cref="TerrainException"/> (it used to do nothing, silently).
+        /// </summary>
+        /// <param name="filename">The destination filename</param>
+        /// <param name="overwrite">False: an existing file is never replaced (<see cref="IOException"/>).</param>
+        public void SaveToFile(string filename, bool overwrite)
+        {
+            ITerrainLoader saver = null;
+            foreach (KeyValuePair<string, ITerrainLoader> loader in m_loaders)
+            {
+                if (filename.EndsWith(loader.Key))
+                {
+                    saver = loader.Value;
+                    break;
+                }
+            }
+
+            if (saver == null)
+                throw new TerrainException("Unable to save heightmap: no file format for that extension");
+
+            string temporary = AtomicFile.TemporaryPathFor(filename);
             try
             {
-                foreach (KeyValuePair<string, ITerrainLoader> loader in m_loaders)
-                {
-                    if (filename.EndsWith(loader.Key))
-                    {
-                        loader.Value.SaveFile(filename, m_channel);
-                        return;
-                    }
-                }
+                lock (m_scene)
+                    saver.SaveFile(temporary, m_channel);
+                AtomicFile.Publish(temporary, Path.GetFullPath(filename), overwrite);
             }
             catch (NotImplementedException)
             {
+                AtomicFile.Discard(temporary);
                 m_log.Error("Unable to save to " + filename + ", saving of this file format has not been implemented.");
                 throw new TerrainException(String.Format("Unable to save heightmap: saving of this file format not implemented"));
             }
             catch (NotSupportedException e)
             {
+                AtomicFile.Discard(temporary);
                 m_log.ErrorFormat("[TERRAIN]: Unable to save to {0}: {1}", filename, e.Message);
                 throw new TerrainException(String.Format("Unable to save heightmap: {0}", e.Message));
             }
-            catch (IOException ioe)
+            catch (IOException ioe) when (overwrite || !File.Exists(filename))
             {
+                AtomicFile.Discard(temporary);
                 m_log.Error(String.Format("[TERRAIN]: Unable to save to {0}, {1}", filename, ioe.Message));
                 throw new TerrainException(String.Format("Unable to save heightmap: {0}", ioe.Message));
+            }
+            catch
+            {
+                AtomicFile.Discard(temporary);
+                throw;
             }
         }
 
@@ -457,7 +485,8 @@ namespace Halcyon.Region.CoreModules.World.Terrain
         /// <param name="fileHeight">The height of the file in units</param>
         /// <param name="fileStartX">Where to begin our slice</param>
         /// <param name="fileStartY">Where to begin our slice</param>
-        public void LoadFromFile(string filename, int fileWidth, int fileHeight, int fileStartX, int fileStartY)
+        /// <returns>False when this region is not inside the tile the file covers (nothing was loaded).</returns>
+        public bool LoadFromFile(string filename, int fileWidth, int fileHeight, int fileStartX, int fileStartY)
         {
             int offsetX = (int) m_scene.RegionInfo.RegionLocX - fileStartX;
             int offsetY = (int) m_scene.RegionInfo.RegionLocY - fileStartY;
@@ -479,10 +508,12 @@ namespace Halcyon.Region.CoreModules.World.Terrain
                             m_channel = channel;
                             UpdateRevertMap();
                         }
-                        return;
+                        return true;
                     }
                 }
             }
+
+            return false;
         }
 
         /// <summary>
@@ -776,20 +807,36 @@ namespace Halcyon.Region.CoreModules.World.Terrain
 
         private void InterfaceSaveFile(Object[] args)
         {
-            SaveToFile((string) args[0]);
+            SaveToFile((string) args[0], true);
         }
 
         private void InterfaceBakeTerrain(Object[] args)
         {
-            UpdateRevertMap();
+            Bake();
+        }
+
+        /// <summary>Saves the current terrain as the revert map.</summary>
+        public void Bake()
+        {
+            lock (m_scene)
+                UpdateRevertMap();
         }
 
         private void InterfaceRevertTerrain(Object[] args)
         {
-            int x, y;
-            for (x = 0; x < m_channel.Width; x++)
-                for (y = 0; y < m_channel.Height; y++)
-                    m_channel[x, y] = m_revert[x, y];
+            Revert();
+        }
+
+        /// <summary>Loads the revert map (what <see cref="Bake"/> last saved, or the terrain as it was loaded) into the heightmap.</summary>
+        public void Revert()
+        {
+            lock (m_scene)
+            {
+                int x, y;
+                for (x = 0; x < m_channel.Width; x++)
+                    for (y = 0; y < m_channel.Height; y++)
+                        m_channel[x, y] = m_revert[x, y];
+            }
 
             CheckForTerrainUpdates();
         }
@@ -798,48 +845,70 @@ namespace Halcyon.Region.CoreModules.World.Terrain
         {
             String direction = (String)args[0];
 
+            if (!Flip(direction))
+                m_log.Error("Unrecognised direction - need x or y");
+        }
+
+        /// <summary>Mirrors the heightmap about the X or Y axis (<paramref name="direction"/> starts with x or y, in either case). False for any other direction, and nothing changes.</summary>
+        public bool Flip(string direction)
+        {
+            if (direction == null)
+                return false;
+
             if (direction.ToLower().StartsWith("y"))
             {
-                for (int x = 0; x < Constants.RegionSize; x++)
+                lock (m_scene)
                 {
-                    for (int y = 0; y < Constants.RegionSize / 2; y++)
+                    for (int x = 0; x < Constants.RegionSize; x++)
                     {
-                        double height = m_channel[x, y];
-                        double flippedHeight = m_channel[x, (int)Constants.RegionSize - 1 - y];
-                        m_channel[x, y] = flippedHeight;
-                        m_channel[x, (int)Constants.RegionSize - 1 - y] = height;
+                        for (int y = 0; y < Constants.RegionSize / 2; y++)
+                        {
+                            double height = m_channel[x, y];
+                            double flippedHeight = m_channel[x, (int)Constants.RegionSize - 1 - y];
+                            m_channel[x, y] = flippedHeight;
+                            m_channel[x, (int)Constants.RegionSize - 1 - y] = height;
 
+                        }
                     }
                 }
             }
             else if (direction.ToLower().StartsWith("x"))
             {
-                for (int y = 0; y < Constants.RegionSize; y++)
+                lock (m_scene)
                 {
-                    for (int x = 0; x < Constants.RegionSize / 2; x++)
+                    for (int y = 0; y < Constants.RegionSize; y++)
                     {
-                        double height = m_channel[x, y];
-                        double flippedHeight = m_channel[(int)Constants.RegionSize - 1 - x, y];
-                        m_channel[x, y] = flippedHeight;
-                        m_channel[(int)Constants.RegionSize - 1 - x, y] = height;
+                        for (int x = 0; x < Constants.RegionSize / 2; x++)
+                        {
+                            double height = m_channel[x, y];
+                            double flippedHeight = m_channel[(int)Constants.RegionSize - 1 - x, y];
+                            m_channel[x, y] = flippedHeight;
+                            m_channel[(int)Constants.RegionSize - 1 - x, y] = height;
 
+                        }
                     }
                 }
             }
             else
             {
-                m_log.Error("Unrecognised direction - need x or y");
+                return false;
             }
 
-
             CheckForTerrainUpdates();
+            return true;
         }
 
         private void InterfaceRescaleTerrain(Object[] args)
         {
-            double desiredMin = (double)args[0];
-            double desiredMax = (double)args[1];
+            Rescale((double)args[0], (double)args[1]);
+        }
 
+        /// <summary>
+        /// Rescales the heightmap to fit between two heights. A flat heightmap has nothing to stretch (<see cref="TerrainException"/>), where it used to divide by zero and change nothing; two equal heights
+        /// flatten the terrain at that height.
+        /// </summary>
+        public void Rescale(double desiredMin, double desiredMax)
+        {
             // determine desired scaling factor
             double desiredRange = desiredMax - desiredMin;
             //m_log.InfoFormat("Desired {0}, {1} = {2}", new Object[] { desiredMin, desiredMax, desiredRange });
@@ -847,88 +916,128 @@ namespace Halcyon.Region.CoreModules.World.Terrain
             if (desiredRange == 0d)
             {
                 // delta is zero so flatten at requested height
-                InterfaceFillTerrain(new Object[] { args[1] });
+                Fill(desiredMax);
             }
             else
             {
-                //work out current heightmap range
-                double currMin = double.MaxValue;
-                double currMax = double.MinValue;
-
-                int width = m_channel.Width;
-                int height = m_channel.Height;
-
-                for (int x = 0; x < width; x++)
+                lock (m_scene)
                 {
-                    for (int y = 0; y < height; y++)
+                    //work out current heightmap range
+                    double currMin = double.MaxValue;
+                    double currMax = double.MinValue;
+
+                    int width = m_channel.Width;
+                    int height = m_channel.Height;
+
+                    for (int x = 0; x < width; x++)
                     {
-                        double currHeight = m_channel[x, y];
-                        if (currHeight < currMin)
+                        for (int y = 0; y < height; y++)
                         {
-                            currMin = currHeight;
-                        }
-                        else if (currHeight > currMax)
-                        {
-                            currMax = currHeight;
+                            double currHeight = m_channel[x, y];
+                            // Two tests, not if and else: the first height is both the minimum and the maximum so far (the old "else if" missed a maximum that came first).
+                            if (currHeight < currMin)
+                                currMin = currHeight;
+                            if (currHeight > currMax)
+                                currMax = currHeight;
                         }
                     }
-                }
 
-                double currRange = currMax - currMin;
-                double scale = desiredRange / currRange;
+                    double currRange = currMax - currMin;
+                    if (currRange <= 0d)
+                        throw new TerrainException("The terrain is flat: there is nothing to rescale");
+                    double scale = desiredRange / currRange;
 
-                //m_log.InfoFormat("Current {0}, {1} = {2}", new Object[] { currMin, currMax, currRange });
-                //m_log.InfoFormat("Scale = {0}", scale);
+                    //m_log.InfoFormat("Current {0}, {1} = {2}", new Object[] { currMin, currMax, currRange });
+                    //m_log.InfoFormat("Scale = {0}", scale);
 
-                // scale the heightmap accordingly
-                for (int x = 0; x < width; x++)
-                {
-                    for (int y = 0; y < height; y++)
+                    // scale the heightmap accordingly
+                    for (int x = 0; x < width; x++)
                     {
+                        for (int y = 0; y < height; y++)
+                        {
                             double currHeight = m_channel[x, y] - currMin;
                             m_channel[x, y] = desiredMin + (currHeight * scale);
+                        }
                     }
                 }
 
                 CheckForTerrainUpdates();
             }
-
         }
 
         private void InterfaceElevateTerrain(Object[] args)
         {
-            int x, y;
-            for (x = 0; x < m_channel.Width; x++)
-                for (y = 0; y < m_channel.Height; y++)
-                    m_channel[x, y] += (double) args[0];
+            Elevate((double)args[0]);
+        }
+
+        /// <summary>Raises every height by <paramref name="amount"/> meters.</summary>
+        public void Elevate(double amount)
+        {
+            lock (m_scene)
+            {
+                int x, y;
+                for (x = 0; x < m_channel.Width; x++)
+                    for (y = 0; y < m_channel.Height; y++)
+                        m_channel[x, y] += amount;
+            }
+
             CheckForTerrainUpdates();
         }
 
         private void InterfaceMultiplyTerrain(Object[] args)
         {
-            int x, y;
-            for (x = 0; x < m_channel.Width; x++)
-                for (y = 0; y < m_channel.Height; y++)
-                    m_channel[x, y] *= (double) args[0];
+            Multiply((double)args[0]);
+        }
+
+        /// <summary>Multiplies every height by <paramref name="factor"/>.</summary>
+        public void Multiply(double factor)
+        {
+            lock (m_scene)
+            {
+                int x, y;
+                for (x = 0; x < m_channel.Width; x++)
+                    for (y = 0; y < m_channel.Height; y++)
+                        m_channel[x, y] *= factor;
+            }
+
             CheckForTerrainUpdates();
         }
 
         private void InterfaceLowerTerrain(Object[] args)
         {
-            int x, y;
-            for (x = 0; x < m_channel.Width; x++)
-                for (y = 0; y < m_channel.Height; y++)
-                    m_channel[x, y] -= (double) args[0];
+            Lower((double)args[0]);
+        }
+
+        /// <summary>Lowers every height by <paramref name="amount"/> meters.</summary>
+        public void Lower(double amount)
+        {
+            lock (m_scene)
+            {
+                int x, y;
+                for (x = 0; x < m_channel.Width; x++)
+                    for (y = 0; y < m_channel.Height; y++)
+                        m_channel[x, y] -= amount;
+            }
+
             CheckForTerrainUpdates();
         }
 
         private void InterfaceFillTerrain(Object[] args)
         {
-            int x, y;
+            Fill((double)args[0]);
+        }
 
-            for (x = 0; x < m_channel.Width; x++)
-                for (y = 0; y < m_channel.Height; y++)
-                    m_channel[x, y] = (double) args[0];
+        /// <summary>Sets every height to <paramref name="value"/>.</summary>
+        public void Fill(double value)
+        {
+            lock (m_scene)
+            {
+                int x, y;
+                for (x = 0; x < m_channel.Width; x++)
+                    for (y = 0; y < m_channel.Height; y++)
+                        m_channel[x, y] = value;
+            }
+
             CheckForTerrainUpdates();
         }
 

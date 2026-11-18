@@ -38,6 +38,7 @@ namespace Halcyon.Admin
         private static readonly Regex ScopeName = new Regex("^[a-z][a-z0-9_-]{0,31}:[a-z][a-z0-9_-]{0,31}\\z", RegexOptions.CultureInvariant);
         private static readonly Regex TemplateName = new Regex("^[a-z0-9-]{2,32}\\z", RegexOptions.CultureInvariant);
         private static readonly Regex HostName = new Regex("^[A-Za-z0-9._:-]{1,255}\\z", RegexOptions.CultureInvariant);
+        private static readonly Regex ContentFile = new Regex("^[A-Za-z0-9_-][A-Za-z0-9._-]{0,254}\\z", RegexOptions.CultureInvariant);
         internal static readonly Regex JobId = new Regex("^[0-9a-f]{8}-[0-9]{1,18}\\z", RegexOptions.CultureInvariant);
         private static readonly Regex Key = new Regex("^[A-Za-z0-9._~-]{8,64}\\z", RegexOptions.CultureInvariant);
 
@@ -151,6 +152,14 @@ namespace Halcyon.Admin
                     if (value != "true" && value != "false")
                         throw Bad(param, "must be true or false");
                     return value;
+                case ParamType.Number:
+                    if (!double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double decimalNumber) || !double.IsFinite(decimalNumber))
+                        throw Bad(param, "must be a number such as 12.5");
+                    return decimalNumber.ToString("R", CultureInfo.InvariantCulture);
+                case ParamType.FileName:
+                    if (!ContentFile.IsMatch(value) || value.Contains("..", StringComparison.Ordinal) || value.StartsWith('.') || value.EndsWith('.'))
+                        throw Bad(param, "must be the name of a file in the process's content folder (archive list shows them): ASCII letters, digits, - _ and . only, never a path");
+                    return value;
                 case ParamType.DateTime:
                     if (!DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out DateTimeOffset when))
                         throw Bad(param, "must be a date and time such as 2027-01-01T00:00:00Z");
@@ -171,6 +180,9 @@ namespace Halcyon.Admin
                     break;
                 case ParamType.Boolean:
                     body.WriteBoolean(param.Name, Value(param, values[0]) == "true");
+                    break;
+                case ParamType.Number:
+                    body.WriteNumber(param.Name, double.Parse(Value(param, values[0]), CultureInfo.InvariantCulture));
                     break;
                 case ParamType.Switch:
                     body.WriteBoolean(param.Name, true);

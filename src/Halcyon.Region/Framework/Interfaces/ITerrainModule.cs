@@ -35,6 +35,41 @@ namespace Halcyon.Region.Framework.Interfaces
     {
         void LoadFromFile(string filename);
         void SaveToFile(string filename);
+
+        /// <summary>
+        /// Loads one section of a larger terrain file. False when this region is not inside the tile the file covers (nothing was loaded).
+        /// </summary>
+        bool LoadFromFile(string filename, int fileWidth, int fileHeight, int fileStartX, int fileStartY);
+
+        /// <summary>
+        /// Saves the heightmap through a temporary file that is renamed when it is complete: a failed save leaves nothing under the name. With <paramref name="overwrite"/> false an existing file is never
+        /// replaced (<see cref="IOException"/>). An extension with no format, or a format that cannot save, is a <c>TerrainException</c>.
+        /// </summary>
+        void SaveToFile(string filename, bool overwrite);
+
+        /// <summary>Sets every height to a value.</summary>
+        void Fill(double value);
+
+        /// <summary>Raises every height by an amount in meters.</summary>
+        void Elevate(double amount);
+
+        /// <summary>Lowers every height by an amount in meters.</summary>
+        void Lower(double amount);
+
+        /// <summary>Multiplies every height by a factor.</summary>
+        void Multiply(double factor);
+
+        /// <summary>Mirrors the heightmap about the X or Y axis; false (and nothing changed) for any other direction.</summary>
+        bool Flip(string direction);
+
+        /// <summary>Rescales the heights to fit between two values. A flat heightmap is a <c>TerrainException</c>.</summary>
+        void Rescale(double min, double max);
+
+        /// <summary>Saves the current terrain as the revert map.</summary>
+        void Bake();
+
+        /// <summary>Loads the revert map into the heightmap.</summary>
+        void Revert();
         void ModifyTerrain(UUID user, Vector3 pos, byte size, byte action, UUID agentId);
         bool SetTerrain(UUID user, int x1, int y1, int x2, int y2, float height);   // returns false for invalid args
 

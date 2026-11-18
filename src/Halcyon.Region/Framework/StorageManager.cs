@@ -28,6 +28,7 @@
 using System;
 using System.Reflection;
 using log4net;
+using Halcyon.Data;
 using Halcyon.Region.Framework.Interfaces;
 
 namespace Halcyon.Region.Framework

@@ -131,9 +131,24 @@ namespace Halcyon.AdminApi.Auth
                 if (logoff != null)
                     Grid.LogoffRoutes.Map(group, logoff);
             };
-            return AccessRoutes.Groups(accounts, new MySQLAdminAccess(coreConnection), accountRoutes)
+            List<AdminApiRouteGroup> groups = AccessRoutes.Groups(accounts, new MySQLAdminAccess(coreConnection), accountRoutes)
                 .Concat(new[] { Regions.RegionRoutes.Group(new MySQLRegionDefinitions(coreConnection)) })
                 .ToList();
+
+            // The estates (ADR 0037, brief 43 stage 3): where the accounts are, because an owner or a manager must be one.
+            if (users != null)
+            {
+                MySQLEstateStore estates = new MySQLEstateStore();
+                estates.Initialize(coreConnection);
+                MySQLAdminAccounts accountRows = new MySQLAdminAccounts(coreConnection);
+                groups.Add(Estates.EstateRoutes.Group(Estates.EstateControl.From(estates, id =>
+                {
+                    AccountRow row = accountRows.Find(id);
+                    return row != null && !row.Blocked;
+                })));
+            }
+
+            return groups;
         }
 
         /// <summary>The estate roles of an account, read from the core database.</summary>

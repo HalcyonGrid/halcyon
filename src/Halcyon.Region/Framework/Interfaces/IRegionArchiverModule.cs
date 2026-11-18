@@ -28,6 +28,9 @@
 using System;
 using System.IO;
 using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Halcyon.Region.CoreModules.World.Archiver;
 using LibreMetaverse;
 
 namespace Halcyon.Region.Framework.Interfaces
@@ -140,6 +143,28 @@ namespace Halcyon.Region.Framework.Interfaces
         /// 
         /// <param name="loadPath">name of the OAR file</param>
         void ScanArchiveForAssetCreatorIDs(string loadPath);
+
+        /// <summary>
+        /// Saves the region to the file at <paramref name="fullPath"/> (a full path the caller built), through a temporary file in the same directory that is renamed over the name when the archive is
+        /// complete: a failed or cancelled save leaves nothing under the name, and with <paramref name="overwrite"/> false an existing file is never replaced (<see cref="IOException"/>). The task completes when the
+        /// file is in place, faults with the error that stopped it, and is cancelled when <paramref name="cancel"/> stopped it first (a cancel after the file is in place changes nothing).
+        /// <paramref name="allowedCreators"/> (not null) makes a portable archive: assets included, only those created by the listed ids.
+        /// </summary>
+        Task<ArchiveSaveResult> SaveArchiveAsync(string fullPath, bool storeAssets, IEnumerable<UUID> allowedCreators, bool overwrite, CancellationToken cancel);
+
+        /// <summary>
+        /// Loads the archive at <paramref name="fullPath"/> into the region, replacing its objects, terrain and settings, and blocks until it is done (call it on a worker thread). Nothing of the region is touched
+        /// until the archive has been read and its objects prepared: <paramref name="cancel"/> stops the load before that with <see cref="OperationCanceledException"/>; <paramref name="beforeReplace"/>
+        /// is called once at that point and returning false cancels (a job's point of no return); <paramref name="progress"/> reports (done, total) as the objects go in. An archive that cannot be loaded
+        /// throws <see cref="ArchiveLoadFailedException"/> and leaves the region as it was. <paramref name="allowedIds"/> not null is a filtered load.
+        /// </summary>
+        ArchiveLoadResult LoadArchive(string fullPath, bool allowUserReassignment, bool skipErrorGroups, HashSet<UUID> allowedIds, CancellationToken cancel, Func<bool> beforeReplace, Action<int, int> progress);
+
+        /// <summary>Reads the archive at <paramref name="fullPath"/> and reports who created the assets its objects use. Changes nothing (the console's scan also records them in a table).</summary>
+        ArchiveScanResult ScanArchive(string fullPath, CancellationToken cancel);
+
+        /// <summary>Counts what the archive at <paramref name="fullPath"/> holds without loading it.</summary>
+        ArchiveContents InspectArchive(string fullPath, CancellationToken cancel);
 
         void SetDebug(int level);
     }

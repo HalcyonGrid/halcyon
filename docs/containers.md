@@ -269,6 +269,7 @@ made harmless:
 | Settings a configuration file lacks, written back with their defaults (region TOML, grid server XML) | not written when the file is read-only; the defaults apply for the run |
 | The log files `Halcyon.log`, `UserServer.log` and so on | none: the container log4net configuration has no file appender |
 | Crash reports (`save_crashes`, `crash_dir`), off by default | set `crash_dir` under `/data` if you turn them on |
+| The admin API's content folder, `[AdminApi] content_directory`: archives and heightmaps an administrator puts there and collects, and what a save through the API wrote | `/data/admin-content`; **a region container's folder is its own**: mount a volume there (or point `HALCYON__ADMINAPI__CONTENT_DIRECTORY` at one) to put an archive in and take one out; a save's temporary files (`.partial-*`) are removed at start-up |
 | `terrain.raw` and other files the console commands write beside the process | `/data` (`dataDir()`); OAR and XML saves go where the command names |
 | Aperture's cache of assets it read | `[AssetsRead] CachePath`, `/data/aperture-cache` in the Compose grid |
 | The .NET runtime's diagnostics sockets | switched off (`DOTNET_EnableDiagnostics=0`); `/tmp` is writable anyway |

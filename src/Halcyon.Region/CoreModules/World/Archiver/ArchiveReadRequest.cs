@@ -29,9 +29,11 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using System.Net;
 using System.Reflection;
 using System.Text;
+using System.Threading;
 using log4net;
 using LibreMetaverse;
 using Halcyon.Framework;
@@ -98,6 +100,10 @@ namespace Halcyon.Region.CoreModules.World.Archiver
 
         // Filtered OAR loading
         private HashSet<UUID> m_allowedUUIDs = null;
+
+        private CancellationToken m_cancel;
+        private Func<bool> m_beforeReplace;
+        private Action<int, int> m_progress;
 
         private Dictionary<UUID, UUID> m_assetCreators = null;
         private Dictionary<UUID, String> m_libAssets = null;
@@ -190,6 +196,18 @@ namespace Halcyon.Region.CoreModules.World.Archiver
             m_libAssets[TEXTURE_BLANK] = "TEXTURE_BLANK";
             m_libAssets[TEXTURE_TRANSPARENT] = "TEXTURE_TRANSPARENT";
             m_libAssets[TEXTURE_MEDIA] = "TEXTURE_MEDIA";
+        }
+
+        /// <summary>
+        /// For a load that can be cancelled (the admin API's job). <paramref name="cancel"/> stops it between entries and between objects, before anything of the region has been touched (the terrain and
+        /// region settings are applied after the point of no return, with the objects). <paramref name="beforeReplace"/> is that point: called once, just before the region's terrain, settings and
+        /// objects are replaced; false means the load was cancelled and nothing is replaced (<see cref="OperationCanceledException"/>). <paramref name="progress"/> gets (done, total) while the objects are put in.
+        /// </summary>
+        public void Configure(CancellationToken cancel, Func<bool> beforeReplace, Action<int, int> progress)
+        {
+            m_cancel = cancel;
+            m_beforeReplace = beforeReplace;
+            m_progress = progress;
         }
 
         public bool NoCopyObjectOrContents(SceneObjectGroup target)
@@ -371,6 +389,15 @@ namespace Halcyon.Region.CoreModules.World.Archiver
 
         public void ScanArchiveForAssetCreatorIDs()
         {
+            Scan(true);
+        }
+
+        /// <summary>
+        /// Reads the archive and finds who created the assets its objects use. <paramref name="record"/> also saves what it found in the grid's <c>asset_creators</c> table, which a filtered load reads
+        /// as a hint (the console's <c>scan oar</c> does); false changes nothing (the admin API's scan). Cancelling throws <see cref="OperationCanceledException"/>.
+        /// </summary>
+        public ArchiveScanResult Scan(bool record)
+        {
             m_assetCreators = new Dictionary<UUID, UUID>();
             string filePath = "NONE";
 
@@ -381,6 +408,7 @@ namespace Halcyon.Region.CoreModules.World.Archiver
                 byte[] data;
                 while ((data = archive.ReadEntry(out filePath, out entryType)) != null)
                 {
+                    m_cancel.ThrowIfCancellationRequested();
                     if (TarArchiveReader.TarEntryType.TYPE_DIRECTORY == entryType)
                         continue;
 
@@ -390,15 +418,27 @@ namespace Halcyon.Region.CoreModules.World.Archiver
                     }
                 }
             }
+            catch (OperationCanceledException)
+            {
+                m_loadStream.Dispose();
+                throw;
+            }
             catch (Exception e)
             {
                 m_log.ErrorFormat("[ARCHIVER]: Aborting creator scan with error in archive file {0}.  {1}", filePath, e);
+                if (!record)
+                    throw new ArchiveReadFailedException();
             }
             finally
             {
                 m_log.InfoFormat("[ARCHIVER]: Scan complete: {0} objects, {1} mesh, {2} parts, {3} items.", m_scannedObjects, m_scannedMesh, m_scannedParts, m_scannedItems);
-                SaveAssetCreators(m_assetCreators);
+                if (record)
+                    SaveAssetCreators(m_assetCreators);
             }
+
+            return new ArchiveScanResult(m_scannedObjects, m_scannedParts, m_scannedItems,
+                m_assetCreators.GroupBy(kv => kv.Value).OrderByDescending(g => g.Count()).ThenBy(g => g.Key.ToString())
+                    .Take(ArchiveScanResult.MaxCreators).Select(g => new ArchiveCreator(g.Key.Guid, g.Count())).ToList());
         }
 
         private static void ResetGroupAfterDeserialization(UUID ownerID, UUID itemId, SceneObjectGroup grp)
@@ -926,13 +966,25 @@ namespace Halcyon.Region.CoreModules.World.Archiver
         }
 
         /// <summary>
-        /// Dearchive the region embodied in this request.
+        /// Dearchive the region embodied in this request. A failure in the archive is logged and reported through the "loaded" event, as the console has always had it; see <see cref="Load"/> for the result.
         /// </summary>
         public void DearchiveRegion(HashSet<UUID> allowedUUIDs)
+        {
+            Load(allowedUUIDs);
+        }
+
+        /// <summary>
+        /// Dearchive the region embodied in this request and say what happened. Nothing of the region is touched until the whole archive has been read and every object prepared: the terrain and the region
+        /// settings are held until then and applied with the objects, so a load that is cancelled (<see cref="Configure"/>) or fails in the archive leaves the region as it was (assets the archive
+        /// carried are already in the asset store, which is content-addressed and harmless). A failure while reading is <see cref="ArchiveLoadResult.Failed"/>, not an exception.
+        /// </summary>
+        public ArchiveLoadResult Load(HashSet<UUID> allowedUUIDs)
         {
             int successfulAssetRestores = 0;
             int failedAssetRestores = 0;
             List<string> serializedSceneObjects = new List<string>();
+            List<KeyValuePair<string, byte[]>> terrains = new List<KeyValuePair<string, byte[]>>();
+            List<KeyValuePair<string, byte[]>> settings = new List<KeyValuePair<string, byte[]>>();
             string filePath = "NONE";
 
             if (allowedUUIDs != null)
@@ -949,12 +1001,14 @@ namespace Halcyon.Region.CoreModules.World.Archiver
                 TarArchiveReader.TarEntryType entryType;
                 byte[] data;
                 while ((data = archive.ReadEntry(out filePath, out entryType)) != null)
-                {                    
+                {
+                    m_cancel.ThrowIfCancellationRequested();
+
                     //m_log.DebugFormat(
                     //    "[ARCHIVER]: Successfully read {0} ({1} bytes)", filePath, data.Length);
-                    
+
                     if (TarArchiveReader.TarEntryType.TYPE_DIRECTORY == entryType)
-                        continue;                    
+                        continue;
 
                     if (filePath.StartsWith(ArchiveConstants.OBJECTS_PATH))
                     {
@@ -974,18 +1028,21 @@ namespace Halcyon.Region.CoreModules.World.Archiver
                     }
                     else if (!m_merge && filePath.StartsWith(ArchiveConstants.TERRAINS_PATH))
                     {
-                        m_log.InfoFormat("[ARCHIVER]: Terrain loading...");
-                        LoadTerrain(filePath, data);
-                        m_log.InfoFormat("[ARCHIVER]: Terrain loaded.");
+                        // Held until the point of no return, with the settings: a load cancelled while it reads leaves the region's terrain as it was.
+                        terrains.Add(new KeyValuePair<string, byte[]>(filePath, data));
                     }
                     else if (!m_merge && filePath.StartsWith(ArchiveConstants.SETTINGS_PATH))
                     {
-                        LoadRegionSettings(filePath, data);
-                        m_log.InfoFormat("[ARCHIVER]: Region settings loaded.");
+                        settings.Add(new KeyValuePair<string, byte[]>(filePath, data));
                     }
                 }
                 //m_log.Debug("[ARCHIVER]: Reached end of archive");
                 archive.Close();
+            }
+            catch (OperationCanceledException)
+            {
+                m_loadStream.Dispose();
+                throw;
             }
             catch (Exception e)
             {
@@ -993,7 +1050,7 @@ namespace Halcyon.Region.CoreModules.World.Archiver
                     "[ARCHIVER]: Aborting load with error in archive file {0}.  {1}", filePath, e);
                 m_errorMessage += e.ToString();
                 m_scene.EventManager.TriggerOarFileLoaded(m_requestId, m_errorMessage);
-                return;
+                return new ArchiveLoadResult(serializedSceneObjects.Count, 0, successfulAssetRestores, failedAssetRestores, true);
             }
 
             m_log.InfoFormat("[ARCHIVER]: Restored {0} assets", successfulAssetRestores);
@@ -1014,6 +1071,8 @@ namespace Halcyon.Region.CoreModules.World.Archiver
 
             foreach (string serializedSceneObject in serializedSceneObjects)
             {
+                m_cancel.ThrowIfCancellationRequested();
+
                 SceneObjectGroup sceneObject;
                 try
                 {
@@ -1043,6 +1102,36 @@ namespace Halcyon.Region.CoreModules.World.Archiver
 
             }
 
+            // The point of no return: from here the region is changed, and a cancel is too late.
+            if (m_beforeReplace != null && !m_beforeReplace())
+            {
+                m_loadStream.Dispose();
+                throw new OperationCanceledException(m_cancel);
+            }
+
+            try
+            {
+                foreach (KeyValuePair<string, byte[]> terrain in terrains)
+                {
+                    m_log.InfoFormat("[ARCHIVER]: Terrain loading...");
+                    LoadTerrain(terrain.Key, terrain.Value);
+                    m_log.InfoFormat("[ARCHIVER]: Terrain loaded.");
+                }
+
+                foreach (KeyValuePair<string, byte[]> setting in settings)
+                {
+                    LoadRegionSettings(setting.Key, setting.Value);
+                    m_log.InfoFormat("[ARCHIVER]: Region settings loaded.");
+                }
+            }
+            catch (Exception e)
+            {
+                m_log.ErrorFormat("[ARCHIVER]: Aborting load with error applying the terrain or settings of the archive.  {0}", e);
+                m_errorMessage += e.ToString();
+                m_scene.EventManager.TriggerOarFileLoaded(m_requestId, m_errorMessage);
+                return new ArchiveLoadResult(serializedSceneObjects.Count, 0, successfulAssetRestores, failedAssetRestores, true);
+            }
+
             Dictionary<UUID, SceneObjectGroup> ExistingNoCopyObjects = new Dictionary<UUID,SceneObjectGroup>();
             if (!m_merge)
             {
@@ -1051,7 +1140,7 @@ namespace Halcyon.Region.CoreModules.World.Archiver
                                 {   // Return true if this object should be skipped in the delete.
 
                                     // Don't delete any no-copy objects.
-                                    if (NoCopyObjectOrContents(existingSOG)) 
+                                    if (NoCopyObjectOrContents(existingSOG))
                                     {
                                         ExistingNoCopyObjects.Add(existingSOG.UUID, existingSOG);
                                         return true;
@@ -1063,6 +1152,7 @@ namespace Halcyon.Region.CoreModules.World.Archiver
             m_log.InfoFormat("[ARCHIVER]: Loading {0} scene objects.  Please wait.", backupObjects.Count);
 
             // sceneObject is the one from backup to restore to the scene
+            int put = 0;
             foreach (SceneObjectGroup backupObject in backupObjects)
             {
                 SceneObjectGroup existingObject = null;
@@ -1091,6 +1181,7 @@ namespace Halcyon.Region.CoreModules.World.Archiver
                 }
                 if ((sceneObjectsLoadedCount % 1000) == 0)
                     m_log.InfoFormat("[ARCHIVER]: Loaded {0} of {1} scene objects...", sceneObjectsLoadedCount, backupObjects.Count);
+                m_progress?.Invoke(++put, backupObjects.Count);
             }
 
             m_log.InfoFormat("[ARCHIVER]: Restored {0} scene objects to the scene", sceneObjectsLoadedCount);
@@ -1110,6 +1201,7 @@ namespace Halcyon.Region.CoreModules.World.Archiver
 
             m_log.InfoFormat("[ARCHIVER]: Successfully loaded archive");
             m_scene.EventManager.TriggerOarFileLoaded(m_requestId, m_errorMessage);
+            return new ArchiveLoadResult(serializedSceneObjects.Count, sceneObjectsLoadedCount, successfulAssetRestores, failedAssetRestores, false);
         }
 
         /// <summary>

@@ -41,11 +41,14 @@ namespace Halcyon.AdminApi.Operations
         public const string FileExists = "file_exists";
         public const string InvalidFileName = "invalid_file_name";
 
+        /// <summary>There is no estate with that id (brief 43 stage 3).</summary>
+        public const string EstateNotFound = "estate_not_found";
+
         /// <summary>Every code above, for the documentation test.</summary>
         public static readonly string[] All =
         {
             InvalidRequest, ConfirmationRequired, ConfirmationMismatch, IdempotencyKeyReused, RequestInProgress, StaleRun, RegionNotFound, AgentNotFound,
-            JobNotFound, NotCancellable, JobCommitted, RegionBusy, ProcessBusy, RegionRunning, RegionDisabled, TooManyRegions, RegionRegisteredElsewhere, FileNotFound, FileExists, InvalidFileName,
+            JobNotFound, NotCancellable, JobCommitted, RegionBusy, ProcessBusy, RegionRunning, RegionDisabled, TooManyRegions, RegionRegisteredElsewhere, FileNotFound, FileExists, InvalidFileName, EstateNotFound,
         };
 
         public static JsonHttpResult<ApiError> Error(int status, string code, string message)

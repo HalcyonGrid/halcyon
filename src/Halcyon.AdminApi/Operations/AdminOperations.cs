@@ -26,10 +26,10 @@ namespace Halcyon.AdminApi.Operations
 
     /// <summary>
     /// What an operation is: a constant name for the audit line, its target (a region id or a process name, never text an operator typed), its rate class and,
-    /// for a destructive one, what <c>confirm</c> must be and what was given. <c>Subject</c> is the id of the agent, owner or user the operation acts on (a kick, a
+    /// for a destructive one, what <c>confirm</c> must be and what was given. <c>File</c> is a content route's file name, already checked by <c>ContentFileName</c> (the audit line's one free-form field, safe because that set has no separator, space or control character); null otherwise. <c>Subject</c> is the id of the agent, owner or user the operation acts on (a kick, a
     /// teleport, a nuke, a blacklist entry that is an id), written to the audit line as <c>subject &lt;id&gt;</c>: an id, never a name or text.
     /// </summary>
-    public sealed record OperationSpec(string Op, string Target, RateClass Rate, string ConfirmExpected = null, string ConfirmGiven = null, bool Idempotent = true, Guid? Subject = null);
+    public sealed record OperationSpec(string Op, string Target, RateClass Rate, string ConfirmExpected = null, string ConfirmGiven = null, bool Idempotent = true, Guid? Subject = null, string File = null);
 
     /// <summary>How an operation ended, as <see cref="AdminOperations.RunAsync"/> answers and records it.</summary>
     public sealed class OperationOutcome
@@ -270,7 +270,7 @@ namespace Halcyon.AdminApi.Operations
 
         private static void Audit(PrincipalDocument principal, OperationSpec spec, AuditOutcome outcome, string jobId = null)
         {
-            AdminAudit.Write(principal, spec.Op, spec.Target, outcome, jobId, subject: spec.Subject);
+            AdminAudit.Write(principal, spec.Op, spec.Target, outcome, jobId, file: spec.File, subject: spec.Subject);
         }
 
         private static bool IsStoreFailure(Exception e)

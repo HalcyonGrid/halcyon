@@ -88,6 +88,17 @@ namespace Halcyon.IntegrationTests
             m_access.Grant(m_reserve, AllScopes, MySQLAdminAccess.NobodyGranted, null);
         }
 
+        /// <summary>
+        /// Each case of <see cref="NoRequestGrantsOrRemovesAScopeTheCallerLacks"/> makes a template of every scope, and the grantable list is longer with every brief that adds a scope (five routes times
+        /// each scope: 120 cases now): the database holds at most 100 custom templates, so the ones a test made are removed when it ends.
+        /// </summary>
+        [TearDown]
+        public void RemoveTheTemplatesThisTestMade()
+        {
+            foreach (StoredRoleTemplate template in m_access.Templates().Where(t => System.Text.RegularExpressions.Regex.IsMatch(t.Name, "^t-[0-9a-f]{10}$")).ToList())
+                m_access.DeleteTemplate(template.Name);
+        }
+
         // ---- helpers ----
 
         private static Guid NewAccount()
@@ -418,11 +429,12 @@ namespace Halcyon.IntegrationTests
             (HttpStatusCode status, JsonElement body) = await Call(HttpMethod.Post, "/v1/users/" + account + "/scopes:apply", token, new { template = "observer" });
 
             Assert.That(status, Is.EqualTo(HttpStatusCode.OK), body.GetRawText());
-            Assert.That(Strings(body.GetProperty("granted")), Is.EqualTo(new[] { "access:read", "auth:login", "users:read" }));
+            // observer: since brief 43 stage 1 it also holds diagnostics:read and jobs:read.
+            Assert.That(Strings(body.GetProperty("granted")), Is.EqualTo(new[] { "access:read", "auth:login", "diagnostics:read", "jobs:read", "users:read" }));
             Assert.That(Strings(body.GetProperty("alreadyHeld")), Is.EqualTo(new[] { "regions:read" }));
             Assert.That(Strings(body.GetProperty("skipped")), Is.Empty);
             Assert.That(body.GetProperty("note").GetString(), Does.Contain("revokes nothing"));
-            Assert.That(Held(account), Is.EqualTo(new[] { "access:read", "auth:login", "regions:read", "users:read" }));
+            Assert.That(Held(account), Is.EqualTo(new[] { "access:read", "auth:login", "diagnostics:read", "jobs:read", "regions:read", "users:read" }));
             Assert.That(m_access.GrantsOf(account).Single(g => g.Scope == "users:read").Via, Is.EqualTo("observer"));
             Assert.That(m_access.GrantsOf(account).Single(g => g.Scope == "regions:read").Via, Is.Null, "what it already held is left as it was");
 

@@ -117,6 +117,9 @@ namespace Halcyon.Admin.Tests
                 case ParamType.Integer:
                     Assert.That(types, Does.Contain("integer"), where);
                     break;
+                case ParamType.Number:
+                    Assert.That(types, Does.Contain("number"), where);
+                    break;
                 case ParamType.Boolean:
                 case ParamType.Switch:
                     Assert.That(types, Does.Contain("boolean"), where);

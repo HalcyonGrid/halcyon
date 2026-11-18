@@ -143,6 +143,7 @@ namespace Halcyon.Admin.Tests
                 new Halcyon.AdminApi.Grid.LocationListControl { Read = () => System.Array.Empty<string>(), Set = list => { } },
                 () => true, enabled => { }));
             groups.Add(RegionRoutes.Group(new MySQLRegionDefinitions(Unreachable)));
+            groups.Add(Halcyon.AdminApi.Estates.EstateRoutes.Group(new Halcyon.AdminApi.Estates.EstateControl()));
             groups.Add(ImRoutes.Group(new ImStore(Unreachable)));
 
             // A region process's typed operations (brief 43): process, running-regions, jobs and events. The scenes and the process's controls are not needed to describe them.
