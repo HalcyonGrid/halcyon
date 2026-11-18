@@ -4,6 +4,8 @@ For grid operators and whoever writes a grid website or a script against Halcyon
 remote console, the XML-RPC remote admin and their JWTs, which are removed (decision: [ADR 0019](adr/0019-one-admin-api-opaque-tokens.md); the
 assembly: [ADR 0031](adr/0031-admin-api-assembly.md)). Its settings are `[AdminApi]` in [configuration.md](configuration.md#adminapi).
 
+The command-line client for all of it is [halcyon-admin](admin-cli.md).
+
 Where to start: [concepts](#concepts) for what a token is; [setting up the token store](#setting-up-the-token-store) (a grid needs
 one); [examples](#examples) with `curl` and PowerShell; [troubleshooting](#troubleshooting); the
 [operator's checklist](#operators-checklist). The website toolkit's grid manager has a recipe of its own:

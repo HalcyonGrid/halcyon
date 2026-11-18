@@ -1,0 +1,160 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Halcyon.Admin
+{
+    /// <summary>Where a command's argument goes in the request.</summary>
+    internal enum ParamIn
+    {
+        /// <summary>A <c>{name}</c> segment of the route; a positional argument on the command line.</summary>
+        Path,
+        Query,
+        /// <summary>A property of the JSON body.</summary>
+        Body,
+    }
+
+    /// <summary>What a value must be, checked before a request is made (so nothing malformed reaches a URL or a body).</summary>
+    internal enum ParamType
+    {
+        String,
+        Integer,
+        Boolean,
+        /// <summary>A UUID in its dashed form.</summary>
+        Guid,
+        /// <summary>The 32 hex characters of a token's identifier (never the token).</summary>
+        TokenId,
+        /// <summary>A scope name such as <c>users:read</c>.</summary>
+        Scope,
+        /// <summary>A role template's name: 2 to 32 lower-case letters, digits and dashes.</summary>
+        TemplateName,
+        /// <summary>A host name or address (letters, digits and <c>. - _ :</c>).</summary>
+        Host,
+        /// <summary>A repeatable option, sent as a JSON array of strings; each value a scope name or one comma-separated list of them.</summary>
+        ScopeList,
+        /// <summary>An ISO 8601 date and time.</summary>
+        DateTime,
+        /// <summary>A secret (a password): never an option value; read from the terminal, <c>--NAME-env</c> or <c>--NAME-file</c>.</summary>
+        Secret,
+    }
+
+    /// <summary>One argument of a command: a path segment, a query parameter or a body property of the route it calls.</summary>
+    internal sealed class ParamSpec
+    {
+        /// <summary>The name in the API: the path parameter, the query key or the JSON property (the test holds these to the OpenAPI document).</summary>
+        public string Name { get; init; }
+
+        public ParamIn In { get; init; }
+
+        public ParamType Type { get; init; }
+
+        public bool Required { get; init; }
+
+        /// <summary>The option's name on the command line, without the dashes; null for a path argument, which is positional. Defaults to the kebab-case of <see cref="Name"/> for the rest.</summary>
+        public string Flag { get; init; }
+
+        /// <summary>What the help calls the value.</summary>
+        public string Arg { get; init; }
+
+        public string Help { get; init; }
+
+        public long Min { get; init; } = long.MinValue;
+
+        public long Max { get; init; } = long.MaxValue;
+
+        public string[] Choices { get; init; }
+
+        /// <summary>For a secret read from the terminal: ask twice and compare (a password being chosen, not typed to log in).</summary>
+        public bool Confirm { get; init; }
+
+        public bool Positional => In == ParamIn.Path;
+
+        /// <summary>The option name: the explicit <see cref="Flag"/> or the kebab-case of the API name.</summary>
+        public string OptionName => Flag ?? Kebab(Name);
+
+        public static string Kebab(string name)
+        {
+            System.Text.StringBuilder text = new System.Text.StringBuilder();
+            foreach (char c in name)
+            {
+                if (char.IsUpper(c))
+                {
+                    text.Append('-').Append(char.ToLowerInvariant(c));
+                }
+                else
+                {
+                    text.Append(c);
+                }
+            }
+            return text.ToString();
+        }
+    }
+
+    /// <summary>How an answer is shown as a table.</summary>
+    internal sealed class ViewSpec
+    {
+        /// <summary>For a list answer: the property that holds the rows. Null for a single record.</summary>
+        public string List { get; init; }
+
+        /// <summary>The property of the answer the view is of, when it is not the whole answer (the details of an issued token); null for the answer itself.</summary>
+        public string Path { get; init; }
+
+        /// <summary>The columns of a list, or the fields of a record, by API name (the test holds them to the answer's schema), in order.</summary>
+        public string[] Columns { get; init; }
+
+        public static ViewSpec Record(params string[] fields) => new ViewSpec { Columns = fields };
+
+        public static ViewSpec Rows(string list, params string[] columns) => new ViewSpec { List = list, Columns = columns };
+
+        /// <summary>The fields of an issued token's details: shown beside the token, never the token.</summary>
+        public static ViewSpec TokenDetails() => new ViewSpec { Path = "details", Columns = new[] { "tokenId", "kind", "label", "scopes", "issuedAt", "expiresAt" } };
+    }
+
+    /// <summary>
+    /// One command of <c>halcyon-admin</c>: a route of the API, how it is spelled on the command line, what it needs and how its answer is shown.
+    /// The command table is the one place a route is known to the client; the tests compare it with <c>/v1/openapi.json</c> and the route table of
+    /// docs/admin-api.md, so that a route cannot be added without a command (or an entry in <see cref="CommandTable.NoCommand"/> that says why not).
+    /// </summary>
+    internal sealed class CommandSpec
+    {
+        /// <summary>The group (<c>user</c>), or null for a top-level command (<c>login</c>).</summary>
+        public string Group { get; init; }
+
+        public string Verb { get; init; }
+
+        public string Method { get; init; }
+
+        /// <summary>The route as the OpenAPI document spells it, <c>{name}</c> segments included.</summary>
+        public string Route { get; init; }
+
+        /// <summary>What the route needs, as <c>docs/admin-api.md</c> writes it: <c>nothing</c>, <c>a token</c>, a scope, or two scopes joined by <c> or </c>.</summary>
+        public string Needs { get; init; }
+
+        public string Summary { get; init; }
+
+        public ParamSpec[] Params { get; init; } = Array.Empty<ParamSpec>();
+
+        public ViewSpec View { get; init; }
+
+        /// <summary>The command asks for a yes (<c>--yes</c>, or typed at a terminal) before it sends anything.</summary>
+        public bool Destructive { get; init; }
+
+        /// <summary>The answer holds a token, shown once: printed bare on standard output, or written to <c>--token-out</c>.</summary>
+        public bool IssuesToken { get; init; }
+
+        /// <summary>A body with no property to send is a usage error (an update with nothing to update).</summary>
+        public bool NeedsABodyProperty { get; init; }
+
+        /// <summary>The answer is not JSON (the toolkit's region XML): <c>--xml</c> asks for it.</summary>
+        public bool CanBeXml { get; init; }
+
+        /// <summary>The route sends no token (health, capabilities, login).</summary>
+        public bool NeedsToken => Needs != "nothing";
+
+        public string[] Examples { get; init; } = Array.Empty<string>();
+
+        public string Name => Group == null ? Verb : Group + " " + Verb;
+
+        public bool HasBody => Params.Any(p => p.In == ParamIn.Body);
+    }
+}
