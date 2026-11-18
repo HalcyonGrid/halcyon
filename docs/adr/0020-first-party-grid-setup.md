@@ -57,3 +57,17 @@ Point 4's client half is built as `halcyon-admin` ([admin-cli.md](../admin-cli.m
 (god level is no part of the API, ADR 0036), **no `console run`** (the console routes are removed by brief 43, ADR 0019 Amendment 2 and ADR 0037), **`access` and `role-template`** commands
 for ADR 0036's routes, and **`im list|show|revoke`** for the instant-message bridge's links. It is an API client only: it has no `--direct` database mode, which belongs to `grid init`
 (stage 2). The command line is parsed by a small hand-written parser rather than System.CommandLine (see the document). `grid init`, point 5, is unchanged and not yet built.
+
+## Note (2026-11-17, handoff brief 12 stage 2: `grid init`)
+
+Point 5 is built ([setting-up-a-grid.md](../setting-up-a-grid.md)), with these changes from the text above that later decisions made, and these settled where it was silent:
+
+- **No service token and no bootstrap token file.** The first administrator is made through the framework's user data layer and given the `administrator` role template through the access data layer (`MySQLAdminAccess`, the library behind `hc-database --access-apply`), in direct database mode; the operator then
+  runs `halcyon-admin login`. (The one-time token file the API would have consumed at first start, and a service token made at init time, are dropped: a file consumed at start has no safe single consumer once a grid runs several processes, and ADR 0036 makes a login all the first administrator needs.) A `region:self` token needs a
+  running user server, so `grid init` prints the `region create` and `region token` commands instead of running them.
+- **No standalone and no Test User** (ADR 0040): it builds a grid and grid-mode regions, and a production grid has no account but the first administrator.
+- **The database and the WHIP server are the operator's.** `grid init` connects to a MySQL 8.4 it is given and creates the schemas and the limited account in it (SELECT, INSERT, UPDATE and DELETE on the schemas and nothing else); the Compose project it writes does not run MySQL or WHIP.
+- **Secrets** are generated with `RandomNumberGenerator`, written only to files of mode 0600 in a directory of mode 0700, one file per process, never printed or logged or put on a command line, and listed by name; no option takes a secret as its value. A secret that exists is never rewritten.
+- **The processes are data**, derived from the Compose files: a new process is one more entry in `GridPlanner.Services`, which renders both the Compose project and the systemd units.
+- **`--emit helm` is not built** and is refused with its reason; it waits for the Helm chart (brief 26 stage 4).
+

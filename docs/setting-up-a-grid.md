@@ -1,0 +1,206 @@
+# Setting up a grid
+
+For grid operators. `halcyon-admin grid init` turns a handful of answers into a working grid: the database and its schemas, a limited database account, the first administrator,
+the configuration of every process, the secrets they share (generated, never printed), and, if you ask, a Compose project or systemd units. The decisions are in
+[ADR 0020](adr/0020-first-party-grid-setup.md) (point 5), [ADR 0033](adr/0033-halcyon-is-a-complete-grid-without-the-website-toolkit.md) (the processes of a grid) and
+[ADR 0034](adr/0034-grid-shared-state-store.md) (the shared store); [admin-cli.md](admin-cli.md) is the client's reference.
+
+## What you bring
+
+- **A MySQL 8.4 server** that `grid init` can reach, and an account on it that may create databases, create accounts and grant (`root`, for a new server). MariaDB is refused
+  ([database.md](database.md)). Halcyon does not run your database: `grid init` creates the schemas and the limited account in the one you have. (A container is three lines:
+  `docker run -d --name halcyon-mysql -e MYSQL_ROOT_PASSWORD=... -p 127.0.0.1:3306:3306 mysql:8.4`.)
+- **A WHIP asset server** ([the one Halcyon uses](https://github.com/HalcyonGrid/whip-server), its address and password). Halcyon does not run one either ([scaling.md](scaling.md), "WHIP").
+- **The processes**: the images of [containers.md](containers.md) (`--emit compose`), or the release archive unpacked on the machine (`--emit systemd`; see "What the archive holds" below).
+- `halcyon-admin` itself (`mise run admin -- grid init ...` from a checkout, the release archive, or the `halcyon-tools` image).
+
+## One command
+
+```sh
+export HALCYON_INIT_DATABASE_ADMIN_PASSWORD='...'      # the MySQL administrator's password; never stored
+export HALCYON_INIT_ADMIN_PASSWORD='...'               # the new administrator's (8 to 128 characters); only its hash is stored
+export HALCYON_INIT_WHIP_PASSWORD='...'                # the asset server's; kept in the secret files, because the processes need it
+
+halcyon-admin grid init \
+  --database-host db.example.org --whip-host whip.example.org \
+  --admin-name "Grid Owner" --grid-name "My Grid" --grid-nick mygrid \
+  --public-address grid.example.org --regions 2 \
+  --services-database-host db.example.org \
+  --emit compose --output /srv/halcyon
+```
+
+At a terminal it asks for what is missing (the passwords without echo; the administrator's twice). `--non-interactive` never asks, and a missing answer is an error. Every option is also a variable
+`HALCYON_INIT_<NAME>` and a key of an `--answers file.toml` (a flat list of the same names; the file may not hold a secret); the command line wins over the environment over the file. `halcyon-admin grid init --help` lists them all.
+
+| Answer | Option | Default |
+| --- | --- | --- |
+| Database | `--database-host`, `--database-port`, `--database-admin-user` | `127.0.0.1`, `3306`, `root` |
+| Schemas | `--schema`, `--rdb-schema`, `--website-schema` (the website toolkit's, optional) | `halcyon`, `halcyon_rdb`, none |
+| Limited account | `--limited-user`, `--limited-user-host` (its password is generated unless `HALCYON_INIT_LIMITED_USER_PASSWORD` is set) | `halcyon`, `%` |
+| What the grid's processes use to reach the database | `--services-database-host`, `--services-database-port` (a container cannot reach `127.0.0.1` of its host: `--emit compose` needs this) | the same as `--database-host` |
+| The grid | `--grid-name`, `--grid-nick`, `--website-url` (published as the about and register pages; optional) | `Halcyon Grid`, `halcyon`, none |
+| Addresses | `--services-address` (where the regions reach the user, grid and messaging servers), `--public-address` (where viewers reach the regions, Aperture, the inventory service and the grid pages) | `127.0.0.1`, `127.0.0.1` |
+| Asset server | `--whip-host`, `--whip-port` | required, `32700` |
+| Regions | `--regions`, `--region-base-port` (each region takes the next port, for HTTP and UDP), `--region-location-x`, `--region-location-y`, `--region-name-prefix` | `1`, `9000`, `1000`, `1000`, `<nick> Region` |
+| First administrator | `--admin-name "First Last"`, `--admin-email` | required |
+| Deployment | `--emit compose`, `--emit systemd`, or both (`--emit helm` waits for the Helm chart, handoff brief 26 stage 4, and is refused with that reason) | none: configuration and secrets only |
+| Shared store | `--shared-store none`, `compose` (a Valkey service in the Compose project), or `HOST:PORT` of one you run | `none` |
+| Metrics | `--metrics none`, `compose` (Prometheus and Grafana, the Compose profile `metrics`), or the URL of an OTLP receiver | `none` |
+| Instant-message bridge | `--im-bridge` with `--xmpp-domain`, `--xmpp-server-host`, `--xmpp-admin-api-url`, `--xmpp-admin-user` | off |
+| Images (Compose) | `--image-registry`, `--image-tag` | `ghcr.io/halcyongrid`, this tool's version |
+| Units (systemd) | `--install-dir`, `--service-user` | `/opt/halcyon`, `halcyon` |
+
+**The shared store.** A grid that runs more than one copy of any service needs one Valkey or Garnet ([configuration.md](configuration.md#sharedstore), ADR 0034); one copy of everything needs none, and that is the default. Say
+`--shared-store compose` (or the address of yours) and the processes that use it, the user server and the inventory service, are configured for it, and so are the tokens of the admin API.
+
+**The instant-message bridge** ([in-world-messaging.md](in-world-messaging.md)) is configured, not its XMPP server: grid init generates the bridge's token, the offline-hook secret and the **component secret** (`XMPP_COMPONENT_SECRET` in
+`secrets/secrets.env`) and prints that you must give that secret to your XMPP server as an external component for `avatars.<xmpp domain>`. The server needs a domain and a certificate that grid init cannot choose;
+the Compose test grid's `compose.phone.yaml` shows one for a test.
+
+## What it does, in order
+
+Each step is skipped when it is already done, so the command is safe to repeat. Nothing is written until the first four checks pass.
+
+1. **Checks** the answers, the output directory (writable, not a file), the database administrator's credential (and that the server is MySQL) and whether the limited account already exists. A wrong administrator password ends here with nothing written, not even the output directory.
+2. **Writes the secrets**, before the database is touched, so that the limited account's password cannot exist only in memory.
+3. **The database**: the two schemas are created and loaded (`hc-database --init --if-empty`, in this process: a schema that already has tables is left alone), whatever upgrade scripts exist are applied (`--upgrade`), the limited account is
+   created, and the first administrator is made (below).
+4. **Writes the configuration** of every process and, with `--emit`, the units or the Compose project.
+5. **Prints** what was done by name, the secrets by name, and the exact commands that go on.
+
+### The limited account, exactly
+
+`SELECT, INSERT, UPDATE, DELETE` on the core schema, on the region schema and, with `--website-schema`, on that one, and **nothing else**: no `CREATE`, `ALTER`, `DROP`, `INDEX`, `TRIGGER`, `EXECUTE`, `FILE`, no `GRANT OPTION`, no global privilege. The
+grid runs as it and as no other account (`SHOW GRANTS` shows `USAGE` and the schemas' four). That is what the Compose test grid has run on since brief 26 and what [database.md](database.md) states. The account's host part is `%` unless you
+narrow it with `--limited-user-host`. An account that exists keeps its password: a run never changes one. If it exists and its password is not in `secrets/secrets.env`, the run stops before writing anything and says so (give the password,
+or drop the account).
+
+### The first administrator
+
+An account of that name is made through the framework's own user data layer (the same hashing, Argon2id, and fields as the console's `create user` and the API's `POST /v1/users`, and its starting inventory), and the **`administrator` role
+template** is applied to it with the code behind `hc-database --access-apply` ([admin-api.md](admin-api.md#what-a-login-gets)): every scope an account may hold except the console's. Nothing else is needed: no process of the grid runs yet, no
+token is made, **no bootstrap token file exists** (the owner's decision of 2026-11-17). An account that already has the name is kept (its password is not changed) and gets the role again. God level plays no part in the API (ADR 0036) and
+grid init leaves it alone. Then you log in:
+
+```sh
+halcyon-admin --url http://127.0.0.1:9701 login --name "Grid Owner" --token-out /srv/halcyon/admin.token
+halcyon-admin --url http://127.0.0.1:9701 --token-file /srv/halcyon/admin.token token whoami
+```
+
+(The user server's admin API is on `127.0.0.1:9701` in both deployments, published on that address only by the Compose project.) The regions' own files are the source of their definitions; to move them into the API
+(`region_info_source = "adminapi"`) grid init prints the exact `region create` and `region token` commands, because a `region:self` token needs a running user server.
+
+## What it writes
+
+```
+<output>/
+  config/<process>/...            each process's own configuration directory (read-only at /config in a container, HALCYON_CONFIG_DIR for a unit)
+    userserver/   Halcyon.toml  UserServer_Config.xml          region-9000/  Halcyon.toml  Regions/region.toml  (one directory per region)
+    gridserver/   GridServer_Config.xml    messagingserver/  MessagingServer_Config.xml    aperture/  aperture.toml
+    inventoryserver/  offlinemessages/  gridpages/  [imbridge/]        (and prometheus/ and grafana/ with --metrics compose)
+  secrets/                        mode 0700
+    secrets.env                   every secret, by name (mode 0600)
+    userserver.env gridserver.env messagingserver.env aperture.env inventoryserver.env offlinemessages.env gridpages.env regions.env [imbridge.env valkey.env grafana.env]
+  compose.yaml  .env              --emit compose
+  systemd/halcyon-<process>.service  halcyon.target       --emit systemd
+```
+
+A process reads only its own secret file, so a leak of one is the leak of what that process holds (the regions share one). The region files carry the first administrator as the owner (`master_avatar_uuid`). The processes are
+the ones of the Compose test grid, one each ([containers.md](containers.md)): the user, grid and messaging servers, Aperture, the inventory service, the offline message service, the grid pages, one process per region, and with options the
+instant-message bridge, the shared store and the metrics profile.
+
+### Secrets
+
+Generated with `RandomNumberGenerator` (32 random bytes, URL-safe base64, 43 characters) and written only to files of mode 0600 in a directory of mode 0700 (created with that mode, never restricted afterwards). They are **never printed, never
+logged, never on a command line** and are listed by name: `GRID_KEY` (the key the user, grid and messaging servers and the regions share), `DATABASE_PASSWORD` (the limited account's), `APERTURE_TOKEN`, `INVENTORY_TOKEN`, `OFFLINE_TOKEN`, `PAGES_TOKEN`, with the options
+`SHARED_STORE_PASSWORD`, `IMBRIDGE_TOKEN`, `OFFLINE_HOOK_SECRET`, `XMPP_COMPONENT_SECRET`, `IMBRIDGE_SHARED_STORE_PASSWORD` (the bridge's own user of the store, limited to the keys it uses) and `GRAFANA_ADMIN_PASSWORD`. Supplied secrets (`WHIP_PASSWORD`,
+`XMPP_ADMIN_PASSWORD`) are kept with them because the processes need them. **Not stored anywhere:** the database administrator's credential, and the first administrator's password (only its hash is in the database). The configuration files
+hold no secret: an XML value that starts with `$` is read from the process's environment, and every other secret setting is an `HALCYON__SECTION__KEY` variable of its secret file. The secret inputs are never option values:
+`HALCYON_INIT_DATABASE_ADMIN_PASSWORD`, `HALCYON_INIT_ADMIN_PASSWORD`, `HALCYON_INIT_WHIP_PASSWORD`, `HALCYON_INIT_LIMITED_USER_PASSWORD`, `HALCYON_INIT_XMPP_ADMIN_PASSWORD`,
+`HALCYON_INIT_SHARED_STORE_PASSWORD`, each also `--NAME-file` (one line; a group-readable file is warned about), or the prompt.
+
+The Windows build does not set file modes: it says so, and you keep the output directory in a folder only you can read.
+
+## Running a second time
+
+`grid init` is idempotent. With the same answers a second run changes nothing and says what it kept. **It never overwrites a file that exists and differs** unless you pass `--force`, which replaces what differs and keeps the old file as `NAME.bak`
+(`NAME.bak.1`, ... if that exists; a secret's backup is as private as the secret). It **never rewrites a secret that is in `secrets/secrets.env`**, with or without `--force`: to change one, delete its line, run again with
+`--force`, and restart what uses it. New options add new secrets (turning on `--shared-store compose` later adds the store's password) and leave the others alone. `--dry-run` prints every step and file and changes nothing: it makes no database
+connection and needs no password but the asset server's.
+
+A run that stops part way (the database went away) leaves what it did and says so; the same command goes on.
+
+## Starting the grid
+
+**Compose** (`--emit compose`): the project is in the shape of the test grid ([deploy/compose/README.md](../deploy/compose/README.md)): every process in one network namespace and meeting on `127.0.0.1`, a read-only root, no
+capabilities, only the viewer-facing ports published (login, Aperture, the inventory viewer port, the grid pages and each region's HTTP and UDP port; the admin API on `127.0.0.1` only).
+
+```sh
+cd /srv/halcyon && docker compose up --detach --wait       # returns when every process is healthy
+docker compose --profile metrics up --detach --wait        # with --metrics compose
+```
+
+It leaves out the test grid's MySQL and WHIP (yours), the seed, the `Test User` account and the `db-init` steps (done by grid init). `--services-address` must be `127.0.0.1` with `--emit compose`. `.env` holds the images and the published ports; `HALCYON_BIND`
+is `127.0.0.1` for a grid whose public address is loopback and `0.0.0.0` otherwise (put a firewall or a TLS-terminating proxy in front: [admin-api.md](admin-api.md), [security.md](security.md)).
+
+**systemd** (`--emit systemd`): one unit per process and `halcyon.target`, written to `systemd/`, **not installed and not enabled**:
+
+```sh
+sudo cp /srv/halcyon/systemd/*.service /srv/halcyon/systemd/halcyon.target /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl start halcyon.target
+```
+
+The account `--service-user` must exist and be able to read `<output>/config` and write `<output>/data`; the secret files are read by systemd as root. Each unit names `HALCYON_CONFIG_DIR`, `HALCYON_DATA_DIR`,
+`EnvironmentFile=` and the executable in `--install-dir`.
+
+**What the archive holds.** The release archive carries the simulator, the user, grid and messaging servers, `halcyon-admin` and `hc-database`. **Aperture, the inventory service, the offline message service, the grid pages and the bridge are
+not in it yet** (`cd.yaml` publishes six projects; they are images today): a systemd grid needs them built from source (`dotnet publish` of each project into the install directory) or run from their images. Adding them to the archive is a change to `cd.yaml` and is not made here.
+
+### Exit codes and the units
+
+A Halcyon process exits **0** after SIGTERM (`systemctl stop`), **63** on the restart command, **64** on the shutdown command and **1** on a start-up problem ([containers.md](containers.md), "Signals, shutdown and grace periods",
+[service-host.md](service-host.md), "Exit codes"). Every unit therefore has:
+
+| Key | Value | Why |
+| --- | --- | --- |
+| `Restart` | `on-failure` | 63 and every crash (a non-zero exit, a signal, a timeout, out of memory) come back |
+| `SuccessExitStatus` | `64` | the shutdown command is a clean stop: not restarted, not "failed" |
+| `RestartSec` | `5` | |
+| `TimeoutStopSec` | `60` for a region, `30` for the others | the grace period the Compose grid uses (a region persists its objects) |
+| `StartLimitIntervalSec`, `StartLimitBurst` | `600`, `20` | a start-up problem that repeats ends in "failed" with the log saying why |
+
+**`RestartPreventExitStatus=1` is not used**, although the brief wanted it. It stays down on a start-up problem only if no process exits 1 for anything else, and that is not so: the user, grid and messaging servers and the simulator set the exit
+code to 1 "under any circumstance other than an explicit exit" in `Main` and exit 1 when their shutdown throws, and the service host exits 1 for "a stop that fails" as well as for start-up problems. A unit with that line would stay down after a
+fault that a restart cures. The start limit does the other job. (A test runs a stub under the generated keys: 63 restarts, 0 and 64 stay stopped, 1 and a kill restart.)
+
+`systemctl stop` is the way to stop a region, and **the shutdown command stops it too** (exit 64 is a clean stop, so the unit stays stopped): unlike under Compose or Kubernetes, where `restart: unless-stopped` and `restartPolicy: Always` restart a
+container after any exit ([containers.md](containers.md)).
+
+## What `grid init` does not do
+
+- **Run or install MySQL or WHIP.** They are the operator's; the Compose project does not start them.
+- **Run an XMPP server** (ejabberd) for the bridge, or terminate TLS: put a TLS-terminating proxy in front of the published ports on a grid anyone can reach (every process speaks plain HTTP: [service-host.md](service-host.md)).
+- **Spread a grid over several machines.** The files assume the processes of the grid meet on `--services-address`; on several machines you edit the addresses and the units by hand.
+- **`--emit helm`:** it needs the Helm chart, which does not exist until brief 26 stage 4. It is refused with that reason.
+- **Make the regions' definitions in the API or their `region:self` tokens** (a running user server is needed): it prints the commands.
+- **Mint any token:** the first administrator logs in.
+
+## Appendix: what it does by hand
+
+For people who want to understand it, or to do part of it themselves.
+
+1. **The schemas.** `hc-database --init --if-empty --type core --host H --user root --password P --schema halcyon`, the same with `--type rdb --schema halcyon_rdb`, then `hc-database --upgrade --type core ...` and `--type rdb ...`
+   ([database.md](database.md)). The tool clears `sql_mode` for its own session (MySQL 8.4 refuses the dumps under its default).
+2. **The limited account**, with an account that may grant:
+   ```sql
+   CREATE USER 'halcyon'@'%' IDENTIFIED BY '...';
+   GRANT SELECT, INSERT, UPDATE, DELETE ON `halcyon`.* TO 'halcyon'@'%';
+   GRANT SELECT, INSERT, UPDATE, DELETE ON `halcyon_rdb`.* TO 'halcyon'@'%';
+   ```
+3. **The first administrator.** Start a user server and `create user Grid Owner <password> 1000 1000 owner@example.org` on its console (or, with a running API, `halcyon-admin user create`), then
+   `hc-database --access-apply administrator --account "Grid Owner" --host H --user root --password P`.
+4. **The configuration**, one directory per process: copy `bin/Halcyon.sample.toml` to `Halcyon.toml` and set `[Network]`, `[GridInfo]`, `[InventoryService]`, `[Messaging]` and `[GridPages]`; write the three XML files of
+   the grid servers ([configuration.md](configuration.md#the-grid-servers)); one `Regions/<name>.toml` per region ("Region files" there); the services' `*.sample.toml` for the rest. Every secret is an environment variable.
+5. **The secrets**: a random value for each of `GRID_KEY` and the four service tokens (24 characters or more, not one character repeated), the database password in each connection string.
+6. **The processes**, in the order user server, grid server, messaging server, Aperture, inventory service, then the regions (the offline message service and the grid pages wait only for the schema), each with `HALCYON_CONFIG_DIR` and its secrets in
+   its environment.

@@ -6,11 +6,11 @@ nothing else: it has no database access and no web interface (the command line a
 It ships in the release archives (`halcyon-admin`, `halcyon-admin.exe`), in the `halcyon-tools` image
 ([containers.md](containers.md)), and runs from a checkout with `mise run admin -- <arguments>`.
 
-Setting up a grid from nothing (`grid init`, which also makes the first administrator) is a later session of the same brief and is not part of this tool yet. Until it
-lands, the first administrator gets access from the server with `hc-database --access-apply administrator --account "First Last"`
-([admin-api.md](admin-api.md#what-a-login-gets)); after that everything below works through the API.
+Setting up a grid from nothing is `halcyon-admin grid init` ([setting-up-a-grid.md](setting-up-a-grid.md)): it works on the database and writes files, so it is the one command that is not a request to the API and takes no `--url` or token. It makes the first
+administrator, which is the one thing the API cannot do for itself; after that everything below works through the API. (From a running server the first administrator can also get access with
+`hc-database --access-apply administrator --account "First Last"` ([admin-api.md](admin-api.md#what-a-login-gets)).)
 
-**There is no bootstrap token file** (the owner's decision, 2026-11-17: the one-time token the API would consume at first start is dropped). `grid init`, the next session, creates the first administrator's account and applies the `administrator` role template to it through the access data layer (the library behind `hc-database`'s access commands, in direct database mode), and the operator then runs `halcyon-admin login`; a region process's `region:self` token is made afterwards with `region token`.
+**There is no bootstrap token file** (the owner's decision, 2026-11-17: the one-time token the API would consume at first start is dropped). `grid init` creates the first administrator's account and applies the `administrator` role template to it through the access data layer (the library behind `hc-database`'s access commands, in direct database mode), and the operator then runs `halcyon-admin login`; a region process's `region:self` token is made afterwards with `region token`, which is why `grid init` prints those two commands and does not run them (a token needs a running user server).
 
 ## Where it connects, and who it is
 
@@ -49,6 +49,20 @@ halcyon-admin token create --label website --scope users:read --scope users:writ
 Every command that issues a token (`login`, `token create`, `region token`) prints it **once**, bare, on standard output (details such as its identifier, scopes and
 expiry go to standard error); on a terminal it adds a hint to use `--token-out`, since a token printed there stays in the screen's scrollback; the token the server sends back is checked to have the shape of a token (16 to 256 letters, digits, `-` and `_`) before it is printed or written, so a broken or hostile server cannot put anything else on your terminal; with `--token-out FILE` it goes to the file instead and appears nowhere else (`--force` replaces an existing file; without it an existing file is
 refused before anything is sent). With `--output json` the whole answer is on standard output, the token included (or `"[written to the file given to --token-out]"` when it went to a file).
+
+## `grid init`
+
+```sh
+halcyon-admin grid init --database-host db.example.org --whip-host whip.example.org --admin-name "Grid Owner" --emit compose --services-database-host db.example.org
+halcyon-admin grid init --help          # every option, its environment variable and the secrets' variables
+halcyon-admin grid init ... --dry-run   # every step and file, changing nothing (no database connection)
+```
+
+It checks everything, writes the secrets, creates the schemas and the limited account, makes the first administrator, writes every process's configuration and, with `--emit`, a Compose project or systemd units, then prints the exact commands to go on with.
+Safe to repeat; never overwrites a file that differs without `--force` (the old one is kept as `NAME.bak`) and never rewrites a secret. **No option takes a secret as its value**: the database administrator's password, the first administrator's, the asset server's,
+the limited account's, the XMPP administrator's and the shared store's are environment variables (`HALCYON_INIT_*_PASSWORD`), `--NAME-file FILE` (one line) or a prompt without echo. Exit codes: 0 done, 1 a step failed (what was done is kept), 2 the answers
+are wrong (nothing was done), 130 interrupted at a prompt. `--emit helm` is refused until the Helm chart exists (brief 26 stage 4). The guide, what each step does, the limited account's privileges and the units' restart rules are in
+[setting-up-a-grid.md](setting-up-a-grid.md).
 
 ## Output and exit codes
 
