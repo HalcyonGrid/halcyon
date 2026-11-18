@@ -265,7 +265,8 @@ have a host of their own because a script can serve HTML from a region's address
   another. A grid that needs them protected runs them on a private network or a VPN.
 - **What Firestorm needs.** Certificates from a public authority: Firestorm rejects a self-signed one. `HALCYON_TLS=internal` (Caddy's own authority) is for the automated tests only; to use it
   with Firestorm, turn on its `NoVerifySSLCert` debug setting, which turns every certificate check off. How Firestorm's per-host connection limits meet two hosts for textures and meshes is
-  not measured yet (ADR 0030).
+  not known: a headless measurement with a client that limits connections per host shows inventory requests waiting behind textures on the shared host in a burst, and Firestorm itself
+  is a manual check in [viewer-validation.md](viewer-validation.md).
 - **It does not combine with** `compose.dev.yaml`, `compose.inventory-scale.yaml` or `compose.aperture-scale.yaml` (those put their own balancers on the ports).
 
 Tested by `TlsComposeTests` (`mise run test:containers:tls`): the overlay brought up in `internal` mode, a login over `https`, every address a viewer is handed under its prefix, the regions on
