@@ -122,6 +122,32 @@ every address a viewer is handed has a setting for the proxy's address:
 root, and `https://sim.example.org/region-9000` for each region process: [the proxy tier](containers.md#running-with-a-public-hostname-the-proxy-tier-tls), [scaling.md](scaling.md#the-proxy-tier)). The proxy writes no access log, and
 what it does log carries no path, query or header, because a capability URL is a bearer secret.
 
+**A path with an encoded separator or dot is refused (400).** The proxy matches a route on the decoded, cleaned path and strips the prefix from the raw one, so `/login/..%2faperture/x` or
+`/aperture/%2e%2e/login` is routed by one reading and stripped by the other (a process would be handed a path that still carries the prefix, or one it never expected). Nothing outside the
+table is reachable that way, but a process may rely on its prefix having been removed exactly once, so each site's first rule answers 400 to any request whose path (not its query) contains `%2f`,
+`%5c` or `%2e` in any case, before any route is tried. No capability, texture, mesh or inventory URL a Halcyon process hands out contains one. The rule is in the generated Caddyfile
+(`@encoded_path`) and is tested against the pinned Caddy image.
+
+**What the layout costs.** Two things follow from putting TLS at a proxy in a container of its own, and neither is hidden:
+
+- **The regions see the proxy's address for every caller.** Under TLS every request a region receives from a viewer or from the internet comes from the proxy's edge address, so a script that gates
+  on the `x-remote-ip` header of an inbound HTTP request (`llRequestURL`, `llRequestSecureURL`) sees the proxy for everyone and cannot tell callers apart or refuse one. `trusted_proxies` exists only for the user server's logins and admin API ([The caller's address and a load balancer](#the-callers-address-and-a-load-balancer)); a region does
+  not read `X-Forwarded-For`. A region-side trusted-proxy option (the region taking the caller from the proxy's header when the connection is from a listed proxy) is a later brief's, not part of
+  this layout.
+- **A compromised proxy container can reach every plain port in the `net` network.** The proxy is on the `edge` network with the `net` container, and the Halcyon processes share that container's
+  network namespace and listen on all its interfaces: the admin API, the grid servers and every region's plain port are reachable from the proxy's address, not only the routes of its table.
+  The proxy runs read-only with no capability and no admin endpoint, and holds the certificates' keys, but a break-in to it is a foothold on the private network. That is a consequence of the
+  separate-container design (the alternative, the proxy inside the namespace, would clash on the ports); do not treat the edge network as trusted, and keep the
+  admin API's own authentication strong.
+
+**What the generated proxy sets, and what it leaves to you.** It sets `strict_sni_host` (a request whose `Host` is not the name the client asked for in the TLS handshake is a 421) and a
+10-second `read_header` timeout (a client that dribbles its headers cannot hold a connection). It deliberately sets **no request-body limit and no body or write timeout**: a texture, a mesh or an
+asset upload on a slow link is legitimate, the capabilities' limits are the processes', and a value that fits one grid would break another. An operator who wants them takes the generated table as
+a start and adds `request_body { max_size ... }` inside a site and `read_body`/`write` under `timeouts`, sized to the largest upload the grid allows and the slowest link it serves. It also
+sets **no `Strict-Transport-Security` header**: HSTS is per host name and remembered by browsers for its whole lifetime, which would lock out an operator who runs plain `http` on the same name
+beside it (a viewer ignores it). An operator whose grid pages are https only adds `header Strict-Transport-Security "max-age=31536000"` to the grid's site; not to the regions' host, whose
+content is a resident's.
+
 ### The regions are on a host of their own
 
 `llSetContentType` lets a script serve any content type, HTML and JavaScript included, from the address `llRequestSecureURL` returns, which is a region's `[Network] public_url`.

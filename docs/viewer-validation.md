@@ -243,7 +243,9 @@ them can say that a real viewer is content. LibreMetaverse 3.3.0 does not connec
 at a region border through the proxy is only as proved as that.
 
 The event queue (`EventQueueGetModule`) keeps the last batch it sent until the viewer's next poll acknowledges it and sends it again when it does not; `EventQueueGetModuleTests`
-and `EventQueueBatchesTests` prove that, and this checklist can only show that nothing is repeated at the viewer.
+and `EventQueueBatchesTests` prove that, and this checklist can only show that nothing is repeated at the viewer. **That replay is tested at HTTP level only**: polls sent by a test client
+that discards a response, against the region's real listener. No test cuts a real connection (a proxy that resets one mid-response, a viewer that drops its socket) and then watches a viewer
+or a headless client carry on, and the TLS viewer test does not exercise it; a viewer's own handling of a repeated batch id is part of the manual check below.
 
 - [ ] **Firestorm against a public hostname.** Run the grid with `compose.tls.yaml` on a host that has two DNS names (the grid's and the regions') pointing at it, port 443 reachable and a real
       certificate from the ACME authority (not `HALCYON_TLS=internal`), or the same from `halcyon-admin grid init --tls caddy`. Enter the grid's login address, `https://GRIDNAME/login`

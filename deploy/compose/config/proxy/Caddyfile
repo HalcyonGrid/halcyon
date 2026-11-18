@@ -12,8 +12,14 @@
 	admin off
 	storage file_system /data/caddy
 	# HTTP/1.1 and HTTP/2: the viewers' HTTP stacks speak those, and there is no UDP listener to publish.
+	# strict_sni_host: a request whose Host is not the name the client sent in the TLS handshake is a 421 (one certificate and connection cannot be used to reach the other host's site).
+	# The headers of a request must arrive within 10 s. Body and response times are left at Caddy's defaults on purpose: an upload or a texture on a slow link is legitimate (docs/security.md).
 	servers {
 		protocols h1 h2
+		strict_sni_host
+		timeouts {
+			read_header 10s
+		}
 	}
 	# Only 443 is published: no redirect listener on 80.
 	auto_https disable_redirects
@@ -44,10 +50,15 @@ http://127.0.0.1:2020 {
 # The grid's host: the login, Aperture, the inventory service and the grid pages (ADR 0030 decision 9).
 {$HALCYON_PUBLIC_HOST} {
 	import halcyon_tls
+	# A path with an encoded separator or dot (%2f, %5c, %2e) is refused before any route: the route is matched on the decoded path and the prefix stripped from the raw one (docs/security.md).
+	@encoded_path expression `{http.request.uri}.matches('^[^?]*%(?i:2f|5c|2e)')`
 	@userserver path /login /login/*
 	@gridinfo path /get_grid_info /get_grid_info/*
 	@aperture path /aperture /aperture/*
 	@inventory path /inventory /inventory/*
+	handle @encoded_path {
+		respond 400
+	}
 	handle @userserver {
 		uri strip_prefix /login
 		reverse_proxy net:8002 {
@@ -97,8 +108,13 @@ http://127.0.0.1:2020 {
 # The regions' host: one route per region process, the process's name as the prefix. Nothing else is here, and anything else is a 404.
 {$HALCYON_REGION_HOST} {
 	import halcyon_tls
+	# A path with an encoded separator or dot (%2f, %5c, %2e) is refused before any route: the route is matched on the decoded path and the prefix stripped from the raw one (docs/security.md).
+	@encoded_path expression `{http.request.uri}.matches('^[^?]*%(?i:2f|5c|2e)')`
 	@region-a path /region-a /region-a/*
 	@region-b path /region-b /region-b/*
+	handle @encoded_path {
+		respond 400
+	}
 	handle @region-a {
 		uri strip_prefix /region-a
 		reverse_proxy net:9000 {

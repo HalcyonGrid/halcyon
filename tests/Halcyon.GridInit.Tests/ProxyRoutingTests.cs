@@ -55,6 +55,35 @@ namespace Halcyon.GridInit.Tests
         }
 
         [Test]
+        public void TheGlobalServerOptionsRefuseAHostThatIsNotTheNameTheClientConnectedToAndBoundHowLongHeadersTake()
+        {
+            string caddyfile = Caddyfile();
+            string servers = Regex.Match(caddyfile, "(?s)\tservers \\{\n.*?\n\t\\}\n").Value;
+
+            Assert.That(servers, Does.Contain("strict_sni_host"), "a request whose Host is not the TLS server name is a 421");
+            Assert.That(servers, Does.Contain("timeouts {\n\t\t\tread_header 10s\n\t\t}"), "the headers of a request (a slow client holding a connection) are bounded");
+            Assert.That(servers, Does.Not.Contain("read_body").And.Not.Contain("write"), "body and response times are the operator's choice: an upload or a texture on a slow link is legitimate");
+            Assert.That(caddyfile, Does.Not.Contain("request_body"), "no body limit: the limits of the capabilities are the processes' own");
+            Assert.That(caddyfile, Does.Not.Contain("Strict-Transport-Security"), "HSTS is the operator's option (docs/security.md)");
+        }
+
+        [Test]
+        public void EverySiteRefusesAnEncodedPathSeparatorOrDotBeforeAnyRouteIsTried()
+        {
+            // The path matcher sees the decoded, cleaned path and uri strip_prefix removes the prefix from the raw one: the two can disagree about a path that hides a separator or a dot in an
+            // escape, so such a request is a 400 (docs/security.md). The rule is the first handle of each site, so it is tried before every route.
+            string caddyfile = Caddyfile();
+            foreach (string address in new[] { "grid.example.org", "sim.example.org" })
+            {
+                string site = Site(caddyfile, address);
+                Assert.That(site, Does.Contain("@encoded_path expression `{http.request.uri}.matches('^[^?]*%(?i:2f|5c|2e)')`"), address);
+                int refuse = site.IndexOf("handle @encoded_path {\n\t\trespond 400\n\t}\n", StringComparison.Ordinal);
+                Assert.That(refuse, Is.GreaterThan(0), address);
+                Assert.That(site.IndexOf("handle @", StringComparison.Ordinal), Is.EqualTo(refuse), address + ": the first handle is the refusal");
+            }
+        }
+
+        [Test]
         public void ADiscoveringViewerReachesTheGridInformationOnTheRootAndTheLoginOnItsPrefix()
         {
             string site = Site(Caddyfile(), "grid.example.org");

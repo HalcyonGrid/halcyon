@@ -428,7 +428,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
                     }
 
                     // The viewer says which batch it has: that one is done with, and anything older is sent again.
-                    m_batches.Acknowledge(ack);
+                    LogAck(m_batches.Acknowledge(ack));
 
                     // Only one poll waits. A viewer that polls again has lost the connection of the one before (its answer could not be read), so the older one is
                     // answered as a timeout instead of being left open.
@@ -446,6 +446,30 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
                 if (responseToSend != null)
                     eventQueueRequest.SendResponse(responseToSend);
+            }
+
+            /// <summary>What an ack changed, in the log: the agent, the region and counts, never an event, a capability URL or the poll's body.</summary>
+            private void LogAck(EventQueueBatches.AckOutcome outcome)
+            {
+                if (outcome.BecameLegacy)
+                {
+                    m_log.WarnFormat(
+                        "[EVENTQUEUE]: The viewer of {0} in region {1} has not acknowledged its first batch after {2} sends: it is taken for a client from before acks, so its batch goes out once more and no batch is kept for it until it acknowledges one",
+                        m_agentID, m_Caps.RegionName, outcome.Sends);
+                }
+                else if (outcome.LegacyCleared)
+                {
+                    m_log.InfoFormat(
+                        "[EVENTQUEUE]: The viewer of {0} in region {1} has acknowledged a batch: it is not from before acks, and batches are kept for it again",
+                        m_agentID, m_Caps.RegionName);
+                }
+
+                if (outcome.AbandonedEvents > 0)
+                {
+                    m_log.WarnFormat(
+                        "[EVENTQUEUE]: The region gave up on a batch of {2} event{3} for {0} in region {1} after {4} sends, none acknowledged: the viewer's polls are not being answered or acknowledged",
+                        m_agentID, m_Caps.RegionName, outcome.AbandonedEvents, outcome.AbandonedEvents == 1 ? "" : "s", outcome.Sends);
+                }
             }
 
             public void Enqueue(OSD ev, bool highPriority)

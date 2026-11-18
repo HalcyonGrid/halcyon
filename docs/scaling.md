@@ -155,8 +155,11 @@ internal port (8005). With one backend per route a probe that fails means a 503 
 sent and sends it again under the same id when a poll's `ack` is older, so a batch in flight when a connection is cut, by a dying proxy or by anything else, is not lost: the viewer polls
 again, through any proxy, and gets it. Nothing is kept for long and nothing grows: one batch is kept per viewer, at most 4096 events wait for a viewer that is not polling (the oldest
 normal-priority events are dropped first, then the oldest high-priority ones, with one warning in the log naming the agent and the count, never the events), a batch that is still not acked
-after three more sends is given up, and a client that has never acked anything (from before acks) has no batch kept for it after the first send again, so it is not repeated at it. The
-region's `debug eq 1` logs a batch sent again as `OUT AGAIN`.
+after three more sends is given up (one warning in the log with the agent, the region and the count, never the events). A viewer that has not acked its very first batch after two sends is taken
+for a client from before acks: the batch goes out a third and last time and is released with it, and nothing is kept for that viewer, so it is not repeated at forever, until a poll's `ack` names a
+batch the region sent, which clears the state at once and is logged (a viewer whose first responses were cut by a proxy that reset the connection is therefore not lost for good, and its first batch is
+not dropped on the way). The cost: a client from before acks is sent its first batch three times, and a viewer whose first three responses are all lost loses that one batch. The region's `debug eq 1`
+logs a batch sent again as `OUT AGAIN`. No metric counts these: the log lines are the record.
 
 **The proxy tier carries the textures.** It is where most of the bytes go (every texture and mesh); it scales by adding instances. An operator who would rather not pay that can point
 `[Startup] aperture_server_url` at a balancer of its own on another host: nothing in Halcyon assumes one or the other. With Aperture and the inventory service on one host, a viewer that limits its

@@ -322,5 +322,88 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(answer, Is.Not.Null, "the waiting poll was answered when the region went");
             Assert.That(answer.Status, Is.EqualTo(404));
         }
+
+        [Test]
+        public async Task AViewerWhoseFirstTwoResponsesAreLostStillGetsItsFirstBatchAndKeepsGettingEvents()
+        {
+            Send("One", 1);
+            await PollAnswered(null);                  // lost
+            Answer second = await PollAnswered(null);  // lost
+            Answer third = await PollAnswered(null);   // arrives
+            Assert.That(third.Numbers, Is.EqualTo(new[] { 1 }), "the first batch was not given up");
+            Assert.That(third.Id, Is.EqualTo(second.Id));
+
+            Send("Two", 2);
+            Answer next = await PollAnswered(third.Id);
+            Assert.That(next.Numbers, Is.EqualTo(new[] { 2 }));
+
+            Answer again = await PollAnswered(third.Id); // its response was lost: sent again, because the viewer acks
+            Assert.That(again.Id, Is.EqualTo(next.Id));
+            Assert.That(again.Numbers, Is.EqualTo(new[] { 2 }));
+        }
+
+        [Test]
+        public async Task AClientThatNeverAcksIsNotRepeatedAtForever()
+        {
+            Send("One", 1);
+            for (int n = 0; n < 3; n++)
+                Assert.That((await PollAnswered(null)).Numbers, Is.EqualTo(new[] { 1 }));
+
+            Task<Answer> fourth = PollAsync(null, NothingComes);
+
+            Assert.That(await fourth, Is.Null, "the first batch went out three times and is not kept any longer");
+        }
+
+        [Test]
+        public async Task TakingAViewerForOneThatDoesNotAckIsLoggedWithCountsAndNoEventContents()
+        {
+            using (RegionLogCapture log = new RegionLogCapture(log4net.Core.Level.Info))
+            {
+                Send("SecretChatLine", 123456);
+                await PollAnswered(null);
+                await PollAnswered(null);
+                Answer last = await PollAnswered(null);
+                Send("Two", 2);
+                await PollAnswered(last.Id);
+
+                List<string> eq = log.Messages.Where(m => m.Contains("[EVENTQUEUE]")).ToList();
+                List<string> demoted = eq.Where(m => m.Contains("has not acknowledged")).ToList();
+                Assert.That(demoted, Has.Count.EqualTo(1), "once, at the change");
+                Assert.That(demoted[0], Does.Contain(m_agent.ToString()).And.Contain("test region"));
+                List<string> restored = eq.Where(m => m.Contains("acknowledged a batch")).ToList();
+                Assert.That(restored, Has.Count.EqualTo(1), "and once when it acks");
+                AssertNoContents(eq);
+            }
+        }
+
+        [Test]
+        public async Task GivingUpOnABatchIsLoggedWithCountsAndNoEventContents()
+        {
+            using (RegionLogCapture log = new RegionLogCapture(log4net.Core.Level.Info))
+            {
+                Send("One", 1);
+                Answer first = await PollAnswered(null);
+                Send("SecretChatLine", 123456);
+                await PollAnswered(first.Id); // acks: this viewer acks
+                for (int n = 0; n < 3; n++)
+                    await PollAnswered(first.Id); // the batch with the second event sent again, three times
+                Assert.That(await PollAsync(first.Id, NothingComes), Is.Null, "given up");
+
+                List<string> gaveUp = log.Messages.Where(m => m.Contains("[EVENTQUEUE]") && m.Contains("gave up")).ToList();
+                Assert.That(gaveUp, Has.Count.EqualTo(1));
+                Assert.That(gaveUp[0], Does.Contain(m_agent.ToString()).And.Contain("test region").And.Contain("1 event"));
+                AssertNoContents(log.Messages);
+            }
+        }
+
+        private void AssertNoContents(IEnumerable<string> messages)
+        {
+            foreach (string message in messages)
+            {
+                Assert.That(message, Does.Not.Contain("SecretChatLine"));
+                Assert.That(message, Does.Not.Contain("123456"));
+                Assert.That(message, Does.Not.Contain(QueuePath), "a capability URL is a bearer secret");
+            }
+        }
     }
 }
