@@ -236,6 +236,12 @@ namespace Halcyon
                 foreach (ScenePresence agent in SimulatorOperationRoutes.RootAgents(scene))
                     scene.KickAgent(agent, lead);
 
+                // Persist again once the agents are out: what was edited between the first persist and the kick (a script, an agent's last second) is saved too, and if this one fails the region
+                // stays up (the agents are out, nothing is lost: the objects are still marked changed). What is left is what the scene's own close persists last: a script's edit in the
+                // milliseconds between this persist and the close. That final persist cannot fail the close (it has begun); a failure of it is logged.
+                if (!await Task.Run(scene.BackupNow))
+                    throw new BackupFailedException();
+
                 await Task.Run(() => ctx.Lifecycle.Offline(scene));
                 return new RegionJobResult(regionId, name, "offline");
             }

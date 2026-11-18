@@ -1179,11 +1179,24 @@ namespace Halcyon.Region.Framework.Scenes
             // call the base class Close method.
             base.Close();
 
+            // The heartbeat steps the physics scene: it must have stopped before the physics is disposed (it stops at its next frame because shuttingdown is set). A thread that does not end in
+            // five seconds is left and logged; disposing under a running frame is what this wait is for.
+            JoinThread(HeartbeatThread, "heartbeat");
+            JoinThread(TimingThread, "timing");
+
             //shut down physics
             m_log.Debug("[SCENE]: Stopping Physics");
             m_sceneGraph.PhysicsScene.Dispose();
 
             m_sceneGraph.Close();
+        }
+
+        private void JoinThread(Thread thread, string what)
+        {
+            if (thread == null || thread == Thread.CurrentThread)
+                return;
+            if (!thread.Join(TimeSpan.FromSeconds(5)))
+                m_log.WarnFormat("[SCENE]: The {0} thread of {1} did not end within 5 seconds of the close.", what, RegionInfo.RegionName);
         }
 
         private void SendGoodbyeToNeighbors()

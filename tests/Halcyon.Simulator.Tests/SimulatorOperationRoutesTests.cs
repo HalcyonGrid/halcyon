@@ -64,11 +64,11 @@ namespace Halcyon.Simulator.Tests
             public readonly RegionLifecycle Lifecycle;
             public readonly List<Task> Blocked = new List<Task>();
 
-            public Fixture(int regions, Func<Fixture, RegionLifecycle> lifecycle = null)
+            public Fixture(int regions, Func<Fixture, RegionLifecycle> lifecycle = null, Halcyon.Region.Framework.Interfaces.IRegionDataStore store = null)
             {
                 for (int i = 0; i < regions; i++)
                 {
-                    Scene scene = SceneHelper.CreateFullScene(FreePort(), (uint)(1000 + i), 1000, UUID.Random(), "Region " + (char)('A' + i));
+                    Scene scene = SceneHelper.CreateFullScene(FreePort(), (uint)(1000 + i), 1000, UUID.Random(), "Region " + (char)('A' + i), null, i == 0 ? store : null);
                     RecordingDialog dialog = new RecordingDialog();
                     scene.RegisterModuleInterface<IDialogModule>(dialog);
                     Scenes.Add(scene);

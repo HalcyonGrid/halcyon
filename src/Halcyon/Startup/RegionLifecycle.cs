@@ -52,7 +52,7 @@ namespace Halcyon
         public Func<TimeSpan, CancellationToken, Task> Delay { get; init; } = (time, cancel) => Task.Delay(time, cancel);
 
         /// <summary>Only one region lifecycle change runs at a time in a process (the scene lists, the grid registration and the client stack are not for two at once).</summary>
-        public SemaphoreSlim Gate { get; } = new SemaphoreSlim(1, 1);
+        public SemaphoreSlim Gate { get; init; } = new SemaphoreSlim(1, 1);
 
         /// <summary>The real one: the simulator's own close path, definitions loader and login switch.</summary>
         public static RegionLifecycle ForHalcyon(HalcyonBase halcyon)
@@ -73,6 +73,7 @@ namespace Halcyon
                 Online = region => halcyon.RegionLoading.BringOnline(region),
                 LoginsEnabled = () => halcyon.LoginsEnabled,
                 SetLogins = enabled => halcyon.ProcessLogin(enabled),
+                Gate = halcyon.RegionLifecycleGate,
             };
         }
 

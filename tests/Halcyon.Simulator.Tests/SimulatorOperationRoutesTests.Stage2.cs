@@ -621,5 +621,103 @@ namespace Halcyon.Simulator.Tests
 
             Assert.That(failure, Is.Null, "the lists are read and changed under one lock: " + failure);
         }
+
+        // ---- review fixes: the persist before the close ----
+
+        private static SceneObjectGroup AddChangedObject(Scene scene, string name)
+        {
+            SceneObjectPart part = SceneUtil.RandomSOP(name, (uint)Random.Shared.Next(100, 100000));
+            part.OwnerID = UUID.Random();
+            SceneObjectGroup group = new SceneObjectGroup(part);
+            scene.AddNewSceneObject(group, true);
+            return group;
+        }
+
+        [Test]
+        public async Task TheEditsThatLiveOnlyInTheSceneAreFlushedBeforeTheRegionIsClosed()
+        {
+            List<string> log = new List<string>();
+            RecordingDataStore store = new RecordingDataStore();
+            using Fixture f = new Fixture(1, fx => FakeLifecycle(fx, log), store);
+            string admin = await f.Token("regions:control", "jobs:read");
+            SceneObjectGroup recent = AddChangedObject(f.Created[0], "Only in the scene");
+            Assert.That(store.Stored, Is.Empty, "not written to the database yet");
+
+            (HttpStatusCode accepted, JsonElement job) = await f.Call(HttpMethod.Delete, "/v1/running-regions/" + RegionId(f, 0), admin, new { confirm = "Region A" });
+            Assert.That(accepted, Is.EqualTo(HttpStatusCode.Accepted));
+            await WaitForJob(f, admin, job);
+
+            Assert.That(store.Stored, Does.Contain(recent.UUID), "the edit was persisted before the scene closed");
+            Assert.That(log, Is.EqualTo(new[] { "offline Region A" }));
+        }
+
+        [Test]
+        public async Task AFailedBackupLeavesTheRegionUpAndItsObjectsMarkedChangedSoALaterBackupStoresThem()
+        {
+            List<string> log = new List<string>();
+            RecordingDataStore store = new RecordingDataStore { Failing = true };
+            using Fixture f = new Fixture(1, fx => FakeLifecycle(fx, log), store);
+            string admin = await f.Token("regions:control", "jobs:read");
+            SceneObjectGroup recent = AddChangedObject(f.Created[0], "Must not be lost");
+            string path = "/v1/running-regions/" + RegionId(f, 0);
+
+            (_, JsonElement offline) = await f.Call(HttpMethod.Delete, path, admin, new { confirm = "Region A" });
+            JsonElement failed = await WaitForJob(f, admin, offline, "failed");
+            Assert.That(failed.GetProperty("error").GetProperty("message").GetString(), Does.Contain("BackupFailedException"));
+            Assert.That(log, Is.Empty, "the region was not closed over changes the database does not have");
+            Assert.That(f.Scenes.Scenes.Count, Is.EqualTo(1));
+            (_, JsonElement backup) = await f.Call(HttpMethod.Post, path + "/backup", admin);
+            await WaitForJob(f, admin, backup, "failed");
+
+            store.Failing = false;
+            (_, JsonElement again) = await f.Call(HttpMethod.Post, path + "/backup", admin);
+            await WaitForJob(f, admin, again);
+            Assert.That(store.Stored, Does.Contain(recent.UUID), "unchanged by the failures: the object was still marked changed");
+        }
+
+        [Test]
+        public async Task AnEditMadeAfterTheFirstPersistIsPersistedAgainAndAFailureOfThatSecondPersistLeavesTheRegionUp()
+        {
+            List<string> log = new List<string>();
+            RecordingDataStore store = new RecordingDataStore();
+            using Fixture f = new Fixture(1, fx => FakeLifecycle(fx, log), store);
+            string admin = await f.Token("regions:control", "jobs:read");
+            AddChangedObject(f.Created[0], "Before");
+            SceneObjectGroup late = null;
+            store.OnStore = call =>
+            {
+                if (call == 1)
+                    late = AddChangedObject(f.Created[0], "In the gap");
+            };
+            string path = "/v1/running-regions/" + RegionId(f, 0);
+
+            (_, JsonElement job) = await f.Call(HttpMethod.Delete, path, admin, new { confirm = "Region A" });
+            await WaitForJob(f, admin, job);
+            Assert.That(store.Stored, Does.Contain(late.UUID), "the edit made in the gap was not lost");
+            Assert.That(log, Is.EqualTo(new[] { "offline Region A" }));
+        }
+
+        [Test]
+        public async Task ASecondPersistThatFailsFailsTheOfflineAndTheRegionStaysUp()
+        {
+            List<string> log = new List<string>();
+            RecordingDataStore store = new RecordingDataStore();
+            using Fixture f = new Fixture(1, fx => FakeLifecycle(fx, log), store);
+            string admin = await f.Token("regions:control", "jobs:read");
+            AddChangedObject(f.Created[0], "Before");
+            store.OnStore = call =>
+            {
+                if (call == 1)
+                    AddChangedObject(f.Created[0], "In the gap");
+                if (call == 2)
+                    store.Failing = true;
+            };
+
+            (_, JsonElement job) = await f.Call(HttpMethod.Delete, "/v1/running-regions/" + RegionId(f, 0), admin, new { confirm = "Region A" });
+            await WaitForJob(f, admin, job, "failed");
+
+            Assert.That(log, Is.Empty);
+            Assert.That(f.Scenes.Scenes.Count, Is.EqualTo(1), "the second persist failed, so the scene was not closed");
+        }
     }
 }
