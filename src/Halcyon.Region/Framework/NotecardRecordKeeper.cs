@@ -170,6 +170,24 @@ namespace Halcyon.Region.Framework
         }
 
         /// <summary>
+        /// The bytes the bridge reads: the asset's, only when it exists and is stored as a notecard. An asset of another type (a script, a texture an item of
+        /// notecard type was pointed at) has nothing to bridge, whatever its bytes say.
+        /// </summary>
+        public static byte[] LegacyNotecardBytes(AssetBase asset)
+        {
+            return asset != null && asset.Type == (sbyte)AssetType.Notecard ? asset.Data : null;
+        }
+
+        /// <summary>
+        /// Whether a legacy notecard is checked against the library's inventory and not a resident's: a notecard in the library itself, or one copied from it into
+        /// an agent's inventory (AISv3 copy keeps the library owner as the item's creator, and the library owner has no inventory of their own to ask).
+        /// </summary>
+        public static bool IsLibraryNotecard(bool foundInLibrary, UUID notecardCreator, UUID libraryOwner)
+        {
+            return foundInLibrary || (libraryOwner != UUID.Zero && notecardCreator == libraryOwner);
+        }
+
+        /// <summary>
         /// What a copy of item <paramref name="itemId"/> out of notecard asset <paramref name="notecardAsset"/> is made from (ADR decision 4.3 and 7): the row of
         /// the record; no row in a notecard that was checked when it was saved is a refusal; no record of the notecard at all is the bridge, once, with rule (a)
         /// against <paramref name="notecardCreator"/>'s inventory (the library's for a library notecard) and the notecard's own block, then a <c>source = 2</c>

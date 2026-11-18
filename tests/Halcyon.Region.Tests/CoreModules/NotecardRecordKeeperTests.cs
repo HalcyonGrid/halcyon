@@ -386,6 +386,39 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
+        public void ALibraryNotecardCopiedIntoAnAgentsInventoryIsBridgedAgainstTheLibraryBecauseItsCreatorIsTheLibraryOwner()
+        {
+            UUID libraryOwner = UUID.Random(), agent = UUID.Random();
+
+            Assert.That(NotecardRecordKeeper.IsLibraryNotecard(false, libraryOwner, libraryOwner), Is.True, "the copy's creator is the library owner");
+            Assert.That(NotecardRecordKeeper.IsLibraryNotecard(true, agent, libraryOwner), Is.True, "found in the library itself");
+            Assert.That(NotecardRecordKeeper.IsLibraryNotecard(false, agent, libraryOwner), Is.False, "a resident's notecard is checked against the resident");
+            Assert.That(NotecardRecordKeeper.IsLibraryNotecard(false, UUID.Zero, UUID.Zero), Is.False, "no library owner is not a match for a creator that did not parse");
+
+            // End to end through the keeper: the library holds the item; the library owner has no inventory rows.
+            UUID item = UUID.Random(), asset = UUID.Random();
+            InventoryItemBase libraryItem = new InventoryItemBase(item, libraryOwner)
+            {
+                AssetID = asset, AssetType = (int)AssetType.Texture, InvType = (int)InventoryType.Texture, BasePermissions = All3, CurrentPermissions = All3, NextPermissions = All3,
+            };
+            Assert.That(m_keeper.FindForCopy(UUID.Random(), item, libraryOwner, NotecardRecordKeeper.IsLibraryNotecard(false, libraryOwner, libraryOwner), () => NotecardBytes((item, asset)), id => id == item ? libraryItem : null).Row,
+                Is.Not.Null);
+            Assert.That(m_keeper.FindForCopy(UUID.Random(), item, libraryOwner, false, () => NotecardBytes((item, asset)), null).Refusal, Is.EqualTo(NotecardCopyRefusal.NotAvailable),
+                "against the creator's inventory instead, the library owner holds nothing");
+        }
+
+        [Test]
+        public void OnlyAnAssetStoredAsANotecardIsReadByTheBridge()
+        {
+            byte[] text = NotecardBytes((UUID.Random(), UUID.Random()));
+
+            Assert.That(NotecardRecordKeeper.LegacyNotecardBytes(new AssetBase { Type = (sbyte)AssetType.Notecard, Data = text }), Is.SameAs(text));
+            Assert.That(NotecardRecordKeeper.LegacyNotecardBytes(new AssetBase { Type = (sbyte)AssetType.LSLText, Data = text }), Is.Null, "a script asset whose bytes look like a notecard");
+            Assert.That(NotecardRecordKeeper.LegacyNotecardBytes(new AssetBase { Type = (sbyte)AssetType.Texture, Data = text }), Is.Null);
+            Assert.That(NotecardRecordKeeper.LegacyNotecardBytes(null), Is.Null, "no such asset");
+        }
+
+        [Test]
         public void ABridgeRowThatCannotBeWrittenIsLoggedAndTheCopyGoesOn()
         {
             UUID item = UUID.Random(), asset = UUID.Random(), creator = UUID.Random();
