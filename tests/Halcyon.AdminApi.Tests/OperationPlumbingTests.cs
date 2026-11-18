@@ -322,6 +322,24 @@ namespace Halcyon.AdminApi.Tests
         }
 
         [Test]
+        public void TheContentSizeLimitsHaveDefaultsAreReadFromTheConfigurationAndAreChecked()
+        {
+            AdminApiSettings defaults = new AdminApiSettings();
+            Assert.That((defaults.ContentMaxArchiveMegabytes, defaults.ContentMaxEntryMegabytes), Is.EqualTo((2048, 256)));
+
+            Halcyon.Configuration.TomlConfigSource source = Halcyon.Configuration.TomlConfigSource.Parse("[AdminApi]\ncontent_max_archive_mb = 100\ncontent_max_entry_mb = 10\n", "test.toml");
+            AdminApiSettings read = AdminApiSettings.FromConfig(source, new System.Collections.Hashtable());
+            Assert.That((read.ContentMaxArchiveMegabytes, read.ContentMaxEntryMegabytes), Is.EqualTo((100, 10)));
+            Assert.That(read.Problems().Any(p => p.Contains("content_max")), Is.False);
+
+            read.ContentMaxEntryMegabytes = 101;
+            Assert.That(read.Problems().Any(p => p.Contains("content_max_entry_mb")), Is.True, "an entry cannot be larger than the archive");
+            read.ContentMaxEntryMegabytes = 10;
+            read.ContentMaxArchiveMegabytes = 0;
+            Assert.That(read.Problems().Any(p => p.Contains("content_max_archive_mb")), Is.True);
+        }
+
+        [Test]
         public void TheNewScopesAreGrantableAndTheTemplatesGetThem()
         {
             string[] added = { "announce:write", "process:control", "diagnostics:read", "jobs:read", "regions:control", "sessions:write", "moderation:write", "grid:write", "content:read", "content:write", "estates:read", "estates:write" };

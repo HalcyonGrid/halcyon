@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -95,6 +96,59 @@ namespace Halcyon.Simulator.Tests
 
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest), await response.Content.ReadAsStringAsync());
             Assert.That((scene.Heightmap[3, 3], scene.Heightmap[9, 9]), Is.EqualTo((start + 1, start)), "nothing changed");
+        }
+
+        // ---- F4: a dry run is a write, and an archive over the limits is refused ----
+
+        [Test]
+        public async Task ADryRunOfALoadIsChargedAsAWriteAndStopsAtTheWriteLimit()
+        {
+            using ContentRig r = new ContentRig(writeLimit: 3);
+            await MakeAnArchive(r, "plaza.oar");
+
+            List<HttpStatusCode> statuses = new List<HttpStatusCode>();
+            for (int i = 0; i < 4; i++)
+                statuses.Add((await r.F.Call(HttpMethod.Post, r.Base("archives:load"), r.Admin, new { file = "plaza.oar", confirm = "load", dryRun = true })).Status);
+
+            Assert.That(statuses, Is.EqualTo(new[] { HttpStatusCode.OK, HttpStatusCode.OK, (HttpStatusCode)429, (HttpStatusCode)429 }), "the third dry run in a minute is over the write limit of 3 with the save before them (it read the whole archive each time)");
+        }
+
+        private static async Task MakeAnArchive(ContentRig r, string name)
+        {
+            AddCopyable(r.F.Created[0], UUID.Random(), "one");
+            (_, JsonElement save) = await r.F.Call(HttpMethod.Post, r.Base("archives:save"), r.Admin, new { file = name, storeAssets = false });
+            await WaitForJob(r.F, r.Admin, save);
+        }
+
+        [Test]
+        public async Task AnArchiveOverTheSizeLimitIsRefusedBeforeAnyJobStartsByLoadScanAndTheDryRun()
+        {
+            // The archive of one object is a few kilobytes: a limit of 10 bytes refuses it.
+            using ContentRig r = new ContentRig(limits: new Halcyon.Region.CoreModules.World.Archiver.ArchiveLimits(10, 10));
+            await MakeArchiveWithDefaultLimits(r);
+
+            foreach ((string route, object body) in new (string, object)[]
+            {
+                ("archives:load", new { file = "plaza.oar", confirm = "load" }),
+                ("archives:load", new { file = "plaza.oar", confirm = "load", dryRun = true }),
+                ("archives:scan", new { file = "plaza.oar" }),
+            })
+            {
+                (HttpStatusCode status, JsonElement error) = await r.F.Call(HttpMethod.Post, r.Base(route), r.Admin, body);
+                Assert.That((status, error.GetProperty("error").GetString()), Is.EqualTo((HttpStatusCode.BadRequest, "invalid_request")), route);
+                Assert.That(error.GetProperty("message").GetString(), Does.Contain("content_max_archive_mb"));
+            }
+
+            Assert.That((await r.F.Call(HttpMethod.Get, "/v1/jobs", r.Admin)).Body.GetProperty("jobs").EnumerateArray().Count(j => j.GetProperty("kind").GetString() != "content.archive.save"), Is.EqualTo(0), "no job was started");
+        }
+
+        private static async Task MakeArchiveWithDefaultLimits(ContentRig r)
+        {
+            // Written by hand into the folder (the save route's own limit is not under test).
+            Scene scene = r.F.Created[0];
+            AddCopyable(scene, UUID.Random(), "one");
+            Halcyon.Region.Framework.Interfaces.IRegionArchiverModule archiver = scene.RequestModuleInterface<Halcyon.Region.Framework.Interfaces.IRegionArchiverModule>();
+            await archiver.SaveArchiveAsync(r.PathOf("plaza.oar"), false, null, false, CancellationToken.None);
         }
     }
 }

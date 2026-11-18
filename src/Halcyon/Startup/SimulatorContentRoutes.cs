@@ -154,6 +154,14 @@ namespace Halcyon
             }
         }
 
+        /// <summary>An archive over <c>content_max_archive_mb</c> is refused before a job starts; null when it is within it.</summary>
+        private static OperationOutcome TooLarge(SimulatorContext ctx, string fullPath)
+        {
+            return ctx.Limits.Exceeds(new FileInfo(fullPath).Length)
+                ? OperationOutcome.Refused(StatusCodes.Status400BadRequest, OperationErrors.InvalidRequest, "That archive is larger than [AdminApi] content_max_archive_mb (" + ctx.Limits.MaxArchiveBytes / (1024 * 1024) + " MiB). Nothing was done.")
+                : null;
+        }
+
         private static OperationOutcome NoArchiver()
         {
             return OperationOutcome.Refused(StatusCodes.Status503ServiceUnavailable, ApiError.Unavailable, "This region has no archiver loaded.");
@@ -180,11 +188,14 @@ namespace Halcyon
                 IRegionArchiverModule archiver = scene.RequestModuleInterface<IRegionArchiverModule>();
                 if (archiver == null)
                     return Task.FromResult(NoArchiver());
+                OperationOutcome large = TooLarge(ctx, resolved.FullPath);
+                if (large != null)
+                    return Task.FromResult(large);
 
                 return Task.FromResult(SimulatorLifecycleRoutes.StartRegionJob(ops, "content.archive.scan", regionId, Scopes.ContentRead, job => Task.Run(() =>
                 {
                     job.Progress(0, null, "reading the archive");
-                    ArchiveScanResult scan = archiver.ScanArchive(resolved.FullPath, job.Cancel);
+                    ArchiveScanResult scan = archiver.ScanArchive(resolved.FullPath, job.Cancel, ctx.Limits);
                     return (object)new ArchiveScanJobResult(file, scan.Objects, scan.Parts, scan.Items, scan.Creators.Select(c => new ArchiveCreatorModel(c.Id.ToString("D"), c.Assets)).ToList());
                 }), cancellable: true));
             });
@@ -229,7 +240,7 @@ namespace Halcyon
             bool reassign = body.AllowReassign == true;
             // The console's filtered load ignores groups it cannot read; the same default here, and an explicit value wins.
             bool skipErrors = body.IgnoreErrors ?? allowed != null;
-            OperationSpec spec = new OperationSpec(dryRun ? "content.archive.load.dry-run" : "content.archive.load", regionId, dryRun ? RateClass.Read : RateClass.Destructive, LoadConfirmation, body.Confirm,
+            OperationSpec spec = new OperationSpec(dryRun ? "content.archive.load.dry-run" : "content.archive.load", regionId, dryRun ? RateClass.Write : RateClass.Destructive, LoadConfirmation, body.Confirm,
                 Idempotent: !dryRun, File: file);
 
             return ops.RunAsync(context, spec, body, async () =>
@@ -240,13 +251,20 @@ namespace Halcyon
                 IRegionArchiverModule archiver = scene.RequestModuleInterface<IRegionArchiverModule>();
                 if (archiver == null)
                     return NoArchiver();
+                OperationOutcome large = TooLarge(ctx, resolved.FullPath);
+                if (large != null)
+                    return large;
 
                 if (dryRun)
                 {
                     try
                     {
-                        ArchiveContents contents = await Task.Run(() => archiver.InspectArchive(resolved.FullPath, context.RequestAborted));
+                        ArchiveContents contents = await Task.Run(() => archiver.InspectArchive(resolved.FullPath, context.RequestAborted, ctx.Limits));
                         return OperationOutcome.Ok(new ArchiveLoadDryRun(true, file, contents.Objects, contents.Assets, contents.HasTerrain, contents.HasSettings, scene.CountAllObjects()));
+                    }
+                    catch (ArchiveTooLargeException)
+                    {
+                        return OperationOutcome.Refused(StatusCodes.Status400BadRequest, OperationErrors.InvalidRequest, "That archive, or an entry of it, is larger than [AdminApi] content_max_archive_mb or content_max_entry_mb.");
                     }
                     catch (ArchiveReadFailedException)
                     {
@@ -262,7 +280,7 @@ namespace Halcyon
                 {
                     job.Progress(0, null, "reading the archive");
                     ArchiveLoadResult result = archiver.LoadArchive(resolved.FullPath, reassign, skipErrors, allowed, job.Cancel, job.TryCommit,
-                        (done, total) => job.Progress(done, total, "objects loaded"));
+                        (done, total) => job.Progress(done, total, "objects loaded"), ctx.Limits);
                     return (object)new ArchiveLoadJobResult(file, result.ObjectsInArchive, result.ObjectsLoaded, result.AssetsRestored, result.AssetsFailed);
                 }), cancellable: true);
             });

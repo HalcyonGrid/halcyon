@@ -117,6 +117,9 @@ namespace Halcyon.Region.Framework.Scenes.Serialization
 
             XmlTextReader reader = new XmlTextReader(new StringReader(xmlString));
             reader.WhitespaceHandling = WhitespaceHandling.None;
+            // An object document read from an archive or another region has no DTD: a DOCTYPE (an entity expansion, an external entity) is refused (XmlException), never expanded or fetched.
+            reader.DtdProcessing = DtdProcessing.Prohibit;
+            reader.XmlResolver = null;
             doc.Load(reader);
             reader.Close();
             rootNode = doc.FirstChild;

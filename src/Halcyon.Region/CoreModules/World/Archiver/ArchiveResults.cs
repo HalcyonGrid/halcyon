@@ -28,6 +28,28 @@ namespace Halcyon.Region.CoreModules.World.Archiver
     /// <summary>What an archive holds, counted without loading it (the dry run of a load).</summary>
     public sealed record ArchiveContents(int Objects, int Assets, bool HasTerrain, bool HasSettings);
 
+    /// <summary>What an archive may make the process read: the file's size and the bytes of all its entries together (a gzip bomb), and the bytes of one entry.</summary>
+    public sealed record ArchiveLimits(long MaxArchiveBytes, long MaxEntryBytes)
+    {
+        /// <summary>2 GiB in all and 256 MiB an entry: the defaults of <c>[AdminApi] content_max_archive_mb</c> and <c>content_max_entry_mb</c>, and what the console's commands use.</summary>
+        public static readonly ArchiveLimits Default = new ArchiveLimits(2048L * 1024 * 1024, 256L * 1024 * 1024);
+
+        /// <summary>True when the file is larger than <see cref="MaxArchiveBytes"/>.</summary>
+        public bool Exceeds(long fileBytes)
+        {
+            return fileBytes > MaxArchiveBytes;
+        }
+    }
+
+    /// <summary>The archive, or an entry of it, is larger than the limits (<see cref="ArchiveLimits"/>).</summary>
+    public sealed class ArchiveTooLargeException : Exception
+    {
+        public ArchiveTooLargeException()
+            : base("The archive is larger than the limit.")
+        {
+        }
+    }
+
     /// <summary>The archive could not be read as an archive (the log has the exception; its message is not passed on, it may name a path).</summary>
     public sealed class ArchiveReadFailedException : Exception
     {
@@ -49,8 +71,11 @@ namespace Halcyon.Region.CoreModules.World.Archiver
     /// <summary>Counts what is in an archive without loading any of it.</summary>
     public static class ArchiveInspector
     {
-        public static ArchiveContents Inspect(string path, CancellationToken cancel)
+        public static ArchiveContents Inspect(string path, CancellationToken cancel, ArchiveLimits limits)
         {
+            if (limits.Exceeds(new FileInfo(path).Length))
+                throw new ArchiveTooLargeException();
+
             int objects = 0;
             int assets = 0;
             bool terrain = false;
@@ -60,7 +85,7 @@ namespace Halcyon.Region.CoreModules.World.Archiver
             {
                 using (Stream stream = new GZipStream(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read), CompressionMode.Decompress))
                 {
-                    TarArchiveReader archive = new TarArchiveReader(stream);
+                    TarArchiveReader archive = new TarArchiveReader(stream) { MaxEntryBytes = limits.MaxEntryBytes, MaxTotalBytes = limits.MaxArchiveBytes };
                     TarArchiveReader.TarEntryType entryType;
                     string filePath;
                     byte[] data;
@@ -84,6 +109,10 @@ namespace Halcyon.Region.CoreModules.World.Archiver
             catch (OperationCanceledException)
             {
                 throw;
+            }
+            catch (TarLimitExceededException)
+            {
+                throw new ArchiveTooLargeException();
             }
             catch (Exception e) when (e is IOException || e is InvalidDataException || e is UnauthorizedAccessException || e is NullReferenceException || e is ArgumentException)
             {

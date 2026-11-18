@@ -64,7 +64,7 @@ namespace Halcyon.Simulator.Tests
             public readonly RegionLifecycle Lifecycle;
             public readonly List<Task> Blocked = new List<Task>();
 
-            public Fixture(int regions, Func<Fixture, RegionLifecycle> lifecycle = null, Halcyon.Region.Framework.Interfaces.IRegionDataStore store = null, Halcyon.AdminApi.Content.ContentFolder content = null)
+            public Fixture(int regions, Func<Fixture, RegionLifecycle> lifecycle = null, Halcyon.Region.Framework.Interfaces.IRegionDataStore store = null, Halcyon.AdminApi.Content.ContentFolder content = null, int writeLimit = 0, Halcyon.Region.CoreModules.World.Archiver.ArchiveLimits limits = null)
             {
                 for (int i = 0; i < regions; i++)
                 {
@@ -89,7 +89,7 @@ namespace Halcyon.Simulator.Tests
                 };
 
                 Lifecycle = lifecycle?.Invoke(this);
-                Server = new AdminApiServer(new AdminApiSettings { Enabled = true, Listen = "127.0.0.1:0", RateLimitDestructivePerMinute = 0, RateLimitWritePerMinute = 0 }, SimulatorOperationRoutes.Groups(Scenes, control, Lifecycle, content), null, Store);
+                Server = new AdminApiServer(new AdminApiSettings { Enabled = true, Listen = "127.0.0.1:0", RateLimitDestructivePerMinute = 0, RateLimitWritePerMinute = writeLimit }, SimulatorOperationRoutes.Groups(Scenes, control, Lifecycle, content, limits), null, Store);
                 Server.Start();
                 Http = new HttpClient { BaseAddress = new Uri(Server.Addresses.First()), Timeout = TimeSpan.FromSeconds(10) };
             }

@@ -81,9 +81,9 @@ namespace Halcyon.Simulator.Tests
             public readonly string Region;
             public readonly SerializerGate Gate;
 
-            public ContentRig(int regions = 1)
+            public ContentRig(int regions = 1, int writeLimit = 0, Halcyon.Region.CoreModules.World.Archiver.ArchiveLimits limits = null)
             {
-                F = new Fixture(regions, content: new ContentFolder(Dir));
+                F = new Fixture(regions, content: new ContentFolder(Dir), writeLimit: writeLimit, limits: limits);
                 ConfigSource config = new ConfigSource();
                 config.AddConfig("Startup");
                 foreach (Scene scene in F.Created)

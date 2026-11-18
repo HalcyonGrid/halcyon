@@ -44,6 +44,9 @@ namespace Halcyon
         private ContentFolder m_content;
 
         /// <summary>The content folder of <c>[AdminApi] content_directory</c>. A context built without one (a test of other routes) makes a folder of its own under the temporary directory the first time a content route needs it.</summary>
+        /// <summary>What an archive may make the process read (<c>[AdminApi] content_max_archive_mb</c> and <c>content_max_entry_mb</c>).</summary>
+        public Halcyon.Region.CoreModules.World.Archiver.ArchiveLimits Limits { get; init; } = Halcyon.Region.CoreModules.World.Archiver.ArchiveLimits.Default;
+
         public ContentFolder Content
         {
             get { return m_content ??= new ContentFolder(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "halcyon-content-" + Guid.NewGuid().ToString("N"))); }
@@ -73,13 +76,14 @@ namespace Halcyon
                 Shutdown = () => halcyon.Shutdown(),
                 Restart = () => halcyon.RestartProcess(),
                 Alert = message => AlertEveryRegion(halcyon.SceneManager, message),
-            }, RegionLifecycle.ForHalcyon(halcyon), new ContentFolder(settings.ResolvedContentDirectory()));
+            }, RegionLifecycle.ForHalcyon(halcyon), new ContentFolder(settings.ResolvedContentDirectory()),
+                new Halcyon.Region.CoreModules.World.Archiver.ArchiveLimits(settings.ContentMaxArchiveMegabytes * 1024L * 1024, settings.ContentMaxEntryMegabytes * 1024L * 1024));
         }
 
         /// <summary>The groups for a scene manager and a process control: what the simulator serves, and what the tests build with fake delegates. <paramref name="lifecycle"/> null: a scene manager's own (offline closes the scene; nothing can be brought online).</summary>
-        public static IEnumerable<AdminApiRouteGroup> Groups(SceneManager scenes, ProcessControl control, RegionLifecycle lifecycle = null, ContentFolder content = null)
+        public static IEnumerable<AdminApiRouteGroup> Groups(SceneManager scenes, ProcessControl control, RegionLifecycle lifecycle = null, ContentFolder content = null, Halcyon.Region.CoreModules.World.Archiver.ArchiveLimits limits = null)
         {
-            SimulatorContext ctx = new SimulatorContext { Scenes = scenes, Control = control, Lifecycle = lifecycle ?? RegionLifecycle.ForScenes(scenes), Content = content };
+            SimulatorContext ctx = new SimulatorContext { Scenes = scenes, Control = control, Lifecycle = lifecycle ?? RegionLifecycle.ForScenes(scenes), Content = content, Limits = limits ?? Halcyon.Region.CoreModules.World.Archiver.ArchiveLimits.Default };
             return new[]
             {
                 ProcessRoutes.Group(control, group =>

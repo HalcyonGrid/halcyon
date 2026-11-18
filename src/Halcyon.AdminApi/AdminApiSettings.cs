@@ -93,6 +93,19 @@ namespace Halcyon.AdminApi
         /// </summary>
         public string ContentDirectory { get; set; } = String.Empty;
 
+        public const int DefaultContentMaxArchiveMegabytes = 2048;
+        public const int DefaultContentMaxEntryMegabytes = 256;
+        public const int MaxContentMegabytes = 1_048_576;
+
+        /// <summary>
+        /// The most an archive in the content folder may be, in MiB (<c>[AdminApi] content_max_archive_mb</c>): the file's size and the bytes of all its entries together once decompressed (a gzip bomb). A larger archive is
+        /// refused (<c>400</c> before a job starts, or a failed job). 1 to <see cref="MaxContentMegabytes"/>.
+        /// </summary>
+        public int ContentMaxArchiveMegabytes { get; set; } = DefaultContentMaxArchiveMegabytes;
+
+        /// <summary>The most one entry of an archive may hold, in MiB (<c>[AdminApi] content_max_entry_mb</c>); at most <see cref="ContentMaxArchiveMegabytes"/>.</summary>
+        public int ContentMaxEntryMegabytes { get; set; } = DefaultContentMaxEntryMegabytes;
+
         /// <summary>The folder's default name under the data directory.</summary>
         public const string DefaultContentDirectoryName = "admin-content";
 
@@ -240,6 +253,8 @@ namespace Halcyon.AdminApi
             settings.SessionAbsoluteHours = config.GetInt("session_absolute_hours", settings.SessionAbsoluteHours);
             settings.ConsolePassthrough = config.GetBoolean("console_passthrough", settings.ConsolePassthrough);
             settings.ContentDirectory = config.GetString("content_directory", settings.ContentDirectory);
+            settings.ContentMaxArchiveMegabytes = config.GetInt("content_max_archive_mb", settings.ContentMaxArchiveMegabytes);
+            settings.ContentMaxEntryMegabytes = config.GetInt("content_max_entry_mb", settings.ContentMaxEntryMegabytes);
             settings.JobRetentionMinutes = config.GetInt("job_retention_minutes", settings.JobRetentionMinutes);
             settings.RateLimitReadPerMinute = config.GetInt("rate_limit_read_per_minute", settings.RateLimitReadPerMinute);
             settings.RateLimitWritePerMinute = config.GetInt("rate_limit_write_per_minute", settings.RateLimitWritePerMinute);
@@ -356,6 +371,11 @@ namespace Halcyon.AdminApi
 
             if (SessionAbsoluteHours < 1)
                 yield return "[AdminApi] session_absolute_hours must be at least 1.";
+
+            if (ContentMaxArchiveMegabytes < 1 || ContentMaxArchiveMegabytes > MaxContentMegabytes)
+                yield return "[AdminApi] content_max_archive_mb must be from 1 to " + MaxContentMegabytes + ".";
+            if (ContentMaxEntryMegabytes < 1 || ContentMaxEntryMegabytes > ContentMaxArchiveMegabytes)
+                yield return "[AdminApi] content_max_entry_mb must be from 1 to content_max_archive_mb.";
 
             if (JobRetentionMinutes < 1 || JobRetentionMinutes > MaxJobRetentionMinutes)
                 yield return "[AdminApi] job_retention_minutes must be from 1 to " + MaxJobRetentionMinutes + ".";

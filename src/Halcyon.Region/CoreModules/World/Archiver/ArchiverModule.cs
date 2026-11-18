@@ -134,28 +134,28 @@ namespace Halcyon.Region.CoreModules.World.Archiver
             return request.Completion;
         }
 
-        public ArchiveLoadResult LoadArchive(string fullPath, bool allowUserReassignment, bool skipErrorGroups, HashSet<UUID> allowedIds, CancellationToken cancel, Func<bool> beforeReplace, Action<int, int> progress)
+        public ArchiveLoadResult LoadArchive(string fullPath, bool allowUserReassignment, bool skipErrorGroups, HashSet<UUID> allowedIds, CancellationToken cancel, Func<bool> beforeReplace, Action<int, int> progress, ArchiveLimits limits)
         {
             m_log.InfoFormat("[ARCHIVER]: Loading archive to region {0}", m_scene.RegionInfo.RegionName);
 
             ArchiveReadRequest request = new ArchiveReadRequest(m_config, m_scene, fullPath, false, Guid.Empty, allowUserReassignment, skipErrorGroups, m_debug);
-            request.Configure(cancel, beforeReplace, progress);
+            request.Configure(cancel, beforeReplace, progress, limits);
             ArchiveLoadResult result = request.Load(allowedIds);
             if (result.Failed)
                 throw new ArchiveLoadFailedException();
             return result;
         }
 
-        public ArchiveScanResult ScanArchive(string fullPath, CancellationToken cancel)
+        public ArchiveScanResult ScanArchive(string fullPath, CancellationToken cancel, ArchiveLimits limits)
         {
             ArchiveReadRequest request = new ArchiveReadRequest(m_config, m_scene, fullPath, false, Guid.Empty, false, true, m_debug);
-            request.Configure(cancel, null, null);
+            request.Configure(cancel, null, null, limits);
             return request.Scan(false);
         }
 
-        public ArchiveContents InspectArchive(string fullPath, CancellationToken cancel)
+        public ArchiveContents InspectArchive(string fullPath, CancellationToken cancel, ArchiveLimits limits)
         {
-            return ArchiveInspector.Inspect(fullPath, cancel);
+            return ArchiveInspector.Inspect(fullPath, cancel, limits);
         }
 
         public void ScanArchiveForAssetCreatorIDs(string loadPath)
