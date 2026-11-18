@@ -216,6 +216,11 @@ namespace Halcyon.GridInit
             Add(user.SystemdEnv, "HALCYON__ADMINAPI__LISTEN", "127.0.0.1:" + GridPorts.AdminApi.ToString(CultureInfo.InvariantCulture));
             if (a.SharedStore == SharedStoreKind.Compose)
                 user.After.Add("valkey");
+            // Behind a proxy (ADR 0030): the user server believes X-Forwarded-For from the proxy and from no one else. Caddy's address is fixed on the edge network; an external proxy's are the ones given.
+            if (a.Tls == TlsKind.Caddy)
+                Add(user.ComposeEnv, "HALCYON__USERSERVER__TRUSTED_PROXIES", ComposeRenderer.EdgeProxyAddress);
+            else if (a.TrustedProxies.Count > 0)
+                Add(user.Env, "HALCYON__USERSERVER__TRUSTED_PROXIES", string.Join(",", a.TrustedProxies));
             Common(user);
             user.Arguments.Add("-background=true");
             list.Add(user);
@@ -270,8 +275,8 @@ namespace Halcyon.GridInit
             ServiceSpec pages = new ServiceSpec { Name = "gridpages", Image = "halcyon-gridpages", Executable = "Halcyon.GridPages", Title = "the grid pages", ConfigDirectory = "config/gridpages", SecretFile = "secrets/gridpages.env", Port = GridPorts.GridPages };
             Add(pages.Secrets, "HALCYON__GRIDPAGES__TOKEN", s[SecretNames.PagesToken]);
             Add(pages.Secrets, "HALCYON__GRIDPAGES__CORE_CONNECTION_STRING", Connection(a, s, a.CoreSchema, 0));
-            Add(pages.Env, "HALCYON__GRIDPAGES__PUBLIC_URL", "http://" + a.PublicAddress + ":" + GridPorts.GridPages.ToString(CultureInfo.InvariantCulture));
-            Add(pages.Env, "HALCYON__GRIDPAGES__LOGIN_URL", "http://" + a.PublicAddress + ":" + GridPorts.UserServer.ToString(CultureInfo.InvariantCulture));
+            Add(pages.Env, "HALCYON__GRIDPAGES__PUBLIC_URL", PagesUrl(a));
+            Add(pages.Env, "HALCYON__GRIDPAGES__LOGIN_URL", LoginUrl(a));
             // The pages port is published to viewers' browsers: the plain-HTTP warning stays unless the operator says a TLS-terminating proxy is in front.
             if (a.BehindTlsProxy)
                 Add(pages.ComposeEnv, "HALCYON__GRIDPAGES__BEHIND_TLS_PROXY", "true");
@@ -341,6 +346,12 @@ namespace Halcyon.GridInit
                 }
 
                 Add(region.Env, "HALCYON__NETWORK__HTTP_LISTENER_PORT", port.ToString(CultureInfo.InvariantCulture));
+                if (a.Tls != TlsKind.None)
+                {
+                    // What a viewer is handed for this region and for Aperture (ADR 0030): the proxy's address, the process's name as the prefix on the regions' host.
+                    Add(region.Env, "HALCYON__NETWORK__PUBLIC_URL", RegionUrl(a, name));
+                    Add(region.Env, "HALCYON__STARTUP__APERTURE_SERVER_URL", ApertureUrl(a));
+                }
                 Add(region.ComposeEnv, "HALCYON_HEALTHCHECK_URL", "http://127.0.0.1:" + port.ToString(CultureInfo.InvariantCulture) + "/health/ready");
                 region.After.Add("aperture");
                 region.After.Add("inventoryserver");
@@ -389,6 +400,29 @@ namespace Halcyon.GridInit
 
         private static string Url(string host, int port) => "http://" + host + ":" + port.ToString(CultureInfo.InvariantCulture);
 
+        // ---- the addresses a viewer is handed (ADR 0030 decision 9) ---------------------------------------------------------------------------------------
+        // Without --tls: http, the public address and the listener's own port. With it: https, the grid's name or the regions' name, and the route's prefix, on 443.
+
+        private static string ViewerUrl(GridAnswers a, int port, string prefix) =>
+            a.Tls == TlsKind.None ? Url(a.PublicAddress, port) : "https://" + a.PublicAddress + (prefix ?? string.Empty);
+
+        public static string LoginUrl(GridAnswers a) => ViewerUrl(a, GridPorts.UserServer, ProxyPrefixes.Login);
+
+        public static string ApertureUrl(GridAnswers a) => ViewerUrl(a, GridPorts.Aperture, ProxyPrefixes.Aperture);
+
+        public static string InventoryUrl(GridAnswers a) => ViewerUrl(a, GridPorts.InventoryViewers, ProxyPrefixes.Inventory);
+
+        public static string PagesUrl(GridAnswers a) => ViewerUrl(a, GridPorts.GridPages, null);
+
+        /// <summary>A region process's public address, <c>--tls</c> only: the regions' host and the process's name (the route names the process, never the region).</summary>
+        public static string RegionUrl(GridAnswers a, string processName) => "https://" + a.RegionAddress + ProxyPrefixes.Region(processName);
+
+        /// <summary>
+        /// The host name the regions are known by to the rest of the grid, for server-to-server calls and the region's own address: the public address, except behind a proxy, where the regions' public
+        /// name resolves to an address the grid's own processes must not use (the hairpin: the plain ports are not published there) and the processes meet on the services' address.
+        /// </summary>
+        public static string RegionHost(GridAnswers a) => a.Tls == TlsKind.None ? a.PublicAddress : a.ServicesAddress;
+
         private static PlannedFile Config(string path, string description, string content, bool createOnly = false) => new PlannedFile { Path = path, Description = description, Content = content, CreateOnly = createOnly };
 
         public static IEnumerable<PlannedFile> ConfigFiles(GridAnswers a, IReadOnlyList<ServiceSpec> services, Guid? adminId)
@@ -408,6 +442,9 @@ namespace Halcyon.GridInit
             if (a.ImBridge)
                 yield return Config("config/imbridge/imbridge.toml", "the instant-message bridge's configuration", ImBridgeToml());
 
+            if (a.Tls != TlsKind.None)
+                yield return Config("config/proxy/Caddyfile", "the proxy tier's routing table (ADR 0030): the one table every proxy instance carries, generated from the grid's processes", ProxyTableFile(a, services));
+
             for (int i = 0; i < a.RegionCount; i++)
             {
                 string dir = "config/region-" + a.RegionPort(i).ToString(CultureInfo.InvariantCulture);
@@ -416,32 +453,51 @@ namespace Halcyon.GridInit
             }
         }
 
+        /// <summary>
+        /// The routing table (ADR 0030 decision 10): one Caddyfile, a route per region process, from the plan's own processes. With <c>--tls caddy</c> the upstreams are the <c>net</c> container's ports; with
+        /// <c>--tls external</c> the services' address, for a Caddy of the operator's own (the same table is what any proxy instance carries; an ingress or a balancer is written to the same shape).
+        /// </summary>
+        public static string ProxyTableFile(GridAnswers a, IReadOnlyList<ServiceSpec> services)
+        {
+            bool caddy = a.Tls == TlsKind.Caddy;
+            return CaddyfileRenderer.Render(new ProxyTable
+            {
+                GridHost = a.PublicAddress,
+                RegionHost = a.RegionAddress,
+                TlsArgument = a.AcmeEmail,
+                Routes = ProxyRoutes.ForProcesses(caddy ? "net" : a.ServicesAddress, services.Where(s => s.IsRegion).Select(s => (s.Name, s.Port))),
+                HealthListener = caddy,
+                Header = "Written by halcyon-admin grid init for \"" + a.GridName.Replace("\"", "'").Replace("\n", " ") + "\" (--tls " + (caddy ? "caddy" : "external") + "): the proxy tier's routing table (ADR 0030, docs/scaling.md).\n"
+                    + "Generated: a new region process is one more route, so run grid init again rather than editing it. Every process's public_url is the host and prefix of a route below.\n"
+                    + "Certificates and the ACME account are kept in /data/caddy (a named volume), never in this directory.",
+            });
+        }
+
         public static string HalcyonToml(GridAnswers a)
         {
             string svc = a.ServicesAddress;
-            string pub = a.PublicAddress;
             StringBuilder t = new StringBuilder();
             t.Append("# The settings the user server and every region read (docs/configuration.md). Written by halcyon-admin grid init for \"").Append(a.GridName.Replace("\"", "'")).Append("\".\n");
             t.Append("# What differs between processes is an environment variable, and every secret is one (secrets/*.env): none is in this file.\n\n");
             t.Append("[Network]\n");
-            t.Append("hostname = ").Append(Q(pub)).Append('\n');
+            t.Append("hostname = ").Append(Q(RegionHost(a))).Append('\n');
             t.Append("grid_server_url = ").Append(Q(Url(svc, GridPorts.GridServer))).Append('\n');
             t.Append("user_server_url = ").Append(Q(Url(svc, GridPorts.UserServer))).Append('\n');
             t.Append("messaging_server_url = ").Append(Q(Url(svc, GridPorts.MessagingServer))).Append("\n\n");
             t.Append("[Inventory]\n\n");
             t.Append("[InventoryService]\n");
-            t.Append("public_url = ").Append(Q(Url(pub, GridPorts.InventoryViewers))).Append('\n');
+            t.Append("public_url = ").Append(Q(InventoryUrl(a))).Append('\n');
             t.Append("control_url = ").Append(Q(Url(svc, GridPorts.InventoryInternal))).Append("\n\n");
             t.Append("[Messaging]\n");
             if (!a.ImBridge)
                 t.Append("OfflineMessageService = ").Append(Q(Url(svc, GridPorts.OfflineMessages))).Append('\n');
             t.Append('\n');
             t.Append("[GridPages]\n");
-            t.Append("public_url = ").Append(Q(Url(pub, GridPorts.GridPages))).Append("\n\n");
+            t.Append("public_url = ").Append(Q(PagesUrl(a))).Append("\n\n");
             t.Append("[GridInfo]\n");
             t.Append("gridname = ").Append(Q(a.GridName)).Append('\n');
             t.Append("gridnick = ").Append(Q(a.GridNick)).Append('\n');
-            t.Append("login = ").Append(Q(Url(pub, GridPorts.UserServer) + "/")).Append('\n');
+            t.Append("login = ").Append(Q(LoginUrl(a) + "/")).Append('\n');
             if (a.WebsiteUrl != null)
             {
                 t.Append("about = ").Append(Q(a.WebsiteUrl)).Append('\n');
@@ -580,7 +636,7 @@ namespace Halcyon.GridInit
                 + "internal_ip_address = \"0.0.0.0\"\n"
                 + "internal_ip_port = " + Q(port.ToString(CultureInfo.InvariantCulture)) + "\n"
                 + "allow_alternate_ports = \"false\"\n"
-                + "external_host_name = " + Q(a.PublicAddress) + "\n"
+                + "external_host_name = " + Q(RegionHost(a)) + "\n"
                 + "master_avatar_uuid = " + Q(owner) + "\n"
                 + "master_avatar_first = " + Q(a.AdminFirstName) + "\n"
                 + "master_avatar_last = " + Q(a.AdminLastName) + "\n"
@@ -592,7 +648,7 @@ namespace Halcyon.GridInit
                 + "object_capacity = \"0\"\n"
                 + "region_product = \"1\"\n"
                 + "region_access = \"0\"\n"
-                + "outside_ip = \"\"\n";
+                + "outside_ip = " + Q(a.Tls == TlsKind.None ? string.Empty : a.RegionIp) + "\n";
         }
     }
 }

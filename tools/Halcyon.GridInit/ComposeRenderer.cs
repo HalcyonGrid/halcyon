@@ -26,6 +26,14 @@ namespace Halcyon.GridInit
         public const string PrometheusImage = "prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06";
         public const string GrafanaImage = "grafana/grafana:13.3.1@sha256:0615ec4fbd4072004b7d86b46ded63013a74b7d6eb1119273dd89e8fa25c13cf";
 
+        /// <summary>The Caddy of the TLS proxy tier (ADR 0030); a test holds it equal to <c>deploy/compose/compose.tls.yaml</c>'s.</summary>
+        public const string CaddyImage = "caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b";
+
+        /// <summary>The <c>edge</c> network the proxy and the <c>net</c> container meet on, and their addresses in it (the test grid's defaults; change all three together if the subnet clashes with another network).</summary>
+        public const string EdgeSubnet = "172.30.91.0/28";
+        public const string EdgeNetAddress = "172.30.91.2";
+        public const string EdgeProxyAddress = "172.30.91.3";
+
         public static IEnumerable<PlannedFile> Render(GridPlan plan)
         {
             GridAnswers a = plan.Answers;
@@ -88,6 +96,8 @@ namespace Halcyon.GridInit
             t.Append("HALCYON_TAG=").Append(a.ImageTag).Append('\n');
             t.Append("# The address the viewer-facing ports are published on: ").Append(Bind(a) == "127.0.0.1" ? "this machine only (the public address is a loopback address)" : "every address of this machine (the public address is not loopback): put a firewall or a TLS-terminating proxy in front").Append(".\n");
             t.Append("HALCYON_BIND=").Append(Bind(a)).Append('\n');
+            if (a.Tls == TlsKind.External)
+                t.Append("# --tls external: the plain viewer ports are for your proxy, so they are published on this machine only; set this to 0.0.0.0 (or an address) when the proxy is on another machine and keep them off the internet.\nHALCYON_PROXY_BIND=127.0.0.1\n");
             t.Append("HALCYON_LOGIN_PORT=").Append(GridPorts.UserServer.ToString(CultureInfo.InvariantCulture)).Append('\n');
             t.Append("HALCYON_APERTURE_PORT=").Append(GridPorts.Aperture.ToString(CultureInfo.InvariantCulture)).Append('\n');
             t.Append("HALCYON_INVENTORY_PORT=").Append(GridPorts.InventoryViewers.ToString(CultureInfo.InvariantCulture)).Append('\n');
@@ -155,19 +165,36 @@ namespace Halcyon.GridInit
             y.Append("    image: ").Append(PauseImage).Append('\n');
             y.Append("    restart: unless-stopped\n    read_only: true\n    cap_drop:\n      - ALL\n    security_opt:\n      - no-new-privileges:true\n");
             y.Append("    ports:\n");
-            y.Append("      # Login (the user server), Aperture (textures and meshes), the inventory service's viewer port and the grid pages.\n");
-            foreach ((string variable, int port) in new[] { ("HALCYON_LOGIN_PORT", GridPorts.UserServer), ("HALCYON_APERTURE_PORT", GridPorts.Aperture), ("HALCYON_INVENTORY_PORT", GridPorts.InventoryViewers), ("HALCYON_PAGES_PORT", GridPorts.GridPages) })
-                y.Append("      - \"").Append(Var("HALCYON_BIND", Bind(a))).Append(':').Append(Var(variable, port.ToString(CultureInfo.InvariantCulture))).Append(':').Append(port.ToString(CultureInfo.InvariantCulture)).Append("\"\n");
+            // With Caddy the plain TCP viewer ports are not published at all: the proxy reaches them across the edge network. With a proxy of your own they are for that proxy, on this machine unless told otherwise.
+            string tcpBind = a.Tls == TlsKind.External ? Var("HALCYON_PROXY_BIND", "127.0.0.1") : Var("HALCYON_BIND", Bind(a));
+            if (a.Tls != TlsKind.Caddy)
+            {
+                y.Append("      # Login (the user server), Aperture (textures and meshes), the inventory service's viewer port and the grid pages").Append(a.Tls == TlsKind.External ? ", for your proxy (--tls external)" : string.Empty).Append(".\n");
+                foreach ((string variable, int port) in new[] { ("HALCYON_LOGIN_PORT", GridPorts.UserServer), ("HALCYON_APERTURE_PORT", GridPorts.Aperture), ("HALCYON_INVENTORY_PORT", GridPorts.InventoryViewers), ("HALCYON_PAGES_PORT", GridPorts.GridPages) })
+                    y.Append("      - \"").Append(tcpBind).Append(':').Append(Var(variable, port.ToString(CultureInfo.InvariantCulture))).Append(':').Append(port.ToString(CultureInfo.InvariantCulture)).Append("\"\n");
+            }
             y.Append("      # The admin API of the user server, on this machine only: log in with halcyon-admin --url http://127.0.0.1:").Append(GridPorts.AdminApi.ToString(CultureInfo.InvariantCulture)).Append(".\n");
             y.Append("      - \"127.0.0.1:").Append(Var("HALCYON_ADMIN_API_PORT", GridPorts.AdminApi.ToString(CultureInfo.InvariantCulture))).Append(':').Append(GridPorts.AdminApi.ToString(CultureInfo.InvariantCulture)).Append("\"\n");
-            y.Append("      # The regions: the HTTP port and the UDP port viewers connect to, the same number on both sides because the region advertises it.\n");
+            y.Append(a.Tls == TlsKind.None
+                ? "      # The regions: the HTTP port and the UDP port viewers connect to, the same number on both sides because the region advertises it.\n"
+                : "      # The regions' UDP port viewers connect to (nothing encrypts it in any viewer: TLS does not cover it), the same number on both sides because the region advertises it.\n");
             foreach (ServiceSpec region in plan.Services.Where(s => s.IsRegion))
             {
                 string port = region.Port.ToString(CultureInfo.InvariantCulture);
-                y.Append("      - \"").Append(Var("HALCYON_BIND", Bind(a))).Append(':').Append(port).Append(':').Append(port).Append("\"\n");
+                if (a.Tls != TlsKind.Caddy)
+                    y.Append("      - \"").Append(a.Tls == TlsKind.External ? tcpBind : Var("HALCYON_BIND", Bind(a))).Append(':').Append(port).Append(':').Append(port).Append("\"\n");
                 y.Append("      - \"").Append(Var("HALCYON_BIND", Bind(a))).Append(':').Append(port).Append(':').Append(port).Append("/udp\"\n");
             }
-            y.Append('\n');
+            if (a.Tls == TlsKind.Caddy)
+            {
+                y.Append("    networks:\n      default: {}\n      edge:\n        ipv4_address: ").Append(EdgeNetAddress).Append('\n');
+                y.Append('\n');
+                y.Append(ProxyService());
+            }
+            else
+            {
+                y.Append('\n');
+            }
 
             if (a.SharedStore == SharedStoreKind.Compose)
                 y.Append(ValkeyService(a, plan));
@@ -178,7 +205,12 @@ namespace Halcyon.GridInit
             if (a.Metrics == MetricsKind.Compose)
                 y.Append(MetricsServices());
 
+            if (a.Tls == TlsKind.Caddy)
+                y.Append("networks:\n  edge:\n    ipam:\n      config:\n        - subnet: ").Append(EdgeSubnet).Append("\n\n");
+
             y.Append("volumes:\n");
+            if (a.Tls == TlsKind.Caddy)
+                y.Append("  proxy-data:\n");
             if (a.SharedStore == SharedStoreKind.Compose)
                 y.Append("  valkey-data:\n");
             foreach (ServiceSpec s in plan.Services.Where(x => x.KeepsData))
@@ -225,6 +257,26 @@ namespace Halcyon.GridInit
                 foreach (string dependency in after)
                     y.Append("      ").Append(dependency).Append(":\n        condition: service_healthy\n");
             }
+            return y.ToString();
+        }
+
+        private static string ProxyService()
+        {
+            StringBuilder y = new StringBuilder();
+            y.Append("  # The proxy tier (--tls caddy, ADR 0030): Caddy on port 443, with certificates from an ACME authority for the grid's name and the regions' name, in front of every viewer-facing listener, routed by host and path\n");
+            y.Append("  # prefix (config/proxy/Caddyfile: generated, a route per region process). It is a container of its own on the edge network because the Halcyon containers share the net container's namespace and would\n");
+            y.Append("  # clash on the ports. Port 443 must be reachable from the internet for the ACME validation (docs/containers.md says what to do where it is not). The certificates and the ACME account are in the\n");
+            y.Append("  # proxy-data volume and nowhere else; nothing is written under /config.\n");
+            y.Append("  proxy:\n");
+            y.Append("    image: ").Append(CaddyImage).Append('\n');
+            y.Append("    restart: unless-stopped\n    read_only: true\n    tmpfs:\n      - /tmp\n    cap_drop:\n      - ALL\n    security_opt:\n      - no-new-privileges:true\n");
+            y.Append("    sysctls:\n      net.ipv4.ip_unprivileged_port_start: \"0\"\n");
+            y.Append("    environment:\n      XDG_DATA_HOME: /data\n      XDG_CONFIG_HOME: /tmp\n");
+            y.Append("    ports:\n      - \"").Append(Var("HALCYON_BIND", "0.0.0.0")).Append(":443:443\"\n");
+            y.Append("    volumes:\n      - ./config/proxy/Caddyfile:/etc/caddy/Caddyfile:ro\n      - proxy-data:/data\n");
+            y.Append("    networks:\n      edge:\n        ipv4_address: ").Append(EdgeProxyAddress).Append('\n');
+            y.Append("    healthcheck:\n      test: [\"CMD\", \"wget\", \"-q\", \"-O\", \"/dev/null\", \"http://127.0.0.1:2020/\"]\n      interval: 5s\n      timeout: 5s\n      retries: 20\n      start_period: 10s\n");
+            y.Append("    depends_on:\n      net:\n        condition: service_started\n\n");
             return y.ToString();
         }
 

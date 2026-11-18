@@ -142,7 +142,6 @@ namespace Halcyon.GridInit
             {
                 foreach (string line in table.Header.Split('\n'))
                     c.Append(line.Length == 0 ? "#" : "# " + line).Append('\n');
-                c.Append('\n');
             }
 
             c.Append("{\n");
@@ -153,6 +152,8 @@ namespace Halcyon.GridInit
             c.Append("\tservers {\n\t\tprotocols h1 h2\n\t}\n");
             c.Append("\t# Only 443 is published: no redirect listener on 80.\n");
             c.Append("\tauto_https disable_redirects\n");
+            c.Append("\t# A capability URL is a bearer secret and a login is carried in headers: nothing the proxy logs (an error is logged with its request) carries a request's path, query or headers.\n");
+            c.Append("\tlog {\n\t\tformat filter {\n\t\t\twrap json\n\t\t\tfields {\n\t\t\t\trequest>uri delete\n\t\t\t\trequest>headers delete\n\t\t\t}\n\t\t}\n\t}\n");
             c.Append("}\n\n");
 
             if (table.TlsArgument != null)
@@ -211,8 +212,8 @@ namespace Halcyon.GridInit
             c.Append("\t\t\thealth_uri /health/ready\n");
             if (route.HealthPort.HasValue)
                 c.Append("\t\t\thealth_port ").Append(route.HealthPort.Value.ToString(CultureInfo.InvariantCulture)).Append('\n');
-            c.Append("\t\t\thealth_interval 5s\n");
-            c.Append("\t\t\thealth_timeout 3s\n");
+            c.Append("\t\t\thealth_interval 2s\n");
+            c.Append("\t\t\thealth_timeout 2s\n");
             c.Append("\t\t\thealth_status 2xx\n");
             c.Append("\t\t}\n");
         }

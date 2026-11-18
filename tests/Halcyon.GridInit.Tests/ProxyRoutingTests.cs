@@ -116,7 +116,8 @@ namespace Halcyon.GridInit.Tests
 
             // No sticky policy of any kind (a route that needs one is a defect against the ADR), and no access log (a capability URL is a bearer secret).
             Assert.That(caddyfile, Does.Not.Match("(?i)lb_policy|ip_hash|cookie|header_hash|uri_hash|sticky"));
-            Assert.That(caddyfile, Does.Not.Match("(?m)^\\s*log\\b"));
+            Assert.That(caddyfile, Does.Not.Match("(?m)^\\s*log\\s+(default|\\w+\\.log)\\b"), "no access log is configured");
+            Assert.That(caddyfile, Does.Contain("request>uri delete").And.Contain("request>headers delete"), "what the proxy does log (an error is logged with its request) carries no path, query or header");
         }
 
         [Test]
@@ -175,6 +176,64 @@ namespace Halcyon.GridInit.Tests
         {
             foreach (ProxyRoute route in ProxyRoutes.TestGridTable().Routes.Where(r => r.Prefix != null))
                 Assert.That(Halcyon.Framework.PublicUrlSetting.TryNormalize("https://x.example" + route.Prefix, out string normalized, out string problem), Is.True, route.Prefix + ": " + problem);
+        }
+
+        [Test]
+        public void EveryTableTheGeneratorsWriteIsAValidCaddyfileAlreadyFormattedAsCaddyWritesIt()
+        {
+            // Needs the pinned Caddy image on this machine (the container tests pull it); nothing is pulled here.
+            Assume.That(Docker("image", "inspect", ComposeRenderer.CaddyImage).ExitCode, Is.EqualTo(0), "the pinned Caddy image is not here");
+
+            string dir = Path.Combine(Path.GetTempPath(), "halcyon-caddyfile-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                Dictionary<string, string> tables = new Dictionary<string, string>
+                {
+                    ["testgrid"] = File.ReadAllText(Path.Combine(GridPlanTests.RepositoryRoot(), "deploy", "compose", "config", "proxy", "Caddyfile")),
+                    ["caddy"] = GridPlanTests.PlanOf(GridPlanTests.WithEverything(("emit", "compose"), ("tls", "caddy"), ("public-address", "grid.example.org"), ("region-address", "sim.example.org"), ("region-ip", "203.0.113.10"), ("acme-email", "ops@example.org")))
+                        .Files.Single(f => f.Path == "config/proxy/Caddyfile").Content,
+                    ["external"] = GridPlanTests.PlanOf(GridPlanTests.WithEverything(("tls", "external"), ("public-address", "grid.example.org"), ("region-address", "sim.example.org"), ("region-ip", "203.0.113.10"), ("services-address", "10.1.2.3")))
+                        .Files.Single(f => f.Path == "config/proxy/Caddyfile").Content,
+                };
+                foreach (KeyValuePair<string, string> table in tables)
+                {
+                    string sub = Path.Combine(dir, table.Key);
+                    Directory.CreateDirectory(sub);
+                    File.WriteAllText(Path.Combine(sub, "Caddyfile"), table.Value);
+                    (int exit, string output) = Docker("run", "--rm", "-e", "HALCYON_PUBLIC_HOST=grid.example.org", "-e", "HALCYON_REGION_HOST=sim.example.org", "-v", sub + ":/etc/caddy:ro", ComposeRenderer.CaddyImage,
+                        "caddy", "validate", "--config", "/etc/caddy/Caddyfile");
+                    Assert.That(exit, Is.EqualTo(0), table.Key + ": " + output);
+
+                    // `caddy fmt` prints the file as Caddy would write it: the generator's output is that, so a hand edit or a generator slip shows.
+                    (int fmtExit, string formatted) = Docker("run", "--rm", "-v", sub + ":/etc/caddy:ro", ComposeRenderer.CaddyImage, "caddy", "fmt", "/etc/caddy/Caddyfile");
+                    Assert.That(fmtExit, Is.EqualTo(0), table.Key + ": " + formatted);
+                    Assert.That(formatted.Replace("\r\n", "\n").TrimEnd(), Is.EqualTo(table.Value.TrimEnd()), table.Key + " is not in Caddy's own format");
+                }
+            }
+            finally
+            {
+                Directory.Delete(dir, true);
+            }
+        }
+
+        private static (int ExitCode, string Output) Docker(params string[] arguments)
+        {
+            System.Diagnostics.ProcessStartInfo start = new System.Diagnostics.ProcessStartInfo("docker") { RedirectStandardOutput = true, RedirectStandardError = true };
+            foreach (string argument in arguments)
+                start.ArgumentList.Add(argument);
+            try
+            {
+                using System.Diagnostics.Process p = System.Diagnostics.Process.Start(start);
+                System.Threading.Tasks.Task<string> error = p.StandardError.ReadToEndAsync();
+                string output = p.StandardOutput.ReadToEnd();
+                p.WaitForExit(120000);
+                return (p.ExitCode, output + error.Result);
+            }
+            catch (Exception e)
+            {
+                return (-1, e.Message);
+            }
         }
 
         private static string Block(string site, string matcher)

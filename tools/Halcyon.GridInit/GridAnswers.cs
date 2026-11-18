@@ -47,6 +47,11 @@ namespace Halcyon.GridInit
             new AnswerOption { Name = "services-database-host", Help = "the database address the grid's processes use, when it is not the one grid init connects to (default: the same; a container cannot reach 127.0.0.1 of the host)" },
             new AnswerOption { Name = "services-database-port", Help = "its port (default: the same)" },
             new AnswerOption { Name = "database-tls", Help = "whether connections to the database are encrypted: required, preferred or disabled (default: required for a database that is not on this machine; the connection library's default, preferred, for one that is)" },
+            new AnswerOption { Name = "tls", Default = "none", Help = "TLS for everything a viewer is handed (ADR 0030): none (plain HTTP with a port per listener, the default), caddy (a Caddy proxy service in the Compose project on port 443, ACME certificates for --public-address and --region-address) or external (your own proxy, ingress or balancer: the same https addresses and the same routing table, written to config/proxy/Caddyfile). Needs --region-address and --region-ip" },
+            new AnswerOption { Name = "region-address", Help = "with --tls: the DNS name viewers reach the regions at (a name of its own, different from --public-address: a script can serve HTML from a region's address, and cookies are scoped by host). Each region process is a route under it, /region-<port>" },
+            new AnswerOption { Name = "region-ip", Help = "with --tls: the IPv4 address viewers send UDP to (the regions' outside_ip). The regions' name is never resolved from inside the grid, so the address is given" },
+            new AnswerOption { Name = "acme-email", Help = "with --tls caddy: the contact address of the ACME account (certificate expiry notices); optional" },
+            new AnswerOption { Name = "trusted-proxies", Help = "with --tls external: the address(es) of your proxy, comma separated, whose X-Forwarded-For the user server believes ([UserServer] trusted_proxies: exact addresses, never a range); optional" },
             new AnswerOption { Name = "behind-tls-proxy", IsFlag = true, Help = "you put a TLS-terminating proxy in front of the published grid pages port (Compose): the pages process then does not warn about plain HTTP" },
             new AnswerOption { Name = "grid-name", Default = "Halcyon Grid", Help = "the grid's long name" },
             new AnswerOption { Name = "grid-nick", Default = "halcyon", Help = "the grid's short name" },
@@ -117,6 +122,13 @@ namespace Halcyon.GridInit
     {
         None,
         Compose,
+        External,
+    }
+
+    public enum TlsKind
+    {
+        None,
+        Caddy,
         External,
     }
 
@@ -202,8 +214,23 @@ namespace Halcyon.GridInit
         public bool Force { get; private set; }
         public bool PromoteExisting { get; private set; }
 
-        /// <summary>The declared TLS-terminating proxy in front of the published grid pages.</summary>
+        /// <summary>The declared TLS-terminating proxy in front of the published grid pages (also true with --tls).</summary>
         public bool BehindTlsProxy { get; private set; }
+
+        /// <summary><c>--tls</c> (ADR 0030): none, a Caddy service in the Compose project, or the operator's own proxy.</summary>
+        public TlsKind Tls { get; private set; }
+
+        /// <summary>With <c>--tls</c>: the DNS name of the regions' host, a name of its own.</summary>
+        public string RegionAddress { get; private set; }
+
+        /// <summary>With <c>--tls</c>: the address viewers send UDP to (the regions' <c>outside_ip</c>).</summary>
+        public string RegionIp { get; private set; }
+
+        /// <summary>With <c>--tls caddy</c>: the ACME account's contact address, or null.</summary>
+        public string AcmeEmail { get; private set; }
+
+        /// <summary>With <c>--tls external</c>: the proxy addresses the user server believes <c>X-Forwarded-For</c> from.</summary>
+        public IReadOnlyList<string> TrustedProxies { get; private set; } = Array.Empty<string>();
 
         /// <summary>None, Preferred or Required for grid init's own connection to the database, or null for the library's default.</summary>
         public string AdminSslMode { get; private set; }
@@ -370,7 +397,17 @@ namespace Halcyon.GridInit
             a.DryRun = set.Has("dry-run");
             a.Force = set.Has("force");
             a.PromoteExisting = set.Has("promote-existing");
-            a.BehindTlsProxy = set.Has("behind-tls-proxy");
+            string tlsKind = set.Value("tls") ?? "none";
+            if (tlsKind == "none")
+                a.Tls = TlsKind.None;
+            else if (tlsKind == "caddy")
+                a.Tls = TlsKind.Caddy;
+            else if (tlsKind == "external")
+                a.Tls = TlsKind.External;
+            else
+                problems.Add("--tls is none, caddy or external.");
+            ReadTls(set, a, problems);
+            a.BehindTlsProxy = set.Has("behind-tls-proxy") || a.Tls != TlsKind.None;
             string tls = set.Value("database-tls");
             if (tls != null && tls != "required" && tls != "preferred" && tls != "disabled")
             {
@@ -392,6 +429,68 @@ namespace Halcyon.GridInit
 
             a.Problems = problems;
             return a;
+        }
+
+        /// <summary>The answers that go with <c>--tls</c> (ADR 0030 decisions 7 and 9): two names that differ, an address for UDP, and a proxy that suits the deployment.</summary>
+        private static void ReadTls(AnswerSet set, GridAnswers a, List<string> problems)
+        {
+            if (a.Tls == TlsKind.Caddy)
+            {
+                if (!a.EmitCompose || a.EmitSystemd)
+                    problems.Add("--tls caddy adds a service to the Compose project: give --emit compose (and not --emit systemd), or use --tls external and your own proxy.");
+            }
+
+            if (a.Tls != TlsKind.None)
+            {
+                if (IsLoopbackHost(a.PublicAddress) || s_ipv4.IsMatch(a.PublicAddress ?? string.Empty))
+                    problems.Add("--public-address must be a DNS name with --tls: no certificate authority issues a certificate for an address, and the two names are what the proxy routes by (use deploy/compose/compose.tls.yaml's internal mode to try it on one machine).");
+                if (!set.Has("region-address"))
+                {
+                    problems.Add("--region-address is required with --tls: the DNS name of the regions' host, a name of its own (not made from --public-address: a script can serve HTML from a region's address).");
+                }
+                else
+                {
+                    a.RegionAddress = Host(set, "region-address", problems);
+                    if (IsLoopbackHost(a.RegionAddress) || s_ipv4.IsMatch(a.RegionAddress))
+                        problems.Add("--region-address must be a DNS name with --tls, not an address.");
+                    else if (string.Equals(a.RegionAddress, a.PublicAddress, StringComparison.OrdinalIgnoreCase))
+                        problems.Add("--region-address and --public-address must be different names: regions are on a host of their own, so that a script's content shares no host with anything that keeps a cookie.");
+                }
+
+                a.RegionIp = set.Value("region-ip");
+                if (a.RegionIp == null || !s_ipv4.IsMatch(a.RegionIp))
+                    problems.Add("--region-ip is required with --tls and must be an IPv4 address: where viewers send UDP. The regions' name is not resolved from inside the grid.");
+            }
+            else
+            {
+                if (set.Has("region-address"))
+                    problems.Add("--region-address needs --tls (without it the regions are on the grid's address, with a port each).");
+                if (set.Has("region-ip"))
+                    problems.Add("--region-ip needs --tls.");
+            }
+
+            if (set.Has("acme-email"))
+            {
+                string email = set.Value("acme-email");
+                if (a.Tls != TlsKind.Caddy)
+                    problems.Add("--acme-email needs --tls caddy (your own proxy has its own ACME account).");
+                else if (email == null || !s_email.IsMatch(email))
+                    problems.Add("--acme-email must be an email address.");
+                else
+                    a.AcmeEmail = email;
+            }
+
+            List<string> proxies = new List<string>();
+            foreach (string proxy in (set.Value("trusted-proxies") ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                if (!s_ipv4.IsMatch(proxy) && !(System.Net.IPAddress.TryParse(proxy, out System.Net.IPAddress parsed) && parsed.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6 && !proxy.Contains('/') && !proxy.Contains('%')))
+                    problems.Add("--trusted-proxies lists exact addresses (an IPv4 or IPv6 address each, no range, no name).");
+                else
+                    proxies.Add(proxy);
+            }
+            if (set.Has("trusted-proxies") && a.Tls != TlsKind.External)
+                problems.Add("--trusted-proxies lists the addresses of your own proxy: it needs --tls external (--tls caddy sets its one proxy itself).");
+            a.TrustedProxies = proxies;
         }
 
         private static bool IsLoopbackHost(string host) => host == "localhost" || (host != null && host.StartsWith("127.", StringComparison.Ordinal));
@@ -431,6 +530,8 @@ namespace Halcyon.GridInit
         private static readonly Regex s_dbUser = new Regex("^[A-Za-z][A-Za-z0-9_]{0,31}\\z", RegexOptions.CultureInvariant);
         private static readonly Regex s_dbHost = new Regex("^[A-Za-z0-9_.%:-]{1,60}\\z", RegexOptions.CultureInvariant);
         private static readonly Regex s_nick = new Regex("^[A-Za-z0-9_-]{1,32}\\z", RegexOptions.CultureInvariant);
+        private static readonly Regex s_ipv4 = new Regex("^(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])(\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){3}\\z", RegexOptions.CultureInvariant);
+        private static readonly Regex s_email = new Regex("^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9]([A-Za-z0-9.-]{0,120}[A-Za-z0-9])?\\z", RegexOptions.CultureInvariant);
         private static readonly Regex s_hostName = new Regex("^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?\\z", RegexOptions.CultureInvariant);
         private static readonly Regex s_hostPort = new Regex("^[A-Za-z0-9]([A-Za-z0-9.-]{0,120}[A-Za-z0-9])?:[0-9]{1,5}\\z", RegexOptions.CultureInvariant);
         private static readonly Regex s_domain = new Regex("^[A-Za-z0-9]([A-Za-z0-9.-]{0,120}[A-Za-z0-9])?\\z", RegexOptions.CultureInvariant);
