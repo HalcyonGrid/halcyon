@@ -1224,6 +1224,40 @@ CREATE TABLE `gridsettings` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 --
+-- Table structure for tables `notecard_checked` and `notecard_embedded` (core upgrade 14, handoff brief 48)
+--
+-- The record of the items embedded in notecards, made when a notecard is saved and read when an item is copied out. See database/upgrades/core/0014.
+--
+
+CREATE TABLE `notecard_checked` (
+  `notecard_asset` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `saver_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `checked_at` int unsigned NOT NULL DEFAULT 0,
+  `embedded_count` smallint unsigned NOT NULL DEFAULT 0,
+  `accepted_count` smallint unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`notecard_asset`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
+
+CREATE TABLE `notecard_embedded` (
+  `notecard_asset` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `item_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `asset_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `asset_type` int NOT NULL,
+  `inv_type` int NOT NULL,
+  `flags` int unsigned NOT NULL DEFAULT 0,
+  `name` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `description` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `creator_id` varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `saver_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `base_mask` int unsigned NOT NULL,
+  `current_mask` int unsigned NOT NULL,
+  `next_mask` int unsigned NOT NULL,
+  `source` tinyint unsigned NOT NULL,
+  `created` int unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`notecard_asset`, `item_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
+
+--
 -- Table structure for table `schema_version`
 --
 -- The upgrade scripts in database/upgrades/<series>/ that this database has had, one row each, in the order
@@ -1251,6 +1285,7 @@ INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('c
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 11, 'agent-ip-width', UTC_TIMESTAMP());
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 12, 'im-friend-presence', UTC_TIMESTAMP());
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 13, 'grid-settings', UTC_TIMESTAMP());
+INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 14, 'notecard-embedded-items', UTC_TIMESTAMP());
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
 /*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;

@@ -110,6 +110,8 @@ namespace Halcyon.IntegrationTests
                 "core.region_definitions.id", "core.region_definitions.name", "core.region_definitions.internalAddress", "core.region_definitions.externalHost", "core.region_definitions.ownerId", "core.region_definitions.outsideIp",
                 "core.im_links.avatarId", "core.im_links.account",
                 "core.gridsettings.name", "core.gridsettings.value",
+                "core.notecard_checked.notecard_asset", "core.notecard_checked.saver_id",
+                "core.notecard_embedded.notecard_asset", "core.notecard_embedded.item_id", "core.notecard_embedded.asset_id", "core.notecard_embedded.name", "core.notecard_embedded.description", "core.notecard_embedded.creator_id", "core.notecard_embedded.saver_id",
             }));
             foreach (TextColumn column in mine)
             {

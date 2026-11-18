@@ -10,6 +10,7 @@
 #        Core upgrade 10 (brief 41) adds the VIEW im_account_state: three columns that are users' own (an id and the two name words, utf8mb3 identifiers on purpose), listed as id.
 #        Core upgrade 12 (brief 41) adds the VIEW im_friend_presence: four columns that are the grid's own (two user ids and the two name words, utf8mb3 identifiers on purpose), listed as id.
 #        Core upgrade 13 (brief 35) adds gridsettings the same way: a setting's name and its text (the login level and the message of the day: an operator's text, not a resident's).
+#        Core upgrade 14 (brief 48) adds notecard_checked and notecard_embedded the same way: ids, and the embedded item's name and description (the saved item's text, written utf8mb4 from the start).
 # toolkit: yes when the column is also in SchemaContract.tsv (the website toolkit reads or writes it).
 # users.username, users.lastname and regions.regionName are identifiers on purpose: the login lookup and the unique key depend on their collation.
 # A new character column (a later brief that adds a table or a column) adds its row here in the same commit; TextColumnTests names the one that is missing.
@@ -182,6 +183,15 @@ core	mutelist	AgentID	id	no
 core	mutelist	MuteID	id	no
 core	mutelist	MuteName	text	no
 core	newestinvitem	inventoryid	id	no
+core	notecard_checked	notecard_asset	id-mb4	no
+core	notecard_checked	saver_id	id-mb4	no
+core	notecard_embedded	asset_id	id-mb4	no
+core	notecard_embedded	creator_id	id-mb4	no
+core	notecard_embedded	description	id-mb4	no
+core	notecard_embedded	item_id	id-mb4	no
+core	notecard_embedded	name	id-mb4	no
+core	notecard_embedded	notecard_asset	id-mb4	no
+core	notecard_embedded	saver_id	id-mb4	no
 core	objects	description	text	no
 core	objects	location	id	no
 core	objects	name	text	no
