@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using MySqlConnector;
 using NUnit.Framework;
 using Halcyon.IntegrationTests.OperatorTooling;
+using Halcyon.Data.MySQL;
 using Halcyon.Framework;
 using LibreMetaverse;
 using XmlRpcCore;
@@ -141,6 +142,59 @@ namespace Halcyon.IntegrationTests
 
             Assert.That(seed, Does.StartWith("https://sim.example/east/CAPS/"), region.Simulator.OutputTail());
             Assert.That(StoredServerUri(region.RegionName), Is.EqualTo("https://sim.example/east"));
+        }
+
+        /// <summary>
+        /// A database migrated from the OpenSim lineage may hold the region's own <c>http://ip:port/</c> in <c>regions.serverURI</c>, which the old code never read. The grid server must not hand
+        /// it out as <c>public_uri</c> (the map block and the search return stored regions that never register again).
+        /// </summary>
+        [Test]
+        public async Task AStoredLegacyAddressIsNoneAndARealPublicAddressIsKept()
+        {
+            var region = await StartRegion(null);
+            await region.Simulator.WaitForOutput("successfully registered with grid", TimeSpan.FromSeconds(60));
+            string host;
+            long port;
+            using (MySqlConnection connection = new MySqlConnection(HalcyonDatabase.CoreConnectionString))
+            {
+                connection.Open();
+                using (MySqlCommand command = new MySqlCommand("SELECT serverIP, serverHttpPort FROM regions WHERE regionName = @name", connection))
+                {
+                    command.Parameters.AddWithValue("@name", region.RegionName);
+                    using (MySqlDataReader reader = command.ExecuteReader())
+                    {
+                        Assert.That(reader.Read(), Is.True);
+                        host = reader.GetString(0);
+                        port = Convert.ToInt64(reader.GetValue(1));
+                    }
+                }
+            }
+
+            MySQLGridData data = new MySQLGridData();
+            data.Initialize(HalcyonDatabase.CoreConnectionString);
+
+            SetStoredServerUri(region.RegionName, "http://" + host + ":" + port + "/");
+            Assert.That(data.GetProfileByString(region.RegionName).PublicUri, Is.Null, "the region's own legacy address is not a public one");
+
+            SetStoredServerUri(region.RegionName, "https://sim.example/east");
+            Assert.That(data.GetProfileByString(region.RegionName).PublicUri, Is.EqualTo("https://sim.example/east"));
+
+            SetStoredServerUri(region.RegionName, "junk with spaces");
+            Assert.That(data.GetProfileByString(region.RegionName).PublicUri, Is.Null);
+        }
+
+        private static void SetStoredServerUri(string regionName, string value)
+        {
+            using (MySqlConnection connection = new MySqlConnection(HalcyonDatabase.CoreConnectionString))
+            {
+                connection.Open();
+                using (MySqlCommand command = new MySqlCommand("UPDATE regions SET serverURI = @value WHERE regionName = @name", connection))
+                {
+                    command.Parameters.AddWithValue("@value", value);
+                    command.Parameters.AddWithValue("@name", regionName);
+                    command.ExecuteNonQuery();
+                }
+            }
         }
 
         [Test]
