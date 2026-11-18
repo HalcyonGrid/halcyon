@@ -43,6 +43,7 @@ namespace Halcyon.AdminApi.Tests
             public readonly Dictionary<Guid, uint> Map = new Dictionary<Guid, uint>();
             public readonly HashSet<Guid> Definitions = new HashSet<Guid>();
             public readonly HashSet<Guid> Accounts = new HashSet<Guid>();
+            public readonly HashSet<Guid> Running = new HashSet<Guid>();
 
             public Fixture()
             {
@@ -76,6 +77,7 @@ namespace Halcyon.AdminApi.Tests
                         Estates[estate] = (e.Name, e.Owner, managers.ToList());
                         return before;
                     },
+                    RunningRegions = estate => Map.Where(m => m.Value == estate && Running.Contains(m.Key)).Select(m => m.Key).ToList(),
                     AccountExists = Accounts.Contains,
                 };
                 Auth = new AuthFixture(null, moreGroups: new[] { EstateRoutes.Group(control) });
@@ -201,6 +203,34 @@ namespace Halcyon.AdminApi.Tests
             foreach (object bad in new object[] { new { }, new { ownerId = "nope" }, new { ownerId = Guid.Empty.ToString() } })
                 Assert.That((await f.Call(HttpMethod.Put, "/v1/estates/7/owner", writer, bad)).Status, Is.EqualTo(HttpStatusCode.BadRequest));
             Assert.That(f.Estates[7].Owner, Is.EqualTo(newOwner), "no refused request changed the owner");
+        }
+
+        [Test]
+        public async Task AnOwnerOrManagersChangeIsRefusedWhileARegionOfTheEstateIsRunningBecauseItWouldWriteTheOldOnesBack()
+        {
+            using Fixture f = new Fixture();
+            Guid oldOwner = Guid.NewGuid();
+            Guid newOwner = Guid.NewGuid();
+            Guid region = Guid.NewGuid();
+            f.Estates[7] = ("Seven", oldOwner, new List<Guid>());
+            f.Accounts.UnionWith(new[] { oldOwner, newOwner });
+            f.Map[region] = 7;
+            f.Running.Add(region);
+            string writer = await f.Token("estates:write");
+
+            (HttpStatusCode owner, JsonElement ownerBody) = await f.Call(HttpMethod.Put, "/v1/estates/7/owner", writer, new { ownerId = newOwner.ToString() });
+            (HttpStatusCode managers, JsonElement managersBody) = await f.Call(HttpMethod.Put, "/v1/estates/7/managers", writer, new { managers = new[] { newOwner.ToString() } });
+
+            Assert.That((owner, ownerBody.GetProperty("error").GetString()), Is.EqualTo((HttpStatusCode.Conflict, "estate_region_running")));
+            Assert.That((managers, managersBody.GetProperty("error").GetString()), Is.EqualTo((HttpStatusCode.Conflict, "estate_region_running")));
+            Assert.That(ownerBody.GetProperty("message").GetString(), Does.Contain("offline"));
+            Assert.That(f.Estates[7].Owner, Is.EqualTo(oldOwner), "nothing was written");
+            Assert.That(f.Estates[7].Managers, Is.Empty);
+            Assert.That(f.Invalidations.Calls, Is.Empty, "nothing was revoked");
+
+            f.Running.Clear();
+            Assert.That((await f.Call(HttpMethod.Put, "/v1/estates/7/owner", writer, new { ownerId = newOwner.ToString() })).Status, Is.EqualTo(HttpStatusCode.OK), "with the region offline it goes through");
+            Assert.That((await f.Call(HttpMethod.Put, "/v1/estates/9/owner", writer, new { ownerId = newOwner.ToString() })).Body.GetProperty("error").GetString(), Is.EqualTo("estate_not_found"));
         }
 
         [Test]

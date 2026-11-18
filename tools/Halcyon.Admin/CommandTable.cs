@@ -789,14 +789,14 @@ namespace Halcyon.Admin
             {
                 Group = "estate", Verb = "set-owner", Method = "PUT", Route = "/v1/estates/{id}/owner", Needs = "estates:write",
                 View = ViewSpec.Record("estateId", "ownerId", "previousOwnerId", "revocation"),
-                Summary = "Sets an estate's owner to an account. The old and the new owner's admin API tokens are revoked.",
+                Summary = "Sets an estate's owner to an account. Refused (estate_region_running) while any region of the estate is registered with the grid: a running region would write the old owner back, so take it offline first. The old and the new owner's admin API tokens are revoked.",
                 Params = new[] { EstateId(), Body("ownerId", ParamType.String, "The account's id (user list shows them).", required: true, arg: "USER_ID", flag: "owner-id") },
             },
             new CommandSpec
             {
                 Group = "estate", Verb = "set-managers", Method = "PUT", Route = "/v1/estates/{id}/managers", Needs = "estates:write",
                 View = ViewSpec.Record("estateId", "managers", "added", "removed", "revocation"),
-                Summary = "Replaces an estate's list of managers (0 to 100 accounts; give no --manager for none). The tokens of every manager added or removed are revoked.",
+                Summary = "Replaces an estate's list of managers (0 to 100 accounts; give no --manager for none). Refused (estate_region_running) while any region of the estate is registered with the grid. The tokens of every manager added or removed are revoked.",
                 Params = new[] { EstateId(), Body("managers", ParamType.StringList, "A manager's account id (repeat the option). A single empty value, --manager \"\", is the empty list.", required: true, flag: "manager", arg: "USER_ID") },
             },
 

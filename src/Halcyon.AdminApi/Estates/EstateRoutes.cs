@@ -46,6 +46,9 @@ namespace Halcyon.AdminApi.Estates
 
         public Func<Guid, uint, EstateAssignment> Assign { get; init; }
 
+        /// <summary>The regions of the estate that are registered with the grid (running): while there are any, the owner and the managers are not changed (<see cref="EstateRoutes"/>).</summary>
+        public Func<uint, IReadOnlyList<Guid>> RunningRegions { get; init; }
+
         public Func<uint, Guid, Guid?> SetOwner { get; init; }
 
         public Func<uint, IReadOnlyList<Guid>, IReadOnlyList<Guid>> SetManagers { get; init; }
@@ -60,6 +63,7 @@ namespace Halcyon.AdminApi.Estates
                 Find = store.FindEstate,
                 RegionKnown = store.RegionKnown,
                 Assign = store.AssignRegion,
+                RunningRegions = store.RunningRegions,
                 SetOwner = store.SetOwner,
                 SetManagers = store.SetManagers,
                 AccountExists = accountExists,
@@ -132,7 +136,7 @@ namespace Halcyon.AdminApi.Estates
                 group.MapPut("/{id}/owner", (string id, EstateOwnerRequest body, HttpContext context, AdminOperations ops) => PutOwner(control, id, body, context, ops))
                     .RequireScope(Scopes.EstatesWrite)
                     .WithName("setEstateOwner")
-                    .WithSummary("Sets an estate's owner to an account (404 user_not_found for one that does not exist). Both the old and the new owner's admin API tokens are revoked. A region that is running keeps the owner it loaded until it is taken offline and brought online again. Idempotent.")
+                    .WithSummary("Sets an estate's owner to an account (404 user_not_found for one that does not exist). **409 estate_region_running while any region of the estate is registered with the grid** (a running region would write the old owner back at its next estate save): take it offline first. Both the old and the new owner's admin API tokens are revoked. A region that is running keeps the owner it loaded until it is taken offline and brought online again. Idempotent.")
                     .Produces<EstateOwnerResult>(StatusCodes.Status200OK)
                     .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status404NotFound, StatusCodes.Status429TooManyRequests,
                         StatusCodes.Status503ServiceUnavailable);
@@ -140,7 +144,7 @@ namespace Halcyon.AdminApi.Estates
                 group.MapPut("/{id}/managers", (string id, EstateManagersRequest body, HttpContext context, AdminOperations ops) => PutManagers(control, id, body, context, ops))
                     .RequireScope(Scopes.EstatesWrite)
                     .WithName("setEstateManagers")
-                    .WithSummary("Replaces an estate's list of managers (0 to 100 accounts; 404 user_not_found for one that does not exist). The admin API tokens of every manager added or removed are revoked. A region that is running keeps the managers it loaded until it is taken offline and brought online again. Idempotent.")
+                    .WithSummary("Replaces an estate's list of managers (0 to 100 accounts; 404 user_not_found for one that does not exist). **409 estate_region_running while any region of the estate is registered with the grid** (a running region would write its old managers back): take it offline first. The admin API tokens of every manager added or removed are revoked. A region that is running keeps the managers it loaded until it is taken offline and brought online again. Idempotent.")
                     .Produces<EstateManagersResult>(StatusCodes.Status200OK)
                     .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status404NotFound, StatusCodes.Status429TooManyRequests,
                         StatusCodes.Status503ServiceUnavailable);
@@ -201,6 +205,20 @@ namespace Halcyon.AdminApi.Estates
             }
         }
 
+        /// <summary>
+        /// A region process keeps the estate it loaded and writes <b>the whole row</b> (<c>replace into estate_settings</c>, and the manager list from its copy) at the next in-world estate save by anyone, so an
+        /// owner or manager changed here while one of the estate's regions runs would be silently written back. Refused until the region is offline; null when none of the estate's regions is registered.
+        /// </summary>
+        private static OperationOutcome RunningRefusal(EstateControl control, uint estate)
+        {
+            IReadOnlyList<Guid> running = control.RunningRegions(estate);
+            if (running == null || running.Count == 0)
+                return null;
+            return OperationOutcome.Refused(StatusCodes.Status409Conflict, OperationErrors.EstateRegionRunning,
+                running.Count + " region(s) of this estate are registered with the grid, and a running region writes the owner and managers it loaded back at its next estate save. Take each offline first "
+                + "(DELETE /v1/running-regions/{id} on its process), change the estate, then bring it online. Nothing was changed. (A region whose process crashed stays registered until it is brought online and offline again.)");
+        }
+
         private static Task<IResult> PutRegion(EstateControl control, string id, string regionId, HttpContext context, AdminOperations ops)
         {
             if (!TryEstate(id, out uint estate))
@@ -231,6 +249,11 @@ namespace Halcyon.AdminApi.Estates
 
             return ops.RunAsync(context, new OperationSpec("estates.owner", Target(estate), RateClass.Write, Idempotent: false, Subject: owner), body, () =>
             {
+                if (control.Find(estate) == null)
+                    return Task.FromResult(OperationOutcome.Refused(StatusCodes.Status404NotFound, OperationErrors.EstateNotFound, "There is no estate with that id."));
+                OperationOutcome running = RunningRefusal(control, estate);
+                if (running != null)
+                    return Task.FromResult(running);
                 if (!control.AccountExists(owner))
                     return Task.FromResult(OperationOutcome.Refused(StatusCodes.Status404NotFound, ApiErrors.UserNotFound, "There is no account with that id."));
 
@@ -262,6 +285,11 @@ namespace Halcyon.AdminApi.Estates
 
             return ops.RunAsync(context, new OperationSpec("estates.managers", Target(estate), RateClass.Write, Idempotent: false), body, () =>
             {
+                if (control.Find(estate) == null)
+                    return Task.FromResult(OperationOutcome.Refused(StatusCodes.Status404NotFound, OperationErrors.EstateNotFound, "There is no estate with that id."));
+                OperationOutcome running = RunningRefusal(control, estate);
+                if (running != null)
+                    return Task.FromResult(running);
                 if (managers.Any(m => !control.AccountExists(m)))
                     return Task.FromResult(OperationOutcome.Refused(StatusCodes.Status404NotFound, ApiErrors.UserNotFound, "A manager is not an account that exists. Nothing was changed."));
 
