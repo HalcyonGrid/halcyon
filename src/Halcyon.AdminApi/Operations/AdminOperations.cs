@@ -26,9 +26,10 @@ namespace Halcyon.AdminApi.Operations
 
     /// <summary>
     /// What an operation is: a constant name for the audit line, its target (a region id or a process name, never text an operator typed), its rate class and,
-    /// for a destructive one, what <c>confirm</c> must be and what was given.
+    /// for a destructive one, what <c>confirm</c> must be and what was given. <c>Subject</c> is the id of the agent, owner or user the operation acts on (a kick, a
+    /// teleport, a nuke, a blacklist entry that is an id), written to the audit line as <c>subject &lt;id&gt;</c>: an id, never a name or text.
     /// </summary>
-    public sealed record OperationSpec(string Op, string Target, RateClass Rate, string ConfirmExpected = null, string ConfirmGiven = null, bool Idempotent = true);
+    public sealed record OperationSpec(string Op, string Target, RateClass Rate, string ConfirmExpected = null, string ConfirmGiven = null, bool Idempotent = true, Guid? Subject = null);
 
     /// <summary>How an operation ended, as <see cref="AdminOperations.RunAsync"/> answers and records it.</summary>
     public sealed class OperationOutcome
@@ -161,7 +162,7 @@ namespace Halcyon.AdminApi.Operations
                     IResult refusal = Confirmation.Require(spec.ConfirmGiven, spec.ConfirmExpected);
                     if (refusal != null)
                     {
-                        AdminAudit.Write(principal, spec.Op, spec.Target, AuditOutcome.Refused);
+                        Audit(principal, spec, AuditOutcome.Refused);
                         return refusal;
                     }
                 }
@@ -171,7 +172,7 @@ namespace Halcyon.AdminApi.Operations
                 string clientKey = spec.Idempotent ? context.Request.Headers[IdempotencyKeyHeader].ToString() : String.Empty;
                 if (context.Request.Headers[IdempotencyKeyHeader].Count > 1 || (spec.Idempotent && clientKey.Length > 0 && !s_key.IsMatch(clientKey)))
                 {
-                    AdminAudit.Write(principal, spec.Op, spec.Target, AuditOutcome.Refused);
+                    Audit(principal, spec, AuditOutcome.Refused);
                     return OperationErrors.BadRequest("Idempotency-Key must be 8 to 64 characters from letters, digits and . _ ~ -.");
                 }
 
@@ -190,7 +191,7 @@ namespace Halcyon.AdminApi.Operations
                 {
                     if (idempotencyKey != null)
                         await TryRelease(idempotencyKey);
-                    AdminAudit.Write(principal, spec.Op, spec.Target, AuditOutcome.Refused);
+                    Audit(principal, spec, AuditOutcome.Refused);
                     context.Response.Headers.RetryAfter = Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
                     return OperationErrors.Error(StatusCodes.Status429TooManyRequests, ApiError.TooManyRequests, "Too many requests of this kind; try again after the time in Retry-After.");
                 }
@@ -204,7 +205,7 @@ namespace Halcyon.AdminApi.Operations
                 {
                     if (idempotencyKey != null)
                         await TryRelease(idempotencyKey);
-                    AdminAudit.Write(principal, spec.Op, spec.Target, AuditOutcome.Failed);
+                    Audit(principal, spec, AuditOutcome.Failed);
                     throw;
                 }
 
@@ -228,14 +229,14 @@ namespace Halcyon.AdminApi.Operations
                     }
                 }
 
-                AdminAudit.Write(principal, spec.Op, spec.Target, outcome.Succeeded ? AuditOutcome.Ok : AuditOutcome.Refused, outcome.JobId);
+                Audit(principal, spec, outcome.Succeeded ? AuditOutcome.Ok : AuditOutcome.Refused, outcome.JobId);
                 if (!recorded && outcome.Succeeded)
                     context.Response.Headers[RecordHeader] = "not-stored";
                 return Answer(context, outcome.Status, json, outcome.Location, outcome.AfterResponse);
             }
             catch (Exception e) when (IsStoreFailure(e))
             {
-                AdminAudit.Write(principal, spec.Op, spec.Target, AuditOutcome.Failed);
+                Audit(principal, spec, AuditOutcome.Failed);
                 return OperationErrors.Error(StatusCodes.Status503ServiceUnavailable, ApiError.Unavailable, "The store the API keeps its state in cannot be reached; nothing was done.");
             }
         }
@@ -267,6 +268,11 @@ namespace Halcyon.AdminApi.Operations
             }
         }
 
+        private static void Audit(PrincipalDocument principal, OperationSpec spec, AuditOutcome outcome, string jobId = null)
+        {
+            AdminAudit.Write(principal, spec.Op, spec.Target, outcome, jobId, subject: spec.Subject);
+        }
+
         private static bool IsStoreFailure(Exception e)
         {
             return e is TokenStoreUnavailableException || e is SharedStoreUnavailableException || e is IdempotencyStoreFullException;
@@ -288,7 +294,7 @@ namespace Halcyon.AdminApi.Operations
         {
             if (!String.Equals(seen.BodyHash, bodyHash, StringComparison.Ordinal))
             {
-                AdminAudit.Write(principal, spec.Op, spec.Target, AuditOutcome.Refused);
+                Audit(principal, spec, AuditOutcome.Refused);
                 return OperationErrors.Error(StatusCodes.Status422UnprocessableEntity, OperationErrors.IdempotencyKeyReused,
                     "This Idempotency-Key was used with a different request. Use a new key for a new request.");
             }
@@ -300,7 +306,7 @@ namespace Halcyon.AdminApi.Operations
                     "A request with this Idempotency-Key is still being served; retry shortly and you will get its answer.");
             }
 
-            AdminAudit.Write(principal, spec.Op, spec.Target, AuditOutcome.Ok);
+            Audit(principal, spec, AuditOutcome.Ok);
             context.Response.Headers[ReplayHeader] = "true";
             return Answer(context, seen.Status, seen.Body, seen.Location, null);
         }

@@ -184,7 +184,7 @@ namespace Halcyon.AdminApi.Operations
                 {
                     job.Progress(delay - left, delay, left + " seconds left");
                     if (control.Alert != null)
-                        await control.Alert("In " + Describe(left) + ": " + lead);
+                        await control.Alert(CountdownText(left, lead));
                 }, job.Cancel);
 
                 // The point of no return: commit, or find a cancel got here first. Past it a DELETE is 409 job_committed and the process stops.
@@ -202,6 +202,12 @@ namespace Halcyon.AdminApi.Operations
             // The job stays running while the process stops (a real stop does not return: the process ends with the job): a DELETE in that time is 409 job_committed, never "no such countdown".
             await Task.Run(stop);
             return result;
+        }
+
+        /// <summary>The text of a countdown's alert: the time left first (so no alert is cut where it matters), then the operator's lead.</summary>
+        public static string CountdownText(int secondsLeft, string lead)
+        {
+            return "In " + Describe(secondsLeft) + ": " + lead;
         }
 
         private static string Describe(int seconds)

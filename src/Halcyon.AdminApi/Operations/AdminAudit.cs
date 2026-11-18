@@ -17,7 +17,8 @@ namespace Halcyon.AdminApi.Operations
     /// It names the administrator by id, never by name, and carries <b>no free text</b>: not an alert's message, a kick's reason, a name an operator typed, a
     /// password, a token, a hash or a capability path. The operation and the target are checked against a closed character set before they are written
     /// (a value outside it is written as <c>(invalid)</c>), so no request field can forge a second line. The one exception is a content route's file name
-    /// (<c>file &lt;name&gt;</c>), which is safe because the file-name rules (decision 8) have refused every character outside their set already.
+    /// (<c>file &lt;name&gt;</c>), which is safe because the file-name rules (decision 8) have refused every character outside their set already, and the id of the agent, owner
+    /// or user an operation acts on (<c>subject &lt;uuid&gt;</c>), which is a <see cref="Guid"/> and so cannot carry text.
     /// </summary>
     public static class AdminAudit
     {
@@ -33,7 +34,8 @@ namespace Halcyon.AdminApi.Operations
         /// <param name="target">A region id, a process name or <c>all</c>; never text an operator typed.</param>
         /// <param name="jobId">The job the operation started, or null.</param>
         /// <param name="file">A content file's name, already validated by the file-name rules; null for every other operation.</param>
-        public static void Write(PrincipalDocument principal, string op, string target, AuditOutcome outcome, string jobId = null, string file = null)
+        /// <param name="subject">The id of the agent, owner or user acted on (never a name); written as <c>subject &lt;id&gt;</c>.</param>
+        public static void Write(PrincipalDocument principal, string op, string target, AuditOutcome outcome, string jobId = null, string file = null, Guid? subject = null)
         {
             try
             {
@@ -42,7 +44,8 @@ namespace Halcyon.AdminApi.Operations
                     : "user " + principal.UserId.ToString("D") + " token " + principal.TokenId + " kind " + principal.Kind.ToString().ToLowerInvariant();
                 string line = "[ADMIN-API] " + who + " op " + Word(op) + " target " + Word(target) + " outcome " + outcome.ToString().ToLowerInvariant()
                     + " job " + (jobId == null ? "-" : Word(jobId))
-                    + (file == null ? String.Empty : " file " + (s_file.IsMatch(file) ? file : "(invalid)"));
+                    + (file == null ? String.Empty : " file " + (s_file.IsMatch(file) ? file : "(invalid)"))
+                    + (subject == null ? String.Empty : " subject " + subject.Value.ToString("D"));
                 m_log.Info(line);
             }
             catch (Exception)

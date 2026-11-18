@@ -30,7 +30,7 @@ namespace Halcyon.Simulator.Tests
     /// </summary>
     [TestFixture]
     [NonParallelizable]
-    public sealed class SimulatorOperationRoutesTests
+    public sealed partial class SimulatorOperationRoutesTests
     {
         private sealed class RecordingDialog : IDialogModule
         {
@@ -61,7 +61,10 @@ namespace Halcyon.Simulator.Tests
             public readonly AdminApiServer Server;
             public readonly HttpClient Http;
 
-            public Fixture(int regions)
+            public readonly RegionLifecycle Lifecycle;
+            public readonly List<Task> Blocked = new List<Task>();
+
+            public Fixture(int regions, Func<Fixture, RegionLifecycle> lifecycle = null)
             {
                 for (int i = 0; i < regions; i++)
                 {
@@ -85,7 +88,8 @@ namespace Halcyon.Simulator.Tests
                     Delay = (time, cancel) => Task.CompletedTask,
                 };
 
-                Server = new AdminApiServer(new AdminApiSettings { Enabled = true, Listen = "127.0.0.1:0" }, SimulatorOperationRoutes.Groups(Scenes, control), null, Store);
+                Lifecycle = lifecycle?.Invoke(this);
+                Server = new AdminApiServer(new AdminApiSettings { Enabled = true, Listen = "127.0.0.1:0", RateLimitDestructivePerMinute = 0, RateLimitWritePerMinute = 0 }, SimulatorOperationRoutes.Groups(Scenes, control, Lifecycle), null, Store);
                 Server.Start();
                 Http = new HttpClient { BaseAddress = new Uri(Server.Addresses.First()), Timeout = TimeSpan.FromSeconds(10) };
             }
@@ -122,7 +126,16 @@ namespace Halcyon.Simulator.Tests
                 Server.Dispose();
                 Store.Dispose();
                 foreach (Scene scene in Created)
-                    scene.Close();
+                {
+                    try
+                    {
+                        scene.Close();
+                    }
+                    catch (NullReferenceException)
+                    {
+                        // already closed by a test that took the region offline
+                    }
+                }
             }
         }
 
@@ -299,14 +312,15 @@ namespace Halcyon.Simulator.Tests
                 .Where(e => typed.Any(p => e.RoutePattern.RawText == p || e.RoutePattern.RawText.StartsWith(p + "/")))
                 .SelectMany(e => e.Metadata.GetMetadata<Microsoft.AspNetCore.Routing.HttpMethodMetadata>().HttpMethods.Select(m => (Method: m, Pattern: e.RoutePattern.RawText, Scope: e.Metadata.GetMetadata<AccessRule>().Scope)))
                 .ToList();
-            Assert.That(routes.Count, Is.EqualTo(15), "process (get, shutdown, restart, two cancels, alerts), running-regions (list, get, agents, two alerts), jobs (three) and events");
-            Assert.That(routes.Select(r => r.Scope).Distinct(), Is.EquivalentTo(new[] { "diagnostics:read", "process:control", "jobs:read", "announce:write", "regions:read" }));
+            Assert.That(routes.Count, Is.EqualTo(28), "stage 1: process (get, shutdown, restart, two cancels, alerts), running-regions (list, get, agents, two alerts), jobs (three) and events; stage 2: online, backup, offline, kick, teleport, nuke, purge, the blacklist (list, add, remove, clear) and the logins (get, put)");
+            Assert.That(routes.Select(r => r.Scope).Distinct(), Is.EquivalentTo(new[] { "diagnostics:read", "process:control", "jobs:read", "announce:write", "regions:read", "regions:control", "sessions:write", "moderation:write" }));
 
             string docs = System.IO.File.ReadAllText(System.IO.Path.Combine(RepositoryRoot(), "docs", "admin-api.md"));
             foreach ((string method, string pattern, string scope) in routes)
             {
                 string trimmed = pattern.TrimEnd('/');
-                string row = docs.Split('\n').FirstOrDefault(l => l.StartsWith("| `" + method + " " + trimmed, StringComparison.Ordinal));
+                string prefix = "| `" + method + " " + trimmed;
+                string row = docs.Split('\n').FirstOrDefault(l => l.StartsWith(prefix, StringComparison.Ordinal) && l.Length > prefix.Length && (l[prefix.Length] == ' ' || l[prefix.Length] == '`' || l[prefix.Length] == '?'));
                 Assert.That(row, Is.Not.Null, "docs/admin-api.md has no row for " + method + " " + trimmed);
                 Assert.That(row, Does.Contain("`" + scope + "`"), "the row of " + method + " " + trimmed + " names its scope");
 
