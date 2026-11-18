@@ -62,22 +62,6 @@ namespace Halcyon.IntegrationTests.Viewer
             return TextureItem(saver, name, Held, Held, M | C | T);
         }
 
-        private static async Task<Row> CopyOut(ViewerSession viewer, ViewerAccount account, UUID notecardItem, UUID embeddedItem, string name, UUID objectId = default)
-        {
-            HashSet<UUID> before = new HashSet<UUID>(Items(account).Select(i => i.Id));
-            await viewer.PostCapability("CopyInventoryFromNotecard", CopyRequest(objectId, notecardItem, embeddedItem));
-            return await NewItem(account, before, name);
-        }
-
-        private static async Task<bool> RefusedCopy(ViewerSession viewer, ViewerAccount account, UUID notecardItem, UUID embeddedItem, string name, UUID objectId = default)
-        {
-            HashSet<UUID> before = new HashSet<UUID>(Items(account).Select(i => i.Id));
-            LlsdResponse copied = await viewer.PostCapability("CopyInventoryFromNotecard", CopyRequest(objectId, notecardItem, embeddedItem));
-            await Task.Delay(2500);
-            bool nothing = !Items(account).Any(i => !before.Contains(i.Id) && i.Name == name);
-            return nothing && copied.Status == HttpStatusCode.NotFound;
-        }
-
         // ---- the permissions of a copy: the record, never the block ----
 
         [Test]
