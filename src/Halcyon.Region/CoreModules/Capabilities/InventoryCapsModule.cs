@@ -354,7 +354,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
                     TaskNotecardUpdater uploader = new TaskNotecardUpdater(itemID, taskID, uploaderPath, m_httpServer, TaskNotecardUpdated);
                     m_httpServer.AddStreamHandler(new BinaryStreamHandler("POST", uploaderPath, uploader.uploaderCaps));
 
-                    return OSDParser.SerializeLLSDXmlString(new OSDMap { ["uploader"] = OSD.FromString(m_httpServer.ServerURI + uploaderPath), ["state"] = OSD.FromString("upload") });
+                    return OSDParser.SerializeLLSDXmlString(new OSDMap { ["uploader"] = OSD.FromString(m_httpServer.PublicServerURI + uploaderPath), ["state"] = OSD.FromString("upload") });
                 }
                 catch (Exception e)
                 {
