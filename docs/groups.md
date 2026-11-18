@@ -7,7 +7,7 @@ after brief 38; [compatibility.md](compatibility.md) lists each behaviour change
 
 ## Where groups run
 
-Groups are **in the simulator**: the FlexiGroups region module (`OpenSim/Region/OptionalModules/Avatar/FlexiGroups/`) with its data in
+Groups are **in the simulator**: the FlexiGroups region module (`src/Halcyon.Region/OptionalModules/Avatar/FlexiGroups/`) with its data in
 MySQL, the way a viewer's mute list and profile are (ADR 0033 point 4: what a viewer asks over UDP is answered by a region module with
 its data in the database). Every simulator process runs the module and reads and writes the group tables directly, so any number of
 regions agree on a group's data, and no grid service is added. The simulators are exempt from the horizontal-scaling principle (ADR 0032:
@@ -47,7 +47,7 @@ pending invitations in one transaction.
 26 handlers were audited against the viewer's own meaning of each power (the viewer's source, `roles_constants.h`: *Documented*). Result
 after brief 38 stage 3 and its review fixes: **26 complete, 0 partial, 0 missing**. The checks are made in the module and, for anything that
 changes data, again in the provider (`NativeGroupDataProvider.TestForPower`), so a packet, a capability and an instant message meet the same
-rule. Each has a test (`GroupLifecycleTests`, `GroupNoticeTests`, `GroupTests` in the viewer harness, `OpenSim/Region/FrameworkTests/Groups/`).
+rule. Each has a test (`GroupLifecycleTests`, `GroupNoticeTests`, `GroupTests` in the viewer harness, `tests/Halcyon.Region.Tests/Groups/`).
 
 | What the viewer asks | Module method | The check |
 | --- | --- | --- |

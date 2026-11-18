@@ -2,7 +2,7 @@
 
 What Halcyon ships that is not Halcyon's own, and where each licence text is. The release archives carry this directory.
 Halcyon itself is BSD 3-Clause ([LICENSE](../LICENSE)); Phlox, Chattel and the WHIP client are in this repository under
-their own licences (`Phlox.txt`; `InWorldz/Chattel/LICENSE`, MIT; `InWorldz/Halcyon.Whip.Client/LICENSE`, Apache-2.0).
+their own licences (`Phlox.txt`; `src/Chattel/LICENSE`, MIT; `src/Halcyon.Whip.Client/LICENSE`, Apache-2.0).
 
 The list is the packages the shipped programs (the simulator, the three grid servers, Aperture and `hc-database`)
 restore, direct and transitive, as `dotnet list <project> package --include-transitive` shows them against
@@ -37,7 +37,7 @@ Not libraries:
 
 | File | Covers |
 | --- | --- |
-| [Phlox.txt](Phlox.txt) | Phlox, `InWorldz/Halcyon.Phlox`: Apache-2.0 |
-| [f-stop.txt](f-stop.txt) | Aperture, `InWorldz/Halcyon.Aperture`, imported from f-stop: MIT |
+| [Phlox.txt](Phlox.txt) | Phlox, `src/Halcyon.Phlox`: Apache-2.0 |
+| [f-stop.txt](f-stop.txt) | Aperture, `src/Halcyon.Aperture`, imported from f-stop: MIT |
 | [DefaultTerrain.txt](DefaultTerrain.txt) | Second Life viewer artwork, animations and default terrain data in `bin/assets` and `bin/data`: Creative Commons Attribution-Share Alike 3.0, with Linden Lab's notice (also `bin/data/LICENSE-README-IMPORTANT.txt`) |
 | [Prototype.txt](Prototype.txt) | `bin/data/prototype.js`: MIT |

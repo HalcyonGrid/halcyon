@@ -10,7 +10,7 @@ instant-messaging bridge, which another session is researching and which this pa
 
 ## How this was done
 
-- **The simulator and the grid servers** were read, not run: the module catalog (`InWorldz/Halcyon/Startup/RegionModuleCatalog.cs`),
+- **The simulator and the grid servers** were read, not run: the module catalog (`src/Halcyon/Startup/RegionModuleCatalog.cs`),
   the modules named in the tables below, the three grid servers, the inventory service, the schema dumps in `database/`, and
   the settings reference ([configuration.md](configuration.md)). No grid was started and no viewer was used for this page, so
   "Complete" means "the code is there, is on the path a viewer takes, and what the repository's tests and reports say agrees",
@@ -91,7 +91,7 @@ estates, regions, servers, page content, OAR clean-up).
 
 | # | Feature | Status | Today |
 | --- | --- | --- | --- |
-| 19 | Profiles, interests, picks, notes | Complete | `OpenProfile` (`OpenSim/Region/Profile/OpenProfile.cs`), `AvatarProfilesModule`; `userpicks`, `usernotes`, `users` |
+| 19 | Profiles, interests, picks, notes | Complete | `OpenProfile` (`src/Halcyon.Region/Profile/OpenProfile.cs`), `AvatarProfilesModule`; `userpicks`, `usernotes`, `users` |
 | 20 | Partners | Toolkit only | `UserProfileData.Partner` is shown; it is set only by the toolkit's partner pages or SQL |
 | 21 | Classifieds | Complete | `OpenProfile` classified handlers; the fee goes through `AvatarCurrency` (needs a balance, row 37) |
 | 22 | Search: people, places, land for sale, classifieds, groups | Complete | `AvatarSearchModule` (core database plus each region's, through `RdbHosts`); `SearchServerURI` for a web search is unset |
@@ -211,7 +211,7 @@ with a missing URL, the row says "not tried in a viewer". The minimum is the bas
 
 ### How it works today
 
-- **The region.** `OfflineMessageModule` (`OpenSim/Region/CoreModules/Avatar/InstantMessage/OfflineMessageModule.cs`) runs when
+- **The region.** `OfflineMessageModule` (`src/Halcyon.Region/CoreModules/Avatar/InstantMessage/OfflineMessageModule.cs`) runs when
   `[Messaging] OfflineMessageModule = "OfflineMessageModule"` and `OfflineMessageURL` is not empty. With the module named and no
   URL it logs an error and turns itself off, which is what the sample configuration does (it names the module and comments the
   URL out). The same module is the only consumer of the URL.

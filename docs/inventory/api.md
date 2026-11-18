@@ -2,8 +2,8 @@
 
 The inventory service (`Halcyon.InventoryServer`, ADR inventory/0002) serves the viewer's inventory capabilities and is
 told by each region which capability belongs to which agent. This page is the contract (AGENTS.md rule 5; ADR 0029
-point 5). The region side is `OpenSim/Region/CoreModules/Capabilities/InventoryServiceModule.cs`; the server is
-`OpenSim/Grid/InventoryServer/` (`ControlEndpoints.cs`, `ViewerEndpoints.cs`); the tests that pin it are in
+point 5). The region side is `src/Halcyon.Region/CoreModules/Capabilities/InventoryServiceModule.cs`; the server is
+`src/Halcyon.InventoryServer/` (`ControlEndpoints.cs`, `ViewerEndpoints.cs`); the tests that pin it are in
 `tests/Halcyon.InventoryServer.Tests/` and, end to end through a region, `tests/Halcyon.ViewerTests/`.
 
 The service listens on two ports:

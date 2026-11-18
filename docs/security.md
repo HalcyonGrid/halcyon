@@ -220,7 +220,7 @@ column to 45 characters for IPv6).
 pins the count and that none reads the peer or the header itself, and `UserServerForwardedAddressTests` calls each of them through a
 proxy):
 
-| File (`OpenSim/Grid/UserServer/Modules/`) | Handlers (XML-RPC methods, also served under their path prefix; REST by path) |
+| File (`src/Halcyon.UserServer/Modules/`) | Handlers (XML-RPC methods, also served under their path prefix; REST by path) |
 | --- | --- |
 | `UserManager.cs` (11) | `get_user_by_name`, `get_user_by_uuid`, `get_avatar_picker_avatar`, `update_user_current_region`, `logout_of_simulator`, `get_agent_by_uuid`, `update_user_profile`, `get_user_preferences`, `save_user_preferences`; REST `GET` `/users/` and `DELETE` `/usersessions/` |
 | `UserServerAvatarAppearanceModule.cs` (8) | `get_avatar_appearance`, `get_bot_outfit`, `update_avatar_appearance`, `add_bot_outfit`, `remove_bot_outfit`, `get_bot_outfits_by_owner`, `get_cached_baked_textures`, `set_cached_baked_textures` |

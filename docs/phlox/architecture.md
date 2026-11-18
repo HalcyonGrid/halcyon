@@ -1,7 +1,7 @@
 # Architecture
 
 (Imported from the Phlox repository; paths are adapted to this repository. See
-`InWorldz/Halcyon.Phlox/README.md`.)
+`src/Halcyon.Phlox/README.md`.)
 
 Phlox compiles Linden Scripting Language (LSL) source into its own bytecode and
 executes that bytecode in an interpreter. The repository also includes an
@@ -10,16 +10,16 @@ developer tooling.
 
 ## Components
 
-- **Grammar and generated parser code:** `InWorldz/Halcyon.Phlox/grammar/Lsl.g4` is the ANTLR 4
+- **Grammar and generated parser code:** `src/Halcyon.Phlox/grammar/Lsl.g4` is the ANTLR 4
   grammar; its generated lexer and parser are checked into `Compiler/Parsing` (ADR phlox/0007).
-- **Compiler:** `InWorldz/Halcyon.Phlox/Compiler`: `Parsing/LslAstBuilder` turns the parse tree
+- **Compiler:** `src/Halcyon.Phlox/Compiler`: `Parsing/LslAstBuilder` turns the parse tree
   into the AST (`LSLAst`), the symbol table and scopes record definitions, and `Passes/` holds
   the passes over the AST, in order: `DefinitionPass` (symbols and scopes), `TypePass` (types
   and semantic checks), `ControlPathPass` (do all paths of a function return) and
   `AssemblyEmitter` (the bytecode assembly).
-- **Bytecode assembler:** `InWorldz/Halcyon.Phlox/ByteCompiler`: `Assembler` reads the textual
+- **Bytecode assembler:** `src/Halcyon.Phlox/ByteCompiler`: `Assembler` reads the textual
   assembly and `BytecodeGenerator` writes the bytecode, constant pool and event table.
-- **Runtime:** `InWorldz/Halcyon.Phlox/VM` interprets compiled scripts, manages
+- **Runtime:** `src/Halcyon.Phlox/VM` interprets compiled scripts, manages
   runtime state, and dispatches events and functions.
 - **Types and serialization:** `Types` defines runtime values, listeners,
   syscall contracts, events, and opcodes. `Serialization` represents script,
@@ -27,7 +27,7 @@ developer tooling.
 - **Host integration:** `Glue` connects compiler entry points and host-facing
   system APIs. A host supplies syscall and listener implementations; Phlox
   does not provide a concrete world/server service itself; Halcyon's is
-  `InWorldz/InWorldz.Phlox.Engine` (project Halcyon.Scripting).
+  `src/Halcyon.Scripting` (project Halcyon.Scripting).
 - **Executables:** `tools/Halcyon.Phlox.CompilerRunner` is the command-line
   compiler. The LSL function tables (`Types/Defaults.cs`, `Glue/SyscallShim.cs`,
   `Glue/ISystemAPI.cs`) are maintained by hand; a test checks they agree.

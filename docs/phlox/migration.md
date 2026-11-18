@@ -59,4 +59,4 @@ decided for the whole repository, Phlox included) and 0025 (the import and the A
 - Opcode values and bytecode assembler behavior.
 - Runtime numeric, string, list, event, and syscall semantics.
 - Existing state serialization fixtures, including older fixture versions.
-- Host integration interfaces and function names consumed by Halcyon (`InWorldz/InWorldz.Phlox.Engine`).
+- Host integration interfaces and function names consumed by Halcyon (`src/Halcyon.Scripting`).

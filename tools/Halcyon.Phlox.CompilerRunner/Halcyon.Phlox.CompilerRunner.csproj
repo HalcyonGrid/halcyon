@@ -4,6 +4,6 @@
     <AssemblyName>CompilerRunner</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../InWorldz/Halcyon.Phlox/Halcyon.Phlox.csproj" />
+    <ProjectReference Include="../../src/Halcyon.Phlox/Halcyon.Phlox.csproj" />
   </ItemGroup>
 </Project>

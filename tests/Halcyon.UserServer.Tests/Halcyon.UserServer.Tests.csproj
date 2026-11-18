@@ -12,7 +12,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../OpenSim/Grid/UserServer/Halcyon.UserServer.csproj" />
+    <ProjectReference Include="../../src/Halcyon.UserServer/Halcyon.UserServer.csproj" />
   </ItemGroup>
 
   <ItemGroup>

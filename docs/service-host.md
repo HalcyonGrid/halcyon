@@ -1,8 +1,8 @@
 # Building a grid-side service on Halcyon.ServiceHost
 
-`OpenSim/Grid/ServiceHost/` (`Halcyon.ServiceHost`, a library, not a process) carries what every grid-side service built after ADR 0033
+`src/Halcyon.ServiceHost/` (`Halcyon.ServiceHost`, a library, not a process) carries what every grid-side service built after ADR 0033
 repeats, so that a new service is its routes, its settings and its data and nothing else. It is the template for every one of them. The
-first service built on it is `Halcyon.OfflineMessages` (`OpenSim/Grid/OfflineMessages/`, brief 37; its own pages come in `docs/offline-messages/`);
+first service built on it is `Halcyon.OfflineMessages` (`src/Halcyon.OfflineMessages/`, brief 37; its own pages come in `docs/offline-messages/`);
 read its `Program.cs` and `OfflineService.cs` beside this page.
 
 "Halcyon.ServiceHost" is the working name ADR 0033 gave the library; it is concrete code with no interface (AGENTS.md rule 2: it has one
@@ -203,7 +203,7 @@ connections, not on requests).
 </Project>
 ```
 
-- `Program.cs` (below), the settings and definition (below), and **`app.config` with a `<log4net>` section**: copy `OpenSim/Grid/OfflineMessages/app.config`
+- `Program.cs` (below), the settings and definition (below), and **`app.config` with a `<log4net>` section**: copy `src/Halcyon.OfflineMessages/app.config`
   (a console appender, INFO). The SDK copies it beside the executable as `Halcyon.MyService.dll.config`, and that is the only place log4net looks. **A
   service shipped without it has no log at all**: log4net finds nothing to configure and drops every message, so the process runs (or fails) with an exit
   code and nothing to say why. The host cannot log that, so when the repository has no appender after configuring it writes **one line to standard
@@ -309,7 +309,7 @@ code `1`.
 
 ### The admin API hook (brief 10)
 
-`builder.AdminApi(IEnumerable<AdminApiRouteGroup> groups)` does what the grid servers do (`OpenSim/Grid/UserServer/Main.cs`): the
+`builder.AdminApi(IEnumerable<AdminApiRouteGroup> groups)` does what the grid servers do (`src/Halcyon.UserServer/Main.cs`): the
 `[AdminApi]` settings are read from the **environment only** (one installation sharing a file between processes must not start a
 second listener on one address), it is off unless `HALCYON__ADMINAPI__ENABLED=true`, it starts with the host, reports `503` on
 `/v1/health` while the host drains (`isUp = () => !health.IsShuttingDown`) and stops when the host does. The group names are the fixed list

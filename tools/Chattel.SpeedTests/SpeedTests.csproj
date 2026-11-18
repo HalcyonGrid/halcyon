@@ -13,7 +13,7 @@
     <PackageReference Include="protobuf-net" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="../../InWorldz/Chattel/Chattel.csproj" />
+    <ProjectReference Include="../../src/Chattel/Chattel.csproj" />
   </ItemGroup>
   <ItemGroup><None Update="app.config" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
 </Project>

@@ -21,7 +21,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../OpenSim/Grid/ServiceHost/Halcyon.ServiceHost.csproj" />
+    <ProjectReference Include="../../src/Halcyon.ServiceHost/Halcyon.ServiceHost.csproj" />
   </ItemGroup>
 
 </Project>

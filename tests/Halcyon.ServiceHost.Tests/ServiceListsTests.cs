@@ -41,7 +41,7 @@ namespace Halcyon.ServiceHost.Tests
             return next.Success ? compose.Substring(start.Index, start.Length + next.Index) : compose.Substring(start.Index);
         }
 
-        [TestCase("offlinemessages", "Halcyon.OfflineMessages", "OfflineMessages", "OpenSim/Grid/OfflineMessages", 8008, "Offline Messages")]
+        [TestCase("offlinemessages", "Halcyon.OfflineMessages", "OfflineMessages", "src/Halcyon.OfflineMessages", 8008, "Offline Messages")]
         public void TheServiceIsInEveryListAServiceIsIn(string name, string assembly, string section, string projectDirectory, int port, string launchName)
         {
             string project = projectDirectory + "/" + assembly + ".csproj";

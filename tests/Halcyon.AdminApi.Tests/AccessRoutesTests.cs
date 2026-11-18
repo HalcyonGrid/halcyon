@@ -96,7 +96,7 @@ namespace Halcyon.AdminApi.Tests
         public void AccessRoutesNeverGrantByAnAccountsGodLevelOrDecideByWhereAScopeCameFrom()
         {
             // "via" is a label for people (ADR 0036 point 3): the routes show it and nothing reads it to decide; god level is not in the library at all.
-            string root = Path.Combine(RepositoryRoot().FullName, "InWorldz", "Halcyon.AdminApi");
+            string root = Path.Combine(RepositoryRoot().FullName, "src", "Halcyon.AdminApi");
             foreach (string file in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
             {
                 if (file.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar) || Path.GetFileName(file) == "AccessModels.cs")

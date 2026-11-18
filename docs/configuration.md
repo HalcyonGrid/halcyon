@@ -943,7 +943,7 @@ the limits) are as for the offline message service above. What the process does 
 The user, grid and messaging servers are configured by `UserServer_Config.xml`, `GridServer_Config.xml` and
 `MessagingServer_Config.xml`, read at start-up and asked for interactively when absent; their keys (`http_port`,
 `database_connect`, the server URLs and keys) are `ConfigurationMember` options in `UserConfig.cs`, `GridConfig.cs` and
-`MessageServerConfig.cs` in [`OpenSim/Framework/`](../OpenSim/Framework/). The user server also reads `[Startup]
+`MessageServerConfig.cs` in [`src/Halcyon.Framework/`](../src/Halcyon.Framework/). The user server also reads `[Startup]
 core_connection_string` and `[Inventory]` from `Halcyon.toml`. These files stay XML (ADR 0018). The user and grid servers
 read [`[AdminApi]`](#adminapi) from `HALCYON__ADMINAPI__*` environment variables only. All three read `shutdown_drain_seconds` (the time they keep serving after readiness
 turns 503 on a stop, default 0): the user server as `[UserServer]` ([above](#userserver)), the grid server and the messaging server from the environment only,

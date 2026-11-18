@@ -1,9 +1,9 @@
-Phlox (the LSL compiler and virtual machine), InWorldz/Halcyon.Phlox in this repository.
+Phlox (the LSL compiler and virtual machine), src/Halcyon.Phlox in this repository.
 
 Originally InWorldz.Phlox, published at https://github.com/HalcyonGrid/phlox and
 maintained in https://github.com/kf6kjg/phlox-1, from which it was imported with its
 history on 2026-11-12. Licensed under the Apache License, Version 2.0. The full text,
-unchanged, is in InWorldz/Halcyon.Phlox/LICENSE and follows.
+unchanged, is in src/Halcyon.Phlox/LICENSE and follows.
 
 --------------------------------------------------------------------------------
 

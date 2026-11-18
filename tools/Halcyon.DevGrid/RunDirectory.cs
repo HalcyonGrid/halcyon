@@ -117,7 +117,7 @@ namespace Halcyon.DevGrid
             if (string.IsNullOrEmpty(projectName))
                 return null;
 
-            foreach (string top in new[] { "OpenSim", "InWorldz", "tools" })
+            foreach (string top in new[] { "src", "tools" })
             {
                 string directory = Path.Combine(repositoryRoot, top);
                 if (!Directory.Exists(directory))

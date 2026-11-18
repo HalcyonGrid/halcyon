@@ -68,7 +68,6 @@ ThirdPartyLicenses/f-stop.txt                           | InWorldz Aperture     
 **                                                      | (?i)Firestorm(?:'s)?(?: viewer)?[ ,(]+(?:its |the )?OpenSim  | K3 | the viewer's own name for its build
 **                                                      | OpenSim-capable source                            | K3 | the viewer's source, as read
 **                                                      | viewers' OpenSim builds                           | K3 | the viewers' own name for their builds
-docs/developing.md                                      | Preferences, Opensim, Grid Manager                | K3 | a menu name in the viewer
 **/Scenes/Scene.cs                | case "inworldz":                                  | K3 | llGetEnv("inworldz"): a key scripts may ask a region for (an LSL-visible contract, AGENTS.md rule 6), kept on purpose in brief 46 stage B; "halcyon" is the key for this product
 **/Scenes/Scene.cs                | == "InWorldz"\) \? "1"                            | K3 | the same key's test: 1 only where [GridInfo] gridmanagement says InWorldz
 **/Chattel/CHANGELOG.md                           | InWorldz\.Whip\.Client                            | K3 | the published package's name
@@ -92,7 +91,6 @@ docs/compatibility.md                                   | ^\| 15 \| \*\*Halcyon 
 tests/Halcyon.Simulator.Tests/ObsoleteSettingsTests.cs  | (?i)InWorldz|OpenSim\.Data\.(MySQL|Null)\.dll|Setup_OpenSim\. | K2 | tests that a removed spelling is warned about, or stops start-up, and is not read
 **/StoredFormsAreNamespaceFreeTests.cs                  | "OpenSim", "InWorldz"|Contain\("OpenSim"\)        | K2 | the test that no stored form names a product or a namespace: the names it looks for
 tests/Halcyon.Simulator.Tests/RegionModuleCatalogTests.cs | StartsWith\("InWorldz"                           | K2 | the test that no region module id carries the old product name
-tests/Halcyon.Simulator.Tests/RetiredPhysicsSettingsTests.cs | (?i)inworldz                                  | K2 | the old section name, as a value the test ignores
 tests/Halcyon.Scripting.Tests/GodFunctionsGateTests.cs  | "InWorldz\.Phlox"                                 | K2 | the test that the old section name is not read
 tests/Halcyon.Physics.Tests/JoltSceneTests.cs           | InWorldz\.PhysxPhysics                            | K2 | the test that the removed fallback section is not read
 tests/Halcyon.Scripting.Tests/HttpRequestIdentityTests.cs | (?i)inworldz(?!\.Phlox)                          | K2 | the test that the old viewer's agent is not the embedded browser
@@ -103,12 +101,10 @@ tests/Halcyon.Configuration.Tests/Snapshots/Halcyon.sample.ini.txt | .*         
 **/Corpus/repo/assets-GrafittiBoard.lsl                 | OpenSim                                           | K5 | a third-party script kept verbatim as a compiler test input
 tests/Halcyon.Phlox.Tests/FullTests/ModernCompiler.cs   | InWorldz                                          | K2 | issue references and what the old runtime did
 tests/Halcyon.Scripting.Tests/ScriptLoaderFailedCompileTests.cs | InWorldz/phlox#                           | K2 | an issue reference in the old project's tracker
-docs/viewer-support.md                                  | Its OpenSim build keeps                           | K3 | the viewer's own name for its build
 docs/viewer-support.md                                  | fully OpenSim-compatible by its own description   | K3 | what a viewer says about itself
 docs/viewer-support.md                                  | Second Life and OpenSim\.                         | K3 | what a viewer supports
 docs/viewer-support.md                                  | #ifdef OPENSIM                                    | K3 | a name in the viewer's source
 docs/viewer-support.md                                  | UDP fetch only for OpenSim                        | K3 | what a viewer does on OpenSim grids
-docs/viewer-support.md                                  | Firestorm OpenSim:                                | K3 | the viewer's own name for its build
 docs/viewer-support.md                                  | legacy Windlight only for OpenSim                 | K3 | what a viewer does on OpenSim grids
 docs/viewer-support.md                                  | Firestorm supports them on OpenSim                | K3 | what a viewer supports
 docs/viewer-support.md                                  | OpenSimulator 0\.9\.3\.0 release notes            | K3 | a source read

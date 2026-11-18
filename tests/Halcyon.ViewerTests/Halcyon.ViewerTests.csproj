@@ -28,20 +28,20 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../OpenSim/Framework/Halcyon.Framework.csproj" />
+    <ProjectReference Include="../../src/Halcyon.Framework/Halcyon.Framework.csproj" />
     <!-- The schema loader is used as code. -->
     <ProjectReference Include="../../tools/Halcyon.Database/Halcyon.Database.csproj" />
     <!-- Built first so the tests can start them; not referenced as code. -->
-    <ProjectReference Include="../../InWorldz/Halcyon/Halcyon.csproj" ReferenceOutputAssembly="false" />
-    <ProjectReference Include="../../InWorldz/Halcyon.Aperture/Halcyon.Aperture.csproj" ReferenceOutputAssembly="false" />
-    <ProjectReference Include="../../OpenSim/Grid/UserServer/Halcyon.UserServer.csproj" ReferenceOutputAssembly="false" />
-    <ProjectReference Include="../../OpenSim/Grid/GridServer/Halcyon.GridServer.csproj" ReferenceOutputAssembly="false" />
-    <ProjectReference Include="../../OpenSim/Grid/MessagingServer/Halcyon.MessagingServer.csproj" ReferenceOutputAssembly="false" />
-    <ProjectReference Include="../../OpenSim/Grid/InventoryServer/Halcyon.InventoryServer.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/Halcyon/Halcyon.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/Halcyon.Aperture/Halcyon.Aperture.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/Halcyon.UserServer/Halcyon.UserServer.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/Halcyon.GridServer/Halcyon.GridServer.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/Halcyon.MessagingServer/Halcyon.MessagingServer.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/Halcyon.InventoryServer/Halcyon.InventoryServer.csproj" ReferenceOutputAssembly="false" />
     <!-- Built first so the world can start two copies of the offline message service; not referenced as code. -->
-    <ProjectReference Include="../../OpenSim/Grid/OfflineMessages/Halcyon.OfflineMessages.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/Halcyon.OfflineMessages/Halcyon.OfflineMessages.csproj" ReferenceOutputAssembly="false" />
     <!-- Built first so the bridge's round trip can start two copies of the instant-message bridge; not referenced as code. -->
-    <ProjectReference Include="../../OpenSim/Grid/ImBridge/Halcyon.ImBridge.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/Halcyon.ImBridge/Halcyon.ImBridge.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <!-- The WHIP server image sources are shared with Chattel's own integration tests, so the image is built once. -->

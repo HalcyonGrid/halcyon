@@ -46,7 +46,7 @@ namespace Halcyon.GridPages.Tests
             const string name = "gridpages";
             const string assembly = "Halcyon.GridPages";
             const int port = 8009;
-            string project = "OpenSim/Grid/GridPages/" + assembly + ".csproj";
+            string project = "src/Halcyon.GridPages/" + assembly + ".csproj";
 
             Assert.That(Read("Halcyon.slnx"), Does.Contain(project).And.Contain("tests/Halcyon.GridPages.Tests/Halcyon.GridPages.Tests.csproj"));
 

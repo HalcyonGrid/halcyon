@@ -11,31 +11,31 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../OpenSim/Framework/Halcyon.Framework.csproj" />
-    <ProjectReference Include="../../InWorldz/Halcyon.Phlox/Halcyon.Phlox.csproj" />
-    <ProjectReference Include="../../OpenSim/Region/Halcyon.Region.csproj" />
+    <ProjectReference Include="../../src/Halcyon.Framework/Halcyon.Framework.csproj" />
+    <ProjectReference Include="../../src/Halcyon.Phlox/Halcyon.Phlox.csproj" />
+    <ProjectReference Include="../../src/Halcyon.Region/Halcyon.Region.csproj" />
     <ProjectReference Include="../Halcyon.Testing/Halcyon.Testing.csproj" />
     <!-- The login's source of grants (AdminApiHosting.GrantsFrom) is run against a real MySQL. -->
-    <ProjectReference Include="../../InWorldz/Halcyon.AdminApi/Halcyon.AdminApi.csproj" />
+    <ProjectReference Include="../../src/Halcyon.AdminApi/Halcyon.AdminApi.csproj" />
     <!-- The schema loader is used as code, and the tool is started as a child process. -->
     <ProjectReference Include="../../tools/Halcyon.Database/Halcyon.Database.csproj" />
     <!-- Built first so the boot test can start it; not referenced as code. -->
-    <ProjectReference Include="../../InWorldz/Halcyon/Halcyon.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/Halcyon/Halcyon.csproj" ReferenceOutputAssembly="false" />
     <!-- Built first so the Aperture test can start it; not referenced as code. -->
-    <ProjectReference Include="../../InWorldz/Halcyon.Aperture/Halcyon.Aperture.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/Halcyon.Aperture/Halcyon.Aperture.csproj" ReferenceOutputAssembly="false" />
     <!-- Built first so the grid-mode test can start them; not referenced as code. -->
-    <ProjectReference Include="../../OpenSim/Grid/UserServer/Halcyon.UserServer.csproj" ReferenceOutputAssembly="false" />
-    <ProjectReference Include="../../OpenSim/Grid/GridServer/Halcyon.GridServer.csproj" ReferenceOutputAssembly="false" />
-    <ProjectReference Include="../../OpenSim/Grid/MessagingServer/Halcyon.MessagingServer.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/Halcyon.UserServer/Halcyon.UserServer.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/Halcyon.GridServer/Halcyon.GridServer.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/Halcyon.MessagingServer/Halcyon.MessagingServer.csproj" ReferenceOutputAssembly="false" />
     <!-- Built first so the scaling tests can start two copies of it; not referenced as code. -->
-    <ProjectReference Include="../../OpenSim/Grid/InventoryServer/Halcyon.InventoryServer.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/Halcyon.InventoryServer/Halcyon.InventoryServer.csproj" ReferenceOutputAssembly="false" />
     <!-- The offline message service: referenced as code (its store, its settings and the service itself run in process against the shared MySQL)
          and started as a process by the scaling test. -->
-    <ProjectReference Include="../../OpenSim/Grid/OfflineMessages/Halcyon.OfflineMessages.csproj" />
+    <ProjectReference Include="../../src/Halcyon.OfflineMessages/Halcyon.OfflineMessages.csproj" />
     <!-- The grid pages process: referenced as code (its definition runs in process against the shared MySQL for the counts and the region list). -->
-    <ProjectReference Include="../../OpenSim/Grid/GridPages/Halcyon.GridPages.csproj" />
+    <ProjectReference Include="../../src/Halcyon.GridPages/Halcyon.GridPages.csproj" />
     <!-- The instant-message bridge: referenced as code (its MySQL access, ImStore, runs against the shared MySQL). -->
-    <ProjectReference Include="../../OpenSim/Grid/ImBridge/Halcyon.ImBridge.csproj" />
+    <ProjectReference Include="../../src/Halcyon.ImBridge/Halcyon.ImBridge.csproj" />
     <!-- Built first so the Phlox container test can copy it into a container; not referenced as code. -->
     <ProjectReference Include="../../tools/Halcyon.Phlox.CompilerRunner/Halcyon.Phlox.CompilerRunner.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
@@ -55,7 +55,7 @@
   <!-- The inventory service's membership lookup (brief 38 stage 4): one small class over the framework's data layer, run here against the real MySQL
        (the service project is built first and not referenced as code, because its Program is an executable's). -->
   <ItemGroup>
-    <Compile Include="../../OpenSim/Grid/InventoryServer/GroupMembership.cs" Link="Shared/InventoryServer/GroupMembership.cs" />
+    <Compile Include="../../src/Halcyon.InventoryServer/GroupMembership.cs" Link="Shared/InventoryServer/GroupMembership.cs" />
   </ItemGroup>
 
   <!-- The viewer tests' balancer stand-in, used here for the offline message service's two copies. -->

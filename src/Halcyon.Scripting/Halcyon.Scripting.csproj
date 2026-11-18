@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Hosts the Phlox LSL virtual machine inside a region and implements the LSL API
+    (the ll*, os*, iw* and bot* functions) against the scene.
+  -->
+  <PropertyGroup>
+    <RootNamespace>Halcyon.Scripting</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Halcyon.Phlox/Halcyon.Phlox.csproj" />
+    <ProjectReference Include="../Halcyon.Region/Halcyon.Region.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Halcyon.Scripting.Tests" />
+  </ItemGroup>
+
+</Project>
