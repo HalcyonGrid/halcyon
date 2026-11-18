@@ -82,8 +82,8 @@ called over TLS has to be behind a proxy that is the only way to the port.
 
 **Nothing needs doing.** A viewer's event-queue poll carries an `ack`, the id of the last batch it received; the region used to ignore it and lose a batch that a cut connection
 had in flight. It now keeps the last batch until an `ack` names its id and sends it again under the same id when the `ack` is older ([scaling.md](scaling.md#the-proxy-tier)). A viewer
-or bot that does not send an `ack` at all (from before acks) is sent its first batch up to three times and then nothing is kept for it: a chat line may reach such a client up to three times,
-once. The region cannot tell such a client from a viewer whose first responses were lost, so the state is provisional: the first poll whose `ack` names a batch the region sent clears it and batches
+or bot that does not send an `ack` at all (from before acks) is sent its first batch up to three times and then nothing is kept for it: a chat line may reach such a client up to three times.
+The region cannot tell such a client from a viewer whose first responses were lost, so the state is provisional: the first poll whose `ack` names a batch the region sent clears it and batches
 are kept again (the region logs the change and the clearing, with the agent and the region, never the events). At most 4096 events wait for a viewer that has stopped polling; the oldest are
 dropped past that, with one warning in the log (before, the queue grew without a limit).
 
