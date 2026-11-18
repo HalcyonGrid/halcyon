@@ -281,7 +281,7 @@ namespace Halcyon.Simulator.Tests
             Assert.That(accepted, Is.EqualTo(HttpStatusCode.Accepted));
             JsonElement failed = await WaitForJob(r.F, r.Admin, job, "failed");
 
-            Assert.That(failed.GetProperty("error").GetProperty("message").GetString(), Does.Contain("ArchiveLoadFailedException"), "the type, never the exception's text");
+            Assert.That(failed.GetProperty("error").GetProperty("code").GetString(), Is.EqualTo("load_failed_region_unchanged"), "a code and a fixed sentence, never the exception's text");
             Assert.That(scene.GetSceneObjectPart("keep me"), Is.Not.Null);
         }
 

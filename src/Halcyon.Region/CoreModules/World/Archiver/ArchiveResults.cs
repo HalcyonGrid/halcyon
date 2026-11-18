@@ -11,7 +11,7 @@ namespace Halcyon.Region.CoreModules.World.Archiver
     public sealed record ArchiveSaveResult(int Objects, int AssetsFound, int AssetsMissing);
 
     /// <summary>
-    /// What a load did. <see cref="Failed"/>: the archive could not be read or applied and the region's objects were not replaced (the log has the exception). Otherwise the objects the archive
+    /// What a load did. <see cref="Failed"/>: the archive could not be read or applied and, if it failed while reading, the region was not changed (if it failed applying the terrain or settings after the point of no return the objects were not replaced but the terrain or settings may be) (the log has the exception). Otherwise the objects the archive
     /// held, the objects that went into the region, and the assets restored and refused.
     /// </summary>
     public sealed record ArchiveLoadResult(int ObjectsInArchive, int ObjectsLoaded, int AssetsRestored, int AssetsFailed, bool Failed);
@@ -59,7 +59,7 @@ namespace Halcyon.Region.CoreModules.World.Archiver
         }
     }
 
-    /// <summary>A load stopped on an error in the archive, and the region was not changed.</summary>
+    /// <summary>A load failed on an error in the archive. Before the point of no return (while reading) the region was not changed; after it (applying the terrain and settings) it may be partly changed: the caller knows which from whether it let the load commit.</summary>
     public sealed class ArchiveLoadFailedException : Exception
     {
         public ArchiveLoadFailedException()

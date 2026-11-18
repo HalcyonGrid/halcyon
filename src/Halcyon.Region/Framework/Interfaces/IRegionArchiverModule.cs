@@ -156,7 +156,7 @@ namespace Halcyon.Region.Framework.Interfaces
         /// Loads the archive at <paramref name="fullPath"/> into the region, replacing its objects, terrain and settings, and blocks until it is done (call it on a worker thread). Nothing of the region is touched
         /// until the archive has been read and its objects prepared: <paramref name="cancel"/> stops the load before that with <see cref="OperationCanceledException"/>; <paramref name="beforeReplace"/>
         /// is called once at that point and returning false cancels (a job's point of no return); <paramref name="progress"/> reports (done, total) as the objects go in. An archive that cannot be loaded
-        /// throws <see cref="ArchiveLoadFailedException"/> and leaves the region as it was. <paramref name="allowedIds"/> not null is a filtered load.
+        /// throws <see cref="ArchiveLoadFailedException"/>: the region is as it was when it failed while reading, and may be partly changed when it failed after the point of no return (<paramref name="beforeReplace"/> returned true). <paramref name="allowedIds"/> not null is a filtered load.
         /// </summary>
         ArchiveLoadResult LoadArchive(string fullPath, bool allowUserReassignment, bool skipErrorGroups, HashSet<UUID> allowedIds, CancellationToken cancel, Func<bool> beforeReplace, Action<int, int> progress, ArchiveLimits limits);
 

@@ -214,5 +214,35 @@ namespace Halcyon.Simulator.Tests
             }
             return text.ToString();
         }
+
+        // ---- F9: a failed load says whether the region was changed ----
+
+        [Test]
+        public async Task AFailedLoadSaysInItsJobErrorWhetherTheRegionWasChanged()
+        {
+            using ContentRig r = new ContentRig();
+            Scene scene = r.F.Created[0];
+            AddCopyable(scene, UUID.Random(), "keep me");
+
+            // Fails while reading: nothing of the region was touched.
+            File.WriteAllText(r.PathOf("junk.oar"), "this is not an archive");
+            (_, JsonElement junk) = await r.F.Call(HttpMethod.Post, r.Base("archives:load"), r.Admin, new { file = "junk.oar", confirm = "load" });
+            JsonElement unread = await WaitForJob(r.F, r.Admin, junk, "failed");
+            Assert.That(unread.GetProperty("error").GetProperty("code").GetString(), Is.EqualTo("load_failed_region_unchanged"));
+            Assert.That(unread.GetProperty("error").GetProperty("message").GetString(), Does.Contain("not changed"));
+            Assert.That(scene.GetSceneObjectPart("keep me"), Is.Not.Null);
+
+            // Fails after the point of no return: an archive whose terrain cannot be applied.
+            using (Stream stream = new System.IO.Compression.GZipStream(new FileStream(r.PathOf("bad-terrain.oar"), FileMode.Create), System.IO.Compression.CompressionMode.Compress))
+            {
+                Halcyon.Framework.Serialization.TarArchiveWriter tar = new Halcyon.Framework.Serialization.TarArchiveWriter(stream);
+                tar.WriteFile("terrains/bad.r32", new byte[10]);
+                tar.Close();
+            }
+            (_, JsonElement bad) = await r.F.Call(HttpMethod.Post, r.Base("archives:load"), r.Admin, new { file = "bad-terrain.oar", confirm = "load" });
+            JsonElement changed = await WaitForJob(r.F, r.Admin, bad, "failed");
+            Assert.That(changed.GetProperty("error").GetProperty("code").GetString(), Is.EqualTo("load_failed_region_may_be_changed"));
+            Assert.That(changed.GetProperty("error").GetProperty("message").GetString(), Does.Contain("may be partly changed"));
+        }
     }
 }

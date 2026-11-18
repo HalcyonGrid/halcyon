@@ -286,9 +286,24 @@ namespace Halcyon
                 return SimulatorLifecycleRoutes.StartRegionJob(ops, "content.archive.load", regionId, Scopes.ContentWrite, job => Task.Run(() =>
                 {
                     job.Progress(0, null, "reading the archive");
-                    ArchiveLoadResult result = archiver.LoadArchive(resolved.FullPath, reassign, skipErrors, allowed, job.Cancel, job.TryCommit,
-                        (done, total) => job.Progress(done, total, "objects loaded"), ctx.Limits);
-                    return (object)new ArchiveLoadJobResult(file, result.ObjectsInArchive, result.ObjectsLoaded, result.AssetsRestored, result.AssetsFailed);
+                    bool reachedCommit = false;
+                    try
+                    {
+                        ArchiveLoadResult result = archiver.LoadArchive(resolved.FullPath, reassign, skipErrors, allowed, job.Cancel, () => reachedCommit = job.TryCommit(),
+                            (done, total) => job.Progress(done, total, "objects loaded"), ctx.Limits);
+                        return (object)new ArchiveLoadJobResult(file, result.ObjectsInArchive, result.ObjectsLoaded, result.AssetsRestored, result.AssetsFailed);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        throw;
+                    }
+                    catch (Exception e)
+                    {
+                        // Before the point of no return nothing of the region was touched; after it the terrain, the settings or the objects may be partly replaced.
+                        throw reachedCommit
+                            ? new JobFailedException("load_failed_region_may_be_changed", "The load failed after it began replacing the region's content: the region may be partly changed (its terrain and settings first, then its objects). The process's log says why.", e)
+                            : new JobFailedException("load_failed_region_unchanged", "The load failed before it changed anything: the region was not changed. The process's log says why.", e);
+                    }
                 }), cancellable: true);
             });
         }
