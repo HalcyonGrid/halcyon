@@ -249,7 +249,7 @@ namespace Halcyon.IntegrationTests.Viewer
         // ---- an object owned by a group ----
 
         /// <summary>The properties the region sent for the object after a selection (the region answers one), once they satisfy <paramref name="done"/>.</summary>
-        private static async Task<Primitive.ObjectProperties> Fresh(ViewerSession viewer, uint localId, Func<Primitive.ObjectProperties, bool> done, string what)
+        internal static async Task<Primitive.ObjectProperties> Fresh(ViewerSession viewer, uint localId, Func<Primitive.ObjectProperties, bool> done, string what)
         {
             return await Eventually(() =>
             {

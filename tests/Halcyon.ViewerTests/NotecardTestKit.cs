@@ -208,21 +208,21 @@ namespace Halcyon.IntegrationTests.Viewer
 
         // ---- notecards and scripts in an object (the capabilities Linden-derived viewers use) ----
 
-        private static OSDMap TaskItemRequest(UUID box, InventoryType invType, AssetType assetType, string name, string text)
+        private static OSDMap TaskItemRequest(UUID box, InventoryType invType, AssetType assetType, string name, string text, uint nextOwner = 0x7fffffff)
         {
             return new OSDMap
             {
                 ["object_id"] = OSD.FromUUID(box), ["inventory_type"] = OSD.FromInteger((int)invType),
                 ["asset_type"] = OSD.FromInteger((int)assetType), ["sub_type"] = OSD.FromInteger(0), ["name"] = OSD.FromString(name),
                 ["description"] = OSD.FromString(""), ["params"] = new OSDMap { ["text"] = OSD.FromString(text) },
-                ["permissions"] = new OSDMap { ["base"] = OSD.FromInteger(0x7fffffff), ["owner"] = OSD.FromInteger(0x7fffffff), ["everyone"] = OSD.FromInteger(0), ["group"] = OSD.FromInteger(0), ["next_owner"] = OSD.FromInteger(0x7fffffff) },
+                ["permissions"] = new OSDMap { ["base"] = OSD.FromInteger(0x7fffffff), ["owner"] = OSD.FromInteger(0x7fffffff), ["everyone"] = OSD.FromInteger(0), ["group"] = OSD.FromInteger(0), ["next_owner"] = OSD.FromInteger((int)nextOwner) },
             };
         }
 
         /// <summary>A notecard made in the object as the viewer's "New Note" does (<c>CreateTaskInventoryItem</c>): its item ID.</summary>
-        public static async Task<UUID> CreateTaskNotecard(ViewerSession viewer, UUID box, string name, string text = "first")
+        public static async Task<UUID> CreateTaskNotecard(ViewerSession viewer, UUID box, string name, string text = "first", uint nextOwner = 0x7fffffff)
         {
-            LlsdResponse created = await viewer.PostCapability("CreateTaskInventoryItem", TaskItemRequest(box, InventoryType.Notecard, AssetType.Notecard, name, text));
+            LlsdResponse created = await viewer.PostCapability("CreateTaskInventoryItem", TaskItemRequest(box, InventoryType.Notecard, AssetType.Notecard, name, text, nextOwner));
             Assert.That(((OSDMap)created.Body)["success"].AsBoolean(), Is.True, created.Raw);
             return ((OSDMap)created.Body)["item_id"].AsUUID();
         }
@@ -262,6 +262,38 @@ namespace Halcyon.IntegrationTests.Viewer
                 string answer = await response.Content.ReadAsStringAsync();
                 return OSDParser.DeserializeLLSDXml(answer) as OSDMap ?? new OSDMap { ["state"] = OSD.FromString("http " + (int)response.StatusCode) };
             }
+        }
+
+        /// <summary>
+        /// The UDP <c>UpdateTaskInventory</c> a viewer sends for an item already in an object: with a transaction it names an upload as the item's new asset, without one
+        /// it changes the item's fields. <paramref name="ownerMask"/> replaces the item's owner mask when given.
+        /// </summary>
+        public static void SendTaskItemUpdate(ViewerSession viewer, Primitive box, OSDMap entry, UUID transaction, AssetType type, InventoryType invType, uint? ownerMask = null)
+        {
+            OSDMap perms = (OSDMap)entry["permissions"];
+            viewer.Client.Network.SendPacket(new UpdateTaskInventoryPacket
+            {
+                AgentData = new UpdateTaskInventoryPacket.AgentDataBlock { AgentID = viewer.Client.Self.AgentID, SessionID = viewer.Client.Self.SessionID },
+                UpdateData = new UpdateTaskInventoryPacket.UpdateDataBlock { LocalID = box.LocalID, Key = 0 },
+                InventoryData = new UpdateTaskInventoryPacket.InventoryDataBlock
+                {
+                    ItemID = entry["item_id"].AsUUID(), FolderID = box.ID, CreatorID = perms["creator_id"].AsUUID(), OwnerID = perms["owner_id"].AsUUID(), GroupID = perms["group_id"].AsUUID(),
+                    BaseMask = (uint)perms["base_mask"].AsInteger(), OwnerMask = ownerMask ?? (uint)perms["owner_mask"].AsInteger(), GroupMask = (uint)perms["group_mask"].AsInteger(), EveryoneMask = (uint)perms["everyone_mask"].AsInteger(),
+                    NextOwnerMask = (uint)perms["next_owner_mask"].AsInteger(), GroupOwned = false, TransactionID = transaction,
+                    Type = (sbyte)type, InvType = (sbyte)invType, Flags = 0, SaleType = 0, SalePrice = 10,
+                    Name = Utils.StringToBytes(entry["name"].AsString()), Description = Utils.StringToBytes(""), CreationDate = 1, CRC = 0,
+                },
+            });
+        }
+
+        /// <summary>The asset the object's item names, once it has changed from <paramref name="before"/> (or <paramref name="before"/> after the time to change has gone).</summary>
+        public static async Task<UUID> TaskAssetAfterChange(ViewerSession viewer, UUID box, UUID item, UUID before, int seconds = 6)
+        {
+            DateTime deadline = DateTime.UtcNow.AddSeconds(seconds);
+            UUID now = before;
+            while (DateTime.UtcNow < deadline && (now = await TaskAsset(viewer, box, item)) == before)
+                await Task.Delay(200);
+            return now;
         }
 
         /// <summary>The save went through: the uploader said <c>complete</c> and named an asset.</summary>

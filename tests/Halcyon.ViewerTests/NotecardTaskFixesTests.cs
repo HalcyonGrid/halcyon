@@ -105,5 +105,88 @@ namespace Halcyon.IntegrationTests.Viewer
                 Assert.That((await FetchInventoryAsset(carol.Session, group, box.ID, note, UUID.Zero, AssetType.Notecard)).Status, Is.Not.EqualTo(0), "a stranger gets nothing for a zero ID either");
             }
         }
+
+        // ---- 2: the UDP update of a task item is no weaker than the capability ----
+
+        private static async Task<UUID> UdpUpload(ViewerSession viewer, AssetType type, byte[] data)
+        {
+            UUID transaction = await viewer.Client.Assets.RequestUploadAsync(type, data, false, UUID.Random());
+            return transaction;
+        }
+
+        /// <summary>
+        /// The UDP update of a task item asked only whether the agent may edit the object's contents, so an item the agent may not edit (here one that lost modify
+        /// when the object was deeded to a group, the member being allowed into the object) had its asset replaced over UDP while the capability refused. Now the
+        /// same test, <c>CanEditNotecard</c>, and nothing of the refused update is applied. The notecard the member may edit still takes the update (the viewers that
+        /// keep the UDP path). A group's member is not told the item's asset ID, so the effect is read as the notecard that is served (the editable one) and as the
+        /// object's inventory serial, which any applied update moves (the other).
+        /// </summary>
+        [Test]
+        public async Task AUdpUpdateOfATaskNotecardTheAgentMayNotEditIsRefusedAsTheCapabilityDoes()
+        {
+            await using (Resident alice = await NewResident("Alice", false))
+            {
+                UUID group = await CreateGroup(alice);
+                ViewerSession viewer = alice.Session;
+                Primitive box = await RezBox(viewer, alice.Account);
+                Simulator sim = viewer.Client.Network.CurrentSim;
+                UUID editable = await CreateTaskNotecard(viewer, box.ID, Unique("editable note"));
+                UUID noModify = await CreateTaskNotecard(viewer, box.ID, Unique("no-modify note"), nextOwner: (uint)(PermissionMask.Copy | PermissionMask.Transfer | PermissionMask.Move));
+                viewer.Client.Objects.SetObjectsGroup(sim, new List<uint> { box.LocalID }, group);
+                await Fresh(viewer, box.LocalID, p => p.GroupID == group, "the object set to the group");
+                viewer.Client.Objects.SetPermissions(sim, new List<uint> { box.LocalID }, PermissionWho.Group, PermissionMask.Modify | PermissionMask.Copy | PermissionMask.Move, true);
+                viewer.Client.Objects.DeedObject(sim, box.LocalID, group);
+                await Fresh(viewer, box.LocalID, p => p.OwnerID != alice.Id, "the object deeded to the group");
+
+                OSDMap noModifyEntry = await TaskEntry(viewer, box.ID, noModify);
+                Assert.That(((OSDMap)noModifyEntry["permissions"])["owner_mask"].AsInteger() & (int)PermissionMask.Modify, Is.EqualTo(0), "the deed took modify off this notecard");
+                Assert.That(Completed(await UploadThroughTaskCapability(viewer, "UpdateNotecardTaskInventory", box.ID, noModify, Notecard("capability"))), Is.False, "the capability refuses it");
+
+                byte[] editableText = Notecard("a longer text for the editable one");
+                SendTaskItemUpdate(viewer, box, await TaskEntry(viewer, box.ID, editable), await UdpUpload(viewer, AssetType.Notecard, editableText), AssetType.Notecard, InventoryType.Notecard);
+                await Task.Delay(3000);
+                Assert.That(await ServedSize(viewer, group, box.ID, editable), Is.EqualTo(editableText.Length), "the editable notecard takes the UDP update (control)");
+
+                int serial = await InventorySerial(viewer, box.ID);
+                SendTaskItemUpdate(viewer, box, noModifyEntry, await UdpUpload(viewer, AssetType.Notecard, Notecard("a different text for the other")), AssetType.Notecard, InventoryType.Notecard);
+                await Task.Delay(3000);
+                Assert.That(await InventorySerial(viewer, box.ID), Is.EqualTo(serial), "the UDP update of the item the agent may not edit is refused as the capability is");
+            }
+        }
+
+        private static async Task<int> ServedSize(ViewerSession viewer, UUID owner, UUID box, UUID item)
+        {
+            return (await FetchInventoryAsset(viewer, owner, box, item, UUID.Zero, AssetType.Notecard)).Size;
+        }
+
+        private static async Task<int> InventorySerial(ViewerSession viewer, UUID box)
+        {
+            return ((OSDMap)(await TaskContents(viewer, box)).Body)["inventory_serial"].AsInteger();
+        }
+
+        /// <summary>An upload stored as one type is not made the asset of an item of another: a script upload for a notecard item and a notecard upload for a script item.</summary>
+        [Test]
+        public async Task AnUploadOfAnotherTypeIsNotMadeATaskItemsAssetOverUdp()
+        {
+            ViewerAccount alice = await World.CreateAccount();
+            await using (ViewerSession viewer = await ViewerSession.LogIn(World, alice))
+            {
+                Primitive box = await RezBox(viewer, alice);
+                UUID note = await CreateTaskNotecard(viewer, box.ID, Unique("typed note"));
+                UUID script = await CreateTaskScript(viewer, box.ID, Unique("typed script"));
+                OSDMap noteEntry = await TaskEntry(viewer, box.ID, note);
+                OSDMap scriptEntry = await TaskEntry(viewer, box.ID, script);
+                UUID noteBefore = noteEntry["asset_id"].AsUUID();
+                UUID scriptBefore = scriptEntry["asset_id"].AsUUID();
+
+                UUID asScript = await UdpUpload(viewer, AssetType.LSLText, Encoding.UTF8.GetBytes("default { state_entry() { } }"));
+                SendTaskItemUpdate(viewer, box, noteEntry, asScript, AssetType.Notecard, InventoryType.Notecard);
+                UUID asNotecard = await UdpUpload(viewer, AssetType.Notecard, Notecard("a notecard"));
+                SendTaskItemUpdate(viewer, box, scriptEntry, asNotecard, AssetType.LSLText, InventoryType.LSL);
+
+                Assert.That(await TaskAssetAfterChange(viewer, box.ID, note, noteBefore), Is.EqualTo(noteBefore), "a script upload does not become a notecard item's asset");
+                Assert.That(await TaskAssetAfterChange(viewer, box.ID, script, scriptBefore), Is.EqualTo(scriptBefore), "a notecard upload does not become a script item's asset");
+            }
+        }
     }
 }

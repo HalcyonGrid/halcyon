@@ -168,6 +168,13 @@ namespace Halcyon.Region.CoreModules.Agent.AssetTransaction
             return true;
         }
 
+        /// <summary>A notecard and a script are each only the asset of an item of their own type; any other pairing of a stored type and an item type is as it was.</summary>
+        private static bool UploadMatchesItem(sbyte storedType, int itemType)
+        {
+            bool special = itemType == (int)AssetType.Notecard || itemType == (int)AssetType.LSLText || storedType == (sbyte)AssetType.Notecard || storedType == (sbyte)AssetType.LSLText;
+            return !special || storedType == itemType;
+        }
+
         public bool RequestUpdateTaskInventoryItem(
            IClientAPI remoteClient, SceneObjectPart part, UUID transactionID, TaskInventoryItem item)
         {
@@ -196,6 +203,15 @@ namespace Halcyon.Region.CoreModules.Agent.AssetTransaction
                 // with no check and no record. An asset that is not there leaves the item on its old asset.
                 if (!uploader.StoreUploadedAsset())
                     return;
+
+                // A notecard item takes a notecard upload and a script item a script upload, and no other pairing: the viewer's word for the upload's type is
+                // not the item's, and a script is compiled from what its asset holds.
+                if (!UploadMatchesItem(uploader.StoredType, item.Type))
+                {
+                    m_log.WarnFormat("[ASSET TRANSACTIONS]: Transaction {0} was stored as type {1} and is not the asset of task item {2} of type {3}", transactionID, uploader.StoredType, item.ItemID, item.Type);
+                    remoteClient.SendAgentAlertMessage("That upload is not the right kind of asset for that item.", false);
+                    return;
+                }
 
                 if (!RecordNotecardForUpdate(remoteClient, uploader, asset, item.Type == (int)AssetType.Notecard, item.AssetID))
                     return;
