@@ -133,6 +133,22 @@ events wait for a viewer that has stopped polling; the oldest are dropped past t
 - **The estate data layer is in `Halcyon.Framework`** (namespaces `Halcyon.Data.MySQL`, `Halcyon.Data`); the XML-RPC and database behaviour are unchanged. A running region keeps the estate it loaded until it is taken offline and brought online again:
   `PUT /v1/estates/{id}/regions/{regionId}`, `/owner` and `/managers` change the tables, and a region reads them when it loads.
 
+## Typed admin operations: diagnostics (handoff brief 43 stage 4)
+
+[ADR 0037](adr/0037-typed-operations-in-the-admin-api.md), [admin-api.md](admin-api.md#diagnostics). No database upgrade.
+
+**What you must do**
+
+- **Re-apply `administrator`** to the accounts that should set the log level: `diagnostics:write` is a new scope and **no existing account gains it**. `observer` does not hold it (it is a write); it already holds `diagnostics:read`, which now also reads
+  **the process's log** and a region's owners, so an observer can read a (cleaned) log: if that is more than a role should have, make a custom template without `diagnostics:read` and apply it instead of `observer`. A service token's scopes are fixed when it is made: make new ones.
+
+**What you will notice**
+
+- **The log is an API route**: `GET /v1/diagnostics/log` (server-sent events; `halcyon-admin log tail`) in the simulator, the user server and the grid server, each its own process's log. It is the console appender's lines, so the level of the console appender is its level, and **every line is cleaned of what looks like a secret** (capability paths, tokens, connection strings, password hashes, emails) before it is kept or sent. A command's output is never in it.
+- **`PUT /v1/diagnostics/log-level`** sets the console appender to `DEBUG`, `INFO`, `WARN` or `ERROR` (`halcyon-admin log set-level`); `ALL`, `FATAL` and `OFF` stay at the local console. The log file's level is not touched.
+- **New reads**: `GET /v1/running-regions/{id}/owners`, `.../objects/{uuid}`, `.../agents/{agentId}/capabilities` (names, never paths) and, on the user server, `GET /v1/users/password-stats`; the agents list carries the region's id.
+- **`show queues` has nothing to show** (its report was empty) and has no route; `show threads` was deleted; `show stats` is the metrics' (ADR 0038).
+
 ## Items embedded in notecards (core upgrade 14)
 
 Handoff brief 48, [ADR inventory/0004](inventory/adr/0004-notecard-embedded-items.md), [inventory/notecards.md](inventory/notecards.md).
