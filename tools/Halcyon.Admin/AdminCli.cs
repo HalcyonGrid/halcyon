@@ -124,8 +124,8 @@ namespace Halcyon.Admin
                 {
                     if (line.Has("dry-run"))
                         throw new UsageException("--dry-run changes nothing, so it cannot also --keep-stopped.");
-                    await DisableDefinition(env, line, credentials, token, TimeSpan.FromSeconds(seconds), cancel);
-                    state.Sent = true;
+                    if (string.IsNullOrWhiteSpace(line.Value("definitions-url")))
+                        throw new UsageException("--keep-stopped needs --definitions-url: the address of the admin API that serves the region definitions (the user server), because the flag that keeps a region offline is part of the region's definition.");
                 }
 
                 state.Sent = true;
@@ -135,6 +135,20 @@ namespace Halcyon.Admin
                 ApiResponse response;
                 using (ApiClient client = new ApiClient(baseUri, token, env, TimeSpan.FromSeconds(seconds)))
                     response = await client.SendAsync(plan, cancel);
+
+                // --keep-stopped: only once the stop was accepted (a wrong confirm, an unknown region or a busy one is refused above and the definition is left alone).
+                if (command.KeepStoppedOption && line.Has("keep-stopped"))
+                {
+                    try
+                    {
+                        await DisableDefinition(env, line, credentials, token, TimeSpan.FromSeconds(seconds), cancel);
+                    }
+                    catch (ApiFailure e)
+                    {
+                        env.Error.WriteLine("halcyon-admin: the region's stop was accepted, but its definition could not be disabled, so it will come back when the process restarts. Disable it with: region update ID --enabled false.");
+                        return ReportFailure(env, e, json);
+                    }
+                }
 
                 int code = Show(env, command, response, json, tokenFile, plan.Xml);
                 if (response.Replayed)
@@ -150,8 +164,8 @@ namespace Halcyon.Admin
         }
 
         /// <summary>
-        /// <c>running-region stop --keep-stopped</c>: before the region is taken offline, its definition is set to <c>enabled: false</c> (a different route on a different address: the definitions are the user
-        /// server's), so a process that restarts starts without it. If that fails nothing is taken offline, and the error is the definition's.
+        /// <c>running-region stop --keep-stopped</c>: once the stop has been accepted, the region's definition is set to <c>enabled: false</c> (a different route on a different address: the definitions are the user
+        /// server's), so a process that restarts starts without it. A stop that is refused leaves the definition alone; a definition that cannot be changed is said, and the stop stands.
         /// </summary>
         private static async Task DisableDefinition(CliEnvironment env, ParsedCommandLine line, Credentials credentials, string token, TimeSpan timeout, CancellationToken cancel)
         {

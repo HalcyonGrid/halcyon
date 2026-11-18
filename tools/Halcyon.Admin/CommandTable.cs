@@ -505,7 +505,7 @@ namespace Halcyon.Admin
             {
                 Group = "running-region", Verb = "stop", Method = "DELETE", Route = "/v1/running-regions/{id}", Needs = "regions:control", Destructive = true, Idempotent = true, StartsJob = true, KeepStoppedOption = true,
                 View = ViewSpec.Record("jobId", "state", "kind", "target", "dryRun", "regionName", "agents"),
-                Summary = "Takes a running region offline inside its process, which stays up: the agents are logged out, the objects are persisted, the region leaves the grid. It deletes nothing. A job. With --keep-stopped it also disables the region's definition so it stays offline across a restart.",
+                Summary = "Takes a running region offline inside its process, which stays up: the agents are logged out, the objects are persisted, the region leaves the grid. It deletes nothing. A job. With --keep-stopped once the stop is accepted it also disables the region's definition so it stays offline across a restart.",
                 Params = new[]
                 {
                     RegionId(),
