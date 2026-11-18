@@ -135,6 +135,17 @@ namespace Halcyon.Region.Framework.Scenes
             m_report.Enabled = true;
         }
 
+        /// <summary>
+        /// Ends the statistics timer (the scene is closing). A running <c>System.Timers.Timer</c> is rooted by the runtime and its handler holds this reporter and so the scene: left running, every
+        /// closed region stayed in memory and went on reporting.
+        /// </summary>
+        public void Stop()
+        {
+            m_report.Enabled = false;
+            m_report.Elapsed -= statsHeartBeat;
+            m_report.Dispose();
+        }
+
         public void SetUpdateMS(int ms)
         {
             statsUpdatesEveryMS = ms;

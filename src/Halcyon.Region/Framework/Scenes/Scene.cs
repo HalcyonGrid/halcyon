@@ -1135,6 +1135,7 @@ namespace Halcyon.Region.Framework.Scenes
             {
                 // A closed region's series stop; they do not report zero for ever. Whatever step of the close threw, the entry goes.
                 StatsReporter.Measurements.Unregister();
+                StatsReporter.Stop();
             }
         }
 
@@ -1169,6 +1170,8 @@ namespace Halcyon.Region.Framework.Scenes
             catch
             {
             }
+
+            _surroundingRegions.Close();
 
             m_log.Debug("[SCENE]: Persisting changed objects");
             Backup(true);

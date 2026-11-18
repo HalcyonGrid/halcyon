@@ -510,7 +510,7 @@ API. **This, not the supervisor, is how a toolkit stops and starts a region**; t
 - **Staying offline across a restart** is the definition's `enabled` flag (`regions:write`, one scope per route): "stop this region until I say" is two calls, `PUT /v1/regions/{id} {"enabled": false}` then the `DELETE`;
   `halcyon-admin running-region stop --keep-stopped` makes both. With region files there is no flag, and an offline region comes back when the process restarts.
 - **There is no per-region restart route.** Offline then online works (the integration test does it twenty times in one process, and every object survives each time), but the process's resident memory still grows by about
-  8 MB per cycle (something keeps each closed scene alive; the threads it used to leave behind, 35 per cycle, are fixed). Until that is found, a restart of a region is `DELETE` then `POST` by the caller, and the leak is
+  8 MB per cycle (a closed scene was kept alive by two timers, now fixed, and most of the rest is native memory Jolt allocates per physics world and does not return: about 5 MB per world at the default body limits; ADR 0037 "Review fixes of stage 2"; the threads it used to leave behind, 35 per cycle, are fixed). Until that is found, a restart of a region is `DELETE` then `POST` by the caller, and the leak is
   the caller's to weigh; a process restart ends it.
 - **Backup** (`POST /v1/running-regions/{id}/backup`) persists every changed object now, as a job; **logins** (`PUT /v1/process/logins`) switch the process's viewer logins, agents already in a region staying.
   One lifecycle job runs at a time per region (the same key as `nuke`): a second is `409 region_busy` with the running job's id.
