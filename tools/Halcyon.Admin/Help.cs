@@ -47,6 +47,9 @@ namespace Halcyon.Admin
             foreach ((string name, string summary) in CommandTable.Groups)
                 output.WriteLine("  " + name.PadRight(16) + summary);
             output.WriteLine();
+            output.WriteLine("Set up a grid (not a request to the API: it works on the database and writes files; halcyon-admin grid init --help):");
+            output.WriteLine("  grid init       Create a working grid: the database, the first administrator, configuration, secrets, systemd units or a Compose project");
+            output.WriteLine();
             Options(output);
             output.WriteLine();
             output.WriteLine("Exit codes: 0 done; 1 an error (the server refused the request, could not be reached, or a change was made but");

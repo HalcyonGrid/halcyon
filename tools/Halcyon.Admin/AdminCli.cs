@@ -63,6 +63,10 @@ namespace Halcyon.Admin
                 return ExitCodes.Usage;
             }
 
+            // The one command that is not a request to the API: it works on the database and the files of a grid that does not exist yet (ADR 0020 point 5).
+            if (GridInitCommand.IsRequested(args, out IReadOnlyList<string> gridInitArguments))
+                return GridInitCommand.Run(gridInitArguments, env, cancel);
+
             ParsedCommandLine line = CommandLineParser.Parse(args);
             if (line.Version)
             {
