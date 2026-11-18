@@ -128,6 +128,18 @@ table is reachable that way, but a process may rely on its prefix having been re
 `%5c` or `%2e` in any case, before any route is tried. No capability, texture, mesh or inventory URL a Halcyon process hands out contains one. The rule is in the generated Caddyfile
 (`@encoded_path`) and is tested against the pinned Caddy image.
 
+**What the layout costs.** Two things follow from putting TLS at a proxy in a container of its own, and neither is hidden:
+
+- **The regions see the proxy's address for every caller.** Under TLS every request a region receives from a viewer or from the internet comes from the proxy's edge address, so a script that gates
+  on the `x-remote-ip` header of an inbound HTTP request (`llRequestURL`, `llRequestSecureURL`) sees the proxy for everyone and cannot tell callers apart or refuse one. `trusted_proxies` exists only for the user server's logins and admin API ([The caller's address and a load balancer](#the-callers-address-and-a-load-balancer)); a region does
+  not read `X-Forwarded-For`. A region-side trusted-proxy option (the region taking the caller from the proxy's header when the connection is from a listed proxy) is a later brief's, not part of
+  this layout.
+- **A compromised proxy container can reach every plain port in the `net` network.** The proxy is on the `edge` network with the `net` container, and the Halcyon processes share that container's
+  network namespace and listen on all its interfaces: the admin API, the grid servers and every region's plain port are reachable from the proxy's address, not only the routes of its table.
+  The proxy runs read-only with no capability and no admin endpoint, and holds the certificates' keys, but a break-in to it is a foothold on the private network. That is a consequence of the
+  separate-container design (the alternative, the proxy inside the namespace, would clash on the ports); do not treat the edge network as trusted, and keep the
+  admin API's own authentication strong.
+
 ### The regions are on a host of their own
 
 `llSetContentType` lets a script serve any content type, HTML and JavaScript included, from the address `llRequestSecureURL` returns, which is a region's `[Network] public_url`.
