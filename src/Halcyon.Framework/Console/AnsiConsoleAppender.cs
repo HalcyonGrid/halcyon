@@ -31,6 +31,9 @@ using log4net.Core;
 
 namespace Halcyon.Framework.Console
 {
+    /// <summary>A rendered log line, as the console appender writes it: when it was logged (UTC), its level's name and its text (the layout's rendering, with the exception, and the layout's line ending).</summary>
+    public delegate void LogLineDelegate(DateTime utc, string level, string text);
+
     /// <summary>
     /// Writes log information out onto the console
     /// </summary>
@@ -44,12 +47,35 @@ namespace Halcyon.Framework.Console
             set { m_console = value; }
         }
 
+        /// <summary>
+        /// Raised with every line this appender accepts (its <c>Threshold</c> and filters have been applied), before the line is written: the log lines of the process and
+        /// nothing a command wrote to the console, which does not pass through an appender. The admin API's log stream is its subscriber (<c>GET /v1/diagnostics/log</c>). It runs inside the
+        /// logging call on whatever thread logged: a subscriber must not block, log or throw (a subscriber that throws is skipped for that line).
+        /// </summary>
+        public event LogLineDelegate LogLine;
+
         override protected void Append(LoggingEvent le)
         {
             if (m_console != null)
                 m_console.LockOutput();
 
             string loggingMessage = RenderLoggingEvent(le);
+
+            LogLineDelegate subscribers = LogLine;
+            if (subscribers != null)
+            {
+                foreach (LogLineDelegate subscriber in subscribers.GetInvocationList())
+                {
+                    try
+                    {
+                        subscriber(le.TimeStampUtc, le.Level?.Name, loggingMessage);
+                    }
+                    catch (Exception)
+                    {
+                        // A tap on the log is never worth losing a line of it for, and a log that fails to log has nowhere to say so.
+                    }
+                }
+            }
 
             try
             {
