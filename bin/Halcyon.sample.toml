@@ -329,11 +329,13 @@
     http_listener_port = 9000
     hostname = "192.168.147.100"
 
-    # The address viewers are handed for everything this region serves itself: every capability in its seed response and uploads (and
-    #  this region's own seed in a crossing out of it). The seed in the login response and in a teleport to another region still
-    #  carry http://host:port until the grid server carries this address too (ADR 0030, a later stage). Set it when a proxy that terminates TLS (Caddy in the Compose
-    #  grid, an ingress with cert-manager on Kubernetes, nginx, HAProxy) sits in front of this port; the simulator does no TLS itself
-    #  (the http_listener_ssl settings are removed, ADR 0030). Written scheme://host[:port], no path; a bad value stops the simulator.
+    # The address viewers are handed for everything this region serves itself: the seed capability (in the login response, in a
+    #  teleport or a crossing: the region sends it to the grid server, which carries it to the others), every capability behind it,
+    #  and uploads. Set it when a proxy that terminates TLS (Caddy, an ingress with cert-manager on Kubernetes, nginx, HAProxy)
+    #  sits in front of this port; the simulator does no TLS itself (the http_listener_ssl settings are removed, ADR 0030).
+    #  Written scheme://host[:port][/prefix]: a prefix (/east, /a/b: letters, digits, - . _ ~) is stripped by the proxy and only put
+    #  in front of every path handed to a viewer. A bad value stops the simulator. Give the regions a host name of their own, apart
+    #  from the grid's pages: a script can serve HTML from this address (a warning at start-up when [GridPages] public_url shares it).
     #  Unset: http://<hostname>:<http_listener_port>, as before. Other Halcyon processes still reach this region at that address.
     #  With an https value llRequestSecureURL works (it answered URL_REQUEST_DENIED always before); llRequestURL is unchanged.
     #  [Startup] aperture_server_url and [InventoryService] public_url are the same kind of address for textures and inventory:

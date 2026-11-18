@@ -73,7 +73,10 @@ namespace Halcyon.Data
                 if (responseData.ContainsKey("outside_ip"))
                     outsideIp = (string)responseData["outside_ip"];
 
-                simData = RegionProfileData.Create(regionID, regionName, locX, locY, externalHostName, simPort, httpPort, remotingPort, access, product, outsideIp);
+                // Optional: a grid server before this field sends none, and the region then has no public address. A value that is not a valid one is dropped.
+                string publicUri = responseData.ContainsKey("public_uri") ? responseData["public_uri"] as string : null;
+
+                simData = RegionProfileData.Create(regionID, regionName, locX, locY, externalHostName, simPort, httpPort, remotingPort, access, product, outsideIp, publicUri);
             }
 
             return simData;

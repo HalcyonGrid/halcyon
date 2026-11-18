@@ -6,13 +6,14 @@ namespace Halcyon.Framework
 {
     /// <summary>
     /// <c>[Network] public_url</c> (ADR 0030): the address a viewer is handed for everything the region serves itself (the seed capability, every
-    /// capability behind it, uploads, a neighbour's seed in a teleport or a crossing), written <c>scheme://host[:port]</c>. A proxy in front of the region's
+    /// capability behind it, uploads, a neighbour's seed in a teleport or a crossing), written <c>scheme://host[:port][/prefix]</c>. A proxy in front of the region's
     /// HTTP port terminates TLS and forwards to it, so the address can name another scheme and port than the ones the process listens on. Unset means
     /// <c>http://&lt;host&gt;:&lt;listen port&gt;</c>, exactly as before.
     /// <para>
     /// The check is strict and textual, not a call to <see cref="Uri"/>: the value goes into every capability a viewer is given, so it has to be exactly an
     /// <c>http</c> or <c>https</c> scheme, a plain ASCII host name, an IPv4 or bracketed IPv6 address, and a port from 1 to 65535. No user name or password,
-    /// no query, no fragment and no path (the capability's own path is added to it); a single trailing slash is dropped. The message names the setting and
+    /// no query, no fragment; an optional path prefix (<c>/east</c>: segments of letters, digits, <c>-</c> <c>.</c> <c>_</c> <c>~</c>, none empty, none <c>.</c> or <c>..</c>, no
+    /// percent-encoding) that the proxy strips and that Halcyon only puts in front of every path it hands a viewer; a single trailing slash is dropped. The message names the setting and
     /// never echoes the value, because a password put in the wrong place must not reach a log.
     /// </para>
     /// </summary>
@@ -95,10 +96,19 @@ namespace Halcyon.Framework
             if (rest.EndsWith("/", StringComparison.Ordinal))
                 rest = rest.Substring(0, rest.Length - 1);
 
-            if (rest.IndexOf('/') >= 0)
+            // What follows the host (and port) is an optional path prefix: the proxy strips it, and Halcyon only puts it in front of every path it hands a viewer.
+            string prefix = String.Empty;
+            int slash = rest.IndexOf('/');
+            if (slash >= 0)
             {
-                reason = "must not have a path: write only scheme://host[:port], the capability's path is added to it.";
-                return false;
+                prefix = rest.Substring(slash);
+                rest = rest.Substring(0, slash);
+                string prefixProblem = PrefixProblem(prefix);
+                if (prefixProblem != null)
+                {
+                    reason = prefixProblem;
+                    return false;
+                }
             }
 
             string host;
@@ -161,7 +171,7 @@ namespace Halcyon.Framework
                 }
             }
 
-            url = scheme + "://" + host + (port == null ? String.Empty : ":" + port);
+            url = scheme + "://" + host + (port == null ? String.Empty : ":" + port) + prefix;
             return true;
         }
 
@@ -182,6 +192,45 @@ namespace Halcyon.Framework
 
             return "[" + Section + "] " + Key + " " + reason + " It is the address viewers are given for everything this region serves, "
                 + "for example https://sim.example:9443 where a proxy terminates TLS for it; leave it unset for http://<hostname>:<port>. See docs/configuration.md.";
+        }
+
+        /// <summary>
+        /// The start-up warning when <c>[Network] public_url</c> and <c>[GridPages] public_url</c> have the same host (ADR 0030 decision 9), or null. A script can serve any content type, HTML
+        /// included, from <c>llRequestSecureURL</c>'s address, and cookies are scoped by host and ignore the port: so regions are on a host of their own, away from the grid's pages and from any
+        /// page that keeps a cookie or a login. A warning and not an error, because a private or test grid may not care. Both keys are named and neither value is quoted; a value that is not a
+        /// valid address is its own problem (stops the simulator, or is the pages' own) and gives no warning here.
+        /// </summary>
+        public static string SameHostWarning(IConfigSource source)
+        {
+            string region = Read(source);
+            IConfig pagesConfig = source == null ? null : source.Configs["GridPages"];
+            string pagesText = pagesConfig == null ? null : pagesConfig.GetString("public_url", String.Empty);
+            string pages;
+            string problem;
+            if (region == null || String.IsNullOrWhiteSpace(pagesText)
+                || !Halcyon.Framework.Communications.Services.GridPagesUrls.TryNormalizePublicUrl(pagesText, out pages, out problem))
+                return null;
+
+            if (!String.Equals(HostOf(region), HostOf(pages), StringComparison.OrdinalIgnoreCase))
+                return null;
+
+            return "[" + Section + "] " + Key + " and [GridPages] public_url have the same host. A script can serve any content type, HTML included, from a region's public address, and cookies are scoped by "
+                + "host and ignore the port, so a region on the host of the grid's pages (or of any page that keeps a cookie or a login) puts residents' content beside them. Give the regions a host name of their own "
+                + "(ADR 0030, docs/security.md). This is a warning, not an error: a private or test grid may not care.";
+        }
+
+        /// <summary>The host of a normalized public address (no scheme, port or prefix; an IPv6 address in its brackets).</summary>
+        private static string HostOf(string url)
+        {
+            string rest = url.Substring(url.IndexOf("://", StringComparison.Ordinal) + 3);
+            int slash = rest.IndexOf('/');
+            if (slash >= 0)
+                rest = rest.Substring(0, slash);
+            if (rest.StartsWith("[", StringComparison.Ordinal))
+                return rest.Substring(0, rest.IndexOf(']') + 1);
+
+            int colon = rest.IndexOf(':');
+            return colon < 0 ? rest : rest.Substring(0, colon);
         }
 
         /// <summary>The normalized address, or null when unset, empty or not usable (<see cref="Problem"/> says which).</summary>
@@ -231,6 +280,29 @@ namespace Halcyon.Framework
 
             string text = config.GetString(Key, String.Empty);
             return String.IsNullOrWhiteSpace(text) ? null : text;
+        }
+
+        /// <summary>
+        /// The reason a path prefix (<c>/east</c>, <c>/a/b</c>) cannot be used, or null: one or more segments of letters, digits, <c>-</c>, <c>.</c>, <c>_</c> and <c>~</c>,
+        /// none empty, none <c>.</c> or <c>..</c>, no percent-encoding (so nothing for a proxy and a Halcyon process to read differently).
+        /// </summary>
+        private static string PrefixProblem(string prefix)
+        {
+            foreach (string segment in prefix.Substring(1).Split('/'))
+            {
+                if (segment.Length == 0)
+                    return "has a path prefix with an empty segment (write scheme://host[:port][/prefix] with segments such as /east/west, no // and no trailing slash but one).";
+                if (segment == "." || segment == "..")
+                    return "has a path prefix with a . or .. segment, which a proxy and this process could read differently.";
+                foreach (char c in segment)
+                {
+                    bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '.' || c == '_' || c == '~';
+                    if (!ok)
+                        return "has a path prefix with a character other than letters, digits, - . _ ~ (no percent-encoding, no other punctuation).";
+                }
+            }
+
+            return null;
         }
 
         /// <summary>Letters, digits, hyphen, underscore (Compose service names have them) and dots, not starting or ending with a dot, no empty label.</summary>

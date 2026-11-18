@@ -119,6 +119,11 @@ namespace Halcyon.Data.MySQL
                 else
                     retval.OutsideIP = (string)reader["outside_ip"];
 
+                // The address a viewer reaches the region at (ADR 0030): null for a region with no [Network] public_url. A stored value that is not a valid
+                // address (the column is shared with other tooling) reads as none.
+                if (!reader.IsDBNull(reader.GetOrdinal("serverURI")))
+                    retval.PublicUri = (string)reader["serverURI"];
+
                 retval.httpPort = Convert.ToUInt32(reader["serverHttpPort"].ToString());
                 retval.remotingPort = Convert.ToUInt32(reader["serverRemotingPort"].ToString());
 
@@ -375,13 +380,13 @@ namespace Halcyon.Data.MySQL
             // server for the UUID of the region's owner (master avatar). It consists of the addition of the column and value to the relevant sql,
             // as well as the related parameterization
             sql +=
-                "regionAssetSendKey, regionUserURI, regionUserRecvKey, regionUserSendKey, regionMapTexture, serverHttpPort, serverRemotingPort, owner_uuid, originUUID, access, product, outside_ip) VALUES ";
+                "regionAssetSendKey, regionUserURI, regionUserRecvKey, regionUserSendKey, regionMapTexture, serverHttpPort, serverRemotingPort, owner_uuid, originUUID, access, product, outside_ip, serverURI) VALUES ";
 
             sql += "(?regionHandle, ?regionName, ?uuid, ?regionRecvKey, ?regionSecret, ?regionSendKey, ?regionDataURI, ";
             sql +=
                 "?serverIP, ?serverPort, ?locX, ?locY, ?locZ, ?eastOverrideHandle, ?westOverrideHandle, ?southOverrideHandle, ?northOverrideHandle, ?regionAssetURI, ?regionAssetRecvKey, ";
             sql +=
-                "?regionAssetSendKey, ?regionUserURI, ?regionUserRecvKey, ?regionUserSendKey, ?regionMapTexture, ?serverHttpPort, ?serverRemotingPort, ?owner_uuid, ?originUUID, ?access, ?product, ?outside_ip)";
+                "?regionAssetSendKey, ?regionUserURI, ?regionUserRecvKey, ?regionUserSendKey, ?regionMapTexture, ?serverHttpPort, ?serverRemotingPort, ?owner_uuid, ?originUUID, ?access, ?product, ?outside_ip, ?serverURI)";
 
             if (GRID_ONLY_UPDATE_NECESSARY_DATA)
             {
@@ -432,6 +437,9 @@ namespace Halcyon.Data.MySQL
             {
                 parameters["?outside_ip"] = DBNull.Value;
             }
+
+            // REPLACE INTO: a region that registers again with no public address clears it.
+            parameters["?serverURI"] = regiondata.PublicUri != null ? (object)regiondata.PublicUri : DBNull.Value;
 
             try
             {

@@ -93,6 +93,28 @@ namespace Halcyon.Data
             get { return "http://" + serverHostName + ":" + httpPort + "/"; }
         }
 
+        private string _publicUri;
+
+        /// <summary>
+        /// The address a viewer reaches this region at when a proxy terminates TLS for it (<c>[Network] public_url</c>, ADR 0030), <c>scheme://host[:port]</c>:
+        /// what the region sent in <c>simulator_login</c> as <c>public_uri</c> and the grid server stored in <c>regions.serverURI</c>. Null when the region has
+        /// none. It comes from a peer, so anything that is not a valid public address (<see cref="PublicUrlSetting"/>) is taken as none.
+        /// </summary>
+        public string PublicUri
+        {
+            get { return _publicUri; }
+            set { _publicUri = PublicUrlSetting.TryNormalize(value, out string url, out string _) ? url : null; }
+        }
+
+        /// <summary>
+        /// The base of the seed capability a <b>viewer</b> is handed for this region: <see cref="PublicUri"/> when there is one, else <see cref="httpServerURI"/>.
+        /// Calls from one Halcyon process to another use <see cref="httpServerURI"/>.
+        /// </summary>
+        public string ViewerHttpServerURI
+        {
+            get { return _publicUri ?? httpServerURI; }
+        }
+
         /// <summary>
         /// Set of optional overrides. Can be used to create non-eulicidean spaces.
         /// </summary>
@@ -190,7 +212,9 @@ namespace Halcyon.Data
 
         public RegionInfo ToRegionInfo()
         {
-            return RegionInfo.Create(UUID, regionName, regionLocX, regionLocY, serverHostName, httpPort, serverPort, remotingPort, _outsideIp);
+            RegionInfo regionInfo = RegionInfo.Create(UUID, regionName, regionLocX, regionLocY, serverHostName, httpPort, serverPort, remotingPort, _outsideIp);
+            regionInfo.PublicURI = _publicUri;
+            return regionInfo;
         }
 
         public static RegionProfileData FromRegionInfo(RegionInfo regionInfo)
@@ -203,11 +227,11 @@ namespace Halcyon.Data
             return Create(regionInfo.RegionID, regionInfo.RegionName, regionInfo.RegionLocX,
                           regionInfo.RegionLocY, regionInfo.ExternalHostName,
                           (uint) regionInfo.ExternalEndPoint.Port, regionInfo.HttpPort, regionInfo.RemotingPort, 
-                          regionInfo.AccessLevel, regionInfo.Product, regionInfo.OutsideIP);
+                          regionInfo.AccessLevel, regionInfo.Product, regionInfo.OutsideIP, regionInfo.PublicURI);
         }
 
         public static RegionProfileData Create(UUID regionID, string regionName, uint locX, uint locY, string externalHostName, 
-            uint regionPort, uint httpPort, uint remotingPort, byte access, ProductRulesUse product, string outsideIP)
+            uint regionPort, uint httpPort, uint remotingPort, byte access, ProductRulesUse product, string outsideIP, string publicUri = null)
         {
             RegionProfileData regionProfile;
             regionProfile = new RegionProfileData();
@@ -226,6 +250,7 @@ namespace Halcyon.Data
             regionProfile.maturity = access;
             regionProfile.product = product;
             regionProfile._outsideIp = outsideIP;
+            regionProfile.PublicUri = publicUri;
 
             return regionProfile;
         }

@@ -32,11 +32,13 @@ Put a TLS-terminating proxy (Caddy, an ingress with cert-manager, nginx, HAProxy
 **On Windows**, an operator who bound a certificate with `netsh http add sslcert` may have had a working HTTPS port: replace it with a proxy and `public_url`.
 `Halcyon --convert-config` no longer carries the six lines into the TOML it writes: it comments them out (without their values) and says so.
 
-**New, optional: `[Network] public_url`.** The address viewers are handed for everything the region serves itself (`scheme://host[:port]`, no path). Unset, every
-address a viewer is handed is what it was. A bad value stops the simulator at start-up with a message that names the setting. **It is not complete on its own yet:** the
-seed capability in the login response and in a teleport to another region still carry `http://host:port` until the grid server carries a region's public address
-too (stage 2 of the work); the capabilities in the seed response, the uploads and a region's own seed in a crossing out of it carry `public_url` now. A region whose
-`public_url` is `https` while `aperture_server_url` or `[InventoryService] public_url` is not logs one start-up warning naming both.
+**New, optional: `[Network] public_url`.** The address viewers are handed for everything the region serves itself (`scheme://host[:port][/prefix]`: the prefix is stripped by your proxy
+and only put in front of every path handed to a viewer). Unset, every address a viewer is handed is what it was. A bad value stops the simulator at start-up with a message that
+names the setting. A region sends it to the grid server (`public_uri` in `simulator_login`), which stores it in `regions.serverURI` (a column that was in the schema and unused: no
+schema change, no core upgrade) and returns it with every region it describes, so the seed capability in the login response and in a teleport to another region is the public address
+too. **Run the grid server and the user server from this release for that**: an older grid server ignores the field (the seed is then `http://host:port`, as before), and an older region
+sends none. A region whose `public_url` is `https` while `aperture_server_url` or `[InventoryService] public_url` is not logs one start-up warning naming both, and so does a region
+whose `public_url` has the same host as `[GridPages] public_url` (put the regions on a host name of their own: [security.md](security.md#the-regions-are-on-a-host-of-their-own)).
 
 **`llRequestSecureURL` now works when `[Network] public_url` is `https`** (a deliberate LSL change: it answered `URL_REQUEST_DENIED` always in practice before). It returns
 `{public_url}/lslhttps/<key>/`, served by the region's one listener. Without an `https` `public_url` it answers `URL_REQUEST_DENIED`, as before, so a script that handled

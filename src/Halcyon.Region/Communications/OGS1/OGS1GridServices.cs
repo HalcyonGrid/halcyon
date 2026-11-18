@@ -154,6 +154,9 @@ namespace Halcyon.Region.Communications.OGS1
                 GridParams["product"] = Convert.ToInt32(regionInfo.Product).ToString();
                 if (regionInfo.OutsideIP != null) GridParams["outside_ip"] = regionInfo.OutsideIP;
 
+                // Additive (ADR 0030): only when the region has a [Network] public_url, so a grid server before this field reads exactly what it always did.
+                if (regionInfo.PublicURI != null) GridParams["public_uri"] = regionInfo.PublicURI;
+
                 // Package into an XMLRPC Request
                 ArrayList SendParams = new ArrayList();
                 SendParams.Add(GridParams);
@@ -322,6 +325,12 @@ namespace Halcyon.Region.Communications.OGS1
                         if (neighbourData.ContainsKey("outside_ip"))
                         {
                             sri.OutsideIP = (string)neighbourData["outside_ip"];
+                        }
+
+                        // A peer's value: the setter drops anything that is not a valid public address.
+                        if (neighbourData.ContainsKey("public_uri"))
+                        {
+                            sri.PublicURI = neighbourData["public_uri"] as string;
                         }
 
                         neighbours.Add(sri);
@@ -536,6 +545,8 @@ namespace Halcyon.Region.Communications.OGS1
 
                 //IPEndPoint neighbourInternalEndPoint = new IPEndPoint(IPAddress.Parse(internalIpStr), (int) port);
                 regionInfo = RegionInfo.Create(regionID, regionName, regX, regY, externalHostName, httpPort, simPort, remotingPort, outsideIp);
+                if (responseData.ContainsKey("public_uri"))
+                    regionInfo.PublicURI = responseData["public_uri"] as string;
 
                 if (requestData.ContainsKey("product"))
                     regionInfo.Product = (ProductRulesUse)Convert.ToInt32(requestData["product"]);
@@ -1082,6 +1093,8 @@ namespace Halcyon.Region.Communications.OGS1
             regionInfo.RegionName = (string) responseData[prefix + "region_name"];
 
             regionInfo.RegionSettings.TerrainImageID = new UUID((string) responseData[prefix + "map_UUID"]);
+            if (responseData.ContainsKey(prefix + "public_uri"))
+                regionInfo.PublicURI = responseData[prefix + "public_uri"] as string;
             return regionInfo;
         }
 

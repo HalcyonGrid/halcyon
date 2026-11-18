@@ -325,6 +325,11 @@ namespace Halcyon
                 Environment.Exit(1);
             }
 
+            // Regions are on a host of their own (ADR 0030 decision 9): once, at start-up, a warning and not an error.
+            string sameHost = PublicUrlSetting.SameHostWarning(m_config.Source);
+            if (sameHost != null)
+                m_log.WarnFormat("[CONFIG] {0}", sameHost);
+
             m_networkServersInfo.loadFromConfiguration(m_config.Source);
 
             m_configSettings.CoreConnectionString = startupConfig.GetString("core_connection_string");

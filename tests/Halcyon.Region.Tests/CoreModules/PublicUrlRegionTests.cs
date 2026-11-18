@@ -113,6 +113,20 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
+        public void UnderAPrefixTheUploadUrlCarriesItInFrontOfThePathTheListenerServes()
+        {
+            ((BaseHttpServer)m_scene.CommsManager.HttpServer).PublicUrl = "https://sim.example/east";
+            AssetCapsModule module = Module("public_url = \"https://sim.example/east\"", Required);
+            Caps caps = Login(module);
+
+            string url = UploaderUrl(caps);
+            Assert.That(url, Does.StartWith("https://sim.example/east/CAPS/caps-path"));
+            // The proxy strips the prefix: what reaches the listener is the path, which is what the handler was registered under.
+            string path = new Uri(url).AbsolutePath.Substring("/east".Length);
+            Assert.That(((BaseHttpServer)m_scene.CommsManager.HttpServer).GetStreamHandlerKeys(), Does.Contain("POST:" + path));
+        }
+
+        [Test]
         public void ApertureServerUrlIsWhatViewersAreHandedForTexturesAndMeshesWhateverPublicUrlSays()
         {
             ((BaseHttpServer)m_scene.CommsManager.HttpServer).PublicUrl = "https://sim.example:9443";
