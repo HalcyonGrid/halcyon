@@ -388,9 +388,15 @@ services:
       HALCYON__ADMINAPI__LISTEN: "*:9702"
       HALCYON__NETWORK__HTTP_LISTENER_PORT: "9000"
       HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9000/health/ready
+      # The ready-made world (docs/containers.md, "The test world"): the archive this region loads into itself once, when it is empty. Set only when
+      # HALCYON_SEED is set and not empty (`mise run grid:up` sets it, unless it is given HALCYON_SEED=0), so a plain `docker compose up` starts an empty grid.
+      HALCYON__STARTUP__SEED_OAR: ${HALCYON_SEED:+/config/seed/region-a.oar}
     volumes:
       - ./config/simulator/Halcyon.toml:/config/Halcyon.toml:ro
       - ./config/regions/region-a.toml:/config/Regions/region-a.toml:ro
+      # artifacts/seed holds the archives `mise run seed:build` writes (the mise task points HALCYON_SEED_DIR at it); the default is an empty folder in this
+      # repository, so a missing artifacts/seed is never created by Docker (as root) and a grid without the seed mounts nothing of use.
+      - ${HALCYON_SEED_DIR:-./config/seed}:/config/seed:ro
       - region-a-data:/data
     healthcheck:
       interval: 5s
@@ -414,9 +420,15 @@ services:
       HALCYON__ADMINAPI__LISTEN: "*:9703"
       HALCYON__NETWORK__HTTP_LISTENER_PORT: "9001"
       HALCYON_HEALTHCHECK_URL: http://127.0.0.1:9001/health/ready
+      # The ready-made world (docs/containers.md, "The test world"): the archive this region loads into itself once, when it is empty. Set only when
+      # HALCYON_SEED is set and not empty (`mise run grid:up` sets it, unless it is given HALCYON_SEED=0), so a plain `docker compose up` starts an empty grid.
+      HALCYON__STARTUP__SEED_OAR: ${HALCYON_SEED:+/config/seed/region-b.oar}
     volumes:
       - ./config/simulator/Halcyon.toml:/config/Halcyon.toml:ro
       - ./config/regions/region-b.toml:/config/Regions/region-b.toml:ro
+      # artifacts/seed holds the archives `mise run seed:build` writes (the mise task points HALCYON_SEED_DIR at it); the default is an empty folder in this
+      # repository, so a missing artifacts/seed is never created by Docker (as root) and a grid without the seed mounts nothing of use.
+      - ${HALCYON_SEED_DIR:-./config/seed}:/config/seed:ro
       - region-b-data:/data
     healthcheck:
       interval: 5s

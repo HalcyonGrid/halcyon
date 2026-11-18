@@ -56,7 +56,8 @@ run = "docker rm -f $(docker ps -aq --filter label=halcyon.integration-tests=mys
 [tasks."test:containers"]
 description = "Build the images, bring up the Compose test grid and the developer grid in turn, check them, and take them down (needs Docker; minutes)"
 # The developer grid runs the build output, so the solution is built as well as the images.
-depends = ["build", "images:build"]
+# SeededGridTests brings the grid up with the seed world, which seed:build writes.
+depends = ["build", "images:build", "seed:build"]
 # The TLS proxy tier has its own task below: it brings a second whole grid up (about a minute and a half more).
 run = "dotnet test tests/Halcyon.ContainerTests/Halcyon.ContainerTests.csproj --filter \"Category!=Tls\""
 
@@ -74,33 +75,43 @@ run = "dotnet test Halcyon.slnx"
 description = "Build every container image, tagged :dev (docker buildx bake)"
 run = "docker buildx bake -f deploy/docker/docker-bake.hcl"
 
+[tasks."seed:build"]
+description = "Build the Compose test grid's seed world: artifacts/seed/region-a.oar and region-b.oar (and manifest.json) from the sources in tools/Halcyon.SeedBuilder and deploy/compose/seed"
+run = "dotnet run --project tools/Halcyon.SeedBuilder -- --content deploy/compose/seed --output artifacts/seed"
+
+# The grid comes with the seed world (docs/containers.md, "The test world") unless HALCYON_SEED=0: deploy/compose/seed-switch.sh builds the archives and sets HALCYON_SEED and HALCYON_SEED_DIR for compose.yaml.
 [tasks."grid:up"]
-description = "Start the Compose test grid, wait until every service is healthy, and print the grid URI for the viewer"
-run = [
-  "docker compose -f deploy/compose/compose.yaml up --wait",
-  '''
-  echo
-  echo "The grid is ready."
-  echo "  Grid URI (login URI in the viewer): http://${HALCYON_PUBLIC_HOST:-127.0.0.1}:${HALCYON_LOGIN_PORT:-8002}/"
-  echo "  Account: Test User, password ${HALCYON_TEST_PASSWORD:-halcyon-test-pass}"
-  echo "  More accounts: docker attach halcyon-testgrid-userserver-1, then: create user First Last password 1000 1000 you@example.com"
-  echo "  (detach with Ctrl-P Ctrl-Q; see deploy/compose/README.md)"
-  '''
-]
+description = "Start the Compose test grid with its seed world (HALCYON_SEED=0 for an empty grid), wait until every service is healthy, and print the grid URI for the viewer"
+run = '''
+set -e
+. deploy/compose/seed-switch.sh
+docker compose -f deploy/compose/compose.yaml up --wait
+echo
+echo "The grid is ready."
+echo "  Grid URI (login URI in the viewer): http://${HALCYON_PUBLIC_HOST:-127.0.0.1}:${HALCYON_LOGIN_PORT:-8002}/"
+echo "  Account: Test User, password ${HALCYON_TEST_PASSWORD:-halcyon-test-pass}"
+if [ -n "${HALCYON_SEED:-}" ]; then
+  echo "  The test world is loaded into both regions (once: a region with content is never seeded; mise run grid:down -- -v starts afresh)."
+else
+  echo "  The regions are empty (HALCYON_SEED=0)."
+fi
+echo "  More accounts: docker attach halcyon-testgrid-userserver-1, then: create user First Last password 1000 1000 you@example.com"
+echo "  (detach with Ctrl-P Ctrl-Q; see deploy/compose/README.md)"
+'''
 
 # The `metrics` profile (docs/metrics.md): Prometheus receives every process's metrics over OTLP and Grafana shows them, at
 # http://127.0.0.1:3000/ (admin, password halcyon-test-grafana). Off unless asked. Any grid task takes it as COMPOSE_PROFILES=metrics
 # (for the developer grid: COMPOSE_PROFILES=metrics mise run grid:dev).
 [tasks."grid:up:metrics"]
-description = "Start the Compose test grid with the metrics profile (Prometheus on 9090, Grafana on 3000), wait until every service is healthy"
-run = [
-  "docker compose -f deploy/compose/compose.yaml --profile metrics up --wait",
-  '''
-  echo
-  echo "The grid is ready, with metrics."
-  echo "  Grafana: http://${HALCYON_PUBLIC_HOST:-127.0.0.1}:${HALCYON_GRAFANA_PORT:-3000}/ (admin, password ${HALCYON_GRAFANA_PASSWORD:-halcyon-test-grafana}); Prometheus: http://${HALCYON_PUBLIC_HOST:-127.0.0.1}:${HALCYON_PROMETHEUS_PORT:-9090}/"
-  '''
-]
+description = "Start the Compose test grid with the metrics profile (Prometheus on 9090, Grafana on 3000) and its seed world (HALCYON_SEED=0 for an empty grid), wait until every service is healthy"
+run = '''
+set -e
+. deploy/compose/seed-switch.sh
+docker compose -f deploy/compose/compose.yaml --profile metrics up --wait
+echo
+echo "The grid is ready, with metrics."
+echo "  Grafana: http://${HALCYON_PUBLIC_HOST:-127.0.0.1}:${HALCYON_GRAFANA_PORT:-3000}/ (admin, password ${HALCYON_GRAFANA_PASSWORD:-halcyon-test-grafana}); Prometheus: http://${HALCYON_PUBLIC_HOST:-127.0.0.1}:${HALCYON_PROMETHEUS_PORT:-9090}/"
+'''
 
 # Add -v to also delete the databases and assets: mise run grid:down -- -v
 [tasks."grid:down"]
@@ -114,19 +125,22 @@ run = "docker compose -f deploy/compose/compose.yaml logs -f"
 # The developer grid (ADR 0028, docs/developing.md): the Compose test grid run from your build output. No image is built.
 # `up --wait` and `--watch` cannot be combined (Compose 5.7), so the grid is brought up and then watched.
 [tasks."grid:dev"]
-description = "Developer grid: build, start the grid from your build output, wait until it is ready, then restart services when a build changes their output (Ctrl-C stops watching; the grid keeps running)"
+description = "Developer grid: build, start the grid from your build output with its seed world (HALCYON_SEED=0 for an empty grid), wait until it is ready, then restart services when a build changes their output (Ctrl-C stops watching; the grid keeps running)"
 depends = ["build"]
-run = [
-  "dotnet run --project tools/Halcyon.DevGrid -- prepare",
-  "dotnet run --project tools/Halcyon.DevGrid -- compose up --wait",
-  '''
-  echo
-  echo "The developer grid is ready."
-  echo "  Grid URI (login URI in the viewer): http://127.0.0.1:8002/    Account: Test User, password ${HALCYON_TEST_PASSWORD:-halcyon-test-pass}"
-  echo "  Watching artifacts/bin: edit, then 'mise run build'; the affected services restart. Ctrl-C stops watching, not the grid."
-  ''',
-  "dotnet run --project tools/Halcyon.DevGrid -- compose watch --no-up",
-]
+run = '''
+set -e
+. deploy/compose/seed-switch.sh
+dotnet run --project tools/Halcyon.DevGrid -- prepare
+dotnet run --project tools/Halcyon.DevGrid -- compose up --wait
+echo
+echo "The developer grid is ready."
+echo "  Grid URI (login URI in the viewer): http://127.0.0.1:8002/    Account: Test User, password ${HALCYON_TEST_PASSWORD:-halcyon-test-pass}"
+if [ -n "${HALCYON_SEED:-}" ]; then
+  echo "  The test world is loaded into both regions (once; mise run grid:dev:reset starts afresh)."
+fi
+echo "  Watching artifacts/bin: edit, then 'mise run build'; the affected services restart. Ctrl-C stops watching, not the grid."
+dotnet run --project tools/Halcyon.DevGrid -- compose watch --no-up
+'''
 
 [tasks."grid:dev:down"]
 description = "Stop the developer grid, and its metrics profile if that was started (keeps its database and assets)"
