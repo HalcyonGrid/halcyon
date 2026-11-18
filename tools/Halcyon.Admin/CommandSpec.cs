@@ -174,6 +174,9 @@ namespace Halcyon.Admin
         /// <summary>The route is a server-sent event stream (<c>events tail</c>): printed as it comes, at most <c>--max-events</c> events, until Ctrl-C or the server ends it.</summary>
         public bool Streams { get; init; }
 
+        /// <summary>The stream's events are the process's log lines (<c>log tail</c>), printed as time, level and text, and not job changes.</summary>
+        public bool LogLines { get; init; }
+
         /// <summary>The answer is not JSON (the toolkit's region XML): <c>--xml</c> asks for it.</summary>
         public bool CanBeXml { get; init; }
 

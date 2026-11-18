@@ -146,6 +146,9 @@ namespace Halcyon.Admin.Tests
             groups.Add(Halcyon.AdminApi.Estates.EstateRoutes.Group(new Halcyon.AdminApi.Estates.EstateControl()));
             groups.Add(ImRoutes.Group(new ImStore(Unreachable)));
 
+            // The process's log and its level (brief 43 stage 4): described, not read, so no console appender is needed.
+            groups.Add(Halcyon.AdminApi.Diagnostics.DiagnosticsRoutes.Group(null));
+
             // A region process's typed operations (brief 43): process, running-regions, jobs and events. The scenes and the process's controls are not needed to describe them.
             groups.AddRange(SimulatorOperationRoutes.Groups(new Halcyon.Region.Framework.Scenes.SceneManager(), new Halcyon.AdminApi.Operations.ProcessControl
             {

@@ -109,6 +109,7 @@ it needs. Ids are the dashed UUIDs the API gives (`user list` shows them); a val
 | `user create --first F --last L [--email E] [--start-region-x X --start-region-y Y]` | `POST /v1/users` | `users:write` |
 | `user list [--name N] [--email E] [--limit N] [--offset N]` | `GET /v1/users` | `users:read` |
 | `user show ID` | `GET /v1/users/{id}` | `users:read` |
+| `user password-stats` | `GET /v1/users/password-stats` | `users:read` |
 | `user passwd ID` | `PUT /v1/users/{id}/password` | `users:write` |
 | `user block ID`, `user unblock ID`, `user delete ID` | `POST .../block`, `POST .../unblock`, `DELETE /v1/users/{id}` | `users:write` |
 | `region create --name N --location-x X --location-y Y --internal-port P --external-host H --owner-id ID [...]` | `POST /v1/regions` | `regions:write` |
@@ -128,6 +129,9 @@ it needs. Ids are the dashed UUIDs the API gives (`user list` shows them); a val
 | `alert region REGION_ID --message T`, `alert agent REGION_ID AGENT_ID --message T` | `POST /v1/running-regions/{id}/alerts`, `POST .../agents/{agentId}/alerts` | `announce:write` |
 | `running-region list`, `running-region show REGION_ID` | `GET /v1/running-regions...` | `regions:read` |
 | `running-region agents REGION_ID` | `GET /v1/running-regions/{id}/agents` | `diagnostics:read` |
+| `running-region owners REGION_ID [--min-prims N]` | `GET /v1/running-regions/{id}/owners` | `diagnostics:read` |
+| `running-region object REGION_ID OBJECT_UUID` | `GET /v1/running-regions/{id}/objects/{uuid}` | `diagnostics:read` |
+| `agent caps REGION_ID AGENT_ID` | `GET /v1/running-regions/{id}/agents/{agentId}/capabilities` | `diagnostics:read` |
 | `running-region backup REGION_ID` | `POST /v1/running-regions/{id}/backup` | `regions:control` |
 | `running-region stop REGION_ID [--confirm NAME] [--delay-seconds N] [--message T] [--dry-run] [--keep-stopped --definitions-url URL]` | `DELETE /v1/running-regions/{id}` | `regions:control` |
 | `running-region start --region-id ID` | `POST /v1/running-regions` | `regions:control` |
@@ -153,16 +157,20 @@ it needs. Ids are the dashed UUIDs the API gives (`user list` shows them); a val
 | `grid registration`, `grid set-registration --enabled true\|false` | `GET`, `PUT /v1/grid/registration` (the grid server) | `diagnostics:read`, `grid:write` |
 | `job list`, `job show JOB_ID`, `job cancel JOB_ID` | `GET /v1/jobs`, `GET`, `DELETE /v1/jobs/{id}` | `jobs:read` (a cancel also needs the scope that started the job) |
 | `events tail [--max-events N] [--last-event-id ID]` | `GET /v1/events` | `jobs:read` |
+| `log tail [--max-events N] [--last-event-id ID]` | `GET /v1/diagnostics/log` | `diagnostics:read` |
+| `log set-level --level DEBUG\|INFO\|WARN\|ERROR` | `PUT /v1/diagnostics/log-level` | `diagnostics:write` |
 
 ### Typed operations
 
-The commands of the typed operations ([admin-api.md](admin-api.md#typed-operations)) act on **the process the address names**: a region process serves `process`, `alert`, `running-region`, `job` and `events`, the user server and the grid server serve `process` (shutdown only), `job` and `events`. `capabilities` shows which. A running region is `running-region`, never `region` (a definition).
+The commands of the typed operations ([admin-api.md](admin-api.md#typed-operations)) act on **the process the address names**: a region process serves `process`, `alert`, `running-region`, `agent`, `job`, `events` and `log`, the user server and the grid server serve `process` (shutdown only), `job`, `events` and `log`. `capabilities` shows which. A running region is `running-region`, never `region` (a definition).
 
 - **`--confirm NAME`** is the server's guard for a stop: the process's name from `process info`. Left out, the server refuses and the error says what it must be (`--confirm must be "simulator-pod-1-9000"`). It is a guard against a slip, not a secret. A stop **also asks `Type yes to go on`** at a terminal, and without a terminal needs `--yes` (exit 2 without it, nothing sent).
 - **`--delay-seconds N`** counts down first: the server answers `202` with a job, agents are alerted, and `process cancel-restart` (or `cancel-shutdown`, or `job cancel`) stops it.
 - **`--wait`** follows that job: it polls `job show` each second, says each change of state or progress on standard error, prints the finished job, and exits **0 only if the job succeeded** (1 for a failed or cancelled one). A process that stops itself is shown to be gone only by **three refused connections in a row** while its own stop job runs: the tool then says so and exits 0. Any other loss of contact (a timeout: the process may be alive and busy) is exit 1, says that what became of the job is not known, and names `job show`. **Ctrl-C stops the following, not the countdown**: it exits 130 and says the countdown continues and how to cancel it (`halcyon-admin job cancel ID`, or `process cancel-shutdown` / `process cancel-restart`). Following needs `jobs:read` as well as `process:control`.
 - **`--idempotency-key KEY`** (8 to 64 letters, digits and `. _ ~ -`) is sent as the `Idempotency-Key` header: a retry with the same key gets the first answer (the same job id) and runs nothing again, and the tool says so on standard error. The tool itself never repeats a write.
 - **`--all [--urls URL,URL,...]`** (or `HALCYON_ADMIN_URLS`) does the operation on each address in turn: "every region" is a call to each region process, which is the client's work (one token works on every process that shares the grid's RESP store). Every address is checked before anything is sent, and a stop (`process shutdown`, `process restart`) then **lists the addresses and asks once** (`Type yes to go on`; without a terminal it needs `--yes`, exit 2 without it); each result is under a `== URL` line; an address that fails does not stop the rest, and the exit code is 0 only if all succeeded (3 if any was refused for the token, else 1). **`--confirm all`** takes each process's own name from its `process info`, because you named the addresses; a fixed `--confirm` is one process's name and the others refuse it. With a key, each address also gets its own suffix (`KEY.1`, `KEY.2`): the server keeps a record per process already (the name is part of it), and the suffix keeps the keys apart in a log as well. Only the operations on one process take `--all` (`process`, `alert process`).
+- **`log tail`** is `events tail` for the process's log: one line per entry (`time  level  text`; `--json`: one object per line), the last 1000 entries first, then each as it is logged, until `--max-events`, Ctrl-C or the server ends the stream. It is the log only: never a command's output, and the server has already replaced what looks like a secret (a capability path, a token, a connection string, a password hash, an email address) with `[redacted: ...]`. The text of an entry is what a server logged, so it is cleaned like everything the server sends, and a line break inside an entry shows as `?` so that one entry stays one line. Point `--url` at the simulator, the user server or the grid server you mean; each has its own log.
+- **`log set-level --level L`** sets the level of the process's console log (the terminal's and the stream's, not the log file's) to `DEBUG`, `INFO`, `WARN` or `ERROR`; `ALL`, `FATAL` and `OFF` are not set through the API.
 - **`events tail`** prints each job change as one line (`--json`: one JSON object per line) as it happens, until `--max-events` (default 1000, at most 100000), Ctrl-C or the server ends the stream (a revoked token ends it at its next heartbeat); the first two end with exit 0. `--last-event-id` resumes after an event id. A line over 64 KiB, an event over 256 KiB or an event that is not JSON is a bad answer (exit 1), every character is cleaned as everything the server sends is (with `--json` too: format, bidirectional and control characters in a value become `?`), and the timeout applies to the answer's start, not to the stream.
 
 ```sh

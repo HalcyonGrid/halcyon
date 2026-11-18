@@ -217,7 +217,7 @@ namespace Halcyon.Admin
         /// Prints the job event stream, one line per event (or one JSON object per line with <c>--json</c>), at most <c>--max-events</c> of them. Ctrl-C ends it as a success, and so does the server
         /// ending the stream (a revoked token, the process stopping): what was seen is what was asked for.
         /// </summary>
-        private static async Task<int> Tail(CliEnvironment env, PlannedRequest plan, ParsedCommandLine line, Uri baseUri, string token, bool json, TimeSpan timeout, CancellationToken cancel)
+        private static async Task<int> Tail(CliEnvironment env, PlannedRequest plan, ParsedCommandLine line, Uri baseUri, string token, bool json, TimeSpan timeout, CancellationToken cancel, bool logLines = false)
         {
             int max = DefaultMaxEvents;
             if (line.Has("max-events") && (!int.TryParse(line.Value("max-events"), NumberStyles.None, CultureInfo.InvariantCulture, out max) || max < 1 || max > MaxMaxEvents))
@@ -232,7 +232,7 @@ namespace Halcyon.Admin
             {
                 await client.StreamAsync(plan, lastId, sse =>
                 {
-                    env.Out.WriteLine(Describe(sse, json));
+                    env.Out.WriteLine(Describe(sse, json, logLines));
                     env.Out.Flush();
                     return ++seen < max;
                 }, cancel);
@@ -246,7 +246,7 @@ namespace Halcyon.Admin
         }
 
         /// <summary>One event as one line, cleaned: a job's change, or a gap (events the server no longer had).</summary>
-        private static string Describe(SseEvent sse, bool json)
+        private static string Describe(SseEvent sse, bool json, bool logLines = false)
         {
             JsonNode data;
             try
@@ -261,11 +261,20 @@ namespace Halcyon.Admin
             if (sse.Name == "gap")
             {
                 string missed = Printer.Cell(Member(data, "missed"));
-                return json ? new JsonObject { ["event"] = "gap", ["missed"] = missed == "-" ? null : (JsonNode)missed }.ToJsonString() : "(gap) " + (missed == "-" ? "some events were missed" : missed + " events were missed");
+                string what = logLines ? "lines" : "events";
+                return json ? new JsonObject { ["event"] = "gap", ["missed"] = missed == "-" ? null : (JsonNode)missed }.ToJsonString() : "(gap) " + (missed == "-" ? "some " + what + " were missed" : missed + " " + what + " were missed");
             }
 
             if (json)
                 return data == null ? "null" : Printer.CleanTree(data).ToJsonString();
+
+            // A log line: when, how bad, what. The text is a line a server logged and may hold anything: it is cleaned, and a line break in it becomes a mark, so one entry is one line here.
+            if (logLines)
+                            {
+                JsonNode text = Member(data, "text");
+                string shown = text is JsonValue scalar && scalar.TryGetValue(out string raw) ? Text.Clean(raw, 4000) : Printer.Cell(text);
+                return Printer.Cell(Member(data, "time")) + "  " + Printer.Cell(Member(data, "level")) + "  " + shown;
+            }
 
             string progress = Printer.Cell(Member(Member(data, "progress"), "text"));
             return Printer.Cell(Member(data, "jobId")) + "  " + Printer.Cell(Member(data, "state")) + "  " + Printer.Cell(Member(data, "kind")) + "  " + Printer.Cell(Member(data, "target"))

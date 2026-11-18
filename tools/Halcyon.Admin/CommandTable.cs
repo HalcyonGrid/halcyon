@@ -16,7 +16,7 @@ namespace Halcyon.Admin
         public static readonly IReadOnlyDictionary<string, string> NoCommand = new Dictionary<string, string>
         {
             ["POST /v1/console/commands"] = "ADR 0019 Amendment 2 and ADR 0037: the owner wants no remote console and no need for one; brief 43 stage 5 removes the route. The typed commands that replace it arrive with their routes.",
-            ["GET /v1/console/stream"] = "As the console's commands: the remote console is removed at the end of brief 43, and the log stream has its own typed route there.",
+            ["GET /v1/console/stream"] = "As the console's commands: the remote console is removed at the end of brief 43; reading the log is `log tail` (GET /v1/diagnostics/log), which carries the log and never a command's output.",
         };
 
         private const int MaxOffset = 100000;
@@ -230,6 +230,12 @@ namespace Halcyon.Admin
                     Query("email", ParamType.String, "The exact email address."),
                     Limit(), Offset(),
                 },
+            },
+            new CommandSpec
+            {
+                Group = "user", Verb = "password-stats", Method = "GET", Route = "/v1/users/password-stats", Needs = "users:read",
+                View = ViewSpec.Record("argon2id", "legacyOnly", "unsaltedLegacy", "blocked", "total"),
+                Summary = "Shows how many accounts are in each state of the password migration: Argon2id, legacy-only (and how many of those are unsalted), blocked, and the total. Five counts, nothing about any account (the user server).",
             },
             new CommandSpec
             {
@@ -496,9 +502,23 @@ namespace Halcyon.Admin
             new CommandSpec
             {
                 Group = "running-region", Verb = "agents", Method = "GET", Route = "/v1/running-regions/{id}/agents", Needs = "diagnostics:read",
-                View = ViewSpec.Rows("agents", "id", "name", "kind"),
-                Summary = "Lists the agents in a running region: id, name and kind (root, child or bot).",
+                View = ViewSpec.Rows("agents", "id", "name", "kind", "regionId"),
+                Summary = "Lists the agents in a running region: id, name, kind (root, child or bot) and the region.",
                 Params = new[] { RegionId() },
+            },
+            new CommandSpec
+            {
+                Group = "running-region", Verb = "owners", Method = "GET", Route = "/v1/running-regions/{id}/owners", Needs = "diagnostics:read",
+                View = ViewSpec.Rows("owners", "ownerId", "name", "objects", "prims"),
+                Summary = "Lists who owns objects in a running region, most prims first: id, name, objects and prims (at most 1000 owners).",
+                Params = new[] { RegionId(), Query("minPrims", ParamType.Integer, "Leave out owners with fewer prims (0 to 10000000; default 1).", flag: "min-prims", min: 0, max: 10000000) },
+            },
+            new CommandSpec
+            {
+                Group = "running-region", Verb = "object", Method = "GET", Route = "/v1/running-regions/{id}/objects/{uuid}", Needs = "diagnostics:read",
+                View = ViewSpec.Record("id", "localId", "name", "isRoot", "position", "root"),
+                Summary = "Shows one part of an object in a running region, by its UUID: name, local id, position and its root prim.",
+                Params = new[] { RegionId(), Id("uuid", "OBJECT_UUID", "The object part's UUID.") },
             },
 
             // The lifecycle of a running region (brief 43 stage 2, ADR 0037 decision 5a): a region goes offline and online inside its process, which stays up. Offline deletes nothing.
@@ -552,6 +572,13 @@ namespace Halcyon.Admin
             },
 
             // Sessions: an agent, by id.
+            new CommandSpec
+            {
+                Group = "agent", Verb = "caps", Method = "GET", Route = "/v1/running-regions/{id}/agents/{agentId}/capabilities", Needs = "diagnostics:read",
+                View = ViewSpec.Record("agentId", "capabilities"),
+                Summary = "Lists the names of the capabilities registered for an agent in a running region. Names only: a capability's path is a secret and is never shown.",
+                Params = new[] { RegionId(), AgentId() },
+            },
             new CommandSpec
             {
                 Group = "agent", Verb = "kick", Method = "POST", Route = "/v1/running-regions/{id}/agents/{agentId}/kick", Needs = "sessions:write", Idempotent = true,
@@ -880,6 +907,23 @@ namespace Halcyon.Admin
                 Params = new[] { JobArg() },
             },
 
+            // The process's log (brief 43 stage 4): the typed replacement of the console's output stream, for reading the log only.
+            new CommandSpec
+            {
+                Group = "log", Verb = "tail", Method = "GET", Route = "/v1/diagnostics/log", Needs = "diagnostics:read", Streams = true, LogLines = true,
+                View = ViewSpec.Record("line", "time", "level", "text"),
+                Summary = "Prints the process's log as it is written, one entry per line: time, level, text. The scrollback first (the last 1000 entries, or those after --last-event-id), until --max-events, Ctrl-C or the server ends the stream (a revoked token ends it). Never a command's output; the server has already cleaned secrets out of every line.",
+                Examples = new[] { "halcyon-admin --url http://127.0.0.1:9701 log tail --max-events 50", "halcyon-admin log tail --json" },
+            },
+            new CommandSpec
+            {
+                Group = "log", Verb = "set-level", Method = "PUT", Route = "/v1/diagnostics/log-level", Needs = "diagnostics:write",
+                View = ViewSpec.Record("level", "previous"),
+                Summary = "Sets the level of the process's console log (the terminal's and the stream's, not the log file's) to DEBUG, INFO, WARN or ERROR. ALL, FATAL and OFF are not set through the API.",
+                Params = new[] { Body("level", ParamType.String, "DEBUG, INFO, WARN or ERROR (any case).", required: true, arg: "LEVEL") },
+                Examples = new[] { "halcyon-admin log set-level --level debug" },
+            },
+
             // The stream of job events.
             new CommandSpec
             {
@@ -912,6 +956,7 @@ namespace Halcyon.Admin
             ("grid", "The grid's settings, shared by every copy: login level and message, default regions and logins (user server), registration (grid server)"),
             ("job", "Jobs: what long operations run as: list, show, cancel"),
             ("events", "The stream of job changes"),
+            ("log", "The process's log: read it as it is written, and set its level (the simulator, the user server and the grid server)"),
         };
 
         public static CommandSpec Find(string group, string verb)
