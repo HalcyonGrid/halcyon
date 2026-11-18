@@ -216,8 +216,14 @@ namespace Halcyon.Region.Framework.Scenes
                 case BlacklistKind.User:
                     return group.OwnerID == id;
                 default:
-                    return group.Name.Trim().StartsWith(name, StringComparison.InvariantCultureIgnoreCase);
+                    return !String.IsNullOrWhiteSpace(name) && group.Name.Trim().StartsWith(name, StringComparison.OrdinalIgnoreCase);
             }
+        }
+
+        /// <summary>How many objects (root groups) the scene holds, attachments included: what a purge's share is measured against.</summary>
+        public int CountAllObjects()
+        {
+            return GetEntities().OfType<SceneObjectGroup>().Count();
         }
 
         /// <summary>The objects of this scene an entry would delete if purged.</summary>

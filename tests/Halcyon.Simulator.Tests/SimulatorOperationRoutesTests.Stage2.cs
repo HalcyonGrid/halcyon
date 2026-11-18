@@ -496,5 +496,70 @@ namespace Halcyon.Simulator.Tests
             Assert.That((await f.Call(HttpMethod.Get, "/v1/process/logins", observer)).Body.GetProperty("enabled").GetBoolean(), Is.True, "an observer can look, and logins were not switched");
             Assert.That((await f.Call(HttpMethod.Get, "/v1/process/blacklist", observer)).Status, Is.EqualTo(HttpStatusCode.OK));
         }
+
+        // ---- review fixes: the name entry ----
+
+        [TestCase("\u200b")]
+        [TestCase("\u00ad")]
+        [TestCase("abc\u200b")]
+        [TestCase("a\u0301bc")]
+        [TestCase("ab")]
+        [TestCase("  ab  ")]
+        [TestCase("ab\u2028c")]
+        [TestCase("\ue000abc")]
+        public async Task AnIgnorableOrTooShortNameEntryIsRefusedByAddPurgeAndRemoveAndNothingIsDeleted(string value)
+        {
+            using DataDirectory data = new DataDirectory();
+            using Fixture f = new Fixture(1);
+            string admin = await f.Token("moderation:write", "jobs:read");
+            AddObject(f.Created[0], UUID.Random(), "Anything at all");
+            string region = RegionId(f, 0);
+
+            Assert.That((await f.Call(HttpMethod.Post, "/v1/process/blacklist", admin, new { kind = "name", value })).Status, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That((await f.Call(HttpMethod.Post, "/v1/running-regions/" + region + "/blacklist:purge", admin, new { kind = "name", value, confirm = "purge", dryRun = true })).Status, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That((await f.Call(HttpMethod.Post, "/v1/running-regions/" + region + "/blacklist:purge", admin, new { kind = "name", value, confirm = "purge" })).Status, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(ObjectCount(f.Created[0]), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ANameEntryThatIgnoresCharactersWouldMatchEverythingSoTheMatchersAreOrdinalAndAnEmptyEntryMatchesNothing()
+        {
+            using Fixture f = new Fixture(1);
+            Scene scene = f.Created[0];
+            scene.AddBlacklistedName("\u200b");
+            scene.AddBlacklistedName("");
+            Assert.That(scene.IsBlacklistedName("Any object"), Is.False, "an invariant-culture comparison ignores U+200B and matches every name");
+
+            UUID owner = UUID.Random();
+            AddObject(scene, owner, "Spam box");
+            SceneObjectGroup group = scene.GetEntities().OfType<SceneObjectGroup>().Single();
+            Assert.That(Scene.MatchesBlacklistEntry(group, BlacklistKind.Name, UUID.Zero, "\u200b"), Is.False);
+            Assert.That(Scene.MatchesBlacklistEntry(group, BlacklistKind.Name, UUID.Zero, "SPAM"), Is.True, "case is still ignored");
+        }
+
+        [Test]
+        public async Task APurgeThatWouldDeleteMoreThanHalfTheRegionNeedsConfirmManyAndADryRunShowsTheCount()
+        {
+            using DataDirectory data = new DataDirectory();
+            using Fixture f = new Fixture(1);
+            string admin = await f.Token("moderation:write", "jobs:read");
+            for (int i = 0; i < 4; i++)
+                AddObject(f.Created[0], UUID.Random(), "Spam " + i);
+            AddObject(f.Created[0], UUID.Random(), "Keeper");
+            string path = "/v1/running-regions/" + RegionId(f, 0) + "/blacklist:purge";
+
+            (_, JsonElement dry) = await f.Call(HttpMethod.Post, path, admin, new { kind = "name", value = "Spam", confirm = "purge", dryRun = true });
+            Assert.That((dry.GetProperty("objects").GetInt32(), dry.GetProperty("total").GetInt32()), Is.EqualTo((4, 5)), "the dry run says how many of how many");
+
+            (HttpStatusCode refused, JsonElement body) = await f.Call(HttpMethod.Post, path, admin, new { kind = "name", value = "Spam", confirm = "purge" });
+            Assert.That(refused, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(body.GetProperty("message").GetString(), Does.Contain("confirmMany"));
+            Assert.That(ObjectCount(f.Created[0]), Is.EqualTo(5), "nothing was deleted");
+
+            (HttpStatusCode accepted, JsonElement job) = await f.Call(HttpMethod.Post, path, admin, new { kind = "name", value = "Spam", confirm = "purge", confirmMany = true });
+            Assert.That(accepted, Is.EqualTo(HttpStatusCode.Accepted));
+            await WaitForJob(f, admin, job);
+            Assert.That(ObjectCount(f.Created[0]), Is.EqualTo(1));
+        }
     }
 }

@@ -37,10 +37,10 @@ namespace Halcyon
     public sealed record NukeRequest(string OwnerId, string Confirm, bool? DryRun);
 
     /// <summary>The body of <c>POST /v1/running-regions/{id}/blacklist:purge</c>: delete what an entry names from the region. <c>confirm</c> is <c>purge</c>.</summary>
-    public sealed record PurgeRequest(string Kind, string Value, string Confirm, bool? DryRun);
+    public sealed record PurgeRequest(string Kind, string Value, string Confirm, bool? DryRun, bool? ConfirmMany);
 
     /// <summary>What a dry run counted and did not delete.</summary>
-    public sealed record DryRunResult(bool DryRun, int Objects, int Prims);
+    public sealed record DryRunResult(bool DryRun, int Objects, int Prims, int Total);
 
     /// <summary>The result of a finished nuke or purge job.</summary>
     public sealed record DeletedResult(int Deleted);
@@ -55,6 +55,7 @@ namespace Halcyon
         public const string PurgeConfirmation = "purge";
         public const string ClearConfirmation = "clear";
         public const int MaxNameLength = 255;
+        public const int MinNameLength = 3;
 
         // One blacklist change at a time: each scene's lists are plain lists, and the file that keeps them is rewritten by every change.
         private static readonly object s_blacklistLock = new object();
@@ -125,10 +126,33 @@ namespace Halcyon
             if (kind == BlacklistKind.Name)
             {
                 name = value.Trim();
-                if (name.Length == 0 || name.Length > MaxNameLength)
-                    return "a name entry is 1 to " + MaxNameLength + " characters.";
-                if (name.Any(c => Char.IsControl(c) || c == '"' || c == '\\'))
-                    return "a name entry has no control character, quote or backslash.";
+                if (name.Length < MinNameLength || name.Length > MaxNameLength)
+                    return "a name entry is " + MinNameLength + " to " + MaxNameLength + " characters (a shorter one matches too much).";
+                if (name.Any(c => c == '"' || c == '\\'))
+                    return "a name entry has no quote or backslash.";
+                // A character that a comparison may ignore (zero-width, soft hyphen, combining marks), a control, separator, surrogate, private-use or unassigned one would make an entry that
+                // matches names it does not look like, or all of them.
+                int index = 0;
+                while (index < name.Length)
+                {
+                    if (!System.Text.Rune.TryGetRuneAt(name, index, out System.Text.Rune rune))
+                        return "a name entry is valid Unicode text.";
+                    index += rune.Utf16SequenceLength;
+                    switch (System.Text.Rune.GetUnicodeCategory(rune))
+                    {
+                        case System.Globalization.UnicodeCategory.Format:
+                        case System.Globalization.UnicodeCategory.LineSeparator:
+                        case System.Globalization.UnicodeCategory.ParagraphSeparator:
+                        case System.Globalization.UnicodeCategory.NonSpacingMark:
+                        case System.Globalization.UnicodeCategory.SpacingCombiningMark:
+                        case System.Globalization.UnicodeCategory.EnclosingMark:
+                        case System.Globalization.UnicodeCategory.Control:
+                        case System.Globalization.UnicodeCategory.Surrogate:
+                        case System.Globalization.UnicodeCategory.PrivateUse:
+                        case System.Globalization.UnicodeCategory.OtherNotAssigned:
+                            return "a name entry is plain text: no control, format, zero-width, combining, separator, private-use or unassigned character.";
+                    }
+                }
                 return null;
             }
 
@@ -259,7 +283,7 @@ namespace Halcyon
                 if (dryRun)
                 {
                     ObjectCount count = scene.CountObjectsOwnedBy(who);
-                    return Task.FromResult(OperationOutcome.Ok(new DryRunResult(true, count.Objects, count.Prims)));
+                    return Task.FromResult(OperationOutcome.Ok(new DryRunResult(true, count.Objects, count.Prims, scene.CountAllObjects())));
                 }
 
                 return Task.FromResult(SimulatorLifecycleRoutes.StartRegionJob(ops, "moderation.nuke", regionId, Scopes.ModerationWrite, job => Task.Run(() =>
@@ -293,7 +317,16 @@ namespace Halcyon
                 if (dryRun)
                 {
                     ObjectCount count = scene.CountBlacklistMatches(kind, uuid, name);
-                    return Task.FromResult(OperationOutcome.Ok(new DryRunResult(true, count.Objects, count.Prims)));
+                    return Task.FromResult(OperationOutcome.Ok(new DryRunResult(true, count.Objects, count.Prims, scene.CountAllObjects())));
+                }
+
+                // A purge that would take more than half of what the region holds is probably a mistake (a short name): it must say so.
+                ObjectCount wouldGo = scene.CountBlacklistMatches(kind, uuid, name);
+                int total = scene.CountAllObjects();
+                if (body.ConfirmMany != true && wouldGo.Objects * 2 > total)
+                {
+                    return Task.FromResult(OperationOutcome.Refused(StatusCodes.Status400BadRequest, OperationErrors.ConfirmationRequired,
+                        "This purge would delete " + wouldGo.Objects + " of the region's " + total + " objects, more than half: run it with dryRun to see, and send \"confirmMany\": true to go on. Nothing was deleted."));
                 }
 
                 return Task.FromResult(SimulatorLifecycleRoutes.StartRegionJob(ops, "moderation.purge", regionId, Scopes.ModerationWrite, job => Task.Run(() =>

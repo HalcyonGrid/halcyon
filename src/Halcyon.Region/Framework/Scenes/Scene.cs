@@ -772,7 +772,8 @@ namespace Halcyon.Region.Framework.Scenes
         {
             foreach (var badName in _BlacklistedNames)
             {
-                if (name.Trim().StartsWith(badName, StringComparison.InvariantCultureIgnoreCase))
+                // Ordinal: an invariant-culture comparison ignores U+200B, U+00AD and the like, so an entry made of them matched every name. An empty entry matches nothing.
+                if (!String.IsNullOrWhiteSpace(badName) && name.Trim().StartsWith(badName, StringComparison.OrdinalIgnoreCase))
                     return true;
             }
             return false;

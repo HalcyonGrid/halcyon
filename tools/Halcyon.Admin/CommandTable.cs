@@ -608,19 +608,20 @@ namespace Halcyon.Admin
             new CommandSpec
             {
                 Group = "blacklist", Verb = "purge", Method = "POST", Route = "/v1/running-regions/{id}/blacklist:purge", Needs = "moderation:write", Destructive = true, Idempotent = true, StartsJob = true,
-                View = ViewSpec.Record("jobId", "state", "kind", "target", "dryRun", "objects", "prims"),
+                View = ViewSpec.Record("jobId", "state", "kind", "target", "dryRun", "objects", "prims", "total"),
                 Summary = "Deletes the objects one blacklist entry names from ONE region, from the region and the database, as a job. --dry-run counts them.",
                 Params = new[]
                 {
                     RegionId(), BlacklistKind(), BlacklistValue(),
                     Confirm("The word purge: the guard. Left out, the server says what it must be."),
+                    Body("confirmMany", ParamType.Switch, "Needed when the purge would delete more than half of the region's objects (--dry-run shows the count).", flag: "confirm-many"),
                     DryRun("the objects"),
                 },
             },
             new CommandSpec
             {
                 Verb = "nuke", Method = "POST", Route = "/v1/running-regions/{id}/nuke", Needs = "moderation:write", Destructive = true, Idempotent = true, StartsJob = true,
-                View = ViewSpec.Record("jobId", "state", "kind", "target", "dryRun", "objects", "prims"),
+                View = ViewSpec.Record("jobId", "state", "kind", "target", "dryRun", "objects", "prims", "total"),
                 Summary = "Deletes every object of one owner from ONE region, from the region and the database, as a job; the owner is also barred from rezzing for an hour. --dry-run counts them and deletes nothing.",
                 Params = new[]
                 {
