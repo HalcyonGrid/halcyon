@@ -266,8 +266,15 @@ namespace Halcyon.GridInit.Tests
         public void EveryVariableTheCatalogSetsIsOneTheComposeGridSetsOrAKeyTheServiceReads()
         {
             string root = RepositoryRoot();
-            string compose = File.ReadAllText(Path.Combine(root, "deploy", "compose", "compose.yaml")) + File.ReadAllText(Path.Combine(root, "deploy", "compose", "compose.phone.yaml"));
-            GridPlan plan = PlanOf(WithEverything());
+            // The TLS overlay too (ADR 0030): the settings the TLS plans add are the ones the test grid's overlay sets.
+            string compose = File.ReadAllText(Path.Combine(root, "deploy", "compose", "compose.yaml")) + File.ReadAllText(Path.Combine(root, "deploy", "compose", "compose.phone.yaml"))
+                + File.ReadAllText(Path.Combine(root, "deploy", "compose", "compose.tls.yaml"));
+            GridPlan[] plans =
+            {
+                PlanOf(WithEverything()),
+                PlanOf(WithEverything(("emit", "compose"), ("tls", "caddy"), ("public-address", "grid.example.org"), ("region-address", "sim.example.org"), ("region-ip", "203.0.113.10"))),
+                PlanOf(WithEverything(("tls", "external"), ("public-address", "grid.example.org"), ("region-address", "sim.example.org"), ("region-ip", "203.0.113.10"), ("trusted-proxies", "10.0.0.5"))),
+            };
 
             // Settings the deployment adds that the test grid does not set, and the sample that documents each key.
             Dictionary<string, string> extra = new Dictionary<string, string>
@@ -275,7 +282,7 @@ namespace Halcyon.GridInit.Tests
                 ["HALCYON__OFFLINEMESSAGES__LISTEN_ADDRESS"] = "bin/offlinemessages.sample.toml:listen_address",
             };
 
-            foreach (KeyValuePair<string, string> pair in plan.Services.SelectMany(s => s.Secrets.Concat(s.Env).Concat(s.ComposeEnv).Concat(s.SystemdEnv)).Distinct())
+            foreach (KeyValuePair<string, string> pair in plans.SelectMany(plan => plan.Services).SelectMany(s => s.Secrets.Concat(s.Env).Concat(s.ComposeEnv).Concat(s.SystemdEnv)).Distinct())
             {
                 if (extra.TryGetValue(pair.Key, out string where))
                 {

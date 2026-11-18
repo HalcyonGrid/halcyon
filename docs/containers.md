@@ -228,6 +228,49 @@ shows the administrator's and the two API accounts' passwords once, when it firs
 secret, and its health endpoints never look at the XMPP server: stopping `ejabberd` turns nothing unhealthy and restarts nothing (`ImBridgeComposeTests` stops it and checks). Scaling position:
 `shared-state` (the table `im_links`; the rate counters in the grid's shared store, which the overlay points the bridge at with `HALCYON__SHAREDSTORE__CONNECTION` (the `valkey` service) **as its own Valkey user `imbridge`**, created by the overlay and limited to the keys `halcyon:imrate:*` and the few commands the counters use, so a compromised bridge cannot read or mint the admin API's tokens; so one bound holds for every copy; with none set they are in each copy's memory); several copies may run, every one connecting to the server as the same component.
 
+## Running with a public hostname: the proxy tier (TLS)
+
+A grid anyone can reach hands viewers `https` addresses, with certificates from an ACME authority, and never a committed one ([ADR 0030](adr/0030-viewer-facing-urls-are-configured-and-tls-terminates-at-a-proxy.md)).
+Halcyon does no TLS itself: **one proxy tier, Caddy on port 443,** is in front of every viewer-facing HTTP listener, routed by host and path prefix. The Compose test grid has it as the overlay
+`deploy/compose/compose.tls.yaml`; `halcyon-admin grid init --tls caddy` writes the same into a Compose project of your own ([setting-up-a-grid.md](setting-up-a-grid.md)).
+
+```sh
+HALCYON_PUBLIC_HOST=grid.example.org HALCYON_REGION_HOST=sim.example.org HALCYON_REGION_IP=203.0.113.10 HALCYON_BIND=0.0.0.0 \
+  docker compose -f deploy/compose/compose.yaml -f deploy/compose/compose.tls.yaml up --wait
+```
+
+**Two host names, both required, neither derived from the other** (the overlay refuses to start without them): the grid's (`/login`, `/aperture`, `/inventory`, and the grid pages on the root)
+and the regions' (`/region-a`, `/region-b`: one route per region *process*, named for the process, never for a region, so moving a region between processes changes no route). The regions
+have a host of their own because a script can serve HTML from a region's address ([security.md](security.md)). A viewer logs in at `https://grid.example.org/login` (or is given only
+`https://grid.example.org`, where `/get_grid_info` is the user server's). The third variable, `HALCYON_REGION_IP`, is the address viewers send UDP to (the regions' `outside_ip`); see "The hairpin" below.
+
+- **DNS records and certificates.** Two A (or AAAA) records, one per name, pointing at the machine that runs the proxy (the regions' UDP ports must be reachable at the same address, or at
+  `HALCYON_REGION_IP`). Caddy gets one certificate per name by itself: ACME HTTP-01 or TLS-ALPN-01, which only need **443 reachable from the internet** (no wildcard certificate, so no
+  DNS-01 requirement). Set `HALCYON_TLS` to an email address for the ACME account's expiry notices. **Where 443 is not reachable** (a private grid, a host behind a carrier NAT), use DNS-01: build a
+  Caddy image with your DNS provider's module and make the table your own from the generated one, with a `tls { dns <provider> ... }` issuer in place of the generated `tls` (the
+  provider's credential goes in the container's environment or a Compose secret, never in a file of the repository); or bring a balancer that terminates TLS and run the proxies without certificates ([scaling.md](scaling.md#the-proxy-tier)).
+- **State.** Caddy's certificates and its ACME account key are in the **`proxy-data` named volume** (`/data/caddy`), never in the repository, an image, `/config` or a log (AGENTS.md rule 11); the
+  container runs read-only with no capability and the admin endpoint off, and **writes no access log** (a capability URL is a bearer secret).
+- **The routing table is generated.** `deploy/compose/config/proxy/Caddyfile` is rendered by `Halcyon.GridInit` from the grid's processes, and a test fails if it is edited by hand. To add a
+  process, change the generator ([scaling.md](scaling.md#the-proxy-tier) lists the shapes: no affinity, health on `/health/ready`).
+- **Caddy is its own container on a fixed-address network.** The Halcyon containers share the `net` container's network namespace and would clash on the ports, so the proxy is on an `edge`
+  network (default `172.30.91.0/28`, `net` at `.2`, the proxy at `.3`: `HALCYON_EDGE_*` move them). The user server's `[UserServer] trusted_proxies` is that one proxy address and nothing
+  else: **never `127.0.0.1`**, which is every local caller (a trusted proxy that sent no `X-Forwarded-For` is an unknown address), and never a range.
+- **The hairpin.** Every server-to-server call to a region is `http://<the region's host name>:<port>`. With a public DNS name that call would leave for the public address, which publishes
+  no plain port. So under TLS the regions' own host is `127.0.0.1` (the namespace they share), neither public name is ever resolved from inside the grid, and the address viewers send UDP to
+  is given, as `HALCYON_REGION_IP` (`outside_ip` in the region file: `"$HALCYON_REGION_IP"`).
+- **What is published.** 443 (`HALCYON_TLS_PORT` moves the host side, and then puts the port in every address: a test setting, because the ACME authority needs 443 itself) and the regions' UDP ports.
+  The plain TCP viewer ports are not published at all.
+- **UDP is not covered.** The viewer's UDP circuit (chat, instant messages, movement, object updates) has no encryption in any viewer, and neither does any call from one Halcyon process to
+  another. A grid that needs them protected runs them on a private network or a VPN.
+- **What Firestorm needs.** Certificates from a public authority: Firestorm rejects a self-signed one. `HALCYON_TLS=internal` (Caddy's own authority) is for the automated tests only; to use it
+  with Firestorm, turn on its `NoVerifySSLCert` debug setting, which turns every certificate check off. How Firestorm's per-host connection limits meet two hosts for textures and meshes is
+  not measured yet (ADR 0030).
+- **It does not combine with** `compose.dev.yaml`, `compose.inventory-scale.yaml` or `compose.aperture-scale.yaml` (those put their own balancers on the ports).
+
+Tested by `TlsComposeTests` (`mise run test:containers:tls`): the overlay brought up in `internal` mode, a login over `https`, every address a viewer is handed under its prefix, the regions on
+their own host, a stopped process leaving the rotation, nothing under `/config`.
+
 ## Configuration in containers
 
 - **The simulator, the user server, Aperture, the inventory service and the offline message service** read TOML from `/config` and take `HALCYON__SECTION__KEY` variables on
@@ -272,6 +315,7 @@ made harmless:
 | The admin API's content folder, `[AdminApi] content_directory`: archives and heightmaps an administrator puts there and collects, and what a save through the API wrote | `/data/admin-content`; **a region container's folder is its own**: mount a volume there (or point `HALCYON__ADMINAPI__CONTENT_DIRECTORY` at one) to put an archive in and take one out; a save's temporary files (`.partial-*`) are removed at start-up |
 | `terrain.raw` and other files the console commands write beside the process | `/data` (`dataDir()`); OAR and XML saves go where the command names |
 | Aperture's cache of assets it read | `[AssetsRead] CachePath`, `/data/aperture-cache` in the Compose grid |
+| The TLS proxy's certificates and ACME account (the `proxy` service of the TLS overlay) | `/data/caddy`, the `proxy-data` volume; its own `/config` and `/tmp` are never written to a place worth keeping |
 | The .NET runtime's diagnostics sockets | switched off (`DOTNET_EnableDiagnostics=0`); `/tmp` is writable anyway |
 
 Run a container with `--read-only --tmpfs /tmp`, mount `/config` read-only and `/data` as a volume. Something that is

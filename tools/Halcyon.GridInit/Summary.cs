@@ -120,13 +120,20 @@ namespace Halcyon.GridInit
             lines.Add((n++).ToString(CultureInfo.InvariantCulture) + ". Log in to the admin API as the first administrator (it asks for the password):");
             lines.Add("     halcyon-admin --url " + api + " login --name " + quotedName + " --token-out " + dir + "/admin.token");
             lines.Add("     halcyon-admin --url " + api + " --token-file " + dir + "/admin.token token whoami");
-            lines.Add((n++).ToString(CultureInfo.InvariantCulture) + ". Log in with a viewer at http://" + a.PublicAddress + ":" + GridPorts.UserServer.ToString(CultureInfo.InvariantCulture) + "/ as " + name + " (the regions are in the files under " + dir + "/config/region-*).");
+            if (a.Tls != TlsKind.None)
+            {
+                lines.Add((n++).ToString(CultureInfo.InvariantCulture) + ". The proxy tier (--tls " + (a.Tls == TlsKind.Caddy ? "caddy" : "external") + ", docs/containers.md): two DNS records, " + a.PublicAddress + " (the login, Aperture, the inventory service and the grid pages) and "
+                    + a.RegionAddress + " (the regions), both at the address of the machine that runs the proxy; and open 443 (TCP) to the internet" + (a.Tls == TlsKind.Caddy ? " so that the ACME authority can validate them" : string.Empty)
+                    + ", and the regions' UDP ports (" + string.Join(", ", Enumerable.Range(0, a.RegionCount).Select(i => a.RegionPort(i).ToString(CultureInfo.InvariantCulture))) + ", UDP) at " + a.RegionIp + ". UDP is not covered by TLS.");
+                lines.Add("   The routing table is " + dir + "/config/proxy/Caddyfile" + (a.Tls == TlsKind.External ? " (every proxy instance of yours carries the same one; an ingress or a balancer is written to the same host and prefix shape)" : " (generated: run grid init again when a region process is added)") + ".");
+            }
+            lines.Add((n++).ToString(CultureInfo.InvariantCulture) + ". Log in with a viewer at " + GridPlanner.LoginUrl(a) + "/ as " + name + " (the regions are in the files under " + dir + "/config/region-*).");
             lines.Add((n++).ToString(CultureInfo.InvariantCulture) + ". Optional, to move the regions' definitions from their files into the API (`region_info_source = \"adminapi\"`); each region needs the user server running first, which is why grid init does not do this:");
             for (int i = 0; i < a.RegionCount; i++)
             {
                 lines.Add("     halcyon-admin --url " + api + " --token-file " + dir + "/admin.token region create --name " + ShellQuote(a.RegionName(i)) + " --location-x "
                     + (a.RegionLocationX + i).ToString(CultureInfo.InvariantCulture) + " --location-y " + a.RegionLocationY.ToString(CultureInfo.InvariantCulture)
-                    + " --internal-port " + a.RegionPort(i).ToString(CultureInfo.InvariantCulture) + " --external-host " + a.PublicAddress + " --owner-id " + (report.AdminId?.ToString() ?? "<the administrator's id>"));
+                    + " --internal-port " + a.RegionPort(i).ToString(CultureInfo.InvariantCulture) + " --external-host " + GridPlanner.RegionHost(a) + (a.Tls != TlsKind.None ? " --outside-ip " + a.RegionIp : string.Empty) + " --owner-id " + (report.AdminId?.ToString() ?? "<the administrator's id>"));
                 lines.Add("     halcyon-admin --url " + api + " --token-file " + dir + "/admin.token region token <the id region create printed> --token-out " + dir + "/region-" + a.RegionPort(i).ToString(CultureInfo.InvariantCulture) + ".token");
             }
 

@@ -83,6 +83,9 @@ jobs:
       - name: Container tests
         run: mise run test:containers -- --logger "trx;LogFileName=containers.trx" --results-directory TestResults
 
+      - name: TLS proxy tier tests
+        run: mise run test:containers:tls -- --logger "trx;LogFileName=tls.trx" --results-directory TestResults
+
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v4

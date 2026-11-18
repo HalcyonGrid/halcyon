@@ -40,6 +40,7 @@ At a terminal it asks for what is missing (the passwords without echo; the admin
 | What the grid's processes use to reach the database | `--services-database-host`, `--services-database-port` (a container cannot reach `127.0.0.1` of its host: `--emit compose` needs this) | the same as `--database-host` |
 | The grid | `--grid-name`, `--grid-nick`, `--website-url` (published as the about and register pages; optional) | `Halcyon Grid`, `halcyon`, none |
 | Addresses | `--services-address` (where the regions reach the user, grid and messaging servers), `--public-address` (where viewers reach the regions, Aperture, the inventory service and the grid pages) | `127.0.0.1`, `127.0.0.1` |
+| TLS (the proxy tier) | `--tls none`, `caddy` (a Caddy service in the Compose project) or `external` (your own proxy), with `--region-address` (the regions' DNS name: a name of its own, different from `--public-address`), `--region-ip` (the address viewers send UDP to), `--acme-email` (caddy: the ACME contact) and `--trusted-proxies` (external: the addresses whose `X-Forwarded-For` the user server believes) | `none`: plain HTTP, a port per listener |
 | Asset server | `--whip-host`, `--whip-port` | required, `32700` |
 | Regions | `--regions`, `--region-base-port` (each region takes the next port, for HTTP and UDP), `--region-location-x`, `--region-location-y`, `--region-name-prefix` | `1`, `9000`, `1000`, `1000`, `<nick> Region` |
 | First administrator | `--admin-name "First Last"`, `--admin-email` | required |
@@ -92,6 +93,14 @@ halcyon-admin --url http://127.0.0.1:9701 --token-file /srv/halcyon/admin.token 
 (The user server's admin API is on `127.0.0.1:9701` in both deployments, published on that address only by the Compose project.) The regions' own files are the source of their definitions; to move them into the API
 (`region_info_source = "adminapi"`) grid init prints the exact `region create` and `region token` commands, because a `region:self` token needs a running user server.
 
+**TLS: the proxy tier** ([containers.md](containers.md#running-with-a-public-hostname-the-proxy-tier-tls), ADR 0030). Without `--tls` every address a viewer is handed is `http://<public address>:<port>`, as before. With `--tls caddy` or `--tls external`
+grid init asks for **both names**: `--public-address` (the grid's: the login at `https://<name>/login`, `/aperture`, `/inventory`, the grid pages on the root) and `--region-address` (the regions': one route per region *process*,
+`https://<region name>/region-9000`, never one per region, so moving a region between processes changes no route), and for `--region-ip`, because neither name is ever resolved from inside the grid: the regions' own host for server-to-server calls
+stays the services' address (the hairpin: a public name's plain port is not published) and viewers' UDP goes to `--region-ip` (the regions' `outside_ip`). Both names must be DNS names, not addresses, and different (a script can serve HTML from a region's
+address). It writes the `https` `public_url`s with their prefixes, `[UserServer] trusted_proxies`, and the routing table `config/proxy/Caddyfile`, **the same generated table** the Compose test grid uses; it holds no secret, certificate or key. `caddy` (Compose only) adds the
+proxy service on 443, a fixed-address `edge` network (so the user server can trust that one address and no other), the `proxy-data` volume for the certificates and the ACME account, and publishes no plain TCP viewer port; ACME needs 443 reachable from the internet.
+`external` publishes the plain ports on this machine only (`HALCYON_PROXY_BIND` in `.env` moves that) for your proxy, and the table is for a Caddy of yours (or the shape for an ingress or a balancer). The summary prints the two DNS records to make. UDP is not covered by TLS.
+
 ## What it writes
 
 ```
@@ -99,7 +108,7 @@ halcyon-admin --url http://127.0.0.1:9701 --token-file /srv/halcyon/admin.token 
   config/<process>/...            each process's own configuration directory (read-only at /config in a container, HALCYON_CONFIG_DIR for a unit)
     userserver/   Halcyon.toml  UserServer_Config.xml          region-9000/  Halcyon.toml  Regions/region.toml  (one directory per region)
     gridserver/   GridServer_Config.xml    messagingserver/  MessagingServer_Config.xml    aperture/  aperture.toml
-    inventoryserver/  offlinemessages/  gridpages/  [imbridge/]        (and prometheus/ and grafana/ with --metrics compose)
+    inventoryserver/  offlinemessages/  gridpages/  [imbridge/]        (and prometheus/ and grafana/ with --metrics compose, proxy/Caddyfile with --tls)
   secrets/                        mode 0700
     secrets.env                   every secret, by name (mode 0600)
     userserver.env gridserver.env messagingserver.env aperture.env inventoryserver.env offlinemessages.env gridpages.env regions.env [imbridge.env valkey.env grafana.env]

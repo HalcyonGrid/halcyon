@@ -102,9 +102,62 @@ any number of copies of a service sit behind one proxy or balancer and all hand 
 capability, the capabilities it serves itself, uploads), `[Startup] aperture_server_url` (textures and meshes) and `[InventoryService] public_url`
 (inventory), each of which may name a balancer's address and none of which assumes one instance behind it. A region's public address reaches the
 others through the grid server's `regions.serverURI` (a stored column, shared in MySQL: the region sends `public_uri` when it registers and the grid server returns it with the region). The TLS proxy itself is
-stateless apart from its certificate store (Caddy's is a named volume, AGENTS.md rule 11); several proxy instances need a shared store or per-host DNS-01,
-which is the operator's choice. Halcyon does no TLS and no ACME; what it hands viewers is the proxy's address, and every call from one Halcyon process to
+stateless apart from its certificate store (Caddy's is a named volume, AGENTS.md rule 11); [the proxy tier](#the-proxy-tier) says how it is made redundant. Halcyon does no TLS and no ACME; what it hands viewers is the proxy's address, and every call from one Halcyon process to
 another stays on `http://{host}:{port}` on the private network.
+
+## The proxy tier
+
+Every viewer-facing HTTP listener sits behind one proxy tier on port 443, routed by host and path prefix (ADR 0030 decisions 9 and 10). Halcyon does not
+do TLS or ACME; the tier does, and what Halcyon guarantees is that **any proxy instance is as good as any other**.
+
+**The layout.** Two host names, so two DNS records and two certificates, issued by HTTP-01 or TLS-ALPN-01 on 443 (no wildcard, so no DNS-01 requirement):
+
+| Host | Prefix | Listener |
+| --- | --- | --- |
+| the grid's (`grid.example.org`) | `/login` | the user server (and `/get_grid_info`, for a viewer given only the name) |
+| the grid's | `/aperture` | Aperture, any number of copies |
+| the grid's | `/inventory` | the inventory service's viewer port, any number of copies |
+| the grid's | none | the grid pages |
+| the regions' (`sim.example.org`) | `/<process name>` | one region process: every region it hosts, their capabilities and their LSL URLs |
+
+The prefixes are examples, not contracts: the operator writes them into the `public_url`s and the proxy alike (the proxy strips the prefix before it forwards). Two rules are not
+examples. **A route names a process, never a region**: a region moved to another process (the move that balances load) registers again and the grid server's `public_uri` for it
+changes, and the proxy's table does not. **Regions are on a host of their own**: a script can serve any content type from a region's address, so it must not share a host with
+anything that keeps a cookie or a login ([security.md](security.md)).
+
+**What is in front of the proxies.** A grid that needs the tier redundant runs two or more proxy instances behind something that is not one machine:
+
+| Deployment | In front of the proxies |
+| --- | --- |
+| Compose (one host) | nothing: one Caddy. The host is the single point of failure already, and a second proxy on it adds nothing |
+| Kubernetes | the ingress controller with two or more replicas behind a `LoadBalancer` Service (the cloud's balancer, or MetalLB on bare metal); cert-manager keeps the certificates in a Secret every replica reads |
+| Several hosts, no cloud | two or more proxy hosts sharing a floating address (keepalived and VRRP, active and passive), or anycast for a larger grid |
+| A cloud | the provider's balancer, which is redundant itself; where it terminates TLS the proxies hold no certificate at all |
+
+DNS round robin is not one of them: a viewer's cached answer outlives a dead proxy. Certificates on several instances need a shared store (Caddy's storage module, or the Secret
+above), DNS-01 issued per instance, or a balancer that terminates TLS itself; that choice is the operator's.
+
+**No affinity.** No viewer-facing request may need to reach the same proxy instance, or the same copy of a grid-side service, as an earlier one. A region's routes reach the one process
+that owns the region whichever proxy carries them; a grid-side copy answers any capability (ADR 0032 point 5); an event-queue poll cut by a dying proxy is polled again by the viewer
+through another one, which reaches the same region process. **A route that would need sticky sessions is a defect, not a proxy setting to ask for**: the Compose table has no sticky
+policy of any kind, and a test fails if one is added.
+
+**One routing table, generated.** Every proxy instance carries the same table, and it changes only when a process is added or removed. Halcyon's own generators write it: the Compose
+test grid's (`deploy/compose/config/proxy/Caddyfile`, which a test holds equal to what the generator renders) and `halcyon-admin grid init --tls caddy|external`
+([setting-up-a-grid.md](setting-up-a-grid.md)) both use the same renderer, so copies are not edited by hand. On Kubernetes the ingress is the table; its rules follow the same host and prefix
+shape.
+
+**Health to route on.** The proxy or the balancer probes each backend's `/health/ready` ([ADR 0028](adr/0028-container-images-health-endpoints-and-kubernetes.md)): a process that is draining
+(`shutdown_drain_seconds`) answers 503 there and stops receiving viewers before it stops answering. The inventory service's viewer port has no health endpoint, so its route probes the
+internal port (8005). With one backend per route a probe that fails means a 503 from the proxy, not a hang.
+
+**A known gap: the event queue does not keep what it sent.** `EventQueueGetModule` takes events off the queue as it writes a response, and it never reads the `ack` the viewer sends with each
+poll. A batch in flight when a connection is cut, by a dying proxy or by anything else, is lost; that is so with no proxy at all, and the tier does not make it worse, but redundancy is only
+as good as the failover, and this is where a failover drops data. The fix (the region keeps the last batch until a poll's `ack` names its id, and sends it again under the same id when the
+`ack` is older) is part of ADR 0030 and is not built yet.
+
+**The proxy tier carries the textures.** It is where most of the bytes go (every texture and mesh); it scales by adding instances. An operator who would rather not pay that can point
+`[Startup] aperture_server_url` at a balancer of its own on another host: nothing in Halcyon assumes one or the other.
 
 ## Work to make it scale
 
