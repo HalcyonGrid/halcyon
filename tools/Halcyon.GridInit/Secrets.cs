@@ -77,13 +77,15 @@ namespace Halcyon.GridInit
         public IReadOnlyDictionary<string, string> All => m_values;
 
         /// <summary>The secrets a grid with these answers has, in the order they are written to the file.</summary>
-        public static IReadOnlyList<string> Needed(GridAnswers a)
+        public static IReadOnlyList<string> Needed(GridAnswers a, IReadOnlyDictionary<string, string> stored = null)
         {
             List<string> names = new List<string>
             {
                 SecretNames.GridKey, SecretNames.DatabasePassword, SecretNames.ApertureToken, SecretNames.InventoryToken, SecretNames.OfflineToken, SecretNames.PagesToken, SecretNames.WhipPassword,
             };
             if (a.SharedStore == SharedStoreKind.Compose)
+                names.Add(SecretNames.SharedStorePassword);
+            else if (a.SharedStore == SharedStoreKind.External && (!string.IsNullOrEmpty(a.Secrets.SharedStorePassword) || (stored != null && stored.ContainsKey(SecretNames.SharedStorePassword))))
                 names.Add(SecretNames.SharedStorePassword);
             if (a.ImBridge)
             {
@@ -111,9 +113,10 @@ namespace Halcyon.GridInit
                 [SecretNames.WhipPassword] = a.Secrets.WhipPassword,
                 [SecretNames.XmppAdminPassword] = a.Secrets.XmppAdminPassword,
                 [SecretNames.DatabasePassword] = a.Secrets.LimitedUserPassword,
+                [SecretNames.SharedStorePassword] = a.SharedStore == SharedStoreKind.External ? a.Secrets.SharedStorePassword : null,
             };
 
-            foreach (string name in Needed(a))
+            foreach (string name in Needed(a, stored))
             {
                 supplied.TryGetValue(name, out string given);
                 if (string.IsNullOrEmpty(given))
@@ -150,6 +153,7 @@ namespace Halcyon.GridInit
             SecretNames.WhipPassword => "asset server's password",
             SecretNames.XmppAdminPassword => "XMPP administrator's password",
             SecretNames.DatabasePassword => "limited database account's password",
+            SecretNames.SharedStorePassword => "shared store's password",
             _ => name,
         };
     }

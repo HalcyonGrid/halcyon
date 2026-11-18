@@ -84,7 +84,7 @@ namespace Halcyon.GridInit
         /// <summary>The secrets that can come from a file named by <c>--NAME-file</c> as well as from the environment.</summary>
         public static readonly IReadOnlyList<string> SecretInputNames = new[]
         {
-            "database-admin-password", "admin-password", "whip-password", "limited-user-password", "xmpp-admin-password",
+            "database-admin-password", "admin-password", "whip-password", "limited-user-password", "xmpp-admin-password", "shared-store-password",
         };
 
         public static string VariableOf(string secretInput) => "HALCYON_INIT_" + secretInput.ToUpperInvariant().Replace('-', '_');
@@ -102,6 +102,9 @@ namespace Halcyon.GridInit
         public string LimitedUserPassword { get; set; }
 
         public string XmppAdminPassword { get; set; }
+
+        /// <summary>The password of a shared store you run yourself (<c>--shared-store HOST:PORT</c>); optional.</summary>
+        public string SharedStorePassword { get; set; }
 
         public override string ToString() => "SecretInputs";
     }
@@ -347,6 +350,9 @@ namespace Halcyon.GridInit
 
             if (a.Secrets.LimitedUserPassword != null && !IsSafeSecret(a.Secrets.LimitedUserPassword))
                 problems.Add("The limited account's password has a character that cannot be written to a configuration file safely (use letters, digits and - _ . ~ + / = : @ ! % ^ *, up to 128); or leave it out and one is generated.");
+
+            if (a.Secrets.SharedStorePassword != null && !IsSafeSecret(a.Secrets.SharedStorePassword))
+                problems.Add("The shared store's password has a character that cannot be written to a configuration file safely.");
 
             a.Problems = problems;
             return a;
