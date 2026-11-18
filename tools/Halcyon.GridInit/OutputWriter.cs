@@ -165,15 +165,24 @@ namespace Halcyon.GridInit
             return File.ReadAllText(target, Encoding.UTF8) == content;
         }
 
+        // File modes exist only where the system keeps them; on Windows these do nothing and the summary says so.
+        private static UnixFileMode GetMode(string path) => OperatingSystem.IsWindows() ? 0 : File.GetUnixFileMode(path);
+
+        private static void SetMode(string path, UnixFileMode mode)
+        {
+            if (!OperatingSystem.IsWindows())
+                File.SetUnixFileMode(path, mode);
+        }
+
         private string FixMode(string target, bool secret)
         {
             if (!m_unixModes)
                 return null;
             UnixFileMode want = secret ? UnixFileMode.UserRead | UnixFileMode.UserWrite : UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead;
-            UnixFileMode have = File.GetUnixFileMode(target);
+            UnixFileMode have = GetMode(target);
             if (secret && (have & ~(UnixFileMode.UserRead | UnixFileMode.UserWrite)) != 0)
             {
-                File.SetUnixFileMode(target, want);
+                SetMode(target, want);
                 return "mode corrected to 0600";
             }
             return null;
@@ -193,8 +202,8 @@ namespace Halcyon.GridInit
         {
             if (Directory.Exists(directory))
             {
-                if (m_unixModes && secret && (File.GetUnixFileMode(directory) & (UnixFileMode.GroupRead | UnixFileMode.GroupWrite | UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherWrite | UnixFileMode.OtherExecute)) != 0)
-                    File.SetUnixFileMode(directory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+                if (m_unixModes && secret && (GetMode(directory) & (UnixFileMode.GroupRead | UnixFileMode.GroupWrite | UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherWrite | UnixFileMode.OtherExecute)) != 0)
+                    SetMode(directory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
                 return;
             }
 
@@ -204,7 +213,7 @@ namespace Halcyon.GridInit
             else if (!Directory.Exists(m_root))
                 Directory.CreateDirectory(m_root);
 
-            if (m_unixModes)
+            if (!OperatingSystem.IsWindows())
                 Directory.CreateDirectory(directory, secret ? UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute : UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
             else
                 Directory.CreateDirectory(directory);
@@ -217,7 +226,7 @@ namespace Halcyon.GridInit
 
             string temp = System.IO.Path.Combine(directory, "." + System.IO.Path.GetFileName(target) + "." + Guid.NewGuid().ToString("N") + ".tmp");
             FileStreamOptions options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
-            if (m_unixModes)
+            if (!OperatingSystem.IsWindows())
                 options.UnixCreateMode = file.Secret ? UnixFileMode.UserRead | UnixFileMode.UserWrite : UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead;
 
             try
@@ -231,7 +240,7 @@ namespace Halcyon.GridInit
 
                 // The creation mode is cut by the umask: set the mode that was meant.
                 if (m_unixModes)
-                    File.SetUnixFileMode(temp, file.Secret ? UnixFileMode.UserRead | UnixFileMode.UserWrite : UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
+                    SetMode(temp, file.Secret ? UnixFileMode.UserRead | UnixFileMode.UserWrite : UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
                 File.Move(temp, target, overwrite: false);
             }
             catch
