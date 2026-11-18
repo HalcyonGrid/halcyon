@@ -195,7 +195,7 @@ For people who want to understand it, or to do part of it themselves.
    ```sql
    CREATE USER 'halcyon'@'%' IDENTIFIED BY '...';
    GRANT SELECT, INSERT, UPDATE, DELETE ON `halcyon`.* TO 'halcyon'@'%';
-   GRANT SELECT, INSERT, UPDATE, DELETE ON `halcyon_rdb`.* TO 'halcyon'@'%';
+   GRANT SELECT, INSERT, UPDATE, DELETE ON `halcyon\_rdb`.* TO 'halcyon'@'%';
    ```
 3. **The first administrator.** Start a user server and `create user Grid Owner <password> 1000 1000 owner@example.org` on its console (or, with a running API, `halcyon-admin user create`), then
    `hc-database --access-apply administrator --account "Grid Owner" --host H --user root --password P`.

@@ -166,7 +166,7 @@ namespace Halcyon.IntegrationTests
             string dml = "GRANT SELECT, INSERT, UPDATE, DELETE ON `";
             Assert.That(grants, Has.Count.EqualTo(4), string.Join("\n", grants));
             Assert.That(grants, Has.Some.StartsWith("GRANT USAGE ON *.*"));
-            Assert.That(grants.Where(g => g.StartsWith(dml, StringComparison.Ordinal)).Select(g => g.Substring(dml.Length, g.IndexOf('`', dml.Length) - dml.Length)),
+            Assert.That(grants.Where(g => g.StartsWith(dml, StringComparison.Ordinal)).Select(g => g.Substring(dml.Length, g.IndexOf('`', dml.Length) - dml.Length).Replace("\\_", "_")),
                 Is.EquivalentTo(new[] { grid.Core, grid.Rdb, "site_" + grid.Suffix }));
             Assert.That(string.Join("\n", grants), Does.Not.Contain("GRANT OPTION").And.Not.Contain("ALL PRIVILEGES"));
 
@@ -206,6 +206,23 @@ namespace Halcyon.IntegrationTests
                 using MySqlCommand drop = new MySqlCommand("DROP TABLE t", c);
                 Assert.Throws<MySqlException>(() => drop.ExecuteNonQuery());
             }
+        }
+
+        [Test]
+        public void AnUnderscoreInASchemaNameIsNotAWildcardInTheGrant()
+        {
+            // GRANT ... ON `rdb_x`.* matches `rdbXx` unless the underscore is escaped: a sibling schema the account must have no access to.
+            Grid grid = NewGrid();
+            Assert.That(Run(grid, Answers(grid)).ExitCode, Is.EqualTo(0), grid.Error.ToString());
+            string sibling = grid.Rdb.Replace('_', 'X');
+            Execute("CREATE DATABASE " + sibling);
+            Execute("CREATE TABLE secret (id INT)", sibling);
+            Execute("INSERT INTO secret VALUES (1)", sibling);
+
+            using MySqlConnection c = new MySqlConnection(LimitedConnection(grid, grid.Core));
+            c.Open();
+            using MySqlCommand read = new MySqlCommand("SELECT * FROM " + sibling + ".secret", c);
+            Assert.Throws<MySqlException>(() => read.ExecuteScalar(), "the account reads a schema it was never granted");
         }
 
         private void Execute(string sql, string database = null)

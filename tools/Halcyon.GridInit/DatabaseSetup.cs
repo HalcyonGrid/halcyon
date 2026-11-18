@@ -178,6 +178,8 @@ namespace Halcyon.GridInit
             return value;
         }
 
+        // In a GRANT's database name an unescaped underscore matches any one character (`halcyon_rdb` would also grant `halcyonXrdb`): written as \_ it is an underscore.
+
         private static string HostPart(string value)
         {
             if (!s_host.IsMatch(value))
@@ -203,7 +205,7 @@ namespace Halcyon.GridInit
                     Execute(connection, "CREATE USER " + account + " IDENTIFIED BY '" + password + "'");
 
                 foreach (string schema in new[] { m_answers.CoreSchema, m_answers.RdbSchema, m_answers.WebsiteSchema }.Where(s => s != null))
-                    Execute(connection, "GRANT " + string.Join(", ", Grants) + " ON `" + Ident(schema) + "`.* TO " + account);
+                    Execute(connection, "GRANT " + string.Join(", ", Grants) + " ON `" + Ident(schema).Replace("_", "\\_") + "`.* TO " + account);
             }
             catch (MySqlException e)
             {
