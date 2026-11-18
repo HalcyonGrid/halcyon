@@ -150,6 +150,38 @@ namespace Halcyon.IntegrationTests.Viewer
             }
         }
 
+        /// <summary>
+        /// Transfers are unchanged and pinned (ADR inventory/0004 decision 5): a folder given with the notecard in it makes the recipient's notecard with the same
+        /// asset ID, so the record follows it and the recipient copies the embedded item out with next-owner permissions. (A give of the notecard itself is
+        /// <c>ARecipientCopiesAnEmbeddedItem...</c>, a copy out of a notecard in the owner's own object is <c>TheOwnerCopies...</c>.) A group notice attachment,
+        /// <c>llGiveInventory</c> from an object, a drop into an object that someone else owns and a buy of contents all make an item with the notecard's asset
+        /// ID through <c>CheckDeliverGroupItem</c>, <c>MoveTaskInventoryItem</c> and <c>AddInventoryItem</c>, which copy <c>AssetID</c> and never rewrite the
+        /// asset: read, not run (they need a group, a script or a second object in the harness).
+        /// </summary>
+        [Test]
+        public async Task AFolderGivenWithTheNotecardInItLetsTheRecipientCopyTheEmbeddedItemOut()
+        {
+            ViewerAccount alice = await World.CreateAccount();
+            ViewerAccount bob = await World.CreateAccount();
+            string name = Unique("folder texture");
+            (UUID texItem, Embedded block) = Embeddable(alice, name);
+            string noteName = Unique("folder note");
+            UUID notecard = Seed(alice, FolderType.Notecard, UUID.Random(), AssetType.Notecard, InventoryType.Notecard, noteName, Full, Full, Full);
+
+            await using (ViewerSession aliceViewer = await ViewerSession.LogIn(World, alice))
+            await using (ViewerSession bobViewer = await ViewerSession.LogIn(World, bob))
+            {
+                await SaveThroughCapability(aliceViewer, notecard, Notecard("In a folder: ", block));
+                HashSet<UUID> bobBefore = new HashSet<UUID>(Items(bob).Select(i => i.Id));
+                await aliceViewer.Client.Inventory.GiveFolderAsync(FolderOfType(alice, FolderType.Notecard), "Notecards", bob.Id, false);
+                Row bobsNote = await NewItem(bob, bobBefore, noteName);
+
+                Row copy = await CopyOut(bobViewer, bob, bobsNote.Id, texItem, name);
+
+                Assert.That((copy.Base, copy.Current), Is.EqualTo((M | C | T, M | C | T)), "next-owner permissions: " + Describe(copy));
+            }
+        }
+
         [Test]
         public async Task TwoCopiesOfTheSameItemMakeTwoItems()
         {
