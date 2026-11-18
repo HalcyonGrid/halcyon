@@ -23,6 +23,15 @@ namespace Halcyon.Database.Tests
         }
 
         [Test]
+        public void SslModeIsNoneOrPreferredOrRequiredAndUnsetByDefault()
+        {
+            Assert.That(Parse("--init", "--ssl-mode=required").SslMode, Is.EqualTo("Required"));
+            Assert.That(Parse("--init", "--ssl-mode", "none").SslMode, Is.EqualTo("None"));
+            Assert.That(Parse("--init").SslMode, Is.Null);
+            Assert.That(Parse("--init", "--ssl-mode=sometimes").Errors, Has.Some.Contains("--ssl-mode is none, preferred or required"));
+        }
+
+        [Test]
         public void TheWindowsSetupGuideCommandLineWorks()
         {
             CommandLineOptions o = Parse("--init", "--type=core", "--host=localhost", "--schema=halcyon_grid", "--user=root", "--password=s3cret");

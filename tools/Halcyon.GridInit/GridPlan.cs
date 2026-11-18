@@ -172,10 +172,12 @@ namespace Halcyon.GridInit
 
         private static string Connection(GridAnswers a, SecretSet s, string schema, int minPool) =>
             "Server=" + a.ProcessDatabaseHost + ";Port=" + a.ProcessDatabasePort.ToString(CultureInfo.InvariantCulture) + ";Database=" + schema + ";User ID=" + a.LimitedUser + ";Password="
-            + s[SecretNames.DatabasePassword] + ";Pooling=True;Min Pool Size=" + minPool.ToString(CultureInfo.InvariantCulture) + ";";
+            + s[SecretNames.DatabasePassword] + ";Pooling=True;Min Pool Size=" + minPool.ToString(CultureInfo.InvariantCulture) + ";" + Ssl(a);
+
+        private static string Ssl(GridAnswers a) => a.ProcessSslMode == null ? string.Empty : "SslMode=" + a.ProcessSslMode + ";";
 
         private static string Template(GridAnswers a, SecretSet s) =>
-            "Database=" + a.RdbSchema + ";User ID=" + a.LimitedUser + ";Password=" + s[SecretNames.DatabasePassword] + ";" + CoreOptions;
+            "Database=" + a.RdbSchema + ";User ID=" + a.LimitedUser + ";Password=" + s[SecretNames.DatabasePassword] + ";" + CoreOptions + Ssl(a);
 
         private static string StoreConnection(GridAnswers a, SecretSet s)
         {
@@ -270,7 +272,9 @@ namespace Halcyon.GridInit
             Add(pages.Secrets, "HALCYON__GRIDPAGES__CORE_CONNECTION_STRING", Connection(a, s, a.CoreSchema, 0));
             Add(pages.Env, "HALCYON__GRIDPAGES__PUBLIC_URL", "http://" + a.PublicAddress + ":" + GridPorts.GridPages.ToString(CultureInfo.InvariantCulture));
             Add(pages.Env, "HALCYON__GRIDPAGES__LOGIN_URL", "http://" + a.PublicAddress + ":" + GridPorts.UserServer.ToString(CultureInfo.InvariantCulture));
-            Add(pages.ComposeEnv, "HALCYON__GRIDPAGES__BEHIND_TLS_PROXY", "true");
+            // The pages port is published to viewers' browsers: the plain-HTTP warning stays unless the operator says a TLS-terminating proxy is in front.
+            if (a.BehindTlsProxy)
+                Add(pages.ComposeEnv, "HALCYON__GRIDPAGES__BEHIND_TLS_PROXY", "true");
             Common(pages);
             list.Add(pages);
 

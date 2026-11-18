@@ -122,6 +122,14 @@ hold no secret: an XML value that starts with `$` is read from the process's env
 `HALCYON_INIT_DATABASE_ADMIN_PASSWORD`, `HALCYON_INIT_ADMIN_PASSWORD`, `HALCYON_INIT_WHIP_PASSWORD`, `HALCYON_INIT_LIMITED_USER_PASSWORD`, `HALCYON_INIT_XMPP_ADMIN_PASSWORD`,
 `HALCYON_INIT_SHARED_STORE_PASSWORD`, each also `--NAME-file` (one line; a group-readable file is warned about), or the prompt.
 
+**Where a secret is visible anyway.** `env_file:` values are in the container's environment and so in `docker inspect` of anyone who can reach the Docker socket (that is root on the machine): the Compose project is for a host whose
+Docker administrators you trust, and Kubernetes' Secrets (the Helm chart, when it exists) are the alternative. A process's environment is also readable by the same user and by root through `/proc`. **The shared store:** every process that uses it
+but the bridge connects as the store's default user, which can read and write the admin API's tokens; per-service Valkey users are a follow-up (the bridge already has its own).
+
+**The database connection is encrypted** when the database is not on this machine: the connection strings the processes are given carry `SslMode=Required`, and so does grid init's own connection (`--database-tls required|preferred|disabled` overrides, and
+`hc-database --ssl-mode` is the same option for the schema tool). For a database on `127.0.0.1` the library's default (`Preferred`) applies. A whip:// URL carries the asset server's password, so the password may not contain `@`, `/`, `:`, `?`, `#` or `%`
+(it is refused, not escaped). The grid pages' published port speaks plain HTTP: the process keeps its warning about that unless you say a TLS-terminating proxy is in front (`--behind-tls-proxy`).
+
 The Windows build does not set file modes: it says so, and you keep the output directory in a folder only you can read.
 
 ## Running a second time

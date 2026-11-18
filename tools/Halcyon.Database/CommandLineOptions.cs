@@ -35,6 +35,7 @@ namespace Halcyon.Database
             new Spec { Name = "access-remove", TakesValue = true, Description = "Removes one scope, or 'all' of them, from the account named by --account, and revokes the account's admin API tokens (running API processes pick that up within seconds)" },
             new Spec { Name = "access-show", TakesValue = false, Description = "Shows the scopes the account named by --account holds" },
             new Spec { Name = "access-holders", TakesValue = true, Description = "Lists the accounts (by id) that hold a scope" },
+            new Spec { Name = "ssl-mode", TakesValue = true, Description = "Whether the connection to the database server is encrypted: none, preferred (the default: encrypted when the server offers it) or required (refused when it cannot be)" },
             new Spec { Name = "account", TakesValue = true, Description = "The avatar's name for the --access-* commands, as \"First Last\" (--user is the database account)" },
             new Spec { Name = "if-empty", TakesValue = false, Description = "Does nothing, successfully, when the schema already has tables (for a command that runs on every start)" },
             new Spec { Name = "help", Short = "?", TakesValue = false, Description = "Prints this help message" },
@@ -62,6 +63,9 @@ namespace Halcyon.Database
 
         /// <summary>The avatar's name, "First Last", for the access commands.</summary>
         public string Account { get; private set; }
+
+        /// <summary>None, Preferred or Required (MySqlConnector's names); null leaves the connection library's default (Preferred).</summary>
+        public string SslMode { get; private set; }
 
         /// <summary>Succeed without doing anything when the schema already has tables, instead of refusing.</summary>
         public bool IfEmpty { get; private set; }
@@ -172,6 +176,13 @@ namespace Halcyon.Database
                 case "access-show": SetOperation(DatabaseOperation.Access); AccessShow = true; break;
                 case "access-holders": SetOperation(DatabaseOperation.Access); AccessHolders = value; break;
                 case "account": Account = value; break;
+                case "ssl-mode":
+                    string mode = value.ToLowerInvariant();
+                    if (mode == "none" || mode == "preferred" || mode == "required")
+                        SslMode = char.ToUpperInvariant(mode[0]) + mode.Substring(1);
+                    else
+                        Errors.Add("--ssl-mode is none, preferred or required.");
+                    break;
                 case "type": Type = value.ToLowerInvariant(); break;
                 case "host": Host = value; break;
                 case "user": User = value; break;

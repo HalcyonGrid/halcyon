@@ -120,6 +120,23 @@ namespace Halcyon.GridInit.Tests
             Assert.That(ok.ImBridge, Is.True);
         }
 
+        [TestCase("a@b")]
+        [TestCase("a/b")]
+        [TestCase("a:b")]
+        [TestCase("a%40b")]
+        [TestCase("a?b")]
+        [TestCase("a#b")]
+        public void AWhipPasswordThatWouldBreakTheUrlIsRefusedAndNeverQuoted(string password)
+        {
+            SecretInputs secrets = Answers.GoodSecrets();
+            secrets.WhipPassword = password;
+
+            GridAnswers a = GridAnswers.From(Answers.Good(), secrets);
+
+            Assert.That(a.Problems, Has.Some.Contains("whip:// URL"));
+            Assert.That(string.Join("\n", a.Problems), Does.Not.Contain(password));
+        }
+
         [Test]
         public void ASecretWithACharacterThatCannotBeWrittenSafelyIsRefusedWithoutSayingIt()
         {

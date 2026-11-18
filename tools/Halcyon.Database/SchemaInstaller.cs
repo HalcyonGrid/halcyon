@@ -9,7 +9,7 @@ namespace Halcyon.Database
         /// <summary>
         /// Opens a connection to the server (no database selected yet) as the given account.
         /// </summary>
-        public static MySqlConnection Connect(string host, int? port, string user, string password)
+        public static MySqlConnection Connect(string host, int? port, string user, string password, string sslMode = null)
         {
             MySqlConnectionStringBuilder builder = new MySqlConnectionStringBuilder
             {
@@ -22,6 +22,8 @@ namespace Halcyon.Database
             };
             if (port.HasValue)
                 builder.Port = (uint)port.Value;
+            if (sslMode != null)
+                builder.SslMode = Enum.Parse<MySqlSslMode>(sslMode);
 
             MySqlConnection connection = new MySqlConnection(builder.ConnectionString);
             try

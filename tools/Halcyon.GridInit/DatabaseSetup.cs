@@ -75,7 +75,7 @@ namespace Halcyon.GridInit
         {
             try
             {
-                MySqlConnection connection = SchemaInstaller.Connect(m_answers.DatabaseHost, m_answers.DatabasePort, m_answers.DatabaseAdminUser, m_adminPassword);
+                MySqlConnection connection = SchemaInstaller.Connect(m_answers.DatabaseHost, m_answers.DatabasePort, m_answers.DatabaseAdminUser, m_adminPassword, m_answers.AdminSslMode);
                 ServerSupport.Require(connection);
                 return connection;
             }
@@ -135,6 +135,11 @@ namespace Halcyon.GridInit
             yield return m_adminPassword;
             yield return "--schema";
             yield return schema;
+            if (m_answers.AdminSslMode != null)
+            {
+                yield return "--ssl-mode";
+                yield return m_answers.AdminSslMode;
+            }
         }
 
         /// <summary>
@@ -305,6 +310,7 @@ namespace Halcyon.GridInit
                 MySqlConnectionStringBuilder builder = new MySqlConnectionStringBuilder
                 {
                     Server = m_answers.DatabaseHost, Port = (uint)m_answers.DatabasePort, UserID = m_answers.LimitedUser, Password = password, Database = m_answers.CoreSchema, Pooling = false,
+                    SslMode = m_answers.AdminSslMode == null ? MySqlSslMode.Preferred : Enum.Parse<MySqlSslMode>(m_answers.AdminSslMode),
                 };
                 using MySqlConnection connection = new MySqlConnection(builder.ConnectionString);
                 connection.Open();
@@ -334,6 +340,7 @@ namespace Halcyon.GridInit
             return new MySqlConnectionStringBuilder
             {
                 Server = m_answers.DatabaseHost, Port = (uint)m_answers.DatabasePort, UserID = m_answers.DatabaseAdminUser, Password = m_adminPassword, Database = m_answers.CoreSchema, Pooling = false,
+                SslMode = m_answers.AdminSslMode == null ? MySqlSslMode.Preferred : Enum.Parse<MySqlSslMode>(m_answers.AdminSslMode),
             }.ConnectionString;
         }
 

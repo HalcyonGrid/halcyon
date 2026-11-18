@@ -55,6 +55,7 @@ namespace Halcyon.Database
                 Password = options.Password ?? string.Empty,
                 Database = schema,
                 Pooling = false,
+                SslMode = options.SslMode == null ? MySqlSslMode.Preferred : Enum.Parse<MySqlSslMode>(options.SslMode),
             }.ConnectionString;
 
             try

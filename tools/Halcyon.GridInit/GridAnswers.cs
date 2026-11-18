@@ -46,6 +46,8 @@ namespace Halcyon.GridInit
             new AnswerOption { Name = "limited-user-host", Default = "%", Help = "the host part of the limited account (narrow it to the grid's address where you can)" },
             new AnswerOption { Name = "services-database-host", Help = "the database address the grid's processes use, when it is not the one grid init connects to (default: the same; a container cannot reach 127.0.0.1 of the host)" },
             new AnswerOption { Name = "services-database-port", Help = "its port (default: the same)" },
+            new AnswerOption { Name = "database-tls", Help = "whether connections to the database are encrypted: required, preferred or disabled (default: required for a database that is not on this machine; the connection library's default, preferred, for one that is)" },
+            new AnswerOption { Name = "behind-tls-proxy", IsFlag = true, Help = "you put a TLS-terminating proxy in front of the published grid pages port (Compose): the pages process then does not warn about plain HTTP" },
             new AnswerOption { Name = "grid-name", Default = "Halcyon Grid", Help = "the grid's long name" },
             new AnswerOption { Name = "grid-nick", Default = "halcyon", Help = "the grid's short name" },
             new AnswerOption { Name = "website-url", Help = "the grid's web site, if it has one (published as the about and register pages; optional)" },
@@ -199,6 +201,15 @@ namespace Halcyon.GridInit
         public bool DryRun { get; private set; }
         public bool Force { get; private set; }
         public bool PromoteExisting { get; private set; }
+
+        /// <summary>The declared TLS-terminating proxy in front of the published grid pages.</summary>
+        public bool BehindTlsProxy { get; private set; }
+
+        /// <summary>None, Preferred or Required for grid init's own connection to the database, or null for the library's default.</summary>
+        public string AdminSslMode { get; private set; }
+
+        /// <summary>The same for the connection strings the grid's processes are given.</summary>
+        public string ProcessSslMode { get; private set; }
         public bool AllowExistingGrid { get; private set; }
 
         /// <summary>The secret inputs; the ones a run does not need may be null.</summary>
@@ -249,8 +260,8 @@ namespace Halcyon.GridInit
             a.WhipPort = Port(set, "whip-port", problems, 1);
             if (string.IsNullOrEmpty(a.Secrets.WhipPassword))
                 a.WhipPasswordMissing = true;
-            else if (!IsSafeSecret(a.Secrets.WhipPassword))
-                problems.Add("The asset server's password has a character that cannot be written to a configuration file safely (use letters, digits and - _ . ~ + / = : @ ! % ^ *, up to 128).");
+            else if (!IsSafeSecret(a.Secrets.WhipPassword) || !s_whipPassword.IsMatch(a.Secrets.WhipPassword))
+                problems.Add("The asset server's password has a character that cannot be written safely into a whip:// URL (use letters, digits and . _ ~ + = ! * -, up to 128: no @, /, :, ?, # or %).");
 
             a.RegionCount = Int(set, "regions", problems, 1, MaxRegions);
             a.RegionBasePort = Port(set, "region-base-port", problems, 1024);
@@ -354,6 +365,18 @@ namespace Halcyon.GridInit
             a.DryRun = set.Has("dry-run");
             a.Force = set.Has("force");
             a.PromoteExisting = set.Has("promote-existing");
+            a.BehindTlsProxy = set.Has("behind-tls-proxy");
+            string tls = set.Value("database-tls");
+            if (tls != null && tls != "required" && tls != "preferred" && tls != "disabled")
+            {
+                problems.Add("--database-tls is required, preferred or disabled.");
+            }
+            else
+            {
+                string explicitMode = tls == null ? null : tls == "required" ? "Required" : tls == "preferred" ? "Preferred" : "None";
+                a.AdminSslMode = explicitMode ?? (IsLoopbackHost(a.DatabaseHost) ? null : "Required");
+                a.ProcessSslMode = explicitMode ?? (IsLoopbackHost(a.ProcessDatabaseHost) ? null : "Required");
+            }
             a.AllowExistingGrid = set.Has("allow-existing-grid");
 
             if (a.Secrets.LimitedUserPassword != null && !IsSafeSecret(a.Secrets.LimitedUserPassword))
@@ -365,6 +388,8 @@ namespace Halcyon.GridInit
             a.Problems = problems;
             return a;
         }
+
+        private static bool IsLoopbackHost(string host) => host == "localhost" || (host != null && host.StartsWith("127.", StringComparison.Ordinal));
 
         /// <summary>True when the asset server's password was not given (it is required by a run that writes; a rerun finds it in the secrets file).</summary>
         public bool WhipPasswordMissing { get; private set; }
@@ -405,6 +430,7 @@ namespace Halcyon.GridInit
         private static readonly Regex s_path = new Regex("^/[A-Za-z0-9_./-]{0,200}\\z", RegexOptions.CultureInvariant);
         private static readonly Regex s_regionPrefix = new Regex("^[A-Za-z0-9 _-]{1,60}\\z", RegexOptions.CultureInvariant);
         private static readonly Regex s_safeUrl = new Regex("^[A-Za-z0-9._~:/?&=%+@!*-]{1,300}\\z", RegexOptions.CultureInvariant);
+        private static readonly Regex s_whipPassword = new Regex("^[A-Za-z0-9._~+=!*-]{1,128}\\z", RegexOptions.CultureInvariant);
         private static readonly Regex s_safeSecret = new Regex("^[A-Za-z0-9_.~+/=:@!%^*-]{1,128}\\z", RegexOptions.CultureInvariant);
 
         private static string Text(AnswerSet set, string name, List<string> problems, int min, int max)
