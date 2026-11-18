@@ -421,8 +421,6 @@ namespace Halcyon
             // set initial ServerURI
             regionInfo.HttpPort = m_httpServerPort;
             
-            regionInfo.osSecret = m_osSecret;
-            
             if (!String.IsNullOrEmpty(proxyUrl) && (portadd_flag))
             {
                 // set proxy url to RegionInfo

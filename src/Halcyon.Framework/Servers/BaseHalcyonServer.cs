@@ -71,11 +71,6 @@ namespace Halcyon.Framework.Servers
         protected string m_startupDirectory = Environment.CurrentDirectory;
 
         protected string m_pidFile = String.Empty;
-        
-        /// <summary>
-        /// Random uuid for private data 
-        /// </summary>
-        protected string m_osSecret = String.Empty;
 
         protected BaseHttpServer m_httpServer;
         public BaseHttpServer HttpServer
@@ -103,9 +98,6 @@ namespace Halcyon.Framework.Servers
         public BaseHalcyonServer()
         {
             m_startuptime = DateTime.Now;
-
-            // Random uuid for private data
-            m_osSecret = UUID.Random().ToString();
 
             m_startupFinished = Health.AddFlag("start-up finished", HealthCheckKind.Startup);
 
