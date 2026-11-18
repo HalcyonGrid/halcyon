@@ -230,7 +230,12 @@ namespace Halcyon.Region.CoreModules.Agent.AssetTransaction
             m_finished = true;
             if (m_createItem)
             {
-                DoCreateItem(m_createItemCallback);
+                // The asset is stored (and a notecard recorded) first: when that fails the upload is reported failed here too, not only when no item was asked for.
+                if (!DoCreateItem(m_createItemCallback))
+                {
+                    ourClient.SendAssetUploadCompleteMessage(m_asset.Type, false, UUID.Zero);
+                    return;
+                }
             }
             else if (!StoreUploadedAsset())
             {
@@ -276,13 +281,14 @@ namespace Halcyon.Region.CoreModules.Agent.AssetTransaction
             }
         }
 
-        private void DoCreateItem(uint callbackID)
+        /// <returns>False when the asset could not be stored (or, for a notecard, recorded); the viewer has been told.</returns>
+        private bool DoCreateItem(uint callbackID)
         {
             m_createItem = false;   // don't create or bill for the same item more than once
 
             // Stored at completion unless the create arrived first; either way only once.
             if (!StoreUploadedAsset())
-                return;
+                return false;
 
             CachedUserInfo userInfo =
                 m_userTransactions.Manager.MyScene.CommsManager.UserService.GetUserDetails(
@@ -311,7 +317,7 @@ namespace Halcyon.Region.CoreModules.Agent.AssetTransaction
 
                 // The charge below follows the add: an item the store did not complete is not charged for, and the viewer is told.
                 if (!InventoryWriteGuard.Run(ourClient, "Storing the uploaded item " + item.ID, () => userInfo.AddItem(item)))
-                    return;
+                    return true;   // the upload itself worked; the viewer has been told the item was not stored
                 ourClient.SendInventoryItemCreateUpdate(item, callbackID);
 
                 // Charge for the upload if appropriate.
@@ -326,6 +332,8 @@ namespace Halcyon.Region.CoreModules.Agent.AssetTransaction
             {
                 m_log.ErrorFormat("[ASSET TRANSACTIONS]: Could not find user {0} for inventory item creation", ourClient.AgentId);
             }
+
+            return true;
         }
 
         /// <summary>

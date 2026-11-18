@@ -119,6 +119,27 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
+        public void AnUploadAskedToCreateAnItemWhoseNotecardRecordCannotBeWrittenIsReportedFailedAndNotStored()
+        {
+            // The create arrives while the Xfer packets are still coming (a new notecard saved the old way): the asset is stored when the upload completes,
+            // so the failure has to be reported on that path too.
+            UUID asset = UUID.Random(), transaction = UUID.Random();
+            m_records.FailWrites = true;
+            MockClientAPI client = new MockClientAPI { AgentId = m_agent };
+            AgentAssetTransactions transactions = new AgentAssetTransactions(m_agent, m_module);
+            AssetXferUploader uploader = transactions.RequestXferUploader(transaction);
+            uploader.Initialize(client, asset, transaction, (sbyte)AssetType.Notecard, new byte[0], false, false);
+            uploader.RequestCreateInventoryItem(client, transaction, UUID.Zero, 1, "", "a new notecard", (sbyte)InventoryType.Notecard, (sbyte)AssetType.Notecard, 0, (uint)PermissionMask.All);
+
+            byte[] data = Notecard(UUID.Random(), UUID.Random());
+            byte[] chunk = BitConverter.GetBytes(data.Length).Concat(data).ToArray();
+            transactions.HandleXfer(uploader.XferID, 0x80000000u, chunk);
+
+            Assert.That(client.UploadsCompleted.Single().Success, Is.False, "not 'complete' for an asset that was not stored");
+            Assert.That(StoredAsset(asset), Is.Null);
+        }
+
+        [Test]
         public void AnUploadThatIsNotANotecardIsNotCheckedAndAnItemCannotDodgeTheCheckByNamingAnotherTypeLater()
         {
             UUID asset = UUID.Random();

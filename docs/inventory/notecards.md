@@ -2,14 +2,14 @@
 
 Handoff brief 48, from [ADR inventory/0004](adr/0004-notecard-embedded-items.md) (GitHub #110 and #163). This page starts as the stage 0
 audit: every path that stores a notecard asset, every reader of an embedded item, and the viewer facts the ADR relies on. The record, the
-bridge, the limits and the failure behaviour are added as they are built (stage 5 finishes the page).
+bridge, the limits and the failure behaviour are described in the last section as built in stage 2 (stage 5 finishes the page).
 
 Status: audit as read at the start of stage 0 (2026-11-17), on the tree after the rename to `src/Halcyon.*`. "Read" means I read the code
 around the call; nothing in the tables is "not read".
 
 ## The reproduction, as run at the start of stage 0
 
-`tests/Halcyon.ViewerTests/EmbeddedNotecardItemTests.cs` (`[Explicit]`), a real grid-mode region and headless viewers, 16 seconds:
+`tests/Halcyon.ViewerTests/EmbeddedNotecardItemTests.cs` (`[Explicit]`; since replaced by `NotecardEmbeddedItemTests` and `NotecardRecordTests` and deleted), a real grid-mode region and headless viewers, 16 seconds:
 
 | Test | Result | Why |
 | --- | --- | --- |
@@ -81,3 +81,35 @@ What the rows show:
 | a drop into a notecard needs the item's next-owner mask to include `PERM_ITEM_UNRESTRICTED` (modify, copy, transfer) | confirmed (`handleDragAndDrop`, tooltip `TooltipNotecardOwnerRestrictedDrop`) |
 
 Firestorm's source was not read (the Firestorm 7 run is the owner's, ADR open question 7).
+
+## The record, the bridge and the limits (as built in stage 2)
+
+**The record.** Core upgrade 14 adds `notecard_checked` (a notecard asset that was checked when it was saved) and `notecard_embedded` (one row per item
+the check accepted, from the saver's stored item and never the notecard's block); [database.md](../database.md). `MySQLNotecardRecords` is the data
+class, `NotecardEmbeddedItems.Check` the one check, `NotecardRecordKeeper` the region's use of both, `Scene.Notecards` what a save does with the answer.
+Rows are written once (`INSERT IGNORE`), in one transaction with the checked row, and never changed or deleted.
+
+**A save** (every row W1 to W9 above): parse, check, write the record, store the asset, then point the item at it. The check accepts an embedded item when
+(a) the saver's inventory holds it (same item ID, asset and two types, owned by the saver, not a link or folder, and base, current and next-owner masks each
+include modify, copy and transfer), or (b) the notecard being replaced had accepted the same item and asset (its row is kept, with its saver and masks). Anything
+else stays in the text and is not accepted; a save is never refused because of an embedded item. A notecard over the size limit is refused and the viewer is
+told. **A record that cannot be written refuses the save**: the capability answers an empty update, the UDP upload is reported failed and the asset is not
+stored (so a viewer never names it to the inventory service), a UDP item update leaves the item on its old asset, and a script's `iwMakeNotecard` gets the
+failure its asset write would give. A process with no record registered fails closed.
+
+**A copy** (`CopyInventoryFromNotecard`): the notecard must be readable by the transfer's own tests (`CanViewNotecard` for an inventory or library notecard,
+`CanEditNotecard` for a notecard in an object) and be of notecard type. The row for (notecard asset, item) decides and the notecard's bytes are not read. No
+row in a notecard that was checked when it was saved: refused, "That item is not available from this notecard." A failed **read** of the record: refused,
+"try again later", and never taken as a legacy notecard. The copy is owned by the agent; creator, asset, types, flags, name and description are the row's; the
+permissions are a give's (base and current cut by next-owner, no everyone, no group, no export unless base and next both carry it) unless the agent is the row's
+saver, who keeps their own masks; the viewer's `callback-id` comes back on the created item.
+
+**The bridge** (a notecard saved before the record existed has no `notecard_checked` row): on the first copy of one of its items the region reads the asset
+(which must be stored as a notecard and within the size limit), takes the block's item ID, asset and types, and applies rule (a) against the inventory of the
+notecard item's **creator** (the library, for a library notecard). If it passes, a `source = 2` row is written (first writer wins) and the copy proceeds; later
+copies use the row, even after the creator deleted the original. If it fails, the copy is refused: the owner's answer of 2026-11-17 is no exception for any type.
+A bridge row that cannot be written is logged and the copy goes on. Nothing is scanned or rewritten in advance; copies already made with `All | Export` are left
+alone.
+
+**The limits** are per-grid settings, `[Inventory] notecard_max_bytes` (default 262144, bounds 71680 to 16777216) and `notecard_max_embedded_items` (default 256,
+0 to 4096), in the region's configuration ([configuration.md](../configuration.md)). A value out of bounds is not used and the region logs one warning.
