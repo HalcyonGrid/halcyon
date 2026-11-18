@@ -81,12 +81,32 @@ namespace Halcyon.UserServer.Tests
             Assert.That(m_table.Row("registration_enabled"), Is.EqualTo("false"), "nothing changed");
         }
 
+        [TestCase("true", true)]
+        [TestCase("FALSE", false)]
+        [TestCase("  False\n", false)]
+        [TestCase(" TRUE ", true)]
+        public void TheRowIsTrueOrFalseInAnyCaseAndTrimmed(string row, bool expected)
+        {
+            m_table.Plant("registration_enabled", row);
+            Assert.That(new RegistrationSetting(m_table, !expected, Cache, m_time).Enabled, Is.EqualTo(expected));
+        }
+
         [Test]
-        public void ARowThatIsNeitherWordIsTheConfiguration()
+        public void ARowThatIsNeitherWordIsTheConfiguredValueAndTheWarningIsRepeatedEveryMinute()
         {
             m_table.Plant("registration_enabled", "maybe");
-            Assert.That(new RegistrationSetting(m_table, true, Cache, m_time).Enabled, Is.True);
             Assert.That(new RegistrationSetting(m_table, false, Cache, m_time).Enabled, Is.False);
+            using LogCapture log = new LogCapture();
+            RegistrationSetting open = new RegistrationSetting(m_table, true, TimeSpan.Zero, m_time);
+            Assert.That(open.Enabled, Is.True, "a bad hand-written row falls back to the configured value: it does not close registration");
+
+            Assert.That(open.Enabled, Is.True);
+            int first = log.Lines.Count(l => l.Contains("registration_enabled") && l.Contains("neither true nor false"));
+            Assert.That(first, Is.EqualTo(1), "once, not at every registration");
+            m_time.Advance(TimeSpan.FromSeconds(61));
+            Assert.That(open.Enabled, Is.True);
+            Assert.That(log.Lines.Count(l => l.Contains("neither true nor false")), Is.EqualTo(2), "re-armed after a minute: an operator who looks at the log sees it again");
+            Assert.That(log.Lines.Where(l => l.Contains("neither")).All(l => !l.Contains("maybe")), Is.True, "the value is never logged");
         }
 
         [Test]
