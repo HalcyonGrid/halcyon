@@ -131,7 +131,7 @@ services:
       # The one proxy whose X-Forwarded-For is believed (an exact address, never a range: the regions and the other services call this port too).
       HALCYON__USERSERVER__TRUSTED_PROXIES: ${HALCYON_EDGE_PROXY_IP:-172.30.91.3}
       HALCYON__GRIDPAGES__PUBLIC_URL: *grid-url
-      # What get_grid_info tells a viewer is the login URI: the prefix of the user server's route. The key is lower case on purpose: an environment key keeps its case and a viewer reads <login>, not <LOGIN>.
+      # What get_grid_info tells a viewer is the login URI: the prefix of the user server's route. HALCYON__GRIDINFO__LOGIN would do as well (a key written entirely in upper case is published in lower case); this spelling is kept because it is what the overlay has always set.
       HALCYON__GRIDINFO__login: https://${HALCYON_PUBLIC_HOST:?}${HALCYON_TLS_PORT:+:}${HALCYON_TLS_PORT:-}/login/
 
   gridpages:

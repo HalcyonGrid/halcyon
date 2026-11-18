@@ -33,6 +33,13 @@ nothing re-resolves while the region runs. A name that resolves to a private, lo
 and to viewers as text; an IPv6 address was accepted by the admin API and could never have worked. Both are now refused when the region reads its definition (a message naming `outside_ip`, not the value), and
 an admin API definition with an IPv6 `outsideIp` that already exists stops the region that loads it. Change it to an IPv4 address or a name. The grid server does not change and takes no new field.
 
+## `[GridInfo]` keys set from the environment reach a viewer in lower case (ADR 0030, handoff brief 31)
+
+[configuration.md](configuration.md#gridinfo). **Nothing needs doing** unless you set a `[GridInfo]` key from the environment in upper case: `HALCYON__GRIDINFO__LOGIN` used to reach a viewer as
+`<LOGIN>`, which no viewer reads (the configuration keeps the spelling it is first given, and an environment variable's name is upper case), so the grid had no login address in `get_grid_info`. A key written
+entirely in upper case is now published in lower case, so it reaches a viewer as `login`. A key you wrote with any lower-case letter, in the file or in the variable's name
+(`HALCYON__GRIDINFO__login`), is published as it was. Check `get_grid_info` if you set a key this way: an upper-case key you relied on being upper case in the reply (nothing known reads one) is now lower case.
+
 ## The simulator does no TLS: a proxy and `[Network] public_url` (ADR 0030)
 
 Handoff brief 31, [ADR 0030](adr/0030-viewer-facing-urls-are-configured-and-tls-terminates-at-a-proxy.md), [configuration.md](configuration.md#network),

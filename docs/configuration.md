@@ -624,6 +624,8 @@ Groups, by the FlexiGroups module. **No setting is needed**: with no `[Groups]` 
 
 Published to viewers by the `get_grid_info` request. Every key in the section is sent, so any extra key you add (`login`, `welcome`, `economy`, `about`, `register`, `help`, `password`, ...) becomes part of the grid info.
 
+**Case of the keys.** A viewer reads the keys in lower case (`login`, `gridname`, ...). The configuration ignores case when it looks a key up, but an environment variable's name is upper case, so `HALCYON__GRIDINFO__LOGIN` used to make a key spelled `LOGIN`. The rule: **a key written entirely in upper case is published in lower case** (so `HALCYON__GRIDINFO__LOGIN` reaches a viewer as `login`, and every variable you set for a key in this table works); a key with any lower-case letter is published exactly as written. An environment value replaces the file's for the same key, whatever the case of either.
+
 | Key | Default | What it does |
 | --- | --- | --- |
 | `gridname` | `Halcyon` | The grid's long name. |

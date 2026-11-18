@@ -79,6 +79,23 @@ namespace Halcyon.Framework.Communications.Services
             }
         }
 
+        /// <summary>
+        /// The key a <c>[GridInfo]</c> setting is published under. The configuration ignores case when it looks a key up but keeps the spelling it was first given, and an environment variable's
+        /// name is upper case (<c>HALCYON__GRIDINFO__LOGIN</c>, ADR 0016 decision 4), so such a key arrived as <c>LOGIN</c> and a viewer, which reads <c>login</c>, never found it. Every key
+        /// the viewers and launchers read is lower case (<c>login</c>, <c>gridname</c>, <c>gridnick</c>, <c>welcome</c>, <c>economy</c>, ...), so a key written entirely in upper case, which is what an
+        /// environment variable gives, is published in lower case; a key with any lower-case letter is published as written, so nothing an operator spelled on purpose changes.
+        /// </summary>
+        private static string PublishedKey(string key)
+        {
+            foreach (char c in key)
+            {
+                if (Char.IsLower(c))
+                    return key;
+            }
+
+            return key.ToLowerInvariant();
+        }
+
         private void loadGridInfo(IConfigSource configSource)
         {
             _info["platform"] = VersionInfo.SoftwareName;
@@ -95,7 +112,7 @@ namespace Halcyon.Framework.Communications.Services
                 {
                     foreach (string k in gridCfg.GetKeys())
                     {
-                        _info[k] = gridCfg.GetString(k);
+                        _info[PublishedKey(k)] = gridCfg.GetString(k);
                     }
 
                     Util.LocationURLPrefix = gridCfg.GetString("slurl_base", String.Empty);
