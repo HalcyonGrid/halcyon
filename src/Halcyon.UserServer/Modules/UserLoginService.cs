@@ -497,7 +497,8 @@ namespace Halcyon.Grid.UserServer.Modules
 
                 string capsPath = CapsUtil.GetRandomCapsObjectPath();
 
-                response.SeedCapability = CapsUtil.GetFullCapsSeedURL(regionInfo.httpServerURI, capsPath);
+                // The viewer's address for the region: its public one when it registered one (ADR 0030), else http://host:port. The calls to the region below stay on httpServerURI.
+                response.SeedCapability = CapsUtil.GetFullCapsSeedURL(regionInfo.ViewerHttpServerURI, capsPath);
 
                 // Notify the target of an incoming user
                 m_log.InfoFormat(

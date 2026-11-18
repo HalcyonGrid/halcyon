@@ -389,6 +389,7 @@ namespace Halcyon.Grid.GridServer.Modules
             responseData["authkey"] = sim.regionSecret;
             responseData["product"] = Convert.ToInt32(sim.product).ToString();
             if (sim.OutsideIP != null) responseData["outside_ip"] = sim.OutsideIP;
+            if (sim.PublicUri != null) responseData["public_uri"] = sim.PublicUri;
 
             // New! If set, use as URL to local sim storage (ie http://remotehost/region.Yap)
             responseData["data_uri"] = sim.regionDataURI;
@@ -442,6 +443,7 @@ namespace Halcyon.Grid.GridServer.Modules
                     NeighbourBlock["region_locy"] = aSim.regionLocY.ToString();
                     NeighbourBlock["UUID"] = aSim.ToString();
                     NeighbourBlock["regionHandle"] = aSim.regionHandle.ToString();
+                    if (aSim.PublicUri != null) NeighbourBlock["public_uri"] = aSim.PublicUri;
 
                     if (aSim.UUID != sim.UUID)
                     {
@@ -472,6 +474,7 @@ namespace Halcyon.Grid.GridServer.Modules
                             NeighbourBlock["region_locy"] = neighbour.regionLocY.ToString();
                             NeighbourBlock["UUID"] = neighbour.UUID.ToString();
                             NeighbourBlock["regionHandle"] = neighbour.regionHandle.ToString();
+                            if (neighbour.PublicUri != null) NeighbourBlock["public_uri"] = neighbour.PublicUri;
 
                             if (neighbour.UUID != sim.UUID) SimNeighboursData.Add(NeighbourBlock);
                         }
@@ -518,6 +521,9 @@ namespace Halcyon.Grid.GridServer.Modules
             sim.regionUserURI = m_config.DefaultUserServer;
             sim.regionUserSendKey = m_config.UserSendKey;
             sim.regionUserRecvKey = m_config.UserRecvKey;
+
+            // Optional (ADR 0030): a region without [Network] public_url, or from before it, sends none. A value that is not a valid address is dropped.
+            sim.PublicUri = requestData.ContainsKey("public_uri") ? requestData["public_uri"] as string : null;
 
             sim.serverHostName = (string)requestData["sim_ip"];
             sim.serverPort = Convert.ToUInt32((string)requestData["sim_port"]);
@@ -694,6 +700,7 @@ namespace Halcyon.Grid.GridServer.Modules
                 responseData["regionHandle"] = simData.regionHandle.ToString();
                 responseData["product"] = Convert.ToInt32(simData.product).ToString();
                 if (simData.OutsideIP != null) responseData["outside_ip"] = simData.OutsideIP;
+                if (simData.PublicUri != null) responseData["public_uri"] = simData.PublicUri;
             }
 
             XmlRpcResponse response = new XmlRpcResponse();
@@ -754,6 +761,7 @@ namespace Halcyon.Grid.GridServer.Modules
                 simProfileBlock["http_port"] = aSim.httpPort.ToString();
                 simProfileBlock["product"] = Convert.ToInt32(aSim.product).ToString();
                 if (aSim.OutsideIP != null) simProfileBlock["outside_ip"] = aSim.OutsideIP;
+                if (aSim.PublicUri != null) simProfileBlock["public_uri"] = aSim.PublicUri;
 
                 simProfileList.Add(simProfileBlock);
             }
@@ -810,6 +818,7 @@ namespace Halcyon.Grid.GridServer.Modules
                     responseData[prefix + "map_UUID"] = sim.regionMapTextureID.ToString();
                     responseData[prefix + "product"] = Convert.ToInt32(sim.product).ToString();
                     if (sim.OutsideIP != null) responseData[prefix + "outside_ip"] = sim.OutsideIP;
+                    if (sim.PublicUri != null) responseData[prefix + "public_uri"] = sim.PublicUri;
                 }
             }
 
