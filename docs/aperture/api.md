@@ -1,8 +1,8 @@
 # Aperture's HTTP interface
 
 Aperture serves assets to viewers and is controlled by the simulator, over HTTP on one port (8000 by default). This
-page is the contract. The simulator side is `OpenSim/Region/CoreModules/Capabilities/AssetCapsModule.cs`; the server is
-`InWorldz/Halcyon.Aperture/ApertureEndpoints.cs`; the tests that pin every line below are in
+page is the contract. The simulator side is `src/Halcyon.Region/CoreModules/Capabilities/AssetCapsModule.cs`; the server is
+`src/Halcyon.Aperture/ApertureEndpoints.cs`; the tests that pin every line below are in
 `tests/Halcyon.Aperture.Tests/Api/`. It began as `apertureAPI.md` of f-stop, which described the C++ Aperture it
 re-implemented; the C++ server is the behaviour reference (ADR 0027).
 

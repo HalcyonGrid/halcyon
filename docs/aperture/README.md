@@ -2,10 +2,10 @@
 
 Aperture is the HTTP server that sends textures and meshes to viewers. Each region server host runs one, on port 8000 by
 default. The simulator tells it which capabilities (one per avatar) to serve, pauses and resumes them around a region
-crossing and applies the viewer's bandwidth slider; Aperture reads the assets through [Chattel](../../InWorldz/Chattel/README.md)
+crossing and applies the viewer's bandwidth slider; Aperture reads the assets through [Chattel](../../src/Chattel/README.md)
 from your WHIP server and sends them, with HTTP ranges, at the speed the slider allows.
 
-It is part of Halcyon: `InWorldz/Halcyon.Aperture`, producing an executable called `aperture`, versioned and shipped with
+It is part of Halcyon: `src/Halcyon.Aperture`, producing an executable called `aperture`, versioned and shipped with
 Halcyon, one process per region server host. It replaces the C++ Aperture (`HalcyonGrid/aperture`), which is retired
 ([ADR 0027](../adr/0027-aperture-in-csharp-from-f-stop.md)); it was imported from the C# re-implementation
 [f-stop](https://github.com/kf6kjg/f-stop), with its history. The wire protocol is unchanged, so an unmodified simulator

@@ -1,5 +1,5 @@
 Developer notes from the InWorldz period, kept because avatar transit is still how teleports and crossings work
-(OpenSim/Region/Framework/Scenes/AvatarTransit, SceneCommunicationService). The method names below were checked against the
+(src/Halcyon.Region/Framework/Scenes/AvatarTransit, SceneCommunicationService). The method names below were checked against the
 code on 2026-11-15 and all still exist; the sequence itself has not been traced again since the port to .NET 11, so read it
 as a map to the code, not a specification. The Thoosa record, docs/thoosa/adr/0001, cites it.
 -------------------------------------------------------

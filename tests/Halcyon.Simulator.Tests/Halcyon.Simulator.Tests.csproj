@@ -10,7 +10,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../InWorldz/Halcyon/Halcyon.csproj" />
+    <ProjectReference Include="../../src/Halcyon/Halcyon.csproj" />
     <!-- The shared scene stand-ins, for the metrics cardinality test (two regions in one process). -->
     <ProjectReference Include="../Halcyon.Testing/Halcyon.Testing.csproj" />
   </ItemGroup>

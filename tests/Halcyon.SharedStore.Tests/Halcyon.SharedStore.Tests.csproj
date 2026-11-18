@@ -10,7 +10,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../InWorldz/Halcyon.SharedStore/Halcyon.SharedStore.csproj" />
+    <ProjectReference Include="../../src/Halcyon.SharedStore/Halcyon.SharedStore.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -43,7 +43,7 @@ A canary that fails and was not meant to is a bug in the change, not in the test
 
 Where they live: the database, account and economy canaries are integration tests (Docker) in
 `tests/Halcyon.IntegrationTests/OperatorTooling/`; the region loader's are unit tests in
-`OpenSim/Framework/Tests/`; the launch line's are in `tests/Halcyon.Simulator.Tests/`. Run them with
+`tests/Halcyon.Framework.Tests/`; the launch line's are in `tests/Halcyon.Simulator.Tests/`. Run them with
 `mise run test:integration` and `mise run test`.
 
 Brief 07 (TOML) must keep `LaunchLineTests` passing on the TOML loader, or update it with the guide.

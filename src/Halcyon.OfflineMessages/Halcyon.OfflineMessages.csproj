@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The offline message service (ADR 0033 point 4, handoff brief 37): the grid process that stores instant messages for agents who are
+    not logged in and hands them over, claimed and then acknowledged, when they next log in. Built on Halcyon.ServiceHost, which carries
+    the health endpoints, the shutdown drain, configuration and the region token. Regions reach it on one port (8008, never published).
+    Depends on Halcyon.ServiceHost (and so Halcyon.Framework), never on Halcyon.Region. "Halcyon.OfflineMessages" is a working name.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>Halcyon.OfflineMessages</AssemblyName>
+    <RootNamespace>Halcyon.OfflineMessages</RootNamespace>
+    <Description>Stores instant messages for agents who are offline and delivers them at their next login.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Halcyon.ServiceHost/Halcyon.ServiceHost.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Halcyon.OfflineMessages.Tests" />
+  </ItemGroup>
+
+</Project>

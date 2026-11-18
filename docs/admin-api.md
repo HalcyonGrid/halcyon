@@ -131,7 +131,7 @@ prepared before it is opened**: grant or apply the scopes, check them, then gran
 list that it does not already hold, and that is all. The account then holds scopes, not the role. **Changing or deleting a role changes no account**
 and revokes no token; adding a scope to a role reaches only the accounts it is applied to afterwards, or again. Applying again never removes a scope,
 and there is no un-apply: removing access is removing scopes. Two templates are built into the code (they cannot be edited or deleted); this is
-`Scopes.BuiltInTemplates` in `InWorldz/Halcyon.AdminApi/Auth/Scopes.cs`, and a test holds the two to each other:
+`Scopes.BuiltInTemplates` in `src/Halcyon.AdminApi/Auth/Scopes.cs`, and a test holds the two to each other:
 
 | Template | Scopes |
 | --- | --- |

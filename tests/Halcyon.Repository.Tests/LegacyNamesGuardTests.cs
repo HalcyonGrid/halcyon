@@ -21,7 +21,7 @@ namespace Halcyon.Repository.Tests
     public class LegacyNamesGuardTests
     {
         /// <summary>False until the end of stage D: the repository test reports and passes.</summary>
-        private const bool Strict = false;
+        private const bool Strict = true;
 
         private static bool IsStrict
         {

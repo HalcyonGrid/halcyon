@@ -93,7 +93,7 @@ namespace Halcyon.Simulator.Tests
 
             Assert.That(missing, Is.Empty,
                 "These classes are region modules that no simulator will load. Add each to RegionModuleCatalog "
-                + "(InWorldz/Halcyon/Startup/RegionModuleCatalog.cs), delete it, or list it in NotInTheCatalogOnPurpose with the reason.");
+                + "(src/Halcyon/Startup/RegionModuleCatalog.cs), delete it, or list it in NotInTheCatalogOnPurpose with the reason.");
         }
 
         /// <summary>

@@ -19,9 +19,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../OpenSim/Grid/ServiceHost/Halcyon.ServiceHost.csproj" />
+    <ProjectReference Include="../../src/Halcyon.ServiceHost/Halcyon.ServiceHost.csproj" />
     <!-- Built first so the process-level tests can start it; not referenced as code. -->
-    <ProjectReference Include="../../OpenSim/Grid/OfflineMessages/Halcyon.OfflineMessages.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/Halcyon.OfflineMessages/Halcyon.OfflineMessages.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../Halcyon.ServiceHost.TestService/Halcyon.ServiceHost.TestService.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 

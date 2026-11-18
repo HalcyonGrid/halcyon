@@ -18,7 +18,7 @@
   <ItemGroup>
     <!-- The access commands (the access-prefixed options, ADR 0036) use the framework's data layer for the admin API's grants, so that the API and this tool
          cannot disagree about what a grant is. The schema commands above do not use it. -->
-    <ProjectReference Include="../../OpenSim/Framework/Halcyon.Framework.csproj" />
+    <ProjectReference Include="../../src/Halcyon.Framework/Halcyon.Framework.csproj" />
   </ItemGroup>
 
   <ItemGroup>

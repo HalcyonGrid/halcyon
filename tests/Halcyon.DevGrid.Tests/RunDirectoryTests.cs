@@ -71,8 +71,8 @@ namespace Halcyon.DevGrid.Tests
         public void TheRunDirectoryHoldsTheSameConfigurationAsTheContainer()
         {
             string repository = Path.Combine(m_root, "repo");
-            Directory.CreateDirectory(Path.Combine(repository, "InWorldz", "Halcyon"));
-            File.WriteAllText(Path.Combine(repository, "InWorldz", "Halcyon", "Halcyon.csproj"), "<Project/>");
+            Directory.CreateDirectory(Path.Combine(repository, "src", "Halcyon"));
+            File.WriteAllText(Path.Combine(repository, "src", "Halcyon", "Halcyon.csproj"), "<Project/>");
             string toml = Path.Combine(repository, "config.toml");
             File.WriteAllText(toml, "a = 1");
             string regions = Path.Combine(repository, "regions");
@@ -108,7 +108,7 @@ namespace Halcyon.DevGrid.Tests
             Assert.That(File.ReadAllText(Path.Combine(run, "assets", "one.xml")), Is.EqualTo("x"), "Run-time data is visible where the process looks for it.");
             Assert.That(File.ReadAllText(Path.Combine(run, "Halcyon.sample.toml")), Is.EqualTo("sample"));
             Assert.That(Directory.Exists(Path.Combine(run, "var")), Is.True);
-            Assert.That(plan.ProjectPath, Is.EqualTo(Path.Combine(repository, "InWorldz", "Halcyon", "Halcyon.csproj")));
+            Assert.That(plan.ProjectPath, Is.EqualTo(Path.Combine(repository, "src", "Halcyon", "Halcyon.csproj")));
 
             Assert.That(plan.Environment["HALCYON_CONFIG_DIR"], Is.EqualTo(Path.Combine(run, "config")));
             Assert.That(plan.Environment["HALCYON_DATA_DIR"], Is.EqualTo(Path.Combine(run, "var")));

@@ -44,7 +44,7 @@ after a copy that was never made, a payment followed an item that was never crea
    service). A request that makes several store calls is not rolled back when a later call fails: each completed call is a
    whole, versioned change, and the `503` tells the viewer to refetch.
 4. **A viewer-facing handler logs one line (ids, never the exception) and alerts the viewer** with "Your inventory could
-   not be updated. Please try again later." (`InventoryWriteGuard`, `OpenSim/Region/Framework/`). Two handlers also send
+   not be updated. Please try again later." (`InventoryWriteGuard`, `src/Halcyon.Region/Framework/`). Two handlers also send
    the stored item again so the viewer snaps back (item update, item move).
 5. **Scripts, bots and the region's own sequences never receive the exception.** The `Scene` methods a script calls return
    what they already return for "could not" (null, or `UUID.Zero` with `reason = "user"`), with one log line. A script is
@@ -234,7 +234,7 @@ another project is named.
 
 Region-side rows are pinned by `InventoryWriteFailureHandlerTests` (the real MySQL storage wrapped in
 `FailingWritesInventoryStorage` from `tests/Halcyon.Testing/`, which throws what the real storage throws once stage 3 lands),
-the guard itself by `InventoryWriteGuardTests` (`OpenSim/Region/FrameworkTests/`), AISv3 by `AisTests` in
+the guard itself by `InventoryWriteGuardTests` (`tests/Halcyon.Region.Tests/`), AISv3 by `AisTests` in
 `tests/Halcyon.InventoryServer.Tests/`.
 
 | Rows | Tests |

@@ -1,0 +1,66 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Aperture: the HTTP server on each region server host that sends textures and meshes to viewers
+    (port 8000 by default). The simulator registers capabilities with it and pauses, resumes and
+    rate-limits them (src/Halcyon.Region/CoreModules/Capabilities/AssetCapsModule.cs).
+
+    Imported from kf6kjg/f-stop with its history and ported from .NET Framework and Nancy to
+    ASP.NET Core (ADR 0027). It replaces the C++ Aperture, which is retired.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>aperture</AssemblyName>
+    <RootNamespace>Halcyon.Aperture</RootNamespace>
+    <Description>Serves textures and meshes to viewers over HTTP, reading assets through Chattel.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="log4net" />
+    <PackageReference Include="OpenTelemetry" />
+    <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" />
+    <PackageReference Include="Tomlyn" />
+  </ItemGroup>
+
+  <!--
+    The health endpoints' contract and the health-check probe are one source in Halcyon.Framework, shared with
+    the simulator and grid servers (ADR 0028). Aperture does not reference Halcyon.Framework, so it compiles them in.
+  -->
+  <ItemGroup>
+    <Compile Include="../Halcyon.Framework/Health/HealthCheckCommand.cs" Link="Health/HealthCheckCommand.cs" />
+    <Compile Include="../Halcyon.Framework/Health/HealthResponse.cs" Link="Health/HealthResponse.cs" />
+    <Compile Include="../Halcyon.Framework/Health/HealthState.cs" Link="Health/HealthState.cs" />
+    <!-- The same for the configuration layer (ADR 0016). -->
+    <Compile Include="../Halcyon.Framework/HalcyonConfiguration/*.cs" Link="Configuration/%(Filename)%(Extension)" />
+    <!-- And the metrics export (ADR 0038): one implementation of the [Metrics] settings, the endpoint, header and environment rules. -->
+    <Compile Include="../Halcyon.Framework/Metrics/*.cs" Link="Metrics/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Chattel/Chattel.csproj" />
+    <ProjectReference Include="../Halcyon.Whip.Client/Halcyon.Whip.Client.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Halcyon.Aperture.Tests" />
+  </ItemGroup>
+
+
+  <!--
+    Put aperture next to the simulator's executable, so the files a region server needs are in one
+    place (Directory.Build.props sends all output under artifacts/).
+  -->
+  <Target Name="PlaceBesideSimulator" AfterTargets="Build" Condition="'$(OutDir)' != ''">
+    <ItemGroup>
+      <ApertureOutput Include="$(OutDir)**" />
+    </ItemGroup>
+    <Copy SourceFiles="@(ApertureOutput)"
+          DestinationFiles="@(ApertureOutput->'$(ArtifactsPath)/bin/Halcyon/$(Configuration.ToLowerInvariant())/%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+  </Target>
+
+</Project>

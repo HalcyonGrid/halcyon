@@ -1,4 +1,4 @@
-#:project ../../InWorldz/Halcyon.Phlox/Halcyon.Phlox.csproj
+#:project ../../src/Halcyon.Phlox/Halcyon.Phlox.csproj
 // Compiles LSL files with the current Phlox and prints OK/FAIL and every listener message.
 // Build: mise exec -- dotnet build tools/phlox-corpus/oracle.cs -o artifacts/phlox-oracle
 // Run:   artifacts/phlox-oracle/oracle [--asm] FILE...

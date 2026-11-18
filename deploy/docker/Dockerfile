@@ -26,15 +26,15 @@ RUN --mount=type=cache,target=/root/.nuget/packages \
     version_arg=""; \
     if [ -n "${VERSION}" ]; then version_arg="-p:VersionPrefix=${VERSION}"; fi; \
     for project in \
-        simulator:InWorldz/Halcyon/Halcyon.csproj \
-        userserver:OpenSim/Grid/UserServer/Halcyon.UserServer.csproj \
-        gridserver:OpenSim/Grid/GridServer/Halcyon.GridServer.csproj \
-        messagingserver:OpenSim/Grid/MessagingServer/Halcyon.MessagingServer.csproj \
-        aperture:InWorldz/Halcyon.Aperture/Halcyon.Aperture.csproj \
-        inventoryserver:OpenSim/Grid/InventoryServer/Halcyon.InventoryServer.csproj \
-        offlinemessages:OpenSim/Grid/OfflineMessages/Halcyon.OfflineMessages.csproj \
-        gridpages:OpenSim/Grid/GridPages/Halcyon.GridPages.csproj \
-        imbridge:OpenSim/Grid/ImBridge/Halcyon.ImBridge.csproj \
+        simulator:src/Halcyon/Halcyon.csproj \
+        userserver:src/Halcyon.UserServer/Halcyon.UserServer.csproj \
+        gridserver:src/Halcyon.GridServer/Halcyon.GridServer.csproj \
+        messagingserver:src/Halcyon.MessagingServer/Halcyon.MessagingServer.csproj \
+        aperture:src/Halcyon.Aperture/Halcyon.Aperture.csproj \
+        inventoryserver:src/Halcyon.InventoryServer/Halcyon.InventoryServer.csproj \
+        offlinemessages:src/Halcyon.OfflineMessages/Halcyon.OfflineMessages.csproj \
+        gridpages:src/Halcyon.GridPages/Halcyon.GridPages.csproj \
+        imbridge:src/Halcyon.ImBridge/Halcyon.ImBridge.csproj \
         tools:tools/Halcyon.Database/Halcyon.Database.csproj; \
     do \
         dotnet publish "${project#*:}" -c Release -r linux-x64 --no-self-contained \

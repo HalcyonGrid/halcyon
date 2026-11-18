@@ -10,7 +10,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../InWorldz/Halcyon.AdminApi/Halcyon.AdminApi.csproj" />
+    <ProjectReference Include="../../src/Halcyon.AdminApi/Halcyon.AdminApi.csproj" />
   </ItemGroup>
 
   <ItemGroup>

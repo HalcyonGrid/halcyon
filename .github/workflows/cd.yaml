@@ -48,10 +48,10 @@ jobs:
         shell: bash
         run: |
           for project in \
-            InWorldz/Halcyon/Halcyon.csproj \
-            OpenSim/Grid/UserServer/Halcyon.UserServer.csproj \
-            OpenSim/Grid/GridServer/Halcyon.GridServer.csproj \
-            OpenSim/Grid/MessagingServer/Halcyon.MessagingServer.csproj \
+            src/Halcyon/Halcyon.csproj \
+            src/Halcyon.UserServer/Halcyon.UserServer.csproj \
+            src/Halcyon.GridServer/Halcyon.GridServer.csproj \
+            src/Halcyon.MessagingServer/Halcyon.MessagingServer.csproj \
             tools/Halcyon.Database/Halcyon.Database.csproj
           do
             mise exec -- dotnet publish "$project" -c Release -r "${{ matrix.rid }}" --self-contained true \

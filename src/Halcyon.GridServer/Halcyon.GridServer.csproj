@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Grid service: region registration and the grid map. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Halcyon.Grid.GridServer</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Halcyon.Framework/Halcyon.Framework.csproj" />
+    <ProjectReference Include="../Halcyon.AdminApi/Halcyon.AdminApi.csproj" />
+  </ItemGroup>
+
+</Project>

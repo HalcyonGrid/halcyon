@@ -10,7 +10,7 @@ content should behave to go through in a viewer.
 
 Every check below says what to try, what PhysX did, what may differ, and what tunes it. A
 **setting** is in the `[Jolt]` section of `Halcyon.toml` (see `bin/Halcyon.sample.toml`). A **constant** is in the
-code under `InWorldz/Halcyon.Physics/` and needs a rebuild to change. Where nothing tunes a
+code under `src/Halcyon.Physics/` and needs a rebuild to change. Where nothing tunes a
 difference, it says so.
 
 ## How to run it
