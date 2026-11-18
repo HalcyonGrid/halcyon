@@ -379,14 +379,5 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             RunUpdate();
         }
 
-        private void AssetReceived(string id, Object sender, AssetBase asset)
-        {
-            UUID assetID = UUID.Zero;
-            if (asset != null)
-                assetID = asset.FullID;
-
-            AssetDataCallback(assetID, asset);
-
-        }
     }
 }

@@ -182,9 +182,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// </value>
         public const int ALL_SIDES = -1;
 
-        private const uint PERM_TRANS = (uint)0x00002000;
         private const uint PERM_MODIFY  = (uint)0x00004000; // 16384
-        private const uint PERM_COPY    = (uint)0x00008000;
         private const uint PERM_MOVE    = (uint)0x00080000; // 524288
 
         public const float MIN_PART_SCALE = 0.001f;         // smallest size of a prim dimension

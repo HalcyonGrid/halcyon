@@ -185,21 +185,6 @@ namespace Halcyon.Physics.Vehicle
         private VehicleMotor _motor;
 
         /// <summary>
-        /// The running statistics for world angular velocities
-        /// </summary>
-        private RunningStat _angularstatsX;
-        private RunningStat _angularstatsY;
-        private RunningStat _angularstatsZ;
-
-        /// <summary>
-        /// The running statistics for world linear velocities
-        /// </summary>
-        private RunningStat _linearstatsX;
-        private RunningStat _linearstatsY;
-        private RunningStat _linearstatsZ;
-
-
-        /// <summary>
         /// These are common computed values used for the current simulation step.
         /// They are ephemeral and need not be stored in the persistent vehicle properties.
         /// </summary>
@@ -212,13 +197,6 @@ namespace Halcyon.Physics.Vehicle
 
         public VehicleDynamics(JoltPrim physxPrim, VehicleProperties shadowProps, JoltScene scene)
         {
-            _angularstatsX = new RunningStat();
-            _angularstatsY = new RunningStat();
-            _angularstatsZ = new RunningStat();
-            _linearstatsX  = new RunningStat();
-            _linearstatsY  = new RunningStat();
-            _linearstatsZ  = new RunningStat();
-
             _actor = physxPrim;
             _props = new VehicleProperties();
             _scene = scene;
@@ -3169,68 +3147,6 @@ namespace Halcyon.Physics.Vehicle
             _props.Dynamics.AngularDirection   = direction;
             _actor.WakeUp();
             if (VehicleLimits.DebugAngularMotor) m_log.DebugFormat("[MoveAngular] {0} mf={1} sl={2} tvel={3} name={4}", direction, moahfubar, sl, _props.Dynamics.AngularTargetVelocity, _actor.SOPName);
-        }
-    }
-
-    /// <summary>
-    ///  A running variance and standard deviation class
-    ///  used to gather real time metrics.
-    /// </summary>
-    // Borrowed from: http://www.johndcook.com/standard_deviation.html
-    internal class RunningStat
-    {
-        private int     m_n;
-        private double  m_oldM, m_newM, m_oldS, m_newS;
-
-        public RunningStat()
-        {
-            m_n = 0;
-        }
-
-        public void Clear()
-        {
-            m_n = 0;
-        }
-
-        public void Push(double x)
-        {
-            m_n++;
-
-            // See Knuth TAOCP vol 2, 3rd edition, page 232
-            if (m_n == 1)
-            {
-                m_oldM = m_newM = x;
-                m_oldS = 0.0;
-            }
-            else
-            {
-                m_newM = m_oldM + (x - m_oldM)/m_n;
-                m_newS = m_oldS + (x - m_oldM)*(x - m_newM);
-    
-                // set up for next iteration
-                m_oldM = m_newM; 
-                m_oldS = m_newS;
-            }
-        }
-
-        public int NumDataValues()
-        {
-            return m_n;
-        }
-
-        public double Mean()
-        {
-            return (m_n > 0) ? m_newM : 0.0;
-        }
-
-        public double Variance()
-        {
-            return ( (m_n > 1) ? m_newS/(m_n - 1) : 0.0 );
-        }
-
-        public double StandardDeviation()
-        {
-            return Math.Sqrt( Variance() );
         }
     }
 }

@@ -53,7 +53,6 @@ namespace Halcyon.Scripting
     {
         private static readonly ILog _log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
-        private readonly TimeSpan REPORT_INTERVAL = TimeSpan.FromMinutes(5);
         private readonly TimeSpan SAVE_INTERVAL = TimeSpan.FromMinutes(4);
         private const int SLEEP_TIME_MS = 500;
 
@@ -62,10 +61,6 @@ namespace Halcyon.Scripting
         /// </summary>
         private SqliteConnection _connection;
 
-
-        private DateTime _lastReport = DateTime.Now;
-        private int _stateSavesSinceLastReport = 0;
-        private int _stateRemovalsSinceLastReport = 0;
 
         ExecutionScheduler _scheduler;
 
@@ -252,8 +247,6 @@ namespace Halcyon.Scripting
                 _needsSaving.Clear();
             }
 
-            _stateSavesSinceLastReport += data.Count;
-
             lock (_connection)
             {
                 //write each state to disk
@@ -329,8 +322,6 @@ namespace Halcyon.Scripting
                 }
             }
 
-            _stateRemovalsSinceLastReport += unloadedScripts.Count;
-
             StringBuilder deleteQuery = new StringBuilder();
             deleteQuery.Append("DELETE FROM StateData WHERE item_id IN (");
 
@@ -351,19 +342,6 @@ namespace Halcyon.Scripting
                 {
                     cmd.ExecuteNonQuery();
                 }
-            }
-        }
-
-        private void ReportStateSaves()
-        {
-            if (DateTime.Now - _lastReport >= REPORT_INTERVAL)
-            {
-                _log.DebugFormat("[Phlox]: {0} script states saved, {1} states removed in the past {2} minutes", 
-                    _stateSavesSinceLastReport, _stateRemovalsSinceLastReport, REPORT_INTERVAL.TotalMinutes);
-
-                _stateSavesSinceLastReport = 0;
-                _stateRemovalsSinceLastReport = 0;
-                _lastReport = DateTime.Now;
             }
         }
 

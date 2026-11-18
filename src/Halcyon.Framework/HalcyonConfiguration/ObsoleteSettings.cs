@@ -46,7 +46,7 @@ namespace Halcyon.Configuration
             ("StandAlone", "default_location_y", null, StandaloneGone + "; a new account's start region is chosen when the account is made on the user server"),
             ("Network", "default_location_x", null, StandaloneGone + "; a new account's start region is chosen when the account is made on the user server"),
             ("Network", "default_location_y", null, StandaloneGone + "; a new account's start region is chosen when the account is made on the user server"),
-            ("Modules", "UserServices", "LocalUserServicesConnector", StandaloneGone + "; the user server holds the accounts"),
+            ("Modules", "UserServices", null, "nothing reads it (the connector it chose is removed with standalone mode, ADR 0040); the user server holds the accounts"),
             ("Inventory", "inventory_plugin", null, "inventory is always stored in MySQL"),
             ("Startup", "storage_plugin", null, "the region always stores in MySQL (ADR 0039); the null store is for tests only"),
             ("SMTP", "internal_object_host", null, "nothing reads it; llEmail always goes through SMTP (ADR 0039)"),

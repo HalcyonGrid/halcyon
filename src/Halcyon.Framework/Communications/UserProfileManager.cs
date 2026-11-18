@@ -203,10 +203,6 @@ namespace Halcyon.Framework.Communications
         {
             return name.Trim().ToUpper();
         }
-        private string DictName(string fname, string lname)
-        {
-            return DictName(CombineNames(fname, lname));
-        }
 
         private UUID TryGetUUIDByName(string name, bool removeIfFound)
         {
@@ -675,8 +671,6 @@ namespace Halcyon.Framework.Communications
         /// <returns></returns>
         protected CachedUserInfo NewCachedUserInfo(UserProfileData userProfile, List<FriendListItem> friends)
         {
-//            if ((friends == null) && (m_commsManager.UserService != null))
-//                friends = m_commsManager.UserService.GetUserFriendList(userProfile.ID);
             return new CachedUserInfo(m_commsManager, userProfile, friends);
         }
 
@@ -700,24 +694,6 @@ namespace Halcyon.Framework.Communications
                         m_userInfoByName.Remove(item.Item.UserProfile.Name);
                     m_userInfoByUUID.Remove(uuid);
                 }
-            }
-        }
-
-        private void ReplaceUserInfo(CachedUserInfo userInfo)
-        {
-            UUID uuid = userInfo.UserProfile.ID;
-
-            lock (m_userInfoLock)
-            {
-                // Let's handle the UUID caches first, then name cache is common between them.
-                if (m_userInfoByUUID.Contains(uuid))
-                    m_userInfoByUUID.Remove(uuid);
-                m_userInfoByUUID.Add(uuid, new TimestampedItem<CachedUserInfo>(userInfo));
-
-                // Now do the name cache.
-                if (m_userInfoByName.ContainsKey(userInfo.UserProfile.Name))
-                    m_userInfoByName.Remove(userInfo.UserProfile.Name);
-                m_userInfoByName.Add(userInfo.UserProfile.Name, userInfo);
             }
         }
 

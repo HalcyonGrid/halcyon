@@ -40,8 +40,6 @@ namespace Halcyon.Framework
         public string GridSendKey = String.Empty;
         public string GridURL = String.Empty;
         public uint HttpListenerPort = ConfigSettings.DefaultRegionHttpPort;
-        public string InventoryURL = String.Empty;
-        public bool secureInventoryServer = false;
         public string UserRecvKey = String.Empty;
         public string UserSendKey = String.Empty;
         public string UserURL = String.Empty;
@@ -51,7 +49,6 @@ namespace Halcyon.Framework
         public string HttpSSLCert = String.Empty;
         public string HttpSSLPassword = String.Empty;
         public uint httpSSLPort = 9001;
-        public bool useHTTPS = false;
         public SslProtocols sslProtocol = SslProtocols.Default;
 
         public string MessagingURL = String.Empty;
@@ -71,7 +68,6 @@ namespace Halcyon.Framework
             HttpSSLCN = networkConfigSection.GetString("http_listener_cn", "localhost");
             HttpSSLCert = networkConfigSection.GetString("http_listener_ssl_cert", string.Empty);
             HttpSSLPassword = networkConfigSection.GetString("http_listener_ssl_passwd", String.Empty);
-            useHTTPS = networkConfigSection.GetBoolean("use_https", false);
 
             string sslproto = networkConfigSection.GetString("https_ssl_protocol", "Default");
             try
@@ -92,10 +88,6 @@ namespace Halcyon.Framework
             UserSendKey = networkConfigSection.GetString("user_send_key", "null");
             UserRecvKey = networkConfigSection.GetString("user_recv_key", "null");
             AssetURL = networkConfigSection.GetString("asset_server_url", AssetURL);
-            InventoryURL = networkConfigSection.GetString("inventory_server_url",
-                                                               "http://127.0.0.1:" +
-                                                               ConfigSettings.DefaultInventoryServerHttpPort.ToString());
-            secureInventoryServer = networkConfigSection.GetBoolean("secure_inventory_server", true);
 
             MessagingURL = networkConfigSection.GetString("messaging_server_url",
                                                                "http://127.0.0.1:" + ConfigSettings.DefaultMessageServerHttpPort);

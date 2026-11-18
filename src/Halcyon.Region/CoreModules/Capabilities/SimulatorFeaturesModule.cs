@@ -37,7 +37,6 @@ using Halcyon.Framework.Communications.Services;
 using Halcyon.Framework.Servers.HttpServer;
 using Halcyon.Region.Framework.Interfaces;
 using Halcyon.Region.Framework.Scenes;
-using Halcyon.Services.Interfaces;
 
 using OSD = LibreMetaverse.StructuredData.OSD;
 using Caps = Halcyon.Framework.Communications.Capabilities.Caps;

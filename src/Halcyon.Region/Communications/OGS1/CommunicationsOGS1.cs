@@ -46,7 +46,6 @@ namespace Halcyon.Region.Communications.OGS1
 
             // This plugin arrangement could eventually be configurable rather than hardcoded here.           
             OGS1UserServices userServices = new OGS1UserServices(this);
-            //userServices.AddPlugin(new TemporaryUserProfilePlugin());
             userServices.AddPlugin(new OGS1UserDataPlugin(this, configSettings));
             
             m_userService = userServices;

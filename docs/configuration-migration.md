@@ -78,7 +78,7 @@ The simulator now runs only as a region of a grid, so a few settings changed pla
 message that says why; `gridmode = true` is ignored with one warning, and a file with no `gridmode` (as every standalone file was) starts a grid
 region, with one error-level line if it has a `[StandAlone]` section. Move `[StandAlone] LibraryName`, `LibrariesXMLFile` and `AssetSetsXMLFile` to
 `[Library]` (the old place is still read, with one warning per key). The rest of `[StandAlone]`, `[Network] default_location_x` and `_y`, and
-`[Modules] UserServices = "LocalUserServicesConnector"` are ignored with one warning each: the user server holds the accounts, so make them there. The
+`[Modules] UserServices` are ignored with one warning each: the user server holds the accounts, so make them there. The
 setting-by-setting list is in [configuration.md](configuration.md#settings-that-are-read-and-ignored); the compatibility row is
 [compatibility.md](compatibility.md) row 14.
 

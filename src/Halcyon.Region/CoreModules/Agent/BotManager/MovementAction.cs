@@ -308,27 +308,7 @@ namespace Halcyon.Region.CoreModules.Agent.BotManager
             }
         }
 
-        private void RotateTo(ScenePresence presence, Vector3 destination)
-        {
-            Vector3 bot_forward = new Vector3(1, 0, 0);
-            if (destination - presence.AbsolutePosition != Vector3.Zero)
-            {
-                Vector3 bot_toward = Util.GetNormalizedVector(destination - presence.AbsolutePosition);
-                Quaternion rot_result = llRotBetween(bot_forward, bot_toward);
-                m_bodyDirection = rot_result;
-            }
-            m_movementFlag = (uint)AgentManager.ControlFlags.AGENT_CONTROL_AT_POS;
-
-            OnBotAgentUpdate(presence, Vector3.Zero, m_movementFlag, m_bodyDirection);
-            m_movementFlag = (uint)AgentManager.ControlFlags.NONE;
-        }
-
         #region rotation helper functions
-
-        private Vector3 llRot2Fwd(Quaternion r)
-        {
-            return (new Vector3(1, 0, 0) * r);
-        }
 
         private Quaternion llRotBetween(Vector3 a, Vector3 b)
         {

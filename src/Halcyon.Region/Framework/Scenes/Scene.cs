@@ -42,7 +42,6 @@ using LibreMetaverse.Imaging;
 using LibreMetaverse.Packets;
 using LibreMetaverse.StructuredData;
 using Halcyon.Framework;
-using Halcyon.Services.Interfaces;
 using Halcyon.Framework.Communications;
 using Halcyon.Framework.Communications.Cache;
 using Halcyon.Framework.Communications.Clients;
@@ -219,19 +218,6 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         public IXfer XferManager;
-
-        protected IAssetService m_AssetService = null;
-
-        public IAssetService AssetService
-        {
-            get
-            {
-                if (m_AssetService == null)
-                    m_AssetService = RequestModuleInterface<IAssetService>();
-
-                return m_AssetService;
-            }
-        }
 
         protected IXMLRPC m_xmlrpcModule;
         protected IWorldComm m_worldCommModule;

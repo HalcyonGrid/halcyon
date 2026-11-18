@@ -4091,10 +4091,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         const uint ESTATE_ACCESS_MANAGERS = 1 << 3;
 
         // Limits on how many UUIDs the viewer supports in the estate access tab.
-        const int ESTATE_ACCESS_MAX_MANAGERS = 10;
-        const int ESTATE_ACCESS_MAX_GROUPS = 63;
-        const int ESTATE_ACCESS_MAX_ALLOWED = 500;
-        const int ESTATE_ACCESS_MAX_BANNED = 500;
 
         // This function only supports a single list being sent in one call (i.e. only one bit on in access_flags)
         // It supports splitting the UUID list into multiple packets if necessary.
@@ -11930,7 +11926,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
 
         // sending more than size of LLPacketHander's m_ZeroOutBuffer array (4096) will trigger an exception
         // keep it well below for safety, since the overhead is not known
-        const int MAX_LLPACKET_DATA = 3072;
         public void SendLandStatReply(uint reportType, uint requestFlags, uint resultCount, List<LandStatReportItem> lsrpia)
         {
             LandStatReplyPacket lsrp = new LandStatReplyPacket();

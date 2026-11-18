@@ -41,8 +41,6 @@ namespace Halcyon.Servers.Base
 {
     public static class ServerUtils
     {
-        private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
-
         public static string SLAssetTypeToContentType(int assetType)
         {
             switch (assetType)

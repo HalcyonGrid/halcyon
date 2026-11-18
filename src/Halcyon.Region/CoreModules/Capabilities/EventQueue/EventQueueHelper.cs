@@ -54,13 +54,6 @@ namespace Halcyon.Region.CoreModules.Capabilities
             };
         }
 
-        private static byte[] uintToByteArray(uint uIntValue)
-        {
-            byte[] result = new byte[4];
-            Utils.UIntToBytesBig(uIntValue, result, 0);
-            return result;
-        }
-
         public static OSD BuildEvent(string eventName, OSD eventBody)
         {
             OSDMap llsdEvent = new OSDMap(2);

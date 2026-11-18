@@ -194,11 +194,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         private int _currentOutboundQueueSize = 0;
 
         /// <summary>
-        /// Records the last time an adjustment was made to the packet throttles
-        /// </summary>
-        private DateTime _lastDynamicThrottleAdjustment = DateTime.Now;
-
-        /// <summary>
         /// The minmum amount of time to wait to report repeated dropped packets in seconds
         /// </summary>
         const int MIN_DROP_REPORT_INTERVAL = 60;

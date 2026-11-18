@@ -357,30 +357,6 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
                                                        ownerID, (byte)src, (byte)ChatAudibleLevel.Fully);
         }
         
-        private SceneObjectPart FindObject(uint localID)
-        {
-            SceneObjectPart part = null;
-            foreach (Scene scene in m_scenes)
-            {
-                part = scene.GetSceneObjectPart(localID);
-                if (part != null)
-                    break;
-            }
-            return part;
-        }
-
-        private SceneObjectPart FindObject(UUID id)
-        {
-            SceneObjectPart part = null;
-            foreach (Scene scene in m_scenes)
-            {
-                part = scene.GetSceneObjectPart(id);
-                if (part != null)
-                    break;
-            }
-            return part;
-        }
-
         private List<SceneObjectGroup> FindMatchingObjects(string name, UUID agentId)
         {
             List<SceneObjectGroup> results = new List<SceneObjectGroup>();

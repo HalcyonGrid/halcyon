@@ -68,28 +68,6 @@ namespace Halcyon.Framework.Geom
             _rotation = other._rotation;
         }
 
-        bool Intersects(Box other)
-        {
-            float test, test2;
-            
-            test = this.Center.X - (this.Size.X / 2.0f);
-            test2 = other.Center.X - (other.Size.X / 2.0f);
-            if ((test+Size.X < test2) || (test > test2+other.Size.X))
-                return false;
-
-            test = this.Center.Y - (this.Size.Y / 2.0f);
-            test2 = other.Center.Y - (other.Size.Y / 2.0f);
-            if ((test+Size.Y < test2) || (test > test2+other.Size.Y))
-                return false;
-
-            test = this.Center.Z - (this.Size.Z / 2.0f);
-            test2 = other.Center.Z - (other.Size.Z / 2.0f);
-            if ((test+Size.Z < test2) || (test > test2+other.Size.Z))
-                return false;
-
-            return true;
-        }
-
         public bool ContainsPoint(Vector3 point)
         {
             float test;

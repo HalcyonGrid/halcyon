@@ -192,12 +192,10 @@ namespace Halcyon.Region.Communications.OGS1
             }
             else
             {
-                // m_knownRegions = RequestNeighbours(regionInfo.RegionLocX, regionInfo.RegionLocY);
                 if (GridRespData.ContainsKey("allow_forceful_banlines"))
                 {
                     if ((string) GridRespData["allow_forceful_banlines"] != "TRUE")
                     {
-                        //m_localBackend.SetForcefulBanlistsDisallowed(regionInfo.RegionHandle);
                         if (!m_queuedGridSettings.ContainsKey("allow_forceful_banlines"))
                             m_queuedGridSettings.Add("allow_forceful_banlines", "FALSE");
                     }

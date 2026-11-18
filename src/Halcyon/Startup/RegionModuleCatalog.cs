@@ -79,7 +79,6 @@ namespace Halcyon
             new RegionModuleEntry("Halcyon.Region.CoreModules.Capabilities.SimulatorFeaturesModule", typeof(Halcyon.Region.CoreModules.Capabilities.SimulatorFeaturesModule)),
             new RegionModuleEntry("PlusParcelModule", typeof(Halcyon.Region.CoreModules.Plus.PlusParcelModule)),
             new RegionModuleEntry("UrlModule", typeof(Halcyon.Region.CoreModules.Scripting.LSLHttp.UrlModule)),
-            new RegionModuleEntry("RemoteUserServicesConnector", typeof(Halcyon.Region.CoreModules.ServiceConnectors.User.RemoteUserServicesConnector)),
             new RegionModuleEntry("EnvironmentModule", typeof(Halcyon.Region.CoreModules.World.LightShare.EnvironmentModule)),
             new RegionModuleEntry("MoapModule", typeof(Halcyon.Region.CoreModules.World.Media.Moap.MoapModule)),
             new RegionModuleEntry("Halcyon.Region.CoreModules.Capabilities.TaskInventoryCapsModule", typeof(Halcyon.Region.CoreModules.Capabilities.TaskInventoryCapsModule)),

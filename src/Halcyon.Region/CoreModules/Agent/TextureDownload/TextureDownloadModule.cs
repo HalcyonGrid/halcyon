@@ -78,7 +78,6 @@ namespace Halcyon.Region.CoreModules.Agent.TextureDownload
                 m_thread.Name = "ProcessTextureSenderThread";
                 m_thread.IsBackground = true;
                 m_thread.Start();
-                ThreadTracker.Add(m_thread);
             }
 
             if (!m_scenes.Contains(scene))

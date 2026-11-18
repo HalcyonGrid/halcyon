@@ -280,8 +280,6 @@ namespace Halcyon.Framework
         public int ProxyOffset = 0;
         public string RegionName = String.Empty;
         public string regionSecret = UUID.Random().ToString();
-        
-        public string osSecret;
 
         private int m_physPrimMax = 0;
         private bool m_clampPrimSize = false;

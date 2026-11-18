@@ -220,37 +220,6 @@ namespace Halcyon.Region.CoreModules.World.Archiver
             _connFactory = new ConnectionFactory("MySQL", connString);
         }
 
-        Dictionary<UUID, int> GetUserContentOptions(string optionsTable)
-        {
-            InitConnFactory();
-
-            Dictionary<UUID, int> optInTable = new Dictionary<UUID, int>();
-            try
-            {
-                using (ISimpleDB conn = _connFactory.GetConnection())
-                {
-                    string query = "select UUID,optContent from " + optionsTable + " LIMIT 999999999";
-                    using (IDataReader reader = conn.QueryAndUseReader(query))
-                    {
-                        while (reader.Read())
-                        {
-                            UUID uuid = new UUID(reader["uuid"].ToString());
-                            int optContent = Convert.ToInt32(reader["optContent"]);
-                            optInTable[uuid] = optContent;
-                        }
-                        reader.Close();
-                        // Add an exception for the standard Library "user".
-                        optInTable[LIBRARY_USER] = 2; // Library user opts-in FULL.
-                    }
-                }
-            }
-            catch (Exception e)
-            {
-                m_log.Error(e.ToString());
-            }
-            return optInTable;
-        }
-
         private Dictionary<UUID, UUID> GetAssetCreators()
         {
             InitConnFactory();
@@ -471,16 +440,6 @@ namespace Halcyon.Region.CoreModules.World.Archiver
             ResetGroupAfterDeserialization(ownerID, itemId, grp);
 
             return grp;
-        }
-
-        private CoalescedObject DeserializeCoalescedObject(byte[] bytes)
-        {
-            if (m_inventorySerializer == null) return null;
-            if (m_inventorySerializer.CanDeserialize(bytes))
-            {
-                return m_inventorySerializer.DeserializeCoalescedObjFromInventoryBytes(bytes);
-            }
-            return null;
         }
 
         private AssetBase SerializeObjectToAsset(SceneObjectGroup grp)

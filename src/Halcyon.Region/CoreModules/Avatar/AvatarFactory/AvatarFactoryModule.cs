@@ -292,19 +292,6 @@ namespace Halcyon.Region.CoreModules.Avatar.AvatarFactory
                 }
             }
 
-            private void PrintCOF()
-            {
-                CachedUserInfo userInfo = _scene.CommsManager.UserService.GetUserDetails(_avatarID);
-
-                if (userInfo == null)
-                    return;
-
-                InventoryFolderBase CurrentOutfitFolder = GetCurrentOutfitFolder(userInfo);
-                if (CurrentOutfitFolder == null) return; //No COF, just ignore
-
-                foreach (InventoryItemBase item in CurrentOutfitFolder.Items)
-                    m_log.Info("[COF]: " + item.Name);
-            }
         }
 
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);

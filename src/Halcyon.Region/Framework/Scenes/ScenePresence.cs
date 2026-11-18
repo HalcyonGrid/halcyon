@@ -2332,9 +2332,6 @@ namespace Halcyon.Region.Framework.Scenes
                         part.ParentGroup.InTransit.ToString(), part.ParentGroup.IsDeleted.ToString(), part.AbsolutePosition.ToString(), part.GetCameraAtOffset().ToString());
         }
 
-        // Any sit target offset beyond this distance from the prim is assumed to be a teleporter
-        // and on a StandUp, we do not try to reposition the avatar on the top of the prim.
-        const float TELEPORTER_THRESHOLD_DISTANCE = 5.0f;
         /// <summary>
         /// Perform the logic necessary to stand the client up.  This method also executes
         /// the stand animation.
@@ -4105,7 +4102,6 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         private static Vector3 NO_POSITION = new Vector3(-1, -1, -1);
-        private Vector3 oldPos = NO_POSITION;
         /// <summary>
         /// This updates important decision making data about a child agent
         /// The main purpose is to figure out what objects to send to a child agent that's in a neighboring region

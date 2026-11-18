@@ -39,7 +39,6 @@ using Halcyon.Framework.Servers;
 using Halcyon.Framework.Servers.HttpServer;
 using Halcyon.Region.Framework.Interfaces;
 using Halcyon.Region.Framework.Scenes;
-using Halcyon.Services.Interfaces;
 
 using Caps = Halcyon.Framework.Communications.Capabilities.Caps;
 
@@ -47,8 +46,6 @@ namespace Halcyon.Region.CoreModules.Capabilities
 {
     public class AssortedCapsModule : INonSharedRegionModule
     {
-        private static readonly ILog m_log = 
-            LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
         private Scene m_Scene;
 

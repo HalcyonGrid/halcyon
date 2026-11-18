@@ -1027,46 +1027,6 @@ namespace Halcyon.Data.MySQL
             }
         }
 
-        /// <summary>
-        /// Load in a prim's persisted inventory.
-        /// </summary>
-        /// <param name="prim">The prim</param>        
-        private void LoadItems(SceneObjectPart prim)
-        {
-            lock (m_PrimDBLock)
-            {
-                using (MySqlConnection conn = GetConnection())
-                {
-                    List<TaskInventoryItem> inventory = new List<TaskInventoryItem>();
-
-                    using (MySqlCommand cmd = conn.CreateCommand())
-                    {
-                        cmd.CommandText = "select * from primitems where PrimID = ?PrimID";
-                        cmd.Parameters.AddValue("PrimID", prim.UUID.ToString());
-
-                        IDataReader reader = ExecuteReader(cmd);
-                        try
-                        {
-                            while (reader.Read())
-                            {
-                                TaskInventoryItem item = BuildItem(reader);
-
-                                item.ParentID = prim.UUID; // Values in database are
-                                // often wrong
-                                inventory.Add(item);
-                            }
-                        }
-                        finally
-                        {
-                            reader.Close();
-                        }
-                    }
-
-                    prim.Inventory.RestoreInventoryItems(inventory);
-                }
-            }
-        }
-
         public void StoreTerrain(double[,] ter, UUID regionID, int revision)
         {
             m_log.Info("[REGION DB]: Storing terrain");
@@ -2129,44 +2089,6 @@ namespace Halcyon.Data.MySQL
         /// <summary>
         ///
         /// </summary>
-        /// <param name="row"></param>
-        /// <param name="taskItem"></param>
-        private static void FillItemCommand(MySqlCommand cmd, TaskInventoryItem taskItem)
-        {
-            cmd.Parameters.AddValue("itemID", taskItem.ItemID);
-            cmd.Parameters.AddValue("primID", taskItem.ParentPartID);
-            cmd.Parameters.AddValue("assetID", taskItem.AssetID);
-            cmd.Parameters.AddValue("parentFolderID", taskItem.ParentID);
-
-            cmd.Parameters.AddValue("invType", taskItem.InvType);
-            cmd.Parameters.AddValue("assetType", taskItem.Type);
-
-            cmd.Parameters.AddValue("name", taskItem.Name);
-            cmd.Parameters.AddValue("description", taskItem.Description);
-            cmd.Parameters.AddValue("creationDate", taskItem.CreationDate);
-            cmd.Parameters.AddValue("creatorID", taskItem.CreatorID);
-            cmd.Parameters.AddValue("ownerID", taskItem.OwnerID);
-            cmd.Parameters.AddValue("lastOwnerID", taskItem.LastOwnerID);
-            cmd.Parameters.AddValue("groupID", taskItem.GroupID);
-            cmd.Parameters.AddValue("nextPermissions", taskItem.NextPermissions);
-            cmd.Parameters.AddValue("currentPermissions", taskItem.CurrentPermissions);
-            cmd.Parameters.AddValue("basePermissions", taskItem.BasePermissions);
-            cmd.Parameters.AddValue("everyonePermissions", taskItem.EveryonePermissions);
-            cmd.Parameters.AddValue("groupPermissions", taskItem.GroupPermissions);
-            cmd.Parameters.AddValue("flags", taskItem.Flags);
-
-            int debitOwner = 0;
-            if ((taskItem.PermsMask & PERMISSION_DEBIT) != 0)
-            {
-                debitOwner = 1;
-            }
-
-            cmd.Parameters.AddValue("canDebitOwner", debitOwner);
-        }
-
-        /// <summary>
-        ///
-        /// </summary>
         private static void FillRegionSettingsCommand(MySqlCommand cmd, RegionSettings settings)
         {
             cmd.Parameters.AddValue("RegionUUID", settings.RegionUUID.ToString());
@@ -2331,49 +2253,6 @@ namespace Halcyon.Data.MySQL
             s.LowestLODBytes = (row["LowestLODBytes"] is System.DBNull) ? 0 : Convert.ToInt32(row["LowestLODBytes"]);
 
             return s;
-        }
-
-        /// <summary>
-        ///
-        /// </summary>
-        /// <param name="row"></param>
-        /// <param name="prim"></param>
-        private void FillShapeCommand(MySqlCommand cmd, SceneObjectPart prim)
-        {
-            PrimitiveBaseShape s = prim.Shape;
-            cmd.Parameters.AddValue("UUID", prim.UUID.ToString());
-            // shape is an enum
-            cmd.Parameters.AddValue("Shape", 0);
-            // vectors
-            cmd.Parameters.AddValue("ScaleX", (double)FixFloat(s.Scale.X));
-            cmd.Parameters.AddValue("ScaleY", (double)FixFloat(s.Scale.Y));
-            cmd.Parameters.AddValue("ScaleZ", (double)FixFloat(s.Scale.Z));
-            // paths
-            cmd.Parameters.AddValue("PCode", s.PCode);
-            cmd.Parameters.AddValue("PathBegin", s.PathBegin);
-            cmd.Parameters.AddValue("PathEnd", s.PathEnd);
-            cmd.Parameters.AddValue("PathScaleX", s.PathScaleX);
-            cmd.Parameters.AddValue("PathScaleY", s.PathScaleY);
-            cmd.Parameters.AddValue("PathShearX", s.PathShearX);
-            cmd.Parameters.AddValue("PathShearY", s.PathShearY);
-            cmd.Parameters.AddValue("PathSkew", s.PathSkew);
-            cmd.Parameters.AddValue("PathCurve", s.PathCurve);
-            cmd.Parameters.AddValue("PathRadiusOffset", s.PathRadiusOffset);
-            cmd.Parameters.AddValue("PathRevolutions", s.PathRevolutions);
-            cmd.Parameters.AddValue("PathTaperX", s.PathTaperX);
-            cmd.Parameters.AddValue("PathTaperY", s.PathTaperY);
-            cmd.Parameters.AddValue("PathTwist", s.PathTwist);
-            cmd.Parameters.AddValue("PathTwistBegin", s.PathTwistBegin);
-            // profile
-            cmd.Parameters.AddValue("ProfileBegin", s.ProfileBegin);
-            cmd.Parameters.AddValue("ProfileEnd", s.ProfileEnd);
-            cmd.Parameters.AddValue("ProfileCurve", s.ProfileCurve);
-            cmd.Parameters.AddValue("ProfileHollow", s.ProfileHollow);
-            cmd.Parameters.AddValue("Texture", s.TextureEntryBytes);
-            cmd.Parameters.AddValue("ExtraParams", s.ExtraParams);
-            cmd.Parameters.AddValue("Media", s.Media == null ? null : s.Media.ToXml());
-            cmd.Parameters.AddValue("Materials", s.RenderMaterials == null ? null : s.RenderMaterials.ToBytes());
-            cmd.Parameters.AddValue("State", s.State);
         }
 
         private string GenerateInList(IEnumerable<UUID> ids)
