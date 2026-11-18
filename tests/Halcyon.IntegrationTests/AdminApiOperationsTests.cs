@@ -167,7 +167,7 @@ namespace Halcyon.IntegrationTests
             (HttpStatusCode processStatus, JsonElement process, _) = await Call(http, HttpMethod.Get, "/v1/process", admin);
             Assert.That(processStatus, Is.EqualTo(HttpStatusCode.OK), m_simulator.OutputTail());
             string name = process.GetProperty("name").GetString();
-            Assert.That(name, Is.EqualTo("simulator-" + region.HttpPort));
+            Assert.That(name, Does.Match("^simulator-[A-Za-z0-9.-]+-" + region.HttpPort + "\\z"), "simulator, this host, its port: unique where two pods share a port");
             Assert.That(process.GetProperty("regions").GetArrayLength(), Is.EqualTo(1));
             Assert.That(process.GetProperty("exitCodes").GetProperty("restart").GetInt32(), Is.EqualTo(63));
             string runId = process.GetProperty("runId").GetString();

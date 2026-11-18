@@ -69,11 +69,15 @@ namespace Halcyon.AdminApi.Jobs
         }
 
         /// <param name="heartbeat">How often the stream sends a heartbeat and checks its token again; null: 15 seconds.</param>
-        public static AdminApiRouteGroup EventsGroup(TimeSpan? heartbeat = null)
+        /// <param name="maxLifetime">How long one stream lives at most; null: an hour (the client resumes with <c>Last-Event-ID</c>).</param>
+        public static AdminApiRouteGroup EventsGroup(TimeSpan? heartbeat = null, TimeSpan? maxLifetime = null)
         {
             TimeSpan beat = heartbeat ?? TimeSpan.FromSeconds(15);
             if (beat <= TimeSpan.Zero)
                 throw new ArgumentOutOfRangeException(nameof(heartbeat));
+            TimeSpan lifetimeOfAStream = maxLifetime ?? ServerSentEvents.DefaultMaxLifetime;
+            if (lifetimeOfAStream <= TimeSpan.Zero)
+                throw new ArgumentOutOfRangeException(nameof(maxLifetime));
 
             return new AdminApiRouteGroup("events", group =>
             {
@@ -81,7 +85,7 @@ namespace Halcyon.AdminApi.Jobs
 
                 group.MapGet("", (HttpContext context, AdminOperations ops, ITokenStore store, IHostApplicationLifetime lifetime) =>
                         ServerSentEvents.RunAsync(context, ops.Jobs.Events, store, lifetime, beat, Scopes.JobsRead, "event", "job events", JobEventName,
-                            e => JsonSerializer.Serialize(e.Job, s_json)))
+                            e => JsonSerializer.Serialize(e.Job, s_json), lifetimeOfAStream))
                     .RequireScope(Scopes.JobsRead)
                     .WithName("streamEvents")
                     .WithSummary("Every job's changes as server-sent events (event: job, data: the job document), resumable with Last-Event-ID; a heartbeat comment, and a check of the token, every 15 seconds. At most 16 streams per process.")
@@ -124,6 +128,9 @@ namespace Halcyon.AdminApi.Jobs
                 {
                     case JobCancelResult.Cancelled:
                         return Task.FromResult(OperationOutcome.Ok(jobs.Get(id)));
+                    case JobCancelResult.Committed:
+                        return Task.FromResult(OperationOutcome.Refused(StatusCodes.Status409Conflict, OperationErrors.JobCommitted,
+                            "That job has committed to what it does (the process will stop) and can no longer be cancelled."));
                     case JobCancelResult.NotCancellable:
                         return Task.FromResult(OperationOutcome.Refused(StatusCodes.Status409Conflict, OperationErrors.NotCancellable,
                             "That job cannot be cancelled: it has finished, or its work cannot stop part way."));

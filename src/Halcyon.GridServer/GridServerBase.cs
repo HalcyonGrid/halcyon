@@ -102,7 +102,7 @@ namespace Halcyon.Grid.GridServer
                     // The process routes (shutdown, no restart) and the jobs and their event stream: every API-hosting process serves them (ADR 0037).
                     Halcyon.AdminApi.Operations.ProcessRoutes.Group(new Halcyon.AdminApi.Operations.ProcessControl
                     {
-                        Name = "gridserver-" + m_config.HttpPort,
+                        Name = Halcyon.AdminApi.Operations.ProcessNames.ForThisHost("gridserver", (int)m_config.HttpPort),
                         Version = VersionInfo.Version,
                         StartedAt = StartedAt,
                         Shutdown = () => Shutdown(),

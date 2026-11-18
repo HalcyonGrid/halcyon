@@ -100,12 +100,12 @@ namespace Halcyon
         private AdminApiStartup m_adminApiStartup;
 
         /// <summary>
-        /// The name of this process in the admin API (ADR 0037): <c>simulator-</c> and its HTTP listener port, which is what <c>confirm</c> must be for a shutdown or a restart, so a request meant for
-        /// one region process cannot stop another.
+        /// The name of this process in the admin API (ADR 0037): <c>simulator-&lt;host&gt;-&lt;port&gt;</c>, which is what <c>confirm</c> must be for a shutdown or a restart, so a request meant for
+        /// one region process is not taken by another (two pods on one port have different hosts). A guard against a slip, not a secret.
         /// </summary>
         public string AdminProcessName
         {
-            get { return "simulator-" + m_httpServerPort; }
+            get { return Halcyon.AdminApi.Operations.ProcessNames.ForThisHost("simulator", (int)m_httpServerPort); }
         }
 
         /// <value>

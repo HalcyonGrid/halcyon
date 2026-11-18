@@ -22,6 +22,9 @@ namespace Halcyon.AdminApi.Operations
         public const string AgentNotFound = "agent_not_found";
         public const string JobNotFound = "job_not_found";
         public const string NotCancellable = "not_cancellable";
+
+        /// <summary>The countdown is over and the process will stop: it can no longer be cancelled (<c>409</c>).</summary>
+        public const string JobCommitted = "job_committed";
         public const string RegionBusy = "region_busy";
 
         /// <summary>A shutdown or restart of this process is already counting down (the process's own <c>region_busy</c>).</summary>
@@ -36,7 +39,7 @@ namespace Halcyon.AdminApi.Operations
         public static readonly string[] All =
         {
             InvalidRequest, ConfirmationRequired, ConfirmationMismatch, IdempotencyKeyReused, RequestInProgress, StaleRun, RegionNotFound, AgentNotFound,
-            JobNotFound, NotCancellable, RegionBusy, ProcessBusy, RegionRunning, RegionDisabled, FileNotFound, FileExists, InvalidFileName,
+            JobNotFound, NotCancellable, JobCommitted, RegionBusy, ProcessBusy, RegionRunning, RegionDisabled, FileNotFound, FileExists, InvalidFileName,
         };
 
         public static JsonHttpResult<ApiError> Error(int status, string code, string message)

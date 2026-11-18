@@ -41,18 +41,37 @@ namespace Halcyon.AdminApi.Operations
         Task ReleaseAsync(string key);
     }
 
-    /// <summary>Records in this process's memory: for the memory token store, which is single-process by definition (ADR 0019 point 4).</summary>
+    /// <summary>
+    /// The memory store is full of requests that are being served: nothing can be evicted to make room. The operation is refused (<c>503</c>) and nothing was done; the caller retries.
+    /// </summary>
+    public sealed class IdempotencyStoreFullException : Exception
+    {
+        public IdempotencyStoreFullException()
+            : base("The idempotency records of this process are full of requests in progress.")
+        {
+        }
+    }
+
+    /// <summary>
+    /// Records in this process's memory: for the memory token store, which is single-process by definition (ADR 0019 point 4). Bounded: past <see cref="DefaultMaxEntries"/> the
+    /// expired records go first, then the oldest answered one; a request in progress is never evicted, and with only those left a new one is refused with
+    /// <see cref="IdempotencyStoreFullException"/>.
+    /// </summary>
     public sealed class MemoryIdempotencyStore : IIdempotencyStore
     {
-        private const int MaxEntries = 100_000;
+        public const int DefaultMaxEntries = 100_000;
 
+        private readonly int m_maxEntries;
         private readonly TimeProvider m_clock;
         private readonly object m_lock = new object();
         private readonly Dictionary<string, (IdempotencyRecord Record, DateTimeOffset Expires)> m_records = new Dictionary<string, (IdempotencyRecord, DateTimeOffset)>(StringComparer.Ordinal);
 
-        public MemoryIdempotencyStore(TimeProvider clock = null)
+        public MemoryIdempotencyStore(TimeProvider clock = null, int maxEntries = DefaultMaxEntries)
         {
+            if (maxEntries < 1)
+                throw new ArgumentOutOfRangeException(nameof(maxEntries));
             m_clock = clock ?? TimeProvider.System;
+            m_maxEntries = maxEntries;
         }
 
         public Task<IdempotencyRecord> TryReserveAsync(string key, string bodyHash)
@@ -63,12 +82,19 @@ namespace Halcyon.AdminApi.Operations
                 if (m_records.TryGetValue(key, out var existing) && existing.Expires > now)
                     return Task.FromResult(existing.Record);
 
-                if (m_records.Count >= MaxEntries)
+                if (m_records.Count >= m_maxEntries)
                 {
                     foreach (string old in m_records.Where(r => r.Value.Expires <= now).Select(r => r.Key).ToList())
                         m_records.Remove(old);
-                    if (m_records.Count >= MaxEntries)
-                        throw new InvalidOperationException("The idempotency records of this process are full.");
+                }
+
+                if (m_records.Count >= m_maxEntries)
+                {
+                    // The oldest answered record goes (it is the one a retry is least likely to still send); one in progress is a request being served and never does.
+                    string oldest = m_records.Where(r => r.Value.Record.Done).OrderBy(r => r.Value.Expires).Select(r => r.Key).FirstOrDefault();
+                    if (oldest == null)
+                        throw new IdempotencyStoreFullException();
+                    m_records.Remove(oldest);
                 }
 
                 m_records[key] = (new IdempotencyRecord(bodyHash, false, 0, null, null), now + IIdempotencyStore.PendingLifetime);

@@ -43,7 +43,7 @@ namespace Halcyon.AdminApi.Consoles
             if (maxStreams < 1)
                 throw new ArgumentOutOfRangeException(nameof(maxStreams));
 
-            m_events = new EventFeed<ConsoleLine>(line => line.Line, ScrollbackLines, StreamBacklog, maxStreams);
+            m_events = new EventFeed<ConsoleLine>(line => line.Line, ScrollbackLines, StreamBacklog, maxStreams, perOwner: ServerSentEvents.MaxStreamsPerAdministrator);
             m_console.OnOutput += OnOutput;
         }
 

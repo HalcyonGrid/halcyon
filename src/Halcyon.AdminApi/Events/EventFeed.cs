@@ -16,12 +16,25 @@ namespace Halcyon.AdminApi.Events
     ///
     /// <see cref="Publish"/> may be called from any thread, including the console's and the log's own writing: nothing here blocks, logs or throws there.
     /// </summary>
+    internal enum OpenResult
+    {
+        Opened,
+
+        /// <summary>The owner already holds the most streams one owner may.</summary>
+        TooManyForOwner,
+
+        /// <summary>The feed serves the most streams it may, or has been disposed.</summary>
+        TooManyInTotal,
+    }
+
     internal sealed class EventFeed<T> : IDisposable where T : class
     {
         private readonly Func<T, long> m_number;
         private readonly int m_scrollback;
         private readonly int m_streamBacklog;
         private readonly int m_maxStreams;
+        private readonly int m_perOwner;
+        private readonly Dictionary<Channel<T>, string> m_owners = new Dictionary<Channel<T>, string>();
         private readonly object m_lock = new object();
         private readonly Queue<T> m_kept;
         private readonly List<Channel<T>> m_streams = new List<Channel<T>>();
@@ -29,8 +42,12 @@ namespace Halcyon.AdminApi.Events
         private bool m_disposed;
 
         /// <param name="number">The sequence number an event carries (the number <see cref="Publish"/> gave it).</param>
-        public EventFeed(Func<T, long> number, int scrollback, int streamBacklog, int maxStreams, string instance = null)
+        /// <param name="perOwner">The most streams one owner (an administrator, whichever token they hold) may have open at once; 0 for no limit.</param>
+        public EventFeed(Func<T, long> number, int scrollback, int streamBacklog, int maxStreams, string instance = null, int perOwner = 0)
         {
+            if (perOwner < 0)
+                throw new ArgumentOutOfRangeException(nameof(perOwner));
+            m_perOwner = perOwner;
             m_number = number ?? throw new ArgumentNullException(nameof(number));
             if (scrollback < 1 || streamBacklog < 1 || maxStreams < 1)
                 throw new ArgumentOutOfRangeException(nameof(maxStreams), "A feed keeps, buffers and serves at least one.");
@@ -85,15 +102,27 @@ namespace Halcyon.AdminApi.Events
         /// Opens a stream: the events kept after the one a <c>Last-Event-ID</c> names (all of them for none, or for an id from another run of the
         /// process), then every new one. Null when <see cref="OpenStreams"/> is at its limit or the feed is disposed.
         /// </summary>
-        public EventStream<T> Open(string lastEventId)
+        public EventStream<T> Open(string lastEventId, string owner = null)
         {
+            TryOpen(lastEventId, owner, out EventStream<T> stream);
+            return stream;
+        }
+
+        /// <summary>
+        /// <see cref="Open"/> that says why it did not: the owner holds the most streams one owner may (<c>perOwner</c>; an owner of null is not counted), or the feed is full.
+        /// </summary>
+        public OpenResult TryOpen(string lastEventId, string owner, out EventStream<T> opened)
+        {
+            opened = null;
             if (String.IsNullOrEmpty(lastEventId))
                 lastEventId = null;
             long? after = After(lastEventId);
             lock (m_lock)
             {
                 if (m_disposed || m_streams.Count >= m_maxStreams)
-                    return null;
+                    return OpenResult.TooManyInTotal;
+                if (owner != null && m_perOwner > 0 && m_owners.Values.Count(o => String.Equals(o, owner, StringComparison.Ordinal)) >= m_perOwner)
+                    return OpenResult.TooManyForOwner;
 
                 Channel<T> channel = Channel.CreateBounded<T>(new BoundedChannelOptions(m_streamBacklog)
                 {
@@ -102,6 +131,8 @@ namespace Halcyon.AdminApi.Events
                     SingleWriter = false,
                 });
                 m_streams.Add(channel);
+                if (owner != null)
+                    m_owners[channel] = owner;
 
                 long from = after ?? 0;
                 List<T> backlog = m_kept.Where(e => m_number(e) > from).ToList();
@@ -118,14 +149,18 @@ namespace Halcyon.AdminApi.Events
                 // Where the stream counts gaps from: the event resumed after, so the first event sent shows what is gone; for a new
                 // stream, or one resuming another run, just before the first event it gets.
                 long start = after ?? (backlog.Count > 0 ? m_number(backlog[0]) - 1 : m_last);
-                return new EventStream<T>(this, channel, backlog, missed, start);
+                opened = new EventStream<T>(this, channel, backlog, missed, start);
+                return OpenResult.Opened;
             }
         }
 
         internal void Close(Channel<T> channel)
         {
             lock (m_lock)
+            {
                 m_streams.Remove(channel);
+                m_owners.Remove(channel);
+            }
             channel.Writer.TryComplete();
         }
 
@@ -157,6 +192,7 @@ namespace Halcyon.AdminApi.Events
                 m_disposed = true;
                 streams = m_streams.ToList();
                 m_streams.Clear();
+                m_owners.Clear();
             }
 
             foreach (Channel<T> stream in streams)

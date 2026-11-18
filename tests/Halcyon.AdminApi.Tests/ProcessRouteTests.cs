@@ -22,11 +22,18 @@ namespace Halcyon.AdminApi.Tests
         public readonly List<string> Stops = new List<string>();
         public readonly List<string> Alerts = new List<string>();
         public readonly SemaphoreSlim Stopped = new SemaphoreSlim(0);
+        private readonly SemaphoreSlim m_stopGate = new SemaphoreSlim(0);
+
+        /// <summary>Lets a stop that <c>holdTheStop</c> is holding return.</summary>
+        public void ReleaseStop()
+        {
+            m_stopGate.Release(10);
+        }
 
         /// <summary>While set, the countdown's waits do not pass (until the token is cancelled or the gate is released).</summary>
         public readonly SemaphoreSlim Gate = new SemaphoreSlim(0);
 
-        public ProcessFixture(Action<AdminApiSettings> configure = null, bool countdownWaits = false)
+        public ProcessFixture(Action<AdminApiSettings> configure = null, bool countdownWaits = false, IIdempotencyStore idempotencyStore = null, TimeSpan? streamLifetime = null, bool holdTheStop = false)
         {
             ProcessControl control = new ProcessControl
             {
@@ -34,13 +41,13 @@ namespace Halcyon.AdminApi.Tests
                 Version = "test",
                 StartedAt = DateTimeOffset.UtcNow.AddMinutes(-5),
                 Regions = () => new[] { new ProcessRegion("11111111-1111-1111-1111-111111111111", "Region One") },
-                Shutdown = () => { lock (Stops) Stops.Add("shutdown"); Stopped.Release(); },
-                Restart = () => { lock (Stops) Stops.Add("restart"); Stopped.Release(); },
+                Shutdown = () => { lock (Stops) Stops.Add("shutdown"); Stopped.Release(); if (holdTheStop) m_stopGate.Wait(TimeSpan.FromSeconds(30)); },
+                Restart = () => { lock (Stops) Stops.Add("restart"); Stopped.Release(); if (holdTheStop) m_stopGate.Wait(TimeSpan.FromSeconds(30)); },
                 Alert = message => { lock (Alerts) Alerts.Add(message); return Task.CompletedTask; },
                 Delay = countdownWaits ? (time, cancel) => Gate.WaitAsync(cancel) : (time, cancel) => Task.CompletedTask,
             };
 
-            Auth = new AuthFixture(configure, moreGroups: new[] { ProcessRoutes.Group(control), JobRoutes.JobsGroup(), JobRoutes.EventsGroup(TimeSpan.FromMilliseconds(300)) });
+            Auth = new AuthFixture(configure, moreGroups: new[] { ProcessRoutes.Group(control), JobRoutes.JobsGroup(), JobRoutes.EventsGroup(TimeSpan.FromMilliseconds(300), streamLifetime) }, idempotencyStore: idempotencyStore);
         }
 
         public int StopCount
@@ -90,6 +97,7 @@ namespace Halcyon.AdminApi.Tests
         public void Dispose()
         {
             Gate.Release(100);
+            m_stopGate.Release(10);
             Auth.Dispose();
         }
     }
@@ -289,13 +297,13 @@ namespace Halcyon.AdminApi.Tests
 
             // The first alert goes at once; the process has not stopped.
             await WaitFor(() => f.Alerts.Count >= 1);
-            Assert.That(f.Alerts[0], Is.EqualTo("Maintenance in 60 seconds."));
+            Assert.That(f.Alerts[0], Is.EqualTo("In 60 seconds: Maintenance"));
             Assert.That(f.StopCount, Is.EqualTo(0));
 
             // Release the waits one at a time: 30, 15, then the end.
             f.Gate.Release(10);
             Assert.That(await f.Stopped.WaitAsync(TimeSpan.FromSeconds(5)), Is.True);
-            Assert.That(f.Alerts, Is.EqualTo(new[] { "Maintenance in 60 seconds.", "Maintenance in 30 seconds.", "Maintenance in 15 seconds." }));
+            Assert.That(f.Alerts, Is.EqualTo(new[] { "In 60 seconds: Maintenance", "In 30 seconds: Maintenance", "In 15 seconds: Maintenance" }));
             Assert.That(f.Stops, Is.EqualTo(new[] { "restart" }));
 
             (_, JsonElement job, _) = await f.Call(HttpMethod.Get, "/v1/jobs/" + jobId, token);

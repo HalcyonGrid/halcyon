@@ -54,7 +54,7 @@ namespace Halcyon.Admin
         private static ParamSpec[] StopFields() => new[]
         {
             Body("delaySeconds", ParamType.Integer, "Count down this many seconds first (0 to 86400): agents are alerted and the countdown is a job that can be cancelled. Default: stop now.", min: 0, max: 86400, flag: "delay-seconds"),
-            Body("message", ParamType.String, "The lead of the countdown's alerts (at most 500 characters).", arg: "TEXT"),
+            Body("message", ParamType.String, "The lead of the countdown's alerts (at most 200 characters; needs --delay-seconds).", arg: "TEXT"),
             Body("runId", ParamType.String, "The run id from process info: a request for another run is refused (a retry that lands on the process a restart started).", arg: "RUN_ID", flag: "run-id"),
             Body("confirm", ParamType.String, "The process's name, from process info: the guard against stopping the wrong process. With --all, \"all\" uses each process's own name. Left out, the server says what it must be.", arg: "NAME"),
         };
@@ -67,7 +67,7 @@ namespace Halcyon.Admin
 
         private static ParamSpec JobArg() => new ParamSpec { Name = "id", In = ParamIn.Path, Type = ParamType.JobId, Required = true, Arg = "JOB_ID", Help = "The job's id (job list shows them; an id is only good until the process restarts)." };
 
-        private static ParamSpec Message() => Body("message", ParamType.String, "The text of the alert (1 to 1000 characters).", required: true, arg: "TEXT");
+        private static ParamSpec Message() => Body("message", ParamType.String, "The text of the alert (1 to 230 characters of plain text).", required: true, arg: "TEXT");
 
         private static readonly string[] OutcomeFields = { "changed", "state", "revoked", "revocation", "note" };
 
@@ -401,23 +401,23 @@ namespace Halcyon.Admin
             },
             new CommandSpec
             {
-                Group = "process", Verb = "shutdown", Method = "POST", Route = "/v1/process/shutdown", Needs = "process:control", Idempotent = true, StartsJob = true, Fanout = true,
+                Group = "process", Verb = "shutdown", Method = "POST", Route = "/v1/process/shutdown", Needs = "process:control", Destructive = true, Idempotent = true, StartsJob = true, Fanout = true,
                 View = ViewSpec.Record("exitCode", "runId", "jobId", "state", "kind", "target"),
                 Summary = "Stops the process with exit code 64, every region in it included (a supervisor that restarts on any exit starts it again). With --delay-seconds, counts down first as a job.",
                 Params = StopFields(),
                 Examples = new[]
                 {
-                    "halcyon-admin process shutdown --confirm simulator-9000 --delay-seconds 300 --message \"Maintenance\" --wait",
-                    "halcyon-admin process shutdown --all --urls http://region-a:9701,http://region-b:9701 --confirm all --idempotency-key stop-2026-11-17",
+                    "halcyon-admin process shutdown --confirm simulator-pod-1-9000 --delay-seconds 300 --message \"Maintenance\" --wait   # asks for a yes at a terminal",
+                    "halcyon-admin process shutdown --yes --all --urls http://region-a:9701,http://region-b:9701 --confirm all --idempotency-key stop-2026-11-17",
                 },
             },
             new CommandSpec
             {
-                Group = "process", Verb = "restart", Method = "POST", Route = "/v1/process/restart", Needs = "process:control", Idempotent = true, StartsJob = true, Fanout = true,
+                Group = "process", Verb = "restart", Method = "POST", Route = "/v1/process/restart", Needs = "process:control", Destructive = true, Idempotent = true, StartsJob = true, Fanout = true,
                 View = ViewSpec.Record("exitCode", "runId", "jobId", "state", "kind", "target"),
                 Summary = "Restarts the process with exit code 63: the whole process and every region in it (there is no per-region restart here). A region process only.",
                 Params = StopFields(),
-                Examples = new[] { "halcyon-admin process restart --confirm simulator-9000 --delay-seconds 120 --wait" },
+                Examples = new[] { "halcyon-admin process restart --confirm simulator-pod-1-9000 --delay-seconds 120 --wait" },
             },
             new CommandSpec
             {

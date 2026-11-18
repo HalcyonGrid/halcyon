@@ -413,7 +413,7 @@ Neither needs a token, nor does `GET /v1/health`.
 | `GET /v1/process` | `diagnostics:read` | The process: `name` (what `confirm` must be for a shutdown or restart), `version`, `startedAt`, `uptimeSeconds`, `runId`, `regions` (`id`, `name`; a region process's), `exitCodes` (`restart` 63, only where the process has a restart, `shutdown` 64, `signal` 0) ([below](#typed-operations)) |
 | `POST /v1/process/shutdown` `{"confirm": "<name>", "delaySeconds": 0, "message": "...", "runId": "..."}` | `process:control` | Stops the process **with every region in it**, exit code 64: `200 {"exitCode", "runId"}` once it has begun to stop, or `202` with a job while `delaySeconds` of countdown alerts run. Destructive (`confirm`), takes `runId` and an `Idempotency-Key` ([below](#typed-operations)). Under Compose or Kubernetes the supervisor restarts the process on this exit too |
 | `POST /v1/process/restart` (the same body) | `process:control` | The same with exit code 63, **the whole process and every region in it: there is no per-region restart here**. A region process only |
-| `DELETE /v1/process/shutdown` | `process:control` | Cancels the countdown of a shutdown that has not fired (agents are told it was aborted); `404 job_not_found` when none is counting |
+| `DELETE /v1/process/shutdown` | `process:control` | Cancels the countdown of a shutdown that has not fired (agents are told it was aborted); `404 job_not_found` when none is counting, and **`409 job_committed`** once the countdown is over and the process is stopping (it is never reported cancelled while the process still stops) |
 | `DELETE /v1/process/restart` | `process:control` | The same for a restart |
 | `POST /v1/process/alerts` `{"message": "..."}` | `announce:write` | A general alert to every agent of every region this process runs: `{"delivered"}`. A region process only; to alert several processes, call each |
 | `GET /v1/running-regions` | `regions:read` | The regions this process is running now: `{regions: [{id, name, locationX, locationY, port, maturity, agentCount}]}`. A running region is never `/v1/regions/{id}`, which is a definition |
@@ -438,7 +438,7 @@ built-in's; a scope that is not exactly one an account may hold, `region:self` i
 `token_in_query` (`400`), `unauthorized` (`401`), `invalid_credentials` (`401`), `forbidden`, `scope_not_held` and
 `forbidden_command` (`403`), `not_found` (`404`), `template_not_found`, `user_not_found` and `region_not_found` and `link_not_found` (`404`), `method_not_allowed` (`405`), `console_busy`, `last_holder`, `too_many_templates`, `name_taken` (an account's, or a region definition's), `password_required`, `region_exists`, `location_taken`, `port_taken` and `definition_invalid` (`409`), `owner_required` (`400`), `payload_too_large`
 (`413`, a body over 1 MiB), `unsupported_media_type` (`415`, a body that is not `application/json`), `too_many_requests` (`429`),
-`internal_error` (`500`) and `unavailable` (`503`). The typed operations add `confirmation_required` (`400`, with `expected`), `confirmation_mismatch`, `stale_run`, `process_busy`, `request_in_progress`, `not_cancellable` and `region_busy` (`409`), `idempotency_key_reused` (`422`), `region_not_found`, `agent_not_found` and `job_not_found` (`404`), and, for the content routes of a later stage, `file_not_found`, `file_exists`, `invalid_file_name`, `region_running` and `region_disabled`.
+`internal_error` (`500`) and `unavailable` (`503`). The typed operations add `confirmation_required` (`400`, with `expected`), `confirmation_mismatch`, `stale_run`, `process_busy`, `request_in_progress`, `not_cancellable`, `job_committed` and `region_busy` (`409`), `idempotency_key_reused` (`422`), `region_not_found`, `agent_not_found` and `job_not_found` (`404`), and, for the content routes of a later stage, `file_not_found`, `file_exists`, `invalid_file_name`, `region_running` and `region_disabled`.
 
 ## Typed operations
 
@@ -458,23 +458,30 @@ nothing. Re-apply `administrator` to the account that makes it, log in again, an
 
 `POST /v1/process/shutdown` exits with code 64 and `POST /v1/process/restart` with 63, the same exits the console's `quit` and `restart` make, **ending the process and every region in it**.
 There is no per-region restart in these routes. A supervisor that restarts a process on any exit (Compose `restart: unless-stopped`, Kubernetes) starts it again after a shutdown too: the shutdown route is a stop
-only under a supervisor that does not. Both are destructive: the body carries `"confirm": "<the process's name>"` (the `name` of `GET /v1/process`, such as `simulator-9000`: the guard against stopping the wrong
-process). `delaySeconds` (0 to 86400) counts down first as a **job** (`202`, `Location: /v1/jobs/{id}`): every agent of every region is alerted at the start, at each whole minute left and at 30 and 15 seconds
-(`message`, if given, is the lead of the text), `DELETE /v1/process/restart` (or `/shutdown`, or the job) cancels it and agents are told it was aborted, and a second stop while one counts down is `409 process_busy`.
-With no delay the answer is `200 {"exitCode", "runId"}`, sent **before** the process begins to stop.
+only under a supervisor that does not. Both are destructive: the body carries `"confirm": "<the process's name>"` (the `name` of `GET /v1/process`, such as `simulator-pod-1-9000`: the role, the host and the port, so two pods that listen on one port have different names).
+**`confirm` is a guard against a slip, not a secret**: anyone who may read the process (`diagnostics:read`) is told the name, and a stop that leaves `confirm` out is answered with what it must be. It stops a script from
+stopping the wrong process; it does not authorise anything, the scope `process:control` does. `delaySeconds` (0 to 86400) counts down first as a **job** (`202`, `Location: /v1/jobs/{id}`): every agent of every region is alerted at the start, at each whole minute left and at 30 and 15 seconds,
+and the **time left comes first**: `In 2 minutes: <message>` (the message is at most 200 characters, so the whole stays within the 230 an alert may be; the default lead is `This server will restart`). A `message` with no `delaySeconds` is refused (`400`: there is no alert to lead), never dropped in silence, `DELETE /v1/process/restart` (or `/shutdown`, or the job) cancels it and agents are told it was aborted, and a second stop while one counts down is `409 process_busy`.
+With no delay the answer is `200 {"exitCode", "runId"}`, sent **before** the process begins to stop. **A cancel and the end of a countdown race, and exactly one wins**: when the countdown ends the job commits to the stop, and from then on a `DELETE` is `409 job_committed` (the job stays `running` while the process stops); a `DELETE` accepted first wins and the stop never happens. Agents are told "aborted" only when somebody cancelled: a process that is itself stopping cancels its countdowns and says nothing.
 
 **`runId`.** `GET /v1/process` gives the run's tag; a stop that names a `runId` which is not the current one is `409 stale_run`: a retry that lands on the process a restart started does not stop it again.
+
+### The text of an alert
+
+An alert (the three alert routes, and a countdown's message) is **at most 230 characters** (`400` with the limit named, past it: a viewer cuts a longer one) of plain text: a format character (the bidirectional overrides and isolates, zero-width space and joiners, the soft hyphen), a control character (a line break and a tab too), a line or paragraph separator, an unpaired surrogate and a private-use or unassigned code point are refused (`400`) because they would let an alert read other than it is or hide what it says. Letters, marks, digits, punctuation, symbols and emoji are text.
 
 ### Confirmation, idempotency, rate limits, audit
 
 - **`confirm`** is a typed field of the one request, never a prompt and never state held on the server. Missing: `400 confirmation_required` with `expected`; wrong: `409 confirmation_mismatch`. The comparison is exact
   (case, spaces). Every route marked destructive in the code is checked by a test that sends it no `confirm` and a wrong one.
-- **`Idempotency-Key`** (8 to 64 characters from letters, digits and `. _ ~ -`) on a `POST` that starts an operation: the answer is kept 24 hours per administrator, route and key, and a repeat returns the same answer (the same
+- **`Idempotency-Key`** (8 to 64 characters from letters, digits and `. _ ~ -`) on a `POST` that starts an operation: the answer is kept 24 hours per administrator, route, **process** (its name, or the region's id) and key, so a store shared by several processes never replays one process's answer to another, and a repeat returns the same answer (the same
   job id) with `Idempotent-Replay: true` and runs nothing. The same key with a different body is `422 idempotency_key_reused`; a repeat while the first is still being served is `409 request_in_progress`. A refused or failed request is not kept, so
-  it can be retried with the same key. The record is in the shared store when the token store is (`SET NX PX`; Valkey and Garnet), and in the process's memory with the memory token store.
+  it can be retried with the same key. If the operation was done and only its record could not be stored (the shared store went away after the work), the answer is the operation's own with the header `Idempotency-Record: not-stored`, not a `503`: a retry with that key would run again, and the header says so. The record is in the shared store when the token store is (`SET NX PX`; Valkey and Garnet), and in the process's memory with the memory token store, where it is bounded (100000 records: the oldest answered one makes room, a request in progress is never evicted, and with nothing else to evict a new request with a key is `503`, nothing done).
 - **Rate limits** per administrator (a service token counts with its creator) and class, over a fixed minute, in the same store: `rate_limit_read_per_minute` 300, `rate_limit_write_per_minute` 60, `rate_limit_destructive_per_minute` 6,
   `rate_limit_announce_per_minute` 10 (an alert reaches every agent: the spam route), each `0` (no limit) to 100000. Past it `429 too_many_requests` with `Retry-After`. A refused request (`400`, `401`, `403`, a confirmation, an
   idempotency replay) counts nothing; reads are counted and not audited.
+- **What is not limited and what is audited.** A refused `confirm` (`400` or `409`), a replay of an `Idempotency-Key` and any other refused request are **audited but not counted against the rate limits**: a loop of wrong confirmations is not slowed (it does nothing), and the audit line says `refused`. An estate manager's in-world **"restart region"** still ends in the same restart: it restarts **the whole process and every region in it** (there is no per-region restart), through the same one restart as the route, with no `confirm`, no rate limit and no typed audit line (the viewer is the interface, and the estate permission is the guard).
+- **Who can see who is in a region.** `diagnostics:read` (which the **`observer`** template holds) reads `GET /v1/running-regions/{id}/agents`: the ids, names and kinds (root, child, bot) of **every agent of every running region of the process**, child agents and bots included. That is live presence data about residents. It is a deliberate first version (the owner may narrow it later, for example to a scope of its own); grant `observer` accordingly.
 - **Audit.** Every operation writes one line: `[ADMIN-API] user <id> token <tokenId> kind <user|service> op <operation> target <region id or process name> outcome <ok|refused|failed> job <id|->`. It names the administrator by
   id and carries **no free text**: not an alert's message, a name an operator typed, a token, a password or a capability path. One helper writes it.
 
@@ -483,13 +490,15 @@ With no delay the answer is `200 {"exitCode", "runId"}`, sent **before** the pro
 A route that can take more than a few seconds answers `202 Accepted` with `Location: /v1/jobs/{id}` and `{jobId, state, kind, target}`; a client polls `GET /v1/jobs/{id}` or watches `GET /v1/events`. A job id is
 `<run>-<n>`: the process's run tag and a number, so an id from before a restart is `404 job_not_found` and says the process restarted (**jobs are per process and in its memory**: a restart ends them). Finished jobs are kept
 `[AdminApi] job_retention_minutes` (60) and at most 500 per process. `GET /v1/events` is server-sent events: `event: job` with the job document, `id: <run>-<n>`, `Last-Event-ID` to resume, `event: gap` where events were
-dropped, a heartbeat comment every 15 seconds **at which the token is checked again** (a revoked or expired token ends the stream), at most 16 streams per process. `DELETE /v1/jobs/{id}` cancels a job where its work can
+dropped, a heartbeat comment every 15 seconds **at which the token is checked again** (a revoked or expired token ends the stream), at most 16 streams per process and **at most 3 per administrator** (a login and the service tokens it made count together; a fourth is `429 too_many_requests`; the console stream is held to the same), and **a stream lives at most an hour**: it then ends, and the client reconnects with `Last-Event-ID` and loses nothing the process still keeps. `DELETE /v1/jobs/{id}` cancels a job where its work can
 stop (a countdown, a queued job) and needs the scope that started it in addition to `jobs:read`.
 
 ### `console_passthrough`
 
 `[AdminApi] console_passthrough` (default `true`; environment `HALCYON__ADMINAPI__CONSOLE_PASSTHROUGH`). Set to `false`, neither console route is served (`404`), and `GET /v1/capabilities` and the OpenAPI document do not
 list `console`; the process's own terminal console is untouched. The console routes and this setting are removed at the end of brief 43, when no operator task needs the console ([the console](#the-console)).
+
+**Until then, plainly: with `console_passthrough` on (the default), the typed operations are not a boundary.** Anyone who holds `console:execute` can run `quit`, `restart`, `alert general` and any other console command, so they **bypass `process:control`, `confirm`, the rate limits, the idempotency keys and the typed audit line** (the console's own audit line names only the first word of the command). `administrator` does not hold `console:execute`, and no template does; an account that holds it was given it one scope at a time (or by core upgrade 7, which gave every scope to an account of god level 250 or more). A grid that has moved its toolkit to the typed routes should set `console_passthrough = false` and remove `console:execute` and `console:read` from every account and service token.
 
 ## The console
 
@@ -506,8 +515,8 @@ nothing but command runners, and the website toolkit's grid manager uses them fo
 - **The typed routes come first, family by family**, each calling the service or module method directly and never building a
   command line, so no command-line injection exists. As they land this page lists them, and the toolkit recipe moves to them.
 - **The passthrough is removed at the end** (ADR 0019, Amendment 2: the owner wants no remote access to the console and no need for
-  it). Until the typed routes cover the command set, `[AdminApi] console_passthrough` (default `true`, as built; it is not read
-  yet: the routes are served whenever the API is on) exists only so the toolkit recipe keeps working; the last stage of the brief
+  it). Until the typed routes cover the command set, `[AdminApi] console_passthrough` **is read now and its default is `true`** (the existing toolkit
+  behaviour: a grid that has not set it serves both console routes); `false` turns them off ([below](#console_passthrough)). It exists so the toolkit recipe keeps working; the last stage of the brief
   that completes the coverage removes both routes, the scopes `console:execute` and `console:read`, their grants and the setting,
   and says so in the release notes. The local console is not affected.
 - **`console:execute` is arbitrary administration**: a token holding it can run anything the console can, destructive commands

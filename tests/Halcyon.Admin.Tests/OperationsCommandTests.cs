@@ -80,7 +80,12 @@ namespace Halcyon.Admin.Tests
     [TestFixture]
     public sealed class OperationsCommandTests
     {
-        private static Task<CliResult> Run(OperationsFixture f, string token, params string[] args) => Cli.Run(f.Shell(token), args);
+        /// <summary>Runs the tool in the fixture's shell. A stop is destructive and asks for a yes: a script says <c>--yes</c>, as these do (the tests of the question itself call <c>Cli.Run</c>).</summary>
+        private static Task<CliResult> Run(OperationsFixture f, string token, params string[] args)
+        {
+            bool stop = args.Length > 1 && args[0] == "process" && (args[1] == "shutdown" || args[1] == "restart");
+            return Cli.Run(f.Shell(token), stop && !args.Contains("--yes") ? args.Append("--yes").ToArray() : args);
+        }
 
         [Test]
         public async Task ProcessInfoShowsTheNameTheRunIdAndWhatTheExitCodesMean()
@@ -140,7 +145,7 @@ namespace Halcyon.Admin.Tests
             Assert.That(result.Exit, Is.EqualTo(0), result.Error);
             Assert.That(result.Error, Does.Contain("succeeded"));
             Assert.That(result.Out, Does.Contain("process.restart").And.Contain("succeeded"));
-            Assert.That(f.Alerts, Does.Contain("Maintenance in 2 minutes."));
+            Assert.That(f.Alerts, Does.Contain("In 2 minutes: Maintenance"));
             for (int i = 0; i < 100 && f.StopCount == 0; i++)
                 await Task.Delay(50);
             Assert.That(f.Stops, Is.EqualTo(new[] { "restart" }));
@@ -220,7 +225,7 @@ namespace Halcyon.Admin.Tests
         {
             RecordingHandler handler = new RecordingHandler(200, "{}");
             CliResult result = await Cli.Run(new Dictionary<string, string> { ["HALCYON_ADMIN_URL"] = "http://127.0.0.1:1", ["HALCYON_ADMIN_TOKEN"] = new string('a', 64) },
-                new[] { "process", "restart", "--confirm", "x", "--idempotency-key", key }, handler: handler);
+                new[] { "process", "restart", "--yes", "--confirm", "x", "--idempotency-key", key }, handler: handler);
 
             Assert.That(result.Exit, Is.EqualTo(2));
             Assert.That(handler.Sent, Is.Empty);
@@ -256,8 +261,8 @@ namespace Halcyon.Admin.Tests
             Assert.That((await Cli.Run(shell, new[] { "job", "cancel", "abc" }, handler: handler)).Exit, Is.EqualTo(2));
             Assert.That((await Cli.Run(shell, new[] { "alert", "region", "not-a-uuid", "--message", "x" }, handler: handler)).Exit, Is.EqualTo(2));
             Assert.That((await Cli.Run(shell, new[] { "alert", "process" }, handler: handler)).Exit, Is.EqualTo(2), "a message is required");
-            Assert.That((await Cli.Run(shell, new[] { "process", "restart", "--delay-seconds", "99999" }, handler: handler)).Exit, Is.EqualTo(2));
-            Assert.That((await Cli.Run(shell, new[] { "process", "restart", "--confirm", "all" }, handler: handler)).Exit, Is.EqualTo(2), "--confirm all goes with --all");
+            Assert.That((await Cli.Run(shell, new[] { "process", "restart", "--yes", "--delay-seconds", "99999" }, handler: handler)).Exit, Is.EqualTo(2));
+            Assert.That((await Cli.Run(shell, new[] { "process", "restart", "--yes", "--confirm", "all" }, handler: handler)).Exit, Is.EqualTo(2), "--confirm all goes with --all");
             Assert.That((await Cli.Run(shell, new[] { "process", "info", "--urls", "http://a" }, handler: handler)).Exit, Is.EqualTo(2));
             Assert.That((await Cli.Run(shell, new[] { "job", "list", "--all" }, handler: handler)).Exit, Is.EqualTo(2), "--all is only for the operations on one process");
             Assert.That(handler.Sent, Is.Empty);
@@ -279,7 +284,7 @@ namespace Halcyon.Admin.Tests
             Assert.That(info.Out, Does.Contain("== " + a.Url).And.Contain("== " + b.Url).And.Contain("simulator-9001").And.Contain("simulator-9002"));
 
             // "all" is each process's own name: the confirmation of the wrong process cannot be sent by mistake, because the operator named the addresses.
-            CliResult restart = await Cli.Run(a.Shell(token, urls), new[] { "process", "restart", "--all", "--confirm", "all", "--idempotency-key", "all-restart-0001" });
+            CliResult restart = await Cli.Run(a.Shell(token, urls), new[] { "process", "restart", "--all", "--yes", "--confirm", "all", "--idempotency-key", "all-restart-0001" });
             Assert.That(restart.Exit, Is.EqualTo(0), restart.Error);
             for (int i = 0; i < 100 && (a.StopCount == 0 || b.StopCount == 0); i++)
                 await Task.Delay(50);
@@ -287,7 +292,7 @@ namespace Halcyon.Admin.Tests
             Assert.That(b.Stops, Is.EqualTo(new[] { "restart" }), "the same key on the second process is its own request: the key got a suffix per address");
 
             // A fixed --confirm is the name of one process: the other refuses it.
-            CliResult mixed = await Cli.Run(a.Shell(token, urls), new[] { "process", "shutdown", "--all", "--confirm", "simulator-9001" });
+            CliResult mixed = await Cli.Run(a.Shell(token, urls), new[] { "process", "shutdown", "--all", "--yes", "--confirm", "simulator-9001" });
             Assert.That(mixed.Exit, Is.EqualTo(1));
             Assert.That(mixed.Error, Does.Contain("confirmation_mismatch").And.Contain("not every address succeeded"));
         }
@@ -315,7 +320,7 @@ namespace Halcyon.Admin.Tests
             Assert.That((await Cli.Run(shell, new[] { "process", "info", "--all" }, handler: handler)).Exit, Is.EqualTo(2));
             Assert.That((await Cli.Run(shell, new[] { "process", "info", "--all", "--urls", "http://a:1,http://b:1", "--url", "http://c:1" }, handler: handler)).Exit, Is.EqualTo(2));
             Assert.That((await Cli.Run(shell, new[] { "process", "info", "--all", "--urls", "http://a:1,ftp://b" }, handler: handler)).Exit, Is.EqualTo(2), "every address is checked before anything is sent");
-            Assert.That((await Cli.Run(shell, new[] { "process", "restart", "--all", "--urls", "http://a:1", "--confirm", "all", "--idempotency-key", new string('k', 60) }, handler: handler)).Exit, Is.EqualTo(2));
+            Assert.That((await Cli.Run(shell, new[] { "process", "restart", "--all", "--yes", "--urls", "http://a:1", "--confirm", "all", "--idempotency-key", new string('k', 60) }, handler: handler)).Exit, Is.EqualTo(2));
             Assert.That(handler.Sent, Is.Empty);
         }
 
@@ -485,6 +490,207 @@ namespace Halcyon.Admin.Tests
             Assert.That(handler.Sent.Single().Authorization, Is.EqualTo("Bearer " + new string('a', 64)));
             Assert.That(result.Out + result.Error, Does.Not.Contain(new string('a', 64)));
             _ = seen;
+        }
+
+        // ---- review fix 8: a stop asks, --all lists, --wait is honest ----
+
+        [Test]
+        public async Task AStopNeedsAYesAndWithoutATerminalOrTheFlagItIsRefusedBeforeAnythingIsSent()
+        {
+            RecordingHandler handler = new RecordingHandler(200, "{}");
+            Dictionary<string, string> shell = new Dictionary<string, string> { ["HALCYON_ADMIN_URL"] = "http://127.0.0.1:1", ["HALCYON_ADMIN_TOKEN"] = new string('a', 64) };
+
+            foreach (string verb in new[] { "shutdown", "restart" })
+            {
+                CliResult result = await Cli.Run(shell, new[] { "process", verb, "--confirm", "x" }, handler: handler);
+                Assert.That(result.Exit, Is.EqualTo(2), verb);
+                Assert.That(result.Error, Does.Contain("--yes"));
+            }
+            Assert.That(handler.Sent, Is.Empty);
+        }
+
+        [Test]
+        public async Task AStopAtATerminalAsksAndOnlyAYesSendsIt()
+        {
+            using OperationsFixture f = new OperationsFixture("simulator-9000");
+            string token = await f.Login();
+
+            CliResult no = await Cli.Run(f.Shell(token), new[] { "process", "restart", "--confirm", "simulator-9000" }, input: "no\n", terminal: true);
+            CliResult yes = await Cli.Run(f.Shell(token), new[] { "process", "restart", "--confirm", "simulator-9000" }, input: "yes\n", terminal: true);
+
+            Assert.That(no.Exit, Is.EqualTo(2));
+            Assert.That(no.Error, Does.Contain("not confirmed"));
+            Assert.That(yes.Exit, Is.EqualTo(0), yes.Error);
+            Assert.That(yes.Error, Does.Contain("About to run \"process restart\""));
+            for (int i = 0; i < 100 && f.StopCount == 0; i++)
+                await Task.Delay(50);
+            Assert.That(f.Stops, Is.EqualTo(new[] { "restart" }), "once: the refused one sent nothing");
+        }
+
+        [Test]
+        public async Task AllWithConfirmAllPrintsTheAddressesAndWithoutATerminalNeedsYes()
+        {
+            MemoryTokenStore shared = new MemoryTokenStore();
+            using OperationsFixture a = new OperationsFixture("simulator-9001", shared);
+            using OperationsFixture b = new OperationsFixture("simulator-9002", shared);
+            string token = await a.Login();
+            string urls = a.Url + "," + b.Url;
+
+            CliResult refused = await Cli.Run(a.Shell(token, urls), new[] { "process", "restart", "--all", "--confirm", "all" });
+            Assert.That(refused.Exit, Is.EqualTo(2));
+            Assert.That(refused.Error, Does.Contain(a.Url).And.Contain(b.Url), "the addresses are listed before it asks");
+            Assert.That(refused.Error, Does.Contain("--yes"));
+            await Task.Delay(100);
+            Assert.That(a.StopCount + b.StopCount, Is.EqualTo(0));
+
+            // At a terminal one yes covers every address: it does not ask once per process.
+            CliResult asked = await Cli.Run(a.Shell(token, urls), new[] { "process", "restart", "--all", "--confirm", "all" }, input: "yes\n", terminal: true);
+            Assert.That(asked.Exit, Is.EqualTo(0), asked.Error);
+            Assert.That(asked.Error, Does.Contain(a.Url).And.Contain(b.Url));
+            for (int i = 0; i < 100 && (a.StopCount == 0 || b.StopCount == 0); i++)
+                await Task.Delay(50);
+            Assert.That(a.Stops.Concat(b.Stops), Is.EqualTo(new[] { "restart", "restart" }));
+        }
+
+        /// <summary>A server a test scripts: it answers the stop with a job and then answers each poll as the test says, including by not answering.</summary>
+        private sealed class ScriptedHandler : HttpMessageHandler
+        {
+            private readonly Func<HttpRequestMessage, int, HttpResponseMessage> m_answer;
+            private int m_polls;
+
+            public ScriptedHandler(Func<HttpRequestMessage, int, HttpResponseMessage> answer)
+            {
+                m_answer = answer;
+            }
+
+            public int Polls => m_polls;
+
+            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancel)
+            {
+                int poll = request.Method == HttpMethod.Get ? Interlocked.Increment(ref m_polls) : 0;
+                return Task.FromResult(m_answer(request, poll));
+            }
+        }
+
+        private static HttpResponseMessage Json(HttpStatusCode status, string body)
+        {
+            return new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+        }
+
+        private const string Accepted = "{\"jobId\":\"0a1b2c3d-1\",\"state\":\"queued\",\"kind\":\"process.restart\",\"target\":\"simulator-1\"}";
+
+        private static string Running(string state = "running") => "{\"jobId\":\"0a1b2c3d-1\",\"kind\":\"process.restart\",\"target\":\"simulator-1\",\"state\":\"" + state + "\",\"progress\":{\"done\":1,\"total\":2,\"text\":\"30 seconds left\"}}";
+
+        private static Task<CliResult> Wait(ScriptedHandler handler, string kind = null, CancellationToken cancel = default)
+        {
+            return Cli.Run(new Dictionary<string, string> { ["HALCYON_ADMIN_URL"] = "http://127.0.0.1:1", ["HALCYON_ADMIN_TOKEN"] = new string('a', 64) },
+                new[] { "process", "restart", "--yes", "--confirm", "simulator-1", "--delay-seconds", "60", "--wait" }, handler: handler, cancel: cancel);
+        }
+
+        [Test]
+        public async Task WaitExitsZeroOnAConnectionFailureOnlyWhenTheProcessIsShownToBeGone()
+        {
+            ScriptedHandler handler = new ScriptedHandler((request, poll) =>
+            {
+                if (request.Method == HttpMethod.Post)
+                    return Json(HttpStatusCode.Accepted, Accepted);
+                if (poll == 1)
+                    return Json(HttpStatusCode.OK, Running());
+                throw new HttpRequestException(HttpRequestError.ConnectionError, "refused");
+            });
+
+            CliResult result = await Wait(handler);
+
+            Assert.That(result.Exit, Is.EqualTo(0), result.Error);
+            Assert.That(result.Error, Does.Contain("did not answer three times in a row").And.Contain("stopping or restarting"));
+            Assert.That(handler.Polls, Is.EqualTo(4), "one answer, then three refusals in a row before it is called gone");
+        }
+
+        [Test]
+        public async Task WaitKeepsFollowingWhenTheProcessAnswersAgainAfterAFailure()
+        {
+            ScriptedHandler handler = new ScriptedHandler((request, poll) =>
+            {
+                if (request.Method == HttpMethod.Post)
+                    return Json(HttpStatusCode.Accepted, Accepted);
+                if (poll == 2)
+                    throw new HttpRequestException(HttpRequestError.ConnectionError, "one blip");
+                return Json(HttpStatusCode.OK, Running(poll >= 4 ? "succeeded" : "running"));
+            });
+
+            CliResult result = await Wait(handler);
+
+            Assert.That(result.Exit, Is.EqualTo(0), result.Error);
+            Assert.That(result.Out, Does.Contain("succeeded"));
+            Assert.That(result.Error, Does.Not.Contain("stopped answering"));
+        }
+
+        [Test]
+        public async Task WaitExitsOneAndSaysTheStateIsUnknownWhenTheProcessDoesNotAnswerAtAllInTime()
+        {
+            ScriptedHandler handler = new ScriptedHandler((request, poll) =>
+            {
+                if (request.Method == HttpMethod.Post)
+                    return Json(HttpStatusCode.Accepted, Accepted);
+                if (poll == 1)
+                    return Json(HttpStatusCode.OK, Running());
+                throw new TaskCanceledException("timed out"); // not a refusal: it may be alive and busy
+            });
+
+            CliResult result = await Wait(handler);
+
+            Assert.That(result.Exit, Is.EqualTo(1));
+            Assert.That(result.Error, Does.Contain("job 0a1b2c3d-1").And.Contain("job show"), "it says what is unknown and where to look");
+            Assert.That(result.Error, Does.Not.Contain("stopping or restarting"), "it does not claim the process is gone");
+        }
+
+        [Test]
+        public async Task WaitDoesNotCallAProcessGoneWhenTheJobWasNotAStopOfIt()
+        {
+            ScriptedHandler handler = new ScriptedHandler((request, poll) =>
+            {
+                if (request.Method == HttpMethod.Post)
+                    return Json(HttpStatusCode.Accepted, Accepted.Replace("process.restart", "archive.load"));
+                throw new HttpRequestException(HttpRequestError.ConnectionError, "refused");
+            });
+
+            CliResult result = await Wait(handler);
+
+            Assert.That(result.Exit, Is.EqualTo(1));
+            Assert.That(result.Error, Does.Contain("connection_failed"));
+        }
+
+        [Test]
+        public async Task CtrlCWhileWaitingSaysTheCountdownContinuesAndHowToCancelIt()
+        {
+            using CancellationTokenSource ctrlC = new CancellationTokenSource();
+            ScriptedHandler handler = null;
+            handler = new ScriptedHandler((request, poll) =>
+            {
+                if (request.Method == HttpMethod.Post)
+                    return Json(HttpStatusCode.Accepted, Accepted);
+                if (poll >= 3)
+                    ctrlC.Cancel();
+                return Json(HttpStatusCode.OK, Running());
+            });
+
+            CliResult result = await Wait(handler, cancel: ctrlC.Token);
+
+            Assert.That(result.Exit, Is.EqualTo(130));
+            Assert.That(result.Error, Does.Contain("continues"));
+            Assert.That(result.Error, Does.Contain("halcyon-admin job cancel 0a1b2c3d-1").And.Contain("process cancel-restart"));
+        }
+
+        [Test]
+        public async Task EventsTailInJsonStripsFormatCharactersAsTheTableDoes()
+        {
+            string job = "{\"jobId\":\"0a1b2c3d-1\",\"kind\":\"proc\\u202eess\\u200b.restart\",\"target\":\"\\u001b[31mx\",\"state\":\"running\"}";
+            CliResult result = await TailFrom("event: job\ndata: " + job + "\n\n", false, default, "--json");
+
+            Assert.That(result.Exit, Is.EqualTo(0), result.Error);
+            Assert.That(result.Out.Any(c => c == (char)27 || c == (char)0x202E || c == (char)0x200B), Is.False, "no format or control character reaches the terminal");
+            Assert.That(result.Out, Does.Not.Contain("\\u202e").And.Not.Contain("\\u200b").And.Not.Contain("\\u001b"), "and none as an escape either: the same cleaning as the table");
+            Assert.That(JsonDocument.Parse(result.Out.Trim()).RootElement.GetProperty("kind").GetString(), Is.EqualTo("proc?ess?.restart"));
         }
 
         // ---- help ----

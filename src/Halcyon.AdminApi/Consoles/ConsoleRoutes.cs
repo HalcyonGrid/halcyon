@@ -105,7 +105,7 @@ namespace Halcyon.AdminApi.Consoles
         private static Task Stream(ConsoleFeed feed, ConsoleRouteOptions options, HttpContext context, ITokenStore store, IHostApplicationLifetime lifetime)
         {
             return ServerSentEvents.RunAsync(context, feed.Events, store, lifetime, options.Heartbeat, Scopes.ConsoleRead, "console", "console stream",
-                null, line => JsonSerializer.Serialize(line, s_json));
+                null, line => JsonSerializer.Serialize(line, s_json), options.MaxStreamLifetime);
         }
     }
 
