@@ -561,5 +561,65 @@ namespace Halcyon.Simulator.Tests
             await WaitForJob(f, admin, job);
             Assert.That(ObjectCount(f.Created[0]), Is.EqualTo(1));
         }
+
+        [Test]
+        public async Task ARemovalWhoseFileCannotBeWrittenSaysSoAndTheEntryIsGoneAllTheSame()
+        {
+            string value = UUID.Random().ToString();
+            using DataDirectory data = new DataDirectory();
+            using Fixture f = new Fixture(1);
+            string admin = await f.Token("moderation:write", "diagnostics:read");
+            {
+                Assert.That((await f.Call(HttpMethod.Post, "/v1/process/blacklist", admin, new { kind = "owner", value })).Body.GetProperty("persisted").GetBoolean(), Is.True);
+
+                // The data directory is now a plain file: nothing can be written under it.
+                string notADirectory = Path.Combine(data.Path, "a-file");
+                File.WriteAllText(notADirectory, "x");
+                Environment.SetEnvironmentVariable("HALCYON_DATA_DIR", notADirectory);
+
+                (HttpStatusCode status, JsonElement body) = await f.Call(HttpMethod.Delete, "/v1/process/blacklist?kind=owner&value=" + value, admin);
+                Assert.That(status, Is.EqualTo(HttpStatusCode.OK));
+                Assert.That((body.GetProperty("removed").GetBoolean(), body.GetProperty("persisted").GetBoolean()), Is.EqualTo((true, false)));
+                Assert.That((await f.Call(HttpMethod.Get, "/v1/process/blacklist", admin)).Body.GetProperty("entries").GetArrayLength(), Is.EqualTo(0));
+            }
+        }
+
+        [Test]
+        public async Task TheBlacklistCanBeReadOnTheRezPathWhileTheRouteChangesIt()
+        {
+            using DataDirectory data = new DataDirectory();
+            using Fixture f = new Fixture(1);
+            Scene scene = f.Created[0];
+            using CancellationTokenSource stop = new CancellationTokenSource();
+            Exception failure = null;
+            Task reader = Task.Run(() =>
+            {
+                try
+                {
+                    while (!stop.IsCancellationRequested)
+                    {
+                        scene.IsBlacklistedName("Some object name");
+                        scene.IsBlacklistedOwner(UUID.Random());
+                        scene.GetBlacklistEntries();
+                    }
+                }
+                catch (Exception e)
+                {
+                    failure = e;
+                }
+            });
+
+            for (int i = 0; i < 300 && failure == null; i++)
+            {
+                scene.AddBlacklistEntry(BlacklistKind.Name, UUID.Zero, "entry " + i);
+                scene.AddBlacklistEntry(BlacklistKind.Owner, UUID.Random(), null);
+                if (i % 3 == 0)
+                    scene.BlacklistClear();
+            }
+            stop.Cancel();
+            await reader;
+
+            Assert.That(failure, Is.Null, "the lists are read and changed under one lock: " + failure);
+        }
     }
 }

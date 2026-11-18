@@ -26,7 +26,7 @@ namespace Halcyon
     /// <summary>Whether the entry was new, and whether the file that keeps the blacklist across a restart was written.</summary>
     public sealed record BlacklistAddResult(bool Added, bool Persisted);
 
-    public sealed record BlacklistRemoveResult(bool Removed);
+    public sealed record BlacklistRemoveResult(bool Removed, bool Persisted);
 
     /// <summary>The body of <c>POST /v1/process/blacklist:clear</c>.</summary>
     public sealed record BlacklistClearRequest(string Confirm);
@@ -209,9 +209,13 @@ namespace Halcyon
                 lock (s_blacklistLock)
                 {
                     bool removed = false;
+                    bool persisted = true;
                     foreach (Scene scene in scenes)
-                        removed |= scene.RemoveBlacklistEntry(kind, new UUID(id), name);
-                    return Task.FromResult(OperationOutcome.Ok(new BlacklistRemoveResult(removed)));
+                    {
+                        removed |= scene.RemoveBlacklistEntry(kind, new UUID(id), name, out bool saved);
+                        persisted &= saved;
+                    }
+                    return Task.FromResult(OperationOutcome.Ok(new BlacklistRemoveResult(removed, persisted)));
                 }
             });
         }

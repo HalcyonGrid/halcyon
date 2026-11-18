@@ -138,10 +138,13 @@ namespace Halcyon.Region.Framework.Scenes
         public IReadOnlyList<BlacklistEntry> GetBlacklistEntries()
         {
             List<BlacklistEntry> entries = new List<BlacklistEntry>();
+            lock (_blacklistLock)
+            {
             entries.AddRange(_BlacklistedUsers.Select(u => new BlacklistEntry(BlacklistKind.User, u.ToString())));
             entries.AddRange(_BlacklistedOwners.Select(u => new BlacklistEntry(BlacklistKind.Owner, u.ToString())));
             entries.AddRange(_BlacklistedCreators.Select(u => new BlacklistEntry(BlacklistKind.Creator, u.ToString())));
             entries.AddRange(_BlacklistedNames.Select(n => new BlacklistEntry(BlacklistKind.Name, n)));
+            }
             return entries;
         }
 
@@ -151,56 +154,75 @@ namespace Halcyon.Region.Framework.Scenes
         /// </summary>
         public bool AddBlacklistEntry(BlacklistKind kind, UUID id, string name)
         {
+            lock (_blacklistLock)
+            {
+                switch (kind)
+                {
+                    case BlacklistKind.Owner:
+                        if (_BlacklistedOwners.Contains(id))
+                            return false;
+                        break;
+                    case BlacklistKind.Creator:
+                        if (_BlacklistedCreators.Contains(id))
+                            return false;
+                        break;
+                    case BlacklistKind.User:
+                        if (_BlacklistedUsers.Contains(id))
+                            return false;
+                        break;
+                    default:
+                        if (_BlacklistedNames.Contains(name.Trim()))
+                            return false;
+                        break;
+                }
+            }
+
             switch (kind)
             {
                 case BlacklistKind.Owner:
-                    if (_BlacklistedOwners.Contains(id))
-                        return false;
                     AddBlacklistedOwner(id);
                     AddBadUser(id);
                     return true;
                 case BlacklistKind.Creator:
-                    if (_BlacklistedCreators.Contains(id))
-                        return false;
                     AddBlacklistedCreator(id);
                     return true;
                 case BlacklistKind.User:
-                    if (_BlacklistedUsers.Contains(id))
-                        return false;
                     AddBlacklistedUser(id);
                     return true;
                 default:
-                    name = name.Trim();
-                    if (_BlacklistedNames.Contains(name))
-                        return false;
                     AddBlacklistedName(name);
                     return true;
             }
         }
 
-        /// <summary>Removes one entry of one kind (the console's removal drops a UUID from every list). Returns whether it was there.</summary>
-        public bool RemoveBlacklistEntry(BlacklistKind kind, UUID id, string name)
+        /// <summary>
+        /// Removes one entry of one kind (the console's removal drops a UUID from every list). Returns whether it was there; <paramref name="persisted"/> is false when the file could not be written
+        /// (the entry is gone from memory all the same).
+        /// </summary>
+        public bool RemoveBlacklistEntry(BlacklistKind kind, UUID id, string name, out bool persisted)
         {
-            bool removed;
-            switch (kind)
+            lock (_blacklistLock)
             {
-                case BlacklistKind.Owner:
-                    removed = _BlacklistedOwners.Remove(id);
-                    break;
-                case BlacklistKind.Creator:
-                    removed = _BlacklistedCreators.Remove(id);
-                    break;
-                case BlacklistKind.User:
-                    removed = _BlacklistedUsers.Remove(id);
-                    break;
-                default:
-                    removed = _BlacklistedNames.Remove(name.Trim());
-                    break;
-            }
+                bool removed;
+                switch (kind)
+                {
+                    case BlacklistKind.Owner:
+                        removed = _BlacklistedOwners.Remove(id);
+                        break;
+                    case BlacklistKind.Creator:
+                        removed = _BlacklistedCreators.Remove(id);
+                        break;
+                    case BlacklistKind.User:
+                        removed = _BlacklistedUsers.Remove(id);
+                        break;
+                    default:
+                        removed = _BlacklistedNames.Remove(name.Trim());
+                        break;
+                }
 
-            if (removed)
-                SaveBlacklists();
-            return removed;
+                persisted = !removed || SaveBlacklists();
+                return removed;
+            }
         }
 
         /// <summary>Whether an object is what a blacklist entry names (the match of the console's blacklist and of the typed purge).</summary>

@@ -618,6 +618,7 @@ namespace Halcyon.Region.Framework.Scenes
         public bool SaveBlacklists()
         {
             string path = BlacklistPath;
+            lock (_blacklistLock)
             try
             {
                 if (File.Exists(path))
@@ -649,10 +650,15 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
+        // The four lists are read on the rez path of every object and changed by the console and the admin API: every access is under this lock (the lock is never held across a kick or a wait).
+        private readonly object _blacklistLock = new object();
+
         public void AddBlacklistedOwner(UUID ownerID)
         {
-            if (!_BlacklistedOwners.Contains(ownerID))
+            lock (_blacklistLock)
             {
+                if (_BlacklistedOwners.Contains(ownerID))
+                    return;
                 m_log.InfoFormat("[SCENE]: Blacklisting owner {0} ...", ownerID);
                 _BlacklistedOwners.Add(ownerID);
                 SaveBlacklists();
@@ -660,8 +666,10 @@ namespace Halcyon.Region.Framework.Scenes
         }
         public void AddBlacklistedCreator(UUID creatorID)
         {
-            if (!_BlacklistedCreators.Contains(creatorID))
+            lock (_blacklistLock)
             {
+                if (_BlacklistedCreators.Contains(creatorID))
+                    return;
                 m_log.InfoFormat("[SCENE]: Blacklisting creator {0} ...", creatorID);
                 _BlacklistedCreators.Add(creatorID);
                 SaveBlacklists();
@@ -670,8 +678,10 @@ namespace Halcyon.Region.Framework.Scenes
         public void AddBlacklistedName(string name)
         {
             name = name.Trim();
-            if (!_BlacklistedNames.Contains(name))
+            lock (_blacklistLock)
             {
+                if (_BlacklistedNames.Contains(name))
+                    return;
                 m_log.InfoFormat("[SCENE]: Blacklisting name \"{0}\" ...", name);
                 _BlacklistedNames.Add(name);
                 SaveBlacklists();
@@ -679,104 +689,125 @@ namespace Halcyon.Region.Framework.Scenes
         }
         public void AddBlacklistedUser(UUID userID)
         {
-            if (!_BlacklistedUsers.Contains(userID))
+            lock (_blacklistLock)
             {
+                if (_BlacklistedUsers.Contains(userID))
+                    return;
                 m_log.InfoFormat("[SCENE]: Blacklisting user {0} ...", userID);
-                // First, kick the user if they are here.
-                ScenePresence sp = GetScenePresence(userID);
-                if (sp != null)
-                {
-                    sp.ControllingClient.Kick("You have been kicked from the region and blacklisted.");
-                    System.Threading.Thread.Sleep(1000);
-                    sp.Scene.IncomingCloseAgent(userID);
-                    m_log.InfoFormat("[SCENE]: Blacklisted user {0} has been kicked from the region.", sp.Name);
-                }
+                // The entry first (a rez by the user is refused from now on), then the kick, outside the lock.
                 _BlacklistedUsers.Add(userID);
                 SaveBlacklists();
+            }
+
+            ScenePresence sp = GetScenePresence(userID);
+            if (sp != null)
+            {
+                sp.ControllingClient.Kick("You have been kicked from the region and blacklisted.");
+                System.Threading.Thread.Sleep(1000);
+                sp.Scene.IncomingCloseAgent(userID);
+                m_log.InfoFormat("[SCENE]: Blacklisted user {0} has been kicked from the region.", sp.Name);
             }
         }
         public void BlacklistRemove(UUID targetID)
         {
-            bool persist = false;
-            if (_BlacklistedUsers.Contains(targetID))
+            lock (_blacklistLock)
             {
-                m_log.InfoFormat("[SCENE]: Removing blacklist user {0} ...", targetID);
-                _BlacklistedUsers.Remove(targetID);
-                persist = true;
+                bool persist = false;
+                if (_BlacklistedUsers.Contains(targetID))
+                {
+                    m_log.InfoFormat("[SCENE]: Removing blacklist user {0} ...", targetID);
+                    _BlacklistedUsers.Remove(targetID);
+                    persist = true;
+                }
+                if (_BlacklistedOwners.Contains(targetID))
+                {
+                    m_log.InfoFormat("[SCENE]: Removing blacklist owner {0} ...", targetID);
+                    _BlacklistedOwners.Remove(targetID);
+                    persist = true;
+                }
+                if (_BlacklistedCreators.Contains(targetID))
+                {
+                    m_log.InfoFormat("[SCENE]: Removing blacklist creator {0} ...", targetID);
+                    _BlacklistedCreators.Remove(targetID);
+                    persist = true;
+                }
+                if (persist)
+                    SaveBlacklists();
             }
-            if (_BlacklistedOwners.Contains(targetID))
-            {
-                m_log.InfoFormat("[SCENE]: Removing blacklist owner {0} ...", targetID);
-                _BlacklistedOwners.Remove(targetID);
-                persist = true;
-            }
-            if (_BlacklistedCreators.Contains(targetID))
-            {
-                m_log.InfoFormat("[SCENE]: Removing blacklist creator {0} ...", targetID);
-                _BlacklistedCreators.Remove(targetID);
-                persist = true;
-            }
-            if (persist)
-                SaveBlacklists();
         }
         public void BlacklistRemove(string name)
         {
-            if (_BlacklistedNames.Contains(name))
+            lock (_blacklistLock)
             {
-                m_log.InfoFormat("[SCENE]: Removing blacklist name \"{0}\" ...", name);
-                _BlacklistedNames.Remove(name.Trim());
-                SaveBlacklists();
+                if (_BlacklistedNames.Contains(name))
+                {
+                    m_log.InfoFormat("[SCENE]: Removing blacklist name \"{0}\" ...", name);
+                    _BlacklistedNames.Remove(name.Trim());
+                    SaveBlacklists();
+                }
             }
         }
         public void BlacklistClear()
         {
-            m_log.InfoFormat("[SCENE]: Clearing blacklist ...");
-            _BlacklistedUsers.Clear();
-            _BlacklistedOwners.Clear();
-            _BlacklistedCreators.Clear();
-            _BlacklistedNames.Clear();
-            SaveBlacklists();
+            lock (_blacklistLock)
+            {
+                m_log.InfoFormat("[SCENE]: Clearing blacklist ...");
+                _BlacklistedUsers.Clear();
+                _BlacklistedOwners.Clear();
+                _BlacklistedCreators.Clear();
+                _BlacklistedNames.Clear();
+                SaveBlacklists();
+            }
         }
         public void BlacklistShow()
         {
-            int count = _BlacklistedUsers.Count + _BlacklistedOwners.Count + _BlacklistedCreators.Count + _BlacklistedNames.Count;
-            if (count > 0)
-                m_log.InfoFormat("[SCENE]: Current blacklisted users and objects in {0}:", m_regionName);
-            foreach (UUID user in _BlacklistedUsers)
-                m_log.Info("[SCENE]:   blacklist user " + user.ToString());
-            foreach (UUID owner in _BlacklistedOwners)
-                m_log.Info("[SCENE]:   blacklist object owner " + owner.ToString());
-            foreach (UUID creator in _BlacklistedCreators)
-                m_log.Info("[SCENE]:   blacklist object creator " + creator.ToString());
-            foreach (string name in _BlacklistedNames)
-                m_log.Info("[SCENE]:   blacklist object name \"" + name + "\"");
-            if (count > 0)
-                m_log.InfoFormat("[SCENE]: {0} blacklist entries for {1}.", count, m_regionName);
-            else
-                m_log.InfoFormat("[SCENE]: The blacklist for {0} is empty.", m_regionName);
+            lock (_blacklistLock)
+            {
+                int count = _BlacklistedUsers.Count + _BlacklistedOwners.Count + _BlacklistedCreators.Count + _BlacklistedNames.Count;
+                if (count > 0)
+                    m_log.InfoFormat("[SCENE]: Current blacklisted users and objects in {0}:", m_regionName);
+                foreach (UUID user in _BlacklistedUsers)
+                    m_log.Info("[SCENE]:   blacklist user " + user.ToString());
+                foreach (UUID owner in _BlacklistedOwners)
+                    m_log.Info("[SCENE]:   blacklist object owner " + owner.ToString());
+                foreach (UUID creator in _BlacklistedCreators)
+                    m_log.Info("[SCENE]:   blacklist object creator " + creator.ToString());
+                foreach (string name in _BlacklistedNames)
+                    m_log.Info("[SCENE]:   blacklist object name \"" + name + "\"");
+                if (count > 0)
+                    m_log.InfoFormat("[SCENE]: {0} blacklist entries for {1}.", count, m_regionName);
+                else
+                    m_log.InfoFormat("[SCENE]: The blacklist for {0} is empty.", m_regionName);
+            }
         }
 
         public bool IsBlacklistedUser(UUID userID)
         {
-            return _BlacklistedUsers.Contains(userID);
+            lock (_blacklistLock)
+                return _BlacklistedUsers.Contains(userID);
         }
         public bool IsBlacklistedOwner(UUID ownerID)
         {
-            return _BlacklistedOwners.Contains(ownerID) || _BlacklistedUsers.Contains(ownerID);
+            lock (_blacklistLock)
+                return _BlacklistedOwners.Contains(ownerID) || _BlacklistedUsers.Contains(ownerID);
         }
         public bool IsBlacklistedCreator(UUID creatorID)
         {
-            return _BlacklistedCreators.Contains(creatorID);
+            lock (_blacklistLock)
+                return _BlacklistedCreators.Contains(creatorID);
         }
         public bool IsBlacklistedName(string name)
         {
-            foreach (var badName in _BlacklistedNames)
+            lock (_blacklistLock)
             {
-                // Ordinal: an invariant-culture comparison ignores U+200B, U+00AD and the like, so an entry made of them matched every name. An empty entry matches nothing.
-                if (!String.IsNullOrWhiteSpace(badName) && name.Trim().StartsWith(badName, StringComparison.OrdinalIgnoreCase))
-                    return true;
+                foreach (var badName in _BlacklistedNames)
+                {
+                    // Ordinal: an invariant-culture comparison ignores U+200B, U+00AD and the like, so an entry made of them matched every name. An empty entry matches nothing.
+                    if (!String.IsNullOrWhiteSpace(badName) && name.Trim().StartsWith(badName, StringComparison.OrdinalIgnoreCase))
+                        return true;
+                }
+                return false;
             }
-            return false;
         }
 
         /// <summary>

@@ -590,7 +590,7 @@ namespace Halcyon.Admin
             new CommandSpec
             {
                 Group = "blacklist", Verb = "remove", Method = "DELETE", Route = "/v1/process/blacklist", Needs = "moderation:write",
-                View = ViewSpec.Record("removed"),
+                View = ViewSpec.Record("removed", "persisted"),
                 Summary = "Removes one blacklist entry (a kind and a value).",
                 Params = new[]
                 {
