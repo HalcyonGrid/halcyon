@@ -90,6 +90,9 @@ namespace Halcyon.Region.Framework
 
         public NotecardLimits Limits { get { return m_limits; } }
 
+        /// <summary>False for a keeper made before the inventory plugin registered the record: every save and copy through it fails closed.</summary>
+        public bool HasRecord { get { return m_records != null; } }
+
         /// <summary>The keeper of this process: the record and the limits the inventory plugin registered at start-up.</summary>
         public static NotecardRecordKeeper FromRegistry()
         {

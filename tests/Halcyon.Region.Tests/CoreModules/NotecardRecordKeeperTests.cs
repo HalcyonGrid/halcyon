@@ -539,5 +539,22 @@ namespace Halcyon.Region.Tests.CoreModules
 
             Assert.That(m_scene.NewItemFromNotecardRow(UUID.Random(), Row(UUID.Random(), M | C | T, M | C | T, M | C | T), folder).Folder, Is.EqualTo(folder));
         }
+
+        [Test]
+        public void ASceneTouchedBeforeTheRecordWasRegisteredHealsOnTheNextUse()
+        {
+            int asked = 0;
+            MemoryNotecardRecords later = new MemoryNotecardRecords();
+            m_scene.NotecardRecords = null;
+            m_scene.NotecardRecordsSource = () => ++asked < 3 ? new NotecardRecordKeeper(null, null) : new NotecardRecordKeeper(later, null);
+
+            Assert.That(m_scene.NotecardRecords.HasRecord, Is.False, "the plugin has not registered yet: fails closed");
+            Assert.That(m_scene.RecordNotecardMadeByTheServer(null, UUID.Random(), UUID.Random()), Is.False);
+            Assert.That(m_scene.NotecardRecords.HasRecord, Is.True, "asked again, and the registered record is used");
+            Assert.That(m_scene.RecordNotecardMadeByTheServer(null, UUID.Random(), UUID.Random()), Is.True);
+            int askedAfterHealing = asked;
+            Assert.That(m_scene.NotecardRecords.HasRecord, Is.True);
+            Assert.That(asked, Is.EqualTo(askedAfterHealing), "a keeper that has a record is kept");
+        }
     }
 }
