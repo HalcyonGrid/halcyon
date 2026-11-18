@@ -102,6 +102,12 @@ namespace Halcyon.Framework.Servers
         /// <summary>The exit code of an explicit restart request (the console's <c>restart</c>, a region's restart countdown that ran out, <c>POST /v1/process/restart</c>): not a crash, and a supervisor that restarts on it starts the process again.</summary>
         public const int RestartExitCode = 63;
 
+        /// <summary>When this process started: what <c>GET /v1/process</c> measures its uptime from.</summary>
+        public DateTimeOffset StartedAt
+        {
+            get { return new DateTimeOffset(m_startuptime); }
+        }
+
         /// <summary>
         /// Ends the process, every region in it included, with <see cref="RestartExitCode"/>, for the supervisor to start again. The one restart: the console's <c>restart</c>,
         /// a scene's restart request in the simulator, and the admin API's <c>POST /v1/process/restart</c> all call this. Does not return.

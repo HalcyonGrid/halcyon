@@ -108,11 +108,15 @@ token's scopes do not depend on it, ADR 0036.)
 | `auth:login` | Logging in with a password (`POST /v1/auth/login`). Checked at login and **not carried in the token**, so `whoami` does not list it and no service token can hold it |
 | `console:execute` | Running a console command (`POST /v1/console/commands`). **Arbitrary administration**: anything the console can do, destructive commands included; grant it rarely ([the console](#the-console)) |
 | `console:read` | Reading the console's output (`GET /v1/console/stream`) |
-| `regions:read`, `regions:write` | Region definitions ([below](#region-definitions-through-the-api)): reading and searching (read); creating, changing (`enabled` too) and deleting (write). Neither reads nor writes a running region (brief 43) |
+| `regions:read`, `regions:write` | Region definitions ([below](#region-definitions-through-the-api)): reading and searching (read); creating, changing (`enabled` too) and deleting (write). Neither reads nor writes a running region; `GET /v1/running-regions` (what a process runs now, [below](#typed-operations)) is a `regions:read` read |
 | `users:read`, `users:write` | Accounts ([below](#accounts-through-the-api)): reading and searching (read); creating, setting a password, blocking, unblocking and deleting (write). A write on an account that holds scopes also needs those scopes ([the takeover rule](#accounts-through-the-api)) |
 | `tokens:admin` | Every `/v1/tokens` route: making service tokens, listing and revoking tokens |
 | `access:read`, `access:write` | The access routes ([below](#giving-and-taking-access-through-the-api)): who holds which scope and the role templates (read); creating and deleting templates, and granting, applying and removing scopes (write). A service token can hold them only if its creator does |
 | `im:read`, `im:write` | The instant-message bridge's links ([below](#the-instant-message-bridges-links-through-the-api)): listing and reading (read); revoking one (write). Served by the bridge only. **No route creates a link**: a link is made by the resident, in-world |
+| `announce:write` | A general alert to a running region's agents or to every region of a process, and an alert to one agent ([below](#typed-operations)). Served by a region process |
+| `process:control` | Shutting down and restarting a process, and cancelling the countdown of either ([below](#typed-operations)). Served by every process that hosts the API (the restart by a region process only). **Stops the whole process** |
+| `diagnostics:read` | What a process says about itself and its regions, never a secret: `GET /v1/process` (its name, version, uptime, run id, its regions and what its exit codes mean) and a running region's agents (id, name and kind). A capability path is never returned |
+| `jobs:read` | Reading a job and the stream of job events. Cancelling a job needs the scope that started it as well (the route decides: `jobs:read` alone gets `403`) |
 | `region:self` | A region process reading the definitions of its own port (`GET /v1/regions/by-port/{port}`, nothing else; ADR 0020). It is the scope of a **region token** made with `POST /v1/regions/{id}/tokens`; never from a login, never in a service token made through `POST /v1/tokens` |
 
 Every route names the one scope it needs; a route that names none does not start (deny by default). Logging out and
@@ -135,8 +139,8 @@ and there is no un-apply: removing access is removing scopes. Two templates are 
 
 | Template | Scopes |
 | --- | --- |
-| `administrator` | `auth:login`, `regions:read`, `regions:write`, `users:read`, `users:write`, `tokens:admin`, `access:read`, `access:write`, `im:read`, `im:write` |
-| `observer` | `auth:login`, `regions:read`, `users:read`, `access:read` |
+| `administrator` | `auth:login`, `regions:read`, `regions:write`, `users:read`, `users:write`, `tokens:admin`, `access:read`, `access:write`, `im:read`, `im:write`, `announce:write`, `process:control`, `diagnostics:read`, `jobs:read` |
+| `observer` | `auth:login`, `regions:read`, `users:read`, `access:read`, `diagnostics:read`, `jobs:read` |
 
 `administrator` is every scope an account may hold **as the code defines them at the moment it is applied**, except `console:execute` and
 `console:read` (the console routes are going away, [ADR 0019](adr/0019-one-admin-api-opaque-tokens.md) Amendment 2: those two are granted one by one,
@@ -363,7 +367,7 @@ holding `tokens:admin` can make service tokens with no more than its own scopes.
 
 ## Routes
 
-The OpenAPI document of a process's routes is `GET /v1/openapi.json`; `GET /v1/capabilities` lists the route groups it serves.
+The OpenAPI document of a process's routes is `GET /v1/openapi.json` (each route names its one scope as a `bearer` security requirement, and a destructive route says it needs `confirm`); `GET /v1/capabilities` lists the route groups it serves.
 Neither needs a token, nor does `GET /v1/health`.
 
 | Route | Needs | What it does |
@@ -404,9 +408,24 @@ Neither needs a token, nor does `GET /v1/health`.
 | `DELETE /v1/im/links/{avatarId}` | `im:write` | Revokes the link: `{avatarId, state: "revoked", changed, note}`; `changed` is false when it was already revoked. The row stays; the phone account is left on the XMPP server and the phone is not told (`note` says so). `404 link_not_found` |
 | `POST /v1/console/commands` `{"command": "alert general Restart in 5 minutes"}` | `console:execute` | Runs one command line on this process's console: `{"status", "output": [lines], "truncated", "message"}` ([below](#the-console)). `409 console_busy` while another command from the API still runs |
 | `GET /v1/console/stream` (header `Last-Event-ID` to resume) | `console:read` | This process's console output as server-sent events ([below](#the-console)) |
+| `GET /v1/process` | `diagnostics:read` | The process: `name` (what `confirm` must be for a shutdown or restart), `version`, `startedAt`, `uptimeSeconds`, `runId`, `regions` (`id`, `name`; a region process's), `exitCodes` (`restart` 63, only where the process has a restart, `shutdown` 64, `signal` 0) ([below](#typed-operations)) |
+| `POST /v1/process/shutdown` `{"confirm": "<name>", "delaySeconds": 0, "message": "...", "runId": "..."}` | `process:control` | Stops the process **with every region in it**, exit code 64: `200 {"exitCode", "runId"}` once it has begun to stop, or `202` with a job while `delaySeconds` of countdown alerts run. Destructive (`confirm`), takes `runId` and an `Idempotency-Key` ([below](#typed-operations)). Under Compose or Kubernetes the supervisor restarts the process on this exit too |
+| `POST /v1/process/restart` (the same body) | `process:control` | The same with exit code 63, **the whole process and every region in it: there is no per-region restart here**. A region process only |
+| `DELETE /v1/process/shutdown` | `process:control` | Cancels the countdown of a shutdown that has not fired (agents are told it was aborted); `404 job_not_found` when none is counting |
+| `DELETE /v1/process/restart` | `process:control` | The same for a restart |
+| `POST /v1/process/alerts` `{"message": "..."}` | `announce:write` | A general alert to every agent of every region this process runs: `{"delivered"}`. A region process only; to alert several processes, call each |
+| `GET /v1/running-regions` | `regions:read` | The regions this process is running now: `{regions: [{id, name, locationX, locationY, port, maturity, agentCount}]}`. A running region is never `/v1/regions/{id}`, which is a definition |
+| `GET /v1/running-regions/{id}` | `regions:read` | One running region. `404 region_not_found` when this process is not running it |
+| `GET /v1/running-regions/{id}/agents` | `diagnostics:read` | The agents in it: `{agents: [{id, name, kind}]}`, kind `root`, `child` or `bot`. Nothing else |
+| `POST /v1/running-regions/{id}/alerts` `{"message": "..."}` | `announce:write` | A general alert to every agent of that region: `{"delivered"}` |
+| `POST /v1/running-regions/{id}/agents/{agentId}/alerts` `{"message": "..."}` | `announce:write` | An alert to one agent: `{"delivered": 1}`, or `404 agent_not_found` when it is not a root agent of that region |
+| `GET /v1/jobs` | `jobs:read` | This process's jobs, newest first, at most 200: `{jobs: [...]}`. Finished jobs are kept `job_retention_minutes` |
+| `GET /v1/jobs/{id}` | `jobs:read` | One job: `jobId`, `kind`, `target`, `state` (`queued`, `running`, `succeeded`, `failed`, `cancelled`), `createdAt`, `startedAt`, `finishedAt`, `progress`, `result`, `error`. `404 job_not_found`, which says so for the id of a job from before the process restarted |
+| `DELETE /v1/jobs/{id}` | `jobs:read` | Cancels a job where its work can stop; `409 not_cancellable` where it cannot. **Also needs the scope that started the job** (`403 forbidden` otherwise) |
+| `GET /v1/events` (header `Last-Event-ID` to resume) | `jobs:read` | Every job's changes as server-sent events (`event: job`, `data`: the job document) ([below](#typed-operations)) |
 
 Which process serves what: the **user server** serves `auth`, the access routes, the account routes and the region definitions (the groups `role-templates`, `users`, `scopes` and `regions`; the account
-routes and the access routes share the `users` group, which a server takes only once), `tokens` and `console` (the accounts and the definitions are there); the **grid server** and a **grid region** serve `tokens` and `console`. A process with no core database connection serves none of the access, account and region routes. **The instant-message bridge** serves `im` (below) on its own `[AdminApi]` listener, when `HALCYON__ADMINAPI__ENABLED=true` is set for it; it serves no other group.
+routes and the access routes share the `users` group, which a server takes only once), `tokens` and `console` (the accounts and the definitions are there); the **grid server** serves `tokens`, `console`, `process` (shutdown only), `jobs` and `events`, and a **grid region** serves `tokens`, `console`, `process`, `running-regions`, `jobs` and `events`. A process with no core database connection serves none of the access, account and region routes. **The instant-message bridge** serves `im` (below) on its own `[AdminApi]` listener, when `HALCYON__ADMINAPI__ENABLED=true` is set for it; it serves no other group.
 With `token_store = "resp"` shared by all of them, a token from the user server's login works on every process. **The
 `console` routes are each process's own**: they run on and read the console of the process that answers, so a client talks to
 the region (or server) it means, at that process's `listen` address; no balancer may stand between them.
@@ -417,7 +436,58 @@ built-in's; a scope that is not exactly one an account may hold, `region:self` i
 `token_in_query` (`400`), `unauthorized` (`401`), `invalid_credentials` (`401`), `forbidden`, `scope_not_held` and
 `forbidden_command` (`403`), `not_found` (`404`), `template_not_found`, `user_not_found` and `region_not_found` and `link_not_found` (`404`), `method_not_allowed` (`405`), `console_busy`, `last_holder`, `too_many_templates`, `name_taken` (an account's, or a region definition's), `password_required`, `region_exists`, `location_taken`, `port_taken` and `definition_invalid` (`409`), `owner_required` (`400`), `payload_too_large`
 (`413`, a body over 1 MiB), `unsupported_media_type` (`415`, a body that is not `application/json`), `too_many_requests` (`429`),
-`internal_error` (`500`) and `unavailable` (`503`).
+`internal_error` (`500`) and `unavailable` (`503`). The typed operations add `confirmation_required` (`400`, with `expected`), `confirmation_mismatch`, `stale_run`, `process_busy`, `request_in_progress`, `not_cancellable` and `region_busy` (`409`), `idempotency_key_reused` (`422`), `region_not_found`, `agent_not_found` and `job_not_found` (`404`), and, for the content routes of a later stage, `file_not_found`, `file_exists`, `invalid_file_name`, `region_running` and `region_disabled`.
+
+## Typed operations
+
+The console's commands are being replaced by typed routes: each calls the service or module method directly with typed arguments, has a scope of its own, and is audited ([ADR 0037](adr/0037-typed-operations-in-the-admin-api.md),
+[the audit of every console command](admin-operations.md)). **A typed route never builds, parses or runs a command line**, and takes the region, the agent or the owner by id: never the console's "selected region".
+This is the first set: the process, the alerts, the running regions' agents and the jobs everything long runs as. `console_passthrough` (below) can be turned off as soon as the routes a grid uses exist.
+
+**After an upgrade: no account gains the new scopes by itself.** A role is a template that is copied onto an account when it is applied, so `administrator` grants the four new scopes (`announce:write`, `process:control`,
+`diagnostics:read`, `jobs:read`) only when it is applied again (`POST /v1/users/{id}/scopes:apply` `{"template": "administrator"}`, or `hc-database --access-apply administrator --user "First Last"`), and `observer`
+likewise gains `diagnostics:read` and `jobs:read` (not `announce:write` or `process:control`). A **service token's scopes are fixed when it is made**: the website toolkit's existing token, made with `console:execute`, gains
+nothing. Re-apply `administrator` to the account that makes it, log in again, and make a new token with `announce:write`, `process:control` and `diagnostics:read` (the creator must hold each).
+
+**Which process.** These routes act on the process that answers (a region simulator owns its regions and its viewers' circuits; a client addresses the region process it means and no balancer may stand between).
+**"Every region" is the client's work: one call to each region process** (`halcyon-admin` will do it with `--all`; so can the toolkit). One token works on every process when they share a RESP store.
+
+### Shutting down and restarting a process
+
+`POST /v1/process/shutdown` exits with code 64 and `POST /v1/process/restart` with 63, the same exits the console's `quit` and `restart` make, **ending the process and every region in it**.
+There is no per-region restart in these routes. A supervisor that restarts a process on any exit (Compose `restart: unless-stopped`, Kubernetes) starts it again after a shutdown too: the shutdown route is a stop
+only under a supervisor that does not. Both are destructive: the body carries `"confirm": "<the process's name>"` (the `name` of `GET /v1/process`, such as `simulator-9000`: the guard against stopping the wrong
+process). `delaySeconds` (0 to 86400) counts down first as a **job** (`202`, `Location: /v1/jobs/{id}`): every agent of every region is alerted at the start, at each whole minute left and at 30 and 15 seconds
+(`message`, if given, is the lead of the text), `DELETE /v1/process/restart` (or `/shutdown`, or the job) cancels it and agents are told it was aborted, and a second stop while one counts down is `409 process_busy`.
+With no delay the answer is `200 {"exitCode", "runId"}`, sent **before** the process begins to stop.
+
+**`runId`.** `GET /v1/process` gives the run's tag; a stop that names a `runId` which is not the current one is `409 stale_run`: a retry that lands on the process a restart started does not stop it again.
+
+### Confirmation, idempotency, rate limits, audit
+
+- **`confirm`** is a typed field of the one request, never a prompt and never state held on the server. Missing: `400 confirmation_required` with `expected`; wrong: `409 confirmation_mismatch`. The comparison is exact
+  (case, spaces). Every route marked destructive in the code is checked by a test that sends it no `confirm` and a wrong one.
+- **`Idempotency-Key`** (8 to 64 characters from letters, digits and `. _ ~ -`) on a `POST` that starts an operation: the answer is kept 24 hours per administrator, route and key, and a repeat returns the same answer (the same
+  job id) with `Idempotent-Replay: true` and runs nothing. The same key with a different body is `422 idempotency_key_reused`; a repeat while the first is still being served is `409 request_in_progress`. A refused or failed request is not kept, so
+  it can be retried with the same key. The record is in the shared store when the token store is (`SET NX PX`; Valkey and Garnet), and in the process's memory with the memory token store.
+- **Rate limits** per administrator (a service token counts with its creator) and class, over a fixed minute, in the same store: `rate_limit_read_per_minute` 300, `rate_limit_write_per_minute` 60, `rate_limit_destructive_per_minute` 6,
+  `rate_limit_announce_per_minute` 10 (an alert reaches every agent: the spam route), each `0` (no limit) to 100000. Past it `429 too_many_requests` with `Retry-After`. A refused request (`400`, `401`, `403`, a confirmation, an
+  idempotency replay) counts nothing; reads are counted and not audited.
+- **Audit.** Every operation writes one line: `[ADMIN-API] user <id> token <tokenId> kind <user|service> op <operation> target <region id or process name> outcome <ok|refused|failed> job <id|->`. It names the administrator by
+  id and carries **no free text**: not an alert's message, a name an operator typed, a token, a password or a capability path. One helper writes it.
+
+### Jobs and events
+
+A route that can take more than a few seconds answers `202 Accepted` with `Location: /v1/jobs/{id}` and `{jobId, state, kind, target}`; a client polls `GET /v1/jobs/{id}` or watches `GET /v1/events`. A job id is
+`<run>-<n>`: the process's run tag and a number, so an id from before a restart is `404 job_not_found` and says the process restarted (**jobs are per process and in its memory**: a restart ends them). Finished jobs are kept
+`[AdminApi] job_retention_minutes` (60) and at most 500 per process. `GET /v1/events` is server-sent events: `event: job` with the job document, `id: <run>-<n>`, `Last-Event-ID` to resume, `event: gap` where events were
+dropped, a heartbeat comment every 15 seconds **at which the token is checked again** (a revoked or expired token ends the stream), at most 16 streams per process. `DELETE /v1/jobs/{id}` cancels a job where its work can
+stop (a countdown, a queued job) and needs the scope that started it in addition to `jobs:read`.
+
+### `console_passthrough`
+
+`[AdminApi] console_passthrough` (default `true`; environment `HALCYON__ADMINAPI__CONSOLE_PASSTHROUGH`). Set to `false`, neither console route is served (`404`), and `GET /v1/capabilities` and the OpenAPI document do not
+list `console`; the process's own terminal console is untouched. The console routes and this setting are removed at the end of brief 43, when no operator task needs the console ([the console](#the-console)).
 
 ## The console
 
@@ -774,7 +844,7 @@ status, route and caller in ten seconds) without ever writing a token, a passwor
 | What you see | Why, and what to do |
 | --- | --- |
 | Nothing listens on the address | `enabled` is false (the log says "Off"), or a start-up problem stopped the whole process (a `[ADMIN API]` fatal line names the setting: the address, a missing certificate, `token_store = "resp"` with no connection, a connection that carries a password in a settings file), or the RESP server could not be reached at start-up. Two processes cannot share an address: each needs its own `listen` |
-| `GET /v1/capabilities` does not list `console`, or a route is `404` | That process does not serve the group: the messaging server hosts no API; a grid region and the grid server serve only `tokens` and `console`, so `POST /v1/auth/login` goes to the user server |
+| `GET /v1/capabilities` does not list `console`, or a route is `404` | That process does not serve the group: the messaging server hosts no API; a grid region and the grid server serve no accounts (a region: `tokens`, `console` and the typed operations; the grid server: `tokens`, `console`, `process`, `jobs`, `events`), so `POST /v1/auth/login` goes to the user server |
 | **`503` on everything but `/v1/health`, and `/v1/health` says `down`**: the **store is down** | The API fails closed. Check the Valkey or Garnet server and the network to it; the log says "Lost the connection to the RESP token store" and, when it is back, "reachable again". Viewers and regions are not affected. A store that is full under `noeviction` also refuses writes (`503`): raise `maxmemory` or find what filled it |
 | `503` with `Retry-After: 1` on a login | This process is already checking its limit of logins (`login_max_pending`), or the account's permissions changed while the token was being issued: try again |
 | `503` on `GET /v1/console/stream` | Sixteen streams are already open on that process; close one |

@@ -50,7 +50,7 @@ namespace Halcyon.AdminApi.Tests
                     continue; // login, whoami and the like: brief 10's, one valid token of any scope
 
                 foreach (string method in endpoint.Metadata.GetMetadata<Microsoft.AspNetCore.Routing.HttpMethodMetadata>().HttpMethods)
-                    routes.Add(new Route(method, endpoint.RoutePattern.RawText, rule.Scope));
+                    routes.Add(new Route(method, endpoint.RoutePattern.RawText.TrimEnd('/'), rule.Scope));
             }
 
             return routes;
@@ -210,14 +210,23 @@ namespace Halcyon.AdminApi.Tests
             JsonElement paths = document.RootElement.GetProperty("paths");
 
             string docs = System.IO.File.ReadAllText(System.IO.Path.Combine(RepositoryRoot(), "docs", "admin-api.md"));
+
+            // The scope table of the docs and the code's scopes say the same: every scope the code knows is in "## Scopes" (and none the code does not).
+            string table = docs.Substring(docs.IndexOf("\n## Scopes", StringComparison.Ordinal));
+            table = table.Substring(0, table.IndexOf("\n### What a login gets", StringComparison.Ordinal));
+            string[] documented = table.Split('\n').Where(l => l.StartsWith("| `", StringComparison.Ordinal))
+                .SelectMany(l => System.Text.RegularExpressions.Regex.Matches(l.Substring(0, l.IndexOf("|", 2, StringComparison.Ordinal)), "`([a-z]+:[a-z]+)`").Select(m => m.Groups[1].Value)).ToArray();
+            Assert.That(documented, Is.EquivalentTo(AdminScopes.All), "docs/admin-api.md \"Scopes\" and the code's scopes must say the same");
+
             foreach (Route route in routes)
             {
                 JsonElement operation = paths.GetProperty(route.Pattern).GetProperty(route.Method.ToLowerInvariant());
                 JsonElement security = operation.GetProperty("security");
                 Assert.That(security.GetArrayLength(), Is.EqualTo(1), route + " names one security requirement");
                 Assert.That(security[0].GetProperty("bearer").EnumerateArray().Select(e => e.GetString()), Is.EqualTo(new[] { route.Scope }), route + " in the OpenAPI document");
-                Assert.That(docs, Does.Contain(route.Pattern.Replace("{id}", "{id}")), route + " is in docs/admin-api.md");
-                Assert.That(docs, Does.Contain("`" + route.Scope + "`"), route.Scope + " is in the docs' scope table");
+                string row = docs.Split('\n').FirstOrDefault(l => l.StartsWith("| `" + route.Method + " " + route.Pattern, StringComparison.Ordinal));
+                Assert.That(row, Is.Not.Null, "docs/admin-api.md has no row for " + route.Method + " " + route.Pattern);
+                Assert.That(row, Does.Contain("`" + route.Scope + "`"), "the row of " + route + " names its scope");
             }
         }
 

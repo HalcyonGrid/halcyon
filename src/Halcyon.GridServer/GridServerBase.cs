@@ -95,7 +95,21 @@ namespace Halcyon.Grid.GridServer
             // servers, the simulator's [AdminApi] must not start a second listener on the same address here.
             // It serves tokens and console (this process's; no accounts here: logging in is the user server's).
             m_adminApi = Halcyon.AdminApi.AdminApiServer.FromConfig(new Halcyon.Configuration.EnvironmentConfigSource(),
-                new[] { Halcyon.AdminApi.Auth.TokenRoutes.Group(), Halcyon.AdminApi.Consoles.ConsoleRoutes.Group(m_console) },
+                new[]
+                {
+                    Halcyon.AdminApi.Auth.TokenRoutes.Group(),
+                    Halcyon.AdminApi.Consoles.ConsoleRoutes.Group(m_console),
+                    // The process routes (shutdown, no restart) and the jobs and their event stream: every API-hosting process serves them (ADR 0037).
+                    Halcyon.AdminApi.Operations.ProcessRoutes.Group(new Halcyon.AdminApi.Operations.ProcessControl
+                    {
+                        Name = "gridserver-" + m_config.HttpPort,
+                        Version = VersionInfo.Version,
+                        StartedAt = StartedAt,
+                        Shutdown = () => Shutdown(),
+                    }),
+                    Halcyon.AdminApi.Jobs.JobRoutes.JobsGroup(),
+                    Halcyon.AdminApi.Jobs.JobRoutes.EventsGroup(),
+                },
                 () => !Health.IsShuttingDown);
             if (m_adminApi != null)
                 Halcyon.Security.PrincipalInvalidation.Current = new Halcyon.AdminApi.Auth.TokenStorePrincipalInvalidator(m_adminApi.TokenStore);

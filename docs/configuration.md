@@ -276,6 +276,12 @@ OpenAPI document of its routes); every error is `{"error": "code", "message": ".
 | `resp_connection`, `resp_connection_file` | removed | The connection moved to [`[SharedStore]`](#sharedstore) `connection` and `connection_file` (ADR 0034), the same for every service in the grid. A configuration that still sets either **stops the API starting**, with a message naming the new key, so that nobody believes tokens are in Valkey while they are in memory. |
 | `session_idle_minutes` | `60` | A login's token lapses after this long unused. |
 | `session_absolute_hours` | `12` | A login's token lapses this long after it was issued, used or not. |
+| `console_passthrough` | `true` | Serve the console routes (`POST /v1/console/commands`, `GET /v1/console/stream`). `false`: neither is served (`404`) and neither `GET /v1/capabilities` nor the OpenAPI document lists `console`; the process's terminal console is untouched. Environment `HALCYON__ADMINAPI__CONSOLE_PASSTHROUGH`. Removed, with the routes, at the end of handoff brief 43 ([admin-api.md](admin-api.md#typed-operations)). |
+| `job_retention_minutes` | `60` | How long a finished job (a restart countdown, later an archive load) is kept for `GET /v1/jobs`: 1 to 10080. At most 500 jobs are kept per process. Jobs are in the process's memory and end with it. |
+| `rate_limit_read_per_minute` | `300` | Requests per administrator (a service token counts with its creator) per fixed minute for reads of the typed operations; `0` is no limit, the most is 100000. Past it `429` with `Retry-After`. Counted in the shared store with the RESP token store, per process with the memory one. A refused request counts nothing. |
+| `rate_limit_write_per_minute` | `60` | The same for operations that change something (cancelling a job, later regions, sessions, moderation). |
+| `rate_limit_destructive_per_minute` | `6` | The same for destructive operations (a process shutdown or restart). |
+| `rate_limit_announce_per_minute` | `10` | The same for alerts, which reach every agent. |
 
 ## [SharedStore]
 
