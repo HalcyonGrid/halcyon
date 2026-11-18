@@ -175,7 +175,7 @@ namespace Halcyon.AdminApi.Tests
             UserProfileHelper.GrantLimited(f.Auth, "Limited Admin", AdminScopes.AuthLogin, AdminScopes.TokensAdmin, AdminScopes.RegionsRead);
             string limited = await f.Auth.TokenFor("Limited Admin");
 
-            foreach (string scope in new[] { "announce:write", "process:control", "diagnostics:read", "jobs:read", "regions:control", "sessions:write", "moderation:write", "grid:write" })
+            foreach (string scope in new[] { "announce:write", "process:control", "diagnostics:read", "jobs:read", "regions:control", "sessions:write", "moderation:write", "grid:write", "content:read", "content:write", "estates:read", "estates:write" })
             {
                 using HttpResponseMessage made = await f.Auth.Send(HttpMethod.Post, "/v1/tokens", limited, new { label = "x", scopes = new[] { scope } });
                 Assert.That(made.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden), scope);

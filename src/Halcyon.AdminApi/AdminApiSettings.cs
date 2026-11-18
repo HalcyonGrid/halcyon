@@ -87,6 +87,15 @@ namespace Halcyon.AdminApi
         /// </summary>
         public bool ConsolePassthrough { get; set; } = true;
 
+        /// <summary>
+        /// The one folder the typed content routes read and write (<c>[AdminApi] content_directory</c>, ADR 0037 decision 8), as written; empty means <see cref="DefaultContentDirectoryName"/> under
+        /// <c>Util.dataDir()</c> (AGENTS.md rule 11). A relative path is relative to the data directory, not the working directory. Served by a region process; one process's folder is not another's.
+        /// </summary>
+        public string ContentDirectory { get; set; } = String.Empty;
+
+        /// <summary>The folder's default name under the data directory.</summary>
+        public const string DefaultContentDirectoryName = "admin-content";
+
         /// <summary>Finished jobs are kept this long (<c>[AdminApi] job_retention_minutes</c>).</summary>
         public int JobRetentionMinutes { get; set; } = DefaultJobRetentionMinutes;
 
@@ -230,6 +239,7 @@ namespace Halcyon.AdminApi
             settings.SessionIdleMinutes = config.GetInt("session_idle_minutes", settings.SessionIdleMinutes);
             settings.SessionAbsoluteHours = config.GetInt("session_absolute_hours", settings.SessionAbsoluteHours);
             settings.ConsolePassthrough = config.GetBoolean("console_passthrough", settings.ConsolePassthrough);
+            settings.ContentDirectory = config.GetString("content_directory", settings.ContentDirectory);
             settings.JobRetentionMinutes = config.GetInt("job_retention_minutes", settings.JobRetentionMinutes);
             settings.RateLimitReadPerMinute = config.GetInt("rate_limit_read_per_minute", settings.RateLimitReadPerMinute);
             settings.RateLimitWritePerMinute = config.GetInt("rate_limit_write_per_minute", settings.RateLimitWritePerMinute);
@@ -255,6 +265,13 @@ namespace Halcyon.AdminApi
             if (String.IsNullOrWhiteSpace(path))
                 return path;
             return Path.IsPathRooted(path) ? path : Path.GetFullPath(Path.Combine(Util.configDir(), path));
+        }
+
+        /// <summary>The content folder's full path: <see cref="ContentDirectory"/> (relative to <c>Util.dataDir()</c>), or <c>admin-content</c> under it.</summary>
+        public string ResolvedContentDirectory()
+        {
+            string path = String.IsNullOrWhiteSpace(ContentDirectory) ? DefaultContentDirectoryName : ContentDirectory.Trim();
+            return Path.GetFullPath(Path.IsPathRooted(path) ? path : Path.Combine(Util.dataDir(), path));
         }
 
         /// <summary>Checks one allowed origin and gives the form a browser sends.</summary>
