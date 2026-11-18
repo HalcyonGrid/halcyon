@@ -14,16 +14,21 @@ namespace Halcyon.Admin
         private readonly string m_path;
         private readonly string m_temporary;
         private readonly bool m_force;
+        private FileStream m_stream;
         private bool m_done;
 
-        private TokenFile(string path, string temporary, bool force)
+        private TokenFile(string path, string temporary, bool force, FileStream stream)
         {
+            m_stream = stream;
             m_path = path;
             m_temporary = temporary;
             m_force = force;
         }
 
         public string Path => m_path;
+
+        /// <summary>The name of the file reserved, beside the target; for tests, which put things in its place.</summary>
+        internal string TemporaryPath => m_temporary;
 
         /// <summary>Checks that <paramref name="path"/> can be written and reserves it with an empty file only the user can read.</summary>
         public static TokenFile Reserve(string path, bool force)
@@ -46,28 +51,42 @@ namespace Halcyon.Admin
             if (File.Exists(full) && !force)
                 throw new UsageException("There is a file at the path given to --token-out already. Give --force to replace it (a token that file holds is not revoked by that).");
 
+            FileStream stream = null;
             string temporary = System.IO.Path.Combine(directory, "." + System.IO.Path.GetFileName(full) + "." + Guid.NewGuid().ToString("N") + ".tmp");
             try
             {
                 FileStreamOptions options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
                 if (!OperatingSystem.IsWindows())
                     options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-                using (new FileStream(temporary, options))
-                {
-                }
+                stream = new FileStream(temporary, options);
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
                 throw new UsageException("Cannot create a file at the path given to --token-out (" + Text.Clean(e.GetType().Name, 60) + ").");
             }
 
-            return new TokenFile(full, temporary, force);
+            return new TokenFile(full, temporary, force, stream);
         }
 
-        /// <summary>Writes the token and moves the file to its name.</summary>
+        /// <summary>
+        /// Writes the token through the handle <see cref="Reserve"/> opened (never by reopening the name, which something else could have put another file under), flushes it to the
+        /// disk, and moves the file to its name. If the name now holds anything but the file that was made (a link put there meanwhile), nothing is moved and it throws.
+        /// </summary>
         public void Complete(string token)
         {
-            File.WriteAllText(m_temporary, token + "\n", new UTF8Encoding(false));
+            if (m_stream == null)
+                throw new ObjectDisposedException(nameof(TokenFile));
+
+            byte[] bytes = new UTF8Encoding(false).GetBytes(token + "\n");
+            m_stream.Write(bytes, 0, bytes.Length);
+            m_stream.Flush(flushToDisk: true);
+            m_stream.Dispose();
+            m_stream = null;
+
+            FileInfo reserved = new FileInfo(m_temporary);
+            if (reserved.LinkTarget != null || (reserved.Attributes & FileAttributes.ReparsePoint) != 0 || !reserved.Exists)
+                throw new IOException("The reserved file was replaced.");
+
             File.Move(m_temporary, m_path, overwrite: m_force);
             m_done = true;
         }
@@ -75,6 +94,8 @@ namespace Halcyon.Admin
         /// <summary>Removes the reserved file if the request failed or the token was never written.</summary>
         public void Dispose()
         {
+            m_stream?.Dispose();
+            m_stream = null;
             if (m_done)
                 return;
             try
