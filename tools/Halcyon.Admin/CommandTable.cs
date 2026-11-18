@@ -407,7 +407,7 @@ namespace Halcyon.Admin
                 Params = StopFields(),
                 Examples = new[]
                 {
-                    "halcyon-admin process shutdown --confirm simulator-9000 --delay-seconds 300 --message \"Maintenance\" --wait",
+                    "halcyon-admin process shutdown --confirm simulator-pod-1-9000 --delay-seconds 300 --message \"Maintenance\" --wait",
                     "halcyon-admin process shutdown --all --urls http://region-a:9701,http://region-b:9701 --confirm all --idempotency-key stop-2026-11-17",
                 },
             },
@@ -417,7 +417,7 @@ namespace Halcyon.Admin
                 View = ViewSpec.Record("exitCode", "runId", "jobId", "state", "kind", "target"),
                 Summary = "Restarts the process with exit code 63: the whole process and every region in it (there is no per-region restart here). A region process only.",
                 Params = StopFields(),
-                Examples = new[] { "halcyon-admin process restart --confirm simulator-9000 --delay-seconds 120 --wait" },
+                Examples = new[] { "halcyon-admin process restart --confirm simulator-pod-1-9000 --delay-seconds 120 --wait" },
             },
             new CommandSpec
             {

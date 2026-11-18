@@ -458,8 +458,9 @@ nothing. Re-apply `administrator` to the account that makes it, log in again, an
 
 `POST /v1/process/shutdown` exits with code 64 and `POST /v1/process/restart` with 63, the same exits the console's `quit` and `restart` make, **ending the process and every region in it**.
 There is no per-region restart in these routes. A supervisor that restarts a process on any exit (Compose `restart: unless-stopped`, Kubernetes) starts it again after a shutdown too: the shutdown route is a stop
-only under a supervisor that does not. Both are destructive: the body carries `"confirm": "<the process's name>"` (the `name` of `GET /v1/process`, such as `simulator-9000`: the guard against stopping the wrong
-process). `delaySeconds` (0 to 86400) counts down first as a **job** (`202`, `Location: /v1/jobs/{id}`): every agent of every region is alerted at the start, at each whole minute left and at 30 and 15 seconds
+only under a supervisor that does not. Both are destructive: the body carries `"confirm": "<the process's name>"` (the `name` of `GET /v1/process`, such as `simulator-pod-1-9000`: the role, the host and the port, so two pods that listen on one port have different names).
+**`confirm` is a guard against a slip, not a secret**: anyone who may read the process (`diagnostics:read`) is told the name, and a stop that leaves `confirm` out is answered with what it must be. It stops a script from
+stopping the wrong process; it does not authorise anything, the scope `process:control` does. `delaySeconds` (0 to 86400) counts down first as a **job** (`202`, `Location: /v1/jobs/{id}`): every agent of every region is alerted at the start, at each whole minute left and at 30 and 15 seconds
 (`message`, if given, is the lead of the text), `DELETE /v1/process/restart` (or `/shutdown`, or the job) cancels it and agents are told it was aborted, and a second stop while one counts down is `409 process_busy`.
 With no delay the answer is `200 {"exitCode", "runId"}`, sent **before** the process begins to stop.
 
@@ -469,7 +470,7 @@ With no delay the answer is `200 {"exitCode", "runId"}`, sent **before** the pro
 
 - **`confirm`** is a typed field of the one request, never a prompt and never state held on the server. Missing: `400 confirmation_required` with `expected`; wrong: `409 confirmation_mismatch`. The comparison is exact
   (case, spaces). Every route marked destructive in the code is checked by a test that sends it no `confirm` and a wrong one.
-- **`Idempotency-Key`** (8 to 64 characters from letters, digits and `. _ ~ -`) on a `POST` that starts an operation: the answer is kept 24 hours per administrator, route and key, and a repeat returns the same answer (the same
+- **`Idempotency-Key`** (8 to 64 characters from letters, digits and `. _ ~ -`) on a `POST` that starts an operation: the answer is kept 24 hours per administrator, route, **process** (its name, or the region's id) and key, so a store shared by several processes never replays one process's answer to another, and a repeat returns the same answer (the same
   job id) with `Idempotent-Replay: true` and runs nothing. The same key with a different body is `422 idempotency_key_reused`; a repeat while the first is still being served is `409 request_in_progress`. A refused or failed request is not kept, so
   it can be retried with the same key. The record is in the shared store when the token store is (`SET NX PX`; Valkey and Garnet), and in the process's memory with the memory token store.
 - **Rate limits** per administrator (a service token counts with its creator) and class, over a fixed minute, in the same store: `rate_limit_read_per_minute` 300, `rate_limit_write_per_minute` 60, `rate_limit_destructive_per_minute` 6,

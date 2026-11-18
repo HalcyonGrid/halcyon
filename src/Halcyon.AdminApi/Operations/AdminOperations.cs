@@ -174,7 +174,8 @@ namespace Halcyon.AdminApi.Operations
 
                 if (spec.Idempotent && clientKey.Length > 0)
                 {
-                    idempotencyKey = Hash(principal.UserId.ToString("D") + "\n" + context.Request.Method + " " + context.Request.Path.Value + "\n" + clientKey);
+                    // The target is the process's own name (or a region id): the same administrator, path and key reaching two processes that share a store is two requests (review fix 1).
+                    idempotencyKey = Hash(principal.UserId.ToString("D") + "\n" + context.Request.Method + " " + context.Request.Path.Value + "\n" + spec.Target + "\n" + clientKey);
                     bodyHash = Hash(body == null ? String.Empty : JsonSerializer.Serialize(body, s_json));
                     IdempotencyRecord seen = await m_idempotency.TryReserveAsync(idempotencyKey, bodyHash);
                     if (seen != null)
