@@ -36,6 +36,7 @@ using XmlRpcCore;
 using LibreMetaverse;
 using Halcyon.Data;
 using Halcyon.Data.MySQL;
+using Halcyon.AdminApi.Grid;
 using Halcyon.Framework;
 using Halcyon.Framework.Communications;
 using Halcyon.Framework.Communications.Services;
@@ -133,12 +134,10 @@ namespace Halcyon.Grid.UserServer.Modules
             m_httpServer.AddHTTPHandler("login", ProcessHTMLLogin); 
             
             m_httpServer.AddXmlRPCHandler("login_to_simulator", XmlRpcLoginMethod);
-            m_httpServer.AddXmlRPCHandler("set_login_params", XmlRPCSetLoginParams);
             m_httpServer.AddXmlRPCHandler("check_auth_session", XmlRPCCheckAuthSession, false);
 
             // New Style
             m_httpServer.AddStreamHandler(new XmlRpcStreamHandler("POST", Util.XmlRpcRequestPrefix("login_to_simulator"), XmlRpcLoginMethod));
-            m_httpServer.AddStreamHandler(new XmlRpcStreamHandler("POST", Util.XmlRpcRequestPrefix("set_login_params"), XmlRPCSetLoginParams));
             m_httpServer.AddStreamHandler(new XmlRpcStreamHandler("POST", Util.XmlRpcRequestPrefix("check_auth_session"), XmlRPCCheckAuthSession));
         }
 
@@ -156,7 +155,7 @@ namespace Halcyon.Grid.UserServer.Modules
 
         /// <summary>
         /// The seam a typed admin route will use (brief 43): the one place the login level and the message of the day are written. Every writer goes through it: the console's
-        /// <c>login level</c>, <c>login reset</c> and <c>login text</c>, the XML-RPC method <c>set_login_params</c>, and (later) the route. An operator who edits the rows by hand
+        /// <c>login level</c>, <c>login reset</c> and <c>login text</c> and the admin API's <c>PUT /v1/grid/login</c> (the XML-RPC method <c>set_login_params</c>, which a god-level avatar's password opened, was removed with it: ADR 0037, ADR 0036). An operator who edits the rows by hand
         /// is seen as well. Null before <see cref="UseGridSettings"/>.
         /// </summary>
         public LoginSettings Settings
@@ -211,6 +210,104 @@ namespace Halcyon.Grid.UserServer.Modules
             if (message != null)
                 m_log.Info("[GRID]: Login message set");
             return null;
+        }
+
+        // ---- the default region and login lists, shared by every copy (ADR 0037, brief 43 stage 2) ----
+
+        private LocationList m_defaultRegions;
+        private LocationList m_defaultLogins;
+
+        /// <summary>
+        /// Makes the default region list and the default login list the grid's shared ones (the rows <c>default_regions</c> and <c>default_logins</c> of <c>gridsettings</c>, read through a short cache), with the lists
+        /// read from <c>defaultregions.txt</c> and <c>defaultlogins.txt</c> at start-up as what there is while no row exists. Writes nothing.
+        /// </summary>
+        public void UseSharedDefaultLocations(MySQLGridSettings store, TimeSpan cacheFor)
+        {
+            m_defaultRegions = new LocationList(store, GridSettingNames.DefaultRegions, base.DefaultRegionLocations, cacheFor);
+            m_defaultLogins = new LocationList(store, GridSettingNames.DefaultLogins, base.DefaultLoginLocations, cacheFor);
+        }
+
+        protected override IReadOnlyList<string> DefaultRegionLocations
+        {
+            get { return m_defaultRegions != null ? m_defaultRegions.Current : base.DefaultRegionLocations; }
+        }
+
+        protected override IReadOnlyList<string> DefaultLoginLocations
+        {
+            get { return m_defaultLogins != null ? m_defaultLogins.Current : base.DefaultLoginLocations; }
+        }
+
+        /// <summary>The grid's list of default regions (a returning user's fallback), as every copy of the user server reads it.</summary>
+        public LocationList DefaultRegions
+        {
+            get { return m_defaultRegions; }
+        }
+
+        /// <summary>The grid's list of default logins (a new account's first location), as every copy of the user server reads it.</summary>
+        public LocationList DefaultLogins
+        {
+            get { return m_defaultLogins; }
+        }
+
+        /// <summary>
+        /// The console's <c>default regions [file]</c> and <c>default logins [file]</c>: with no file, logs the list now in force; with a file of locations, **replaces the grid's shared list from it**, for every copy
+        /// (the file is read here, on this machine, by whoever is at this console; the admin API takes the list in its body and no path). Returns why it was not changed, or null.
+        /// </summary>
+        public string SetDefaultLocationsFromFile(bool regions, string fileName)
+        {
+            LocationList list = regions ? m_defaultRegions : m_defaultLogins;
+            string description = regions ? "Default region locations" : "Default login locations for new users";
+            if (list == null)
+                return "The shared default lists are not set up.";
+
+            if (String.IsNullOrEmpty(fileName))
+            {
+                DumpRegionsList(new List<string>(list.Current), description);
+                return null;
+            }
+
+            List<string> locations = LoadRegionsFromFile(fileName, description);
+            if (locations.Count == 0)
+                return "The file holds no locations, so the list was not changed.";
+            foreach (string location in locations)
+            {
+                if (LocationList.Problem(location) != null)
+                    return "A location in the file is not Region Name/x/y/z (or is too long), so the list was not changed.";
+            }
+
+            try
+            {
+                list.Set(locations);
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.ErrorFormat("[GRID]: The {0} could not be stored ({1}).", description, e.GetType().Name);
+                return "The list could not be stored; the database has to have had core upgrade 13.";
+            }
+
+            m_log.InfoFormat("[GRID]: {0} replaced for every copy of the user server ({1} locations).", description, locations.Count);
+            return null;
+        }
+
+        /// <summary>
+        /// Logs an account off the grid (the console's <c>logoff-user</c> and the admin API's <c>POST /v1/users/{id}/logoff</c>): tells the region the account is in, through the grid, to log the agent off
+        /// and marks the agent offline. An account that was not marked online is told anyway (the region may still hold it).
+        /// </summary>
+        public LogoffResult LogOffAccount(UserProfileData theUser, string message)
+        {
+            if (theUser == null)
+                return LogoffResult.UserNotFound;
+            if (theUser.CurrentAgent == null)
+                return LogoffResult.NoAgentRecord;
+
+            bool wasOnline = theUser.CurrentAgent.AgentOnline;
+            LogOffUser(theUser, message);
+
+            theUser.CurrentAgent.AgentOnline = false;
+            if (wasOnline)
+                theUser.CurrentAgent.LogoutTime = Util.UnixTimeSinceEpoch();
+            CommitAgent(ref theUser);
+            return LogoffResult.Done;
         }
 
         public override void LogOffUser(UserProfileData theUser, string message)
@@ -536,67 +633,6 @@ namespace Halcyon.Grid.UserServer.Modules
                 }
             }
             return regionSuccess && userSuccess;
-        }
-
-        public XmlRpcResponse XmlRPCSetLoginParams(XmlRpcRequest request, IPEndPoint remoteClient)
-        {
-            XmlRpcResponse response = new XmlRpcResponse();
-            Hashtable requestData = (Hashtable)request.ParamsGeneric[0];
-            UserProfileData userProfile;
-            Hashtable responseData = new Hashtable();
-
-            UUID uid;
-            string pass = requestData["password"].ToString();
-
-            if (!UUID.TryParse((string)requestData["avatar_uuid"], out uid))
-            {
-                responseData["error"] = "No authorization";
-                response.Value = responseData;
-                return response;
-            }
-
-            userProfile = m_userManager.GetUserProfile(uid);
-            if (userProfile == null)
-                SpendTheTimeOfACheck();
-
-            if (userProfile == null ||
-                (!AuthenticateUser(userProfile, pass)) ||
-                userProfile.GodLevel < 200)
-            {
-                responseData["error"] = "No authorization";
-                response.Value = responseData;
-                return response;
-            }
-
-            // One of the three writers of the grid's login settings (the console and the typed route are the others); this one is the older, by an
-            // avatar's password and god level, and its contract is unchanged except that a value that cannot be stored is an error and not an exception.
-            int? level = null;
-            if (requestData.ContainsKey("login_level"))
-            {
-                object given = requestData["login_level"];
-                int parsed;
-                if (given is int number)
-                    parsed = number;
-                else if (!(given is string text && int.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out parsed)))
-                {
-                    responseData["error"] = "A login level is a whole number from 0.";
-                    response.Value = responseData;
-                    return response;
-                }
-                level = parsed;
-            }
-
-            string motd = requestData.ContainsKey("login_motd") ? requestData["login_motd"]?.ToString() : null;
-
-            if (level != null || motd != null)
-            {
-                string failure = UpdateLoginSettings(level, motd);
-                if (failure != null)
-                    responseData["error"] = failure;
-            }
-
-            response.Value = responseData;
-            return response;
         }
     }
 }

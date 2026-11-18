@@ -275,7 +275,7 @@ namespace Halcyon.Grid.GridServer.Modules
 
             m_log.InfoFormat("[LOGIN BEGIN]: Received login request from simulator: {0}", sim.regionName);
 
-            if (!m_config.AllowRegionRegistration)
+            if (!m_config.RegistrationAllowed)
             {
                 m_log.DebugFormat(
                     "[LOGIN END]: Disabled region registration blocked login request from simulator: {0}",

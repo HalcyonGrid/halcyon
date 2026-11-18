@@ -438,13 +438,22 @@ Neither needs a token, nor does `GET /v1/health`.
 | `POST /v1/process/blacklist:clear` `{"confirm": "clear"}` | `moderation:write` | Removes every entry of every kind: it lifts every ban. Destructive (`confirm` is `clear`) |
 | `GET /v1/process/logins` | `regions:read` | Whether this process admits viewer logins: `{"enabled"}` |
 | `PUT /v1/process/logins` `{"enabled": false}` | `regions:control` | Turns this process's viewer logins on or off (agents already in a region stay); idempotent |
+| `POST /v1/users/{id}/logoff` `{"message": "..."}` | `sessions:write` | Logs an account off the grid, by account id (the **user server**; it knows where an account is): the region it is in is told, through the grid, to log the agent off (the message, an alert's rules, or a default text) and the agent is marked offline: `{"loggedOff": true}`. `404 user_not_found`; `404 agent_not_found` when the account has no agent record. The audit line carries the account's id as `subject` |
+| `GET /v1/grid/login` | `diagnostics:read` | The grid's login settings (the **user server**): `{"minLevel", "text"}`. `minLevel` is a god level: an account below it is refused at login (0 admits everyone); `text` is the message of the day. Shared by every copy of the user server ([below](#the-grids-settings)) |
+| `PUT /v1/grid/login` `{"minLevel": 100, "text": "Back at six"}` | `grid:write` | Sets one or both, in the shared data: every copy obeys within its cache (5 seconds by default, `[UserServer] login_settings_cache_seconds`); `400` for a negative level or a message over 2048 characters or with a control character; `503` when the database cannot take it, with nothing changed. Idempotent |
+| `GET /v1/grid/default-regions` | `diagnostics:read` | Where a returning user is sent when the region they asked for is down: `{"locations": ["Plaza/128/128/25"]}`, from the shared data or, while nothing was set, from `defaultregions.txt` as read at start-up |
+| `PUT /v1/grid/default-regions` `{"locations": ["Plaza/128/128/25"]}` | `grid:write` | Replaces the whole list (at most 100 locations of 128 characters, each `Region Name/x/y/z`; an empty list is an empty list) in the shared data. Idempotent |
+| `GET /v1/grid/default-logins` | `diagnostics:read` | Where a new account first logs in (`defaultlogins.txt` while nothing was set) |
+| `PUT /v1/grid/default-logins` `{"locations": [...]}` | `grid:write` | Replaces that list, as the default regions |
+| `GET /v1/grid/registration` | `diagnostics:read` | Whether regions may register with the grid server (the **grid server**): `{"enabled"}`. Shared by every copy of it |
+| `PUT /v1/grid/registration` `{"enabled": false}` | `grid:write` | Turns registration on or off for every copy: the row is read at each registration. **Off, the grid server refuses every simulator login request**, so a registered region that restarts cannot register again either, not only new ones. Idempotent |
 | `GET /v1/jobs` | `jobs:read` | This process's jobs, newest first, at most 200: `{jobs: [...]}`. Finished jobs are kept `job_retention_minutes` |
 | `GET /v1/jobs/{id}` | `jobs:read` | One job: `jobId`, `kind`, `target`, `state` (`queued`, `running`, `succeeded`, `failed`, `cancelled`), `createdAt`, `startedAt`, `finishedAt`, `progress`, `result`, `error`. `404 job_not_found`, which says so for the id of a job from before the process restarted |
 | `DELETE /v1/jobs/{id}` | `jobs:read` | Cancels a job where its work can stop; `409 not_cancellable` where it cannot. **Also needs the scope that started the job** (`403 forbidden` otherwise) |
 | `GET /v1/events` (header `Last-Event-ID` to resume) | `jobs:read` | Every job's changes as server-sent events (`event: job`, `data`: the job document) ([below](#typed-operations)) |
 
-Which process serves what: the **user server** serves `auth`, the access routes, the account routes and the region definitions (the groups `role-templates`, `users`, `scopes` and `regions`; the account
-routes and the access routes share the `users` group, which a server takes only once), `tokens` and `console` (the accounts and the definitions are there); the **grid server** serves `tokens`, `console`, `process` (shutdown only), `jobs` and `events`, and a **grid region** serves `tokens`, `console`, `process`, `running-regions`, `jobs` and `events`. A process with no core database connection serves none of the access, account and region routes. **The instant-message bridge** serves `im` (below) on its own `[AdminApi]` listener, when `HALCYON__ADMINAPI__ENABLED=true` is set for it; it serves no other group.
+Which process serves what: the **user server** serves `auth`, the access routes, the account routes and the region definitions (the groups `role-templates`, `users` (which also holds the log-off), `scopes`, `regions` and `grid` (the login settings and the two location lists); the account
+routes and the access routes share the `users` group, which a server takes only once), `tokens` and `console` (the accounts and the definitions are there); the **grid server** serves `tokens`, `console`, `process` (shutdown only), `grid` (the registration switch), `jobs` and `events`, and a **grid region** serves `tokens`, `console`, `process`, `running-regions`, `jobs` and `events`. A process with no core database connection serves none of the access, account and region routes. **The instant-message bridge** serves `im` (below) on its own `[AdminApi]` listener, when `HALCYON__ADMINAPI__ENABLED=true` is set for it; it serves no other group.
 With `token_store = "resp"` shared by all of them, a token from the user server's login works on every process. **The
 `console` routes are each process's own**: they run on and read the console of the process that answers, so a client talks to
 the region (or server) it means, at that process's `listen` address; no balancer may stand between them.
@@ -518,6 +527,23 @@ agent is the shadow of one elsewhere, a bot is the bot manager's). The audit lin
   `confirm` is the canonical text of `ownerId`. The console's `nuke` covered every region of the process: this is per region by the owner's decision.
 - `POST /v1/running-regions/{id}/blacklist:purge` deletes the objects one blacklist entry names. **Adding an entry (`POST /v1/process/blacklist`) deletes nothing**: the console's add deleted every matching object, and that
   is the purge now, a second, confirmed call. The blacklist is kept in `blacklist.txt` under the data directory (`HALCYON_DATA_DIR`); `persisted` says whether it was written.
+
+### The grid's settings
+
+The `grid` routes (`grid:write`; the reads `diagnostics:read`) change what an operator changes while the grid runs. **Every value is shared**: it is a row of the `gridsettings` table (core upgrade 13, the table the login
+level and the message of the day were already in), so every copy of the service behind a balancer agrees and a restart keeps it; **no route sets one copy's memory** (AGENTS.md rule 13). Nothing new was needed: no new table,
+no new core upgrade.
+
+| Setting | Row | Read by | Staleness bound |
+| --- | --- | --- | --- |
+| Login level and message of the day | `login_level`, `login_motd` | every login on the user server | 5 seconds (`[UserServer] login_settings_cache_seconds`, 0 to 60) |
+| Default regions and default logins | `default_regions`, `default_logins` (one `Region/x/y/z` per line) | the user server, when it picks where a login goes | the same cache |
+| Region registration | `registration_enabled` (`true` or `false`) | the grid server, **at each simulator login request** (no cache) | none |
+
+**No row means the configuration** (`default_loginLevel` and the start-up message, `defaultregions.txt` and `defaultlogins.txt` as read at start-up, `allow_region_registration`); a row of 0, an empty list or `false` is a
+value and wins over it. If MySQL cannot answer, the last value read stays in force (a closed registration stays closed). The console's `login level|reset|text`, `default regions|logins [file]` and `enable|disable registration`
+write the same rows (the console reads a file on its own machine; the API takes the list in the body and no path). **The XML-RPC method `set_login_params`, which an avatar's password and god level 200 opened, is gone**:
+`PUT /v1/grid/login` replaces it, with a scope (ADR 0036, ADR 0037).
 
 ### The text of an alert
 

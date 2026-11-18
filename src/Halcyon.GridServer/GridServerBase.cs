@@ -82,6 +82,11 @@ namespace Halcyon.Grid.GridServer
 
             m_config = new GridConfig("GRID SERVER", (Path.Combine(Util.configDir(), "GridServer_Config.xml")));
 
+            // Whether regions may register is a row of gridsettings (core upgrade 13) that every copy of the grid server reads on each registration, so an operator who closes it closes it for every copy
+            // and a restart keeps it (ADR 0037, brief 43 stage 2); allow_region_registration is what there is while there is no row.
+            if (!String.IsNullOrWhiteSpace(m_config.DatabaseConnect))
+                m_config.Registration = new Halcyon.Data.MySQL.RegistrationSetting(new Halcyon.Data.MySQL.MySQLGridSettings(m_config.DatabaseConnect), m_config.AllowRegionRegistration, TimeSpan.Zero);
+
             m_log.Info("[GRID]: Starting HTTP process");
             m_httpServer = new BaseHttpServer(m_config.HttpPort, null);
             HealthHttpHandler.Register(m_httpServer, Health);
@@ -109,6 +114,14 @@ namespace Halcyon.Grid.GridServer
                     }),
                     Halcyon.AdminApi.Jobs.JobRoutes.JobsGroup(),
                     Halcyon.AdminApi.Jobs.JobRoutes.EventsGroup(),
+                    Halcyon.AdminApi.Grid.GridRoutes.GridServerGroup(Halcyon.AdminApi.Operations.ProcessNames.ForThisHost("gridserver", (int)m_config.HttpPort),
+                        () => m_config.RegistrationAllowed,
+                        enabled =>
+                        {
+                            if (m_config.Registration == null)
+                                throw new InvalidOperationException("The grid server has no database for its shared settings.");
+                            m_config.Registration.Set(enabled);
+                        }),
                 },
                 () => !Health.IsShuttingDown);
             if (m_adminApi != null)
