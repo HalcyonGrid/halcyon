@@ -36,8 +36,6 @@ using System.Globalization;
 using System.Text;
 using System.Threading;
 using System.Xml;
-using System.Security.Cryptography.X509Certificates;
-using System.Security.Authentication;
 using log4net;
 using XmlRpcCore;
 using LibreMetaverse;
@@ -73,10 +71,6 @@ namespace Halcyon.Framework.Servers.HttpServer
         protected const int c_ThreadPoolMinSize = 2;
         protected WorkPool m_Threads = new WorkPool("HttpServer", c_ThreadPoolMaxSize, c_ThreadIdleTimeout, c_ThreadPoolMinSize);
 
-        // SSL Support
-        protected X509Certificate2 m_cert;
-        protected SslProtocols m_sslProtocol = SslProtocols.None;
-        protected bool m_isSecure;
         protected uint m_port;
         protected string m_hostName;
 
@@ -115,11 +109,6 @@ namespace Halcyon.Framework.Servers.HttpServer
             get { return m_port; }
         }
 
-        public bool Secure
-        {
-            get { return m_isSecure; }
-        }
-
         public IPAddress ListenIPAddress
         {
             get { return m_listenIPAddress; }
@@ -132,40 +121,18 @@ namespace Halcyon.Framework.Servers.HttpServer
             set { m_hostName = value; }
         }
 
-        public string Protocol
-        {
-            get
-            {
-                string protocol = "http://";
-                if (Secure)
-                    protocol = "https://";
-                return protocol;
-            }
-        }
-
         public string FullHostName
         {
-            get
-            {
-                string protocol = "http://";
-                if (Secure)
-                    protocol = "https://";
-                return protocol + m_hostName;
-            }
+            get { return "http://" + m_hostName; }
         }
 
         /// <summary>
-        /// A well-formed URI for the host region server (namely "http://ExternalHostName:Port)
+        /// A well-formed URI for the host region server (namely "http://ExternalHostName:Port): this process's own address, which other Halcyon
+        /// processes and <c>llRequestURL</c> use. What a viewer is handed is <see cref="PublicServerURI"/>.
         /// </summary>
         public string ServerURI
         {
-            get
-            {
-                string protocol = "http://";
-                if (Secure)
-                    protocol = "https://";
-                return protocol + m_hostName + ":" + m_port.ToString();
-            }
+            get { return "http://" + m_hostName + ":" + m_port.ToString(); }
         }
 
         private string m_publicUrl;
@@ -199,63 +166,11 @@ namespace Halcyon.Framework.Servers.HttpServer
         public BaseHttpServer(uint port, IPAddress ipaddr)
         {
             m_port = port;
-            m_isSecure = false;
 
             if (ipaddr == null)
                 m_listenIPAddress = IPAddress.Any;
             else
                 m_listenIPAddress = ipaddr;
-        }
-
-        private  X509Certificate2 GetCertificateFromStore(string certName)
-        {
-            // Get the certificate store for the current user.
-            X509Store store = new X509Store(StoreLocation.CurrentUser);
-            try
-            {
-                store.Open(OpenFlags.ReadOnly);
-
-                // Place all certificates in an X509Certificate2Collection object.
-                X509Certificate2Collection certCollection = store.Certificates;
-                // If using a certificate with a trusted root you do not need to FindByTimeValid, instead:
-                // currentCerts.Find(X509FindType.FindBySubjectDistinguishedName, certName, true);
-                X509Certificate2Collection currentCerts = certCollection.Find(X509FindType.FindByTimeValid, DateTime.Now, false);
-                X509Certificate2Collection signingCert = currentCerts.Find(X509FindType.FindBySubjectDistinguishedName, certName, false);
-                if (signingCert.Count == 0)
-                    return null;
-                // Return the first certificate in the collection, has the right name and is current.
-                return signingCert[0];
-            }
-            finally
-            {
-                store.Close();
-            }
-        }
-
-        /// <summary>
-        /// Set the SSL params based on lookup of the cert in the local store using
-        /// the common name provided.
-        /// </summary>
-        /// <param name="commonName"></param>
-        /// <param name="protocol"></param>
-        public void SetSecureParams(string commonName, SslProtocols protocol)
-        {
-            m_isSecure = true; 
-            m_cert = GetCertificateFromStore(commonName);
-            m_sslProtocol = protocol;
-        }
-
-        /// <summary>
-        /// Set the SSL params based on a filepath and password to access and unlock a certificate.
-        /// </summary>
-        /// <param name="path"></param>
-        /// <param name="password"></param>
-        /// <param name="protocol"></param>
-        public void SetSecureParams(string path, string password, SslProtocols protocol)
-        {
-            m_isSecure = true;
-            m_cert = X509CertificateLoader.LoadPkcs12FromFile(path, password);
-            m_sslProtocol = protocol;
         }
 
         /// <summary>
@@ -1561,7 +1476,7 @@ namespace Halcyon.Framework.Servers.HttpServer
         public void Start()
         {
             m_log.InfoFormat(
-                "[BASE HTTP SERVER]: Starting {0} server on port {1}", Secure ? "HTTPS" : "HTTP", Port);
+                "[BASE HTTP SERVER]: Starting HTTP server on port {0}", Port);
 
             // For unit tests execute the following lines, replacing YOUR_USER with your user's login name. Often that is Administrator
             // netsh http add urlacl url=http://+:9000/ user=YOUR_USER
@@ -1580,7 +1495,7 @@ namespace Halcyon.Framework.Servers.HttpServer
                 ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
 
                 m_httpListener = new HttpListener();
-                m_httpListener.Prefixes.Add(Protocol + "+:" + Port.ToString() + "/");
+                m_httpListener.Prefixes.Add("http://+:" + Port.ToString() + "/");
 
                 // Start Listening
                 m_httpListener.Start();
@@ -1590,8 +1505,8 @@ namespace Halcyon.Framework.Servers.HttpServer
             {
                 m_log.ErrorFormat("[BASE HTTP SERVER]: Error - {0}", e.Message);
                 m_log.ErrorFormat("[BASE HTTP SERVER]: Tip: Do you have permission to listen on port {0} ?", m_port);
-                m_log.ErrorFormat("[BASE HTTP SERVER]: Try:    netsh http add urlacl url={0}://+:{1}/ user={2}", 
-                    Secure ? "https" : "http", m_port, Environment.UserName);
+                m_log.ErrorFormat("[BASE HTTP SERVER]: Try:    netsh http add urlacl url=http://+:{0}/ user={1}",
+                    m_port, Environment.UserName);
 
                 // We want this exception to halt the entire server since in current configurations we aren't too
                 // useful without inbound HTTP.

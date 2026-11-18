@@ -93,11 +93,6 @@ namespace Halcyon.Framework.Communications.Capabilities
             get { return m_httpListener; }
         }
         
-        public bool SSLCaps
-        {
-            get { return m_httpListener.Secure; }
-        }
-
         public CapsHandlers CapsHandlers
         {
             get { return m_capsHandlers; }

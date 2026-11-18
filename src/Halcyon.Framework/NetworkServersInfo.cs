@@ -26,7 +26,6 @@
  */
 
 using System;
-using System.Security.Authentication;
 using Halcyon.Configuration;
 
 namespace Halcyon.Framework
@@ -44,12 +43,6 @@ namespace Halcyon.Framework
         public string UserSendKey = String.Empty;
         public string UserURL = String.Empty;
         public string HostName = String.Empty;
-        public bool HttpUsesSSL = false;
-        public string HttpSSLCN = String.Empty;
-        public string HttpSSLCert = String.Empty;
-        public string HttpSSLPassword = String.Empty;
-        public uint httpSSLPort = 9001;
-        public SslProtocols sslProtocol = SslProtocols.Default;
 
         public string MessagingURL = String.Empty;
 
@@ -74,22 +67,6 @@ namespace Halcyon.Framework
 
             HostName = networkConfigSection.GetString("hostname", Util.RetrieveListenAddress());
             HttpListenerPort = (uint) networkConfigSection.GetInt("http_listener_port", (int) ConfigSettings.DefaultRegionHttpPort);
-            httpSSLPort = (uint) networkConfigSection.GetInt("http_listener_sslport", ((int)ConfigSettings.DefaultRegionHttpPort+1));
-            HttpUsesSSL = networkConfigSection.GetBoolean("http_listener_ssl", false);
-            HttpSSLCN = networkConfigSection.GetString("http_listener_cn", "localhost");
-            HttpSSLCert = networkConfigSection.GetString("http_listener_ssl_cert", string.Empty);
-            HttpSSLPassword = networkConfigSection.GetString("http_listener_ssl_passwd", String.Empty);
-
-            string sslproto = networkConfigSection.GetString("https_ssl_protocol", "Default");
-            try
-            {
-                sslProtocol = (SslProtocols)Enum.Parse(typeof(SslProtocols), sslproto);
-            }
-            catch
-            {
-                sslProtocol = SslProtocols.Default;
-            }
-            
             ConfigSettings.DefaultRegionRemotingPort =
                 (uint) networkConfigSection.GetInt("remoting_listener_port", (int) ConfigSettings.DefaultRegionRemotingPort);
             GridURL = networkConfigSection.GetString("grid_server_url", "http://127.0.0.1:" + ConfigSettings.DefaultGridServerHttpPort.ToString());

@@ -43,6 +43,9 @@ commented-out example settings, line endings and a byte-order mark are all kept*
   stay what they are; `0123`, `1.50`, `yes`, `True`, `+5` and `192.168.0.1` become quoted strings, so nothing changes
   meaning on the way. Placeholders such as `%RegIntIP%` and `[Port]` become strings too; after your script puts a number
   in (`http_listener_port = "9500"`), the number is still read as a number.
+- Settings the simulator **removed** are not carried across: the line is commented out as `# (not converted: ...)` (without its value) and the tool's
+  output says so with the line number. Today that is the six settings of the region's HTTPS listener (`http_listener_ssl` and the rest,
+  [configuration.md](configuration.md#settings-that-are-read-and-ignored)): a proxy and `[Network] public_url` replace them.
 - TOML does not allow what INI did quietly, so: a **repeated key** keeps the first value (what the old reader did) and the
   later ones are commented out with a note; a **repeated section** keeps only the last one and the earlier ones are
   commented out; a **setting before the first `[section]`** (the old reader ignored it) is commented out. Each is listed
@@ -55,17 +58,15 @@ commented-out example settings, line endings and a byte-order mark are all kept*
 `bin/Halcyon.sample.ini` (before):
 
 ```ini
-    http_listener_ssl = false ; Also create a SSL server
-    http_listener_cn = "localhost" ; Use the cert with the common name
-    http_listener_sslport = 9001 ; Use this port for SSL connections
+    http_listener_port = 9000
+    hostname = 192.168.147.100
 ```
 
 after the tool:
 
 ```toml
-    http_listener_ssl = false # Also create a SSL server
-    http_listener_cn = "localhost" # Use the cert with the common name
-    http_listener_sslport = 9001 # Use this port for SSL connections
+    http_listener_port = 9000
+    hostname = "192.168.147.100"
 ```
 
 The sample that ships is now `bin/Halcyon.sample.toml`. It was made by the tool and then edited by hand (a new header,

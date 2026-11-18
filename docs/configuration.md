@@ -112,12 +112,6 @@ Where this simulator listens and where the grid is.
 | --- | --- | --- |
 | `hostname` | this machine's address | The host name or address viewers and other simulators use to reach this simulator. Also `NetworkServersInfo.HostName`. |
 | `http_listener_port` | `9000` | The port of the region HTTP server: capabilities, region-to-region REST, XML-RPC from the grid servers. |
-| `http_listener_ssl` | `false` | Also serve HTTPS (experimental; needs a certificate). |
-| `http_listener_sslport` | `9001` | The HTTPS port. It must differ from `http_listener_port`. |
-| `http_listener_cn` | `localhost` | The certificate's common name to look up in the certificate store. |
-| `http_listener_ssl_cert` | none | A certificate file to use instead of the store. Read but not used today: the HTTPS server always looks the certificate up by `http_listener_cn`. |
-| `http_listener_ssl_passwd` | none | The password of that certificate file. |
-| `https_ssl_protocol` | `Default` | The TLS protocol version to require (a .NET `SslProtocols` name). |
 | `grid_server_url` | `http://127.0.0.1:8001` | The grid server. |
 | `grid_send_key` | `null` | The key this simulator sends to the grid server. Must match the grid server's. |
 | `grid_recv_key` | `null` | The key the simulator expects from the grid server. |
@@ -794,7 +788,8 @@ Ignored settings do no harm and are not an error, except where noted.
 | `[Startup] console = "rest"`; `[Network] console_port`, `ConsoleAllowedOrigin`; `[JWT] enabled` | One warning each when the simulator or the user server starts. They configured the remote console and the user server's JWT issuing, which are removed with the XML-RPC remote admin (ADR 0019, breaking, no compatibility shim); the [admin API](admin-api.md) replaces them: `POST /v1/auth/login` or a service token, and `POST /v1/console/commands`. `"rest"` gets the local console. The keys are not read at all in the release after this one. |
 | `ssl_public_certificate`, `ssl_private_certificate` in `UserServer_Config.xml`, `GridServer_Config.xml` and `MessagingServer_Config.xml` | One warning each when a grid server reads its file, naming the file. They were the JWT signing and verifying certificates. Delete them. |
 | `[Startup] Stats_URI` | Ignored with one warning for one release (ADR 0038, brief 45). It named a path at which the simulator served its statistics as JSON; that JSON, the path made from the simulator's secret and the console's `show stats` are removed. Statistics are exported as metrics over OTLP (`[Metrics] otlp_endpoint`, [metrics.md](metrics.md)). |
-| `[Network] SSLCertFile` | Ignored with one warning for one release (owner, 2026-11-16). It verified the remote console's and remote admin's JWTs, which are removed (ADR 0019), and it stood in for `http_listener_ssl_cert`, which the HTTPS server does not use either (it looks its certificate up by `http_listener_cn`). |
+| `[Network] SSLCertFile` | Ignored with one warning for one release (owner, 2026-11-16). It verified the remote console's and remote admin's JWTs, which are removed (ADR 0019). |
+| `[Network] http_listener_ssl`, `http_listener_sslport`, `http_listener_cn`, `http_listener_ssl_cert`, `http_listener_ssl_passwd`, `https_ssl_protocol` | Ignored with one warning each (ADR 0030, breaking, no compatibility shim; no value is quoted: one is a password). They configured a second, HTTPS listener in the region, which the spike of 2026-11-15 showed cannot work on Linux (the handshake fails and nothing is logged: the managed `HttpListener` there cannot be given a certificate), and which on Windows needed a certificate bound with `netsh http add sslcert`. **The simulator does no TLS itself.** Put a TLS-terminating proxy in front of the region's `http_listener_port` and set `[Network] public_url` to the address viewers reach it at (`https://...`); Caddy does this, with certificates from an ACME authority, in the Compose grid. `--convert-config` leaves these six lines out of its output, commented, with a note. The keys are not read at all in the release after this one. |
 | `[AdminApi] admin_min_god_level` | One warning when the API's process starts, whatever the value, and no error. **Removed** (ADR 0036): who may use the admin API follows the scopes an account was granted, and god level plays no part. The upgrade (core upgrade 7) granted every scope to every account of god level 250 or more; give an account in a lower band access with `hc-database --access-apply observer --account "First Last"` ([admin-api.md](admin-api.md#what-a-login-gets)). |
 | `[Network] inventory_server_url`, `secure_inventory_server`, `use_https` | Ignored: nothing reads them. `remoting_listener_port` is still read: its value goes to the grid server as the region's `remoting_port`. |
 | `[Startup] gridmode = true` | One warning at start-up (ADR 0040): the simulator always runs as a grid region. `gridmode = false`, or a value that is not true or false, is not ignored: it stops start-up with exit code 1 and the reason. |
@@ -976,7 +971,7 @@ Compared on 2026-11-15.
   `enableflyslow`, `enableprejump`, `estate_connection_string`, `gui`, `LogFile`, `MaxRootAgents`, `propagate_permissions`,
   `rdb_connection_template_debug`, `regionload_regionsdir`, `see_into_this_sim_from_neighbor`, `XmlRpcHubURI`,
   `XmlRpcRouterModule` (and `config_file`, `config_master` and `config_directory`); in `[Network]` `proxy_url`,
-  `proxy_offset`, `remoteDataPort`, `http_listener_ssl_passwd`, `https_ssl_protocol`; in `[Economy]` the prices not shown
+  `proxy_offset`, `remoteDataPort`; in `[Economy]` the prices not shown
   there; in `[Messaging]` `Debug`, `InventoryTransferModule`, `LureModule`, `PresenceModule`, `MuteListDBType`,
   `MuteListConnString`; in `[SimulatorFeatures]` five keys; `[Groups] XmlRpcNoticesEnabled`, `XmlRpcMessagingEnabled`;
   `[SMTP] inbound`, `inbound_storage_connection`; `[GridInfo] gridmanagement`, `platform`; `[VivoxVoice] dump_xml`;

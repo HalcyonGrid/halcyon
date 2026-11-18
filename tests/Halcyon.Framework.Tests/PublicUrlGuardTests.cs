@@ -62,5 +62,14 @@ namespace Halcyon.Framework.Tests
             Assert.That(files, Is.EquivalentTo(new[] { "CapsUtil.cs", "RegionInfo.cs", "UserLoginService.cs" }));
             Assert.That(File.ReadAllText(Path.Combine(MetricsCatalog.RepositoryRoot(), "src", "Halcyon.Framework", "CapsUtil.cs")), Does.Not.Contain("uint port, string capsObjectPath"));
         }
+
+        [Test]
+        public void NothingCallsWhatIsRemoved()
+        {
+            // The secure listener, its certificate and its settings (ADR 0030 point 5): the spike showed they could not work on Linux and failed without a word.
+            string[] gone = { "SetSecureParams", "GetCertificateFromStore", "HttpUsesSSL", "HttpSSLCN", "HttpSSLCert", "HttpSSLPassword", "httpSSLPort", "SslProtocols", "SSLCaps" };
+            foreach (string name in gone)
+                Assert.That(FilesMatching(@"\b" + name + @"\b"), Is.Empty, name + " is removed with http_listener_ssl");
+        }
     }
 }
