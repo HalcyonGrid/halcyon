@@ -35,7 +35,15 @@ namespace Halcyon.Framework.Tests
         [TestCase("https://[2001:db8::1]:9443", "https://[2001:db8::1]:9443")]
         [TestCase("https://sim-1.grid.example.org:443", "https://sim-1.grid.example.org:443")]
         [TestCase("http://region_a:9000", "http://region_a:9000")]
-        public void AnAddressWithASchemeAHostAndAnOptionalPortIsAccepted(string text, string expected)
+        [TestCase("https://sim.example/east", "https://sim.example/east")]
+        [TestCase("https://sim.example/east/", "https://sim.example/east")]
+        [TestCase("https://sim.example:9443/east/west", "https://sim.example:9443/east/west")]
+        [TestCase("https://sim.example/a.b_c-d~e/Z9", "https://sim.example/a.b_c-d~e/Z9")]
+        [TestCase("https://[2001:db8::1]:9443/east", "https://[2001:db8::1]:9443/east")]
+        [TestCase("HTTPS://Sim.Example/East", "https://Sim.Example/East")]
+        [TestCase("https://sim.example/CAPS", "https://sim.example/CAPS")]
+        [TestCase("https://sim.example/lslhttps", "https://sim.example/lslhttps")]
+        public void AnAddressWithASchemeAHostAnOptionalPortAndAnOptionalPathPrefixIsAccepted(string text, string expected)
         {
             Assert.That(PublicUrlSetting.TryNormalize(text, out string url, out string reason), Is.True, reason);
             Assert.That(url, Is.EqualTo(expected));
@@ -53,10 +61,24 @@ namespace Halcyon.Framework.Tests
         [TestCase("https://user:s3cret@sim.example", "user name")]
         [TestCase("https://user@sim.example", "user name")]
         [TestCase("https://sim.example@evil.example", "user name")]
-        [TestCase("https://sim.example/CAPS", "path")]
-        [TestCase("https://sim.example/CAPS/", "path")]
         [TestCase("https://sim.example//", "path")]
-        [TestCase("https://sim.example:9443/x", "path")]
+        [TestCase("https://sim.example//east", "path")]
+        [TestCase("https://sim.example/east//west", "path")]
+        [TestCase("https://sim.example/east//", "path")]
+        [TestCase("https://sim.example/.", "path")]
+        [TestCase("https://sim.example/..", "path")]
+        [TestCase("https://sim.example/east/./west", "path")]
+        [TestCase("https://sim.example/east/../west", "path")]
+        [TestCase("https://sim.example/%2e%2e", "path")]
+        [TestCase("https://sim.example/ea%73t", "path")]
+        [TestCase("https://sim.example/a%20b", "path")]
+        [TestCase("https://sim.example/a;b", "path")]
+        [TestCase("https://sim.example/a:b", "path")]
+        [TestCase("https://sim.example/a,b", "path")]
+        [TestCase("https://sim.example/a*b", "path")]
+        [TestCase("https://sim.example/a\\b", "path")]
+        [TestCase("https://sim.example/a\"b", "path")]
+        [TestCase("https://sim.example/\u00e9ast", "path")]
         [TestCase("https://sim.example?x=1", "query")]
         [TestCase("https://sim.example/?x=1", "query")]
         [TestCase("https://sim.example#top", "fragment")]
@@ -89,6 +111,16 @@ namespace Halcyon.Framework.Tests
         }
 
         [Test]
+        public void ThePrefixCountsInTheLimitOf255Characters()
+        {
+            string host = "https://sim.example/";
+            Assert.That(PublicUrlSetting.TryNormalize(host + new string('p', 255 - host.Length), out string url, out string reason), Is.True, reason);
+            Assert.That(url.Length, Is.EqualTo(255));
+            Assert.That(PublicUrlSetting.TryNormalize(host + new string('p', 256 - host.Length), out url, out reason), Is.False);
+            Assert.That(reason, Does.Contain("255"));
+        }
+
+        [Test]
         public void ARefusalNamesTheKeyAndNeverEchoesTheValue()
         {
             string problem = PublicUrlSetting.Problem(Source("public_url = \"https://user:s3cret@private-host.test\"\n"));
@@ -102,7 +134,8 @@ namespace Halcyon.Framework.Tests
         [TestCase("ftp://sim.example")]
         [TestCase("https://")]
         [TestCase("https://user@sim.example")]
-        [TestCase("https://sim.example/path")]
+        [TestCase("https://sim.example/a//b")]
+        [TestCase("https://sim.example/../b")]
         [TestCase("https://sim.example?x=1")]
         [TestCase("https://sim.example#top")]
         [TestCase("https://sim.example:99999")]
@@ -213,6 +246,18 @@ namespace Halcyon.Framework.Tests
         }
 
         [Test]
+        public void UnderAPrefixEveryCapabilityOfTheSeedResponseCarriesItInFrontOfItsPath()
+        {
+            BaseHttpServer server = Server("https://sim.example/east");
+            Caps caps = new Caps(server, "abc", UUID.Random(), "Region");
+            caps.RegisterHandler("GetObjectCost", new RestStreamHandler("POST", caps.CapsBase + "/cost", (r, p, q, a, b) => String.Empty));
+
+            Assert.That(server.PublicServerURI, Is.EqualTo("https://sim.example/east"));
+            Assert.That(server.ServerURI, Is.EqualTo("http://sim.internal:9000"), "the listener's own address knows nothing of the prefix");
+            Assert.That(caps.CapsHandlers.GetCapsDetails(false)["GetObjectCost"], Is.EqualTo("https://sim.example/east/CAPS/abc/cost"));
+        }
+
+        [Test]
         public void TheSeedResponseCapabilitiesWithNoPublicUrlArePlainHttpOnTheListenersAddress()
         {
             BaseHttpServer server = Server(null);
@@ -252,6 +297,35 @@ namespace Halcyon.Framework.Tests
             Assert.That(region.InsecurePublicHTTPServerURI, Is.EqualTo("http://sim.internal:9000"), "regions and grid servers keep calling each other here");
             Assert.That(region.PublicHTTPServerURI, Is.EqualTo("https://sim.example:9443"));
             Assert.That(region.SeedCapabilityUrl("0123"), Is.EqualTo("https://sim.example:9443/CAPS/01230000/"));
+        }
+
+        [Test]
+        public void UnderAPrefixARegionsSeedAndItsRemotePresencesSeedCarryItInFront()
+        {
+            RegionInfo region = Region("https://sim.example/east");
+
+            Assert.That(region.PublicHTTPServerURI, Is.EqualTo("https://sim.example/east"));
+            Assert.That(region.SeedCapabilityUrl("0123"), Is.EqualTo("https://sim.example/east/CAPS/01230000/"));
+            Assert.That(new RemotePresenceInfo { CapsPath = "0123", RegionInfo = region }.FullCapsSeedURL, Is.EqualTo("https://sim.example/east/CAPS/01230000/"));
+            Assert.That(region.InsecurePublicHTTPServerURI, Is.EqualTo("http://sim.internal:9000"));
+        }
+
+        [Test]
+        public void APrefixTravelsInTheSnapshotAndTheOsdMapAndAHostileOneDoesNot()
+        {
+            SimpleRegionInfoSnapshot snapshot = Region("https://sim.example/east").ToSnapshot();
+            Assert.That(new SimpleRegionInfo(RoundTrip(snapshot)).PublicHTTPServerURI, Is.EqualTo("https://sim.example/east"));
+
+            LibreMetaverse.StructuredData.OSDMap packed = Region("https://sim.example/east").PackRegionInfoData();
+            RegionInfo unpacked = new RegionInfo();
+            unpacked.UnpackRegionInfoData(packed);
+            Assert.That(unpacked.PublicURI, Is.EqualTo("https://sim.example/east"));
+
+            foreach (string hostile in new[] { "https://sim.example/east/../west", "https://sim.example//east", "https://sim.example/%2e%2e", "https://sim.example/east?x=1" })
+            {
+                snapshot.PublicURI = hostile;
+                Assert.That(new SimpleRegionInfo(snapshot).PublicHTTPServerURI, Is.EqualTo("http://sim.internal:9000"), hostile);
+            }
         }
 
         [Test]
@@ -316,7 +390,7 @@ namespace Halcyon.Framework.Tests
         /// handed, so it is held to the same rule as the setting: anything else is dropped and the region reads as today's <c>http://host:port</c>.
         /// </summary>
         [TestCase("https://user:pw@sim.example")]
-        [TestCase("https://sim.example/evil/path")]
+        [TestCase("https://sim.example/evil/../path")]
         [TestCase("https://sim.example\nhttps://evil.example")]
         [TestCase("https://sim.example?x=1")]
         [TestCase("javascript:alert(1)")]

@@ -133,6 +133,17 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
+        public async Task ARegionWithAPublicUrlThatHasAPathPrefixGivesTheViewerTheSeedUnderThePrefix()
+        {
+            var region = await StartRegion("https://sim.example/east");
+
+            string seed = await SeedOfALoginTo(region.RegionName, region.Simulator);
+
+            Assert.That(seed, Does.StartWith("https://sim.example/east/CAPS/"), region.Simulator.OutputTail());
+            Assert.That(StoredServerUri(region.RegionName), Is.EqualTo("https://sim.example/east"));
+        }
+
+        [Test]
         public async Task ARegionWithNoPublicUrlGivesTodaysSeedAndTheGridStoresNothing()
         {
             var region = await StartRegion(null);

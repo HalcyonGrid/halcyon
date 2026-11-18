@@ -48,8 +48,19 @@ namespace Halcyon.Framework.Tests.XmlRpc
             Assert.That(CapsUtil.GetFullCapsSeedURL(profile.ViewerHttpServerURI, "abc"), Is.EqualTo("https://sim.example:9443/CAPS/abc0000/"));
         }
 
+        [Test]
+        public void AnAddressWithAPathPrefixIsTheSeedBaseAndTheSeedCarriesIt()
+        {
+            RegionProfileData profile = Profile("https://sim.example/east/");
+
+            Assert.That(profile.PublicUri, Is.EqualTo("https://sim.example/east"));
+            Assert.That(CapsUtil.GetFullCapsSeedURL(profile.ViewerHttpServerURI, "abc"), Is.EqualTo("https://sim.example/east/CAPS/abc0000/"));
+        }
+
         [TestCase("https://user:pw@sim.example")]
-        [TestCase("https://sim.example/evil")]
+        [TestCase("https://sim.example/ev%69l")]
+        [TestCase("https://sim.example/east/../west")]
+        [TestCase("https://sim.example//east")]
         [TestCase("https://sim.example\nhttps://evil.example")]
         [TestCase("javascript:alert(1)")]
         [TestCase("")]
@@ -157,6 +168,14 @@ namespace Halcyon.Framework.Tests.XmlRpc
         }
 
         [Test]
+        public void TheGridServersPublicUriWithAPathPrefixIsReadIntoTheProfile()
+        {
+            RegionProfileData profile = Ask(GridReply(r => r["public_uri"] = "https://sim.example/east"));
+
+            Assert.That(profile.ViewerHttpServerURI, Is.EqualTo("https://sim.example/east"));
+        }
+
+        [Test]
         public void AnOldGridServersReplyWithNoPublicUriReadsAsTodays()
         {
             RegionProfileData profile = Ask(GridReply(null));
@@ -166,7 +185,7 @@ namespace Halcyon.Framework.Tests.XmlRpc
         }
 
         [TestCase("https://user:pw@sim.example")]
-        [TestCase("https://sim.example/evil/path")]
+        [TestCase("https://sim.example/evil/../path")]
         [TestCase("https://sim.example\nhttps://evil.example")]
         public void AHostilePublicUriInAReplyIsDropped(string hostile)
         {

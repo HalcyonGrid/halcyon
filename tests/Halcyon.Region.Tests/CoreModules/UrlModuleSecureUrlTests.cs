@@ -159,6 +159,54 @@ namespace Halcyon.Region.Tests.CoreModules
                 "llRequestURL is the region's own http address, as scripts and the web services they talk to expect");
         }
 
+        /// <summary>
+        /// A prefix in <c>public_url</c> (ADR 0030 decision 2): the URL a script is given carries it in front of <c>/lslhttps/</c>, the proxy strips it, so the listener serves the path
+        /// without it and <c>/lslhttps/</c> is told from the key path whatever the prefix is called.
+        /// </summary>
+        [TestCase("https://sim.example/east", "https://sim.example/east/lslhttps/")]
+        [TestCase("https://sim.example:9443/east/west", "https://sim.example:9443/east/west/lslhttps/")]
+        [TestCase("https://sim.example/lslhttps", "https://sim.example/lslhttps/lslhttps/")]
+        [TestCase("https://sim.example/lslhttp", "https://sim.example/lslhttp/lslhttps/")]
+        public void UnderAPrefixTheSecureUrlCarriesItAndTheStrippedRequestReachesTheScript(string publicUrl, string expectedStart)
+        {
+            StartModule(publicUrl);
+            UUID code = m_module.RequestSecureURL(m_engine, m_host, UUID.Random());
+
+            string granted = LastEvent()[2];
+            Assert.That(granted, Is.EqualTo(expectedStart + code + "/"));
+
+            // The proxy forwards without the prefix: /lslhttps/<key>/
+            Assert.That(m_server.GetStreamHandlerKeys(), Does.Contain("GET:/lslhttps/" + code + "/"));
+            using (HttpClient client = new HttpClient())
+            {
+                Task<HttpResponseMessage> call = client.GetAsync("http://127.0.0.1:" + m_port + "/lslhttps/" + code + "/tail");
+
+                DateTime deadline = DateTime.UtcNow.AddSeconds(10);
+                while (m_engine.Events.Count < 2 && DateTime.UtcNow < deadline)
+                    System.Threading.Thread.Sleep(20);
+                Assert.That(m_engine.Events.Count, Is.EqualTo(2), "the script got the request");
+                m_module.HttpResponse(UUID.Parse(LastEvent()[0]), 200, "ok");
+                Assert.That((int)call.GetAwaiter().GetResult().StatusCode, Is.EqualTo(200));
+            }
+
+            m_module.ReleaseURL(granted);
+            Assert.That(m_server.GetStreamHandlerKeys().Any(k => k.Contains(code.ToString())), Is.False);
+        }
+
+        [Test]
+        public void UnderAPrefixAnOrdinaryUrlIsStillTheListenersOwnAndAPrefixedPathNeverReachesTheScript()
+        {
+            StartModule("https://sim.example/east");
+
+            UUID plain = m_module.RequestURL(m_engine, m_host, UUID.Random());
+            Assert.That(LastEvent()[2], Is.EqualTo("http://127.0.0.1:" + m_port + "/lslhttp/" + plain + "/"));
+
+            UUID secure = m_module.RequestSecureURL(m_engine, m_host, UUID.Random());
+            using (HttpClient client = new HttpClient())
+            using (HttpResponseMessage response = client.GetAsync("http://127.0.0.1:" + m_port + "/east/lslhttps/" + secure + "/").GetAwaiter().GetResult())
+                Assert.That((int)response.StatusCode, Is.EqualTo(404), "the prefix is the proxy's: a request that still has it is not a request for the script's URL");
+        }
+
         [Test]
         public void ReleasingASecureUrlRemovesEveryHandlerItAdded()
         {

@@ -106,6 +106,17 @@ namespace Halcyon.Region.Tests
         }
 
         [Test]
+        public void ARegionLookupReadsAPublicAddressWithAPathPrefixAndItsSeedCarriesIt()
+        {
+            m_answer = method => Region("https://next.example/west");
+
+            RegionInfo info = m_services.RequestNeighbourInfo(Handle(1004, 1000));
+
+            Assert.That(info.PublicURI, Is.EqualTo("https://next.example/west"));
+            Assert.That(info.SeedCapabilityUrl("abc"), Is.EqualTo("https://next.example/west/CAPS/abc0000/"));
+        }
+
+        [Test]
         public void ARegionLookupWithNoPublicAddressGivesTodaysSeed()
         {
             m_answer = method => Region(null);
@@ -117,7 +128,7 @@ namespace Halcyon.Region.Tests
         }
 
         [TestCase("https://user:pw@next.example")]
-        [TestCase("https://next.example/evil")]
+        [TestCase("https://next.example/ev%69l")]
         [TestCase("javascript:alert(1)")]
         public void AHostilePublicAddressInAReplyIsDropped(string hostile)
         {
