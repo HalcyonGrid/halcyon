@@ -576,7 +576,7 @@ means** (a shell, a volume mount, `docker cp`); the API moves no file bytes, and
 
 **A request names a file, `file`, never a path.** The name is one segment of ASCII letters, digits, `-`, `_` and `.`; it does not start or end with a dot, has no `..`, no separator of either kind, no drive letter or
 colon, no space, is not a Windows device name (`CON`, `NUL`, `COM1` ... with or without an extension) and is at most 200 characters (a save's temporary name adds 42, and a file system refuses over 255). Anything else is **`400 invalid_file_name`, checked before the folder is touched**,
-and the same on every platform; after joining, the route checks that the result is directly inside the folder. **Symbolic links in the folder are followed**: only someone with the server's disk can make one, and that person
+and the same on every platform; after joining, the route checks that the result is directly inside the folder. **The folder is a place of its own, per process**: the API does not start when `content_directory` is, or contains, the configuration or data directory, or holds a `*.ini` file or `blacklist.txt` (a save with `overwrite` could replace them), and it is not shared with another process. **Symbolic links in the folder are followed**: only someone with the server's disk can make one, and that person
 can already reach what it points at; an API caller cannot create one (a save over a link replaces the link and never writes through it). Answers and job results name the file, never the folder's path. A missing file is
 `404 file_not_found` (answered before a job starts); a name that is a directory, an empty file or a special file is `400 invalid_file_name`.
 

@@ -372,6 +372,10 @@ namespace Halcyon.AdminApi
             if (SessionAbsoluteHours < 1)
                 yield return "[AdminApi] session_absolute_hours must be at least 1.";
 
+            string contentProblem = Content.ContentDirectoryRules.Problem(ResolvedContentDirectory(), Util.configDir(), Util.dataDir());
+            if (contentProblem != null)
+                yield return contentProblem;
+
             if (ContentMaxArchiveMegabytes < 1 || ContentMaxArchiveMegabytes > MaxContentMegabytes)
                 yield return "[AdminApi] content_max_archive_mb must be from 1 to " + MaxContentMegabytes + ".";
             if (ContentMaxEntryMegabytes < 1 || ContentMaxEntryMegabytes > ContentMaxArchiveMegabytes)
