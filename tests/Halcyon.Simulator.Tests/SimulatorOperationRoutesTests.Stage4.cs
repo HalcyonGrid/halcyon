@@ -140,6 +140,36 @@ namespace Halcyon.Simulator.Tests
             Assert.That(filtered.GetProperty("owners").EnumerateArray().Select(o => o.GetProperty("ownerId").GetString()), Is.EqualTo(new[] { big.ToString() }));
         }
 
+        [Test]
+        public async Task AnOwnersListLooksUpAtMostAHundredNamesNoMatterHowManyOwnersAreListed()
+        {
+            const int MaxNames = 100;  // SimulatorDiagnosticsRoutes.MaxNameLookups (internal to the executable)
+            using Fixture f = new Fixture(1);
+            TestCommunicationsManager comms = (TestCommunicationsManager)f.Created[0].CommsManager;
+            List<UUID> owners = new List<UUID>();
+            for (int i = 0; i < 250; i++)
+            {
+                UUID owner = UUID.Random();
+                owners.Add(owner);
+                comms.Profiles.Set(new UserProfileData { ID = owner, FirstName = "Owner", SurName = "N" + i });
+                // One part each, with a local id of its own: the other helper's random ids can collide and drop an object.
+                SceneObjectPart part = SceneUtil.RandomSOP("Thing " + i, s_localIds++);
+                part.OwnerID = owner;
+                f.Created[0].AddNewSceneObject(new SceneObjectGroup(part), false);
+            }
+            string token = await f.Token("diagnostics:read");
+            int before = comms.ProfileCalls;
+
+            (HttpStatusCode status, JsonElement body) = await f.Call(HttpMethod.Get, "/v1/running-regions/" + RegionId(f, 0) + "/owners", token);
+
+            Assert.That(status, Is.EqualTo(HttpStatusCode.OK));
+            JsonElement[] listed = body.GetProperty("owners").EnumerateArray().ToArray();
+            Assert.That(listed, Has.Length.EqualTo(250), "every owner is still counted and listed");
+            Assert.That(comms.ProfileCalls - before, Is.LessThanOrEqualTo(MaxNames), "the user service is asked about at most that many owners per request");
+            Assert.That(listed.Take(MaxNames).Select(o => o.GetProperty("name").GetString()), Has.All.StartsWith("Owner "));
+            Assert.That(listed.Skip(MaxNames).Select(o => o.GetProperty("name").GetString()), Has.All.EqualTo("(name not looked up)"));
+        }
+
         [TestCase("?minPrims=-1")]
         [TestCase("?minPrims=x")]
         [TestCase("?minPrims=99999999999")]

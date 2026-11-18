@@ -46,6 +46,19 @@ namespace Halcyon
         /// <summary>The largest <c>minPrims</c> taken.</summary>
         public const int MaxMinPrims = 10_000_000;
 
+        /// <summary>
+        /// The most owners one request looks up the name of, in the order they are listed (most prims first). The user service may be a remote call (a miss in the region's profile cache is
+        /// one to the user server), and the request thread waits for each, so a region with a thousand owners must not make a thousand of them. The rest are listed with their counts and
+        /// <see cref="NotLookedUp"/> for a name; a profile that is cached costs nothing, so a second request names more only as the cache fills.
+        /// </summary>
+        public const int MaxNameLookups = 100;
+
+        /// <summary>A second bound on the same work: after this long no more names are looked up in one request.</summary>
+        private static readonly TimeSpan s_nameBudget = TimeSpan.FromSeconds(3);
+
+        /// <summary>The name of an owner listed beyond <see cref="MaxNameLookups"/> (or the time budget): the owner's id is there, its name was not looked up.</summary>
+        public const string NotLookedUp = "(name not looked up)";
+
         private const string UnknownOwner = "(Group-deeded, or unknown user)";
 
         public static void Map(RouteGroupBuilder group, SimulatorContext ctx)
@@ -110,7 +123,14 @@ namespace Halcyon
 
             List<KeyValuePair<UUID, (int Objects, int Prims)>> matching = counts.Where(c => c.Value.Prims >= minPrims)
                 .OrderByDescending(c => c.Value.Prims).ThenBy(c => c.Key.ToString(), StringComparer.Ordinal).ToList();
-            List<OwnerCount> listed = matching.Take(MaxOwners).Select(c => new OwnerCount(c.Key.ToString(), NameOf(scene, c.Key), c.Value.Objects, c.Value.Prims)).ToList();
+            int looked = 0;
+            System.Diagnostics.Stopwatch spent = System.Diagnostics.Stopwatch.StartNew();
+            List<OwnerCount> listed = matching.Take(MaxOwners).Select(c =>
+            {
+                string name = looked < MaxNameLookups && spent.Elapsed < s_nameBudget ? NameOf(scene, c.Key) : NotLookedUp;
+                looked++;
+                return new OwnerCount(c.Key.ToString(), name, c.Value.Objects, c.Value.Prims);
+            }).ToList();
             return new OwnerCountList(listed, matching.Count > MaxOwners);
         }
 
