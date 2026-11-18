@@ -15010,6 +15010,14 @@ namespace Halcyon.Scripting
 
                 asset.Data = Encoding.UTF8.GetBytes(sNotecardData);
 
+                // This notecard embeds nothing: it is recorded as checked, before it is stored (ADR inventory/0004 decision 3). A script is never stopped
+                // by a store failure (docs/inventory/write-failures.md policy 5): it gets what it gets for "could not".
+                if (!World.RecordNotecardMadeByTheServer(null, m_host.OwnerID, asset.FullID))
+                {
+                    ScriptShoutError("Notecard asset storage failed!");
+                    return;
+                }
+
                 try
                 {
                     World.CommsManager.AssetCache.AddAsset(asset, AssetRequestInfo.InternalRequest());

@@ -59,6 +59,9 @@ namespace Halcyon.IntegrationTests
             m_storage = new MySqlInventoryStorage(HalcyonDatabase.CoreConnectionString);
             ProviderRegistry.Instance.RegisterInterface<InventoryProviders>(new InventoryProviders(m_storage));
             m_scene = SceneHelper.CreateFullScene(ScenePort, 1000, 1000);
+            // Two tests upload a notecard, which is recorded before it is stored (handoff brief 48) and fails closed with no record; this fixture is about the
+            // inventory store, so the record is the in-memory one.
+            m_scene.NotecardRecords = new NotecardRecordKeeper(new MemoryNotecardRecords(), null);
             m_scene.RegisterModuleInterface<IMoneyModule>(m_money);
         }
 

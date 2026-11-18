@@ -1038,9 +1038,12 @@ namespace Halcyon.Testing
             
         }
 
+        /// <summary>What the region told the viewer about the uploads it completed: the asset type, whether it worked, and the asset's ID.</summary>
+        public List<(sbyte Type, bool Success, LibreMetaverse.UUID Asset)> UploadsCompleted { get; } = new List<(sbyte, bool, LibreMetaverse.UUID)>();
+
         public void SendAssetUploadCompleteMessage(sbyte AssetType, bool Success, LibreMetaverse.UUID AssetFullID)
         {
-            
+            UploadsCompleted.Add((AssetType, Success, AssetFullID));
         }
 
         public void SendConfirmXfer(ulong xferID, uint PacketID)

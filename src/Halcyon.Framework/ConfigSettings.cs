@@ -114,6 +114,9 @@ namespace Halcyon.Framework
 
         public string InventorySource;
 
+        /// <summary>The per-grid limits of the notecard record (<c>[Inventory] notecard_max_bytes</c> and <c>notecard_max_embedded_items</c>, ADR inventory/0004).</summary>
+        public Halcyon.Data.NotecardLimits NotecardLimits = new Halcyon.Data.NotecardLimits();
+
         public string CoreConnectionString;
 
         public const uint DefaultAssetServerHttpPort = 8003;

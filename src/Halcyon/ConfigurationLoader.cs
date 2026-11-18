@@ -333,6 +333,11 @@ namespace Halcyon
                 m_log.Warn("[INVENTORY] New style inventory configuration information not found");
             }
 
+            // The per-grid limits of the notecard record: a value out of bounds is not used, and the log says so.
+            m_configSettings.NotecardLimits = Halcyon.Data.NotecardLimits.Read(m_config.Source);
+            foreach (string warning in m_configSettings.NotecardLimits.Warnings)
+                m_log.WarnFormat("[CONFIG]: {0}", warning);
+
             m_configSettings.SettingsFile = m_config.Source.Configs;
         }
     }

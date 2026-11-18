@@ -195,6 +195,29 @@ namespace Halcyon.Database.Tests
         }
 
         [Test]
+        public void TheFourteenthCoreUpgradeAddsTheTwoNotecardRecordTablesAndChangesNothingElse()
+        {
+            // Handoff brief 48 (ADR inventory/0004 decision 2): the record of the items embedded in notecards, made at save and read at copy.
+            UpgradeScript fourteenth = SchemaUpgrader.Scripts(SchemaKind.Core).Single(s => s.Version == 14);
+            string text = fourteenth.Read();
+            string[] statements = SqlScript.Split(text).ToArray();
+
+            Assert.That(fourteenth.Name, Is.EqualTo("notecard-embedded-items"));
+            Assert.That(statements, Has.Length.EqualTo(2));
+            Assert.That(statements[0], Does.StartWith("CREATE TABLE IF NOT EXISTS `notecard_checked`").And.Contain("DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci"), "safe twice, utf8mb4 from the start");
+            Assert.That(statements[1], Does.StartWith("CREATE TABLE IF NOT EXISTS `notecard_embedded`").And.Contain("DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci"));
+            Assert.That(statements[0], Does.Contain("PRIMARY KEY (`notecard_asset`)"));
+            Assert.That(statements[1], Does.Contain("PRIMARY KEY (`notecard_asset`, `item_id`)"), "one row per item of a notecard asset, which is how a copy finds it");
+            Assert.That(text, Does.Not.Contain("DROP").And.Not.Contain("DELETE").And.Not.Contain("TRUNCATE").And.Not.Contain("UPDATE").And.Not.Contain("INSERT").And.Not.Contain("ALTER"), "no row is written and nothing existing is changed");
+            Assert.That(text, Does.Not.Contain("\r"), "LF line endings");
+
+            string dump = Schemas.Read(SchemaKind.Core);
+            Assert.That(dump, Does.Contain("CREATE TABLE `notecard_checked`").And.Contain("CREATE TABLE `notecard_embedded`"), "in the base dump too");
+            Assert.That(dump, Does.Not.Contain("INSERT INTO `notecard_"), "and with no rows");
+            Assert.That(dump, Does.Contain("VALUES ('core', 14, 'notecard-embedded-items'"), "the dump records the upgrade, so a new database is not upgraded again");
+        }
+
+        [Test]
         public void TheCoreDumpAlreadyIncludesEveryCoreUpgrade()
         {
             // A database made from the dump must not be "upgraded" again, and one made before must be: the dump
@@ -341,8 +364,9 @@ namespace Halcyon.Database.Tests
                 // columns of the admin API's three access tables (core 7: user and grantor ids, scope and template names, a label, a description)
                 // the six of region_definitions (core 8: the region's id and owner, its name, its two addresses and its outside address)
                 // the two of im_links (core 9: the avatar's id and the handle of its phone account)
-                // and the two of gridsettings (core 13: a setting's name and its text).
-                int idColumnsWrittenMb4 = schema == "core" ? 1 + 8 + 6 + 2 + 2 : 0;
+                // the two of gridsettings (core 13: a setting's name and its text)
+                // and the nine of the notecard record (core 14: ids, and an embedded item's name and description).
+                int idColumnsWrittenMb4 = schema == "core" ? 1 + 8 + 6 + 2 + 2 + 9 : 0;
 
                 Assert.That(converted, Is.EqualTo(AuditedTextColumns(schema).Values.Sum(c => c.Length) + idColumnsWrittenMb4), schema + " dump");
             }

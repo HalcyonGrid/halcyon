@@ -288,6 +288,11 @@
     # Connection string for the user inventory plugin.
     #  Defaults to the value of Startup/core_connection_string
     #inventory_connection_string = "Data Source=SERVER;Database=DATABASE;User ID=USERNAME;password=PASSWORD;Pooling=True;Min Pool Size=0;"
+    # Items embedded in notecards (ADR inventory/0004): the record of what a save stood behind lives in the inventory database
+    #  (core upgrade 14). The largest notecard asset a save may store, in bytes (71680 to 16777216), and how many embedded
+    #  items a save checks (0 to 4096). A value out of bounds is not used; the default is.
+    #notecard_max_bytes = 262144
+    #notecard_max_embedded_items = 256
 
 # The inventory service (Halcyon.InventoryServer, bin/inventoryserver.sample.toml) serves the viewer's inventory
 #  capabilities. It is required: uncomment this section and set all three, or the region offers none of them,
