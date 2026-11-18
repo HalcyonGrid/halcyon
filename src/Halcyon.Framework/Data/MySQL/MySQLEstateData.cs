@@ -33,7 +33,6 @@ using log4net;
 using MySqlConnector;
 using LibreMetaverse;
 using Halcyon.Framework;
-using Halcyon.Region.Framework.Interfaces;
 
 namespace Halcyon.Data.MySQL
 {

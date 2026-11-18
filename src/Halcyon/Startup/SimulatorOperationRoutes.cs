@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Halcyon.AdminApi;
 using Halcyon.AdminApi.Auth;
+using Halcyon.AdminApi.Content;
 using Halcyon.AdminApi.Jobs;
 using Halcyon.AdminApi.Operations;
 using Halcyon.Region.Framework.Interfaces;
@@ -39,6 +40,15 @@ namespace Halcyon
         public ProcessControl Control { get; init; }
 
         public RegionLifecycle Lifecycle { get; init; }
+
+        private ContentFolder m_content;
+
+        /// <summary>The content folder of <c>[AdminApi] content_directory</c>. A context built without one (a test of other routes) makes a folder of its own under the temporary directory the first time a content route needs it.</summary>
+        public ContentFolder Content
+        {
+            get { return m_content ??= new ContentFolder(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "halcyon-content-" + Guid.NewGuid().ToString("N"))); }
+            init { m_content = value; }
+        }
     }
 
     /// <summary>
@@ -53,6 +63,7 @@ namespace Halcyon
 
         public static IEnumerable<AdminApiRouteGroup> Groups(HalcyonBase halcyon)
         {
+            AdminApiSettings settings = AdminApiSettings.FromConfig(halcyon.ConfigSource.Source);
             return Groups(halcyon.SceneManager, new ProcessControl
             {
                 Name = halcyon.AdminProcessName,
@@ -62,13 +73,13 @@ namespace Halcyon
                 Shutdown = () => halcyon.Shutdown(),
                 Restart = () => halcyon.RestartProcess(),
                 Alert = message => AlertEveryRegion(halcyon.SceneManager, message),
-            }, RegionLifecycle.ForHalcyon(halcyon));
+            }, RegionLifecycle.ForHalcyon(halcyon), new ContentFolder(settings.ResolvedContentDirectory()));
         }
 
         /// <summary>The groups for a scene manager and a process control: what the simulator serves, and what the tests build with fake delegates. <paramref name="lifecycle"/> null: a scene manager's own (offline closes the scene; nothing can be brought online).</summary>
-        public static IEnumerable<AdminApiRouteGroup> Groups(SceneManager scenes, ProcessControl control, RegionLifecycle lifecycle = null)
+        public static IEnumerable<AdminApiRouteGroup> Groups(SceneManager scenes, ProcessControl control, RegionLifecycle lifecycle = null, ContentFolder content = null)
         {
-            SimulatorContext ctx = new SimulatorContext { Scenes = scenes, Control = control, Lifecycle = lifecycle ?? RegionLifecycle.ForScenes(scenes) };
+            SimulatorContext ctx = new SimulatorContext { Scenes = scenes, Control = control, Lifecycle = lifecycle ?? RegionLifecycle.ForScenes(scenes), Content = content };
             return new[]
             {
                 ProcessRoutes.Group(control, group =>
@@ -76,6 +87,7 @@ namespace Halcyon
                     MapProcessAlerts(group, scenes, control);
                     SimulatorModerationRoutes.MapProcess(group, ctx);
                     SimulatorLifecycleRoutes.MapProcess(group, ctx);
+                    SimulatorContentRoutes.MapProcess(group, ctx);
                 }),
                 RunningRegionsGroup(ctx),
                 JobRoutes.JobsGroup(),
@@ -133,6 +145,7 @@ namespace Halcyon
                 SimulatorLifecycleRoutes.MapRegion(group, ctx);
                 SimulatorSessionRoutes.Map(group, ctx);
                 SimulatorModerationRoutes.MapRegion(group, ctx);
+                SimulatorContentRoutes.MapRegion(group, ctx);
 
                 group.MapGet("", (HttpContext context, AdminOperations ops) =>
                         ops.ReadAsync(context, () => Task.FromResult<IResult>(TypedResults.Ok(new RunningRegionList(Snapshot(scenes).Select(Describe).ToList())))))

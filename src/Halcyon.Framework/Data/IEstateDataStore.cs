@@ -29,7 +29,7 @@ using LibreMetaverse;
 using Halcyon.Framework;
 using System.Collections.Generic;
 
-namespace Halcyon.Region.Framework.Interfaces
+namespace Halcyon.Data
 {
     public interface IEstateDataStore
     {
