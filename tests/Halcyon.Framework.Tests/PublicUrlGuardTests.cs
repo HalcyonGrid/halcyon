@@ -28,6 +28,41 @@ namespace Halcyon.Framework.Tests
             return Sources().Where(f => regex.IsMatch(File.ReadAllText(f))).Select(Path.GetFileName).OrderBy(n => n).ToArray();
         }
 
+        /// <summary>Lines of each file (by name) that match <paramref name="pattern"/>, not counting comment lines: a new use inside an allowed file changes its count.</summary>
+        private static Dictionary<string, int> LinesMatching(string pattern)
+        {
+            Regex regex = new Regex(pattern, RegexOptions.CultureInvariant);
+            return Sources()
+                .Select(f => (File: Path.GetFileName(f), Count: File.ReadAllLines(f).Count(l => !l.TrimStart().StartsWith("//") && !l.TrimStart().StartsWith("///") && !l.TrimStart().StartsWith("*") && regex.IsMatch(l))))
+                .Where(x => x.Count > 0)
+                .GroupBy(x => x.File)
+                .ToDictionary(g => g.Key, g => g.Sum(x => x.Count));
+        }
+
+        [Test]
+        public void TheTwoFilesThatMayReadTheListenersOwnAddressDoSoOnTheExpectedLinesOnly()
+        {
+            // UrlModule: llRequestURL builds its URL from it and URLFromURI looks that URL up (two lines). RegionApplicationBase: one log line.
+            // A third line in either is a new reader of the plain address, which is a viewer-facing mistake unless it is server to server.
+            Assert.That(LinesMatching(@"\.ServerURI\b(?!\s*\()"), Is.EquivalentTo(new Dictionary<string, int> { { "UrlModule.cs", 2 }, { "RegionApplicationBase.cs", 1 } }));
+        }
+
+        [Test]
+        public void AnAddressBuiltFromAHostAndPortIsOnlyWhereTheAuditFoundIt()
+        {
+            // "http://" + host + ":" + port outside this list is a new URL built by hand: if a viewer can be handed it, it must come from PublicServerURI or
+            // PublicHTTPServerURI; if it is a call to another process it is added here with the reason. Every entry is server to server, a definition of the
+            // listener's or the region's own address, or (LSLSystemAPI) the XML-RPC channel a script opens, which the script's author chose.
+            Dictionary<string, int> expected = new Dictionary<string, int>
+            {
+                { "RegionClient.cs", 7 }, { "RegionProfileData.cs", 1 }, { "HGNetworkServersInfo.cs", 1 }, { "Util.cs", 1 }, { "RegionInfo.cs", 1 },
+                { "BaseHttpServer.cs", 2 }, { "GridClient.cs", 1 }, { "InterMessageUserServerModule.cs", 4 }, { "OGS1GridServices.cs", 1 },
+                { "FriendsModule.cs", 2 }, { "MessageTransferModule.cs", 1 }, { "WorldMapModule.cs", 1 }, { "LSLSystemAPI.cs", 1 },
+            };
+
+            Assert.That(LinesMatching(@"""https?://""\s*\+|\$""https?://"), Is.EquivalentTo(expected));
+        }
+
         [Test]
         public void OnlyTheListenerAndLlRequestUrlReadTheListenersOwnAddress()
         {
