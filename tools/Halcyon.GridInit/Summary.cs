@@ -94,6 +94,7 @@ namespace Halcyon.GridInit
             if (a.EmitSystemd)
             {
                 lines.Add((n++).ToString(CultureInfo.InvariantCulture) + ". Install and start the units (the release archive unpacked in " + a.InstallDirectory + ", the account " + a.ServiceUser + " existing and able to read " + dir + "/config and write " + dir + "/data):");
+                lines.Add("     sudo install -d -o " + a.ServiceUser + " " + string.Join(" ", report.Plan.Services.Select(x => dir + "/data/" + x.Name)));
                 lines.Add("     sudo cp " + dir + "/systemd/*.service " + dir + "/systemd/halcyon.target /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl start halcyon.target");
                 lines.Add("   Each unit restarts a process on the restart command and on a crash, and leaves it stopped after `systemctl stop` and the shutdown command (docs/setting-up-a-grid.md).");
             }

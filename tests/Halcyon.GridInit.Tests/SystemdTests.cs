@@ -85,13 +85,36 @@ namespace Halcyon.GridInit.Tests
                 var unit = Parse(plan.Files.Single(f => f.Path == "systemd/halcyon-" + service.Name + ".service").Content);
                 Assert.That(Key(unit, "[Service]", "Restart"), Is.EqualTo("on-failure"), service.Name);
                 Assert.That(Key(unit, "[Service]", "SuccessExitStatus"), Is.EqualTo("64"), service.Name);
-                Assert.That(Key(unit, "[Service]", "RestartSec"), Is.EqualTo("5"), service.Name);
+                Assert.That(Key(unit, "[Service]", "RestartSec"), Is.EqualTo("10"), service.Name);
+                Assert.That(Key(unit, "[Service]", "RestartSteps"), Is.EqualTo("5"));
+                Assert.That(Key(unit, "[Service]", "RestartMaxDelaySec"), Is.EqualTo("300"));
                 Assert.That(Key(unit, "[Service]", "TimeoutStopSec"), Is.EqualTo(service.IsRegion ? "60" : "30"), service.Name);
                 Assert.That(unit["[Service]"].Select(p => p.Key), Does.Not.Contain("RestartPreventExitStatus"), service.Name + ": exit 1 is not only a start-up problem (the unit's comment and docs say why)");
                 Assert.That(Key(unit, "[Unit]", "StartLimitBurst"), Is.EqualTo("20"), "a start-up problem that repeats ends in failed");
                 Assert.That(Key(unit, "[Unit]", "StartLimitIntervalSec"), Is.EqualTo("600"));
                 Assert.That(Key(unit, "[Service]", "Type"), Is.EqualTo("simple"));
                 Assert.That(Key(unit, "[Install]", "WantedBy"), Is.EqualTo("halcyon.target"));
+            }
+        }
+
+        [Test]
+        public void EveryUnitIsSandboxedToItsOwnDataDirectory()
+        {
+            GridPlan plan = Plan();
+            string output = Path.GetFullPath(m_dir + "/grid");
+
+            foreach (ServiceSpec service in plan.Services)
+            {
+                var unit = Parse(plan.Files.Single(f => f.Path == "systemd/halcyon-" + service.Name + ".service").Content);
+                foreach ((string key, string value) in new[]
+                {
+                    ("ProtectSystem", "strict"), ("ReadWritePaths", output + "/data/" + service.Name), ("ProtectHome", "true"), ("PrivateDevices", "true"), ("ProtectKernelTunables", "true"),
+                    ("ProtectKernelModules", "true"), ("ProtectControlGroups", "true"), ("RestrictSUIDSGID", "true"), ("RestrictNamespaces", "true"), ("LockPersonality", "true"),
+                    ("CapabilityBoundingSet", ""), ("AmbientCapabilities", ""), ("RestrictAddressFamilies", "AF_INET AF_INET6 AF_UNIX"), ("UMask", "0077"), ("NoNewPrivileges", "true"), ("PrivateTmp", "true"),
+                })
+                    Assert.That(Key(unit, "[Service]", key), Is.EqualTo(value), service.Name + " " + key);
+                Assert.That(unit["[Service]"].Select(p => p.Key), Does.Not.Contain("MemoryDenyWriteExecute"), "the JIT");
+                Assert.That(Key(unit, "[Service]", "ReadWritePaths"), Does.Not.Contain(" "), "a region may write its own directory and nothing shared");
             }
         }
 

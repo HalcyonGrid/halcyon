@@ -152,11 +152,21 @@ sudo cp /srv/halcyon/systemd/*.service /srv/halcyon/systemd/halcyon.target /etc/
 sudo systemctl daemon-reload && sudo systemctl start halcyon.target
 ```
 
-The account `--service-user` must exist and be able to read `<output>/config` and write `<output>/data`; the secret files are read by systemd as root. Each unit names `HALCYON_CONFIG_DIR`, `HALCYON_DATA_DIR`,
+The account `--service-user` must exist and be able to read `<output>/config`; create each process's data directory for it (`sudo install -d -o halcyon <output>/data/<process>`, printed in the next steps), because the unit lets the process write there and nowhere else; the secret files are read by systemd as root. Each unit names `HALCYON_CONFIG_DIR`, `HALCYON_DATA_DIR`,
 `EnvironmentFile=` and the executable in `--install-dir`.
 
 **What the archive holds.** The release archive carries the simulator, the user, grid and messaging servers, `halcyon-admin` and `hc-database`. **Aperture, the inventory service, the offline message service, the grid pages and the bridge are
 not in it yet** (`cd.yaml` publishes six projects; they are images today): a systemd grid needs them built from source (`dotnet publish` of each project into the install directory) or run from their images. Adding them to the archive is a change to `cd.yaml` and is not made here.
+
+### What the units let a process do
+
+Every unit is sandboxed: `ProtectSystem=strict` (the whole file system is read-only) with `ReadWritePaths=<output>/data/<process>` as the one place it writes, `ProtectHome=true`, `PrivateTmp=true`, `PrivateDevices=true`,
+`ProtectKernelTunables=true`, `ProtectKernelModules=true`, `ProtectControlGroups=true`, `RestrictSUIDSGID=true`, `RestrictNamespaces=true`, `LockPersonality=true`, `NoNewPrivileges=true`, `CapabilityBoundingSet=` and `AmbientCapabilities=` (none),
+`RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX` and `UMask=0077`. **Not** `MemoryDenyWriteExecute`: the .NET JIT needs memory that is writable and then executable. `systemd-analyze security` rates a unit 3.9 (OK) with these and 9.3 (UNSAFE) without
+(measured on systemd 259). A grid-server process started under them with the real executable read its configuration, wrote its pid file to its data directory only (mode 0600) and ran as far as connecting to the database; three of the
+directives (`PrivateDevices`, `ProtectKernelModules`, `CapabilityBoundingSet=`) need the system manager and could not be run under `systemd-run --user`, where the same process was run without them. Because the release archive's
+`.NET` application is not a single-file bundle, nothing is extracted to a home directory and no `DOTNET_BUNDLE_EXTRACT_BASE_DIR` is needed. **The file log** (`UserServer.log` and the like, which the old `app.config` writes beside the executable) is not written
+under `ProtectSystem=strict`: the console appender goes to the journal (`journalctl -u halcyon-userserver`), which is the log to read.
 
 ### Exit codes and the units
 
@@ -167,9 +177,9 @@ A Halcyon process exits **0** after SIGTERM (`systemctl stop`), **63** on the re
 | --- | --- | --- |
 | `Restart` | `on-failure` | 63 and every crash (a non-zero exit, a signal, a timeout, out of memory) come back |
 | `SuccessExitStatus` | `64` | the shutdown command is a clean stop: not restarted, not "failed" |
-| `RestartSec` | `5` | |
+| `RestartSec`, `RestartSteps`, `RestartMaxDelaySec` | `10`, `5`, `300` | a restart waits 10 s and the wait grows in five steps to 300 s while the process keeps failing (**systemd 254 or later**: an older systemd warns about the last two and restarts every 10 s) |
 | `TimeoutStopSec` | `60` for a region, `30` for the others | the grace period the Compose grid uses (a region persists its objects) |
-| `StartLimitIntervalSec`, `StartLimitBurst` | `600`, `20` | a start-up problem that repeats ends in "failed" with the log saying why |
+| `StartLimitIntervalSec`, `StartLimitBurst` | `600`, `20` | a start-up problem that repeats ends in "failed" with the log saying why; after you have fixed it, `systemctl reset-failed halcyon-<process>.service` clears the count and `systemctl start` goes on |
 
 **`RestartPreventExitStatus=1` is not used**, although the brief wanted it. It stays down on a start-up problem only if no process exits 1 for anything else, and that is not so: the user, grid and messaging servers and the simulator set the exit
 code to 1 "under any circumstance other than an explicit exit" in `Main` and exit 1 when their shutdown throws, and the service host exits 1 for "a stop that fails" as well as for start-up problems. A unit with that line would stay down after a
