@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Halcyon.AdminApi.Auth;
@@ -35,6 +36,21 @@ namespace Halcyon.AdminApi.Jobs
         /// <summary>The server-sent events stream of every job's changes; the <c>event:</c> name is <c>job</c>.</summary>
         public const string JobEventName = "job";
 
+        /// <summary>The kind of every job a content route starts (<c>content.archive.load</c> ...).</summary>
+        public const string ContentKindPrefix = "content.";
+
+        /// <summary>
+        /// What a caller may see of a job. The result of a content job names the files in the content folder (and counts what an archive held), which <c>jobs:read</c> alone must not show: a caller without
+        /// <c>content:read</c> gets the job (its kind, target, state, progress and error) with <c>result</c> left out. Applied to <c>GET /v1/jobs</c>, <c>GET /v1/jobs/{id}</c>, a cancel's answer and every event of
+        /// <c>GET /v1/events</c>.
+        /// </summary>
+        public static JobDocument ForCaller(JobDocument job, PrincipalDocument caller)
+        {
+            if (job != null && job.Result != null && job.Kind.StartsWith(ContentKindPrefix, StringComparison.Ordinal) && (caller == null || !caller.HasScope(Scopes.ContentRead)))
+                return job with { Result = null };
+            return job;
+        }
+
         private static readonly JsonSerializerOptions s_json = new JsonSerializerOptions(JsonSerializerDefaults.Web);
 
         public static AdminApiRouteGroup JobsGroup()
@@ -43,14 +59,14 @@ namespace Halcyon.AdminApi.Jobs
             {
                 group.WithTags(Tag);
 
-                group.MapGet("", (HttpContext context, AdminOperations ops) => ops.ReadAsync(context, () => Task.FromResult<IResult>(TypedResults.Ok(new JobList(ops.Jobs.List())))))
+                group.MapGet("", (HttpContext context, AdminOperations ops) => ops.ReadAsync(context, () => Task.FromResult<IResult>(TypedResults.Ok(new JobList(ops.Jobs.List().Select(j => ForCaller(j, context.Principal())).ToList())))))
                     .RequireScope(Scopes.JobsRead)
                     .WithName("listJobs")
                     .WithSummary("The jobs of this process, newest first, at most 200. Finished jobs are kept for [AdminApi] job_retention_minutes.")
                     .Produces<JobList>(StatusCodes.Status200OK)
                     .ProducesApiErrors(StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status429TooManyRequests, StatusCodes.Status503ServiceUnavailable);
 
-                group.MapGet("/{id}", (string id, HttpContext context, AdminOperations ops) => ops.ReadAsync(context, () => Task.FromResult(Find(ops.Jobs, id))))
+                group.MapGet("/{id}", (string id, HttpContext context, AdminOperations ops) => ops.ReadAsync(context, () => Task.FromResult(Find(ops.Jobs, id, context.Principal()))))
                     .RequireScope(Scopes.JobsRead)
                     .WithName("getJob")
                     .WithSummary("One job: its state, progress, result or error. An id from before a restart of the process is 404 job_not_found, and says so.")
@@ -85,7 +101,7 @@ namespace Halcyon.AdminApi.Jobs
 
                 group.MapGet("", (HttpContext context, AdminOperations ops, ITokenStore store, IHostApplicationLifetime lifetime) =>
                         ServerSentEvents.RunAsync(context, ops.Jobs.Events, store, lifetime, beat, Scopes.JobsRead, "event", "job events", JobEventName,
-                            e => JsonSerializer.Serialize(e.Job, s_json), lifetimeOfAStream))
+                            e => JsonSerializer.Serialize(ForCaller(e.Job, context.Principal()), s_json), lifetimeOfAStream))
                     .RequireScope(Scopes.JobsRead)
                     .WithName("streamEvents")
                     .WithSummary("Every job's changes as server-sent events (event: job, data: the job document), resumable with Last-Event-ID; a heartbeat comment, and a check of the token, every 15 seconds. At most 16 streams per process.")
@@ -94,11 +110,11 @@ namespace Halcyon.AdminApi.Jobs
             });
         }
 
-        private static IResult Find(JobStore jobs, string id)
+        private static IResult Find(JobStore jobs, string id, PrincipalDocument caller)
         {
             JobDocument job = jobs.Get(id);
             if (job != null)
-                return TypedResults.Ok(job);
+                return TypedResults.Ok(ForCaller(job, caller));
             return NotFound(jobs, id);
         }
 
@@ -127,7 +143,7 @@ namespace Halcyon.AdminApi.Jobs
                 switch (jobs.Cancel(id))
                 {
                     case JobCancelResult.Cancelled:
-                        return Task.FromResult(OperationOutcome.Ok(jobs.Get(id)));
+                        return Task.FromResult(OperationOutcome.Ok(ForCaller(jobs.Get(id), context.Principal())));
                     case JobCancelResult.Committed:
                         return Task.FromResult(OperationOutcome.Refused(StatusCodes.Status409Conflict, OperationErrors.JobCommitted,
                             "That job has committed to what it does (the process will stop) and can no longer be cancelled."));

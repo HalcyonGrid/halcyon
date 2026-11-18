@@ -626,6 +626,8 @@ An alert (the three alert routes, and a countdown's message) is **at most 230 ch
 
 ### Jobs and events
 
+**What a caller sees of a job.** The result of a `content.*` job (a scan, a load, a save) names files in the content folder and counts what an archive held, so a caller who holds `jobs:read` but **not `content:read`** gets the job (kind, target, state, progress, error) with its **`result` left out**, on `GET /v1/jobs`, `GET /v1/jobs/{id}`, a cancel's answer and every event of `GET /v1/events`. The `observer` template holds `content:read` and sees them.
+
 A route that can take more than a few seconds answers `202 Accepted` with `Location: /v1/jobs/{id}` and `{jobId, state, kind, target}`; a client polls `GET /v1/jobs/{id}` or watches `GET /v1/events`. A job id is
 `<run>-<n>`: the process's run tag and a number, so an id from before a restart is `404 job_not_found` and says the process restarted (**jobs are per process and in its memory**: a restart ends them). Finished jobs are kept
 `[AdminApi] job_retention_minutes` (60) and at most 500 per process. `GET /v1/events` is server-sent events: `event: job` with the job document, `id: <run>-<n>`, `Last-Event-ID` to resume, `event: gap` where events were

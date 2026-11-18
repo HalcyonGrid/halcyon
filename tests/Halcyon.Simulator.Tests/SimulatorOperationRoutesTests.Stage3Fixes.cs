@@ -166,5 +166,53 @@ namespace Halcyon.Simulator.Tests
             Directory.CreateDirectory(r.Dir);
             Assert.That((await r.F.Call(HttpMethod.Post, r.Base("terrain:save"), r.Admin, new { file = "terrain.xyz" })).Body.GetProperty("message").GetString(), Does.Contain("extension"), "an extension with no format still says so");
         }
+
+        // ---- F6: what a content job produced (its result, with file names) is for callers who may read content ----
+
+        [Test]
+        public async Task TheResultOfAContentJobIsRedactedForACallerWithoutContentReadOnTheJobsAndTheEventsRoutes()
+        {
+            using ContentRig r = new ContentRig();
+            await MakeAnArchive(r, "secret-plan.oar");
+            (_, JsonElement save) = await r.F.Call(HttpMethod.Post, r.Base("archives:save"), r.Admin, new { file = "second-secret.oar", storeAssets = false });
+            JsonElement done = await WaitForJob(r.F, r.Admin, save);
+            string jobId = save.GetProperty("jobId").GetString();
+            Assert.That(done.GetProperty("result").GetProperty("file").GetString(), Is.EqualTo("second-secret.oar"), "a caller who may read content sees it");
+
+            string looker = await r.F.Token("jobs:read", "diagnostics:read");
+            string reader = await r.F.Token("jobs:read", "content:read");
+
+            (_, JsonElement one) = await r.F.Call(HttpMethod.Get, "/v1/jobs/" + jobId, looker);
+            Assert.That(one.GetProperty("state").GetString(), Is.EqualTo("succeeded"), "the job itself is visible");
+            Assert.That(one.TryGetProperty("result", out JsonElement hidden) && hidden.ValueKind != JsonValueKind.Null, Is.False, one.ToString());
+            (_, JsonElement list) = await r.F.Call(HttpMethod.Get, "/v1/jobs", looker);
+            Assert.That(list.ToString(), Does.Not.Contain("secret-plan").And.Not.Contain("second-secret"));
+            string events = await ReadEvents(r, looker, jobId);
+            Assert.That(events, Does.Contain(jobId).And.Not.Contain("second-secret").And.Not.Contain("secret-plan"));
+
+            (_, JsonElement allowed) = await r.F.Call(HttpMethod.Get, "/v1/jobs/" + jobId, reader);
+            Assert.That(allowed.GetProperty("result").GetProperty("file").GetString(), Is.EqualTo("second-secret.oar"));
+            Assert.That(await ReadEvents(r, reader, jobId), Does.Contain("second-secret"));
+        }
+
+        private static async Task<string> ReadEvents(ContentRig r, string token, string jobId)
+        {
+            string run = jobId.Substring(0, jobId.IndexOf('-'));
+            using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, "/v1/events");
+            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+            request.Headers.Add("Last-Event-ID", run + "-0");
+            using CancellationTokenSource timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            using HttpResponseMessage response = await r.F.Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+            using StreamReader reader = new StreamReader(await response.Content.ReadAsStreamAsync(timeout.Token));
+            System.Text.StringBuilder text = new System.Text.StringBuilder();
+            string line;
+            while ((line = await reader.ReadLineAsync(timeout.Token)) != null)
+            {
+                text.AppendLine(line);
+                if (line.StartsWith("data: ", StringComparison.Ordinal) && line.Contains(jobId) && line.Contains("\"succeeded\""))
+                    break;
+            }
+            return text.ToString();
+        }
     }
 }
