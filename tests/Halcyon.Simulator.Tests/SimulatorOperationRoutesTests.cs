@@ -312,8 +312,8 @@ namespace Halcyon.Simulator.Tests
                 .Where(e => typed.Any(p => e.RoutePattern.RawText == p || e.RoutePattern.RawText.StartsWith(p + "/")))
                 .SelectMany(e => e.Metadata.GetMetadata<Microsoft.AspNetCore.Routing.HttpMethodMetadata>().HttpMethods.Select(m => (Method: m, Pattern: e.RoutePattern.RawText, Scope: e.Metadata.GetMetadata<AccessRule>().Scope)))
                 .ToList();
-            Assert.That(routes.Count, Is.EqualTo(28), "stage 1: process (get, shutdown, restart, two cancels, alerts), running-regions (list, get, agents, two alerts), jobs (three) and events; stage 2: online, backup, offline, kick, teleport, nuke, purge, the blacklist (list, add, remove, clear) and the logins (get, put)");
-            Assert.That(routes.Select(r => r.Scope).Distinct(), Is.EquivalentTo(new[] { "diagnostics:read", "process:control", "jobs:read", "announce:write", "regions:read", "regions:control", "sessions:write", "moderation:write" }));
+            Assert.That(routes.Count, Is.EqualTo(42), "stage 1: process (get, shutdown, restart, two cancels, alerts), running-regions (list, get, agents, two alerts), jobs (three) and events; stage 2: online, backup, offline, kick, teleport, nuke, purge, the blacklist (list, add, remove, clear) and the logins (get, put); stage 3: the content listing, archives (scan, load, save) and terrain (fill, elevate, lower, multiply, flip, rescale, bake, revert, load, save)");
+            Assert.That(routes.Select(r => r.Scope).Distinct(), Is.EquivalentTo(new[] { "diagnostics:read", "process:control", "jobs:read", "announce:write", "regions:read", "regions:control", "sessions:write", "moderation:write", "content:read", "content:write" }));
 
             string docs = System.IO.File.ReadAllText(System.IO.Path.Combine(RepositoryRoot(), "docs", "admin-api.md"));
             foreach ((string method, string pattern, string scope) in routes)

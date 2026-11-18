@@ -416,7 +416,8 @@ namespace Halcyon.Simulator.Tests
         {
             List<string> log = new List<string>();
             using DataDirectory data = new DataDirectory();
-            using Fixture f = new Fixture(1, fx => FakeLifecycle(fx, log));
+            string contentPath = Path.Combine(Path.GetTempPath(), "halcyon-content-" + Guid.NewGuid().ToString("N"));
+            using Fixture f = new Fixture(1, fx => FakeLifecycle(fx, log), content: new Halcyon.AdminApi.Content.ContentFolder(contentPath));
             string admin = await f.Token(Halcyon.Security.AdminScopes.Grantable.ToArray());
             string region = RegionId(f, 0);
             UUID owner = UUID.Random();
@@ -429,20 +430,25 @@ namespace Halcyon.Simulator.Tests
             Assert.That(destructive.Select(d => d.Method + " " + d.Pattern), Is.EquivalentTo(new[]
             {
                 "DELETE /v1/running-regions/{id}", "POST /v1/running-regions/{id}/nuke", "POST /v1/running-regions/{id}/blacklist:purge", "POST /v1/process/blacklist:clear",
-            }), "the destructive routes of the simulator's stage 2: every one is found from its metadata, none is missed");
+                "POST /v1/running-regions/{id}/archives:load", "POST /v1/running-regions/{id}/terrain:load", "POST /v1/running-regions/{id}/terrain:fill", "POST /v1/running-regions/{id}/terrain:revert",
+            }), "the destructive routes of stages 2 and 3: every one is found from its metadata, none is missed");
 
             foreach ((string method, string pattern) in destructive)
             {
                 string url = pattern.Replace("{id}", region);
                 HttpMethod http = new HttpMethod(method);
-                object noConfirm = pattern.Contains("nuke") ? new { ownerId = owner.ToString() } : pattern.Contains("purge") ? new { kind = "owner", value = owner.ToString() } : new { };
-                object wrong = pattern.Contains("nuke") ? new { ownerId = owner.ToString(), confirm = "nonsense" } : pattern.Contains("purge") ? new { kind = "owner", value = owner.ToString(), confirm = "nonsense" } : new { confirm = "nonsense" };
+                object noConfirm = pattern.Contains("nuke") ? new { ownerId = owner.ToString() } : pattern.Contains("purge") ? new { kind = "owner", value = owner.ToString() }
+                    : pattern.Contains("archives:load") || pattern.Contains("terrain:load") ? new { file = "x.oar" } : pattern.Contains("terrain:fill") ? new { value = 5.0 } : new { };
+                object wrong = pattern.Contains("nuke") ? new { ownerId = owner.ToString(), confirm = "nonsense" } : pattern.Contains("purge") ? new { kind = "owner", value = owner.ToString(), confirm = "nonsense" }
+                    : pattern.Contains("archives:load") || pattern.Contains("terrain:load") ? new { file = "x.oar", confirm = "nonsense" } : pattern.Contains("terrain:fill") ? new { value = 5.0, confirm = "nonsense" } : new { confirm = "nonsense" };
 
                 Assert.That((await f.Call(http, url, admin, noConfirm)).Status, Is.EqualTo(HttpStatusCode.BadRequest), method + " " + pattern + ", no confirm");
                 Assert.That((await f.Call(http, url, admin, wrong)).Status, Is.EqualTo(HttpStatusCode.Conflict), method + " " + pattern + ", a wrong confirm");
             }
 
             Assert.That(ObjectCount(f.Created[0], owner), Is.EqualTo(1), "no refused request deleted anything");
+            Assert.That(Directory.GetFileSystemEntries(contentPath), Is.Empty, "and none created or loaded a file");
+            Directory.Delete(contentPath, true);
             Assert.That(log, Is.Empty, "no refused request took a region offline");
             Assert.That(f.Scenes.Scenes.Count, Is.EqualTo(1));
         }
