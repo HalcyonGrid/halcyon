@@ -67,8 +67,9 @@
     #max_bucket_bytes = 2048
 
     # Delivery: a region claims an agent's messages and acknowledges what it handed over, and only then are they deleted. The lease
-    # is how long a claim holds the rows before they are claimed again (no attempt is counted for a lapse); max_attempts is how
-    # many failed hand-overs a message gets before it is no longer claimed; claim_batch is the most messages one claim returns.
+    # is how long a claim holds the rows before they are claimed again; max_attempts is how many times a message is handed out
+    # (every claim counts one attempt, whatever becomes of it) before it is no longer claimed and waits to expire; claim_batch is
+    # the most messages one claim returns.
     #claim_lease_seconds = 120
     #max_attempts = 3
     #claim_batch = 100

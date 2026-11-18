@@ -191,6 +191,21 @@ Other module names a log or the module list may show also follow the namespace (
 Nothing stored carries a namespace: the databases, the region XML, the asset and script state formats and the wire formats are unchanged (brief 46's proof is
 `StoredFormsAreNamespaceFreeTests`).
 
+## The offline message service and the sample
+
+`bin/Halcyon.sample.toml` now sets `[Messaging] OfflineMessageService = "http://127.0.0.1:8008"`, the built-in offline message service ([offline-messages/api.md](offline-messages/api.md)), so a grid built from the sample has offline messages with no URL typed. What that means for a
+configuration you already have:
+
+| You have | What happens | What to do |
+| --- | --- | --- |
+| a `Halcyon.toml` of your own over the sample, with no `OfflineMessageURL` | the module is on and calls the service; with no `OfflineMessageToken` it is off and logs one error naming that key | run the service ([containers.md](containers.md)) and set `OfflineMessageToken` (from the environment: `HALCYON__MESSAGING__OFFLINEMESSAGETOKEN`), or set `OfflineMessageModule = "None"` |
+| `OfflineMessageURL` pointing at the website toolkit's page, layered over the sample | both keys are set: the module does not run and one error names the two keys | add `OfflineMessageService = ""` to your own file; consider `OfflineMessageURLCompat = "toolkit"` |
+| `OfflineMessageURL` pointing at the instant-message bridge | the same | the same `OfflineMessageService = ""`; the bridge's own `offline_upstream` chooses what stores behind it |
+| neither key, in a file that does not layer over the sample | the module stays off and logs one warning naming both keys | nothing, or choose one |
+
+New optional keys: `OfflineMessageToken`, `OfflineMessageTimeoutSeconds` (5), `OfflineMessageRootWaitSeconds` (60), `OfflineMessageURLCompat` (all in [configuration.md](configuration.md), `[Messaging]`).
+Moving a grid's queue between the page and the service is [offline-messages/toolkit-coexistence.md](offline-messages/toolkit-coexistence.md).
+
 ## If you do nothing for one release
 
 If there is no `Halcyon.toml` but there is a `Halcyon.ini`, Halcyon reads the old file and carries on, and it logs a

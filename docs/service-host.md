@@ -2,8 +2,8 @@
 
 `src/Halcyon.ServiceHost/` (`Halcyon.ServiceHost`, a library, not a process) carries what every grid-side service built after ADR 0033
 repeats, so that a new service is its routes, its settings and its data and nothing else. It is the template for every one of them. The
-first service built on it is `Halcyon.OfflineMessages` (`src/Halcyon.OfflineMessages/`, brief 37; its own pages come in `docs/offline-messages/`);
-read its `Program.cs` and `OfflineService.cs` beside this page.
+first service built on it is `Halcyon.OfflineMessages` (`src/Halcyon.OfflineMessages/`, brief 37; its pages are in [offline-messages/](offline-messages/api.md));
+read its `Program.cs` and `OfflineService.cs` beside this page. The grid pages (`Halcyon.GridPages`) and the instant-message bridge (`Halcyon.ImBridge`) are built on it too.
 
 "Halcyon.ServiceHost" is the working name ADR 0033 gave the library; it is concrete code with no interface (AGENTS.md rule 2: it has one
 implementation, and the second user is the next service). It references `Halcyon.Framework` (configuration, the health classes) and
@@ -11,7 +11,7 @@ implementation, and the second user is the next service). It references `Halcyon
 connection-string setting (and, for the same reason as the offline service, not through `ISimpleDB`: a service has its own connection string and its own store; MySqlConnector always connects as `utf8mb4`, so no `CharSet` is set, and `ISimpleDB` itself says `utf8mb4` since brief 42).
 
 The inventory service (`Halcyon.InventoryServer`) predates the library and has its own copy of most of this. It is **not** migrated yet
-(briefs 34 and 36 are editing it); moving it onto the library is a follow-up for after they have merged.
+(briefs 34 and 36, which were editing it, have merged); moving it onto the library is an open follow-up.
 
 ## What the host does for every service
 
@@ -279,14 +279,11 @@ public static readonly ServiceDefinition<MySettings> Definition = new ServiceDef
 
 ### The shared store (brief 34)
 
-`Halcyon.SharedStore` (a Valkey or Garnet connection, ADR 0032) does not exist yet, and the host does not reference it or stub it. When
-it exists the connection is added through the same seam, in the service's own `configure`, with nothing in the host changing:
+`Halcyon.SharedStore` (`src/Halcyon.SharedStore/`, a Valkey or Garnet connection, ADR 0032 and 0034) exists, and the host still does not reference it: a service that wants it references the library and
+opens the connection itself at its composition root, as the instant-message bridge does (`SharedStoreConnection.Open(settings.SharedStore, SharedStoreFeatures.Counters, ...)` when its own `[SharedStore]` section is
+configured, otherwise nothing). There is no `AddSharedStore` extension and the host adds none; anything a service registers goes through the same seam, `builder.ConfigureServices(...)`.
 
-```csharp
-builder.ConfigureServices(services => services.AddSharedStore(builder.Settings /* or its own [SharedStore] section */));
-```
-
-A service that works without it (the offline service does) never calls that line, and a grid with no store configured starts it as it
+A service that works without it (the offline message service does: its state is MySQL, and it does not reference the library) never opens a connection, and a grid with no store configured starts it as it
 does today. Anything the store needs at start-up that is not a probe (see rule 10) goes in an `AddStartupCheck` flag the service sets
 itself.
 

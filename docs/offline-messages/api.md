@@ -204,6 +204,13 @@ protocol, and **setting both is a conflict** (the module does not run and the lo
   that message alone.
 - The legacy path gets the same wait (the page deletes what it returns), a 15-second timeout, and a log line that the page may have deleted the queue when it cannot read a reply.
 
+## Metrics and health
+
+Every service on the host exports OTLP metrics when `[Metrics] otlp_endpoint` is set (ADR 0038, [metrics.md](../metrics.md)), as `service.name` `halcyon-offlinemessages`, each copy as its own `service.instance.id`. The service
+records the runtime, ASP.NET Core and Kestrel meters the host adds and nothing of its own: there is no count of stores, refusals, claims or acknowledgements, so a refusal is seen in the sender's notice and the region's log, and the
+backlog with `GET /offline/v1/stats` or a `SELECT COUNT(*)` on `offlines`. Health is ADR 0028's: `/health/live`, `/health/startup`, `/health/ready`, none of which looks at MySQL (an outage of the database makes `store` and `claim`
+answer `503` and restarts nothing). The container's `HEALTHCHECK` is the image's `--health-check` command.
+
 ## Trust model
 
 **One token opens every mailbox.** `claim` and `ack` take any `agentId`: nothing ties the caller to a login. A caller with the token (a region, a leaked token, a compromised region) can read any resident's waiting
@@ -256,5 +263,5 @@ strings with the stored text as it is, so a service row that contains a `<` (`<3
 **deletes every row of that agent** (it deletes what it was asked for whether or not anything was delivered). A bare `&` does the same, as it does for the page's own rows. So **drain before moving back to the page**: let
 every waiting message be delivered or expire before the regions are pointed at the page again (the coexistence guide, `toolkit-coexistence.md`, has the section). The grids' rows a person must move back with can be
 converted once with `UPDATE offlines SET offlineMessage = REPLACE(REPLACE(offlineMessage, '&', '&amp;'), '<', '&lt;') WHERE expiresAt IS NOT NULL` (the page's own text form: `&amp;` reads back as `&` for the region and `&lt;` as `<`),
-run once with the service stopped; that is an operator's choice and nothing runs it. Moving between them, and what the guarantees belong to, is the coexistence guide (`docs/offline-messages/toolkit-coexistence.md`, written with the region side). The service does
+run once with the service stopped; that is an operator's choice and nothing runs it. Moving between them, what the upgrade does to the table and what the guarantees belong to is the coexistence guide, [toolkit-coexistence.md](toolkit-coexistence.md). The service does
 not speak the page's XML protocol.

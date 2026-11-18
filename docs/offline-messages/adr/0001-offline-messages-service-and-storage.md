@@ -31,7 +31,7 @@ the process's name (a working name), whether it should also serve the legacy XML
    on purpose, in one line.
 2. **A message is claimed, then acknowledged; it is deleted only when the region says it handed it over.** `claim` leases up to `claim_batch` rows to the caller (a new `claimId`,
    `claimUntil = now + claim_lease_seconds`) and **deletes nothing**; `ack` deletes exactly the `delivered` rows that still carry that `claimId` and agent, and releases the `failed`
-   ones (each counts one attempt). A region that drops the batch or dies loses nothing: the lease lapses and the next login claims the rows again, at no cost in attempts. An
+   ones (each counts one attempt). A region that drops the batch or dies loses nothing: the lease lapses and the next login claims the rows again (at first at no cost in attempts; **superseded**: every claim now counts one, see "Decision 2's attempts" below). An
    acknowledgement that arrives after another region claimed the rows deletes nothing and is not an error. Delivery is **at least once**, and the guarantee ends where the service can
    no longer see: a region that dies between handing over and acknowledging causes a repeat; a viewer that drops after the acknowledgement can lose a message (`docs/offline-messages/api.md`).
 3. **The wire protocol is JSON under `/offline/v1/`**, a contract from its first release (ADR 0029 point 5): `store`, `claim`, `ack`, `stats` and `status`, all behind a bearer token that is
@@ -112,4 +112,12 @@ the process's name (a working name), whether it should also serve the legacy XML
 - `HalcyonDatabaseToolTests` (the upgrade over ten rows the toolkit's insert wrote, byte for byte; twice; fresh versus upgraded identical in type, character set, collation, position, nullability and key; interrupted; a missing table fails and is not recorded),
   `OfflineMessagesTests` (the page's four statements verbatim over rows of both writers; an emoji over its utf8 connection), `SchemaContractTests`, `TextColumnTests`.
 - `OfflineServiceTests` (every call over MySQL), `OfflineMessagesTwoCopyTests` (two processes over one MySQL: 50 concurrent claims hand out every message once; ten waves of ten concurrent stores against a cap of 10 leave 10 to 19 rows and no error; 100 stores at once are all answered 200; two copies purging 5,000 rows; a copy killed between claim and ack).
-- The hypotheses of the brief and how each came out are in the stage 2 report in `handoff/STATUS.md`.
+- The hypotheses the build tested came out as follows (the sections of [api.md](../api.md) that state them are named). The upgrade's `ALTER TABLE` leaves the page's four statements working (`OfflineMessagesTests`); its connection is `utf8` and reads a `utf8mb4` row
+  as `?` without an error; the claim scans `IDX_toAgentId` in id order and two copies do not deadlock ("Several copies"); a count-then-insert cap is a bound and not a lock, stated there; a LibreMetaverse client does not ask for offline messages at login by itself (the harness sends the
+  `RetrieveInstantMessages` packet, the one the region handles, as a viewer does), and the capability that would serve it is `ReadOfflineMsgs` (not built).
+
+## Notes after stage 4 (2026-11-17)
+
+- The region side is built (`OfflineMessageModule`, `OfflineMessageServiceClient`, `LegacyOfflineClient`; the settings are in `docs/configuration.md`), so the line above that left it to stage 3 is done, and the coexistence guide exists
+  ([toolkit-coexistence.md](../toolkit-coexistence.md): moving either way, drain before moving back, what the upgrade does to the table, what each side guarantees, `OfflineMessageURLCompat`, what the toolkit must not do). Its two one-off statements are held by `OfflineMessagesTests`.
+- Nothing in the decisions changed. This record stays Proposed until the owner accepts it.
