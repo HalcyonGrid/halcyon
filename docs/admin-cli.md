@@ -10,6 +10,8 @@ Setting up a grid from nothing (`grid init`, which also makes the first administ
 lands, the first administrator gets access from the server with `hc-database --access-apply administrator --account "First Last"`
 ([admin-api.md](admin-api.md#what-a-login-gets)); after that everything below works through the API.
 
+**There is no bootstrap token file** (the owner's decision, 2026-11-17: the one-time token the API would consume at first start is dropped). `grid init`, the next session, creates the first administrator's account and applies the `administrator` role template to it through the access data layer (the library behind `hc-database`'s access commands, in direct database mode), and the operator then runs `halcyon-admin login`; a region process's `region:self` token is made afterwards with `region token`.
+
 ## Where it connects, and who it is
 
 | What | Option | Variable | Default |
@@ -20,11 +22,13 @@ lands, the first administrator gets access from the server with `hc-database --a
 Each process has its own API and listener: the user server serves login, tokens, accounts, access and region definitions; the instant-message bridge serves `im` on its own
 address. Point `--url` at the process whose routes you mean (`halcyon-admin capabilities` lists what the one you reached serves). A path in the address (a reverse proxy's
 prefix) is kept. The address must be an `http` or `https` address with **no credentials, query or fragment** (refused otherwise); an `http` address that is not this machine
-gets one warning, because the token crosses the network in the clear. The tool never follows a redirect (the token would go with it) and uses no proxy.
+gets one warning, because the token crosses the network in the clear. The tool never follows a redirect (the token would go with it).
+
+**Certificates and proxies.** An `https` address is checked against the system's trusted authorities. .NET honours `SSL_CERT_FILE` and `SSL_CERT_DIR` on Linux and macOS, so an API behind a private CA works today: point one of them at the CA's certificate (a file of PEM certificates, or a directory of them) in the environment of the command. There is **no `--insecure` option and none that turns certificate checking off, and there never will be**, and the tool **never reads a proxy from the environment** (`HTTP_PROXY`, `HTTPS_PROXY` and the like are ignored; it connects directly): a token must go only where you said. An operator who must cross a proxy puts a TLS-terminating reverse proxy in front of the API instead.
 
 **A token is a secret and is never an option value, with one exception.** In order of preference: `--token-file` (a file only you can read; one line; `-` is standard input) or
 `HALCYON_ADMIN_TOKEN_FILE`; the environment variable `HALCYON_ADMIN_TOKEN`; the prompt. `--token TOKEN` works but warns once, because a command line is visible in
-process lists and shell history. A token file that other users can read gets a warning too (`chmod 600`). A token is sent only to the routes that need one, only in
+process lists and shell history. A token file that group or others can read or change is **refused** (exit 2, nothing sent: `chmod 600` it); a password file that others can read gets a warning. A token is sent only to the routes that need one, only in
 `Authorization: Bearer`, and is never printed, logged or put in an error. Passwords are never an option value at all: `login`, `user create` and `user passwd` ask at the
 terminal without echo (twice, when you are choosing one), or read the variable named by `--password-env NAME`, or the file named by `--password-file FILE` (`-` is standard input).
 
@@ -43,7 +47,7 @@ halcyon-admin token create --label website --scope users:read --scope users:writ
 ```
 
 Every command that issues a token (`login`, `token create`, `region token`) prints it **once**, bare, on standard output (details such as its identifier, scopes and
-expiry go to standard error); with `--token-out FILE` it goes to the file instead and appears nowhere else (`--force` replaces an existing file; without it an existing file is
+expiry go to standard error); on a terminal it adds a hint to use `--token-out`, since a token printed there stays in the screen's scrollback; the token the server sends back is checked to have the shape of a token (16 to 256 letters, digits, `-` and `_`) before it is printed or written, so a broken or hostile server cannot put anything else on your terminal; with `--token-out FILE` it goes to the file instead and appears nowhere else (`--force` replaces an existing file; without it an existing file is
 refused before anything is sent). With `--output json` the whole answer is on standard output, the token included (or `"[written to the file given to --token-out]"` when it went to a file).
 
 ## Output and exit codes
@@ -58,6 +62,7 @@ overrides become `?`); JSON output is re-written by a JSON writer, which escapes
 | 0 | Done |
 | 1 | An error: the server answered one (`400`, `404`, `409`, `5xx`, ...), could not be reached or did not answer in `--timeout` seconds (default 30), or **a change was made but revoking the account's tokens failed** (below) |
 | 2 | The command line is wrong (an unknown command or option, a missing or malformed argument, no token or password to be had, a destructive command without `--yes` and without a terminal): nothing was sent |
+| 130 | Interrupted with Ctrl-C at a prompt (a password, a token or a confirmation) or before anything was sent: nothing was sent. Interrupted while a request was in flight, the request is aborted and the exit code is 1 with a note that the server may have carried it out |
 | 3 | The server refused the token (`401`: unknown, expired or revoked) or the token does not allow the command (`403`); a failed login is `401` too |
 
 **The honest outcome.** A change that ends an account's access (`user passwd`, `block`, `delete`, `access remove`, `access remove-all`) answers with what happened to the
@@ -67,7 +72,7 @@ work: exit 1, with the command that revokes them), `no_store` (this process has 
 
 **Destructive commands** (`user delete`, `region delete`, `role-template delete`, `access remove-all`, `token revoke-all`, `im revoke`) ask `Type yes to go on` at a terminal; in a
 script they need `--yes`, and without it exit with 2. (Brief 43's typed operations will carry the server-side `confirm` field and `--dry-run`, `--idempotency-key`, `--wait` and
-`--all`; those are different from this client-side question and arrive with their routes.)
+`--all`; those are different from this client-side question and arrive with their routes.) **`--yes` is a safety net against slips, not authorisation**: it stops a mistyped id or an unattended script from running a destructive command by accident, and it grants nothing; the token's scopes and the server's own rules decide what is allowed.
 
 **Retries.** A read (`GET`) and `login` are tried again, at most twice, when the server answers `503` with a `Retry-After` of at most ten seconds (`429` for a read as
 well); nothing else is ever repeated, so a write is never sent twice.

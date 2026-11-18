@@ -15,6 +15,9 @@ namespace Halcyon.Admin
         /// <summary>What a token looks like: the base64url characters the API issues (64 of them). A value that does not is refused before it is put in a header.</summary>
         private static readonly Regex TokenShape = new Regex("^[A-Za-z0-9_-]{16,256}\\z", RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
+        /// <summary>Whether <paramref name="text"/> has the shape of a token the API issues. Held to what the tool will send, and to what it will print or write: a token the server hands back is checked the same way.</summary>
+        public static bool IsToken(string text) => text != null && TokenShape.IsMatch(text);
+
         public const string DefaultUrl = "http://127.0.0.1:9701";
         public const string UrlVariable = "HALCYON_ADMIN_URL";
         public const string TokenVariable = "HALCYON_ADMIN_TOKEN";
@@ -24,9 +27,11 @@ namespace Halcyon.Admin
 
         private readonly CliEnvironment m_env;
         private readonly ParsedCommandLine m_line;
+        private readonly System.Threading.CancellationToken m_cancel;
 
-        public Credentials(CliEnvironment env, ParsedCommandLine line)
+        public Credentials(CliEnvironment env, ParsedCommandLine line, System.Threading.CancellationToken cancel = default)
         {
+            m_cancel = cancel;
             m_env = env;
             m_line = line;
         }
@@ -66,7 +71,7 @@ namespace Halcyon.Admin
             string token;
             if (file != null)
             {
-                token = ReadSecretFile(file, "the token file");
+                token = ReadSecretFile(file, "the token file", refuseOthers: true);
             }
             else if (inline != null)
             {
@@ -79,17 +84,17 @@ namespace Halcyon.Admin
             }
             else if (!string.IsNullOrEmpty(m_env.GetVariable(TokenFileVariable)))
             {
-                token = ReadSecretFile(m_env.GetVariable(TokenFileVariable), TokenFileVariable);
+                token = ReadSecretFile(m_env.GetVariable(TokenFileVariable), TokenFileVariable, refuseOthers: true);
             }
             else
             {
-                token = m_env.ReadSecret("Token: ");
+                token = m_env.ReadSecret("Token: ", m_cancel);
                 if (token == null)
                     throw new UsageException("No token. Set " + TokenVariable + ", give --token-file, or get one with halcyon-admin login.");
             }
 
             token = token.Trim();
-            if (!TokenShape.IsMatch(token))
+            if (!IsToken(token))
                 throw new UsageException("The token does not look like a token (it is 16 to 256 letters, digits, - and _).");
             return token;
         }
@@ -120,10 +125,10 @@ namespace Halcyon.Admin
             }
             else
             {
-                secret = m_env.ReadSecret(Capitalise(param.Name) + ": ");
+                secret = m_env.ReadSecret(Capitalise(param.Name) + ": ", m_cancel);
                 if (secret == null)
                     throw new UsageException("There is no terminal to ask for the " + param.Name + " at. Give --" + envOption + " or --" + fileOption + ".");
-                if (param.Confirm && !string.Equals(secret, m_env.ReadSecret("Again: "), StringComparison.Ordinal))
+                if (param.Confirm && !string.Equals(secret, m_env.ReadSecret("Again: ", m_cancel), StringComparison.Ordinal))
                     throw new UsageException("The two entries differ; nothing was sent.");
             }
 
@@ -139,7 +144,7 @@ namespace Halcyon.Admin
         }
 
         /// <summary>Reads a small file that holds a secret. A token file holds the token and surrounding white space; a password file holds the password and one line break.</summary>
-        private string ReadSecretFile(string path, string what, bool trimAll = true)
+        private string ReadSecretFile(string path, string what, bool trimAll = true, bool refuseOthers = false)
         {
             if (path == "-")
                 return ReadStandardInput();
@@ -164,7 +169,12 @@ namespace Halcyon.Admin
                 UnixFileMode mode = File.GetUnixFileMode(path);
                 const UnixFileMode Others = UnixFileMode.GroupRead | UnixFileMode.GroupWrite | UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherWrite | UnixFileMode.OtherExecute;
                 if ((mode & Others) != 0)
-                    m_env.Error.WriteLine("halcyon-admin: warning: " + what + " can be read or changed by other users; make it yours alone (chmod 600).");
+                {
+                    string problem = what + ": it can be read or changed by other users; make it yours alone (chmod 600).";
+                    if (refuseOthers)
+                        throw new UsageException("Refusing to use " + problem);
+                    m_env.Error.WriteLine("halcyon-admin: warning: " + problem);
+                }
             }
 
             string text;
