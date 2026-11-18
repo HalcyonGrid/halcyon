@@ -150,5 +150,21 @@ namespace Halcyon.Simulator.Tests
             Halcyon.Region.Framework.Interfaces.IRegionArchiverModule archiver = scene.RequestModuleInterface<Halcyon.Region.Framework.Interfaces.IRegionArchiverModule>();
             await archiver.SaveArchiveAsync(r.PathOf("plaza.oar"), false, null, false, CancellationToken.None);
         }
+
+        // ---- F5: only a genuine "exists" is 409; any other failure to write says what it is ----
+
+        [Test]
+        public async Task AFailureToWriteTheTerrainFileIsAnErrorThatSaysSoAndNotNoFormatOrFileExists()
+        {
+            using ContentRig r = new ContentRig();
+            Directory.Delete(r.Dir, true);
+
+            (HttpStatusCode status, JsonElement body) = await r.F.Call(HttpMethod.Post, r.Base("terrain:save"), r.Admin, new { file = "terrain.r32" });
+
+            Assert.That(status, Is.EqualTo(HttpStatusCode.InternalServerError));
+            Assert.That(body.GetProperty("message").GetString(), Does.Contain("could not be written").And.Not.Contain("extension"));
+            Directory.CreateDirectory(r.Dir);
+            Assert.That((await r.F.Call(HttpMethod.Post, r.Base("terrain:save"), r.Admin, new { file = "terrain.xyz" })).Body.GetProperty("message").GetString(), Does.Contain("extension"), "an extension with no format still says so");
+        }
     }
 }

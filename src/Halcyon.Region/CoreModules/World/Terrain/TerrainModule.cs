@@ -290,7 +290,7 @@ namespace Halcyon.Region.CoreModules.World.Terrain
             {
                 AtomicFile.Discard(temporary);
                 m_log.Error(String.Format("[TERRAIN]: Unable to save to {0}, {1}", filename, ioe.Message));
-                throw new TerrainException(String.Format("Unable to save heightmap: {0}", ioe.Message));
+                throw new TerrainWriteException(String.Format("Unable to save heightmap: {0}", ioe.Message), ioe);
             }
             catch
             {

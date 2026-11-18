@@ -162,6 +162,13 @@ namespace Halcyon
                 : null;
         }
 
+        /// <summary>Not an "exists" and not a bad name: the disk, the permissions or the file system said no. The log has the exception's type.</summary>
+        private static OperationOutcome WriteFailed()
+        {
+            return OperationOutcome.Refused(StatusCodes.Status500InternalServerError, ApiError.InternalError,
+                "The file could not be written (the disk is full, the folder is not writable, or the file system refuses the name). Nothing is under the name; the process's log says why.");
+        }
+
         private static OperationOutcome NoArchiver()
         {
             return OperationOutcome.Refused(StatusCodes.Status503ServiceUnavailable, ApiError.Unavailable, "This region has no archiver loaded.");
@@ -606,13 +613,21 @@ namespace Halcyon
                 {
                     await Task.Run(() => terrain.SaveToFile(resolved.FullPath, overwrite));
                 }
+                catch (TerrainWriteException)
+                {
+                    return WriteFailed();
+                }
                 catch (TerrainException)
                 {
                     return OperationOutcome.Refused(StatusCodes.Status400BadRequest, OperationErrors.InvalidRequest, "The terrain could not be saved to that file name (an extension with no format, or a format that cannot save).");
                 }
-                catch (IOException)
+                catch (IOException) when (!overwrite && File.Exists(resolved.FullPath))
                 {
                     return OperationOutcome.Refused(StatusCodes.Status409Conflict, OperationErrors.FileExists, "That file exists in the content folder: send overwrite true to replace it. Nothing was written.");
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                {
+                    return WriteFailed();
                 }
 
                 return OperationOutcome.Ok(new TerrainSaveResult(file));

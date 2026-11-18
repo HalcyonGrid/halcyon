@@ -158,5 +158,18 @@ namespace Halcyon.Region.Tests.CoreModules
 
             Assert.That(Terrain.LoadFromFile(path, 1, 1, 5000, 5000), Is.False, "this region is not inside a tile that starts at 5000,5000: nothing was loaded");
         }
+
+        [Test]
+        public void AFailureToWriteIsATerrainWriteExceptionAndNotTheNoFormatError()
+        {
+            // A directory that is not there: the format is fine, the file cannot be written.
+            string path = Path.Combine(m_dir, "missing", "terrain.r32");
+
+            TerrainWriteException error = Assert.Throws<TerrainWriteException>(() => Terrain.SaveToFile(path, true));
+
+            Assert.That(error.Message, Does.Not.Contain("no file format"));
+            Assert.That(error, Is.InstanceOf<TerrainException>(), "the console's handler sees the exception it always did");
+            Assert.That(Directory.GetFiles(m_dir, AtomicFile.TemporaryPrefix + "*", SearchOption.AllDirectories), Is.Empty);
+        }
     }
 }

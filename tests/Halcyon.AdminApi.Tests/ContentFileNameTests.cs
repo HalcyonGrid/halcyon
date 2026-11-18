@@ -31,10 +31,29 @@ namespace Halcyon.AdminApi.Tests
         }
 
         [Test]
-        public void ANameOf255CharactersIsAcceptedAndOneOf256IsNot()
+        public void ANameOf200CharactersIsAcceptedAndOneOf201IsNot()
         {
-            Assert.That(ContentFileName.Problem(new string('a', 255)), Is.Null);
-            Assert.That(ContentFileName.Problem(new string('a', 256)), Is.Not.Null);
+            Assert.That(ContentFileName.Problem(new string('a', 200)), Is.Null);
+            Assert.That(ContentFileName.Problem(new string('a', 201)), Is.Not.Null);
+        }
+
+        [Test]
+        public void ANameThatIsAcceptedCanBeSavedBecauseItsTemporaryNameFitsTheFileSystemsLimitOf255()
+        {
+            // The temporary file is named .partial-<32 hex>-<name>: 42 characters more than the name.
+            string name = new string('a', ContentFileName.MaxLength);
+            string temporary = Path.GetFileName(Halcyon.Framework.AtomicFile.TemporaryPathFor(Path.Combine(Path.GetTempPath(), name)));
+            Assert.That(temporary.Length, Is.LessThanOrEqualTo(255));
+            string dir = Path.Combine(Path.GetTempPath(), "halcyon-long-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                File.WriteAllText(Path.Combine(dir, temporary), "x");
+            }
+            finally
+            {
+                Directory.Delete(dir, true);
+            }
         }
 
         [TestCase(null)]

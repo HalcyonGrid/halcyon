@@ -43,4 +43,12 @@ namespace Halcyon.Region.CoreModules.World.Terrain
         {
         }
     }
+
+    /// <summary>A heightmap could not be written: the format is fine, the disk or the name is not (full, no permission, a name too long). Still a <see cref="TerrainException"/> for the console, which has always seen that.</summary>
+    public class TerrainWriteException : TerrainException
+    {
+        public TerrainWriteException(string msg, Exception e) : base(msg, e)
+        {
+        }
+    }
 }
