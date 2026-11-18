@@ -289,6 +289,44 @@ namespace Halcyon.GridInit.Tests
         }
 
         [Test]
+        public void AFeatureAddedOnALaterRunAddsItsSecretsAndLeavesEveryExistingOneAlone()
+        {
+            string output = Path.Combine(Path.GetTempPath(), "halcyon-merge-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                (string, string)[] basics = { ("output", output), ("services-database-host", "db.internal") };
+                GridAnswers one = GridAnswers.From(Answers.Good(basics), Answers.GoodSecrets());
+                SecretSet first = SecretSet.Resolve(one, new Dictionary<string, string>(), new SecretGenerator(), new List<string>());
+                new OutputWriter(output, false, false).Write(GridPlanner.Plan(one, first, AdminId).Files);
+                string userBefore = File.ReadAllText(Path.Combine(output, "secrets", "userserver.env"));
+
+                // Run two: the store and the metrics are added, with no --force. The secrets come from the file, as the runner reads them.
+                GridAnswers two = GridAnswers.From(Answers.Good(basics.Concat(new[] { ("emit", "compose"), ("shared-store", "compose"), ("metrics", "compose") }).ToArray()), Answers.GoodSecrets());
+                Dictionary<string, string> stored = EnvFile.Parse(File.ReadAllText(Path.Combine(output, "secrets", "secrets.env")));
+                List<string> problems = new List<string>();
+                SecretSet second = SecretSet.Resolve(two, stored, new SecretGenerator(), problems);
+                Assert.That(problems, Is.Empty);
+                IReadOnlyList<FileResult> results = new OutputWriter(output, false, false).Write(GridPlanner.Plan(two, second, AdminId).Files.Where(f => f.Secret));
+
+                Dictionary<string, string> secrets = EnvFile.Parse(File.ReadAllText(Path.Combine(output, "secrets", "secrets.env")));
+                foreach (string name in stored.Keys)
+                    Assert.That(secrets[name], Is.EqualTo(stored[name]), name + " was changed");
+                Assert.That(secrets.Keys, Does.Contain(SecretNames.SharedStorePassword).And.Contain(SecretNames.GrafanaPassword));
+                Assert.That(results.Single(r => r.Path == "secrets/secrets.env").Outcome, Is.EqualTo(FileOutcome.Merged));
+                Assert.That(results.Single(r => r.Path == "secrets/userserver.env").Outcome, Is.EqualTo(FileOutcome.Merged), "the user server now has the store's connection");
+                Assert.That(File.ReadAllText(Path.Combine(output, "secrets", "userserver.env")), Does.StartWith(userBefore).And.Contain("HALCYON__SHAREDSTORE__CONNECTION=valkey:6379,password=" + secrets[SecretNames.SharedStorePassword]));
+                Assert.That(results.Single(r => r.Path == "secrets/valkey.env").Outcome, Is.EqualTo(FileOutcome.Created));
+                Assert.That(results.Single(r => r.Path == "secrets/grafana.env").Outcome, Is.EqualTo(FileOutcome.Created));
+                Assert.That(results.Single(r => r.Path == "secrets/gridserver.env").Outcome, Is.EqualTo(FileOutcome.Unchanged));
+            }
+            finally
+            {
+                if (Directory.Exists(output))
+                    Directory.Delete(output, true);
+            }
+        }
+
+        [Test]
         public void TheSecretsFileListsEveryNameAndTheOtherSecretFilesAreMadeFromIt()
         {
             GridPlan plan = PlanOf(WithEverything());

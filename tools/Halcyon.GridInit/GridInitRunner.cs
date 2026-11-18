@@ -173,7 +173,7 @@ namespace Halcyon.GridInit
             if (!writer.HasModes)
                 report.Warnings.Add("This system does not keep file modes: the secret files could not be set to 0600. Keep " + a.OutputDirectory + " in a folder only you can read.");
             foreach (FileResult kept in report.Files.Where(f => f.Outcome == FileOutcome.Kept))
-                report.Warnings.Add(kept.Path + " exists and differs from what this run would write: it was left as it is (--force replaces it and keeps the old one as " + kept.Path + ".bak).");
+                report.Warnings.Add(kept.Path + " exists and differs from what this run would write: it was left as it is (--force replaces it and keeps the old one as " + kept.Path + ".bak; a file that an option you added since the first run changes needs --force to include it).");
 
             Summary.Write(env.Out, a, report, secrets);
             return new GridInitResult { ExitCode = 0, Report = report };

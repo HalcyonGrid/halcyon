@@ -66,6 +66,7 @@ namespace Halcyon.GridInit
             FileOutcome.Unchanged => "unchanged",
             FileOutcome.Kept => "KEPT",
             FileOutcome.Replaced => "replaced",
+            FileOutcome.Merged => "MERGED",
             FileOutcome.WouldCreate => "would write",
             _ => "exists",
         };

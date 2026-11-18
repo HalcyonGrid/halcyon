@@ -111,6 +111,29 @@ namespace Halcyon.GridInit.Tests
         }
 
         [Test]
+        public void ASecretEnvironmentFileGainsMissingVariablesAndNeverChangesOneItHas()
+        {
+            Assume.That(Unix);
+            PlannedFile first = new PlannedFile { Path = "secrets/a.env", Secret = true, Content = "# h\nA=1\nB=2\n" };
+            new OutputWriter(m_dir, false, false).Write(new[] { first });
+
+            IReadOnlyList<FileResult> results = new OutputWriter(m_dir, false, false).Write(new[] { new PlannedFile { Path = "secrets/a.env", Secret = true, Content = "# h\nA=changed\nB=2\nC=3\n" } });
+
+            string path = Path.Combine(m_dir, "secrets", "a.env");
+            Assert.That(results[0].Outcome, Is.EqualTo(FileOutcome.Merged));
+            Assert.That(results[0].Note, Is.EqualTo("added C"));
+            Dictionary<string, string> now = EnvFile.Parse(File.ReadAllText(path));
+            Assert.That(now["A"], Is.EqualTo("1"), "an existing value is never changed");
+            Assert.That(now["C"], Is.EqualTo("3"));
+            Assert.That(File.GetUnixFileMode(path), Is.EqualTo(UnixFileMode.UserRead | UnixFileMode.UserWrite));
+            Assert.That(Directory.EnumerateFiles(m_dir, "*.bak*", SearchOption.AllDirectories), Is.Empty);
+
+            // Nothing missing and a value that differs: kept, as before. With --force the whole file is replaced and the old one kept.
+            Assert.That(new OutputWriter(m_dir, false, false).Write(new[] { new PlannedFile { Path = "secrets/a.env", Secret = true, Content = "A=9\nB=2\nC=3\n" } })[0].Outcome, Is.EqualTo(FileOutcome.Kept));
+            Assert.That(new OutputWriter(m_dir, true, false).Write(new[] { new PlannedFile { Path = "secrets/a.env", Secret = true, Content = "A=9\nB=2\nC=3\n" } })[0].Outcome, Is.EqualTo(FileOutcome.Replaced));
+        }
+
+        [Test]
         public void ABackupOfASecretIsAsPrivateAsTheSecret()
         {
             Assume.That(Unix);

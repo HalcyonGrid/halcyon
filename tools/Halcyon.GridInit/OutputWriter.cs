@@ -20,6 +20,9 @@ namespace Halcyon.GridInit
         /// <summary>Existed and differed; replaced because of <c>--force</c>, the old one kept as <c>.bak</c>.</summary>
         Replaced,
 
+        /// <summary>An existing secret environment file that lacked variables a later run needs (a new option): the missing ones were appended and no existing value was touched.</summary>
+        Merged,
+
         /// <summary>Dry run: would be created.</summary>
         WouldCreate,
 
@@ -145,6 +148,14 @@ namespace Halcyon.GridInit
                     return new FileResult { Path = file.Path, Secret = file.Secret, Outcome = FileOutcome.Unchanged, Note = note };
                 }
 
+                // A secret file gains the variables a new option needs, and never changes one it has: appended, in place of a refusal that would leave the directory half old and half new.
+                if (!m_force && file.Secret && file.Path.EndsWith(".env", StringComparison.Ordinal))
+                {
+                    List<string> added = MergeMissing(target, file);
+                    if (added.Count > 0)
+                        return new FileResult { Path = file.Path, Secret = true, Outcome = FileOutcome.Merged, Note = "added " + string.Join(", ", added) };
+                }
+
                 if (!m_force || file.CreateOnly)
                     return new FileResult { Path = file.Path, Secret = file.Secret, Outcome = FileOutcome.Kept };
 
@@ -155,6 +166,28 @@ namespace Halcyon.GridInit
 
             WriteNew(target, file);
             return new FileResult { Path = file.Path, Secret = file.Secret, Outcome = FileOutcome.Created };
+        }
+
+        private List<string> MergeMissing(string target, PlannedFile file)
+        {
+            FileInfo info = new FileInfo(target);
+            if (!info.Exists || info.LinkTarget != null)
+                return new List<string>();
+
+            string existing = File.ReadAllText(target, Encoding.UTF8);
+            Dictionary<string, string> have = EnvFile.Parse(existing);
+            List<KeyValuePair<string, string>> missing = EnvFile.Parse(file.Content).Where(p => !have.ContainsKey(p.Key)).ToList();
+            if (missing.Count == 0)
+                return new List<string>();
+
+            StringBuilder text = new StringBuilder(existing);
+            if (!existing.EndsWith("\n", StringComparison.Ordinal))
+                text.Append('\n');
+            text.Append("# added by a later halcyon-admin grid init (a new option); no value above this line was changed\n");
+            foreach (KeyValuePair<string, string> pair in missing)
+                text.Append(pair.Key).Append('=').Append(pair.Value).Append('\n');
+            WriteNew(target, new PlannedFile { Path = file.Path, Content = text.ToString(), Secret = true }, overwrite: true);
+            return missing.Select(p => p.Key).ToList();
         }
 
         private static bool SameContent(string target, string content)
@@ -219,7 +252,7 @@ namespace Halcyon.GridInit
                 Directory.CreateDirectory(directory);
         }
 
-        private void WriteNew(string target, PlannedFile file)
+        private void WriteNew(string target, PlannedFile file, bool overwrite = false)
         {
             string directory = System.IO.Path.GetDirectoryName(target);
             EnsureDirectory(directory, file.Secret);
@@ -241,7 +274,7 @@ namespace Halcyon.GridInit
                 // The creation mode is cut by the umask: set the mode that was meant.
                 if (m_unixModes)
                     SetMode(temp, file.Secret ? UnixFileMode.UserRead | UnixFileMode.UserWrite : UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
-                File.Move(temp, target, overwrite: false);
+                File.Move(temp, target, overwrite);
             }
             catch
             {

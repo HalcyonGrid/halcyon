@@ -128,7 +128,7 @@ The Windows build does not set file modes: it says so, and you keep the output d
 
 `grid init` is idempotent. With the same answers a second run changes nothing and says what it kept. **It never overwrites a file that exists and differs** unless you pass `--force`, which replaces what differs and keeps the old file as `NAME.bak`
 (`NAME.bak.1`, ... if that exists; a secret's backup is as private as the secret). It **never rewrites a secret that is in `secrets/secrets.env`**, with or without `--force`: to change one, delete its line, run again with
-`--force`, and restart what uses it. New options add new secrets (turning on `--shared-store compose` later adds the store's password) and leave the others alone. `--dry-run` prints every step and file and changes nothing: it makes no database
+`--force`, and restart what uses it. New options add new secrets, **merged**: turning on `--shared-store compose` or `--metrics compose` on a later run appends the store's password to `secrets/secrets.env` and the connection to the user server's and the inventory service's secret files (`MERGED` in the summary, a comment marking what was added), creates the new secret files, and changes no value that was there. The other files (`compose.yaml`, the configuration) are not edited without `--force`: the summary says which were kept, and `--force` brings them up to date (the old ones kept as `.bak`). `--dry-run` prints every step and file and changes nothing: it makes no database
 connection and needs no password but the asset server's.
 
 A run that stops part way (the database went away) leaves what it did and says so; the same command goes on.
