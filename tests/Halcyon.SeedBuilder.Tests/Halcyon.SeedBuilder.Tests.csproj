@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The seed world of the Compose test grid (handoff brief 32): the builder's archives are built here and loaded into a scene, the land is
+    checked along the seam, the scripts are compiled. No containers needed; the grid itself is checked by tests/Halcyon.ContainerTests.
+  -->
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>Halcyon.SeedBuilder.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../tools/Halcyon.SeedBuilder/Halcyon.SeedBuilder.csproj" />
+    <ProjectReference Include="../Halcyon.Testing/Halcyon.Testing.csproj" />
+    <!-- The compiler, to compile every script of the world, and the LSL API, to check that every function they call is there. -->
+    <ProjectReference Include="../../src/Halcyon.Phlox/Halcyon.Phlox.csproj" />
+    <ProjectReference Include="../../src/Halcyon.Scripting/Halcyon.Scripting.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit3TestAdapter" />
+  </ItemGroup>
+
+</Project>
