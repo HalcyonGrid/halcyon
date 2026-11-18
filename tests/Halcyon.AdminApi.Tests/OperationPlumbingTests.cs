@@ -310,7 +310,7 @@ namespace Halcyon.AdminApi.Tests
         [Test]
         public void TheNewScopesAreGrantableAndTheTemplatesGetThem()
         {
-            string[] added = { "announce:write", "process:control", "diagnostics:read", "jobs:read" };
+            string[] added = { "announce:write", "process:control", "diagnostics:read", "jobs:read", "regions:control", "sessions:write", "moderation:write", "grid:write" };
             foreach (string scope in added)
             {
                 Assert.That(Halcyon.Security.AdminScopes.IsKnown(scope), Is.True, scope);

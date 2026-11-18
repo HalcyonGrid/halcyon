@@ -157,7 +157,7 @@ namespace Halcyon.Admin
                 Params = new[]
                 {
                     Body("label", ParamType.String, "A name for the token, to tell it from others in token list.", required: true),
-                    Body("scopes", ParamType.ScopeList, "A scope the token holds; repeat the option, or give a comma-separated list (1 to 16 in all).", required: true, arg: "SCOPE", flag: "scope"),
+                    Body("scopes", ParamType.ScopeList, "A scope the token holds; repeat the option, or give a comma-separated list (1 to 32 in all).", required: true, arg: "SCOPE", flag: "scope"),
                     Body("expiresAt", ParamType.DateTime, "When the token stops working (at least a minute ahead, at most ten years; ISO 8601, for example 2027-01-01T00:00:00Z). Without it the token lasts until revoked."),
                 },
                 Examples = new[] { "halcyon-admin token create --label \"website\" --scope users:read --scope users:write --token-out /etc/website/halcyon-token" },

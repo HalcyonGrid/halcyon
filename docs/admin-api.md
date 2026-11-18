@@ -119,6 +119,10 @@ token's scopes do not depend on it, ADR 0036.)
 | `process:control` | Shutting down and restarting a process, and cancelling the countdown of either ([below](#typed-operations)). Served by every process that hosts the API (the restart by a region process only). **Stops the whole process** |
 | `diagnostics:read` | What a process says about itself and its regions, never a secret: `GET /v1/process` (its name, version, uptime, run id, its regions and what its exit codes mean) and a running region's agents (id, name and kind). A capability path is never returned |
 | `jobs:read` | Reading a job and the stream of job events. Cancelling a job needs the scope that started it as well (the route decides: `jobs:read` alone gets `403`) |
+| `regions:control` | The lifecycle of a **running** region ([below](#typed-operations)): backup now, take it offline or bring a defined one online in its process, and the process's viewer logins on or off. **Separate from `regions:write`** (a definition is a row; this takes a live region away), so a token that may edit definitions cannot also do this. Served by a region process |
+| `sessions:write` | Kick an agent from a region, teleport an agent (a region process), and log an agent off the grid (the user server) |
+| `moderation:write` | Blacklist entries (add, remove, clear), deleting the objects that match one, and `nuke` (every object of an owner in one region) ([below](#typed-operations)). Served by a region process. **Deletes content**: grant it rarely |
+| `grid:write` | The grid's login level and message of the day, the default region and login lists (the user server), and whether regions may register (the grid server) ([below](#typed-operations)). The values are shared by every copy of the service |
 | `region:self` | A region process reading the definitions of its own port (`GET /v1/regions/by-port/{port}`, nothing else; ADR 0020). It is the scope of a **region token** made with `POST /v1/regions/{id}/tokens`; never from a login, never in a service token made through `POST /v1/tokens` |
 
 Every route names the one scope it needs; a route that names none does not start (deny by default). Logging out and
@@ -141,7 +145,7 @@ and there is no un-apply: removing access is removing scopes. Two templates are 
 
 | Template | Scopes |
 | --- | --- |
-| `administrator` | `auth:login`, `regions:read`, `regions:write`, `users:read`, `users:write`, `tokens:admin`, `access:read`, `access:write`, `im:read`, `im:write`, `announce:write`, `process:control`, `diagnostics:read`, `jobs:read` |
+| `administrator` | `auth:login`, `regions:read`, `regions:write`, `users:read`, `users:write`, `tokens:admin`, `access:read`, `access:write`, `im:read`, `im:write`, `announce:write`, `process:control`, `diagnostics:read`, `jobs:read`, `regions:control`, `sessions:write`, `moderation:write`, `grid:write` |
 | `observer` | `auth:login`, `regions:read`, `users:read`, `access:read`, `diagnostics:read`, `jobs:read` |
 
 `administrator` is every scope an account may hold **as the code defines them at the moment it is applied**, except `console:execute` and
@@ -362,7 +366,7 @@ served by the bridge process, on the `[AdminApi]` listener the environment turns
 
 ### What a service token gets
 
-The scopes asked for (1 to 16), each of which the creator must hold (`403 scope_not_held` otherwise; one scope too many refuses the
+The scopes asked for (1 to 32), each of which the creator must hold (`403 scope_not_held` otherwise; one scope too many refuses the
 lot), from the scopes above other than `auth:login` and `region:self` (those, or any name that is not a scope, are a `400 invalid_request`). A service token carries **its creator's user id**: revoking
 everything of that administrator, or a change to their permissions, ends the service tokens they made too. A service token
 holding `tokens:admin` can make service tokens with no more than its own scopes.
@@ -446,8 +450,8 @@ The console's commands are being replaced by typed routes: each calls the servic
 [the audit of every console command](admin-operations.md)). **A typed route never builds, parses or runs a command line**, and takes the region, the agent or the owner by id: never the console's "selected region".
 This is the first set: the process, the alerts, the running regions' agents and the jobs everything long runs as. `console_passthrough` (below) can be turned off as soon as the routes a grid uses exist.
 
-**After an upgrade: no account gains the new scopes by itself.** A role is a template that is copied onto an account when it is applied, so `administrator` grants the four new scopes (`announce:write`, `process:control`,
-`diagnostics:read`, `jobs:read`) only when it is applied again (`POST /v1/users/{id}/scopes:apply` `{"template": "administrator"}`, or `hc-database --access-apply administrator --user "First Last"`), and `observer`
+**After an upgrade: no account gains the new scopes by itself.** A role is a template that is copied onto an account when it is applied, so `administrator` grants the new scopes (`announce:write`, `process:control`,
+`diagnostics:read`, `jobs:read`, and from stage 2 `regions:control`, `sessions:write`, `moderation:write`, `grid:write`) only when it is applied again (`POST /v1/users/{id}/scopes:apply` `{"template": "administrator"}`, or `hc-database --access-apply administrator --user "First Last"`), and `observer`
 likewise gains `diagnostics:read` and `jobs:read` (not `announce:write` or `process:control`). A **service token's scopes are fixed when it is made**: the website toolkit's existing token, made with `console:execute`, gains
 nothing. Re-apply `administrator` to the account that makes it, log in again, and make a new token with `announce:write`, `process:control` and `diagnostics:read` (the creator must hold each).
 
