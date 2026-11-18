@@ -430,11 +430,11 @@ namespace Halcyon.IntegrationTests
 
             Assert.That(status, Is.EqualTo(HttpStatusCode.OK), body.GetRawText());
             // observer: since brief 43 stage 1 it also holds diagnostics:read and jobs:read.
-            Assert.That(Strings(body.GetProperty("granted")), Is.EqualTo(new[] { "access:read", "auth:login", "diagnostics:read", "jobs:read", "users:read" }));
+            Assert.That(Strings(body.GetProperty("granted")), Is.EqualTo(new[] { "access:read", "auth:login", "content:read", "diagnostics:read", "estates:read", "jobs:read", "users:read" }));
             Assert.That(Strings(body.GetProperty("alreadyHeld")), Is.EqualTo(new[] { "regions:read" }));
             Assert.That(Strings(body.GetProperty("skipped")), Is.Empty);
             Assert.That(body.GetProperty("note").GetString(), Does.Contain("revokes nothing"));
-            Assert.That(Held(account), Is.EqualTo(new[] { "access:read", "auth:login", "diagnostics:read", "jobs:read", "regions:read", "users:read" }));
+            Assert.That(Held(account), Is.EqualTo(new[] { "access:read", "auth:login", "content:read", "diagnostics:read", "estates:read", "jobs:read", "regions:read", "users:read" }));
             Assert.That(m_access.GrantsOf(account).Single(g => g.Scope == "users:read").Via, Is.EqualTo("observer"));
             Assert.That(m_access.GrantsOf(account).Single(g => g.Scope == "regions:read").Via, Is.Null, "what it already held is left as it was");
 

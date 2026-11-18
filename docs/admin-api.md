@@ -123,7 +123,7 @@ token's scopes do not depend on it, ADR 0036.)
 | `sessions:write` | Kick an agent from a region, teleport an agent (a region process), and log an agent off the grid (the user server) |
 | `moderation:write` | Blacklist entries (add, remove, clear), deleting the objects that match one, and `nuke` (every object of an owner in one region) ([below](#typed-operations)). Served by a region process. **Deletes content**: grant it rarely |
 | `grid:write` | The grid's login level and message of the day, the default region and login lists (the user server), and whether regions may register (the grid server) ([below](#typed-operations)). The values are shared by every copy of the service |
-| `content:read` | The listing of the process's content folder and a scan of an archive in it ([below](#content-archives-and-terrain)). Changes nothing, but reads every archive an administrator left in the folder, so **`observer` does not hold it**. Served by a region process |
+| `content:read` | The listing of the process's content folder and a scan of an archive in it ([below](#content-archives-and-terrain)). Changes nothing, but reads every archive an administrator left in the folder (the `observer` template holds it, by the owner's decision of 2026-11-18). Served by a region process |
 | `content:write` | Loading an archive or a heightmap from the content folder into a region (**replaces its objects, terrain and settings**), saving one into it, and editing a region's terrain ([below](#content-archives-and-terrain)). Served by a region process. **Replaces content**: grant it rarely |
 | `estates:read`, `estates:write` | Estates ([below](#estates)): listing and showing them (read); putting a region in an estate and setting an estate's owner and managers (write). Served by the user server |
 | `region:self` | A region process reading the definitions of its own port (`GET /v1/regions/by-port/{port}`, nothing else; ADR 0020). It is the scope of a **region token** made with `POST /v1/regions/{id}/tokens`; never from a login, never in a service token made through `POST /v1/tokens` |
@@ -149,7 +149,7 @@ and there is no un-apply: removing access is removing scopes. Two templates are 
 | Template | Scopes |
 | --- | --- |
 | `administrator` | `auth:login`, `regions:read`, `regions:write`, `users:read`, `users:write`, `tokens:admin`, `access:read`, `access:write`, `im:read`, `im:write`, `announce:write`, `process:control`, `diagnostics:read`, `jobs:read`, `regions:control`, `sessions:write`, `moderation:write`, `grid:write`, `content:read`, `content:write`, `estates:read`, `estates:write` |
-| `observer` | `auth:login`, `regions:read`, `users:read`, `access:read`, `diagnostics:read`, `jobs:read` |
+| `observer` | `auth:login`, `regions:read`, `users:read`, `access:read`, `diagnostics:read`, `jobs:read`, `content:read`, `estates:read` |
 
 `administrator` is every scope an account may hold **as the code defines them at the moment it is applied**, except `console:execute` and
 `console:read` (the console routes are going away, [ADR 0019](adr/0019-one-admin-api-opaque-tokens.md) Amendment 2: those two are granted one by one,

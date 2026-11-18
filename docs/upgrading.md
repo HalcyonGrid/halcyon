@@ -76,8 +76,7 @@ called over TLS has to be behind a proxy that is the only way to the port.
 
 **What you must do**
 
-- **Re-apply `administrator`** to the accounts that should use the new routes: `content:read`, `content:write`, `estates:read` and `estates:write` are new scopes and **no existing account gains one**. `observer` gains none
-  (`content:read` reads every archive left in the content folder). A service token's scopes are fixed when it is made: make new ones.
+- **Re-apply `administrator`** to the accounts that should use the new routes: `content:read`, `content:write`, `estates:read` and `estates:write` are new scopes and **no existing account gains one**. `observer` gains `content:read` and `estates:read` once it is applied again (read-only). A service token's scopes are fixed when it is made: make new ones.
 - **Mount a volume at the content folder** of a region process that will load or save archives: `[AdminApi] content_directory`, `admin-content` under the data directory by default. An administrator puts an archive there
   and collects one by their own means; the API moves no file bytes and one process's folder is not another's ([containers.md](containers.md)).
 

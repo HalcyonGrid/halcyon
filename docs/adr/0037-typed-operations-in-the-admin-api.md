@@ -287,3 +287,10 @@ Handoff brief 43 stage 3 built the content routes, the estates and the CLI comma
 
 - **`nuke` and `blacklist:purge` are cancellable between objects**, as decision 6 says (they were started with `cancellable: false`, so `DELETE /v1/jobs/{id}` was `409 not_cancellable`). A cancelled one keeps what it already deleted and leaves the rest; the one-hour rez bar `nuke` (and a `user` purge) sets stays.
 - **Estate owner and managers are refused while a region of the estate runs** (`409 estate_region_running`). A region writes `replace into estate_settings` with the values it loaded (and its manager list) at its next in-world estate save, which would silently undo the API's change (a removed compromised owner would return). "Running" is "registered with the grid": the estate map joined to the grid's `regions` table (the user server needs no address of a region). A crashed region stays registered until it is brought online and offline again, so the check errs towards refusing; the operator takes the regions offline, changes the estate and brings them online. The assignment of a region to an estate is not refused (a region never writes the map back).
+
+### Owner decisions of 2026-11-18
+
+1. **The XML object formats stay unbuilt** (decision 5 of 2026-11-17 stands): content is an OAR and a heightmap.
+2. **The API's scan does not record asset creators**: a read scope must not write. The console's scan still does.
+3. **A running region keeps the estate it loaded** until it is taken offline and brought online again: accepted. (This is the region not *seeing* an API change; the region later *writing back* its stale owner and managers is the separate fix above, `409 estate_region_running`.)
+4. **The `observer` template holds `content:read` and `estates:read`** (read-only; it still holds no write scope). A caller with `jobs:read` but not `content:read` does not see the results or file names of `content.*` jobs (review fix F6).

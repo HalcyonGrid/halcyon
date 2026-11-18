@@ -334,8 +334,8 @@ namespace Halcyon.AdminApi.Tests
 
             Assert.That(Halcyon.Security.AdminScopes.Observer, Does.Contain("diagnostics:read").And.Contain("jobs:read"));
             Assert.That(Halcyon.Security.AdminScopes.Observer, Does.Not.Contain("announce:write").And.Not.Contain("process:control").And.Not.Contain("console:read"));
-            Assert.That(Halcyon.Security.AdminScopes.Observer, Does.Not.Contain("content:read").And.Not.Contain("content:write").And.Not.Contain("estates:write"),
-                "content:read reads every archive an administrator left in the content folder, so an observer does not hold it");
+            Assert.That(Halcyon.Security.AdminScopes.Observer, Does.Contain("content:read").And.Contain("estates:read"), "the owner's decision of 2026-11-18: an observer may look at content and estates");
+            Assert.That(Halcyon.Security.AdminScopes.Observer, Does.Not.Contain("content:write").And.Not.Contain("estates:write"), "and change nothing");
         }
     }
 }
