@@ -30,6 +30,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
+using System.Net.Http;
 using System.Text;
 using System.Threading.Tasks;
 using LibreMetaverse;
@@ -222,6 +223,94 @@ namespace Halcyon.IntegrationTests.Viewer
                 Assert.That(Completed(await UploadThroughTaskCapability(bob.Session, "UpdateNotecardTaskInventory", box.ID, shared, Notecard("shared"))), Is.True, "control: the item the group may modify and copy");
                 Assert.That(Completed(await UploadThroughTaskCapability(bob.Session, "UpdateNotecardTaskInventory", box.ID, modifyOnly, Notecard("modify only"))), Is.False, "modify without copy is not enough");
                 Assert.That(Completed(await UploadThroughTaskCapability(bob.Session, "UpdateNotecardTaskInventory", box.ID, privateNote, Notecard("private"))), Is.False, "an item never shared with the group stays private");
+            }
+        }
+
+        // ---- 5: what the new capability's tests did not yet pin ----
+
+        /// <summary>
+        /// The permission test runs again when the bytes arrive: Bob takes a ticket while the item is shared with the group, then its owner stops sharing it, and the
+        /// upload is refused, nothing is stored and nothing is recorded for Bob. (Without the second check the ticket would be a standing permission.)
+        /// </summary>
+        [Test]
+        public async Task APermissionTakenAwayBetweenTheTicketAndTheUploadRefusesTheUpload()
+        {
+            await using (Resident alice = await NewResident("Alice", false))
+            await using (Resident bob = await NewResident("Bob", false))
+            {
+                UUID group = await CreateGroup(alice);
+                await JoinThroughInvitation(alice, bob, group);
+                (Primitive box, UUID note) = await GroupObject(alice, group, deed: false, groupMask: PermissionMask.Modify | PermissionMask.Copy | PermissionMask.Move);
+
+                LlsdResponse ticket = await bob.Session.PostCapability("UpdateNotecardTaskInventory", new OSDMap { ["task_id"] = OSD.FromUUID(box.ID), ["item_id"] = OSD.FromUUID(note) });
+                string uploader = ((OSDMap)ticket.Body)["uploader"].AsString();
+                Assert.That(((OSDMap)ticket.Body)["state"].AsString(), Is.EqualTo("upload"), "control: Bob may edit it when he asks");
+
+                SendTaskItemUpdate(alice.Session, box, await TaskEntry(alice.Session, box.ID, note), UUID.Zero, AssetType.Notecard, InventoryType.Notecard, groupMask: 0);
+                await LoginTests.WaitFor(() => ((OSDMap)TaskEntry(alice.Session, box.ID, note).GetAwaiter().GetResult()["permissions"])["group_mask"].AsInteger() == 0, "the item to stop being shared", 15);
+
+                using (HttpResponseMessage response = await Http.PostAsync(new Uri(uploader), new ByteArrayContent(Notecard("Bob, too late"))))
+                {
+                    OSDMap answer = (OSDMap)OSDParser.DeserializeLLSDXml(await response.Content.ReadAsStringAsync());
+                    Assert.That(answer["state"].AsString(), Is.EqualTo("error"), answer.ToString());
+                    Assert.That(answer.ContainsKey("new_asset"), Is.False);
+                }
+                Assert.That(Count("SELECT COUNT(*) FROM notecard_checked WHERE saver_id = @s", ("@s", bob.Id.ToString())), Is.EqualTo(0), "nothing was checked or recorded for the refused upload");
+            }
+        }
+
+        /// <summary>An item is in one prim: another object, and the root of a linked object whose child holds the item, do not find it; the child that holds it does.</summary>
+        [Test]
+        public async Task AnItemIsOnlyFoundInThePrimThatHoldsIt()
+        {
+            ViewerAccount alice = await World.CreateAccount();
+            await using (ViewerSession viewer = await ViewerSession.LogIn(World, alice))
+            {
+                Primitive first = await RezBox(viewer, alice);
+                Primitive second = await RezBox(viewer, alice);
+                UUID note = await CreateTaskNotecard(viewer, first.ID, Unique("in the first"));
+                Assert.That(Completed(await UploadThroughTaskCapability(viewer, "UpdateNotecardTaskInventory", second.ID, note, Notecard("the other box"))), Is.False, "another object");
+
+                viewer.Client.Objects.LinkPrims(viewer.Client.Network.CurrentSim, new List<uint> { second.LocalID, first.LocalID });   // the last is the root
+                await Task.Delay(3000);
+                UUID inChild = await CreateTaskNotecard(viewer, second.ID, Unique("in the child"));
+                Assert.That(Completed(await UploadThroughTaskCapability(viewer, "UpdateNotecardTaskInventory", first.ID, inChild, Notecard("asked of the root"))), Is.False, "the root of the object does not hold the child's item");
+                Assert.That(Completed(await UploadThroughTaskCapability(viewer, "UpdateNotecardTaskInventory", second.ID, inChild, Notecard("asked of the child"))), Is.True, "the prim that holds it does");
+            }
+        }
+
+        /// <summary>
+        /// The type check has two halves, the asset type and the inventory type: an item whose type says notecard and whose inventory type says something else, and
+        /// the reverse, are not saved by the notecard capability. Such an item cannot be made through the capabilities: this one is dropped into the object from an
+        /// inventory item that was seeded with the mismatch.
+        /// </summary>
+        [TestCase(AssetType.Notecard, InventoryType.Texture)]
+        [TestCase(AssetType.Texture, InventoryType.Notecard)]
+        public async Task AnItemWhoseTypeAndInventoryTypeDisagreeIsNotSavedByTheNotecardCapability(AssetType type, InventoryType invType)
+        {
+            ViewerAccount alice = await World.CreateAccount();
+            string name = Unique("odd item");
+            UUID asset = UUID.Random();
+            UUID item = Seed(alice, FolderType.Notecard, asset, type, invType, name, Full, Full, Full);
+
+            await using (ViewerSession viewer = await ViewerSession.LogIn(World, alice))
+            {
+                Primitive box = await RezBox(viewer, alice);
+                DropIntoContents(viewer, box, alice, item, name);
+                UUID inObject = UUID.Zero;
+                await LoginTests.WaitFor(() =>
+                {
+                    OSDMap entry = ((OSDArray)((OSDMap)TaskContents(viewer, box.ID).GetAwaiter().GetResult().Body)["contents"]).Cast<OSDMap>().FirstOrDefault(i => i["name"].AsString() == name);
+                    if (entry == null)
+                        return false;
+                    inObject = entry["item_id"].AsUUID();
+                    return true;
+                }, "the odd item in the box", 15);
+
+                OSDMap answer = await UploadThroughTaskCapability(viewer, "UpdateNotecardTaskInventory", box.ID, inObject, Notecard("not for this item"));
+
+                Assert.That(Completed(answer), Is.False, answer.ToString());
+                Assert.That(Count("SELECT COUNT(*) FROM notecard_checked WHERE saver_id = @s", ("@s", alice.Id.ToString())), Is.EqualTo(0), "nothing was checked or recorded");
             }
         }
 

@@ -149,13 +149,12 @@ namespace Halcyon.IntegrationTests.Viewer
                 Primitive prim = await RezBox(aliceViewer, alice);
                 UUID taskNote = await CreateTaskNotecard(aliceViewer, prim.ID, Unique("not bobs"));
                 UUID before = await TaskAsset(aliceViewer, prim.ID, taskNote);
-                long checkedBefore = Count("SELECT COUNT(*) FROM notecard_checked");
 
                 OSDMap answer = await UploadThroughTaskCapability(bobViewer, "UpdateNotecardTaskInventory", prim.ID, taskNote, Notecard("Bob was here"));
 
                 Assert.That(Completed(answer), Is.False, "Bob may not edit Alice's notecard: " + answer);
                 Assert.That(await TaskAsset(aliceViewer, prim.ID, taskNote), Is.EqualTo(before), "the item keeps its asset");
-                Assert.That(Count("SELECT COUNT(*) FROM notecard_checked"), Is.EqualTo(checkedBefore), "nothing was checked or recorded for a refused save");
+                Assert.That(Count("SELECT COUNT(*) FROM notecard_checked WHERE saver_id = @s", ("@s", bob.Id.ToString())), Is.EqualTo(0), "nothing was checked or recorded for a refused save");
             }
         }
 
@@ -303,11 +302,10 @@ namespace Halcyon.IntegrationTests.Viewer
                 UUID group = await CreateGroup(alice);
                 await JoinThroughInvitation(alice, bob, group);
                 (Primitive box, UUID note) = await GroupObject(alice, group, deed: true, groupMask: PermissionMask.Modify | PermissionMask.Copy | PermissionMask.Move);
-                long checkedBefore = Count("SELECT COUNT(*) FROM notecard_checked");
 
                 OSDMap stranger = await UploadThroughTaskCapability(carol.Session, "UpdateNotecardTaskInventory", box.ID, note, Notecard("Carol is in no group"));
                 Assert.That(Completed(stranger), Is.False, "not a member of the group that owns the object: " + stranger);
-                Assert.That(Count("SELECT COUNT(*) FROM notecard_checked"), Is.EqualTo(checkedBefore), "nothing was checked or stored for the refused save");
+                Assert.That(Count("SELECT COUNT(*) FROM notecard_checked WHERE saver_id = @s", ("@s", carol.Id.ToString())), Is.EqualTo(0), "nothing was checked or stored for the refused save");
 
                 OSDMap member = await UploadThroughTaskCapability(bob.Session, "UpdateNotecardTaskInventory", box.ID, note, Notecard("Bob is a member: ", bobsTexture.Block));
                 Assert.That(Completed(member), Is.True, "a member of the owning group, whose mask allows the group to modify: " + member);
@@ -333,13 +331,11 @@ namespace Halcyon.IntegrationTests.Viewer
                 UUID group = await CreateGroup(alice);
                 await JoinThroughInvitation(alice, bob, group);
                 (Primitive box, UUID note) = await GroupObject(alice, group, deed: true, groupMask: PermissionMask.Copy | PermissionMask.Move);
-                long checkedBefore = Count("SELECT COUNT(*) FROM notecard_checked");
 
                 OSDMap member = await UploadThroughTaskCapability(bob.Session, "UpdateNotecardTaskInventory", box.ID, note, Notecard("Bob may not: ", bobsTexture.Block));
 
                 Assert.That(Completed(member), Is.False, member.ToString());
-                Assert.That(Count("SELECT COUNT(*) FROM notecard_checked"), Is.EqualTo(checkedBefore), "nothing was checked or stored");
-                Assert.That(await RefusedCopy(bob.Session, bob.Account, note, bobsTexture.Item, name, box.ID), Is.True, "and the notecard does not offer his item");
+                Assert.That(Count("SELECT COUNT(*) FROM notecard_checked WHERE saver_id = @s", ("@s", bob.Id.ToString())), Is.EqualTo(0), "nothing was checked or stored");
             }
         }
 

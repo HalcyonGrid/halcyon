@@ -268,7 +268,7 @@ namespace Halcyon.IntegrationTests.Viewer
         /// The UDP <c>UpdateTaskInventory</c> a viewer sends for an item already in an object: with a transaction it names an upload as the item's new asset, without one
         /// it changes the item's fields. <paramref name="ownerMask"/> replaces the item's owner mask when given.
         /// </summary>
-        public static void SendTaskItemUpdate(ViewerSession viewer, Primitive box, OSDMap entry, UUID transaction, AssetType type, InventoryType invType, uint? ownerMask = null)
+        public static void SendTaskItemUpdate(ViewerSession viewer, Primitive box, OSDMap entry, UUID transaction, AssetType type, InventoryType invType, uint? ownerMask = null, uint? groupMask = null)
         {
             OSDMap perms = (OSDMap)entry["permissions"];
             viewer.Client.Network.SendPacket(new UpdateTaskInventoryPacket
@@ -278,7 +278,7 @@ namespace Halcyon.IntegrationTests.Viewer
                 InventoryData = new UpdateTaskInventoryPacket.InventoryDataBlock
                 {
                     ItemID = entry["item_id"].AsUUID(), FolderID = box.ID, CreatorID = perms["creator_id"].AsUUID(), OwnerID = perms["owner_id"].AsUUID(), GroupID = perms["group_id"].AsUUID(),
-                    BaseMask = (uint)perms["base_mask"].AsInteger(), OwnerMask = ownerMask ?? (uint)perms["owner_mask"].AsInteger(), GroupMask = (uint)perms["group_mask"].AsInteger(), EveryoneMask = (uint)perms["everyone_mask"].AsInteger(),
+                    BaseMask = (uint)perms["base_mask"].AsInteger(), OwnerMask = ownerMask ?? (uint)perms["owner_mask"].AsInteger(), GroupMask = groupMask ?? (uint)perms["group_mask"].AsInteger(), EveryoneMask = (uint)perms["everyone_mask"].AsInteger(),
                     NextOwnerMask = (uint)perms["next_owner_mask"].AsInteger(), GroupOwned = false, TransactionID = transaction,
                     Type = (sbyte)type, InvType = (sbyte)invType, Flags = 0, SaleType = 0, SalePrice = 10,
                     Name = Utils.StringToBytes(entry["name"].AsString()), Description = Utils.StringToBytes(""), CreationDate = 1, CRC = 0,

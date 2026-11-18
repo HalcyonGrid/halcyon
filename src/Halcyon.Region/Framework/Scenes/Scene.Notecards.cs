@@ -89,16 +89,14 @@ namespace Halcyon.Region.Framework.Scenes
         /// <summary>
         /// The notecard item in an object that <paramref name="remoteClient"/> may save (<c>UpdateNotecardTaskInventory</c>): the object and the item exist, the item is a
         /// notecard (never a script or anything else: this capability stores nothing but notecards), and the agent may edit it by the same test the transfer of the notecard
-        /// applies (<c>CanEditNotecard</c>: the object's and the item's owner or group, and modify and copy on the item). A zero object id is refused before that test, which
-        /// reads it as "the agent's own inventory". The viewer is told why when there is a reason it can act on.
+        /// applies (<c>CanEditNotecard</c>: the object's and the item's owner or group, and modify and copy on the item; for an item of a group's, the item's own group permissions
+        /// must carry modify and copy). The test is only asked of an item found in the prim named: a zero or unknown object finds no prim, so <c>CanEditNotecard</c> (which reads a
+        /// zero object as "the agent's own inventory") is never asked about one. The viewer is told why when there is a reason it can act on.
         /// </summary>
         public bool TryFindTaskNotecardToSave(IClientAPI remoteClient, UUID primId, UUID itemId, out SceneObjectPart part, out TaskInventoryItem item)
         {
             part = null;
             item = null;
-            if (primId == UUID.Zero || itemId == UUID.Zero)
-                return false;
-
             SceneObjectPart found = GetSceneObjectPart(primId);
             if (found == null || found.ParentGroup == null)
                 return false;
