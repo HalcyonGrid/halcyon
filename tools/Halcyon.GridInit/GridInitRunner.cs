@@ -93,6 +93,9 @@ namespace Halcyon.GridInit
                 database = new DatabaseSetup(a, adminPassword);
                 try
                 {
+                    IReadOnlyList<string> incomplete = database.IncompleteSchemas();
+                    if (incomplete.Count > 0)
+                        return Failed(env, report, incomplete[0] + " Nothing was changed.");
                     bool limitedExists = database.CheckConnectionAndLimitedAccount();
                     if (limitedExists && secrets.Generated.Contains(SecretNames.DatabasePassword))
                     {

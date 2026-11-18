@@ -137,8 +137,43 @@ namespace Halcyon.GridInit
             yield return schema;
         }
 
+        /// <summary>
+        /// A schema that has some tables but not every table of its dump is a load that stopped half way (or a database that is not Halcyon's): "already has tables" must not be taken for "done".
+        /// Returns one sentence for each such schema (empty when each is empty or complete). Changes nothing.
+        /// </summary>
+        public IReadOnlyList<string> IncompleteSchemas()
+        {
+            List<string> problems = new List<string>();
+            using MySqlConnection connection = Open();
+            foreach ((string schema, SchemaKind kind) in new[] { (m_answers.CoreSchema, SchemaKind.Core), (m_answers.RdbSchema, SchemaKind.Region) })
+            {
+                HashSet<string> have = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                using (MySqlCommand command = connection.CreateCommand())
+                {
+                    command.CommandText = "SELECT table_name FROM information_schema.tables WHERE table_schema = @schema";
+                    command.Parameters.AddWithValue("@schema", schema);
+                    using MySqlDataReader reader = command.ExecuteReader();
+                    while (reader.Read())
+                        have.Add(reader.GetString(0));
+                }
+
+                if (have.Count == 0)
+                    continue;
+
+                string[] missing = Regex.Matches(Schemas.Read(kind), "CREATE TABLE `([A-Za-z0-9_]+)`").Select(m => m.Groups[1].Value).Where(t => !have.Contains(t)).Distinct().ToArray();
+                if (missing.Length > 0)
+                    problems.Add("The schema " + schema + " has " + have.Count.ToString(CultureInfo.InvariantCulture) + " tables but not all of a " + (kind == SchemaKind.Core ? "core" : "region") + " schema's (missing "
+                        + string.Join(", ", missing.Take(5)) + (missing.Length > 5 ? " and " + (missing.Length - 5).ToString(CultureInfo.InvariantCulture) + " more" : string.Empty) + "): a load that stopped half way, or a database that is not Halcyon's. Grid init never drops a schema: drop it yourself and run again.");
+            }
+            return problems;
+        }
+
         public StepResult EnsureSchema(string schema, string type)
         {
+            IReadOnlyList<string> incomplete = IncompleteSchemas().Where(p => p.StartsWith("The schema " + schema + " ", StringComparison.Ordinal)).ToList();
+            if (incomplete.Count > 0)
+                throw new GridInitException(incomplete[0]);
+
             string step = "the " + (type == "core" ? "core" : "region") + " schema " + schema;
             int code = Tool(new[] { "--init", "--if-empty", "--type", type }.Concat(ConnectionArguments(schema)), out string output, out string error);
             if (code != 0)

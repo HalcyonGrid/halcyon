@@ -64,7 +64,7 @@ Each step is skipped when it is already done, so the command is safe to repeat. 
 
 1. **Checks** the answers, the output directory (writable, not a file), the database administrator's credential (and that the server is MySQL) and whether the limited account already exists. A wrong administrator password ends here with nothing written, not even the output directory.
 2. **Writes the secrets**, before the database is touched, so that the limited account's password cannot exist only in memory.
-3. **The database**: the two schemas are created and loaded (`hc-database --init --if-empty`, in this process: a schema that already has tables is left alone), whatever upgrade scripts exist are applied (`--upgrade`), the limited account is
+3. **The database**: the two schemas are created and loaded (`hc-database --init --if-empty`, in this process: a schema that already has every table of its dump is left alone; one that has some but not all, a load that stopped half way, is refused before anything is written, and grid init never drops a schema: drop it and run again), whatever upgrade scripts exist are applied (`--upgrade`), the limited account is
    created, and the first administrator is made (below).
 4. **Writes the configuration** of every process and, with `--emit`, the units or the Compose project.
 5. **Prints** what was done by name, the secrets by name, and the exact commands that go on.

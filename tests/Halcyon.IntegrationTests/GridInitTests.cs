@@ -412,6 +412,29 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
+        public void AHalfLoadedSchemaIsRefusedBeforeAnythingIsWrittenAndACompleteOneStillIsLeftAlone()
+        {
+            Grid grid = NewGrid();
+            // An interrupted load: a database with a table or two of the dump and not the rest.
+            Execute("CREATE DATABASE " + grid.Core);
+            Execute("CREATE TABLE users (UUID varchar(36))", grid.Core);
+            Execute("CREATE TABLE regions (uuid varchar(36))", grid.Core);
+
+            GridInitResult result = Run(grid, Answers(grid));
+
+            Assert.That(result.ExitCode, Is.EqualTo(1));
+            Assert.That(grid.Error.ToString(), Does.Contain("has 2 tables but not all of a core schema's").And.Contain("never drops a schema").And.Contain("Nothing was changed"));
+            Assert.That(Directory.Exists(grid.Output), Is.False);
+            Assert.That(Query("SELECT COUNT(*) FROM mysql.user WHERE User = '" + grid.User + "'").Single(), Is.EqualTo("0"));
+            Assert.That(Query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '" + grid.Core + "'").Single(), Is.EqualTo("2"), "nothing was loaded over it");
+
+            // Once it is dropped the same command makes a complete one, and a rerun leaves a complete schema alone.
+            Execute("DROP DATABASE " + grid.Core);
+            Assert.That(Run(grid, Answers(grid)).ExitCode, Is.EqualTo(0), grid.Error.ToString());
+            Assert.That(Run(grid, Answers(grid, null)).ExitCode, Is.EqualTo(0), grid.Error.ToString());
+        }
+
+        [Test]
         public void ANewAdministratorWithNoPasswordGivenAndNoTerminalIsAProblemFoundBeforeAnythingIsWritten()
         {
             Grid grid = NewGrid();
