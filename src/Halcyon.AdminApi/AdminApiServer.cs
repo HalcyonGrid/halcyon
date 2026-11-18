@@ -35,6 +35,8 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 using Halcyon.AdminApi.Auth;
+using Halcyon.AdminApi.Jobs;
+using Halcyon.AdminApi.Operations;
 using Halcyon.AdminApi.Tokens;
 using Halcyon.Configuration;
 using Halcyon.SharedStore;
@@ -73,11 +75,16 @@ namespace Halcyon.AdminApi
         /// <summary>Where the OpenAPI document is served.</summary>
         public const string OpenApiPath = "/" + Version + "/openapi.json";
 
+        /// <summary>The name of the OpenAPI security scheme every token route names.</summary>
+        public const string BearerScheme = "bearer";
+
         private readonly WebApplication m_app;
         private readonly ListenEndpoint m_endpoint;
         private readonly X509Certificate2 m_certificate;
         private readonly ITokenStore m_tokenStore;
         private readonly bool m_ownsTokenStore;
+        private readonly IIdempotencyStore m_idempotency;
+        private readonly JobStore m_jobs;
         private readonly IDisposable[] m_owned;
         private bool m_started;
         private bool m_disposed;
@@ -106,7 +113,7 @@ namespace Halcyon.AdminApi
         /// <exception cref="ConfigException">
         /// The settings have a problem, the TLS certificate cannot be loaded, or the shared store cannot be reached.
         /// </exception>
-        public AdminApiServer(AdminApiSettings settings, IEnumerable<AdminApiRouteGroup> groups, Func<bool> isUp = null, ITokenStore tokenStore = null, SharedStoreConnection sharedStore = null)
+        public AdminApiServer(AdminApiSettings settings, IEnumerable<AdminApiRouteGroup> groups, Func<bool> isUp = null, ITokenStore tokenStore = null, SharedStoreConnection sharedStore = null, IIdempotencyStore idempotencyStore = null)
         {
             if (settings == null)
                 throw new ArgumentNullException(nameof(settings));
@@ -116,6 +123,18 @@ namespace Halcyon.AdminApi
                 throw new ConfigException("The admin API cannot start: " + String.Join(" ", problems));
 
             List<AdminApiRouteGroup> groupList = (groups ?? Enumerable.Empty<AdminApiRouteGroup>()).ToList();
+
+            // [AdminApi] console_passthrough = false (ADR 0037 decision 14): the console group is not served, so its routes answer 404 and neither
+            // /v1/capabilities nor the OpenAPI document lists it. What it owns (the console feed) is let go. The local console is not touched.
+            if (!settings.ConsolePassthrough)
+            {
+                foreach (AdminApiRouteGroup console in groupList.Where(g => g.Name == "console").ToList())
+                {
+                    console.Owned?.Dispose();
+                    groupList.Remove(console);
+                }
+            }
+
             string duplicate = groupList.GroupBy(g => g.Name).Where(g => g.Count() > 1).Select(g => g.Key).FirstOrDefault();
             if (duplicate != null)
                 throw new ArgumentException("The route group \"" + duplicate + "\" is given twice.", nameof(groups));
@@ -126,6 +145,11 @@ namespace Halcyon.AdminApi
 
             m_ownsTokenStore = tokenStore == null;
             m_tokenStore = tokenStore ?? OpenTokenStore(settings, sharedStore);
+
+            // Idempotency records live where the tokens do: the shared store with the RESP token store, this process's memory with the memory one.
+            SharedStoreConnection shared = (m_tokenStore as RespTokenStore)?.Connection;
+            m_idempotency = idempotencyStore ?? (shared != null ? new RespIdempotencyStore(shared) : new MemoryIdempotencyStore());
+            m_jobs = new JobStore(ProcessRun.Id, TimeProvider.System, TimeSpan.FromMinutes(settings.JobRetentionMinutes));
             try
             {
                 m_certificate = settings.TlsEnabled ? LoadCertificate(settings) : null;
@@ -173,16 +197,35 @@ namespace Halcyon.AdminApi
             });
 
             // The framework's own generator describes every route from its typed results and declared errors (RouteMetadata).
-            builder.Services.AddOpenApi(Version, openApi => openApi.AddDocumentTransformer((document, context, cancel) =>
+            builder.Services.AddOpenApi(Version, openApi =>
             {
-                document.Info = new OpenApiInfo
+                openApi.AddDocumentTransformer((document, context, cancel) =>
                 {
-                    Title = "Halcyon admin API",
-                    Version = Version,
-                    Description = "Administration of a Halcyon process (ADR 0019). Every error answers { \"error\": \"code\", \"message\": \"...\" }.",
-                };
-                return Task.CompletedTask;
-            }));
+                    document.Info = new OpenApiInfo
+                    {
+                        Title = "Halcyon admin API",
+                        Version = Version,
+                        Description = "Administration of a Halcyon process (ADR 0019). Every error answers { \"error\": \"code\", \"message\": \"...\" }.",
+                    };
+
+                    // Every route that needs a token says which scope (ADR 0037 decision 12): the bearer scheme, and per operation the one scope it checks.
+                    document.Components ??= new OpenApiComponents();
+                    document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
+                    document.Components.SecuritySchemes[BearerScheme] = new OpenApiSecurityScheme { Type = SecuritySchemeType.Http, Scheme = "bearer", Description = "An opaque admin API token (POST /v1/auth/login or POST /v1/tokens)." };
+                    return Task.CompletedTask;
+                });
+
+                openApi.AddOperationTransformer((operation, context, cancel) =>
+                {
+                    AccessRule rule = context.Description.ActionDescriptor.EndpointMetadata.OfType<AccessRule>().FirstOrDefault();
+                    if (rule != null && !rule.Anonymous)
+                    {
+                        operation.Security ??= new List<OpenApiSecurityRequirement>();
+                        operation.Security.Add(new OpenApiSecurityRequirement { [new OpenApiSecuritySchemeReference(BearerScheme, context.Document)] = rule.AnyOf.ToList() });
+                    }
+                    return Task.CompletedTask;
+                });
+            });
 
             IReadOnlyList<string> origins = settings.NormalizedOrigins;
             if (origins.Count > 0)
@@ -194,6 +237,8 @@ namespace Halcyon.AdminApi
             }
 
             builder.Services.AddSingleton<ITokenStore>(m_tokenStore);
+            builder.Services.AddSingleton(settings);
+            builder.Services.AddSingleton(new AdminOperations(settings, m_tokenStore, m_idempotency, m_jobs));
             BearerHandler.Register(builder.Services);
 
             WebApplication app = builder.Build();
@@ -317,6 +362,21 @@ namespace Halcyon.AdminApi
                 : "[ADMIN API]: Token store: in this process (no [SharedStore] is configured). Tokens vanish when it stops and no other process sees them; "
                 + "a grid with several processes hosting the API needs [SharedStore] connection.");
             return new MemoryTokenStore();
+        }
+
+        /// <summary>
+        /// Every route of the route groups this server serves (not the health and capabilities routes, and not the OpenAPI document): what the
+        /// authorisation tests of every group enumerate, so a route added later cannot be left out of them.
+        /// </summary>
+        public IReadOnlyList<RouteEndpoint> RouteEndpoints
+        {
+            get
+            {
+                string[] prefixes = RouteGroups.Select(g => "/" + Version + "/" + g).ToArray();
+                return ((IEndpointRouteBuilder)m_app).DataSources.SelectMany(source => source.Endpoints).OfType<RouteEndpoint>()
+                    .Where(e => prefixes.Any(prefix => e.RoutePattern.RawText == prefix || (e.RoutePattern.RawText ?? String.Empty).StartsWith(prefix + "/", StringComparison.Ordinal)))
+                    .ToList();
+            }
         }
 
         /// <summary>The route groups this process serves, in the order given.</summary>
@@ -492,6 +552,8 @@ namespace Halcyon.AdminApi
                 // Stopping took longer than allowed; disposing closes what is left.
             }
             await m_app.DisposeAsync();
+            m_jobs.Dispose();
+            m_idempotency.Dispose();
             m_certificate?.Dispose();
             if (m_ownsTokenStore)
                 m_tokenStore.Dispose();

@@ -82,6 +82,12 @@ namespace Halcyon.AdminApi.Tokens
             return new RespTokenStore(SharedStoreConnection.Open(connection, RequiredFeatures, localClock ?? TimeProvider.System, "halcyon-admin-api"), true);
         }
 
+        /// <summary>The shared store connection this store uses: the idempotency records of typed operations go on it too (ADR 0037 decision 9).</summary>
+        internal SharedStoreConnection Connection
+        {
+            get { return m_shared; }
+        }
+
         public bool IsAvailable
         {
             get { return !m_disposed && m_shared.IsAvailable; }

@@ -794,6 +794,31 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
+        /// <summary>
+        /// A scene asks its process to restart (an estate manager's "restart region" countdown that has run out, <see cref="Scene.RestartNow"/>): the process answers with
+        /// its one restart, which ends it and every region in it (ADR 0037 decision 5). Raised through <see cref="TriggerRestartProcessRequested"/>.
+        /// </summary>
+        public event Action OnRestartProcessRequested;
+
+        /// <summary>Tells every subscriber the scene wants the process restarted; one that throws does not stop the others hearing it.</summary>
+        public void TriggerRestartProcessRequested()
+        {
+            Action handler = OnRestartProcessRequested;
+            if (handler == null)
+                return;
+            foreach (Action subscriber in handler.GetInvocationList())
+            {
+                try
+                {
+                    subscriber();
+                }
+                catch (Exception e)
+                {
+                    m_log.ErrorFormat("[EVENT MANAGER]: Delegate for TriggerRestartProcessRequested failed - continuing.  {0} {1}", e.GetType().Name, e.StackTrace);
+                }
+            }
+        }
+
         public void TriggerShutdown()
         {
             handlerShutdown = OnShutdown;

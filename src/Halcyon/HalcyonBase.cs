@@ -521,6 +521,8 @@ namespace Halcyon
             }
 
             scene.EventManager.OnShutdown += delegate() { ShutdownRegion(scene); };
+            // A scene asks for a restart (an estate manager's countdown ran out): the process restarts, every region in it with it (ADR 0037 decision 5).
+            scene.EventManager.OnRestartProcessRequested += RestartProcess;
 
             mscene = scene;
             return clientServer;
