@@ -569,7 +569,7 @@ write the same rows (the console reads a file on its own machine; the API takes 
 
 ### Content: archives and terrain
 
-A region process serves the content routes (`content:read`, `content:write`). **Content is a file name in one folder** (ADR 0037 decision 8): `[AdminApi] content_directory` (default `admin-content` under the data directory,
+A region process serves the content routes (`content:read`, `content:write`); `scaling: per-instance` (a region simulator is exempt from the scaling principle, ADR 0029: its jobs, its folder and its regions are its own, and a client addresses the process it means). **Content is a file name in one folder** (ADR 0037 decision 8): `[AdminApi] content_directory` (default `admin-content` under the data directory,
 `HALCYON_DATA_DIR`; created at start-up; [configuration](configuration.md#adminapi)) is **the only place a typed content route reads or writes**. The administrator puts an archive there, or collects one, **by their own
 means** (a shell, a volume mount, `docker cp`); the API moves no file bytes, and **one process's folder is not another's** (under containers, mount a volume at it: [containers](containers.md#what-a-process-writes-the-read-only-survey)).
 `GET /v1/process/content` lists what is there (name, size, modified time, never the folder's path), so a client can see what the administrator left without a disk of its own.
@@ -599,7 +599,7 @@ route carries the file's name (`file <name>`; the one free-form field, safe beca
 ### Estates
 
 The `estates` routes (`estates:read`, `estates:write`) are the minimum ADR 0033 point 2.6 asks for: one operator call that puts a region in an estate, with a way to see the estates and to set an estate's owner and managers.
-**The user server serves them** (the estate data layer moved to `Halcyon.Framework`, so no running region is needed), over the estate tables in the core database; a column or a list at a time, never the whole estate row,
+**The user server serves them** (`scaling: shared-state`, as the user server is: it holds nothing in memory, any copy answers any request; the estate data layer moved to `Halcyon.Framework`, so no running region is needed), over the estate tables in the core database; a column or a list at a time, never the whole estate row,
 so a region process that saved the estate's other settings a moment ago is not overwritten. An owner or manager must be an account (`404 user_not_found`), a region must be one the grid knows, and **a change of owner or manager
 revokes that account's admin API tokens**, as the in-world editor's does (the answer's `revocation` says whether it was `applied`, `recorded`, `failed` or `no_store`).
 

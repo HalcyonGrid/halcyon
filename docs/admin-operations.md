@@ -176,7 +176,7 @@ Registered by `HalcyonSimulator.RegisterConsoleCommands` unless another file is 
 | `save oar <oar> <store_assets>` | writes the selected or first region to an archive, with or without assets | content | overwrites the file | path, 0 or 1 | **route** (a job; `overwrite` must be said) | `POST /v1/running-regions/{id}/archives:save`, `content:write` |
 | `saveexplicit oar <region> <oar> <store_assets>` | the same, for the named region | content | overwrites the file | region, path, 0 or 1 | **route** (the same route) | the same |
 | `saveportable oar <oar> [creator uuid ...]` | writes the **first** region to an archive, assets always included, "suitable for export": only assets created by the listed ids (`ArchiveRegion(path, id, creatorIds)`) | content | overwrites the file | path, creators | **route** (`allowedCreators` in the body, the region explicit) | the same |
-| `scan oar <oar>` | reads an archive and logs the creators of its assets; changes nothing | content | no | path | **route** (a job; the result lists the creators) | `POST /v1/process/archives:scan`, `content:read` |
+| `scan oar <oar>` | reads an archive and logs the creators of its assets; changes nothing | content | no | path | **route** (a job; the result lists the creators; built per region, and it does not record them in `asset_creators` as the console's scan does: stage 3) | `POST /v1/running-regions/{id}/archives:scan`, `content:read` |
 | `save xml`, `load xml [-newIDs [x y z]]` | the old XML object format: the code itself logs that it is DEPRECATED and may be removed | content | `load` adds objects | path | **not relevant**: deprecated by its own message; OAR holds what a grid needs. Doubt: none known | none |
 | `save xml2`, `load xml2` | the region's objects as XML2, no assets, terrain or parcels | content | `load` adds objects | path | **not relevant**: OAR is the grid's archive format and carries everything XML2 lacks. Doubt: a toolkit may use XML2 (H3, not verified); the owner decides | none |
 | `save prims xml2 [<prim name> <file>]` | saves the prims with a name to XML2 (default name `Primitive`) | content | overwrites a file | name, path | **not relevant**: as `save xml2` | none |
@@ -327,9 +327,10 @@ again for this page**; if it calls `Region.*`, those routes move up to stage 1).
 
 There is **no console command for estates** (nothing registers `estate_*`: estate work is in-world or in the database) and **none for a god level**
 (`create user` has no level argument and there is no `set god level`). "A typed route per command" gives neither; both are ADR 0033 and brief 11
-features, not console parity. Stage 3 builds the minimum ADR 0033 point 2.6 names (list estates, assign a region to an estate, set an owner and
-managers); `MySQLEstateData` lives in `src/Halcyon.Region/Data/MySQL/`, a `Halcyon.Region` path that the user server does not reference (hypothesis H5 held
-by reading: serving estates from the user server means moving it to `Halcyon.Framework`, which stage 3 sizes).
+features, not console parity. Stage 3 built the minimum ADR 0033 point 2.6 names (list and show estates, put a region in an estate, set an owner and
+managers), **served by the user server**: `MySQLEstateStore` (the estate data layer) moved from `Halcyon.Region` to `Halcyon.Framework`, which is all hypothesis H5 needed (its
+dependencies were already in the framework). `GET /v1/estates`, `GET /v1/estates/{id}`, `PUT /v1/estates/{id}/regions/{regionId}`, `PUT /v1/estates/{id}/owner` and `PUT /v1/estates/{id}/managers`
+([admin-api.md](admin-api.md#estates)).
 
 ## Route sheet
 
@@ -349,7 +350,7 @@ that answers. Fields are request then response. The names are proposals for the 
 
 **Moderation** (simulator, `moderation:write`; built in stage 2, ADR 0037 "Stage 2 as built"): `GET /v1/process/blacklist` (`diagnostics:read`) `{ entries: [{kind, value}] }`; `POST /v1/process/blacklist` `{ kind: owner|creator|name|user, value }` (**deletes nothing**); `DELETE /v1/process/blacklist?kind=&value=`; `POST /v1/process/blacklist:clear` `{ confirm: "clear" }`; **per region**: `POST /v1/running-regions/{id}/nuke` `{ ownerId | "all", confirm, dryRun? }` and `POST /v1/running-regions/{id}/blacklist:purge` `{ kind, value, confirm: "purge", dryRun? }` (jobs; a dry run answers `{dryRun, objects, prims}`).
 
-**Content** (simulator; `file` is a name in `[AdminApi] content_directory`, never a path): `GET /v1/process/content` (`content:read`) `{ files: [{name, size, modified}] }`; `POST /v1/process/archives:scan` `{ file }` (`content:read`, a job, result `{ creators }`); `POST /v1/running-regions/{id}/archives:load` `{ file, allowReassign?, ignoreErrors?, allowedIds?, confirm, dryRun? }` and `archives:save` `{ file, storeAssets, allowedCreators?, overwrite? }` (`content:write`, jobs); `POST .../terrain:{fill|elevate|lower|multiply|flip|rescale|bake|revert|load|save}` (`content:write`; `load` takes `{ file, tile? }`).
+**Content** (simulator; `file` is a name in `[AdminApi] content_directory`, never a path): `GET /v1/process/content` (`content:read`) `{ files: [{name, size, modified}] }`; `POST /v1/running-regions/{id}/archives:scan` `{ file }` (`content:read`, a job, result `{ creators }`; per region, built in stage 3); `POST /v1/running-regions/{id}/archives:load` `{ file, allowReassign?, ignoreErrors?, allowedIds?, confirm, dryRun? }` and `archives:save` `{ file, storeAssets, allowedCreators?, overwrite? }` (`content:write`, jobs); `POST .../terrain:{fill|elevate|lower|multiply|flip|rescale|bake|revert|load|save}` (`content:write`; `load` takes `{ file, tile? }`).
 
 **Grid settings** (`grid:write`; the reads `diagnostics:read`): user server `GET`/`PUT /v1/grid/login` `{ minLevel, text }`, `GET`/`PUT /v1/grid/default-regions` and `/v1/grid/default-logins` `{ locations: [string] }`; grid server `GET`/`PUT /v1/grid/registration` `{ enabled }`. None ships until its state is shared.
 
