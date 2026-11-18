@@ -17,8 +17,11 @@ namespace Halcyon.Region.CoreModules.Capabilities
     /// <item>at most <see cref="MaxPending"/> events wait (normal-priority events are dropped oldest first, then high-priority ones; <see cref="DroppedPending"/> counts them);</item>
     /// <item>one batch is sent at most 1 + <see cref="MaxResends"/> times; a batch that is still not acked after that is given up (<see cref="AbandonedEvents"/> counts its
     /// events), which is what happened to every unacknowledged batch before this record;</item>
-    /// <item>a viewer that has never once acked a batch, and polls again with the first one still unacked after it was sent twice, does not ack at all: it is a client from before
-    /// acks, and keeping batches for it would only repeat them, so it is not kept any more (<see cref="Legacy"/>).</item>
+    /// <item>a viewer that has never once acked a batch, and polls again with the first one still unacked after it was sent twice, is taken for a client from before acks
+    /// (<see cref="Legacy"/>): the batch is sent a third and last time and released with it, and no batch is kept for it any more, so it is not repeated at forever. <b>Legacy is a
+    /// provisional state, not a verdict</b>: the wire cannot tell a client that does not ack from a viewer whose first responses were lost (a proxy that reset the connection), so
+    /// the first poll whose <c>ack</c> names the id of the last batch sent clears it and batches are kept again. The batch is therefore never dropped on the way to Legacy; the cost
+    /// is a client from before acks being sent its first batch three times, and a viewer whose first three responses are all lost losing that one batch.</item>
     /// </list>
     /// <para>Ids are compared for equality only, never for order, so they may wrap. A batch's id is the running count of events sent plus a random start, as it was before.</para>
     /// </remarks>
@@ -37,6 +40,9 @@ namespace Halcyon.Region.CoreModules.Capabilities
         private int m_retainedSends;
         private int m_sequence;
         private bool m_everAcked;
+        private bool m_hasSent;
+        private int m_lastSentId;
+        private bool m_lastSend;
 
         public EventQueueBatches(int firstId, int maxPending = DefaultMaxPending, int maxResends = DefaultMaxResends)
         {
@@ -56,7 +62,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
         public int InFlightId { get { return m_retainedId; } }
 
-        /// <summary>The client does not acknowledge, so batches are no longer kept for it.</summary>
+        /// <summary>The client has not acknowledged its first batch after two sends, so batches are no longer kept for it until it acknowledges one.</summary>
         public bool Legacy { get; private set; }
 
         public long DroppedPending { get; private set; }
@@ -86,32 +92,65 @@ namespace Halcyon.Region.CoreModules.Capabilities
             return dropped;
         }
 
-        /// <summary>
-        /// Applies the <c>ack</c> of a poll that has just arrived (null when it carried none). An ack that names the batch in flight acknowledges it; any other ack leaves it to be sent
-        /// again, unless it has been sent as often as the bounds allow.
-        /// </summary>
-        public void Acknowledge(int? ack)
+        /// <summary>What an <c>ack</c> changed, for the caller to log: counts only.</summary>
+        public readonly struct AckOutcome
         {
-            if (m_retained == null)
-                return;
-
-            if (ack.HasValue && ack.Value == m_retainedId)
+            public AckOutcome(bool becameLegacy, bool legacyCleared, int abandonedEvents, int sends)
             {
-                m_retained = null;
-                m_everAcked = true;
-                return;
+                BecameLegacy = becameLegacy;
+                LegacyCleared = legacyCleared;
+                AbandonedEvents = abandonedEvents;
+                Sends = sends;
             }
+
+            /// <summary>The viewer was just taken for a client from before acks.</summary>
+            public bool BecameLegacy { get; }
+
+            /// <summary>The viewer acked, and had been taken for one that does not.</summary>
+            public bool LegacyCleared { get; }
+
+            /// <summary>Events of a batch given up on because it was sent as often as the bounds allow.</summary>
+            public int AbandonedEvents { get; }
+
+            /// <summary>How many times that batch had been sent.</summary>
+            public int Sends { get; }
+        }
+
+        /// <summary>
+        /// Applies the <c>ack</c> of a poll that has just arrived (null when it carried none). An ack that names the last batch sent acknowledges it (and proves the viewer acks); any
+        /// other ack leaves the batch in flight to be sent again, unless it has been sent as often as the bounds allow.
+        /// </summary>
+        public AckOutcome Acknowledge(int? ack)
+        {
+            if (ack.HasValue && m_hasSent && ack.Value == m_lastSentId)
+            {
+                bool cleared = Legacy;
+                m_everAcked = true;
+                Legacy = false;
+                m_lastSend = false;
+                m_retained = null;
+                return new AckOutcome(false, cleared, 0, 0);
+            }
+
+            if (m_retained == null || m_lastSend)
+                return default(AckOutcome);
 
             if (!m_everAcked && m_retainedSends >= 2)
             {
-                // Twice sent, never once acknowledged by this viewer: it does not ack.
+                // Twice sent, never once acknowledged by this viewer: from before acks, or its responses were cut. The batch goes out once more and is not kept after that.
                 Legacy = true;
-                Abandon();
+                m_lastSend = true;
+                return new AckOutcome(true, false, 0, m_retainedSends);
             }
-            else if (m_retainedSends > m_maxResends)
+
+            if (m_retainedSends > m_maxResends)
             {
-                Abandon();
+                int sends = m_retainedSends;
+                int events = Abandon();
+                return new AckOutcome(false, false, events, sends);
             }
+
+            return default(AckOutcome);
         }
 
         /// <summary>
@@ -126,6 +165,12 @@ namespace Halcyon.Region.CoreModules.Capabilities
                 id = m_retainedId;
                 events = m_retained;
                 resent = true;
+                if (m_lastSend)
+                {
+                    m_lastSend = false;
+                    m_retained = null;
+                }
+
                 return true;
             }
 
@@ -145,6 +190,8 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
             id = m_sequence;
             events = batch;
+            m_hasSent = true;
+            m_lastSentId = id;
             if (!Legacy)
             {
                 m_retained = batch;
@@ -160,12 +207,15 @@ namespace Halcyon.Region.CoreModules.Capabilities
             m_high.Clear();
             m_normal.Clear();
             m_retained = null;
+            m_lastSend = false;
         }
 
-        private void Abandon()
+        private int Abandon()
         {
-            AbandonedEvents += m_retained.Count;
+            int events = m_retained.Count;
+            AbandonedEvents += events;
             m_retained = null;
+            return events;
         }
     }
 }

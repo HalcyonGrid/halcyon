@@ -187,7 +187,7 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
-        public void AViewerThatHasNeverAckedStopsHavingBatchesKeptAfterTheFirstResend()
+        public void AViewerThatHasNeverAckedGetsItsFirstBatchOneLastTimeAndThenNothingIsKeptForIt()
         {
             EventQueueBatches q = new EventQueueBatches(0);
             q.Enqueue(Ev(1), false);
@@ -199,15 +199,105 @@ namespace Halcyon.Region.Tests.CoreModules
             Take(q, out id, out resent);
             Assert.That(resent, Is.True, "sent again once, in case the first poll was cut");
 
-            q.Acknowledge(null); // and it still has not acked what it was sent twice
+            EventQueueBatches.AckOutcome outcome = q.Acknowledge(null); // and it still has not acked what it was sent twice
             Assert.That(q.Legacy, Is.True);
-            Assert.That(q.InFlight, Is.False);
-            Assert.That(q.AbandonedEvents, Is.EqualTo(1));
+            Assert.That(outcome.BecameLegacy, Is.True, "the caller logs the change");
+            Assert.That(outcome.AbandonedEvents, Is.EqualTo(0), "the batch is not given up: a real viewer whose responses were cut still gets it");
+            Assert.That(q.HasWork, Is.True);
+            OSDArray last = Take(q, out id, out resent);
+            Assert.That(resent, Is.True, "the third and last send");
+            Assert.That(Numbers(last), Is.EqualTo(new[] { 1 }));
+            Assert.That(q.InFlight, Is.False, "and it is released with that send: it is not repeated at a client that does not ack");
+            Assert.That(q.AbandonedEvents, Is.EqualTo(0));
 
             q.Enqueue(Ev(2), false);
             Take(q, out id, out resent);
             Assert.That(q.InFlight, Is.False, "from now on a batch is not kept, as before acks were read");
             Assert.That(q.HasWork, Is.False);
+        }
+
+        [Test]
+        public void AViewerWhoseFirstTwoResponsesWereLostThenAcksKeepsGettingItsEvents()
+        {
+            EventQueueBatches q = new EventQueueBatches(0);
+            q.Enqueue(Ev(1), false);
+            int id;
+            bool resent;
+            Take(q, out id, out resent); // lost
+            q.Acknowledge(null);
+            Take(q, out id, out resent); // lost
+            q.Acknowledge(null);
+            OSDArray third = Take(q, out id, out resent); // arrives
+            Assert.That(Numbers(third), Is.EqualTo(new[] { 1 }), "the first batch was not lost");
+            Assert.That(q.Legacy, Is.True, "provisionally: nothing has been acked yet");
+
+            EventQueueBatches.AckOutcome outcome = q.Acknowledge(id);
+
+            Assert.That(outcome.LegacyCleared, Is.True, "a viewer that acks is not from before acks");
+            Assert.That(q.Legacy, Is.False);
+
+            // from here it is kept as for any viewer that acks: a lost response is sent again
+            q.Enqueue(Ev(2), false);
+            int id2;
+            Take(q, out id2, out resent);
+            Assert.That(q.InFlight, Is.True);
+            q.Acknowledge(id);
+            OSDArray again = Take(q, out id2, out resent);
+            Assert.That(resent, Is.True);
+            Assert.That(Numbers(again), Is.EqualTo(new[] { 2 }));
+        }
+
+        [Test]
+        public void AViewerThatAcksOnlyAfterItWasTakenForLegacyIsRestoredByTheAckOfALaterBatch()
+        {
+            EventQueueBatches q = new EventQueueBatches(0);
+            q.Enqueue(Ev(1), false);
+            int id;
+            bool resent;
+            Take(q, out id, out resent);
+            q.Acknowledge(null);
+            Take(q, out id, out resent);
+            q.Acknowledge(null);
+            Take(q, out id, out resent); // the third send, lost as well: nothing kept
+            Assert.That(q.Legacy, Is.True);
+
+            q.Acknowledge(null);
+            q.Enqueue(Ev(2), false);
+            int id2;
+            Take(q, out id2, out resent);
+            q.Acknowledge(id2);
+
+            Assert.That(q.Legacy, Is.False, "it acked a batch the region sent");
+        }
+
+        [Test]
+        public void AClientThatNeverAcksIsNotRepeatedAtForeverWhateverItSendsAsAck()
+        {
+            EventQueueBatches q = new EventQueueBatches(0);
+            int total = 0;
+            for (int n = 1; n <= 6; n++)
+            {
+                q.Enqueue(Ev(n), false);
+                int id;
+                bool resent;
+                int sends = 0;
+                while (true)
+                {
+                    q.Acknowledge(n % 2 == 0 ? (int?)12345 : null);
+                    if (!q.HasWork)
+                        break;
+                    Take(q, out id, out resent);
+                    sends++;
+                    Assert.That(sends, Is.LessThan(10), "bounded");
+                }
+
+                total += sends;
+                if (n > 1)
+                    Assert.That(sends, Is.EqualTo(1), "after the first batch each is sent once");
+            }
+
+            Assert.That(q.Legacy, Is.True);
+            Assert.That(total, Is.EqualTo(3 + 5), "the first batch three times, the others once");
         }
 
         [Test]
