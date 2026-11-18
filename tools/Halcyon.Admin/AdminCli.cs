@@ -16,9 +16,10 @@ namespace Halcyon.Admin
     {
         public static async Task<int> RunAsync(string[] args, CliEnvironment env, CancellationToken cancel = default)
         {
+            RunState state = new RunState();
             try
             {
-                return await RunCore(args, env, cancel);
+                return await RunCore(args, env, cancel, state);
             }
             catch (UsageException e)
             {
@@ -31,7 +32,13 @@ namespace Halcyon.Admin
             }
             catch (OperationCanceledException)
             {
-                env.Error.WriteLine("halcyon-admin: cancelled.");
+                if (!state.Sent)
+                {
+                    env.Error.WriteLine("halcyon-admin: interrupted; nothing was sent.");
+                    return ExitCodes.Interrupted;
+                }
+
+                env.Error.WriteLine("halcyon-admin: interrupted while the request was in flight; the server may have carried it out. Look before you repeat it.");
                 return ExitCodes.Error;
             }
             catch (Exception e)
@@ -42,7 +49,13 @@ namespace Halcyon.Admin
             }
         }
 
-        private static async Task<int> RunCore(string[] args, CliEnvironment env, CancellationToken cancel)
+        /// <summary>What has happened so far, for the exit code of an interruption: a request that was sent may have been carried out.</summary>
+        private sealed class RunState
+        {
+            public bool Sent { get; set; }
+        }
+
+        private static async Task<int> RunCore(string[] args, CliEnvironment env, CancellationToken cancel, RunState state)
         {
             if (args.Length == 0)
             {
@@ -75,7 +88,7 @@ namespace Halcyon.Admin
                 if (line.Has("timeout") && (!int.TryParse(line.Value("timeout"), NumberStyles.None, CultureInfo.InvariantCulture, out seconds) || seconds < 1 || seconds > 3600))
                     throw new UsageException("--timeout must be a number of seconds from 1 to 3600.");
 
-                Credentials credentials = new Credentials(env, line);
+                Credentials credentials = new Credentials(env, line, cancel);
                 PlannedRequest plan = RequestBuilder.Build(command, line, credentials);
                 Uri baseUri = credentials.BaseUri();
                 string token = command.NeedsToken ? credentials.Token() : null;
@@ -84,12 +97,13 @@ namespace Halcyon.Admin
                 if (command.IssuesToken && line.Has("force") && tokenFile == null)
                     throw new UsageException("--force goes with --token-out.");
 
-                if (command.Destructive && !line.Has("yes") && !Confirm(env, command, line))
+                if (command.Destructive && !line.Has("yes") && !await Confirm(env, command, line, cancel))
                 {
                     env.Error.WriteLine("halcyon-admin: not confirmed; nothing was sent.");
                     return ExitCodes.Usage;
                 }
 
+                state.Sent = true;
                 ApiResponse response;
                 using (ApiClient client = new ApiClient(baseUri, token, env, TimeSpan.FromSeconds(seconds)))
                     response = await client.SendAsync(plan, cancel);
@@ -113,14 +127,14 @@ namespace Halcyon.Admin
         }
 
         /// <summary>Asks at the terminal; with none, refuses (a script must say --yes).</summary>
-        private static bool Confirm(CliEnvironment env, CommandSpec command, ParsedCommandLine line)
+        private static async Task<bool> Confirm(CliEnvironment env, CommandSpec command, ParsedCommandLine line, CancellationToken cancel)
         {
             if (!env.InputIsTerminal)
                 throw new UsageException(command.Name + " needs --yes when there is no terminal to ask at.");
 
             string target = line.Positionals.Count > 0 ? " " + CommandLineParser.Safe(string.Join(" ", line.Positionals)) : string.Empty;
             env.Error.Write("About to run \"" + command.Name + target + "\": " + command.Summary.Split(". ")[0].TrimEnd('.') + ". Type yes to go on: ");
-            string answer = env.In.ReadLine();
+            string answer = await env.In.ReadLineAsync(cancel).AsTask().WaitAsync(cancel);
             return string.Equals(answer?.Trim(), "yes", StringComparison.OrdinalIgnoreCase);
         }
 

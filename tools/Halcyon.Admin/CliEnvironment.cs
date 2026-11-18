@@ -21,6 +21,9 @@ namespace Halcyon.Admin
 
         /// <summary>The server refused the token (401) or the token does not allow the command (403).</summary>
         public const int NotAuthorised = 3;
+
+        /// <summary>Interrupted (Ctrl-C) at a prompt or before anything was sent, as a shell reports a process that SIGINT ended.</summary>
+        public const int Interrupted = 130;
     }
 
     /// <summary>A problem with the command line or its inputs, found before anything is sent: exit code 2.</summary>
@@ -50,7 +53,7 @@ namespace Halcyon.Admin
         public Func<string, string> GetVariable { get; init; } = _ => null;
 
         /// <summary>Asks for a secret at the terminal without echoing it; returns null when there is no terminal to ask at.</summary>
-        public Func<string, string> ReadSecret { get; init; } = _ => null;
+        public Func<string, CancellationToken, string> ReadSecret { get; init; } = (_, _) => null;
 
         /// <summary>The handler the HTTP client sends through; null for the real network (a handler that never follows a redirect and uses no proxy).</summary>
         public HttpMessageHandler Handler { get; init; }
@@ -75,7 +78,7 @@ namespace Halcyon.Admin
         }
 
         /// <summary>Reads a line from the terminal without echo. Prompts on standard error so that standard output stays the answer.</summary>
-        private static string ReadFromTerminal(string prompt)
+        private static string ReadFromTerminal(string prompt, CancellationToken cancel)
         {
             if (Console.IsInputRedirected)
                 return null;
@@ -84,6 +87,17 @@ namespace Halcyon.Admin
             StringBuilder text = new StringBuilder();
             while (true)
             {
+                // Wait for a key in short steps, so that Ctrl-C (which sets the token) ends the prompt; a blocked ReadKey would not notice it.
+                while (!Console.KeyAvailable)
+                {
+                    if (cancel.IsCancellationRequested)
+                    {
+                        Console.Error.WriteLine();
+                        throw new OperationCanceledException(cancel);
+                    }
+                    Thread.Sleep(20);
+                }
+
                 ConsoleKeyInfo key = Console.ReadKey(intercept: true);
                 if (key.Key == ConsoleKey.Enter)
                     break;

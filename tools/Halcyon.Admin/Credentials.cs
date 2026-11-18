@@ -27,9 +27,11 @@ namespace Halcyon.Admin
 
         private readonly CliEnvironment m_env;
         private readonly ParsedCommandLine m_line;
+        private readonly System.Threading.CancellationToken m_cancel;
 
-        public Credentials(CliEnvironment env, ParsedCommandLine line)
+        public Credentials(CliEnvironment env, ParsedCommandLine line, System.Threading.CancellationToken cancel = default)
         {
+            m_cancel = cancel;
             m_env = env;
             m_line = line;
         }
@@ -86,7 +88,7 @@ namespace Halcyon.Admin
             }
             else
             {
-                token = m_env.ReadSecret("Token: ");
+                token = m_env.ReadSecret("Token: ", m_cancel);
                 if (token == null)
                     throw new UsageException("No token. Set " + TokenVariable + ", give --token-file, or get one with halcyon-admin login.");
             }
@@ -123,10 +125,10 @@ namespace Halcyon.Admin
             }
             else
             {
-                secret = m_env.ReadSecret(Capitalise(param.Name) + ": ");
+                secret = m_env.ReadSecret(Capitalise(param.Name) + ": ", m_cancel);
                 if (secret == null)
                     throw new UsageException("There is no terminal to ask for the " + param.Name + " at. Give --" + envOption + " or --" + fileOption + ".");
-                if (param.Confirm && !string.Equals(secret, m_env.ReadSecret("Again: "), StringComparison.Ordinal))
+                if (param.Confirm && !string.Equals(secret, m_env.ReadSecret("Again: ", m_cancel), StringComparison.Ordinal))
                     throw new UsageException("The two entries differ; nothing was sent.");
             }
 
