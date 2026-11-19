@@ -56,7 +56,7 @@ RUN --mount=type=cache,target=/root/.nuget/packages \
 RUN mkdir -p /rootfs/config /rootfs/data /rootfs/tmp && chmod 1777 /rootfs/tmp
 
 
-# The base of every runtime image: the same layers in all nine, so a node pulls them once.
+# The base of every runtime image: the same layers in all ten, so a node pulls them once.
 FROM ${RUNTIME_IMAGE} AS runtime
 ARG VERSION=
 ARG REVISION=

@@ -11,7 +11,7 @@ code with a grid running, the developer grid runs the same grid from your build 
 
 ## The images
 
-All nine are built from one [Dockerfile](../deploy/docker/Dockerfile) by [docker-bake.hcl](../deploy/docker/docker-bake.hcl),
+All ten are built from one [Dockerfile](../deploy/docker/Dockerfile) by [docker-bake.hcl](../deploy/docker/docker-bake.hcl),
 and named `<registry>/halcyon-<name>`, by default `ghcr.io/halcyongrid/halcyon-<name>`.
 
 | Image | Runs | Default port | Reads from `/config` |
@@ -144,7 +144,7 @@ dotnet /app/Halcyon.dll --health-check [url]
 
 It is handled first in `Main`, reads no configuration and writes no file, asks `HALCYON_HEALTHCHECK_URL` when no URL is
 given, times out after 3 seconds, uses no proxy and follows no redirects, accepts only `http` and `https` URLs without
-credentials, prints nothing, and exits 0 only on `200`. All eight servers (the four above, Aperture, the inventory service, the offline message service and the grid pages) have it.
+credentials, prints nothing, and exits 0 only on `200`. All nine servers (the four above, Aperture, the inventory service, the offline message service, the grid pages and the instant-message bridge) have it.
 `halcyon-tools` is a one-shot tool and has no health check. The `HEALTHCHECK` is `--interval=30s --timeout=5s
 --retries=3` with a start period of 30 minutes for the simulator (its first start stores the default assets) and 10
 minutes for the others; the Compose file overrides the interval to 5 seconds so that `up --wait` returns promptly.
@@ -348,7 +348,7 @@ docker buildx bake -f deploy/docker/docker-bake.hcl halcyon-simulator   # one
 
 `VERSION=1.2.3 REVISION=$(git rev-parse HEAD) REGISTRY=ghcr.io/me docker buildx bake -f deploy/docker/docker-bake.hcl`
 tags the images `ghcr.io/me/halcyon-<name>:1.2.3` and `:sha-<commit>`. The build stage restores NuGet packages into a
-BuildKit cache mount, so a second build restores nothing. A cold build of all six took about a minute on the machine this
+BuildKit cache mount, so a second build restores nothing. A cold build of the first six images (the others did not exist yet) took about a minute on the machine this
 was measured on. The release workflow (`cd.yaml`) builds and pushes them on a version tag.
 
 Sizes of the `:dev` images, uncompressed: simulator 351 MB; user, grid and messaging servers 299 MB each; Aperture 254 MB;
