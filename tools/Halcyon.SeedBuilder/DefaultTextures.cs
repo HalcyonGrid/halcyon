@@ -19,6 +19,7 @@ namespace Halcyon.SeedBuilder
         public static readonly UUID Mosaic = new UUID("00000000-0000-2222-3333-100000001019");
         public static readonly UUID Grass = new UUID("00000000-0000-2222-3333-100000001013");
         public static readonly UUID Steel = new UUID("00000000-0000-2222-3333-100000001036");
+        public static readonly UUID Transparent = new UUID("8dcd4a48-2d37-4909-9f78-f7a9eb4ef903");
 
         /// <summary>Each identifier with the name the asset set gives it.</summary>
         public static IReadOnlyDictionary<UUID, string> Names { get; } = new Dictionary<UUID, string>
@@ -33,6 +34,7 @@ namespace Halcyon.SeedBuilder
             [Mosaic] = "mosaic02",
             [Grass] = "grass",
             [Steel] = "steel",
+            [Transparent] = "Default Transparent Texture",
         };
     }
 }
