@@ -9,6 +9,9 @@ using Halcyon.Framework;
 using Halcyon.Framework.Communications;
 using Halcyon.Security;
 using LibreMetaverse;
+using log4net.Appender;
+using log4net.Core;
+using log4net.Repository.Hierarchy;
 using MySqlConnector;
 using NUnit.Framework;
 
@@ -137,6 +140,32 @@ namespace Halcyon.IntegrationTests
             finally
             {
                 m_users.DefaultOutfit = null;
+            }
+        }
+
+        [Test]
+        public void MakingAnAccountWritesNoNoAppearanceWarningForTheNewAccount()
+        {
+            MemoryAppender appender = new MemoryAppender();
+            Hierarchy repository = (Hierarchy)log4net.LogManager.GetRepository(typeof(MySQLUserData).Assembly);
+            Level level = repository.Root.Level;
+            repository.Root.AddAppender(appender);
+            repository.Root.Level = Level.All;
+            repository.Configured = true;
+            m_users.DefaultOutfit = Shipped();
+            try
+            {
+                UUID id = Make();
+
+                Assert.That(AppearanceRows(id), Is.EqualTo(1));
+                Assert.That(appender.GetEvents().Where(e => e.Level >= Level.Warn && e.RenderedMessage.Contains("No appearance found") && e.RenderedMessage.Contains(id.ToString())),
+                    Is.Empty, "the pre-check of a new account finds nothing on purpose; that is not a warning");
+            }
+            finally
+            {
+                m_users.DefaultOutfit = null;
+                repository.Root.RemoveAppender(appender);
+                repository.Root.Level = level;
             }
         }
 

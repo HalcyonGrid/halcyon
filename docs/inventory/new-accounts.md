@@ -60,8 +60,23 @@ administrator's step says the same). The cases: the library folder is not there 
 wearable or names no asset, holds two wearables of one type or lacks a required one; the inventory store refused a write (what was written stays: **nothing is ever deleted**, and the
 appearance is not written); the appearance could not be stored.
 
+A write that fails midway leaves a half-dressed account, because every item and folder is written on its own. The one warning says exactly what state was left, in counts and never
+names: "the account was created; 3 of 6 items copied, 0 COF links written, no appearance row". **A half-dressed account stays as it is: nothing is deleted and a retry is not attempted.**
+(A retry would be stopped anyway: any item in Current Outfit counts as dressed, see below.) The account's owner can wear and save an outfit as for any account, and an operator can
+remove the stray items with any inventory tool.
+
 The user server holds no asset connection, so it **does not check that an asset exists** in the asset store: an item whose asset is in no asset set shows the viewer a wearable it cannot
 fetch. Keep the outfit's assets in an asset set.
+
+### Accounts the outfit does not reach
+
+The outfit is applied by `UserProfileManager.AddUser` and nowhere else, so an account made another way is not dressed:
+
+- an account whose row is written straight into the `users` table by something other than Halcyon (a website toolkit's sign-up, a SQL script) has no inventory and no appearance until its first login builds
+  the inventory, and then it is undressed;
+- an account whose inventory skeleton failed when it was made, and which the first login rebuilds (`InventoryAccountMaintenance.RepairRoot`), is rebuilt without the outfit.
+
+Such an account starts with the empty appearance, as accounts did before; its owner wears something, or an operator moves the items in with an inventory tool.
 
 ### Once, and never to an existing account
 

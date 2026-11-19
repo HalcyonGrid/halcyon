@@ -79,7 +79,7 @@ vehicles, locked axes and scripted physical objects after the upgrade.
 
 ## New accounts are dressed in a default outfit: `[Library] default_outfit`
 
-[inventory/new-accounts.md](inventory/new-accounts.md), [configuration.md](configuration.md). No database upgrade; nothing needs doing.
+[inventory/new-accounts.md](inventory/new-accounts.md), [configuration.md](configuration.md). No database upgrade; nothing needs doing unless the grid keeps its own older `Libraries.xml` (below).
 
 **What you will notice**
 
@@ -90,6 +90,9 @@ vehicles, locked axes and scripted physical objects after the upgrade.
 - **The shipped outfit is a placeholder**: the six basic starter assets that were already in `bin/assets` (`Initial Outfits/Default` in the library, new files `bin/inventory/InitialOutfitsLibrary/`, listed
   in `Libraries.xml`). A grid that edited `Libraries.xml` keeps its file: add the new `Initial Outfits Library` section from the shipped one, or set `default_outfit` to a folder of its own library. The library
   gains two folders and six items, so a viewer's Library shows an `Initial Outfits` folder.
+- **A grid with its own older `Libraries.xml` and no `Initial Outfits Library` section gets one warning per new account and no outfit**, because the setting's default still names the shipped path
+  (`Initial Outfits/Default`) and that folder is not in the grid's library. Copy the new section from `bin/inventory/Libraries.xml` (with the `InitialOutfitsLibrary` folder beside it), or set
+  `default_outfit = ""` to turn the outfit off.
 - **A grid that wants no outfit** sets `[Library] default_outfit = ""` (in the user server's `Halcyon.toml`, or `HALCYON__LIBRARY__DEFAULT_OUTFIT=` for the environment). A setting that is not a path of 1 to 4
   folder names stops the user server's start-up naming the key; a folder that is not in the library is a warning when an account is made, and the account starts undressed.
 - **The library files are read by the user server**: its image already carries `bin/inventory`. The user server has no asset connection, so it does not check that the outfit's assets exist: they are loaded

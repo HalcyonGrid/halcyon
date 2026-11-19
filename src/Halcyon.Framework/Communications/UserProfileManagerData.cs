@@ -493,6 +493,25 @@ namespace Halcyon.Framework.Communications
         /// </summary>
         /// <param name="uuid"></param>
         /// <returns></returns>
+        /// <summary>Whether a stored appearance exists, without the "no appearance" log line of <see cref="GetUserAppearance"/>.</summary>
+        public virtual bool HasUserAppearance(UUID uuid)
+        {
+            foreach (IUserDataPlugin plugin in m_plugins)
+            {
+                try
+                {
+                    if (plugin.HasUserAppearance(uuid))
+                        return true;
+                }
+                catch (Exception e)
+                {
+                    m_log.ErrorFormat("[USERSTORAGE]: Unable to find user appearance {0} via {1} ({2})", uuid.ToString(), plugin.GetType().Name, e.ToString());
+                }
+            }
+
+            return false;
+        }
+
         public virtual AvatarAppearance GetUserAppearance(UUID uuid)
         {
             // m_log.DebugFormat("[USERSTORAGE]: GetUserAppearance plugin request for {0}", uuid);

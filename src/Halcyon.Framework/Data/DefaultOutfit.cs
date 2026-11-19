@@ -75,8 +75,8 @@ namespace Halcyon.Data
     /// login hands a viewer a dressed avatar and not a cloud.
     ///
     /// The outfit is data: the library folder and the assets its items name. Nothing here knows what the outfit looks like.
-    /// A library item of the folder is a wearable (inventory type 18, asset type 13 body part or 5 clothing) whose <c>flags</c>
-    /// key is its wearable type (0 shape, 1 skin, 2 hair, 3 eyes, 4 shirt, 5 pants, ...), as an inventory wearable's flags are.
+    /// A library item of the folder is a wearable (inventory type 18; asset type 13 body part for wearable types 0 to 3, 5 clothing for the rest) whose <c>flags</c>
+    /// key is its wearable type alone (0 shape, 1 skin, 2 hair, 3 eyes, 4 shirt, 5 pants, ...; any other bit refuses the outfit), as an inventory wearable's flags are.
     /// The folder, and its direct subfolders (two levels, nothing deeper), are read; at most <see cref="MaxItems"/> items; one
     /// item of each wearable type; shape, skin, hair and eyes are required.
     ///
@@ -161,19 +161,36 @@ namespace Halcyon.Data
         /// <param name="writeAppearance">Stores an appearance.</param>
         public DefaultOutfitResult Apply(UUID owner, IInventoryStorage storage, Func<UUID, AvatarAppearance> readAppearance, Action<UUID, AvatarAppearance> writeAppearance)
         {
+            Progress progress = new Progress();
             try
             {
-                return ApplyInner(owner, storage, readAppearance, writeAppearance);
+                return ApplyInner(owner, storage, readAppearance, writeAppearance, progress);
             }
             catch (Exception e)
             {
                 // The type and, for the store's own exceptions, their fixed text: never the message of a driver, which can carry a connection string.
                 string detail = e is InventoryStorageException ? e.GetType().Name + ": " + e.Message : e.GetType().Name;
-                return Warn(DefaultOutfitOutcome.Failed, owner, "the outfit could not be applied (" + detail + ")");
+                return Warn(DefaultOutfitOutcome.Failed, owner, "the outfit could not be applied (" + detail + ")" + progress.Describe());
             }
         }
 
-        private DefaultOutfitResult ApplyInner(UUID owner, IInventoryStorage storage, Func<UUID, AvatarAppearance> readAppearance, Action<UUID, AvatarAppearance> writeAppearance)
+        /// <summary>What a failed apply left in the account, for the one warning: counts only, never names.</summary>
+        private sealed class Progress
+        {
+            public int Total;
+            public int Copied;
+            public int CofLinks;
+            public bool Writing;
+
+            public string Describe()
+            {
+                return Writing
+                    ? "; the account was created; " + Copied + " of " + Total + " items copied, " + CofLinks + " COF links written, no appearance row"
+                    : String.Empty;
+            }
+        }
+
+        private DefaultOutfitResult ApplyInner(UUID owner, IInventoryStorage storage, Func<UUID, AvatarAppearance> readAppearance, Action<UUID, AvatarAppearance> writeAppearance, Progress progress)
         {
             if (readAppearance(owner) != null)
                 return new DefaultOutfitResult(DefaultOutfitOutcome.AlreadyDressed);
@@ -211,9 +228,13 @@ namespace Halcyon.Data
             Dictionary<int, InventoryItemBase> byType = new Dictionary<int, InventoryItemBase>();
             foreach (InventoryItemBase item in items)
             {
-                int type = (int)(item.Flags & 0xFF);
-                if (item.InvType != (int)InventoryType.Wearable || (item.AssetType != (int)AssetType.Bodypart && item.AssetType != (int)AssetType.Clothing) || type >= AvatarWearable.MAX_WEARABLES)
-                    return Warn(DefaultOutfitOutcome.Refused, owner, "an item of the library folder \"" + FolderPath + "\" is not a wearable with a wearable type in its flags");
+                if (item.InvType != (int)InventoryType.Wearable || (item.AssetType != (int)AssetType.Bodypart && item.AssetType != (int)AssetType.Clothing) || item.Flags >= (uint)AvatarWearable.MAX_WEARABLES)
+                    return Warn(DefaultOutfitOutcome.Refused, owner, "an item of the library folder \"" + FolderPath + "\" is not a wearable with a wearable type (and no other bit) in its flags");
+                int type = (int)item.Flags;
+                // Shape, skin, hair and eyes are body parts; every other wearable type is clothing.
+                int wantedAssetType = type <= AvatarWearable.EYES ? (int)AssetType.Bodypart : (int)AssetType.Clothing;
+                if (item.AssetType != wantedAssetType)
+                    return Warn(DefaultOutfitOutcome.Refused, owner, "the wearable of type " + type + " in the library folder \"" + FolderPath + "\" has asset type " + item.AssetType + " (it must be " + wantedAssetType + ")");
                 if (item.AssetID == UUID.Zero)
                     return Warn(DefaultOutfitOutcome.Refused, owner, "an item of the library folder \"" + FolderPath + "\" names no asset");
                 if (byType.ContainsKey(type))
@@ -229,6 +250,8 @@ namespace Halcyon.Data
             // Writes: the copies, the links in the Current Outfit folder, a folder of My Outfits with its own links, and last the appearance.
             // A failed write leaves what was written (nothing is deleted) and the appearance unwritten.
             int created = Util.UnixTimeSinceEpoch();
+            progress.Total = byType.Count;
+            progress.Writing = true;
             List<AvatarWearable> wearables = new List<AvatarWearable>();
             List<InventoryItemBase> copies = new List<InventoryItemBase>();
             foreach (KeyValuePair<int, InventoryItemBase> pair in byType.OrderBy(p => p.Key))
@@ -244,22 +267,26 @@ namespace Halcyon.Data
                     InvType = source.InvType,
                     Name = source.Name,
                     Description = source.Description,
-                    Flags = source.Flags,
+                    Flags = (uint)pair.Key,
                     Folder = source.AssetType == (int)AssetType.Bodypart ? bodyParts.ID : clothing.ID,
                     CreationDate = created,
                     BasePermissions = source.BasePermissions & Allowed,
-                    CurrentPermissions = source.CurrentPermissions & Allowed,
+                    CurrentPermissions = source.CurrentPermissions & source.BasePermissions & Allowed,
                     GroupPermissions = 0,
                     EveryOnePermissions = 0,
                     NextPermissions = source.NextPermissions & Allowed,
                 };
                 storage.CreateItem(copy);
+                progress.Copied++;
                 copies.Add(copy);
                 wearables.Add(new AvatarWearable(pair.Key, copy.ID, copy.AssetID));
             }
 
             foreach (InventoryItemBase copy in copies)
+            {
                 storage.CreateItem(Link(owner, copy, cof.ID, created));
+                progress.CofLinks++;
+            }
 
             InventoryFolderBase outfit = InventorySkeleton.NewFolder(owner, outfits.ID, folder.Name, (short)FolderType.Outfit);
             storage.CreateFolder(outfit);
@@ -272,7 +299,7 @@ namespace Halcyon.Data
             writeAppearance(owner, appearance);
             AvatarAppearance stored = readAppearance(owner);
             if (stored == null || stored.Serial != 1)
-                return Warn(DefaultOutfitOutcome.Failed, owner, "the appearance could not be stored (the outfit's items are in the inventory)");
+                return Warn(DefaultOutfitOutcome.Failed, owner, "the appearance could not be stored" + progress.Describe());
 
             m_log.InfoFormat("[DEFAULT OUTFIT]: Dressed new account {0} with the library folder \"{1}\" ({2} items)", owner, FolderPath, copies.Count);
             return new DefaultOutfitResult(DefaultOutfitOutcome.Applied, null, copies.Count);

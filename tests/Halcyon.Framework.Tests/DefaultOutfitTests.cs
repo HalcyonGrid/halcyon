@@ -216,6 +216,61 @@ namespace Halcyon.Framework.Tests
             Assert.That(shirt.BasePermissions, Is.EqualTo(copyMove));
         }
 
+        private static string Perms(uint b, uint c, uint n, uint g, uint e)
+        {
+            return "<Key Name=\"basePermissions\" Value=\"" + b + "\"/><Key Name=\"currentPermissions\" Value=\"" + c + "\"/><Key Name=\"nextPermissions\" Value=\"" + n
+                + "\"/><Key Name=\"groupPermissions\" Value=\"" + g + "\"/><Key Name=\"everyonePermissions\" Value=\"" + e + "\"/>";
+        }
+
+        [Test]
+        public void TheOwnersCurrentRightsAreNeverBeyondTheBaseRightsOfTheLibraryItem()
+        {
+            List<Spec> specs = Complete();
+            uint copy = (uint)PermissionMask.Copy;
+            specs[4].Extra = Perms(copy, (uint)PermissionMask.All, (uint)PermissionMask.All, 0, 0);
+
+            Assert.That(Apply(WriteLibrary(specs)).Outcome, Is.EqualTo(DefaultOutfitOutcome.Applied));
+
+            InventoryItemBase shirt = In(FolderType.Clothing).Single(i => i.Flags == 4);
+            Assert.That(shirt.BasePermissions, Is.EqualTo(copy));
+            Assert.That(shirt.CurrentPermissions, Is.EqualTo(copy), "current is clipped to base");
+        }
+
+        [Test]
+        public void NoPermissionBitOutsideCopyModifyTransferAndMoveSurvivesInTheCopyAndGroupAndEveryoneGetNothing()
+        {
+            List<Spec> specs = Complete();
+            foreach (Spec s in specs)
+                s.Extra = Perms(0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF);
+            uint allowed = (uint)(PermissionMask.Copy | PermissionMask.Modify | PermissionMask.Transfer | PermissionMask.Move);
+
+            Assert.That(Apply(WriteLibrary(specs)).Outcome, Is.EqualTo(DefaultOutfitOutcome.Applied));
+
+            List<InventoryItemBase> copies = In(FolderType.BodyPart).Concat(In(FolderType.Clothing)).ToList();
+            Assert.That(copies, Has.Count.EqualTo(6));
+            foreach (InventoryItemBase item in copies)
+            {
+                Assert.That(item.BasePermissions, Is.EqualTo(allowed), item.Name + " base");
+                Assert.That(item.CurrentPermissions, Is.EqualTo(allowed), item.Name + " current");
+                Assert.That(item.NextPermissions, Is.EqualTo(allowed), item.Name + " next");
+                Assert.That(item.GroupPermissions, Is.EqualTo(0u), item.Name + " group");
+                Assert.That(item.EveryOnePermissions, Is.EqualTo(0u), item.Name + " everyone");
+                Assert.That(item.BasePermissions & (uint)PermissionMask.Export, Is.EqualTo(0u), "no export right");
+            }
+        }
+
+        [Test]
+        public void TheNextOwnersRightsOfTheCopyAreWhatTheLibrarySaysAndNoMore()
+        {
+            List<Spec> specs = Complete();
+            uint copyTransfer = (uint)(PermissionMask.Copy | PermissionMask.Transfer);
+            specs[4].Extra = Perms((uint)(PermissionMask.All | PermissionMask.Export), (uint)(PermissionMask.All | PermissionMask.Export), copyTransfer | (uint)PermissionMask.Export, 0, 0);
+
+            Assert.That(Apply(WriteLibrary(specs)).Outcome, Is.EqualTo(DefaultOutfitOutcome.Applied));
+
+            Assert.That(In(FolderType.Clothing).Single(i => i.Flags == 4).NextPermissions, Is.EqualTo(copyTransfer));
+        }
+
         [Test]
         public void ASecondApplyToTheSameAccountAddsNothing()
         {
@@ -362,6 +417,47 @@ namespace Halcyon.Framework.Tests
             AssertUndressed(Apply(WriteLibrary(specs)), DefaultOutfitOutcome.Refused, "not a wearable");
         }
 
+        [TestCase(0x104)]
+        [TestCase(0x10)]
+        [TestCase(0x40000004)]
+        public void AWearableWhoseFlagsCarryMoreThanItsWearableTypeIsRefused(int flags)
+        {
+            List<Spec> specs = Complete();
+            specs[4].Type = flags;
+
+            AssertUndressed(Apply(WriteLibrary(specs)), DefaultOutfitOutcome.Refused, "wearable type");
+            Assert.That(AllItems(), Is.EqualTo(0));
+        }
+
+        [Test]
+        public void ABodyPartWearableTypeOnAClothingAssetIsRefused()
+        {
+            List<Spec> specs = Complete();
+            specs[3].AssetType = 5;
+
+            AssertUndressed(Apply(WriteLibrary(specs)), DefaultOutfitOutcome.Refused, "asset type");
+            Assert.That(AllItems(), Is.EqualTo(0));
+        }
+
+        [Test]
+        public void AClothingWearableTypeOnABodyPartAssetIsRefused()
+        {
+            List<Spec> specs = Complete();
+            specs[4].AssetType = 13;
+
+            AssertUndressed(Apply(WriteLibrary(specs)), DefaultOutfitOutcome.Refused, "asset type");
+            Assert.That(AllItems(), Is.EqualTo(0));
+        }
+
+        [Test]
+        public void TheFlagsOfACopyAndOfItsLinksAreItsWearableTypeAlone()
+        {
+            Assert.That(Apply(WriteLibrary(Complete())).Outcome, Is.EqualTo(DefaultOutfitOutcome.Applied));
+
+            foreach (InventoryItemBase item in In(FolderType.BodyPart).Concat(In(FolderType.Clothing)).Concat(In(FolderType.CurrentOutfit)))
+                Assert.That(item.Flags, Is.LessThan(16u), item.Name);
+        }
+
         [Test]
         public void AnEmptyFolderIsRefused()
         {
@@ -427,6 +523,31 @@ namespace Halcyon.Framework.Tests
             Assert.That(AllItems(), Is.EqualTo(3), "the three that were written stay");
             Assert.That(m_log.Warnings(), Has.Count.EqualTo(1));
             Assert.That(m_log.Warnings()[0], Does.Contain("[Library] default_outfit"));
+        }
+
+        [TestCase(3, "3 of 6 items copied, 0 COF links written")]
+        [TestCase(6, "6 of 6 items copied, 0 COF links written")]
+        [TestCase(8, "6 of 6 items copied, 2 COF links written")]
+        public void AFailedWriteSaysExactlyWhatStateWasLeftWithoutNamesOrSecrets(int writesThatWork, string state)
+        {
+            DefaultOutfit outfit = WriteLibrary(Complete());
+            m_store.FailWritesAfter(writesThatWork);
+
+            DefaultOutfitResult result = Apply(outfit);
+
+            Assert.That(result.Outcome, Is.EqualTo(DefaultOutfitOutcome.Failed));
+            Assert.That(result.Message, Does.Contain("the account was created; " + state + ", no appearance row"));
+            Assert.That(result.Message, Does.Not.Contain("Shape").And.Not.Contain("Shirt"), "no item names");
+            Assert.That(m_log.Warnings(), Has.Count.EqualTo(1));
+            Assert.That(m_log.Warnings()[0], Does.Contain(state));
+        }
+
+        [Test]
+        public void AnAppearanceThatCouldNotBeStoredSaysWhatWasWritten()
+        {
+            DefaultOutfitResult result = WriteLibrary(Complete()).Apply(m_owner, m_store, id => null, (id, a) => { });
+
+            Assert.That(result.Message, Does.Contain("the account was created; 6 of 6 items copied, 6 COF links written, no appearance row"));
         }
 
         [Test]

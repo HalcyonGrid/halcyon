@@ -1396,6 +1396,30 @@ namespace Halcyon.Data.MySQL
         /// TODO: stubs for now to get us to a compiling state gently
         /// override
         /// </summary>
+        /// <summary>Whether the user has an appearance row; a missing row is the answer and not a warning (a new account's pre-check).</summary>
+        public override bool HasUserAppearance(UUID user)
+        {
+            try
+            {
+                Dictionary<string, object> param = new Dictionary<string, object>();
+                param["?owner"] = user.ToString();
+
+                using (ISimpleDB conn = _connFactory.GetConnection())
+                {
+                    string query = "SELECT owner FROM " + m_appearanceTableName + " WHERE owner = ?owner LIMIT 1";
+                    using (IDataReader reader = conn.QueryAndUseReader(query, param))
+                    {
+                        return reader.Read();
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                m_log.Error(e.ToString());
+                return false;
+            }
+        }
+
         public override AvatarAppearance GetUserAppearance(UUID user)
         {
             try

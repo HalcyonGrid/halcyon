@@ -1390,7 +1390,8 @@ namespace Halcyon.Framework.Communications
 
             // The account is dressed once, here, where every way of making an account arrives (the admin API, the console's create and ensure
             // user): a failure of the outfit is its own warning and leaves an undressed account, never an account without an inventory.
-            DefaultOutfit?.Apply(userProf.ID, storage, m_storage.GetUserAppearance, m_storage.UpdateUserAppearance);
+            // The first read is a pre-check that expects no appearance, so it asks quietly; a stored one is then read as ever.
+            DefaultOutfit?.Apply(userProf.ID, storage, id => m_storage.HasUserAppearance(id) ? m_storage.GetUserAppearance(id) : null, m_storage.UpdateUserAppearance);
             return true;
         }
 
