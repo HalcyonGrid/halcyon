@@ -57,7 +57,7 @@ At a terminal it asks for what is missing (the passwords without echo; the admin
 
 **The instant-message bridge** ([in-world-messaging.md](in-world-messaging.md)) is configured, not its XMPP server: grid init generates the bridge's token, the offline-hook secret and the **component secret** (`XMPP_COMPONENT_SECRET` in
 `secrets/secrets.env`) and prints that you must give that secret to your XMPP server as an external component for `avatars.<xmpp domain>`. The server needs a domain and a certificate that grid init cannot choose;
-the Compose test grid's `compose.phone.yaml` shows one for a test.
+the Compose test grid's `compose.phone.yaml` shows one for a test. **A grid with the bridge has no built-in offline message service** (the two are exclusive: ADR messaging/0001 Amendment 5): `--im-bridge` leaves out the `offlinemessages` service, its token and its configuration, and writes `offline_upstream = "none"`, so an IM for a resident who is not logged in and has no linked phone is not stored. To keep those, run your own store that speaks the legacy offline protocol and set `offline_upstream = "legacy"` and `offline_upstream_url` in `imbridge.toml`.
 
 ## What it does, in order
 

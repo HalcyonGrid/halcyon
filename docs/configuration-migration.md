@@ -201,7 +201,7 @@ configuration you already have:
 | --- | --- | --- |
 | a `Halcyon.toml` of your own over the sample, with no `OfflineMessageURL` | the module is on and calls the service; with no `OfflineMessageToken` it is off and logs one error naming that key | run the service ([containers.md](containers.md)) and set `OfflineMessageToken` (from the environment: `HALCYON__MESSAGING__OFFLINEMESSAGETOKEN`), or set `OfflineMessageModule = "None"` |
 | `OfflineMessageURL` pointing at the website toolkit's page, layered over the sample | both keys are set: the module does not run and one error names the two keys | add `OfflineMessageService = ""` to your own file; consider `OfflineMessageURLCompat = "toolkit"` |
-| `OfflineMessageURL` pointing at the instant-message bridge | the same | the same `OfflineMessageService = ""`; the bridge's own `offline_upstream` chooses what stores behind it |
+| `OfflineMessageURL` pointing at the instant-message bridge | the same | the same `OfflineMessageService = ""`, and do not run the built-in offline message service beside the bridge (the two are exclusive); the bridge's own `offline_upstream` (`none` or `legacy`) chooses what stores behind it |
 | neither key, in a file that does not layer over the sample | the module stays off and logs one warning naming both keys | nothing, or choose one |
 
 New optional keys: `OfflineMessageToken`, `OfflineMessageTimeoutSeconds` (5), `OfflineMessageRootWaitSeconds` (60), `OfflineMessageURLCompat` (all in [configuration.md](configuration.md), `[Messaging]`).
