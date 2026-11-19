@@ -37,7 +37,9 @@ Every image has the same base, so a node pulls it once:
 - **Native libraries load in it.** Jolt Physics, SkiaSharp and SQLite need only `libc`, `libm`, `libdl`, `libpthread`,
   `libstdc++` and `libgcc_s`, which the image has, and a region boots and creates its Jolt scene in it. So the
   chiseled variant is used and the full Ubuntu one is not needed.
-- **Framework-dependent, Release, `linux-x64`.** Only `linux/amd64` is built.
+- **Framework-dependent, Release, for `linux/amd64` and `linux/arm64`.** Each image is a manifest list of both. The build stage runs on
+  the machine doing the build and publishes with `-r linux-x64` or `-r linux-arm64` by the image's platform, so building one for the other
+  architecture needs no emulation; the runtime stages only copy files.
 - **Layout.** The application is in `/app` and the process runs as the non-root user `app` (UID and GID 1654). Private
   configuration is mounted read-only at **`/config`**, there is one writable volume **`/data`**, and `/tmp`. The images
   are meant to run with a **read-only root filesystem**; the survey below lists everything a process writes.
@@ -361,7 +363,25 @@ docker run --rm --read-only --tmpfs /tmp \
 
 ## Other platforms
 
-`linux/arm64` is not built. What it would need: JoltPhysics.Native 1.1.0 and SkiaSharp's Linux native assets 3.119.4 both
-ship `linux-arm64` libraries at our versions, so the work is publishing with `-r linux-arm64`, adding
-`linux/arm64` to `platforms` in the bake file, and, above all, running the tests and the Compose grid on arm64 hardware:
-nothing here has been run there. The WHIP server of the test grid is C++ and builds from source on either.
+The images are built for `linux/amd64` and `linux/arm64`. A release (`cd.yaml`) builds both and pushes one manifest list per image
+(`PLATFORMS="linux/amd64,linux/arm64"`); a node pulls the one that matches it. The native libraries have `linux-arm64` builds at
+our versions: JoltPhysics.Native 1.1.0 (`libjoltc.so`), SkiaSharp's Linux native assets 3.119.4 (`libSkiaSharp.so`) and SQLite
+(`libe_sqlite3.so`); `dotnet publish -r linux-arm64` of the simulator puts all three in the output as aarch64 ELF files. The WHIP server of the
+test grid is C++ and builds from source on either.
+
+A local `mise run images:build` builds your machine's own platform and loads it, because docker cannot `--load` a multi-platform image.
+To build the other one, name it:
+
+```sh
+docker buildx bake -f deploy/docker/docker-bake.hcl --set '*.platform=linux/arm64'   # arm64 on an amd64 machine
+```
+
+Building needs no emulation. **Running** an image of the other architecture does: install the emulators once on the host
+(`docker run --privileged --rm tonistiigi/binfmt --install arm64`, or your distribution's `qemu-user-static` and `binfmt-support`
+package), after which `docker run --platform linux/arm64 ...` works, slowly. Emulation is for checking that an image starts; a region
+under it is far too slow to be a grid. To push both platforms yourself, a builder with the `docker-container` driver
+(`docker buildx create --use`) and `PLATFORMS=linux/amd64,linux/arm64 ... docker buildx bake --push`.
+
+**What has run on arm64:** the simulator and grid server images were built for `linux/arm64` on an amd64 machine (no emulation) and the
+`libjoltc.so` in the simulator image is an aarch64 file. Nothing has been **run** on arm64, emulated or real: the unit tests, the
+integration tests and the Compose grid have not, so treat arm64 as built, not yet tested.

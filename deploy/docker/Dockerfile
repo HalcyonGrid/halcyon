@@ -15,14 +15,25 @@ ARG SDK_IMAGE=mcr.microsoft.com/dotnet/sdk:11.0.100-resolute@sha256:65f3c7c6a25a
 ARG RUNTIME_IMAGE=mcr.microsoft.com/dotnet/aspnet:11.0-resolute-chiseled-extra@sha256:cea9d5494f358fe43082300c24d1cd9f651066b6b7de1e5735bca8d3ade68649
 
 
-FROM ${SDK_IMAGE} AS build
+# The build stage always runs on the machine doing the build (BUILDPLATFORM) and publishes for the image's platform
+# (TARGETARCH, "amd64" or "arm64"): the output is framework-dependent managed code plus the native libraries of the
+# target's runtime identifier, so no emulation (QEMU) is needed to build linux/arm64 on an amd64 machine, or the reverse.
+# The runtime stages only copy files, so they need none either.
+FROM --platform=$BUILDPLATFORM ${SDK_IMAGE} AS build
 # The version of the build ("1.2.3"); empty keeps the one in Directory.Build.props.
 ARG VERSION=
+ARG TARGETARCH
 WORKDIR /src
 COPY . .
-# Framework-dependent, Release, linux-x64. The NuGet cache is a BuildKit cache mount, so a rebuild restores nothing.
+# Framework-dependent, Release, linux-x64 or linux-arm64 by the image's platform. The NuGet cache is a BuildKit cache
+# mount, so a rebuild restores nothing.
 RUN --mount=type=cache,target=/root/.nuget/packages \
     set -eu; \
+    case "${TARGETARCH}" in \
+        amd64) rid=linux-x64 ;; \
+        arm64) rid=linux-arm64 ;; \
+        *) echo "unsupported TARGETARCH '${TARGETARCH}': the images are built for linux/amd64 and linux/arm64" >&2; exit 1 ;; \
+    esac; \
     version_arg=""; \
     if [ -n "${VERSION}" ]; then version_arg="-p:VersionPrefix=${VERSION}"; fi; \
     for project in \
@@ -38,7 +49,7 @@ RUN --mount=type=cache,target=/root/.nuget/packages \
         tools:tools/Halcyon.Admin/Halcyon.Admin.csproj \
         tools:tools/Halcyon.Database/Halcyon.Database.csproj; \
     do \
-        dotnet publish "${project#*:}" -c Release -r linux-x64 --no-self-contained \
+        dotnet publish "${project#*:}" -c Release -r "${rid}" --no-self-contained \
             -p:UseAppHost=false ${version_arg} -o "/out/${project%%:*}"; \
     done
 # The directories the images mount or write to, owned by the image's user (the chiseled runtime has no shell to make them).

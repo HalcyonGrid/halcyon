@@ -19,6 +19,15 @@ release notes name each item). Items are newest first within their release. This
    It applies the numbered scripts the database has not had, records each one, and is safe to repeat ([database.md](database.md#upgrading-a-database) has the list).
 3. **Read the items below** for the release you are going to, then start the grid servers and the regions.
 
+## The container images are built for linux/amd64 and linux/arm64
+
+[containers.md](containers.md#other-platforms). No database upgrade, no configuration change.
+
+**What you will notice**
+
+- Each image published by the release workflow is a manifest list of `linux/amd64` and `linux/arm64`; a node pulls the one that matches it, and an amd64 node sees no difference. The images are not yet tested on arm64 hardware.
+- A local `mise run images:build` still builds your machine's own platform. To build the other: `docker buildx bake -f deploy/docker/docker-bake.hcl --set '*.platform=linux/arm64'` (running it needs the binfmt emulators; building does not).
+
 ## One client address holds only a share of the login gate: `[Security] login_max_pending_per_address`
 
 [security.md](security.md#bounding-logins-checked-at-once), [configuration.md](configuration.md), [metrics.md](metrics.md). No database upgrade; nothing needs doing unless many people log in from one address.
