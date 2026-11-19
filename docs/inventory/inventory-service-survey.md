@@ -10,6 +10,8 @@ at `50b54c51d0be` (the primary target) and Linden Lab's `secondlife/viewer` `dev
 reference). File names are under `indra/newview/` unless they say otherwise; "FS" and "LL" give the line in each.
 Nothing here copies viewer code. Cool VL Viewer's source is a tarball on a site that could not be read one file at a
 time, so its AIS use is not checked (its capability list could not be checked either; `docs/viewer-support.md`).
+The line numbers are those of that `master`. The owner's release is Firestorm 7.2.5; the parts of this section re-checked against it on 2026-11-18 (the category-version rules of FIRE-33455 and
+FIRE-33337 in `AISUpdate`, and `FetchCOF`) read the same there, a few tens of lines earlier; the rest was not re-read against 7.2.5.
 
 ## 1. The AISv3 protocol, as the viewers use it
 

@@ -22,7 +22,8 @@ list of capabilities each requests at region connection (116 and 118 names). Tha
 compared with the capabilities Halcyon registers (41). The Firestorm sources for
 appearance, texture and asset fetching, inventory fetching, environment and voice were read
 for their `#ifdef OPENSIM` branches, which show what Firestorm still supports only for grids
-like this one. Viewer source is read for the protocol only; no viewer code is copied.
+like this one. Viewer source is read for the protocol only; no viewer code is copied. The comparison is of `master` as of 2026-11-12; on 2026-11-18 the owner's release, Firestorm 7.2.5, was re-read for the login, appearance (`[Legacy Bake]`) and avatar-movement paths only, and
+those branches are present there and behave as described in [inventory/new-accounts.md](inventory/new-accounts.md#what-the-viewer-does-with-cof_version-documented-for-firestorm-725) and [physics-validation.md](physics-validation.md).
 
 ## The gap
 
