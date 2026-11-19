@@ -243,8 +243,8 @@ namespace Halcyon.IntegrationTests
         public void TheArchiveLoaderStopsWhenTheRulesRefuseAFolder()
         {
             CachedUserInfo user = m_scene.CommsManager.UserService.GetUserDetails(m_agent);
-            Halcyon.Region.CoreModules.Avatar.Inventory.Archiver.InventoryArchiveReadRequest request =
-                new Halcyon.Region.CoreModules.Avatar.Inventory.Archiver.InventoryArchiveReadRequest(user, "/", (System.IO.Stream)null, m_scene.CommsManager);
+            InventoryArchiveReadRequest request =
+                new InventoryArchiveReadRequest(user, "/", (System.IO.Stream)null, m_scene.CommsManager);
             // A destination that is not in the agent's inventory: the first folder cannot be created.
             InventoryFolderImpl nowhere = new InventoryFolderImpl { ID = UUID.Random(), Owner = m_agent, Name = "nowhere" };
             Dictionary<string, InventoryFolderImpl> created = new Dictionary<string, InventoryFolderImpl>();

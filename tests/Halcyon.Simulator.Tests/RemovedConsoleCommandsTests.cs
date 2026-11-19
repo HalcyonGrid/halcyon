@@ -93,6 +93,8 @@ namespace Halcyon.Simulator.Tests
             {
                 "Halcyon.Region.CoreModules.Avatar.Inventory.Archiver.InventoryArchiverModule",
                 "Halcyon.Region.CoreModules.Avatar.Inventory.Archiver.InventoryArchiveWriteRequest",
+                // The reader's path replication was kept for two integration tests and moved into that test project on 2026-11-18.
+                "Halcyon.Region.CoreModules.Avatar.Inventory.Archiver.InventoryArchiveReadRequest",
                 "Halcyon.Region.Framework.Interfaces.IInventoryArchiverModule",
                 "Halcyon.Region.CoreModules.World.Serializer.IFileSerializer",
                 "Halcyon.Region.CoreModules.World.Serializer.SerializeObjects",

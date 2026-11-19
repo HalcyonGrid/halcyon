@@ -28,158 +28,34 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.IO.Compression;
 using System.Reflection;
-using System.Text;
-using System.Xml;
-using log4net;
 using LibreMetaverse;
+using log4net;
 using Halcyon.Framework;
 using Halcyon.Framework.Communications;
 using Halcyon.Framework.Communications.Cache;
-using Halcyon.Framework.Communications.Osp;
 using Halcyon.Framework.Serialization;
-using Halcyon.Framework.Serialization.External;
-using Halcyon.Region.CoreModules.World.Archiver;
+using Halcyon.Region.Framework;
 
-namespace Halcyon.Region.CoreModules.Avatar.Inventory.Archiver
+namespace Halcyon.IntegrationTests
 {
+    /// <summary>
+    /// A test helper, moved out of the region assembly (2026-11-18) after <c>load iar</c>, <c>save iar</c> and the inventory archiver module were deleted. It is what is left of the
+    /// legacy inventory archive loader: the path replication, which creates the folders an archive path names through the inventory write guard. The archive loader itself
+    /// (<c>Execute</c>) never wrote an item and always threw, and went with the module. Two integration tests use it to pin what the folder rules and a failing store do to a load.
+    /// </summary>
     public class InventoryArchiveReadRequest
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
-        protected TarArchiveReader archive;
-
-        private CachedUserInfo m_userInfo;
-
-        protected CommunicationsManager m_commsManager;
-
-        public InventoryArchiveReadRequest(
-            CachedUserInfo userInfo, string invPath, string loadPath, CommunicationsManager commsManager)
-            : this(
-                userInfo,
-                invPath,
-                new GZipStream(new FileStream(loadPath, FileMode.Open), CompressionMode.Decompress),
-                commsManager)
-        {
-        }
+        private readonly CachedUserInfo m_userInfo;
 
         public InventoryArchiveReadRequest(
             CachedUserInfo userInfo, string invPath, Stream loadStream, CommunicationsManager commsManager)
         {
             m_userInfo = userInfo;
-            m_commsManager = commsManager;
         }
 
-        /// <summary>
-        /// Execute the request
-        /// </summary>
-        /// <returns>
-        /// A list of the inventory nodes loaded.  If folders were loaded then only the root folders are
-        /// returned
-        /// </returns>
-        public List<InventoryNodeBase> Execute()
-        {
-            List<InventoryNodeBase> nodesLoaded = new List<InventoryNodeBase>();
-
-            if (!m_userInfo.HasReceivedInventory)
-            {
-                // If the region server has access to the user admin service (by which users are created),
-                // then we'll assume that it's okay to fiddle with the user's inventory even if they are not on the
-                // server.
-                //
-                // FIXME: FetchInventory should probably be assumed to by async anyway, since even standalones might
-                // use a remote inventory service, though this is vanishingly rare at the moment.
-                if (null == m_commsManager.UserAdminService)
-                {
-                    m_log.ErrorFormat(
-                        "[INVENTORY ARCHIVER]: Have not yet received inventory info for user {0} {1}",
-                        m_userInfo.UserProfile.Name, m_userInfo.UserProfile.ID);
-
-                    return nodesLoaded;
-                }
-                else
-                {
-                    m_userInfo.FetchInventory();
-                }
-            }
-
-            throw new NotImplementedException();
-
-            /*
-            string filePath = "ERROR";
-            int successfulAssetRestores = 0;
-            int failedAssetRestores = 0;
-            int successfulItemRestores = 0;
-            InventoryFolderImpl rootDestinationFolder = m_userInfo.RootFolder.FindFolderByPath(m_invPath);
-
-            if (null == rootDestinationFolder)
-            {
-                // Possibly provide an option later on to automatically create this folder if it does not exist
-                m_log.ErrorFormat("[INVENTORY ARCHIVER]: Inventory path {0} does not exist", m_invPath);
-
-                return nodesLoaded;
-            }
-
-            archive = new TarArchiveReader(m_loadStream);
-
-            // In order to load identically named folders, we need to keep track of the folders that we have already
-            // created
-            Dictionary <string, InventoryFolderImpl> foldersCreated = new Dictionary<string, InventoryFolderImpl>();
-
-            byte[] data;
-            TarArchiveReader.TarEntryType entryType;
-            while ((data = archive.ReadEntry(out filePath, out entryType)) != null)
-            {
-                if (filePath.StartsWith(ArchiveConstants.ASSETS_PATH))
-                {
-                    if (LoadAsset(filePath, data))
-                        successfulAssetRestores++;
-                    else
-                        failedAssetRestores++;
-                }
-                else if (filePath.StartsWith(ArchiveConstants.INVENTORY_PATH))
-                {
-                    InventoryFolderImpl foundFolder 
-                        = ReplicateArchivePathToUserInventory(
-                            filePath, TarArchiveReader.TarEntryType.TYPE_DIRECTORY == entryType, 
-                            rootDestinationFolder, foldersCreated, nodesLoaded);
-
-                    if (TarArchiveReader.TarEntryType.TYPE_DIRECTORY != entryType)
-                    {
-                        InventoryItemBase item = UserInventoryItemSerializer.Deserialize(data);
-                        
-                        // Don't use the item ID that's in the file
-                        item.ID = UUID.Random();
-
-                        UUID ospResolvedId = OspResolver.ResolveOspa(item.CreatorId, m_commsManager); 
-                        if (UUID.Zero != ospResolvedId)
-                            item.CreatorIdAsUuid = ospResolvedId;
-                        
-                        item.Owner = m_userInfo.UserProfile.ID;
-
-                        // Reset folder ID to the one in which we want to load it
-                        item.Folder = foundFolder.ID;
-
-                        m_userInfo.AddItem(item);
-                        successfulItemRestores++;
-
-                        // If we're loading an item directly into the given destination folder then we need to record
-                        // it separately from any loaded root folders
-                        if (rootDestinationFolder == foundFolder)
-                            nodesLoaded.Add(item);
-                    }
-                }
-            }
-
-            archive.Close();
-
-            m_log.DebugFormat("[INVENTORY ARCHIVER]: Restored {0} assets", successfulAssetRestores);
-            m_log.InfoFormat("[INVENTORY ARCHIVER]: Restored {0} items", successfulItemRestores);
-            
-            return nodesLoaded;*/
-        }
-        
         /// <summary>
         /// Replicate the inventory paths in the archive to the user's inventory as necessary.
         /// </summary>
@@ -268,7 +144,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Inventory.Archiver
                 UUID newFolderId = UUID.Random();
                 InventoryFolderBase createdFolder = null;
                 // A refusal gives a null folder; a failed write is logged by the guard and also stops the load.
-                if (!Halcyon.Region.Framework.InventoryWriteGuard.Run(null, "Creating archive folder " + newFolderId,
+                if (!InventoryWriteGuard.Run(null, "Creating archive folder " + newFolderId,
                         () => createdFolder = m_userInfo.CreateFolder(folderName, newFolderId, (short)FolderType.None, foundFolder.ID))
                     || createdFolder == null)
                 {
@@ -291,41 +167,6 @@ namespace Halcyon.Region.CoreModules.Avatar.Inventory.Archiver
             }         
             
             return foundFolder;
-            
-            /*
-            string[] rawFolders = filePath.Split(new char[] { '/' });
-
-            // Find the folders that do exist along the path given
-            int i = 0;
-            bool noFolder = false;
-            InventoryFolderImpl foundFolder = rootDestinationFolder;
-            while (!noFolder && i < rawFolders.Length)
-            {
-                InventoryFolderImpl folder = foundFolder.FindFolderByPath(rawFolders[i]);
-                if (null != folder)
-                {
-                    m_log.DebugFormat("[INVENTORY ARCHIVER]: Found folder {0}", folder.Name);
-                    foundFolder = folder;
-                    i++;
-                }
-                else
-                {
-                    noFolder = true;
-                }
-            }
-
-            // Create any folders that did not previously exist
-            while (i < rawFolders.Length)
-            {
-                m_log.DebugFormat("[INVENTORY ARCHIVER]: Creating folder {0}", rawFolders[i]);
-
-                UUID newFolderId = UUID.Random();
-                m_userInfo.CreateFolder(
-                    rawFolders[i++], newFolderId, (ushort)AssetType.Folder, foundFolder.ID);
-                foundFolder = foundFolder.GetChildFolder(newFolderId);
-            }
-            */            
         }
-
     }
 }

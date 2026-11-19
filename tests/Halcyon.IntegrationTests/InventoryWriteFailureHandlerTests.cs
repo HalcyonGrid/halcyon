@@ -19,7 +19,6 @@ using Halcyon.Framework.Communications;
 using Halcyon.Framework.Communications.Cache;
 using Halcyon.Region.CoreModules.Agent.AssetTransaction;
 using Halcyon.Region.CoreModules.Avatar.Gestures;
-using Halcyon.Region.CoreModules.Avatar.Inventory.Archiver;
 using Halcyon.Region.CoreModules.Avatar.Inventory.Transfer;
 using Halcyon.Region.Framework;
 using Halcyon.Region.Framework.Scenes;
