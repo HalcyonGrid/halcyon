@@ -73,7 +73,8 @@ namespace Halcyon.SeedBuilder
 
         public static PrimitiveBaseShape Box() { return PrimitiveBaseShape.CreateBox(); }
 
-        public static PrimitiveBaseShape Cylinder() { return PrimitiveBaseShape.CreateCylinder(); }
+        // The viewer's cylinder: a circle swept straight. (PrimitiveBaseShape.CreateCylinder() is a square profile on a curved path, a torus-like shape, not a cylinder.)
+        public static PrimitiveBaseShape Cylinder() { return Shapes.Cylinder(); }
 
         public static PrimitiveBaseShape Sphere() { return PrimitiveBaseShape.CreateSphere(); }
 

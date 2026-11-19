@@ -310,6 +310,18 @@ namespace Halcyon.SeedBuilder.Tests
         }
 
         [Test]
+        public void TheRoundPostsAndPadsHaveACircleProfileOnAStraightPathNotASquareOnACurvedOne()
+        {
+            // PrimitiveBaseShape.CreateCylinder() is a square profile swept on a curved path (what a torus is): not a cylinder. The seed world's round things use the viewer's cylinder.
+            SceneObjectPart[] round = { Find(A, "Border post A").RootPart, Find(B, "Border post B").RootPart, Find(A, "Teleporter to Region B").RootPart, Find(B, "Teleporter to Region A").RootPart };
+            foreach (SceneObjectPart part in round)
+            {
+                Assert.That(part.Shape.ProfileShape, Is.EqualTo(ProfileShape.Circle), part.Name);
+                Assert.That(part.Shape.PathCurve, Is.EqualTo((byte)Extrusion.Straight), part.Name);
+            }
+        }
+
+        [Test]
         public void TheChairIsAtLeastThreeLinkedPrimsWithASitTargetOnTheRoot()
         {
             SceneObjectGroup chair = Find(A, "Chair");
