@@ -107,7 +107,7 @@ namespace Halcyon.Grid.UserServer
 
             m_console.Commands.AddCommand("userserver", false, "ensure test-data",
                     "ensure test-data <first> <last> <friend first> <friend last>",
-                    "TEST GRIDS ONLY: make the two accounts friends with full rights, put both in the group \"Halcyon Testers\" (the first founds it) and give each a \"Test Kit\" inventory folder; whatever is there already is left as it is (for start-up command files; handoff brief 59)", RunCommand);
+                    "TEST GRIDS ONLY (the accounts must be the test grid's own, Test User and Test Friend at their fixed ids; others are refused): make the two accounts friends with full rights, put both in the group \"Halcyon Testers\" (the first founds it) and give each a \"Test Kit\" inventory folder; whatever is there already is left as it is (for start-up command files; handoff brief 59)", RunCommand);
 
             m_console.Commands.AddCommand("userserver", false, "reset user password",
                     "reset user password [<first> [<last> [<new password>]]]",
@@ -170,37 +170,16 @@ namespace Halcyon.Grid.UserServer
 
         /// <summary>
         /// "ensure test-data": what a test grid comes with besides its accounts (<see cref="Halcyon.Data.TestGridData"/>): the friendship, the group and the
-        /// Test Kit of each account. An account that does not exist is a warning, not a stop, so a start-up file may name accounts before they are made.
+        /// Test Kit of each account. An account that does not exist is a warning, not a stop, so a start-up file may name accounts before they are made;
+        /// accounts that do not have the test accounts' ids (<see cref="Halcyon.Data.TestGridData.TestUserId"/>, <see cref="Halcyon.Data.TestGridData.TestFriendId"/>)
+        /// are refused, with nothing made; each part runs on its own (<see cref="Halcyon.Data.TestGridData.Run"/>).
         /// </summary>
         protected void EnsureTestData(string firstName, string lastName, string friendFirstName, string friendLastName)
         {
-            UserProfileData account = m_userDataBaseService.GetUserProfile(firstName, lastName);
-            UserProfileData friend = m_userDataBaseService.GetUserProfile(friendFirstName, friendLastName);
-            if (account == null || friend == null)
-            {
-                m_log.WarnFormat("[TEST DATA]: {0} or {1} does not exist; no test data made", firstName + " " + lastName, friendFirstName + " " + friendLastName);
-                return;
-            }
-
-            try
-            {
-                if (Halcyon.Data.TestGridData.EnsureFriends(m_userDataBaseService, account.ID, friend.ID))
-                    m_log.InfoFormat("[TEST DATA]: {0} and {1} are friends", account.ID, friend.ID);
-
-                int rows = Halcyon.Data.TestGridData.EnsureGroup(m_cfg.DatabaseConnect, account.ID, friend.ID);
-                if (rows > 0)
-                    m_log.InfoFormat("[TEST DATA]: The group {0} is made ({1} rows)", Halcyon.Data.TestGridData.GroupName, rows);
-
-                Halcyon.Data.IInventoryStorage storage = ProviderRegistry.Instance.Get<Halcyon.Data.InventoryProviders>().GetProvider();
-                LibraryRootFolder library = new LibraryRootFolder(m_cfg.LibraryXmlfile, m_cfg.LibraryName);
-                Halcyon.Data.TestGridData.EnsureKit(storage, library, account.ID);
-                Halcyon.Data.TestGridData.EnsureKit(storage, library, friend.ID);
-            }
-            catch (Exception e)
-            {
-                // The type only: a database message can carry a host and a user name.
-                m_log.ErrorFormat("[TEST DATA]: The test data was not completed ({0}); the next start tries again", e.GetType().Name);
-            }
+            Halcyon.Data.IInventoryStorage storage = ProviderRegistry.Instance.Get<Halcyon.Data.InventoryProviders>().GetProvider();
+            LibraryRootFolder library = new LibraryRootFolder(m_cfg.LibraryXmlfile, m_cfg.LibraryName);
+            Halcyon.Data.TestGridData.Run(m_userDataBaseService, m_cfg.DatabaseConnect, storage, library, firstName, lastName, friendFirstName, friendLastName,
+                Halcyon.Data.TestGridData.TestUserId, Halcyon.Data.TestGridData.TestFriendId);
         }
 
         /// <summary>

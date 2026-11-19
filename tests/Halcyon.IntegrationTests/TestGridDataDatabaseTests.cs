@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.IO;
+using System.Reflection;
 using Halcyon.Data;
 using Halcyon.Data.Inventory.MySQL;
 using Halcyon.Data.MySQL;
@@ -288,6 +289,140 @@ namespace Halcyon.IntegrationTests
             Assert.That(finish.ItemsMade, Is.EqualTo(10));
             Assert.That(finish.FoldersMade, Is.EqualTo(0));
             Assert.That(m_store.GetItemsInFolders(new[] { folders[TestGridData.BigFolderName].ID }), Has.Count.EqualTo(200));
+        }
+
+        // ---- the command's guards ----
+
+        /// <summary>The storage the kit is made in, with a hook on each call: the hook may throw, or answer for the call (a read that is already out of date).</summary>
+        public class Hooked : DispatchProxy
+        {
+            public IInventoryStorage Target;
+            public Func<MethodInfo, object[], (bool Handled, object Result)> Hook;
+
+            protected override object Invoke(MethodInfo method, object[] args)
+            {
+                if (Hook != null)
+                {
+                    (bool handled, object result) = Hook(method, args);
+                    if (handled)
+                        return result;
+                }
+                try
+                {
+                    return method.Invoke(Target, args);
+                }
+                catch (TargetInvocationException e)
+                {
+                    System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e.InnerException).Throw();
+                    throw;
+                }
+            }
+        }
+
+        private (IInventoryStorage Storage, Hooked Hooks) Hooks()
+        {
+            IInventoryStorage proxy = DispatchProxy.Create<IInventoryStorage, Hooked>();
+            Hooked hooked = (Hooked)(object)proxy;
+            hooked.Target = m_store;
+            return (proxy, hooked);
+        }
+
+        [Test]
+        public void TheCommandRefusesAccountsThatAreNotTheTestAccountsAndMakesNothing()
+        {
+            // A real resident called "Test Friend" has another id than the one the start-up file gives the test account.
+            UUID a = Make(), b = Make();
+            UserProfileData first = m_users.GetUserProfile(a, false), second = m_users.GetUserProfile(b, false);
+
+            TestGridData.RunResult result = TestGridData.Run(m_users, HalcyonDatabase.CoreConnectionString, m_store, m_library, first.FirstName, first.SurName, second.FirstName, second.SurName,
+                TestGridData.TestUserId, TestGridData.TestFriendId);
+
+            Assert.That(result.Refusal, Does.Contain(a.ToString()).And.Contain(TestGridData.TestUserId.ToString()));
+            Assert.That(result.Done, Is.False);
+            Assert.That(m_users.GetUserFriendList(a), Is.Empty, "no friendship");
+            Assert.That(Count("SELECT COUNT(*) AS n FROM osgroup WHERE FounderID = @a", ("@a", a.ToString())), Is.EqualTo(0), "no group");
+            Assert.That(m_store.GetAllFolders(a).Any(f => f.Name == TestGridData.KitFolderName), Is.False, "no kit");
+            Assert.That(m_store.GetAllFolders(b).Any(f => f.Name == TestGridData.KitFolderName), Is.False, "no kit");
+
+            // One of the two being the test account is not enough.
+            Assert.That(TestGridData.Run(m_users, HalcyonDatabase.CoreConnectionString, m_store, m_library, first.FirstName, first.SurName, second.FirstName, second.SurName, a, TestGridData.TestFriendId).Refusal, Is.Not.Null);
+            Assert.That(m_users.GetUserFriendList(a), Is.Empty);
+        }
+
+        [Test]
+        public void TheCommandMakesEverythingForTheAccountsWithTheExpectedIdsAndAMissingAccountIsOnlyAWarning()
+        {
+            UUID a = Make(), b = Make();
+            UserProfileData first = m_users.GetUserProfile(a, false), second = m_users.GetUserProfile(b, false);
+
+            TestGridData.RunResult missing = TestGridData.Run(m_users, HalcyonDatabase.CoreConnectionString, m_store, m_library, first.FirstName, first.SurName, "No", "Such" + Guid.NewGuid().ToString("N"), a, b);
+            Assert.That(missing.Missing, Is.True);
+            Assert.That(missing.Refusal, Is.Null);
+            Assert.That(m_users.GetUserFriendList(a), Is.Empty);
+
+            TestGridData.RunResult result = TestGridData.Run(m_users, HalcyonDatabase.CoreConnectionString, m_store, m_library, first.FirstName, first.SurName, second.FirstName, second.SurName, a, b);
+            Assert.That(result.Done, Is.True, string.Join(", ", result.Failed));
+            Assert.That(m_users.GetUserFriendList(a).Single().Friend, Is.EqualTo(b));
+            Assert.That(m_store.GetAllFolders(a).Any(f => f.Name == TestGridData.KitFolderName), Is.True);
+            Assert.That(m_store.GetAllFolders(b).Any(f => f.Name == TestGridData.KitFolderName), Is.True);
+        }
+
+        [Test]
+        public void OnePartThatFailsDoesNotStopTheOthersAndTheNextRunFinishesIt()
+        {
+            UUID a = Make(), b = Make();
+            UserProfileData first = m_users.GetUserProfile(a, false), second = m_users.GetUserProfile(b, false);
+            var (storage, hooks) = Hooks();
+            hooks.Hook = (method, args) =>
+            {
+                if (method.Name == "GetAllFolders" && (UUID)args[0] == a)
+                    throw new InventoryStorageException("the store is down for this account");
+                return (false, null);
+            };
+
+            TestGridData.RunResult result = TestGridData.Run(m_users, HalcyonDatabase.CoreConnectionString, storage, m_library, first.FirstName, first.SurName, second.FirstName, second.SurName, a, b);
+
+            Assert.That(result.Failed, Has.Count.EqualTo(1));
+            Assert.That(result.Failed.Single(), Does.StartWith("The Test Kit of " + first.FirstName));
+            Assert.That(result.Done, Is.False);
+            Assert.That(m_users.GetUserFriendList(a).Single().Friend, Is.EqualTo(b), "the friendship before it");
+            Assert.That(Count("SELECT COUNT(*) AS n FROM osgroup WHERE FounderID = @a", ("@a", a.ToString())), Is.EqualTo(1), "the group before it");
+            Assert.That(m_store.GetAllFolders(b).Any(f => f.Name == TestGridData.KitFolderName), Is.True, "the other account's kit after it");
+            Assert.That(m_store.GetAllFolders(a).Any(f => f.Name == TestGridData.KitFolderName), Is.False);
+
+            hooks.Hook = null;
+            Assert.That(TestGridData.Run(m_users, HalcyonDatabase.CoreConnectionString, storage, m_library, first.FirstName, first.SurName, second.FirstName, second.SurName, a, b).Done, Is.True);
+            Assert.That(m_store.GetAllFolders(a).Any(f => f.Name == TestGridData.KitFolderName), Is.True);
+        }
+
+        [Test]
+        public void AKitAnotherUserServerMadeAtTheSameMomentIsAcceptedAndTheRunCompletes()
+        {
+            // The second server read the folders before the first made them, then met the duplicate key: the folders and items the first made
+            // are there, which is all the kit wants. Here the read is out of date by hand: it answers the root only, and the items of the kit as none.
+            UUID account = Make();
+            TestGridData.EnsureKit(m_store, m_library, account);
+            InventoryFolderBase kitFolder = KitFolders(account)["Test Kit"];
+            m_store.PurgeItems(m_store.GetItemsInFolders(new[] { KitFolders(account)[TestGridData.BigFolderName].ID }).Take(5).ToList());
+            var (storage, hooks) = Hooks();
+            bool stale = true;
+            hooks.Hook = (method, args) =>
+            {
+                if (stale && method.Name == "GetAllFolders")
+                {
+                    stale = false;
+                    return (true, m_store.GetAllFolders(account).Where(f => f.ParentID == UUID.Zero || f.Type == (short)FolderType.Root).ToList());
+                }
+                return (false, null);
+            };
+
+            TestGridData.KitResult result = TestGridData.EnsureKit(storage, m_library, account);
+
+            Assert.That(result.FoldersMade, Is.EqualTo(0), "every folder was already made by the other process");
+            Assert.That(result.ItemsMade, Is.EqualTo(5), "what was missing is made");
+            Assert.That(m_store.GetAllFolders(account).Count(f => f.Name == TestGridData.KitFolderName), Is.EqualTo(1));
+            Assert.That(m_store.GetItemsInFolders(new[] { KitFolders(account)[TestGridData.BigFolderName].ID }), Has.Count.EqualTo(200));
+            Assert.That(kitFolder.ID, Is.EqualTo(KitFolders(account)["Test Kit"].ID));
         }
 
         [Test]

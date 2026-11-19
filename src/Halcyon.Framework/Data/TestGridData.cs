@@ -44,13 +44,100 @@ namespace Halcyon.Data
         /// </summary>
         public static readonly UUID SoundAsset = new UUID("4c8c3c77-de8d-bde2-b9b8-32635e0fd4a6");
 
-        /// <summary>An id made from a name, so that a second run finds what the first made.</summary>
+        /// <summary>
+        /// The ids of the two accounts <c>ensure test-data</c> serves: the start-up command file makes Test User and Test Friend at these ids
+        /// (<c>deploy/compose/config/userserver-startup-commands.txt</c>), and the command refuses accounts that have other ids, so that a real
+        /// resident who happens to be called "Test Friend" is never given a friendship, a group and a kit.
+        /// </summary>
+        public static readonly UUID TestUserId = new UUID("5d8a2c10-0000-4000-8000-000000ac0001");
+
+        public static readonly UUID TestFriendId = new UUID("5d8a2c10-0000-4000-8000-000000ac0002");
+
+        /// <summary>
+        /// An id made from a name, so that a second run finds what the first made. Name-based and deterministic: the first 16 bytes of a SHA-1 of the scope and the key,
+        /// with the version and variant bits set as a name-based UUID has them (it is not an RFC 4122 version 5 UUID, which hashes a namespace).
+        /// </summary>
         public static UUID Id(UUID scope, string key)
         {
             byte[] hash = SHA1.HashData(Encoding.UTF8.GetBytes(scope + "|halcyon-test-grid-data|" + key));
             hash[6] = (byte)((hash[6] & 0x0F) | 0x50);
             hash[8] = (byte)((hash[8] & 0x3F) | 0x80);
             return new UUID(hash, 0);
+        }
+
+        // ---- the whole of it ----
+
+        /// <summary>What <see cref="Run"/> did.</summary>
+        public sealed class RunResult
+        {
+            /// <summary>An account is missing: nothing was made (a start-up file may name accounts before they are made).</summary>
+            public bool Missing;
+
+            /// <summary>Why nothing was made though both accounts exist: they are not the test accounts. Null when they are.</summary>
+            public string Refusal;
+
+            /// <summary>The parts that threw, by name; the others were still run.</summary>
+            public List<string> Failed = new List<string>();
+
+            public bool Done { get { return !Missing && Refusal == null && Failed.Count == 0; } }
+        }
+
+        /// <summary>
+        /// The command <c>ensure test-data</c>: the friendship, the group and the Test Kit of each account. Both accounts are looked up by name
+        /// and must have the ids <paramref name="expectedAccount"/> and <paramref name="expectedFriend"/> (<see cref="TestUserId"/> and
+        /// <see cref="TestFriendId"/> on a test grid): an account of another id is a resident's, and nothing is made for it. Each part runs
+        /// on its own, so one that fails (logged by its exception type, a database message can carry a host and a user name) does not stop the others,
+        /// and the next start finishes it.
+        /// </summary>
+        public static RunResult Run(UserProfileManager users, string coreConnectionString, IInventoryStorage storage, LibraryRootFolder library,
+            string firstName, string lastName, string friendFirstName, string friendLastName, UUID expectedAccount, UUID expectedFriend)
+        {
+            RunResult result = new RunResult();
+            UserProfileData account = users.GetUserProfile(firstName, lastName);
+            UserProfileData friend = users.GetUserProfile(friendFirstName, friendLastName);
+            if (account == null || friend == null)
+            {
+                m_log.WarnFormat("[TEST DATA]: {0} or {1} does not exist; no test data made", firstName + " " + lastName, friendFirstName + " " + friendLastName);
+                result.Missing = true;
+                return result;
+            }
+
+            if (account.ID != expectedAccount || friend.ID != expectedFriend)
+            {
+                // Which ids are wrong is said; a name and an id are no secret to the console's operator.
+                result.Refusal = string.Format("{0} has the id {1} (the test account has {2}) and {3} has the id {4} (the test account has {5})",
+                    firstName + " " + lastName, account.ID, expectedAccount, friendFirstName + " " + friendLastName, friend.ID, expectedFriend);
+                m_log.ErrorFormat("[TEST DATA]: Refused, nothing made: {0}. These are not the test grid's accounts; a resident of a real grid must never be given a friendship, a group and a kit", result.Refusal);
+                return result;
+            }
+
+            void Part(string name, Action action)
+            {
+                try
+                {
+                    action();
+                }
+                catch (Exception e)
+                {
+                    result.Failed.Add(name);
+                    m_log.ErrorFormat("[TEST DATA]: {0} was not completed ({1}); the next start tries again", name, e.GetType().Name);
+                }
+            }
+
+            Part("The friendship", () =>
+            {
+                if (EnsureFriends(users, account.ID, friend.ID))
+                    m_log.InfoFormat("[TEST DATA]: {0} and {1} are friends", account.ID, friend.ID);
+            });
+            Part("The group", () =>
+            {
+                int rows = EnsureGroup(coreConnectionString, account.ID, friend.ID);
+                if (rows > 0)
+                    m_log.InfoFormat("[TEST DATA]: The group {0} is made ({1} rows)", GroupName, rows);
+            });
+            Part("The Test Kit of " + firstName + " " + lastName, () => EnsureKit(storage, library, account.ID));
+            Part("The Test Kit of " + friendFirstName + " " + friendLastName, () => EnsureKit(storage, library, friend.ID));
+            return result;
         }
 
         // ---- friends ----
@@ -73,6 +160,10 @@ namespace Halcyon.Data
 
             uint full = (uint)(FriendRights.CanSeeOnline | FriendRights.CanSeeOnMap | FriendRights.CanModifyObjects);
             users.AddNewUserFriend(a, b, full);
+
+            // The user data layer logs and swallows a plugin's failure to write, so what it stored is read back before this says "made".
+            if (!users.GetUserFriendList(a).Any(f => f.Friend == b) || !users.GetUserFriendList(b).Any(f => f.Friend == a))
+                throw new InvalidOperationException("The friendship of " + a + " and " + b + " was not stored");
             return true;
         }
 
