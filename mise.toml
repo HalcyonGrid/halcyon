@@ -79,6 +79,14 @@ run = "docker buildx bake -f deploy/docker/docker-bake.hcl"
 description = "Build the Compose test grid's seed world: artifacts/seed/region-a.oar and region-b.oar (and manifest.json) from the sources in tools/Halcyon.SeedBuilder and deploy/compose/seed"
 run = "dotnet run --project tools/Halcyon.SeedBuilder -- --content deploy/compose/seed --output artifacts/seed"
 
+[tasks."starter-outfit:build"]
+description = "Regenerate the default outfit new accounts wear from deploy/starter-outfit/outfit.toml: the wearables and textures in bin/assets/StarterOutfitAssetSet and the library items in bin/inventory/InitialOutfitsLibrary (prints the shape's height; commit what it writes)"
+run = "dotnet run --project tools/Halcyon.StarterOutfit -- --parameters deploy/starter-outfit/outfit.toml --bin bin"
+
+[tasks."starter-outfit:check"]
+description = "Check that the checked-in default outfit files are what a regeneration from deploy/starter-outfit/outfit.toml writes (writes nothing; exits 1 when they differ)"
+run = "dotnet run --project tools/Halcyon.StarterOutfit -- --parameters deploy/starter-outfit/outfit.toml --bin bin --check"
+
 # The grid comes with the seed world (docs/containers.md, "The test world") unless HALCYON_SEED=0: deploy/compose/seed-switch.sh builds the archives and sets HALCYON_SEED and HALCYON_SEED_DIR for compose.yaml.
 [tasks."grid:up"]
 description = "Start the Compose test grid with its seed world (HALCYON_SEED=0 for an empty grid), wait until every service is healthy, and print the grid URI for the viewer"
