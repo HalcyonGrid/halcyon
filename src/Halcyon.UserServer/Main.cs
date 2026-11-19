@@ -207,7 +207,6 @@ namespace Halcyon.Grid.UserServer
             // It serves auth and the access routes (the accounts are here), tokens (this process's); its token store then backs the
             // permission-change hook and the viewer login's throttle.
             EnvironmentConfigSource adminApiConfig = new EnvironmentConfigSource();
-            ObsoleteSettings.Warn(adminApiConfig);
             Halcyon.AdminApi.AdminApiSettings adminApiSettings = Halcyon.AdminApi.AdminApiSettings.FromConfig(adminApiConfig);
             Halcyon.AdminApi.Auth.AdminAccounts accounts = Halcyon.AdminApi.Auth.AdminAccounts.From(m_userDataBaseService,
                 Halcyon.AdminApi.Auth.AdminApiHosting.EstateRolesFrom(Cfg.DatabaseConnect),

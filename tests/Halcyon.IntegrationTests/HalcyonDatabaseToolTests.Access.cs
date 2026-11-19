@@ -160,7 +160,7 @@ namespace Halcyon.IntegrationTests
                 Assert.That(result.Output, Does.Contain("not a scope an account may hold, spelled exactly"));
             }
 
-            Assert.That(Grants(schema, id).Select(g => g.Split('|')[0]), Is.EqualTo(new[] { "access:read", "auth:login", "regions:read", "users:read" }));
+            Assert.That(Grants(schema, id).Select(g => g.Split('|')[0]), Is.EqualTo(AdminScopes.Observer.OrderBy(s => s, StringComparer.Ordinal).ToArray()));
             Assert.That(Query("SELECT CAST(COUNT(*) AS CHAR) FROM " + schema + ".adminapi_pending_revocations"), Is.EqualTo(new[] { "0" }), "nothing was removed, so nothing was revoked");
         }
 
@@ -194,12 +194,12 @@ namespace Halcyon.IntegrationTests
 
             Assert.That(removed.ExitCode, Is.EqualTo(0), removed.Output);
             Assert.That(removed.Output, Does.Contain("Warning: account " + id + " was the last holder of auth:login").And.Contain("Recorded the revocation").And.Contain("scope auth:login via - outcome removed"));
-            Assert.That(Grants(schema, id).Select(g => g.Split('|')[0]), Is.EqualTo(new[] { "access:read", "regions:read", "users:read" }), "the prepared set is left");
+            Assert.That(Grants(schema, id).Select(g => g.Split('|')[0]), Is.EqualTo(AdminScopes.Observer.Where(s => s != AdminScopes.AuthLogin).OrderBy(s => s, StringComparer.Ordinal).ToArray()), "the prepared set is left");
             Assert.That(Query("SELECT CONCAT(userId, ' ', IF(notBefore > UNIX_TIMESTAMP() * 1000 - 60000, 'recent', 'old')) FROM " + schema + ".adminapi_pending_revocations"),
                 Is.EqualTo(new[] { id + " recent" }), "a running API process collects this and revokes the account's tokens");
 
             Assert.That(RunTool(AccessArguments(schema, "--access-grant", "auth:login", "--account", "Only Holder")).ExitCode, Is.EqualTo(0));
-            Assert.That(Grants(schema, id).Select(g => g.Split('|')[0]), Is.EqualTo(new[] { "access:read", "auth:login", "regions:read", "users:read" }), "exactly what it had");
+            Assert.That(Grants(schema, id).Select(g => g.Split('|')[0]), Is.EqualTo(AdminScopes.Observer.OrderBy(s => s, StringComparer.Ordinal).ToArray()), "exactly what it had");
 
             var all = RunTool(AccessArguments(schema, "--access-remove", "all", "--account", "Only Holder"));
             Assert.That(all.Output, Does.Contain("Removed 4 scope(s)"));
