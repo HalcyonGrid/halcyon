@@ -69,9 +69,13 @@ vehicles, locked axes and scripted physical objects after the upgrade.
   free of its locks while the grab lasts. Content that relied on the twitch is not expected; a locked object pressed hard by a contact may sit against it a little differently, since the turn the contact asked
   for about the locked axis is not allowed.
 - **`llSetPos` and `llSetRot` move a physical object (check 25).** On an object that was physical and not selected they changed the region's idea of where it was and left the physics body where it was, so a
-  physical object seemed to move and then settled back to where it had been. They now put the body where the script says, at once, wake it, and leave its velocity alone, as in Second Life. Scripts that
-  set the position of a physical object, in a loop or to reset it, will now see it move; one that kept calling `llSetPos` on a physical object that never moved will now teleport it every time. Moving an
-  object by `llMoveToTarget` or forces is unchanged, and so is moving a non-physical prim or a selected one.
+  physical object seemed to move and then settled back to where it had been. They now put the body where the script says, at once, wake it, and leave its velocity alone. Scripts that
+  set the position of a physical object, in a loop or to reset it, will now see it move; one that kept calling `llSetPos` on a physical object that never moved will now put it at the target every time (the
+  viewer is sent one update with the new position and shows the move; the region sends no velocity or interpolation). Moving an object by `llMoveToTarget` or forces is unchanged. **A prim that is not
+  physical, and a selected physical one, are now placed at the position too, where they were swept there:** nothing between the two points was touched before either, but an object overlapping the
+  mover's old place, or lying against it, was thrown at the speed of the whole move (500 m/s for a 5 m step) and is now left where it was. An avatar standing on a platform that a script raises in steps
+  is still carried up (tested for steps of 0.3 m and 1 m); what a platform of non-physical prims carries is otherwise as before (check 19). This follows an informal observation of Second Life (the
+  owner, 2026-11-18): the slide a viewer shows is the viewer's, and an edited object teleports.
 
 ## New accounts are dressed in a default outfit: `[Library] default_outfit`
 

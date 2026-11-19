@@ -17,7 +17,7 @@ The Jolt port (physics/0002) kept five behaviours of the PhysX plugin that a tes
 
 **An axis lock holds from the first step.** Before each step the scene clears the spin about the locked axes of the objects that have any, and after it takes the turn the step made about them out of the pose (about the centre of mass) and clears the spin again, before anything reads the pose. Locking the axes as Jolt degrees of freedom was tried and does not do: they are world axes, and the lock is on the object's own. A grab still overrides the lock.
 
-**Setting the position or rotation of a free physical object puts it there.** `llSetPos` and `llSetRot` on a physical object nobody has selected put the body at the pose at once, wake it, and leave its velocity alone. A non-physical prim, and a selected physical one (kinematic), are still moved by a kinematic target and push what is in the way.
+**Setting the position or rotation of a free physical object puts it there.** `llSetPos` and `llSetRot` on a physical object nobody has selected put the body at the pose at once, wake it, and leave its velocity alone. A non-physical prim, and a selected physical one (kinematic), are still moved by a kinematic target and push what is in the way. *(Amended 2026-11-18, below: the last sentence is replaced, and the claim in the first draft of this record that this "matches Second Life" is withdrawn.)*
 
 ## Consequences
 
@@ -32,3 +32,35 @@ The Jolt port (physics/0002) kept five behaviours of the PhysX plugin that a tes
 - Commits `8ea0a876` (push), `6c9ab691` (linking), `54912bdc` (`Rot2Euler`), `dc776453` (axis lock) and `3084d5c8` (position), each with tests that fail on the code before it.
 - `src/Halcyon.Physics/JoltCharacter.cs` (`KickOrRideOnPrim`, `PUSH_FORCE_PER_SPEED`, `PUSH_LEVER_SCALE`, `CONTROLLER_MASS`), `JoltPrim.cs` (`Shove`, `UpdateOffsetPosition`, `PutFreeDynamicAt`), `JoltPrim.pid.cs` (`DoAxisLock` and the before and after step halves), `JoltScene.cs` (`PrimBecameChild`, `StopLockedSpins`, `UndoLockedTurns`, `ApplyKinematicTargets`), `PhysUtil.cs`.
 - `tests/Halcyon.Physics.Tests/JoltPrimTests.Pushing.cs`, `.Linking.cs`, `.AxisLock.cs`, `.Position.cs`, `PhysUtilTests.cs`, `JoltPrimTests.Vehicles.cs`.
+
+## Amendment 2026-11-18, the owner: llSetPos is a placement, not a sweep
+
+**The earlier text was wrong.** The first version of this record said that placing a free physical object at once "matches Second Life". That was never measured. The
+owner's first recollection ("llSetPos loops in SL are not teleports: you can see the object translate the distance") was Recalled, not Measured. The owner then looked, in one informal run in Second
+Life, and saw this. **Observed (owner, 2026-11-18, one informal run in Second Life): a visible slide of about 0.2 s, no effect on physical objects between the points, and an edited object teleports.**
+Read as a server-side teleport with viewer-side smoothing of the update the viewer receives. The formal check (request 50) would give numbers (how long a 1 m, 5 m and 10 m step takes to look complete, on
+non-physical and physical objects); until it is done the slide is described as informally observed and nothing here claims more. A server-side smooth translation was built and discarded on the way: it
+contradicted what was seen (it pushed what lay in its way, and an edited object would not have teleported).
+
+**What replaces the old text.** `llSetPos` and `llSetRot` put the object at the pose, at once, **for every kind of body**, and nothing lying between the old pose and the new one is touched:
+
+- A free physical object: placed, woken, velocity left alone (as decided above).
+- A prim that is not physical, and a selected physical object (kinematic): `JoltScene.ApplyKinematicTargets` now **places** the body (`Bodies.SetPositionAndRotation`) where it moved it with
+  `MoveKinematic`. `MoveKinematic` gives the body the velocity of the whole move over one 15 ms step (a 5 m step is 330 m/s). Measured on the code as merged, with a ball, a pole and a small object a
+  hand's breadth ahead in the line, for 3, 5 and 10 m and for all four kinds of body: an object between the two points was never touched, because the engine tests contacts at the poses only. **But** an
+  object that overlapped the mover's old place, or lay against it, was thrown at the speed of the whole move (500 m/s from a 5 m step, the engine's limit). Placing removes that. An object that
+  overlaps the new place is pushed out by the engine's depenetration, as for a free physical object, not kicked.
+- What a viewer is sent is unchanged, and is one update with the new position: a single `ImprovedTerseObjectUpdate` for the root part (`SceneObjectGroup.UpdateGroupPosition` calls
+  `ScheduleTerseUpdate`; no full update) with position, rotation, and **zero velocity and acceleration** for a prim that is not physical (`SceneObjectPart.GatherTerseUpdate`,
+  `LLClientView.CreateImprovedTerseBlock`); for a free physical object the same, with whatever velocity the body kept. That Second Life sends an update of this shape and that its viewer is what slides
+  it is **Recalled and unverified**: the repository's packet code shows only what Halcyon sends. Halcyon adds no interpolation, no velocity and no intermediate positions.
+- **Riding.** What carries an avatar on a prim is unchanged. A large physical platform is ridden through the character's ground velocity (check 19). A rising non-physical elevator lifts an avatar by
+  contact, and a placed platform is at the same pose at the end of the step as a moved one was, so the avatar is lifted as before (tested: steps of 0.3 m and 1 m carry the avatar the whole 3 m). A
+  single 3 m placement leaves it behind, and so did the swept move. A non-physical platform does not carry an avatar sideways, before or after.
+
+**Consequences.** `docs/upgrading.md` and `docs/physics-validation.md` (check 25) say the same. If the formal check shows that Second Life does something other than a placement (a short server-side
+translation, or pushing), a new record replaces this amendment.
+
+**Evidence.** `tests/Halcyon.Physics.Tests/JoltPrimTests.SetPosition.cs` (nothing between the points is disturbed; an object overlapping the old place is not thrown, red before the change for the
+non-physical prim that had been moved and for the selected one; an object overlapping the new place is resolved by the engine; the terse update at once with no velocity; an avatar is lifted by a raised
+platform; an object lying on a platform is not flung), `tests/Halcyon.Region.Tests/SetPositionUpdateTests.cs` (the one terse update), `JoltScene.cs` (`ApplyKinematicTargets`).

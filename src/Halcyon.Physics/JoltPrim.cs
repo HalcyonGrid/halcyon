@@ -1876,10 +1876,11 @@ namespace Halcyon.Physics
         /// <summary>
         /// llSetPos and llSetRot on a physical object that nobody has selected (which would make it
         /// kinematic): the body is put where it was told to be, at once, and woken. It keeps the
-        /// velocity it had and goes on from there, as llSetPos on a physical object does in Second
-        /// Life; a prim that is not physical is moved by a kinematic target, pushing what is in its
-        /// way, which is <see cref="SyncSetPositionAndRotation"/>. A body put inside something is
-        /// pushed out of it by the engine. The pose to set comes with the command, not from the
+        /// velocity it had and goes on from there. A prim that is not physical, and a selected physical
+        /// one, are placed there too, by a kinematic target (<see cref="SyncSetPositionAndRotation"/>):
+        /// no body sweeps through what lies between the two poses (ADR physics/0005, Amendment
+        /// 2026-11-18, which records the informal observation of Second Life behind this). A body put
+        /// inside something is pushed out of it by the engine. The pose to set comes with the command, not from the
         /// fields, which the step's sync may have overwritten with the old pose since the call.
         /// </summary>
         private void PutFreeDynamicAt(LibreMetaverse.Vector3? position, LibreMetaverse.Quaternion? rotation)

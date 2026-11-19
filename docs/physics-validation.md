@@ -179,13 +179,20 @@ two of angular deflection).
     sleeping vehicle (`VehicleMotor.CanApply`) is wrong.
 25. **Hovering and floating objects.** `llSetHoverHeight`, `llMoveToTarget`, `llLookAt`,
     `llRotLookAt` and buoyancy on non-vehicles: they should hold height and aim as before.
-    `llSetPos` and `llSetRot` on a physical object that nobody has selected put it where the
-    script says at once, as in Second Life (within llSetPos's 10 m limit for a root prim), and wake
-    it: it keeps its velocity and goes on from there, falls if it was put in the air, and is
-    pushed out of anything it was put inside. A physical object that is selected (being edited)
-    and a prim that is not physical are moved by a kinematic target and push what is in their way,
-    as before. The PhysX engine did nothing for a free physical object, so the viewer saw the
-    object move and the physics put it back.
+    `llSetPos` and `llSetRot` put an object where the script says, **at once, with nothing swept
+    between the two points** (within llSetPos's 10 m limit for a root prim). That holds for a
+    physical object that nobody has selected (it is woken, keeps its velocity, falls if it was put
+    in the air), for a prim that is not physical and for one that is selected (placed by a
+    kinematic target). Things lying between the points are not touched, and an object that
+    overlaps the new place is pushed out by the engine, not thrown. The viewer is sent one terse
+    update with the new position and no velocity and shows the move itself: informally observed in
+    Second Life (the owner, 2026-11-18, one run) as a slide of about 0.2 s with no effect on physical
+    objects in between, and an edited object teleporting; Halcyon sends no interpolation of its own.
+    The formal Second Life check (request 50) would give the numbers; until then the slide is the
+    viewer's, and unverified here. The PhysX engine did nothing for a free physical object, so the
+    viewer saw the object move and the physics put it back. *Check:* drop a ball between two points
+    of a 10 m `llSetPos` of a non-physical box and of a physical one, and rest a ball on a
+    platform that a script moves sideways: none of them is disturbed.
 26. **Asymmetric spinning linksets.** A physical linkset of uneven shape that spins (a
     propeller, a lopsided wheel). Jolt may choose its principal axes differently from PhysX,
     which changes which way some of the vehicle's angular code goes. Not checked.
