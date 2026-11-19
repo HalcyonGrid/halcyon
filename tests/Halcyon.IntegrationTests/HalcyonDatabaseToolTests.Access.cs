@@ -202,7 +202,7 @@ namespace Halcyon.IntegrationTests
             Assert.That(Grants(schema, id).Select(g => g.Split('|')[0]), Is.EqualTo(AdminScopes.Observer.OrderBy(s => s, StringComparer.Ordinal).ToArray()), "exactly what it had");
 
             var all = RunTool(AccessArguments(schema, "--access-remove", "all", "--account", "Only Holder"));
-            Assert.That(all.Output, Does.Contain("Removed 4 scope(s)"));
+            Assert.That(all.Output, Does.Contain("Removed " + AdminScopes.Observer.Count + " scope(s)"));
             Assert.That(Grants(schema, id), Is.Empty);
             Assert.That(RunTool(AccessArguments(schema, "--access-remove", "all", "--account", "Only Holder")).Output, Does.Contain("holds nothing to remove"));
         }
