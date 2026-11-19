@@ -279,6 +279,37 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
+        public async Task AStrayRowOfARemovedConsoleScopeIsRemovedByNameOrByRemoveAllAndIsStillNeverGranted()
+        {
+            // Brief 43 stage 5, review 4: a copy of the old code still running during a rolling upgrade can write a console grant after core upgrade 15 deleted them. It grants nothing, and the
+            // routes can clear it: no scope beyond access:write is needed (removing a name no one can hold escalates nothing), the name is matched exactly, and granting it stays unknown_scope.
+            Guid account = NewAccount();
+            m_access.Grant(account, new[] { AdminScopes.AuthLogin, AdminScopes.RegionsRead }, Guid.Empty, null);
+            foreach (string removed in AdminScopes.Removed)
+                Sql("INSERT INTO adminapi_account_scopes (userId, scope, granted, grantedBy) VALUES (@u, @s, UTC_TIMESTAMP(), @g)", ("@u", account.ToString()), ("@s", removed), ("@g", Guid.Empty.ToString()));
+            string caller = await Login(new[] { AdminScopes.AccessWrite });
+
+            (HttpStatusCode status, JsonElement body) = await Call(HttpMethod.Delete, ScopePath(account, "console:execute"), caller);
+            Assert.That(status, Is.EqualTo(HttpStatusCode.OK), body.GetRawText());
+            Assert.That(body.GetProperty("changed").GetBoolean(), Is.True);
+            Assert.That(Held(account), Is.EqualTo(new[] { "auth:login", "console:read", "regions:read" }), "that row only");
+
+            (status, body) = await Call(HttpMethod.Put, ScopePath(account, "console:read"), caller);
+            Assert.That(status, Is.EqualTo(HttpStatusCode.BadRequest), "granting a removed scope is still refused");
+            Assert.That(Error(body), Is.EqualTo("unknown_scope"));
+            (status, body) = await Call(HttpMethod.Delete, ScopePath(account, "Console:Read"), caller);
+            Assert.That(status, Is.EqualTo(HttpStatusCode.BadRequest), "a loose spelling is not the name");
+            Assert.That(Error(body), Is.EqualTo("unknown_scope"));
+
+            // Remove-all takes the stray row with the real scopes it is allowed to remove (a caller holding those): the stray row is not a power, so it needs nothing.
+            string everything = await Login(AllScopes.Where(s => s != AdminScopes.AuthLogin));
+            (status, body) = await Call(HttpMethod.Delete, "/v1/users/" + account + "/scopes", everything);
+            Assert.That(status, Is.EqualTo(HttpStatusCode.OK), body.GetRawText());
+            Assert.That(Strings(body.GetProperty("removed")), Is.EquivalentTo(new[] { "auth:login", "console:read", "regions:read" }));
+            Assert.That(Held(account), Is.Empty);
+        }
+
+        [Test]
         public async Task EveryRouteNeedsItsScopeAndATokenAndAWriterIsNotAReader()
         {
             Guid account = NewAccount();
