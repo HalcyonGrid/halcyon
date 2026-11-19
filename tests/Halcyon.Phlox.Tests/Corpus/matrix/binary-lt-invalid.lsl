@@ -159,8 +159,16 @@ f19()
         llOwnerSay((string)(a < b));
 }
 
-// key < vector
+// key < key
 f20()
+{
+        key a = "00000000-0000-0000-0000-000000000001";
+        key b = "00000000-0000-0000-0000-000000000001";
+        llOwnerSay((string)(a < b));
+}
+
+// key < vector
+f21()
 {
         key a = "00000000-0000-0000-0000-000000000001";
         vector b = <1.0, 2.0, 3.0>;
@@ -168,7 +176,7 @@ f20()
 }
 
 // key < rotation
-f21()
+f22()
 {
         key a = "00000000-0000-0000-0000-000000000001";
         rotation b = <0.0, 0.0, 0.0, 1.0>;
@@ -176,7 +184,7 @@ f21()
 }
 
 // key < list
-f22()
+f23()
 {
         key a = "00000000-0000-0000-0000-000000000001";
         list b = [1, 2.0, "x"];
@@ -184,7 +192,7 @@ f22()
 }
 
 // vector < integer
-f23()
+f24()
 {
         vector a = <1.0, 2.0, 3.0>;
         integer b = 3;
@@ -192,7 +200,7 @@ f23()
 }
 
 // vector < float
-f24()
+f25()
 {
         vector a = <1.0, 2.0, 3.0>;
         float b = 2.5;
@@ -200,7 +208,7 @@ f24()
 }
 
 // vector < string
-f25()
+f26()
 {
         vector a = <1.0, 2.0, 3.0>;
         string b = "s";
@@ -208,15 +216,23 @@ f25()
 }
 
 // vector < key
-f26()
+f27()
 {
         vector a = <1.0, 2.0, 3.0>;
         key b = "00000000-0000-0000-0000-000000000001";
         llOwnerSay((string)(a < b));
 }
 
+// vector < vector
+f28()
+{
+        vector a = <1.0, 2.0, 3.0>;
+        vector b = <1.0, 2.0, 3.0>;
+        llOwnerSay((string)(a < b));
+}
+
 // vector < rotation
-f27()
+f29()
 {
         vector a = <1.0, 2.0, 3.0>;
         rotation b = <0.0, 0.0, 0.0, 1.0>;
@@ -224,7 +240,7 @@ f27()
 }
 
 // vector < list
-f28()
+f30()
 {
         vector a = <1.0, 2.0, 3.0>;
         list b = [1, 2.0, "x"];
@@ -232,7 +248,7 @@ f28()
 }
 
 // rotation < integer
-f29()
+f31()
 {
         rotation a = <0.0, 0.0, 0.0, 1.0>;
         integer b = 3;
@@ -240,7 +256,7 @@ f29()
 }
 
 // rotation < float
-f30()
+f32()
 {
         rotation a = <0.0, 0.0, 0.0, 1.0>;
         float b = 2.5;
@@ -248,7 +264,7 @@ f30()
 }
 
 // rotation < string
-f31()
+f33()
 {
         rotation a = <0.0, 0.0, 0.0, 1.0>;
         string b = "s";
@@ -256,7 +272,7 @@ f31()
 }
 
 // rotation < key
-f32()
+f34()
 {
         rotation a = <0.0, 0.0, 0.0, 1.0>;
         key b = "00000000-0000-0000-0000-000000000001";
@@ -264,15 +280,23 @@ f32()
 }
 
 // rotation < vector
-f33()
+f35()
 {
         rotation a = <0.0, 0.0, 0.0, 1.0>;
         vector b = <1.0, 2.0, 3.0>;
         llOwnerSay((string)(a < b));
 }
 
+// rotation < rotation
+f36()
+{
+        rotation a = <0.0, 0.0, 0.0, 1.0>;
+        rotation b = <0.0, 0.0, 0.0, 1.0>;
+        llOwnerSay((string)(a < b));
+}
+
 // rotation < list
-f34()
+f37()
 {
         rotation a = <0.0, 0.0, 0.0, 1.0>;
         list b = [1, 2.0, "x"];
@@ -280,7 +304,7 @@ f34()
 }
 
 // list < integer
-f35()
+f38()
 {
         list a = [1, 2.0, "x"];
         integer b = 3;
@@ -288,7 +312,7 @@ f35()
 }
 
 // list < float
-f36()
+f39()
 {
         list a = [1, 2.0, "x"];
         float b = 2.5;
@@ -296,7 +320,7 @@ f36()
 }
 
 // list < string
-f37()
+f40()
 {
         list a = [1, 2.0, "x"];
         string b = "s";
@@ -304,7 +328,7 @@ f37()
 }
 
 // list < key
-f38()
+f41()
 {
         list a = [1, 2.0, "x"];
         key b = "00000000-0000-0000-0000-000000000001";
@@ -312,7 +336,7 @@ f38()
 }
 
 // list < vector
-f39()
+f42()
 {
         list a = [1, 2.0, "x"];
         vector b = <1.0, 2.0, 3.0>;
@@ -320,10 +344,18 @@ f39()
 }
 
 // list < rotation
-f40()
+f43()
 {
         list a = [1, 2.0, "x"];
         rotation b = <0.0, 0.0, 0.0, 1.0>;
+        llOwnerSay((string)(a < b));
+}
+
+// list < list
+f44()
+{
+        list a = [1, 2.0, "x"];
+        list b = [1, 2.0, "x"];
         llOwnerSay((string)(a < b));
 }
 

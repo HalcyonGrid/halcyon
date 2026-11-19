@@ -49,53 +49,11 @@ flt
 scast
 syscall llOwnerSay()
 ret
-.def f4: args=0, locals=2
-sconst "00000000-0000-0000-0000-000000000001"
-store 0
-sconst "00000000-0000-0000-0000-000000000001"
-store 1
-scast
-syscall llOwnerSay()
-ret
-.def f5: args=0, locals=2
-vconst <1.0,2.0,3.0>
-store 0
-vconst <1.0,2.0,3.0>
-store 1
-scast
-syscall llOwnerSay()
-ret
-.def f6: args=0, locals=2
-rconst <0.0,0.0,0.0,1.0>
-store 0
-rconst <0.0,0.0,0.0,1.0>
-store 1
-scast
-syscall llOwnerSay()
-ret
-.def f7: args=0, locals=2
-iconst 1
-fconst 2.0
-sconst "x"
-buildlist 3
-store 0
-iconst 1
-fconst 2.0
-sconst "x"
-buildlist 3
-store 1
-scast
-syscall llOwnerSay()
-ret
 .evt default/state_entry: args=0, locals=0
 call f0()
 call f1()
 call f2()
 call f3()
-call f4()
-call f5()
-call f6()
-call f7()
 ret
 == script
 version 1
@@ -105,26 +63,12 @@ const 1 function name=f1 args=0 locals=2 address=39
 const 2 float 2.5(40200000)
 const 3 function name=f2 args=0 locals=2 address=78
 const 4 function name=f3 args=0 locals=2 address=117
-const 5 function name=f4 args=0 locals=2 address=155
-const 6 string "00000000-0000-0000-0000-000000000001"
-const 7 function name=f5 args=0 locals=2 address=182
-const 8 vector 1(3f800000) 2(40000000) 3(40400000)
-const 9 function name=f6 args=0 locals=2 address=209
-const 10 rotation 0(00000000) 0(00000000) 0(00000000) 1(3f800000)
-const 11 function name=f7 args=0 locals=2 address=236
-const 12 float 2(40000000)
-const 13 string "x"
-event state=0 name=state_entry type=29 args=0 locals=0 address=293
-bytecode 334
+event state=0 name=state_entry type=29 args=0 locals=0 address=155
+bytecode 176
   5f09000000030300000000090000000303000000010100000000010000000135
   625e000001215d090000000303000000000a0000000203000000010100000000
   61010000000140625e000001215d0a0000000203000000000900000003030000
   0001010000000001000000016140625e000001215d0a0000000203000000000a
-  0000000203000000010100000000010000000140625e000001215d0b00000006
-  03000000000b000000060300000001625e000001215d0c000000080300000000
-  0c000000080300000001625e000001215d0d0000000a03000000000d0000000a
-  0300000001625e000001215d09000000010a0000000c0b0000000d6800000003
-  030000000009000000010a0000000c0b0000000d68000000030300000001625e
-  000001215d5c000000005c000000015c000000035c000000045c000000055c00
-  0000075c000000095c0000000b5d
-protobuf 563 sha256 dde859dc6c6847baea81c713a323b5540c05cc0ec82e17886e50b1cc1d53582f
+  0000000203000000010100000000010000000140625e000001215d5c00000000
+  5c000000015c000000035c000000045d
+protobuf 258 sha256 d9eb495716629d3b0b1fd39784fa06d1ce1b56221d8546e74e45bd65a70b7825

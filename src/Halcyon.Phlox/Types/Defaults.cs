@@ -3039,7 +3039,7 @@ namespace Halcyon.Phlox.Types
 				ParamNames = new string[] {"tag"},
 				TableIndex = 432
 			}},
-            {"Shim_botRemoveBot", new FunctionSig {
+            {"botRemoveBot", new FunctionSig {
 				FunctionName =  "botRemoveBot",
 				ReturnType = VarType.Void,
 				ParamTypes = new VarType[] {VarType.Key},

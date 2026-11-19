@@ -1,0 +1,6 @@
+== diagnostics
+error "line 3:16 'FALSE' is not assignable"
+error "line 3:12 a and FALSE-- have incompatible types in integer a = FALSE--;"
+error "line 4:6 'FALSE' is not assignable"
+== script
+none
