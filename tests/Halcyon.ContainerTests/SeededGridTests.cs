@@ -98,6 +98,30 @@ namespace Halcyon.ContainerTests
             Assert.That(Mysql("halcyon", "SELECT EstateOwner FROM estate_settings").Trim().Split('\n'), Does.Contain(TestAccount), "the estate is not the test account's");
         }
 
+        [Test, Order(1)]
+        public void TheWalkFieldOfRegionBIsInItsDatabaseAsTheManifestListsItWithItsHoverTextAndItsPhysicalObjects()
+        {
+            JsonElement field = Expected("Test Region B").GetProperty("walkField");
+            JsonElement[] objects = field.GetProperty("objects").EnumerateArray().ToArray();
+            Assert.That(objects, Is.Not.Empty, "the manifest lists no walk field");
+            Assert.That(Expected("Test Region A").GetProperty("walkField").ValueKind, Is.EqualTo(JsonValueKind.Null), "the field is in region B only");
+
+            string rows = Mysql("halcyon_rdb", "SELECT Name FROM prims WHERE RegionUUID = '" + RegionBId + "' AND Name LIKE 'Walk field: %' ORDER BY Name");
+            string[] names = rows.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(n => n.Trim()).ToArray();
+            Assert.That(names.Distinct(), Is.SupersetOf(objects.Select(o => o.GetProperty("name").GetString())), "the field's objects are missing\n" + Logs("region-b"));
+            Assert.That(objects.Sum(o => o.GetProperty("prims").GetInt32()), Is.GreaterThanOrEqualTo(30));
+
+            // Hover text on every object of the field (the roots; the parts of a linkset have none), as built.
+            Assert.That(int.Parse(Mysql("halcyon_rdb", "SELECT COUNT(*) FROM prims WHERE RegionUUID = '" + RegionBId + "' AND Name LIKE 'Walk field: %' AND Text LIKE '%Walk into me: %'").Trim()),
+                Is.EqualTo(objects.Length), "an object of the field lost its hover text");
+
+            // The physical ones (ObjectFlags bit 1 is Physics) are exactly the ones the manifest says.
+            string[] physical = Mysql("halcyon_rdb", "SELECT Name FROM prims WHERE RegionUUID = '" + RegionBId + "' AND Name LIKE 'Walk field: %' AND (ObjectFlags & 1) = 1 ORDER BY Name")
+                .Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(n => n.Trim()).ToArray();
+            Assert.That(physical, Is.EquivalentTo(objects.Where(o => o.GetProperty("physical").GetBoolean()).Select(o => o.GetProperty("name").GetString())));
+            Assert.That(physical, Is.Not.Empty);
+        }
+
         [Test, Order(2)]
         public void EachRegionWroteItsMarkerAndSaidSoOnceInItsLog()
         {
