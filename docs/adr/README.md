@@ -51,7 +51,7 @@ written rationale; those records say plainly what is evidence and what is infere
 | 0033 | [Halcyon is a complete grid without the website toolkit](0033-halcyon-is-a-complete-grid-without-the-website-toolkit.md) | Accepted | 2026-11-16 |
 | 0034 | [The grid has one shared state store, a Valkey or Garnet that every service uses](0034-grid-shared-state-store.md) | Accepted | 2026-11-16 |
 | 0035 | [A resident's text is stored as utf8mb4](0035-resident-text-is-utf8mb4.md) | Proposed | 2026-11-16 |
-| 0036 | [Admin API access by granted scopes and role templates, not god levels](0036-admin-api-access-by-granted-scopes.md) | Proposed | 2026-11-16 |
+| 0036 | [Admin API access by granted scopes and role templates, not god levels](0036-admin-api-access-by-granted-scopes.md) | Accepted | 2026-11-16 |
 | 0037 | [Typed operations in the admin API: a route for every operator task, no remote console](0037-typed-operations-in-the-admin-api.md) | Accepted (the owner, 2026-11-17; brief 43 builds it) | 2026-11-17 |
 | 0038 | [Metrics are recorded with System.Diagnostics.Metrics and exported over OTLP; the old statistics are removed](0038-metrics-through-system-diagnostics-metrics-and-otlp.md) | Implemented (brief 45, 2026-11-17) | 2026-11-16 |
 | 0039 | [Halcyon names its own code](0039-halcyon-names-its-own-code.md) | Accepted (brief 46; stage A done 2026-11-17) | 2026-11-17 |

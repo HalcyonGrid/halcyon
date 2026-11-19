@@ -1,8 +1,8 @@
 # 0036. Admin API access by granted scopes and role templates, not god levels
 
-- Status: Proposed
+- Status: Accepted (2026-11-18, the owner, including the stage B amendment and the later amendments recorded below)
 - Date: 2026-11-16
-- Decided by: the owner ("I've never been a big fan of levels", and the template model below); the details are the worker's, for the owner to accept
+- Decided by: the owner ("I've never been a big fan of levels", and the template model below); the details were the worker's and the owner accepted them on 2026-11-18, with the amendments below
 - Refines: 0019 (supersedes "The login scope table" of its stage 3 note and the god-level rule for `console:read` in its stage 4 review note), 0031 (the data layer is in `Halcyon.Framework`, so the library and `hc-database` both reach it)
 - Related: 0021 (the login verifier), 0032 (scaling), 0035 (utf8mb4), handoff briefs 10, 11, 12, 43 and 44
 
