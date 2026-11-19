@@ -44,7 +44,7 @@ written rationale; those records say plainly what is evidence and what is infere
 | 0026 | [Chattel and the WHIP client move into this repository; they stay published packages](0026-chattel-and-whip-client-move-here.md) | Implemented | 2026-11-12 |
 | 0027 | [Aperture comes into this repository as C#, from f-stop; the C++ server is retired](0027-aperture-in-csharp-from-f-stop.md) | Accepted | 2026-11-13 |
 | 0028 | [Container images, health endpoints and Kubernetes](0028-container-images-health-endpoints-and-kubernetes.md) | Accepted | 2026-11-14 |
-| 0029 | [What runs in the region process, and what may move out](0029-what-runs-in-the-region-process.md) | Accepted; point 8 (client stack stays whole) Proposed | 2026-11-15 |
+| 0029 | [What runs in the region process, and what may move out](0029-what-runs-in-the-region-process.md) | Accepted; point 8 (split of the client stack held for later) confirmed 2026-11-18 | 2026-11-15 |
 | 0030 | [Viewer-facing URLs are configured, and TLS terminates at a proxy](0030-viewer-facing-urls-are-configured-and-tls-terminates-at-a-proxy.md) | Accepted | 2026-11-18 |
 | 0031 | [The admin API is its own assembly, shared by the simulator and the grid servers](0031-admin-api-assembly.md) | Accepted | 2026-11-15 |
 | 0032 | [Every grid-side service other than a region scales horizontally](0032-grid-services-scale-horizontally.md) | Accepted | 2026-11-16 |
