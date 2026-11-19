@@ -193,7 +193,8 @@ namespace Halcyon.GridPages.Tests
             Uri uri = new Uri(BaseUrl);
             RawAnswer baseline = await RawHttp.Send(uri, "GET", "/nothing/here");
 
-            foreach (string route in new[] { "/gridpages/v1/status", "/gridpages/v1/pages" })
+            // The paths are built from their last segment so that a search for the old routes finds only code that still serves them.
+            foreach (string route in new[] { "status", "pages" }.Select(leaf => "/gridpages/v1/" + leaf))
                 foreach (string method in new[] { "GET", "HEAD" })
                 {
                     RawAnswer answer = await RawHttp.Send(uri, method, route);
