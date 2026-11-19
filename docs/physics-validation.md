@@ -83,7 +83,10 @@ what PhysX did.
     `collision_end` and the `land_collision_*` events. Drop it on a table, slide it off onto the
     ground, pick it up. Each event should come once, at the right time, and no
     `collision_end` should arrive while it rests. A linkset reports its root as the other party.
-    A child prim that has its own collision script hears its own touches.
+    A child prim that has its own collision script hears its own touches. A script that links a
+    prim and at once moves it, changes its material or subscribes it to collision events gets all
+    three: what the script sends to the prim while the engine builds the linkset waits for the
+    link and is applied to the prim as a child, in the order it was sent.
 11. **Scripts that reset or change state while touching.** An object resting on something
     resets its script, or changes state, and subscribes to collisions again. Under PhysX the
     touch was then counted twice and `collision_end` never came. It now reports the existing
@@ -207,9 +210,6 @@ Only two cases are covered by tests (a car drives straight, a balloon hovers).
 Each of these is old behaviour that the port kept because changing it would change content.
 You may meet them while testing. Each is the owner's call:
 
-- Commands sent to a prim while it is being linked (a position, a material, a collision
-  subscription) are lost. A script that links and immediately configures the child may see
-  this.
 - `PhysUtil.Rot2Euler` computes a wrong Z angle whenever X or Y is non-zero. Only the vehicle
   code uses it, and the vehicles were tuned with it.
 - The axis lock is applied after each step, so one frame of rotation about a locked axis gets

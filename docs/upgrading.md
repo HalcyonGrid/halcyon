@@ -31,6 +31,9 @@ vehicles, locked axes and scripted physical objects after the upgrade.
   moved at about the avatar's speed and no faster, by a force of at most 500 N for each metre a second the avatar moves at, at a point that turns it only a little when the hit is off-centre. Games and
   contraptions built on avatars knocking physical objects about (football, bowling, bumper boxes) will see objects move much less far and much less violently; a prim heavy enough that friction holds it
   (around 300 kg and more for a walking avatar) is no longer shifted at all. Prims up to half a metre high are stepped onto rather than pushed. There is no setting.
+- **What a script sends to a prim while it is being linked is applied (check 10).** The engine builds a linkset asynchronously, and a position, a material or a collision subscription sent to the
+  child in that time was dropped, so a freshly linked prim could sit where it was linked, keep its old material and never report a touch. They are now held and applied, in order, as soon as the link is
+  done. Scripts that worked around the loss (a `llSleep` after linking, setting everything twice) are not harmed; content that relied on the loss, which would be odd, is not expected.
 
 ## One client address holds only a share of the login gate: `[Security] login_max_pending_per_address`
 

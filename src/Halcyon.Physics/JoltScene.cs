@@ -925,7 +925,9 @@ namespace Halcyon.Physics
             _dynPrims.Remove(prim);
             _allPrims.Remove(prim);
             _kinematicManager.KinematicRemoved(prim);
-            _delayedCommands.Remove(prim);
+
+            // What is waiting for the prim stays: it is the linking that is delaying them, and the
+            // link releases them (EndDelayCommands) when it is done, to run on the prim as a child.
         }
 
         internal void BeginDelayCommands(JoltPrim prim, Commands.ICommand initiator)

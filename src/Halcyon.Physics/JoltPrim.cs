@@ -188,6 +188,12 @@ namespace Halcyon.Physics
         private JoltPrim _parentPrim = null;
 
         /// <summary>
+        /// The root that this prim has been asked to link to, from the call that asked until the link
+        /// is done, when <see cref="_parentPrim"/> takes over. Offsets set in between are sent to it.
+        /// </summary>
+        private volatile JoltPrim _linkingTo = null;
+
+        /// <summary>
         /// Shapes that we've absorbed from our children
         /// </summary>
         private Dictionary<JoltPrim, RelatedShapes> _childShapes = new Dictionary<JoltPrim, RelatedShapes>();
@@ -1053,6 +1059,7 @@ namespace Halcyon.Physics
                 _rotation = localRot;
             }
 
+            _linkingTo = (JoltPrim)obj;
             _scene.QueueCommand(new Commands.PrepChildPrimAndLinkCmd((JoltPrim)obj, this, localPos, localRot));
         }
 
@@ -2074,6 +2081,7 @@ namespace Halcyon.Physics
             bool delayInertiaRecalc)
         {
             newChild.ChangeToChild(this, localPos, localRot);
+            newChild._linkingTo = null;
 
             this.CombineChildShape(childShape, newChild, localPos, localRot, delayInertiaRecalc);
         }
@@ -2368,13 +2376,18 @@ namespace Halcyon.Physics
         public void UpdateOffsetPosition(LibreMetaverse.Vector3 newOffset, LibreMetaverse.Quaternion rotOffset)
         {
             //Offset updates are only handled for child prims. Upstream a non child move is 
-            //handled by setting our position directly
-            if (IsChild)
+            //handled by setting our position directly. A prim that is being linked is a child
+            //already as far as the caller can tell: the update waits behind the link, like every
+            //command for the prim, and is applied once the link is done.
+            JoltPrim parent = _linkingTo;
+            if (parent == null && IsChild) parent = _parentPrim;
+
+            if (parent != null)
             {
                 _position = newOffset;
                 _rotation = rotOffset;
 
-                _parentPrim.ChildPrimOffsetChanged(this, newOffset, rotOffset);
+                parent.ChildPrimOffsetChanged(this, newOffset, rotOffset);
             }
         }
 
