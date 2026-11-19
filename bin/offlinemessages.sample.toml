@@ -1,6 +1,6 @@
 # Configuration for the offline message service (Halcyon.OfflineMessages, ADR 0033, handoff brief 37): the grid process that
 # stores instant messages for agents who are not logged in and hands them over when they next log in. "Halcyon.OfflineMessages"
-# and [OfflineMessages] are working names. One copy is enough for a grid; several run behind a load balancer with no affinity
+# and [OfflineMessages] are the final names. One copy is enough for a grid; several run behind a load balancer with no affinity
 # (ADR 0032): give each the same token and database, and point each region's [Messaging] OfflineMessageService at the balancer.
 # Copy this file to offlinemessages.toml in the configuration directory (HALCYON_CONFIG_DIR, or the working directory)
 # or pass -config=PATH, and edit it. Every key can also be set from the environment as HALCYON__SECTION__KEY, for

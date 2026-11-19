@@ -879,7 +879,7 @@ regions' side is [`[InventoryService]`](#inventoryservice) above and the protoco
 
 ## The offline message service
 
-The offline message service (`Halcyon.OfflineMessages`, ADR 0033, handoff brief 37; the names are provisional) is built on the
+The offline message service (`Halcyon.OfflineMessages`, ADR 0033, handoff brief 37) is built on the
 shared service host ([service-host.md](service-host.md)) and reads `offlinemessages.toml` (`-config=PATH`, default
 `Util.configDir()`; a missing file is one warning, since everything can come from the environment). The layers are the file, then
 `HALCYON__OFFLINEMESSAGES__KEY` variables, then the command line (`-port=`, `-listen_address=`, `-shutdown_drain_seconds=`; the token

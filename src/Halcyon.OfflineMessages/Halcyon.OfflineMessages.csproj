@@ -4,7 +4,7 @@
     The offline message service (ADR 0033 point 4, handoff brief 37): the grid process that stores instant messages for agents who are
     not logged in and hands them over, claimed and then acknowledged, when they next log in. Built on Halcyon.ServiceHost, which carries
     the health endpoints, the shutdown drain, configuration and the region token. Regions reach it on one port (8008, never published).
-    Depends on Halcyon.ServiceHost (and so Halcyon.Framework), never on Halcyon.Region. "Halcyon.OfflineMessages" is a working name.
+    Depends on Halcyon.ServiceHost (and so Halcyon.Framework), never on Halcyon.Region.
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
