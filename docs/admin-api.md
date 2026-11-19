@@ -676,10 +676,10 @@ route, and why (`admin-operations.md` lists each command):
 - **Secret-bearing**: `show childseeds` prints capability paths, which are bearer secrets for an avatar's session. (`show caps` has a route that lists the capability **names** only: no route returns a path.)
 - **The console's own mechanics, and what only the terminal can do**: `change region`, `help`, the levels `ALL`, `FATAL` and `OFF` of `set log level` (the route takes `DEBUG`, `INFO`, `WARN` and `ERROR`), and the start-up
   command file of the user server (`ensure user`, which the Compose test grid uses; `create user` and `reset user password` have routes).
-- **Not relevant, kept until the owner decides**: `show modules` (the module list is fixed in the code), and the messaging server's `clear cache` and `register` (it hosts no admin API: they were never remote).
+- **Not relevant, local-only, kept (owner, 2026-11-18)**: the messaging server's `clear cache` and `register` (it hosts no admin API: they were never remote). (`show modules` was deleted the same day; `modules list|unload` stay.)
 
 The commands the owner approved deleting as not relevant to Halcyon (the XML and XML2 object formats and the `export` commander, `load iar` and `save iar`, the `sun`, `wind` and `tree` commands, `trust reload`,
-`terrain effect`, and `edit scale` on 2026-11-18: it resized every object of a name in every region with no owner check) and the dead ones (`show queues`, `show threads`, `clear assets`, `trace script`, `Add-InventoryHost`, `modules load`, `test-inventory`) are deleted, each with a test that they are not there.
+`terrain effect`, `edit scale` and `show modules` on 2026-11-18: `edit scale` resized every object of a name in every region with no owner check, and the module list is fixed in the code) and the dead ones (`show queues`, `show threads`, `clear assets`, `trace script`, `Add-InventoryHost`, `modules load`, `test-inventory`) are deleted, each with a test that they are not there.
 
 
 ## Setting up the token store

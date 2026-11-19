@@ -5216,10 +5216,8 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
-        public override void Show(string[] showParams)
+        public void Show(string[] showParams)
         {
-            base.Show(showParams);
-
             switch (showParams[0])
             {
                 case "users":

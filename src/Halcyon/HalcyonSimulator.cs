@@ -261,10 +261,6 @@ namespace Halcyon
                                           "show users full",
                                           String.Empty, HandleShow);
 
-            m_console.Commands.AddCommand("region", false, "show modules",
-                                          "show modules",
-                                          "Show module data", HandleShow);
-
             m_console.Commands.AddCommand("region", false, "show regions",
                                           "show regions",
                                           "Show region data", HandleShow);
@@ -896,14 +892,6 @@ namespace Halcyon
 
                 case "remotes":
                     DoShowRemotes();
-                    break;
-
-                case "modules":
-                    m_console.Notice("The currently loaded shared modules are:");
-                    foreach (IRegionModule module in m_moduleLoader.GetLoadedSharedModules)
-                    {
-                        m_console.Notice("Shared Module: " + module.Name);
-                    }
                     break;
 
                 case "regions":

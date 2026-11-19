@@ -457,27 +457,6 @@ namespace Halcyon.Region.Framework.Scenes
         
         #endregion
         
-        /// <summary>
-        /// Shows various details about the sim based on the parameters supplied by the console command in the simulator.
-        /// </summary>
-        /// <param name="showParams">What to show</param>        
-        public virtual void Show(string[] showParams)
-        {
-            switch (showParams[0])
-            {
-                case "modules":
-                    m_log.Error("The currently loaded modules in " + RegionInfo.RegionName + " are:");
-                    foreach (IRegionModule module in Modules.Values)
-                    {
-                        if (!module.IsSharedModule)
-                        {
-                            m_log.Error("Region Module: " + module.Name);
-                        }
-                    }
-                    break;
-            }
-        }        
-
         public void AddCommand(object mod, string command, string shorthelp, string longhelp, CommandDelegate callback)
         {
             if (MainConsole.Instance == null)
