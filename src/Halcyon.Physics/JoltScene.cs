@@ -65,6 +65,27 @@ namespace Halcyon.Physics
         public const int TIMESTEP = 15;
         public const float TIMESTEP_IN_SECONDS = TIMESTEP / 1000.0f;
         public const float DILATED_TIMESTEP_IN_SECONDS = TIMESTEP_IN_SECONDS * 2.0f;
+
+        /// <summary>
+        /// The most speed, m/s, a placement (llSetPos or llSetRot of an object, the placement watch) may give the bodies it
+        /// overlaps through the engine pushing them out of the way, over the next <see cref="PlacementWatchSteps"/> steps.
+        /// A body that was already going faster keeps its speed. Two metres a second is a shove; ten steps of gravity (0.15 s)
+        /// on a body at rest is 1.5 m/s, so what falls normally in those steps is not held back.
+        /// </summary>
+        public const float PlacementSpeedBound = 2.0f;
+
+        /// <summary>How many steps after a placement the bodies it overlapped are held to <see cref="PlacementSpeedBound"/>.</summary>
+        public const int PlacementWatchSteps = 10;
+
+        /// <summary>A placed prim, and the speed limit of each body it has overlapped since: see <see cref="WatchPlacement"/>.</summary>
+        private sealed class PlacementWatch
+        {
+            public JoltPrim Placed;
+            public Dictionary<JoltPhysicsSharp.BodyID, KeyValuePair<float, float>> Limits = new Dictionary<JoltPhysicsSharp.BodyID, KeyValuePair<float, float>>();
+            public int StepsLeft;
+        }
+
+        private readonly List<PlacementWatch> _placementWatches = new List<PlacementWatch>();
         public const int SIMULATE_DELAY_TO_BEGIN_DILATION = (int)(TIMESTEP * 1.9f);
 
         private const int UPDATE_WATCHDOG_FRAMES = 200;
@@ -445,6 +466,7 @@ namespace Halcyon.Physics
             StopLockedSpins();
             ApplyKinematicTargets();
             StepWorld(timeStep);
+            LimitPlacementVelocities();
             UndoLockedTurns();
 
             // PhysX delivered contacts while fetching the step's results, before the prims synced.
@@ -1133,6 +1155,106 @@ namespace Halcyon.Physics
             _characterTargets[character] = position;
         }
 
+        /// <summary>
+        /// A body was just placed (JoltPrim.PutFreeDynamicAt, a kinematic target): the bodies it overlaps are pushed out
+        /// by the engine, and the speed they are given doing so is held to <see cref="PlacementSpeedBound"/>
+        /// for <see cref="PlacementWatchSteps"/> steps (<see cref="LimitPlacementVelocities"/>), whichever
+        /// bodies overlap it in those steps. A body that was already going faster when the placement found it keeps its speed.
+        /// A placed 1 m cube of 1000 kg gave a settled pile of boxes up to 1.5 m/s at once; one of a million kilograms gave 4
+        /// and more as the pile it fell into gave way. Jolt has no setting for this (its position correction does
+        /// not feed velocity, and its Baumgarte factor changes the peaks by less than a quarter), so the velocities
+        /// are clamped after the step. Simulation thread only.
+        /// </summary>
+        internal void WatchPlacement(JoltPrim placed)
+        {
+            _placementWatches.RemoveAll(w => w.Placed == placed);
+
+            PlacementWatch watch = new PlacementWatch { Placed = placed, StepsLeft = PlacementWatchSteps };
+            NoteOverlapped(watch, true);
+            if (watch.Limits.Count == 0) return;
+
+            _placementWatches.Add(watch);
+        }
+
+        /// <summary>
+        /// Adds the bodies the watched prim overlaps now. <paramref name="atPlacement"/>: they have not been
+        /// stepped yet, and a body already moving faster than the bound is allowed that speed.
+        /// </summary>
+        private void NoteOverlapped(PlacementWatch watch, bool atPlacement)
+        {
+            List<JoltPhysicsSharp.CollideShapeResult> overlapping = new List<JoltPhysicsSharp.CollideShapeResult>();
+            watch.Placed.CollectBodiesOverlapped(overlapping);
+
+            foreach (JoltPhysicsSharp.CollideShapeResult hit in overlapping)
+            {
+                JoltPhysicsSharp.BodyID body = hit.BodyID2;
+                if (body == watch.Placed.Body || watch.Limits.ContainsKey(body)) continue;
+                if (_world.IsTerrain(body) || _world.Bodies.GetMotionType(body) != JoltPhysicsSharp.MotionType.Dynamic) continue;
+
+                float speed = atPlacement ? _world.Bodies.GetLinearVelocity(body).Length() : 0f;
+                float spin = atPlacement ? _world.Bodies.GetAngularVelocity(body).Length() : 0f;
+
+                // No point of the body farther from its centre than half the diagonal of its bounding box
+                // may be given more than the bound by its spin.
+                float reach = BodyReach(body);
+                watch.Limits[body] = new KeyValuePair<float, float>(
+                    Math.Max(PlacementSpeedBound, speed),
+                    Math.Max(reach > 0f ? PlacementSpeedBound / reach : float.MaxValue, spin));
+            }
+        }
+
+        private float BodyReach(JoltPhysicsSharp.BodyID body)
+        {
+            JoltPhysicsSharp.BodyLockInterface locks = _world.System.BodyLockInterface;
+            JoltPhysicsSharp.BodyLockRead bodyLock;
+            locks.LockRead(body, out bodyLock);
+            try
+            {
+                if (!bodyLock.Succeeded) return 0f;
+
+                JoltPhysicsSharp.BoundingBox bounds = bodyLock.Body.WorldSpaceBounds;
+                return (bounds.Max - bounds.Min).Length() * 0.5f;
+            }
+            finally
+            {
+                locks.UnlockRead(bodyLock);
+            }
+        }
+
+        /// <summary>After a step: the bodies a recent placement overlaps are held to the speed they have leave to have.</summary>
+        private void LimitPlacementVelocities()
+        {
+            for (int w = _placementWatches.Count - 1; w >= 0; w--)
+            {
+                PlacementWatch watch = _placementWatches[w];
+                if (watch.Placed.Disposed || --watch.StepsLeft < 0)
+                {
+                    _placementWatches.RemoveAt(w);
+                    continue;
+                }
+
+                NoteOverlapped(watch, false);
+
+                foreach (KeyValuePair<JoltPhysicsSharp.BodyID, KeyValuePair<float, float>> limit in watch.Limits)
+                {
+                    JoltPhysicsSharp.BodyID body = limit.Key;
+                    if (!_world.Bodies.IsAdded(body)) continue;
+
+                    System.Numerics.Vector3 linear = _world.Bodies.GetLinearVelocity(body);
+                    System.Numerics.Vector3 angular = _world.Bodies.GetAngularVelocity(body);
+                    float linearSpeed = linear.Length();
+                    float angularSpeed = angular.Length();
+                    bool tooFast = linearSpeed > limit.Value.Key;
+                    bool tooSpun = angularSpeed > limit.Value.Value;
+                    if (!tooFast && !tooSpun) continue;
+
+                    if (tooFast) linear *= limit.Value.Key / linearSpeed;
+                    if (tooSpun) angular *= limit.Value.Value / angularSpeed;
+                    _world.Bodies.SetLinearAndAngularVelocity(body, linear, angular);
+                }
+            }
+        }
+
         private void ApplyKinematicTargets()
         {
             if (_characterTargets.Count > 0)
@@ -1163,7 +1285,18 @@ namespace Halcyon.Physics
                 // the body's old place was thrown at that speed (an object lying half inside it left at 500 m/s).
                 // A placed body touches nothing between the two points; what overlaps its new place is pushed
                 // out by the engine, as for a free physical object.
-                _world.Bodies.SetPositionAndRotation(prim.Body, PhysUtil.OmvVectorToJolt(target.Value.Key), PhysUtil.OmvRotationToJolt(target.Value.Value), JoltPhysicsSharp.Activation.Activate);
+                //
+                // The pose is taken as the prim's own setters take it (JoltPrim.Position, Rotation): a position that
+                // is not finite or is out of bounds is not used, the body keeps where it is; a rotation is
+                // normalised, and one that is not finite is not used.
+                System.Numerics.Vector3 at = PhysUtil.IsSanePosition(target.Value.Key)
+                    ? PhysUtil.OmvVectorToJolt(target.Value.Key)
+                    : _world.Bodies.GetPosition(prim.Body);
+                System.Numerics.Quaternion turned = PhysUtil.TryNormalise(target.Value.Value, out LibreMetaverse.Quaternion normalised)
+                    ? PhysUtil.OmvRotationToJolt(normalised)
+                    : _world.Bodies.GetRotation(prim.Body);
+                _world.Bodies.SetPositionAndRotation(prim.Body, at, turned, JoltPhysicsSharp.Activation.Activate);
+                WatchPlacement(prim);
             }
 
             _kinematicTargets.Clear();

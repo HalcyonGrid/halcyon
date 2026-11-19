@@ -126,18 +126,32 @@ namespace Halcyon.Physics.Tests
         }
 
         [Test]
-        public void AVehicleMovingOffItsHeadingInYawTurnsTowardIt()
+        public void GrossBreakageGuardAVehicleMovingOffItsHeadingInYawTurnsTowardIt()
         {
+            // Not a guard of the Rot2Euler fix: it passes on the old Rot2Euler as on the new. It checks only that deflection
+            // still turns a vehicle toward its velocity at all.
             // 31 degrees off to begin with (0.54 rad). The Euler angles are only Z here: the same before and after the fix.
             Assert.That(AngleLeftAfterDeflecting(new Vector3(10f, 6f, 0f)), Is.LessThan(0.35f));
         }
 
         [Test]
-        public void AVehicleDivingAndYawedTurnsTowardItsVelocity()
+        public void GrossBreakageGuardAVehicleDivingAndYawedTurnsTowardItsVelocity()
         {
-            // 43 degrees off to begin with (0.75 rad), in yaw and pitch both: the turn is X, Y and Z. About 0.45 rad is left
-            // at three seconds, with the old Z as with the right one (0.43 and 0.45).
+            // Also passes on the old Rot2Euler (0.44 left against 0.45): it checks only that deflection still turns a
+            // vehicle toward its velocity when the turn is in yaw and pitch both.
+            // 43 degrees off to begin with (0.75 rad), in yaw and pitch both: the turn is X, Y and Z.
             Assert.That(AngleLeftAfterDeflecting(new Vector3(10f, -5f, -8f)), Is.LessThan(0.55f));
+        }
+
+        [Test]
+        public void TheDeflectionOfAVehicleYawedLeftAndPitchedDownUsesTheCorrectedTorqueAxis()
+        {
+            // The one that tells the old Rot2Euler from the new (the torque axis moved by a few degrees): 40 degrees off to begin with
+            // (0.70 rad), yawed one way and pitched the other. At three seconds 0.435 rad is left with the corrected angles and 0.406
+            // with the old ones; the band is 0.42 to 0.45. A pin of the vehicle model as it is: if the vehicle code is retuned,
+            // this is the test to re-measure, with the reason written here.
+            float left = AngleLeftAfterDeflecting(new Vector3(10f, 6f, -6f));
+            Assert.That(left, Is.InRange(0.42f, 0.45f), "0.435 rad with the corrected angles, 0.406 with the old");
         }
     }
 }

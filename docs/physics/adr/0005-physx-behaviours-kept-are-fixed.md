@@ -64,3 +64,43 @@ translation, or pushing), a new record replaces this amendment.
 **Evidence.** `tests/Halcyon.Physics.Tests/JoltPrimTests.SetPosition.cs` (nothing between the points is disturbed; an object overlapping the old place is not thrown, red before the change for the
 non-physical prim that had been moved and for the selected one; an object overlapping the new place is resolved by the engine; the terse update at once with no velocity; an avatar is lifted by a raised
 platform; an object lying on a platform is not flung), `tests/Halcyon.Region.Tests/SetPositionUpdateTests.cs` (the one terse update), `JoltScene.cs` (`ApplyKinematicTargets`).
+
+## Amendment 2026-11-18, review fixes: what a fresh-context review found
+
+A review of the five fixes found that three claims in this record were too strong or wrong, and a few guards were thin. What changed:
+
+**The push bound ("nothing is ever given more than the avatar's own speed") was false for very light prims, and the review's cause was not the cause.** A ball of 0.6 m and 1 g left at 38.6 m/s when an avatar
+walked into it at 3.2 m/s in two of four phases of the step, 10 g at 10.3 m/s. The review put it down to the shove's lever (a point impulse's spin does not depend on the mass). Tracing the impulses showed
+the lever is not it: a hit at the lever's scale spins a sphere at most about 0.625 v/R, a rolling speed, whatever the mass, and a bound on the spin changed no number. The cause was the avatar's weight: when
+the avatar steps onto the ball (the controller's sweep hits it from above, its normal pointing up) `KickOrRideOnPrim` applied the avatar's weight for the move as an impulse, 8.7 kg x 9.8 x 15 ms = 1.3 N s,
+whatever the prim's mass, which is 1300 m/s on a gram ball: it was driven into the terrain and came out at 38. The weight now changes the prim's vertical speed by at most `WEIGHT_MAX_SPEED_CHANGE`
+(1 m/s) in a move; a prim of more than about 1.3 kg feels the whole weight, as before. **The rule, stated:** no push gives a prim's centre more than 1.5 times the avatar's speed, and its spin no more than
+1.5 times the avatar's speed at the surface (spin x radius; a ball that rolls at the avatar's speed has exactly that, and 2 x the speed at its top relative to the world, which is not a speed anything was
+given). The peaks measured over 1 g, 10 g, 50 g, 280 g and 1 kg balls, at 3.2 and 6.4 m/s, in four phases of the step, are within 1.05 times the avatar's speed on both counts; 1.5
+leaves room for the engine's contact dynamics at phases and densities not tried, and is still far below the 12 times the bug gave. The lever's spin is bounded by its geometry (a sphere 0.625 v/R, a rod's end 0.75 v), so no bound on the angular impulse was added: one was written and removed, since
+no test could tell it from none. Separately, the engine's controller is given a token mass (`CONTROLLER_MASS`, above): an avatar brushing past a small ball with its side now has a test (given the weight of an
+avatar the ball was pressed into the ground at 6 to 26 m/s).
+
+**Placing a free physical object checks the pose.** `PutFreeDynamicAt` took the rotation as given: a rotation of zero length left NaN in the body and in the position after two seconds, a NaN position became
+(0, y, 0), and a position of 1e9 or 1e30 was accepted. Callers in the scripting layer normalise first, but the physics layer cannot rely on its callers. Now, in the prim's `Position` and `Rotation` setters,
+in `PutFreeDynamicAt`, and in `JoltScene.ApplyKinematicTargets` (the non-physical and selected paths): a rotation is normalised (identity when its length is below 1e-6; computed in double, so that components
+up to 3e38 do not overflow), one with a NaN or an infinity is refused; a position with a NaN or an infinity, or with an axis beyond `PhysUtil.MaxPlacementCoordinate` = 8192 m, is refused. A refused pose
+leaves the object where and as it was; the first for a prim is logged at debug. 8192 m is a documented constant, not the region's bounds: the physics layer does not know them before the terrain is set, a body
+beyond a region's edge is legitimate until the crossing is made, and a float has its millimetre at that distance.
+
+**A placement's depenetration speed is bounded.** A placed 1 m wood cube into a settled stack of boxes gave the stack up to 1.5 m/s in the next steps, and a million-kilogram one up to 4 and, as the stack gave
+way, more. (The review's 6.7 and 23 m/s were the peak over two seconds of a toppled tower falling under gravity, and are not a depenetration speed.) Jolt has no setting for it: its position correction does
+not feed velocity, and `PhysicsSettings.Baumgarte` changed the peaks by less than a quarter in both directions; JoltPhysicsSharp 2.23 does not expose a maximum penetration distance. So the scene watches
+each placed body (`JoltScene.WatchPlacement`): the bodies it overlaps, found at the placement and again after each of the next `PlacementWatchSteps` (10, 0.15 s: ten steps of gravity on a body at rest is 1.5
+m/s, below the bound, so ordinary falling is not held back) steps, have their linear velocity clamped after the step to `PlacementSpeedBound` (2 m/s), and their spin to that speed over the body's reach
+(half the diagonal of its bounding box). A body found already going faster at the placement keeps that speed as its limit.
+
+**A link whose prim is deleted is abandoned, and its marker cleared.** `PrepChildPrimAndLinkCmd` left the child marked as being linked (`_linkingTo`) when it returned early because the parent or child had been
+disposed; a second request cleared the first's marker or the first's the second's; and the second stage did not check for a deleted prim, so a parent deleted while the child was meshed was linked to by a
+native call on a disposed shape, which crashed the test process. The marker is now a request object cleared by that request only, on every way out of the command (a `finally`), the second stage checks both prims,
+frees the mesh and leaves the child unlinked and its commands released.
+
+**Tests.** `JoltPrimTests.Pushing.cs` (1 g to 1 kg balls, walk and run, four phases; grazing a ball), `.Placement.cs` (the poses), `.PlacementIntoAPile.cs`, `.Linking.cs` (deleted prims and two requests),
+`.AxisLock.cs` (the step in which a blow lands, with a control: it fails without the post-step undo; the earlier headline test did not), `.Vehicles.cs` (the two earlier deflection tests are named as gross-breakage
+guards: they pass on the old `Rot2Euler`; a third pins the angle left for a turn pitched down and yawed to 0.435 against 0.406 with the old angles), `PhysUtilTests.cs`. Each new guard was shown red by
+undoing the line it guards. One thing no test can tell: the scene's clearing of the spin before the step (`StopLockedSpinBeforeStep`) is redundant with the undo after it for every pose and spin a test could observe.

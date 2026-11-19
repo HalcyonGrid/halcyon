@@ -96,6 +96,54 @@ namespace Halcyon.Physics
             return new Quaternion(rot.X, rot.Y, rot.Z, rot.W);
         }
 
+        /// <summary>
+        /// The farthest a placement (llSetPos, a kinematic move, a rebuilt body) may put a body from the origin on any axis, in metres.
+        /// A region is 256 m on a side and the simulator's own limits are far inside this; it is
+        /// there so that a body is never given a place where a 32-bit position has lost its millimetres
+        /// (at 8192 m a float step is a millimetre), nor one a bug put at 1e30.
+        /// </summary>
+        public const float MaxPlacementCoordinate = 8192f;
+
+        /// <summary>The length below which a rotation has no direction left to keep, and is the identity.</summary>
+        private const double MinRotationLength = 1e-6;
+
+        /// <summary>
+        /// Whether a placement may put a body here: every component finite and no more than
+        /// <see cref="MaxPlacementCoordinate"/> from the origin.
+        /// </summary>
+        public static bool IsSanePosition(Vector3 position)
+        {
+            return IsFinite(position.X) && IsFinite(position.Y) && IsFinite(position.Z) &&
+                Math.Abs(position.X) <= MaxPlacementCoordinate &&
+                Math.Abs(position.Y) <= MaxPlacementCoordinate &&
+                Math.Abs(position.Z) <= MaxPlacementCoordinate;
+        }
+
+        /// <summary>
+        /// A rotation a body can be given: normalised, which a placement does not leave to its callers
+        /// (the engine turns an unnormalised or zero rotation into NaN). One of zero length (nearer
+        /// than 1e-6) is the identity. False, and the rotation to be ignored, when a component is NaN or an infinity.
+        /// </summary>
+        public static bool TryNormalise(Quaternion rotation, out Quaternion normalised)
+        {
+            normalised = Quaternion.Identity;
+            if (!IsFinite(rotation.X) || !IsFinite(rotation.Y) || !IsFinite(rotation.Z) || !IsFinite(rotation.W))
+            {
+                return false;
+            }
+
+            // In double, where the squares of components up to 3e38 do not overflow.
+            double length = Math.Sqrt((double)rotation.X * rotation.X + (double)rotation.Y * rotation.Y +
+                (double)rotation.Z * rotation.Z + (double)rotation.W * rotation.W);
+            if (length < MinRotationLength)
+            {
+                return true;
+            }
+
+            normalised = new Quaternion((float)(rotation.X / length), (float)(rotation.Y / length), (float)(rotation.Z / length), (float)(rotation.W / length));
+            return true;
+        }
+
         private static bool IsFinite(float f)
         {
             return !float.IsNaN(f) && !float.IsInfinity(f);

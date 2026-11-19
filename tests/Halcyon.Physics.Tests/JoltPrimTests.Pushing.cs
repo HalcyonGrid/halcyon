@@ -78,6 +78,8 @@ namespace Halcyon.Physics.Tests
         private struct PushResult
         {
             public float PeakSpeed;
+            /// <summary>For a ball: the most, at any step, of the speed its spin gives its surface relative to its centre (spin times radius). A ball rolling at v has v.</summary>
+            public float PeakSurfaceSpeed;
             public float PeakSpin;
             public Vector3 PeakSpinAxes;
             public float Moved;
@@ -115,6 +117,7 @@ namespace Halcyon.Physics.Tests
                 });
 
                 result.PeakSpeed = Math.Max(result.PeakSpeed, velocity.Length());
+                result.PeakSurfaceSpeed = Math.Max(result.PeakSurfaceSpeed, spin.Length() * size / 2f);
                 if (spin.Length() > result.PeakSpin)
                 {
                     result.PeakSpin = spin.Length();
@@ -143,6 +146,33 @@ namespace Halcyon.Physics.Tests
             Assert.That(result.PeakSpin, Is.LessThan(1.2f * result.PeakSpeed / 0.3f), "it rolls, it is not spun hard");
         }
 
+        /// <summary>The most a pushed ball's centre may move at, and its surface (from its spin) relative to the centre, as multiples of the avatar's own speed: see ADR physics/0005.</summary>
+        private const float PushSpeedBound = 1.5f;
+
+        [Test]
+        public void NothingASwiftAvatarPushesIsGivenMoreThanOnePointFiveTimesItsSpeed(
+            [Values(0.001f, 0.01f, 0.05f, 0.28f, 1f)] float kilograms,
+            [Values(WalkSpeed, 2f * WalkSpeed)] float speed,
+            [Values(0, 1, 2, 3)] int phase)
+        {
+            // A ball of 0.6 m from a gram to a kilo. What launched a gram ball at 38 m/s (and a 10 g one at 10) was
+            // not the shove but the avatar's weight: the avatar stepping onto the ball pressed it down with an impulse
+            // of its own weight (1.3 N s) whatever the ball's mass, a gram ball was driven into the ground at over a
+            // thousand m/s and came out of it. The lever's spin, about 0.6 v / R at most, is bounded by the geometry
+            // and is checked here too.
+            const float Diameter = 0.6f;
+            float volume = (float)(Math.PI / 6.0 * Diameter * Diameter * Diameter);
+            PushResult result = WalkIntoPrim(ball: true, density: kilograms / volume, speed: speed, ballSize: Diameter, phase: phase);
+
+            Assert.That(result.Mass, Is.EqualTo(kilograms).Within(2).Percent);
+            string what = "a ball of " + kilograms + " kg: linear " + result.PeakSpeed + " m/s, spin " + result.PeakSpin + " rad/s";
+            Assert.That(result.PeakSpeed, Is.LessThan(PushSpeedBound * speed), what);
+
+            // A ball that rolls at the avatar's speed turns at v / R: its surface moves at v relative to its centre
+            // (2 v relative to the world at the top, which is not a speed anything was given).
+            Assert.That(result.PeakSurfaceSpeed, Is.LessThan(PushSpeedBound * speed), what);
+        }
+
         [Test]
         public void AnAvatarWalkingIntoASmallBallNeverLaunchesIt([Values(0, 1, 2, 3)] int phase)
         {
@@ -152,6 +182,34 @@ namespace Halcyon.Physics.Tests
             Assert.That(result.PeakSpeed, Is.LessThan(1.25f * WalkSpeed));
             Assert.That(result.PeakSpin, Is.LessThan(1.5f * WalkSpeed / 0.15f), "no faster than it rolls at the avatar's speed");
             Assert.That(result.Moved, Is.GreaterThan(0.3f));
+        }
+
+        [Test]
+        public void AnAvatarGrazingASmallBallAtTheSideDoesNotPressItIntoTheGround([Values(0.14f, 0.17f, 0.19f)] float centreDistance, [Values(0, 1)] int phase)
+        {
+            // The engine's controller counts a body it touches near its foot as stood on and adds its own weight to it. Given the
+            // weight of an avatar it pressed a ball it brushed past into the ground at 6 to 26 m/s, and the ball came out of
+            // it spinning at the engine's limit (28 rad/s); CONTROLLER_MASS is a token one, and the avatar's weight is KickOrRideOnPrim's.
+            // The ball is touched at the side only (the avatar is 0.2 m in radius, and walks past with the ball's side 0.2 m from its axis, or a little in).
+            Step(phase);
+            JoltCharacter avatar = AddStandingAvatar(100f, 128f);
+            const float BallSize = 0.3f;
+            JoltPrim ball = AddPhysicalSphere(new Vector3(103f, 128f + centreDistance + BallSize / 2f, Ground + BallSize / 2f), BallSize, OfDensity(20f));
+            Seconds(0.5f);
+
+            avatar.Velocity = new Vector3(WalkSpeed, 0f, 0f);
+            float peakSpeed = 0f, peakDown = 0f;
+            for (int i = 0; i < 150; i++)
+            {
+                Step(1);
+                Vector3 v = Vector3.Zero;
+                RunSync(scene => v = ball.BodyLinearVelocity);
+                peakSpeed = Math.Max(peakSpeed, v.Length());
+                peakDown = Math.Min(peakDown, v.Z);
+            }
+
+            Assert.That(peakDown, Is.GreaterThan(-2f), "not pressed into the ground (the engine's controller with an avatar's weight: 6 to 26 m/s)");
+            Assert.That(peakSpeed, Is.LessThan(1.25f * WalkSpeed), "and not thrown by it afterwards");
         }
 
         [Test]

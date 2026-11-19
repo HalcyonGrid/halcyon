@@ -40,6 +40,7 @@ namespace Halcyon.Physics.Commands
     {
         private JoltPrim _parent;
         private JoltPrim _child;
+        private JoltPrim.LinkRequest _request;
         private LibreMetaverse.Vector3 _localPos;
         private LibreMetaverse.Quaternion _localRot;
 
@@ -49,13 +50,14 @@ namespace Halcyon.Physics.Commands
         private int _delayCount = 0;
 
         public PrepChildPrimAndLinkCmd(JoltPrim parent, JoltPrim child, LibreMetaverse.Vector3 localPos,
-            LibreMetaverse.Quaternion localRot)
+            LibreMetaverse.Quaternion localRot, JoltPrim.LinkRequest request)
         {
             Util.ThrowIfNull(parent, "parent");
             Util.ThrowIfNull(child, "child");
 
             _parent = parent;
             _child = child;
+            _request = request;
             _localPos = localPos;
             _localRot = localRot;
             _newShape = null;
@@ -67,7 +69,12 @@ namespace Halcyon.Physics.Commands
         {
             if (_newShape == null)
             {
-                if (_parent.Disposed || _child.Disposed) return;
+                if (_parent.Disposed || _child.Disposed)
+                {
+                    //a prim was deleted: nothing to link, and the request is over
+                    _child.EndLinkRequest(_request);
+                    return;
+                }
 
                 _child.Parent = _parent;
 
@@ -84,8 +91,26 @@ namespace Halcyon.Physics.Commands
             }
             else
             {
-                _parent.LinkPrimAsChildSync(_newShape, _child, _localPos, _localRot, false);
-                _child.EndDelayCommands();
+                // Whatever happens, the request ends and the child's commands are let go.
+                try
+                {
+                    if (_parent.Disposed || _child.Disposed)
+                    {
+                        //a prim was deleted while the child was being meshed: the mesh is not used, and a child
+                        //that is still there is not left the child of a prim that is gone
+                        _newShape.DecRef();
+                        if (!_child.Disposed) _child.Parent = null;
+                    }
+                    else
+                    {
+                        _parent.LinkPrimAsChildSync(_newShape, _child, _localPos, _localRot, false);
+                    }
+                }
+                finally
+                {
+                    _child.EndLinkRequest(_request);
+                    _child.EndDelayCommands();
+                }
             }
         }
 

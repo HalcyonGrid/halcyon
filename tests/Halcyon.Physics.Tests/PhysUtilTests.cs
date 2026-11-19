@@ -269,5 +269,39 @@ namespace Halcyon.Physics.Tests
 
             Assert.That(PhysUtil.RotBetween(new Vector3(1f, 0f, 0f), new Vector3(1f, 0f, 0f)), Is.EqualTo(Quaternion.Identity));
         }
+
+        [Test]
+        public void ASanePositionIsFiniteAndInsideTheLimit()
+        {
+            float limit = PhysUtil.MaxPlacementCoordinate;
+            Assert.That(PhysUtil.IsSanePosition(new Vector3(128f, 128f, 25f)), Is.True);
+            Assert.That(PhysUtil.IsSanePosition(new Vector3(-limit, limit, 0f)), Is.True, "the limit itself");
+            Assert.That(PhysUtil.IsSanePosition(new Vector3(limit + 1f, 0f, 0f)), Is.False);
+            Assert.That(PhysUtil.IsSanePosition(new Vector3(0f, 0f, -limit - 1f)), Is.False);
+            Assert.That(PhysUtil.IsSanePosition(new Vector3(float.NaN, 0f, 0f)), Is.False);
+            Assert.That(PhysUtil.IsSanePosition(new Vector3(0f, float.NegativeInfinity, 0f)), Is.False);
+            Assert.That(PhysUtil.IsSanePosition(new Vector3(0f, 0f, 1e30f)), Is.False);
+        }
+
+        [Test]
+        public void ARotationIsNormalisedAndOneOfNoLengthIsTheIdentity()
+        {
+            Quaternion result;
+            Assert.That(PhysUtil.TryNormalise(new Quaternion(0f, 0f, 3f, 4f), out result), Is.True);
+            Assert.That(result.Z, Is.EqualTo(0.6f).Within(1e-6f));
+            Assert.That(result.W, Is.EqualTo(0.8f).Within(1e-6f));
+
+            Assert.That(PhysUtil.TryNormalise(new Quaternion(0f, 0f, 0f, 0f), out result), Is.True);
+            Assert.That(result, Is.EqualTo(Quaternion.Identity));
+
+            Assert.That(PhysUtil.TryNormalise(new Quaternion(1e-9f, 0f, 0f, 0f), out result), Is.True);
+            Assert.That(result, Is.EqualTo(Quaternion.Identity), "no direction left to keep");
+
+            Assert.That(PhysUtil.TryNormalise(new Quaternion(3e38f, 0f, 3e38f, 0f), out result), Is.True, "the squares overflow a float");
+            Assert.That(result.X, Is.EqualTo((float)Math.Sqrt(0.5)).Within(1e-5f));
+
+            Assert.That(PhysUtil.TryNormalise(new Quaternion(float.NaN, 0f, 0f, 1f), out result), Is.False);
+            Assert.That(PhysUtil.TryNormalise(new Quaternion(0f, 0f, float.PositiveInfinity, 1f), out result), Is.False);
+        }
     }
 }
