@@ -654,6 +654,8 @@ Removing it removes the one place in the API that ran a command line, and with i
 their grants and the custom templates' rows, and a token or template that still names one is read back without it, with one log line ([upgrading](upgrading.md#the-remote-console-is-removed-handoff-brief-43-stage-5)). The process's log
 is `GET /v1/diagnostics/log` (`diagnostics:read`): the log, cleaned of secrets, and never a command's output. A request for either old path is the ordinary `404` on every process.
 
+The viewer's in-world region console (the `SimConsoleAsync` capability an estate manager has) is not a way in either: it answers `help` and nothing else, and no line a viewer sends reaches the process's console, at any god level.
+
 **The local console stays**, as the developer's tool at a terminal (`[Startup] console`, `local` or `basic`): it is not a way into a running grid, and nothing an operator needs depends on it. What it still has that has no
 route, and why (`admin-operations.md` lists each command):
 

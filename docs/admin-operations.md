@@ -39,8 +39,10 @@ the wind plugins' parameters (12 across `SimpleRandomWind`, `ZephyrWind` and `Co
 Hypothesis H1 of the brief holds: its counts were right to within the four topic entries; the dynamic families are what a default run registers (the
 `[Trees]` module is in the default catalog and registers `tree plant` and `tree active` even with `active_trees = false`).
 
-The in-world region console (`RegionConsoleModule`, the viewer's `SimConsoleAsync` capability for estate managers) has one command, `help`; it is a
-viewer feature, outside this page.
+The in-world region console (`RegionConsoleModule`, the viewer's `SimConsoleAsync` capability for estate managers) answers **`help` and nothing else**: a line the
+viewer sends is run only against that module's own command table (which holds `help`), never against the process's console, whoever sent it and whatever their god
+level (it used to hand every line to the process's console after a god-level estate manager sent `set console on`; review 4 of stage 5 found it and it was removed,
+`RegionConsoleModuleTests`). `set console on` and every other line get "Unknown command". It is a viewer feature, outside this page.
 
 ## What an operator needs to know about the console
 

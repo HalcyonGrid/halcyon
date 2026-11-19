@@ -16,9 +16,9 @@ using Halcyon.Region.Framework.Scenes;
 namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
-    /// The viewer's region console follows the console's output event only while its region is there (review of brief 10
-    /// stage 4, F2): a handler left subscribed after <c>remove-region</c> threw on every later line, and a console line that
-    /// throws aborts the command that wrote it.
+    /// The viewer's in-world region console answers <c>help</c> and nothing else (brief 43 stage 5, review 4): there is no
+    /// remote console, so a line a god-level estate manager sends over <c>SimConsoleAsync</c> never reaches the process's
+    /// console, and <c>set console on</c> does nothing (it used to hand every later line to <c>MainConsole.Instance.RunCommand</c>).
     /// </summary>
     [TestFixture]
     [NonParallelizable]
@@ -27,6 +27,7 @@ namespace Halcyon.Region.Tests.CoreModules
         private Scene m_scene;
         private ICommandConsole m_previousConsole;
         private CommandConsole m_console;
+        private int m_canaryRuns;
         private RegionConsoleModule m_module;
         private UUID m_agent;
 
@@ -42,10 +43,15 @@ namespace Halcyon.Region.Tests.CoreModules
             m_scene.Permissions.OnIsGod += (user, scene) => user == m_agent;
 
             m_previousConsole = MainConsole.Instance;
+            m_canaryRuns = 0;
             m_console = new CommandConsole("Test");
             MainConsole.Instance = m_console;
+            // A command the process console would run if a line ever reached it (stands for config save, quit, command-script...).
+            m_console.Commands.AddCommand("Test", false, "canary", "canary", "A command that counts its runs",
+                                          (module, cmd) => m_canaryRuns++);
 
             m_module = new RegionConsoleModule();
+            m_module.Initialize(null);
             m_module.AddRegion(m_scene);
             m_module.RegionLoaded(m_scene);
         }
@@ -57,11 +63,9 @@ namespace Halcyon.Region.Tests.CoreModules
             SceneHelper.TearDownScene(m_scene);
         }
 
-        private ConsoleHandler ConsoleOn()
+        private ConsoleHandler Handler()
         {
-            ConsoleHandler handler = new ConsoleHandler("/CAPS/x/", "SimConsoleAsync", m_agent, m_module, m_scene);
-            Send(handler, "set console on");
-            return handler;
+            return new ConsoleHandler("/CAPS/x/", "SimConsoleAsync", m_agent, m_module, m_scene);
         }
 
         private static void Send(ConsoleHandler handler, string command)
@@ -78,37 +82,56 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
-        public void TurningTheConsoleOnSubscribesOnceAndOffUnsubscribes()
+        public void TheCanaryRunsOnTheProcessConsole()
         {
-            ConsoleHandler handler = ConsoleOn();
+            // The guard of the tests below: the canary is a command the console would run, so "never ran" means "never reached it".
+            Assert.That(m_console.RunCommand("canary"), Is.True);
+            Assert.That(m_canaryRuns, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void AGodEstateManagersLineNeverReachesTheProcessConsole()
+        {
+            Assert.That(m_scene.Permissions.IsGod(m_agent), Is.True, "the agent is god-level, the case that used to run commands");
+            ConsoleHandler handler = Handler();
+
+            Send(handler, "canary");
             Send(handler, "set console on");
-            Assert.That(Subscribers(), Is.EqualTo(1), "on twice is on once");
+            Send(handler, "canary");
+            Send(handler, "config save");
+            Send(handler, "quit");
 
-            Send(handler, "set console off");
-            Assert.That(Subscribers(), Is.EqualTo(0));
+            Assert.That(m_canaryRuns, Is.EqualTo(0), "no line sent by the viewer ran a console command");
         }
 
         [Test]
-        public void RemovingTheRegionUnsubscribesItsConsolesAndLaterLinesAreHarmless()
+        public void SetConsoleOnDoesNothing()
         {
-            ConsoleOn();
-            ConsoleOn();
-            Assert.That(Subscribers(), Is.EqualTo(2));
+            ConsoleHandler handler = Handler();
 
-            m_module.RemoveRegion(m_scene);
+            Send(handler, "set console on");
+            Send(handler, "set console on");
 
-            Assert.That(Subscribers(), Is.EqualTo(0), "no handler of a removed region is left on the console");
+            Assert.That(Subscribers(), Is.EqualTo(0), "the in-world console does not follow the process console's output");
+        }
+
+        [Test]
+        public void HelpIsStillAnswered()
+        {
+            Assert.That(m_module.RunCommand("help", m_agent), Is.True);
+            Assert.DoesNotThrow(() => Send(Handler(), "help"));
+            Assert.That(m_canaryRuns, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void RemovingTheRegionAndClosingTheModuleAreHarmless()
+        {
+            Send(Handler(), "set console on");
+
+            Assert.DoesNotThrow(() => m_module.RemoveRegion(m_scene));
+            Assert.DoesNotThrow(() => m_module.Close());
+            Assert.That(Subscribers(), Is.EqualTo(0));
             Assert.DoesNotThrow(() => m_console.Notice("a command's line after remove-region"));
-        }
-
-        [Test]
-        public void ClosingTheModuleUnsubscribesToo()
-        {
-            ConsoleOn();
-
-            m_module.Close();
-
-            Assert.That(Subscribers(), Is.EqualTo(0));
         }
     }
 }

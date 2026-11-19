@@ -49,9 +49,6 @@ namespace Halcyon.Region.CoreModules.Capabilities
         private readonly Commands m_commands = new Commands();
         private Scene m_scene;
 
-        /// <summary>The handlers that follow the console's output now: they are let go when the region is removed or the module closed.</summary>
-        private readonly List<ConsoleHandler> m_followers = new List<ConsoleHandler>();
-
         public ICommands Commands
         {
             get { return m_commands; }
@@ -72,7 +69,6 @@ namespace Halcyon.Region.CoreModules.Capabilities
         public void RemoveRegion(Scene s)
         {
             m_scene.EventManager.OnRegisterCaps -= RegisterCaps;
-            StopFollowing();
             m_scene = null;
         }
 
@@ -83,34 +79,6 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
         public void Close()
         {
-            StopFollowing();
-        }
-
-        internal void Follow(ConsoleHandler handler)
-        {
-            lock (m_followers)
-            {
-                if (!m_followers.Contains(handler))
-                    m_followers.Add(handler);
-            }
-        }
-
-        internal void Unfollow(ConsoleHandler handler)
-        {
-            lock (m_followers)
-                m_followers.Remove(handler);
-        }
-
-        private void StopFollowing()
-        {
-            ConsoleHandler[] followers;
-            lock (m_followers)
-            {
-                followers = m_followers.ToArray();
-                m_followers.Clear();
-            }
-            foreach (ConsoleHandler handler in followers)
-                handler.StopFollowing();
         }
 
         public string Name
@@ -187,25 +155,23 @@ namespace Halcyon.Region.CoreModules.Capabilities
         }
     }
 
+    /// <summary>
+    /// The viewer's region console (the <c>SimConsoleAsync</c> capability of an estate manager). It answers <c>help</c> and
+    /// nothing else. There is no remote console (brief 43 stage 5): it used to hand every line to the process's console
+    /// once a god-level estate manager sent <c>set console on</c>, which ran any console command (<c>config save</c>,
+    /// <c>command-script</c>, <c>quit</c>...) with no admin API scope, audit line or rate limit. A line is run only against
+    /// this module's own command table, which holds <c>help</c>; the process's console is never reached.
+    /// </summary>
     public class ConsoleHandler : BaseStreamHandler
     {
-        //private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
-
         private readonly UUID m_agentID;
         private readonly RegionConsoleModule m_consoleModule;
-        private readonly bool m_isGod;
-        private readonly Scene m_scene;
-        private bool m_consoleIsOn;
-        private ICommandConsole m_console;
 
         public ConsoleHandler(string path, string name, UUID agentID, RegionConsoleModule module, Scene scene)
             : base("POST", path, name, agentID.ToString())
         {
             m_agentID = agentID;
             m_consoleModule = module;
-            m_scene = scene;
-
-            m_isGod = m_scene.Permissions.IsGod(agentID);
         }
 
         public override byte[] Handle(string path, Stream request, OSHttpRequest httpRequest, OSHttpResponse httpResponse)
@@ -215,57 +181,10 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
             OSD osd = OSDParser.DeserializeLLSDXml(message);
 
-            string cmd = osd.AsString();
-            if (cmd == "set console on")
-            {
-                if (m_isGod)
-                {
-                    if (!m_consoleIsOn)
-                    {
-                        MainConsole.Instance.OnOutput += ConsoleSender;
-                        m_console = MainConsole.Instance;
-                        m_consoleIsOn = true;
-                        m_consoleModule.Follow(this);
-                    }
-                    m_consoleModule.SendConsoleOutput(m_agentID, "Console is now on");
-                }
-                return new byte[0];
-            }
-            else if (cmd == "set console off")
-            {
-                StopFollowing();
-                m_consoleModule.SendConsoleOutput(m_agentID, "Console is now off");
-                return new byte[0];
-            }
-
-            if (m_consoleIsOn == false && m_consoleModule.RunCommand(osd.AsString().Trim(), m_agentID))
-                return new byte[0];
-
-            if (m_isGod && m_consoleIsOn)
-            {
-                MainConsole.Instance.RunCommand(osd.AsString().Trim());
-            }
-            else
-            {
+            if (!m_consoleModule.RunCommand(osd.AsString().Trim(), m_agentID))
                 m_consoleModule.SendConsoleOutput(m_agentID, "Unknown command");
-            }
 
             return new byte[0];
-        }
-
-        /// <summary>Stops following the console's output (turned off, or the region it belongs to is gone).</summary>
-        internal void StopFollowing()
-        {
-            if (m_console != null)
-                m_console.OnOutput -= ConsoleSender;
-            m_console = null;
-            m_consoleIsOn = false;
-            m_consoleModule.Unfollow(this);
-        }
-
-        private void ConsoleSender(string text)
-        {
-            m_consoleModule.SendConsoleOutput(m_agentID, text);
         }
     }
 }
