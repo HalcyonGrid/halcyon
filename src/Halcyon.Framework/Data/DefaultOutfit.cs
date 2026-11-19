@@ -161,19 +161,36 @@ namespace Halcyon.Data
         /// <param name="writeAppearance">Stores an appearance.</param>
         public DefaultOutfitResult Apply(UUID owner, IInventoryStorage storage, Func<UUID, AvatarAppearance> readAppearance, Action<UUID, AvatarAppearance> writeAppearance)
         {
+            Progress progress = new Progress();
             try
             {
-                return ApplyInner(owner, storage, readAppearance, writeAppearance);
+                return ApplyInner(owner, storage, readAppearance, writeAppearance, progress);
             }
             catch (Exception e)
             {
                 // The type and, for the store's own exceptions, their fixed text: never the message of a driver, which can carry a connection string.
                 string detail = e is InventoryStorageException ? e.GetType().Name + ": " + e.Message : e.GetType().Name;
-                return Warn(DefaultOutfitOutcome.Failed, owner, "the outfit could not be applied (" + detail + ")");
+                return Warn(DefaultOutfitOutcome.Failed, owner, "the outfit could not be applied (" + detail + ")" + progress.Describe());
             }
         }
 
-        private DefaultOutfitResult ApplyInner(UUID owner, IInventoryStorage storage, Func<UUID, AvatarAppearance> readAppearance, Action<UUID, AvatarAppearance> writeAppearance)
+        /// <summary>What a failed apply left in the account, for the one warning: counts only, never names.</summary>
+        private sealed class Progress
+        {
+            public int Total;
+            public int Copied;
+            public int CofLinks;
+            public bool Writing;
+
+            public string Describe()
+            {
+                return Writing
+                    ? "; the account was created; " + Copied + " of " + Total + " items copied, " + CofLinks + " COF links written, no appearance row"
+                    : String.Empty;
+            }
+        }
+
+        private DefaultOutfitResult ApplyInner(UUID owner, IInventoryStorage storage, Func<UUID, AvatarAppearance> readAppearance, Action<UUID, AvatarAppearance> writeAppearance, Progress progress)
         {
             if (readAppearance(owner) != null)
                 return new DefaultOutfitResult(DefaultOutfitOutcome.AlreadyDressed);
@@ -233,6 +250,8 @@ namespace Halcyon.Data
             // Writes: the copies, the links in the Current Outfit folder, a folder of My Outfits with its own links, and last the appearance.
             // A failed write leaves what was written (nothing is deleted) and the appearance unwritten.
             int created = Util.UnixTimeSinceEpoch();
+            progress.Total = byType.Count;
+            progress.Writing = true;
             List<AvatarWearable> wearables = new List<AvatarWearable>();
             List<InventoryItemBase> copies = new List<InventoryItemBase>();
             foreach (KeyValuePair<int, InventoryItemBase> pair in byType.OrderBy(p => p.Key))
@@ -258,12 +277,16 @@ namespace Halcyon.Data
                     NextPermissions = source.NextPermissions & Allowed,
                 };
                 storage.CreateItem(copy);
+                progress.Copied++;
                 copies.Add(copy);
                 wearables.Add(new AvatarWearable(pair.Key, copy.ID, copy.AssetID));
             }
 
             foreach (InventoryItemBase copy in copies)
+            {
                 storage.CreateItem(Link(owner, copy, cof.ID, created));
+                progress.CofLinks++;
+            }
 
             InventoryFolderBase outfit = InventorySkeleton.NewFolder(owner, outfits.ID, folder.Name, (short)FolderType.Outfit);
             storage.CreateFolder(outfit);
@@ -276,7 +299,7 @@ namespace Halcyon.Data
             writeAppearance(owner, appearance);
             AvatarAppearance stored = readAppearance(owner);
             if (stored == null || stored.Serial != 1)
-                return Warn(DefaultOutfitOutcome.Failed, owner, "the appearance could not be stored (the outfit's items are in the inventory)");
+                return Warn(DefaultOutfitOutcome.Failed, owner, "the appearance could not be stored" + progress.Describe());
 
             m_log.InfoFormat("[DEFAULT OUTFIT]: Dressed new account {0} with the library folder \"{1}\" ({2} items)", owner, FolderPath, copies.Count);
             return new DefaultOutfitResult(DefaultOutfitOutcome.Applied, null, copies.Count);

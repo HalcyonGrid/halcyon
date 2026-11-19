@@ -525,6 +525,31 @@ namespace Halcyon.Framework.Tests
             Assert.That(m_log.Warnings()[0], Does.Contain("[Library] default_outfit"));
         }
 
+        [TestCase(3, "3 of 6 items copied, 0 COF links written")]
+        [TestCase(6, "6 of 6 items copied, 0 COF links written")]
+        [TestCase(8, "6 of 6 items copied, 2 COF links written")]
+        public void AFailedWriteSaysExactlyWhatStateWasLeftWithoutNamesOrSecrets(int writesThatWork, string state)
+        {
+            DefaultOutfit outfit = WriteLibrary(Complete());
+            m_store.FailWritesAfter(writesThatWork);
+
+            DefaultOutfitResult result = Apply(outfit);
+
+            Assert.That(result.Outcome, Is.EqualTo(DefaultOutfitOutcome.Failed));
+            Assert.That(result.Message, Does.Contain("the account was created; " + state + ", no appearance row"));
+            Assert.That(result.Message, Does.Not.Contain("Shape").And.Not.Contain("Shirt"), "no item names");
+            Assert.That(m_log.Warnings(), Has.Count.EqualTo(1));
+            Assert.That(m_log.Warnings()[0], Does.Contain(state));
+        }
+
+        [Test]
+        public void AnAppearanceThatCouldNotBeStoredSaysWhatWasWritten()
+        {
+            DefaultOutfitResult result = WriteLibrary(Complete()).Apply(m_owner, m_store, id => null, (id, a) => { });
+
+            Assert.That(result.Message, Does.Contain("the account was created; 6 of 6 items copied, 6 COF links written, no appearance row"));
+        }
+
         [Test]
         public void AnAppearanceThatCouldNotBeStoredIsAWarning()
         {
