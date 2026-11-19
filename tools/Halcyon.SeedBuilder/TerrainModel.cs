@@ -24,6 +24,11 @@ namespace Halcyon.SeedBuilder
         /// </summary>
         public const double BuildMinX = 150, BuildMaxX = 230, BuildMinY = 20, BuildMaxY = 100;
 
+        /// <summary>
+        /// The flat walk field of region B (column 1), kept clear of everything but the field's own objects: x from 104 to 204 and y from 104 to 156, at exactly <see cref="Land"/> (the pond and the hill of B stay clear of it).
+        /// </summary>
+        public const double FieldMinX = 104, FieldMaxX = 204, FieldMinY = 104, FieldMaxY = 156;
+
         // A feature: centre (global metres), radius, and the height it adds at the centre (negative digs).
         private readonly record struct Feature(double X, double Y, double Radius, double Height);
 

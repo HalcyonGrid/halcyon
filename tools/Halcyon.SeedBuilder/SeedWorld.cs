@@ -70,6 +70,7 @@ namespace Halcyon.SeedBuilder
             LandingSign(b);
             Teleporter(b, "Teleporter to Region A", "teleport-to-a", 32f, 122f, "Touch: the map opens at Region A.", 255, 190, 120);
             HelloBox(b, 40f, 122f);
+            WalkField.Build(b);
 
             return b.Finish("region-b.oar", 1);
         }
