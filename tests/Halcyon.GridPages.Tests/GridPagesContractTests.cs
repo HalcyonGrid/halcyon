@@ -188,7 +188,7 @@ namespace Halcyon.GridPages.Tests
         }
 
         [Test]
-        public async Task TheTwoPublicJsonRoutesThatWereRemovedAreTheHostsOne401ForGetAndHead()
+        public async Task NoJsonStatusOrPageListRouteExistsSoBothPathsAreTheHostsOne401ForGetAndHead()
         {
             Uri uri = new Uri(BaseUrl);
             RawAnswer baseline = await RawHttp.Send(uri, "GET", "/nothing/here");

@@ -641,7 +641,7 @@ Published to viewers by the `get_grid_info` request. Every key in the section is
 
 ## [GridPages]
 
-The grid pages process (`Halcyon.GridPages`, ADR 0033, handoff brief 39; the names are provisional) serves the splash, terms of service, about, help and
+The grid pages process (`Halcyon.GridPages`, ADR 0033, handoff brief 39) serves the splash, terms of service, about, help and
 destination pages and the grid status to viewers and browsers with no token: [grid-pages.md](grid-pages.md). Two places read this section.
 
 **`public_url`, in the user server's and each simulator's `Halcyon.toml`** (or `HALCYON__GRIDPAGES__PUBLIC_URL`, which the user server reads too): the address viewers

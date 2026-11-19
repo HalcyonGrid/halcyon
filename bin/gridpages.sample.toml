@@ -1,7 +1,6 @@
 # Configuration for the grid pages process (Halcyon.GridPages, ADR 0033, handoff brief 39): the grid's splash, terms of service, about,
-# help and destination pages and its status, served to viewers and browsers with no token. "Halcyon.GridPages" and [GridPages] are
-# working names. Any number of copies run behind a load balancer with no affinity (ADR 0032): give each the same content folder
-# (a mount every copy reads) and the same settings.
+# help and destination pages and its status, served to viewers and browsers with no token. Any number of copies run behind a load
+# balancer with no affinity (ADR 0032): give each the same content folder (a mount every copy reads) and the same settings.
 # Copy this file to gridpages.toml in the configuration directory (HALCYON_CONFIG_DIR, or the working directory) or pass -config=PATH,
 # and edit it. Every key can also be set from the environment as HALCYON__SECTION__KEY, for example HALCYON__GRIDPAGES__TOKEN,
 # which is where secrets belong in a container.

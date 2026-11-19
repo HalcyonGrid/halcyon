@@ -3,9 +3,8 @@
   <!--
     The grid pages process (ADR 0033 point 4, handoff brief 39): the grid's splash, terms of service, about, help and destination pages and
     its status, served to viewers and browsers with no token. Built on Halcyon.ServiceHost, which carries the health endpoints, the shutdown
-    drain, configuration and the exemption of public routes from the region token. "Halcyon.GridPages" and [GridPages] are working names:
-    GridPagesService.LogTag is the one place the name is written for log lines. Depends on Halcyon.ServiceHost (and so Halcyon.Framework),
-    never on Halcyon.Region.
+    drain, configuration and the exemption of public routes from the region token. GridPagesService.LogTag is the one place the name is
+    written for log lines. Depends on Halcyon.ServiceHost (and so Halcyon.Framework), never on Halcyon.Region.
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>

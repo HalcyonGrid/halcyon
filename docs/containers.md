@@ -202,7 +202,7 @@ the feature leaves the service out. So far (stage 1 of the brief) the service is
 
 ## The grid pages in a grid
 
-`halcyon-gridpages` (ADR 0033, handoff brief 39; "Halcyon.GridPages" is a working name) serves the grid's splash, terms of service, about, help and destination
+`halcyon-gridpages` (ADR 0033, handoff brief 39) serves the grid's splash, terms of service, about, help and destination
 pages and its status on **one port, 8009** ([grid-pages.md](grid-pages.md)). Unlike the other services of ADR 0033 its port **is published**: a viewer's embedded
 browser fetches the pages, with no token. On a grid anyone can reach, put a TLS-terminating proxy that rate limits in front of it (the host's own connection cap is
 not a rate limit), and set `behind_tls_proxy = true` once you have. It is **stateless**: run as many copies as you like behind a balancer, each with the same settings and the same
