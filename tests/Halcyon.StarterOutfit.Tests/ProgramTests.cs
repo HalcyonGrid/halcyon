@@ -75,6 +75,28 @@ namespace Halcyon.StarterOutfit.Tests
         }
 
         [Test]
+        public void CheckAcceptsATextureWithOtherBytesAndTheSamePixelsButNotOtherPixels()
+        {
+            Run(out _, "--parameters", Repo.ParameterFile, "--bin", m_bin);
+            string shirt = Path.Combine(m_bin, "assets", "StarterOutfitAssetSet", "starter_shirt.jp2");
+            byte[] written = File.ReadAllBytes(shirt);
+
+            using (SkiaSharp.SKBitmap decoded = Halcyon.Framework.J2K.Decode(written))
+                File.WriteAllBytes(shirt, Halcyon.Framework.J2K.Encode(decoded, true));
+            Assert.That(File.ReadAllBytes(shirt), Is.Not.EqualTo(written), "the premise: other bytes");
+            Assert.That(Run(out string same, "--check", "--parameters", Repo.ParameterFile, "--bin", m_bin), Is.EqualTo(0), same);
+
+            using (SkiaSharp.SKBitmap other = new SkiaSharp.SKBitmap(512, 512))
+            {
+                other.Erase(SkiaSharp.SKColors.Gray);
+                File.WriteAllBytes(shirt, Halcyon.Framework.J2K.Encode(other, true));
+            }
+
+            Assert.That(Run(out string stale, "--check", "--parameters", Repo.ParameterFile, "--bin", m_bin), Is.EqualTo(1));
+            Assert.That(stale, Does.Contain("starter_shirt.jp2"));
+        }
+
+        [Test]
         public void CheckWritesNothing()
         {
             Run(out _, "--check", "--parameters", Repo.ParameterFile, "--bin", m_bin);

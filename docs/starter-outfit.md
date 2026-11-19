@@ -115,8 +115,12 @@ generator (value noise from an integer hash), no clock, so a regeneration writes
 - **Not done**: shoes and underwear (the dressing code takes them as further items; adding them is a pair of wearables, a pair of textures and two library entries, and changes the counts in the tests that count an outfit's items: 6
   wearables, 12 links, 22 folders, 18 items); vertical seams and pockets (their place on the layout needs a viewer to find); a shirt or trousers alpha.
 
-The two textures are encoded lossy (the framework's high-quality setting, about 130 KB each) and the bytes depend on the JPEG 2000 encoder (CoreJ2K, pinned in `Directory.Packages.props`) and on the
-platform's floating-point library; if a test run on another platform or after a package upgrade says the checked-in files differ from a regeneration with no change to the parameter file, regenerate and commit.
+The two textures are encoded lossy (the framework's high-quality setting, about 130 KB each) and the bytes can depend on the JPEG 2000 encoder (CoreJ2K, pinned in `Directory.Packages.props`) and on the
+platform's floating-point library. So the "checked in equals a regeneration" checks (the unit test and `starter-outfit:check`) compare the textures by their **decoded pixels** (the same size, no channel more than
+4 levels of 255 apart, mean difference at most 0.25: rounding noise of the coder passes, any change of a colour, a cut position or a weave number does not) and the text files byte for byte. A test that two
+regenerations in one process write the same bytes keeps the generator deterministic. The text files must be checked out with LF line endings (a regeneration writes LF): `.gitattributes` pins the generated files
+(`bin/assets/StarterOutfitAssetSet/`, `bin/inventory/InitialOutfitsLibrary/`, `deploy/starter-outfit/`) to `eol=lf` and the textures to binary, and a test fails with a message pointing there when a generated text file
+holds a carriage return. If a clone made before that rule has CRLF files, run `git add --renormalize .` and check them out again.
 The encoder prints a harmless `Specified bit-rate applies only on the codestream` warning.
 
 ## Identifiers, revision and existing grids
@@ -131,9 +135,14 @@ a texture after a grid has loaded the outfit, raise `[outfit] revision`**: the a
 (`tests/Halcyon.Framework.Tests/Fixtures/library-and-asset-set-ids.txt`) needs the new asset lines (`HALCYON_UPDATE_LIBRARY_IDS=1 mise exec -- dotnet test tests/Halcyon.Framework.Tests --filter LibraryAndAssetSetIdsTests`).
 Accounts already dressed keep the items (and the asset ids) they were given.
 
-The default asset sets are stored once, by the first region to start against an empty asset store, and a marker file (`AssetSets.xml.loaded`, in `HALCYON_DATA_DIR` when that is set) says it was done. **A grid
-whose asset store was filled before this set existed will not load it**: delete the marker and start a region (assets that are already there are kept, so nothing is duplicated), or new accounts will wear
-items whose assets the viewer cannot fetch. The Compose grids start with an empty store and need nothing.
+The default asset sets are stored by the first region to start against an asset store, and a marker file (`AssetSets.xml.loaded`, in `HALCYON_DATA_DIR` when that is set) names the sets stored, one per line. A start stores
+the sets in `AssetSets.xml` that the marker does not name, so **a grid that has run before loads this set by itself at its first region start** (the marker an older version wrote is empty: every set is tried once and the
+assets already held are kept, never replaced or deleted); a set that could not be stored in full is tried again at the next start. A new grid, and the Compose grids, start with an empty store and need nothing.
+
+**The old default ids are not the outfit.** `AvatarWearable.DEFAULT_*` (`src/Halcyon.Framework/AvatarWearable.cs`) still name the old starter. Their item ids are not items in any inventory or library: they are
+markers the region and the inventory server recognise by id ("Ruth's assets": no link is made to them, no asset is looked up for them), and only an avatar with no stored appearance carries them (an account on a grid
+with `default_outfit = ""`, or one the outfit does not reach). They were left alone: a stored appearance holds them and must keep being recognised, and an id that names a real library item would be refused as a link target by
+the same checks.
 
 ## What the tests prove, and what needs a viewer
 

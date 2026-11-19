@@ -67,9 +67,9 @@ namespace Halcyon.Framework.AssetLoader.Filesystem
         protected static void LoadAsset(AssetBase info, bool image, string path)
         {
             FileInfo fInfo = new FileInfo(path);
-            long numBytes = fInfo.Length;
             if (fInfo.Exists)
             {
+                long numBytes = fInfo.Length;
 
                 FileStream fStream = new FileStream(path, FileMode.Open, FileAccess.Read);
                 byte[] idata = new byte[numBytes];
@@ -89,7 +89,15 @@ namespace Halcyon.Framework.AssetLoader.Filesystem
 
         public void ForEachDefaultXmlAsset(string assetSetFilename, Action<AssetBase> action)
         {
-            List<AssetBase> assets = new List<AssetBase>();
+            ForEachDefaultXmlAssetSet(assetSetFilename, set => true, (set, assets) => assets.ForEach(action));
+        }
+
+        /// <summary>
+        /// Loads the sets listed by the asset set control file (AssetSets.xml) one at a time and hands each to <paramref name="action"/>, named by its
+        /// <c>file</c> value. A set for which <paramref name="wanted"/> says no is not read at all.
+        /// </summary>
+        public void ForEachDefaultXmlAssetSet(string assetSetFilename, Func<string, bool> wanted, Action<string, List<AssetBase>> action)
+        {
             if (File.Exists(assetSetFilename))
             {
                 string assetSetPath = "ERROR";
@@ -103,8 +111,12 @@ namespace Halcyon.Framework.AssetLoader.Filesystem
                     for (int i = 0; i < source.Configs.Count; i++)
                     {
                         assetSetPath = source.Configs[i].GetString("file", String.Empty);
+                        if (!wanted(assetSetPath))
+                            continue;
 
+                        List<AssetBase> assets = new List<AssetBase>();
                         LoadXmlAssetSet(Path.Combine(assetRootPath, assetSetPath), assets);
+                        action(assetSetPath, assets);
                     }
                 }
                 catch (XmlException e)
@@ -116,8 +128,6 @@ namespace Halcyon.Framework.AssetLoader.Filesystem
             {
                 m_log.ErrorFormat("[ASSETS]: Asset set control file {0} does not exist!  No assets loaded.", assetSetFilename);
             }
-
-            assets.ForEach(action);
         }
 
         /// <summary>

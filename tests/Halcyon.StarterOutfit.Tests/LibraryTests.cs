@@ -123,7 +123,7 @@ namespace Halcyon.StarterOutfit.Tests
             {
                 string path = Path.Combine(Repo.Bin, file.Path.Replace('/', Path.DirectorySeparatorChar));
                 Assert.That(File.Exists(path), Is.True, file.Path + " is checked in (run: mise run starter-outfit:build)");
-                Assert.That(File.ReadAllBytes(path), Is.EqualTo(file.Bytes), file.Path + " differs from a regeneration (run: mise run starter-outfit:build, and commit the result)");
+                Assert.That(OutfitCompare.Difference(file, File.ReadAllBytes(path)), Is.Null, file.Path + " differs from a regeneration (run: mise run starter-outfit:build, and commit the result)");
             }
         }
 

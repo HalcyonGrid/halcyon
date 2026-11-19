@@ -99,9 +99,12 @@ vehicles, locked axes and scripted physical objects after the upgrade.
   `bin/inventory/InitialOutfitsLibrary/`, listed in `Libraries.xml`) and its assets are the new asset set `bin/assets/StarterOutfitAssetSet` (named in `AssetSets.xml`). A grid that edited `Libraries.xml` keeps its
   file: add the new `Initial Outfits Library` section from the shipped one, or set `default_outfit` to a folder of its own library; one that edited `AssetSets.xml` adds the `Starter Outfit AssetSet` section. The library
   gains two folders and six items, so a viewer's Library shows an `Initial Outfits` folder. An operator changes how it looks by editing `deploy/starter-outfit/outfit.toml` and running `mise run starter-outfit:build`.
-- **A grid that has run before must load the new asset set, or its new accounts wear items the viewer cannot fetch.** The default asset sets are stored once, by the first region to start against an empty asset
-  store, and a marker (`AssetSets.xml.loaded`, in `HALCYON_DATA_DIR` when that is set, otherwise beside `AssetSets.xml`) says so. Delete the marker and start a region: assets already stored are kept, so
-  nothing is duplicated and nothing is replaced. A new grid needs nothing; a Compose grid that was started before this one keeps its volumes, so `mise run grid:down -- -v` starts it afresh.
+- **A grid that has run before loads the new asset set by itself at its first region start; nothing needs doing.** The marker file (`AssetSets.xml.loaded`, in `HALCYON_DATA_DIR` when that is set, otherwise
+  beside `AssetSets.xml`) used to be an empty file saying the default asset sets had been stored. It now names the sets stored (one line each), and a start stores the sets the marker does not name: the marker
+  an older version wrote is empty, so that first start tries every set once, and **an asset the store already holds is kept as it is** (nothing is duplicated, replaced or deleted); from then on only a set added to
+  `AssetSets.xml` is stored, the others are not read. A set that could not be stored in full (a missing file, an unreachable asset store) is left out of the marker and tried again at the next start, with a warning. A
+  new grid needs nothing. Do not delete the marker to make this happen: it is not needed any more (deleting it only makes the next start try every set again). A Compose grid that was started before this one keeps its
+  volumes and loads the set at its first region start.
 - **A grid that wants no outfit** sets `[Library] default_outfit = ""` (in the user server's `Halcyon.toml`, or `HALCYON__LIBRARY__DEFAULT_OUTFIT=` for the environment). A setting that is not a path of 1 to 4
   folder names stops the user server's start-up naming the key; a folder that is not in the library is a warning when an account is made, and the account starts undressed.
 - **The library files are read by the user server**: its image already carries `bin/inventory`. The user server has no asset connection, so it does not check that the outfit's assets exist: they are loaded
