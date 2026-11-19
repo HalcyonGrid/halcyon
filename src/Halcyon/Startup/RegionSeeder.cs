@@ -83,7 +83,8 @@ namespace Halcyon.ApplicationPlugins.SeedRegion
 
         /// <summary>
         /// Loads <paramref name="archivePath"/> into <paramref name="scene"/> if the seed has not been used on the region and the region is empty (see the type's remarks), and says what it did. The archive is loaded with
-        /// reassignment on (an owner or creator the grid does not know becomes the estate owner). Never throws for a bad archive: that is <see cref="SeedOutcome.Failed"/>.
+        /// reassignment on, as <c>load oar --allow-reassign</c> does: an owner or creator the grid does not know becomes the estate owner, and no-copy objects are loaded (a load without reassignment
+        /// leaves them out, and the world has one). Never throws for a bad archive: that is <see cref="SeedOutcome.Failed"/>.
         /// </summary>
         public static SeedOutcome Seed(Scene scene, string archivePath, string dataDir)
         {
