@@ -193,8 +193,9 @@ namespace Halcyon
                                           "Turn on packet debugging", Debug);
 
             m_console.Commands.AddCommand("region", false, "debug scene",
-                                          "debug scene <cripting> <collisions> <physics>",
-                                          "Turn on scene debugging", Debug);
+                                          "debug scene <scripting> <collisions> <physics>",
+                                          "Switch the selected region's scripts, script collision events and physics on (true) or off (false); not stored. The typed form is PUT /v1/running-regions/{id}/debug",
+                                          Debug);
 
             m_console.Commands.AddCommand("region", false, "debug crossings",
                                           "debug crossings <level>",
@@ -239,10 +240,6 @@ namespace Halcyon
                                           "saveexplicit oar <region name> <oar filename> <store_assets>",
                                           "Save a region's data to an OAR archive",
                                           "Store an archive [<store assets> 1 to save assets in the file or 0 to omit]", SaveExplicitOar);
-
-            m_console.Commands.AddCommand("region", false, "edit scale",
-                                          "edit scale <name> <x> <y> <z>",
-                                          "Change the scale of a named prim", HandleEditScale);
 
             m_console.Commands.AddCommand("region", false, "kick user",
                                           "kick user <first> <last> [message]",
@@ -501,18 +498,6 @@ namespace Halcyon
         {
             m_console.Notice("Updating all clients");
             m_sceneManager.ForceCurrentSceneClientUpdate();
-        }
-
-        private void HandleEditScale(string module, string[] args)
-        {
-            if (args.Length == 6)
-            {
-                m_sceneManager.HandleEditCommandOnCurrentScene(args);
-            }
-            else
-            {
-                m_console.Notice("Argument error: edit scale <prim name> <x> <y> <z>");
-            }
         }
 
         private void HandleCreateRegion(string module, string[] cmd)
@@ -781,16 +766,21 @@ namespace Halcyon
                         }
                         else
                         {
-                            bool scriptingOn = !Convert.ToBoolean(args[2]);
-                            bool collisionsOn = !Convert.ToBoolean(args[3]);
-                            bool physicsOn = !Convert.ToBoolean(args[4]);
-                            m_sceneManager.CurrentScene.SetSceneCoreDebug(scriptingOn, collisionsOn, physicsOn);
+                            bool scriptingOn, collisionsOn, physicsOn;
+                            if (!bool.TryParse(args[2], out scriptingOn) || !bool.TryParse(args[3], out collisionsOn) || !bool.TryParse(args[4], out physicsOn))
+                            {
+                                m_console.Error("debug scene <scripting> <collisions> <physics> (where inside <> is true/false)");
+                                break;
+                            }
+
+                            // The same Scene method as PUT /v1/running-regions/{id}/debug (true is on, as before).
+                            m_sceneManager.CurrentScene.SetSceneSwitches(scriptingOn, collisionsOn, physicsOn);
 
                             m_console.Notice(
                                 "CONSOLE",
                                 String.Format(
                                     "Set debug scene scripting = {0}, collisions = {1}, physics = {2}",
-                                    !scriptingOn, !collisionsOn, !physicsOn));
+                                    scriptingOn, collisionsOn, physicsOn));
                         }
                     }
                     else

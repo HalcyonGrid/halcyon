@@ -152,6 +152,10 @@ namespace Halcyon.Admin
                     if (value != "true" && value != "false")
                         throw Bad(param, "must be true or false");
                     return value;
+                case ParamType.OnOff:
+                    if (value != "on" && value != "off")
+                        throw Bad(param, "must be on or off");
+                    return value == "on" ? "true" : "false";
                 case ParamType.Number:
                     if (!double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double decimalNumber) || !double.IsFinite(decimalNumber))
                         throw Bad(param, "must be a number such as 12.5");
@@ -179,6 +183,7 @@ namespace Halcyon.Admin
                     body.WriteNumber(param.Name, long.Parse(Value(param, values[0]), CultureInfo.InvariantCulture));
                     break;
                 case ParamType.Boolean:
+                case ParamType.OnOff:
                     body.WriteBoolean(param.Name, Value(param, values[0]) == "true");
                     break;
                 case ParamType.Number:

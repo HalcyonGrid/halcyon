@@ -151,6 +151,7 @@ namespace Halcyon
                 SimulatorModerationRoutes.MapRegion(group, ctx);
                 SimulatorContentRoutes.MapRegion(group, ctx);
                 SimulatorDiagnosticsRoutes.Map(group, ctx);
+                SimulatorDebugRoutes.Map(group, ctx);
 
                 group.MapGet("", (HttpContext context, AdminOperations ops) =>
                         ops.ReadAsync(context, () => Task.FromResult<IResult>(TypedResults.Ok(new RunningRegionList(Snapshot(scenes).Select(Describe).ToList())))))

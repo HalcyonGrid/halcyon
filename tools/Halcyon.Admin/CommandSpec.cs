@@ -20,6 +20,8 @@ namespace Halcyon.Admin
         String,
         Integer,
         Boolean,
+        /// <summary>The word <c>on</c> or <c>off</c> (a switch), sent as the JSON boolean <c>true</c> or <c>false</c>.</summary>
+        OnOff,
         /// <summary>A UUID in its dashed form.</summary>
         Guid,
         /// <summary>The 32 hex characters of a token's identifier (never the token).</summary>
