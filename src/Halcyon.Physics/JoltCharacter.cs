@@ -82,6 +82,21 @@ namespace Halcyon.Physics
         private const float MIN_FORCE_MAG_BEFORE_ZEROING_SQUARED = 0.00625f;
         private const float STEP_OFFSET = 0.45f;
         private const float ACCELERATION_COMPARISON_TOLERANCE = 0.006f;
+
+        /// <summary>
+        /// What the avatar achieves less (or more) than it was commanded, per second, that is
+        /// ignored as the noise of a float position (a position of 100 m has a resolution of
+        /// 8 micrometres: over a frame that is 0.0005 m/s), and the change in it that is not worth
+        /// reporting again. Both are about ten times the velocity's resolution on the wire (0.004 m/s).
+        /// </summary>
+        private const float ACHIEVED_VELOCITY_NOISE = 0.05f;
+
+        /// <summary>
+        /// A change in the reported velocity in one step at or above this is sent at once whatever
+        /// else is true: the avatar has hit something or been let go of it. A viewer predicts on the
+        /// last velocity it was told, so a hit it does not hear of soon is an overrun it must undo.
+        /// </summary>
+        private const float SHARP_VELOCITY_CHANGE = 1.0f;
         private const float MIN_RIDEON_HALF_EXTENTS = 0.625f;
         private const float POSITION_COMPARISON_TOLERANCE = 0.1f;
         private const float GRAVITY_PUSHBACK_DIFF_TOLERANCE = 0.001f;
@@ -142,6 +157,13 @@ namespace Halcyon.Physics
         /// The total resultant velocity from all the applied forces
         /// </summary>
         private LibreMetaverse.Vector3 _velocity;
+
+        /// <summary>
+        /// How far the last move fell short of (or went beyond) the commanded velocity, as a
+        /// velocity: what a wall, a heavy prim or another avatar took off it. Held while it changes
+        /// by less than the noise, so the reported velocity does not twitch.
+        /// </summary>
+        private LibreMetaverse.Vector3 _achievedShortfall;
 
         /// <summary>
         /// Target velocity set by the user (walking, flying, etc)
@@ -796,6 +818,7 @@ namespace Halcyon.Physics
 
             if (vCombined == LibreMetaverse.Vector3.Zero && _pushedBy == LibreMetaverse.Vector3.Zero)
             {
+                _achievedShortfall = LibreMetaverse.Vector3.Zero;
                 SetVelocityAndRequestTerseUpdate(secondsSinceLastSync, LibreMetaverse.Vector3.Zero);
                 ReportCollisionsFromLastFrame(frameNum);
                 return;
@@ -857,7 +880,7 @@ namespace Halcyon.Physics
                 CheckAvatarNotBelowGround();
             }
 
-            SetVelocityAndRequestTerseUpdate(secondsSinceLastSync, vColl);
+            SetVelocityAndRequestTerseUpdate(secondsSinceLastSync, AchievedShortfall(vColl, secondsSinceLastSync, collidingDown));
             ReportCollisionsFromLastFrame(frameNum);
 
             if (!_position.ApproxEquals(lastPosition, POSITION_COMPARISON_TOLERANCE))
@@ -1367,13 +1390,48 @@ namespace Halcyon.Physics
             }
         }
 
-        private void SetVelocityAndRequestTerseUpdate(float secondsSinceLastSync, LibreMetaverse.Vector3 vColl)
+        /// <summary>
+        /// The velocity the avatar lacks of (or has beyond) what it was commanded, from the
+        /// displacement of the move that is not accounted for by the commanded one.
+        /// <para>
+        /// A viewer walks an avatar on the last velocity it was told until the next update, and its
+        /// own avatar on the keys, correcting when the region's position disagrees. The region must
+        /// therefore say the velocity the avatar has, not the one it was asked for: reporting the
+        /// commanded velocity of an avatar standing against a wall told the viewer to carry on
+        /// through it (the rubber-band of an avatar pushing into something). The shortfall was
+        /// also a displacement in metres added to a velocity in metres per second, so it did
+        /// next to nothing.
+        /// </para>
+        /// <para>
+        /// On the ground the vertical part is left out: the controller's steps up and down over
+        /// a frame's unevenness are not a velocity a viewer should walk on (it follows the ground
+        /// by itself), and reporting them made a slide along a wall twitch.
+        /// </para>
+        /// </summary>
+        private LibreMetaverse.Vector3 AchievedShortfall(LibreMetaverse.Vector3 displacementNotCommanded, float seconds, bool collidingDown)
+        {
+            LibreMetaverse.Vector3 shortfall = displacementNotCommanded / seconds;
+            if (collidingDown) shortfall = shortfall.WithZ(0f);
+
+            // Noise: below it, nothing was lost.
+            if (shortfall.Length() < ACHIEVED_VELOCITY_NOISE) shortfall = LibreMetaverse.Vector3.Zero;
+
+            // Hysteresis: a slide along a wall differs by a float's last digits from one move to the next.
+            if ((shortfall - _achievedShortfall).Length() < ACHIEVED_VELOCITY_NOISE) return _achievedShortfall;
+
+            _achievedShortfall = shortfall;
+            return shortfall;
+        }
+
+        private void SetVelocityAndRequestTerseUpdate(float secondsSinceLastSync, LibreMetaverse.Vector3 achievedShortfall)
         {
             LibreMetaverse.Vector3 cforces = _cForcesAreLocal ? _cForces * _rotation : _cForces;
             cforces = cforces.WithZ(0);
 
             LibreMetaverse.Vector3 oldVelocity = _velocity;
-            _velocity = ApplyAirBrakes(_vGravity + _vForces + cforces + this.VTargetWithRunAndRamp + vColl);
+            _velocity = ApplyAirBrakes(_vGravity + _vForces + cforces + this.VTargetWithRunAndRamp) + achievedShortfall;
+
+            LibreMetaverse.Vector3 velDiff = _velocity - oldVelocity;
 
             if (_velocity == LibreMetaverse.Vector3.Zero && oldVelocity != LibreMetaverse.Vector3.Zero)
             {
@@ -1382,15 +1440,18 @@ namespace Halcyon.Physics
             }
             else
             {
-                LibreMetaverse.Vector3 velDiff = _velocity - oldVelocity;
                 LibreMetaverse.Vector3 accel = velDiff / secondsSinceLastSync;
 
-                if (!accel.ApproxEquals(_acceleration, ACCELERATION_COMPARISON_TOLERANCE))
+                if (velDiff.Length() >= SHARP_VELOCITY_CHANGE)
+                {
+                    // A hit (or a release): do not wait on the acceleration having changed.
+                    _acceleration = accel;
+                    RequestPhysicsTerseUpdate();
+                }
+                else if (!accel.ApproxEquals(_acceleration, ACCELERATION_COMPARISON_TOLERANCE))
                 {
                     _acceleration = accel;
                     RequestPhysicsTerseUpdate();
-                    //m_log.DebugFormat("Avatar Terse Vel: {0} Accel: {1} Sync: {2}", _velocity, _acceleration, secondsSinceLastSync);
-                    //m_log.DebugFormat("Vel Breakdown: vGravity {0} vForces {1} vTarget {2} vColl {3}", _vGravity, _vForces, this.VTargetWithRun, vColl);
                 }
             }
         }
