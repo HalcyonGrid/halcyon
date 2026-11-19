@@ -1,0 +1,20 @@
+<Nini>
+  <!--
+    The outfits a new account can be dressed in. [Library] default_outfit names the one a grid uses (a path below the
+    library root; unset means "Initial Outfits/Default", "" means none). To offer another outfit, add a folder under
+    "Initial Outfits" here and its items to InitialOutfitsLibraryItems.xml: the assets are listed in an asset set (bin/assets).
+  -->
+  <Section Name="Initial Outfits">
+    <Key Name="folderID" Value="49a10000-b9bf-11dc-95ff-0800200c9a66"/>
+    <Key Name="parentFolderID" Value="00000112-000f-0000-0000-000100bba000"/>
+    <Key Name="name" Value="Initial Outfits"/>
+    <Key Name="type" Value="-1"/>
+  </Section>
+
+  <Section Name="Default Outfit">
+    <Key Name="folderID" Value="49a10001-b9bf-11dc-95ff-0800200c9a66"/>
+    <Key Name="parentFolderID" Value="49a10000-b9bf-11dc-95ff-0800200c9a66"/>
+    <Key Name="name" Value="Default"/>
+    <Key Name="type" Value="-1"/>
+  </Section>
+</Nini>

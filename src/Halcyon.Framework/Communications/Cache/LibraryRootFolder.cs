@@ -168,7 +168,9 @@ namespace Halcyon.Framework.Communications.Cache
             item.Description = config.GetString("description", item.Name);
             item.InvType = config.GetInt("inventoryType", 0);
             item.AssetType = config.GetInt("assetType", item.InvType);
-            item.BasePermissions = (uint)config.GetLong("basePermissions", (uint)(PermissionMask.All | PermissionMask.Export));
+            // The flags of an inventory item; for a wearable, its wearable type (what the default outfit reads, DefaultOutfit).
+            item.Flags = (uint)config.GetLong("flags", 0);
+            item.BasePermissions = (uint)config.GetLong("basePermissions",(uint)(PermissionMask.All | PermissionMask.Export));
             item.CurrentPermissions = (uint)config.GetLong("currentPermissions", (uint)(PermissionMask.All | PermissionMask.Export));
             item.GroupPermissions = (uint)config.GetLong("groupPermissions", (uint)PermissionMask.None);
             item.EveryOnePermissions = (uint)config.GetLong("everyonePermissions", (uint)(PermissionMask.All | PermissionMask.Export));
