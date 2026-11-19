@@ -43,6 +43,19 @@ as Test User, and the account owns the test world and is the estate owner. Do no
 control, or set `HALCYON_TEST_PASSWORD` to a real password if you must. A grid made by `halcyon-admin grid init` has no Test User
 account at all (it renders no seed and no `ensure user` command; [setting-up-a-grid.md](../../docs/setting-up-a-grid.md)).
 
+**Test Friend** (the same password, fixed UUID `5d8a2c10-0000-4000-8000-000000ac0002`) is made beside it, so that chat, IM, give, friend and group checks have someone on the other end: log in
+as each in its own viewer. The user server's start-up command file then runs `ensure test-data Test User Test Friend`, which makes, once and only if not there:
+
+- **the friendship**: the two are friends, each with every right over the other (see online, see on the map, edit objects);
+- **the group "Halcyon Testers"**, founded by Test User, with the roles Everyone, Owners and **Tester** (the powers Invite and Send Notices on top of Everyone's); both are members, and Test Friend holds Tester;
+- **a "Test Kit" folder** in each account's inventory: a notecard, script, gesture, animation, texture, sound, shirt and shape; a no-copy, a no-modify and a no-transfer texture; three folders inside one another (Level 1, Level 2,
+  Level 3) with a note in each; and a folder of 200 small items for the big-folder fetch. The items use assets the grid already has (the library's, and the viewer's click sound), because the user server has no
+  asset connection: so no landmark, no object and no notecard with an embedded item.
+
+A second run changes nothing, and nothing an account owns is deleted or changed: a kit item you renamed keeps your name. The command is for test grids (a grid made by `halcyon-admin grid init` has none of this).
+The test grid also names itself in `get_grid_info` (`gridname` "Halcyon Test Grid", `gridnick` "halcyon-test", from `[GridInfo]` in `config/simulator/Halcyon.toml`). A viewer stores a grid's information when
+the grid is added, so if the splash or the name is missing, refresh the grid in the viewer's grid manager (Firestorm: Preferences > OpenSim, select the grid, Refresh).
+
 More accounts: the user server runs with a terminal, so you can attach to its console and use `create user` (until
 `halcyon-admin` does this):
 

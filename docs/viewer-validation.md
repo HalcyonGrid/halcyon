@@ -22,12 +22,27 @@ longer matches what the viewers do is a bug in this file: fix it.
    [the test world](../deploy/compose/README.md#the-test-world) lists where each one is. A grid you
    already run has no world unless you loaded one (`[Startup] seed_oar`, [configuration.md](configuration.md));
    `HALCYON_SEED=0 mise run grid:up` starts the Compose grid empty.
-2. Log in as **Test User** (password `password`: the grid makes the account). Make a second
-   account on the user server's console (`create user First Last password 1000 1000 mail@example.com`),
-   so that chat, IM, give and group items have someone on the other end. A second
-   viewer (the other target) or the same viewer on another machine is the second client.
+2. Log in as **Test User** (password `password`: the grid makes the account). The grid also makes
+   **Test Friend** (the same password), so that chat, IM, give, friend and group items have someone on
+   the other end: log in as Test Friend in a second viewer. The two are already friends with every right and
+   both are in the group **Halcyon Testers** (Test User founded it; it has an extra role, Tester, with the
+   Invite and Send Notices powers, which Test Friend holds). Each account's inventory has a **Test Kit**
+   folder: a notecard, script, gesture, animation, texture, sound, shirt and shape, a no-copy, a no-modify and
+   a no-transfer texture, a folder three deep (Level 1, 2 and 3) with a note at each level, and a folder of
+   200 small items for the big-folder fetch. The kit holds no landmark, no object and no notecard with an
+   embedded item: those need an asset made by a region, so they are still made by hand for the lines that need
+   them. The second viewer can be a second copy of the same viewer on this machine: Firestorm starts a second
+   instance when its setting `AllowMultipleViewers` is on (it is on by default; Preferences > Advanced, or the
+   debug setting of that name), or the other target viewer, or another machine.
 3. Use a fresh viewer cache (or a new viewer profile) for the first pass: a warm cache hides
-   asset and inventory problems.
+   asset and inventory problems. The Library is cached too, by folder version: Halcyon gives a library
+   folder a version made from what it holds, so a viewer that cached an older or an empty library fetches
+   it again at the next login.
+   A viewer stores a grid's information (its name, its splash page, its pages) when the grid is added to the
+   grid manager, so after the grid's pages or name change, or when the splash is missing or black, refresh the
+   grid in the viewer's grid manager (Firestorm: Preferences > OpenSim, select the grid, Refresh) or remove it and
+   add it again (Documented for Firestorm 7.3.0, `fsgridhandler.cpp`: a grid added before it published its pages
+   keeps no splash address and falls back to a legacy login page address).
 4. Record the viewer name and version, the Halcyon commit and the date at the top of the
    result, then tick each line below. A line that fails gets a GitHub issue before the release.
 

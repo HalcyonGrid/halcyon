@@ -37,7 +37,9 @@ server on every start if it does not exist (`ensure user`, from a start-up comma
 `5d8a2c10-0000-4000-8000-000000ac0001`), so it is there when `up --wait` returns, and `grid:dev:reset` makes it afresh. The password `password` is a test default and
 must never be used on a grid that is reachable from outside; the developer grid is for your own machine, and a production grid
 (`halcyon-admin grid init`) does not make this account.
-The Compose test grid has the same account. More accounts: `docker attach halcyon-devgrid-userserver-1`, then `create user
+The Compose test grid has the same account. **Test Friend** (the same password) is made beside it, the two are friends and in the group "Halcyon Testers", and each has a "Test Kit" inventory folder
+([deploy/compose/README.md](../deploy/compose/README.md#log-in)); log in as it in a second viewer. The grid names itself "Halcyon Test Grid" (`gridname`, `gridnick` "halcyon-test"): a viewer stores a grid's
+information when the grid is added, so after the pages or the name change, refresh the grid in the viewer's grid manager (Preferences > OpenSim, Refresh). More accounts: `docker attach halcyon-devgrid-userserver-1`, then `create user
 First Last password 1000 1000 you@example.com` (detach with Ctrl-P Ctrl-Q).
 
 Both regions come with [the test world](../deploy/compose/README.md#the-test-world), loaded the first time they start (`HALCYON_SEED=0 mise run grid:dev` starts them empty; `grid:dev:reset` deletes the database and

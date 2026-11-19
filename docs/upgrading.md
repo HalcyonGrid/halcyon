@@ -19,6 +19,31 @@ release notes name each item). Items are newest first within their release. This
    It applies the numbered scripts the database has not had, records each one, and is safe to repeat ([database.md](database.md#upgrading-a-database) has the list).
 3. **Read the items below** for the release you are going to, then start the grid servers and the regions.
 
+## A library folder's version follows what it holds, and a fetch of a library folder lists its subfolders (handoff brief 59)
+
+[inventory/api.md](inventory/api.md). No database upgrade, no setting.
+
+**What you will notice**
+
+- Every library folder used to say version 1 whatever it held, and a viewer keeps the library in its cache and trusts a folder whose version it still sees, so a viewer that had
+  cached a library folder without its items (or before the library gained some) showed folders and no items for ever. A library folder's version is now made from its own items and
+  subfolders (2 or more, the same in every process that reads the same library files), so a viewer fetches a folder again when what it holds changes, and the first login after this
+  upgrade refetches the whole library once. Nothing to do; a viewer that still shows an empty library folder after it should have its cache cleared.
+- `FetchLibDescendents2` (and `FetchInventoryDescendents2` asked for a library folder) now lists a library folder's subfolders and counts them in `descendents`; it answered none.
+  `LibraryAPIv3` already did.
+
+## The Compose test grids make a second account, a group and a Test Kit (handoff brief 59)
+
+[deploy/compose/README.md](../deploy/compose/README.md#log-in), [developing.md](developing.md). No database upgrade; only the test grids.
+
+**What you will notice**
+
+- The user server's start-up command file makes **Test Friend** (password `HALCYON_TEST_PASSWORD`, fixed UUID `5d8a2c10-0000-4000-8000-000000ac0002`) beside Test User and runs the new console command
+  `ensure test-data`, which makes the two friends with every right, puts both in the group "Halcyon Testers" and gives each a "Test Kit" inventory folder. Every part does nothing when it is
+  already there; a grid whose volumes were made before gets all of it at its next start, and nothing a resident owns is changed. A grid made by `halcyon-admin grid init` has none of it.
+- The test grids' `[GridInfo]` names the grid (`gridname` "Halcyon Test Grid", `gridnick` "halcyon-test"). A viewer stores a grid's information when the grid is added, so refresh the grid in the
+  viewer's grid manager to see the name.
+
 ## Mesh upload is on by default: `[Mesh] AllowMeshUpload`
 
 [configuration.md](configuration.md#mesh), the sample `bin/Halcyon.sample.toml`. No database upgrade.
