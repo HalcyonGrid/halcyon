@@ -88,7 +88,19 @@ namespace Halcyon.IntegrationTests
         {
             grid.Out = new StringWriter();
             grid.Error = new StringWriter();
-            return GridInitRunner.Run(answers, new GridInitEnvironment { Out = grid.Out, Error = grid.Error });
+            return GridInitRunner.Run(answers, new GridInitEnvironment { Out = grid.Out, Error = grid.Error, DefaultOutfit = Shipped(), DefaultOutfitGiven = true });
+        }
+
+        private static Halcyon.Data.DefaultOutfit Shipped(string library = null)
+        {
+            return Halcyon.Data.DefaultOutfit.FromLibraryFiles(library ?? Path.Combine(HalcyonDatabase.RepositoryRoot, "bin", "inventory", "Libraries.xml"), "Library", Halcyon.Data.DefaultOutfit.ShippedFolder);
+        }
+
+        private GridInitResult RunWithOutfit(Grid grid, Halcyon.Data.DefaultOutfit outfit)
+        {
+            grid.Out = new StringWriter();
+            grid.Error = new StringWriter();
+            return GridInitRunner.Run(Answers(grid), new GridInitEnvironment { Out = grid.Out, Error = grid.Error, DefaultOutfit = outfit, DefaultOutfitGiven = true });
         }
 
         private string RootConnection(string database = null) =>
@@ -132,7 +144,10 @@ namespace Halcyon.IntegrationTests
             Guid id = Guid.Parse(ids[0]);
             string hash = Query("SELECT passwordHash2 FROM users WHERE UUID = '" + id + "'", grid.Core).Single();
             Assert.That(hash, Does.StartWith("$argon2id$"));
-            Assert.That(Query("SELECT COUNT(*) FROM inventoryfolders WHERE agentID = '" + id + "'", grid.Core).Single(), Is.EqualTo("21"));
+            Assert.That(Query("SELECT COUNT(*) FROM inventoryfolders WHERE agentID = '" + id + "'", grid.Core).Single(), Is.EqualTo("22"), "the 21 of the skeleton and the default outfit's folder in My Outfits");
+            Assert.That(Query("SELECT serial FROM avatarappearance WHERE owner = '" + id + "'", grid.Core).Single(), Is.EqualTo("1"), "dressed in the default outfit");
+            Assert.That(Query("SELECT COUNT(*) FROM inventoryitems WHERE avatarID = '" + id + "'", grid.Core).Single(), Is.EqualTo("18"), "six wearables and their twelve links");
+            Assert.That(result.Report.Steps.Single(s => s.Step == "first administrator: the default outfit").Outcome, Is.EqualTo(StepOutcome.Done));
 
             MySQLAdminAccess access = new MySQLAdminAccess(RootConnection(grid.Core));
             Assert.That(access.GrantsOf(id).Select(g => g.Scope), Is.EquivalentTo(AdminScopes.Administrator));
@@ -152,6 +167,36 @@ namespace Halcyon.IntegrationTests
             foreach (string value in EnvFile.Parse(File.ReadAllText(Path.Combine(grid.Output, "secrets", "secrets.env"))).Values)
                 Assert.That(summary + grid.Error, Does.Not.Contain(value));
             Assert.That(summary + grid.Error, Does.Not.Contain(AdminPassword).And.Not.Contain(RootPassword));
+        }
+
+        [Test]
+        public void AGridThatChoseNoDefaultOutfitHasAnAdministratorWithTheEmptyAppearance()
+        {
+            Grid grid = NewGrid();
+
+            GridInitResult result = RunWithOutfit(grid, null);
+
+            Assert.That(result.ExitCode, Is.EqualTo(0), grid.Error + "\n" + grid.Out);
+            string id = Query("SELECT UUID FROM users WHERE username = 'Grid' AND lastname = 'Owner'", grid.Core).Single();
+            Assert.That(Query("SELECT COUNT(*) FROM avatarappearance WHERE owner = '" + id + "'", grid.Core).Single(), Is.EqualTo("0"));
+            Assert.That(Query("SELECT COUNT(*) FROM inventoryfolders WHERE agentID = '" + id + "'", grid.Core).Single(), Is.EqualTo("21"));
+            Assert.That(result.Report.Steps.Single(s => s.Step == "first administrator: the default outfit").Outcome, Is.EqualTo(StepOutcome.Kept));
+        }
+
+        [Test]
+        public void ALibraryThatIsNotThereIsAWarningAndTheRunStillFinishesWithTheAdministratorMade()
+        {
+            Grid grid = NewGrid();
+
+            GridInitResult result = RunWithOutfit(grid, Shipped(Path.Combine(m_directory, "no-library", "Libraries.xml")));
+
+            Assert.That(result.ExitCode, Is.EqualTo(0), grid.Error + "\n" + grid.Out);
+            StepResult step = result.Report.Steps.Single(s => s.Step == "first administrator: the default outfit");
+            Assert.That(step.Outcome, Is.EqualTo(StepOutcome.Warning));
+            Assert.That(step.Detail, Does.Contain("[Library] default_outfit"));
+            string id = Query("SELECT UUID FROM users WHERE username = 'Grid' AND lastname = 'Owner'", grid.Core).Single();
+            Assert.That(Query("SELECT COUNT(*) FROM avatarappearance WHERE owner = '" + id + "'", grid.Core).Single(), Is.EqualTo("0"));
+            Assert.That(Query("SELECT COUNT(*) FROM inventoryfolders WHERE agentID = '" + id + "'", grid.Core).Single(), Is.EqualTo("21"));
         }
 
         [Test]

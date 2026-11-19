@@ -314,6 +314,30 @@ namespace Halcyon.IntegrationTests
             Assert.That(m_log.Text(), Does.Not.Contain(Password).And.Not.Contain("new@example.org"), "no password or address in the log");
         }
 
+        [Test]
+        public async Task AnAccountCreatedThroughTheRouteIsDressedInTheDefaultOutfitWhenTheProcessHasOne()
+        {
+            string writer = await Login(new[] { AdminScopes.UsersWrite });
+
+            Guid undressed = await Create(writer);
+            Assert.That(Rows("SELECT owner FROM avatarappearance WHERE owner = @id", ("@id", undressed.ToString())), Is.Empty, "no outfit set: the empty appearance, as before");
+
+            m_users.DefaultOutfit = DefaultOutfit.FromLibraryFiles(System.IO.Path.Combine(HalcyonDatabase.RepositoryRoot, "bin", "inventory", "Libraries.xml"), "Library", DefaultOutfit.ShippedFolder);
+            try
+            {
+                Guid dressed = await Create(writer);
+
+                Assert.That(Rows("SELECT body_item, body_asset, serial FROM avatarappearance WHERE owner = @id", ("@id", dressed.ToString())).Single()["serial"], Is.EqualTo("1"));
+                Assert.That(Rows("SELECT COUNT(*) AS n FROM inventoryitems WHERE avatarID = @id AND assetType = 24", ("@id", dressed.ToString())).Single()["n"], Is.EqualTo("12"), "six links in Current Outfit and six in the outfit folder");
+                Assert.That(Rows("SELECT COUNT(*) AS n FROM inventoryitems WHERE avatarID = @id AND assetType IN (5, 13)", ("@id", dressed.ToString())).Single()["n"], Is.EqualTo("6"));
+                Assert.That(Rows("SELECT owner FROM avatarappearance WHERE owner = @id", ("@id", undressed.ToString())), Is.Empty, "the account made before is untouched");
+            }
+            finally
+            {
+                m_users.DefaultOutfit = null;
+            }
+        }
+
         private static List<(string Name, string Type, string Version)> UserFolders(Guid account)
         {
             return Rows("SELECT folderName, type, version FROM inventoryfolders WHERE agentID = @id ORDER BY folderName, type", ("@id", account.ToString()))
