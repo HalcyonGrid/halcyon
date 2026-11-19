@@ -75,7 +75,6 @@ namespace Halcyon.Physics.Tests
                 Step(1);
                 Vector3 p = Where(avatar);
                 result.HighestCentre = Math.Max(result.HighestCentre, p.Z);
-                if (Trace && i % 12 == 0) TestContext.Out.WriteLine("  t {0:F2} r {1:F2} z {2:F2}", i * JoltScene.TIMESTEP_IN_SECONDS, Math.Sqrt((p.X - primAt.X) * (p.X - primAt.X) + (p.Y - primAt.Y) * (p.Y - primAt.Y)), p.Z - Ground);
                 System.Numerics.Vector3 local = System.Numerics.Vector3.Transform(Num(p - primAt), inverse);
                 if (oracle.Contains(local))
                 {
@@ -88,13 +87,6 @@ namespace Halcyon.Physics.Tests
             m_scene.RemoveAvatar(avatar);
             Seconds(0.2f);
             return result;
-        }
-
-        private bool Trace;
-
-        private void Report(string what, WalkResult r)
-        {
-            TestContext.Out.WriteLine("{0,-28} highest centre {1,6:F2} above ground, final {2}, frames inside {3} first {4}", what, r.HighestCentre - Ground, r.Final, r.FramesInside, r.FirstInside);
         }
 
     }

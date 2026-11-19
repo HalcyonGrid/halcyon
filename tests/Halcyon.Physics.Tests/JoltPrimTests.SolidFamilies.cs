@@ -112,6 +112,34 @@ namespace Halcyon.Physics.Tests
             Assert.That(entered, Is.Empty, "the avatar's centre was inside the visual mesh");
         }
 
+        /// <summary>
+        /// The corner of a twisted cube is a spiral ramp: an avatar pushing into it rises smoothly (not
+        /// in steps of the 0.45 m step offset) to the top and over it. This pins what the controller
+        /// does (its 65 degree walkable limit), not a decision that it should: a plain cube is not
+        /// climbed, and neither is the middle of a twisted face.
+        /// </summary>
+        [Test]
+        public void AnAvatarClimbsTheCornerOfATwistedCubeButNotAPlainOne()
+        {
+            PrimitiveBaseShape twisted = PrimShapes.Box().Twist(0.5f).Sized(2f, 2f, 2f);
+            AddStaticPrim(twisted, SolidAt);
+            PrimOracle oracle = PrimOracle.Of(twisted);
+
+            WalkResult corner = WalkAt(oracle, SolidAt, Quaternion.Identity, 135f, 4f, 6f);
+            WalkResult face = WalkAt(oracle, SolidAt, Quaternion.Identity, 0f, 4f, 6f);
+
+            Assert.That(corner.HighestCentre - Ground, Is.GreaterThan(2f + StandingCentre - 0.1f), "up the corner and onto the top, 2 m up");
+            Assert.That(face.HighestCentre - Ground, Is.LessThan(StandingCentre + 0.1f), "a face is a wall");
+            Assert.That(corner.FramesInside + face.FramesInside, Is.EqualTo(0));
+
+            DestroyScene();
+            CreateScene();
+            PrimitiveBaseShape plain = PrimShapes.Box().Sized(2f, 2f, 2f);
+            AddStaticPrim(plain, SolidAt, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, 45f * Utils.DEG_TO_RAD));
+            WalkResult plainCorner = WalkAt(PrimOracle.Of(plain), SolidAt, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, 45f * Utils.DEG_TO_RAD), 135f, 4f, 6f);
+            Assert.That(plainCorner.HighestCentre - Ground, Is.LessThan(StandingCentre + 0.1f), "a plain cube's corner is a wall");
+        }
+
         [TestCase(0.5f, 4f, TestName = "AnAvatarWalksThroughAHollowPrimsHole_Box")]
         [TestCase(0.5f, 3.6f, TestName = "AnAvatarWalksThroughAHollowPrimsHole_SmallerBox")]
         public void AnAvatarWalksThroughAHollowPrimsHole(float hollow, float side)
