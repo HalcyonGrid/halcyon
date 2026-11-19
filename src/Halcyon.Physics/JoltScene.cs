@@ -1163,7 +1163,17 @@ namespace Halcyon.Physics
                 // the body's old place was thrown at that speed (an object lying half inside it left at 500 m/s).
                 // A placed body touches nothing between the two points; what overlaps its new place is pushed
                 // out by the engine, as for a free physical object.
-                _world.Bodies.SetPositionAndRotation(prim.Body, PhysUtil.OmvVectorToJolt(target.Value.Key), PhysUtil.OmvRotationToJolt(target.Value.Value), JoltPhysicsSharp.Activation.Activate);
+                //
+                // The pose is taken as the prim's own setters take it (JoltPrim.Position, Rotation): a position that
+                // is not finite or is out of bounds is not used, the body keeps where it is; a rotation is
+                // normalised, and one that is not finite is not used.
+                System.Numerics.Vector3 at = PhysUtil.IsSanePosition(target.Value.Key)
+                    ? PhysUtil.OmvVectorToJolt(target.Value.Key)
+                    : _world.Bodies.GetPosition(prim.Body);
+                System.Numerics.Quaternion turned = PhysUtil.TryNormalise(target.Value.Value, out LibreMetaverse.Quaternion normalised)
+                    ? PhysUtil.OmvRotationToJolt(normalised)
+                    : _world.Bodies.GetRotation(prim.Body);
+                _world.Bodies.SetPositionAndRotation(prim.Body, at, turned, JoltPhysicsSharp.Activation.Activate);
             }
 
             _kinematicTargets.Clear();

@@ -1120,6 +1120,8 @@ namespace Halcyon.Physics
             }
             set
             {
+                if (!AcceptPosition(ref value)) return;
+
                 lock (_terseConsistencyLock)
                 {
                     _position = value;
@@ -1305,6 +1307,8 @@ namespace Halcyon.Physics
             }
             set
             {
+                if (!AcceptRotation(ref value)) return;
+
                 lock (_terseConsistencyLock)
                 {
                     _rotation = value;
@@ -1885,14 +1889,58 @@ namespace Halcyon.Physics
         /// </summary>
         private void PutFreeDynamicAt(LibreMetaverse.Vector3? position, LibreMetaverse.Quaternion? rotation)
         {
+            // The setters have already refused a pose that is not one; this is for any other caller.
+            LibreMetaverse.Vector3 newPosition = position.GetValueOrDefault();
+            LibreMetaverse.Quaternion newRotation = rotation.GetValueOrDefault();
+            bool setPosition = position.HasValue && AcceptPosition(ref newPosition);
+            bool setRotation = rotation.HasValue && AcceptRotation(ref newRotation);
+
             lock (_terseConsistencyLock)
             {
-                if (position.HasValue) _position = position.Value;
-                if (rotation.HasValue) _rotation = rotation.Value;
+                if (setPosition) _position = newPosition;
+                if (setRotation) _rotation = newRotation;
             }
 
             Bodies.SetPositionAndRotation(_body, PhysUtil.OmvVectorToJolt(_position), PhysUtil.OmvRotationToJolt(_rotation), Activation.Activate);
             RequestPhysicsTerseUpdate();
+        }
+
+        private bool _loggedRefusedPose;
+
+        /// <summary>
+        /// Whether a placement may use this position (<see cref="PhysUtil.IsSanePosition"/>). When not, the
+        /// prim keeps its pose; the first one refused is logged, at debug.
+        /// </summary>
+        private bool AcceptPosition(ref LibreMetaverse.Vector3 position)
+        {
+            if (PhysUtil.IsSanePosition(position)) return true;
+
+            LogRefusedPose("position", position.ToString());
+            return false;
+        }
+
+        /// <summary>
+        /// The rotation to place the prim at: normalised, the identity for one of no length; false (the
+        /// prim keeps its rotation) when it has a NaN or an infinity in it.
+        /// </summary>
+        private bool AcceptRotation(ref LibreMetaverse.Quaternion rotation)
+        {
+            if (PhysUtil.TryNormalise(rotation, out LibreMetaverse.Quaternion normalised))
+            {
+                rotation = normalised;
+                return true;
+            }
+
+            LogRefusedPose("rotation", rotation.ToString());
+            return false;
+        }
+
+        private void LogRefusedPose(string what, string value)
+        {
+            if (_loggedRefusedPose) return;
+
+            _loggedRefusedPose = true;
+            m_log.DebugFormat("[Halcyon.Physics] Refused a {0} of {1} for a prim ({2}): it keeps its pose. Further refusals for it are not logged.", what, value, SOPName);
         }
 
         private void SyncSetPositionAndRotation()
