@@ -73,6 +73,11 @@ Each line is one thing to try and what "works" means.
       staying on the path shows the crossing holds, and if you fall through at the crossing you land
       on the trench floor, where you can see it and walk out up the ramp at its west end. The
       physical ball at 250, 144 can be pushed over the border.)
+      (A second bridge, the classic crossing technique, runs beside it at y = 122: two identical
+      planks, one in each region, lying on top of each other across the border over the same trench,
+      the one in B invisible, so that each region has a surface under you until the crossing
+      completes. Walk it from A to B and from B to A, then fly over, then compare it with the
+      path. The sign is at 244, 110.)
 - [ ] **Log out and in again.** Quit the viewer, log in again at once: no "already logged
       in" error, the avatar returns where it logged out.
 
