@@ -103,6 +103,7 @@ namespace Halcyon.Data
         private const uint Allowed = (uint)(PermissionMask.Copy | PermissionMask.Modify | PermissionMask.Transfer | PermissionMask.Move);
 
         private readonly Func<LibraryRootFolder> m_library;
+        private readonly object m_loadLock = new object();
         private LibraryRootFolder m_loaded;
 
         /// <summary>The library path of the outfit folder, as validated (segments joined by "/").</summary>
@@ -190,14 +191,15 @@ namespace Halcyon.Data
                 return new DefaultOutfitResult(DefaultOutfitOutcome.AlreadyDressed);
 
             // Everything that can be wrong with the outfit is found before the first write.
-            if (m_loaded == null)
-                m_loaded = m_library();
-            InventoryFolderImpl folder = m_loaded.FindFolderByPath(FolderPath);
-            if (folder == null || ReferenceEquals(folder, m_loaded))
+            LibraryRootFolder library;
+            lock (m_loadLock)
+                library = m_loaded ??= m_library();
+            InventoryFolderImpl folder = library.FindFolderByPath(FolderPath);
+            if (folder == null || ReferenceEquals(folder, library))
                 return Warn(DefaultOutfitOutcome.Refused, owner, "the library has no folder \"" + FolderPath + "\"");
 
             List<InventoryItemBase> items = new List<InventoryItemBase>(folder.Items);
-            Dictionary<UUID, InventoryFolderImpl> all = m_loaded.RequestSelfAndDescendentFolders();
+            Dictionary<UUID, InventoryFolderImpl> all = library.RequestSelfAndDescendentFolders();
             foreach (InventoryFolderImpl sub in all.Values.Where(f => f.ParentID == folder.ID).OrderBy(f => f.Name, StringComparer.Ordinal))
                 items.AddRange(sub.Items);
 
