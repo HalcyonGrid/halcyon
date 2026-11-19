@@ -43,6 +43,14 @@ namespace Halcyon.GridPages.Tests
             return new PageStore(Settings(tweak), m_time, lister);
         }
 
+        /// <summary>The built-in page of that name for the fixture's settings: what is served when no file is used.</summary>
+        private string BuiltIn(string name)
+        {
+            GridPagesSettings settings = Settings();
+            string fragment = name == "splash" ? PageDefaults.Splash(settings) : name == "terms" ? PageDefaults.Terms(settings) : PageDefaults.Help(settings);
+            return PageLayout.Wrap(PageDefaults.Title(name, settings), fragment);
+        }
+
         private static async Task<PageContent> Get(PageStore store, string name)
         {
             return await store.GetAsync(name, CancellationToken.None);
@@ -57,15 +65,12 @@ namespace Halcyon.GridPages.Tests
         {
             PageContent page = await Get(Store(regions: new[] { "Region One" }), name);
 
-            Assert.That(page.Source, Is.EqualTo("default"));
             Assert.That(page.IsBuiltInLayout, Is.True);
             Assert.That(page.Body, Does.StartWith("<!doctype html>"));
             Assert.That(page.Body, Does.Contain("Test Grid"));
             Assert.That(page.Body, Does.Not.Contain("<script").IgnoreCase);
             Assert.That(page.Body, Does.Not.Contain("http://").And.Not.Contain("https://"), "nothing external: no font, image, link or stylesheet");
             Assert.That(page.Body, Does.Contain("prefers-color-scheme"));
-            Assert.That(page.UpdatedAt, Is.Null, "a built-in page has no modification time");
-            Assert.That(page.Version, Does.Match("^[0-9a-f]{12}$"));
         }
 
         [Test]
@@ -107,11 +112,10 @@ namespace Halcyon.GridPages.Tests
 
             PageContent page = await Get(Store(), "splash");
 
-            Assert.That(page.Source, Is.EqualTo("file"));
             Assert.That(page.IsBuiltInLayout, Is.True);
             Assert.That(page.Body, Does.StartWith("<!doctype html>"));
             Assert.That(page.Body, Does.Contain("<p>Hello from the file</p>"));
-            Assert.That(page.UpdatedAt, Is.Not.Null);
+            Assert.That(page.Body, Is.Not.EqualTo(BuiltIn("splash")));
         }
 
         [TestCase("<!doctype html><html><body>Whole page</body></html>")]
@@ -137,7 +141,7 @@ namespace Halcyon.GridPages.Tests
             {
                 PageContent page = await Get(Store(), "terms");
 
-                Assert.That(page.Source, Is.EqualTo("default"));
+                Assert.That(page.Body, Is.EqualTo(BuiltIn("terms")), "the built-in page is served");
                 Assert.That(log.Text(), Does.Contain("terms.html"));
                 Assert.That(log.Text(), Does.Not.Contain("SECRETCONTENT"));
             }
@@ -148,7 +152,7 @@ namespace Halcyon.GridPages.Tests
         {
             m_folder.Write("help.html", "<p>" + new string('a', 1024 * 1024 - 7) + "</p>");
 
-            Assert.That((await Get(Store(), "help")).Source, Is.EqualTo("file"));
+            Assert.That((await Get(Store(), "help")).Body, Is.Not.EqualTo(BuiltIn("help")), "the file is used");
         }
 
         [Test]
@@ -159,9 +163,9 @@ namespace Halcyon.GridPages.Tests
 
             using (LogCapture log = new LogCapture())
             {
-                Assert.That((await Get(store, "splash")).Source, Is.EqualTo("default"));
+                Assert.That((await Get(store, "splash")).Body, Is.EqualTo(BuiltIn("splash")));
                 m_time.Advance(TimeSpan.FromSeconds(15));
-                Assert.That((await Get(store, "splash")).Source, Is.EqualTo("default"));
+                Assert.That((await Get(store, "splash")).Body, Is.EqualTo(BuiltIn("splash")));
                 Assert.That(log.Lines(log4net.Core.Level.Warn).Count(l => l.Contains("splash.html")), Is.EqualTo(1), "reloaded twice, logged once");
 
                 m_time.Advance(TimeSpan.FromSeconds(61));
@@ -204,7 +208,6 @@ namespace Halcyon.GridPages.Tests
             PageContent message = await Get(Store(), "status-message");
 
             Assert.That(message.Body, Is.EqualTo("Maintenance at 20:00 <b>UTC</b>"), "stored as written: it is escaped where it is printed");
-            Assert.That(message.Source, Is.EqualTo("file"));
 
             m_folder.Write("status-message.txt", new string('m', 5000));
             m_time.Advance(TimeSpan.FromSeconds(11));
@@ -217,7 +220,6 @@ namespace Halcyon.GridPages.Tests
             PageContent message = await Get(Store(), "status-message");
 
             Assert.That(message.Body, Is.Empty);
-            Assert.That(message.Source, Is.EqualTo("default"));
         }
 
         [TestCase("")]
@@ -231,28 +233,6 @@ namespace Halcyon.GridPages.Tests
         {
             m_folder.Write("x.html", "<p>no</p>");
             Assert.That(await Get(Store(), name), Is.Null);
-        }
-
-        [Test]
-        public async Task ListingGivesTheSixNamesInOrderWithTheirVersions()
-        {
-            IReadOnlyList<PageContent> pages = await Store(regions: new string[0]).ListAsync(CancellationToken.None);
-
-            Assert.That(pages.Select(p => p.Name), Is.EqualTo(new[] { "splash", "terms", "about", "help", "destinations", "status-message" }));
-            Assert.That(pages.Select(p => p.Version), Has.All.Match("^[0-9a-f]{12}$"));
-        }
-
-        [Test]
-        public async Task TheVersionIsAHashOfTheContentSoTwoCopiesAgreeAndAChangeShowsAtOnce()
-        {
-            m_folder.Write("terms.html", "<p>Version one</p>");
-            string first = (await Get(Store(), "terms")).Version;
-            string again = (await Get(Store(), "terms")).Version;
-
-            Assert.That(again, Is.EqualTo(first), "another copy reading the same file has the same version");
-
-            m_folder.Write("terms.html", "<p>Version two</p>");
-            Assert.That((await Get(Store(), "terms")).Version, Is.Not.EqualTo(first));
         }
 
         [Test]
@@ -347,7 +327,6 @@ namespace Halcyon.GridPages.Tests
 
             PageContent page = await Get(Store(regions: new[] { "Registered Region" }), "destinations");
 
-            Assert.That(page.Source, Is.EqualTo("file"));
             Assert.That(page.Body, Does.Not.Contain("Registered Region"), "the file replaces the list");
             Assert.That(page.Body, Does.Contain("href=\"secondlife://Main%20Plaza/10/20/30\""));
             Assert.That(page.Body, Does.Contain("href=\"secondlife://Other/128/128/25\""));
@@ -372,7 +351,6 @@ namespace Halcyon.GridPages.Tests
             {
                 PageContent page = await Get(Store(regions: new[] { "Registered Region" }), "destinations");
 
-                Assert.That(page.Source, Is.EqualTo("default"));
                 Assert.That(page.Body, Does.Contain("Registered Region"));
                 Assert.That(log.Text(), Does.Contain("destinations.json"));
             }
@@ -384,13 +362,13 @@ namespace Halcyon.GridPages.Tests
             string json = "[" + string.Join(",", Enumerable.Range(1, 201).Select(i => "{\"name\":\"n" + i + "\",\"region\":\"r" + i + "\"}")) + "]";
             m_folder.Write("destinations.json", json);
             PageContent refused = await Get(Store(regions: new[] { "Registered Region" }), "destinations");
-            Assert.That(refused.Source, Is.EqualTo("default"));
+            Assert.That(refused.Body, Does.Contain("Registered Region"), "the list of registered regions is shown instead");
 
             string fine = "[" + string.Join(",", Enumerable.Range(1, 200).Select(i => "{\"name\":\"n" + i + "\",\"region\":\"r" + i + "\"}")) + "]";
             m_folder.Write("destinations.json", fine);
             m_time.Advance(TimeSpan.FromSeconds(11));
             PageContent accepted = await Get(Store(regions: new[] { "Registered Region" }), "destinations");
-            Assert.That(accepted.Source, Is.EqualTo("file"));
+            Assert.That(accepted.Body, Does.Not.Contain("Registered Region"));
             Assert.That(Count(accepted.Body, "secondlife://"), Is.EqualTo(200));
         }
 

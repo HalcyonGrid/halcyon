@@ -2,7 +2,6 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
-using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -32,16 +31,14 @@ namespace Halcyon.GridPages
     }
 
     /// <summary>
-    /// One page as served: its body, a short hash of the body (<c>version</c>, so a later brief can record "accepted version X"), where it came from
-    /// (<c>file</c> or <c>default</c>), when the file last changed (null for a built-in page), and whether the body is the built-in layout (which carries
-    /// the restrictive policy) or a document the operator wrote whole.
+    /// One page as served: its body, and whether the body is the built-in layout (which carries the restrictive policy) or a document the operator wrote whole.
     /// </summary>
-    public sealed record PageContent(string Name, string Body, string Version, DateTimeOffset? UpdatedAt, string Source, bool IsBuiltInLayout);
+    public sealed record PageContent(string Body, bool IsBuiltInLayout);
 
     /// <summary>
-    /// The pages of the grid, from a file in the content folder or else the built-in default (brief 39 decision 3; the database source comes with the
-    /// admin API). Content is read at most every <c>cache_seconds</c> per copy, so an edit shows on every copy within that time, and a file that cannot be
-    /// read falls back to the default and is named in the log once a minute, never its content.
+    /// The pages of the grid, from a file in the content folder or else the built-in default (brief 39 decision 3). Content is read at most every
+    /// <c>cache_seconds</c> per copy, so an edit shows on every copy within that time, and a file that cannot be read falls back to the default and is named in
+    /// the log once a minute, never its content.
     /// </summary>
     public sealed class PageStore
     {
@@ -85,15 +82,6 @@ namespace Halcyon.GridPages
             return content;
         }
 
-        /// <summary>Every page, in the order of <see cref="PageNames.All"/>.</summary>
-        public async Task<IReadOnlyList<PageContent>> ListAsync(CancellationToken cancellation)
-        {
-            List<PageContent> pages = new List<PageContent>();
-            foreach (string name in PageNames.All)
-                pages.Add(await GetAsync(name, cancellation));
-            return pages;
-        }
-
         /// <summary>At start-up: one warning when the content folder has no <c>terms.html</c>, because the placeholder terms are being served.</summary>
         public void CheckContentFolder()
         {
@@ -117,13 +105,13 @@ namespace Halcyon.GridPages
 
         private async Task<PageContent> LoadHtmlAsync(string name, CancellationToken cancellation)
         {
-            FileText file = await ReadFileAsync(name + ".html", cancellation);
+            string file = await ReadFileAsync(name + ".html", cancellation);
             if (file != null)
             {
-                if (PageLayout.IsFullDocument(file.Text))
-                    return Make(name, file.Text.TrimStart('\uFEFF'), file.UpdatedAt, "file", false);
+                if (PageLayout.IsFullDocument(file))
+                    return new PageContent(file.TrimStart('\uFEFF'), false);
 
-                return Make(name, PageLayout.Wrap(PageDefaults.Title(name, m_settings), file.Text), file.UpdatedAt, "file", true);
+                return new PageContent(PageLayout.Wrap(PageDefaults.Title(name, m_settings), file), true);
             }
 
             string fragment;
@@ -135,30 +123,30 @@ namespace Halcyon.GridPages
                 default: fragment = PageDefaults.Help(m_settings); break;
             }
 
-            return Make(name, PageLayout.Wrap(PageDefaults.Title(name, m_settings), fragment), null, "default", true);
+            return new PageContent(PageLayout.Wrap(PageDefaults.Title(name, m_settings), fragment), true);
         }
 
         private async Task<PageContent> LoadStatusMessageAsync(CancellationToken cancellation)
         {
-            FileText file = await ReadFileAsync("status-message.txt", cancellation);
+            string file = await ReadFileAsync("status-message.txt", cancellation);
             if (file == null)
-                return Make(PageNames.StatusMessage, String.Empty, null, "default", false);
+                return new PageContent(String.Empty, false);
 
-            string text = file.Text.Trim('\uFEFF', ' ', '\t', '\r', '\n');
+            string text = file.Trim('\uFEFF', ' ', '\t', '\r', '\n');
             if (text.Length > MaximumMessageCharacters)
                 text = text.Substring(0, MaximumMessageCharacters);
-            return Make(PageNames.StatusMessage, text, file.UpdatedAt, "file", false);
+            return new PageContent(text, false);
         }
 
         private async Task<PageContent> LoadDestinationsAsync(CancellationToken cancellation)
         {
             string title = PageDefaults.Title(PageNames.Destinations, m_settings);
-            FileBytes json = await ReadBytesAsync("destinations.json", cancellation);
+            byte[] json = await ReadBytesAsync("destinations.json", cancellation);
             if (json != null)
             {
-                IReadOnlyList<Destination> destinations = DestinationsFile.Parse(json.Bytes, out string problem);
+                IReadOnlyList<Destination> destinations = DestinationsFile.Parse(json, out string problem);
                 if (destinations != null)
-                    return Make(PageNames.Destinations, PageLayout.Wrap(title, PageDefaults.Destinations(destinations)), json.UpdatedAt, "file", true);
+                    return new PageContent(PageLayout.Wrap(title, PageDefaults.Destinations(destinations)), true);
 
                 m_fileLog.Warn("destinations.json", GridPagesService.LogTag + " destinations.json " + problem + "; the list of registered regions is shown instead.");
             }
@@ -181,24 +169,20 @@ namespace Halcyon.GridPages
                 }
             }
 
-            return Make(PageNames.Destinations, PageLayout.Wrap(title, PageDefaults.Destinations(regions)), null, "default", true);
+            return new PageContent(PageLayout.Wrap(title, PageDefaults.Destinations(regions)), true);
         }
 
-        private sealed record FileText(string Text, DateTimeOffset UpdatedAt);
-
-        private async Task<FileText> ReadFileAsync(string fileName, CancellationToken cancellation)
+        private async Task<string> ReadFileAsync(string fileName, CancellationToken cancellation)
         {
-            FileBytes bytes = await ReadBytesAsync(fileName, cancellation);
-            return bytes == null ? null : new FileText(new UTF8Encoding(false).GetString(bytes.Bytes), bytes.UpdatedAt);
+            byte[] bytes = await ReadBytesAsync(fileName, cancellation);
+            return bytes == null ? null : new UTF8Encoding(false).GetString(bytes);
         }
-
-        private sealed record FileBytes(byte[] Bytes, DateTimeOffset UpdatedAt);
 
         /// <summary>
         /// A file of the content folder, by one of the fixed names in this class (never a request's), at most <see cref="MaximumFileBytes"/>. <c>null</c> when there
         /// is none (normal: nothing is logged) or when it cannot be read or is too large (logged by name, once a minute).
         /// </summary>
-        private async Task<FileBytes> ReadBytesAsync(string fileName, CancellationToken cancellation)
+        private async Task<byte[]> ReadBytesAsync(string fileName, CancellationToken cancellation)
         {
             string path = Path.Combine(m_settings.ContentDir, fileName);
             try
@@ -220,7 +204,7 @@ namespace Halcyon.GridPages
 
                     byte[] bytes = new byte[length];
                     Array.Copy(buffer, bytes, length);
-                    return new FileBytes(bytes, new DateTimeOffset(File.GetLastWriteTimeUtc(path), TimeSpan.Zero));
+                    return bytes;
                 }
             }
             catch (Exception e) when (e is FileNotFoundException || e is DirectoryNotFoundException)
@@ -232,12 +216,6 @@ namespace Halcyon.GridPages
                 m_fileLog.Warn(fileName, GridPagesService.LogTag + " " + fileName + " in " + m_settings.ContentDir + " cannot be read (" + e.GetType().Name + "); the built-in page is served.");
                 return null;
             }
-        }
-
-        private static PageContent Make(string name, string body, DateTimeOffset? updatedAt, string source, bool builtInLayout)
-        {
-            byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(body));
-            return new PageContent(name, body, Convert.ToHexString(hash, 0, 6).ToLowerInvariant(), updatedAt, source, builtInLayout);
         }
     }
 

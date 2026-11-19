@@ -1,8 +1,8 @@
 # The grid's pages: splash, terms, about, help, destinations and status
 
 A grid with no website toolkit still has a login-screen splash, terms of service, an about and a help page, a destination list and a grid status. They are
-served by one small process, `Halcyon.GridPages` (`src/Halcyon.GridPages/`, ADR 0033 point 4, handoff brief 39; "Halcyon.GridPages" and `[GridPages]`
-are working names, written in one constant, `GridPagesService.LogTag`, and the project and executable name). It is built on the shared service host
+served by one small process, `Halcyon.GridPages` (`src/Halcyon.GridPages/`, ADR 0033 point 4; its configuration section is `[GridPages]`, its image
+`halcyon-gridpages`, and `GridPagesService.LogTag` is the one string that holds its name in a log line). It is built on the shared service host
 ([service-host.md](service-host.md)), writes nothing to anyone's data, and is **not** a section of the user server. A grid that does not want it does not start it.
 
 **Scaling: `stateless`** (ADR 0032, AGENTS.md rule 13). The process has no state of its own. Content is configuration, a folder every copy mounts, read through
@@ -28,35 +28,33 @@ setting. **What a viewer does with each address has not been checked in a viewer
 
 ## The routes
 
-Every route but the last is public: no token, no cookie, no CORS header, no redirect, no use of the query string. Only `GET` and `HEAD`. A request never names a file: the names are a
-fixed list. Every other path, near these or not, and every other method, is the service host's one `401` (the host exempts exactly the first eight paths below from its region
-token, by exact path; "Routes that need no token" in [service-host.md](service-host.md)).
+Six paths are public: no token, no cookie, no CORS header, no redirect, no use of the query string. Only `GET` and `HEAD`. A request never names a file: the names are a
+fixed list. Every other path, near these or not, and every other method, is the service host's one `401` (the host exempts exactly these six paths from its region
+token, by exact path; "Routes that need no token" in [service-host.md](service-host.md)). The one other route, `/gridpages/v1/service`, needs the token.
 
 | Path | What | Cache |
 | --- | --- | --- |
 | `GET /splash`, `/terms`, `/about`, `/help`, `/destinations` | The page, as HTML (`text/html; charset=utf-8`). **These paths are URLs in other people's `[GridInfo]` and keep their names for ever**: a change is a breaking change with a release note. | `public, max-age=60` |
 | `GET /status` | The grid status as a short HTML page | `public, max-age=5` |
-| `GET /gridpages/v1/status` | The grid status as JSON (below) | `public, max-age=5` |
-| `GET /gridpages/v1/pages` | `{"version":1,"pages":[{"name","version","updatedAt","source"}]}` for the six names, in this order: `splash`, `terms`, `about`, `help`, `destinations`, `status-message`. `version` is the first 12 hex digits of the SHA-256 of the page's current body, so two copies reading the same file agree and a change shows at once (a later brief records "accepted version X" with it). `updatedAt` is the file's modification time in UTC, or `null` for a built-in page. `source` is `file` or `default`. | `public, max-age=5` |
 | `GET /gridpages/v1/service` | `{"service":"grid-pages","contract":1}`. **The one route behind the region token** (`Authorization: Bearer`), which the host requires of every service. | none |
 
 Every page also carries `X-Content-Type-Options: nosniff`. A page built in the grid's own layout carries `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src data:`;
-a full document the operator wrote is served as written, with no policy. The JSON is versioned from its first release (ADR 0029 point 5); a golden file in
-`tests/Halcyon.GridPages.Tests/Contract/` pins each document. The wire paths of the JSON are `/gridpages/v1/...` and not `/v1/...` because the host reserves
-`/v1` for the admin API and refuses to exempt it.
+a full document the operator wrote is served as written, with no policy. The service route's JSON is versioned from its first release (ADR 0029 point 5); a golden file,
+`tests/Halcyon.GridPages.Tests/Contract/service.json`, pins it. Its path is `/gridpages/v1/service` and not `/v1/service` because the host reserves `/v1` for the admin API
+and refuses to exempt it. No other path of this process speaks JSON.
 
 There is no `GET /` index: the host's contract proves that `/` needs a token, so the process exempts the named pages only.
 
 ## Where a page's content comes from
 
-In this order, for each page: **a file in the content folder, else the built-in default** (a database row, edited through the admin API, is a later stage).
+In this order, for each page: **a file in the content folder, else the built-in default**.
 The folder is `content_dir` (the `pages` folder of the configuration directory); read-only is fine (AGENTS.md rule 11). The files are fixed names:
 
 | File | Page |
 | --- | --- |
 | `splash.html`, `terms.html`, `about.html`, `help.html` | The page of that name |
 | `destinations.json` | The destination list (below) |
-| `status-message.txt` | One line of plain text shown on the status page and in the JSON `message` ("Maintenance at 20:00"), trimmed and cut at 1000 characters; empty by default. Escaped wherever it is printed. |
+| `status-message.txt` | One line of plain text shown on the status page ("Maintenance at 20:00"), trimmed and cut at 1000 characters; empty by default. Escaped wherever it is printed. |
 
 An `.html` file whose text starts (after any space or byte order mark) with `<!doctype` or `<html` is **served exactly as written**; anything else is a body
 fragment, wrapped in the built-in layout (one small inline stylesheet, light and dark by `prefers-color-scheme`, links to the other pages, **no script, no
@@ -70,12 +68,12 @@ supplies is reflected or read.
 
 ### What the built-in pages say
 
-- **Splash:** the grid's name, a one-paragraph welcome and links to terms, about, help, status and destinations.
+- **Splash:** the grid's name, a one-paragraph welcome and links to terms, about, help, status and destinations. It shows neither the grid status nor the status message.
 - **Terms:** a short, neutral **placeholder**: it opens with a "Replace this page" notice, lists the obvious (no harassment, no illegal content, content you create stays
   yours unless the operator says otherwise) and says it is not legal text. The process logs one warning at start-up naming `terms.html` when there is none.
 - **About, help:** the grid's name, how to sign in, the login address when `login_url` is set, which viewers are tested (Firestorm's OpenSim build and Cool VL Viewer, ADR 0022:
   nothing external is linked) and where to ask the operator when `contact` is set.
-- **Destinations:** with no `destinations.json`, the **registered regions**, up to 100 in name order, each a `secondlife://Region%20Name/128/128/25` link, under "Regions in this grid" and
+- **Destinations:** with no `destinations.json`, the **registered regions** (there is no flag that marks a region as a destination: the file is how an operator curates the list), up to 100 in name order, each a `secondlife://Region%20Name/128/128/25` link, under "Regions in this grid" and
   the words "registered" and "may be offline": a region that stops stays in the `regions` table (only a region that moved deletes its row), so the page never says "open". With no
   database set it says the list is not available and gives no reason. A `destinations.json` **replaces the list entirely**:
   `[{"name": "...", "region": "...", "x": 128, "y": 128, "z": 25, "description": "..."}]`, at most 200 entries, `name` (up to 100 characters) and `region` (up to 64) required, the
@@ -85,15 +83,17 @@ supplies is reflected or read.
 
 ## The status
 
-`GET /gridpages/v1/status` returns
+`GET /status` is a short HTML page, in the grid's layout, that prints:
 
-```json
-{"version":1,"status":"up","message":"","services":[{"name":"user","status":"up"}],"regions":{"registered":2},"agents":{"online":1},"checkedAt":"2026-11-16T12:00:00Z"}
-```
+- the overall word, `up`, `degraded` or `down`: `up` when every listed service answered, `down` when none did and `degraded` otherwise; a grid that lists nothing is `up`, which says only
+  that this process is answering;
+- the status message, escaped, when there is one;
+- a table of the listed services, each its configured name and `up` or `down`, in the configured order, when any are listed;
+- the two counts, "Registered regions" and "Residents online: about", when they are shown;
+- the time it was worked out, "Checked at".
 
-and nothing else: no host name, no address, no error text, no version of anything. `status` is `up` when every listed service answered, `down` when none did and `degraded`
-otherwise; a grid that lists nothing is `up`, which says only that this process is answering. `message` is the status message. `regions` and `agents` are **left out** when
-`show_counts` is off, there is no database set, or it could not be read (and nothing says why).
+Nothing else: no host name, no address, no error text, no version of anything. The two counts are **left out** when `show_counts` is off, there is no database set, or it could not be read
+(and nothing says why).
 
 The services checked are a **configured list**, `status_services` (nothing is discovered, AGENTS.md rule 1): each a name and the address of that service's `/health/ready`, as in
 the Compose grid. One `GET` each, all at once, with a **2 second timeout**; any failure (a `503`, a refused connection, a timeout, a redirect) is `down` and nothing more. The answer is
@@ -114,8 +114,7 @@ Set the `[GridInfo]` key (`welcome`, `about`, `help`, `tos`, `gridstatus`) in th
 ## What is not recorded
 
 Nothing: the process stores nothing, sets no cookie and logs no visitor of a page (the host writes no access log; a proxy in front writes its own). The one thing it logs about a stranger is the host's own: a request it refuses with a `401`, counted, once a minute, with the route template and the remote address. **Terms
-acceptance is not recorded and no login is refused until a resident agrees.** `terms` has a `version` in `/gridpages/v1/pages` so that a later change can record "accepted version X" at registration
-(ADR 0033 point 2.1) or at login; whether that is wanted, and for whom, is the owner's decision.
+acceptance is not recorded and no login waits for one.**
 
 ## Running it
 
@@ -125,7 +124,7 @@ rate limiting a public page needs: the host's own connection cap closes the olde
 
 ## Tests
 
-`tests/Halcyon.GridPages.Tests/` (settings, the page store and its sources, the status against fake services that answer, answer `503`, hang and are not listening, the wire contract with golden files, and
+`tests/Halcyon.GridPages.Tests/` (settings, the page store and its sources, the status against fake services that answer, answer `503`, hang and are not listening, the wire contract (the six public paths, the golden file of the service route, and the host's `401` for every other path), and
 the host's health, token, path, exempt-route, start-up and process contracts, inherited); `GridPagesCoreTests` in the integration tests (the counts and the region list over MySQL); `GridInfoServiceTests`-style
 tests in `tests/Halcyon.Framework.Tests/GridPagesUrlsTests.cs` and `SimulatorFeaturesModuleTests` (the published addresses); the grid end to end in `tests/Halcyon.ContainerTests` and the harness grid in
 `tests/Halcyon.ViewerTests`.

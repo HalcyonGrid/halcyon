@@ -12,10 +12,11 @@ using Microsoft.AspNetCore.Routing;
 namespace Halcyon.GridPages
 {
     /// <summary>
-    /// The routes (brief 39 decision 2). The HTML paths are for viewers and browsers and are <b>URLs in other people's <c>[GridInfo]</c></b>, so they keep
+    /// The routes (brief 39 decision 2). The six HTML paths are for viewers and browsers and are <b>URLs in other people's <c>[GridInfo]</c></b>, so they keep
     /// their names for ever (a change is a breaking change with a release note). Every one is a plain <c>GET</c> or <c>HEAD</c> with no cookie, no redirect, no
-    /// CORS header and no use of the query string; a request never names a file. The routes are declared exempt from the region token in
-    /// <see cref="GridPagesService"/> by exact path; everything else, near these or not, is the host's one <c>401</c>.
+    /// CORS header and no use of the query string; a request never names a file. They are declared exempt from the region token in
+    /// <see cref="GridPagesService"/> by exact path; everything else, near these or not, is the host's one <c>401</c>, the one JSON route (<see cref="ServicePath"/>)
+    /// included unless the request carries the token.
     /// </summary>
     internal static class GridPagesEndpoints
     {
@@ -24,8 +25,6 @@ namespace Halcyon.GridPages
         /// <summary>The page routes, in the order the contract lists them. <c>/status</c> is the status page, the rest are the named pages.</summary>
         public static readonly IReadOnlyList<string> HtmlPaths = new[] { "/splash", "/terms", "/about", "/help", "/destinations", "/status" };
 
-        public const string StatusJsonPath = "/gridpages/v1/status";
-        public const string PagesJsonPath = "/gridpages/v1/pages";
         public const string ServicePath = "/gridpages/v1/service";
 
         /// <summary>A page of the grid: an hour of public caching is too long for a page an operator edits, a minute is what <c>cache_seconds</c> can live with.</summary>
@@ -50,22 +49,6 @@ namespace Halcyon.GridPages
             {
                 StatusReply reply = await status.GetAsync(context.RequestAborted);
                 await WriteHtml(context, PageLayout.Wrap(PageDefaults.Title("status", settings), PageDefaults.StatusPage(reply)), true, StatusMaxAgeSeconds);
-            });
-
-            app.MapMethods(StatusJsonPath, GetAndHead, async (HttpContext context) =>
-            {
-                StatusReply reply = await status.GetAsync(context.RequestAborted);
-                Harden(context, StatusMaxAgeSeconds);
-                await Results.Json(reply).ExecuteAsync(context);
-            });
-
-            app.MapMethods(PagesJsonPath, GetAndHead, async (HttpContext context) =>
-            {
-                IReadOnlyList<PageContent> list = await pages.ListAsync(context.RequestAborted);
-                PagesReply reply = new PagesReply(1, list.Select(p => new PageEntry(
-                    p.Name, p.Version, p.UpdatedAt?.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture), p.Source)).ToList());
-                Harden(context, StatusMaxAgeSeconds);
-                await Results.Json(reply).ExecuteAsync(context);
             });
 
             // The one route behind the region token: who answers and which contract it speaks. It gives the host's token machinery something real to guard
@@ -93,9 +76,5 @@ namespace Halcyon.GridPages
         }
 
         internal sealed record ServiceReply(string Service, int Contract);
-
-        internal sealed record PageEntry(string Name, string Version, string UpdatedAt, string Source);
-
-        internal sealed record PagesReply(int Version, IReadOnlyList<PageEntry> Pages);
     }
 }

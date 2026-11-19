@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Net.Http;
-using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 using log4net;
@@ -21,16 +20,15 @@ namespace Halcyon.GridPages
     public sealed record AgentCount(long Online);
 
     /// <summary>
-    /// The status answer, as <c>GET /gridpages/v1/status</c> writes it (a contract from its first release: <c>docs/grid-pages.md</c>). <c>regions</c> and <c>agents</c>
-    /// are left out when the grid does not show counts or the database could not be read.
+    /// The status answer the <c>/status</c> page prints (<c>docs/grid-pages.md</c>). <c>Regions</c> and <c>Agents</c> are <c>null</c> when the grid does not show
+    /// counts or the database could not be read, and the page leaves their lines out.
     /// </summary>
     public sealed record StatusReply(
-        int Version,
         string Status,
         string Message,
         IReadOnlyList<ServiceStatus> Services,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RegionCount Regions,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] AgentCount Agents,
+        RegionCount Regions,
+        AgentCount Agents,
         string CheckedAt);
 
     /// <summary>
@@ -115,7 +113,6 @@ namespace Halcyon.GridPages
             CoreCounts numbers = counts.Result;
 
             return new StatusReply(
-                1,
                 status,
                 message.Result,
                 results,

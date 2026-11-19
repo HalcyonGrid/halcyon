@@ -18,15 +18,14 @@ namespace Halcyon.GridPages
     /// within those two bounds (ADR 0032, AGENTS.md rule 13).
     /// <para>
     /// The routes are public: the host's token guard exempts exactly the paths declared below, by exact path, for <c>GET</c> and <c>HEAD</c>, and answers its one
-    /// <c>401</c> to every other request. "Halcyon.GridPages" and <c>[GridPages]</c> are working names; <see cref="LogTag"/> is the one string that holds the
-    /// name in a log line.
+    /// <c>401</c> to every other request. <see cref="LogTag"/> is the one string that holds the name in a log line.
     /// </para>
     /// </summary>
     public static class GridPagesService
     {
         private static readonly ILog Log = LogManager.GetLogger(typeof(GridPagesService));
 
-        /// <summary>The wire contract's version (<c>/gridpages/v1/</c>), a contract from its first release (ADR 0029 point 5).</summary>
+        /// <summary>The wire contract's version (<c>/gridpages/v1/service</c>), a contract from its first release (ADR 0029 point 5).</summary>
         public const int Contract = 1;
 
         /// <summary>What a log line of this process starts with.</summary>
@@ -79,7 +78,6 @@ namespace Halcyon.GridPages
             // Public by exact path, GET and HEAD: the viewer's embedded browser has no token. Nothing near these paths is exempt: the host answers its one 401.
             builder.ExemptFromToken(
                 GridPagesEndpoints.HtmlPaths
-                    .Concat(new[] { GridPagesEndpoints.StatusJsonPath, GridPagesEndpoints.PagesJsonPath })
                     .Select(path => TokenExemptRoute.Exact(path, TokenExemptionMode.Public, "GET", "HEAD"))
                     .ToArray());
 

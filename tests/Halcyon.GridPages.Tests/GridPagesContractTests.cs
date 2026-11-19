@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
-using System.Text.Json;
 using System.Threading.Tasks;
 using Halcyon.ServiceHost;
 using Halcyon.ServiceHost.Tests.Contract;
@@ -14,7 +13,7 @@ namespace Halcyon.GridPages.Tests
     /// <summary>
     /// The grid pages process's wire contract (brief 39 decision 2). The host's health, token, path and exempt-route contracts against the real
     /// service are inherited from <see cref="ServiceContractTests{TSettings}"/>; what is here is the service's own: the public routes and their
-    /// headers, the two JSON documents pinned by golden files, and what a stranger cannot make it do.
+    /// headers, the service route's JSON document pinned by its golden file, and what a stranger cannot make it do.
     /// </summary>
     [TestFixture]
     public class GridPagesContractTests : ServiceContractTests<GridPagesSettings>
@@ -50,7 +49,7 @@ namespace Halcyon.GridPages.Tests
 
         protected override IEnumerable<ExemptProbe> ExemptProbes()
         {
-            foreach (string route in HtmlRoutes.Concat(new[] { "/gridpages/v1/status", "/gridpages/v1/pages" }))
+            foreach (string route in HtmlRoutes)
                 yield return new ExemptProbe("GET", route);
         }
 
@@ -101,7 +100,7 @@ namespace Halcyon.GridPages.Tests
         [Test]
         public async Task HeadAnswersLikeGetAndSendsNoBody()
         {
-            foreach (string route in HtmlRoutes.Concat(new[] { "/gridpages/v1/status", "/gridpages/v1/pages" }))
+            foreach (string route in HtmlRoutes)
             {
                 using (HttpResponseMessage get = await Get(BaseUrl + route))
                 using (HttpResponseMessage head = await Get(BaseUrl + route, HttpMethod.Head))
@@ -167,54 +166,48 @@ namespace Halcyon.GridPages.Tests
         }
 
         [Test]
-        public async Task TheStatusDocumentIsTheGoldenShapeAndHasExactlyTheDocumentedFieldsWhenNothingIsCounted()
+        public async Task TheStatusPageHasExactlyTheDocumentedPartsWhenNothingIsCounted()
         {
-            using (HttpResponseMessage response = await Get(BaseUrl + "/gridpages/v1/status"))
+            using (HttpResponseMessage response = await Get(BaseUrl + "/status"))
             {
-                Assert.That(response.Content.Headers.ContentType.MediaType, Is.EqualTo("application/json"));
+                Assert.That(response.Content.Headers.ContentType.ToString(), Is.EqualTo("text/html; charset=utf-8"));
                 Assert.That(Header(response, "Cache-Control"), Is.EqualTo("public, max-age=5"));
                 Assert.That(Header(response, "X-Content-Type-Options"), Is.EqualTo("nosniff"));
+                Assert.That(Header(response, "Content-Security-Policy"), Is.EqualTo(PageLayout.ContentSecurityPolicy));
 
-                using (JsonDocument json = JsonDocument.Parse(await response.Content.ReadAsStringAsync()))
-                {
-                    Assert.That(json.RootElement.EnumerateObject().Select(p => p.Name), Is.EquivalentTo(new[] { "version", "status", "message", "services", "checkedAt" }));
-                    Assert.That(json.RootElement.GetProperty("version").GetInt32(), Is.EqualTo(1));
-                    Assert.That(json.RootElement.GetProperty("status").GetString(), Is.EqualTo("up"));
-                    Assert.That(json.RootElement.GetProperty("message").GetString(), Is.EqualTo("Maintenance <soon>"), "the file's text, as written: JSON carries it as a string");
-                    Assert.That(json.RootElement.GetProperty("services").GetArrayLength(), Is.EqualTo(0));
-                }
+                string page = await response.Content.ReadAsStringAsync();
+                Assert.That(page, Does.Contain("<h1>Grid status</h1>\n" + PageDefaults.StatusLine("up") + PageDefaults.MessageLine("Maintenance <soon>")),
+                    "the heading, the overall word, then the file's message escaped (the file's text is `Maintenance <soon>`)");
+                Assert.That(page, Does.Contain("Maintenance &lt;soon&gt;"));
+                Assert.That(page, Does.Not.Contain("Maintenance <soon>"));
+                Assert.That(page, Does.Not.Contain("<table"), "no service is configured, so no service table");
+                Assert.That(page, Does.Not.Contain(PageDefaults.RegionsLabel), "nothing is counted without a database");
+                Assert.That(page, Does.Not.Contain(PageDefaults.AgentsLabel));
+                Assert.That(page, Does.Match("<p class=\"note\">Checked at \\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ\\.</p>"));
             }
         }
 
         [Test]
-        public async Task ThePagesDocumentListsTheSixNamesWithAVersionAndWhenTheFileChanged()
+        public async Task NoJsonStatusOrPageListRouteExistsSoBothPathsAreTheHostsOne401ForGetAndHead()
         {
-            string body = await new HttpClient().GetStringAsync(BaseUrl + "/gridpages/v1/pages");
+            Uri uri = new Uri(BaseUrl);
+            RawAnswer baseline = await RawHttp.Send(uri, "GET", "/nothing/here");
 
-            using (JsonDocument json = JsonDocument.Parse(body))
-            {
-                Assert.That(json.RootElement.EnumerateObject().Select(p => p.Name), Is.EquivalentTo(new[] { "version", "pages" }));
-                JsonElement pages = json.RootElement.GetProperty("pages");
-                Assert.That(pages.EnumerateArray().Select(p => p.GetProperty("name").GetString()), Is.EqualTo(new[] { "splash", "terms", "about", "help", "destinations", "status-message" }));
-                foreach (JsonElement page in pages.EnumerateArray())
+            // The paths are built from their last segment so that a search for the old routes finds only code that still serves them.
+            foreach (string route in new[] { "status", "pages" }.Select(leaf => "/gridpages/v1/" + leaf))
+                foreach (string method in new[] { "GET", "HEAD" })
                 {
-                    Assert.That(page.EnumerateObject().Select(p => p.Name), Is.EquivalentTo(new[] { "name", "version", "updatedAt", "source" }));
-                    Assert.That(page.GetProperty("version").GetString(), Does.Match("^[0-9a-f]{12}$"));
+                    RawAnswer answer = await RawHttp.Send(uri, method, route);
+                    Assert.That(answer.Status, Is.EqualTo(401), method + " " + route);
+                    if (method == "GET")
+                        Assert.That(answer.Body, Is.EqualTo(baseline.Body), route + " answers like any path that is not exempt");
                 }
-
-                JsonElement splash = pages.EnumerateArray().First();
-                Assert.That(splash.GetProperty("source").GetString(), Is.EqualTo("file"));
-                Assert.That(splash.GetProperty("updatedAt").GetString(), Does.Match("^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d+)?Z$"));
-                Assert.That(pages.EnumerateArray().Single(p => p.GetProperty("name").GetString() == "terms").GetProperty("updatedAt").ValueKind, Is.EqualTo(JsonValueKind.Null));
-            }
-
-            GoldenJson.Assert(body, "pages");
         }
 
         [Test]
         public void TheHtmlPathsAreAContractAndAreDeclaredExemptExactlyOnceEach()
         {
-            string[] expected = HtmlRoutes.Concat(new[] { "/gridpages/v1/status", "/gridpages/v1/pages" }).OrderBy(p => p).ToArray();
+            string[] expected = HtmlRoutes.OrderBy(p => p).ToArray();
 
             Assert.That(App.TokenExemptions.Select(r => r.Path).OrderBy(p => p), Is.EqualTo(expected));
             Assert.That(App.TokenExemptions.All(r => !r.IsPrefix && r.Mode == TokenExemptionMode.Public), Is.True, "exact paths, public, and no prefix");

@@ -66,7 +66,6 @@ namespace Halcyon.GridPages.Tests
             {
                 StatusReply reply = await status.GetAsync(CancellationToken.None);
 
-                Assert.That(reply.Version, Is.EqualTo(1));
                 Assert.That(reply.Status, Is.EqualTo("up"));
                 Assert.That(reply.Services.Select(s => (s.Name, s.Status)), Is.EqualTo(new[] { ("user", "up"), ("grid", "up") }), "in the configured order");
             }
