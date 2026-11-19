@@ -55,7 +55,9 @@ vehicles, locked axes and scripted physical objects after the upgrade.
   and a heavy one across the room, spinning both at the engine's 28 rad/s limit: the force was applied at the wrong point, in the wrong frame, and the avatar's moving body pushed the prim again. Now a prim is
   moved at about the avatar's speed and no faster, by a force of at most 500 N for each metre a second the avatar moves at, at a point that turns it only a little when the hit is off-centre. Games and
   contraptions built on avatars knocking physical objects about (football, bowling, bumper boxes) will see objects move much less far and much less violently; a prim heavy enough that friction holds it
-  (around 300 kg and more for a walking avatar) is no longer shifted at all. Prims up to half a metre high are stepped onto rather than pushed. There is no setting.
+  (around 300 kg and more for a walking avatar: computed as 1.6 kN divided by the friction coefficient times g, not measured) is no longer shifted at all. Prims up to half a metre high are stepped onto rather
+  than pushed. Neither the avatar's push nor the weight it puts on a prim it steps onto gives a prim more speed than the avatar has (a gram ball once left at 38 m/s when an avatar stepped on it): the
+  weight changes a prim's vertical speed by at most 1 m/s in a move. There is no setting.
 - **What a script sends to a prim while it is being linked is applied (check 10).** The engine builds a linkset asynchronously, and a position, a material or a collision subscription sent to the
   child in that time was dropped, so a freshly linked prim could sit where it was linked, keep its old material and never report a touch. They are now held and applied, in order, as soon as the link is
   done. Scripts that worked around the loss (a `llSleep` after linking, setting everything twice) are not harmed; content that relied on the loss, which would be odd, is not expected.
@@ -75,7 +77,11 @@ vehicles, locked axes and scripted physical objects after the upgrade.
   physical, and a selected physical one, are now placed at the position too, where they were swept there:** nothing between the two points was touched before either, but an object overlapping the
   mover's old place, or lying against it, was thrown at the speed of the whole move (500 m/s for a 5 m step) and is now left where it was. An avatar standing on a platform that a script raises in steps
   is still carried up (tested for steps of 0.3 m and 1 m); what a platform of non-physical prims carries is otherwise as before (check 19). This follows an informal observation of Second Life (the
-  owner, 2026-11-18): the slide a viewer shows is the viewer's, and an edited object teleports.
+  owner, 2026-11-18, one run): a visible slide of about 0.2 s, no effect on physical objects between the points, and an edited object teleports. Recalled, not measured, and unverified: that the
+  slide is the viewer's own smoothing of the single update it is sent. **A placement is checked, and bounded.** A rotation is normalised (one of no length is the identity); a rotation or position with a
+  NaN or an infinity is refused and the object keeps its pose; a position farther than 8192 m from the origin on any axis is refused the same way (the first refusal for a prim is logged at debug). The
+  bodies a placement overlaps are pushed out by the engine, and are held to 2 m/s for the next ten steps (0.15 s) however heavy the placed object is, unless they were already moving faster: a settled
+  pile of boxes is shifted aside, not scattered by a heavy mover dropped into it.
 
 ## New accounts are dressed in a default outfit: `[Library] default_outfit`
 

@@ -120,13 +120,21 @@ what PhysX did.
     moved along in front of you and never launched. The force is at most 500 N for each metre a
     second you walk at (about 1.6 kN at the viewer's walk, twice that running), so a prim that
     friction holds to the ground (a cubic metre of wood, a tonne) hardly moves, and one of a few
-    hundred kilograms moves slowly. The force acts at the height of the prim's centre of mass, a
+    hundred kilograms moves slowly (the 300 kg is computed, 1.6 kN over friction times g, not
+    measured). The force acts at the height of the prim's centre of mass, a
     quarter of the way sideways from there to where you touched it: a hit off to one side turns
     the prim a little, a hit through the middle does not, and a ball rolls as a ball does. Prims
     up to about half a metre high are stepped onto, as stairs are, rather than pushed, unless
     they get out of the way first. The avatar's weight is put on a prim it stands on as before,
-    and the avatar's body does not push what it moves into: only the shove does.
-    *Tune:* constants `PUSH_FORCE_PER_SPEED` and `PUSH_LEVER_SCALE` in `JoltCharacter.cs`.
+    but it never changes the prim's vertical speed by more than 1 m/s in a move (a gram ball
+    that you stepped onto used to be driven into the ground and come out of it at 38 m/s, a 10 g
+    ball at 10 m/s), and the avatar's body does not push what it moves into: only the shove does. Nothing you push, from a gram to a tonne, walking or
+    running, is given more than 1.5 times your speed at its centre or at its surface from its spin
+    (a ball rolling at your speed has its surface moving at that speed relative to its centre); the
+    tests run 1 g to 1 kg balls through four phases of the step. Brushing past a small ball with your
+    side does not press it into the ground either (the engine's controller adds its own weight to a body
+    it counts as stood on unless given a token mass, `CONTROLLER_MASS`).
+    *Tune:* constants `PUSH_FORCE_PER_SPEED`, `PUSH_LEVER_SCALE` and `WEIGHT_MAX_SPEED_CHANGE` in `JoltCharacter.cs`.
     *On the test grid:* the flat walk field in Test Region B (x 104 to 204, y 104 to 156) has a
     wall, a corner, small posts and a cube, doorways 1.2 m and 0.6 m wide, steps, round posts to
     weave between, a phantom box and a volume box, and a fenced pad of light and heavy balls and
@@ -165,8 +173,11 @@ two of angular deflection).
 23. **Each vehicle type.** Drive residents' cars, boats, planes, balloons and sleds: turn,
     bank, climb, hover over water and land, take off and land, collide with walls. Compare
     with how they handled before. Banking, vertical attraction, wind and mouselook steering
-    have no tests at all, and deflection has two (a vehicle off its heading in yaw, and one both
-    yawed and pitched, turn toward where they go). Angular deflection pushes the vehicle round
+    have no tests at all, and deflection has three: a vehicle off its heading in yaw, and one both
+    yawed and pitched, turn toward where they go (these two pass on the old `Rot2Euler` as on the
+    new, and only guard against gross breakage), and one pitched down and yawed the other way has its
+    angle left after three seconds pinned to the corrected value (0.435 rad against 0.406 with the old
+    angles), which is the test to re-measure if the vehicle code is retuned. Angular deflection pushes the vehicle round
     with the Euler angles of the turn from where it points to where it goes, and those angles
     are now right: `PhysUtil.Rot2Euler` gave a wrong Z whenever X or Y was not zero. A turn in
     yaw alone or pitch alone (a car, a boat, a plane in level flight) is unchanged; one that is
@@ -188,6 +199,14 @@ two of angular deflection).
     update with the new position and no velocity and shows the move itself: informally observed in
     Second Life (the owner, 2026-11-18, one run) as a slide of about 0.2 s with no effect on physical
     objects in between, and an edited object teleporting; Halcyon sends no interpolation of its own.
+    A pose that is not one is not placed: a rotation is normalised (zero length is the identity), a
+    rotation or position with a NaN or an infinity is refused (the object keeps its pose, one debug
+    line for the prim), and so is a position farther than 8192 m from the origin on any axis. A
+    placement into a pile (a one metre cube of wood or of a million kilograms placed over a settled
+    stack of boxes) shifts the stack aside: the bodies it overlaps are held to 2 m/s for the next ten
+    steps (0.15 s) unless they were already faster. Jolt has no setting for this (its position
+    correction does not feed velocity), so the velocities are clamped after the step. What a toppled
+    stack does afterwards under gravity is its own.
     The formal Second Life check (request 50) would give the numbers; until then the slide is the
     viewer's, and unverified here. The PhysX engine did nothing for a free physical object, so the
     viewer saw the object move and the physics put it back. *Check:* drop a ball between two points
