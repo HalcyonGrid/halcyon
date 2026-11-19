@@ -76,8 +76,8 @@ the avatar steps onto the ball (the controller's sweep hits it from above, its n
 whatever the prim's mass, which is 1300 m/s on a gram ball: it was driven into the terrain and came out at 38. The weight now changes the prim's vertical speed by at most `WEIGHT_MAX_SPEED_CHANGE`
 (1 m/s) in a move; a prim of more than about 1.3 kg feels the whole weight, as before. **The rule, stated:** no push gives a prim's centre more than 1.5 times the avatar's speed, and its spin no more than
 1.5 times the avatar's speed at the surface (spin x radius; a ball that rolls at the avatar's speed has exactly that, and 2 x the speed at its top relative to the world, which is not a speed anything was
-given). 1.5 is the 1.25 the earlier tests used for light prims, plus the room the four phases of the step need: the measured peaks over 1 g, 10 g, 50 g, 280 g and 1 kg balls, at 3.2 and 6.4 m/s, in four
-phases, are within 1.1 times the speed. The lever's spin is bounded by its geometry (a sphere 0.625 v/R, a rod's end 0.75 v), so no bound on the angular impulse was added: one was written and removed, since
+given). The peaks measured over 1 g, 10 g, 50 g, 280 g and 1 kg balls, at 3.2 and 6.4 m/s, in four phases of the step, are within 1.05 times the avatar's speed on both counts; 1.5
+leaves room for the engine's contact dynamics at phases and densities not tried, and is still far below the 12 times the bug gave. The lever's spin is bounded by its geometry (a sphere 0.625 v/R, a rod's end 0.75 v), so no bound on the angular impulse was added: one was written and removed, since
 no test could tell it from none. Separately, the engine's controller is given a token mass (`CONTROLLER_MASS`, above): an avatar brushing past a small ball with its side now has a test (given the weight of an
 avatar the ball was pressed into the ground at 6 to 26 m/s).
 

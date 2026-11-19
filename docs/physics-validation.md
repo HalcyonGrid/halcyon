@@ -131,7 +131,8 @@ what PhysX did.
     ball at 10 m/s), and the avatar's body does not push what it moves into: only the shove does. Nothing you push, from a gram to a tonne, walking or
     running, is given more than 1.5 times your speed at its centre or at its surface from its spin
     (a ball rolling at your speed has its surface moving at that speed relative to its centre); the
-    tests run 1 g to 1 kg balls through four phases of the step. Brushing past a small ball with your
+    tests run 1 g to 1 kg balls through four phases of the step (the peaks come to 1.05 times your
+    speed; the bound is 1.5). Brushing past a small ball with your
     side does not press it into the ground either (the engine's controller adds its own weight to a body
     it counts as stood on unless given a token mass, `CONTROLLER_MASS`).
     *Tune:* constants `PUSH_FORCE_PER_SPEED`, `PUSH_LEVER_SCALE` and `WEIGHT_MAX_SPEED_CHANGE` in `JoltCharacter.cs`.
