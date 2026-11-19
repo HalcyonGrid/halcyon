@@ -184,7 +184,7 @@ namespace Halcyon.SeedBuilder.Tests
         public void ASignNearTheBridgeOnLandSaysWhatItIsAndIsOwnedByTheTestAccount()
         {
             SceneObjectGroup sign = Find(A, BridgeSignName);
-            Assert.That(sign.RootPart.Text, Does.Contain("Crossing bridge").And.Contain("two"));
+            Assert.That(sign.RootPart.Text, Does.Contain("Crossing bridge").And.Contain("Two identical planks"));
             Assert.That(sign.RootPart.Text.Length, Is.LessThanOrEqualTo(254));
             Assert.That(sign.RootPart.OwnerID, Is.EqualTo(SeedIdsTestAccount));
             Assert.That(Math.Abs(sign.RootPart.GroupPosition.X - 256f), Is.LessThanOrEqualTo(20f), "within sight of the seam");
