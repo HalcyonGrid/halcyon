@@ -77,6 +77,20 @@ vehicles, locked axes and scripted physical objects after the upgrade.
   is still carried up (tested for steps of 0.3 m and 1 m); what a platform of non-physical prims carries is otherwise as before (check 19). This follows an informal observation of Second Life (the
   owner, 2026-11-18): the slide a viewer shows is the viewer's, and an edited object teleports.
 
+## Avatars: what the region reports about one that pushes against something, and on slopes
+
+[physics-validation.md](physics-validation.md#avatars) (checks 16 and 17). No database upgrade and no setting.
+
+- **An avatar held against a wall (or a heavy prim) is reported at the velocity it has, which is zero, not the velocity its keys ask for.** It used to be reported at the commanded velocity with
+  no further update, so a viewer walked its avatar on through the wall while the key was held and snapped it back when it was let go. A slide along a wall is reported as the slide. The update sent when
+  an avatar is stopped, or an avatar's velocity changes by a metre a second or more in one step, goes out at once and carries the avatar's position as of that step (it carried the scene's last heartbeat's).
+- **A viewer is told again when it has drifted 0.1 m from the avatar**, at most ten times a second (before, only when the velocity changed), and the vertical speed of a walkable slope is reported (0.31 m/s
+  at a walk on a 4.6 degree ramp). Movement the velocity does not carry (a climb, a ride, a push) is now followed, so a ramp no longer shows the avatar sinking and snapping up.
+- **An avatar walks and runs at exactly the speed its keys ask for.** The step took at least two timesteps (31 ms) however little time had passed, so avatar movement that ran on schedule (every 30 ms)
+  went about 4 percent faster than the viewer's. A walk of 3.84 m/s is now 3.84 m/s. A very small ball pushed or stepped over by a walking avatar may be moved a little less far.
+- **An avatar crossing onto a slope, or a seam in a mesh, keeps reporting that it is on the ground** (for up to 90 ms, when it has not gone up or down by more than 5 cm): the flag used to drop for
+  one step at the foot of a ramp.
+
 ## New accounts are dressed in a default outfit: `[Library] default_outfit`
 
 [inventory/new-accounts.md](inventory/new-accounts.md), [configuration.md](configuration.md). No database upgrade; nothing needs doing unless the grid keeps its own older `Libraries.xml` (below).
