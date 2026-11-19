@@ -151,7 +151,8 @@ what PhysX did.
 
 The vehicle model is Halcyon's and is unchanged, but it stands on the engine's contacts,
 friction and timing. Vehicles creators tuned by feel are where complaints are most likely.
-Only two cases are covered by tests (a car drives straight, a balloon hovers).
+Only four cases are covered by tests (a car drives straight, a balloon hovers, and
+two of angular deflection).
 
 23. **Each vehicle type.** Drive residents' cars, boats, planes, balloons and sleds: turn,
     bank, climb, hover over water and land, take off and land, collide with walls. Compare
