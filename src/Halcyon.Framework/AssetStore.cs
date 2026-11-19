@@ -314,9 +314,11 @@ namespace Halcyon.Framework
         }
 
         /// <summary>
-        /// Stores the default asset set (the library textures, sounds, animations and so on
-        /// listed by AssetSets.xml) the first time a simulator starts against an asset server.
-        /// A marker file next to the XML (in HALCYON_DATA_DIR when set) records that it has been done.
+        /// Stores the default asset sets (the library textures, sounds, animations, the starter outfit and so on listed by AssetSets.xml). A marker file next to the XML
+        /// (in HALCYON_DATA_DIR when set) names the sets already stored, one <c>file</c> value per line, so a start stores the sets the marker does not name: all of them on a
+        /// new grid, only a set added to the list since on one that has run before. A marker from an earlier version is an empty file and so names none: every set is
+        /// tried once, and an asset the store already holds is kept as it is (the store never replaces one). A set that could not be stored in full is not named, so the next start tries it again.
+        /// Nothing is ever deleted.
         /// </summary>
         public void LoadDefaultAssets(string assetSetsXml)
         {
@@ -330,41 +332,74 @@ namespace Halcyon.Framework
             string marker = String.Equals(Util.dataDir(), ".", StringComparison.Ordinal)
                 ? assetSetsXml + ".loaded"
                 : Path.Combine(Util.dataDir(), Path.GetFileName(assetSetsXml) + ".loaded");
+            HashSet<string> stored = new HashSet<string>(StringComparer.Ordinal);
             if (File.Exists(marker))
-            {
-                m_log.Info("[ASSETS]: Default assets already loaded (marker file present)");
-                return;
-            }
-
-            m_log.Info("[ASSETS]: Storing the default asset set");
-
-            int failed = 0;
-            new Halcyon.Framework.AssetLoader.Filesystem.AssetLoaderFileSystem().ForEachDefaultXmlAsset(assetSetsXml, delegate(AssetBase asset)
             {
                 try
                 {
-                    Store(asset);
+                    foreach (string line in File.ReadAllLines(marker))
+                    {
+                        if (line.Trim().Length > 0)
+                            stored.Add(line.Trim());
+                    }
                 }
-                catch (Exception e)
+                catch (IOException e)
                 {
-                    failed++;
-                    m_log.WarnFormat("[ASSETS]: Could not store default asset {0} '{1}': {2}", asset.FullID, asset.Name, e.Message);
+                    m_log.Warn("[ASSETS]: Unable to read '" + marker + "'; storing the default asset sets again (assets already held are kept): " + e.Message);
+                }
+            }
+
+            int added = 0;
+            int failed = 0;
+            new Halcyon.Framework.AssetLoader.Filesystem.AssetLoaderFileSystem().ForEachDefaultXmlAssetSet(assetSetsXml, set => !stored.Contains(set), delegate(string set, List<AssetBase> assets)
+            {
+                m_log.InfoFormat("[ASSETS]: Storing the default asset set '{0}'", set);
+                bool complete = true;
+                foreach (AssetBase asset in assets)
+                {
+                    try
+                    {
+                        // An asset with no data (its file is missing) is not stored: the store never replaces an asset, so an empty one would shut out the real one.
+                        if (asset.Data == null)
+                            throw new FileNotFoundException("its data file is missing");
+
+                        Store(asset);
+                    }
+                    catch (Exception e)
+                    {
+                        complete = false;
+                        failed++;
+                        m_log.WarnFormat("[ASSETS]: Could not store default asset {0} '{1}': {2}", asset.FullID, asset.Name, e.Message);
+                    }
+                }
+
+                if (complete)
+                {
+                    stored.Add(set);
+                    added++;
                 }
             });
 
             if (failed > 0)
+                m_log.WarnFormat("[ASSETS]: {0} default assets could not be stored; their sets will be retried at the next start", failed);
+
+            if (added == 0)
             {
-                m_log.WarnFormat("[ASSETS]: {0} default assets could not be stored; they will be retried at the next start", failed);
+                if (failed == 0)
+                    m_log.Info("[ASSETS]: Default assets already loaded (every set is named in the marker file)");
                 return;
             }
 
             try
             {
-                File.CreateText(marker).Close();
+                string[] lines = new string[stored.Count];
+                stored.CopyTo(lines);
+                Array.Sort(lines, StringComparer.Ordinal);
+                File.WriteAllLines(marker, lines);
             }
             catch (Exception e)
             {
-                m_log.Error("[ASSETS]: Unable to create '" + marker + "' to mark default assets as loaded", e);
+                m_log.Error("[ASSETS]: Unable to write '" + marker + "' to mark default assets as loaded", e);
             }
         }
 

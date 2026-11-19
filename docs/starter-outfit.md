@@ -135,9 +135,9 @@ a texture after a grid has loaded the outfit, raise `[outfit] revision`**: the a
 (`tests/Halcyon.Framework.Tests/Fixtures/library-and-asset-set-ids.txt`) needs the new asset lines (`HALCYON_UPDATE_LIBRARY_IDS=1 mise exec -- dotnet test tests/Halcyon.Framework.Tests --filter LibraryAndAssetSetIdsTests`).
 Accounts already dressed keep the items (and the asset ids) they were given.
 
-The default asset sets are stored once, by the first region to start against an empty asset store, and a marker file (`AssetSets.xml.loaded`, in `HALCYON_DATA_DIR` when that is set) says it was done. **A grid
-whose asset store was filled before this set existed will not load it**: delete the marker and start a region (assets that are already there are kept, so nothing is duplicated), or new accounts will wear
-items whose assets the viewer cannot fetch. The Compose grids start with an empty store and need nothing.
+The default asset sets are stored by the first region to start against an asset store, and a marker file (`AssetSets.xml.loaded`, in `HALCYON_DATA_DIR` when that is set) names the sets stored, one per line. A start stores
+the sets in `AssetSets.xml` that the marker does not name, so **a grid that has run before loads this set by itself at its first region start** (the marker an older version wrote is empty: every set is tried once and the
+assets already held are kept, never replaced or deleted); a set that could not be stored in full is tried again at the next start. A new grid, and the Compose grids, start with an empty store and need nothing.
 
 ## What the tests prove, and what needs a viewer
 
