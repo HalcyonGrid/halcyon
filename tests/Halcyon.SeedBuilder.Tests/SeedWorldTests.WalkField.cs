@@ -302,7 +302,8 @@ namespace Halcyon.SeedBuilder.Tests
             SceneObjectGroup fence = FieldObject("Fence");
             Assert.That(IsPhysical(fence), Is.False);
             List<float[]> walls = fence.GetParts().Select(Box).ToList();
-            float innerMinX = walls.Min(w => w[0]), innerMaxX = walls.Max(w => w[3]), innerMinY = walls.Min(w => w[1]), innerMaxY = walls.Max(w => w[4]);
+            float thickness = walls.Min(w => Math.Min(w[3] - w[0], w[4] - w[1]));
+            float outerMinX = walls.Min(w => w[0]), outerMaxX = walls.Max(w => w[3]), outerMinY = walls.Min(w => w[1]), outerMaxY = walls.Max(w => w[4]);
             foreach (float[] wall in walls)
                 Assert.That(wall[5] - wall[2], Is.InRange(0.8f, 1.6f), "a fence a ball cannot roll over, low enough to see over");
 
@@ -310,40 +311,19 @@ namespace Halcyon.SeedBuilder.Tests
             {
                 float[] box = Box(FieldObject(name).RootPart);
                 Assert.That(box[2], Is.EqualTo(TerrainModel.Land).Within(0.001).Or.GreaterThan(TerrainModel.Land), name + " on the ground or on the one below");
-                Assert.That(box[0] > innerMinX && box[3] < innerMaxX && box[1] > innerMinY && box[4] < innerMaxY, Is.True, name + " is inside the fence");
+                Assert.That(box[0] >= outerMinX + thickness && box[3] <= outerMaxX - thickness && box[1] >= outerMinY + thickness && box[4] <= outerMaxY - thickness, Is.True, name + " is inside the fence");
             }
 
-            // The fence is made of boxes around a rectangle; the gaps of the ring are found by walking its sides.
-            double gate = Gaps(walls, innerMinX, innerMaxX, innerMinY, innerMaxY);
-            Assert.That(gate, Is.InRange(1.8, 3.0), "one gate, wide enough for an avatar and little more");
-        }
-
-        // The total length of the openings of the ring of boxes: for each side of the outer rectangle, the length not covered by a box that touches that side.
-        private static double Gaps(List<float[]> walls, float minX, float maxX, float minY, float maxY)
-        {
-            const float eps = 0.01f;
-            double total = 0;
-            foreach (bool alongX in new[] { true, false })
-            {
-                foreach (bool low in new[] { true, false })
-                {
-                    float side = alongX ? (low ? minY : maxY) : (low ? minX : maxX);
-                    List<(float from, float to)> covered = walls
-                        .Where(w => alongX ? (low ? Math.Abs(w[1] - side) < eps : Math.Abs(w[4] - side) < eps) : (low ? Math.Abs(w[0] - side) < eps : Math.Abs(w[3] - side) < eps))
-                        .Select(w => alongX ? (w[0], w[3]) : (w[1], w[4]))
-                        .OrderBy(c => c.Item1).ToList();
-                    float start = alongX ? minX : minY, end = alongX ? maxX : maxY, at = start;
-                    foreach ((float from, float to) in covered)
-                    {
-                        if (from > at + eps)
-                            total += from - at;
-                        at = Math.Max(at, to);
-                    }
-                    if (end > at + eps)
-                        total += end - at;
-                }
-            }
-            return total;
+            // Walk the middle of the fence's ring, 5 cm at a time: what is not under a wall is the gate.
+            float x0 = outerMinX + thickness / 2f, x1 = outerMaxX - thickness / 2f, y0 = outerMinY + thickness / 2f, y1 = outerMaxY - thickness / 2f;
+            double open = 0;
+            List<(float x, float y)> ring = new List<(float, float)>();
+            for (float t = 0; t <= x1 - x0; t += 0.05f) { ring.Add((x0 + t, y0)); ring.Add((x0 + t, y1)); }
+            for (float t = 0; t <= y1 - y0; t += 0.05f) { ring.Add((x0, y0 + t)); ring.Add((x1, y0 + t)); }
+            foreach ((float x, float y) in ring)
+                if (!walls.Any(w => x >= w[0] - 0.001f && x <= w[3] + 0.001f && y >= w[1] - 0.001f && y <= w[4] + 0.001f))
+                    open += 0.05;
+            Assert.That(open, Is.InRange(1.8, 3.0), "one gate, wide enough for an avatar and little more");
         }
 
         [Test]

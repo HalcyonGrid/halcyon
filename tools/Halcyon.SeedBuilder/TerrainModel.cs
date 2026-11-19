@@ -49,6 +49,10 @@ namespace Halcyon.SeedBuilder
         /// <summary>The height, in metres, of the ground at (<paramref name="x"/>, <paramref name="y"/>) of the region in <paramref name="column"/> (0 is region A, 1 is region B).</summary>
         public static double HeightAt(int column, double x, double y)
         {
+            // The walk field is level by construction: no feature of the land is allowed to reach it, whatever the features become.
+            if (column == 1 && x >= FieldMinX && x <= FieldMaxX && y >= FieldMinY && y <= FieldMaxY)
+                return Land;
+
             double gx = column * (double)Size + x;
             double height = Land;
             foreach (Feature feature in Features)
