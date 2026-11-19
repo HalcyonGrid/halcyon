@@ -17,12 +17,12 @@ about what it is before depending on it.
 
 | Area | State |
 | --- | --- |
-| Build | .NET 11, SDK-style projects, eight assemblies. `mise run build` is clean on Linux. |
-| Tests | 91 unit tests and 3 integration tests pass on Linux. The integration tests start MySQL in a container. |
+| Build | .NET 11, SDK-style projects (the layout is in [AGENTS.md](AGENTS.md)). `mise run build` is clean on Linux. |
+| Tests | Unit tests; integration tests and headless viewer tests, which start MySQL (and a Valkey store) in containers; container tests of the Compose grid. `mise tasks` lists them. |
 | Simulator | Starts as a region of a grid (the user, grid and messaging servers beside it; standalone mode is removed, ADR 0040) on Linux against MySQL, with assets on local disk or a WHIP server and Jolt physics, creates its region and serves HTTP; this is checked by integration tests and by headless viewer tests. |
-| Grid servers | Compile. Not yet started on .NET 11. |
+| Grid servers | The user, grid and messaging servers run on .NET 11 in the Compose test grid beside Aperture and the inventory, offline message and grid pages services, which the container tests start and check. |
 | Physics | **Jolt Physics, not yet tried in a viewer.** PhysX could not run off Windows; its engine has been ported to Jolt ([ADR physics/0002](docs/physics/adr/0002-jolt-physics-replaces-physx.md)) in `src/Halcyon.Physics`: prims, collisions, avatars and vehicles, checked by unit tests and by the boot test. It is the only engine ([ADR physics/0003](docs/physics/adr/0003-jolt-is-the-only-physics-engine.md)), used by the region directly ([ADR physics/0004](docs/physics/adr/0004-physics-abstractions-collapsed.md)); the old `physics` setting is ignored. What to check in a viewer is in [docs/physics-validation.md](docs/physics-validation.md). |
-| Windows | Not built or tested on this branch yet. |
+| Windows | CI builds and unit-tests it on a Windows runner ([ci.yaml](.github/workflows/ci.yaml)); a grid has not been run there. |
 
 The last release that runs in production is on `master` (.NET Framework 4.7.1,
 Windows and Mono).
