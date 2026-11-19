@@ -14,8 +14,11 @@ You need Docker with Compose v2 and [mise](https://mise.jdx.dev) (or run the two
 
 ```sh
 mise run images:build      # docker buildx bake: every image, tagged :dev (a minute or two)
-mise run grid:up           # docker compose up --wait
+mise run grid:up           # builds the seed world, then docker compose up --wait
 ```
+
+`grid:up` also builds the [test world](#the-test-world) (a few seconds) and starts the grid with it loaded into both regions. `HALCYON_SEED=0 mise run grid:up` starts a grid with empty regions
+instead, and so does `docker compose up` run by hand.
 
 When it is ready it prints the grid URI to use in the viewer (`http://127.0.0.1:8002/` by default). `up --wait` returns only when every service is healthy, which is the test that the grid is ready: the databases are
 created, the three grid servers answer, Aperture is up and both regions have registered with the grid server. It took
@@ -60,6 +63,45 @@ docker compose -f deploy/compose/compose.yaml exec -T -e MYSQL_PWD=halcyon-test-
 ```
 
 The first login then logs one warning per folder it created ("Created the missing system folder"), in the user server's log.
+
+## The test world
+
+The release checklist ([docs/viewer-validation.md](../../docs/viewer-validation.md)) needs a world before most of its lines can be tried, and every pass used to start by building one by hand. The grid
+now comes with one: each region loads a region archive into itself the first time it starts, so a pass starts at the welcome sign and every pass runs against the same scene. Everything in it is made in this
+repository (the layout is C# in [tools/Halcyon.SeedBuilder](../../tools/Halcyon.SeedBuilder), the scripts and the notecard are files in [seed/](seed/)), with the grid's own default textures; it is owned by Test User.
+
+**Where things are** (region A is at 1000,1000 and its east edge is region B's west edge; x is east, y is north, in metres; a new avatar arrives at 128, 128 in region A):
+
+| Station | Where | Checklist line (docs/viewer-validation.md) |
+| --- | --- | --- |
+| Welcome sign | A 128, 136 (hover text names every station) | the first thing you see |
+| Chair, six linked prims with a sit target | A 120, 122 | Sit; link and unlink |
+| Hello box (a script that says "Hello" on touch and every 60 seconds); another in B at 40, 122 | A 136, 122 | Scripts run and chat |
+| Giver box (a notecard and a full-permission cube; touch gives both) | A 146, 122 | Give; the contents of an object |
+| Teleporter pads (touch shows the map at the other region's landing point: B at 24, 128; A at 128, 128) | A 156, 122 and B 32, 122 | Teleport |
+| No-copy cube (hover text says so) | A 110, 122 | Take and rez permissions (brief 28) |
+| Border path (flat prims along y = 128, from A's middle over the seam to 96 m into B) and a marker post on each side | A 128 to 256 and B 0 to 96; posts at A 248, 134 and B 8, 134 | Cross regions |
+| Shape gallery: one of each primitive type (box, cylinder, prism, sphere, torus, tube, ring) and eight variants with cut, hollow, twist and taper | A 92 to 120, y = 150 and 156 | Rez and edit prims; the mesher and physics shapes |
+| Texture wall: ten panels (repeats, offset, rotation, colour, glow, transparency, full bright, mirrored, shiny) | A 150 to 177, y = 164 | Textures |
+| Physical objects: a stack of five boxes and a ball near the build area, a ball 6 m from the border | A 140, 106 and 144, 108; A 250, 140 | Physics; crossing a border |
+| Mesh ramp, with a physics shape | A 205, 150 | Rez and edit mesh |
+| Build area: flat land at 25 m, 80 m by 80 m, nothing on it | A x 150 to 230, y 20 to 100 | Building from nothing |
+
+The land is 25 m with the water at 20 m: a beach in the south-west corner of A, a hill (41 m) in its north-west, a low ridge across the border in the north, a pond and a hill in B. The heights match along
+the seam within 10 cm. The archives carry no parcels (an archive cannot), so About Land shows each region's default parcel.
+
+**How it works.** `mise run seed:build` writes `artifacts/seed/region-a.oar`, `region-b.oar` and `manifest.json` (nothing is committed: the archives are build output). The regions mount `artifacts/seed` at
+`/config/seed` read-only and are given `[Startup] seed_oar` (`HALCYON__STARTUP__SEED_OAR=/config/seed/region-a.oar`) only when `HALCYON_SEED` is set and not empty; `mise run grid:up`, `grid:up:metrics` and
+`grid:dev` set it (and `HALCYON_SEED_DIR` to the archives' folder) unless `HALCYON_SEED=0`, in [seed-switch.sh](seed-switch.sh). A bare `docker compose up` sets neither, mounts the empty folder
+[config/seed](config/seed) and starts empty regions. The region loads the archive **once, into an empty region, and never over content**: "empty" is no objects and the terrain a new region is given;
+"once" is a marker file, `seed/<region UUID>.done` in the region's `/data` volume, written after the world is in the region's database. So:
+
+- a restart does not load it again, and a region you cleared by hand stays clear;
+- a region that has objects (or terrain someone edited) and no marker is left as it is, and says so in its log;
+- `mise run grid:down -- -v` deletes the databases and the volumes (the markers too), so the next `grid:up` seeds again;
+- an empty grid is `HALCYON_SEED=0 mise run grid:up`; to take the world out of a grid that has it, reset the grid (`grid:down -- -v`) and start it with `HALCYON_SEED=0`.
+
+Test User owns everything and is the estate owner of a new grid (both regions' `master_avatar_uuid` is its fixed UUID). The headless viewer tests do not use this world: they build their own scenes in code.
 
 ## What is published
 
@@ -183,6 +225,7 @@ Set them in the environment or in a `.env` file beside `compose.yaml`.
 | `HALCYON_REGION_GRACE` | `60s` | How long a region has to stop before it is killed. |
 | `MYSQL_ROOT_PASSWORD`, `HALCYON_DB_PASSWORD` | throwaways | MySQL's root and the account Halcyon runs as. Set before the first `up`: MySQL keeps the first ones in its volume. |
 | `HALCYON_TEST_PASSWORD` | `halcyon-test-pass` | The password of the Test User account. |
+| `HALCYON_SEED`, `HALCYON_SEED_DIR` | unset, `./config/seed` | The seed world ([above](#the-test-world)): with `HALCYON_SEED` set and not empty each region loads its archive from `HALCYON_SEED_DIR` (`artifacts/seed`) once. The mise tasks set both unless `HALCYON_SEED=0`; set by hand, anything not empty seeds, `0` included. |
 | `HALCYON_GRID_KEY` | a throwaway | The key the grid servers and simulators share. |
 | `HALCYON_APERTURE_TOKEN` | a throwaway | The token between the simulators and Aperture. |
 | `HALCYON_INVENTORY_TOKEN` | a throwaway | The token between the simulators and the inventory service. |
@@ -238,9 +281,11 @@ To work on the code with a grid running, use the developer grid, an overlay on t
 
 ## Checking it
 
-`mise run test:containers` builds the images, runs this compose file under a project name of its own, checks every
+`mise run test:containers` builds the images and the seed world, runs this compose file under a project name of its own, checks every
 service is healthy, both regions are in the grid database and answer their three health endpoints, makes an account on
 the console, logs it in, reads its inventory through the AISv3 capability the login's seed offers on port 8004, stops a region and checks it exited 0 inside its grace period, and takes everything down.
+`SeededGridTests` brings the grid up with the seed world and checks the objects in `halcyon_rdb` against `artifacts/seed/manifest.json`, that they are Test User's, that a restart does not load the archive again and
+that a region with content and no marker is not seeded over; a grid without it holds no objects.
 It needs ports 8000, 8002, 8004, 9000 and 9001 on 127.0.0.1 free, so stop this grid first.
 `ApertureScaleTests` does the same for the two-instance overlay above, in a project of its own with every published port
 moved (18000 to 18010, 19000, 19001), so it can run beside a grid you have up.

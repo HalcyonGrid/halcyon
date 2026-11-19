@@ -19,6 +19,20 @@ release notes name each item). Items are newest first within their release. This
    It applies the numbered scripts the database has not had, records each one, and is safe to repeat ([database.md](database.md#upgrading-a-database) has the list).
 3. **Read the items below** for the release you are going to, then start the grid servers and the regions.
 
+## A region can load an archive into itself once: `[Startup] seed_oar` (handoff brief 32)
+
+[configuration.md](configuration.md) (`seed_oar`), [deploy/compose/README.md](../deploy/compose/README.md#the-test-world). No database upgrade; nothing changes unless you set the key.
+
+**What you will notice**
+
+- **`seed_oar` is new and off by default.** With it set, a region that has no objects and the terrain a new region is given loads that archive at start-up, once, and writes `seed/<region UUID>.done` under
+  `HALCYON_DATA_DIR`; a region with content, or one that has the marker, is left alone and nothing is ever deleted for it. It is for a test grid's ready-made world (the Compose grid sets it unless
+  `HALCYON_SEED=0`); a production grid does not set it. A process that runs more than one region and sets it does not start.
+- **An archive load (`load oar`, the admin API's `archives:load`) gives physics the archive's terrain at once**, when the terrain is applied, not at the scene's next terrain tick a second or so later. Physical objects in
+  an archive that is loaded over a very different terrain used to fall through the new ground and be returned as objects that went off the world.
+- **The Compose test grid's regions are owned by `Test User`**: both `master_avatar_uuid` are its fixed UUID, so the estate of a grid started from nothing is Test User's (it was the null UUID). A Compose grid
+  that already has its volumes keeps the estate it made.
+
 ## `outside_ip` may be a DNS name, and is checked at start-up (ADR 0030, handoff brief 31)
 
 [configuration.md](configuration.md#region-files), [containers.md](containers.md#running-with-a-public-hostname-the-proxy-tier-tls). **Nothing needs doing if `outside_ip` is unset or an IPv4 address.**

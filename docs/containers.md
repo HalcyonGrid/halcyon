@@ -293,6 +293,12 @@ their own host, a stopped process leaving the rotation, nothing under `/config`.
   startup_console_commands_file`, [configuration](configuration.md)): `ensure user Test User ${HALCYON_TEST_PASSWORD} ...`
   at the fixed UUID `5d8a2c10-0000-4000-8000-000000ac0001`, so a grid comes up with one account to log in as and nothing
   has to attach to a console. `ensure user` leaves an existing account alone, so a restart changes nothing.
+- **The test world.** The Compose grids' regions load a ready-made world into themselves once ([the test world](../deploy/compose/README.md#the-test-world)): `compose.yaml` mounts a folder read-only at **`/config/seed`**
+  (`artifacts/seed`, where `mise run seed:build` writes `region-a.oar` and `region-b.oar`, when `HALCYON_SEED_DIR` names it; an empty folder in the repository otherwise, so Docker never creates a
+  host folder as root) and sets `HALCYON__STARTUP__SEED_OAR` to the region's archive only when `HALCYON_SEED` is set and not empty (`${HALCYON_SEED:+/config/seed/region-a.oar}`; the mise tasks set it unless
+  `HALCYON_SEED=0`). The region, which is the one component that may keep a state of its own (ADR 0032), writes the marker `seed/<region UUID>.done` under **`/data`**, in its own volume: a region that has
+  the marker, or has content, is not seeded, and `grid:down -- -v` deletes the marker with the volume ([configuration.md](configuration.md), `seed_oar`). The seed is a Compose test-grid convenience:
+  `halcyon-admin grid init --emit compose` renders no seed, no `HALCYON_SEED` and no fixed test account, and the Helm chart (when there is one) does not seed either.
 - **Aperture's cache directory and WHIP host** are `HALCYON__ASSETSREAD__CACHEPATH` and `HALCYON__ASSETWHIP1__HOST`
   in the Compose files, not in `aperture.toml`: a path of the container has no place in a file the developer grid also
   runs on the host.
@@ -319,6 +325,7 @@ made harmless:
 | Crash reports (`save_crashes`, `crash_dir`), off by default | set `crash_dir` under `/data` if you turn them on |
 | The admin API's content folder, `[AdminApi] content_directory`: archives and heightmaps an administrator puts there and collects, and what a save through the API wrote | `/data/admin-content`; **a region container's folder is its own**: mount a volume there (or point `HALCYON__ADMINAPI__CONTENT_DIRECTORY` at one) to put an archive in and take one out; a save's temporary files (`.partial-*`) are removed at start-up |
 | `terrain.raw` and other files the console commands write beside the process | `/data` (`dataDir()`); OAR and XML saves go where the command names |
+| The seed marker of a region, `seed/<region UUID>.done`, written after `[Startup] seed_oar` has loaded its archive into an empty region | `/data/seed/` (`Util.dataDir()`); it is what stops the seed coming back after the region was cleared, so it lives and dies with the region's volume |
 | Aperture's cache of assets it read | `[AssetsRead] CachePath`, `/data/aperture-cache` in the Compose grid |
 | The TLS proxy's certificates and ACME account (the `proxy` service of the TLS overlay) | `/data/caddy`, the `proxy-data` volume; its own `/config` and `/tmp` are never written to a place worth keeping |
 | The .NET runtime's diagnostics sockets | switched off (`DOTNET_EnableDiagnostics=0`); `/tmp` is writable anyway |
