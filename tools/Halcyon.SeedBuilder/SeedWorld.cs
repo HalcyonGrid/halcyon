@@ -11,7 +11,7 @@ namespace Halcyon.SeedBuilder
     /// (<c>docs/viewer-validation.md</c>) needs something to sit on, a border to cross, a script that talks: this is where those are, the same on every grid. The layout is C# so that a place and a
     /// size are checked by the compiler and by the tests; the scripts and the notecards are readable files in <c>deploy/compose/seed/</c>.
     /// <para>Region A, north is +y: the welcome sign at the landing point (128, 128 is where a new avatar arrives), the chair, the Hello box, the giver box and the teleporter pad in a row 6 m south of the
-    /// border path, the no-copy cube beside them; the shape gallery and the texture wall to the north, the mesh ramp north-east, the physical objects south-west of the flat 80 m square build area (x 150 to 230,
+    /// border path, the no-copy cube beside them; the shape gallery and the texture wall to the north, the mesh ramp north-east, the contents test box (a hundred items inside it) 8 m west of the welcome sign, the physical objects south-west of the flat 80 m square build area (x 150 to 230,
     /// y 20 to 100), and a physical ball 6 m from the border. The border path runs east along y = 128 from the middle of A into B, and crosses the border over a trench 5 m deep (16 m along the path, 20 m across, with a walk-out ramp at its west end): the tiles are a bridge at the path height, so a fall through at the crossing is visible.</para>
     /// </summary>
     public static class SeedWorld
@@ -28,7 +28,7 @@ namespace Halcyon.SeedBuilder
         /// <summary>The world as it has it: the stations of region A, for the docs and the tests to name.</summary>
         public static readonly string[] StationNames =
         {
-            "Welcome sign", "Chair", "Hello box", "Giver box", "Teleporter to Region B", "No-copy cube", "Mesh ramp", "Physical ball at the border",
+            "Welcome sign", "Chair", "Hello box", "Giver box", "Teleporter to Region B", "No-copy cube", "Mesh ramp", "Physical ball at the border", "Contents test box",
         };
 
         /// <summary>Builds both regions.</summary>
@@ -58,6 +58,7 @@ namespace Halcyon.SeedBuilder
             TextureWall(b);
             PhysicalObjects(b);
             MeshRamp(b);
+            ContentsTest.Build(b);
 
             return b.Finish("region-a.oar", 0);
         }

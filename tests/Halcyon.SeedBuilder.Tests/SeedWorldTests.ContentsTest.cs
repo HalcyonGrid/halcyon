@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Halcyon.Framework;
+using Halcyon.Region.CoreModules.World.Archiver;
 using Halcyon.Region.Framework.Interfaces;
 using Halcyon.Region.Framework.Scenes;
 using Halcyon.Testing;

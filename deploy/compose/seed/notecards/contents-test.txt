@@ -1,0 +1,4 @@
+Halcyon test world
+
+This is one of the 100 items of the Contents test box in Region A, next to the welcome sign.
+Contents test: every item has a number in its name ("Item 001 ...", "Item 002 ..."): if the list in Edit > Content stops short, the number after the last one shown is where it stopped.

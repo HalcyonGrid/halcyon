@@ -47,7 +47,7 @@ namespace Halcyon.SeedBuilder
     public sealed class RegionBuilder
     {
         /// <summary>The permissions of everything the world makes: copy, modify, transfer and move (and export for the owner, as a new prim has it).</summary>
-        private const uint Full = (uint)(PermissionMask.Copy | PermissionMask.Modify | PermissionMask.Transfer | PermissionMask.Move);
+        internal const uint Full = (uint)(PermissionMask.Copy | PermissionMask.Modify | PermissionMask.Transfer | PermissionMask.Move);
 
         private readonly string m_name;
         private readonly ContentFiles m_content;
@@ -182,28 +182,28 @@ namespace Halcyon.SeedBuilder
         // ---- inside -----------------------------------------------------------------------------------------
 
         /// <summary>A script from the content directory, in the part's inventory; it starts when the region starts the object.</summary>
-        public void AddScript(SceneObjectPart part, string scriptName)
+        public TaskInventoryItem AddScript(SceneObjectPart part, string scriptName, string itemName = null, uint permissions = Full)
         {
             byte[] source = m_content.Script(scriptName);
             UUID assetId = SeedIds.ForContent("script/" + scriptName, source);
             m_assets[assetId] = new SeedAsset(assetId, AssetType.LSLText, source);
-            AddItem(part, scriptName, AssetType.LSLText, InventoryType.LSL, assetId, Full);
+            return AddItem(part, itemName ?? scriptName, AssetType.LSLText, InventoryType.LSL, assetId, permissions);
         }
 
         /// <summary>A notecard from the content directory, in the part's inventory.</summary>
-        public void AddNotecard(SceneObjectPart part, string cardName, string itemName)
+        public TaskInventoryItem AddNotecard(SceneObjectPart part, string cardName, string itemName, uint permissions = Full)
         {
             byte[] card = Notecard(m_content.Notecard(cardName));
             UUID assetId = SeedIds.ForContent("notecard/" + cardName, card);
             m_assets[assetId] = new SeedAsset(assetId, AssetType.Notecard, card);
-            AddItem(part, itemName, AssetType.Notecard, InventoryType.Notecard, assetId, Full);
+            return AddItem(part, itemName, AssetType.Notecard, InventoryType.Notecard, assetId, permissions);
         }
 
         /// <summary>
         /// A small box in the part's inventory as an object item, with every permission: what a giver hands over. The object is stored in the asset's XML form, the one a region reads from an inventory
         /// object that is not in the binary form.
         /// </summary>
-        public void AddObjectItem(SceneObjectPart part, string itemName, Vector3 size)
+        public TaskInventoryItem AddObjectItem(SceneObjectPart part, string itemName, Vector3 size, uint permissions = Full)
         {
             SceneObjectPart cube = NewPart("gift/" + part.UUID + "/" + itemName, itemName, PrimitiveBaseShape.CreateBox(), size);
             cube.GroupPosition = Vector3.Zero;
@@ -211,7 +211,7 @@ namespace Halcyon.SeedBuilder
             byte[] xml = new UTF8Encoding(false).GetBytes(Halcyon.Region.Framework.Scenes.Serialization.SceneObjectSerializer.ToOriginalXmlFormat(gift, false));
             UUID assetId = SeedIds.ForContent("object/" + itemName, xml);
             m_assets[assetId] = new SeedAsset(assetId, AssetType.Object, xml);
-            AddItem(part, itemName, AssetType.Object, InventoryType.Object, assetId, Full);
+            return AddItem(part, itemName, AssetType.Object, InventoryType.Object, assetId, permissions);
         }
 
         /// <summary>An item of any type in the part's inventory, for an asset the archive carries or a default asset of the grid.</summary>
