@@ -1088,6 +1088,25 @@ namespace Halcyon.Physics
             {
                 _properties.LockedAxes = axis;
             }
+
+            _scene.QueueCommand(new Commands.GenericSyncCmd(this, scene => ApplyAxisLockSync()));
+        }
+
+        /// <summary>
+        /// Applies the axis lock as it now is: the scene keeps this prim's locked axes clear of turn
+        /// from here on, and what turn it had about them is taken away at once.
+        /// </summary>
+        private void ApplyAxisLockSync()
+        {
+            LibreMetaverse.Vector3 locked;
+            lock (_properties)
+            {
+                locked = _properties.LockedAxes;
+            }
+
+            _scene.AxisLockChanged(this, locked.X != 0f || locked.Y != 0f || locked.Z != 0f);
+
+            if (IsFreeDynamic) DoAxisLock(0f, 0);
         }
 
         public override LibreMetaverse.Vector3 Position

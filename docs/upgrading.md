@@ -38,6 +38,11 @@ vehicles, locked axes and scripted physical objects after the upgrade.
   not zero (1.2 came back as 0.985 for X 0.3, Y -0.4), and the vehicle code's angular deflection pushes the vehicle round by those angles. It is right now. Deflection in yaw alone or pitch alone, and the
   other two places the vehicle code reads the angles (spike detection and the vertical attractor use only X and Y), do not change. A vehicle moving off its heading in both pitch and yaw (a plane diving
   into a turn) is pushed along an axis up to about 13 degrees different from before (2 to 4 degrees nearer the true one) and swings a little differently. Nothing was re-tuned.
+- **An axis lock (`llSetStatus(STATUS_ROTATE_X, Y, Z, FALSE)`) holds from the first step (check 33).** It was applied after each step, so an object spun or struck got one frame of turn about a locked axis (1/66
+  of a radian at 1 rad/s) before it was cleared, which a hinge or a rail built on locked axes showed as a twitch. The locked turn is now taken out before the step and what the step does about the axis
+  (a contact's torque) is put back after it, so no pose is ever turned about a locked axis, and a lock set on an object that is already spinning stops that spin at once. An object being grabbed is still
+  free of its locks while the grab lasts. Content that relied on the twitch is not expected; a locked object pressed hard by a contact may sit against it a little differently, since the turn the contact asked
+  for about the locked axis is not allowed.
 
 ## One client address holds only a share of the login gate: `[Security] login_max_pending_per_address`
 

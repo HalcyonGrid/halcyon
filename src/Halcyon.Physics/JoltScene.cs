@@ -443,8 +443,10 @@ namespace Halcyon.Physics
         public float Simulate(float timeStep, uint ticksSinceLastSimulate, uint frameNum, bool dilated)
         {
             PendingImpulses.Apply(_world.Bodies);
+            StopLockedSpins();
             ApplyKinematicTargets(timeStep);
             StepWorld(timeStep);
+            UndoLockedTurns();
             StopMovedKinematics();
 
             // PhysX delivered contacts while fetching the step's results, before the prims synced.
@@ -460,6 +462,43 @@ namespace Halcyon.Physics
             }
 
             return 0.0f;
+        }
+
+        /// <summary>
+        /// Before the step: whatever turn the commands have just given the objects with a locked axis, about
+        /// that axis, is taken away, so the step cannot turn them about it.
+        /// </summary>
+        private void StopLockedSpins()
+        {
+            if (_axisLockedPrims.Count == 0) return;
+
+            foreach (JoltPrim prim in _axisLockedPrims)
+            {
+                if (!prim.Disposed) prim.StopLockedSpinBeforeStep();
+            }
+        }
+
+        /// <summary>
+        /// After the step: what it turned the objects with a locked axis about that axis is put back, before
+        /// anything reads their poses.
+        /// </summary>
+        private void UndoLockedTurns()
+        {
+            if (_axisLockedPrims.Count == 0) return;
+
+            foreach (JoltPrim prim in _axisLockedPrims)
+            {
+                if (!prim.Disposed) prim.UndoLockedTurnAfterStep();
+            }
+        }
+
+        /// <summary>The objects that have an axis locked, which the scene clears of spin about it before each step.</summary>
+        private readonly HashSet<JoltPrim> _axisLockedPrims = new HashSet<JoltPrim>();
+
+        internal void AxisLockChanged(JoltPrim prim, bool locked)
+        {
+            if (locked) _axisLockedPrims.Add(prim);
+            else _axisLockedPrims.Remove(prim);
         }
 
         private void StepWorld(float timeStep)
@@ -917,11 +956,13 @@ namespace Halcyon.Physics
             _collisionRepeatPrims.Remove(prim);
             _kinematicManager.KinematicRemoved(prim);
             _delayedCommands.Remove(prim);
+            _axisLockedPrims.Remove(prim);
             prim.Dispose();
         }
 
         internal void PrimBecameChild(JoltPrim prim)
         {
+            _axisLockedPrims.Remove(prim);
             _dynPrims.Remove(prim);
             _allPrims.Remove(prim);
             _kinematicManager.KinematicRemoved(prim);

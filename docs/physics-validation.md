@@ -211,14 +211,17 @@ Only two cases are covered by tests (a car drives straight, a balloon hovers).
 33. A quick check that these are as before: gravity (`gravity`, default -9.8), units, mass from
     density (`llGetMass` on boxes of each material), the script API, `llSetStatus` axis locks
     (open issue #39), and collision filtering between physical, phantom and volume-detect
-    objects.
+    objects. An axis lock (a door that only swings, a wheel that only spins) holds from the first
+    step: the object never turns about a locked axis of its own, not for one frame after it is
+    set, spun by a script or struck. The scene clears the locked turn out of the object before
+    each step and puts back what the step turned about the axis (a contact's torque), about the
+    centre of mass, before anything reads the pose. Grabbing an object (mouse drag) still
+    overrides its locks, as before.
 
 ## Known, kept from PhysX on purpose
 
 Each of these is old behaviour that the port kept because changing it would change content.
 You may meet them while testing. Each is the owner's call:
 
-- The axis lock is applied after each step, so one frame of rotation about a locked axis gets
-  through.
 - Setting the position of a free physical object does nothing unless it is selected (being
   edited).
