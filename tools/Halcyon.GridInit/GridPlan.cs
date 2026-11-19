@@ -120,6 +120,7 @@ namespace Halcyon.GridInit
         public static GridPlan Plan(GridAnswers a, SecretSet secrets, Guid? adminId)
         {
             List<ServiceSpec> services = Services(a, secrets);
+            RefuseBothOfflineStores(services);
             List<PlannedFile> files = new List<PlannedFile>();
 
             files.Add(SecretsFile(a, secrets));
@@ -151,6 +152,20 @@ namespace Halcyon.GridInit
             if (a.EmitCompose)
                 all.AddRange(ComposeRenderer.Render(plan));
             return new GridPlan { Answers = a, Secrets = secrets, Services = services, Files = all, AdminId = adminId };
+        }
+
+        /// <summary>
+        /// The built-in offline message service and the instant-message bridge are exclusive on a grid (ADR messaging/0001 amendment 5): a plan that holds the service beside the bridge, or a
+        /// region whose offline URL is the bridge's beside the service, is refused with one line. <see cref="Services"/> never builds one; this is the check that keeps it so.
+        /// </summary>
+        public static void RefuseBothOfflineStores(IReadOnlyList<ServiceSpec> services)
+        {
+            bool service = services.Any(x => x.Name == "offlinemessages");
+            bool bridge = services.Any(x => x.Name == "imbridge")
+                || services.Any(x => x.IsRegion && x.Secrets.Concat(x.Env).Any(p => p.Key == "HALCYON__MESSAGING__OFFLINEMESSAGEURL"));
+            if (service && bridge)
+                throw new GridInitException("The built-in offline message service and the instant-message bridge are exclusive: a region cannot use both, and the bridge does not store messages in the service. "
+                    + "Choose one. A grid with the bridge that still wants offline messages kept runs its own store behind the bridge (offline_upstream = \"legacy\" and offline_upstream_url in imbridge.toml).");
         }
 
         // ---- the secrets -------------------------------------------------------------------------------------------------------------------------------
@@ -262,15 +277,20 @@ namespace Halcyon.GridInit
             Common(inventory);
             list.Add(inventory);
 
-            ServiceSpec offline = new ServiceSpec { Name = "offlinemessages", Image = "halcyon-offlinemessages", Executable = "Halcyon.OfflineMessages", Title = "the offline message service", ConfigDirectory = "config/offlinemessages", SecretFile = "secrets/offlinemessages.env", Port = GridPorts.OfflineMessages };
-            Add(offline.Secrets, "HALCYON__OFFLINEMESSAGES__TOKEN", s[SecretNames.OfflineToken]);
-            Add(offline.Secrets, "HALCYON__OFFLINEMESSAGES__CORE_CONNECTION_STRING", Connection(a, s, a.CoreSchema, 0));
-            // Compose: the port is not published, the network is private, so the plain-HTTP warning is answered. systemd: bind the loopback address when everything is on this machine.
-            Add(offline.ComposeEnv, "HALCYON__OFFLINEMESSAGES__BEHIND_TLS_PROXY", "true");
-            if (loopbackServices)
-                Add(offline.SystemdEnv, "HALCYON__OFFLINEMESSAGES__LISTEN_ADDRESS", "127.0.0.1");
-            Common(offline);
-            list.Add(offline);
+            // The built-in offline message service and the instant-message bridge are exclusive on a grid (ADR messaging/0001 amendment 5): a region cannot use both the service and
+            // OfflineMessageURL, and the bridge does not chain to the service. With the bridge there is no service here (and no token for it).
+            if (!a.ImBridge)
+            {
+                ServiceSpec offline = new ServiceSpec { Name = "offlinemessages", Image = "halcyon-offlinemessages", Executable = "Halcyon.OfflineMessages", Title = "the offline message service", ConfigDirectory = "config/offlinemessages", SecretFile = "secrets/offlinemessages.env", Port = GridPorts.OfflineMessages };
+                Add(offline.Secrets, "HALCYON__OFFLINEMESSAGES__TOKEN", s[SecretNames.OfflineToken]);
+                Add(offline.Secrets, "HALCYON__OFFLINEMESSAGES__CORE_CONNECTION_STRING", Connection(a, s, a.CoreSchema, 0));
+                // Compose: the port is not published, the network is private, so the plain-HTTP warning is answered. systemd: bind the loopback address when everything is on this machine.
+                Add(offline.ComposeEnv, "HALCYON__OFFLINEMESSAGES__BEHIND_TLS_PROXY", "true");
+                if (loopbackServices)
+                    Add(offline.SystemdEnv, "HALCYON__OFFLINEMESSAGES__LISTEN_ADDRESS", "127.0.0.1");
+                Common(offline);
+                list.Add(offline);
+            }
 
             ServiceSpec pages = new ServiceSpec { Name = "gridpages", Image = "halcyon-gridpages", Executable = "Halcyon.GridPages", Title = "the grid pages", ConfigDirectory = "config/gridpages", SecretFile = "secrets/gridpages.env", Port = GridPorts.GridPages };
             Add(pages.Secrets, "HALCYON__GRIDPAGES__TOKEN", s[SecretNames.PagesToken]);
@@ -289,12 +309,10 @@ namespace Halcyon.GridInit
                 Add(bridge.Secrets, "HALCYON__IMBRIDGE__TOKEN", s[SecretNames.ImBridgeToken]);
                 Add(bridge.Secrets, "HALCYON__IMBRIDGE__CORE_CONNECTION_STRING", Connection(a, s, a.CoreSchema, 0));
                 Add(bridge.Secrets, "HALCYON__IMBRIDGE__OFFLINE_SECRET", s[SecretNames.OfflineHookSecret]);
-                Add(bridge.Secrets, "HALCYON__IMBRIDGE__OFFLINE_UPSTREAM_TOKEN", s[SecretNames.OfflineToken]);
                 Add(bridge.Secrets, "HALCYON__IMBRIDGE__XMPP_COMPONENT_SECRET", s[SecretNames.XmppComponentSecret]);
                 Add(bridge.Secrets, "HALCYON__IMBRIDGE__XMPP_ADMIN_PASSWORD", s[SecretNames.XmppAdminPassword]);
                 if (s.Has(SecretNames.ImBridgeValkeyPassword))
                     Add(bridge.Secrets, "HALCYON__SHAREDSTORE__CONNECTION", "valkey:" + GridPorts.SharedStore.ToString(CultureInfo.InvariantCulture) + ",user=imbridge,password=" + s[SecretNames.ImBridgeValkeyPassword]);
-                Add(bridge.Env, "HALCYON__IMBRIDGE__OFFLINE_UPSTREAM_URL", "http://" + svc + ":" + GridPorts.OfflineMessages.ToString(CultureInfo.InvariantCulture));
                 Add(bridge.Env, "HALCYON__IMBRIDGE__USER_SERVER_URL", "http://" + svc + ":" + GridPorts.UserServer.ToString(CultureInfo.InvariantCulture));
                 Add(bridge.Env, "HALCYON__IMBRIDGE__GRID_SERVER_URL", "http://" + svc + ":" + GridPorts.GridServer.ToString(CultureInfo.InvariantCulture));
                 Add(bridge.Env, "HALCYON__IMBRIDGE__SERVICE_AVATAR_ID", StableId("service-avatar", a.CoreSchema).ToString());
@@ -303,7 +321,6 @@ namespace Halcyon.GridInit
                 Add(bridge.Env, "HALCYON__IMBRIDGE__XMPP_ADMIN_API_URL", a.XmppAdminApiUrl);
                 Add(bridge.Env, "HALCYON__IMBRIDGE__XMPP_ADMIN_USER", a.XmppAdminUser);
                 Add(bridge.ComposeEnv, "HALCYON__IMBRIDGE__BEHIND_TLS_PROXY", "true");
-                bridge.After.Add("offlinemessages");
                 if (a.SharedStore == SharedStoreKind.Compose)
                     bridge.After.Add("valkey");
                 Common(bridge);
@@ -437,7 +454,8 @@ namespace Halcyon.GridInit
             yield return Config("config/messagingserver/MessagingServer_Config.xml", "the messaging server's configuration", MessagingServerXml(a));
             yield return Config("config/aperture/aperture.toml", "Aperture's configuration", ApertureToml(a));
             yield return Config("config/inventoryserver/inventoryserver.toml", "the inventory service's configuration", InventoryToml());
-            yield return Config("config/offlinemessages/offlinemessages.toml", "the offline message service's configuration", OfflineToml());
+            if (!a.ImBridge)
+                yield return Config("config/offlinemessages/offlinemessages.toml", "the offline message service's configuration", OfflineToml());
             yield return Config("config/gridpages/gridpages.toml", "the grid pages' configuration", GridPagesToml(a));
             if (a.ImBridge)
                 yield return Config("config/imbridge/imbridge.toml", "the instant-message bridge's configuration", ImBridgeToml());
@@ -609,7 +627,8 @@ namespace Halcyon.GridInit
             t.Append("    ").Append(Q("messaging=" + Url(svc, GridPorts.MessagingServer) + "/health/ready")).Append(",\n");
             t.Append("    ").Append(Q("inventory=" + Url(svc, GridPorts.InventoryInternal) + "/health/ready")).Append(",\n");
             t.Append("    ").Append(Q("aperture=" + Url(svc, GridPorts.Aperture) + "/health/ready")).Append(",\n");
-            t.Append("    ").Append(Q("offline-messages=" + Url(svc, GridPorts.OfflineMessages) + "/health/ready")).Append(",\n");
+            if (!a.ImBridge)
+                t.Append("    ").Append(Q("offline-messages=" + Url(svc, GridPorts.OfflineMessages) + "/health/ready")).Append(",\n");
             for (int i = 0; i < a.RegionCount; i++)
                 t.Append("    ").Append(Q("region-" + (i + 1).ToString(CultureInfo.InvariantCulture) + "=" + Url(svc, a.RegionPort(i)) + "/health/ready")).Append(",\n");
             t.Append("]\n");
@@ -619,7 +638,9 @@ namespace Halcyon.GridInit
         private static string ImBridgeToml()
         {
             return "# The instant-message bridge (docs/in-world-messaging.md). Every secret and address is in the environment (secrets/imbridge.env and the deployment).\n\n"
-                + "[ImBridge]\nlisten_address = \"*\"\nport = " + GridPorts.ImBridge.ToString(CultureInfo.InvariantCulture) + "\noffline_upstream = \"service\"\n";
+                + "# An IM for a resident who is not online and has no linked phone is not stored: the bridge and the built-in offline message service are exclusive, and \"none\" stores nothing.\n"
+                + "# To keep such messages, run your own store that speaks the legacy offline protocol and set offline_upstream = \"legacy\" and offline_upstream_url (docs/in-world-messaging.md).\n"
+                + "[ImBridge]\nlisten_address = \"*\"\nport = " + GridPorts.ImBridge.ToString(CultureInfo.InvariantCulture) + "\noffline_upstream = \"none\"\n";
         }
 
         private static string RegionToml(GridAnswers a, int index, Guid? adminId)

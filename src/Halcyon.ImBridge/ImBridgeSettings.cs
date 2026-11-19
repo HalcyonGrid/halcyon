@@ -9,7 +9,7 @@ namespace Halcyon.ImBridge
     /// <summary>
     /// What <c>imbridge.toml</c> says (brief 41 decision 13), read through Halcyon.Configuration (ADR 0016), so <c>HALCYON__IMBRIDGE__TOKEN</c> and the other
     /// environment variables override the file. The keys every service has come from <see cref="ServiceSettings"/>. Every secret (the token, the connection
-    /// string, the secret in the offline URL, the component secret, the invite API password, the upstream's token) is accepted only from the environment or
+    /// string, the secret in the offline URL, the component secret, the invite API password) is accepted only from the environment or
     /// from the file its <c>_file</c> key names, never from <c>imbridge.toml</c> (<see cref="ImBridgeService.Definition"/> lists them in <c>SecretKeys</c>). There
     /// is no <c>enabled</c> key: a grid turns the feature off by not starting the process. Every number is read strictly and has a range. The names are provisional.
     /// </summary>
@@ -42,14 +42,15 @@ namespace Halcyon.ImBridge
         /// <summary>The secret path segment of the region's offline URL (<c>offline_secret</c> or <c>offline_secret_file</c>), 32 or more URL-safe characters. Never logged.</summary>
         public string OfflineSecret { get; set; } = String.Empty;
 
-        /// <summary>What happens to an offline message the bridge does not consume: <c>none</c>, <c>legacy</c> (the toolkit's XML page) or <c>service</c> (the offline message service's JSON protocol: <c>store</c>, <c>claim</c> and <c>ack</c>).</summary>
+        /// <summary>
+        /// What happens to an offline message the bridge does not consume: <c>none</c> (it is not stored) or <c>legacy</c> (it is relayed to a store that speaks the legacy offline protocol, the
+        /// website toolkit's page or an operator's own). There is no mode for Halcyon's built-in offline message service: the bridge and that service are exclusive on a grid
+        /// (ADR messaging/0001 amendment 5), and <c>service</c>, which was that mode, is refused at start-up.
+        /// </summary>
         public string OfflineUpstream { get; set; } = "none";
 
-        /// <summary>The upstream's base address: the website toolkit's page for <c>legacy</c>, the offline message service (<c>http://offline:8008</c>) for <c>service</c>.</summary>
+        /// <summary>The upstream's base address for <c>legacy</c>: the toolkit's page or the operator's own store.</summary>
         public string OfflineUpstreamUrl { get; set; } = String.Empty;
-
-        /// <summary>The offline message service's token for <c>service</c> (the regions' <c>[Messaging] OfflineMessageToken</c>, sent as <c>Authorization: Bearer</c>). A secret (environment or <c>offline_upstream_token_file</c>).</summary>
-        public string OfflineUpstreamToken { get; set; } = String.Empty;
 
         /// <summary>The account of the service avatar, an ordinary account that never logs in (<c>service_avatar_id</c>).</summary>
         public string ServiceAvatarId { get; set; } = String.Empty;
@@ -179,7 +180,6 @@ namespace Halcyon.ImBridge
             OfflineSecret = ReadSecret(config, "offline_secret", OfflineSecret);
             OfflineUpstream = config.GetString("offline_upstream", OfflineUpstream).Trim().ToLowerInvariant();
             OfflineUpstreamUrl = config.GetString("offline_upstream_url", OfflineUpstreamUrl);
-            OfflineUpstreamToken = ReadSecret(config, "offline_upstream_token", OfflineUpstreamToken);
             ServiceAvatarId = config.GetString("service_avatar_id", ServiceAvatarId);
             XmppDomain = config.GetString("xmpp_domain", XmppDomain);
             XmppComponentDomain = config.GetString("xmpp_component_domain", XmppComponentDomain);
@@ -236,13 +236,11 @@ namespace Halcyon.ImBridge
                         yield return "[ImBridge] offline_upstream_url must be an http or https address when offline_upstream is legacy.";
                     break;
                 case "service":
-                    if (!IsHttpUrl(OfflineUpstreamUrl))
-                        yield return "[ImBridge] offline_upstream_url must be an http or https address when offline_upstream is service (the offline message service's address).";
-                    if (String.IsNullOrEmpty(OfflineUpstreamToken))
-                        yield return "[ImBridge] offline_upstream_token is not set (set " + EnvironmentName("offline_upstream_token") + ", or offline_upstream_token_file to a file that holds it: the offline message service's token, the regions' OfflineMessageToken).";
+                    yield return "[ImBridge] offline_upstream = \"service\" is no longer a mode: the bridge and the built-in offline message service are exclusive on a grid, so the bridge does not call it. "
+                        + "The allowed values are none and legacy (legacy takes offline_upstream_url: your own store, or the website toolkit's page).";
                     break;
                 default:
-                    yield return "[ImBridge] offline_upstream must be none, legacy or service.";
+                    yield return "[ImBridge] offline_upstream must be none or legacy.";
                     break;
             }
 

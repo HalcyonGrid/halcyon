@@ -81,8 +81,11 @@ namespace Halcyon.GridInit
         {
             List<string> names = new List<string>
             {
-                SecretNames.GridKey, SecretNames.DatabasePassword, SecretNames.ApertureToken, SecretNames.InventoryToken, SecretNames.OfflineToken, SecretNames.PagesToken, SecretNames.WhipPassword,
+                SecretNames.GridKey, SecretNames.DatabasePassword, SecretNames.ApertureToken, SecretNames.InventoryToken, SecretNames.PagesToken, SecretNames.WhipPassword,
             };
+            // The built-in offline message service and the bridge are exclusive (ADR messaging/0001 amendment 5): the service's token exists only with the service.
+            if (!a.ImBridge)
+                names.Insert(names.IndexOf(SecretNames.InventoryToken) + 1, SecretNames.OfflineToken);
             if (a.SharedStore == SharedStoreKind.Compose)
                 names.Add(SecretNames.SharedStorePassword);
             else if (a.SharedStore == SharedStoreKind.External && (!string.IsNullOrEmpty(a.Secrets.SharedStorePassword) || (stored != null && stored.ContainsKey(SecretNames.SharedStorePassword))))

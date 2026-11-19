@@ -77,7 +77,16 @@ namespace Halcyon.GridInit
                 return Wrong(env, report, problems);
 
             // 3. Can the files be written, and can the database be reached? Nothing has been changed yet.
-            GridPlan sketch = GridPlanner.Plan(a, secrets, null);
+            GridPlan sketch;
+            try
+            {
+                sketch = GridPlanner.Plan(a, secrets, null);
+            }
+            catch (GridInitException e)
+            {
+                return Wrong(env, report, new[] { e.Message });
+            }
+
             OutputWriter writer = new OutputWriter(a.OutputDirectory, a.Force, a.DryRun);
             List<string> blocks = writer.Preflight(sketch.Files).ToList();
             if (blocks.Count > 0)

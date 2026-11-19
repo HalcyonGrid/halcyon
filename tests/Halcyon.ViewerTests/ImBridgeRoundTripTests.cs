@@ -22,10 +22,10 @@ namespace Halcyon.IntegrationTests.Viewer
     /// <summary>
     /// The instant-message bridge against a real region (brief 41 stage 2 item 4): headless viewers (LibreMetaverse clients) log in to a real region whose <c>OfflineMessageURL</c> is the
     /// bridge (through a round-robin proxy that stands for a balancer in front of <b>two</b> bridge processes, both connected to the one ejabberd container as the same component), the
-    /// offline message service behind the bridge is the world's own (the <c>service</c> upstream: two copies over the same MySQL), and a scripted phone logs in to ejabberd. In order: the
+    /// bridge has no offline upstream (<c>none</c>: the bridge and the built-in offline message service are exclusive, so the world's own service is not used), and a scripted phone logs in to ejabberd. In order: the
     /// pairing (a viewer IMs the service avatar <c>phone</c>, the reply IM carries the link, the invite is redeemed without a phone, the link goes active, the viewer is told); an IM from an
     /// online viewer to the linked, offline avatar arrives on the phone; the phone's answer arrives at the viewer from the linked avatar's id and name; the phone's message to an avatar who is
-    /// not online is stored and arrives at that avatar's next login; the failover (a clean stop, a kill, a restart of one bridge while the phone sends: how many messages did not arrive);
+    /// not online is not stored (the phone is told so, and nothing arrives at that avatar's next login); the failover (a clean stop, a kill, a restart of one bridge while the phone sends: how many messages did not arrive);
     /// and <c>unlink</c>. The silent network cut is its own test, marked Slow and skippable. Nothing else in this assembly needs Docker for a XMPP server: the container is this fixture's.
     /// </summary>
     [TestFixture]
@@ -98,7 +98,7 @@ namespace Halcyon.IntegrationTests.Viewer
                 await StartBridge(i);
             m_proxy = new RoundRobinProxy(ChildProcess.FreeTcpPort(), m_bridgePorts.Select(p => "http://127.0.0.1:" + p).ToArray());
 
-            // A region of its own whose offline module speaks the bridge's legacy protocol (a region cannot use both the service and the URL), reached through the proxy.
+            // A region of its own whose offline module speaks the bridge's legacy protocol (a region cannot use both the service and the URL: the two are exclusive), reached through the proxy.
             await World.StartRegion(RegionName, 1003, simulator =>
             {
                 var messaging = simulator.Configs["Messaging"];
@@ -177,9 +177,7 @@ namespace Halcyon.IntegrationTests.Viewer
                 { "HALCYON__IMBRIDGE__BEHIND_TLS_PROXY", "true" },
                 { "HALCYON__IMBRIDGE__CORE_CONNECTION_STRING", HalcyonDatabase.CoreConnectionString },
                 { "HALCYON__IMBRIDGE__OFFLINE_SECRET", OfflineSecret },
-                { "HALCYON__IMBRIDGE__OFFLINE_UPSTREAM", "service" },
-                { "HALCYON__IMBRIDGE__OFFLINE_UPSTREAM_URL", World.OfflineServiceUrl },
-                { "HALCYON__IMBRIDGE__OFFLINE_UPSTREAM_TOKEN", ViewerWorld.OfflineToken },
+                { "HALCYON__IMBRIDGE__OFFLINE_UPSTREAM", "none" },
                 { "HALCYON__IMBRIDGE__SERVICE_AVATAR_ID", m_service.Id.ToString() },
                 { "HALCYON__IMBRIDGE__XMPP_DOMAIN", Domain },
                 { "HALCYON__IMBRIDGE__XMPP_SERVER_HOST", "127.0.0.1" },
@@ -363,33 +361,23 @@ namespace Halcyon.IntegrationTests.Viewer
                 Assert.That(answer.FromAgentID, Is.EqualTo(m_bob.Id), "from the linked avatar's id");
                 Assert.That(answer.FromAgentName, Is.EqualTo(m_bob.First + " " + m_bob.Last), "and name");
             }
-
-            // The viewer wins and the phone gets a copy: the message was also stored for the avatar, so Bob's viewer shows it at the next login (the double delivery the brief names).
-            Mailbox bobBox = new Mailbox();
-            await using (ViewerSession b = await LogIn(m_bob, bobBox))
-            {
-                AskForOfflineMessages(b);
-                await Eventually(() => bobBox.Plain.Any(i => i.Message == "are you there? secret-body-one"), "the stored copy to reach the avatar at login");
-            }
         }
 
         [Test, Order(3)]
-        public async Task APhonesMessageToAnAvatarWhoIsNotOnlineIsStoredAndArrivesAtThatAvatarsNextLogin()
+        public async Task APhonesMessageToAnAvatarWhoIsNotOnlineIsNotStoredAndThePhoneIsToldSo()
         {
             await WaitUntilOffline(m_bob);
             await WaitUntilOffline(m_carol);
             m_phone.SendChat(ContactOf(m_carol), "see you at the party, Carol");
             XElement notice = m_phone.WaitForChat(TimeSpan.FromSeconds(30));
-            Assert.That(TestPhone.BodyOf(notice), Does.StartWith("Stored for "), "the phone is told it was stored\n" + Logs());
+            Assert.That(TestPhone.BodyOf(notice), Does.EndWith("is not online."), "with no upstream nothing stores it, and the phone is told\n" + Logs());
 
             Mailbox carolBox = new Mailbox();
             await using (ViewerSession c = await LogIn(m_carol, carolBox))
             {
                 AskForOfflineMessages(c);
-                await Eventually(() => carolBox.Plain.Any(i => i.Message == "see you at the party, Carol"), "the stored message at Carol's login");
-                InstantMessage im = carolBox.Plain.First(i => i.Message == "see you at the party, Carol");
-                Assert.That(im.FromAgentID, Is.EqualTo(m_bob.Id));
-                Assert.That(im.FromAgentName, Is.EqualTo(m_bob.First + " " + m_bob.Last));
+                await Task.Delay(TimeSpan.FromSeconds(5));
+                Assert.That(carolBox.Plain.Any(i => i.Message == "see you at the party, Carol"), Is.False, "nothing was stored for Carol's login");
             }
         }
 

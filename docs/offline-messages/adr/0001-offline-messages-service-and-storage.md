@@ -82,7 +82,7 @@ the process's name (a working name), whether it should also serve the legacy XML
 ## What this does not decide
 
 - The name of the process, the image and the settings section (`Halcyon.OfflineMessages` is a working name).
-- Whether the service should also serve the legacy XML protocol. It does not: no region needs it. The XMPP bridge (ADR messaging/0001) is its own legacy-protocol endpoint and is unaffected.
+- Whether the service should also serve the legacy XML protocol. It does not: no region needs it. The XMPP bridge (ADR messaging/0001) is its own legacy-protocol endpoint and is unaffected. (Amendment 5 of ADR messaging/0001, 2026-11-18: a grid runs the bridge or this service, never both.)
 - The region's side: `[Messaging] OfflineMessageService`, the token, the waiting for the root agent, the legacy path (stage 3 of the brief).
 - Running the toolkit's page and the service against one table at once. They must not be: the page ignores claims and expiry and deletes every row of an agent it is asked for. The coexistence
   guide says how to move either way.

@@ -141,11 +141,14 @@ namespace Halcyon.GridInit.Tests
             Assert.That(plan.Files.Where(f => f.Secret).Select(f => f.Path), Has.All.StartWith("secrets/"));
             Assert.That(plan.Files.Where(f => f.Path.StartsWith("secrets/", StringComparison.Ordinal)), Has.All.Matches<PlannedFile>(f => f.Secret));
 
-            // The gridserver alone holds the WHIP URL among the grid servers; the user server has neither the offline token nor the aperture token.
+            // The gridserver alone holds the WHIP URL among the grid servers; the user server has neither the aperture token nor (on a grid without the bridge) the offline token.
             Assert.That(Text(plan, "secrets/gridserver.env"), Does.Contain("HALCYON_WHIP_URL"));
-            Assert.That(Text(plan, "secrets/userserver.env"), Does.Not.Contain("HALCYON_WHIP_URL").And.Not.Contain(plan.Secrets[SecretNames.ApertureToken]).And.Not.Contain(plan.Secrets[SecretNames.OfflineToken]));
+            Assert.That(Text(plan, "secrets/userserver.env"), Does.Not.Contain("HALCYON_WHIP_URL").And.Not.Contain(plan.Secrets[SecretNames.ApertureToken]));
             Assert.That(Text(plan, "secrets/aperture.env"), Does.Not.Contain(plan.Secrets[SecretNames.DatabasePassword]));
-            Assert.That(Text(plan, "secrets/offlinemessages.env"), Does.Not.Contain(plan.Secrets[SecretNames.GridKey]));
+
+            GridPlan withService = PlanOf(WithEverything(("im-bridge", null)));
+            Assert.That(Text(withService, "secrets/userserver.env"), Does.Not.Contain(withService.Secrets[SecretNames.OfflineToken]));
+            Assert.That(Text(withService, "secrets/offlinemessages.env"), Does.Not.Contain(withService.Secrets[SecretNames.GridKey]));
         }
 
         [Test]
@@ -246,7 +249,49 @@ namespace Halcyon.GridInit.Tests
             Assert.That(Text(plan, "secrets/regions.env"), Does.Not.Contain("OFFLINEMESSAGETOKEN"));
             Assert.That(TomlConfigSource.Parse(Text(plan, "config/userserver/Halcyon.toml"), "h").Configs["Messaging"].GetString("OfflineMessageService", "none"), Is.EqualTo("none"));
             Assert.That(plan.Services.Select(s => s.Name), Does.Contain("imbridge"));
-            Assert.That(Text(plan, "config/imbridge/imbridge.toml"), Does.Contain("offline_upstream = \"service\""));
+            Assert.That(Text(plan, "config/imbridge/imbridge.toml"), Does.Contain("offline_upstream = \"none\""));
+        }
+
+        [Test]
+        public void WithTheBridgeThePlanHasNoBuiltInOfflineServiceAndTheBridgeHasNoUpstreamToIt()
+        {
+            // The bridge and the built-in offline message service are exclusive on a grid (ADR messaging/0001 amendment 5): a region cannot use both, and the bridge no longer chains to the service.
+            GridPlan plan = PlanOf(WithEverything());
+
+            Assert.That(plan.Services.Select(s => s.Name), Does.Not.Contain("offlinemessages"));
+            Assert.That(plan.Files.Select(f => f.Path), Has.None.Contain("offlinemessages"));
+            Assert.That(plan.Secrets.Has(SecretNames.OfflineToken), Is.False, "the service's token is not made when there is no service");
+            Assert.That(Text(plan, "compose.yaml"), Does.Not.Contain("offlinemessages"));
+            Assert.That(Text(plan, "secrets/imbridge.env"), Does.Not.Contain("OFFLINE_UPSTREAM"));
+            Assert.That(plan.Services.Single(s => s.Name == "imbridge").Env.Select(p => p.Key), Has.None.Contain("OFFLINE_UPSTREAM"));
+            Assert.That(plan.Services.Single(s => s.Name == "imbridge").After, Does.Not.Contain("offlinemessages"));
+            Assert.That(Text(plan, "config/gridpages/gridpages.toml"), Does.Not.Contain("offline-messages"));
+            Assert.That(plan.Files.Where(f => f.Path.StartsWith("systemd/", StringComparison.Ordinal)).Select(f => f.Path), Has.None.Contain("offlinemessages"));
+
+            // And the other way: without the bridge the built-in service is there, the regions are pointed at it and nothing speaks of the bridge.
+            GridPlan without = PlanOf(WithEverything(("im-bridge", null)));
+            Assert.That(without.Services.Select(s => s.Name), Does.Contain("offlinemessages").And.Not.Contain("imbridge"));
+            Assert.That(EnvFile.Parse(Text(without, "secrets/regions.env")), Does.ContainKey("HALCYON__MESSAGING__OFFLINEMESSAGETOKEN").And.Not.ContainKey("HALCYON__MESSAGING__OFFLINEMESSAGEURL"));
+        }
+
+        [Test]
+        public void APlanThatHoldsTheBuiltInOfflineServiceAndTheBridgeIsRefusedWithOneClearError()
+        {
+            List<ServiceSpec> withBridge = PlanOf(WithEverything()).Services.ToList();
+            List<ServiceSpec> withService = PlanOf(WithEverything(("im-bridge", null))).Services.ToList();
+            Assert.DoesNotThrow(() => GridPlanner.RefuseBothOfflineStores(withBridge));
+            Assert.DoesNotThrow(() => GridPlanner.RefuseBothOfflineStores(withService));
+
+            List<ServiceSpec> both = withBridge.Concat(withService.Where(s => s.Name == "offlinemessages")).ToList();
+            GridInitException e = Assert.Throws<GridInitException>(() => GridPlanner.RefuseBothOfflineStores(both));
+            Assert.That(e.Message, Does.Contain("exclusive").And.Contain("offline message service").And.Contain("instant-message bridge").And.Contain("offline_upstream_url"));
+            Assert.That(e.Message, Does.Not.Contain("\n"), "one line");
+
+            // A region whose offline URL is the bridge's, beside the service, is the same mistake from the other side.
+            List<ServiceSpec> regionsOnTheBridge = withService.ToList();
+            ServiceSpec region = regionsOnTheBridge.First(s => s.IsRegion);
+            region.Secrets.Add(new KeyValuePair<string, string>("HALCYON__MESSAGING__OFFLINEMESSAGEURL", "http://127.0.0.1:8011/offline-hook/x"));
+            Assert.Throws<GridInitException>(() => GridPlanner.RefuseBothOfflineStores(regionsOnTheBridge));
         }
 
         [Test]
@@ -257,9 +302,11 @@ namespace Halcyon.GridInit.Tests
             HashSet<string> images = Regex.Matches(compose, "/(halcyon-[a-z]+):\\$\\{HALCYON_TAG").Select(m => m.Groups[1].Value).ToHashSet();
             images.Remove("halcyon-tools");
 
-            GridPlan plan = PlanOf(WithEverything());
-
-            Assert.That(plan.Services.Select(s => s.Image).ToHashSet(), Is.EquivalentTo(images), "a service added to the Compose grid is one more entry in GridPlanner.Services");
+            // The bridge and the built-in offline message service are exclusive: the Compose files hold both, a plan only ever one.
+            HashSet<string> planned = PlanOf(WithEverything()).Services.Select(s => s.Image).ToHashSet();
+            planned.UnionWith(PlanOf(WithEverything(("im-bridge", null))).Services.Select(s => s.Image));
+            Assert.That(planned, Is.EquivalentTo(images), "a service added to the Compose grid is one more entry in GridPlanner.Services");
+            Assert.That(PlanOf(WithEverything()).Services.Select(s => s.Image), Does.Not.Contain("halcyon-offlinemessages"));
         }
 
         [Test]

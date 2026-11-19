@@ -31,6 +31,10 @@ namespace Halcyon.ImBridge.Tests
             private readonly HttpListener m_listener = new HttpListener();
             public ConcurrentQueue<(string Path, string ContentType, byte[] Body)> Requests { get; } = new ConcurrentQueue<(string, string, byte[])>();
             public byte[] SaveReply = Encoding.UTF8.GetBytes("<?xml version=\"1.0\"?><boolean>true</boolean>");
+
+            /// <summary>When set, the reply to the n-th <c>SaveMessage</c> (counted from 1) instead of <see cref="SaveReply"/>.</summary>
+            public Func<int, byte[]> SaveReplyForCall;
+            private int m_saves;
             public byte[] RetrieveReply = Encoding.UTF8.GetBytes("<ArrayOfGridInstantMessage><GridInstantMessage><message>from the page</message></GridInstantMessage></ArrayOfGridInstantMessage>");
             public int Port { get; } = FakeGrid.FreePort();
 
@@ -50,7 +54,8 @@ namespace Halcyon.ImBridge.Tests
                                 await context.Request.InputStream.CopyToAsync(body);
                                 Requests.Enqueue((context.Request.Url.AbsolutePath, context.Request.ContentType, body.ToArray()));
                             }
-                            byte[] reply = context.Request.Url.AbsolutePath.EndsWith("/SaveMessage/") ? SaveReply : RetrieveReply;
+                            bool save = context.Request.Url.AbsolutePath.EndsWith("/SaveMessage/");
+                            byte[] reply = save ? (SaveReplyForCall?.Invoke(Interlocked.Increment(ref m_saves)) ?? SaveReply) : RetrieveReply;
                             context.Response.ContentType = "text/xml";
                             await context.Response.OutputStream.WriteAsync(reply);
                             context.Response.Close();

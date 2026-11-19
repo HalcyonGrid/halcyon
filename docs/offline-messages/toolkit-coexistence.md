@@ -11,7 +11,7 @@ Read this first, because it is the one thing that goes wrong:
 
 ## Which one a region uses
 
-A region (`Halcyon.toml`, `[Messaging]`) uses exactly one of two settings, and the module refuses to run with both:
+A region (`Halcyon.toml`, `[Messaging]`) uses exactly one of two settings, and the module refuses to run with both. (**The instant-message bridge and the built-in service are exclusive on a grid**: a grid with the bridge points `OfflineMessageURL` at the bridge and runs no built-in service, see "The instant-message bridge" below.)
 
 | Setting | Means |
 | --- | --- |
@@ -132,10 +132,11 @@ The page may share the table; the rest of the toolkit must treat it as the servi
 ## The instant-message bridge
 
 The bridge ([in-world-messaging.md](../in-world-messaging.md)) is itself a legacy-protocol endpoint: a region with `OfflineMessageURL = "http://<bridge>:8011/offline-hook/<secret>"` talks to the bridge as it would to the page,
-and the bridge decides what happens to an offline message it does not take for a phone. **Its upstream is the place to move between the page and the service when a bridge is in front**, not the regions:
-`offline_upstream = "legacy"` is the page (the bridge writes `&` as `&amp;` itself), `"service"` is the built-in service (`offline_upstream_url` its address, `offline_upstream_token` the regions' token, a secret; the bridge claims, writes
-the page's XML reply with an XML writer and acknowledges after the reply is written), `"none"` stores nothing. The regions then keep an empty `OfflineMessageService` (a region cannot use both). The bridge is unaffected by the
-rest of this guide except that its `service` upstream must be drained like any service before it is pointed back at the page.
+and the bridge decides what happens to an offline message it does not take for a phone. **The bridge and the built-in offline message service are exclusive on a grid** (ADR messaging/0001 Amendment 5): a grid runs one
+or the other, never both, and the bridge never calls the service. With the bridge, `offline_upstream = "legacy"` is the page or a store of your own that speaks the legacy protocol (the bridge writes `&` as `&amp;` itself), `"none"`
+stores nothing (an IM for a resident who is not logged in and has no linked phone is lost). The regions keep an empty `OfflineMessageService` (a region cannot use both). **To move from the bridge to the built-in service**, stop the bridge, set the regions'
+`OfflineMessageURL` empty and `OfflineMessageService` to the service, and start the service; messages that were in the toolkit's page behind the bridge are moved as described under "Moving from the page to the service" above (a store of your own is yours to move). The bridge was never able to use the
+service as its upstream in a release (a `service` mode existed on the development branch and was removed), and the rest of this guide does not apply to a grid with the bridge.
 
 ## At a glance
 

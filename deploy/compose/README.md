@@ -211,6 +211,16 @@ The regions have a host of their own because a script can serve HTML from a regi
 - Variables and the limits (it does not combine with the other overlays yet): the header of `compose.tls.yaml`. `mise run test:containers:tls` runs `TlsComposeTests` against it
   ([docs/containers.md](../../docs/containers.md#running-with-a-public-hostname-the-proxy-tier-tls) has the rest, [docs/scaling.md](../../docs/scaling.md#the-proxy-tier) the shapes that keep the tier redundant).
 
+## Instant messages on a resident's phone (optional)
+
+An overlay runs an XMPP server (ejabberd) and the instant-message bridge (`halcyon-imbridge`), so a resident can exchange in-world IMs with their avatar from a phone app ([docs/in-world-messaging.md](../../docs/in-world-messaging.md)):
+
+```sh
+docker compose -f deploy/compose/compose.yaml -f deploy/compose/compose.phone.yaml up --wait
+```
+
+**The bridge and the built-in offline message service are exclusive on a grid** (ADR messaging/0001 Amendment 5): a region cannot use `OfflineMessageService` and `OfflineMessageURL` together, and the bridge does not use the service. With this overlay the regions send their offline IMs to the bridge, and **the `offlinemessages` service is not run** (the overlay puts it in a profile nothing enables; `docker compose -f deploy/compose/compose.yaml -f deploy/compose/compose.phone.yaml config` shows none). The bridge has no offline upstream here (`offline_upstream = "none"`, [config/imbridge/imbridge.toml](config/imbridge/imbridge.toml)), so **an IM for a resident who is not logged in and has no linked phone is not stored**: the sender sees "Message not saved"; one for a linked avatar is sent to the phone. A grid that wants offline IMs kept runs its own store that speaks the legacy offline protocol and sets `offline_upstream = "legacy"` and `offline_upstream_url` (docs/in-world-messaging.md section 12.4, "Your own store"). Every password and key in the overlay is a throwaway for a test grid; the header of [compose.phone.yaml](compose.phone.yaml) lists what is published and what a real grid changes. It does not combine with `compose.dev.yaml`.
+
 ## Settings you may change
 
 Set them in the environment or in a `.env` file beside `compose.yaml`.

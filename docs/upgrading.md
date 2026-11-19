@@ -33,6 +33,22 @@ release notes name each item). Items are newest first within their release. This
 - **The Compose test grid's regions are owned by `Test User`**: both `master_avatar_uuid` are its fixed UUID, so the estate of a grid started from nothing is Test User's (it was the null UUID). A Compose grid
   that already has its volumes keeps the estate it made.
 
+## The instant-message bridge and the built-in offline message service are exclusive (ADR messaging/0001 Amendment 5)
+
+[in-world-messaging.md](in-world-messaging.md), [configuration.md](configuration.md#the-instant-message-bridge), [containers.md](containers.md#the-instant-message-bridge-and-its-xmpp-server-in-a-grid). No database upgrade. **Nothing needs doing if the grid does not run the bridge.**
+
+**What changed.** A grid runs **either** the bridge **or** Halcyon's built-in offline message service, never both (a region cannot use `OfflineMessageService` and `OfflineMessageURL` together). The bridge's `offline_upstream = "service"` mode, which stored offline IMs in the built-in service behind the bridge, is **removed**. That mode was **unreleased** (it existed on the development branch only, never in a release), so no released grid uses it; it is removed with no compatibility alias, and so is `offline_upstream_token` (and `offline_upstream_token_file`, `HALCYON__IMBRIDGE__OFFLINE_UPSTREAM_TOKEN`). Only `none` and `legacy` remain.
+
+**What you must do, on a grid that runs the bridge from the development branch**
+
+- **A settings file that says `offline_upstream = "service"` stops the bridge at start-up** with one error that names the key and the allowed values (`none`, `legacy`). Change it to `none` or `legacy` (with `offline_upstream_url`) and remove `offline_upstream_token`.
+- **Stop running the built-in `offlinemessages` service beside the bridge.** The Compose overlay `compose.phone.yaml` no longer runs it (it is in a profile nothing enables); `halcyon-admin grid init --im-bridge` no longer plans the service, its token or its configuration, and writes `offline_upstream = "none"`. A grid you generated earlier keeps its old files: run grid init again with `--force`, or delete the `offlinemessages` service by hand.
+
+**What you will notice**
+
+- **With `none`, an IM for a resident who is not logged in and has no linked phone is not stored**: the sender sees "Message not saved", and a phone's message to an avatar who is not online is answered "not online". To keep offline IMs on a grid with the bridge, run your own store that speaks the legacy offline protocol and set `offline_upstream = "legacy"` and `offline_upstream_url` (in-world-messaging.md section 12.4, "Your own store").
+- `halcyon-admin grid init` refuses (exit 2, one line) any plan that holds both the service and the bridge. The region's own rule is unchanged: both keys set turns its offline module off with one error.
+
 ## `outside_ip` may be a DNS name, and is checked at start-up (ADR 0030, handoff brief 31)
 
 [configuration.md](configuration.md#region-files), [containers.md](containers.md#running-with-a-public-hostname-the-proxy-tier-tls). **Nothing needs doing if `outside_ip` is unset or an IPv4 address.**

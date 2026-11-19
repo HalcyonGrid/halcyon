@@ -130,7 +130,11 @@ namespace Halcyon.GridInit.Tests
             Assert.That(ServiceBlock(compose, "messagingserver"), Does.Contain("gridserver:\n        condition: service_healthy"));
             Assert.That(ServiceBlock(compose, "aperture"), Does.Contain("messagingserver:\n        condition: service_healthy"));
             Assert.That(ServiceBlock(compose, "region-9000"), Does.Contain("aperture:\n        condition: service_healthy").And.Contain("inventoryserver:\n        condition: service_healthy"));
-            Assert.That(ServiceBlock(compose, "offlinemessages"), Does.Not.Contain("depends_on"));
+            Assert.That(compose, Does.Not.Contain("offlinemessages:"), "with the bridge there is no built-in offline message service (the two are exclusive)");
+            Assert.That(ServiceBlock(compose, "imbridge"), Does.Not.Contain("offlinemessages"));
+
+            string withoutBridge = Text(GridPlanTests.PlanOf(GridPlanTests.WithEverything(("output", m_dir + "/grid"), ("im-bridge", null))), "compose.yaml");
+            Assert.That(ServiceBlock(withoutBridge, "offlinemessages"), Does.Not.Contain("depends_on"));
         }
 
         [Test]

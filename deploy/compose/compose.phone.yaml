@@ -14,9 +14,13 @@
 #   * `imbridge`, the instant-message bridge: it holds the component stream, serves the regions' two offline URLs on 8011 (never published) and reaches the
 #     user server and the grid server on the shared network namespace like a region does (this namespace's 127.0.0.1 is trusted by the user server).
 #   * The regions' offline module is pointed at the bridge: `OfflineMessageService` is emptied (a region cannot use both it and `OfflineMessageURL`) and
-#     `OfflineMessageURL` is the bridge's address with the secret path segment. The regions no longer reach the built-in offline service themselves: the bridge does,
-#     as its upstream (offline_upstream = "service", the service's address and token in the environment below). An IM for an avatar who is not logged in is stored
-#     there (and also sent to a linked phone, if there is one), so an avatar with no phone loses nothing; a region claims its messages at login through the bridge.
+#     `OfflineMessageURL` is the bridge's address with the secret path segment.
+#   * THE BUILT-IN OFFLINE MESSAGE SERVICE IS NOT RUN. The bridge and that service are exclusive on a grid (ADR messaging/0001 amendment 5): this overlay puts the base
+#     file's `offlinemessages` service in a profile nothing enables, so `docker compose -f compose.yaml -f compose.phone.yaml up` starts the bridge and no offline
+#     message service, and `docker compose ... config` shows none. The bridge has no offline upstream here (offline_upstream = "none", config/imbridge/imbridge.toml): an IM
+#     for an avatar who is not logged in and has no linked phone is not stored (the region tells the sender "Message not saved"); one for a linked avatar is sent to the
+#     phone. A grid that wants offline IMs kept runs its own store that speaks the legacy offline protocol and sets offline_upstream = "legacy" and offline_upstream_url
+#     (docs/in-world-messaging.md).
 #
 # It does not combine with compose.dev.yaml (the developer grid has no `net` container) and is not part of the default grid: a grid that does not want the
 # phone feature runs nothing new.
@@ -168,9 +172,6 @@ services:
       HALCYON__IMBRIDGE__BEHIND_TLS_PROXY: "true"
       HALCYON__IMBRIDGE__CORE_CONNECTION_STRING: Server=mysql;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
       HALCYON__IMBRIDGE__OFFLINE_SECRET: *offline-hook-secret
-      # The offline message service behind the bridge (the base grid's own service, on the shared network namespace) and the token the regions use for it.
-      HALCYON__IMBRIDGE__OFFLINE_UPSTREAM_URL: http://127.0.0.1:8008
-      HALCYON__IMBRIDGE__OFFLINE_UPSTREAM_TOKEN: ${HALCYON_OFFLINE_TOKEN:-halcyon-test-offline-token}
       HALCYON__IMBRIDGE__SERVICE_AVATAR_ID: ${HALCYON_SERVICE_AVATAR_ID:-6f0d3b1c-3a52-4e0e-9a41-0b8c3f1d2e77}
       HALCYON__IMBRIDGE__XMPP_DOMAIN: im.test
       HALCYON__IMBRIDGE__XMPP_SERVER_HOST: ejabberd
@@ -205,18 +206,24 @@ services:
         condition: service_completed_successfully
       valkey:
         condition: service_healthy
-      offlinemessages:
-        condition: service_healthy
 
-  # The regions send their offline IMs to the bridge, not to the offline message service (a region cannot use both). Nothing waits for the bridge: a
+  # The built-in offline message service is not part of a grid with the bridge (they are exclusive, ADR messaging/0001 amendment 5). A service in a profile that nothing
+  # enables is not started and is not in `docker compose config`. Do not enable the profile: a region cannot use the
+  # service and the bridge's OfflineMessageURL together (it would turn its offline module off), and a test holds this overlay to it.
+  offlinemessages:
+    profiles: ["exclusive-with-imbridge-never-enable"]
+
+  # The regions send their offline IMs to the bridge, not to the offline message service (a region cannot use both: they are exclusive). Nothing waits for the bridge: a
   # region whose offline URL is not answering tells the sender "Message not saved" and carries on.
   region-a:
     environment:
       HALCYON__MESSAGING__OFFLINEMESSAGESERVICE: ""
+      HALCYON__MESSAGING__OFFLINEMESSAGETOKEN: ""
       HALCYON__MESSAGING__OFFLINEMESSAGEURL: http://127.0.0.1:8011/offline-hook/${HALCYON_OFFLINE_HOOK_SECRET:-halcyon-test-offline-hook-secret-0123456789}
   region-b:
     environment:
       HALCYON__MESSAGING__OFFLINEMESSAGESERVICE: ""
+      HALCYON__MESSAGING__OFFLINEMESSAGETOKEN: ""
       HALCYON__MESSAGING__OFFLINEMESSAGEURL: http://127.0.0.1:8011/offline-hook/${HALCYON_OFFLINE_HOOK_SECRET:-halcyon-test-offline-hook-secret-0123456789}
 
 volumes:

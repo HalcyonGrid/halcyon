@@ -36,61 +36,13 @@ namespace Halcyon.ImBridge.Offline
         }
 
         /// <summary>
-        /// Reads a <c>GridInstantMessage</c> with every field, to pass it on whole (the offline service's <c>store</c>). The four fields <see cref="TryParse"/> needs are required; the others
+        /// Reads a <c>GridInstantMessage</c> with every field: the reader of what <see cref="SaveBody"/> writes, so a test can check the message the bridge stores for a phone. The four fields <see cref="TryParse"/> needs are required; the others
         /// default when they are absent, and one that is present and malformed (a timestamp that is not a number, a bucket that is not base64) refuses the whole message instead of
-        /// storing a guess. A position that is not finite is zero: the service's JSON cannot carry it. Never throws.
+        /// storing a guess. A position that is not finite is zero: the XML a store reads cannot carry it. Never throws.
         /// </summary>
         public static bool TryParseFull(byte[] body, out OfflineIm im)
         {
             return Read(body, true, out im);
-        }
-
-        /// <summary>Reads the agent of a <c>RetrieveMessages</c> body, <c>&lt;UUID&gt;&lt;Guid&gt;id&lt;/Guid&gt;&lt;/UUID&gt;</c> as the region's serialiser writes it. False for anything else, and for the zero id.</summary>
-        public static bool TryParseRetrieve(byte[] body, out Guid agent)
-        {
-            agent = Guid.Empty;
-            if (!TryDecode(body, out string text))
-                return false;
-
-            try
-            {
-                using (XmlReader reader = XmlReader.Create(new StringReader(text), ReaderSettings()))
-                {
-                    if (!reader.Read() || reader.NodeType == XmlNodeType.XmlDeclaration && !reader.Read())
-                        return false;
-                    if (reader.MoveToContent() != XmlNodeType.Element || reader.LocalName != "UUID" || reader.NamespaceURI.Length != 0 || reader.IsEmptyElement)
-                        return false;
-
-                    reader.Read();
-                    Guid found = Guid.Empty;
-                    while (!reader.EOF && reader.NodeType != XmlNodeType.EndElement)
-                    {
-                        if (reader.NodeType == XmlNodeType.Element && reader.LocalName == "Guid")
-                        {
-                            if (!Guid.TryParse(reader.ReadElementContentAsString(), out found))
-                                return false;
-                        }
-                        else if (reader.NodeType == XmlNodeType.Element)
-                        {
-                            reader.Skip();
-                        }
-                        else
-                        {
-                            reader.Read();
-                        }
-                    }
-
-                    if (found == Guid.Empty)
-                        return false;
-                    agent = found;
-                    return true;
-                }
-            }
-            catch (Exception e) when (e is XmlException || e is FormatException || e is InvalidOperationException)
-            {
-                agent = Guid.Empty;
-                return false;
-            }
         }
 
         private static XmlReaderSettings ReaderSettings()
@@ -293,23 +245,6 @@ namespace Halcyon.ImBridge.Offline
         public static byte[] EmptyMessageList()
         {
             return Write(writer => writer.WriteElementString("ArrayOfGridInstantMessage", String.Empty));
-        }
-
-        /// <summary>
-        /// The reply to <c>RetrieveMessages</c>: an <c>ArrayOfGridInstantMessage</c> of the messages, element for element what the module's <c>XmlSerializer</c> reads back, built with
-        /// <c>XmlWriter</c>. A text or a name holds no character XML cannot carry (they are dropped, so one odd message does not lose the list).
-        /// </summary>
-        public static byte[] MessageList(IEnumerable<OfflineIm> messages)
-        {
-            return Write(writer =>
-            {
-                writer.WriteStartElement("ArrayOfGridInstantMessage");
-                writer.WriteAttributeString("xmlns", "xsi", null, "http://www.w3.org/2001/XMLSchema-instance");
-                writer.WriteAttributeString("xmlns", "xsd", null, "http://www.w3.org/2001/XMLSchema");
-                foreach (OfflineIm im in messages)
-                    WriteMessage(writer, im, false);
-                writer.WriteEndElement();
-            });
         }
 
         /// <summary>

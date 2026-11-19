@@ -72,7 +72,7 @@ namespace Halcyon.ImBridge.Messaging
         /// <param name="counters">The rate counters: the shared store's when the grid has one, otherwise this copy's memory (null).</param>
         /// <param name="invites">The XMPP server's invite API; null is one that is not set up (a <c>phone</c> command is then answered with a notice).</param>
         /// <param name="nameGenerator">Makes a phone account name; null is the random one of decision 7. A test passes its own.</param>
-        /// <param name="upstream">Where a phone's message to an avatar who is not online is stored (<c>legacy</c> or <c>service</c>); null or <c>none</c> stores nothing and the phone is told the avatar is not online.</param>
+        /// <param name="upstream">Where a phone's message to an avatar who is not online is stored (<c>legacy</c>); null or <c>none</c> stores nothing and the phone is told the avatar is not online.</param>
         public BridgeMessenger(ImBridgeSettings settings, ImStore store, GridClient grid, Func<XElement, Task<bool>> send, TimeProvider time, IRateCounters counters = null,
             InviteClient invites = null, Func<string> nameGenerator = null, OfflineUpstream upstream = null)
         {

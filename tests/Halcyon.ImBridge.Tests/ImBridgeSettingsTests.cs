@@ -1,7 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Collections;
 using Halcyon.Configuration;
+using Halcyon.ServiceHost;
+using Halcyon.ServiceHost.Tests.Contract;
+using log4net.Core;
 using NUnit.Framework;
 
 namespace Halcyon.ImBridge.Tests
@@ -95,47 +99,50 @@ namespace Halcyon.ImBridge.Tests
         }
 
         [Test]
-        public void TheUpstreamModesAreNoneLegacyAndService()
+        public void TheUpstreamModesAreNoneAndLegacy()
         {
             ImBridgeSettings settings = ImBridgeContractTests.Valid();
+
+            settings.OfflineUpstream = "none";
+            Assert.That(Problems(settings), Is.Empty);
 
             settings.OfflineUpstream = "legacy";
             Assert.That(Problems(settings), Has.Some.Contain("offline_upstream_url"), "legacy needs an address");
             settings.OfflineUpstreamUrl = "http://toolkit.example/offline";
             Assert.That(Problems(settings), Is.Empty);
 
-            settings.OfflineUpstream = "service";
-            settings.OfflineUpstreamUrl = String.Empty;
-            Assert.That(Problems(settings), Has.Some.Contain("offline_upstream_url"), "service needs the service's address");
-            settings.OfflineUpstreamUrl = "http://offline.example:8008";
-            string[] noToken = Problems(settings);
-            Assert.That(noToken, Has.Some.Contain("offline_upstream_token"), "and its token: the service refuses every call without one");
-            Assert.That(noToken, Has.None.Contain("not built"));
-            settings.OfflineUpstreamToken = "the-service-token-for-the-test-0123";
-            Assert.That(Problems(settings), Is.Empty);
-
             settings.OfflineUpstream = "sideways";
-            Assert.That(Problems(settings), Has.Some.Contain("offline_upstream must be"));
+            Assert.That(Problems(settings), Has.Some.Contain("offline_upstream must be none or legacy"));
         }
 
         [Test]
-        public void TheServiceUpstreamTokenIsASecretFromTheEnvironmentOrAFileAndNeverFromTheSettingsFile()
+        public void TheRemovedServiceModeIsOneClearProblemNamingTheKeyAndTheAllowedValues()
         {
-            string directory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "imbridge-upstream-token-" + Guid.NewGuid().ToString("N"));
-            System.IO.Directory.CreateDirectory(directory);
-            try
-            {
-                string file = System.IO.Path.Combine(directory, "upstream-token");
-                System.IO.File.WriteAllText(file, "token-from-a-file-0123456789\n");
+            // The mode was dropped (the bridge and the built-in offline message service are exclusive): no alias, no silent fallback to none.
+            ImBridgeSettings settings = Read("[ImBridge]\noffline_upstream = \"service\"\noffline_upstream_url = \"http://offline.example:8008\"\n");
+            string[] problems = Problems(settings).Where(p => p.Contains("offline_upstream")).ToArray();
 
-                ImBridgeSettings settings = Read("[ImBridge]\noffline_upstream = \"service\"\noffline_upstream_url = \"http://offline.example:8008\"\noffline_upstream_token_file = \"" + file + "\"\n");
+            Assert.That(problems, Has.Length.EqualTo(1), "one sentence, not one for each key that went with the mode: " + String.Join(" | ", problems));
+            Assert.That(problems[0], Does.Contain("offline_upstream").And.Contain("\"service\"").And.Contain("none").And.Contain("legacy"));
+            Assert.That(settings.OfflineUpstream, Is.EqualTo("service"), "read as written: the check refuses it, nothing rewrites it");
+        }
 
-                Assert.That(settings.OfflineUpstreamToken, Is.EqualTo("token-from-a-file-0123456789"), "read from the file, the trailing newline gone");
-                Assert.That(ImBridgeService.Definition.SecretKeys, Does.Contain("offline_upstream_token"));
-            }
-            finally
+        [Test]
+        public void ASettingsFileThatStillSaysServiceStopsTheBridgeAtStartUpWithExitCodeOne()
+        {
+            Hashtable environment = new Hashtable { { "HALCYON__IMBRIDGE__TOKEN", "im-bridge-startup-test-token-0123" }, { "HALCYON__IMBRIDGE__OFFLINE_UPSTREAM", "service" },
+                { "HALCYON__IMBRIDGE__OFFLINE_UPSTREAM_URL", "http://offline.example:8008" }, { "HALCYON__IMBRIDGE__LISTEN_ADDRESS", "127.0.0.1" }, { "HALCYON__IMBRIDGE__PORT", "0" } };
+            foreach (KeyValuePair<string, string> pair in ImBridgeProcessContractTests.RequiredEnvironment())
+                environment[pair.Key] = pair.Value;
+
+            using (LogCapture log = new LogCapture())
             {
-                System.IO.Directory.Delete(directory, true);
+                int exit = ServiceProgram.Run(new[] { "-config=" + System.IO.Path.Combine(System.IO.Path.GetTempPath(), "imbridge-not-there-" + Guid.NewGuid().ToString("N") + ".toml") }, ImBridgeService.Definition,
+                    new ServiceRunContext { Environment = environment, ConfigureLogging = false, HandleCrashes = false });
+
+                Assert.That(exit, Is.EqualTo(ServiceExitCodes.BadConfiguration), log.Text());
+                Assert.That(log.Lines(Level.Fatal), Has.Count.EqualTo(1), log.Text());
+                Assert.That(log.Text(), Does.Contain("offline_upstream").And.Contain("none").And.Contain("legacy"));
             }
         }
 
@@ -171,7 +178,7 @@ namespace Halcyon.ImBridge.Tests
         public void ThereIsNoEnabledKeyAndTheSecretsAreNamedForTheHostToRefuseInTheFile()
         {
             Assert.That(typeof(ImBridgeSettings).GetProperties().Select(p => p.Name), Has.None.EqualTo("Enabled"));
-            Assert.That(ImBridgeService.Definition.SecretKeys, Is.SupersetOf(new[] { "core_connection_string", "offline_secret", "xmpp_component_secret", "xmpp_admin_password", "offline_upstream_token" }));
+            Assert.That(ImBridgeService.Definition.SecretKeys, Is.SupersetOf(new[] { "core_connection_string", "offline_secret", "xmpp_component_secret", "xmpp_admin_password" }));
         }
 
         [Test]
