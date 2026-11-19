@@ -5124,10 +5124,10 @@ namespace Halcyon.Region.ClientStack.LindenUDP
                 #region Packet Session and User Check
                 if (agenUpdate.AgentData.SessionID != SessionId || agenUpdate.AgentData.AgentID != AgentId)
                 {
-                    m_log.WarnFormat("AgentUpdate({0}): Agent/Session mismatch - {1} {2} {3} {4}",
+                    // The agent ids only: a session id is a credential and is never logged (docs/security.md, "What is never logged").
+                    m_log.WarnFormat("AgentUpdate({0}): Agent/Session mismatch - agent {1}, packet claims agent {2}",
                             sender.Scene.RegionInfo.RegionName.ToString(),
-                            AgentId.ToString(), agenUpdate.AgentData.AgentID.ToString(),
-                            SessionId.ToString(), agenUpdate.AgentData.SessionID.ToString());
+                            AgentId.ToString(), agenUpdate.AgentData.AgentID.ToString());
                     return false;
                 }
                 #endregion
@@ -9559,8 +9559,8 @@ namespace Halcyon.Region.ClientStack.LindenUDP
                 if (imageRequest.AgentData.SessionID != SessionId ||
                     imageRequest.AgentData.AgentID != AgentId)
                 {
-                    m_log.ErrorFormat("HandleRequestImage: SessionID {0} mismatch {1} or AgentID {2} mismatch {3}",
-                        imageRequest.AgentData.SessionID, SessionId, imageRequest.AgentData.AgentID, AgentId);
+                    // The agent ids only: neither session id is logged, a client can send this packet at will (docs/security.md, "What is never logged").
+                    m_log.ErrorFormat("HandleRequestImage: session or agent mismatch for agent {0}, packet claims agent {1}", AgentId, imageRequest.AgentData.AgentID);
                     return true;
                 }
             }

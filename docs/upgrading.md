@@ -150,6 +150,10 @@ dropped past that, with one warning in the log (before, the queue grew without a
 - **`PUT /v1/diagnostics/log-level`** sets the console appender to `DEBUG`, `INFO`, `WARN` or `ERROR` (`halcyon-admin log set-level`); `ALL`, `FATAL` and `OFF` stay at the local console. The log file's level is not touched.
 - **New reads**: `GET /v1/running-regions/{id}/owners`, `.../objects/{uuid}`, `.../agents/{agentId}/capabilities` (names, never paths) and, on the user server, `GET /v1/users/password-stats`; the agents list carries the region's id.
 - **`show queues` has nothing to show** (its report was empty) and has no route; `show threads` was deleted; `show stats` is the metrics' (ADR 0038).
+- **Audit lines are always shown**: the admin API's audit lines (`[ADMIN-API] user ...`) reach the console, `docker logs` and the log stream at **any** console level, including after `PUT /v1/diagnostics/log-level` or the console's `set log level` raised it; a level change writes its own line first (`outcome started`, then `outcome ok`). If your log shipping matches `outcome ok|refused|failed` exactly, allow `started`.
+- **No session id or circuit code is logged** any more (the duplicate and failed `UseCircuitCode` warnings, the agent/session mismatch warnings, the circuit code in the incoming-agent lines): a mismatch names the agent only. A log alert that matched on those texts needs the new wording.
+- **`GET /v1/users/password-stats`** is a rate-limited read with a 5-second cache; **`running-regions/{id}/owners`** names at most 100 owners per request (the rest show `(name not looked up)`; narrow with `minPrims`).
+- **What `observer` sees** is stated in [admin-api.md](admin-api.md#diagnostics): the cleaned log (administrators' login addresses, user ids, token ids), resident names and the position of any part, attachments included. The template is unchanged; a role that should not have it is a custom template without `diagnostics:read`.
 
 ## Items embedded in notecards (core upgrade 14)
 

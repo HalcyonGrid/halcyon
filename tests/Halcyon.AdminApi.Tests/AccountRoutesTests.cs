@@ -5,6 +5,7 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using Halcyon.AdminApi.Auth;
 using Halcyon.Security;
@@ -36,11 +37,11 @@ namespace Halcyon.AdminApi.Tests
         }
 
         // Nothing here reaches the database: a request refused before the handler's work never opens a connection.
-        private static IEnumerable<AdminApiRouteGroup> Groups(Func<PasswordStats> stats = null)
+        private static IEnumerable<AdminApiRouteGroup> Groups(Func<PasswordStats> stats = null, TimeProvider clock = null)
         {
             string connection = "Server=127.0.0.1;Port=1;Database=none;Uid=none;Pwd=none;ConnectionTimeout=1";
             return AccessRoutes.Groups(new TestAccounts().Accounts(), new MySQLAdminAccess(connection),
-                group => AccountRoutes.Map(group, new NoStorageUsers(), new MySQLAdminAccounts(connection), stats));
+                group => AccountRoutes.Map(group, new NoStorageUsers(), new MySQLAdminAccounts(connection), stats, clock));
         }
 
         private static readonly Guid Someone = Guid.NewGuid();
@@ -108,6 +109,84 @@ namespace Halcyon.AdminApi.Tests
             Assert.That(body.RootElement.GetProperty("unsaltedLegacy").GetInt64(), Is.EqualTo(2));
             Assert.That(body.RootElement.GetProperty("blocked").GetInt64(), Is.EqualTo(1));
             Assert.That(body.RootElement.GetProperty("total").GetInt64(), Is.EqualTo(9), "Argon2id, legacy-only and blocked: the three disjoint states");
+        }
+
+        [Test]
+        public async Task PasswordStatsAreARateLimitedRead()
+        {
+            using AuthFixture auth = new AuthFixture(s => s.RateLimitReadPerMinute = 2, moreGroups: Groups(() => new PasswordStats { Argon2id = 1 }));
+            auth.Accounts.Grant(auth.Accounts.Add("Rdr", "Stats", AuthFixture.Password, 0), Scopes.AuthLogin, Scopes.UsersRead);
+            string reader = await auth.TokenFor("Rdr Stats");
+
+            List<HttpStatusCode> statuses = new List<HttpStatusCode>();
+            for (int i = 0; i < 4; i++)
+            {
+                using HttpResponseMessage response = await auth.Send(HttpMethod.Get, "/v1/users/password-stats", reader);
+                statuses.Add(response.StatusCode);
+                if (i == 2)
+                    Assert.That(response.Headers.Contains("Retry-After"), Is.True);
+            }
+
+            Assert.That(statuses, Is.EqualTo(new[] { HttpStatusCode.OK, HttpStatusCode.OK, (HttpStatusCode)429, (HttpStatusCode)429 }));
+        }
+
+        [Test]
+        public async Task PasswordStatsRunTheAggregateOnceInTheCacheWindowNoMatterHowManyAsk()
+        {
+            int runs = 0;
+            using AuthFixture auth = new AuthFixture(moreGroups: Groups(() =>
+            {
+                Interlocked.Increment(ref runs);
+                return new PasswordStats { Argon2id = 7 };
+            }));
+            auth.Accounts.Grant(auth.Accounts.Add("Rdr", "Stats", AuthFixture.Password, 0), Scopes.AuthLogin, Scopes.UsersRead);
+            string reader = await auth.TokenFor("Rdr Stats");
+
+            for (int i = 0; i < 10; i++)
+            {
+                using HttpResponseMessage response = await auth.Send(HttpMethod.Get, "/v1/users/password-stats", reader);
+                Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            }
+
+            Assert.That(runs, Is.EqualTo(1), "a full-table aggregate per call is the cost the cache removes");
+        }
+
+        [Test]
+        public async Task APasswordStatsAnswerIsKeptFiveSecondsAndThenRead()
+        {
+            int runs = 0;
+            ManualClock clock = new ManualClock(DateTimeOffset.UtcNow);
+            using AuthFixture auth = new AuthFixture(moreGroups: Groups(() => new PasswordStats { Argon2id = Interlocked.Increment(ref runs) }, clock));
+            auth.Accounts.Grant(auth.Accounts.Add("Rdr", "Stats", AuthFixture.Password, 0), Scopes.AuthLogin, Scopes.UsersRead);
+            string reader = await auth.TokenFor("Rdr Stats");
+
+            async Task<long> Argon2id()
+            {
+                using HttpResponseMessage response = await auth.Send(HttpMethod.Get, "/v1/users/password-stats", reader);
+                using JsonDocument body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+                return body.RootElement.GetProperty("argon2id").GetInt64();
+            }
+
+            Assert.That(await Argon2id(), Is.EqualTo(1));
+            clock.Advance(TimeSpan.FromSeconds(4));
+            Assert.That(await Argon2id(), Is.EqualTo(1), "still the first answer after 4 seconds");
+            clock.Advance(TimeSpan.FromSeconds(2));
+            Assert.That(await Argon2id(), Is.EqualTo(2), "read again after 6");
+        }
+
+        [Test]
+        public async Task APasswordStatsFailureIsNotCached()
+        {
+            int runs = 0;
+            using AuthFixture auth = new AuthFixture(moreGroups: Groups(() => Interlocked.Increment(ref runs) == 1 ? null : new PasswordStats { Argon2id = 7 }));
+            auth.Accounts.Grant(auth.Accounts.Add("Rdr", "Stats", AuthFixture.Password, 0), Scopes.AuthLogin, Scopes.UsersRead);
+            string reader = await auth.TokenFor("Rdr Stats");
+
+            using HttpResponseMessage first = await auth.Send(HttpMethod.Get, "/v1/users/password-stats", reader);
+            using HttpResponseMessage second = await auth.Send(HttpMethod.Get, "/v1/users/password-stats", reader);
+
+            Assert.That(first.StatusCode, Is.EqualTo(HttpStatusCode.ServiceUnavailable));
+            Assert.That(second.StatusCode, Is.EqualTo(HttpStatusCode.OK), "the next call tries again");
         }
 
         [Test]

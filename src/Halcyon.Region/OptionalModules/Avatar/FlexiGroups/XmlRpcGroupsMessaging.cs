@@ -331,26 +331,26 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
 
         #region ClientEvents
 
-        private void RemoveAgentFromGroupSession(Guid agentID, Guid sessionID)
+        private void RemoveAgentFromGroupSession(Guid agentID, Guid imSessionID)
         {
             // Add Session Status if it doesn't exist for this session
-            CreateGroupSessionTracking(sessionID);  // for dropped tracking
+            CreateGroupSessionTracking(imSessionID);  // for dropped tracking
 
             lock (m_sessionLock)
             {
-                if (m_agentsInGroupSession.ContainsKey(sessionID))
+                if (m_agentsInGroupSession.ContainsKey(imSessionID))
                 {
                     // If in session remove
-                    if (m_agentsInGroupSession[sessionID].Contains(agentID))
+                    if (m_agentsInGroupSession[imSessionID].Contains(agentID))
                     {
-                        m_agentsInGroupSession[sessionID].Remove(agentID);
+                        m_agentsInGroupSession[imSessionID].Remove(agentID);
                     }
 
                     // If not in dropped list, add
-                    if (!m_agentsDroppedSession[sessionID].Contains(agentID))
+                    if (!m_agentsDroppedSession[imSessionID].Contains(agentID))
                     {
-                        if (m_debugEnabled) m_log.DebugFormat("[GROUPS-MESSAGING]: Dropped {0} from session {1}", agentID, sessionID);
-                        m_agentsDroppedSession[sessionID].Add(agentID);
+                        if (m_debugEnabled) m_log.DebugFormat("[GROUPS-MESSAGING]: Dropped {0} from session {1}", agentID, imSessionID);
+                        m_agentsDroppedSession[imSessionID].Add(agentID);
                     }
                 }
             }
@@ -379,72 +379,72 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
             }
         }
 
-        private void AddAgentToGroupSession(Guid agentID, Guid sessionID)
+        private void AddAgentToGroupSession(Guid agentID, Guid imSessionID)
         {
             // Add Session Status if it doesn't exist for this session
-            CreateGroupSessionTracking(sessionID);
+            CreateGroupSessionTracking(imSessionID);
 
             lock (m_sessionLock)
             {
                 // If nessesary, remove from dropped list
-                if (m_agentsDroppedSession[sessionID].Contains(agentID))
+                if (m_agentsDroppedSession[imSessionID].Contains(agentID))
                 {
-                    m_agentsDroppedSession[sessionID].Remove(agentID);
+                    m_agentsDroppedSession[imSessionID].Remove(agentID);
                 }
 
                 // If nessesary, add to in session list
-                if (!m_agentsInGroupSession[sessionID].Contains(agentID))
+                if (!m_agentsInGroupSession[imSessionID].Contains(agentID))
                 {
-                    if (m_debugEnabled) m_log.DebugFormat("[GROUPS-MESSAGING]: Added {1} to session {0}", sessionID, agentID);
-                    m_agentsInGroupSession[sessionID].Add(agentID);
+                    if (m_debugEnabled) m_log.DebugFormat("[GROUPS-MESSAGING]: Added {1} to session {0}", imSessionID, agentID);
+                    m_agentsInGroupSession[imSessionID].Add(agentID);
                 }
             }
         }
 
-        private bool HasAgentBeenInvited(Guid agentID, Guid sessionID)
+        private bool HasAgentBeenInvited(Guid agentID, Guid imSessionID)
         {
             lock (m_sessionLock)
             {
-                if (!m_agentsInGroupSession.ContainsKey(sessionID))
+                if (!m_agentsInGroupSession.ContainsKey(imSessionID))
                     return false;
 
-                return m_agentsInGroupSession[sessionID].Contains(agentID);
+                return m_agentsInGroupSession[imSessionID].Contains(agentID);
             }
         }
 
-        private bool HasAgentDroppedSession(Guid agentID, Guid sessionID)
+        private bool HasAgentDroppedSession(Guid agentID, Guid imSessionID)
         {
             lock (m_sessionLock)
             {
-                if (!m_agentsDroppedSession.ContainsKey(sessionID))
+                if (!m_agentsDroppedSession.ContainsKey(imSessionID))
                     return false;
 
-                return m_agentsDroppedSession[sessionID].Contains(agentID);
+                return m_agentsDroppedSession[imSessionID].Contains(agentID);
             }
         }
 
-        private void CreateGroupSessionTracking(Guid sessionID)
+        private void CreateGroupSessionTracking(Guid imSessionID)
         {
             lock (m_sessionLock)
             {
-                if (!m_agentsInGroupSession.ContainsKey(sessionID))
+                if (!m_agentsInGroupSession.ContainsKey(imSessionID))
                 {
-                    if (m_debugEnabled) m_log.DebugFormat("[GROUPS-MESSAGING]: Creating session tracking for : {0}", sessionID);
-                    m_agentsInGroupSession.Add(sessionID, new List<Guid>());
-                    m_agentsDroppedSession.Add(sessionID, new List<Guid>());
+                    if (m_debugEnabled) m_log.DebugFormat("[GROUPS-MESSAGING]: Creating session tracking for : {0}", imSessionID);
+                    m_agentsInGroupSession.Add(imSessionID, new List<Guid>());
+                    m_agentsDroppedSession.Add(imSessionID, new List<Guid>());
                 }
             }
         }
 
-        private void NotifySessionUserTransition(Guid sessionID, Guid userID, byte transition)
+        private void NotifySessionUserTransition(Guid imSessionID, Guid userID, byte transition)
         {
             Guid[] participants;
             lock (m_sessionLock)
             {
-                if (!m_agentsInGroupSession.ContainsKey(sessionID))
+                if (!m_agentsInGroupSession.ContainsKey(imSessionID))
                     return;
-                participants = new Guid[m_agentsInGroupSession[sessionID].Count];
-                m_agentsInGroupSession[sessionID].CopyTo(participants);
+                participants = new Guid[m_agentsInGroupSession[imSessionID].Count];
+                m_agentsInGroupSession[imSessionID].CopyTo(participants);
             }
 
             IEventQueue queue = this.m_sceneList[0].RequestModuleInterface<IEventQueue>();
@@ -458,7 +458,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
 
                 // Notify existing participant of user transition.
                 queue.ChatterBoxSessionAgentListUpdates(
-                    new UUID(sessionID)
+                    new UUID(imSessionID)
                     , new UUID(userID)
                     , new UUID(participant)
                     , false //canVoiceChat
@@ -469,15 +469,15 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
             }
         }
 
-        private void NotifyNewSessionUserOfExisting(Guid sessionID, Guid userID)
+        private void NotifyNewSessionUserOfExisting(Guid imSessionID, Guid userID)
         {
             Guid[] participants;
             lock (m_sessionLock)
             {
-                if (!m_agentsInGroupSession.ContainsKey(sessionID))
+                if (!m_agentsInGroupSession.ContainsKey(imSessionID))
                     return;
-                participants = new Guid[m_agentsInGroupSession[sessionID].Count];
-                m_agentsInGroupSession[sessionID].CopyTo(participants);
+                participants = new Guid[m_agentsInGroupSession[imSessionID].Count];
+                m_agentsInGroupSession[imSessionID].CopyTo(participants);
             }
 
             IEventQueue queue = this.m_sceneList[0].RequestModuleInterface<IEventQueue>();
@@ -491,7 +491,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
 
                 // Notify existing participant of user transition.
                 queue.ChatterBoxSessionAgentListUpdates(
-                    new UUID(sessionID)
+                    new UUID(imSessionID)
                     , new UUID(participant)
                     , new UUID(userID)
                     , false //canVoiceChat

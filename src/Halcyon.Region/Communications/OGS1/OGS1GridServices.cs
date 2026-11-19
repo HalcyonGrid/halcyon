@@ -813,8 +813,8 @@ namespace Halcyon.Region.Communications.OGS1
                 agentData.Appearance = new AvatarAppearance((Hashtable)requestData["appearance"]);
 
             m_log.DebugFormat(
-                "[CLIENT]: Told by user service to prepare for a connection from {0} {1} {2}, circuit {3}",
-                agentData.FirstName, agentData.LastName, agentData.AgentID, agentData.CircuitCode);            
+                "[CLIENT]: Told by user service to prepare for a connection from {0} {1} {2}",
+                agentData.FirstName, agentData.LastName, agentData.AgentID);            
 
             if (requestData.ContainsKey("child_agent") && requestData["child_agent"].Equals("1"))
             {

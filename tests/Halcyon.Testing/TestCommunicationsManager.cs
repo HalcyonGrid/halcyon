@@ -31,6 +31,9 @@ namespace Halcyon.Testing
         /// </summary>
         public TestProfiles Profiles => ((EmptyUserProfileManager)m_userService).Profiles;
 
+        /// <summary>The number of <c>GetUserProfile</c> calls made so far (what a route that names many owners costs).</summary>
+        public int ProfileCalls => ((EmptyUserProfileManager)m_userService).Calls;
+
         public class TestProfiles
         {
             private readonly System.Collections.Generic.Dictionary<UUID, UserProfileData> cached = new();
@@ -81,8 +84,12 @@ namespace Halcyon.Testing
 
             public TestProfiles Profiles { get; } = new TestProfiles();
 
+            /// <summary>Every call of <c>GetUserProfile</c>, cached or not, known or not: what a route that looks names up costs.</summary>
+            public int Calls;
+
             public override UserProfileData GetUserProfile(UUID uuid, bool forceRefresh)
             {
+                System.Threading.Interlocked.Increment(ref Calls);
                 // everything else (the temporary profiles of bots, unknown accounts) is the manager's own answer
                 return Profiles.Knows(uuid) ? Profiles.Get(uuid, forceRefresh) : base.GetUserProfile(uuid, forceRefresh);
             }

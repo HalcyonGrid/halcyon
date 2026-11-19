@@ -356,6 +356,27 @@ No password, login secret, hash, salt or placeholder is written to a log, an exc
 scan the log output of a series of logins, failures and upgrades for every one of them. Log lines name accounts and say what
 happened ("Stored the Argon2id password hash of ...", "Refusing ...: the account has only a legacy password hash").
 
+**A viewer's session id, secure session id and circuit code are credentials too** (a circuit code with a session id opens a UDP
+circuit as that agent; the secure session id signs the agent's other calls), and **no log call names one**: a mismatch is logged
+with the agent's id and the fact that it happened ("Agent/Session mismatch for agent ..."), never with either session id, and a
+circuit code is not logged at all. They are bare UUIDs and numbers, which the admin API's log stream cannot recognise by shape, so
+this is held at the source: `LogSecretGuardTests` reads every log call under `src/` (across lines, to its closing parenthesis) and
+fails when one passes an identifier that is a session id, a secure session id or a circuit code. The one exemption is
+`imSessionID`, the id of an instant-message conversation (a group chat or a conference: an id every participant already holds, not
+a login session). A new log line needing to say "which session" says which agent. The stream's redaction also hides the value of a
+key named `session`, `circuit`, `ses` or `sid` as a net, not as the rule.
+
+## The record of what an administrator did
+
+Every admin API operation writes an audit line (`[ADMIN-API] user ... op ... outcome ...`, [admin-api.md](admin-api.md)). In the
+container images that line goes to the console appender and nowhere else (there is no log file: the root filesystem is read-only), and
+`docker logs`, the terminal and `GET /v1/diagnostics/log` all read that one appender. The appender's level can be raised (the
+console's `set log level`, or `PUT /v1/diagnostics/log-level` for `diagnostics:write`), so the audit logger is **exempt from the
+console's level**: whatever level is set, every audit line reaches the terminal, `docker logs` and the stream, and a level change
+writes its own line (`outcome started`) before it takes effect. A holder of `diagnostics:write` can quieten the log but cannot act
+without leaving a line. Only the audit logger is exempt; its lines carry ids, never free text. An operator who ships logs elsewhere
+should keep those lines: they are the only record of who changed what.
+
 ## What this does not do
 
 No server-side secret (pepper); no change to the viewer protocol; no change to the web-login key (`WebLoginKey`); no throttling of the

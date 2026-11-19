@@ -33,9 +33,6 @@ namespace Halcyon.AdminApi.Diagnostics
         /// <summary>The streams one process keeps open at once, as the console's.</summary>
         public const int DefaultMaxStreams = 16;
 
-        /// <summary>When a line is cut, it goes back to a space within this many characters, or this many are dropped: a cut never leaves the front of a long token.</summary>
-        private const int CutBack = 128;
-
         private readonly AnsiConsoleAppender m_appender;
         private readonly EventFeed<LogLine> m_events;
         private int m_disposed;
@@ -102,10 +99,13 @@ namespace Halcyon.AdminApi.Diagnostics
             bool cut = false;
             if (text.Length > MaxLineLength)
             {
-                int end = MaxLineLength;
-                int space = text.LastIndexOfAny(new[] { ' ', '\t', '\r', '\n' }, end - 1, CutBack);
-                end = space > 0 ? space : end - CutBack;
-                text = text.Substring(0, end);
+                // Back to the last whitespace before the limit, however far back that is: a cut inside a run with no whitespace would keep the front of whatever the run holds (a
+                // secret under the redaction's 40-character blob size is not recognised), and no fixed look-back covers a run longer than itself. A line with no whitespace in its first
+                // 8 KiB at all is not kept in part: it is replaced whole, as a line the rule cannot check is.
+                int space = text.LastIndexOfAny(new[] { ' ', '\t', '\r', '\n' }, MaxLineLength - 1);
+                if (space <= 0)
+                    return LogRedaction.Unchecked;
+                text = text.Substring(0, space);
                 cut = true;
             }
 
