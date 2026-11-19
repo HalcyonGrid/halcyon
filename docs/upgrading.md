@@ -19,6 +19,24 @@ release notes name each item). Items are newest first within their release. This
    It applies the numbered scripts the database has not had, records each one, and is safe to repeat ([database.md](database.md#upgrading-a-database) has the list).
 3. **Read the items below** for the release you are going to, then start the grid servers and the regions.
 
+## One client address holds only a share of the login gate: `[Security] login_max_pending_per_address`
+
+[security.md](security.md#bounding-logins-checked-at-once), [configuration.md](configuration.md), [metrics.md](metrics.md). No database upgrade; nothing needs doing unless many people log in from one address.
+
+**What you will notice**
+
+- **`login_max_pending_per_address` is new, and it has a default that is on.** Of the `login_max_pending` logins a process checks at once, one client address (the address the login throttle counts: the client behind a
+  proxy listed in `[UserServer] trusted_proxies`, an IPv6 address by its /64) may hold at most **a quarter, and at least 2** (16 of the default 64 on an eight-processor host). An address over its share is told the
+  server is busy (a viewer) or gets `503` with `Retry-After: 1` (the admin API), as for a full gate, and takes no slot from anyone else. Before, one address that held `login_max_pending` logins open at once made every
+  other login busy; now it can only fill its own share. `0`, or leaving the key out, is that default; `login_max_pending` itself is the same as before.
+- **Behaviour change for a large NAT.** A school, a campus, a convention or a carrier-grade NAT puts many people behind one address. If a region restart or an event brings more of them in at the same moment than the share, the
+  rest are told the server is busy and their viewers try again. Raise `login_max_pending_per_address` (and `login_max_pending` with it) to what such a site can reach; setting it equal to `login_max_pending` gives
+  an address the whole gate, which is how it was.
+- **Behind a proxy that is not in `trusted_proxies`, the whole grid shares one address** (the proxy's), and so one share: list the proxy ([security.md](security.md#the-callers-address-and-a-load-balancer)); the throttle needs it too.
+- **A value above `login_max_pending`, or below 0, stops start-up** with the key named.
+- **A new outcome in the login metric**: `halcyon.login.attempts{halcyon.outcome="busy_address"}` counts the logins refused for their address's share, apart from `busy` (the whole gate full). The address is not a label. The
+  log names the address in a warning at most once every 30 seconds, with a count of the refusals without a line.
+
 ## XML-RPC calls between Halcyon processes are UTF-8 and say so
 
 A call a region or a grid server makes to the user, grid or messaging server (`XmlRpcWire.Send`) used to turn every character outside ASCII into a literal `?`: an avatar name, a group name or an instant message with an accented letter, an emoji or a non-Latin script arrived damaged. It is now sent as UTF-8 and declared `encoding="utf-8"`, and every server reads it as UTF-8, so the text arrives as written. The XML declaration of the other XML-RPC text Halcyon writes (the string forms) said `utf-16` over UTF-8 bytes; it says `utf-8` now. Nothing to do: a Halcyon process on either side of a call must be this version for the accent to survive, and an older peer reads the new body as UTF-8 as it always read bodies. Text already stored with a `?` in it stays as it is.

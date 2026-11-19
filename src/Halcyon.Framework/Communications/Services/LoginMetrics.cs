@@ -25,6 +25,8 @@ namespace Halcyon.Framework.Communications.Services
         public const string ViewerBlocked = "viewer_blocked";
         /// <summary>Too many logins were already being checked (<c>[Security] login_max_pending</c>).</summary>
         public const string Busy = "busy";
+        /// <summary>The login came from an address that already held its share of the pending logins (<c>[Security] login_max_pending_per_address</c>); another address would have got a slot.</summary>
+        public const string BusyAddress = "busy_address";
         /// <summary>Refused by the login throttle before the password was looked at.</summary>
         public const string Throttled = "throttled";
         /// <summary>No such account, or the wrong password.</summary>
@@ -51,7 +53,7 @@ namespace Halcyon.Framework.Communications.Services
         // Tag lists made once per outcome, so a login allocates nothing for its attributes.
         private static readonly string[] Outcomes =
         {
-            Success, BadRequest, IpBanned, ViewerBlocked, Busy, Throttled, BadCredentials, PasswordResetRequired, Blocked, AlreadyLoggedIn,
+            Success, BadRequest, IpBanned, ViewerBlocked, Busy, BusyAddress, Throttled, BadCredentials, PasswordResetRequired, Blocked, AlreadyLoggedIn,
             InventoryFailed, RegionUnavailable, Error,
         };
 

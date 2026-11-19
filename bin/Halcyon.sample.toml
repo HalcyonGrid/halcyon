@@ -261,6 +261,11 @@
     # At most this many logins (viewer and admin API together) checking a password or waiting for a hash slot at once; more are
     #  refused at once as "busy" (default: eight per processor, at least 4).
     #login_max_pending = 64
+    # At most this many of those from one client address (the one the throttle counts: the client behind a trusted proxy, an IPv6
+    #  address by its /64), so one address cannot make every other login busy; an address at its share is refused as "busy" and takes no
+    #  slot from anyone else. 0 (default): a quarter of login_max_pending, at least 2. 1 to login_max_pending; raise it, with
+    #  login_max_pending, for a school, an event or a carrier NAT that puts many people behind one address.
+    #login_max_pending_per_address = 0
 
 # The admin API (ADR 0019, docs/configuration.md): HTTP/JSON under /v1 on a listener of its own. Off by default. Every
 #  process that serves it needs its own listen address. The user and grid servers read these keys from the environment

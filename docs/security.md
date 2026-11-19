@@ -82,6 +82,7 @@ of it (ADR 0040). Every key has a default; `bin/Halcyon.sample.toml` has the sec
 | `throttle_window_minutes` | `15` | How long a failure counts, for all four limits (1 to 1440). |
 | `throttle_slowing_max_seconds` | `3` | The most a failed login's answer is held back (0 to 30; 0 is off). |
 | `login_max_pending` | eight per processor, at least 4 | Logins checking a password or waiting for a hash slot at once, viewer and admin API together; more are refused at once as busy (below). |
+| `login_max_pending_per_address` | `0`: a quarter of `login_max_pending`, at least 2 | How many of those one client address may hold at once; an address over it is refused as busy, taking no slot from anyone else. 1 to `login_max_pending`; equal to it is no per-address limit (below). |
 | `legacy_password_hashes` | `"allow"` | `"allow"`: accounts with only the old hash can log in, and are upgraded by doing so. `"deny"`: they are refused, with "Your password must be reset" for someone who gave the right password and the ordinary "could not authenticate" for anyone else, until their password is reset **by the operator** (`reset user password`; see below). Accounts that already have an Argon2id hash are not affected. |
 
 The defaults are OWASP's minimum recommendation and cost about 100 ms and 19 MiB per login on a development machine.
@@ -331,10 +332,47 @@ have their password checked at once. Another one is refused at once, **without b
 (after the same one-second floor as every other non-success answer). A slot is held while the login is counted and its password
 checked and given back before the answer to a failed login is held back, so waiting for a delay cannot fill the bound.
 
-The residual is the same as for any bound: someone who can hold `login_max_pending` logins open at once can make everyone else
-get "busy" while they keep it up. They could already make every login wait behind their hashes; this turns the wait into a
-quick, honest refusal and keeps the process answering everything else (a viewer already logged in, the regions). Size it above
-the logins you expect to arrive together (an event, a region restart bringing everyone back) and below what the host can hold
+**One address may hold only a share of the slots** (`login_max_pending_per_address`). A bound on logins at once is a lever: whoever
+holds `login_max_pending` of them open makes every other login get "busy" for as long as they keep it up. So one client address
+may hold at most its share of the slots, and an address that already holds its share is refused as busy **without taking a slot
+from anyone else**: the rest of the grid still gets the other slots, and the lever can only be pulled from enough addresses, or from
+behind the same NAT as the people it starves. The rules:
+
+- **The address is the throttle's.** The gate counts the address the login throttle counts, so behind a proxy listed in
+  `[UserServer] trusted_proxies` it is the client and never the proxy, and a forwarded header from a peer that is not a trusted
+  proxy is never read ([The caller's address and a load balancer](#the-callers-address-and-a-load-balancer)). An IPv6 address counts
+  by its **/64** (one subscriber usually holds the whole of one, and a client that rotates its privacy address inside it is still
+  one address, which a count by the full address would let it escape), and an IPv4-mapped IPv6 address is the IPv4 address it
+  maps. A trusted proxy that names no client gives the one "unknown" address, which is one bucket for all of them, as in the throttle.
+- **The default is a quarter of `login_max_pending`, at least 2, and never more than `login_max_pending`** (16 of the default 64 on
+  an eight-processor host; 2 of the smallest, 4). A login holds its slot for a password check, about a tenth of a second, not for
+  a session, so a household needs two. Four addresses acting together can still fill the default. `0`, or leaving it out, is this
+  default and never "no limit"; a value from 1 up to `login_max_pending` is the share; setting it equal to `login_max_pending`
+  gives one address the whole gate, which is no per-address limit. A value above `login_max_pending`, or below 0, stops start-up with
+  both keys named.
+- **A large NAT needs a larger share.** A school, a campus, a convention or a carrier-grade NAT puts many people behind one address, and a
+  region restart or an event brings them in together: past the share, their viewers are told the server is busy and
+  try again, which they do. Raise `login_max_pending_per_address` (and `login_max_pending` with it) to what such a site's
+  simultaneous logins can reach. Behind a proxy that is **not** listed in `trusted_proxies` every login comes from the proxy's address,
+  so the whole grid shares one share: list the proxy, as the throttle needs.
+- **The answer is the same as for a full gate**: the viewer is told "The login server is busy", the admin API answers `503` with `Retry-After: 1`,
+  and neither counts as a failure. It is told apart in the metrics (the outcome `busy_address` of `halcyon.login.attempts`, against
+  `busy` for a full gate: [metrics.md](metrics.md); the address is never a label, because addresses are unbounded and personal data)
+  and in the log, where the line names the address, **at most one line every 30 seconds** with a count of those refused without one, so a
+  flood cannot flood the log. The admin API's own routes that hash a password (creating an account, setting a password) are made by an
+  authenticated operator, hold no client address and take a slot from the capacity only.
+- **The table is bounded.** An address has an entry only while it holds a slot, and the entry goes with its last slot, so the table is never
+  larger than the slots held (`login_max_pending`, at most 100000) however many addresses are made up. The check against the share and
+  the taking of the slot are one step under one lock, so two logins from one address cannot both pass at one slot short of its share. A slot is
+  given back exactly once on every path: an answer, a refusal, an exception and a cancelled request.
+- **Each process counts its own.** The gate protects the threads and memory of one process, so it and its shares are per process, in
+  memory, and a grid of several user servers behind a balancer has the share on each (ADR 0032): an address can hold its share on every
+  one of them.
+
+What is left: someone with many addresses can still fill the gate (`login_max_pending` in all, from enough addresses), and
+someone behind your users' NAT can still use up that NAT's share. They could already make every login wait behind their hashes; this
+turns the wait into a quick, honest refusal and keeps the process answering everything else (a viewer already logged in, the
+regions). Size `login_max_pending` above the logins you expect to arrive together (an event, a region restart bringing everyone back) and below what the host can hold
 blocked.
 
 ## If a website works with your grid

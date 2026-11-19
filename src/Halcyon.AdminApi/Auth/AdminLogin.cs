@@ -196,6 +196,9 @@ namespace Halcyon.AdminApi.Auth
             /// <summary>Too many logins were being checked at once (review F10): refused at once, not counted as a failure; try again.</summary>
             public bool Busy { get; init; }
 
+            /// <summary>With <see cref="Busy"/>: the caller's address already held its share of the slots (<c>[Security] login_max_pending_per_address</c>), while another address would have been let in. The answer is the same.</summary>
+            public bool ByAddress { get; init; }
+
             /// <summary>The password was right, but a permission change of the account landed while the token was being issued, so the token was born revoked: nothing was issued, and the login should be tried again.</summary>
             public bool Raced { get; init; }
 
@@ -215,10 +218,21 @@ namespace Halcyon.AdminApi.Auth
 
             // A slot, held while the login is counted and its password checked, and given back before any wait: past the bound a login is
             // refused at once instead of holding a thread blocked on the hasher (review F10).
-            IDisposable slot = CurrentGate.TryEnter();
+            // The slot is the address's too (the one the throttle counts, below): an address that holds its share of the slots is refused
+            // without taking one from anyone else, with the same answer.
+            LoginGate gate = CurrentGate;
+            IDisposable slot = gate.TryEnter(from, out GateRefusal refusal);
             if (slot == null)
             {
-                m_log.WarnFormat("[ADMIN API]: Refused a login from {0}: {1} logins are already being checked.", address, CurrentGate.Capacity);
+                if (refusal == GateRefusal.AddressShare)
+                {
+                    if (gate.ShouldLogShareRefusal(out long skipped))
+                        m_log.WarnFormat("[ADMIN API]: Refused a login from {0}: it already has {1} logins being checked, its share of the {2} the server checks at once ({3} more refused since the last of these lines).",
+                            address, gate.PerAddress, gate.Capacity, skipped);
+                    return new Outcome { Busy = true, ByAddress = true };
+                }
+
+                m_log.WarnFormat("[ADMIN API]: Refused a login from {0}: {1} logins are already being checked.", address, gate.Capacity);
                 return new Outcome { Busy = true };
             }
 

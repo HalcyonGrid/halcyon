@@ -492,6 +492,65 @@ namespace Halcyon.AdminApi.Tests
             Assert.That(gate.InUse, Is.EqualTo(0));
         }
 
+        [Test]
+        public async Task Login_AnAddressAtItsShareOfTheGateIsBusyAndTheGateKeepsNoCountOfItAfterwards()
+        {
+            // The per-address share (owner decision 2026-11-18): the same address as the throttle, so behind a trusted proxy the client, not the proxy.
+            using AuthFixture auth = new AuthFixture(limits: AuthFixture.NoSlowing(100, 1000));
+            auth.Login.FailureFloor = TimeSpan.Zero;
+            auth.Login.TrustedProxies = TrustedProxies.Parse("127.0.0.1");
+            LoginGate gate = new LoginGate(8, 1);
+            auth.Login.Gate = gate;
+            IPAddress client = IPAddress.Parse("203.0.113.7");
+
+            using (gate.TryEnter(client, out _))
+            {
+                AdminLogin.Outcome over = await auth.Login.LoginAsync("Grid Owner", AuthFixture.Password, client, auth.Store);
+                Assert.That(over.Busy, Is.True, "the same answer as a full gate");
+                Assert.That(over.ByAddress, Is.True, "and told apart in the log and in the outcome");
+                Assert.That(over.Throttled, Is.False);
+
+                Assert.That(await LoginFrom(auth, "Grid Owner", AuthFixture.Password, "203.0.113.7"), Is.EqualTo(HttpStatusCode.ServiceUnavailable), "the client behind the proxy is over its share");
+                Assert.That(await LoginFrom(auth, "Grid Owner", AuthFixture.Password, "203.0.113.8"), Is.EqualTo(HttpStatusCode.OK), "another client behind the same proxy is let in");
+                Assert.That(await LoginFrom(auth, "Grid Owner", AuthFixture.Password, "198.51.100.1, 203.0.113.7"), Is.EqualTo(HttpStatusCode.ServiceUnavailable), "a client cannot pick its address through a proxy that appends");
+                Assert.That(gate.InUse, Is.EqualTo(1), "only the held slot");
+            }
+
+            using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, "/v1/auth/login") { Content = System.Net.Http.Json.JsonContent.Create(new { name = "Grid Owner", password = AuthFixture.Password }) };
+            request.Headers.TryAddWithoutValidation("X-Forwarded-For", "203.0.113.7");
+            using (gate.TryEnter(client, out _))
+            {
+                using HttpResponseMessage busy = await auth.Http.SendAsync(request);
+                Assert.That(busy.StatusCode, Is.EqualTo(HttpStatusCode.ServiceUnavailable));
+                Assert.That(busy.Headers.RetryAfter?.Delta, Is.EqualTo(TimeSpan.FromSeconds(1)), "the Retry-After the full gate gives");
+                (string error, string _) = await ApiServerFixture.ReadError(busy);
+                Assert.That(error, Is.EqualTo(ApiError.Unavailable));
+            }
+
+            // Every path gave its slot back: success, a wrong password, a throttled attempt.
+            Assert.That(await LoginFrom(auth, "Grid Owner", AuthFixture.Password, "203.0.113.7"), Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(await LoginFrom(auth, "Grid Owner", "wrong", "203.0.113.7"), Is.EqualTo(HttpStatusCode.Unauthorized));
+            Assert.That(gate.InUse, Is.EqualTo(0));
+            Assert.That(gate.AddressesHolding, Is.EqualTo(0));
+        }
+
+        [Test]
+        public async Task Login_AHeaderFromAPeerThatIsNoProxyDoesNotChooseTheAddressTheGateCounts()
+        {
+            using AuthFixture auth = new AuthFixture(limits: AuthFixture.NoSlowing(100, 1000));
+            auth.Login.FailureFloor = TimeSpan.Zero;
+            LoginGate gate = new LoginGate(8, 1);
+            auth.Login.Gate = gate;
+
+            using (gate.TryEnter(IPAddress.Parse("203.0.113.7"), out _))
+            {
+                Assert.That(await LoginFrom(auth, "Grid Owner", AuthFixture.Password, "203.0.113.7"), Is.EqualTo(HttpStatusCode.OK),
+                    "no proxy is trusted, so the header names nobody and the connection's own address is not the one held");
+            }
+
+            Assert.That(gate.InUse, Is.EqualTo(0));
+        }
+
         private static readonly IPAddress Attacker = IPAddress.Parse("203.0.113.7");
         private static readonly IPAddress OwnersHome = IPAddress.Parse("198.51.100.20");
 

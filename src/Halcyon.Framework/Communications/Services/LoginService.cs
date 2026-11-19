@@ -342,11 +342,25 @@ namespace Halcyon.Framework.Communications.Services
 
                     // A slot while the login is counted and its password checked (review F10): past the bound a login is refused at once
                     // rather than holding this thread blocked on the hasher. Given back before any wait for a failure's delay.
-                    IDisposable slot = Gate.TryEnter();
+                    // The slot is the address's too: the address the throttle counts, and no more than its share of the slots, so that a
+                    // flood from one address makes only that address busy. The viewer is told the same thing either way.
+                    LoginGate gate = Gate;
+                    IDisposable slot = gate.TryEnter(IPaddr, out GateRefusal refusal);
                     if (slot == null)
                     {
-                        m_log.WarnFormat("[LOGIN]: Refusing a login from {0}: {1} logins are already being checked.", IPstr, Gate.Capacity);
-                        outcome = LoginMetrics.Busy;
+                        if (refusal == GateRefusal.AddressShare)
+                        {
+                            if (gate.ShouldLogShareRefusal(out long skipped))
+                                m_log.WarnFormat("[LOGIN]: Refusing a login from {0}: it already has {1} logins being checked, its share of the {2} the server checks at once ({3} more refused since the last of these lines).",
+                                    IPstr, gate.PerAddress, gate.Capacity, skipped);
+                            outcome = LoginMetrics.BusyAddress;
+                        }
+                        else
+                        {
+                            m_log.WarnFormat("[LOGIN]: Refusing a login from {0}: {1} logins are already being checked.", IPstr, gate.Capacity);
+                            outcome = LoginMetrics.Busy;
+                        }
+
                         return logResponse.CreateServerBusyResponse();
                     }
 
