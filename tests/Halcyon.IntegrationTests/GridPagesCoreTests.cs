@@ -1,7 +1,6 @@
 using System;
 using System.Linq;
 using System.Net.Http;
-using System.Text.Json;
 using System.Threading.Tasks;
 using Halcyon.GridPages;
 using Halcyon.ServiceHost;
@@ -75,19 +74,30 @@ namespace Halcyon.IntegrationTests
                 return await client.GetStringAsync(m_baseUrl + path);
         }
 
+        /// <summary>The number printed after <paramref name="label"/> on the status page.</summary>
+        private static long CountPrinted(string page, string label)
+        {
+            int start = page.IndexOf(label, StringComparison.Ordinal);
+            Assert.That(start, Is.GreaterThanOrEqualTo(0), "the status page prints \"" + label + "\"");
+            start += label.Length;
+            int end = start;
+            while (end < page.Length && Char.IsDigit(page[end]))
+                end++;
+            return long.Parse(page.Substring(start, end - start));
+        }
+
         [Test]
         public async Task AStoppedRegionIsStillRegisteredAndCountedAndTheOnlineCountIsTheAgentsMarkedOnline()
         {
-            using (JsonDocument json = JsonDocument.Parse(await Fetch("/gridpages/v1/status")))
-            {
-                long registered = json.RootElement.GetProperty("regions").GetProperty("registered").GetInt64();
-                long online = json.RootElement.GetProperty("agents").GetProperty("online").GetInt64();
+            string page = await Fetch("/status");
+            long registered = CountPrinted(page, PageDefaults.RegionsLabel);
+            long online = CountPrinted(page, PageDefaults.AgentsLabel);
 
-                Assert.That(registered, Is.GreaterThanOrEqualTo(1), "the row of a region that is not running is still a registered region");
-                Assert.That(registered, Is.EqualTo(Number("SELECT COUNT(*) FROM regions")).Within(5), "it is a count of the table");
-                Assert.That(online, Is.GreaterThanOrEqualTo(1));
-                Assert.That(online, Is.EqualTo(Number("SELECT COUNT(*) FROM agents WHERE agentOnline = 1")).Within(5), "and of the agents marked online, not of every agent");
-            }
+            Assert.That(registered, Is.GreaterThanOrEqualTo(1), "the row of a region that is not running is still a registered region");
+            Assert.That(registered, Is.EqualTo(Number("SELECT COUNT(*) FROM regions")).Within(5), "it is a count of the table");
+            Assert.That(online, Is.GreaterThanOrEqualTo(1));
+            Assert.That(online, Is.EqualTo(Number("SELECT COUNT(*) FROM agents WHERE agentOnline = 1")).Within(5), "and of the agents marked online, not of every agent");
+            Assert.That(page, Does.Contain(PageDefaults.RegionsLine(registered)).And.Contain(PageDefaults.AgentsLine(online)));
         }
 
         [Test]
@@ -96,8 +106,8 @@ namespace Halcyon.IntegrationTests
             string status = await Fetch("/status");
             string destinations = await Fetch("/destinations");
 
-            Assert.That(status, Does.Contain("Registered regions"));
-            Assert.That(status, Does.Contain("(approximate)"));
+            Assert.That(status, Does.Contain(PageDefaults.RegionsLabel));
+            Assert.That(status, Does.Contain("(approximate)"), "the online count says it is approximate");
             Assert.That(destinations, Does.Contain("Regions in this grid"));
             Assert.That(destinations, Does.Contain("secondlife://" + Uri.EscapeDataString(m_regionName) + "/128/128/25"));
             Assert.That(destinations, Does.Contain("may be offline"));
@@ -119,12 +129,10 @@ namespace Halcyon.IntegrationTests
             m_app.Start();
             m_baseUrl = m_app.Addresses.First().Replace("[::]", "127.0.0.1").TrimEnd('/');
 
-            using (JsonDocument json = JsonDocument.Parse(await Fetch("/gridpages/v1/status")))
-            {
-                Assert.That(json.RootElement.TryGetProperty("regions", out _), Is.False);
-                Assert.That(json.RootElement.TryGetProperty("agents", out _), Is.False);
-                Assert.That(json.RootElement.GetProperty("status").GetString(), Is.EqualTo("up"));
-            }
+            string status = await Fetch("/status");
+            Assert.That(status, Does.Not.Contain(PageDefaults.RegionsLabel));
+            Assert.That(status, Does.Not.Contain(PageDefaults.AgentsLabel));
+            Assert.That(status, Does.Contain(PageDefaults.StatusLine("up")));
 
             Assert.That(await Fetch("/destinations"), Does.Contain("not available"));
         }

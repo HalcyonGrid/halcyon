@@ -197,10 +197,10 @@ namespace Halcyon.ContainerTests
                 Assert.That(await client.GetStringAsync("http://127.0.0.1:8009/destinations"), Does.Contain("Test Region A").And.Contain("secondlife://Test%20Region%20A/128/128/25"));
 
                 // The status sees every service of the grid up ...
-                JsonElement up = JsonDocument.Parse(await client.GetStringAsync("http://127.0.0.1:8009/gridpages/v1/status")).RootElement;
-                Assert.That(up.GetProperty("status").GetString(), Is.EqualTo("up"), up.ToString() + "\n" + Logs("gridpages"));
-                Assert.That(up.GetProperty("services").GetArrayLength(), Is.EqualTo(8));
-                Assert.That(up.GetProperty("regions").GetProperty("registered").GetInt64(), Is.GreaterThanOrEqualTo(2));
+                string up = await client.GetStringAsync("http://127.0.0.1:8009/status");
+                Assert.That(up, Does.Contain("<strong class=\"up\">up</strong>"), up + "\n" + Logs("gridpages"));
+                Assert.That(System.Text.RegularExpressions.Regex.Matches(up, "<tr><td>[^<]+</td><td class=\"up\">up</td></tr>").Count, Is.EqualTo(8), "every service of the grid is listed, up");
+                Assert.That(up, Does.Match("Registered regions: ([2-9]|\\d\\d+) "), "at least the two test regions are registered");
 
                 // ... and, with one stopped, "degraded" within the status cache (10 s) and a margin.
                 Assert.That(Compose(TimeSpan.FromMinutes(2), "stop", "--timeout", "30", "offlinemessages").ExitCode, Is.EqualTo(0));
@@ -208,14 +208,14 @@ namespace Halcyon.ContainerTests
                 DateTime deadline = DateTime.UtcNow.AddSeconds(30);
                 while (DateTime.UtcNow < deadline)
                 {
-                    seen = await client.GetStringAsync("http://127.0.0.1:8009/gridpages/v1/status");
-                    if (JsonDocument.Parse(seen).RootElement.GetProperty("status").GetString() == "degraded")
+                    seen = await client.GetStringAsync("http://127.0.0.1:8009/status");
+                    if (seen.Contains("<strong class=\"degraded\">degraded</strong>"))
                         break;
                     await Task.Delay(1000);
                 }
 
                 TestContext.Out.WriteLine("status with the offline message service stopped: " + seen);
-                Assert.That(seen, Does.Contain("\"status\":\"degraded\"").And.Contain("\"name\":\"offline-messages\",\"status\":\"down\""), Logs("gridpages"));
+                Assert.That(seen, Does.Contain("<strong class=\"degraded\">degraded</strong>").And.Contain("<tr><td>offline-messages</td><td class=\"down\">down</td></tr>"), Logs("gridpages"));
 
                 // The pages' own health does not care: they are ready while a service they poll is down (AGENTS.md rule 10).
                 Assert.That(await client.GetStringAsync("http://127.0.0.1:8009/health/ready"), Is.EqualTo("{\"status\":\"Healthy\"}"));
@@ -225,13 +225,13 @@ namespace Halcyon.ContainerTests
                 deadline = DateTime.UtcNow.AddSeconds(40);
                 while (DateTime.UtcNow < deadline)
                 {
-                    seen = await client.GetStringAsync("http://127.0.0.1:8009/gridpages/v1/status");
-                    if (JsonDocument.Parse(seen).RootElement.GetProperty("status").GetString() == "up")
+                    seen = await client.GetStringAsync("http://127.0.0.1:8009/status");
+                    if (seen.Contains("<strong class=\"up\">up</strong>"))
                         break;
                     await Task.Delay(1000);
                 }
 
-                Assert.That(seen, Does.Contain("\"status\":\"up\""), Logs("gridpages"));
+                Assert.That(seen, Does.Contain("<strong class=\"up\">up</strong>"), Logs("gridpages"));
             }
         }
 

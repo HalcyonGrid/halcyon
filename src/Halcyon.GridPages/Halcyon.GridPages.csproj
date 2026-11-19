@@ -24,6 +24,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Halcyon.GridPages.Tests" />
+    <InternalsVisibleTo Include="Halcyon.IntegrationTests" />
   </ItemGroup>
 
 </Project>

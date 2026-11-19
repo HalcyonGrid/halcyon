@@ -156,31 +156,65 @@ namespace Halcyon.GridPages
             return page.ToString();
         }
 
+        /// <summary>What the registered-regions line starts with: the count is of the table, and a registered region may not be running.</summary>
+        public const string RegionsLabel = "Registered regions: ";
+
+        /// <summary>What the online line starts with: the count is of the agents the grid marks online, so it is approximate.</summary>
+        public const string AgentsLabel = "Residents online: about ";
+
+        /// <summary>The overall word of the status, as the page prints it.</summary>
+        public static string StatusLine(string status)
+        {
+            string word = PageLayout.Encode(status);
+            return "<p>The grid is <strong class=\"" + word + "\">" + word + "</strong>.</p>\n";
+        }
+
+        /// <summary>The operator's message, escaped, as the page prints it.</summary>
+        public static string MessageLine(string message)
+        {
+            return "<p class=\"notice\">" + PageLayout.Encode(message) + "</p>\n";
+        }
+
+        /// <summary>One service's row of the status table: its configured name and <c>up</c> or <c>down</c>.</summary>
+        public static string ServiceRow(ServiceStatus service)
+        {
+            string state = PageLayout.Encode(service.Status);
+            return "<tr><td>" + PageLayout.Encode(service.Name) + "</td><td class=\"" + state + "\">" + state + "</td></tr>\n";
+        }
+
+        /// <summary>The registered-regions count, as the page prints it.</summary>
+        public static string RegionsLine(long registered)
+        {
+            return "<p>" + RegionsLabel + registered + " (a registered region may be offline).</p>\n";
+        }
+
+        /// <summary>The online count, as the page prints it.</summary>
+        public static string AgentsLine(long online)
+        {
+            return "<p>" + AgentsLabel + online + " (approximate).</p>\n";
+        }
+
         /// <summary>The status page: the word, the operator's message, one row for each service, and the two counts (labelled registered and approximate) when there are any.</summary>
         public static string StatusPage(StatusReply status)
         {
-            string word = PageLayout.Encode(status.Status);
             StringBuilder page = new StringBuilder("<h1>Grid status</h1>\n");
-            page.Append("<p>The grid is <strong class=\"").Append(word).Append("\">").Append(word).Append("</strong>.</p>\n");
+            page.Append(StatusLine(status.Status));
             if (!String.IsNullOrWhiteSpace(status.Message))
-                page.Append("<p class=\"notice\">").Append(PageLayout.Encode(status.Message)).Append("</p>\n");
+                page.Append(MessageLine(status.Message));
 
             if (status.Services.Count > 0)
             {
                 page.Append("<table>\n<tr><th>Service</th><th>Status</th></tr>\n");
                 foreach (ServiceStatus service in status.Services)
-                {
-                    string state = PageLayout.Encode(service.Status);
-                    page.Append("<tr><td>").Append(PageLayout.Encode(service.Name)).Append("</td><td class=\"").Append(state).Append("\">").Append(state).Append("</td></tr>\n");
-                }
+                    page.Append(ServiceRow(service));
 
                 page.Append("</table>\n");
             }
 
             if (status.Regions != null)
-                page.Append("<p>Registered regions: ").Append(status.Regions.Registered).Append(" (a registered region may be offline).</p>\n");
+                page.Append(RegionsLine(status.Regions.Registered));
             if (status.Agents != null)
-                page.Append("<p>Residents online: about ").Append(status.Agents.Online).Append(" (approximate).</p>\n");
+                page.Append(AgentsLine(status.Agents.Online));
 
             page.Append("<p class=\"note\">Checked at ").Append(PageLayout.Encode(status.CheckedAt)).Append(".</p>");
             return page.ToString();

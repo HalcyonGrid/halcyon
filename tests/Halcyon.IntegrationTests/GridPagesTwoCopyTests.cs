@@ -1,9 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Net.Http;
-using System.Text.Json;
 using System.Threading.Tasks;
 using Halcyon.GridPages;
 using Halcyon.ServiceHost;
@@ -117,20 +115,25 @@ namespace Halcyon.IntegrationTests
             Assert.That(servedAfter[0] - servedBefore[0], Is.GreaterThan(0), "copy A answered");
             Assert.That(servedAfter[1] - servedBefore[1], Is.GreaterThan(0), "copy B answered");
 
-            // The two copies name the page by the same version, which is what a later brief records as "accepted version X".
-            string versionA = Version(await Get("http://127.0.0.1:" + m_portA + "/gridpages/v1/pages"), "splash");
-            string versionB = Version(await Get("http://127.0.0.1:" + m_portB + "/gridpages/v1/pages"), "splash");
-            Assert.That(versionA, Is.EqualTo(versionB));
+            // Both copies serve the same body after the edit.
+            string bodyA = await Get("http://127.0.0.1:" + m_portA + "/splash");
+            string bodyB = await Get("http://127.0.0.1:" + m_portB + "/splash");
+            Assert.That(bodyA, Does.Contain("content two"));
+            Assert.That(bodyA, Is.EqualTo(bodyB));
         }
 
         [Test]
         public async Task BothCopiesWorkOutTheSameStatusAndNoticeAServiceThatGoesAway()
         {
-            string a = await Get("http://127.0.0.1:" + m_portA + "/gridpages/v1/status");
-            string b = await Get("http://127.0.0.1:" + m_portB + "/gridpages/v1/status");
+            ServiceStatus self = new ServiceStatus("self", "up");
+            string a = await Get("http://127.0.0.1:" + m_portA + "/status");
+            string b = await Get("http://127.0.0.1:" + m_portB + "/status");
 
-            Assert.That(StatusOf(a), Is.EqualTo("up"), a);
-            Assert.That(StatusOf(b), Is.EqualTo("up"), b);
+            foreach (string page in new[] { a, b })
+            {
+                Assert.That(page, Does.Contain(PageDefaults.StatusLine("up")), page);
+                Assert.That(page, Does.Contain(PageDefaults.ServiceRow(self)).And.Contain(PageDefaults.ServiceRow(new ServiceStatus("other", "up"))), page);
+            }
 
             // Copy B goes away (a rolling update, a crash): copy A sees it within its own bound.
             m_b.Dispose();
@@ -139,27 +142,15 @@ namespace Halcyon.IntegrationTests
             DateTime deadline = DateTime.UtcNow.AddSeconds(StatusCacheSeconds + 5);
             while (DateTime.UtcNow < deadline)
             {
-                seen = await Get("http://127.0.0.1:" + m_portA + "/gridpages/v1/status");
-                if (StatusOf(seen) == "degraded")
+                seen = await Get("http://127.0.0.1:" + m_portA + "/status");
+                if (seen.Contains(PageDefaults.StatusLine("degraded")))
                     break;
                 await Task.Delay(500);
             }
 
-            Assert.That(StatusOf(seen), Is.EqualTo("degraded"), seen);
-            Assert.That(seen, Does.Contain("\"name\":\"other\",\"status\":\"down\""));
-            Assert.That(seen, Does.Contain("\"name\":\"self\",\"status\":\"up\""));
-        }
-
-        private static string StatusOf(string json)
-        {
-            using (JsonDocument document = JsonDocument.Parse(json))
-                return document.RootElement.GetProperty("status").GetString();
-        }
-
-        private static string Version(string pagesJson, string name)
-        {
-            using (JsonDocument document = JsonDocument.Parse(pagesJson))
-                return document.RootElement.GetProperty("pages").EnumerateArray().Single(p => p.GetProperty("name").GetString() == name).GetProperty("version").GetString();
+            Assert.That(seen, Does.Contain(PageDefaults.StatusLine("degraded")), seen);
+            Assert.That(seen, Does.Contain(PageDefaults.ServiceRow(new ServiceStatus("other", "down"))));
+            Assert.That(seen, Does.Contain(PageDefaults.ServiceRow(self)));
         }
     }
 }
