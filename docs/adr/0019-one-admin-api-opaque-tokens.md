@@ -42,7 +42,7 @@ The owner dislikes JWTs, for the reasons that matter in practice here: a JWT can
 - The files named in the Context; the toolkit's `Administration/GridManager.aspx.vb` (read 2026-11-12) for the XML-RPC use.
 - Related: 0006 (superseded), 0012, 0015 (Testcontainers), 0016, 0018, 0020, briefs 10 and 11.
 
-## Implementation note (2026-11-16, handoff brief 10 stage 2; for the owner to confirm)
+## Implementation note (2026-11-16, handoff brief 10 stage 2; confirmed by the owner 2026-11-18)
 
 Building the store showed that point 3's single read needs the user id before the document is read: the marker key
 `halcyon:notbefore:<userId>` cannot be named from a hash. So **a token is 64 base64url characters, the 16 bytes of its
@@ -73,7 +73,7 @@ counter found without one is dropped. **The server must not lose a marker**: it 
 noeviction`) and should keep an append-only file; the API warns at start-up when the server says otherwise, and
 `docs/configuration.md` says so.
 
-## Implementation note (2026-11-16, handoff brief 10 stage 3; for the owner to confirm)
+## Implementation note (2026-11-16, handoff brief 10 stage 3; confirmed by the owner 2026-11-18)
 
 Decided in building authentication and authorisation (`InWorldz/Halcyon.AdminApi/Auth/`, [docs/admin-api.md](../admin-api.md)):
 
@@ -103,7 +103,7 @@ Decided in building authentication and authorisation (`InWorldz/Halcyon.AdminApi
   cannot take** (it is away) is recorded with the time of the change in the core database and written with that time once the store
   answers, and at the next start (review F4): while the store is down no token can be validated at all.
 
-## Implementation note (2026-11-16, handoff brief 10 stage 4; for the owner to confirm)
+## Implementation note (2026-11-16, handoff brief 10 stage 4; confirmed by the owner 2026-11-18)
 
 The console routes (`InWorldz/Halcyon.AdminApi/Consoles/`, [docs/admin-api.md](../admin-api.md#the-console)), served by the
 simulator, the user server and the grid server, each for its own console:
@@ -127,7 +127,7 @@ simulator, the user server and the grid server, each for its own console:
 - **The listener stops gracefully** (five seconds): a `quit` sent through the API gets its answer, and open streams end, before
   the process exits.
 
-## Implementation note (2026-11-16, handoff brief 10 stage 5; for the owner to confirm)
+## Implementation note (2026-11-16, handoff brief 10 stage 5; confirmed by the owner 2026-11-18)
 
 Point 8 is done. Deleted: the remote console (`RemoteConsole`, the `"rest"` console type and `[Network] console_port`), the
 XML-RPC remote admin (`RemoteAdmin`, the simulator's `RemoteAdminStartup` and the grid servers' `*.Shutdown` calls), the
@@ -208,7 +208,7 @@ as an opt-in tool) and its use of `console:execute` as a scope that stays.
 
 Not changed: tokens, the store, revocation, the throttle, the refusal rules and the audit rule.
 
-## Review fixes to the console routes (2026-11-16, handoff brief 10 stage 4 review; for the owner to confirm)
+## Review fixes to the console routes (2026-11-16, handoff brief 10 stage 4 review; confirmed by the owner 2026-11-18)
 
 - **`console:execute` is equivalent to every scope**, as the console is the operator's terminal; it should rarely be granted
   ([docs/admin-api.md](../admin-api.md#what-the-console-can-see-and-do)). `console:read` needs god level 250 whatever
