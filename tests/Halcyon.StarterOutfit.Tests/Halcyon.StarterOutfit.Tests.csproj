@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The starter outfit generator (handoff brief 49 stage 2): the parameter file against the avatar definition's ranges, the shape's height, the wearables
+    parsed back, the textures decoded, the library and the asset set, determinism, and the checked-in files against a regeneration. No containers needed; the
+    outfit dressing a new account is tests/Halcyon.IntegrationTests/DefaultOutfitDatabaseTests.cs and tests/Halcyon.Framework.Tests/DefaultOutfitTests.cs.
+  -->
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>Halcyon.StarterOutfit.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../tools/Halcyon.StarterOutfit/Halcyon.StarterOutfit.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit3TestAdapter" />
+  </ItemGroup>
+
+</Project>
