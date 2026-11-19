@@ -112,7 +112,7 @@ namespace Halcyon.ContainerTests
         [Test, Order(3)]
         public async Task TheTestAccountLogsInAndIsSentToARegion()
         {
-            string hash = Convert.ToHexString(MD5.HashData(Encoding.UTF8.GetBytes("halcyon-test-pass"))).ToLowerInvariant();
+            string hash = Convert.ToHexString(MD5.HashData(Encoding.UTF8.GetBytes("password"))).ToLowerInvariant();
             string request = "<?xml version=\"1.0\"?><methodCall><methodName>login_to_simulator</methodName><params><param><value><struct>"
                 + Member("first", "Test") + Member("last", "User") + Member("passwd", "$1$" + hash) + Member("start", "last")
                 + Member("channel", "containertest") + Member("version", "1") + Member("platform", "Lin") + Member("mac", "00:00:00:00:00:00")

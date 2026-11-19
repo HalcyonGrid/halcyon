@@ -122,7 +122,7 @@ namespace Halcyon.ContainerTests
         public async Task TheTestAccountLogsInAndIsSentToARegion()
         {
             // The grid was brought up with no console and no `create user`: the account is the start-up command file's.
-            string body = await Login(8002 + m_portShift, "Test", "User", "halcyon-test-pass");
+            string body = await Login(8002 + m_portShift, "Test", "User", "password");
 
             Assert.That(Regex.IsMatch(body, @"<name>login</name>\s*<value>\s*<string>true</string>"), Is.True, "The login was refused.\n" + body + "\n" + Logs("userserver"));
             Assert.That(Regex.IsMatch(body, @"<name>sim_port</name>\s*<value>\s*<i4>(" + (9000 + m_portShift) + "|" + (9001 + m_portShift) + ")</i4>"), Is.True, "Not sent to one of the regions.\n" + body);

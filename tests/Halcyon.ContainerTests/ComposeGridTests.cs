@@ -294,7 +294,7 @@ namespace Halcyon.ContainerTests
             string id = Mysql("halcyon", "SELECT UUID FROM users WHERE username = 'Test' AND lastname = 'User'").Trim();
             Assert.That(id, Is.EqualTo("5d8a2c10-0000-4000-8000-000000ac0001"), Logs("userserver"));
 
-            string hash = Convert.ToHexString(MD5.HashData(Encoding.UTF8.GetBytes("halcyon-test-pass"))).ToLowerInvariant();
+            string hash = Convert.ToHexString(MD5.HashData(Encoding.UTF8.GetBytes("password"))).ToLowerInvariant();
             string request = "<?xml version=\"1.0\"?><methodCall><methodName>login_to_simulator</methodName><params><param><value><struct>"
                 + Member("first", "Test") + Member("last", "User") + Member("passwd", "$1$" + hash) + Member("start", "last")
                 + Member("channel", "containertest") + Member("version", "1") + Member("platform", "Lin") + Member("mac", "00:00:00:00:00:00")

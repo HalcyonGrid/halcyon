@@ -89,7 +89,7 @@ docker compose -f deploy/compose/compose.yaml up --wait
 echo
 echo "The grid is ready."
 echo "  Grid URI (login URI in the viewer): http://${HALCYON_PUBLIC_HOST:-127.0.0.1}:${HALCYON_LOGIN_PORT:-8002}/"
-echo "  Account: Test User, password ${HALCYON_TEST_PASSWORD:-halcyon-test-pass}"
+echo "  Account: Test User, password ${HALCYON_TEST_PASSWORD:-password}"
 if [ -n "${HALCYON_SEED:-}" ]; then
   echo "  The test world is loaded into both regions (once: a region with content is never seeded; mise run grid:down -- -v starts afresh)."
 else
@@ -134,7 +134,7 @@ dotnet run --project tools/Halcyon.DevGrid -- prepare
 dotnet run --project tools/Halcyon.DevGrid -- compose up --wait
 echo
 echo "The developer grid is ready."
-echo "  Grid URI (login URI in the viewer): http://127.0.0.1:8002/    Account: Test User, password ${HALCYON_TEST_PASSWORD:-halcyon-test-pass}"
+echo "  Grid URI (login URI in the viewer): http://127.0.0.1:8002/    Account: Test User, password ${HALCYON_TEST_PASSWORD:-password}"
 if [ -n "${HALCYON_SEED:-}" ]; then
   echo "  The test world is loaded into both regions (once; mise run grid:dev:reset starts afresh)."
 fi

@@ -19,6 +19,14 @@ release notes name each item). Items are newest first within their release. This
    It applies the numbered scripts the database has not had, records each one, and is safe to repeat ([database.md](database.md#upgrading-a-database) has the list).
 3. **Read the items below** for the release you are going to, then start the grid servers and the regions.
 
+## The Compose test grid's Test User has the password `password`
+
+[deploy/compose/README.md](../deploy/compose/README.md#log-in), [developing.md](developing.md). No database upgrade; only the test grids.
+
+**What you will notice**
+
+- The default of `HALCYON_TEST_PASSWORD` is now `password` (it was `halcyon-test-pass`), for the Compose test grid and the developer grid. It is a test default and must never be used on a grid that is reachable from outside. `ensure user` leaves an existing account alone, so a grid whose volumes were made before keeps the old password until `grid:down -- -v` (or `reset user password`); set `HALCYON_TEST_PASSWORD` to keep the old one on a new grid. A grid made by `halcyon-admin grid init` has no Test User account.
+
 ## The container images are built for linux/amd64 and linux/arm64
 
 [containers.md](containers.md#other-platforms). No database upgrade, no configuration change.
