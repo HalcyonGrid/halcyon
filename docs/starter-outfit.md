@@ -115,8 +115,12 @@ generator (value noise from an integer hash), no clock, so a regeneration writes
 - **Not done**: shoes and underwear (the dressing code takes them as further items; adding them is a pair of wearables, a pair of textures and two library entries, and changes the counts in the tests that count an outfit's items: 6
   wearables, 12 links, 22 folders, 18 items); vertical seams and pockets (their place on the layout needs a viewer to find); a shirt or trousers alpha.
 
-The two textures are encoded lossy (the framework's high-quality setting, about 130 KB each) and the bytes depend on the JPEG 2000 encoder (CoreJ2K, pinned in `Directory.Packages.props`) and on the
-platform's floating-point library; if a test run on another platform or after a package upgrade says the checked-in files differ from a regeneration with no change to the parameter file, regenerate and commit.
+The two textures are encoded lossy (the framework's high-quality setting, about 130 KB each) and the bytes can depend on the JPEG 2000 encoder (CoreJ2K, pinned in `Directory.Packages.props`) and on the
+platform's floating-point library. So the "checked in equals a regeneration" checks (the unit test and `starter-outfit:check`) compare the textures by their **decoded pixels** (the same size, no channel more than
+4 levels of 255 apart, mean difference at most 0.25: rounding noise of the coder passes, any change of a colour, a cut position or a weave number does not) and the text files byte for byte. A test that two
+regenerations in one process write the same bytes keeps the generator deterministic. The text files must be checked out with LF line endings (a regeneration writes LF): `.gitattributes` pins the generated files
+(`bin/assets/StarterOutfitAssetSet/`, `bin/inventory/InitialOutfitsLibrary/`, `deploy/starter-outfit/`) to `eol=lf` and the textures to binary, and a test fails with a message pointing there when a generated text file
+holds a carriage return. If a clone made before that rule has CRLF files, run `git add --renormalize .` and check them out again.
 The encoder prints a harmless `Specified bit-rate applies only on the codestream` warning.
 
 ## Identifiers, revision and existing grids

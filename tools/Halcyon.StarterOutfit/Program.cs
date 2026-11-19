@@ -86,10 +86,11 @@ namespace Halcyon.StarterOutfit
             }
         }
 
+        /// <summary>Text must match byte for byte; the textures by their decoded pixels (see <see cref="OutfitCompare"/>).</summary>
         private static bool Matches(string bin, OutfitFile file)
         {
             string path = Path.Combine(bin, file.Path.Replace('/', Path.DirectorySeparatorChar));
-            return File.Exists(path) && File.ReadAllBytes(path).AsSpan().SequenceEqual(file.Bytes);
+            return File.Exists(path) && OutfitCompare.Difference(file, File.ReadAllBytes(path)) == null;
         }
     }
 }
