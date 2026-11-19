@@ -10,3 +10,4 @@ Numbers are local to this series, which has no gaps. Cite a record from anywhere
 | 0002 | [Jolt Physics replaces PhysX](0002-jolt-physics-replaces-physx.md) | Accepted (engine chosen and proven by a spike; the port finished on 2026-11-14, see `docs/physics-validation.md`); keeping basic physics superseded by physics/0003 | 2026-11-12 |
 | 0003 | [Jolt is the only physics engine; basic physics goes](0003-jolt-is-the-only-physics-engine.md) | Accepted; the exception it left for `PhysicsScene`/`PhysicsActor` is closed by physics/0004 | 2026-11-13 |
 | 0004 | [The physics abstractions collapse; the region references the engine](0004-physics-abstractions-collapsed.md) | Accepted | 2026-11-14 |
+| 0005 | [The PhysX behaviours the port kept are fixed](0005-physx-behaviours-kept-are-fixed.md) | Accepted | 2026-11-18 |

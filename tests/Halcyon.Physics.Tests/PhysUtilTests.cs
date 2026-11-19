@@ -93,7 +93,7 @@ namespace Halcyon.Physics.Tests
         }
 
         [Test]
-        public void EulerRoundTripsInXAndY()
+        public void EulerRoundTripsInXAndYAndZ()
         {
             Vector3 euler = new Vector3(0.3f, -0.4f, 1.2f);
 
@@ -101,12 +101,139 @@ namespace Halcyon.Physics.Tests
 
             Assert.That(back.X, Is.EqualTo(euler.X).Within(1e-4f));
             Assert.That(back.Y, Is.EqualTo(euler.Y).Within(1e-4f));
+            Assert.That(back.Z, Is.EqualTo(euler.Z).Within(1e-4f), "Z is right with X and Y set, too (it was 0.985 here)");
+        }
 
-            // Not Z. Rot2Euler writes "X * ((r * qx) * qy)" where llRot2Euler writes
-            // "X * r * qx * qy", and in LibreMetaverse those differ, so the plugin's Z angle is
-            // not llRot2Euler's whenever X or Y is non-zero (here 0.985 instead of 1.2). It has
-            // been so since the 2015 import and the vehicle code (its only user) was tuned with
-            // it, so the port keeps it; see STATUS.md, brief 01.
+        private static double Wrap(double angle)
+        {
+            while (angle > Math.PI) angle -= 2 * Math.PI;
+            while (angle <= -Math.PI) angle += 2 * Math.PI;
+            return angle;
+        }
+
+        /// <summary>The angle, in radians, of the rotation that takes one rotation to the other.</summary>
+        private static double AngleApart(Quaternion a, Quaternion b)
+        {
+            double dot = Math.Abs((double)a.X * b.X + (double)a.Y * b.Y + (double)a.Z * b.Z + (double)a.W * b.W);
+            double na = Math.Sqrt((double)a.X * a.X + (double)a.Y * a.Y + (double)a.Z * a.Z + (double)a.W * a.W);
+            double nb = Math.Sqrt((double)b.X * b.X + (double)b.Y * b.Y + (double)b.Z * b.Z + (double)b.W * b.W);
+            double c = Math.Min(1.0, dot / (na * nb));
+
+            // 2 acos(c) loses everything near 0: use the sine of the half angle instead.
+            return 2.0 * Math.Atan2(Math.Sqrt(Math.Max(0.0, 1.0 - c * c)), c);
+        }
+
+        private static Quaternion RandomRotation(Random random)
+        {
+            // Uniform on the sphere of unit quaternions.
+            double u1 = random.NextDouble(), u2 = random.NextDouble() * 2 * Math.PI, u3 = random.NextDouble() * 2 * Math.PI;
+            double a = Math.Sqrt(1 - u1), b = Math.Sqrt(u1);
+            return new Quaternion((float)(a * Math.Sin(u2)), (float)(a * Math.Cos(u2)), (float)(b * Math.Sin(u3)), (float)(b * Math.Cos(u3)));
+        }
+
+        [Test]
+        public void Euler2RotOfRot2EulerIsTheSameRotation([Values(1, 2, 3)] int seed)
+        {
+            Random random = new Random(seed);
+
+            double worst = 0;
+            for (int i = 0; i < 4000; i++)
+            {
+                Quaternion q = RandomRotation(random);
+                Quaternion back = PhysUtil.Euler2Rot(PhysUtil.Rot2Euler(q));
+
+                worst = Math.Max(worst, AngleApart(q, back));
+            }
+
+            Assert.That(worst, Is.LessThan(2e-3), "worst angle between a rotation and its Euler angles' rotation (rad)");
+        }
+
+        [Test]
+        public void Euler2RotOfRot2EulerIsTheSameRotationNearGimbalLock()
+        {
+            Random random = new Random(7);
+            double[] gaps = { 0, 1e-7, 1e-6, 1e-5, 1e-4, 1e-3, 1e-2, 0.1 };
+
+            foreach (double gap in gaps)
+            {
+                foreach (double sign in new[] { 1.0, -1.0 })
+                {
+                    for (int i = 0; i < 100; i++)
+                    {
+                        Vector3 euler = new Vector3(
+                            (float)((random.NextDouble() * 2 - 1) * Math.PI),
+                            (float)(sign * (Math.PI / 2 - gap)),
+                            (float)((random.NextDouble() * 2 - 1) * Math.PI));
+                        Quaternion q = PhysUtil.Euler2Rot(euler);
+                        Quaternion back = PhysUtil.Euler2Rot(PhysUtil.Rot2Euler(q));
+
+                        // llRot2Euler, which this follows, forces X to 0 within 1.4e-3 of the pole (|sin Y| over
+                        // 0.999999), which costs up to about twice the distance from the pole in the rotation; and
+                        // beyond that float quaternions cannot say how far a hair's breadth off the pole they are.
+                        double allowed = gap < 1.5e-3
+                            ? 2.0 * gap + 2e-6
+                            : Math.Max(2e-4, 4e-7 / Math.Sin(gap));
+                        Assert.That(AngleApart(q, back), Is.LessThan(allowed), "Y " + euler.Y + ": " + euler.X + " and " + euler.Z);
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void Rot2EulerIsTheAnglesOfEuler2RotAwayFromGimbalLock()
+        {
+            Random random = new Random(11);
+
+            for (int i = 0; i < 4000; i++)
+            {
+                Vector3 euler = new Vector3(
+                    (float)((random.NextDouble() * 2 - 1) * (Math.PI - 1e-3)),
+                    (float)((random.NextDouble() * 2 - 1) * (Math.PI / 2 - 0.02)),
+                    (float)((random.NextDouble() * 2 - 1) * (Math.PI - 1e-3)));
+
+                Vector3 back = PhysUtil.Rot2Euler(PhysUtil.Euler2Rot(euler));
+
+                Assert.That(Wrap(back.X - euler.X), Is.EqualTo(0).Within(3e-4), "X of " + euler);
+                Assert.That(back.Y, Is.EqualTo(euler.Y).Within(3e-4), "Y of " + euler);
+                Assert.That(Wrap(back.Z - euler.Z), Is.EqualTo(0).Within(3e-4), "Z of " + euler);
+            }
+        }
+
+        [Test]
+        public void Rot2EulerAgreesWithAnIndependentExtractionFromTheRotationMatrix()
+        {
+            // The matrix of a rotation, built by turning the three axes: column j is axis j turned. Euler2Rot
+            // composes its three turns so that R = Rx(x) Ry(y) Rz(z) (turn about Z first), whose entries give
+            // the angles directly: R02 = sin y, R12 = -sin x cos y, R22 = cos x cos y, R01 = -cos y sin z,
+            // R00 = cos y cos z.
+            Random random = new Random(13);
+
+            for (int i = 0; i < 4000; i++)
+            {
+                Quaternion q = RandomRotation(random);
+                Vector3 c0 = new Vector3(1f, 0f, 0f) * q, c1 = new Vector3(0f, 1f, 0f) * q, c2 = new Vector3(0f, 0f, 1f) * q;
+                double r02 = c2.X, r12 = c2.Y, r22 = c2.Z, r01 = c1.X, r00 = c0.X;
+                if (Math.Abs(r02) > 0.9999) continue;
+
+                Vector3 euler = PhysUtil.Rot2Euler(q);
+
+                Assert.That(euler.Y, Is.EqualTo(Math.Asin(r02)).Within(3e-4), "Y of " + q);
+                Assert.That(Wrap(euler.X - Math.Atan2(-r12, r22)), Is.EqualTo(0).Within(3e-4), "X of " + q);
+                Assert.That(Wrap(euler.Z - Math.Atan2(-r01, r00)), Is.EqualTo(0).Within(3e-4), "Z of " + q);
+            }
+        }
+
+        [Test]
+        public void Euler2RotTurnsAboutZFirstThenYThenX()
+        {
+            // The convention the angles are in, pinned by one turn of each: a quarter about Z, then a quarter about Y.
+            Quaternion q = PhysUtil.Euler2Rot(new Vector3(0f, (float)(Math.PI / 2), (float)(Math.PI / 2)));
+            Vector3 xAxis = new Vector3(1f, 0f, 0f) * q;
+
+            // X turned a quarter about Z is Y; turned a quarter about Y (Y is unmoved by it) stays Y.
+            Assert.That(xAxis.X, Is.EqualTo(0f).Within(1e-5f));
+            Assert.That(xAxis.Y, Is.EqualTo(1f).Within(1e-5f));
+            Assert.That(xAxis.Z, Is.EqualTo(0f).Within(1e-5f));
         }
 
         [Test]

@@ -188,6 +188,12 @@ namespace Halcyon.Physics
         private JoltPrim _parentPrim = null;
 
         /// <summary>
+        /// The root that this prim has been asked to link to, from the call that asked until the link
+        /// is done, when <see cref="_parentPrim"/> takes over. Offsets set in between are sent to it.
+        /// </summary>
+        private volatile JoltPrim _linkingTo = null;
+
+        /// <summary>
         /// Shapes that we've absorbed from our children
         /// </summary>
         private Dictionary<JoltPrim, RelatedShapes> _childShapes = new Dictionary<JoltPrim, RelatedShapes>();
@@ -1053,6 +1059,7 @@ namespace Halcyon.Physics
                 _rotation = localRot;
             }
 
+            _linkingTo = (JoltPrim)obj;
             _scene.QueueCommand(new Commands.PrepChildPrimAndLinkCmd((JoltPrim)obj, this, localPos, localRot));
         }
 
@@ -1081,6 +1088,25 @@ namespace Halcyon.Physics
             {
                 _properties.LockedAxes = axis;
             }
+
+            _scene.QueueCommand(new Commands.GenericSyncCmd(this, scene => ApplyAxisLockSync()));
+        }
+
+        /// <summary>
+        /// Applies the axis lock as it now is: the scene keeps this prim's locked axes clear of turn
+        /// from here on, and what turn it had about them is taken away at once.
+        /// </summary>
+        private void ApplyAxisLockSync()
+        {
+            LibreMetaverse.Vector3 locked;
+            lock (_properties)
+            {
+                locked = _properties.LockedAxes;
+            }
+
+            _scene.AxisLockChanged(this, locked.X != 0f || locked.Y != 0f || locked.Z != 0f);
+
+            if (IsFreeDynamic) DoAxisLock(0f, 0);
         }
 
         public override LibreMetaverse.Vector3 Position
@@ -1835,10 +1861,37 @@ namespace Halcyon.Physics
         /// <param name="newPosition"></param>
         internal void SyncSetPos(LibreMetaverse.Vector3 newPosition)
         {
-            if (this.HasActor)
+            if (!this.HasActor) return;
+
+            if (IsFreeDynamic)
+            {
+                PutFreeDynamicAt(newPosition, null);
+            }
+            else
             {
                 SyncSetPositionAndRotation();
             }
+        }
+
+        /// <summary>
+        /// llSetPos and llSetRot on a physical object that nobody has selected (which would make it
+        /// kinematic): the body is put where it was told to be, at once, and woken. It keeps the
+        /// velocity it had and goes on from there, as llSetPos on a physical object does in Second
+        /// Life; a prim that is not physical is moved by a kinematic target, pushing what is in its
+        /// way, which is <see cref="SyncSetPositionAndRotation"/>. A body put inside something is
+        /// pushed out of it by the engine. The pose to set comes with the command, not from the
+        /// fields, which the step's sync may have overwritten with the old pose since the call.
+        /// </summary>
+        private void PutFreeDynamicAt(LibreMetaverse.Vector3? position, LibreMetaverse.Quaternion? rotation)
+        {
+            lock (_terseConsistencyLock)
+            {
+                if (position.HasValue) _position = position.Value;
+                if (rotation.HasValue) _rotation = rotation.Value;
+            }
+
+            Bodies.SetPositionAndRotation(_body, PhysUtil.OmvVectorToJolt(_position), PhysUtil.OmvRotationToJolt(_rotation), Activation.Activate);
+            RequestPhysicsTerseUpdate();
         }
 
         private void SyncSetPositionAndRotation()
@@ -1895,7 +1948,13 @@ namespace Halcyon.Physics
 
         internal void SyncSetRotation(LibreMetaverse.Quaternion newRotation)
         {
-            if (this.HasActor)
+            if (!this.HasActor) return;
+
+            if (IsFreeDynamic)
+            {
+                PutFreeDynamicAt(null, newRotation);
+            }
+            else
             {
                 SyncSetPositionAndRotation();
             }
@@ -1984,6 +2043,26 @@ namespace Halcyon.Physics
             this.WakeUp();
         }
 
+        /// <summary>
+        /// An avatar's shove (<see cref="JoltCharacter"/>): an impulse at the height of the body's
+        /// centre of mass, and at the given fraction of the sideways distance from there to the
+        /// place it was touched, so that a hit off to one side turns it a little. Nothing is done
+        /// for a prim that is not a free dynamic body. Simulation thread only.
+        /// </summary>
+        internal void Shove(LibreMetaverse.Vector3 impulse, LibreMetaverse.Vector3 touchedAt, float leverFraction)
+        {
+            if (!IsFreeDynamic) return;
+
+            System.Numerics.Vector3 centre = Bodies.GetCenterOfMassPosition(_body);
+            System.Numerics.Vector3 touched = PhysUtil.OmvVectorToJolt(touchedAt);
+            System.Numerics.Vector3 lever = touched - centre;
+
+            // Up is Z.
+            lever.Z = 0f;
+            _scene.PendingImpulses.AddImpulse(_body, PhysUtil.OmvVectorToJolt(impulse), centre + lever * leverFraction);
+            WakeUp();
+        }
+
         private void ReplaceLinearVelocity(LibreMetaverse.Vector3 force, bool local)
         {
             LibreMetaverse.Vector3 currLinearVel = PhysUtil.JoltVectorToOmv(Bodies.GetLinearVelocity(_body));
@@ -2054,6 +2133,7 @@ namespace Halcyon.Physics
             bool delayInertiaRecalc)
         {
             newChild.ChangeToChild(this, localPos, localRot);
+            newChild._linkingTo = null;
 
             this.CombineChildShape(childShape, newChild, localPos, localRot, delayInertiaRecalc);
         }
@@ -2348,13 +2428,18 @@ namespace Halcyon.Physics
         public void UpdateOffsetPosition(LibreMetaverse.Vector3 newOffset, LibreMetaverse.Quaternion rotOffset)
         {
             //Offset updates are only handled for child prims. Upstream a non child move is 
-            //handled by setting our position directly
-            if (IsChild)
+            //handled by setting our position directly. A prim that is being linked is a child
+            //already as far as the caller can tell: the update waits behind the link, like every
+            //command for the prim, and is applied once the link is done.
+            JoltPrim parent = _linkingTo;
+            if (parent == null && IsChild) parent = _parentPrim;
+
+            if (parent != null)
             {
                 _position = newOffset;
                 _rotation = rotOffset;
 
-                _parentPrim.ChildPrimOffsetChanged(this, newOffset, rotOffset);
+                parent.ChildPrimOffsetChanged(this, newOffset, rotOffset);
             }
         }
 

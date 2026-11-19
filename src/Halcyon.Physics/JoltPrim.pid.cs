@@ -601,9 +601,14 @@ namespace Halcyon.Physics
             // Fast bypass: If all axes are unlocked, skip the math.
             if (lockedaxis.X == 0 && lockedaxis.Y == 0 && lockedaxis.Z == 0)
                 return;
-            
-            // Convert angular velocity to local.
-            LibreMetaverse.Vector3 localangvel = PhysUtil.JoltVectorToOmv(Bodies.GetAngularVelocity(_body)) * LibreMetaverse.Quaternion.Inverse(_rotation);
+
+            // The scene clears this prim's locked axes of turn around every step (a prim that was a child
+            // and is a root again comes back to it here).
+            _scene.AxisLockChanged(this, true);
+
+            // Convert angular velocity to local, by the body's rotation now (the last step's sync may be old).
+            LibreMetaverse.Quaternion rotation = PhysUtil.JoltRotationToOmv(Bodies.GetRotation(_body));
+            LibreMetaverse.Vector3 localangvel = PhysUtil.JoltVectorToOmv(Bodies.GetAngularVelocity(_body)) * LibreMetaverse.Quaternion.Inverse(rotation);
             
             // Stop angular velocity on locked local axes (rotaxis.N == 0 means axis is locked)
             if (lockedaxis.X != 0)
@@ -614,7 +619,7 @@ namespace Halcyon.Physics
                 localangvel = localangvel.WithZ(0);
 
             // Convert to global angular velocity.
-            System.Numerics.Vector3 angvel = PhysUtil.OmvVectorToJolt(localangvel * _rotation);
+            System.Numerics.Vector3 angvel = PhysUtil.OmvVectorToJolt(localangvel * rotation);
             
             // This is a harsh way to do this, but a locked axis must have no angular velocity whatsoever.
             // (PhysX also cleared the torque it had accumulated; Jolt applies impulses at once and
@@ -623,6 +628,86 @@ namespace Halcyon.Physics
             {
                 Bodies.SetAngularVelocity(_body, angvel);
             }
+        }
+
+        private System.Numerics.Quaternion _rotationBeforeStep;
+        private bool _hasRotationBeforeStep;
+
+        /// <summary>
+        /// Before a step: takes any turn about a locked axis away (a spin a script has just given is
+        /// a change of velocity, which nothing about the body's inertia stops) and notes the rotation,
+        /// so that <see cref="UndoLockedTurnAfterStep"/> can tell what the step did.
+        /// </summary>
+        internal void StopLockedSpinBeforeStep()
+        {
+            _hasRotationBeforeStep = false;
+            if (!IsFreeDynamic) return;
+
+            DoAxisLock(0f, 0);
+            _rotationBeforeStep = Bodies.GetRotation(_body);
+            _hasRotationBeforeStep = true;
+        }
+
+        /// <summary>
+        /// After a step: what the step turned the body about a locked axis (a contact, the body's own
+        /// gyroscopic torque) is put back, with the spin that came of it, so that no pose the region
+        /// reads has turned about a locked axis, not even in the first step. The turn is undone about
+        /// the body's centre of mass, as it was made.
+        /// </summary>
+        internal void UndoLockedTurnAfterStep()
+        {
+            if (!_hasRotationBeforeStep) return;
+            _hasRotationBeforeStep = false;
+            if (!IsFreeDynamic) return;
+
+            LibreMetaverse.Vector3 locked;
+            float gtau;
+            lock (_properties)
+            {
+                locked = _properties.LockedAxes;
+                gtau = _properties.GrabTargetTau;
+            }
+
+            // Grab overrides axis lock
+            if (gtau != 0 || (locked.X == 0 && locked.Y == 0 && locked.Z == 0)) return;
+
+            System.Numerics.Quaternion after = Bodies.GetRotation(_body);
+
+            // The step's turn, about the body's own axes: after = before * turn.
+            System.Numerics.Quaternion turn = System.Numerics.Quaternion.Conjugate(_rotationBeforeStep) * after;
+            if (turn.W < 0f) turn = new System.Numerics.Quaternion(-turn.X, -turn.Y, -turn.Z, -turn.W);
+
+            float sinHalf = (float)Math.Sqrt(turn.X * turn.X + turn.Y * turn.Y + turn.Z * turn.Z);
+            if (sinHalf < 1e-9f) return;
+
+            float angle = 2f * (float)Math.Atan2(sinHalf, turn.W);
+            System.Numerics.Vector3 vector = new System.Numerics.Vector3(turn.X, turn.Y, turn.Z) * (angle / sinHalf);
+
+            System.Numerics.Vector3 kept = vector;
+            if (locked.X != 0) kept.X = 0f;
+            if (locked.Y != 0) kept.Y = 0f;
+            if (locked.Z != 0) kept.Z = 0f;
+
+            if ((vector - kept).LengthSquared() > 1e-12f)
+            {
+                float keptAngle = kept.Length();
+                System.Numerics.Quaternion keptTurn = keptAngle < 1e-9f
+                    ? System.Numerics.Quaternion.Identity
+                    : System.Numerics.Quaternion.CreateFromAxisAngle(kept / keptAngle, keptAngle);
+
+                System.Numerics.Quaternion corrected = System.Numerics.Quaternion.Normalize(_rotationBeforeStep * keptTurn);
+
+                // The body turned about its centre of mass: keep that where it is, and move the origin.
+                System.Numerics.Vector3 centre = Bodies.GetCenterOfMassPosition(_body);
+                System.Numerics.Vector3 origin = Bodies.GetPosition(_body);
+                System.Numerics.Vector3 centreInBody = System.Numerics.Vector3.Transform(centre - origin, System.Numerics.Quaternion.Conjugate(after));
+                System.Numerics.Vector3 newOrigin = centre - System.Numerics.Vector3.Transform(centreInBody, corrected);
+
+                Bodies.SetPositionAndRotation(_body, newOrigin, corrected, Activation.DontActivate);
+            }
+
+            // And the spin about a locked axis the step left it with.
+            DoAxisLock(0f, 0);
         }
 
         private void StopLinearMovement()

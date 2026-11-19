@@ -379,8 +379,7 @@ namespace Halcyon.Physics.Tests
             box.SetAngularVelocity(new Vector3(1f, 1f, 1f), false);
             Seconds(1f);
 
-            // The lock is applied after each step, as under PhysX, so the first step turns the
-            // box a little (1/66 rad) about the locked axes; after that only Y turns.
+            // The lock holds from the first step (see JoltPrimTests.AxisLock); only Y turns.
             Quaternion first = Quaternion.Identity;
             RunSync(scene => first = box.Rotation);
             Seconds(1f);

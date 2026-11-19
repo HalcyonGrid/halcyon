@@ -83,7 +83,10 @@ what PhysX did.
     `collision_end` and the `land_collision_*` events. Drop it on a table, slide it off onto the
     ground, pick it up. Each event should come once, at the right time, and no
     `collision_end` should arrive while it rests. A linkset reports its root as the other party.
-    A child prim that has its own collision script hears its own touches.
+    A child prim that has its own collision script hears its own touches. A script that links a
+    prim and at once moves it, changes its material or subscribes it to collision events gets all
+    three: what the script sends to the prim while the engine builds the linkset waits for the
+    link and is applied to the prim as a child, in the order it was sent.
 11. **Scripts that reset or change state while touching.** An object resting on something
     resets its script, or changes state, and subscribes to collisions again. Under PhysX the
     touch was then counted twice and `collision_end` never came. It now reports the existing
@@ -112,10 +115,18 @@ what PhysX did.
     `JoltCharacter.cs`.
 17. **Walking into things.** Walk into walls, corners, small prims and doorways. The avatar
     should stop at walls without jitter and fit through doors it fitted through before.
-    Walking into a physical object pushes it, as before. **Known, kept from PhysX:** the push
-    also spins the object hard, because the old code passes the force's point in the wrong
-    frame. Balls and crates spin when walked into. The fix is one line
-    (`KickOrRideOnPrim` in `JoltCharacter.cs`) and is the owner's call.
+    Walking into a physical object shoves it, and the shove is bounded. A light prim (a beach
+    ball, a 20 kg box) is brought up to the speed you walk or run at and no faster, so it is
+    moved along in front of you and never launched. The force is at most 500 N for each metre a
+    second you walk at (about 1.6 kN at the viewer's walk, twice that running), so a prim that
+    friction holds to the ground (a cubic metre of wood, a tonne) hardly moves, and one of a few
+    hundred kilograms moves slowly. The force acts at the height of the prim's centre of mass, a
+    quarter of the way sideways from there to where you touched it: a hit off to one side turns
+    the prim a little, a hit through the middle does not, and a ball rolls as a ball does. Prims
+    up to about half a metre high are stepped onto, as stairs are, rather than pushed, unless
+    they get out of the way first. The avatar's weight is put on a prim it stands on as before,
+    and the avatar's body does not push what it moves into: only the shove does.
+    *Tune:* constants `PUSH_FORCE_PER_SPEED` and `PUSH_LEVER_SCALE` in `JoltCharacter.cs`.
     *On the test grid:* the flat walk field in Test Region B (x 104 to 204, y 104 to 156) has a
     wall, a corner, small posts and a cube, doorways 1.2 m and 0.6 m wide, steps, round posts to
     weave between, a phantom box and a volume box, and a fenced pad of light and heavy balls and
@@ -148,17 +159,33 @@ what PhysX did.
 
 The vehicle model is Halcyon's and is unchanged, but it stands on the engine's contacts,
 friction and timing. Vehicles creators tuned by feel are where complaints are most likely.
-Only two cases are covered by tests (a car drives straight, a balloon hovers).
+Only four cases are covered by tests (a car drives straight, a balloon hovers, and
+two of angular deflection).
 
 23. **Each vehicle type.** Drive residents' cars, boats, planes, balloons and sleds: turn,
     bank, climb, hover over water and land, take off and land, collide with walls. Compare
-    with how they handled before. Deflection, banking, vertical attraction, wind and mouselook
-    steering have no tests at all.
+    with how they handled before. Banking, vertical attraction, wind and mouselook steering
+    have no tests at all, and deflection has two (a vehicle off its heading in yaw, and one both
+    yawed and pitched, turn toward where they go). Angular deflection pushes the vehicle round
+    with the Euler angles of the turn from where it points to where it goes, and those angles
+    are now right: `PhysUtil.Rot2Euler` gave a wrong Z whenever X or Y was not zero. A turn in
+    yaw alone or pitch alone (a car, a boat, a plane in level flight) is unchanged; one that is
+    both (a plane diving into a turn) now pushes along an axis up to about 13 degrees different
+    from before, 2 to 4 degrees nearer the true one, so such a vehicle swings a little
+    differently. If a plane or a flier you know feels different diving
+    into a turn, that is the place to look.
 24. **Parked vehicles.** Leave a vehicle on a slope and on flat ground. It should go to sleep
     and stay put. If vehicles creep instead of settling, the rule that drops small forces on a
     sleeping vehicle (`VehicleMotor.CanApply`) is wrong.
 25. **Hovering and floating objects.** `llSetHoverHeight`, `llMoveToTarget`, `llLookAt`,
     `llRotLookAt` and buoyancy on non-vehicles: they should hold height and aim as before.
+    `llSetPos` and `llSetRot` on a physical object that nobody has selected put it where the
+    script says at once, as in Second Life (within llSetPos's 10 m limit for a root prim), and wake
+    it: it keeps its velocity and goes on from there, falls if it was put in the air, and is
+    pushed out of anything it was put inside. A physical object that is selected (being edited)
+    and a prim that is not physical are moved by a kinematic target and push what is in their way,
+    as before. The PhysX engine did nothing for a free physical object, so the viewer saw the
+    object move and the physics put it back.
 26. **Asymmetric spinning linksets.** A physical linkset of uneven shape that spins (a
     propeller, a lopsided wheel). Jolt may choose its principal axes differently from PhysX,
     which changes which way some of the vehicle's angular code goes. Not checked.
@@ -200,20 +227,9 @@ Only two cases are covered by tests (a car drives straight, a balloon hovers).
 33. A quick check that these are as before: gravity (`gravity`, default -9.8), units, mass from
     density (`llGetMass` on boxes of each material), the script API, `llSetStatus` axis locks
     (open issue #39), and collision filtering between physical, phantom and volume-detect
-    objects.
-
-## Known, kept from PhysX on purpose
-
-Each of these is old behaviour that the port kept because changing it would change content.
-You may meet them while testing. Each is the owner's call:
-
-- The avatar's push spins what it pushes (check 17).
-- Commands sent to a prim while it is being linked (a position, a material, a collision
-  subscription) are lost. A script that links and immediately configures the child may see
-  this.
-- `PhysUtil.Rot2Euler` computes a wrong Z angle whenever X or Y is non-zero. Only the vehicle
-  code uses it, and the vehicles were tuned with it.
-- The axis lock is applied after each step, so one frame of rotation about a locked axis gets
-  through.
-- Setting the position of a free physical object does nothing unless it is selected (being
-  edited).
+    objects. An axis lock (a door that only swings, a wheel that only spins) holds from the first
+    step: the object never turns about a locked axis of its own, not for one frame after it is
+    set, spun by a script or struck. The scene clears the locked turn out of the object before
+    each step and puts back what the step turned about the axis (a contact's torque), about the
+    centre of mass, before anything reads the pose. Grabbing an object (mouse drag) still
+    overrides its locks, as before.

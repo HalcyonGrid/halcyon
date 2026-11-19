@@ -157,7 +157,6 @@ namespace Halcyon.Physics
 
         /// <summary>Where each avatar's inner body is to be moved in the next step.</summary>
         private Dictionary<JoltCharacter, System.Numerics.Vector3> _characterTargets = new Dictionary<JoltCharacter, System.Numerics.Vector3>();
-        private List<JoltCharacter> _movedCharacters = new List<JoltCharacter>();
 
         public float SimulationFPS
         {
@@ -444,8 +443,10 @@ namespace Halcyon.Physics
         public float Simulate(float timeStep, uint ticksSinceLastSimulate, uint frameNum, bool dilated)
         {
             PendingImpulses.Apply(_world.Bodies);
+            StopLockedSpins();
             ApplyKinematicTargets(timeStep);
             StepWorld(timeStep);
+            UndoLockedTurns();
             StopMovedKinematics();
 
             // PhysX delivered contacts while fetching the step's results, before the prims synced.
@@ -461,6 +462,43 @@ namespace Halcyon.Physics
             }
 
             return 0.0f;
+        }
+
+        /// <summary>
+        /// Before the step: whatever turn the commands have just given the objects with a locked axis, about
+        /// that axis, is taken away, so the step cannot turn them about it.
+        /// </summary>
+        private void StopLockedSpins()
+        {
+            if (_axisLockedPrims.Count == 0) return;
+
+            foreach (JoltPrim prim in _axisLockedPrims)
+            {
+                if (!prim.Disposed) prim.StopLockedSpinBeforeStep();
+            }
+        }
+
+        /// <summary>
+        /// After the step: what it turned the objects with a locked axis about that axis is put back, before
+        /// anything reads their poses.
+        /// </summary>
+        private void UndoLockedTurns()
+        {
+            if (_axisLockedPrims.Count == 0) return;
+
+            foreach (JoltPrim prim in _axisLockedPrims)
+            {
+                if (!prim.Disposed) prim.UndoLockedTurnAfterStep();
+            }
+        }
+
+        /// <summary>The objects that have an axis locked, which the scene clears of spin about it before each step.</summary>
+        private readonly HashSet<JoltPrim> _axisLockedPrims = new HashSet<JoltPrim>();
+
+        internal void AxisLockChanged(JoltPrim prim, bool locked)
+        {
+            if (locked) _axisLockedPrims.Add(prim);
+            else _axisLockedPrims.Remove(prim);
         }
 
         private void StepWorld(float timeStep)
@@ -918,15 +956,19 @@ namespace Halcyon.Physics
             _collisionRepeatPrims.Remove(prim);
             _kinematicManager.KinematicRemoved(prim);
             _delayedCommands.Remove(prim);
+            _axisLockedPrims.Remove(prim);
             prim.Dispose();
         }
 
         internal void PrimBecameChild(JoltPrim prim)
         {
+            _axisLockedPrims.Remove(prim);
             _dynPrims.Remove(prim);
             _allPrims.Remove(prim);
             _kinematicManager.KinematicRemoved(prim);
-            _delayedCommands.Remove(prim);
+
+            // What is waiting for the prim stays: it is the linking that is delaying them, and the
+            // link releases them (EndDelayCommands) when it is done, to run on the prim as a child.
         }
 
         internal void BeginDelayCommands(JoltPrim prim, Commands.ICommand initiator)
@@ -1084,8 +1126,8 @@ namespace Halcyon.Physics
         }
 
         /// <summary>
-        /// Moves an avatar's inner body to its controller's position during the next step, as
-        /// PhysX moved the controller's kinematic actor. Simulation thread only.
+        /// Puts an avatar's inner body at its controller's position before the next step.
+        /// Simulation thread only.
         /// </summary>
         internal void SetKinematicTarget(JoltCharacter character, System.Numerics.Vector3 position)
         {
@@ -1100,8 +1142,11 @@ namespace Halcyon.Physics
                 {
                     if (target.Key.Disposed) continue;
 
-                    _world.Bodies.MoveKinematic(target.Key.InnerBody, target.Value, System.Numerics.Quaternion.Identity, timeStep);
-                    _movedCharacters.Add(target.Key);
+                    // Placed, not moved: a kinematic body moved to a place in one step is a body going past
+                    // at the speed of the whole move, and shoves whatever it meets at that speed, however
+                    // heavy (a step onto a crate threw the crate up at 3 m/s). The avatar's shove is
+                    // JoltCharacter.KickOrRideOnPrim's; the inner body is where prims hit the avatar.
+                    _world.Bodies.SetPosition(target.Key.InnerBody, target.Value, JoltPhysicsSharp.Activation.DontActivate);
                 }
 
                 _characterTargets.Clear();
@@ -1123,22 +1168,10 @@ namespace Halcyon.Physics
 
         /// <summary>
         /// PhysX's kinematic targets lasted one step. A Jolt kinematic body keeps the velocity
-        /// MoveKinematic gave it, so it is stopped once it has arrived.
+        /// MoveKinematic gave it, so a prim's is stopped once it has arrived.
         /// </summary>
         private void StopMovedKinematics()
         {
-            if (_movedCharacters.Count > 0)
-            {
-                foreach (JoltCharacter character in _movedCharacters)
-                {
-                    if (character.Disposed) continue;
-
-                    _world.Bodies.SetLinearAndAngularVelocity(character.InnerBody, System.Numerics.Vector3.Zero, System.Numerics.Vector3.Zero);
-                }
-
-                _movedCharacters.Clear();
-            }
-
             if (_movedKinematics.Count == 0) return;
 
             foreach (JoltPrim prim in _movedKinematics)

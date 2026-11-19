@@ -45,8 +45,7 @@ namespace Halcyon.Physics.Tests
         private const float StandingCentre = AvatarHeight / 2f;
 
         /// <summary>
-        /// Platforms the tests move by hand, too heavy for the avatar's kicks (which come with
-        /// a large spurious torque, see JoltCharacter.KickOrRideOnPrim) to tip them.
+        /// Platforms the tests move by hand, too heavy for the avatar's kicks to shift or tip them.
         /// </summary>
         private static readonly Material Heavy = new Material(Material.WOOD.StaticFriction, Material.WOOD.DynamicFriction, 0f, 1.0e6f);
 
@@ -391,7 +390,8 @@ namespace Halcyon.Physics.Tests
             JoltCharacter avatar = AddStandingAvatar(50f, 50f);
             CollisionLog avatarLog = new CollisionLog(avatar);
 
-            JoltPrim ball = AddDeadBox(new Vector3(50f, 50f, Ground + AvatarHeight + 1f), new Vector3(0.3f, 0.3f, 0.3f), JoltScene.AddPrimShapeFlags.Physical);
+            // A little off the avatar's axis: dead above it, a box balances on the rounded head, which an avatar standing still does not shake.
+            JoltPrim ball = AddDeadBox(new Vector3(50.04f, 50f, Ground + AvatarHeight + 1f), new Vector3(0.3f, 0.3f, 0.3f), JoltScene.AddPrimShapeFlags.Physical);
             CollisionLog ballLog = new CollisionLog(ball);
             Subscribe(ball);
 
@@ -400,8 +400,14 @@ namespace Halcyon.Physics.Tests
             // It bounces off the rounded head and may touch it again on the way down.
             Assert.That(ballLog.Count(CollisionEventUpdateType.CharacterCollisionBegan, avatar.LocalID), Is.GreaterThanOrEqualTo(1), ballLog.Describe());
             Assert.That(avatarLog.Count(CollisionEventUpdateType.CollisionBegan, ball.LocalID), Is.GreaterThanOrEqualTo(1), avatarLog.Describe());
-            Assert.That(ballLog.Count(CollisionEventUpdateType.CharacterCollisionEnded, avatar.LocalID),
-                Is.EqualTo(ballLog.Count(CollisionEventUpdateType.CharacterCollisionBegan, avatar.LocalID)), "each touch ended: " + ballLog.Describe());
+
+            // Each touch ended, but for one that is still going on: it came to rest against the avatar's side.
+            int began = ballLog.Count(CollisionEventUpdateType.CharacterCollisionBegan, avatar.LocalID);
+            int ended = ballLog.Count(CollisionEventUpdateType.CharacterCollisionEnded, avatar.LocalID);
+            Vector3 ballAt = PositionOf(ball);
+            float apart = (float)Math.Sqrt(Math.Pow(ballAt.X - Where(avatar).X, 2) + Math.Pow(ballAt.Y - Where(avatar).Y, 2));
+            bool stillTouching = apart < 0.2f + 0.15f * (float)Math.Sqrt(2) + 0.05f;
+            Assert.That(ended, Is.EqualTo(stillTouching ? began - 1 : began), "each touch ended (the ball is " + apart + " m off the avatar's axis): " + ballLog.Describe());
             Assert.That(PositionOf(ball).Z, Is.EqualTo(Ground + 0.15f).Within(0.02f), "it fell off, onto the ground");
             Assert.That(Where(avatar).Z, Is.EqualTo(Ground + StandingCentre).Within(0.03f), "the avatar was not knocked down");
         }
@@ -433,11 +439,12 @@ namespace Halcyon.Physics.Tests
         [Test]
         public void AnAvatarWalkingIntoAPhysicalPrimPushesIt()
         {
-            JoltPrim crate = AddPhysicalBox(new Vector3(102f, 128f, Ground + 0.25f), new Vector3(0.5f, 0.5f, 0.5f));
+            // 216 kg of wood. (A smaller one is stepped onto, as stairs are, and not pushed.)
+            JoltPrim crate = AddPhysicalBox(new Vector3(102f, 128f, Ground + 0.3f), new Vector3(0.6f, 0.6f, 0.6f));
             JoltCharacter avatar = AddStandingAvatar(100f, 128f);
             float crateStartX = PositionOf(crate).X;
 
-            avatar.Velocity = new Vector3(1.5f, 0f, 0f);
+            avatar.Velocity = new Vector3(WalkSpeed, 0f, 0f);
             Seconds(3f);
 
             Assert.That(PositionOf(crate).X, Is.GreaterThan(crateStartX + 1f), "kicked out of the way");

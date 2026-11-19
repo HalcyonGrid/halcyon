@@ -70,6 +70,15 @@ namespace Halcyon.Physics
         private const float TERMINAL_VELOCITY_GRAVITY = 55.0f;
         private const float CHARACTER_DENSITY = 60.0f;
         private const float CONTACT_OFFSET = 0.015f;
+
+        /// <summary>
+        /// The mass the engine's controller is given. Jolt adds a controller's weight to the body it
+        /// stands on, whatever its strength, and a prim beside the foot counts as stood on (a ball, or
+        /// the edge of a crate the avatar is stepping onto): the ball is then pushed down and spun at
+        /// the 28 rad/s cap. The avatar's weight is applied by <see cref="KickOrRideOnPrim"/>, as the
+        /// PhysX engine applied it, so the controller is given a token mass.
+        /// </summary>
+        private const float CONTROLLER_MASS = 0.001f;
         private const float MIN_FORCE_MAG_BEFORE_ZEROING_SQUARED = 0.00625f;
         private const float STEP_OFFSET = 0.45f;
         private const float ACCELERATION_COMPARISON_TOLERANCE = 0.006f;
@@ -321,7 +330,7 @@ namespace Halcyon.Physics
                 MaxSlopeAngle = MAX_WALKABLE_SLOPE * LibreMetaverse.Utils.DEG_TO_RAD,
                 Shape = capsule,
                 CharacterPadding = CONTACT_OFFSET,
-                Mass = Math.Max(_mass, 1.0f),
+                Mass = CONTROLLER_MASS,
                 // The PhysX controller pushed nothing by itself; KickOrRideOnPrim does.
                 MaxStrength = 0.0f,
             };
@@ -341,8 +350,9 @@ namespace Halcyon.Physics
         }
 
         /// <summary>
-        /// Puts the inner body where the controller is: during the next step after a move, as
-        /// PhysX moved the controller's actor to its kinematic target; at once after a teleport.
+        /// Puts the inner body where the controller is: before the next step after a move, at once
+        /// after a teleport. (PhysX moved the controller's actor to a kinematic target, which pushed
+        /// what it met; the avatar's shove is KickOrRideOnPrim's now, and bounded.)
         /// </summary>
         private void PlaceInnerBody(bool teleport)
         {
@@ -808,7 +818,7 @@ namespace Halcyon.Physics
             bool collidingDown = groundState == GroundState.OnGround || groundState == GroundState.OnSteepGround;
             bool collided = _hits.Count > 0 || groundState != GroundState.InAir;
 
-            ProcessHits(vCombined, collidingDown);
+            ProcessHits(vCombined, collidingDown, secondsSinceLastSync);
 
             if (!collidingDown) _rideOnBehavior.AvatarNotStandingOnPrim();
 
@@ -1002,7 +1012,8 @@ namespace Halcyon.Physics
         /// prims, notes what we stand on, and pushes avatars we walk into.
         /// </summary>
         /// <param name="displacement">The move's displacement before collisions</param>
-        private void ProcessHits(LibreMetaverse.Vector3 displacement, bool collidingDown)
+        /// <param name="seconds">The time the move covered</param>
+        private void ProcessHits(LibreMetaverse.Vector3 displacement, bool collidingDown, float seconds)
         {
             if (collidingDown)
             {
@@ -1050,11 +1061,11 @@ namespace Halcyon.Physics
                     {
                         if (verticalDirection != 0)
                         {
-                            KickOrRideOnPrim(otherPrim, PhysUtil.JoltVectorToOmv(hit.Position), new LibreMetaverse.Vector3(0f, 0f, verticalDirection), 0f);
+                            KickOrRideOnPrim(otherPrim, PhysUtil.JoltVectorToOmv(hit.Position), new LibreMetaverse.Vector3(0f, 0f, verticalDirection), 0f, seconds);
                         }
                         else
                         {
-                            KickOrRideOnPrim(otherPrim, PhysUtil.JoltVectorToOmv(hit.Position), sideDirection, sideLength);
+                            KickOrRideOnPrim(otherPrim, PhysUtil.JoltVectorToOmv(hit.Position), sideDirection, sideLength, seconds);
                         }
                     }
                     else if (verticalDirection != 0)
@@ -1545,14 +1556,28 @@ namespace Halcyon.Physics
         }
 
 
+        /// <summary>
+        /// The most force an avatar shoves a physical prim with, per metre a second it walks at.
+        /// An avatar walking at 3.2 m/s pushes with about 1.6 kN, a runner with twice that: a
+        /// light prim moves at the avatar's speed, a crate whose friction holds it to the ground
+        /// (above a few hundred kilograms) stays put. The PhysX engine's shove was 870 N per m/s
+        /// (the avatar's mass times 100), applied with no limit on the speed it gave, and so
+        /// threw a ball at twice the avatar's speed and a crate across the room.
+        /// </summary>
+        private const float PUSH_FORCE_PER_SPEED = 500.0f;
+
+        /// <summary>How much of the sideways distance from a prim's centre of mass to where we touched it a shove acts at.</summary>
+        private const float PUSH_LEVER_SCALE = 0.25f;
+
         /// <param name="hitPosition">Where the controller touched the prim, in world coordinates</param>
         /// <param name="direction">The direction of the sweep that hit: up, down or sideways</param>
         /// <param name="length">The length of that sweep (sideways only)</param>
-        private void KickOrRideOnPrim(JoltPrim otherPrimActor, LibreMetaverse.Vector3 hitPosition, LibreMetaverse.Vector3 direction, float length)
+        /// <param name="seconds">The time the move took</param>
+        private void KickOrRideOnPrim(JoltPrim otherPrimActor, LibreMetaverse.Vector3 hitPosition, LibreMetaverse.Vector3 direction, float length, float seconds)
         {
             //m_log.InfoFormat("dir: {0} {1} {2}", hit.Direction, hit.WorldNormal, hit.WorldPosition);
 
-            float coeff;
+            float impulse;
             if (direction.Z != 0)
             {
                 LibreMetaverse.Vector3 extents = otherPrimActor.WorldExtents;
@@ -1566,35 +1591,31 @@ namespace Halcyon.Physics
                     _rideOnBehavior.AvatarNotStandingOnPrim();
                 }
 
-                coeff = _mass * Math.Abs(Settings.Instance.Gravity) * MIN_TIMESTEP;
+                // Our weight, for the time of the move.
+                impulse = _mass * Math.Abs(Settings.Instance.Gravity) * MIN_TIMESTEP;
+            }
+            else if (_rideOnBehavior.IsRideOnPrim(otherPrimActor) || seconds <= 0f)
+            {
+                //dont kick the thing we're riding on
+                impulse = 0f;
             }
             else
             {
-                if (_rideOnBehavior.IsRideOnPrim(otherPrimActor))
-                {
-                    //dont kick the thing we're riding on
-                    coeff = 0;
-                }
-                else
-                {
-                    //push the object out of the way at the appropriate rate
-                    const float OTHER_PUSH_MULT = 100.0f;
-                    coeff = _mass * length * OTHER_PUSH_MULT;
-                }
+                // A shove: the prim is brought up to the speed we walk into it at, no faster, by a
+                // force an avatar can give.
+                float speed = length / seconds;
+                float alreadyMoving = LibreMetaverse.Vector3.Dot(otherPrimActor.BodyLinearVelocity, direction);
+                float wanted = otherPrimActor.Mass * Math.Max(speed - alreadyMoving, 0f);
+                impulse = Math.Min(wanted, PUSH_FORCE_PER_SPEED * speed * seconds);
             }
 
-            if (coeff != 0.0f)
+            if (impulse > 0.0f && !float.IsInfinity(otherPrimActor.Mass))
             {
-                LibreMetaverse.Vector3 hitVector = hitPosition;
-                if (direction.Z == 0)
-                {
-                    //put the hit down the legs
-                    hitVector = hitVector.WithZ(hitVector.Z - _height / 3.0f);
-                }
-
-                // The PhysX engine passed the world position of the hit where the prim expects an
-                // offset in its own frame (PhysX's AddForceAtLocalPosition, as now); kept as it was.
-                otherPrimActor.AddForceSync(direction * coeff, hitVector, ForceType.GlobalLinearImpulse);
+                // At its centre of mass's height and a quarter of the sideways way from there to
+                // where we touched it: a hit off to one side turns it a little. At the touched
+                // point itself an instant shove to walking speed would turn a crate at 20 rad/s,
+                // and a ball would be spun far faster than it rolls.
+                otherPrimActor.Shove(direction * impulse, hitPosition, PUSH_LEVER_SCALE);
             }
         }
 

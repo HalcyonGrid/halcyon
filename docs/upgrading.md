@@ -44,6 +44,35 @@ release notes name each item). Items are newest first within their release. This
 - Each image published by the release workflow is a manifest list of `linux/amd64` and `linux/arm64`; a node pulls the one that matches it, and an amd64 node sees no difference. The images are not yet tested on arm64 hardware.
 - A local `mise run images:build` still builds your machine's own platform. To build the other: `docker buildx bake -f deploy/docker/docker-bake.hcl --set '*.platform=linux/arm64'` (running it needs the binfmt emulators; building does not).
 
+## Physics: behaviours kept from PhysX are fixed
+
+[physics-validation.md](physics-validation.md). No database upgrade and no setting. Content that depended on the old behaviour (see each item) may act differently, so look at physical objects that avatars walk into,
+vehicles, locked axes and scripted physical objects after the upgrade.
+
+**What you will notice**
+
+- **An avatar's push is bounded and no longer spins what it pushes (check 17).** Walking into a physical prim used to throw a light one at several times the avatar's speed (a 0.3 m ball left at 300 m/s)
+  and a heavy one across the room, spinning both at the engine's 28 rad/s limit: the force was applied at the wrong point, in the wrong frame, and the avatar's moving body pushed the prim again. Now a prim is
+  moved at about the avatar's speed and no faster, by a force of at most 500 N for each metre a second the avatar moves at, at a point that turns it only a little when the hit is off-centre. Games and
+  contraptions built on avatars knocking physical objects about (football, bowling, bumper boxes) will see objects move much less far and much less violently; a prim heavy enough that friction holds it
+  (around 300 kg and more for a walking avatar) is no longer shifted at all. Prims up to half a metre high are stepped onto rather than pushed. There is no setting.
+- **What a script sends to a prim while it is being linked is applied (check 10).** The engine builds a linkset asynchronously, and a position, a material or a collision subscription sent to the
+  child in that time was dropped, so a freshly linked prim could sit where it was linked, keep its old material and never report a touch. They are now held and applied, in order, as soon as the link is
+  done. Scripts that worked around the loss (a `llSleep` after linking, setting everything twice) are not harmed; content that relied on the loss, which would be odd, is not expected.
+- **Vehicles that turn toward their velocity while pitched and yawed move a little differently (check 23).** The Euler angles `PhysUtil.Rot2Euler` returned had a wrong Z angle whenever X or Y was
+  not zero (1.2 came back as 0.985 for X 0.3, Y -0.4), and the vehicle code's angular deflection pushes the vehicle round by those angles. It is right now. Deflection in yaw alone or pitch alone, and the
+  other two places the vehicle code reads the angles (spike detection and the vertical attractor use only X and Y), do not change. A vehicle moving off its heading in both pitch and yaw (a plane diving
+  into a turn) is pushed along an axis up to about 13 degrees different from before (2 to 4 degrees nearer the true one) and swings a little differently. Nothing was re-tuned.
+- **An axis lock (`llSetStatus(STATUS_ROTATE_X, Y, Z, FALSE)`) holds from the first step (check 33).** It was applied after each step, so an object spun or struck got one frame of turn about a locked axis (1/66
+  of a radian at 1 rad/s) before it was cleared, which a hinge or a rail built on locked axes showed as a twitch. The locked turn is now taken out before the step and what the step does about the axis
+  (a contact's torque) is put back after it, so no pose is ever turned about a locked axis, and a lock set on an object that is already spinning stops that spin at once. An object being grabbed is still
+  free of its locks while the grab lasts. Content that relied on the twitch is not expected; a locked object pressed hard by a contact may sit against it a little differently, since the turn the contact asked
+  for about the locked axis is not allowed.
+- **`llSetPos` and `llSetRot` move a physical object (check 25).** On an object that was physical and not selected they changed the region's idea of where it was and left the physics body where it was, so a
+  physical object seemed to move and then settled back to where it had been. They now put the body where the script says, at once, wake it, and leave its velocity alone, as in Second Life. Scripts that
+  set the position of a physical object, in a loop or to reset it, will now see it move; one that kept calling `llSetPos` on a physical object that never moved will now teleport it every time. Moving an
+  object by `llMoveToTarget` or forces is unchanged, and so is moving a non-physical prim or a selected one.
+
 ## One client address holds only a share of the login gate: `[Security] login_max_pending_per_address`
 
 [security.md](security.md#bounding-logins-checked-at-once), [configuration.md](configuration.md), [metrics.md](metrics.md). No database upgrade; nothing needs doing unless many people log in from one address.
