@@ -1,8 +1,8 @@
 # 0035. A resident's text is stored as utf8mb4
 
-- Status: Proposed
+- Status: Accepted (2026-11-18, the owner)
 - Date: 2026-11-16
-- Decided by: the owner (stored-data changes accepted on this branch; the choices below are the worker's, for the owner to accept)
+- Decided by: the owner (stored-data changes accepted on this branch; the choices below were the worker's and the owner accepted them on 2026-11-18)
 - Refines: 0017, 0018 (the compatibility contract and the schema canary: a deliberate schema change is allowed, with its upgrade path)
 - Numbering: the root series has planned numbers 0030 (handoff brief 31) and 0034 (handoff brief 34, the shared-store record) that are not written yet; they are filled when those records land, which is why this one is 0035.
 
