@@ -49,7 +49,7 @@ namespace Halcyon.ImBridge
                 ImBridgeSettings.SectionName, "IM BRIDGE", "imbridge.toml", ImBridgeSettings.FromConfig, (builder, settings) => Configure(builder, settings, create))
             {
                 // Every secret is accepted from the environment or a _file key and refused in the settings file, like the token.
-                SecretKeys = new[] { "core_connection_string", "offline_secret", "xmpp_component_secret", "xmpp_admin_password", "offline_upstream_token" },
+                SecretKeys = new[] { "core_connection_string", "offline_secret", "xmpp_component_secret", "xmpp_admin_password" },
             };
         }
 

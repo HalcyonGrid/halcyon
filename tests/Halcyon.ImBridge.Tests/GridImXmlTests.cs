@@ -164,7 +164,7 @@ namespace Halcyon.ImBridge.Tests
         [TestCase("an offline byte out of range", "<offline>256</offline>")]
         [TestCase("a region id that is not a UUID", "<RegionID>nope</RegionID>")]
         [TestCase("a position that is not a number", "<Position><X>x</X><Y>2</Y><Z>3</Z></Position>")]
-        public void AMalformedOptionalFieldRefusesTheWholeMessageForTheServiceInsteadOfStoringAGuess(string what, string field)
+        public void AMalformedOptionalFieldRefusesTheWholeMessageInsteadOfStoringAGuess(string what, string field)
         {
             string xml = "<GridInstantMessage><fromAgentID>11111111-2222-3333-4444-555555555555</fromAgentID><toAgentID>aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee</toAgentID><dialog>0</dialog><message>x</message>" + field + "</GridInstantMessage>";
 
@@ -173,26 +173,12 @@ namespace Halcyon.ImBridge.Tests
         }
 
         [Test]
-        public void ANonFiniteNumberInAPositionIsZeroNotAnErrorTheServiceCouldNotCarry()
+        public void ANonFiniteNumberInAPositionIsZeroNotAnError()
         {
             string xml = "<GridInstantMessage><fromAgentID>11111111-2222-3333-4444-555555555555</fromAgentID><toAgentID>aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee</toAgentID><dialog>0</dialog><message>x</message><Position><X>NaN</X><Y>Infinity</Y><Z>4</Z></Position></GridInstantMessage>";
 
             Assert.That(GridImXml.TryParseFull(Encoding.UTF8.GetBytes(xml), out OfflineIm im), Is.True);
             Assert.That((im.X, im.Y, im.Z), Is.EqualTo((0f, 0f, 4f)));
-        }
-
-        [Test]
-        public void TheAgentOfARetrieveMessagesBodyIsReadFromTheFixtureAndAnythingElseIsRefused()
-        {
-            Assert.That(GridImXml.TryParseRetrieve(Fixture("RetrieveMessages.body"), out Guid agent), Is.True);
-            Assert.That(agent, Is.EqualTo(Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee")));
-
-            foreach (string bad in new[] { "", "<UUID/>", "<UUID><Guid>not-a-guid</Guid></UUID>", "<UUID><Guid>00000000-0000-0000-0000-000000000000</Guid></UUID>", "<Other><Guid>aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee</Guid></Other>",
-                "<!DOCTYPE x [<!ENTITY e \"boom\">]><UUID><Guid>&e;</Guid></UUID>", "garbage" })
-            {
-                Assert.That(GridImXml.TryParseRetrieve(Encoding.UTF8.GetBytes(bad), out Guid none), Is.False, bad);
-                Assert.That(none, Is.EqualTo(Guid.Empty));
-            }
         }
 
         private static OfflineIm Sample(string text, string name = "Bob Builder")
@@ -202,38 +188,14 @@ namespace Halcyon.ImBridge.Tests
         }
 
         [Test]
-        public void AListOfMessagesIsWhatTheRegionsSerialiserReadsBackWithEveryFieldAndAnAwkwardTextUnchanged()
+        public void ACharacterXmlCannotCarryInAStoredTextIsDroppedNotAnErrorThatLosesTheMessage()
         {
-            string awkward = "Cafe & Co <b>\"hi\"</b> &amp; \U0001F600 é";
-            byte[] reply = GridImXml.MessageList(new[] { Sample(awkward), Sample("second", "Carol É") });
+            byte[] body = GridImXml.SaveBody(Sample("a\u0001b\ud800c"), false);
 
-            using (MemoryStream stream = new MemoryStream(reply))
+            using (MemoryStream stream = new MemoryStream(body))
             {
-                List<GridInstantMessage> list = (List<GridInstantMessage>)new XmlSerializer(typeof(List<GridInstantMessage>)).Deserialize(stream);
-                Assert.That(list.Select(m => m.message), Is.EqualTo(new[] { awkward, "second" }));
-                Assert.That(list[1].fromAgentName, Is.EqualTo("Carol É"));
-                Assert.That(list[0].fromAgentID, Is.EqualTo(Guid.Parse("11111111-2222-3333-4444-555555555555")));
-                Assert.That(list[0].toAgentID, Is.EqualTo(Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee")));
-                Assert.That(list[0].imSessionID, Is.EqualTo(Guid.Parse("bbbbbbbb-9999-ffff-9999-bbbbbbbbbbbb")));
-                Assert.That(list[0].offline, Is.EqualTo((byte)1));
-                Assert.That(list[0].binaryBucket, Is.EqualTo(new byte[] { 1, 2, 3 }));
-                Assert.That(list[0].ParentEstateID, Is.EqualTo(7u));
-                Assert.That(list[0].RegionID, Is.EqualTo(Guid.Parse("99999999-8888-7777-6666-555555555555")));
-                Assert.That(list[0].timestamp, Is.EqualTo(1700000000u));
-                Assert.That(list[0].Position.X, Is.EqualTo(1.5f));
-                Assert.That(list[0].Position.Z, Is.EqualTo(3.5f));
-            }
-        }
-
-        [Test]
-        public void ACharacterXmlCannotCarryInAStoredTextIsDroppedNotAnErrorThatLosesTheWholeList()
-        {
-            byte[] reply = GridImXml.MessageList(new[] { Sample("a\u0001b\ud800c"), Sample("fine") });
-
-            using (MemoryStream stream = new MemoryStream(reply))
-            {
-                List<GridInstantMessage> list = (List<GridInstantMessage>)new XmlSerializer(typeof(List<GridInstantMessage>)).Deserialize(stream);
-                Assert.That(list.Select(m => m.message), Is.EqualTo(new[] { "abc", "fine" }));
+                GridInstantMessage read = (GridInstantMessage)new XmlSerializer(typeof(GridInstantMessage)).Deserialize(stream);
+                Assert.That(read.message, Is.EqualTo("abc"));
             }
         }
 

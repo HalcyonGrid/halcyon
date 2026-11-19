@@ -11,7 +11,7 @@
 # A grid that does not want the phone feature does not start this process (there is no "enabled" key).
 #
 # NO SECRET GOES IN THIS FILE. The token, the database connection string, the secret in the region's offline URL, the XMPP
-# component's secret, the invite API's password and an upstream's token are each accepted only from the environment or from a file
+# component's secret and the invite API's password are each accepted only from the environment or from a file
 # named by the same key with _file added (for example offline_secret_file = "/run/secrets/halcyon_offline_hook"): a secret written
 # here stops the process at start-up.
 
@@ -42,18 +42,16 @@
     # changing it here and in each region. A SECRET (HALCYON__IMBRIDGE__OFFLINE_SECRET or offline_secret_file).
 
     # What happens to an offline message the bridge does not consume (every IM for an avatar who is not logged in arrives here when
-    # the regions' OfflineMessageURL is this bridge, and only the ones for a linked avatar's phone are used):
+    # the regions' OfflineMessageURL is this bridge, and only the ones for a linked avatar's phone are used). The bridge and Halcyon's
+    # built-in offline message service are EXCLUSIVE on a grid: run one or the other, never both, and the bridge never calls the service.
     #   "none"    the bridge answers for itself: true for an IM it sent to a phone, false for the rest (so the sender sees the region's own
     #             "Message not saved"), and an empty list when a region asks for stored messages. Nothing is stored.
-    #   "legacy"  the website toolkit's offline page: SaveMessage and RetrieveMessages are passed on unchanged and the page's answer is
-    #             the answer.
-    #   "service" the offline message service (brief 37): SaveMessage becomes store, RetrieveMessages becomes claim and then ack of what the reply held,
-    #             made after the reply has been written to the region. Needs offline_upstream_token (the regions' OfflineMessageToken: a SECRET,
-    #             HALCYON__IMBRIDGE__OFFLINE_UPSTREAM_TOKEN or offline_upstream_token_file).
-    # With "legacy" or "service" a phone's message to an avatar who is not online is stored through the same upstream, from the linked avatar.
+    #   "legacy"  a store of your own that speaks the legacy offline protocol (the website toolkit's offline page does, so does anything you
+    #             write): SaveMessage and RetrieveMessages are passed on unchanged and the store's answer is the answer.
+    # (The value "service" was removed; it stops the process at start-up. There is no alias.)
+    # With "legacy" a phone's message to an avatar who is not online is stored through the same upstream, from the linked avatar.
     #offline_upstream = "none"
-    #offline_upstream_url = "http://toolkit.example/offline"
-    # for "service": #offline_upstream_url = "http://offline:8008"
+    #offline_upstream_url = "http://store.example/offline"
 
     # The account of the service avatar: an ordinary account that never logs in, to which a resident sends "phone" in the viewer. Required.
     #service_avatar_id = "11111111-2222-3333-4444-555555555555"
