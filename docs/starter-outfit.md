@@ -139,6 +139,11 @@ The default asset sets are stored by the first region to start against an asset 
 the sets in `AssetSets.xml` that the marker does not name, so **a grid that has run before loads this set by itself at its first region start** (the marker an older version wrote is empty: every set is tried once and the
 assets already held are kept, never replaced or deleted); a set that could not be stored in full is tried again at the next start. A new grid, and the Compose grids, start with an empty store and need nothing.
 
+**The old default ids are not the outfit.** `AvatarWearable.DEFAULT_*` (`src/Halcyon.Framework/AvatarWearable.cs`) still name the old starter. Their item ids are not items in any inventory or library: they are
+markers the region and the inventory server recognise by id ("Ruth's assets": no link is made to them, no asset is looked up for them), and only an avatar with no stored appearance carries them (an account on a grid
+with `default_outfit = ""`, or one the outfit does not reach). They were left alone: a stored appearance holds them and must keep being recognised, and an id that names a real library item would be refused as a link target by
+the same checks.
+
 ## What the tests prove, and what needs a viewer
 
 `tests/Halcyon.StarterOutfit.Tests` proves, with no viewer: every parameter in the file is in the legal range of the avatar definition (and of LibreMetaverse's table) and none is missing; the computed height is
