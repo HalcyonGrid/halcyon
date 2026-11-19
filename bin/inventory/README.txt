@@ -21,6 +21,7 @@ and will probably be lifted in a future revision.
 
 The folder a new account is dressed in is a folder of this library: InitialOutfitsLibrary holds "Initial Outfits/Default"
 (the setting [Library] default_outfit names the folder; docs/inventory/new-accounts.md says what an outfit folder holds). Its items
-carry their wearable type in a "flags" key.
+carry their wearable type in a "flags" key. The shipped items file is GENERATED (tools/Halcyon.StarterOutfit, from deploy/starter-outfit/outfit.toml, with the assets in
+bin/assets/StarterOutfitAssetSet; docs/starter-outfit.md): change the parameter file and run "mise run starter-outfit:build" rather than editing it.
 
 Files in the attic directory are currently unused.

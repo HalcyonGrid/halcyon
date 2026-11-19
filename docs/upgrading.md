@@ -83,9 +83,14 @@ vehicles, locked axes and scripted physical objects after the upgrade.
   API's `POST /v1/users`, the console's `create user` and `ensure user` (the Compose test account), and `halcyon-admin grid init`'s first administrator. The account's inventory gains six wearables (Body Parts,
   Clothing), six links in Current Outfit and one folder with six links under My Outfits (22 folders, 18 items); its appearance row is stored with serial 1.
 - **Accounts that already exist are not touched**: no retroactive dressing. An existing account without an appearance still shows a cloud until its owner wears something.
-- **The shipped outfit is a placeholder**: the six basic starter assets that were already in `bin/assets` (`Initial Outfits/Default` in the library, new files `bin/inventory/InitialOutfitsLibrary/`, listed
-  in `Libraries.xml`). A grid that edited `Libraries.xml` keeps its file: add the new `Initial Outfits Library` section from the shipped one, or set `default_outfit` to a folder of its own library. The library
-  gains two folders and six items, so a viewer's Library shows an `Initial Outfits` folder.
+- **The shipped outfit is original, made by this repository** ([starter-outfit.md](starter-outfit.md)): a shape about 1.72 m tall with an average, androgynous build, a neutral skin, short dark-brown hair, brown
+  eyes, and a plain shirt and trousers with textures drawn by code (not the old basic starter assets, which stay in `bin/assets` and are not worn by anyone). It is `Initial Outfits/Default` in the library (new files
+  `bin/inventory/InitialOutfitsLibrary/`, listed in `Libraries.xml`) and its assets are the new asset set `bin/assets/StarterOutfitAssetSet` (named in `AssetSets.xml`). A grid that edited `Libraries.xml` keeps its
+  file: add the new `Initial Outfits Library` section from the shipped one, or set `default_outfit` to a folder of its own library; one that edited `AssetSets.xml` adds the `Starter Outfit AssetSet` section. The library
+  gains two folders and six items, so a viewer's Library shows an `Initial Outfits` folder. An operator changes how it looks by editing `deploy/starter-outfit/outfit.toml` and running `mise run starter-outfit:build`.
+- **A grid that has run before must load the new asset set, or its new accounts wear items the viewer cannot fetch.** The default asset sets are stored once, by the first region to start against an empty asset
+  store, and a marker (`AssetSets.xml.loaded`, in `HALCYON_DATA_DIR` when that is set, otherwise beside `AssetSets.xml`) says so. Delete the marker and start a region: assets already stored are kept, so
+  nothing is duplicated and nothing is replaced. A new grid needs nothing; a Compose grid that was started before this one keeps its volumes, so `mise run grid:down -- -v` starts it afresh.
 - **A grid that wants no outfit** sets `[Library] default_outfit = ""` (in the user server's `Halcyon.toml`, or `HALCYON__LIBRARY__DEFAULT_OUTFIT=` for the environment). A setting that is not a path of 1 to 4
   folder names stops the user server's start-up naming the key; a folder that is not in the library is a warning when an account is made, and the account starts undressed.
 - **The library files are read by the user server**: its image already carries `bin/inventory`. The user server has no asset connection, so it does not check that the outfit's assets exist: they are loaded

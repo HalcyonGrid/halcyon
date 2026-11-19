@@ -38,6 +38,20 @@ Nothing is written to any other table, and there is no schema change.
 `grid init` reads the same setting from `HALCYON__LIBRARY__DEFAULT_OUTFIT` (and the library from `HALCYON__LIBRARY__LIBRARIESXMLFILE`, by default `./inventory/Libraries.xml` or the
 one beside the tool).
 
+### The shipped outfit, and how to tune it
+
+`Initial Outfits/Default` holds **six wearables made by this repository**: a shape (about 1.72 m tall, an average build, androgynous), a skin (a neutral light-tan tone, no body paint), short dark-brown hair,
+brown eyes, and a plain blue shirt and slate trousers whose two 512 x 512 textures (cloth weave, ribbed collar and cuffs, topstitched hem and waistband) are drawn by code. Nothing in it is downloaded or taken from anyone else.
+It is **generated from one parameter file**, `deploy/starter-outfit/outfit.toml`, which names every visual parameter with its range and chosen value and holds the clothes' colours: edit it, run
+
+```sh
+mise run starter-outfit:build
+```
+
+and commit what it rewrites (`bin/assets/StarterOutfitAssetSet`, the library items file; a unit test fails when they do not match the parameter file). [../starter-outfit.md](../starter-outfit.md) says how each part was
+chosen, how the height is computed (and how far to trust that), which parameters to try first, and what only a viewer can check. The older basic starter assets in `BodyPartsAssetSet` and `ClothingAssetSet` are
+no longer worn by anyone; they stay in the tree.
+
 ### What makes a folder an outfit
 
 The library is data (`bin/inventory/Libraries.xml` names the files; [bin/inventory/README.txt](../../bin/inventory/README.txt)); an outfit is a folder of it and the assets its items
