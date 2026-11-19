@@ -112,10 +112,18 @@ what PhysX did.
     `JoltCharacter.cs`.
 17. **Walking into things.** Walk into walls, corners, small prims and doorways. The avatar
     should stop at walls without jitter and fit through doors it fitted through before.
-    Walking into a physical object pushes it, as before. **Known, kept from PhysX:** the push
-    also spins the object hard, because the old code passes the force's point in the wrong
-    frame. Balls and crates spin when walked into. The fix is one line
-    (`KickOrRideOnPrim` in `JoltCharacter.cs`) and is the owner's call.
+    Walking into a physical object shoves it, and the shove is bounded. A light prim (a beach
+    ball, a 20 kg box) is brought up to the speed you walk or run at and no faster, so it is
+    moved along in front of you and never launched. The force is at most 500 N for each metre a
+    second you walk at (about 1.6 kN at the viewer's walk, twice that running), so a prim that
+    friction holds to the ground (a cubic metre of wood, a tonne) hardly moves, and one of a few
+    hundred kilograms moves slowly. The force acts at the height of the prim's centre of mass, a
+    quarter of the way sideways from there to where you touched it: a hit off to one side turns
+    the prim a little, a hit through the middle does not, and a ball rolls as a ball does. Prims
+    up to about half a metre high are stepped onto, as stairs are, rather than pushed, unless
+    they get out of the way first. The avatar's weight is put on a prim it stands on as before,
+    and the avatar's body does not push what it moves into: only the shove does.
+    *Tune:* constants `PUSH_FORCE_PER_SPEED` and `PUSH_LEVER_SCALE` in `JoltCharacter.cs`.
 18. **Avatars and avatars.** Walk into another avatar, and push one along. Each should be told
     once, the walker should not pass through, and the pushed avatar moves on its own next frame
     (up to about 33 ms later than under PhysX). Watch for stuttering when two avatars stand
@@ -199,7 +207,6 @@ Only two cases are covered by tests (a car drives straight, a balloon hovers).
 Each of these is old behaviour that the port kept because changing it would change content.
 You may meet them while testing. Each is the owner's call:
 
-- The avatar's push spins what it pushes (check 17).
 - Commands sent to a prim while it is being linked (a position, a material, a collision
   subscription) are lost. A script that links and immediately configures the child may see
   this.

@@ -157,7 +157,6 @@ namespace Halcyon.Physics
 
         /// <summary>Where each avatar's inner body is to be moved in the next step.</summary>
         private Dictionary<JoltCharacter, System.Numerics.Vector3> _characterTargets = new Dictionary<JoltCharacter, System.Numerics.Vector3>();
-        private List<JoltCharacter> _movedCharacters = new List<JoltCharacter>();
 
         public float SimulationFPS
         {
@@ -1084,8 +1083,8 @@ namespace Halcyon.Physics
         }
 
         /// <summary>
-        /// Moves an avatar's inner body to its controller's position during the next step, as
-        /// PhysX moved the controller's kinematic actor. Simulation thread only.
+        /// Puts an avatar's inner body at its controller's position before the next step.
+        /// Simulation thread only.
         /// </summary>
         internal void SetKinematicTarget(JoltCharacter character, System.Numerics.Vector3 position)
         {
@@ -1100,8 +1099,11 @@ namespace Halcyon.Physics
                 {
                     if (target.Key.Disposed) continue;
 
-                    _world.Bodies.MoveKinematic(target.Key.InnerBody, target.Value, System.Numerics.Quaternion.Identity, timeStep);
-                    _movedCharacters.Add(target.Key);
+                    // Placed, not moved: a kinematic body moved to a place in one step is a body going past
+                    // at the speed of the whole move, and shoves whatever it meets at that speed, however
+                    // heavy (a step onto a crate threw the crate up at 3 m/s). The avatar's shove is
+                    // JoltCharacter.KickOrRideOnPrim's; the inner body is where prims hit the avatar.
+                    _world.Bodies.SetPosition(target.Key.InnerBody, target.Value, JoltPhysicsSharp.Activation.DontActivate);
                 }
 
                 _characterTargets.Clear();
@@ -1123,22 +1125,10 @@ namespace Halcyon.Physics
 
         /// <summary>
         /// PhysX's kinematic targets lasted one step. A Jolt kinematic body keeps the velocity
-        /// MoveKinematic gave it, so it is stopped once it has arrived.
+        /// MoveKinematic gave it, so a prim's is stopped once it has arrived.
         /// </summary>
         private void StopMovedKinematics()
         {
-            if (_movedCharacters.Count > 0)
-            {
-                foreach (JoltCharacter character in _movedCharacters)
-                {
-                    if (character.Disposed) continue;
-
-                    _world.Bodies.SetLinearAndAngularVelocity(character.InnerBody, System.Numerics.Vector3.Zero, System.Numerics.Vector3.Zero);
-                }
-
-                _movedCharacters.Clear();
-            }
-
             if (_movedKinematics.Count == 0) return;
 
             foreach (JoltPrim prim in _movedKinematics)

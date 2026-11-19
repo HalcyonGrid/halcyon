@@ -19,6 +19,19 @@ release notes name each item). Items are newest first within their release. This
    It applies the numbered scripts the database has not had, records each one, and is safe to repeat ([database.md](database.md#upgrading-a-database) has the list).
 3. **Read the items below** for the release you are going to, then start the grid servers and the regions.
 
+## Physics: behaviours kept from PhysX are fixed
+
+[physics-validation.md](physics-validation.md). No database upgrade and no setting. Content that depended on the old behaviour (see each item) may act differently, so look at physical objects that avatars walk into,
+vehicles, locked axes and scripted physical objects after the upgrade.
+
+**What you will notice**
+
+- **An avatar's push is bounded and no longer spins what it pushes (check 17).** Walking into a physical prim used to throw a light one at several times the avatar's speed (a 0.3 m ball left at 300 m/s)
+  and a heavy one across the room, spinning both at the engine's 28 rad/s limit: the force was applied at the wrong point, in the wrong frame, and the avatar's moving body pushed the prim again. Now a prim is
+  moved at about the avatar's speed and no faster, by a force of at most 500 N for each metre a second the avatar moves at, at a point that turns it only a little when the hit is off-centre. Games and
+  contraptions built on avatars knocking physical objects about (football, bowling, bumper boxes) will see objects move much less far and much less violently; a prim heavy enough that friction holds it
+  (around 300 kg and more for a walking avatar) is no longer shifted at all. Prims up to half a metre high are stepped onto rather than pushed. There is no setting.
+
 ## One client address holds only a share of the login gate: `[Security] login_max_pending_per_address`
 
 [security.md](security.md#bounding-logins-checked-at-once), [configuration.md](configuration.md), [metrics.md](metrics.md). No database upgrade; nothing needs doing unless many people log in from one address.

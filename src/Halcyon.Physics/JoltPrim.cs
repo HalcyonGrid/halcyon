@@ -1984,6 +1984,26 @@ namespace Halcyon.Physics
             this.WakeUp();
         }
 
+        /// <summary>
+        /// An avatar's shove (<see cref="JoltCharacter"/>): an impulse at the height of the body's
+        /// centre of mass, and at the given fraction of the sideways distance from there to the
+        /// place it was touched, so that a hit off to one side turns it a little. Nothing is done
+        /// for a prim that is not a free dynamic body. Simulation thread only.
+        /// </summary>
+        internal void Shove(LibreMetaverse.Vector3 impulse, LibreMetaverse.Vector3 touchedAt, float leverFraction)
+        {
+            if (!IsFreeDynamic) return;
+
+            System.Numerics.Vector3 centre = Bodies.GetCenterOfMassPosition(_body);
+            System.Numerics.Vector3 touched = PhysUtil.OmvVectorToJolt(touchedAt);
+            System.Numerics.Vector3 lever = touched - centre;
+
+            // Up is Z.
+            lever.Z = 0f;
+            _scene.PendingImpulses.AddImpulse(_body, PhysUtil.OmvVectorToJolt(impulse), centre + lever * leverFraction);
+            WakeUp();
+        }
+
         private void ReplaceLinearVelocity(LibreMetaverse.Vector3 force, bool local)
         {
             LibreMetaverse.Vector3 currLinearVel = PhysUtil.JoltVectorToOmv(Bodies.GetLinearVelocity(_body));
