@@ -242,8 +242,12 @@ namespace Halcyon.Physics
             double sin = v.X / m;
             if (sin < -0.999999 || sin > 0.999999) x = 0.0;     // Force X rotation to 0 at the singularities.
             double y = Math.Asin(sin);
-            // Rotate X axis unit vector by r and unwind the X and Y rotations leaving only the Z rotation
-            v = new Vector3(1.0f, 0.0f, 0.0f) * ((r * new Quaternion((float)Math.Sin(-x / 2.0), 0.0f, 0.0f, (float)Math.Cos(-x / 2.0))) * new Quaternion(0.0f, (float)Math.Sin(-y / 2.0), 0.0f, (float)Math.Cos(-y / 2.0)));
+            // Rotate X axis unit vector by r and unwind the X and Y rotations leaving only the Z rotation.
+            // Each turn is applied to the vector in turn, as llRot2Euler's "<1,0,0> * r * qx * qy" does:
+            // turning by the product of the three rotations, which this said before, is another thing.
+            v = new Vector3(1.0f, 0.0f, 0.0f) * r;
+            v = v * new Quaternion((float)Math.Sin(-x / 2.0), 0.0f, 0.0f, (float)Math.Cos(-x / 2.0));
+            v = v * new Quaternion(0.0f, (float)Math.Sin(-y / 2.0), 0.0f, (float)Math.Cos(-y / 2.0));
             double z = Math.Atan2(v.Y, v.X);
 
             return new Vector3((float)x, (float)y, (float)z);

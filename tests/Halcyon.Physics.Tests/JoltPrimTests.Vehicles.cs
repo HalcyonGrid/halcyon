@@ -86,5 +86,58 @@ namespace Halcyon.Physics.Tests
             Assert.That(lowest, Is.GreaterThan(3f), "risen to its hover height");
             Assert.That(highest, Is.LessThan(5f), "and not past it");
         }
+
+        /// <summary>
+        /// A weightless vehicle that points along +X and moves with the given velocity turns toward the
+        /// direction it moves in, by its angular deflection (the torque of which is the Euler angles of
+        /// the turn from where it points to where it goes; Rot2Euler's Z was wrong whenever X and Y were
+        /// not zero, which only a mixed turn, yawed and pitched, shows). Returns the angle left, in
+        /// radians, after three seconds.
+        /// </summary>
+        private float AngleLeftAfterDeflecting(Vector3 velocity)
+        {
+            RecreateWeightless();
+            JoltPrim plane = AddPhysicalBox(new Vector3(100f, 100f, Ground + 50f), new Vector3(3f, 1.5f, 0.5f));
+            Seconds(0.2f);
+
+            plane.SetVehicleType(VehicleType.Airplane);
+            plane.SetVehicleFloatParam(FloatParams.VehicleAngularDeflectionEfficiency, 1f);
+            plane.SetVehicleFloatParam(FloatParams.VehicleAngularDeflectionTimescale, 1f);
+            plane.SetVehicleFloatParam(FloatParams.VehicleLinearDeflectionEfficiency, 0f);
+            plane.SetVehicleFloatParam(FloatParams.VehicleVerticalAttractionEfficiency, 0f);
+            plane.SetVehicleFloatParam(FloatParams.VehicleVerticalAttractionTimescale, 1000f);
+            plane.SetVehicleFloatParam(FloatParams.VehicleBankingEfficiency, 0f);
+            WaitFor(plane);
+            plane.SetVelocity(velocity, false);
+            WaitFor(plane);
+
+            Seconds(3f);
+
+            Quaternion rotation = Quaternion.Identity;
+            Vector3 moving = Vector3.Zero;
+            RunSync(scene =>
+            {
+                rotation = plane.Rotation;
+                moving = plane.BodyLinearVelocity;
+            });
+
+            Vector3 ahead = new Vector3(1f, 0f, 0f) * rotation;
+            return (float)Math.Acos(Math.Max(-1f, Math.Min(1f, Vector3.Dot(ahead, Vector3.Normalize(moving)))));
+        }
+
+        [Test]
+        public void AVehicleMovingOffItsHeadingInYawTurnsTowardIt()
+        {
+            // 31 degrees off to begin with (0.54 rad). The Euler angles are only Z here: the same before and after the fix.
+            Assert.That(AngleLeftAfterDeflecting(new Vector3(10f, 6f, 0f)), Is.LessThan(0.35f));
+        }
+
+        [Test]
+        public void AVehicleDivingAndYawedTurnsTowardItsVelocity()
+        {
+            // 43 degrees off to begin with (0.75 rad), in yaw and pitch both: the turn is X, Y and Z. About 0.45 rad is left
+            // at three seconds, with the old Z as with the right one (0.43 and 0.45).
+            Assert.That(AngleLeftAfterDeflecting(new Vector3(10f, -5f, -8f)), Is.LessThan(0.55f));
+        }
     }
 }

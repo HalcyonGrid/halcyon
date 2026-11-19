@@ -155,8 +155,16 @@ Only two cases are covered by tests (a car drives straight, a balloon hovers).
 
 23. **Each vehicle type.** Drive residents' cars, boats, planes, balloons and sleds: turn,
     bank, climb, hover over water and land, take off and land, collide with walls. Compare
-    with how they handled before. Deflection, banking, vertical attraction, wind and mouselook
-    steering have no tests at all.
+    with how they handled before. Banking, vertical attraction, wind and mouselook steering
+    have no tests at all, and deflection has two (a vehicle off its heading in yaw, and one both
+    yawed and pitched, turn toward where they go). Angular deflection pushes the vehicle round
+    with the Euler angles of the turn from where it points to where it goes, and those angles
+    are now right: `PhysUtil.Rot2Euler` gave a wrong Z whenever X or Y was not zero. A turn in
+    yaw alone or pitch alone (a car, a boat, a plane in level flight) is unchanged; one that is
+    both (a plane diving into a turn) now pushes along an axis up to about 13 degrees different
+    from before, 2 to 4 degrees nearer the true one, so such a vehicle swings a little
+    differently. If a plane or a flier you know feels different diving
+    into a turn, that is the place to look.
 24. **Parked vehicles.** Leave a vehicle on a slope and on flat ground. It should go to sleep
     and stay put. If vehicles creep instead of settling, the rule that drops small forces on a
     sleeping vehicle (`VehicleMotor.CanApply`) is wrong.
@@ -210,8 +218,6 @@ Only two cases are covered by tests (a car drives straight, a balloon hovers).
 Each of these is old behaviour that the port kept because changing it would change content.
 You may meet them while testing. Each is the owner's call:
 
-- `PhysUtil.Rot2Euler` computes a wrong Z angle whenever X or Y is non-zero. Only the vehicle
-  code uses it, and the vehicles were tuned with it.
 - The axis lock is applied after each step, so one frame of rotation about a locked axis gets
   through.
 - Setting the position of a free physical object does nothing unless it is selected (being

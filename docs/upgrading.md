@@ -34,6 +34,10 @@ vehicles, locked axes and scripted physical objects after the upgrade.
 - **What a script sends to a prim while it is being linked is applied (check 10).** The engine builds a linkset asynchronously, and a position, a material or a collision subscription sent to the
   child in that time was dropped, so a freshly linked prim could sit where it was linked, keep its old material and never report a touch. They are now held and applied, in order, as soon as the link is
   done. Scripts that worked around the loss (a `llSleep` after linking, setting everything twice) are not harmed; content that relied on the loss, which would be odd, is not expected.
+- **Vehicles that turn toward their velocity while pitched and yawed move a little differently (check 23).** The Euler angles `PhysUtil.Rot2Euler` returned had a wrong Z angle whenever X or Y was
+  not zero (1.2 came back as 0.985 for X 0.3, Y -0.4), and the vehicle code's angular deflection pushes the vehicle round by those angles. It is right now. Deflection in yaw alone or pitch alone, and the
+  other two places the vehicle code reads the angles (spike detection and the vertical attractor use only X and Y), do not change. A vehicle moving off its heading in both pitch and yaw (a plane diving
+  into a turn) is pushed along an axis up to about 13 degrees different from before (2 to 4 degrees nearer the true one) and swings a little differently. Nothing was re-tuned.
 
 ## One client address holds only a share of the login gate: `[Security] login_max_pending_per_address`
 
