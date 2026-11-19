@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Halcyon.Framework;
+using SkiaSharp;
 
 namespace Halcyon.StarterOutfit
 {
@@ -73,7 +75,15 @@ namespace Halcyon.StarterOutfit
         /// <summary>The two clothing textures (<c>starter_shirt.jp2</c>, <c>starter_pants.jp2</c>).</summary>
         public static IReadOnlyList<OutfitFile> Textures(OutfitSettings settings)
         {
-            throw new NotImplementedException();
+            using (SKBitmap shirt = ClothingTextures.Shirt(settings.ShirtTexture, settings.Parameters["shirt"]))
+            using (SKBitmap pants = ClothingTextures.Pants(settings.PantsTexture, settings.Parameters["pants"]))
+            {
+                return new[]
+                {
+                    new OutfitFile { Path = AssetSetFolder + "/starter_shirt.jp2", Bytes = J2K.Encode(shirt, false) },
+                    new OutfitFile { Path = AssetSetFolder + "/starter_pants.jp2", Bytes = J2K.Encode(pants, false) },
+                };
+            }
         }
 
         /// <summary>The asset set listing: every wearable and texture with its id, name, type and file.</summary>
