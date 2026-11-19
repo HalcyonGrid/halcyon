@@ -67,7 +67,7 @@ namespace Halcyon.AdminApi.Tests
         {
             string root = RepositoryRoot();
             var forbidden = new Regex(
-                @"/v1/console|console routes?\b|console stream|InventoryArchiver|\bIAR\b|\b(save|load) (iar|xml2?)\b|export save(-all)?\b|trust reload|terrain effect|show queues|clear assets|trace script|Add-InventoryHost|modules load|show threads|passthrough to the console|console passthrough|no typed routes yet",
+                @"/v1/console|console routes?\b|console stream|InventoryArchiver|\bIAR\b|\b(save|load) (iar|xml2?)\b|export save(-all)?\b|trust reload|terrain effect|show queues|clear assets|trace script|Add-InventoryHost|modules load|show threads|edit scale|passthrough to the console|console passthrough|no typed routes yet",
                 RegexOptions.Compiled);
 
             // The files that explain the removal, and why they may name what was removed.

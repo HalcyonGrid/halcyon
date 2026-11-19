@@ -748,11 +748,6 @@ namespace Halcyon.Region.Framework.Scenes
             ForEachCurrentScene(delegate(Scene scene) { scene.ForceClientUpdate(); });
         }
 
-        public void HandleEditCommandOnCurrentScene(string[] cmdparams)
-        {
-            ForEachCurrentScene(delegate(Scene scene) { scene.HandleEditCommand(cmdparams); });
-        }
-
         public bool TryGetAvatar(UUID avatarId, out ScenePresence avatar)
         {
             foreach (Scene scene in m_localScenes)

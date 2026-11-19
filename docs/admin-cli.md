@@ -134,6 +134,7 @@ it needs. Ids are the dashed UUIDs the API gives (`user list` shows them); a val
 | `agent caps REGION_ID AGENT_ID` | `GET /v1/running-regions/{id}/agents/{agentId}/capabilities` | `diagnostics:read` |
 | `running-region backup REGION_ID` | `POST /v1/running-regions/{id}/backup` | `regions:control` |
 | `running-region stop REGION_ID [--confirm NAME] [--delay-seconds N] [--message T] [--dry-run] [--keep-stopped --definitions-url URL]` | `DELETE /v1/running-regions/{id}` | `regions:control` |
+| `running-region debug-show REGION_ID`, `running-region debug REGION_ID [--scripting on\|off] [--collisions on\|off] [--physics on\|off]` (at least one; the lag-storm lever: not stored, asks for no `--yes`) | `GET`, `PUT /v1/running-regions/{id}/debug` | `diagnostics:read`, `regions:control` |
 | `running-region start --region-id ID` | `POST /v1/running-regions` | `regions:control` |
 | `process logins`, `process set-logins --enabled true\|false` | `GET`, `PUT /v1/process/logins` | `regions:read`, `regions:control` |
 | `agent kick REGION_ID AGENT_ID [--message T]`, `agent teleport REGION_ID AGENT_ID --region-name N --x X --y Y --z Z` | `POST .../agents/{agentId}/kick`, `.../teleport` | `sessions:write` |

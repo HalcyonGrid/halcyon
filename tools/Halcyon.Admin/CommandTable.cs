@@ -39,6 +39,7 @@ namespace Halcyon.Admin
             {
                 case ParamType.Integer: return "N";
                 case ParamType.Boolean: return "true|false";
+                case ParamType.OnOff: return "on|off";
                 case ParamType.Guid: return "UUID";
                 case ParamType.Scope: return "SCOPE";
                 case ParamType.ScopeList: return "SCOPE";
@@ -527,6 +528,28 @@ namespace Halcyon.Admin
                 Summary = "Persists every changed object of a running region now, as a job (one at a time per region).",
                 Params = new[] { RegionId() },
             },
+            // The lag-storm lever (ADR 0037 "Console leftovers, 2026-11-18"): a region's scripts, script collision events and physics, on or off, now and not stored.
+            new CommandSpec
+            {
+                Group = "running-region", Verb = "debug-show", Method = "GET", Route = "/v1/running-regions/{id}/debug", Needs = "diagnostics:read",
+                View = ViewSpec.Record("scripting", "collisions", "physics"),
+                Summary = "Shows whether a running region's scripts, script collision events and physics are running (true) or stopped (false).",
+                Params = new[] { RegionId() },
+            },
+            new CommandSpec
+            {
+                Group = "running-region", Verb = "debug", Method = "PUT", Route = "/v1/running-regions/{id}/debug", Needs = "regions:control", NeedsABodyProperty = true,
+                View = ViewSpec.Record("scripting", "collisions", "physics"),
+                Summary = "The lag-storm lever: stops (off) or starts (on) a running region's scripts, script collision events and physics, now. Not stored: the region runs everything its settings allow when it starts again. Deletes nothing, so it asks for no confirmation. Give at least one switch.",
+                Params = new[]
+                {
+                    RegionId(),
+                    Body("scripting", ParamType.OnOff, "on to run the region's scripts, off to unload them all (a script switched on again resumes from the state stored with its object).", arg: "on|off"),
+                    Body("collisions", ParamType.OnOff, "on to deliver collision events to scripts, off to drop them.", arg: "on|off"),
+                    Body("physics", ParamType.OnOff, "on to step the region's physics, off to stop it (objects freeze where they are).", arg: "on|off"),
+                },
+                Examples = new[] { "halcyon-admin running-region debug 123e4567-e89b-12d3-a456-426614174000 --scripting off --physics off" },
+            },
             new CommandSpec
             {
                 Group = "running-region", Verb = "stop", Method = "DELETE", Route = "/v1/running-regions/{id}", Needs = "regions:control", Destructive = true, Idempotent = true, StartsJob = true, KeepStoppedOption = true,
@@ -945,7 +968,7 @@ namespace Halcyon.Admin
             ("im", "The instant-message bridge's links to phones (point --url at the bridge)"),
             ("process", "The process: what it is, stopping and restarting it (point --url at a region process; --all for several)"),
             ("alert", "Alerts to agents: a process, a running region or one agent (a region process)"),
-            ("running-region", "The regions a process is running now: list, show, agents, backup, stop (offline) and start (online) (a region process)"),
+            ("running-region", "The regions a process is running now: list, show, agents, backup, debug (the scripts, collisions and physics lever), stop (offline) and start (online) (a region process)"),
             ("agent", "An agent: kick, teleport (a region process) or log off the grid (the user server)"),
             ("blacklist", "The blacklist a region process enforces: list, add, remove, clear, purge (nuke is a command of its own)"),
             ("archive", "Archives in a region process's content folder: list, scan, load, save (a file name, never a path)"),

@@ -47,6 +47,8 @@ namespace Halcyon.Simulator.Tests
             "\"trust reload\"",
             "new Command(\"effect\"",
             "\"show queues\"", "GetQueuesReport",
+            // The owner's decision of 2026-11-18 (ADR 0037 "Console leftovers"): it edited every object of that name in every region, with no owner check.
+            "\"edit scale\"", "HandleEditScale", "HandleEditCommand",
             // Deleted before stage 5 (docs/admin-operations.md, "Not relevant, and dead"):
             "\"clear assets\"", "\"trace script\"", "\"Add-InventoryHost\"", "\"modules load\"", "\"test-inventory\"", "\"show threads\"", "\"show stats\"", "\"show assets\"",
         };
@@ -108,6 +110,24 @@ namespace Halcyon.Simulator.Tests
             Assert.That(typeof(Halcyon.Region.Framework.Scenes.SceneManager).GetMethods().Select(m => m.Name),
                 Has.None.EqualTo("SaveCurrentSceneToXml").And.None.EqualTo("LoadCurrentSceneFromXml").And.None.EqualTo("SaveCurrentSceneToXml2").And.None.EqualTo("LoadCurrentSceneFromXml2").And.None.EqualTo("SaveNamedPrimsToXml2"));
             Assert.That(typeof(Halcyon.Region.ClientStack.LindenUDP.LLClientView).GetMethod("Report"), Is.Null, "show queues printed this, and it returned an empty string");
+        }
+
+        [Test]
+        public void TheCodeThatExistedOnlyForEditScaleIsGone()
+        {
+            Assert.That(typeof(Halcyon.Region.Framework.Scenes.Scene).GetMethod("HandleEditCommand"), Is.Null);
+            Assert.That(typeof(Halcyon.Region.Framework.Scenes.SceneManager).GetMethod("HandleEditCommandOnCurrentScene"), Is.Null);
+        }
+
+        [Test]
+        public void TheLocalConsoleKeepsItsSceneSwitchesCommandAndSharesTheSceneMethodWithTheTypedRoute()
+        {
+            // The command stays for a developer at the terminal (there is no remote console); it calls the one Scene method the route calls.
+            string simulator = s_sources.Value.Single(s => s.File.Replace('\\', '/') == "Halcyon/HalcyonSimulator.cs").Text;
+            string route = s_sources.Value.Single(s => s.File.Replace('\\', '/') == "Halcyon/Startup/SimulatorDebugRoutes.cs").Text;
+
+            Assert.That(simulator, Does.Contain("SetSceneSwitches"));
+            Assert.That(route, Does.Contain("SetSceneSwitches"));
         }
 
         [Test]

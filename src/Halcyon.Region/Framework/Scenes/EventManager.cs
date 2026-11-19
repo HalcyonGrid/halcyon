@@ -1327,8 +1327,17 @@ namespace Halcyon.Region.Framework.Scenes
                 handlerEmptyScriptCompileQueue(numScriptsFailed, message);
         }
 
+        /// <summary>
+        /// Whether collision events reach scripts. False while the region's collision events are switched off (the estate's debug tab, the console's <c>debug scene</c>,
+        /// <c>PUT /v1/running-regions/{id}/debug</c>): the six triggers below, the one way a collision reaches a script, then do nothing. Not stored. The physics scene and the
+        /// collision sounds are not touched.
+        /// </summary>
+        public volatile bool CollisionEventsEnabled = true;
+
         public void TriggerScriptCollidingStart(uint localId, ColliderArgs colliders)
         {
+            if (!CollisionEventsEnabled)
+                return;
             handlerCollidingStart = OnScriptColliderStart;
             if (handlerCollidingStart != null)
                 handlerCollidingStart(localId, colliders);
@@ -1336,6 +1345,8 @@ namespace Halcyon.Region.Framework.Scenes
 
         public void TriggerScriptColliding(uint localId, ColliderArgs colliders)
         {
+            if (!CollisionEventsEnabled)
+                return;
             handlerColliding = OnScriptColliding;
             if (handlerColliding != null)
                 handlerColliding(localId, colliders);
@@ -1343,6 +1354,8 @@ namespace Halcyon.Region.Framework.Scenes
 
         public void TriggerScriptCollidingEnd(uint localId, ColliderArgs colliders)
         {
+            if (!CollisionEventsEnabled)
+                return;
             handlerCollidingEnd = OnScriptCollidingEnd;
             if (handlerCollidingEnd != null)
                 handlerCollidingEnd(localId, colliders);
@@ -1425,6 +1438,8 @@ namespace Halcyon.Region.Framework.Scenes
 
         public void TriggerScriptLandCollidingStart(uint localId, Vector3 pos)
         {
+            if (!CollisionEventsEnabled)
+                return;
             ScriptLandColliding handlerCollidingStart = OnScriptLandCollidingStart;
             if (handlerCollidingStart != null)
                 handlerCollidingStart(localId, pos);
@@ -1432,6 +1447,8 @@ namespace Halcyon.Region.Framework.Scenes
 
         public void TriggerScriptLandColliding(uint localId, Vector3 pos)
         {
+            if (!CollisionEventsEnabled)
+                return;
             ScriptLandColliding handlerColliding = OnScriptLandColliding;
             if (handlerColliding != null)
                 handlerColliding(localId, pos);
@@ -1439,6 +1456,8 @@ namespace Halcyon.Region.Framework.Scenes
 
         public void TriggerScriptLandCollidingEnd(uint localId, Vector3 pos)
         {
+            if (!CollisionEventsEnabled)
+                return;
             ScriptLandColliding handlerCollidingEnd = OnScriptLandCollidingEnd;
             if (handlerCollidingEnd != null)
                 handlerCollidingEnd(localId, pos);

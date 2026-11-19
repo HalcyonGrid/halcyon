@@ -294,7 +294,7 @@ namespace Halcyon.Region.Framework.Scenes
             if (!m_part.ParentGroup.Scene.Permissions.CanRunScript(item.ItemID, m_part.ParentGroup.UUID, item.OwnerID))
                 return;
 
-            if (!m_part.ParentGroup.Scene.RegionInfo.RegionSettings.DisableScripts)
+            if (!m_part.ParentGroup.Scene.RegionInfo.RegionSettings.DisableScripts && m_part.ParentGroup.Scene.ScriptsEnabled)
             {
                 if (isReload)
                 {

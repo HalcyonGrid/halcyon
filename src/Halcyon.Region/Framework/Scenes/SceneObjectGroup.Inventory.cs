@@ -57,8 +57,8 @@ namespace Halcyon.Region.Framework.Scenes
         public void CreateScriptInstances(int? startParam, ScriptStartFlags startFlags,
                 string engine, int stateSource, ICompilationListener listener)
         {
-            // Don't start scripts if they're turned off in the region!
-            if (!m_scene.RegionInfo.RegionSettings.DisableScripts)
+            // Don't start scripts if they're turned off in the region (its settings) or stopped in the running scene (Scene.SetSceneSwitches)!
+            if (!m_scene.RegionInfo.RegionSettings.DisableScripts && m_scene.ScriptsEnabled)
             {
                 m_childParts.ForEachPart((SceneObjectPart part) => {
                     part.Inventory.CreateScriptInstances(startParam, startFlags, engine, stateSource, listener);

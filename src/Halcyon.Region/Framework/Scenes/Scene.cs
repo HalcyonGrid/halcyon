@@ -426,6 +426,8 @@ namespace Halcyon.Region.Framework.Scenes
 
             m_physics_enabled = !RegionInfo.RegionSettings.DisablePhysics;
 
+            m_eventManager.CollisionEventsEnabled = !RegionInfo.RegionSettings.DisableCollisions;
+
             StatsReporter = new SimStatsReporter(this);
             StatsReporter.OnSendStatsResult += SendSimStatsPackets;
             StatsReporter.OnStatsIncorrect += m_sceneGraph.RecalculateStats;
@@ -1079,11 +1081,46 @@ namespace Halcyon.Region.Framework.Scenes
             EventManager.TriggerRestartProcessRequested();
         }
 
+        /// <summary>Whether scripts run in this scene: false while they are stopped (by the estate's debug tab, the console's <c>debug scene</c> or <c>PUT /v1/running-regions/{id}/debug</c>). Not stored.</summary>
+        public bool ScriptsEnabled
+        {
+            get { return m_scripts_enabled; }
+        }
+
+        /// <summary>Whether collision events reach scripts (<c>collision_start</c>, <c>collision</c>, <c>collision_end</c> and the land forms). Not stored.</summary>
+        public bool CollisionEventsEnabled
+        {
+            get { return m_eventManager.CollisionEventsEnabled; }
+        }
+
+        /// <summary>Whether the physics scene steps. Not stored.</summary>
+        public bool PhysicsEnabled
+        {
+            get { return m_physics_enabled; }
+        }
+
+        /// <summary>
+        /// The estate debug tab's form of <see cref="SetSceneSwitches"/>: each flag is true to <b>disable</b> (the tab's check boxes). The tab stores the three in the region settings before it calls this;
+        /// the other callers do not.
+        /// </summary>
         public void SetSceneCoreDebug(bool ScriptEngine, bool CollisionEvents, bool PhysicsEngine)
         {
-            if (m_scripts_enabled == ScriptEngine)
+            SetSceneSwitches(!ScriptEngine, !CollisionEvents, !PhysicsEngine);
+        }
+
+        /// <summary>
+        /// Switches this scene's scripts, script collision events and physics on or off. The one code the estate's debug tab, the local console's <c>debug scene</c> and
+        /// <c>PUT /v1/running-regions/{id}/debug</c> share. Nothing is stored: a region that starts again reads its region settings. Switching scripts off flags the scene first, so that no script
+        /// starts from then on (<see cref="SceneObjectGroup.CreateScriptInstances"/> and <see cref="SceneObjectPartInventory"/> ask), then asks the script engine to unload every script (queued to the
+        /// engine's own thread: it completes shortly after this returns); a script that is switched on again starts from the state stored with its object, as it does when the region starts.
+        /// Setting the state a switch already has does nothing.
+        /// </summary>
+        public void SetSceneSwitches(bool scriptsOn, bool collisionsOn, bool physicsOn)
+        {
+            if (m_scripts_enabled != scriptsOn)
             {
-                if (ScriptEngine)
+                m_scripts_enabled = scriptsOn;
+                if (!scriptsOn)
                 {
                     m_log.Info("Stopping all Scripts in Scene");
                     foreach (EntityBase ent in Entities)
@@ -1109,12 +1146,16 @@ namespace Halcyon.Region.Framework.Scenes
                         }
                     }
                 }
-                m_scripts_enabled = !ScriptEngine;
             }
 
-            if (m_physics_enabled != !PhysicsEngine)
+            if (m_eventManager.CollisionEventsEnabled != collisionsOn)
             {
-                m_physics_enabled = !PhysicsEngine;
+                m_eventManager.CollisionEventsEnabled = collisionsOn;
+            }
+
+            if (m_physics_enabled != physicsOn)
+            {
+                m_physics_enabled = physicsOn;
                 PhysicsScene.Simulating = m_physics_enabled;
             }
         }
@@ -5171,37 +5212,6 @@ namespace Halcyon.Region.Framework.Scenes
                 if (ent is SceneObjectGroup)
                 {
                     ((SceneObjectGroup)ent).ScheduleGroupForFullUpdate(PrimUpdateFlags.ForcedFullUpdate);
-                }
-            }
-        }
-
-        /// <summary>
-        /// This is currently only used for scale (to scale to MegaPrim size)
-        /// There is a console command that calls this in the simulator
-        /// </summary>
-        /// <param name="cmdparams"></param>
-        public void HandleEditCommand(string[] cmdparams)
-        {
-            m_log.Debug("Searching for Primitive: '" + cmdparams[2] + "'");
-
-            List<EntityBase> EntityList = GetEntities();
-
-            foreach (EntityBase ent in EntityList)
-            {
-                if (ent is SceneObjectGroup)
-                {
-                    SceneObjectPart part = ((SceneObjectGroup)ent).GetChildPart(((SceneObjectGroup)ent).UUID);
-                    if (part != null)
-                    {
-                        if (part.Name == cmdparams[2])
-                        {
-                            part.Resize(
-                                new Vector3(Convert.ToSingle(cmdparams[3]), Convert.ToSingle(cmdparams[4]),
-                                              Convert.ToSingle(cmdparams[5])));
-
-                            m_log.Debug("Edited scale of Primitive: " + part.Name);
-                        }
-                    }
                 }
             }
         }
