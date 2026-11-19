@@ -185,6 +185,34 @@ namespace Halcyon.Physics.Tests
         }
 
         [Test]
+        public void AnAvatarGrazingASmallBallAtTheSideDoesNotPressItIntoTheGround([Values(0.14f, 0.17f, 0.19f)] float centreDistance, [Values(0, 1)] int phase)
+        {
+            // The engine's controller counts a body it touches near its foot as stood on and adds its own weight to it. Given the
+            // weight of an avatar it pressed a ball it brushed past into the ground at 6 to 26 m/s, and the ball came out of
+            // it spinning at the engine's limit (28 rad/s); CONTROLLER_MASS is a token one, and the avatar's weight is KickOrRideOnPrim's.
+            // The ball is touched at the side only (the avatar is 0.2 m in radius, and walks past with the ball's side 0.2 m from its axis, or a little in).
+            Step(phase);
+            JoltCharacter avatar = AddStandingAvatar(100f, 128f);
+            const float BallSize = 0.3f;
+            JoltPrim ball = AddPhysicalSphere(new Vector3(103f, 128f + centreDistance + BallSize / 2f, Ground + BallSize / 2f), BallSize, OfDensity(20f));
+            Seconds(0.5f);
+
+            avatar.Velocity = new Vector3(WalkSpeed, 0f, 0f);
+            float peakSpeed = 0f, peakDown = 0f;
+            for (int i = 0; i < 150; i++)
+            {
+                Step(1);
+                Vector3 v = Vector3.Zero;
+                RunSync(scene => v = ball.BodyLinearVelocity);
+                peakSpeed = Math.Max(peakSpeed, v.Length());
+                peakDown = Math.Min(peakDown, v.Z);
+            }
+
+            Assert.That(peakDown, Is.GreaterThan(-2f), "not pressed into the ground (the engine's controller with an avatar's weight: 6 to 26 m/s)");
+            Assert.That(peakSpeed, Is.LessThan(1.25f * WalkSpeed), "and not thrown by it afterwards");
+        }
+
+        [Test]
         public void AnAvatarRunningIntoALightBoxMovesItAtAboutRunningSpeedWithoutSpinningIt([Values(0, 1, 2, 3)] int phase)
         {
             PushResult result = WalkIntoPrim(ball: false, density: 20f, speed: 2f * WalkSpeed, phase: phase);

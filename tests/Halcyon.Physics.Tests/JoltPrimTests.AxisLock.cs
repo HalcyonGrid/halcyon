@@ -182,6 +182,51 @@ namespace Halcyon.Physics.Tests
             Assert.That(Math.Abs(LocalTurn(Quaternion.Identity, RotationOf(box)).Z), Is.GreaterThan(0.5f), "unlocked, it turns about Z");
         }
 
+        /// <summary>
+        /// A heavy ball strikes the edge of a free box well off its centre, in the box's own frame, and what the box
+        /// turns about each of its axes in any one step is recorded. The solver, not a command, turns it about Z in the
+        /// step the ball lands, which the scene's clearing of the spin before the step cannot prevent.
+        /// </summary>
+        private Vector3 WorstTurnInOneStepOfABoxStruckAtItsCorner(Vector3 locked)
+        {
+            RecreateWeightless();
+            JoltPrim box = AddBox(new Vector3(60f, 60f, Ground + 10f), new Vector3(1f, 1f, 1f), JoltScene.AddPrimShapeFlags.Physical, OfDensity(50f));
+            if (locked != Vector3.Zero) box.LockAngularMotion(locked);
+            WaitFor(box);
+
+            // Hits the -Y face 0.4 m to the side of its middle and 0.4 m above it: a lever about X and Z.
+            JoltPrim ball = AddPhysicalSphere(new Vector3(60.4f, 58.9f, Ground + 10.4f), 0.4f, OfDensity(4000f));
+            ball.SetVelocity(new Vector3(0f, 8f, 0f), false);
+            WaitFor(ball);
+
+            Quaternion previous = RotationOf(box);
+            Vector3 worst = Vector3.Zero;
+            for (int step = 0; step < 60; step++)
+            {
+                Step(1);
+                Quaternion now = RotationOf(box);
+                Vector3 turn = LocalTurn(previous, now);
+                worst = new Vector3(Math.Max(worst.X, Math.Abs(turn.X)), Math.Max(worst.Y, Math.Abs(turn.Y)), Math.Max(worst.Z, Math.Abs(turn.Z)));
+                previous = now;
+            }
+
+            return worst;
+        }
+
+        [Test]
+        public void TheStepInWhichABoxIsStruckDoesNotTurnItAboutALockedAxis()
+        {
+            // The control: with nothing locked the same blow (along Y, at the end of a lever in X and Z) turns the box about X and Z
+            // in a single step, which is what the lock has to take back after the step.
+            Vector3 free = WorstTurnInOneStepOfABoxStruckAtItsCorner(Vector3.Zero);
+            Assert.That(free.X, Is.GreaterThan(0.01f), "the blow turns an unlocked box about X");
+            Assert.That(free.Z, Is.GreaterThan(0.01f), "and about Z");
+
+            Vector3 locked = WorstTurnInOneStepOfABoxStruckAtItsCorner(new Vector3(1f, 0f, 1f));
+            Assert.That(locked.X, Is.LessThan(1e-4f), "X is locked: not in the step the ball lands either");
+            Assert.That(locked.Z, Is.LessThan(1e-4f), "Z is locked: not in the step the ball lands either");
+        }
+
         [Test]
         public void ABodyHitSquareOnAndOffCentreTurnsAboutItsFreeAxisOnly()
         {
