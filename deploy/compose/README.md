@@ -86,9 +86,25 @@ repository (the layout is C# in [tools/Halcyon.SeedBuilder](../../tools/Halcyon.
 | Physical objects: a stack of five boxes and a ball near the build area, a ball 6 m from the border | A 140, 106 and 144, 108; A 250, 140 | Physics; crossing a border |
 | Mesh ramp, with a physics shape | A 205, 150 | Rez and edit mesh |
 | Build area: flat land at 25 m, 80 m by 80 m, nothing on it | A x 150 to 230, y 20 to 100 | Building from nothing |
+| **Flat walk field**: level land at 25 m, 100 m by 52 m, at the east end of B's border path; a labelled row of things to walk into (below). Every object is named `Walk field: ...` and its hover text says `Walk into me:` and what should happen | B x 104 to 204, y 104 to 156 (the START disc at 112, 130) | Walking into things, riding ([docs/physics-validation.md](../../docs/physics-validation.md) checks 17 to 19) |
+
+**The walk field**, west to east (33 objects in 40 prims; x, y in B, the walking line is y = 128, the border path's line):
+
+| Thing | Where | What it is for |
+| --- | --- | --- |
+| Sign, START disc, avatar pair spot | 108, 142; 112, 130; 112, 124 | where to begin; two avatars walk into each other (check 18) |
+| Wall (10 m long, 3 m high); corner (two walls that meet) | 124, 140; 124 to 129, 114 to 120 | stopping at a wall, without jitter, into an inside corner (17) |
+| Doorways 1.2 m and 0.6 m wide | 136, 146 and 136, 112 | fitting through a door (17) |
+| Thin post (0.1 m), post (0.3 m), small cube (0.2 m) | 142, 122 / 126 / 130 | small prims (17) |
+| Curb 0.2 m, step 0.4 m, step 0.6 m | 148, 112 / 117 / 122 | step-up: the first two are climbed, the third stops you (16, 17) |
+| Five round posts, alternate sides of the line | 152 to 164, y = 126.5 and 129.5 | weaving between cylinders (17) |
+| Volume-detect box (a script says in chat who goes in and out); phantom box | 176, 128; 176, 134 | walking through (13, 14, 17) |
+| Elevator (non-physical, rises 3 m); slider (non-physical, 6 m east) | 176, 118; 176, 110 | riding: it lifts you, it does not carry you sideways (19) |
+| Gentle ramp (the ramp mesh, 10 m long, 0.8 m high, about 5 degrees) | 173 to 183, 150 | walking up and down a slope (16) |
+| Fenced pad (a fence 1 m high with one gate 2 m wide in its west side): light ball 0.4 m, wooden ball 1 m, heavy metal ball 2 m, light crate 0.5 m, heavy metal crate 2 m, a stack of four crates 0.8 m | fence 186.8 to 201.2, 123.8 to 136.2; the gate at y 129 to 131 | pushing physical objects; a pushed ball stays on the field (17) |
 
 The land is 25 m with the water at 20 m: a beach in the south-west corner of A, a hill (41 m) in its north-west, a low ridge across the border in the north, a pond and a hill in B. The heights match along
-the seam within 10 cm. The archives carry no parcels (an archive cannot), so About Land shows each region's default parcel.
+the seam within 10 cm. The walk field's land is level by construction (the land model returns exactly 25 m inside its rectangle, and a test reads the archive's height field back). The archives carry no parcels (an archive cannot), so About Land shows each region's default parcel.
 
 **How it works.** `mise run seed:build` writes `artifacts/seed/region-a.oar`, `region-b.oar` and `manifest.json` (nothing is committed: the archives are build output). The regions mount `artifacts/seed` at
 `/config/seed` read-only and are given `[Startup] seed_oar` (`HALCYON__STARTUP__SEED_OAR=/config/seed/region-a.oar`) only when `HALCYON_SEED` is set and not empty; `mise run grid:up`, `grid:up:metrics` and

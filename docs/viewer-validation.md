@@ -17,7 +17,7 @@ longer matches what the viewers do is a bug in this file: fix it.
    grid you already run. See [containers.md](containers.md). **The grid comes with a world**: both
    regions are loaded with the same stations every time (a welcome sign at the landing point, a
    chair, a Hello box, a giver box, a border path, a shape gallery, a texture wall, teleporter pads,
-   a no-copy cube, physical objects and a mesh ramp), owned by the account below; the lines
+   a no-copy cube, physical objects, a mesh ramp, and in Region B a flat walk field to walk into things), owned by the account below; the lines
    that a station serves name it ("the chair by the welcome sign"), and
    [the test world](../deploy/compose/README.md#the-test-world) lists where each one is. A grid you
    already run has no world unless you loaded one (`[Startup] seed_oar`, [configuration.md](configuration.md));
@@ -206,6 +206,29 @@ Two accounts. The creator makes a box (next owner may copy and transfer, not mod
       from it into your inventory by dragging.
 - [ ] **Physical objects.** Push the physical ball at 250, 140 east over the border: it rolls across and keeps rolling in Region B (nothing returns it to inventory); knock down the stack of five
       boxes at 140, 106.
+
+### Brief 32: the flat walk field (avatars against objects)
+
+For checks 16 to 19 of [physics-validation.md](physics-validation.md), where an avatar walks into things. The field is in Test Region B at x 104 to 204, y 104 to 156 (level land at 25 m, nothing else
+on it), at the east end of the border path; the [README](../deploy/compose/README.md#the-test-world) lists every object and where it is. Teleport to B (the pad at 156, 122 in A, or walk the
+border path east to its end and on to 104) and stand on the green START disc at 112, 130. Every object has hover text that begins `Walk into me:` and says what should happen: if you see
+something else, that is the finding. Walk east along y = 128; walk each object from several sides and at walk and run speed.
+
+- [ ] **Walls, corners, small prims (check 17).** The wall (124, 140) and the corner (124 to 129, 114 to 120): stop at them, without jitter or sliding by yourself, also running into the inside corner and along a
+      wall into it. The thin post, the 0.3 m post and the 0.2 m cube (142, y 122, 126, 130): stopped or slid round smoothly; the cube may be stepped onto.
+- [ ] **Doorways (check 17).** The doorway 1.2 m wide (136, 146) is walked through without catching an edge; at the one 0.6 m wide (136, 112), about as wide as the avatar, note whether you fit and
+      whether you jitter at the edges, and compare with the previous engine or build if you can.
+- [ ] **Steps and the ramp (checks 16 and 17).** The curb 0.2 m and the step 0.4 m (148, y 112 and 117) are stepped up and down smoothly; the step 0.6 m (148, 122) stops you at its edge. The gentle
+      ramp (173 to 183, 150, rising to the east) is walked up and down at full speed.
+- [ ] **Weaving (check 17).** Walk between the five round posts (152 to 164): no catching, no stuck at a post.
+- [ ] **Phantom and volume (checks 13, 14 and 17).** The phantom box (176, 134) lets you straight through. The volume box (176, 128) does too, and says in chat `<your name> went in` and `came out`.
+- [ ] **Pushing physical objects (check 17).** Through the gate (west side of the fence, 187, 130) walk into the balls and crates: the light ball (0.4 m) and the wooden ball (1 m) roll a few metres and
+      stay inside the fence; the light crate moves and may tip; the heavy metal ball and crate (2 m) hardly move; the stack of four crates (199, 127) topples and settles to rest. Balls and crates spin when
+      pushed (kept from PhysX, check 17). A hard shove that takes a ball out of the gate leaves it on the level field, where it stops: note how far it went.
+- [ ] **Avatars and avatars (check 18).** Two avatars on the avatar pair spot (112, 124): walk into each other and push one along. Each is told once; the walker does not pass through.
+- [ ] **Riding (check 19).** Step on the elevator (176, 118) and stand still: it lifts you 3 m, waits and brings you down. Step on the slider (176, 110): it moves 6 m east and back; it does
+      not carry you sideways, so you may be left behind. Both are non-physical and move by a script (`mover`, steps of `llSetPos`), as residents' elevators do. There is no moving physical platform
+      in the field: a large physical platform of your own (more than 1.25 m across) is the other half of check 19.
 
 ### Brief 14: ViewerAsset and task inventory
 
