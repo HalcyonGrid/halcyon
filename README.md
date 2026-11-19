@@ -92,7 +92,8 @@ and the WHIP server, and start `artifacts/bin/Halcyon/debug/aperture.dll` the sa
 
 ### Administering a running grid
 
-The remote console and the XML-RPC remote admin (`/xmlrpc/RemoteAdmin`) are removed, and so are the JWTs. A running process is
+The remote console and the XML-RPC remote admin (`/xmlrpc/RemoteAdmin`) are removed, and so are the JWTs; **there is no remote console and no
+need for one**. A running process is
 administered through the **admin API**: HTTP and JSON under `/v1`, on a listener of its own that is **off by default**
 (`[AdminApi] enabled = true`; `127.0.0.1:9701` unless `listen` says otherwise), with bearer tokens that can be revoked at once.
 A grid needs a Valkey or Garnet server for the tokens and the other shared state (`[SharedStore] connection`); a single user server can use the

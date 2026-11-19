@@ -182,8 +182,7 @@ halcyon-admin process shutdown --all --urls http://region-a:9701,http://region-b
 halcyon-admin events tail --max-events 50
 ```
 
-What has no command, on purpose: the console routes (`POST /v1/console/commands`, `GET /v1/console/stream`: the owner wants no remote console and no need for one, ADR 0019
-Amendment 2; brief 43 removes the routes and builds typed commands in their place), a god level (an in-world power and no part of the API, ADR 0036) and account statistics
+What has no command, on purpose: a console (there is none: the owner wanted no remote console and no need for one, ADR 0019 Amendment 3, and every operator task has a typed command), a god level (an in-world power and no part of the API, ADR 0036) and account statistics
 (there is no such route yet). A test (`CommandTableTests`) compares this table with the API's OpenAPI document and the route table of [admin-api.md](admin-api.md), so a route
 cannot be added without a command.
 
