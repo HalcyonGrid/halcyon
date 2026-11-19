@@ -1,6 +1,6 @@
 # 0041. Comparing a real viewer's traffic on Second Life and on Halcyon: capture at the viewer, reduce to a secret-free signature, compare by scenario
 
-- Status: Proposed (written 2026-11-18; **revised 2026-11-19 after the owner corrected its aim**, see below; two owner decisions recorded 2026-11-19: the same Firestorm OpenSim build on both grids, and the runs automated through the viewer; the rest is undecided)
+- Status: Proposed (written 2026-11-18; **revised 2026-11-19 after the owner corrected its aim**, see below; owner decisions recorded 2026-11-19: one Firestorm OpenSim build on both grids, the owner's own; runs automated through the viewer and started by the owner; the main account; a test patch written from a brief; the rest is undecided)
 - Date: 2026-11-18, revised 2026-11-19
 - Decided by: pending the owner
 - Relates to: 0022 (the viewers the project supports, and the viewer source as the protocol reference), 0030 (the proxy tier that puts capability traffic behind TLS), 0037 and 0038 (only for option R, deferred)
@@ -17,6 +17,9 @@ A trace in the region cannot run on Second Life, so it cannot compare anything. 
 
 1. **One viewer build for both grids:** the Firestorm **OpenSim** build. It logs in to Second Life as well as to Halcyon, so a difference between the grids is never a difference between two builds (former question 2).
 2. **Automate the runs through the viewer.** The owner's words: *"since we are modding the viewer anyway, to inject a control system to enable automation of the test."* The viewer source shows that most of a control system is already there: LEAP, the viewer's plugin interface (Background C). The design therefore drives the real viewer from a LEAP plugin that this repository provides (option L). The viewer patch (option E) adds only what LEAP lacks: direct movement control and the record of the viewer's prediction, delivered over the same channel. A scenario becomes an executable script, the same on both grids. A human no longer has to repeat a walk with the same timing.
+3. **The test viewer is the owner's own build**: Firestorm master at commit `8d70b2aadf` (7.3.0, OpenSim support on, channel `Firestorm-private`), with the test patch on top. This replaces "7.2.5" as the viewer of every run. Backgrounds B and C were read for both 7.2.5 and master. The notes marked *master only* apply to it, in particular rule 3's two inbound queues.
+4. **The owner's main Second Life account, attended runs.** The owner's words: *"This isn't for interactions with others, it's for quick validation tests and data gathering."* The owner logs in by hand, goes to the course and starts each scenario with a chat command. The patch makes that a **local chat-bar command**: it is consumed by the viewer, never sent to the region, seen by no one, and absent from the capture. The driver acts only on that command and stops on `stop`. A whisper was considered: it would reach the region and anyone within 10 m, and a stock viewer gives a plugin no event for chat, so the patch is needed either way (former question 7).
+5. **The test patch is written by a session from a brief (brief 57)**, then built and run by the owner. It lives on its own branch in a separate clone of Firestorm kept beside the reference checkout, never in the reference checkout itself. That clone carries its own operating notes, which point an agent to the briefs (former question 11).
 
 ## Context
 
@@ -117,10 +120,15 @@ The captures are of **the owner's own sessions, on the owner's own machine**, so
 4. **Second Life is only observed.** A capture is passive, and a driven viewer does only what a person at its keyboard could do: walk, sit, teleport, chat on a private channel. Nothing in this design relays, delays, drops or injects traffic to or from Second Life; fault injection (option B) and latency shaping (option N) are for Halcyon only. Whether Linden Lab's terms say anything about capturing one's own client traffic was **not checked**; it is the owner's call (question 7). A scripted client on Second Life (option F there) is a separate decision.
 5. **What is kept.** A signature and a comparison report hold the owner's own movement and timing and no one else's data; they are kept with the Second Life check results, outside the repository, unless the owner decides otherwise (question 6). A fixture for a test is synthetic.
 6. **The driver holds the keys to a logged-in session.** A LEAP plugin can do anything the person at the keyboard can, on Second Life as on Halcyon. So:
-   - the driver is this repository's code, and runs only the scenario file it was given;
-   - it **opens no socket and accepts no input but the viewer's pipe and that file**. There is deliberately no remote control: a network control port on a logged-in viewer would hand the account to anyone who reached it;
+   - the driver is this repository's code, and runs only scenario files from this repository's catalogue;
+   - it **opens no network socket**. Its only inputs are:
+     - the viewer's pipe, which carries the owner's `/wire` commands from the patch;
+     - the scenario files;
+     - without the patch, a named pipe in a private directory of the owner's (mode 0700) for `halcyon-wire trigger`.
+
+     There is deliberately no remote control: a network control port on a logged-in viewer would hand the account to anyone who reached it;
    - a scenario is a list of steps from a **closed set of step kinds** (decision 1 and option L), not a script language. A step cannot name an arbitrary event API. The set holds no purchase, no transfer, no inventory give or delete, no IM and no group action;
-   - login uses the viewer's own stored credentials (`--autologin`), so no password passes through the driver or the process list;
+   - on an attended run the owner logs in by hand. On an unattended run (Halcyon test accounts only) login uses the viewer's stored credentials (`--autologin`). Either way no password passes through the driver or the process list;
    - the driver's own output goes through the same closed schema as the reducer. It never prints a reply it did not ask for, and never prints an LLSD message whole.
 7. **The viewer patch** (option E) sends its records to the driver over LEAP instead of writing a file of its own, so the hygiene of point 2 applies to it in one place. It is off unless the driver asks for it, and the request is honoured only from a LEAP child.
 
@@ -139,14 +147,20 @@ The captures are of **the owner's own sessions, on the owner's own machine**, so
 
   *Answers:* what Second Life sends and Halcyon does not, and the reverse, how often, in what order, and with what correction cost to the viewer, for any test the owner can perform in both. *Does not answer:* what the viewer did with it (E), or what Halcyon meant to send (R).
 
-**L. Automation: a LEAP driver for the real viewer (the owner's decision 2).** This runs the scenario in Firestorm itself, with no human, identically on both grids. Two new commands in the same tool:
+**L. Automation: a LEAP driver for the real viewer (the owner's decisions 2 and 4).** This runs the scenario in Firestorm itself, identically on both grids. There are two modes.
 
-- **`halcyon-wire run <scenario> --grid <sl|halcyon>`** orchestrates one run:
+- **Attended (the default, and the only mode on Second Life).** The owner starts the viewer through **`halcyon-wire viewer`**. It adds the fixed network port and `--leap "halcyon-wire drive --attended ..."` to the command line, because the viewer does not persist its `LeapCommand` setting. The owner logs in as usual and walks to the course. Then:
+  1. the owner types **`/wire <scenario> [runs]`** in the chat bar (the patch's command);
+  2. for each run, the driver starts the capture (C), performs the steps, stops the capture, and reduces it into the results directory;
+  3. the driver reports back in a **local-only line** in nearby chat ("walk-wall on sl: run 3 of 3 complete, 2114 packets").
+
+  `/wire stop` aborts and marks the run incomplete; `/wire list` and `/wire status` answer locally. Positions in a scenario are **relative to the course rezzer**, which the driver finds by name, so the same file works on any parcel of either grid. A login scenario is the exception: `halcyon-wire viewer --capture-login <scenario>` starts the capture before the viewer (with `--purge` for a cold cache). The driver then records the viewer's login states as the phase markers, since nothing can be said in chat before arrival.
+- **Unattended (Halcyon test accounts only)**, for repeated runs and regression checks: **`halcyon-wire run <scenario> --grid halcyon`** orchestrates each run:
   1. it starts the capture (C);
   2. it starts Firestorm with `--grid`, `--autologin`, `--purge` when the scenario wants a cold cache, the fixed network port through `--set`, the scenario's settings through `--set`, and `--leap "halcyon-wire drive <scenario> ..."`;
   3. it waits for the viewer to exit, stops the capture and reduces it;
   4. it repeats for the number of runs asked.
-- **`halcyon-wire drive`** is the LEAP child. It reads the viewer's first message, waits for the login state (`LLStartUp`) to reach the world, and then performs the scenario's steps:
+- **`halcyon-wire drive`** is the LEAP child in both modes. It reads the viewer's first message, waits for the login state (`LLStartUp`) to reach the world, and then, at once in unattended mode or on each `/wire` command in attended mode, performs the scenario's steps:
   - a **marker** (`sendChat` on the marker channel, so markers land in the capture with no clock to agree);
   - **teleport** to a region and position;
   - **walk, run or fly to** a target with `startAutoPilot`, waiting for the `LLAutopilot` event or a timeout;
@@ -198,7 +212,13 @@ Which route depends on a five-minute test the owner runs (question 3).
 
 **E. A test patch to the owner's Firestorm OpenSim build: the control additions (E1) and the update record (E2), both over LEAP.** The patch adds only what LEAP lacks. It registers one new event API (for example `FSTest`, in a new `fstestlistener.cpp`, in the style of `llagentlistener.cpp`).
 
-**E1, control.** A direct **movement** operation: hold the at, left, up and turn controls for a given time, set from the idle loop each frame as the keyboard handler does (through `LLAgent`'s movement calls), so a hold does not depend on keyboard focus. Also: **fly** on and off, **always run** on and off, **jump**, and the **camera** mode. The stock `keyDown` route works without the patch, so E1 is a reliability improvement, not a precondition.
+**E1, control.** It adds:
+
+- **the `/wire` chat-bar command**, in Firestorm's existing chat-bar command handler (`cmd_line_chat`, `newview/chatbar_as_cmdline.cpp`, master). The text is consumed locally, and the command and its arguments are posted to the driver;
+- **a local-only notice** from the driver to the owner, through the same handler's result line (`FSCommon::report_cmdline_result`);
+- **a status reply**: the grid's id from the viewer's grid manager, and the patch's version.
+
+It also adds a direct **movement** operation: hold the at, left, up and turn controls for a given time, set from the idle loop each frame as the keyboard handler does (through `LLAgent`'s movement calls), so a hold does not depend on keyboard focus. Also: **fly** on and off, **always run** on and off, **jump**, and the **camera** mode. The stock `keyDown` route works without the patch, so E1 is a reliability improvement, not a precondition.
 
 **E2, the update record.** The only way to see the viewer's **prediction and the correction it applied**, and it works the same on both grids. On a request from the driver, the event API **posts one event per own-avatar update** to a pump the driver listens to, instead of writing a file. There is no file writer of the viewer's own. Places, Documented for 7.2.5 and the same on master:
 
@@ -241,14 +261,14 @@ The record is limited to the own avatar. It reaches the driver, which writes it 
 
 ## Decision (proposed)
 
-1. **Stage 1, brief 51: C, S and L, UDP only, stock Firestorm OpenSim 7.2.5.** It contains:
+1. **Stage 1, brief 51: C, S and L, UDP only.** The driver works with stock LEAP, and with the patch when present (attended runs need the patch's `/wire` command, or the named-pipe trigger without it). It contains:
    - the capture helper, the reducer and the comparer, with the canary test;
    - the scenario files, the course scripts, the marker convention and the run sheet;
-   - the LEAP driver and `run`.
+   - the LEAP driver, `viewer`, `trigger` and `run`.
 
-   It answers the owner's question, repeatably and with no human in the loop, for the traffic that carries movement, animation and most object updates, on both grids, with no change to Halcyon and none to the viewer.
-2. **The owner's first runs** come straight after: `walk-wall`, `ramp` and `idle-60` on the seed world and on a Second Life region, three runs each, driven by `run`. The report's differences go into the Second Life check register as *Measured* wire findings.
-3. **Stage 1b: the test patch (E1 and E2)** in the owner's Firestorm OpenSim tree, on the 7.2.5 release the owner runs. The driver detects the patch's event API and uses it when present (E1 for movement holds; E2 for the update record), and falls back to the stock route when it is not. The patch is a separate piece of work (question 11), and can start once L's step set is fixed.
+   It answers the owner's question, repeatably, for the traffic that carries movement, animation and most object updates, on both grids, with no change to Halcyon and none to the viewer.
+2. **The owner's first runs** come straight after: `walk-wall`, `ramp` and `idle-60` on the seed world and on a Second Life region, three runs each, started with `/wire` on the owner's main account. The report's differences go into the Second Life check register as *Measured* wire findings.
+3. **Stage 1b, brief 57: the test patch (E1 and E2)** on the owner's build. The driver detects the patch's event API and uses it when present (E1 for the `/wire` command and movement holds; E2 for the update record). It falls back to the stock route when the API is not there. Brief 57 holds the contract both sides implement, and it can run beside brief 51.
 4. **Then H**, by H1 or H2 according to the owner's key-log test (question 3).
 5. **Each difference is classed** as:
    - **by design**: cite the ADR;
@@ -264,7 +284,7 @@ The record is limited to the own avatar. It reaches the driver, which writes it 
 - No change to any Halcyon process, setting, route or schema in stage 1, and no change to the viewer.
 - The Second Life check harness gains a fourth kind of check, the **wire comparison**. Wire claims can be *Measured* from then on, and "the wire protocol cannot be checked" stops being true for anything a viewer exercises.
 - The owner runs the captures and the viewer. A session never handles a raw capture, only signatures and reports.
-- A run on Second Life is an automated viewer session on a real account (question 7).
+- A run on Second Life is an attended, driven session on the owner's main account, started and stoppable by the owner, for validation and data gathering, not interaction with others.
 - Each Second Life run depends on Second Life's state on the day (region load, network path). The repetition and the round-trip figure in every report are there so a single bad run is not read as a rule.
 - The driver depends on LEAP's event-API names and arguments in the owner's release. An upgrade of the viewer is checked against them (the driver logs the viewer's `features` and fails a step clearly when an operation is missing).
 
@@ -276,14 +296,11 @@ The record is limited to the own avatar. It reaches the driver, which writes it 
 4. **Where on Second Life?** The course needs land where the owner may rez: own land, or a public sandbox (others come and go, and the region's load varies). Same region every time, if possible.
 5. **Latency matching (N):** wanted for the feel comparisons, or is the round trip in every report enough?
 6. **What is kept, and where?** Proposed: signatures and reports with the Second Life check results, outside the repository; raw captures deleted after reduction. Should a reduced Second Life reference signature ever be committed as a regression baseline (it holds only the owner's own movement and timing)?
-7. **Automation and capture on Second Life.** An automated viewer session is a bot by most readings. Linden Lab's rules on automated agents ask for such an account to be marked as a scripted agent (*Recalled*, not checked here). Questions for the owner:
-   - which account the runs use (the owner's own, or an alt marked as a scripted agent);
-   - whether passive capture of that session is fine by the owner's reading of the terms;
-   - whether the headless client (F) on Second Life is ever wanted.
+7. *Decided 2026-11-19:* the owner's main account, attended runs started by a local `/wire` command (owner decision 4). Still open: whether the headless client (F) on Second Life is ever wanted.
 8. **Names:** the tool (proposed `tools/Halcyon.WireCompare`, command `halcyon-wire`), the guide (`docs/wire-comparison.md`) and the marker channel number.
 9. **The two region hazards:** retire `debug packet` and `[Statistics.Binary]` now, with an upgrade note, independent of this work? Or keep `debug packet` with bounds and the log's redaction?
 10. **R:** keep it on the list as deferred, or drop it?
-11. **The test patch (E1, E2):** where is the patch tree? It cannot be the read-only reference checkout: a branch of a separate clone, or a private repository. Can the owner's machine build Firestorm (its `autobuild` setup and packages for Linux)? Should a session write the patch from a brief, against 7.2.5 with the owner building and running it, or does the owner write it?
+11. *Decided 2026-11-19:* a session writes the patch from brief 57, on a branch of a separate clone, against the owner's build (master `8d70b2aadf`, 7.3.0, OpenSim). The owner builds it (the machine builds Firestorm) and runs it (owner decisions 3 and 5).
 
 ## Evidence
 
@@ -293,6 +310,7 @@ The record is limited to the own avatar. It reaches the driver, which writes it 
   - `indra/llcommon/llerror.cpp` (`utcTime`, the log line's one-second time);
   - `indra/newview/app_settings/settings.xml` (`ConnectionPort`, `ConnectionPortEnabled`);
   - `indra/newview` (no in-viewer script runner found);
+  - on master: `newview/chatbar_as_cmdline.cpp` (`cmd_line_chat`, the `FSCmdLine` commands, `FSCommon::report_cmdline_result`), `app_settings/settings.xml` (`LeapCommand`, not persisted), and the same listeners as at 7.2.5; at the 7.2.5 tag, the event pumps posted in `newview` (`LLAutopilot`, `LLTeleport`, `LLControlGroup`, conversation and experience events: **none carries chat**);
   - at the 7.2.5 tag: `indra/llcommon/llleap.cpp` and `.h` (the child process, the pipes, the length-prefixed LLSD, the first message with the reply pump and `features`), `indra/newview/llappviewer.cpp` (the `LeapCommand` loop, not under a build flag), `indra/newview/app_settings/cmd_line.xml` (`leap`, `grid`, `loginuri`, `autologin`, `login`, `purge`, `set`, `quitafter`, `noninteractive`), and the listeners `llagentlistener.cpp` (`requestTeleport`, `requestSit`, `requestStand`, `requestTouch`, `startAutoPilot`, `getPosition`, ...), `llwindowlistener.cpp` (`keyDown`, `keyUp`), `llfloaterimnearbychatlistener.cpp` and `fsnearbychatbarlistener.cpp` (`sendChat` with a channel), `llviewercontrollistener.cpp`, `lluilistener.cpp`, `llstartuplistener.cpp`, `llpanelloginlistener.cpp` and `llappviewerlistener.cpp`.
 - Not verified:
   - Second Life's capabilities being HTTPS, its offering `ViewerStats`, and its round trip (all *Recalled*, to be seen in the first capture);
