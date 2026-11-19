@@ -34,8 +34,8 @@ namespace Halcyon.SeedBuilder.Tests
         {
             Assert.That(A.Objects.Count, Is.EqualTo(48), "region A: the sign 1, the path 8, the post 1, the chair 1, the Hello box 1, the giver 1, the pad 1, the no-copy cube 1, the gallery 15, the wall 10, the physical objects 7, the ramp 1");
             Assert.That(A.PrimCount, Is.EqualTo(53), "the chair is six prims");
-            Assert.That(B.Objects.Count, Is.EqualTo(43), "region B: the path 6, the post 1, the sign 1, the pad 1, the Hello box 1, the walk field 33");
-            Assert.That(B.PrimCount, Is.EqualTo(50), "the walk field has 33 objects in 40 prims: the corner, the two doorways and the fence are linksets");
+            Assert.That(B.Objects.Count, Is.EqualTo(44), "region B: the path 6, the post 1, the sign 1, the pad 1, the Hello box 1, the walk field 34");
+            Assert.That(B.PrimCount, Is.EqualTo(51), "the walk field has 34 objects in 41 prims: the corner, the two doorways and the fence are linksets");
         }
 
         [Test]

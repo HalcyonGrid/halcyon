@@ -262,7 +262,15 @@ what PhysX did.
 18. **Avatars and avatars.** Walk into another avatar, and push one along. Each should be told
     once, the walker should not pass through, and the pushed avatar moves on its own next frame
     (up to about 33 ms later than under PhysX). Watch for stuttering when two avatars stand
-    touching. *On the test grid:* the avatar pair spot at the start of the walk field (B 112, 124).
+    touching. *On the test grid:* the avatar pair spot at the start of the walk field (B 112, 124),
+    and the Bot partner box beside it (B 107, 124) for a second avatar when you have only one viewer:
+    touch it, or say `/7018 make`, and a bot (Pair Partner, in your appearance) appears on the far side
+    of the spot and faces you; `/7018 walk at me` and `/7018 walk through` make it walk into you,
+    `/7018 stand` holds it still so that you can push it, `/7018 follow me` and `/7018 remove` do what
+    they say, and it goes by itself after 10 minutes without a command. A bot walks and is pushed
+    like an avatar (it is one: the same character controller), but its updates are made by the
+    region and not sent by a viewer, so a viewer-side finding (a stutter you see) is for you to
+    watch on your own avatar.
 19. **Riding.** Stand on a large physical platform (more than 1.25 m across) that moves. After
     about a second the avatar rides it. Small platforms, and non-physical (scripted) moving
     prims, do not carry the avatar sideways. A rising non-physical elevator lifts it. That was

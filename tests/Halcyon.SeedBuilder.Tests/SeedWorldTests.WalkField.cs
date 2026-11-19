@@ -72,11 +72,11 @@ namespace Halcyon.SeedBuilder.Tests
             List<SceneObjectGroup> field = FieldObjects();
             int prims = field.Sum(o => o.GetParts().Count);
             Assert.That(prims, Is.InRange(30, 60));
-            Assert.That(field, Has.Count.EqualTo(33));
+            Assert.That(field, Has.Count.EqualTo(34));
 
             string[] required =
             {
-                "Sign", "START", "Avatar pair spot",
+                "Sign", "START", "Avatar pair spot", "Bot partner",
                 "Wall", "Corner", "Thin post 0.1 m", "Post 0.3 m", "Small cube 0.2 m", "Doorway 1.2 m wide", "Doorway 0.6 m wide", "Curb 0.2 m", "Step 0.4 m", "Step 0.6 m", "Gentle ramp",
                 "Weave cylinder 1", "Weave cylinder 2", "Weave cylinder 3", "Weave cylinder 4", "Weave cylinder 5",
                 "Phantom box", "Volume-detect box", "Elevator", "Slider",
@@ -154,6 +154,10 @@ namespace Halcyon.SeedBuilder.Tests
                     Assert.That(part.CreatorID, Is.EqualTo(SeedIdsTestAccount), part.Name);
                 }
 
+                // The bot partner is a control, not a thing to walk into: it has its own hover text (the bot partner test checks it).
+                if (group.RootPart.Name == FieldPrefix + "Bot partner")
+                    continue;
+
                 string text = group.RootPart.Text;
                 Assert.That(text, Does.StartWith("Walk into me: ").Or.StartWith(group.RootPart.Name.Substring(FieldPrefix.Length) + "\nWalk into me: "), group.Name);
                 Assert.That(text.Length, Is.InRange(30, 254), group.Name + " has no room for what to expect, or is cut off");
@@ -171,7 +175,7 @@ namespace Halcyon.SeedBuilder.Tests
             Assert.That(IsPhysical(start), Is.False);
 
             Assert.That(FieldObject("Sign").RootPart.Text, Does.Contain("START").And.Contain("Physical").And.Contain("Doorway"));
-            Assert.That(FieldObject("Avatar pair spot").RootPart.Text, Does.Contain("another avatar"));
+            Assert.That(FieldObject("Avatar pair spot").RootPart.Text, Does.Contain("another avatar").And.Contain("Bot partner"));
 
             // The landing sign of region B says where the field is.
             Assert.That(Find(B, "Landing sign").RootPart.Text, Does.Contain("Walk field"));
@@ -343,7 +347,7 @@ namespace Halcyon.SeedBuilder.Tests
             Assert.That(listed.Select(o => o.GetProperty("name").GetString()), Is.EquivalentTo(built.Select(o => o.RootPart.Name)));
             Assert.That(listed.Sum(o => o.GetProperty("prims").GetInt32()), Is.EqualTo(built.Sum(o => o.GetParts().Count)));
             Assert.That(listed.Where(o => o.GetProperty("physical").GetBoolean()).Select(o => o.GetProperty("name").GetString()), Is.EquivalentTo(built.Where(IsPhysical).Select(o => o.RootPart.Name)));
-            Assert.That(listed.All(o => o.GetProperty("text").GetString().Contains("Walk into me: ")), Is.True);
+            Assert.That(listed.Where(o => o.GetProperty("name").GetString() != FieldPrefix + "Bot partner").All(o => o.GetProperty("text").GetString().Contains("Walk into me: ")), Is.True, "everything but the bot partner, which is a control");
             Assert.That(region.GetProperty("prims").GetInt32(), Is.EqualTo(B.PrimCount));
         }
     }

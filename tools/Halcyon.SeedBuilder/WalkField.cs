@@ -12,7 +12,7 @@ namespace Halcyon.SeedBuilder
     /// things to walk into, one or more for each avatar check of <c>docs/physics-validation.md</c> (17 walking into things, 18 avatars and avatars, 19 riding). Every object is named
     /// <see cref="Prefix"/> and something, and its hover text says <c>Walk into me:</c> and what should happen. West to east, with the walking line at y = 128 (the border path's line):
     /// <list type="bullet">
-    /// <item>x 104 to 114: the sign, the START disc (112, 130) and the disc for two avatars (112, 124);</item>
+    /// <item>x 104 to 114: the sign, the START disc (112, 130), the disc for two avatars (112, 124) and the bot partner box beside it (107, 124), whose script makes a second avatar for check 18;</item>
     /// <item>x 120 to 140: a wall (124, 140), a corner (124, 114 to 120), a doorway 1.2 m wide (136, 146) and one 0.6 m wide (136, 112);</item>
     /// <item>x 142 to 150: three small prims across the line (142, 122 to 130) and three steps, 0.2, 0.4 and 0.6 m high (148, 112 to 122);</item>
     /// <item>x 152 to 164: five round posts to weave between;</item>
@@ -111,8 +111,20 @@ namespace Halcyon.SeedBuilder
             RegionBuilder.Colour(start.RootPart, 0.2f, 0.85f, 0.3f);
 
             SceneObjectGroup pair = Thing(b, "Avatar pair spot", Shapes.Cylinder(), new Vector3(3f, 3f, 0.1f), 112f, Line - 4f,
-                "stand here with another avatar and walk into it, and push it along. You should not pass through each other (check 18).", (150, 255, 150));
+                "stand here with another avatar and walk into it, and push it along. You should not pass through each other (check 18). Alone? Touch the Bot partner box beside it.", (150, 255, 150));
             RegionBuilder.Colour(pair.RootPart, 0.3f, 0.6f, 0.9f);
+
+            BotPartner(b);
+        }
+
+        // The bot partner: a box 5 m west of the pair spot whose script (bot-partner) makes, drives and removes a second avatar for check 18, on a touch or on channel 7018. It is a control, not a thing to
+        // walk into, so its hover text says how to use it. The script finds the spot 5 m east of the box.
+        private static void BotPartner(RegionBuilder b)
+        {
+            SceneObjectGroup box = b.Add(Prefix + "Bot partner", RegionBuilder.Box(), new Vector3(0.6f, 0.6f, 1.2f), new Vector3(107f, Line - 4f, SeedWorld.OnGround(1.2f)));
+            RegionBuilder.Colour(box.RootPart, 0.3f, 0.6f, 0.9f);
+            RegionBuilder.HoverText(box.RootPart, "Bot partner (check 18): touch, or say /7018 make | walk at me | walk through | follow me | stand | remove", 150, 255, 150);
+            b.AddScript(box.RootPart, "bot-partner");
         }
 
         // A wall, and a corner of two walls that meet.

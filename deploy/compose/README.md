@@ -93,11 +93,12 @@ repository (the layout is C# in [tools/Halcyon.SeedBuilder](../../tools/Halcyon.
 | Build area: flat land at 25 m, 80 m by 80 m, nothing on it | A x 150 to 230, y 20 to 100 | Building from nothing |
 | **Flat walk field**: level land at 25 m, 100 m by 52 m, at the east end of B's border path; a labelled row of things to walk into (below). Every object is named `Walk field: ...` and its hover text says `Walk into me:` and what should happen | B x 104 to 204, y 104 to 156 (the START disc at 112, 130) | Walking into things, riding ([docs/physics-validation.md](../../docs/physics-validation.md) checks 17 to 19) |
 
-**The walk field**, west to east (33 objects in 40 prims; x, y in B, the walking line is y = 128, the border path's line):
+**The walk field**, west to east (34 objects in 41 prims; x, y in B, the walking line is y = 128, the border path's line):
 
 | Thing | Where | What it is for |
 | --- | --- | --- |
 | Sign, START disc, avatar pair spot | 108, 142; 112, 130; 112, 124 | where to begin; two avatars walk into each other (check 18) |
+| **Bot partner** (a box with the `bot-partner` script; touch it for a dialog, or say the commands on channel 7018) | 107, 124 | a second avatar for check 18: `make` a bot, `walk at me`, `walk through`, `follow me`, `stand`, `remove`. One at a time, removed after 10 minutes without a command |
 | Wall (10 m long, 3 m high); corner (two walls that meet) | 124, 140; 124 to 129, 114 to 120 | stopping at a wall, without jitter, into an inside corner (17) |
 | Doorways 1.2 m and 0.6 m wide | 136, 146 and 136, 112 | fitting through a door (17) |
 | Thin post (0.1 m), post (0.3 m), small cube (0.2 m) | 142, 122 / 126 / 130 | small prims (17) |
