@@ -220,6 +220,135 @@ namespace Halcyon.Framework.Tests.Metrics
             AssertOneAttempt("busy");
         }
 
+        private static string Answer(XmlRpcResponse response)
+        {
+            Hashtable values = (Hashtable)response.Value;
+            return string.Join(";", values.Keys.Cast<object>().Select(k => k + "=" + values[k]).OrderBy(x => x, StringComparer.Ordinal));
+        }
+
+        [Test]
+        public void ALoginFromAnAddressAtItsShareIsBusyAddressAndAnswersLikeBusy()
+        {
+            IPEndPoint client = new IPEndPoint(IPAddress.Parse("203.0.113.7"), 40000);
+            IPEndPoint neighbour = new IPEndPoint(IPAddress.Parse("203.0.113.8"), 40000);
+            TestLogin login = new TestLogin { Account = Profile(), PasswordAccepted = false, Gate = new LoginGate(8, 1) };
+
+            XmlRpcResponse overShare;
+            using (login.Gate.TryEnter(client.Address, out _))
+            {
+                overShare = login.XmlRpcLoginMethod(Request(), client);
+                login.XmlRpcLoginMethod(Request(), neighbour);
+            }
+
+            LoginGate full = new LoginGate(1, 1);
+            XmlRpcResponse busy;
+            using (full.TryEnter())
+            {
+                busy = new TestLogin { Account = Profile(), Gate = full }.XmlRpcLoginMethod(Request(), client);
+            }
+
+            Assert.That(Outcomes(), Is.EqualTo(new[] { "busy_address", "bad_credentials", "busy" }), "the neighbour got a slot and its password was checked");
+            Assert.That(Answer(overShare), Is.EqualTo(Answer(busy)), "the viewer is told the same thing");
+            Assert.That(Answer(overShare), Does.Contain("busy"));
+            Assert.That(m_attempts.GetMeasurementSnapshot().SelectMany(m => m.Tags.Keys).Distinct(), Is.EquivalentTo(new[] { "halcyon.outcome" }), "no address in a label");
+            Assert.That(login.Gate.InUse, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void TheLoginsSlotIsGivenBackWhateverHappensToTheLogin()
+        {
+            IPEndPoint client = new IPEndPoint(IPAddress.Parse("203.0.113.7"), 40000);
+
+            // Refused (wrong password), refused (a legacy hash), accepted but then failing for want of a user manager (an exception).
+            foreach (TestLogin login in new[]
+            {
+                new TestLogin { Account = Profile(), PasswordAccepted = false, Gate = new LoginGate(4, 2) },
+                new TestLogin { Account = Profile(), PasswordAccepted = false, PasswordResult = PasswordOutcome.LegacyDenied, Gate = new LoginGate(4, 2) },
+            })
+            {
+                login.XmlRpcLoginMethod(Request(), client);
+                Assert.That(login.Gate.InUse, Is.EqualTo(0));
+                Assert.That(login.Gate.AddressesHolding, Is.EqualTo(0));
+            }
+
+            TestLogin throwing = new TestLogin { Account = Profile(), PasswordAccepted = true, PasswordResult = PasswordOutcome.Accepted, Gate = new LoginGate(4, 2) };
+            Assert.Throws<NullReferenceException>(() => throwing.XmlRpcLoginMethod(Request(), client));
+            Assert.That(throwing.Gate.InUse, Is.EqualTo(0));
+            Assert.That(throwing.Gate.AddressesHolding, Is.EqualTo(0));
+        }
+
+        /// <summary>The password check throws, as a store that fails would.</summary>
+        private sealed class ThrowingCheck : LoginService
+        {
+            public ThrowingCheck() : base(null, null, null, null, null) { }
+
+            protected override RegionInfo RequestClosestRegion(string region) { return null; }
+            protected override RegionInfo GetRegionInfo(ulong homeRegionHandle) { return null; }
+            protected override RegionInfo GetRegionInfo(UUID homeRegionId) { return null; }
+            protected override bool PrepareLoginToRegion(RegionInfo regionInfo, UserProfileData user, LoginResponse response, string clientVersion) { return false; }
+            public override UserProfileData GetTheUser(string firstname, string lastname) { throw new InvalidOperationException("the user store is away"); }
+        }
+
+        [Test]
+        public void TheSlotIsGivenBackWhenTheUserStoreThrowsAndWhenTheThrottleDoesNotAnswer()
+        {
+            IPEndPoint client = new IPEndPoint(IPAddress.Parse("203.0.113.7"), 40000);
+
+            ThrowingCheck storeAway = new ThrowingCheck { Gate = new LoginGate(4, 2), Throttle = null };
+            Assert.Throws<InvalidOperationException>(() => storeAway.XmlRpcLoginMethod(Request(), client));
+            Assert.That(storeAway.Gate.InUse, Is.EqualTo(0));
+            Assert.That(storeAway.Gate.AddressesHolding, Is.EqualTo(0));
+
+            // A throttle whose counters never answer: the wait is bounded, the login goes on unthrottled, and the slot is given back.
+            TestLogin hung = new TestLogin { Account = Profile(), PasswordAccepted = false, Gate = new LoginGate(4, 2), ThrottleTimeout = TimeSpan.FromMilliseconds(100) };
+            hung.Throttle = new LoginThrottle(new HangingCounters(), new ThrottleLimits(5, 5, TimeSpan.FromMinutes(15)) { DelayMax = TimeSpan.Zero }, "viewer");
+            hung.XmlRpcLoginMethod(Request(), client);
+            Assert.That(hung.Gate.InUse, Is.EqualTo(0));
+            Assert.That(hung.Gate.AddressesHolding, Is.EqualTo(0));
+        }
+
+        private sealed class HangingCounters : IThrottleCounters
+        {
+            public Task<(long Count, TimeSpan RetryAfter)> IncrementAsync(string key, TimeSpan window) { return new TaskCompletionSource<(long, TimeSpan)>().Task; }
+            public Task<long> GetAsync(string key) { return new TaskCompletionSource<long>().Task; }
+            public Task ResetAsync(string key) { return new TaskCompletionSource().Task; }
+        }
+
+        /// <summary>Counters that remember every key they were asked about.</summary>
+        private sealed class RecordingCounters : IThrottleCounters
+        {
+            private readonly MemoryThrottleCounters m_inner = new MemoryThrottleCounters();
+            public readonly List<string> Keys = new List<string>();
+
+            public Task<(long Count, TimeSpan RetryAfter)> IncrementAsync(string key, TimeSpan window) { lock (Keys) Keys.Add(key); return m_inner.IncrementAsync(key, window); }
+            public Task<long> GetAsync(string key) { lock (Keys) Keys.Add(key); return m_inner.GetAsync(key); }
+            public Task ResetAsync(string key) { return m_inner.ResetAsync(key); }
+        }
+
+        [Test]
+        public void TheGateAndTheThrottleCountTheSameAddressTheOneTheHandlerResolved()
+        {
+            // The handler gives the login the address it resolved (the client behind a trusted proxy, OSHttpRequest.RemoteIPEndPoint), and the login
+            // gives that one address to both: here the client (an IPv6 one, counted by its /64), not the proxy 10.0.0.1 it came through.
+            IPAddress client = IPAddress.Parse("2001:db8:1:2:aaaa::7");
+            IPAddress proxy = IPAddress.Parse("10.0.0.1");
+            RecordingCounters counters = new RecordingCounters();
+            TestLogin login = new TestLogin { Account = Profile(), PasswordAccepted = false, Gate = new LoginGate(4, 2), HoldPasswordCheck = new ManualResetEventSlim() };
+            login.Throttle = new LoginThrottle(counters, new ThrottleLimits(5, 5, TimeSpan.FromMinutes(15)) { DelayMax = TimeSpan.Zero }, "viewer");
+
+            Task task = Task.Run(() => login.XmlRpcLoginMethod(Request(), new IPEndPoint(client, 0)));
+            Assert.That(login.InPasswordCheck.Wait(TimeSpan.FromSeconds(10)), Is.True);
+
+            Assert.That(login.Gate.InUseBy(client), Is.EqualTo(1));
+            Assert.That(login.Gate.InUseBy(proxy), Is.EqualTo(0), "not the proxy's");
+            login.HoldPasswordCheck.Set();
+            task.GetAwaiter().GetResult();
+
+            string throttled = LoginThrottle.AddressPart(client);
+            Assert.That(counters.Keys, Has.Some.EndsWith(":address:" + throttled), "the throttle counts the same key the gate does");
+            Assert.That(counters.Keys, Has.None.Contains("10.0.0.1"));
+        }
+
         [Test]
         public void ALoginAtTheThrottlesLimitIsThrottled()
         {
@@ -265,7 +394,7 @@ namespace Halcyon.Framework.Tests.Metrics
             string row = File.ReadAllLines(Path.Combine(MetricsCatalog.RepositoryRoot(), "docs", "metrics.md")).First(l => l.Contains("`halcyon.login.attempts`"));
             string[] fixedList =
             {
-                LoginMetrics.Success, LoginMetrics.BadRequest, LoginMetrics.IpBanned, LoginMetrics.ViewerBlocked, LoginMetrics.Busy,
+                LoginMetrics.Success, LoginMetrics.BadRequest, LoginMetrics.IpBanned, LoginMetrics.ViewerBlocked, LoginMetrics.Busy, LoginMetrics.BusyAddress,
                 LoginMetrics.Throttled, LoginMetrics.BadCredentials, LoginMetrics.PasswordResetRequired, LoginMetrics.Blocked,
                 LoginMetrics.AlreadyLoggedIn, LoginMetrics.InventoryFailed, LoginMetrics.RegionUnavailable, LoginMetrics.Error,
             };
