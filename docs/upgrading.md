@@ -19,6 +19,10 @@ release notes name each item). Items are newest first within their release. This
    It applies the numbered scripts the database has not had, records each one, and is safe to repeat ([database.md](database.md#upgrading-a-database) has the list).
 3. **Read the items below** for the release you are going to, then start the grid servers and the regions.
 
+## XML-RPC calls between Halcyon processes are UTF-8 and say so
+
+A call a region or a grid server makes to the user, grid or messaging server (`XmlRpcWire.Send`) used to turn every character outside ASCII into a literal `?`: an avatar name, a group name or an instant message with an accented letter, an emoji or a non-Latin script arrived damaged. It is now sent as UTF-8 and declared `encoding="utf-8"`, and every server reads it as UTF-8, so the text arrives as written. The XML declaration of the other XML-RPC text Halcyon writes (the string forms) said `utf-16` over UTF-8 bytes; it says `utf-8` now. Nothing to do: a Halcyon process on either side of a call must be this version for the accent to survive, and an older peer reads the new body as UTF-8 as it always read bodies. Text already stored with a `?` in it stays as it is.
+
 ## The remote console is removed (handoff brief 43 stage 5)
 
 [admin-api.md](admin-api.md#there-is-no-remote-console), [admin-operations.md](admin-operations.md), [website-toolkit/admin-api.md](website-toolkit/admin-api.md), [ADR 0037](adr/0037-typed-operations-in-the-admin-api.md) (decision 14 and "Stage 5 as built"), [ADR 0019](adr/0019-one-admin-api-opaque-tokens.md) (Amendment 3). **Breaking, no shim.** **A database upgrade** (core upgrade 15) and **a token to replace**, in this order:

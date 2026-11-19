@@ -256,6 +256,7 @@ namespace Halcyon.Framework.Tests.XmlRpc
             }
 
             string httpMethod = null, contentType = null, body = null, path = null;
+            byte[] rawBody = null;
             using (System.Net.HttpListener listener = new System.Net.HttpListener())
             {
                 listener.Prefixes.Add("http://127.0.0.1:" + port + "/");
@@ -266,10 +267,12 @@ namespace Halcyon.Framework.Tests.XmlRpc
                     httpMethod = ctx.Request.HttpMethod;
                     contentType = ctx.Request.ContentType;
                     path = ctx.Request.RawUrl;
-                    using (System.IO.StreamReader reader = new System.IO.StreamReader(ctx.Request.InputStream, Encoding.UTF8))
+                    using (System.IO.MemoryStream copy = new System.IO.MemoryStream())
                     {
-                        body = reader.ReadToEnd();
+                        ctx.Request.InputStream.CopyTo(copy);
+                        rawBody = copy.ToArray();
                     }
+                    body = Encoding.UTF8.GetString(rawBody);
                     XmlRpcResponse reply = new XmlRpcResponse();
                     reply.Value = One("ok", "yes");
                     byte[] bytes = Encoding.UTF8.GetBytes(XmlRpcWire.Serialize(reply));
@@ -292,18 +295,19 @@ namespace Halcyon.Framework.Tests.XmlRpc
             Assert.That(httpMethod, Is.EqualTo("POST"));
             Assert.That(path, Is.EqualTo("/rpc"));
             Assert.That(contentType, Does.StartWith("text/xml"));
-            // What XmlRpcCs does today: the request is sent declared as us-ascii, and every character
-            // outside ASCII (each UTF-16 code unit of it) goes out as a literal '?'.
-            string expected = EXPECTED_REQUEST.Replace("encoding=\"utf-16\"", "encoding=\"us-ascii\"")
-                .Replace("</params>", "<param><value><string>caf? ? ??</string></value></param></params>");
+            // The request is UTF-8 bytes (no byte-order mark) and says so: a character outside ASCII arrives as itself,
+            // not as a literal '?' (XmlRpcCs sent every such UTF-16 code unit as '?').
+            string expected = EXPECTED_REQUEST
+                .Replace("</params>", "<param><value><string>caf\u00e9 \u2603 \U0001F600</string></value></param></params>");
             Assert.That(Compact(body), Is.EqualTo(expected));
+            Assert.That(rawBody[0], Is.EqualTo((byte)'<'), "no byte-order mark");
         }
 
         // ---- the exact text, as produced by XmlRpcCs 2.1.1.2 (XmlRpcCore) ----
 
 
         private const string EXPECTED_REQUEST =
-            "<?xml version=\"1.0\" encoding=\"utf-16\"?><methodCall><methodName>grid.test_method</methodName><params>"
+            "<?xml version=\"1.0\" encoding=\"utf-8\"?><methodCall><methodName>grid.test_method</methodName><params>"
             + "<param><value><struct>"
             + "<member><name>s</name><value><string>text</string></value></member></struct></value></param>"
             + "<param><value><struct>"
@@ -327,7 +331,7 @@ namespace Halcyon.Framework.Tests.XmlRpc
             + "<param><value><i4>17</i4></value></param>"
             + "<param><value><boolean>0</boolean></value></param></params></methodCall>";
         private const string EXPECTED_RESPONSE =
-            "<?xml version=\"1.0\" encoding=\"utf-16\"?><methodResponse><params>"
+            "<?xml version=\"1.0\" encoding=\"utf-8\"?><methodResponse><params>"
             + "<param><value><array><data><value><struct>"
             + "<member><name>s</name><value><string>text</string></value></member></struct></value><value><struct>"
             + "<member><name>i</name><value><i4>42</i4></value></member></struct></value><value><struct>"
@@ -341,7 +345,7 @@ namespace Halcyon.Framework.Tests.XmlRpc
             + "<member><name>list</name><value><array><data><value><i4>1</i4></value><value><string>two</string></value><value><boolean>0</boolean></value></data></array></value></member></struct></value></member></struct></value><value><string>plain string</string></value><value><i4>17</i4></value><value><boolean>0</boolean></value></data></array></value></param></params></methodResponse>";
         // A fault is a struct of two members; their order is not significant and Hashtable gives no fixed one.
         private const string FAULT_HEAD =
-            "<?xml version=\"1.0\" encoding=\"utf-16\"?><methodResponse><fault><value><struct>";
+            "<?xml version=\"1.0\" encoding=\"utf-8\"?><methodResponse><fault><value><struct>";
         private const string FAULT_STRING =
             "<member><name>faultString</name><value><string>it broke &amp; burned</string></value></member>";
         private const string FAULT_CODE =

@@ -37,9 +37,9 @@ namespace Halcyon.Framework
     public static class XmlRpcWire
     {
         /// <summary>
-        /// The text of a request, as XmlRpcCs wrote it: indented four spaces and declared
-        /// <c>encoding="utf-16"</c> (it is a .NET string; callers encode it as they like). XmlRpcCore's own
-        /// <c>Serialize(object)</c> declares utf-8.
+        /// The text of a request: indented four spaces and declared <c>encoding="utf-8"</c>. It is a .NET string,
+        /// and the declaration says how it is to be encoded: UTF-8, which is what every Halcyon process reads
+        /// (XmlRpcCs declared utf-16 and callers encoded it as UTF-8 anyway: a declaration that was untrue).
         /// </summary>
         public static string Serialize(XmlRpcRequest request)
         {
@@ -54,9 +54,9 @@ namespace Halcyon.Framework
 
         /// <summary>
         /// A response as the bytes a server sends: the same text as <see cref="Serialize(XmlRpcResponse)"/>, but
-        /// encoded UTF-8 (no byte-order mark) and declared <c>encoding="utf-8"</c>. The string form declares
-        /// utf-16, and a strict parser (the viewers' expat) rejects UTF-8 bytes that say they are UTF-16
-        /// ("encoding specified in XML declaration is incorrect"), which is a failed login.
+        /// encoded UTF-8 (no byte-order mark) and declared <c>encoding="utf-8"</c>. A strict parser (the viewers'
+        /// expat) rejects UTF-8 bytes that say they are UTF-16 ("encoding specified in XML declaration is
+        /// incorrect"), which is a failed login; the string form declares utf-8 as well, so no form says otherwise.
         /// </summary>
         public static byte[] SerializeToUtf8(XmlRpcResponse response)
         {
@@ -71,9 +71,18 @@ namespace Halcyon.Framework
             }
         }
 
+        /// <summary>
+        /// A StringWriter whose <see cref="Encoding"/> is UTF-8, which is what an XmlTextWriter over a TextWriter
+        /// writes into the XML declaration (a StringWriter says utf-16).
+        /// </summary>
+        private sealed class Utf8DeclaredStringWriter : StringWriter
+        {
+            public override Encoding Encoding { get; } = new UTF8Encoding(false);
+        }
+
         private static string SerializeToString(XmlRpcSerializer serializer, object value)
         {
-            StringWriter text = new StringWriter();
+            StringWriter text = new Utf8DeclaredStringWriter();
             XmlTextWriter writer = new XmlTextWriter(text);
             writer.Formatting = Formatting.Indented;
             writer.Indentation = 4;
@@ -160,9 +169,12 @@ namespace Halcyon.Framework
 
         /// <summary>
         /// POSTs the request as text/xml to <paramref name="url"/> and returns the parsed response, as
-        /// XmlRpcCs's <c>XmlRpcRequest.Send</c> did: the same bytes (unindented), and the same exceptions
+        /// XmlRpcCs's <c>XmlRpcRequest.Send</c> did: the same text (unindented), the same exceptions
         /// (<see cref="WebException"/> for a timeout or an HTTP error status). XmlRpcCore's own transport
-        /// (<c>HttpClient.PostAsXmlRpcAsync</c>) indents the body and throws other exceptions.
+        /// (<c>HttpClient.PostAsXmlRpcAsync</c>) indents the body and throws other exceptions. The body is UTF-8
+        /// (no byte-order mark) and declared utf-8: a character outside ASCII arrives as itself (XmlRpcCs wrote
+        /// every one as a literal '?', so an accented avatar name or instant message was damaged on the way to
+        /// the user, grid and messaging servers, which all read UTF-8).
         /// </summary>
         /// <param name="timeout">Milliseconds; zero or less means the framework default.</param>
         public static XmlRpcResponse Send(this XmlRpcRequest request, string url, int timeout = 0)
@@ -182,9 +194,7 @@ namespace Halcyon.Framework
                 webRequest.Timeout = timeout;
             }
 
-            // An XmlTextWriter over an ASCII encoding writes every character outside ASCII as '?'. That is
-            // what XmlRpcCs sent, and it is kept: see the XmlRpcWireTests.
-            XmlTextWriter writer = new XmlTextWriter(webRequest.GetRequestStream(), new ASCIIEncoding());
+            XmlTextWriter writer = new XmlTextWriter(webRequest.GetRequestStream(), new UTF8Encoding(false));
             new XmlRpcRequestSerializer().Serialize(writer, request);
             writer.Flush();
             writer.Close();
