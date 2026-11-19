@@ -216,6 +216,61 @@ namespace Halcyon.Framework.Tests
             Assert.That(shirt.BasePermissions, Is.EqualTo(copyMove));
         }
 
+        private static string Perms(uint b, uint c, uint n, uint g, uint e)
+        {
+            return "<Key Name=\"basePermissions\" Value=\"" + b + "\"/><Key Name=\"currentPermissions\" Value=\"" + c + "\"/><Key Name=\"nextPermissions\" Value=\"" + n
+                + "\"/><Key Name=\"groupPermissions\" Value=\"" + g + "\"/><Key Name=\"everyonePermissions\" Value=\"" + e + "\"/>";
+        }
+
+        [Test]
+        public void TheOwnersCurrentRightsAreNeverBeyondTheBaseRightsOfTheLibraryItem()
+        {
+            List<Spec> specs = Complete();
+            uint copy = (uint)PermissionMask.Copy;
+            specs[4].Extra = Perms(copy, (uint)PermissionMask.All, (uint)PermissionMask.All, 0, 0);
+
+            Assert.That(Apply(WriteLibrary(specs)).Outcome, Is.EqualTo(DefaultOutfitOutcome.Applied));
+
+            InventoryItemBase shirt = In(FolderType.Clothing).Single(i => i.Flags == 4);
+            Assert.That(shirt.BasePermissions, Is.EqualTo(copy));
+            Assert.That(shirt.CurrentPermissions, Is.EqualTo(copy), "current is clipped to base");
+        }
+
+        [Test]
+        public void NoPermissionBitOutsideCopyModifyTransferAndMoveSurvivesInTheCopyAndGroupAndEveryoneGetNothing()
+        {
+            List<Spec> specs = Complete();
+            foreach (Spec s in specs)
+                s.Extra = Perms(0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF);
+            uint allowed = (uint)(PermissionMask.Copy | PermissionMask.Modify | PermissionMask.Transfer | PermissionMask.Move);
+
+            Assert.That(Apply(WriteLibrary(specs)).Outcome, Is.EqualTo(DefaultOutfitOutcome.Applied));
+
+            List<InventoryItemBase> copies = In(FolderType.BodyPart).Concat(In(FolderType.Clothing)).ToList();
+            Assert.That(copies, Has.Count.EqualTo(6));
+            foreach (InventoryItemBase item in copies)
+            {
+                Assert.That(item.BasePermissions, Is.EqualTo(allowed), item.Name + " base");
+                Assert.That(item.CurrentPermissions, Is.EqualTo(allowed), item.Name + " current");
+                Assert.That(item.NextPermissions, Is.EqualTo(allowed), item.Name + " next");
+                Assert.That(item.GroupPermissions, Is.EqualTo(0u), item.Name + " group");
+                Assert.That(item.EveryOnePermissions, Is.EqualTo(0u), item.Name + " everyone");
+                Assert.That(item.BasePermissions & (uint)PermissionMask.Export, Is.EqualTo(0u), "no export right");
+            }
+        }
+
+        [Test]
+        public void TheNextOwnersRightsOfTheCopyAreWhatTheLibrarySaysAndNoMore()
+        {
+            List<Spec> specs = Complete();
+            uint copyTransfer = (uint)(PermissionMask.Copy | PermissionMask.Transfer);
+            specs[4].Extra = Perms((uint)(PermissionMask.All | PermissionMask.Export), (uint)(PermissionMask.All | PermissionMask.Export), copyTransfer | (uint)PermissionMask.Export, 0, 0);
+
+            Assert.That(Apply(WriteLibrary(specs)).Outcome, Is.EqualTo(DefaultOutfitOutcome.Applied));
+
+            Assert.That(In(FolderType.Clothing).Single(i => i.Flags == 4).NextPermissions, Is.EqualTo(copyTransfer));
+        }
+
         [Test]
         public void ASecondApplyToTheSameAccountAddsNothing()
         {

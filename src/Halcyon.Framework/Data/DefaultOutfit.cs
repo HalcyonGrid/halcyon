@@ -248,7 +248,7 @@ namespace Halcyon.Data
                     Folder = source.AssetType == (int)AssetType.Bodypart ? bodyParts.ID : clothing.ID,
                     CreationDate = created,
                     BasePermissions = source.BasePermissions & Allowed,
-                    CurrentPermissions = source.CurrentPermissions & Allowed,
+                    CurrentPermissions = source.CurrentPermissions & source.BasePermissions & Allowed,
                     GroupPermissions = 0,
                     EveryOnePermissions = 0,
                     NextPermissions = source.NextPermissions & Allowed,
