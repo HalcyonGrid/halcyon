@@ -42,7 +42,7 @@ namespace Halcyon.Physics.Tests
     /// mesher, and the shapes behave in a world as their prims should.
     /// </summary>
     [TestFixture]
-    public class ShapeAndMeshingTests
+    public partial class ShapeAndMeshingTests
     {
         private const int RegionSize = 256;
         private const float Ground = 20f;

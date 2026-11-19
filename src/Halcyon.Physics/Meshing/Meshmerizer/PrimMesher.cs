@@ -1453,12 +1453,16 @@ namespace PrimMesher
                     if (step < steps)
                     {
                         step += 1;
-                        percentOfPath += percentOfPathMultiplier;
-                        xOffset += xOffsetStepIncrement;
-                        yOffset += yOffsetStepIncrement;
-                        zOffset += stepSize;
-                        if (percentOfPath > this.pathCutEnd)
-                            done = true;
+
+                        // Each node is worked out from its step, not added up from the one before, and the
+                        // last is the end of the cut itself. Summing the step size drifted past the end
+                        // (a twist of 0.5 takes 11 steps, and 11 sums of 1/11 are a hair over 1) and the
+                        // test of "past the end" then dropped the last node: the prim lost its top layer
+                        // and its end cap, 0.18 m of a 2 m prim, and its mesh was open.
+                        percentOfPath = step == steps ? this.pathCutEnd : this.pathCutBegin + step * percentOfPathMultiplier;
+                        xOffset = xOffsetStepIncrement * step;
+                        yOffset = yOffsetStepIncrement * step;
+                        zOffset = start + percentOfPath;
                     }
                     else done = true;
                 }

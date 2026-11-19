@@ -97,6 +97,19 @@ vehicles, locked axes and scripted physical objects after the upgrade.
 - **An avatar crossing onto a slope, or a seam in a mesh, keeps reporting that it is on the ground** (for up to 90 ms, when it has not gone up or down by more than 5 cm): the flag used to drop for
   one step at the foot of a ramp.
 
+  owner, 2026-11-18): the slide a viewer shows is the viewer's, and an edited object teleports.
+- **A twisted prim has its top (check 28a).** The prim mesher dropped the last layer of a straight path to rounding whenever its step count made the sum of the steps a hair over 1: a box or cylinder
+  with a twist of 0.45 or 0.5 either way (the viewer's 81 to 90 degrees, and the seed world's "Box, twisted") lost its top layer and its end cap, so its collision was open on top and 0.18 m short of a
+  2 m prim. An avatar could climb the twisted side, walk onto the top and fall into the prim. The collision is closed and full height now: a restart is all it takes for a static prim (it is meshed when the region loads it), and there is no setting.
+  **A physical twisted prim was short of its top layer too, and its hulls are cached on disk:** a region that has run before keeps the old hulls of such a prim in `hacd_hulls.cache.db3` (in the
+  region's working directory) and goes on using them. Stop the region and delete that file to have every physical prim's hulls made again as they are next needed (the cost is the decomposition, on first
+  load of each prim shape; nothing else is kept in the file).
+- **A solid non-physical prim is a solid from both sides (check 28a).** Jolt ignores the back of a mesh triangle for a physical body, so a physical prim could pass through a one-sided mesh (a floor or
+  wall made of single triangles) from behind, or out of a closed mesh it had been placed inside; PhysX's meshes were solid both ways. Every static mesh now holds its triangles facing both ways, which doubles
+  the mesh's triangles in memory (a prim's mesh is a few hundred; a large mesh asset's physics shape is as many as it is) and makes a ray from inside a mesh hit it. Avatars were already stopped from both sides.
+- **Still as before:** an avatar inside a solid prim (a prim rezzed or moved over it, or a teleport into one) is not pushed out: Jolt has no inside for a triangle mesh, so the avatar stays where it
+  is, as it did. A twisted cube's corner can be climbed: it is a steep spiral ramp under the 65 degree limit of what an avatar walks up.
+
 ## New accounts are dressed in a default outfit: `[Library] default_outfit`
 
 [inventory/new-accounts.md](inventory/new-accounts.md), [configuration.md](configuration.md). No database upgrade; nothing needs doing unless the grid keeps its own older `Libraries.xml` (below).

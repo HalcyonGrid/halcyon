@@ -211,14 +211,21 @@ namespace Halcyon.Physics
             if (verts.Length == 0 || indexes.Length == 0 || indexes.Length % 3 != 0)
                 throw new JoltSdkException("Invalid triangle mesh description");
 
-            JoltPhysicsSharp.IndexedTriangle[] triangles = new JoltPhysicsSharp.IndexedTriangle[indexes.Length / 3];
-            for (int i = 0; i < triangles.Length; i++)
+            // Every triangle goes in twice, once wound each way. Jolt's bodies ignore the back of a
+            // mesh triangle (a body whose centre is behind it is taken to have come out of the surface),
+            // so with one winding a physical prim thrown at a one-sided sheet from behind, or let go
+            // inside a closed mesh, passes through; PhysX's meshes were solid from both sides. The
+            // mesh is as heavy as it was only in memory: it is static and never simulated.
+            int count = indexes.Length / 3;
+            JoltPhysicsSharp.IndexedTriangle[] triangles = new JoltPhysicsSharp.IndexedTriangle[count * 2];
+            for (int i = 0; i < count; i++)
             {
                 int a = indexes[i * 3], b = indexes[i * 3 + 1], c = indexes[i * 3 + 2];
                 if (a < 0 || b < 0 || c < 0 || a >= verts.Length || b >= verts.Length || c >= verts.Length)
                     throw new JoltSdkException("Triangle mesh index out of range");
 
                 triangles[i] = new JoltPhysicsSharp.IndexedTriangle(a, b, c);
+                triangles[count + i] = new JoltPhysicsSharp.IndexedTriangle(a, c, b);
             }
 
             Shape shape;

@@ -305,6 +305,21 @@ two of angular deflection).
 28. **Cut, hollow and twisted prims.** Physical prims with path cuts, hollows, twists and the
     "prim" physics shape type. These now go through the managed decomposer too. Also check
     open issue #138 (physics shape ignores slice) and #117 (shape type lost on restart).
+28a. **Solid prims that are not boxes: the twisted cube and its kin.** A prim that is not
+    physical is a triangle mesh of the visual shape, and a body must never get into its volume.
+    In the seed world's shape gallery (region A, the row at y 156) walk an avatar into the
+    sides, the corners and the top of "Box, twisted", "Cylinder, tapered", "Torus, twisted",
+    "Prism, hollow 40%" and "Box, cut 25% to 75%", and jump onto their tops. *Look for:* nothing
+    ever lets the avatar's body inside the solid (it used to fall through the top of a twisted
+    cube, which had no top in the physics, and had to jump out), and a hole is a hole: walk through a
+    hollow box lying on its side that is big enough (the hole is half the box's size across, so the
+    box has to be 3.2 m across or more for the 1.56 m avatar), and try to walk through its wall.
+    *Expect, and do not report as a fault:* the avatar can **climb** a twisted cube from a corner
+    and walk over its top. The twist makes the corner a steep spiral ramp, under the 65 degree
+    limit of what an avatar walks up, so it is a ramp to the controller. *Still not checked:* an
+    avatar standing in a space where a solid prim is rezzed or moved over it (nothing pushes it out,
+    see the upgrade note), and a physical (not static) twisted or hollow prim, whose collision is a
+    set of hulls that does not fill the volume exactly.
 
 ## Terrain
 
