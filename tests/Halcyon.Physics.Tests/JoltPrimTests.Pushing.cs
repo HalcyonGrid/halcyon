@@ -78,6 +78,8 @@ namespace Halcyon.Physics.Tests
         private struct PushResult
         {
             public float PeakSpeed;
+            /// <summary>For a ball: the most, at any step, of the speed its spin gives its surface relative to its centre (spin times radius). A ball rolling at v has v.</summary>
+            public float PeakSurfaceSpeed;
             public float PeakSpin;
             public Vector3 PeakSpinAxes;
             public float Moved;
@@ -115,6 +117,7 @@ namespace Halcyon.Physics.Tests
                 });
 
                 result.PeakSpeed = Math.Max(result.PeakSpeed, velocity.Length());
+                result.PeakSurfaceSpeed = Math.Max(result.PeakSurfaceSpeed, spin.Length() * size / 2f);
                 if (spin.Length() > result.PeakSpin)
                 {
                     result.PeakSpin = spin.Length();
@@ -141,6 +144,33 @@ namespace Halcyon.Physics.Tests
             // A ball shoved along the ground rolls: 3.2 m/s on a 0.3 m radius is 10.7 rad/s. Anything
             // far above that is a spin the shove put in.
             Assert.That(result.PeakSpin, Is.LessThan(1.2f * result.PeakSpeed / 0.3f), "it rolls, it is not spun hard");
+        }
+
+        /// <summary>The most a pushed ball's centre may move at, and its surface (from its spin) relative to the centre, as multiples of the avatar's own speed: see ADR physics/0005.</summary>
+        private const float PushSpeedBound = 1.5f;
+
+        [Test]
+        public void NothingASwiftAvatarPushesIsGivenMoreThanOnePointFiveTimesItsSpeed(
+            [Values(0.001f, 0.01f, 0.05f, 0.28f, 1f)] float kilograms,
+            [Values(WalkSpeed, 2f * WalkSpeed)] float speed,
+            [Values(0, 1, 2, 3)] int phase)
+        {
+            // A ball of 0.6 m from a gram to a kilo. What launched a gram ball at 38 m/s (and a 10 g one at 10) was
+            // not the shove but the avatar's weight: the avatar stepping onto the ball pressed it down with an impulse
+            // of its own weight (1.3 N s) whatever the ball's mass, a gram ball was driven into the ground at over a
+            // thousand m/s and came out of it. The lever's spin, about 0.6 v / R at most, is bounded by the geometry
+            // and is checked here too.
+            const float Diameter = 0.6f;
+            float volume = (float)(Math.PI / 6.0 * Diameter * Diameter * Diameter);
+            PushResult result = WalkIntoPrim(ball: true, density: kilograms / volume, speed: speed, ballSize: Diameter, phase: phase);
+
+            Assert.That(result.Mass, Is.EqualTo(kilograms).Within(2).Percent);
+            string what = "a ball of " + kilograms + " kg: linear " + result.PeakSpeed + " m/s, spin " + result.PeakSpin + " rad/s";
+            Assert.That(result.PeakSpeed, Is.LessThan(PushSpeedBound * speed), what);
+
+            // A ball that rolls at the avatar's speed turns at v / R: its surface moves at v relative to its centre
+            // (2 v relative to the world at the top, which is not a speed anything was given).
+            Assert.That(result.PeakSurfaceSpeed, Is.LessThan(PushSpeedBound * speed), what);
         }
 
         [Test]

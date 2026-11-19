@@ -1566,6 +1566,13 @@ namespace Halcyon.Physics
         /// </summary>
         private const float PUSH_FORCE_PER_SPEED = 500.0f;
 
+        /// <summary>
+        /// The most our weight, standing on or pressing down on a prim, changes the prim's vertical
+        /// speed by in one move, m/s. Prims of more than about a kilogram feel the whole weight
+        /// (8.7 kg times 9.8 times 15 ms is 1.3 N s); lighter ones are not driven into what they lie on.
+        /// </summary>
+        private const float WEIGHT_MAX_SPEED_CHANGE = 1.0f;
+
         /// <summary>How much of the sideways distance from a prim's centre of mass to where we touched it a shove acts at.</summary>
         private const float PUSH_LEVER_SCALE = 0.25f;
 
@@ -1591,8 +1598,11 @@ namespace Halcyon.Physics
                     _rideOnBehavior.AvatarNotStandingOnPrim();
                 }
 
-                // Our weight, for the time of the move.
-                impulse = _mass * Math.Abs(Settings.Instance.Gravity) * MIN_TIMESTEP;
+                // Our weight, for the time of the move, but never more than changes the prim's
+                // speed by WEIGHT_MAX_SPEED_CHANGE: an impulse of the weight is the same whatever the
+                // prim, and gave a gram ball 1300 m/s into the ground, from where it was thrown at 38.
+                float weight = _mass * Math.Abs(Settings.Instance.Gravity) * MIN_TIMESTEP;
+                impulse = Math.Min(weight, otherPrimActor.Mass * WEIGHT_MAX_SPEED_CHANGE);
             }
             else if (_rideOnBehavior.IsRideOnPrim(otherPrimActor) || seconds <= 0f)
             {
