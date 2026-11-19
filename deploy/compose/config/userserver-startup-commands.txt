@@ -1,1 +1,3 @@
 ensure user Test User ${HALCYON_TEST_PASSWORD} 1000 1000 test@example.com 5d8a2c10-0000-4000-8000-000000ac0001
+ensure user Test Friend ${HALCYON_TEST_PASSWORD} 1000 1000 friend@example.com 5d8a2c10-0000-4000-8000-000000ac0002
+ensure test-data Test User Test Friend
