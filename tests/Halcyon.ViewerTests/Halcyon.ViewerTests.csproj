@@ -45,6 +45,8 @@
     <ProjectReference Include="../../src/Halcyon.OfflineMessages/Halcyon.OfflineMessages.csproj" ReferenceOutputAssembly="false" />
     <!-- Built first so the bridge's round trip can start two copies of the instant-message bridge; not referenced as code. -->
     <ProjectReference Include="../../src/Halcyon.ImBridge/Halcyon.ImBridge.csproj" ReferenceOutputAssembly="false" />
+    <!-- Built first so the contents test box's fixture can write the seed world's archive with it (it runs it); not referenced as code. -->
+    <ProjectReference Include="../../tools/Halcyon.SeedBuilder/Halcyon.SeedBuilder.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <!-- The WHIP server image sources are shared with Chattel's own integration tests, so the image is built once. -->

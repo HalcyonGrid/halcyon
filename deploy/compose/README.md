@@ -83,6 +83,7 @@ repository (the layout is C# in [tools/Halcyon.SeedBuilder](../../tools/Halcyon.
 | Chair, six linked prims with a sit target | A 120, 122 | Sit; link and unlink |
 | Hello box (a script that says "Hello" on touch and every 60 seconds); another in B at 40, 122 | A 136, 122 | Scripts run and chat |
 | Giver box (a notecard and a full-permission cube; touch gives both) | A 146, 122 | Give; the contents of an object |
+| **Contents test box** `Contents test: 100 items`: a purple box holding 100 items, `Item 001 notecard` to `Item 100 notecard`, of seven kinds (85 notecards, five scripts that do nothing, and two each of textures, sounds, animations, gestures and objects; every tenth from the fifth is no-copy, no-mod or no-transfer, and its name says so; one name is 63 characters, one has accents). Hover text says what to do: open Contents (Edit, Content tab) and count: all 100 should list, the list used to stop at 26 ([issue 71](../../docs/issue-triage.md)). The manifest has its item count | A 120, 136 (8 m west of the welcome sign) | Prim contents with many items |
 | Teleporter pads (touch shows the map at the other region's landing point: B at 24, 128; A at 128, 128) | A 156, 122 and B 32, 122 | Teleport |
 | No-copy cube (hover text says so) | A 110, 122 | Take and rez permissions (brief 28) |
 | Border path (flat prims along y = 128, from A's middle over the seam to 96 m into B), a marker post on each side, and **a trench under the crossing** (below) | A 128 to 256 and B 0 to 96; posts at A 248, 146 and B 8, 146 | Cross regions |
@@ -123,7 +124,7 @@ the seam within 10 cm. **The trench:** the border path crosses the border on a b
 - `mise run grid:down -- -v` deletes the databases and the volumes (the markers too), so the next `grid:up` seeds again;
 - an empty grid is `HALCYON_SEED=0 mise run grid:up`; to take the world out of a grid that has it, reset the grid (`grid:down -- -v`) and start it with `HALCYON_SEED=0`.
 
-Test User owns everything and is the estate owner of a new grid (both regions' `master_avatar_uuid` is its fixed UUID). The headless viewer tests do not use this world: they build their own scenes in code.
+Test User owns everything and is the estate owner of a new grid (both regions' `master_avatar_uuid` is its fixed UUID). The headless viewer tests build their own scenes in code, except one fixture that seeds a region of its own with the world's archive to ask for the contents test box's items (`SeededContentsTestBoxTests`).
 
 ## What is published
 

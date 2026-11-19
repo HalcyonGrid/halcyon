@@ -122,6 +122,22 @@ namespace Halcyon.ContainerTests
             Assert.That(physical, Is.Not.Empty);
         }
 
+        [Test, Order(1)]
+        public void TheContentsTestBoxOfRegionAHoldsEveryItemTheManifestListsInItsDatabase()
+        {
+            JsonElement box = Expected("Test Region A").GetProperty("contentsTest");
+            string name = box.GetProperty("name").GetString();
+            int items = box.GetProperty("items").GetInt32();
+            Assert.That(items, Is.GreaterThan(26), "the box is there to hold more than the 26 a viewer once stopped at");
+            Assert.That(Expected("Test Region B").GetProperty("contentsTest").ValueKind, Is.EqualTo(JsonValueKind.Null), "the box is in region A only");
+
+            string prim = "SELECT UUID FROM prims WHERE RegionUUID = '" + RegionAId + "' AND Name = '" + name + "'";
+            Assert.That(int.Parse(Mysql("halcyon_rdb", "SELECT COUNT(*) FROM primitems WHERE primID IN (" + prim + ")").Trim()), Is.EqualTo(items), "the box lost items on the way into the database\n" + Logs("region-a"));
+            Assert.That(int.Parse(Mysql("halcyon_rdb", "SELECT COUNT(DISTINCT name) FROM primitems WHERE primID IN (" + prim + ")").Trim()), Is.EqualTo(items), "the names are unique");
+            Assert.That(int.Parse(Mysql("halcyon_rdb", "SELECT COUNT(*) FROM primitems WHERE primID IN (" + prim + ") AND (name LIKE 'Item 001 %' OR name LIKE 'Item 100 %')").Trim()), Is.EqualTo(2), "the first and the last item");
+            Assert.That(Mysql("halcyon_rdb", "SELECT DISTINCT ownerID FROM primitems WHERE primID IN (" + prim + ")").Trim(), Is.EqualTo(TestAccount));
+        }
+
         [Test, Order(2)]
         public void EachRegionWroteItsMarkerAndSaidSoOnceInItsLog()
         {

@@ -94,7 +94,7 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         /// <summary>Rezzes a box next to the avatar and waits for the viewer to be told about it.</summary>
-        private static async Task<Primitive> RezBox(ViewerSession viewer, ViewerAccount account)
+        internal static async Task<Primitive> RezBox(ViewerSession viewer, ViewerAccount account)
         {
             List<Primitive> seen = new List<Primitive>();
             EventHandler<PrimEventArgs> handler = (s, e) =>
@@ -120,7 +120,7 @@ namespace Halcyon.IntegrationTests.Viewer
             }
         }
 
-        private static async Task<LlsdResponse> Request(ViewerSession viewer, UUID taskId, int? knownSerial = null)
+        internal static async Task<LlsdResponse> Request(ViewerSession viewer, UUID taskId, int? knownSerial = null)
         {
             Uri cap = await viewer.Capability("RequestTaskInventory");
             Assert.That(cap, Is.Not.Null, "The region did not offer RequestTaskInventory. " + World.Logs());
