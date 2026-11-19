@@ -8,6 +8,8 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Halcyon.Physics/Halcyon.Physics.csproj" />
     <ProjectReference Include="../Halcyon.Testing/Halcyon.Testing.csproj" />
+    <!-- The seed world's ramp mesh, for the tests that walk an avatar over a mesh ramp. -->
+    <ProjectReference Include="../../tools/Halcyon.SeedBuilder/Halcyon.SeedBuilder.csproj" />
   </ItemGroup>
 
   <ItemGroup>

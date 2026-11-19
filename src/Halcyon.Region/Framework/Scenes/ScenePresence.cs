@@ -1450,7 +1450,7 @@ namespace Halcyon.Region.Framework.Scenes
             JoltCharacter pa = PhysicsActor;
             if (pa != null)
             {
-                pa.OnRequestTerseUpdate -= SendTerseUpdateToAllClients;
+                pa.OnRequestTerseUpdate -= SendPhysicsTerseUpdate;
                 pa.OnPositionUpdate -= new PositionUpdate(m_physicsActor_OnPositionUpdate);
                 m_scene.PhysicsScene.RemoveAvatar(pa);
                 pa.UnSubscribeEvents();
@@ -3440,6 +3440,42 @@ namespace Halcyon.Region.Framework.Scenes
             m_scene.StatsReporter.AddAgentTime(Environment.TickCount - m_perfMonMS);
         }
 
+        /// <summary>
+        /// The physics actor asks for a terse update (its velocity changed, an avatar hit or left
+        /// something): the update carries the actor's position as of now, not as of the scene's
+        /// last heartbeat. The scene copies the actor's position into the presence once per
+        /// heartbeat (31 ms), so an update sent from the physics step carried a position up to a
+        /// heartbeat old with a velocity that was current: an avatar that hit a wall was reported
+        /// stopped short of it by up to a heartbeat of its speed (0.24 m at a run), a position the
+        /// viewer then keeps, as nothing is sent again while it stands there.
+        /// </summary>
+        public void SendPhysicsTerseUpdate()
+        {
+            CopyPositionFromPhysics();
+            SendTerseUpdateToAllClients();
+        }
+
+        /// <summary>
+        /// Brings the presence's position up to the physics actor's, as the heartbeat does, but
+        /// without its parcel checks (those stay with the heartbeat, which compares against the
+        /// position it saw last).
+        /// </summary>
+        internal void CopyPositionFromPhysics()
+        {
+            JoltCharacter pa = PhysicsActor;
+            if (pa == null || IsInTransit)
+                return;
+
+            Vector3 ppos = pa.Position;
+            lock (m_posInfo)
+            {
+                if (m_posInfo.Parent != null)
+                    return;     // seated: the position is relative to the prim
+
+                m_posInfo.SetPosition(ppos.X, ppos.Y, ppos.Z);
+            }
+        }
+
         public void SendCoarseLocations(List<Vector3> CoarseLocations, List<UUID> AvatarUUIDs)
         {
             m_perfMonMS = Environment.TickCount;
@@ -4428,7 +4464,7 @@ namespace Halcyon.Region.Framework.Scenes
 
             PhysicsActor = pa;
 
-            pa.OnRequestTerseUpdate += SendTerseUpdateToAllClients;
+            pa.OnRequestTerseUpdate += SendPhysicsTerseUpdate;
             pa.OnPositionUpdate += new PositionUpdate(m_physicsActor_OnPositionUpdate);
             pa.OnCollisionUpdate += PhysicsCollisionUpdate;
             pa.SubscribeCollisionEvents(1000);

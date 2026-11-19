@@ -82,6 +82,34 @@ namespace Halcyon.Physics
         private const float MIN_FORCE_MAG_BEFORE_ZEROING_SQUARED = 0.00625f;
         private const float STEP_OFFSET = 0.45f;
         private const float ACCELERATION_COMPARISON_TOLERANCE = 0.006f;
+
+        /// <summary>
+        /// What the avatar achieves less (or more) than it was commanded, per second, that is
+        /// ignored as the noise of a float position (a position of 100 m has a resolution of
+        /// 8 micrometres: over a frame that is 0.0005 m/s), and the change in it that is not worth
+        /// reporting again. Both are about ten times the velocity's resolution on the wire (0.004 m/s).
+        /// </summary>
+        private const float ACHIEVED_VELOCITY_NOISE = 0.05f;
+
+        /// <summary>
+        /// A change in the reported velocity in one step at or above this is sent at once whatever
+        /// else is true: the avatar has hit something or been let go of it. A viewer predicts on the
+        /// last velocity it was told, so a hit it does not hear of soon is an overrun it must undo.
+        /// </summary>
+        private const float SHARP_VELOCITY_CHANGE = 1.0f;
+
+        /// <summary>
+        /// How far the avatar may be from where a viewer that walked it on the last reported position
+        /// and velocity would have it before another update is sent (dead reckoning), and the fewest
+        /// milliseconds between two such updates. A slope's climb, a ride on a moving prim or a push
+        /// are movement the velocity does not say, and nothing else would ever correct the viewer.
+        /// </summary>
+        private const float DEAD_RECKONING_TOLERANCE = 0.1f;
+        private const ulong DEAD_RECKONING_MIN_INTERVAL = 100;
+
+        /// <summary>How long (ms) after the controller last stood on something it still reports standing when a move finds no ground, and how far up or down (m) a move may go for that.</summary>
+        private const ulong GROUND_CONTACT_GRACE = 90;
+        private const float GROUND_CONTACT_GRACE_MAX_RISE = 0.05f;
         private const float MIN_RIDEON_HALF_EXTENTS = 0.625f;
         private const float POSITION_COMPARISON_TOLERANCE = 0.1f;
         private const float GRAVITY_PUSHBACK_DIFF_TOLERANCE = 0.001f;
@@ -142,6 +170,20 @@ namespace Halcyon.Physics
         /// The total resultant velocity from all the applied forces
         /// </summary>
         private LibreMetaverse.Vector3 _velocity;
+
+        /// <summary>
+        /// How far the last move fell short of (or went beyond) the commanded velocity, as a
+        /// velocity: what a wall, a heavy prim or another avatar took off it. Held while it changes
+        /// by less than the noise, so the reported velocity does not twitch.
+        /// </summary>
+        private LibreMetaverse.Vector3 _achievedShortfall;
+
+        // What the last terse update said, for the dead reckoning check.
+        private LibreMetaverse.Vector3 _lastSentPosition;
+        private LibreMetaverse.Vector3 _lastSentVelocity;
+        private ulong _lastSentTicks;
+
+        private ulong _lastGroundContactTicks;
 
         /// <summary>
         /// Target velocity set by the user (walking, flying, etc)
@@ -780,9 +822,9 @@ namespace Halcyon.Physics
             //m_log.DebugFormat("[CHAR]: secondsSinceLastSync: {0}", secondsSinceLastSync);
 
             //sometimes a single quantum doesnt show up here, and the calculation returns a zero
-            if (secondsSinceLastSync < MIN_TIMESTEP * 2)
+            if (secondsSinceLastSync < MIN_TIMESTEP)
             {
-                secondsSinceLastSync = MIN_TIMESTEP * 2;
+                secondsSinceLastSync = MIN_TIMESTEP;
             }
 
             AccumulateGravity(secondsSinceLastSync);
@@ -796,7 +838,8 @@ namespace Halcyon.Physics
 
             if (vCombined == LibreMetaverse.Vector3.Zero && _pushedBy == LibreMetaverse.Vector3.Zero)
             {
-                SetVelocityAndRequestTerseUpdate(secondsSinceLastSync, LibreMetaverse.Vector3.Zero);
+                _achievedShortfall = LibreMetaverse.Vector3.Zero;
+                SetVelocityAndRequestTerseUpdate(secondsSinceLastSync, LibreMetaverse.Vector3.Zero, false);
                 ReportCollisionsFromLastFrame(frameNum);
                 return;
             }
@@ -833,6 +876,7 @@ namespace Halcyon.Physics
                 if (collidingDown)
                 {
                     _collidingGround = true;
+                    _lastGroundContactTicks = _scene.CharacterTicks();
                     _flying = false;
 
                     _vGravity = LibreMetaverse.Vector3.Zero;
@@ -848,8 +892,18 @@ namespace Halcyon.Physics
             }
             else
             {
-                _colliding = false;
-                _collidingGround = false;
+                // A controller crossing from the flat onto a slope (or over the seam between two
+                // triangles) can lose the ground for a move without having left it. That is not
+                // falling: hold the flags, which the scene presence reads for its animations and
+                // its jump, for a few moves, unless the avatar is plainly going up or down.
+                bool onTheGroundStill = _collidingGround && !_flying
+                    && _scene.CharacterTicks() - _lastGroundContactTicks <= GROUND_CONTACT_GRACE
+                    && Math.Abs(_position.Z - lastPosition.Z) < GROUND_CONTACT_GRACE_MAX_RISE;
+                if (!onTheGroundStill)
+                {
+                    _colliding = false;
+                    _collidingGround = false;
+                }
             }
 
             if (frameNum % 3 == 0)
@@ -857,7 +911,7 @@ namespace Halcyon.Physics
                 CheckAvatarNotBelowGround();
             }
 
-            SetVelocityAndRequestTerseUpdate(secondsSinceLastSync, vColl);
+            SetVelocityAndRequestTerseUpdate(secondsSinceLastSync, AchievedShortfall(vColl, secondsSinceLastSync, collidingDown), groundState == GroundState.OnGround);
             ReportCollisionsFromLastFrame(frameNum);
 
             if (!_position.ApproxEquals(lastPosition, POSITION_COMPARISON_TOLERANCE))
@@ -902,6 +956,21 @@ namespace Halcyon.Physics
         }
 
         /// <summary>
+        /// The vertical speed of moving along the ground's plane at the given horizontal velocity:
+        /// positive uphill, negative downhill, zero on the flat or on ground too steep to walk.
+        /// </summary>
+        private float WalkableSlopeRise(float vx, float vy)
+        {
+            System.Numerics.Vector3 normal = _character.GroundNormal;
+            if (normal.Z <= 0f || normal.Z >= 0.9999f || _character.IsSlopeTooSteep(normal))
+            {
+                return 0f;
+            }
+
+            return -(normal.X * vx + normal.Y * vy) / normal.Z;
+        }
+
+        /// <summary>
         /// PHYSX DIFFERENCE: none, deliberately. PhysX's controller lifted itself by its step
         /// offset, moved sideways, and came down again, so it climbed a walkable slope at its
         /// full horizontal speed. A Jolt controller slides along the slope instead, which keeps
@@ -916,7 +985,7 @@ namespace Halcyon.Physics
                 return velocity;
             }
 
-            float rise = -(normal.X * velocity.X + normal.Y * velocity.Y) / normal.Z;
+            float rise = WalkableSlopeRise(velocity.X, velocity.Y);
             if (rise > 0f)
             {
                 velocity.Z += rise;
@@ -1367,31 +1436,105 @@ namespace Halcyon.Physics
             }
         }
 
-        private void SetVelocityAndRequestTerseUpdate(float secondsSinceLastSync, LibreMetaverse.Vector3 vColl)
+        /// <summary>
+        /// The velocity the avatar lacks of (or has beyond) what it was commanded, from the
+        /// displacement of the move that is not accounted for by the commanded one.
+        /// <para>
+        /// A viewer walks an avatar on the last velocity it was told until the next update, and its
+        /// own avatar on the keys, correcting when the region's position disagrees. The region must
+        /// therefore say the velocity the avatar has, not the one it was asked for: reporting the
+        /// commanded velocity of an avatar standing against a wall told the viewer to carry on
+        /// through it (the rubber-band of an avatar pushing into something). The shortfall was
+        /// also a displacement in metres added to a velocity in metres per second, so it did
+        /// next to nothing.
+        /// </para>
+        /// <para>
+        /// On the ground the vertical part is left out: the controller's steps up and down over
+        /// a frame's unevenness are not a velocity a viewer should walk on (it follows the ground
+        /// by itself), and reporting them made a slide along a wall twitch.
+        /// </para>
+        /// </summary>
+        private LibreMetaverse.Vector3 AchievedShortfall(LibreMetaverse.Vector3 displacementNotCommanded, float seconds, bool collidingDown)
+        {
+            LibreMetaverse.Vector3 shortfall = displacementNotCommanded / seconds;
+            if (collidingDown) shortfall = shortfall.WithZ(0f);
+
+            // Noise: below it, nothing was lost.
+            if (shortfall.Length() < ACHIEVED_VELOCITY_NOISE) shortfall = LibreMetaverse.Vector3.Zero;
+
+            // Hysteresis: a slide along a wall differs by a float's last digits from one move to the next.
+            if ((shortfall - _achievedShortfall).Length() < ACHIEVED_VELOCITY_NOISE) return _achievedShortfall;
+
+            _achievedShortfall = shortfall;
+            return shortfall;
+        }
+
+        private void SetVelocityAndRequestTerseUpdate(float secondsSinceLastSync, LibreMetaverse.Vector3 achievedShortfall, bool onGround)
         {
             LibreMetaverse.Vector3 cforces = _cForcesAreLocal ? _cForces * _rotation : _cForces;
             cforces = cforces.WithZ(0);
 
             LibreMetaverse.Vector3 oldVelocity = _velocity;
-            _velocity = ApplyAirBrakes(_vGravity + _vForces + cforces + this.VTargetWithRunAndRamp + vColl);
+            _velocity = ApplyAirBrakes(_vGravity + _vForces + cforces + this.VTargetWithRunAndRamp) + achievedShortfall;
+
+            if (onGround && _velocity.Z == 0f && (_velocity.X != 0f || _velocity.Y != 0f))
+            {
+                // Climbing or descending a slope at the ground's pace: the velocity a viewer must walk on
+                // to follow it. Without it the viewer walks level while the avatar rises.
+                _velocity = _velocity.WithZ(WalkableSlopeRise(_velocity.X, _velocity.Y));
+            }
+
+            LibreMetaverse.Vector3 velDiff = _velocity - oldVelocity;
 
             if (_velocity == LibreMetaverse.Vector3.Zero && oldVelocity != LibreMetaverse.Vector3.Zero)
             {
                 _acceleration = LibreMetaverse.Vector3.Zero;
-                RequestPhysicsTerseUpdate();
+                RequestTerseUpdate();
             }
             else
             {
-                LibreMetaverse.Vector3 velDiff = _velocity - oldVelocity;
                 LibreMetaverse.Vector3 accel = velDiff / secondsSinceLastSync;
 
-                if (!accel.ApproxEquals(_acceleration, ACCELERATION_COMPARISON_TOLERANCE))
+                if (velDiff.Length() >= SHARP_VELOCITY_CHANGE)
+                {
+                    // A hit (or a release): do not wait on the acceleration having changed.
+                    _acceleration = accel;
+                    RequestTerseUpdate();
+                }
+                else if (!accel.ApproxEquals(_acceleration, ACCELERATION_COMPARISON_TOLERANCE))
                 {
                     _acceleration = accel;
-                    RequestPhysicsTerseUpdate();
-                    //m_log.DebugFormat("Avatar Terse Vel: {0} Accel: {1} Sync: {2}", _velocity, _acceleration, secondsSinceLastSync);
-                    //m_log.DebugFormat("Vel Breakdown: vGravity {0} vForces {1} vTarget {2} vColl {3}", _vGravity, _vForces, this.VTargetWithRun, vColl);
+                    RequestTerseUpdate();
                 }
+            }
+
+            CheckDeadReckoning();
+        }
+
+        /// <summary>Asks for a terse update, noting what it will say.</summary>
+        private void RequestTerseUpdate()
+        {
+            _lastSentPosition = _position;
+            _lastSentVelocity = _velocity;
+            _lastSentTicks = _scene.CharacterTicks();
+            RequestPhysicsTerseUpdate();
+        }
+
+        /// <summary>
+        /// A viewer walks an avatar on the last position and velocity it was told. If that has drifted
+        /// from the avatar's own by more than a little (movement the velocity does not carry: a ride, a
+        /// push, the slope's curvature), tell it again, at most ten times a second.
+        /// </summary>
+        private void CheckDeadReckoning()
+        {
+            ulong now = _scene.CharacterTicks();
+            ulong sinceSent = now - _lastSentTicks;
+            if (sinceSent < DEAD_RECKONING_MIN_INTERVAL) return;
+
+            LibreMetaverse.Vector3 predicted = _lastSentPosition + _lastSentVelocity * (sinceSent * 0.001f);
+            if (LibreMetaverse.Vector3.Distance(predicted, _position) > DEAD_RECKONING_TOLERANCE)
+            {
+                RequestTerseUpdate();
             }
         }
 
