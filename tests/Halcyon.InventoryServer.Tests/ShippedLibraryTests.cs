@@ -20,6 +20,10 @@ namespace Halcyon.InventoryServer.Tests
     {
         private static readonly UUID TexturesFolder = new UUID("00000112-000f-0000-0000-000100bba001");
 
+        private const int PinnedRootVersion = 492650355;
+        private const int PinnedTexturesVersion = 579720710;
+        private const string PinnedVersions = "492650355,579720710,763259880,484749754,476603521,277874252,200811906,344793388,361149210,933045610,621146460,416681722,742956491,290694838,573017091,698416021,66254665,161154973,951898726,146828647";
+
         private LibraryRootFolder m_library;
         private AisService m_ais;
         private FetchCapabilities m_fetch;
@@ -178,6 +182,73 @@ namespace Halcyon.InventoryServer.Tests
             }
             Assert.That(items, Is.EqualTo(129));
             Assert.That(folders, Is.EqualTo(20), "the library root and its 19 folders");
+        }
+
+        private AisResult InventoryCapability(string method, params string[] path)
+        {
+            return m_ais.Handle(new AisRequest
+            {
+                Method = method, AgentId = m_agent, SecureSessionId = UUID.Random(), Library = false,
+                Path = path, Query = new Dictionary<string, string> { ["depth"] = "0" },
+            });
+        }
+
+        [Test]
+        public void TheAgentsInventoryCapabilityAnswersEveryLibraryFolderWithItsItemsAndSubfolders()
+        {
+            // Firestorm fetches the library through InventoryAPIv3 (its library-owner test names Second Life's library owner, and this
+            // library's owner is another): what a real viewer asked, and what 404 left it with, folders and no items.
+            int items = 0;
+            foreach (InventoryFolderImpl folder in m_library.RequestSelfAndDescendentFolders().Values)
+            {
+                AisResult answer = InventoryCapability("GET", "category", folder.ID.ToString(), "children");
+                Assert.That(answer.Status, Is.EqualTo(200), folder.Name);
+                OSDMap embedded = (OSDMap)((OSDMap)answer.Body)["_embedded"];
+                Assert.That(((OSDMap)embedded["items"]).Count, Is.EqualTo(folder.Items.Count), folder.Name);
+                Assert.That(((OSDMap)embedded["categories"]).Count, Is.EqualTo(folder.RequestListOfFolderImpls().Count), folder.Name);
+                Assert.That(((OSDMap)answer.Body)["agent_id"].AsUUID(), Is.EqualTo(m_library.Owner), folder.Name);
+                items += ((OSDMap)embedded["items"]).Count;
+            }
+            Assert.That(items, Is.EqualTo(129));
+            Assert.That(((OSDMap)((OSDMap)((OSDMap)InventoryCapability("GET", "category", TexturesFolder.ToString(), "children").Body)["_embedded"])["items"]).Count, Is.EqualTo(58));
+        }
+
+        [Test]
+        public void EveryLibraryItemIsAnsweredByIdByTheInventoryCapability()
+        {
+            foreach (InventoryFolderImpl folder in m_library.RequestSelfAndDescendentFolders().Values)
+            {
+                foreach (InventoryItemBase item in folder.Items)
+                {
+                    AisResult answer = InventoryCapability("GET", "item", item.ID.ToString());
+                    Assert.That(answer.Status, Is.EqualTo(200), item.Name);
+                    Assert.That(((OSDMap)answer.Body)["name"].AsString(), Is.EqualTo(item.Name));
+                }
+            }
+        }
+
+        [Test]
+        public void TheLibraryFolderVersionsAreTheseNumbersInEveryProcessAndEveryRun()
+        {
+            // A change of hash function (string.GetHashCode differs per process) or of the file layout changes these, and every viewer
+            // then refetches the whole library: such a change must be meant, so these are pinned (the shipped files, library named "Library").
+            Dictionary<UUID, int> versions = Versions(m_library);
+            Assert.That(versions.Count, Is.EqualTo(20));
+            Assert.That(versions[m_library.ID], Is.EqualTo(PinnedRootVersion), "the library root");
+            Assert.That(versions[TexturesFolder], Is.EqualTo(PinnedTexturesVersion), "the textures folder");
+            Assert.That(string.Join(",", versions.Values), Is.EqualTo(PinnedVersions));
+        }
+
+        [Test]
+        public void ALibraryWithAnotherNameHasAnotherRootVersionAndTheSameOtherFolders()
+        {
+            // The name is in the root's hash: a library named differently in the user server and the inventory server gives each its own
+            // root version, and the viewer refetches the root at every login (docs/inventory/scaling.md).
+            LibraryRootFolder renamed = new LibraryRootFolder(Path.Combine(Bin(), "inventory", "Libraries.xml"), "Other Library");
+            Dictionary<UUID, int> before = Versions(m_library);
+            Dictionary<UUID, int> after = Versions(renamed);
+            Assert.That(after[m_library.ID], Is.Not.EqualTo(before[m_library.ID]));
+            Assert.That(after.Where(p => p.Key != m_library.ID).Select(p => p.Value), Is.EqualTo(before.Where(p => p.Key != m_library.ID).Select(p => p.Value)));
         }
 
         [Test]

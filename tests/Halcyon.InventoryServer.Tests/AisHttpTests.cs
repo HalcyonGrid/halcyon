@@ -148,6 +148,48 @@ namespace Halcyon.InventoryServer.Tests
         }
 
         [Test]
+        public async Task TheInventoryCapabilityAnswersALibraryFolderForTheRequestShapesFirestormSends()
+        {
+            // The viewer asks InventoryAPIv3 for library folders (its owner test names Second Life's library owner): the URLs are
+            // category/<id>/children?depth=<n> and ...?depth=<n>&children=<id>,<id> (FetchCategorySubset), and item/<id>.
+            InventoryFolderImpl sub = m_libFolder.CreateChildFolder(UUID.Random(), "Sub", unchecked((ushort)FolderType.None));
+            InventoryItemBase thing = new InventoryItemBase(UUID.Random(), m_library.Owner)
+            {
+                Name = "thing", Description = "", AssetType = (int)AssetType.Notecard, InvType = (int)InventoryType.Notecard, Folder = m_libFolder.ID,
+                CreatorId = m_library.Owner.ToString(), AssetID = UUID.Random(), BasePermissions = 0x7FFFFFFF, CurrentPermissions = 0x7FFFFFFF,
+                NextPermissions = 0x7FFFFFFF, EveryOnePermissions = 0,
+            };
+            m_libFolder.Items.Add(thing);
+
+            UUID cap = await Cap();
+            string ais = "/CAPS/INV/" + cap + "/InventoryAPIv3";
+
+            var plain = await Send("GET", ais + "/category/" + m_libFolder.ID + "/children?depth=0");
+            Assert.That(plain.status, Is.EqualTo(HttpStatusCode.OK));
+            OSDMap embedded = (OSDMap)plain.body["_embedded"];
+            Assert.That(((OSDMap)embedded["items"]).ContainsKey(thing.ID.ToString()), Is.True);
+            Assert.That(((OSDMap)embedded["categories"]).ContainsKey(sub.ID.ToString()), Is.True);
+
+            var recursive = await Send("GET", ais + "/category/" + m_library.ID + "/children?depth=50");
+            Assert.That(recursive.status, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(recursive.body["category_id"].AsUUID(), Is.EqualTo(m_library.ID));
+
+            var subset = await Send("GET", ais + "/category/" + m_libFolder.ID + "/children?depth=0&children=" + sub.ID + "," + UUID.Random());
+            Assert.That(subset.status, Is.EqualTo(HttpStatusCode.OK));
+            OSDMap picked = (OSDMap)subset.body["_embedded"];
+            Assert.That(((OSDMap)picked["categories"]).Count, Is.EqualTo(1));
+            Assert.That(((OSDMap)picked["items"]).Count, Is.EqualTo(0), "only the children named");
+
+            var item = await Send("GET", ais + "/item/" + thing.ID);
+            Assert.That(item.status, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(item.body["name"].AsString(), Is.EqualTo("thing"));
+
+            Assert.That((await Send("DELETE", ais + "/category/" + m_libFolder.ID)).status, Is.EqualTo(HttpStatusCode.Forbidden));
+            Assert.That((await Send("PATCH", ais + "/item/" + thing.ID, new OSDMap { ["name"] = OSD.FromString("x") })).status, Is.EqualTo(HttpStatusCode.Forbidden));
+            Assert.That((await Send("GET", ais + "/category/" + UUID.Random() + "/children?depth=0")).status, Is.EqualTo(HttpStatusCode.NotFound));
+        }
+
+        [Test]
         public async Task AnUnknownCapabilityIs404AndNothingChanges()
         {
             var answer = await Send("DELETE", "/CAPS/INV/" + UUID.Random() + "/InventoryAPIv3/category/" + m_objects.ID);
