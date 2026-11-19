@@ -1902,7 +1902,21 @@ namespace Halcyon.Physics
             }
 
             Bodies.SetPositionAndRotation(_body, PhysUtil.OmvVectorToJolt(_position), PhysUtil.OmvRotationToJolt(_rotation), Activation.Activate);
+            _scene.WatchPlacement(this);
             RequestPhysicsTerseUpdate();
+        }
+
+        /// <summary>
+        /// What this body overlaps where it is now (a hit per overlapping pair of shapes, this body's own
+        /// included). For a prim without a compound shape, nothing.
+        /// </summary>
+        internal void CollectBodiesOverlapped(ICollection<CollideShapeResult> results)
+        {
+            if (!HasActor || _compound == null) return;
+
+            System.Numerics.Quaternion rotation = Bodies.GetRotation(_body);
+            System.Numerics.Vector3 centerOfMass = Bodies.GetPosition(_body) + System.Numerics.Vector3.Transform(_compound.CenterOfMass, rotation);
+            _scene.World.Overlap(_compound, centerOfMass, rotation, results);
         }
 
         private bool _loggedRefusedPose;
