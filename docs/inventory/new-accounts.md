@@ -68,6 +68,16 @@ remove the stray items with any inventory tool.
 The user server holds no asset connection, so it **does not check that an asset exists** in the asset store: an item whose asset is in no asset set shows the viewer a wearable it cannot
 fetch. Keep the outfit's assets in an asset set.
 
+### Accounts the outfit does not reach
+
+The outfit is applied by `UserProfileManager.AddUser` and nowhere else, so an account made another way is not dressed:
+
+- an account whose row is written straight into the `users` table by something other than Halcyon (a website toolkit's sign-up, a SQL script) has no inventory and no appearance until its first login builds
+  the inventory, and then it is undressed;
+- an account whose inventory skeleton failed when it was made, and which the first login rebuilds (`InventoryAccountMaintenance.RepairRoot`), is rebuilt without the outfit.
+
+Such an account starts with the empty appearance, as accounts did before; its owner wears something, or an operator moves the items in with an inventory tool.
+
 ### Once, and never to an existing account
 
 An account that already has an appearance or any item in its Current Outfit folder is left as it is, so a second apply adds nothing; and nothing runs for accounts that exist: there is

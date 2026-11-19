@@ -67,6 +67,7 @@ namespace Halcyon.Data
         public abstract bool InventoryTransferRequest(UUID from, UUID to, UUID inventory);
         public abstract List<AvatarPickerAvatar> GeneratePickerResults(UUID queryID, string query);
         public abstract AvatarAppearance GetUserAppearance(UUID user);
+        public virtual bool HasUserAppearance(UUID user) => GetUserAppearance(user) != null;
         public abstract AvatarAppearance GetBotOutfit(UUID user, string outfitName);
         public abstract void UpdateUserAppearance(UUID user, AvatarAppearance appearance);
         public abstract BotOutfitStoreResult AddOrUpdateBotOutfit(UUID userID, string outfitName, AvatarAppearance appearance, int maxOutfits);

@@ -222,6 +222,12 @@ namespace Halcyon.Data
         AvatarAppearance GetUserAppearance(UUID user);
 
         /// <summary>
+        /// Whether the user has a stored appearance, asked where a missing one is an expected answer (a new account's pre-check) and not
+        /// a log line; the default asks <see cref="GetUserAppearance"/>.
+        /// </summary>
+        bool HasUserAppearance(UUID user) => GetUserAppearance(user) != null;
+
+        /// <summary>
         /// Gets the bot outfit
         /// </summer>
         AvatarAppearance GetBotOutfit(UUID user, string outfitName);
