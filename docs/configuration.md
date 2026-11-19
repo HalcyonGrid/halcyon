@@ -515,7 +515,7 @@ Commented out in the sample under `#[Sun]`.
 
 | Key | Default | What it does |
 | --- | --- | --- |
-| `AllowMeshUpload` | `true` | Let users upload mesh (the capability flag). |
+| `AllowMeshUpload` | `true` | Let users upload mesh (the capability flag). On when the key, or the whole `[Mesh]` section, is absent; `false` leaves out the `MeshUploadFlag` capability and announces `MeshUploadEnabled` as false. Takes effect at the region's start. |
 
 ## [RenderMaterials]
 

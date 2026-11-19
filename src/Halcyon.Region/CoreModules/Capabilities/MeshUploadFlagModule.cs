@@ -48,7 +48,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
         //private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
         /// <summary>
-        /// Is this module enabled?
+        /// Is this module enabled? On unless <c>[Mesh] AllowMeshUpload</c> is false (the owner's decision, 2026-11-18).
         /// </summary>
         public bool Enabled { get; private set; }
 
@@ -58,7 +58,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
         public MeshUploadFlagModule()
         {
-            Enabled = false;
+            Enabled = true;
         }
 
         public void Initialize(IConfigSource source)
@@ -66,7 +66,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
             IConfig config = source.Configs["Mesh"];
             if (config == null)
                 return;
-            
+
             Enabled = config.GetBoolean("AllowMeshUpload", Enabled);
         }
 

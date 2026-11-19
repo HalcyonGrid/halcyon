@@ -44,7 +44,10 @@ namespace Halcyon.Region.Tests.CoreModules
         {
             Assert.That(Features("[Mesh]\nAllowMeshUpload = true\n")["MeshUploadEnabled"].AsBoolean(), Is.True);
             Assert.That(Features("[Mesh]\nAllowMeshUpload = false\n")["MeshUploadEnabled"].AsBoolean(), Is.False);
-            Assert.That(Features("[Startup]\n")["MeshUploadEnabled"].AsBoolean(), Is.False);
+
+            // Unset, the upload is on (the owner's decision, 2026-11-18): with no [Mesh] section, and with a [Mesh] section that leaves the key out.
+            Assert.That(Features("[Startup]\n")["MeshUploadEnabled"].AsBoolean(), Is.True);
+            Assert.That(Features("[Mesh]\n")["MeshUploadEnabled"].AsBoolean(), Is.True);
         }
 
         [Test]

@@ -19,6 +19,14 @@ release notes name each item). Items are newest first within their release. This
    It applies the numbered scripts the database has not had, records each one, and is safe to repeat ([database.md](database.md#upgrading-a-database) has the list).
 3. **Read the items below** for the release you are going to, then start the grid servers and the regions.
 
+## Mesh upload is on by default: `[Mesh] AllowMeshUpload`
+
+[configuration.md](configuration.md#mesh), the sample `bin/Halcyon.sample.toml`. No database upgrade.
+
+**What you will notice**
+
+- The documentation always said `AllowMeshUpload` defaults to `true`; the code defaulted to `false`, so a region whose configuration had no `[Mesh]` section did not offer mesh upload (the `MeshUploadFlag` capability was missing and `MeshUploadEnabled` was announced as false). Now the default is on: such a region lets users upload mesh, at its next start. The sample file already set `true`, so a grid started from it sees no change. To keep uploads off, set `AllowMeshUpload = false` under `[Mesh]`.
+
 ## The Compose test grid's Test User has the password `password`
 
 [deploy/compose/README.md](../deploy/compose/README.md#log-in), [developing.md](developing.md). No database upgrade; only the test grids.

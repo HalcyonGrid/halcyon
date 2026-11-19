@@ -725,6 +725,7 @@
     #  debugger, and setting it only logs that it is ignored.
 
 [Mesh]
+    # On by default, with or without this section; false turns mesh upload off.
     AllowMeshUpload = true
 
 [SimulatorFeatures]
