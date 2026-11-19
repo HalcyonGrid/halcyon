@@ -64,7 +64,7 @@ The viewer shows an avatar's height in the shape editor; it computes it from the
 `weight * delta` to its scale (and, for a few, to its position); the definition (`avatar_lad.xml`) lists those deltas, and a few parameters (male, head size, ...) are *drivers* that set other
 parameters through a mapping that the definition also lists. The height is then the viewer's own sum (`LLAvatarAppearance::computeBodySize`):
 
-```
+```text
 pelvisToFoot = hip.z * pelvis.scale.z - knee.z * hip.scale.z - ankle.z * knee.scale.z - foot.z * ankle.scale.z
 height       = pelvisToFoot + sqrt(2) * skull.z * head.scale.z + head.z * neck.scale.z
              + neck.z * chest.scale.z + chest.z * torso.scale.z + torso.z * pelvis.scale.z
@@ -114,6 +114,10 @@ generator (value noise from an integer hash), no clock, so a regeneration writes
   texture's colours are shown as they are; colour the clothes in `[shirt_texture]` and `[pants_texture]`, not with the tint.
 - **Not done**: shoes and underwear (the dressing code takes them as further items; adding them is a pair of wearables, a pair of textures and two library entries, and changes the counts in the tests that count an outfit's items: 6
   wearables, 12 links, 22 folders, 18 items); vertical seams and pockets (their place on the layout needs a viewer to find); a shirt or trousers alpha.
+
+The two textures are encoded lossy (the framework's high-quality setting, about 130 KB each) and the bytes depend on the JPEG 2000 encoder (CoreJ2K, pinned in `Directory.Packages.props`) and on the
+platform's floating-point library; if a test run on another platform or after a package upgrade says the checked-in files differ from a regeneration with no change to the parameter file, regenerate and commit.
+The encoder prints a harmless `Specified bit-rate applies only on the codestream` warning.
 
 ## Identifiers, revision and existing grids
 
