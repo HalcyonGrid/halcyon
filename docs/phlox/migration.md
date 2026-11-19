@@ -37,11 +37,15 @@ decided for the whole repository, Phlox included) and 0025 (the import and the A
   `funcs.txt`, `Shim.stg`) had stopped matching the tables long before and was removed in
   brief 22. New LSL functions go into `Types/Defaults.cs`, `Glue/SyscallShim.cs` and
   `Glue/ISystemAPI.cs` in step, with the next `TableIndex`; `FullTests/FunctionTables.cs` checks
-  they agree. Two disagreements it found are listed there as known and await a decision: the
-  Defaults key `"Shim_botRemoveBot"` and `llGetMassMKS` running `llGetMass`'s shim. The
-  `llGet/Set/ResetAnimationOverride` shims existed but were missing from the shim map; they were
-  added to it (brief 23 item 2), which a new function at index 531 needs, so that those three
-  calls now reach the engine's "not implemented" notice instead of indexing past the map.
+  they agree. `NoTableIndexRunsPastTheShimMap` fails if any function in the table has no shim in its
+  slot (a script that called it would index past the shim map at run time). The two disagreements the
+  test found when it was written are fixed: the Defaults key `"Shim_botRemoveBot"` is `"botRemoveBot"`
+  (the compiler read the function's name, so scripts were unaffected), and index 407 (`llGetMassMKS`)
+  runs `Shim_llGetMassMKS` and no longer `llGetMass`'s shim. The region's `llGetMass` is
+  `Kilograms2Lindograms(llGetMassMKS())`, and that conversion returns its argument today, so a
+  script sees the same number either way until the conversion changes. The
+  `llGet/Set/ResetAnimationOverride` shims were added to the shim map earlier, so that those three
+  calls reach the engine's "not implemented" notice instead of indexing past the map.
 - **Fixed: assigning to, incrementing or decrementing a predefined constant** (`TRUE = 1;`, `TRUE++;`, `PI *= 2;`,
   `ZERO_VECTOR.x = 1.0;`) compiled to a store at global index -1. They are compile errors
   (`'TRUE' is not assignable`, the checker's message for any operand that cannot be assigned to), pinned in
@@ -52,6 +56,11 @@ decided for the whole repository, Phlox included) and 0025 (the import and the A
   forms) passed the type checker and emitted no code, operands included. They are compile errors
   (`'<' is not a valid operation between vector and vector`), pinned in `Corpus/matrix/binary-{lt,gt,le,ge}*`.
   A stored script keeps its bytecode; one that is recompiled fails ([upgrading.md](../upgrading.md)).
+- **Kept on purpose: where a void call's error is reported.** A call of a function that returns nothing,
+  used where a value is needed, is reported by the generator at a position that follows the legacy
+  compiler's rule (a stale "after line" inside the body block of an `if` or a loop), reproduced from the 18
+  corpus cases. That is fidelity to the legacy compiler's messages, not a defect, and it is not changed;
+  nestings the corpus has not seen may report a real position instead.
 - **Unmerged Phlox branches.** `phlox/euler-rotation-functions` (the Phlox half of an Euler
   rotation feature whose engine half is Halcyon's `EulerRotationFunctions` branch) was
   kept as a local branch, not merged. See the handoff status log for why. The other,

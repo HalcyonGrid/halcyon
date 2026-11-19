@@ -469,7 +469,7 @@ namespace Halcyon.Phlox.Glue
                 Shim_llManageEstateAccess,  //404
 				Shim_iwSubStringIndex,      //405
                 Shim_llLinkSitTarget,       //406
-				Shim_llGetMass,             //407
+				Shim_llGetMassMKS,          //407
                 Shim_iwGetObjectMassMKS,    //408
                 Shim_llSetLinkCamera,       //409
 				Shim_iwSetGround,           //410

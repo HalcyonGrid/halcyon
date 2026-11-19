@@ -43,20 +43,7 @@ namespace CompilerTests.FullTests
             "iwDeliverInventory", "iwDeliverInventoryList", "botOutfitAdd", "botOutfitRemove", "botOutfitSaveAs",
         };
 
-        /// <summary>
-        /// Disagreements found when this test was written (brief 22, 2026-11-12) and left for a
-        /// decision, since fixing them changes the LSL surface. Anything not listed fails.
-        /// </summary>
-        private static readonly HashSet<string> KnownDefects = new HashSet<string>
-        {
-            // The dictionary key is wrong; the compiler reads FunctionName, so scripts are unaffected.
-            "key Shim_botRemoveBot names botRemoveBot",
-            // llGetMassMKS (kilograms) runs llGetMass's shim (lindograms).
-            "407 llGetMassMKS: Shim_llGetMass",
-        };
-
-        private static void AssertOnlyKnown(List<string> problems) =>
-            Assert.That(problems.Where(p => !KnownDefects.Contains(p)), Is.Empty);
+        private static void AssertNoProblems(List<string> problems) => Assert.That(problems, Is.Empty);
 
         private static List<FunctionSig> ByIndex() =>
             Defaults.SystemMethods.Values.OrderBy(sig => sig.TableIndex).ToList();
@@ -75,22 +62,45 @@ namespace CompilerTests.FullTests
                 if (entry.Value.FunctionName != entry.Key) problems.Add("key " + entry.Key + " names " + entry.Value.FunctionName);
                 if (entry.Value.ParamNames.Length != entry.Value.ParamTypes.Length) problems.Add(entry.Key + " has " + entry.Value.ParamTypes.Length + " types and " + entry.Value.ParamNames.Length + " names");
             }
-            AssertOnlyKnown(problems);
+            AssertNoProblems(problems);
+        }
+
+        private static Delegate[] ShimMap() =>
+            (Delegate[])typeof(SyscallShim).GetField("_shimMap", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
+
+        /// <summary>
+        /// A compiled script stores a function's TableIndex and the interpreter indexes the shim map with
+        /// it: a function in the table with no shim in its slot would run past the end of the map, or call
+        /// nothing, when a script uses it. Every function Phlox compiles must have a shim, whether or not
+        /// the host implements the function (an unimplemented one's shim reaches the host's own
+        /// "not implemented" notice).
+        /// </summary>
+        [Test]
+        public void NoTableIndexRunsPastTheShimMap()
+        {
+            Delegate[] shimMap = ShimMap();
+            var problems = new List<string>();
+            foreach (FunctionSig sig in ByIndex())
+            {
+                if (sig.TableIndex < 0 || sig.TableIndex >= shimMap.Length) problems.Add(sig.FunctionName + " has TableIndex " + sig.TableIndex + " and the shim map has " + shimMap.Length + " entries");
+                else if (shimMap[sig.TableIndex] == null) problems.Add(sig.FunctionName + " has TableIndex " + sig.TableIndex + " and no shim in that slot");
+            }
+            Assert.That(problems, Is.Empty);
         }
 
         [Test]
         public void EveryTableIndexCallsItsOwnShim()
         {
-            var shimMap = (Delegate[])typeof(SyscallShim).GetField("_shimMap", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
+            Delegate[] shimMap = ShimMap();
             var problems = new List<string>();
             foreach (FunctionSig sig in ByIndex())
             {
                 string expected = "Shim_" + sig.FunctionName;
-                string actual = sig.TableIndex < shimMap.Length ? shimMap[sig.TableIndex].Method.Name : "(no shim: the map has " + shimMap.Length + ")";
+                string actual = sig.TableIndex < shimMap.Length && shimMap[sig.TableIndex] != null ? shimMap[sig.TableIndex].Method.Name : "(no shim: the map has " + shimMap.Length + ")";
                 if (actual != expected) problems.Add(sig.TableIndex + " " + sig.FunctionName + ": " + actual);
             }
             if (shimMap.Length > Defaults.SystemMethods.Count) problems.Add("the map has " + shimMap.Length + " shims for " + Defaults.SystemMethods.Count + " functions");
-            AssertOnlyKnown(problems);
+            AssertNoProblems(problems);
         }
 
         [Test]
@@ -105,7 +115,7 @@ namespace CompilerTests.FullTests
                 if (method == null) problems.Add(described + " is not in ISystemAPI");
                 else if (method.ReturnType != (Asynchronous.Contains(sig.FunctionName) ? typeof(void) : ApiTypes[sig.ReturnType])) problems.Add(described + " returns " + method.ReturnType.Name + ", Defaults says " + sig.ReturnType);
             }
-            AssertOnlyKnown(problems);
+            AssertNoProblems(problems);
         }
     }
 }
