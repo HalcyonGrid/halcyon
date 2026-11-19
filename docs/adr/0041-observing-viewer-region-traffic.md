@@ -1,31 +1,15 @@
 # 0041. Comparing a real viewer's traffic on Second Life and on Halcyon: capture at the viewer, reduce to a secret-free signature, compare by scenario
 
-- Status: Proposed (written 2026-11-18; **revised 2026-11-19 after the owner corrected its aim**, see below; owner decisions recorded 2026-11-19: one Firestorm OpenSim build on both grids, the owner's own; runs automated through the viewer and started by the owner; the main account; a test patch written from a brief; the rest is undecided)
-- Date: 2026-11-18, revised 2026-11-19
-- Decided by: pending the owner
+- Status: Accepted
+- Date: 2026-11-19
+- Decided by: the owner
 - Relates to: 0022 (the viewers the project supports, and the viewer source as the protocol reference), 0030 (the proxy tier that puts capability traffic behind TLS), 0037 and 0038 (only for option R, deferred)
-
-## The revision
-
-The first draft of this record (2026-11-18) took the owner's words *"maybe it'd be useful to have a way to monitor traffic between a real grid and a real viewer to check network behavior and more"* as a request to look inside Halcyon, and proposed as its first stage a per-agent trace in the region, behind the admin API. On 2026-11-19 the owner corrected it:
-
-> *The intent was the ability to capture network traffic timing and signatures from running a real viewer through specific tests on both SL and Halcyon so that they can be compared, code can be checked, and oddities in user experience or implementation foibles can be analyzed, researched, and potentially considered for correction.*
-
-A trace in the region cannot run on Second Life, so it cannot compare anything. This revision puts the capture at the viewer, which is the only place both grids share. It adds a repeatable scenario kit and a tool that reduces a capture to a form that can be compared and kept. The region-side trace is now option R, deferred. The viewer readings of Backgrounds B and C are kept from the first draft. They were re-verified against Firestorm 7.2.5 and master 26.4.0 on 2026-11-18.
-
-**Owner decisions, 2026-11-19.**
-
-1. **One viewer build for both grids:** the Firestorm **OpenSim** build. It logs in to Second Life as well as to Halcyon, so a difference between the grids is never a difference between two builds (former question 2).
-2. **Automate the runs through the viewer.** The owner's words: *"since we are modding the viewer anyway, to inject a control system to enable automation of the test."* The viewer source shows that most of a control system is already there: LEAP, the viewer's plugin interface (Background C). The design therefore drives the real viewer from a LEAP plugin that this repository provides (option L). The viewer patch (option E) adds only what LEAP lacks: direct movement control and the record of the viewer's prediction, delivered over the same channel. A scenario becomes an executable script, the same on both grids. A human no longer has to repeat a walk with the same timing.
-3. **The test viewer is the owner's own build**: Firestorm master at commit `8d70b2aadf` (7.3.0, OpenSim support on, channel `Firestorm-private`), with the test patch on top. This replaces "7.2.5" as the viewer of every run. Backgrounds B and C were read for both 7.2.5 and master. The notes marked *master only* apply to it, in particular rule 3's two inbound queues.
-4. **The owner's main Second Life account, attended runs.** The owner's words: *"This isn't for interactions with others, it's for quick validation tests and data gathering."* The owner logs in by hand, goes to the course and starts each scenario with a chat command. The patch makes that a **local chat-bar command**: it is consumed by the viewer, never sent to the region, seen by no one, and absent from the capture. The driver acts only on that command and stops on `stop`. A whisper was considered: it would reach the region and anyone within 10 m, and a stock viewer gives a plugin no event for chat, so the patch is needed either way (former question 7).
-5. **The test patch is written by a session from a brief (brief 57)**, then built and run by the owner. It lives on its own branch in a separate clone of Firestorm kept beside the reference checkout, never in the reference checkout itself. That clone carries its own operating notes, which point an agent to the briefs (former question 11).
 
 ## Context
 
 Halcyon's rule where it and Second Life differ is to lean towards Second Life, unless Halcyon's way is better engineered and cleaner and more obvious. The Second Life check harness (function, scenario and procedure checks, run by the owner in Second Life, levels *Measured*, *Documented* and *Recalled*) covers what a **script** can see. It lists the wire protocol as out of reach: "scripts cannot see it", so a wire claim has been *Documented* from the viewer source at best. The viewer source says what a viewer **accepts**. It does not say what Second Life **sends**: which messages, in what order, how often, with which fields set, or how a login, a walk into a wall, a sit or a teleport looks on the wire.
 
-The owner wants the wire to be *Measured* too, for three uses:
+The owner's aim: *"the ability to capture network traffic timing and signatures from running a real viewer through specific tests on both SL and Halcyon so that they can be compared, code can be checked, and oddities in user experience or implementation foibles can be analyzed, researched, and potentially considered for correction."* That makes the wire *Measured* too, for three uses:
 
 1. **Compare.** Run the same viewer through the same test on Second Life and on Halcyon, then put the two traffic signatures side by side: message sequence, counts and rates, timing, and which fields are set and how.
 2. **Check code.** A difference points at the Halcyon code that produced it, which is then read against what Second Life evidently does.
@@ -33,7 +17,7 @@ The owner wants the wire to be *Measured* too, for three uses:
 
 What a useful comparison needs:
 
-- **The same viewer** (the owner's Firestorm, the same release and settings) on both grids.
+- **The same viewer** (one Firestorm build, the same settings) on both grids.
 - **The capture at the viewer's machine.** It is the only point common to both grids, and the arrival time there is what the person in front of the screen experiences.
 - **The same test**: a named scenario, run by the same driver from the same scenario file, on the same course of objects (a wall, a ramp, a seat), so a difference is the grid's and not the test's.
 - **Alignment within a run** by markers sent in-band, so phases line up without a shared clock. The markers are sent by the driver, or by the owner on a manual run.
@@ -47,16 +31,14 @@ What a useful comparison needs:
 | --- | --- | --- |
 | Packet decoding | `LibreMetaverse.Protocol` 3.3.0, `Packet.BuildPacket(bytes, ref end, zeroBuffer)`; the region already decodes with it | Every LLUDP message class, both directions, with zero-coding. A reducer needs **no template file**. Do not vendor `message_template.msg` (its licence is unverified) |
 | Headless viewer harness | `tests/Halcyon.ViewerTests` (`ViewerSession`, `EventQueueTap`, `RoundRobinProxy`) | A LibreMetaverse client that can drive movement (`Self.Movement`) and register for any packet or event-queue message. No capture and no timing record. A scripted client is option F |
-| `debug packet <level>` | `src/Halcyon/HalcyonSimulator.cs`, `LLClientView.DebugPacket` | Prints every agent's packets to the process's standard output, outside log redaction, unbounded, with the circuit code and at level 2 up the fields. It logs at `OutPacket`, before throttling, so it is not what reached the wire. **A hazard on its own account**, unrelated to the comparison (question 9) |
-| `[Statistics.Binary]` | `LLUDPServer` (`LogPacketHeader`) | Writes circuit codes to files, has no reader and a known setting bug. Same as above (question 9) |
 | Second Life check harness | Outside the repository, with the owner's run register | The results register and the *Measured* level this work reports into |
 | Proxy logs | `deploy/compose/config/proxy/Caddyfile` | Deletes request paths and headers by design; nothing about a viewer's traffic can be learned there |
 
-## Background B: what the viewer does with the region's packets (Documented for Firestorm 7.2.5; unchanged on master 26.4.0 unless marked)
+## Background B: what the viewer does with the region's packets (Documented for Firestorm 7.2.5 and master 26.4.0)
 
 This says which fields of the wire matter to what a person sees, and therefore what the signature keeps.
 
-**The source read.** *Documented for Firestorm 7.2.5* (the release the owner runs, tag `Firestorm_Release_7.2.5.81788`), read on 2026-11-18, and compared with Firestorm master (version 26.4.0, newest commit 2026-11-18); LGPL, read only, nothing copied. Earlier drafts of this record read 4.4.0 (January 2013) and 6.3.10 (May 2020); where the newer source differs from them it is said below. The viewers the project targets (ADR 0022) are 6 and 7. **Every rule and function name here is Documented for 7.2.5 and is unchanged on master unless it is marked.** The interpolation code has not moved: it is still `LLViewerObject::processUpdateMessage` and `interpolateLinearMotion` in `newview/llviewerobject.cpp`, and a diff of that file between 7.2.5 and master touches none of it. Paths are under `indra/`.
+**The source read.** *Documented for Firestorm 7.2.5* (tag `Firestorm_Release_7.2.5.81788`), read on 2026-11-18, and compared with Firestorm master (version 26.4.0, newest commit 2026-11-18), which is the base of the test viewer (decision 1); LGPL, read only, nothing copied. The older releases 4.4.0 (January 2013) and 6.3.10 (May 2020) were read too; where they differ it is said below. The viewers the project targets (ADR 0022) are 6 and 7. **Every rule and function name here is Documented for 7.2.5 and is unchanged on master unless it is marked.** The interpolation code has not moved: it is still `LLViewerObject::processUpdateMessage` and `interpolateLinearMotion` in `newview/llviewerobject.cpp`, and a diff of that file between 7.2.5 and master touches none of it. Paths are under `indra/`.
 
 **How a position reaches the viewer.** `process_terse_object_update_improved` (`newview/llviewermessage.cpp`) calls `LLViewerObjectList::processObjectUpdate` (`newview/llviewerobjectlist.cpp`), which reads each block's `Data` (the compressed form Halcyon sends: `LLClientView.CreateAvatarImprovedBlock`) and calls `LLViewerObject::processUpdateMessage` (`newview/llviewerobject.cpp`, the compressed branch, case `OUT_TERSE_IMPROVED`). The compressed terse form is: local id, state, an "agent" flag, **for an avatar whose flag is set** a 4-float collision plane, the **position as three 32-bit floats**, then velocity (16-bit, range plus or minus 128 m/s), acceleration (16-bit, plus or minus 64), rotation (four 16-bit) and angular velocity (16-bit, plus or minus 64). Halcyon's block matches this layout. (The other, uncompressed terse form, of 16-bit positions, is a different branch of the same function and is not what Halcyon sends.)
 
@@ -74,7 +56,7 @@ This says which fields of the wire matter to what a person sees, and therefore w
 
 **What this means for a comparison.** Because the viewer applies each update at once and extrapolates in between, the quantities a person sees are all on the wire and readable from a capture at the viewer: the gap between the own avatar's terse updates, the velocity and acceleration each one carries, and how far each update lands from where rule 4 would have taken the avatar from the previous one (the **extrapolation error**, the visible correction, counted above 0.1 m and above the viewer's own 0.5 m snap threshold), together with the time dilation in the same packet and the `AvatarAnimation` sequence. At a wall the viewer walks into the wall along the last velocity and the region pulls it back. Whether Second Life does that less, by sending updates more often, by zeroing the velocity sooner, or by a different collision response, is exactly what the side-by-side shows.
 
-## Background C: what the viewer offers (Documented for Firestorm 7.2.5; unchanged on master 26.4.0 unless marked)
+## Background C: what the viewer offers (Documented for Firestorm 7.2.5 and master 26.4.0)
 
 Read in `Firestorm_Release_7.2.5.81788` and compared with master. Menu names are the English `skins/default/xui/en/menu_viewer.xml`; the menu is called "Developer" on screen (name `Develop`).
 
@@ -106,7 +88,7 @@ Read in `Firestorm_Release_7.2.5.81788` and compared with master. Menu names are
 
 ## Security and privacy
 
-The captures are of **the owner's own sessions, on the owner's own machine**, so the first draft's machinery for tracing a resident (an audited admin route, a notice to the traced person) is not needed for the comparison. Three things still need care: the raw capture is a credential; on Second Life **other people** are in it (nearby avatars' positions, names in name replies, chat, IMs); and anything handed to a session or kept beside the checks must be free of both.
+The captures are of **the owner's own sessions, on the owner's own machine**, so nothing here traces another resident's connection. Three things need care: the raw capture is a credential; on Second Life **other people** are in it (nearby avatars' positions, names in name replies, chat, IMs); and anything handed to a session or kept beside the checks must be free of both.
 
 1. **The raw capture never leaves the owner's machine.** The capture helper writes it to a directory the owner names, refuses a path inside a git work tree, creates files mode 0600, and the guide says to delete the capture once it is reduced. It never goes into the repository, an issue, a brief or a session.
 2. **The signature is secret-free by construction**, from a **closed schema**:
@@ -117,8 +99,8 @@ The captures are of **the owner's own sessions, on the owner's own machine**, so
    - **Numeric fields are kept**, except a denylist: the circuit code, and every address and port field (`IP`, `Port`, `SimIP`, `SimPort` and the like).
    - **Values are kept only for the owner's own avatar.** Another avatar's or object's update block becomes its kind, its flags and a count, never a position, a name or an id beyond its alias.
 3. **The reducer is the only path out**, and a **canary test** proves the rule. It builds a synthetic capture of every message class LibreMetaverse knows, filled with known session ids, secure session ids, circuit codes, addresses, a capability path, a chat line, an IM, a name and another avatar's position. It then asserts that none of them appears in the signature or the report in any encoding (text, any UUID form, raw bytes).
-4. **Second Life is only observed.** A capture is passive, and a driven viewer does only what a person at its keyboard could do: walk, sit, teleport, chat on a private channel. Nothing in this design relays, delays, drops or injects traffic to or from Second Life; fault injection (option B) and latency shaping (option N) are for Halcyon only. Whether Linden Lab's terms say anything about capturing one's own client traffic was **not checked**; it is the owner's call (question 7). A scripted client on Second Life (option F there) is a separate decision.
-5. **What is kept.** A signature and a comparison report hold the owner's own movement and timing and no one else's data; they are kept with the Second Life check results, outside the repository, unless the owner decides otherwise (question 6). A fixture for a test is synthetic.
+4. **Second Life is only observed.** A capture is passive, and a driven viewer does only what a person at its keyboard could do: walk, sit, teleport, chat on a private channel. Nothing in this design relays, delays, drops or injects traffic to or from Second Life; fault injection (option B) and latency shaping (option N) are for Halcyon only. Linden Lab's terms on capturing one's own client traffic and on automated agents were **not checked**. The owner runs attended tests on their own account, for validation and data gathering, not interaction with others (decision 3). No headless client is used on Second Life (decision 8).
+5. **What is kept.** A signature and a comparison report hold the owner's own movement and timing and no one else's data. They are kept with the Second Life check results, **outside the repository**, and so are reference signatures for regression checks, which go stale as either grid changes and are re-taken from time to time (decision 6). A fixture for a test is synthetic.
 6. **The driver holds the keys to a logged-in session.** A LEAP plugin can do anything the person at the keyboard can, on Second Life as on Halcyon. So:
    - the driver is this repository's code, and runs only scenario files from this repository's catalogue;
    - it **opens no network socket**. Its only inputs are:
@@ -127,7 +109,7 @@ The captures are of **the owner's own sessions, on the owner's own machine**, so
      - without the patch, a named pipe in a private directory of the owner's (mode 0700) for `halcyon-wire trigger`.
 
      There is deliberately no remote control: a network control port on a logged-in viewer would hand the account to anyone who reached it;
-   - a scenario is a list of steps from a **closed set of step kinds** (decision 1 and option L), not a script language. A step cannot name an arbitrary event API. The set holds no purchase, no transfer, no inventory give or delete, no IM and no group action;
+   - a scenario is a list of steps from a **closed set of step kinds** (option L), not a script language. A step cannot name an arbitrary event API. The set holds no purchase, no transfer, no inventory give or delete, no IM and no group action;
    - on an attended run the owner logs in by hand. On an unattended run (Halcyon test accounts only) login uses the viewer's stored credentials (`--autologin`). Either way no password passes through the driver or the process list;
    - the driver's own output goes through the same closed schema as the reducer. It never prints a reply it did not ask for, and never prints an LLSD message whole.
 7. **The viewer patch** (option E) sends its records to the driver over LEAP instead of writing a file of its own, so the hygiene of point 2 applies to it in one place. It is off unless the driver asks for it, and the request is honoured only from a LEAP child.
@@ -147,14 +129,14 @@ The captures are of **the owner's own sessions, on the owner's own machine**, so
 
   *Answers:* what Second Life sends and Halcyon does not, and the reverse, how often, in what order, and with what correction cost to the viewer, for any test the owner can perform in both. *Does not answer:* what the viewer did with it (E), or what Halcyon meant to send (R).
 
-**L. Automation: a LEAP driver for the real viewer (the owner's decisions 2 and 4).** This runs the scenario in Firestorm itself, identically on both grids. There are two modes.
+**L. Automation: a LEAP driver for the real viewer.** This runs the scenario in Firestorm itself, identically on both grids. There are two modes.
 
 - **Attended (the default, and the only mode on Second Life).** The owner starts the viewer through **`halcyon-wire viewer`**. It adds the fixed network port and `--leap "halcyon-wire drive --attended ..."` to the command line, because the viewer does not persist its `LeapCommand` setting. The owner logs in as usual and walks to the course. Then:
   1. the owner types **`/wire <scenario> [runs]`** in the chat bar (the patch's command);
   2. for each run, the driver starts the capture (C), performs the steps, stops the capture, and reduces it into the results directory;
   3. the driver reports back in a **local-only line** in nearby chat ("walk-wall on sl: run 3 of 3 complete, 2114 packets").
 
-  `/wire stop` aborts and marks the run incomplete; `/wire list` and `/wire status` answer locally. Positions in a scenario are **relative to the course rezzer**, which the driver finds by name, so the same file works on any parcel of either grid. A login scenario is the exception: `halcyon-wire viewer --capture-login <scenario>` starts the capture before the viewer (with `--purge` for a cold cache). The driver then records the viewer's login states as the phase markers, since nothing can be said in chat before arrival.
+  `/wire stop` aborts and marks the run incomplete; `/wire list` and `/wire status` answer locally. Positions in a scenario are **relative to the avatar's position and facing when the scenario starts**, and stay **inside the test space** (option S), so the same file works on any parcel or platform of either grid. A login scenario is the exception: `halcyon-wire viewer --capture-login <scenario>` starts the capture before the viewer (with `--purge` for a cold cache). The driver then records the viewer's login states as the phase markers, since nothing can be said in chat before arrival.
 - **Unattended (Halcyon test accounts only)**, for repeated runs and regression checks: **`halcyon-wire run <scenario> --grid halcyon`** orchestrates each run:
   1. it starts the capture (C);
   2. it starts Firestorm with `--grid`, `--autologin`, `--purge` when the scenario wants a cold cache, the fixed network port through `--set`, the scenario's settings through `--set`, and `--leap "halcyon-wire drive <scenario> ..."`;
@@ -167,7 +149,8 @@ The captures are of **the owner's own sessions, on the owner's own machine**, so
   - **hold a movement** for a time (stock: `keyDown` and `keyUp` of a movement key after focusing the world view; with the patch: the direct control below);
   - **turn** (`lookAt`, or the movement keys);
   - **sit on** and **stand**;
-  - **touch** (for the course rezzer);
+  - **course up** and **course clear** (a line on the course's private channel; clear also runs when a scenario ends, is stopped or fails);
+  - **touch** an object;
   - **set** a viewer setting (for example `VelocityInterpolate` off for the "is it the prediction?" run);
   - **wait**;
   - **sample** the viewer's shown position with `getPosition` at a fixed rate (for example 30 a second) during a step, as **viewer-side position samples**;
@@ -183,7 +166,7 @@ The protocol is small: a length, a colon, binary LLSD in and LLSD notation out. 
 
 **S. A scenario kit (needed by C and L, in the repository).**
 
-- **A catalogue of scenario files.** Each is an executable step list for L (decision 1), with a purpose and the questions it serves, and a short manual procedure for running it by hand when the driver is not wanted. The starting list:
+- **A catalogue of scenario files.** Each is an executable step list for L, with a purpose and the questions it serves, and a short manual procedure for running it by hand when the driver is not wanted. The starting list:
   - logging in with a cleared cache, and with a warm cache;
   - standing idle for 60 s;
   - walking 10 m on flat ground, and running;
@@ -197,7 +180,8 @@ The protocol is small: a length, a colon, binary LLSD in and LLSD notation out. 
   - crossing a region boundary on foot;
   - rezzing, moving and deleting a prim;
   - logging out.
-- **A course.** One LSL rezzer and one block script that build the same wall, ramp, step and seat, at the same positions relative to the rezzer, on either grid. Halcyon runs LSL, so the geometry is identical by construction. On Second Life it needs land where the owner may rez (question 4).
+- **A test space.** Every scenario stays within a **fixed space around the avatar's starting point**: 10 m in any horizontal direction and from 1 m below to 10 m above the start. The owner clears that space before a run: on Second Life, on the owner's sky platform; on Halcyon, anywhere. The driver checks every target and every course piece against the space before the first step, and refuses a scenario that leaves it. A teleport or a region crossing leaves it by nature, so those scenarios say so and are started deliberately.
+- **A course, rezzed for the run and deleted after it.** A worn course object holds one LSL rezzer and a copy of one block, with its script. On the driver's word (a line on a private channel, heard only from its owner) it rezzes the wall, ramp, step and seat that the scenario needs, at offsets from the avatar's position and facing at the start. When the scenario ends, is stopped, or fails, the driver tells the course to clear, and every piece deletes itself. Each piece also deletes itself after a fixed lifetime, so nothing is left behind if the viewer or the driver dies. Halcyon runs LSL, so the geometry is identical on both grids by construction.
 - **Markers.** `mark <name>` on a fixed private chat channel, sent by the driver at each step, or by the owner on a manual run. The reducer keeps that line, and only a line on that channel matching `mark [a-z0-9-]{1,32}`. Nothing else of any chat is kept. Markers need no clock agreement between runs.
 - **A run sheet.** The same Firestorm OpenSim build and settings on both grids (network port fixed, cache state as the scenario says, draw distance, graphics preset; the driver sets them through `--set`), and the same outfit or the same kind of outfit; three runs per scenario per grid.
 
@@ -206,15 +190,15 @@ The protocol is small: a length, a colon, binary LLSD in and LLSD notation out. 
 - **H1: a TLS key log.** If the viewer's libcurl writes `SSLKEYLOGFILE`, the reducer decrypts with the key file through tshark on the owner's machine. Wireshark becomes an owner-side tool, not a repository dependency. The key file is as secret as the capture.
 - **H2: the viewer-side record of option E**, which sees request names directly on both grids.
 
-Which route depends on a five-minute test the owner runs (question 3).
+Which route depends on a five-minute test the owner runs (the open question).
 
 **M. Firestorm's message log as a cross-check.** With `LogMessages` on, the viewer's log lists each packet's name, packet id and flags as the viewer read them, to the second. The reducer can read those lines and check that its own decode agrees on names and sequence numbers. It is no substitute for timing.
 
-**E. A test patch to the owner's Firestorm OpenSim build: the control additions (E1) and the update record (E2), both over LEAP.** The patch adds only what LEAP lacks. It registers one new event API (for example `FSTest`, in a new `fstestlistener.cpp`, in the style of `llagentlistener.cpp`).
+**E. A test patch to the owner's Firestorm OpenSim build: the control additions (E1) and the update record (E2), both over LEAP.** The patch adds only what LEAP lacks. It registers one new event API, `FSTest`, in a new `fstestlistener.cpp`, in the style of `llagentlistener.cpp`.
 
 **E1, control.** It adds:
 
-- **the `/wire` chat-bar command**, in Firestorm's existing chat-bar command handler (`cmd_line_chat`, `newview/chatbar_as_cmdline.cpp`, master). The text is consumed locally, and the command and its arguments are posted to the driver;
+- **the `/wire` chat-bar command**, in Firestorm's existing chat-bar command handler (`cmd_line_chat`, `newview/chatbar_as_cmdline.cpp`, master). The text is consumed locally, and the command and its arguments are posted to the driver. A whisper would not do: it reaches the region and anyone within 10 m, and a stock viewer gives a plugin no event for chat;
 - **a local-only notice** from the driver to the owner, through the same handler's result line (`FSCommon::report_cmdline_result`);
 - **a status reply**: the grid's id from the viewer's grid manager, and the patch's version.
 
@@ -229,15 +213,15 @@ It also adds a direct **movement** operation: hold the at, left, up and turn con
 - `LLMessageSystem::logValidMsg`: a machine-readable form with a monotonic time;
 - for H2, `LLCoreHttpUtil::HttpCoroutineAdapter` and `llcorehttp`: the capability name, status and times, **never a URL**.
 
-The record is limited to the own avatar. It reaches the driver, which writes it into the signature through the closed schema, joined to the capture on the **packet sequence number** both carry. The patch lives in the owner's tree, not this repository (LGPL; a derivative for the owner's own use; copyright headers stay; a build handed to anyone else brings the LGPL source obligations). It is about 300 to 500 lines with E1. Firestorm's own build setup is needed to build it (question 11).
+The record is limited to the own avatar. It reaches the driver, which writes it into the signature through the closed schema, joined to the capture on the **packet sequence number** both carry. The patch lives in the owner's tree, not this repository (LGPL; a derivative for the owner's own use; copyright headers stay; a build handed to anyone else brings the LGPL source obligations). It is about 300 to 500 lines with E1.
 
 **N. Latency matching on the Halcyon side.** `tc netem` delay and jitter on the interface the Halcyon grid's region ports use (the Compose bridge, or a loopback alias), set to the round trip the Second Life runs measured. Then a "how it feels" comparison is not confounded by Halcyon's zero latency. It needs root on the grid's host and no code. It is never used against Second Life.
 
-**F. A scripted headless client.** The same LibreMetaverse session in `tests/Halcyon.ViewerTests` walks the course, so the inputs are exactly repeatable and no human is needed. On Halcyon it is a regression check that the physics work can run, and its traffic can be captured and reduced like a viewer's. It is not Firestorm, so it does not show a person's experience. On Second Life a scripted client is an owner decision (question 7).
+**F. A scripted headless client.** The same LibreMetaverse session in `tests/Halcyon.ViewerTests` walks the course, so the inputs are exactly repeatable and no human is needed. On Halcyon it is a regression check that the physics work can run, and its traffic can be captured and reduced like a viewer's. It is not Firestorm, so it does not show a person's experience. It is never used on Second Life (decision 8).
 
 **B. A UDP relay with fault injection**, Halcyon only: the region advertises a loopback alias and the relay forwards, delaying, dropping or reordering chosen message names. It is worth building only if a finding needs a controlled loss to reproduce; Drop a Packet (Background C) and netem cover the simple cases.
 
-**R. A region-side record (the first draft's stage 1, deferred).** A bounded per-agent trace inside the region, behind the admin API. It is the only way to see what Halcyon **meant** to send: a throttled queue, coalesced updates, the scene's frame. That is useful once a comparison finding points into the region code and the capture cannot say why. It cannot run on Second Life and is not part of the comparison. If built, the first draft's rules apply, because it records a person's connection, not the owner's own:
+**R. A region-side record (deferred).** A bounded per-agent trace inside the region, behind the admin API. It is the only way to see what Halcyon **meant** to send: a throttled queue, coalesced updates, the scene's frame. That is useful once a comparison finding points into the region code and the capture cannot say why. It cannot run on Second Life and is not part of the comparison. If built, these rules apply, because it records a person's connection, not the owner's own:
 
 - a closed record with no secret in it;
 - `diagnostics:write` to start, stop and read;
@@ -255,57 +239,55 @@ The record is limited to the own avatar. It reaches the driver, which writes it 
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Runs on Second Life | **Yes** | **Yes** | **Yes** | **Yes** | Yes (H1 if the key log works; H2 with E) | No (Halcyon side only) | Owner decision | No |
 | Shows | What each grid sends, when, in what order, with what correction cost | Repeatable inputs in the real viewer; the viewer's shown position, sampled | Movement holds that do not depend on keyboard focus | What the viewer predicted and corrected, per update | Capabilities and the event queue | A fair feel comparison | Repeatable inputs, not Firestorm | What the region meant to send |
-| Needs a viewer change | No | **No** (stock 7.2.5) | Yes | Yes | No (H1) or E (H2) | No | No | No |
+| Needs a viewer change | No | **No** (stock LEAP) | Yes | Yes | No (H1) or E (H2) | No | No | No |
 | Effort | M to L, two sessions; no new dependency | M, one session | S in the owner's tree | S to M in the owner's tree | S (H1) or with E | None (a command) | S to M | M plus a security review |
-| Secret risk | Raw capture: a live credential, local only; signature: none by construction | Holds a logged-in session; closed step set, no socket | None beyond L | Through the driver's closed schema | The key file is a credential; local | None | Test accounts | Low, by the first draft's design |
+| Secret risk | Raw capture: a live credential, local only; signature: none by construction | Holds a logged-in session; closed step set, no socket | None beyond L | Through the driver's closed schema | The key file is a credential; local | None | Test accounts | Low, by the rules under R |
 
-## Decision (proposed)
+## Decision
 
-1. **Stage 1, brief 51: C, S and L, UDP only.** The driver works with stock LEAP, and with the patch when present (attended runs need the patch's `/wire` command, or the named-pipe trigger without it). It contains:
+1. **The test viewer is one Firestorm OpenSim build, the same on both grids: the owner's own build** of Firestorm master at commit `8d70b2aadf` (7.3.0, OpenSim support on, channel `Firestorm-private`), with the test patch of decision 4 on top. A difference between the grids is never a difference between two builds. The notes marked *master only* in Background B apply to it, in particular rule 3's two inbound queues.
+2. **Stage 1 (brief 51): C, S and L, UDP only.** It contains:
    - the capture helper, the reducer and the comparer, with the canary test;
    - the scenario files, the course scripts, the marker convention and the run sheet;
-   - the LEAP driver, `viewer`, `trigger` and `run`.
+   - the LEAP driver, with `viewer`, `trigger` and `run`.
 
-   It answers the owner's question, repeatably, for the traffic that carries movement, animation and most object updates, on both grids, with no change to Halcyon and none to the viewer.
-2. **The owner's first runs** come straight after: `walk-wall`, `ramp` and `idle-60` on the seed world and on a Second Life region, three runs each, started with `/wire` on the owner's main account. The report's differences go into the Second Life check register as *Measured* wire findings.
-3. **Stage 1b, brief 57: the test patch (E1 and E2)** on the owner's build. The driver detects the patch's event API and uses it when present (E1 for the `/wire` command and movement holds; E2 for the update record). It falls back to the stock route when the API is not there. Brief 57 holds the contract both sides implement, and it can run beside brief 51.
-4. **Then H**, by H1 or H2 according to the owner's key-log test (question 3).
-5. **Each difference is classed** as:
+   It answers the question repeatably, for the traffic that carries movement, animation and most object updates, on both grids, with no change to Halcyon.
+3. **Runs on Second Life are attended, on the owner's main account.** In the owner's words: *"This isn't for interactions with others, it's for quick validation tests and data gathering."*
+   - The owner logs in by hand, goes to the course, and starts each scenario with the local `/wire` command. The driver acts only on that command, and `/wire stop` ends a run.
+   - Unattended runs, where the tool launches the viewer and logs in, are for Halcyon test accounts only.
+4. **Stage 1b (brief 57): the test patch, E1 and E2.** A session writes it from the brief, on its own branch in a separate clone of Firestorm, never in the reference checkout. The owner builds and runs it. Brief 57 holds the `FSTest` contract that both sides implement, so it runs beside brief 51. The driver uses the patch when present and falls back to stock LEAP when it is not.
+5. **The runs.** Scenarios are run in any order. **Halcyon is always re-tested on its current build**: a Halcyon signature records the commit of the grid it ran against, and the viewer build, and is re-taken after changes to the code it exercises. The first Halcyon runs are therefore taken on the current branch, before any comparison is read. The report's differences go into the Second Life check register as *Measured* wire findings.
+6. **Reference signatures stay out of the repository.** A reduced reference run kept for regression checks goes stale as either grid changes. It is kept with the Second Life check results and rebuilt from time to time, never committed.
+7. **Then H**, by H1 or H2 according to the key-log test (the open question).
+8. **Options not taken:** latency matching (N) is not used, since the round trip is printed beside every timing; a headless client (F) is never used on Second Life, though it may be used on Halcyon as a regression check; B and R are deferred until a finding needs them.
+9. **Each difference is classed** as:
    - **by design**: cite the ADR;
-   - **viewer behaviour**: the same on both grids once latency is matched, or explained by E2's record;
-   - **network**: it goes away under N;
+   - **viewer behaviour**: the same on both grids, or explained by E2's record;
+   - **network**: explained by the round trip;
    - **a candidate Halcyon defect**: read the code that produced it; the standing rule decides, and an ADR or brief records the decision.
-6. **N, F, B and R when a finding needs them**, not before.
-7. **The two region hazards** (`debug packet` to standard output and `[Statistics.Binary]` with circuit codes) are a separate clean-up (question 9). The first draft tied their removal to option R; they are hazards whether or not R is built.
+10. **Names:** the tool `tools/Halcyon.WireCompare`, its command `halcyon-wire`, the guide `docs/wire-comparison.md`, marker channel 7041.
 
 ## Consequences
 
 - A new tool under `tools/` and a guide in `docs/`. The tool holds the capture helper, the reducer, the comparer, the LEAP driver and the run orchestrator. The guide covers: capturing, running, reducing, comparing, the hygiene rules, the scenario files, markers, the course and the run sheet.
-- No change to any Halcyon process, setting, route or schema in stage 1, and no change to the viewer.
+- No change to any Halcyon process, setting, route or schema in stage 1. The viewer changes only by the test patch, in the owner's own clone.
 - The Second Life check harness gains a fourth kind of check, the **wire comparison**. Wire claims can be *Measured* from then on, and "the wire protocol cannot be checked" stops being true for anything a viewer exercises.
 - The owner runs the captures and the viewer. A session never handles a raw capture, only signatures and reports.
 - A run on Second Life is an attended, driven session on the owner's main account, started and stoppable by the owner, for validation and data gathering, not interaction with others.
 - Each Second Life run depends on Second Life's state on the day (region load, network path). The repetition and the round-trip figure in every report are there so a single bad run is not read as a rule.
+- A comparison names the Halcyon commit and the viewer build of each side, so a stale Halcyon signature is visible.
+- Nothing is left in the world after a run: the course is rezzed for the run and deletes itself after it.
 - The driver depends on LEAP's event-API names and arguments in the owner's release. An upgrade of the viewer is checked against them (the driver logs the viewer's `features` and fails a step clearly when an operation is missing).
 
-## Open questions for the owner
+## Open question for the owner
 
-1. **Which scenarios first?** Proposed: the wall, the ramp and idle (the reason this started), then login cold and warm, sit, and the teleports. Missing any, or any not worth it?
-2. *Decided 2026-11-19:* the Firestorm OpenSim build, the same on both grids.
-3. **The key-log test** (decides H1 against H2): start Firestorm from a shell with `SSLKEYLOGFILE=/some/private/file` set, log in to Second Life, and see whether the file fills. Five minutes; the file is a secret, delete it after.
-4. **Where on Second Life?** The course needs land where the owner may rez: own land, or a public sandbox (others come and go, and the region's load varies). Same region every time, if possible.
-5. **Latency matching (N):** wanted for the feel comparisons, or is the round trip in every report enough?
-6. **What is kept, and where?** Proposed: signatures and reports with the Second Life check results, outside the repository; raw captures deleted after reduction. Should a reduced Second Life reference signature ever be committed as a regression baseline (it holds only the owner's own movement and timing)?
-7. *Decided 2026-11-19:* the owner's main account, attended runs started by a local `/wire` command (owner decision 4). Still open: whether the headless client (F) on Second Life is ever wanted.
-8. **Names:** the tool (proposed `tools/Halcyon.WireCompare`, command `halcyon-wire`), the guide (`docs/wire-comparison.md`) and the marker channel number.
-9. **The two region hazards:** retire `debug packet` and `[Statistics.Binary]` now, with an upgrade note, independent of this work? Or keep `debug packet` with bounds and the log's redaction?
-10. **R:** keep it on the list as deferred, or drop it?
-11. *Decided 2026-11-19:* a session writes the patch from brief 57, on a branch of a separate clone, against the owner's build (master `8d70b2aadf`, 7.3.0, OpenSim). The owner builds it (the machine builds Firestorm) and runs it (owner decisions 3 and 5).
+**The key-log test** (decides H1 against H2): start Firestorm from a shell with `SSLKEYLOGFILE=/some/private/file` set, log in to Second Life, and see whether the file fills. Five minutes; the file is a secret, delete it after. Until then H waits; nothing in stage 1 depends on it.
 
 ## Evidence
 
-- This repository at `modernize/dotnet11`, read 2026-11-18: `src/Halcyon.Region/ClientStack/LindenUDP/LLUDPServer.cs` (`PacketReceived`, `SendPacketData`, `LogPacketHeader`), `LLClientView.cs` (`DebugPacket`, `SendAvatarTerseUpdate`, `CreateAvatarImprovedBlock`), `src/Halcyon/HalcyonSimulator.cs` (`debug packet`), `tests/Halcyon.ViewerTests` (`ViewerSession`, `EventQueueTap`, `RoundRobinProxy`), `deploy/compose/config/proxy/Caddyfile`, `docs/security.md`, `docs/configuration.md` (`[Statistics.Binary]`, `outside_ip`).
+- This repository at `modernize/dotnet11`, read 2026-11-18: `src/Halcyon.Region/ClientStack/LindenUDP/LLUDPServer.cs` (`PacketReceived`, `SendPacketData`), `LLClientView.cs` (`SendAvatarTerseUpdate`, `CreateAvatarImprovedBlock`), `tests/Halcyon.ViewerTests` (`ViewerSession`, `EventQueueTap`, `RoundRobinProxy`), `deploy/compose/config/proxy/Caddyfile`, `docs/security.md`, `docs/configuration.md` (`outside_ip`).
 - LibreMetaverse.Protocol 3.3.0 in the NuGet cache (`Packet.BuildPacket`); no `message_template.msg` in the repository or the package.
+- The owner's build of master in the reference checkout: `build-linux-x86_64/newview/packaged/build_data.json` (version 7.3.0, channel `Firestorm-private`) and `CMakeCache.txt` (`OPENSIM` ON), read 2026-11-19.
 - The Firestorm source, **7.2.5** (tag `Firestorm_Release_7.2.5.81788`) and **master 26.4.0**, read 2026-11-18 (the files listed in Backgrounds B and C), and on 2026-11-19:
   - `indra/llcommon/llerror.cpp` (`utcTime`, the log line's one-second time);
   - `indra/newview/app_settings/settings.xml` (`ConnectionPort`, `ConnectionPortEnabled`);
