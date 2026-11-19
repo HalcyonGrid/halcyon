@@ -70,6 +70,7 @@ namespace Halcyon.SeedBuilder
             LandingSign(b);
             Teleporter(b, "Teleporter to Region A", "teleport-to-a", 32f, 122f, "Touch: the map opens at Region A.", 255, 190, 120);
             HelloBox(b, 40f, 122f);
+            WalkField.Build(b);
 
             return b.Finish("region-b.oar", 1);
         }
@@ -97,7 +98,8 @@ namespace Halcyon.SeedBuilder
                 "Halcyon test world: Region B\n"
                 + "Teleport: the pad takes you back to Region A\n"
                 + "Cross regions: the path west is the border path\n"
-                + "Scripts: the Hello box");
+                + "Scripts: the Hello box\n"
+                + "Walk field: the flat area east of the path's end (x 104 to 204)");
         }
 
         // Item 2: the border path, a line of flat prims from A's centre east over the seam and on into B, and a post on each side of the border.
@@ -266,6 +268,14 @@ namespace Halcyon.SeedBuilder
         // Item 11: a mesh ramp with a physics shape, that an avatar can walk up and stand on (checklist: rez and edit mesh).
         private static void MeshRamp(RegionBuilder b)
         {
+            // 8 m long and 4 m wide, 3 m high at the east end: 0.375 of a metre of rise for each metre.
+            SceneObjectGroup ramp = b.Add("Mesh ramp", RampShape(b), new Vector3(8f, 4f, 3f), new Vector3(205f, 150f, OnGround(3f)));
+            RegionBuilder.HoverText(ramp.RootPart, "Mesh ramp\nWalk up it: the mesh has a physics shape.", 255, 255, 200);
+        }
+
+        /// <summary>A mesh prim shape of the ramp mesh (the wedge that rises to the east; the prim's size scales it), whose asset the archive of the region carries.</summary>
+        internal static PrimitiveBaseShape RampShape(RegionBuilder b)
+        {
             byte[] mesh = RampMesh.Build();
             UUID meshId = SeedIds.ForContent("mesh/ramp", mesh);
             b.AddAsset(new SeedAsset(meshId, AssetType.Mesh, mesh));
@@ -274,10 +284,7 @@ namespace Halcyon.SeedBuilder
             shape.SculptEntry = true;
             shape.SculptType = (byte)SculptType.Mesh;
             shape.SculptTexture = meshId;
-
-            // 8 m long and 4 m wide, 3 m high at the east end: 0.375 of a metre of rise for each metre.
-            SceneObjectGroup ramp = b.Add("Mesh ramp", shape, new Vector3(8f, 4f, 3f), new Vector3(205f, 150f, OnGround(3f)));
-            RegionBuilder.HoverText(ramp.RootPart, "Mesh ramp\nWalk up it: the mesh has a physics shape.", 255, 255, 200);
+            return shape;
         }
     }
 }

@@ -152,6 +152,12 @@ namespace Halcyon.SeedBuilder
             group.RootPart.ObjectFlags |= (uint)PrimFlags.Physics;
         }
 
+        /// <summary>The object is phantom: things pass through it (it is still solid to the eye).</summary>
+        public static void Phantom(SceneObjectGroup group)
+        {
+            group.RootPart.ObjectFlags |= (uint)PrimFlags.Phantom;
+        }
+
         /// <summary>The object cannot be copied by anyone (by its owner and by the next owner): taking it removes it from the world, rezzing it removes it from the inventory.</summary>
         public static void NoCopy(SceneObjectGroup group)
         {

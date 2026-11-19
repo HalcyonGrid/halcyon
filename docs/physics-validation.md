@@ -116,15 +116,23 @@ what PhysX did.
     also spins the object hard, because the old code passes the force's point in the wrong
     frame. Balls and crates spin when walked into. The fix is one line
     (`KickOrRideOnPrim` in `JoltCharacter.cs`) and is the owner's call.
+    *On the test grid:* the flat walk field in Test Region B (x 104 to 204, y 104 to 156) has a
+    wall, a corner, small posts and a cube, doorways 1.2 m and 0.6 m wide, steps, round posts to
+    weave between, a phantom box and a volume box, and a fenced pad of light and heavy balls and
+    crates. Every object says what to expect in its hover text; the lines are in
+    [viewer-validation.md](viewer-validation.md#brief-32-the-flat-walk-field-avatars-against-objects).
 18. **Avatars and avatars.** Walk into another avatar, and push one along. Each should be told
     once, the walker should not pass through, and the pushed avatar moves on its own next frame
     (up to about 33 ms later than under PhysX). Watch for stuttering when two avatars stand
-    touching.
+    touching. *On the test grid:* the avatar pair spot at the start of the walk field (B 112, 124).
 19. **Riding.** Stand on a large physical platform (more than 1.25 m across) that moves. After
     about a second the avatar rides it. Small platforms, and non-physical (scripted) moving
     prims, do not carry the avatar sideways. A rising non-physical elevator lifts it. That was
     PhysX's behaviour too. Try a spinning platform: riding now follows its rotation through
     Jolt's ground velocity, which has not been compared with PhysX.
+    *On the test grid:* the walk field has a non-physical elevator (B 176, 118: rises 3 m) and a
+    non-physical slider (B 176, 110: 6 m east and back), both moved by an `llSetPos` script. It has no
+    moving physical platform: bring your own for the first half of this check.
     *Tune:* constant `MIN_RIDEON_HALF_EXTENTS` in `JoltCharacter.cs` and
     `CharacterRideOnBehavior.cs`.
 20. **Things falling on avatars.** Drop a physical object on an avatar. Both are told. The
