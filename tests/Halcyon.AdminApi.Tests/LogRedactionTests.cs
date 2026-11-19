@@ -47,6 +47,19 @@ namespace Halcyon.AdminApi.Tests
             ("ssh://deploy@host.example.org/repo", new[] { "deploy@" }),
             ("key -----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASC\n-----END PRIVATE KEY----- done", new[] { "MIIEvQIBADANBgkqhkiG9w0BAQEFAASC" }),
             ("first line is fine\n   at Some.Trace() in token=stackTok1 and /CAPS/abc12345/ second line", new[] { "stackTok1", "abc12345" }),
+            ("Authorization: bearer: " + Token + " from 10.0.0.1", new[] { Token }),
+            ("sent Bearer:" + Token + " to peer", new[] { Token }),
+            ("Authorization: Digest username=\"admin\", realm=\"halcyon\", nonce=\"abc123nonce\", uri=\"/v1/x\", response=\"deadbeefcafe0123\" accepted", new[] { "deadbeefcafe0123", "admin", "abc123nonce" }),
+            ("authorization=digest username=bob,response=0123abcd4567 end", new[] { "0123abcd4567", "bob" }),
+            ("config token=\"a \\\" b secretTail\" next", new[] { "secretTail", " b " }),
+            ("config password='it\\'s secretTail2' next", new[] { "secretTail2" }),
+            ("Cookie: theme=dark; sid=cookieSid123; lang=en", new[] { "cookieSid123" }),
+            ("Set-Cookie: PHPSESSID=abcdef0123456; path=/; HttpOnly", new[] { "abcdef0123456" }),
+            ("Cookie: JSESSIONID=js77aa88; x=1", new[] { "js77aa88" }),
+            ("registered path=CAPS/capSecret1/GetTexture for agent", new[] { "capSecret1" }),
+            ("GET /cap/capSecret2/ HTTP/1.1", new[] { "capSecret2" }),
+            ("POST /offline_hook/hookSecret3/SaveMessage/ 200", new[] { "hookSecret3" }),
+            ("seed %2Fcap%2FcapSecret4%2Fseed", new[] { "capSecret4" }),
             ("standard base64 secret c3VwZXJzZWNyZXQr/dmFsdWUvd2l0aC9zbGFzaGVz+K2FuZCtwbHVzZXMrYWJjZGVmZ2g= end", new[] { "c3VwZXJzZWNyZXQr/dmFsdWUvd2l0aC9zbGFzaGVz+K2FuZCtwbHVzZXMrYWJjZGVmZ2g=" }),
         };
 
@@ -115,11 +128,32 @@ namespace Halcyon.AdminApi.Tests
             Assert.That(LogRedaction.Redact(null), Is.Null);
         }
 
+        [TestCase("path of the CAPS folder is fine and so is caps lock")]
+        [TestCase("the capacity/limit is 5 and /capital/x too")]
+        [TestCase("bearer of bad news, bearers: none")]
+        public void TheNewShapesLeaveOrdinaryTextAlone(string line)
+        {
+            Assert.That(LogRedaction.Redact(line), Is.EqualTo(line));
+        }
+
         [Test]
         public void AHugeLineWithNothingToHideIsCheapAndOneThatWouldBeSlowIsRefusedNotPassed()
         {
             string[] shapes =
             {
+                string.Concat(Enumerable.Repeat("Digest a=\"", 800)),
+                "Digest " + string.Concat(Enumerable.Repeat("a=1 ", 2000)),
+                "Digest " + string.Concat(Enumerable.Repeat("a=\"\\\\", 2000)),
+                string.Concat(Enumerable.Repeat("bearer:", 1100)),
+                "bearer" + new string(' ', 8000) + ":",
+                "token=\"" + string.Concat(Enumerable.Repeat("\\\"", 3000)),
+                string.Concat(Enumerable.Repeat("password='\\'", 700)),
+                string.Concat(Enumerable.Repeat("sid=", 2000)),
+                string.Concat(Enumerable.Repeat("caps/", 1600)),
+                string.Concat(Enumerable.Repeat("%2Fcap%2F", 900)),
+                string.Concat(Enumerable.Repeat("offline_hook/", 600)),
+                new string(' ', 8192) + "Digest",
+                "Digest " + new string(' ', 8000) + "a=1",
                 new string('a', 8192),
                 new string('=', 8192),
                 string.Concat(Enumerable.Repeat("token=", 1500)),
@@ -130,12 +164,14 @@ namespace Halcyon.AdminApi.Tests
                 string.Concat(Enumerable.Repeat("x@", 3000)),
             };
 
+            LogRedaction.Redact("warm up the compiled expressions: Server=a;Uid=b; token=c Digest a=1 bearer: x /CAPS/y");
             foreach (string shape in shapes)
             {
                 Stopwatch timer = Stopwatch.StartNew();
                 string cleaned = LogRedaction.Redact(shape);
-                Assert.That(timer.ElapsedMilliseconds, Is.LessThan(2000), "a line of " + shape.Length + " characters starting " + shape.Substring(0, 12));
-                Assert.That(cleaned, Is.Not.Null);
+                // A few milliseconds is the real cost; the margin is for a loaded machine. The 250 ms limit fails a line closed, and none of these may reach it.
+                Assert.That(timer.ElapsedMilliseconds, Is.LessThan(200), "a line of " + shape.Length + " characters starting " + shape.Substring(0, 12));
+                Assert.That(cleaned, Is.Not.EqualTo(LogRedaction.Unchecked), "checked in time, not refused: " + shape.Substring(0, 12));
             }
         }
     }

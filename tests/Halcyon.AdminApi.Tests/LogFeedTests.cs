@@ -97,6 +97,30 @@ namespace Halcyon.AdminApi.Tests
         }
 
         [Test]
+        public void ACutInsideALongBlobWithNoSpaceNearItLeavesNoPartOfTheSecret()
+        {
+            string token = "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_AbCdEfGhIjKlMnOpQrStUvWxYz0123";
+            // One run with no whitespace for thousands of characters, the secret's first 20 characters falling before the 128-character window the cut looks back through
+            // (the front of a secret under the redaction's 40-character blob size and with no digit in it is not recognised).
+            string line = "ERROR " + new string('x', 8192 - 6 - 128 - 20) + token + new string('y', 200);
+
+            string text = LogFeed.Clean(line);
+
+            Assert.That(text, Does.Not.Contain(token.Substring(0, 12)), "not even the front of the token");
+            Assert.That(text, Does.EndWith("[cut]"));
+        }
+
+        [Test]
+        public void ALongLineWithNoWhitespaceAtAllIsNotKeptPartly()
+        {
+            string line = new string('z', 9000);
+
+            string cleaned = LogFeed.Clean(line);
+
+            Assert.That(cleaned, Is.EqualTo(LogRedaction.Unchecked));
+        }
+
+        [Test]
         public void TheScrollbackKeepsTheLastThousandLinesAndResumeSaysWhatWasMissed()
         {
             using LogHarness log = new LogHarness();
