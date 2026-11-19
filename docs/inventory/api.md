@@ -62,7 +62,7 @@ is `404`.
 
 | Name | Method | Body and answer |
 | --- | --- | --- |
-| `FetchInventoryDescendents2`, `FetchLibDescendents2` | POST | LLSD, as the region served them before the move (`folders`: `folder_id`, `owner_id`, `fetch_folders`, `fetch_items`); a zero `folder_id` is the agent's root; library folders are answered from the library, with their items, their subfolders (`categories`) and a `descendents` that counts both. A library folder's `version` (here, in the login skeleton and in AISv3) is made from the folder's own items and subfolders, never 1, so a viewer's cache of the library is refreshed when the library changes |
+| `FetchInventoryDescendents2`, `FetchLibDescendents2` | POST | LLSD, as the region served them before the move (`folders`: `folder_id`, `owner_id`, `fetch_folders`, `fetch_items`); a zero `folder_id` is the agent's root; library folders are answered from the library, with their items, their subfolders (`categories`) and a `descendents` that counts both. A library folder's `version` (here, in the login skeleton and in AISv3) is made from the folder's own items and subfolders (and, for the root, the library's name, so the user server and the inventory service must be configured with the same `LibraryName`), never 1, so a viewer's cache of the library is refreshed when the library changes: a hardening for viewers that fetch the library by these capabilities, not the cause of an empty Library in Firestorm (see AISv3 below) |
 | `FetchInventory2` | POST | LLSD `items`: `item_id`; the reply's `agent_id` is the capability's agent |
 | `FetchLib2` | POST | LLSD `items`: `item_id`, answered from the library |
 | `InventoryAPIv3`, `LibraryAPIv3` | see below | AISv3 |
@@ -77,7 +77,11 @@ is then answered as an empty folder named `[unable to load folder]`; 5 minutes f
 
 `{public_url}/CAPS/INV/{cap}/InventoryAPIv3/...` acts on the capability's agent's inventory, and
 `{public_url}/CAPS/INV/{cap}/LibraryAPIv3/...` on the library, which is read-only (every write there is `403`) except for
-`COPY`. The server is `AisEndpoints.cs` and `AisService.cs`; the requests are those the target viewers make
+`COPY`. **The agent's own capability also reads the library**: a `GET` of `/category/{id}`, `/category/{id}/children` or `/item/{id}` whose id is a library
+folder or item is answered from the library, exactly as `LibraryAPIv3` answers it (the library's owner in `agent_id` and the items' permissions); any other method against a library id
+(`POST`, `PUT`, `PATCH`, `DELETE`, `COPY`, `MOVE`) is `403`, and an id that is neither the agent's nor the library's (another agent's included) is `404` as before. Firestorm needs this: its AIS
+fetch (`bulkFetchViaAis`, `llinventorymodelbackgroundfetch.cpp`) names the library capability only for a folder owned by Second Life's library owner, so for Halcyon's library (another owner id) it
+asks `InventoryAPIv3`, and a `404` there left the viewer with library folders and no items. The aliases (`root` and the others) are always the agent's own folders. The server is `AisEndpoints.cs` and `AisService.cs`; the requests are those the target viewers make
 (`docs/inventory/inventory-service-survey.md` section 1). Bodies are LLSD XML both ways, `application/llsd+xml`, no
 byte-order mark. A folder may be named by its ID or by `root`, `current` (the current outfit), `trash` or `lost_and_found`.
 
@@ -99,13 +103,20 @@ byte-order mark. A folder may be named by its ID or by `root`, `current` (the cu
 Not served, because no target viewer sends them: `/category/{id}/categories`, `COPY` within the inventory, `PUT` or `COPY`
 of a folder's children, and creating items. A request for them is `404` or `405`.
 
+**Open option: the library's owner id.** The library's items and folders are owned by `11111111-1111-0000-0000-000100bba000`, which the viewers do not know as the library's owner: they compare with
+Second Life's library owner in several places besides the AIS capability choice above (`from_library` in the select manager and the face panel, which let a library PBR material be applied to a face without the usual
+permissions, the inventory gallery's drag source and menu, the item side panel's thumbnail button). Using Second Life's id instead would make those places treat Halcyon's library as the library, and Firestorm would
+ask `LibraryAPIv3` for it by itself. It would also change what is stored or sent under the old id: the login's `inventory-lib-owner` and library skeleton, the creator id of every library item
+an account has copied into its inventory (`creatorID`, a migration if the copies should follow), and the viewers' per-library cache files, which are named by the owner id and would be
+fetched afresh once. It is not planned: the agent's capability answering for the library (above) makes the library work for every viewer without it. Undecided; the choice is the owner's.
+
 **Versions.** `_updated_category_versions` maps each folder the request raised to the version the database's own increment
 returned (ADR inventory/0002 point 8), so they only go up; a fetch reads them from the store. Region writes (UDP moves,
 creates, rez, take) raise the same folders the same way.
 
 **Statuses.** `200` with the body above; `400` for a malformed request or body; `403` for a fetch too big, a write the folder
-or item rules refuse, or any write to the library; `404` for an unknown capability, or a folder or item that is not the
-agent's; `405` for a method a path does not serve; `410` for a delete of something already gone; `503` when the store cannot
+or item rules refuse, or any write to the library (by either capability); `404` for an unknown capability, or a folder or item that is neither the
+agent's nor the library's; `405` for a method a path does not serve; `410` for a delete of something already gone; `503` when the store cannot
 be read, when a write does not complete (the storage throws after its deadlock reruns, and the answer's `message` is always "The inventory store did
 not complete the change.", with nothing of the database in it; `500` stays for a bug in the service), when a write's version increment does not come
 back (a folder gone since the check), or when the request is not answered within 60 seconds. A request that makes several store calls (several

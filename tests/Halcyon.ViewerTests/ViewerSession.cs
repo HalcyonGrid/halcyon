@@ -233,6 +233,19 @@ namespace Halcyon.IntegrationTests.Viewer
             }
         }
 
+        /// <summary>Sends any method (PATCH, DELETE, COPY...) with an optional LLSD body to a capability URL and returns what came back.</summary>
+        public static async Task<LlsdResponse> SendLlsd(HttpMethod method, Uri url, OSD body = null)
+        {
+            using (HttpRequestMessage request = new HttpRequestMessage(method, url))
+            {
+                request.Headers.TryAddWithoutValidation("Accept", "application/llsd+xml");
+                if (body != null)
+                    request.Content = new StringContent(OSDParser.SerializeLLSDXmlString(body), Encoding.UTF8, "application/llsd+xml");
+                using (HttpResponseMessage response = await s_http.SendAsync(request))
+                    return new LlsdResponse(response.StatusCode, response.Content.Headers.ContentType?.MediaType, await response.Content.ReadAsByteArrayAsync());
+            }
+        }
+
         /// <summary>POSTs LLSD to the named capability of this agent.</summary>
         public async Task<LlsdResponse> PostCapability(string name, OSD body)
         {

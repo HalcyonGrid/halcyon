@@ -36,11 +36,25 @@ namespace Halcyon.IntegrationTests.Viewer
             }
         }
 
+        /// <summary>The two test accounts as the start-up command file makes them (<c>ensure user</c> with the fixed ids): the command serves no others.</summary>
+        private static async Task<(ViewerAccount Test, ViewerAccount Friend)> FixedAccounts()
+        {
+            ViewerAccount test = new ViewerAccount("Test", "User", "viewer-test-password", Halcyon.Data.TestGridData.TestUserId);
+            ViewerAccount friend = new ViewerAccount("Test", "Friend", "viewer-test-password", Halcyon.Data.TestGridData.TestFriendId);
+            foreach (ViewerAccount account in new[] { test, friend })
+            {
+                World.UserServer.WriteLine("ensure user " + account.First + " " + account.Last + " " + account.Password + " 1000 1000 " + account.First.ToLowerInvariant() + "@example.com " + account.Id);
+                ViewerAccount waiting = account;
+                await LoginTests.WaitFor(() => Scalar("SELECT COUNT(*) FROM users WHERE UUID = @a", ("@a", waiting.Id.ToString())) == 1
+                    && Scalar("SELECT COUNT(*) FROM inventoryfolders WHERE agentID = @a", ("@a", waiting.Id.ToString())) >= Halcyon.Data.InventorySkeleton.Create(UUID.Zero).Count,
+                    "the account " + account.First + " " + account.Last, 60);
+            }
+            return (test, friend);
+        }
+
         private static async Task<(ViewerAccount Test, ViewerAccount Friend)> MadeAccounts()
         {
-            string suffix = Guid.NewGuid().ToString("N").Substring(0, 6);
-            ViewerAccount test = await World.CreateAccount("Test", "User" + suffix);
-            ViewerAccount friend = await World.CreateAccount("Test", "Friend" + suffix);
+            var (test, friend) = await FixedAccounts();
             World.UserServer.WriteLine("ensure test-data " + test.First + " " + test.Last + " " + friend.First + " " + friend.Last);
             // 11 items of the kind, 3 nested notes and 200 small ones, in each account.
             foreach (ViewerAccount account in new[] { test, friend })
@@ -109,6 +123,24 @@ namespace Halcyon.IntegrationTests.Viewer
             GroupRole tester = roles.Values.Single(r => r.Name == "Tester");
             GroupRole everyone = roles.Values.Single(r => r.Name == "Everyone");
             Assert.That((tester.Powers & GroupPowers.Invite) != 0 && (everyone.Powers & GroupPowers.Invite) == 0, Is.True, "the extra role has a power Everyone lacks");
+        }
+
+        [Test]
+        public async Task TheConsoleCommandRefusesAResidentCalledTestFriendAndMakesNothing()
+        {
+            // Two accounts with the names a start-up file would name but not the test accounts' ids (what a real grid's residents have).
+            await FixedAccounts();
+            string suffix = Guid.NewGuid().ToString("N").Substring(0, 6);
+            ViewerAccount resident = await World.CreateAccount("Test" + suffix, "User");
+            ViewerAccount other = await World.CreateAccount("Test" + suffix, "Friend");
+
+            World.UserServer.WriteLine("ensure test-data " + resident.First + " " + resident.Last + " " + other.First + " " + other.Last);
+            await LoginTests.WaitFor(() => World.Logs().Contains("[TEST DATA]: Refused"), "the console's refusal", 60);
+
+            Assert.That(Scalar("SELECT COUNT(*) FROM inventoryfolders WHERE agentID = @a AND folderName = 'Test Kit'", ("@a", resident.Id.ToString())), Is.EqualTo(0));
+            Assert.That(Scalar("SELECT COUNT(*) FROM inventoryfolders WHERE agentID = @a AND folderName = 'Test Kit'", ("@a", other.Id.ToString())), Is.EqualTo(0));
+            Assert.That(Scalar("SELECT COUNT(*) FROM osgroup WHERE FounderID = @a", ("@a", resident.Id.ToString())), Is.EqualTo(0));
+            Assert.That(Scalar("SELECT COUNT(*) FROM userfriends WHERE ownerID = @a", ("@a", resident.Id.ToString())), Is.EqualTo(0));
         }
 
         [Test]

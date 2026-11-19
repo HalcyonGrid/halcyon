@@ -481,7 +481,112 @@ namespace Halcyon.InventoryServer.Tests
 
             Assert.That(Ais("DELETE", "category/" + m_libClothing.ID, library: true).Status, Is.EqualTo(403));
             Assert.That(Ais("PATCH", "item/" + m_libItem.ID, new OSDMap(), library: true).Status, Is.EqualTo(403));
-            Assert.That(Ais("GET", "category/" + m_libClothing.ID + "/children").Status, Is.EqualTo(404), "not in the inventory capability");
+        }
+
+        // ---- the library through the inventory capability: Firestorm asks InventoryAPIv3 for a library folder (handoff brief 59 review) ----
+        // Its AIS fetch picks the library capability only for a folder owned by Second Life's library owner, and Halcyon's library has
+        // another owner, so the viewer asks the agent's own capability for library folders and items.
+
+        [Test]
+        public void ALibraryFolderAskedOfTheInventoryCapabilityIsAnsweredWithItsItemsAndSubfolders()
+        {
+            AisResult result = Ais("GET", "category/" + m_libClothing.ID + "/children", query: "depth=0");
+            AssertOk(result);
+            OSDMap folder = Map(result);
+            Assert.That(folder["category_id"].AsUUID(), Is.EqualTo(m_libClothing.ID));
+            Assert.That(folder["agent_id"].AsUUID(), Is.EqualTo(m_library.Owner), "the library's owner, as the library capability says");
+            Assert.That(folder["parent_id"].AsUUID(), Is.EqualTo(m_library.ID));
+            OSDMap embedded = Embedded(folder);
+            Assert.That(((OSDMap)embedded["items"]).ContainsKey(m_libItem.ID.ToString()), Is.True);
+            Assert.That(((OSDMap)embedded["categories"]).ContainsKey(m_libSub.ID.ToString()), Is.True);
+            // the same answer as the library capability gives
+            Assert.That(OSDParser.SerializeLLSDXmlString(result.Body),
+                Is.EqualTo(OSDParser.SerializeLLSDXmlString(Ais("GET", "category/" + m_libClothing.ID + "/children", query: "depth=0", library: true).Body)));
+        }
+
+        [Test]
+        public void TheLibraryRootByIdAndTheDepthsAViewerAsksFor()
+        {
+            // depth 0: the root's own items and folders, the folders without contents; 1: their contents too; 2: and theirs.
+            OSDMap root0 = Map(Ais("GET", "category/" + m_library.ID + "/children", query: "depth=0"));
+            Assert.That(root0["category_id"].AsUUID(), Is.EqualTo(m_library.ID));
+            OSDMap clothing0 = (OSDMap)((OSDMap)Embedded(root0)["categories"])[m_libClothing.ID.ToString()];
+            Assert.That(clothing0.ContainsKey("_embedded"), Is.False);
+
+            OSDMap clothing1 = (OSDMap)((OSDMap)Embedded(Map(Ais("GET", "category/" + m_library.ID + "/children", query: "depth=1")))["categories"])[m_libClothing.ID.ToString()];
+            Assert.That(((OSDMap)Embedded(clothing1)["items"]).ContainsKey(m_libItem.ID.ToString()), Is.True);
+            OSDMap sub1 = (OSDMap)((OSDMap)Embedded(clothing1)["categories"])[m_libSub.ID.ToString()];
+            Assert.That(sub1.ContainsKey("_embedded"), Is.False);
+
+            OSDMap clothing2 = (OSDMap)((OSDMap)Embedded(Map(Ais("GET", "category/" + m_library.ID + "/children", query: "depth=2")))["categories"])[m_libClothing.ID.ToString()];
+            OSDMap sub2 = (OSDMap)((OSDMap)Embedded(clothing2)["categories"])[m_libSub.ID.ToString()];
+            Assert.That(((OSDMap)Embedded(sub2)["items"]).ContainsKey(m_libSubItem.ID.ToString()), Is.True);
+
+            // the viewer's recursive request: depth 50
+            OSDMap all = Map(Ais("GET", "category/" + m_library.ID + "/children", query: "depth=50"));
+            Assert.That(OSDParser.SerializeLLSDXmlString(all),
+                Is.EqualTo(OSDParser.SerializeLLSDXmlString(Map(Ais("GET", "category/root/children", query: "depth=50", library: true)))));
+        }
+
+        [Test]
+        public void TheRootAliasOnTheInventoryCapabilityIsStillTheAgentsOwnRoot()
+        {
+            Assert.That(Map(Ais("GET", "category/root/children", query: "depth=0"))["category_id"].AsUUID(), Is.EqualTo(m_root.ID));
+        }
+
+        [Test]
+        public void ALibraryItemAskedOfTheInventoryCapabilityIsAnswered()
+        {
+            AisResult result = Ais("GET", "item/" + m_libItem.ID);
+            AssertOk(result);
+            Assert.That(Map(result)["name"].AsString(), Is.EqualTo("library shirt"));
+            Assert.That(Map(result)["agent_id"].AsUUID(), Is.EqualTo(m_library.Owner));
+            Assert.That(((OSDMap)Map(result)["permissions"])["owner_id"].AsUUID(), Is.EqualTo(m_library.Owner));
+            Assert.That(OSDParser.SerializeLLSDXmlString(result.Body), Is.EqualTo(OSDParser.SerializeLLSDXmlString(Ais("GET", "item/" + m_libItem.ID, library: true).Body)));
+            AssertOk(Ais("GET", "item/" + m_libSubItem.ID));
+        }
+
+        [Test]
+        public void EveryWriteAgainstALibraryIdOnTheInventoryCapabilityIsRefusedAndChangesNothing()
+        {
+            string[] verbs = { "POST", "PUT", "PATCH", "DELETE", "COPY", "MOVE" };
+            string[] paths =
+            {
+                "category/" + m_libClothing.ID, "category/" + m_libClothing.ID + "/children", "category/" + m_libClothing.ID + "/links",
+                "category/" + m_library.ID, "item/" + m_libItem.ID, "item/" + m_libSubItem.ID,
+            };
+            int folders = m_store.GetAllFolders(m_agent).Count;
+            foreach (string path in paths)
+            {
+                foreach (string verb in verbs)
+                {
+                    AisResult result = Ais(verb, path, new OSDMap { ["name"] = OSD.FromString("changed") }, destination: m_clothing.ID.ToString());
+                    Assert.That(result.Status, Is.EqualTo(403), verb + " " + path + ": " + OSDParser.SerializeLLSDXmlString(result.Body));
+                }
+            }
+            Assert.That(m_libItem.Name, Is.EqualTo("library shirt"));
+            Assert.That(m_libClothing.Name, Is.EqualTo("Clothing"));
+            Assert.That(m_libClothing.Items.Count, Is.EqualTo(1));
+            Assert.That(m_store.GetAllFolders(m_agent).Count, Is.EqualTo(folders), "nothing copied into the agent's inventory");
+        }
+
+        [Test]
+        public void AnUnknownIdIsStill404OnTheInventoryCapability()
+        {
+            Assert.That(Ais("GET", "category/" + UUID.Random() + "/children", query: "depth=0").Status, Is.EqualTo(404));
+            Assert.That(Ais("GET", "item/" + UUID.Random()).Status, Is.EqualTo(404));
+            Assert.That(Ais("POST", "category/" + UUID.Random(), new OSDMap()).Status, Is.EqualTo(404));
+        }
+
+        [Test]
+        public void AnotherAgentsFolderAndItemAreStillNotFoundAndTheLibraryFallbackReachesOnlyTheLibrary()
+        {
+            UUID other = UUID.Random();
+            Assert.That(Ais("GET", "category/" + m_objects.ID + "/children", query: "depth=1", agent: other).Status, Is.EqualTo(404));
+            Assert.That(Ais("GET", "item/" + m_shirt.ID, agent: other).Status, Is.EqualTo(404));
+            Assert.That(Ais("GET", "category/" + m_objects.ID + "/children", query: "depth=1").Status, Is.EqualTo(200), "its own owner still reads it");
+            // and the library capability still knows nothing of an agent's folders
+            Assert.That(Ais("GET", "category/" + m_objects.ID + "/children", query: "depth=1", library: true).Status, Is.EqualTo(404));
         }
 
         // ---- folder writes ----

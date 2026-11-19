@@ -19,16 +19,25 @@ release notes name each item). Items are newest first within their release. This
    It applies the numbered scripts the database has not had, records each one, and is safe to repeat ([database.md](database.md#upgrading-a-database) has the list).
 3. **Read the items below** for the release you are going to, then start the grid servers and the regions.
 
-## A library folder's version follows what it holds, and a fetch of a library folder lists its subfolders (handoff brief 59)
+## The Library opens with its items in Firestorm; a library folder's version follows what it holds (handoff brief 59)
 
 [inventory/api.md](inventory/api.md). No database upgrade, no setting.
 
 **What you will notice**
 
-- Every library folder used to say version 1 whatever it held, and a viewer keeps the library in its cache and trusts a folder whose version it still sees, so a viewer that had
-  cached a library folder without its items (or before the library gained some) showed folders and no items for ever. A library folder's version is now made from its own items and
-  subfolders (2 or more, the same in every process that reads the same library files), so a viewer fetches a folder again when what it holds changes, and the first login after this
-  upgrade refetches the whole library once. Nothing to do; a viewer that still shows an empty library folder after it should have its cache cleared.
+- **The Library shows its items.** Firestorm fetches inventory through AISv3 (`InventoryAPIv3`, which Halcyon offers and its setting `FSUseAis3Api` turns on by default), and its AIS fetch
+  asks the *library* capability (`LibraryAPIv3`) for a folder only when the folder's owner is Second Life's library owner, which Halcyon's library is not (the library owner id is
+  `11111111-1111-0000-0000-000100bba000`). So Firestorm asked the agent's own capability for every library folder, and the inventory service answered `404`: the viewer retried, gave the
+  folder the version 0 and left it empty, and fetched it again at every login (a viewer saves a folder to its cache only when it knows its version and holds all it says it holds):
+  "Library: folders but no items". The agent's own capability, `InventoryAPIv3`, now also reads the library: a `GET` of a library folder (`category/{id}/children`) or item
+  (`item/{id}`) is answered from the library, the same answer `LibraryAPIv3` gives, with the library's owner; every other method against a library id is `403` (the library stays read-only),
+  and an unknown id, or another agent's, is still `404`. Restart the inventory service (a Halcyon build with this change), log in, and open the Library: its folders list their items. If
+  one still shows none, clear the viewer's cache once (a viewer that had stored an empty library folder keeps it until its version changes or the cache is cleared).
+- A library folder's version is now made from its own items and subfolders (2 or more, the same in every process that reads the same library files); every library folder used to say
+  version 1 whatever it held. This is a hardening for viewers that fetch by `FetchLibDescendents2` (the legacy path), which trust a cached folder whose version they still see: one that had
+  cached a library folder without its items, or before the library gained some, was never told otherwise. A viewer fetches a folder again when what it holds changes, and the first login
+  after this upgrade refetches the whole library once (every version changes). Nothing to do. The two copies of the library (the user server's login skeleton and the inventory service's
+  answers) must use the same `LibraryName`: the name is part of the root folder's version, and a mismatch gives one extra refetch of the root at every login.
 - `FetchLibDescendents2` (and `FetchInventoryDescendents2` asked for a library folder) now lists a library folder's subfolders and counts them in `descendents`; it answered none.
   `LibraryAPIv3` already did.
 
@@ -40,7 +49,9 @@ release notes name each item). Items are newest first within their release. This
 
 - The user server's start-up command file makes **Test Friend** (password `HALCYON_TEST_PASSWORD`, fixed UUID `5d8a2c10-0000-4000-8000-000000ac0002`) beside Test User and runs the new console command
   `ensure test-data`, which makes the two friends with every right, puts both in the group "Halcyon Testers" and gives each a "Test Kit" inventory folder. Every part does nothing when it is
-  already there; a grid whose volumes were made before gets all of it at its next start, and nothing a resident owns is changed. A grid made by `halcyon-admin grid init` has none of it.
+  already there; a grid whose volumes were made before gets all of it at its next start, and nothing a resident owns is changed (an item moved out of the kit, to the Trash or elsewhere, is left where it is). The command
+  refuses, with a log line and nothing made, accounts that do not have the two fixed ids, so a resident called "Test Friend" on a grid that runs the file is never given any of it; each part
+  (the friendship, the group, each kit) runs on its own, so one that fails does not skip the others. A grid made by `halcyon-admin grid init` has none of it.
 - The test grids' `[GridInfo]` names the grid (`gridname` "Halcyon Test Grid", `gridnick` "halcyon-test"). A viewer stores a grid's information when the grid is added, so refresh the grid in the
   viewer's grid manager to see the name.
 

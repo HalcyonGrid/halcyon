@@ -1,7 +1,9 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
+using System.Net.Http;
 using System.Threading.Tasks;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
@@ -142,6 +144,116 @@ namespace Halcyon.IntegrationTests.Viewer
                 LlsdResponse response = await ViewerSession.GetLlsd(new Uri(library + "/category/" + TexturesFolder + "/children?depth=0"));
                 Assert.That(response.Status, Is.EqualTo(HttpStatusCode.OK), response.Raw);
                 Assert.That(((OSDMap)((OSDMap)((OSDMap)response.Body)["_embedded"])["items"]).Count, Is.EqualTo(58));
+            }
+        }
+
+        // ---- Firestorm asks the agent's own capability for the library (handoff brief 59 review) ----
+        // Its AIS fetch picks LibraryAPIv3 only for a folder owned by Second Life's library owner; this library has another owner, so
+        // the viewer GETs InventoryAPIv3 category/<library folder>/children?depth=0 for each library folder of the login skeleton.
+        // Answered 404, the viewer gave the folder version 0 and left it empty: "Library: folders but no items".
+
+        private static List<Hashtable> SkeletonLibrary(ViewerSession viewer)
+        {
+            return ((ArrayList)viewer.LoginResponse["inventory-skel-lib"]).Cast<Hashtable>().ToList();
+        }
+
+        [Test]
+        public async Task EveryLibraryFolderOfTheLoginSkeletonIsFetchedByTheInventoryCapabilityAsFirestormAsksForIt()
+        {
+            ViewerAccount account = await World.CreateAccount();
+            await using (ViewerSession viewer = await ViewerSession.LogIn(World, account))
+            {
+                Uri inventory = await viewer.Capability("InventoryAPIv3");
+                Assert.That(inventory, Is.Not.Null);
+                List<Hashtable> skeleton = SkeletonLibrary(viewer);
+                Assert.That(skeleton.Count, Is.EqualTo(ShippedFolders + 1));
+
+                int items = 0;
+                foreach (Hashtable folder in skeleton)
+                {
+                    UUID id = new UUID((string)folder["folder_id"]);
+                    LlsdResponse response = await ViewerSession.GetLlsd(new Uri(inventory + "/category/" + id + "/children?depth=0"));
+                    Assert.That(response.Status, Is.EqualTo(HttpStatusCode.OK), folder["name"] + ": " + response.Raw);
+                    OSDMap answer = (OSDMap)response.Body;
+                    Assert.That(answer["category_id"].AsUUID(), Is.EqualTo(id));
+                    Assert.That(answer["agent_id"].AsUUID(), Is.EqualTo(LibraryOwner), "the library's owner, so the viewer files it as the library");
+                    Assert.That(answer["version"].AsInteger(), Is.EqualTo(Convert.ToInt32(folder["version"])), "the version the login skeleton gave: the viewer's cache stays valid");
+                    items += ((OSDMap)((OSDMap)answer["_embedded"])["items"]).Count;
+                }
+                Assert.That(items, Is.EqualTo(ShippedItems));
+            }
+        }
+
+        [Test]
+        public async Task TheTexturesFolderAndTheRootAndTheViewersRecursiveRequestArriveByTheInventoryCapability()
+        {
+            ViewerAccount account = await World.CreateAccount();
+            await using (ViewerSession viewer = await ViewerSession.LogIn(World, account))
+            {
+                Uri inventory = await viewer.Capability("InventoryAPIv3");
+
+                LlsdResponse textures = await ViewerSession.GetLlsd(new Uri(inventory + "/category/" + TexturesFolder + "/children?depth=0"));
+                Assert.That(((OSDMap)((OSDMap)((OSDMap)textures.Body)["_embedded"])["items"]).Count, Is.EqualTo(58));
+
+                LlsdResponse recursive = await ViewerSession.GetLlsd(new Uri(inventory + "/category/" + LibraryRoot + "/children?depth=50"));
+                Assert.That(recursive.Status, Is.EqualTo(HttpStatusCode.OK), recursive.Raw);
+                Dictionary<UUID, OSDMap> folders = new Dictionary<UUID, OSDMap>();
+                Dictionary<UUID, OSDMap> items = new Dictionary<UUID, OSDMap>();
+                Collect((OSDMap)recursive.Body, folders, items);
+                Assert.That(folders.Count, Is.EqualTo(ShippedFolders + 1));
+                Assert.That(items.Count, Is.EqualTo(ShippedItems));
+
+                // one item by id, as FetchItem asks
+                UUID tile = new UUID("00000000-0000-2222-4444-100000001000");
+                LlsdResponse item = await ViewerSession.GetLlsd(new Uri(inventory + "/item/" + tile));
+                Assert.That(item.Status, Is.EqualTo(HttpStatusCode.OK), item.Raw);
+                Assert.That(((OSDMap)item.Body)["name"].AsString(), Is.EqualTo("4-tile2"));
+            }
+        }
+
+        [Test]
+        public async Task TheLibraryStaysReadOnlyAndAnotherAgentsFoldersStayHiddenThroughTheInventoryCapability()
+        {
+            ViewerAccount account = await World.CreateAccount();
+            ViewerAccount other = await World.CreateAccount();
+            await using (ViewerSession viewer = await ViewerSession.LogIn(World, account))
+            await using (ViewerSession stranger = await ViewerSession.LogIn(World, other))
+            {
+                Uri inventory = await viewer.Capability("InventoryAPIv3");
+                Assert.That((await ViewerSession.SendLlsd(HttpMethod.Delete, new Uri(inventory + "/category/" + TexturesFolder))).Status, Is.EqualTo(HttpStatusCode.Forbidden));
+                Assert.That((await ViewerSession.SendLlsd(HttpMethod.Delete, new Uri(inventory + "/category/" + TexturesFolder + "/children"))).Status, Is.EqualTo(HttpStatusCode.Forbidden));
+                Assert.That((await ViewerSession.SendLlsd(new HttpMethod("PATCH"), new Uri(inventory + "/category/" + TexturesFolder), new OSDMap { ["name"] = OSD.FromString("x") })).Status, Is.EqualTo(HttpStatusCode.Forbidden));
+                Assert.That((await ViewerSession.SendLlsd(new HttpMethod("PATCH"), new Uri(inventory + "/item/00000000-0000-2222-4444-100000001000"), new OSDMap { ["name"] = OSD.FromString("x") })).Status, Is.EqualTo(HttpStatusCode.Forbidden));
+                Assert.That((await ViewerSession.GetLlsd(new Uri(inventory + "/category/" + UUID.Random() + "/children?depth=0"))).Status, Is.EqualTo(HttpStatusCode.NotFound));
+
+                // the texture folder still has all 58
+                LlsdResponse textures = await ViewerSession.GetLlsd(new Uri(inventory + "/category/" + TexturesFolder + "/children?depth=0"));
+                Assert.That(((OSDMap)((OSDMap)((OSDMap)textures.Body)["_embedded"])["items"]).Count, Is.EqualTo(58));
+
+                // another agent's folder id is not served on this agent's capability
+                UUID strangersRoot = new UUID((string)((Hashtable)((ArrayList)stranger.LoginResponse["inventory-root"])[0])["folder_id"]);
+                Assert.That(strangersRoot, Is.Not.EqualTo(UUID.Zero));
+                Assert.That((await ViewerSession.GetLlsd(new Uri(inventory + "/category/" + strangersRoot + "/children?depth=1"))).Status, Is.EqualTo(HttpStatusCode.NotFound));
+                Assert.That((await ViewerSession.GetLlsd(new Uri(await stranger.Capability("InventoryAPIv3") + "/category/" + strangersRoot + "/children?depth=0"))).Status, Is.EqualTo(HttpStatusCode.OK), "its own owner reads it");
+            }
+        }
+
+        [Test]
+        public async Task TheLoginSkeletonsLibraryIsAsItWas()
+        {
+            ViewerAccount account = await World.CreateAccount();
+            await using (ViewerSession viewer = await ViewerSession.LogIn(World, account))
+            {
+                ArrayList libRoot = (ArrayList)viewer.LoginResponse["inventory-lib-root"];
+                Assert.That(libRoot.Count, Is.EqualTo(1));
+                Assert.That(new UUID((string)((Hashtable)libRoot[0])["folder_id"]), Is.EqualTo(LibraryRoot));
+                ArrayList libOwner = (ArrayList)viewer.LoginResponse["inventory-lib-owner"];
+                Assert.That(new UUID((string)((Hashtable)libOwner[0])["agent_id"]), Is.EqualTo(LibraryOwner));
+
+                List<Hashtable> skeleton = SkeletonLibrary(viewer);
+                Assert.That(skeleton.Count, Is.EqualTo(ShippedFolders + 1));
+                Assert.That(skeleton.Select(f => new UUID((string)f["folder_id"])), Does.Contain(LibraryRoot));
+                Assert.That(skeleton.All(f => Convert.ToInt32(f["version"]) > 1), Is.True, "every folder's version is a hash of what it holds");
             }
         }
 

@@ -100,6 +100,10 @@ namespace Halcyon.InventoryServer
     /// A request that makes several store calls is not rolled back when a later one fails: each completed call is a whole,
     /// versioned change, and the 503 tells the viewer to refetch.
     ///
+    /// The agent's own capability (<c>InventoryAPIv3</c>) also reads the library, and only reads it: a GET of a library folder or item
+    /// is answered from the library, any other verb against a library ID is 403, and nothing of another agent's inventory is reachable
+    /// (Firestorm asks this capability for library folders, because its choice of capability tests for Second Life's library owner).
+    ///
     /// Not served, because no target viewer makes them: <c>/category/{id}/categories</c>, <c>COPY</c> within the
     /// inventory, creating items (as opposed to folders and links), and the Trash shortcut's writes beyond the aliases.
     /// </summary>
@@ -164,7 +168,7 @@ namespace Halcyon.InventoryServer
 
                     if (method == "GET")
                         return FetchItem(request, itemId);
-                    if (request.Library)
+                    if (request.Library || IsLibraryItem(itemId))
                         return AisResult.Error(403, "The library cannot be changed.");
                     if (method == "PATCH")
                         return UpdateItem(request, itemId);
@@ -179,7 +183,14 @@ namespace Halcyon.InventoryServer
                     if (sub != null && sub != "children" && sub != "links")
                         return AisResult.Error(404, "Not served: /category/{id}/" + sub);
 
-                    FolderTree tree = request.Library ? LibraryTree() : InventoryTree(request.AgentId);
+                    // A library folder asked of the agent's own capability is answered from the library, read-only: Firestorm asks
+                    // InventoryAPIv3 for every folder whose owner is not Second Life's library owner, and Halcyon's library has another.
+                    UUID folderId;
+                    bool libraryFolder = !request.Library && UUID.TryParse(path[1], out folderId) && LibraryTree().Folders.ContainsKey(folderId);
+                    if (libraryFolder && method != "GET")
+                        return AisResult.Error(403, "The library cannot be changed.");
+
+                    FolderTree tree = request.Library || libraryFolder ? LibraryTree() : InventoryTree(request.AgentId);
                     InventoryFolderBase folder = tree.Resolve(path[1]);
 
                     if (method == "GET")
@@ -470,9 +481,20 @@ namespace Halcyon.InventoryServer
             }
             tree.LoadItems = ids => { };
             tree.FindItem = id => m_library?.FindItem(id);
+            foreach (List<InventoryItemBase> items in tree.Items.Values)
+            {
+                foreach (InventoryItemBase item in items)
+                    tree.ItemsById[item.ID] = item;
+            }
 
             m_libraryTree = tree;
             return tree;
+        }
+
+        /// <summary>Whether this item is one of the library's (indexed once, with the library's tree).</summary>
+        private bool IsLibraryItem(UUID itemId)
+        {
+            return LibraryTree().ItemsById.ContainsKey(itemId);
         }
 
         // ---- fetches ----
@@ -630,6 +652,13 @@ namespace Halcyon.InventoryServer
             {
                 item = OwnedItem(request.AgentId, itemId);
                 tree = item != null && AisLlsd.IsLink(item) ? InventoryTree(request.AgentId) : null;
+
+                // Not the agent's: a library item is answered too (as a library folder is, see Handle); nothing of another agent's.
+                if (item == null && IsLibraryItem(itemId))
+                {
+                    tree = LibraryTree();
+                    item = tree.FindItem(itemId);
+                }
             }
 
             if (item == null)
