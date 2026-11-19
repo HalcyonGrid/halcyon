@@ -26,6 +26,12 @@
  */
 
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using log4net.Appender;
+using log4net.Core;
+using log4net.Repository.Hierarchy;
 using LibreMetaverse;
 using NUnit.Framework;
 using Halcyon.Physics.Manager;
@@ -134,6 +140,229 @@ namespace Halcyon.Physics.Tests
 
             Assert.That(RayDown(108f, 120f)[0].CollisionActor, Is.SameAs(root));
             Assert.That(RayDown(104f, 120f)[0].CollisionActor, Is.Null);
+        }
+
+        /// <summary>Collects what the physics layer logs at error level while a test runs.</summary>
+        private sealed class ErrorCapture : IDisposable
+        {
+            private readonly Hierarchy _repository;
+            private readonly MemoryAppender _appender = new MemoryAppender();
+            private readonly Level _previousLevel;
+
+            public ErrorCapture()
+            {
+                _repository = (Hierarchy)log4net.LogManager.GetRepository(typeof(JoltScene).Assembly);
+                _previousLevel = _repository.Root.Level;
+                _appender.Threshold = Level.Error;
+                _appender.ActivateOptions();
+                _repository.Root.AddAppender(_appender);
+                _repository.Root.Level = Level.All;
+                _repository.Configured = true;
+            }
+
+            public IList<string> Errors
+            {
+                get
+                {
+                    return _appender.GetEvents()
+                        .SelectMany(e => e.ExceptionObject == null ? new[] { e.RenderedMessage } : new[] { e.RenderedMessage, e.ExceptionObject.ToString() })
+                        .ToList();
+                }
+            }
+
+            public void Dispose()
+            {
+                _repository.Root.RemoveAppender(_appender);
+                _repository.Root.Level = _previousLevel;
+            }
+        }
+
+        private void WaitUntilNotBeingLinked(JoltPrim child)
+        {
+            for (int i = 0; i < 300; i++)
+            {
+                bool linking = true;
+                RunSync(scene => linking = child.IsBeingLinked);
+                if (!linking) return;
+
+                Thread.Sleep(10);
+            }
+        }
+
+        [Test]
+        public void ALinkToAParentDeletedBeforeTheLinkRanLeavesTheChildFree()
+        {
+            using (ErrorCapture log = new ErrorCapture())
+            {
+                JoltPrim root = AddDeadBox(new Vector3(110f, 120f, Ground + 2f), new Vector3(1f, 1f, 0.5f), JoltScene.AddPrimShapeFlags.FromSceneStartup);
+                JoltPrim child = AddDeadBox(new Vector3(114f, 120f, Ground + 2f), new Vector3(1f, 1f, 0.5f), JoltScene.AddPrimShapeFlags.FromSceneStartup);
+
+                RunSync(scene =>
+                {
+                    Commands.PrepChildPrimAndLinkCmd link = child.CreateLinkCommand(root, new Vector3(4f, 0f, 0f), Quaternion.Identity);
+                    scene.RemovePrimSync(root);
+                    link.Execute(scene);
+                });
+                Step(2);
+
+                Assert.That(child.IsBeingLinked, Is.False, "the marker does not outlive the request");
+                Assert.That(child.IsChild, Is.False);
+                Assert.That(log.Errors, Is.Empty);
+
+                // And what is sent to it now is its own, not the dead parent's.
+                child.UpdateOffsetPosition(new Vector3(2f, 0f, 0f), Quaternion.Identity);
+                Step(2);
+                Assert.That(PositionOf(child).X, Is.Not.EqualTo(2f), "an offset is for a child, and it is not one");
+            }
+        }
+
+        [Test]
+        public void ALinkOfAChildDeletedBeforeTheLinkRanLeavesTheParentAlone()
+        {
+            using (ErrorCapture log = new ErrorCapture())
+            {
+                JoltPrim root = AddDeadBox(new Vector3(120f, 120f, Ground + 2f), new Vector3(1f, 1f, 0.5f), JoltScene.AddPrimShapeFlags.FromSceneStartup);
+                JoltPrim child = AddDeadBox(new Vector3(124f, 120f, Ground + 2f), new Vector3(1f, 1f, 0.5f), JoltScene.AddPrimShapeFlags.FromSceneStartup);
+
+                RunSync(scene =>
+                {
+                    Commands.PrepChildPrimAndLinkCmd link = child.CreateLinkCommand(root, new Vector3(4f, 0f, 0f), Quaternion.Identity);
+                    scene.RemovePrimSync(child);
+                    link.Execute(scene);
+                });
+                Step(2);
+
+                Assert.That(child.IsBeingLinked, Is.False);
+                Assert.That(root.ChildShapes, Is.Empty, "nothing was linked to the parent");
+                Assert.That(RayDown(120f, 120f)[0].CollisionActor, Is.SameAs(root), "and the parent is as it was");
+                Assert.That(log.Errors, Is.Empty);
+            }
+        }
+
+        [Test]
+        public void ALinkWhoseParentIsDeletedWhileTheChildIsBeingMeshedIsAbandonedCleanly()
+        {
+            using (ErrorCapture log = new ErrorCapture())
+            {
+                JoltPrim root = AddDeadBox(new Vector3(130f, 120f, Ground + 2f), new Vector3(1f, 1f, 0.5f), JoltScene.AddPrimShapeFlags.FromSceneStartup);
+                JoltPrim child = AddDeadBox(new Vector3(134f, 120f, Ground + 2f), new Vector3(1f, 1f, 0.5f), JoltScene.AddPrimShapeFlags.FromSceneStartup);
+
+                // The first stage runs and sends the child to be meshed; the parent is deleted before the mesh comes back.
+                RunSync(scene =>
+                {
+                    Commands.PrepChildPrimAndLinkCmd link = child.CreateLinkCommand(root, new Vector3(4f, 0f, 0f), Quaternion.Identity);
+                    link.Execute(scene);
+                    scene.RemovePrimSync(root);
+                });
+                WaitUntilNotBeingLinked(child);
+                Step(2);
+
+                Assert.That(child.IsBeingLinked, Is.False, "the marker does not outlive the request");
+                Assert.That(child.IsChild, Is.False, "not left the child of a parent that is gone");
+                Assert.That(log.Errors, Is.Empty);
+
+                // The child's commands are not held behind the link that never finished, and it is still a working prim.
+                child.Position = new Vector3(134f, 121f, Ground + 2f);
+                WaitFor(child);
+                Step(2);
+                Assert.That(PositionOf(child).Y, Is.EqualTo(121f).Within(0.01f));
+                Assert.That(RayDown(134f, 121f)[0].CollisionActor, Is.SameAs(child));
+            }
+        }
+
+        [Test]
+        public void ALinkWhoseChildIsDeletedWhileItIsBeingMeshedIsAbandonedCleanly()
+        {
+            using (ErrorCapture log = new ErrorCapture())
+            {
+                JoltPrim root = AddDeadBox(new Vector3(140f, 120f, Ground + 2f), new Vector3(1f, 1f, 0.5f), JoltScene.AddPrimShapeFlags.FromSceneStartup);
+                JoltPrim child = AddDeadBox(new Vector3(144f, 120f, Ground + 2f), new Vector3(1f, 1f, 0.5f), JoltScene.AddPrimShapeFlags.FromSceneStartup);
+
+                RunSync(scene =>
+                {
+                    Commands.PrepChildPrimAndLinkCmd link = child.CreateLinkCommand(root, new Vector3(4f, 0f, 0f), Quaternion.Identity);
+                    link.Execute(scene);
+                    scene.RemovePrimSync(child);
+                });
+                WaitUntilNotBeingLinked(child);
+                Step(2);
+
+                Assert.That(child.IsBeingLinked, Is.False);
+                Assert.That(root.ChildShapes, Is.Empty, "a removed body is not linked");
+                Assert.That(log.Errors, Is.Empty);
+                Assert.That(RayDown(144f, 120f)[0].CollisionActor, Is.Null, "the child is gone, and no shape of it was added to the parent");
+            }
+        }
+
+        [Test]
+        public void CommandsWaitingBehindALinkForAChildThatIsDeletedAreNotAppliedToIt()
+        {
+            using (ErrorCapture log = new ErrorCapture())
+            {
+                JoltPrim root = AddDeadBox(new Vector3(150f, 120f, Ground + 2f), new Vector3(1f, 1f, 0.5f), JoltScene.AddPrimShapeFlags.FromSceneStartup);
+                JoltPrim child = AddDeadBox(new Vector3(154f, 120f, Ground + 2f), new Vector3(1f, 1f, 0.5f), JoltScene.AddPrimShapeFlags.FromSceneStartup);
+
+                RunSync(scene =>
+                {
+                    child.LinkToNewParent(root, new Vector3(4f, 0f, 0f), Quaternion.Identity);
+                    child.UpdateOffsetPosition(new Vector3(6f, 0f, 0f), Quaternion.Identity);
+                    child.SetMaterial(Material.STONE, false, MaterialChanges.All);
+                    child.SubscribeCollisionEvents(0);
+                    scene.RemovePrimSync(child);
+                });
+                WaitUntilNotBeingLinked(child);
+                Seconds(0.5f);
+
+                Assert.That(root.ChildShapes, Is.Empty);
+                Assert.That(RayDown(156f, 120f)[0].CollisionActor, Is.Null, "the offset of a deleted child was not applied to the parent's shape");
+                Assert.That(child.Disposed, Is.True);
+                Assert.That(log.Errors, Is.Empty);
+            }
+        }
+
+        [Test]
+        public void CommandsWaitingBehindALinkForAParentThatIsDeletedDoNotBreakTheScene()
+        {
+            using (ErrorCapture log = new ErrorCapture())
+            {
+                JoltPrim root = AddDeadBox(new Vector3(160f, 120f, Ground + 2f), new Vector3(1f, 1f, 0.5f), JoltScene.AddPrimShapeFlags.FromSceneStartup);
+                JoltPrim child = AddDeadBox(new Vector3(164f, 120f, Ground + 2f), new Vector3(1f, 1f, 0.5f), JoltScene.AddPrimShapeFlags.FromSceneStartup);
+
+                RunSync(scene =>
+                {
+                    child.LinkToNewParent(root, new Vector3(4f, 0f, 0f), Quaternion.Identity);
+                    child.UpdateOffsetPosition(new Vector3(6f, 0f, 0f), Quaternion.Identity);
+                    child.SetMaterial(Material.STONE, false, MaterialChanges.All);
+                    scene.RemovePrimSync(root);
+                });
+                WaitUntilNotBeingLinked(child);
+                Seconds(0.5f);
+
+                Assert.That(child.IsBeingLinked, Is.False);
+                Assert.That(log.Errors, Is.Empty);
+                Step(5);
+                JoltPrim other = AddDeadBox(new Vector3(170f, 120f, Ground + 2f), new Vector3(1f, 1f, 0.5f), JoltScene.AddPrimShapeFlags.FromSceneStartup);
+                Assert.That(RayDown(170f, 120f)[0].CollisionActor, Is.SameAs(other), "the scene goes on");
+            }
+        }
+
+        [Test]
+        public void AnEarlierLinkFinishingDoesNotClearTheMarkerOfALaterRequest()
+        {
+            JoltPrim first = AddDeadBox(new Vector3(180f, 120f, Ground + 2f), new Vector3(1f, 1f, 0.5f), JoltScene.AddPrimShapeFlags.FromSceneStartup);
+            JoltPrim second = AddDeadBox(new Vector3(190f, 120f, Ground + 2f), new Vector3(1f, 1f, 0.5f), JoltScene.AddPrimShapeFlags.FromSceneStartup);
+            JoltPrim child = AddDeadBox(new Vector3(184f, 120f, Ground + 2f), new Vector3(1f, 1f, 0.5f), JoltScene.AddPrimShapeFlags.FromSceneStartup);
+
+            Commands.PrepChildPrimAndLinkCmd firstLink = child.CreateLinkCommand(first, new Vector3(4f, 0f, 0f), Quaternion.Identity);
+            child.CreateLinkCommand(second, new Vector3(-6f, 0f, 0f), Quaternion.Identity);
+            Assert.That(child.IsBeingLinked, Is.True);
+
+            // Only the first runs, as if the second were still on its way.
+            m_scene.QueueCommand(firstLink);
+            WaitForLink(first, child);
+            WaitFor(first, child);
+
+            Assert.That(child.IsBeingLinked, Is.True, "the second request is still pending: the first one's end is not the second's");
         }
     }
 }

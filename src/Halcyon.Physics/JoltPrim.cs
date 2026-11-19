@@ -188,10 +188,23 @@ namespace Halcyon.Physics
         private JoltPrim _parentPrim = null;
 
         /// <summary>
-        /// The root that this prim has been asked to link to, from the call that asked until the link
-        /// is done, when <see cref="_parentPrim"/> takes over. Offsets set in between are sent to it.
+        /// The latest request to link this prim to a root, from the call that asked until its command is done
+        /// (linked, or given up because a prim was deleted), when <see cref="_parentPrim"/> takes over.
+        /// Offsets set in between are sent to the requested root. A request ends only its own marker:
+        /// <see cref="EndLinkRequest"/>.
         /// </summary>
-        private volatile JoltPrim _linkingTo = null;
+        private LinkRequest _pendingLink = null;
+
+        /// <summary>One call of <see cref="LinkToNewParent"/>: the root asked for.</summary>
+        internal sealed class LinkRequest
+        {
+            public readonly JoltPrim Parent;
+
+            public LinkRequest(JoltPrim parent)
+            {
+                Parent = parent;
+            }
+        }
 
         /// <summary>
         /// Shapes that we've absorbed from our children
@@ -1059,8 +1072,33 @@ namespace Halcyon.Physics
                 _rotation = localRot;
             }
 
-            _linkingTo = (JoltPrim)obj;
-            _scene.QueueCommand(new Commands.PrepChildPrimAndLinkCmd((JoltPrim)obj, this, localPos, localRot));
+            _scene.QueueCommand(CreateLinkCommand((JoltPrim)obj, localPos, localRot));
+        }
+
+        /// <summary>Whether a link to a new parent has been asked for and is not done (or failed) yet.</summary>
+        internal bool IsBeingLinked
+        {
+            get { return Volatile.Read(ref _pendingLink) != null; }
+        }
+
+        /// <summary>
+        /// The command that links this prim to a parent; marks the prim as being linked until the command is done.
+        /// Not queued: <see cref="LinkToNewParent"/> queues it.
+        /// </summary>
+        internal Commands.PrepChildPrimAndLinkCmd CreateLinkCommand(JoltPrim parent, LibreMetaverse.Vector3 localPos, LibreMetaverse.Quaternion localRot)
+        {
+            LinkRequest request = new LinkRequest(parent);
+            Volatile.Write(ref _pendingLink, request);
+            return new Commands.PrepChildPrimAndLinkCmd(parent, this, localPos, localRot, request);
+        }
+
+        /// <summary>
+        /// The command for <paramref name="request"/> is done, whatever came of it: if it is still the latest request its
+        /// marker is cleared, and if a later request has replaced it that one's stays.
+        /// </summary>
+        internal void EndLinkRequest(LinkRequest request)
+        {
+            Interlocked.CompareExchange(ref _pendingLink, null, request);
         }
 
         public void DelinkFromParent(LibreMetaverse.Vector3 newWorldPosition, LibreMetaverse.Quaternion newWorldRotation)
@@ -2196,7 +2234,6 @@ namespace Halcyon.Physics
             bool delayInertiaRecalc)
         {
             newChild.ChangeToChild(this, localPos, localRot);
-            newChild._linkingTo = null;
 
             this.CombineChildShape(childShape, newChild, localPos, localRot, delayInertiaRecalc);
         }
@@ -2494,7 +2531,8 @@ namespace Halcyon.Physics
             //handled by setting our position directly. A prim that is being linked is a child
             //already as far as the caller can tell: the update waits behind the link, like every
             //command for the prim, and is applied once the link is done.
-            JoltPrim parent = _linkingTo;
+            LinkRequest request = Volatile.Read(ref _pendingLink);
+            JoltPrim parent = request != null ? request.Parent : null;
             if (parent == null && IsChild) parent = _parentPrim;
 
             if (parent != null)
