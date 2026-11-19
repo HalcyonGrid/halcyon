@@ -153,7 +153,6 @@ namespace Halcyon.Physics
 
         private Dictionary<JoltPrim, KeyValuePair<LibreMetaverse.Vector3, LibreMetaverse.Quaternion>> _kinematicTargets =
             new Dictionary<JoltPrim, KeyValuePair<LibreMetaverse.Vector3, LibreMetaverse.Quaternion>>();
-        private List<JoltPrim> _movedKinematics = new List<JoltPrim>();
 
         /// <summary>Where each avatar's inner body is to be moved in the next step.</summary>
         private Dictionary<JoltCharacter, System.Numerics.Vector3> _characterTargets = new Dictionary<JoltCharacter, System.Numerics.Vector3>();
@@ -444,10 +443,9 @@ namespace Halcyon.Physics
         {
             PendingImpulses.Apply(_world.Bodies);
             StopLockedSpins();
-            ApplyKinematicTargets(timeStep);
+            ApplyKinematicTargets();
             StepWorld(timeStep);
             UndoLockedTurns();
-            StopMovedKinematics();
 
             // PhysX delivered contacts while fetching the step's results, before the prims synced.
             ProcessContactEvents(frameNum);
@@ -1117,8 +1115,9 @@ namespace Halcyon.Physics
         }
 
         /// <summary>
-        /// PhysX's SetKinematicTarget: moves a kinematic body to a pose during the next step,
-        /// pushing what is in its way, rather than teleporting it. Simulation thread only.
+        /// PhysX's SetKinematicTarget: puts a kinematic body (a prim that is not physical, or a selected
+        /// physical one) at a pose before the next step. It is placed, not swept there: nothing between the
+        /// two poses is touched (ADR physics/0005, Amendment 2026-11-18). Simulation thread only.
         /// </summary>
         internal void SetKinematicTarget(JoltPrim prim, LibreMetaverse.Vector3 position, LibreMetaverse.Quaternion rotation)
         {
@@ -1134,7 +1133,7 @@ namespace Halcyon.Physics
             _characterTargets[character] = position;
         }
 
-        private void ApplyKinematicTargets(float timeStep)
+        private void ApplyKinematicTargets()
         {
             if (_characterTargets.Count > 0)
             {
@@ -1159,29 +1158,15 @@ namespace Halcyon.Physics
                 JoltPrim prim = target.Key;
                 if (prim.Disposed || !prim.IsKinematic) continue;
 
-                _world.Bodies.MoveKinematic(prim.Body, PhysUtil.OmvVectorToJolt(target.Value.Key), PhysUtil.OmvRotationToJolt(target.Value.Value), timeStep);
-                _movedKinematics.Add(prim);
+                // Placed, not moved (ADR physics/0005, Amendment 2026-11-18). MoveKinematic gives the body the
+                // velocity of the whole move (a 5 m llSetPos is 330 m/s over one step), and whatever overlapped
+                // the body's old place was thrown at that speed (an object lying half inside it left at 500 m/s).
+                // A placed body touches nothing between the two points; what overlaps its new place is pushed
+                // out by the engine, as for a free physical object.
+                _world.Bodies.SetPositionAndRotation(prim.Body, PhysUtil.OmvVectorToJolt(target.Value.Key), PhysUtil.OmvRotationToJolt(target.Value.Value), JoltPhysicsSharp.Activation.Activate);
             }
 
             _kinematicTargets.Clear();
-        }
-
-        /// <summary>
-        /// PhysX's kinematic targets lasted one step. A Jolt kinematic body keeps the velocity
-        /// MoveKinematic gave it, so a prim's is stopped once it has arrived.
-        /// </summary>
-        private void StopMovedKinematics()
-        {
-            if (_movedKinematics.Count == 0) return;
-
-            foreach (JoltPrim prim in _movedKinematics)
-            {
-                if (prim.Disposed || !prim.IsKinematic) continue;
-
-                _world.Bodies.SetLinearAndAngularVelocity(prim.Body, System.Numerics.Vector3.Zero, System.Numerics.Vector3.Zero);
-            }
-
-            _movedKinematics.Clear();
         }
 
         public void DumpCollisionInfo()
