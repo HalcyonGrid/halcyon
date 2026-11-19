@@ -226,7 +226,7 @@ what PhysX did.
       (llworld.cpp), reached from `LLVOAvatar::resolveHeightGlobal`, takes the nearer of the
       terrain and that plane (with 0.05 m of allowance for the physics engine's error) as the
       ground under the avatar, and the avatar's ankles and its "in the air" test
-      (`FOOT_GROUND_COLLISION_TOLERANCE`, 0.25 m, in `updateCharacter`) use it. A report of
+      (`FOOT_GROUND_COLLISION_TOLERANCE`, 0.25 m, in `updateRootPositionAndRotation`) use it. A report of
       `(0, 0, 0, 1)` (the region's value when the controller is not on the ground) makes the
       viewer's ground the terrain alone, so on a prim the feet pop to the terrain for as long
       as it lasts.
