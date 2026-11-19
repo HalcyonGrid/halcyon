@@ -5,6 +5,7 @@
 listen_address = "*"
 # The regions call this port, on 127.0.0.1 (the Halcyon processes share a network namespace). It is not published.
 port = 8011
-# The offline message service (the grid's own, started with the grid) is the store behind the bridge: an IM for an avatar who is not logged in is stored there (and also sent to a linked
-# phone), a phone's message to an avatar who is not logged in is stored there, and the regions claim from it at login through the bridge. Its address and token are in the environment.
-offline_upstream = "service"
+# The bridge and the built-in offline message service are exclusive on a grid (ADR messaging/0001 amendment 5), so this grid runs no offline message service (compose.phone.yaml
+# does not start it) and the bridge has no offline upstream: an IM for an avatar who is not logged in and has no linked phone is not stored. A grid that wants those kept runs its own
+# store that speaks the legacy offline protocol and sets offline_upstream = "legacy" and offline_upstream_url (docs/in-world-messaging.md).
+offline_upstream = "none"

@@ -72,7 +72,7 @@ namespace Halcyon.ContainerTests
             File.WriteAllText(m_envFile, env.ToString());
 
             // Only what the bridge needs: MySQL and the schema, the shared store the user server's token store uses, the user server, the XMPP server, the cleanup sidecar and the bridge.
-            ProcessResult up = Compose(UpTimeLimit, "up", "--wait", "--quiet-pull", "mysql", "db-init-core", "db-init-rdb", "valkey", "userserver", "offlinemessages", "ejabberd", "ejabberd-cleanup", "imbridge");
+            ProcessResult up = Compose(UpTimeLimit, "up", "--wait", "--quiet-pull", "mysql", "db-init-core", "db-init-rdb", "valkey", "userserver", "ejabberd", "ejabberd-cleanup", "imbridge");
             Assert.That(up.ExitCode, Is.EqualTo(0),
                 "docker compose up --wait failed (are the images built with `mise run images:build`, and are ports 25222, 25280, 18200 to 18209 and 19200 and 19201 free?)\n" + up.Output + "\n" + Logs());
         }
@@ -287,7 +287,7 @@ namespace Halcyon.ContainerTests
                 phone.SendChat("test.user@" + Component, "hello Test User? secret-body-text-two");
                 XElement notice = phone.WaitForChat(TimeSpan.FromSeconds(20));
                 Assert.That(notice, Is.Not.Null, "no answer: the user server did not trust the bridge, or the lookup failed\n" + Logs("imbridge") + Logs("userserver"));
-                Assert.That(TestPhone.BodyOf(notice), Does.StartWith("Stored for Test User"), "found by name through the real user server (H8: its trust check lets the bridge in), not logged in, and stored through the offline service behind the bridge (it is also copied to Test User's own phone, which the next test finds waiting)");
+                Assert.That(TestPhone.BodyOf(notice), Is.EqualTo("Test User is not online."), "found by name through the real user server (H8: its trust check lets the bridge in), not logged in, and not stored: the overlay's bridge has no offline upstream (it and the built-in offline message service are exclusive)");
                 Assert.That((string)notice.Attribute("from"), Does.StartWith("test.user@" + Component));
 
                 phone.SendChat("no.suchperson@" + Component, "hello?");
@@ -313,7 +313,7 @@ namespace Halcyon.ContainerTests
                 // The bridge's own message to the same phone is delivered: the access rule allows the component's domain (without it, mod_block_strangers refuses this too).
                 ProcessResult saved = CurlInServer("-X", "POST", "-H", "Content-Type: text/xml", "-d", SaveMessageBody(Sender, "Phone Sender", TestUser, "from the bridge"), "http://net:8011/offline-hook/" + OfflineSecret + "/SaveMessage/");
                 Assert.That(saved.Output, Does.Contain("<boolean>true</boolean>"));
-                Assert.That(TestPhone.BodyOf(second.ReadUntil(e => e.Name.LocalName == "message" && TestPhone.BodyOf(e) == "from the bridge")), Is.EqualTo("from the bridge"), "after the earlier copy of the phone's message to Test User, which waited for this phone");
+                Assert.That(TestPhone.BodyOf(second.ReadUntil(e => e.Name.LocalName == "message" && TestPhone.BodyOf(e) == "from the bridge")), Is.EqualTo("from the bridge"));
             }
         }
 
@@ -388,24 +388,21 @@ namespace Halcyon.ContainerTests
         }
 
         [Test, Order(10)]
-        public void AnOfflineImForAnAvatarWithNoPhoneIsStoredInTheOfflineServiceBehindTheBridgeAndClaimedAtLogin()
+        public void AnOfflineImForAnAvatarWithNoPhoneIsNotStoredAndTheOverlayRunsNoBuiltInOfflineService()
         {
-            // The overlay empties the regions' own offline service address, so without the bridge's upstream nothing would store this (review fix 3).
+            // The bridge and the built-in offline message service are exclusive: the overlay runs the bridge with offline_upstream = "none", so an IM for an avatar who is not online and has no phone
+            // is answered false (the region then tells the sender "Message not saved"), and a retrieval is the empty list.
             Guid nobody = Guid.Parse("5d8a2c10-0000-4000-8000-000000ac0099");
             Mysql("INSERT IGNORE INTO users (UUID, username, lastname, passwordHash, passwordSalt, created, lastLogin, email) VALUES ('" + nobody + "', 'No', 'Phone', 'x', '', 1, 1, 'no@phone.test')");
-            Mysql("DELETE FROM offlines WHERE toAgentId = '" + nobody + "'");
 
             ProcessResult saved = CurlInServer("-X", "POST", "-H", "Content-Type: text/xml", "-d", SaveMessageBody(Sender, "Phone Sender", nobody, "for someone with no phone secret-body-text-store"),
                 "http://net:8011/offline-hook/" + OfflineSecret + "/SaveMessage/");
-            Assert.That(saved.Output, Does.Contain("<boolean>true</boolean>"), "stored by the service behind the bridge\n" + saved.Output + Logs("imbridge"));
-            Assert.That(Mysql("SELECT COUNT(*) FROM offlines WHERE toAgentId = '" + nobody + "'"), Is.EqualTo("1"));
+            Assert.That(saved.Output, Does.Contain("<boolean>false</boolean>"), "nothing stores it\n" + saved.Output + Logs("imbridge"));
 
             ProcessResult claimed = CurlInServer("-X", "POST", "-H", "Content-Type: text/xml", "-d", "<UUID><Guid>" + nobody + "</Guid></UUID>", "http://net:8011/offline-hook/" + OfflineSecret + "/RetrieveMessages/");
-            Assert.That(claimed.Output, Does.Contain("for someone with no phone secret-body-text-store"), claimed.Output + Logs("imbridge"));
-            DateTime deadline = DateTime.UtcNow + TimeSpan.FromSeconds(20);
-            while (Mysql("SELECT COUNT(*) FROM offlines WHERE toAgentId = '" + nobody + "'") != "0" && DateTime.UtcNow < deadline)
-                Thread.Sleep(500);
-            Assert.That(Mysql("SELECT COUNT(*) FROM offlines WHERE toAgentId = '" + nobody + "'"), Is.EqualTo("0"), "deleted by the acknowledgement after the reply");
+            Assert.That(claimed.Output, Does.Not.Contain("secret-body-text-store"), claimed.Output + Logs("imbridge"));
+
+            Assert.That(Compose(TimeSpan.FromMinutes(1), "ps", "--all", "--services").Output.Split('\n').Select(l => l.Trim()), Does.Not.Contain("offlinemessages"), "the overlay does not run the built-in offline message service");
         }
 
         [Test, Order(11)]

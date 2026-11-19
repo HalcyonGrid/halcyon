@@ -83,6 +83,9 @@ namespace Halcyon.ImBridge.Tests
             Assert.That(overlay, Does.Contain("HALCYON__IMBRIDGE__TOKEN: ${HALCYON_IMBRIDGE_TOKEN:-halcyon-test-imbridge-token}"));
             Assert.That(overlay, Does.Contain("HALCYON__IMBRIDGE__ALLOW_TEST_TOKEN: ${HALCYON_ALLOW_TEST_TOKENS:-false}"), "strict by default, like the other services");
             Assert.That(overlay, Does.Contain("HALCYON__MESSAGING__OFFLINEMESSAGESERVICE: \"\""), "a region cannot use both the service and the URL");
+            Assert.That(overlay, Does.Match("(?m)^  offlinemessages:\\s*\\n\\s+profiles:"), "the built-in offline message service is not run beside the bridge (the two are exclusive)");
+            Assert.That(overlay, Does.Not.Contain("OFFLINE_UPSTREAM_TOKEN").And.Not.Contain("OFFLINE_UPSTREAM_URL"), "the bridge has no upstream to that service");
+            Assert.That(Read("deploy", "compose", "config", "imbridge", "imbridge.toml"), Does.Contain("offline_upstream = \"none\""));
             Assert.That(overlay, Does.Contain("/offline-hook/"));
             Assert.That(overlay, Does.Contain("delete_old_messages"), "the scheduled queue cleanup");
 
