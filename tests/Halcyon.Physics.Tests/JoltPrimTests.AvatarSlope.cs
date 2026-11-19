@@ -91,8 +91,9 @@ namespace Halcyon.Physics.Tests
             return new Slope { FootX = 173f, Rise = rise / length, TopX = 173f + slabLength * (float)Math.Cos(angle) };
         }
 
-        private List<Sample> WalkOverSlope(Slope slope, out List<Sample> down)
+        private List<Sample> WalkOverSlope(Slope slope, out List<Sample> down, int phase)
         {
+            Step(phase);    // the avatar's moves are every other step: where they fall against the steps
             JoltCharacter avatar = AddStandingAvatar(170f, 150f);
             avatar.Velocity = new Vector3(WalkInput, 0f, 0f);
             List<Sample> up = Record(avatar, 3.3f);                  // 170 to about 179, with the ramp up

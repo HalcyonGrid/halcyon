@@ -106,6 +106,10 @@ namespace Halcyon.Physics
         /// </summary>
         private const float DEAD_RECKONING_TOLERANCE = 0.1f;
         private const ulong DEAD_RECKONING_MIN_INTERVAL = 100;
+
+        /// <summary>How long (ms) after the controller last stood on something it still reports standing when a move finds no ground, and how far up or down (m) a move may go for that.</summary>
+        private const ulong GROUND_CONTACT_GRACE = 90;
+        private const float GROUND_CONTACT_GRACE_MAX_RISE = 0.05f;
         private const float MIN_RIDEON_HALF_EXTENTS = 0.625f;
         private const float POSITION_COMPARISON_TOLERANCE = 0.1f;
         private const float GRAVITY_PUSHBACK_DIFF_TOLERANCE = 0.001f;
@@ -178,6 +182,8 @@ namespace Halcyon.Physics
         private LibreMetaverse.Vector3 _lastSentPosition;
         private LibreMetaverse.Vector3 _lastSentVelocity;
         private ulong _lastSentTicks;
+
+        private ulong _lastGroundContactTicks;
 
         /// <summary>
         /// Target velocity set by the user (walking, flying, etc)
@@ -870,6 +876,7 @@ namespace Halcyon.Physics
                 if (collidingDown)
                 {
                     _collidingGround = true;
+                    _lastGroundContactTicks = _scene.CharacterTicks();
                     _flying = false;
 
                     _vGravity = LibreMetaverse.Vector3.Zero;
@@ -885,8 +892,18 @@ namespace Halcyon.Physics
             }
             else
             {
-                _colliding = false;
-                _collidingGround = false;
+                // A controller crossing from the flat onto a slope (or over the seam between two
+                // triangles) can lose the ground for a move without having left it. That is not
+                // falling: hold the flags, which the scene presence reads for its animations and
+                // its jump, for a few moves, unless the avatar is plainly going up or down.
+                bool onTheGroundStill = _collidingGround && !_flying
+                    && _scene.CharacterTicks() - _lastGroundContactTicks <= GROUND_CONTACT_GRACE
+                    && Math.Abs(_position.Z - lastPosition.Z) < GROUND_CONTACT_GRACE_MAX_RISE;
+                if (!onTheGroundStill)
+                {
+                    _colliding = false;
+                    _collidingGround = false;
+                }
             }
 
             if (frameNum % 3 == 0)

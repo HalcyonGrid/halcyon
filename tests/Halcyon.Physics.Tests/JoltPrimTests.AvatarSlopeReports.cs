@@ -34,12 +34,11 @@ namespace Halcyon.Physics.Tests
 {
     public partial class JoltPrimTests
     {
-        [TestCase(RampKind.Prim)]
-        [TestCase(RampKind.Mesh)]
-        public void WalkingUpAndDownAGentleRampKeepsTheAvatarOnItsSurfaceWithoutFlickerOrJumps(RampKind kind)
+        [Test]
+        public void WalkingUpAndDownAGentleRampKeepsTheAvatarOnItsSurfaceWithoutFlickerOrJumps([Values(RampKind.Prim, RampKind.Mesh)] RampKind kind, [Values(0, 1)] int phase)
         {
             Slope slope = AddGentleRamp(kind);
-            List<Sample> up = WalkOverSlope(slope, out List<Sample> down);
+            List<Sample> up = WalkOverSlope(slope, out List<Sample> down, phase);
 
             foreach (List<Sample> walk in new[] { up, down })
             {
@@ -59,12 +58,11 @@ namespace Halcyon.Physics.Tests
             }
         }
 
-        [TestCase(RampKind.Prim)]
-        [TestCase(RampKind.Mesh)]
-        public void TheRegionReportsTheVerticalSpeedOfAClimbSoAViewerFollowsTheRamp(RampKind kind)
+        [Test]
+        public void TheRegionReportsTheVerticalSpeedOfAClimbSoAViewerFollowsTheRamp([Values(RampKind.Prim, RampKind.Mesh)] RampKind kind, [Values(0, 1)] int phase)
         {
             Slope slope = AddGentleRamp(kind);
-            List<Sample> up = WalkOverSlope(slope, out List<Sample> down);
+            List<Sample> up = WalkOverSlope(slope, out List<Sample> down, phase);
 
             float climb = WalkInput * slope.Rise;
             foreach (Sample s in up.Where(x => x.Position.X > slope.FootX + 1f && x.Position.X < slope.TopX - 1f))
@@ -83,12 +81,11 @@ namespace Halcyon.Physics.Tests
             Assert.That(up.Skip(100).Count(x => x.Terse), Is.LessThanOrEqualTo(6), "updates on the way up after the foot, over about 2 s");
         }
 
-        [TestCase(RampKind.Prim)]
-        [TestCase(RampKind.Mesh)]
-        public void AViewerWalkingTheAvatarOnTheUpdatesItGetsStaysWithinAHandfulOfCentimetresOnARamp(RampKind kind)
+        [Test]
+        public void AViewerWalkingTheAvatarOnTheUpdatesItGetsStaysWithinAHandfulOfCentimetresOnARamp([Values(RampKind.Prim, RampKind.Mesh)] RampKind kind, [Values(0, 1)] int phase)
         {
             Slope slope = AddGentleRamp(kind);
-            List<Sample> up = WalkOverSlope(slope, out List<Sample> down);
+            List<Sample> up = WalkOverSlope(slope, out List<Sample> down, phase);
 
             Assert.That(ViewerError(up), Is.LessThan(0.2f), "up");
             Assert.That(ViewerError(down), Is.LessThan(0.2f), "down");
@@ -103,6 +100,24 @@ namespace Halcyon.Physics.Tests
 
             // The viewer carries on at the last velocity it was told: the error is how far from the avatar that puts it.
             Assert.That(ViewerError(samples), Is.LessThan(0.25f));
+        }
+
+        [Test]
+        public void AnAvatarWalkingOffALedgeStopsReportingStandingWithinAFewTenthsOfASecond()
+        {
+            // The ground-contact grace for a slope's seams must not hide a real fall.
+            AddBox(new Vector3(100f, 128f, Ground + 1f), new Vector3(8f, 8f, 2f), JoltScene.AddPrimShapeFlags.FromSceneStartup);
+            JoltCharacter avatar = AddAvatar(new Vector3(100f, 128f, Ground + 2f + StandingCentre + 0.2f));
+            Seconds(1.5f);
+            Assert.That(avatar.CollidingGround, Is.True, "standing on the box");
+
+            avatar.Velocity = new Vector3(WalkInput, 0f, 0f);
+            List<Sample> samples = Record(avatar, 2f);
+
+            Sample off = samples.First(x => !x.Ground);
+            Sample edge = samples.First(x => x.Position.X > 104.2f);
+            Assert.That(off.T - edge.T, Is.LessThan(0.4f), "reports it is no longer on the ground");
+            Assert.That(samples.Last().Position.Z, Is.LessThan(Ground + 2f), "it fell");
         }
 
         /// <summary>
