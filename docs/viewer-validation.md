@@ -22,7 +22,7 @@ longer matches what the viewers do is a bug in this file: fix it.
    [the test world](../deploy/compose/README.md#the-test-world) lists where each one is. A grid you
    already run has no world unless you loaded one (`[Startup] seed_oar`, [configuration.md](configuration.md));
    `HALCYON_SEED=0 mise run grid:up` starts the Compose grid empty.
-2. Log in as **Test User** (password `halcyon-test-pass`: the grid makes the account). Make a second
+2. Log in as **Test User** (password `password`: the grid makes the account). Make a second
    account on the user server's console (`create user First Last password 1000 1000 mail@example.com`),
    so that chat, IM, give and group items have someone on the other end. A second
    viewer (the other target) or the same viewer on another machine is the second client.

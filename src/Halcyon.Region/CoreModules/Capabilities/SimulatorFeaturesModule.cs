@@ -77,7 +77,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
         private int m_whisperdistance = 10;
         private int m_saydistance = 30;
         private int m_shoutdistance = 100;
-        private bool m_MeshUploadAllowed = false;
+        private bool m_MeshUploadAllowed = true;
         private bool m_RenderMaterialsEnabled = true;
         private string m_GridName = String.Empty;
         private string m_GridNick = String.Empty;

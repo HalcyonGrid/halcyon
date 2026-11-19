@@ -32,9 +32,11 @@ deploy/compose/compose.dev.yaml up --wait`.
 
 In Firestorm (the OpenSim build), open Preferences, Opensim, Grid Manager, add a grid with the login URI
 **`http://127.0.0.1:8002/`**, choose it on the login screen and log in as **Test User** with the password
-**`halcyon-test-pass`** (`HALCYON_TEST_PASSWORD` changes it, before the first start). The account is made by the user
+**`password`** (`HALCYON_TEST_PASSWORD` changes it, before the first start). The account is made by the user
 server on every start if it does not exist (`ensure user`, from a start-up command file, with the fixed UUID
-`5d8a2c10-0000-4000-8000-000000ac0001`), so it is there when `up --wait` returns, and `grid:dev:reset` makes it afresh.
+`5d8a2c10-0000-4000-8000-000000ac0001`), so it is there when `up --wait` returns, and `grid:dev:reset` makes it afresh. The password `password` is a test default and
+must never be used on a grid that is reachable from outside; the developer grid is for your own machine, and a production grid
+(`halcyon-admin grid init`) does not make this account.
 The Compose test grid has the same account. More accounts: `docker attach halcyon-devgrid-userserver-1`, then `create user
 First Last password 1000 1000 you@example.com` (detach with Ctrl-P Ctrl-Q).
 

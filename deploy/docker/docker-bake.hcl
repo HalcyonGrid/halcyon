@@ -1,13 +1,23 @@
 # Builds every Halcyon image (ADR 0028):
 #
 #   docker buildx bake -f deploy/docker/docker-bake.hcl            # tags them :dev, loads them locally
-#   VERSION=1.2.3 REVISION=$(git rev-parse HEAD) REGISTRY=ghcr.io/me docker buildx bake -f deploy/docker/docker-bake.hcl
+#   VERSION=1.2.3 REVISION=$(git rev-parse HEAD) REGISTRY=ghcr.io/me PLATFORMS=linux/amd64,linux/arm64 docker buildx bake -f deploy/docker/docker-bake.hcl --push
+#   docker buildx bake -f deploy/docker/docker-bake.hcl --set '*.platform=linux/arm64'   # arm64 on an amd64 machine, loaded locally
 #
 # Names are REGISTRY/halcyon-<name>. Tags are the version and sha-<commit>, never "latest"; "dev" locally.
-# Context: the repository root. linux/amd64 only.
+# Context: the repository root. The images are built for linux/amd64 and linux/arm64 (the release workflow sets
+# PLATFORMS to both and pushes the manifest list). A local build has no PLATFORMS and builds the machine's own
+# platform, because docker cannot --load a multi-platform image; the Dockerfile cross-publishes, so the other platform
+# needs no emulation to build (running it does; docs/containers.md).
 
 variable "REGISTRY" {
   default = "ghcr.io/halcyongrid"
+}
+
+# The platforms to build, comma-separated: "linux/amd64,linux/arm64" for a release. Empty builds the builder's own
+# platform, which is what a local build (--load) can hold.
+variable "PLATFORMS" {
+  default = ""
 }
 
 # "dev" for a local build; a release passes the version (1.2.3, no leading v).
@@ -27,7 +37,7 @@ group "default" {
 target "_common" {
   context    = "."
   dockerfile = "deploy/docker/Dockerfile"
-  platforms  = ["linux/amd64"]
+  platforms  = PLATFORMS == "" ? [] : split(",", PLATFORMS)
   args = {
     VERSION  = VERSION == "dev" ? "" : VERSION
     REVISION = REVISION

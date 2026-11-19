@@ -217,7 +217,7 @@ services:
       # with the password in HALCYON_TEST_PASSWORD. The command file runs once the server's console is up, before it
       # reports it has started, so `up --wait` returns with the account in place; "ensure user" makes the account only
       # when no account has that name, so a restart changes nothing (docs/containers.md).
-      HALCYON_TEST_PASSWORD: ${HALCYON_TEST_PASSWORD:-halcyon-test-pass}
+      HALCYON_TEST_PASSWORD: ${HALCYON_TEST_PASSWORD:-password}
       HALCYON__USERSERVER__STARTUP_CONSOLE_COMMANDS_FILE: /config/startup_commands.txt
       # get_grid_info carries welcome, about, help, tos and gridstatus from this (the grid pages service below).
       HALCYON__GRIDPAGES__PUBLIC_URL: http://${HALCYON_PUBLIC_HOST:-127.0.0.1}:8009

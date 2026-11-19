@@ -31,10 +31,10 @@ written rationale; those records say plainly what is evidence and what is infere
 | 0013 | [Vendor the Phlox compiler and virtual machine](0013-vendor-phlox.md) | Superseded by 0025 | 2026-11-11 |
 | 0014 | [SkiaSharp and CoreJ2K for imaging; texture layer boundaries are estimated](0014-skiasharp-and-corej2k-for-imaging.md) | Accepted | 2026-11-11 |
 | 0015 | [Integration tests start real dependencies with Testcontainers](0015-testcontainers-for-integration-tests.md) | Accepted | 2026-11-11 |
-| 0016 | [Configuration moves to TOML, read by a Halcyon-owned layer](0016-toml-configuration.md) | Accepted, refined by 0017 | 2026-11-12 |
+| 0016 | [Configuration moves to TOML, read by a Halcyon-owned layer](0016-toml-configuration.md) | Accepted, refined by 0017 and 0018 | 2026-11-12 |
 | 0017 | [A compatibility contract with the operator tooling around Halcyon](0017-downstream-compatibility-contract.md) | Superseded by 0018 | 2026-11-12 |
 | 0018 | [Breaking changes are allowed; the upgrade path for website-toolkit grids is a deliverable](0018-migration-path-for-website-toolkit-grids.md) | Accepted, refined by 0027 | 2026-11-12 |
-| 0019 | [One admin API with opaque tokens in a RESP-compatible store](0019-one-admin-api-opaque-tokens.md) | Implemented (brief 10, 2026-11-16) | 2026-11-12 |
+| 0019 | [One admin API with opaque tokens in a RESP-compatible store](0019-one-admin-api-opaque-tokens.md) | Implemented (brief 10, 2026-11-16); the console routes removed by amendment 3 (2026-11-18) | 2026-11-12 |
 | 0020 | [Grid setup becomes first-party: accounts, regions and a bootstrap command](0020-first-party-grid-setup.md) | Accepted | 2026-11-12 |
 | 0021 | [Passwords are stored with Argon2id, upgraded on login](0021-argon2id-password-storage.md) | Accepted | 2026-11-12 |
 | 0022 | [Viewer support: Firestorm's OpenSim build is the target; modern paths in, legacy paths out](0022-viewer-support-target.md) | Accepted | 2026-11-12 |

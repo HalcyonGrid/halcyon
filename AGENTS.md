@@ -167,9 +167,9 @@ if it fails by accident, fix the code, not the test.
 
 `docs/adr/` holds the architecture decision records that bind Halcyon as a
 whole. A decision that concerns one project, and nobody who does not work on
-it, goes in that project's own series, `docs/<project>/adr/` (today `phlox`,
-`physics`, `assets`, `inventory` and `thoosa`; add a series when a project
-needs its first one). Every series is numbered without gaps. Cite a record
+it, goes in that project's own series, `docs/<project>/adr/` (today `assets`,
+`chattel`, `inventory`, `messaging`, `offline-messages`, `phlox`, `physics`, `scripting`, `thoosa` and
+`whip-client`; add a series when a project needs its first one). Every series is numbered without gaps. Cite a record
 from elsewhere as `ADR physics/0002`; a root record is just `ADR 0008`. Read
 the relevant record before changing something structural, and add a new one
 when you make a decision someone will later ask "why" about. Anything that

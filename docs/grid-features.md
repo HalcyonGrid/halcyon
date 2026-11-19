@@ -1,6 +1,6 @@
 # Grid features: what Halcyon provides, what the website toolkit provides, and what nobody provides
 
-For the owner to review, with [ADR 0033](adr/0033-halcyon-is-a-complete-grid-without-the-website-toolkit.md) (Proposed).
+For the owner to review, with [ADR 0033](adr/0033-halcyon-is-a-complete-grid-without-the-website-toolkit.md) (Accepted 2026-11-16).
 Written 2026-11-16 against branch `modernize/dotnet11` (9e8101e0). No product code was changed.
 
 The owner's direction (2026-11-16): Halcyon should have all the features an operating grid needs, without depending on

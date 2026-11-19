@@ -33,10 +33,15 @@ mise run grid:down -- -v   # stop it and delete the databases and assets
 
 ## Log in
 
-The grid comes with one account, **Test User**, password **`halcyon-test-pass`** (`HALCYON_TEST_PASSWORD` changes it
+The grid comes with one account, **Test User**, password **`password`** (`HALCYON_TEST_PASSWORD` changes it
 before the first start), at the fixed UUID `5d8a2c10-0000-4000-8000-000000ac0001`. The user server makes it on every
 start if no account has that name (`ensure user` in [config/userserver-startup-commands.txt](config/userserver-startup-commands.txt),
 run before the server reports it has started), so it is there when `up --wait` returns.
+
+**The password `password` is a test default and must never be used on a grid that is reachable from outside.** Anyone who knows it can log in
+as Test User, and the account owns the test world and is the estate owner. Do not publish the test grid's ports to a network you do not
+control, or set `HALCYON_TEST_PASSWORD` to a real password if you must. A grid made by `halcyon-admin grid init` has no Test User
+account at all (it renders no seed and no `ensure user` command; [setting-up-a-grid.md](../../docs/setting-up-a-grid.md)).
 
 More accounts: the user server runs with a terminal, so you can attach to its console and use `create user` (until
 `halcyon-admin` does this):
@@ -236,7 +241,7 @@ Set them in the environment or in a `.env` file beside `compose.yaml`.
 | `HALCYON_REGISTRY`, `HALCYON_TAG` | `ghcr.io/halcyongrid`, `dev` | Which images to run. |
 | `HALCYON_REGION_GRACE` | `60s` | How long a region has to stop before it is killed. |
 | `MYSQL_ROOT_PASSWORD`, `HALCYON_DB_PASSWORD` | throwaways | MySQL's root and the account Halcyon runs as. Set before the first `up`: MySQL keeps the first ones in its volume. |
-| `HALCYON_TEST_PASSWORD` | `halcyon-test-pass` | The password of the Test User account. |
+| `HALCYON_TEST_PASSWORD` | `password` | The password of the Test User account. |
 | `HALCYON_SEED`, `HALCYON_SEED_DIR` | unset, `./config/seed` | The seed world ([above](#the-test-world)): with `HALCYON_SEED` set and not empty each region loads its archive from `HALCYON_SEED_DIR` (`artifacts/seed`) once. The mise tasks set both unless `HALCYON_SEED=0`; set by hand, anything not empty seeds, `0` included. |
 | `HALCYON_GRID_KEY` | a throwaway | The key the grid servers and simulators share. |
 | `HALCYON_APERTURE_TOKEN` | a throwaway | The token between the simulators and Aperture. |

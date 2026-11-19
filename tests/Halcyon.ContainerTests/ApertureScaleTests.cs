@@ -128,7 +128,7 @@ namespace Halcyon.ContainerTests
         {
             using (HttpClient client = NewClient(TimeSpan.FromSeconds(60)))
             {
-                (string seed, int simPort) = await LogIn(client, "Test", "User", "halcyon-test-pass");
+                (string seed, int simPort) = await LogIn(client, "Test", "User", "password");
                 // The region advertises 9000 and 9001; this grid publishes them at 19000 and 19001.
                 string published = new UriBuilder(seed) { Port = simPort == 9001 ? RegionBPort : RegionAPort }.Uri.ToString();
 
