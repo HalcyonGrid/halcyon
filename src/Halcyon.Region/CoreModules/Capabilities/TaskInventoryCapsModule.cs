@@ -227,7 +227,8 @@ namespace Halcyon.Region.CoreModules.Capabilities
                     return null;
 
                 IScriptModule[] engines = m_scene.RequestModuleInterfaces<IScriptModule>();
-                return engines != null && engines.Length > 0 ? engines[0].GetScriptsRunning(scripts) : null;
+                // With no engine the lookup answers one empty entry, not an empty list.
+                return engines != null && engines.Length > 0 && engines[0] != null ? engines[0].GetScriptsRunning(scripts) : null;
             }
 
             /// <summary>

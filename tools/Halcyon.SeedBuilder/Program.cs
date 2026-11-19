@@ -54,7 +54,7 @@ namespace Halcyon.SeedBuilder
             foreach (BuiltRegion region in regions)
             {
                 OarWriter.Write(Path.Combine(outputDirectory, region.ArchiveName), region);
-                manifest.Add(new { name = region.Name, archive = region.ArchiveName, objects = region.Objects.Count, prims = region.PrimCount, assets = region.Assets.Count, walkField = WalkField.Manifest(region) });
+                manifest.Add(new { name = region.Name, archive = region.ArchiveName, objects = region.Objects.Count, prims = region.PrimCount, assets = region.Assets.Count, walkField = WalkField.Manifest(region), contentsTest = ContentsTest.Manifest(region) });
                 Console.WriteLine(region.ArchiveName + ": " + region.Name + ", " + region.Objects.Count + " objects (" + region.PrimCount + " prims), " + region.Assets.Count + " assets");
             }
 

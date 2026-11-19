@@ -92,6 +92,13 @@ Each line is one thing to try and what "works" means.
       permission, into your Notecards and Objects folders.)
 - [ ] **Rename, move, delete, empty the Trash.**
 
+- [ ] **A prim with many items lists them all** (GitHub issue 71: the Contents list used to stop at 26). Edit the box "Contents test: 100 items" and open its Content tab:
+      count the items. All 100 should list, "Item 001 notecard" to "Item 100 notecard", in that order, with the scripts, textures, sounds, animations,
+      gestures and objects among the notecards; the "no copy", "no mod" and "no transfer" ones show those permissions in their properties; the
+      name of 63 characters and the one with accents are whole. If the list stops short, say after which item and in which viewer. (On the test world:
+      the box is at 120, 136 in Region A, 8 m west of the welcome sign. The headless viewer tests ask the region for the same list on both paths; only
+      Firestorm itself can show what it does with the answer.)
+
 ### Building and assets
 
 - [ ] **Rez and edit prims.** Build a box, a sphere, a cylinder; change size, rotation, position,
