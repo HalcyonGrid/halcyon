@@ -213,6 +213,8 @@ The regions have a host of their own because a script can serve HTML from a regi
 
 ## Instant messages on a resident's phone (optional)
 
+> **Experimental, and potentially incomplete** (the owner, 2026-11-18). The phone bridge is built and tested but shelved for later design work: it may change shape, lose pieces or be removed, and a grid should not rely on it yet. Group instant messages and the mirror of in-world messages to the phone are not built, the announcement checks (ejabberd on MySQL, TLS, Kubernetes, a real phone) were not done, and it is exclusive with the built-in offline message service.
+
 An overlay runs an XMPP server (ejabberd) and the instant-message bridge (`halcyon-imbridge`), so a resident can exchange in-world IMs with their avatar from a phone app ([docs/in-world-messaging.md](../../docs/in-world-messaging.md)):
 
 ```sh

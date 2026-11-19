@@ -1,3 +1,5 @@
+# EXPERIMENTAL, and potentially incomplete (the owner, 2026-11-18): the phone bridge is shelved for later design work and may change or be removed.
+# Group IM and the mirror are not built; it is exclusive with the built-in offline message service.
 # Configuration for the instant-message bridge (Halcyon.ImBridge, ADR messaging/0001, handoff brief 41): the grid process that carries
 # in-world instant messages to a resident's phone through an XMPP server (ejabberd) the grid runs beside it, and the phone's answers
 # back. "Halcyon.ImBridge" and [ImBridge] are working names. Several copies may run behind a load balancer with no affinity (ADR 0032):

@@ -1,5 +1,7 @@
 # In-world messaging on a phone: design note
 
+> **Experimental, and potentially incomplete** (the owner, 2026-11-18). The phone bridge is built and tested but shelved for later design work: it may change shape, lose pieces or be removed, and a grid should not rely on it yet. Group instant messages and the mirror of in-world messages to the phone are not built, the announcement checks (ejabberd on MySQL, TLS, Kubernetes, a real phone) were not done, and it is exclusive with the built-in offline message service.
+
 Status: **Proposed**, written 2026-11-16 from research. No product code exists or is planned by this note; the decision it supports is [ADR messaging/0001](messaging/adr/0001-instant-messages-through-an-xmpp-server-and-a-halcyon-bridge.md). Where this note says **read** it checked a file or a source on that date; **not verified** means it could not be checked and is a risk or a spike item (section 14).
 
 **Revised 2026-11-16 after the component spike** (ADR messaging/0001, Amendment 1). Sections 1, 5.2, 5.5, 7, 9, 11, 12, 13, 14 and 16 now carry the spike's results, the owner's decisions that followed (active-active bridge instances, ejabberd as the default, phone-to-phone messages blocked, a scheduled offline-queue cleanup) and what is still unverified; section 12.1 is new (notes for whoever writes the component) and so is 14.1 (a checklist for real phones). **Nothing about the phone apps was run**: every statement about Conversations and Monal is from their documentation or source and is marked so.

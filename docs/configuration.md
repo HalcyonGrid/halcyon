@@ -912,6 +912,8 @@ setting and the exit code is 1. A number is read strictly and has a range: a mis
 
 ## The instant-message bridge
 
+> **Experimental, and potentially incomplete** (the owner, 2026-11-18). The phone bridge is built and tested but shelved for later design work: it may change shape, lose pieces or be removed, and a grid should not rely on it yet. Group instant messages and the mirror of in-world messages to the phone are not built, the announcement checks (ejabberd on MySQL, TLS, Kubernetes, a real phone) were not done, and it is exclusive with the built-in offline message service.
+
 The instant-message bridge (`Halcyon.ImBridge`, [ADR messaging/0001](messaging/adr/0001-instant-messages-through-an-xmpp-server-and-a-halcyon-bridge.md), handoff brief 41; the names are provisional)
 is built on the shared service host ([service-host.md](service-host.md)) and reads `imbridge.toml` (`-config=PATH`, default `Util.configDir()`), then `HALCYON__IMBRIDGE__KEY`
 variables, then the command line. The file is [`bin/imbridge.sample.toml`](../bin/imbridge.sample.toml). There is **no `enabled` key**: a grid turns the feature off by not

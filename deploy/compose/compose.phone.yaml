@@ -1,3 +1,5 @@
+# EXPERIMENTAL, and potentially incomplete (the owner, 2026-11-18): the phone bridge is shelved for later design work and may change or be removed.
+# Group IM and the mirror are not built; it is exclusive with the built-in offline message service.
 # In-world instant messages on a resident's phone (ADR messaging/0001 with Amendment 1, docs/in-world-messaging.md, handoff brief 41).
 #
 # An overlay on compose.yaml (use both files, the overlay last):

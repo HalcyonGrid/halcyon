@@ -1,6 +1,6 @@
 # 0001. The offline message service shares the `offlines` table, and a message is claimed, then acknowledged
 
-- Status: Proposed 2026-11-16 (the owner accepts)
+- Status: Accepted (2026-11-18, the owner; proposed 2026-11-16)
 - Date: 2026-11-16
 - Decided by: the owner set the direction in ADR 0033 (a built-in offline message service, its own process, on a shared host library, with the website toolkit staying optional); the design below is the stage 2 worker's of handoff brief 37, from reading the code and running the experiments in "Evidence".
 - Refines: 0033 (points 3 to 6), 0032, 0029 (point 5, a new service's rules); messaging/0001 (the XMPP bridge reuses the legacy offline protocol)

@@ -6,4 +6,4 @@ Numbers are local to this series, which has no gaps. Cite a record from anywhere
 
 | # | Decision | Status | Decided |
 | --- | --- | --- | --- |
-| 0001 | [The offline message service shares the `offlines` table, and a message is claimed, then acknowledged](0001-offline-messages-service-and-storage.md) | Proposed | 2026-11-16 |
+| 0001 | [The offline message service shares the `offlines` table, and a message is claimed, then acknowledged](0001-offline-messages-service-and-storage.md) | Accepted | 2026-11-16 |

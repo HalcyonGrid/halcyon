@@ -1,6 +1,6 @@
 # 0029. What runs in the region process, and what may move out
 
-- Status: Accepted, except point 8 (the client stack and the simulation are not split), which is Proposed until the owner confirms it
+- Status: Accepted; point 8 (a split of the client stack from the simulation is held for later) confirmed by the owner 2026-11-18
 - Date: 2026-11-15
 - Refines: 0007 (the lesson it recorded becomes a rule), 0012 (no run-time discovery applies to any service this record allows), 0027 (the pattern it generalizes), 0028 (the rules every new process follows)
 
@@ -55,7 +55,7 @@ Halcyon runs on grid mode only (standalone mode is going, issue #35), and ADR 00
 
 7. **The cheaper goal is code, not processes.** If "monolithic" means the code, that is fixed without a network or a new contract: `LLClientView.cs` and `Scene.cs` are the two files that stand out. Splitting them in process is allowed and is not governed by this record.
 
-8. **Proposed: the client stack and the simulation are not split, and nothing is planned for it.** The owner has not yet confirmed this point. Until it is confirmed, treat it as the recommendation and do not design for or against it. What would reopen the question is a goal that a single region cannot meet. Two examples are thousands of avatars in one region and keeping viewer connections alive across a simulator restart. Neither is a goal today. Until one is, no change is made in anticipation of it, and a record that reopens it says which goal it serves and measures what one region cannot do.
+8. **The client stack and the simulation are not split now; a split is held for later.** Confirmed by the owner on 2026-11-18. Splitting them stays a possible later step, not a rejected one, but nothing is planned or built for it, and no design is made for or against it in the meantime. What would reopen the question is a goal that a single region cannot meet. Two examples are thousands of avatars in one region and keeping viewer connections alive across a simulator restart. Neither is a goal today. Until one is, no change is made in anticipation of it, and a record that reopens it says which goal it serves and measures what one region cannot do.
 
 ## Consequences
 
