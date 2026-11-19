@@ -417,6 +417,47 @@ namespace Halcyon.Framework.Tests
             AssertUndressed(Apply(WriteLibrary(specs)), DefaultOutfitOutcome.Refused, "not a wearable");
         }
 
+        [TestCase(0x104)]
+        [TestCase(0x10)]
+        [TestCase(0x40000004)]
+        public void AWearableWhoseFlagsCarryMoreThanItsWearableTypeIsRefused(int flags)
+        {
+            List<Spec> specs = Complete();
+            specs[4].Type = flags;
+
+            AssertUndressed(Apply(WriteLibrary(specs)), DefaultOutfitOutcome.Refused, "wearable type");
+            Assert.That(AllItems(), Is.EqualTo(0));
+        }
+
+        [Test]
+        public void ABodyPartWearableTypeOnAClothingAssetIsRefused()
+        {
+            List<Spec> specs = Complete();
+            specs[3].AssetType = 5;
+
+            AssertUndressed(Apply(WriteLibrary(specs)), DefaultOutfitOutcome.Refused, "asset type");
+            Assert.That(AllItems(), Is.EqualTo(0));
+        }
+
+        [Test]
+        public void AClothingWearableTypeOnABodyPartAssetIsRefused()
+        {
+            List<Spec> specs = Complete();
+            specs[4].AssetType = 13;
+
+            AssertUndressed(Apply(WriteLibrary(specs)), DefaultOutfitOutcome.Refused, "asset type");
+            Assert.That(AllItems(), Is.EqualTo(0));
+        }
+
+        [Test]
+        public void TheFlagsOfACopyAndOfItsLinksAreItsWearableTypeAlone()
+        {
+            Assert.That(Apply(WriteLibrary(Complete())).Outcome, Is.EqualTo(DefaultOutfitOutcome.Applied));
+
+            foreach (InventoryItemBase item in In(FolderType.BodyPart).Concat(In(FolderType.Clothing)).Concat(In(FolderType.CurrentOutfit)))
+                Assert.That(item.Flags, Is.LessThan(16u), item.Name);
+        }
+
         [Test]
         public void AnEmptyFolderIsRefused()
         {

@@ -75,8 +75,8 @@ namespace Halcyon.Data
     /// login hands a viewer a dressed avatar and not a cloud.
     ///
     /// The outfit is data: the library folder and the assets its items name. Nothing here knows what the outfit looks like.
-    /// A library item of the folder is a wearable (inventory type 18, asset type 13 body part or 5 clothing) whose <c>flags</c>
-    /// key is its wearable type (0 shape, 1 skin, 2 hair, 3 eyes, 4 shirt, 5 pants, ...), as an inventory wearable's flags are.
+    /// A library item of the folder is a wearable (inventory type 18; asset type 13 body part for wearable types 0 to 3, 5 clothing for the rest) whose <c>flags</c>
+    /// key is its wearable type alone (0 shape, 1 skin, 2 hair, 3 eyes, 4 shirt, 5 pants, ...; any other bit refuses the outfit), as an inventory wearable's flags are.
     /// The folder, and its direct subfolders (two levels, nothing deeper), are read; at most <see cref="MaxItems"/> items; one
     /// item of each wearable type; shape, skin, hair and eyes are required.
     ///
@@ -211,9 +211,13 @@ namespace Halcyon.Data
             Dictionary<int, InventoryItemBase> byType = new Dictionary<int, InventoryItemBase>();
             foreach (InventoryItemBase item in items)
             {
-                int type = (int)(item.Flags & 0xFF);
-                if (item.InvType != (int)InventoryType.Wearable || (item.AssetType != (int)AssetType.Bodypart && item.AssetType != (int)AssetType.Clothing) || type >= AvatarWearable.MAX_WEARABLES)
-                    return Warn(DefaultOutfitOutcome.Refused, owner, "an item of the library folder \"" + FolderPath + "\" is not a wearable with a wearable type in its flags");
+                if (item.InvType != (int)InventoryType.Wearable || (item.AssetType != (int)AssetType.Bodypart && item.AssetType != (int)AssetType.Clothing) || item.Flags >= (uint)AvatarWearable.MAX_WEARABLES)
+                    return Warn(DefaultOutfitOutcome.Refused, owner, "an item of the library folder \"" + FolderPath + "\" is not a wearable with a wearable type (and no other bit) in its flags");
+                int type = (int)item.Flags;
+                // Shape, skin, hair and eyes are body parts; every other wearable type is clothing.
+                int wantedAssetType = type <= AvatarWearable.EYES ? (int)AssetType.Bodypart : (int)AssetType.Clothing;
+                if (item.AssetType != wantedAssetType)
+                    return Warn(DefaultOutfitOutcome.Refused, owner, "the wearable of type " + type + " in the library folder \"" + FolderPath + "\" has asset type " + item.AssetType + " (it must be " + wantedAssetType + ")");
                 if (item.AssetID == UUID.Zero)
                     return Warn(DefaultOutfitOutcome.Refused, owner, "an item of the library folder \"" + FolderPath + "\" names no asset");
                 if (byType.ContainsKey(type))
@@ -244,7 +248,7 @@ namespace Halcyon.Data
                     InvType = source.InvType,
                     Name = source.Name,
                     Description = source.Description,
-                    Flags = source.Flags,
+                    Flags = (uint)pair.Key,
                     Folder = source.AssetType == (int)AssetType.Bodypart ? bodyParts.ID : clothing.ID,
                     CreationDate = created,
                     BasePermissions = source.BasePermissions & Allowed,
