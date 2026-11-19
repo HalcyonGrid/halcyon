@@ -52,7 +52,7 @@ as each in its own viewer. The user server's start-up command file then runs `en
   Level 3) with a note in each; and a folder of 200 small items for the big-folder fetch. The items use assets the grid already has (the library's, and the viewer's click sound), because the user server has no
   asset connection: so no landmark, no object and no notecard with an embedded item.
 
-A second run changes nothing, and nothing an account owns is deleted or changed: a kit item you renamed keeps your name. The command is for test grids (a grid made by `halcyon-admin grid init` has none of this).
+A second run changes nothing, and nothing an account owns is deleted or changed: a kit item you renamed keeps your name, and one you moved out of the kit (to the Trash or elsewhere) stays there. The command is for test grids (a grid made by `halcyon-admin grid init` has none of this), and refuses accounts that do not have the two fixed ids.
 The test grid also names itself in `get_grid_info` (`gridname` "Halcyon Test Grid", `gridnick` "halcyon-test", from `[GridInfo]` in `config/simulator/Halcyon.toml`). A viewer stores a grid's information when
 the grid is added, so if the splash or the name is missing, refresh the grid in the viewer's grid manager (Firestorm: Preferences > OpenSim, select the grid, Refresh).
 

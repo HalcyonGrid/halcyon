@@ -28,6 +28,12 @@ Requests are LLSD (XML) over HTTP with a 180-second timeout (`AISAPI::HTTP_TIMEO
 asks for `depth=50` at most (`MAX_FOLDER_DEPTH_REQUEST`, FS 60, LL 58); the viewer expects the server to cap depth and
 refuse what is too big.
 
+**Which capability a library folder is asked of.** In Firestorm's AIS background fetch (`LLInventoryModelBackgroundFetch::bulkFetchViaAis`, `llinventorymodelbackgroundfetch.cpp`, the
+calls to `AISAPI::FetchCategoryChildren` and `FetchCategorySubset`) the library capability is chosen only when the folder's owner is `ALEXANDRIA_LINDEN_ID` (`indra_constants.cpp`), which is Second Life's library
+owner; only the legacy `bulkFetch` was changed to use the owner the login gave (`getLibraryOwnerID`). A library whose owner is any other id is therefore asked of the **inventory** capability, so that
+capability has to answer for it. When it does not (a `404`), `onAISFolderCalback` retries and then gives the folder the version 0, and `LLInventoryModel::cache` saves a folder only if its version is known
+and it holds what it says, so the folder is empty in the viewer and fetched again at every login. Halcyon answers library ids on `InventoryAPIv3` (read-only), see [api.md](api.md#aisv3-viewer-port).
+
 ### Requests the target viewers make
 
 | Request (`AISAPI::`) | Method and path under the capability | Body | Used for (caller) |
@@ -185,7 +191,7 @@ the viewer's requested folder ID while creating a folder under a different, rand
 | Folder-by-type cache | `CachedUserInfo._folderTypeCache` (91), filled by `FindFolderForType` (633-685), never cleared (`DropInventory` has no caller) | the whole `InventoryFolderBase` of the folder for each type, **or the root when no folder of that type exists** | The ID is safe for system folders: the folder rules forbid moving, re-typing or removing them, for every writer. The cached version, name and contents are not. The root fallback goes stale when another writer later creates a folder of that type. |
 | Calling-card names | `CachedUserInfo._namesOfCallingCardsInCallingCardsFriendsAllFolder` (82-300) | names of the calling cards in Calling Cards/Friends/All, read once | Already stale with one writer: nothing refreshes it after a delete. It only stops a duplicate calling card being created. Not a version cache. |
 | Fetch failure lists | `InventoryCapsModule.m_blackListedFolders`, `m_BlacklistedItems` (919, 1138) | failure counts per folder and item, per agent | Soft state; it moves with the read capabilities. |
-| Library | `LibraryRootFolder` (`CommunicationsStartup.cs:96`, and the user server's `Main.cs:283`) | the whole library, from `bin/inventory/Libraries.xml`, every version 1 | Read-only, so yes. Each process loads its own copy from the same files. |
+| Library | `LibraryRootFolder` (`CommunicationsStartup.cs:96`, and the user server's `Main.cs:283`) | the whole library, from `bin/inventory/Libraries.xml`; every version was 1 when this survey was made (now a hash of what the folder holds) | Read-only, so yes. Each process loads its own copy from the same files. |
 | Current outfit build | `AvatarFactoryModule._currentlyWaitingCOFBuilds` | pending link changes, with a copy of the COF and a guessed version | Only with `EnableCOFSync`. The guessed version is sent to the viewer. |
 
 Not caches but relevant:
