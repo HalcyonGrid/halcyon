@@ -23,7 +23,7 @@ Key facts from it:
 2. **Provide the modern paths**, in this order, one brief each: a headless viewer test harness plus capability clean-up, `ViewerAsset` and task-inventory capabilities (14); Bakes on Mesh and animated mesh (15); EEP environments (16); PBR materials (17); AISv3 inventory and thumbnails (18); then the remaining capabilities a target viewer uses (display names, profiles, friendship and group invitations, offline messages, estate access, region object lists, the script editor's syntax file) (20).
 3. **Retire a legacy path once its modern replacement is in and every target viewer prefers the replacement**, verified in that viewer's source: the nine unused capability names (in 14), UDP texture and asset downloads, UDP inventory fetching and the legacy Windlight capability (19). Each retirement has a canary test that would show it, an entry in the upgrade notes, and a sentence in `docs/viewer-support.md`. Viewers outside the targets that still need a retired path stop working for that feature; that is accepted.
 4. **Not planned in this release, on purpose:** server-side avatar baking (the target viewers bake on the client; a bake service is a rendering farm, not a protocol change); Second Life-only services (experiences, pathfinding and navmeshes, Lua scripting, puppetry, game controllers, the marketplace, `ViewerBenefits`); variable-size regions (physics, terrain, the map and crossings all assume 256 metres, so this is its own project).
-5. **Voice is the owner's decision.** Vivox is ending for grids like this one; Firestorm's OpenSim build supports WebRTC voice when a region announces it, and a self-hosted, Janus-based WebRTC voice service is being built for OpenSimulator. The options are recorded in `docs/viewer-support.md` and in the handoff README; no brief is written until the owner chooses.
+5. **Voice is the owner's decision.** Vivox is ending for grids like this one; Firestorm's OpenSim build supports WebRTC voice when a region announces it, and a self-hosted, Janus-based WebRTC voice service is being built for OpenSimulator. The options are recorded in `docs/viewer-support.md` and in the handoff README; no brief is written until the owner chooses. *(Decided: [0023](0023-own-webrtc-voice-later.md), see the note at the end.)*
 6. **Stored data changes are additive.** New per-object data (PBR material references and overrides, animation state), per-avatar data (the extra bake slots) and per-region or per-parcel data (EEP settings) add fields or tables; existing serialized formats (the Thoosa protobuf, object XML, inventory) keep reading and writing what they do today (ADR thoosa/0001 and the byte-compatibility tests). Existing Windlight settings are converted to EEP, not discarded.
 7. **Verification.** A headless client built on LibreMetaverse logs in to a simulator in the integration tests and exercises each new capability (brief 14 builds it, every later brief extends it). Because no headless client renders, a human pass with Firestorm's OpenSim build and Cool VL Viewer follows a checklist in `docs/viewer-validation.md` before each release; each brief adds its items.
 
@@ -32,7 +32,7 @@ Key facts from it:
 - The work is large and spread over seven briefs; each is useful on its own, and each leaves the grid working with the target viewers.
 - Grids gain features their users have seen in Second Life for years (EEP skies, PBR, Bakes on Mesh, animesh) and lose fallbacks only obsolete viewers used.
 - Halcyon's protocol surface follows the viewers', so `docs/viewer-support.md` has to be kept current; a stale row is a bug.
-- Voice remains on Vivox, and therefore at risk, until the owner decides.
+- Voice remains on Vivox, and therefore at risk, until the owner decides. *(Decided by 0023: see the note at the end.)*
 
 ## Evidence
 
@@ -47,3 +47,7 @@ Point 6 says existing stored formats keep reading and writing what they do today
 stored with LF line endings only (HalcyonGrid/halcyon#3 and #5). `AssetStore.AddAsset` rewrites `\r\n` as `\n` in an asset of either type and a
 notecard's `Text length` to match; the formats are otherwise the same, assets already stored are not converted, and everything that read the old
 ones still does. Listed in `docs/compatibility.md`. Point 6 stands for everything else.
+
+## Note (2026-11-18): voice was decided by ADR 0023
+
+Point 5 and the last Consequence above were written when voice was open. [ADR 0023](0023-own-webrtc-voice-later.md) decided it on the same day as this record: Halcyon will build its own WebRTC voice, but not in this release. Until then voice stays on Vivox, which is ending for grids like this one; no brief is written for it, because no work is scheduled. The text above is left as it was.
