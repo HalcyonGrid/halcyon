@@ -474,7 +474,7 @@ namespace Halcyon.Phlox.Compiler
             return false;
         }
 
-        public ISymbolType RelOp(LSLAst lhs, LSLAst rhs)
+        public ISymbolType RelOp(string op, LSLAst lhs, LSLAst rhs)
         {
             if (HasUnknownTypes(lhs, rhs))
             {
@@ -488,10 +488,12 @@ namespace Halcyon.Phlox.Compiler
             rhs.promoteToType = promoteFromTo[trhs, tlhs];
             lhs.promoteToType = promoteFromTo[tlhs, trhs];
 
+            bool reported = false;
             if (!HaveSameTypes(lhs, rhs))
             {
                 _listener.Error("line " + lhs.Token.Line + ":" +
                     lhs.Token.CharPositionInLine + " Type mismatch, relational operators require arguments of the same type");
+                reported = true;
             }
 
             //strings can not be LT/GT compared in LSL
@@ -499,6 +501,16 @@ namespace Halcyon.Phlox.Compiler
             {
                 _listener.Error("line " + lhs.Token.Line + ":" +
                     lhs.Token.CharPositionInLine + " Type mismatch, strings can not be compared with < or >");
+                reported = true;
+            }
+
+            //only integers and floats are ordered: a key, vector, rotation or list compared with < <= > >=
+            //used to pass here and generate nothing at all, leaving the operands unpushed
+            if (!reported && lhs.evalType != INT && lhs.evalType != FLOAT)
+            {
+                _listener.Error("line " + lhs.Token.Line + ":" +
+                    lhs.Token.CharPositionInLine + " '" + op + "' is not a valid operation between " +
+                    lhs.evalType.Name + " and " + rhs.evalType.Name);
             }
 
             return INT;

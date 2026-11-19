@@ -236,7 +236,7 @@ namespace Halcyon.Phlox.Compiler.Passes
                 else if (tt == And || tt == Or)
                     type = _symtab.LogBop(lhs, rhs);
                 else if (tt == LslTokens.LT || tt == LslTokens.GT || tt == LessOrEqual || tt == GreaterOrEqual)
-                    type = _symtab.RelOp(lhs, rhs);
+                    type = _symtab.RelOp(t.Token.Text, lhs, rhs);
                 else if (tt == BitOr || tt == BitAnd || tt == BitXor)
                     type = _symtab.BitOp(lhs, rhs);
                 else if (tt == Equal || tt == NotEqual)

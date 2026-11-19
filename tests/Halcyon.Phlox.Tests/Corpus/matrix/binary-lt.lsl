@@ -31,38 +31,6 @@ f3()
         llOwnerSay((string)(a < b));
 }
 
-// key < key
-f4()
-{
-        key a = "00000000-0000-0000-0000-000000000001";
-        key b = "00000000-0000-0000-0000-000000000001";
-        llOwnerSay((string)(a < b));
-}
-
-// vector < vector
-f5()
-{
-        vector a = <1.0, 2.0, 3.0>;
-        vector b = <1.0, 2.0, 3.0>;
-        llOwnerSay((string)(a < b));
-}
-
-// rotation < rotation
-f6()
-{
-        rotation a = <0.0, 0.0, 0.0, 1.0>;
-        rotation b = <0.0, 0.0, 0.0, 1.0>;
-        llOwnerSay((string)(a < b));
-}
-
-// list < list
-f7()
-{
-        list a = [1, 2.0, "x"];
-        list b = [1, 2.0, "x"];
-        llOwnerSay((string)(a < b));
-}
-
 default
 {
     state_entry()
@@ -71,9 +39,5 @@ default
         f1();
         f2();
         f3();
-        f4();
-        f5();
-        f6();
-        f7();
     }
 }

@@ -39,6 +39,8 @@ key ga31 = "00000000-0000-0000-0000-000000000001";
 float gb31 = 2.5;
 key ga32 = "00000000-0000-0000-0000-000000000001";
 string gb32 = "s";
+key ga33 = "00000000-0000-0000-0000-000000000001";
+key gb33 = "00000000-0000-0000-0000-000000000001";
 key ga34 = "00000000-0000-0000-0000-000000000001";
 vector gb34 = <1.0, 2.0, 3.0>;
 key ga35 = "00000000-0000-0000-0000-000000000001";
@@ -53,6 +55,8 @@ vector ga42 = <1.0, 2.0, 3.0>;
 string gb42 = "s";
 vector ga43 = <1.0, 2.0, 3.0>;
 key gb43 = "00000000-0000-0000-0000-000000000001";
+vector ga44 = <1.0, 2.0, 3.0>;
+vector gb44 = <1.0, 2.0, 3.0>;
 vector ga45 = <1.0, 2.0, 3.0>;
 rotation gb45 = <0.0, 0.0, 0.0, 1.0>;
 vector ga46 = <1.0, 2.0, 3.0>;
@@ -67,6 +71,8 @@ rotation ga53 = <0.0, 0.0, 0.0, 1.0>;
 key gb53 = "00000000-0000-0000-0000-000000000001";
 rotation ga54 = <0.0, 0.0, 0.0, 1.0>;
 vector gb54 = <1.0, 2.0, 3.0>;
+rotation ga55 = <0.0, 0.0, 0.0, 1.0>;
+rotation gb55 = <0.0, 0.0, 0.0, 1.0>;
 rotation ga56 = <0.0, 0.0, 0.0, 1.0>;
 list gb56 = [1, 2.0, "x"];
 list ga60 = [1, 2.0, "x"];
@@ -81,6 +87,8 @@ list ga64 = [1, 2.0, "x"];
 vector gb64 = <1.0, 2.0, 3.0>;
 list ga65 = [1, 2.0, "x"];
 rotation gb65 = <0.0, 0.0, 0.0, 1.0>;
+list ga66 = [1, 2.0, "x"];
+list gb66 = [1, 2.0, "x"];
 // integer <= string
 f0()
 {
@@ -201,130 +209,154 @@ f19()
         llOwnerSay((string)(ga32 <= gb32));
 }
 
-// key <= vector
+// key <= key
 f20()
+{
+        llOwnerSay((string)(ga33 <= gb33));
+}
+
+// key <= vector
+f21()
 {
         llOwnerSay((string)(ga34 <= gb34));
 }
 
 // key <= rotation
-f21()
+f22()
 {
         llOwnerSay((string)(ga35 <= gb35));
 }
 
 // key <= list
-f22()
+f23()
 {
         llOwnerSay((string)(ga36 <= gb36));
 }
 
 // vector <= integer
-f23()
+f24()
 {
         llOwnerSay((string)(ga40 <= gb40));
 }
 
 // vector <= float
-f24()
+f25()
 {
         llOwnerSay((string)(ga41 <= gb41));
 }
 
 // vector <= string
-f25()
+f26()
 {
         llOwnerSay((string)(ga42 <= gb42));
 }
 
 // vector <= key
-f26()
+f27()
 {
         llOwnerSay((string)(ga43 <= gb43));
 }
 
+// vector <= vector
+f28()
+{
+        llOwnerSay((string)(ga44 <= gb44));
+}
+
 // vector <= rotation
-f27()
+f29()
 {
         llOwnerSay((string)(ga45 <= gb45));
 }
 
 // vector <= list
-f28()
+f30()
 {
         llOwnerSay((string)(ga46 <= gb46));
 }
 
 // rotation <= integer
-f29()
+f31()
 {
         llOwnerSay((string)(ga50 <= gb50));
 }
 
 // rotation <= float
-f30()
+f32()
 {
         llOwnerSay((string)(ga51 <= gb51));
 }
 
 // rotation <= string
-f31()
+f33()
 {
         llOwnerSay((string)(ga52 <= gb52));
 }
 
 // rotation <= key
-f32()
+f34()
 {
         llOwnerSay((string)(ga53 <= gb53));
 }
 
 // rotation <= vector
-f33()
+f35()
 {
         llOwnerSay((string)(ga54 <= gb54));
 }
 
+// rotation <= rotation
+f36()
+{
+        llOwnerSay((string)(ga55 <= gb55));
+}
+
 // rotation <= list
-f34()
+f37()
 {
         llOwnerSay((string)(ga56 <= gb56));
 }
 
 // list <= integer
-f35()
+f38()
 {
         llOwnerSay((string)(ga60 <= gb60));
 }
 
 // list <= float
-f36()
+f39()
 {
         llOwnerSay((string)(ga61 <= gb61));
 }
 
 // list <= string
-f37()
+f40()
 {
         llOwnerSay((string)(ga62 <= gb62));
 }
 
 // list <= key
-f38()
+f41()
 {
         llOwnerSay((string)(ga63 <= gb63));
 }
 
 // list <= vector
-f39()
+f42()
 {
         llOwnerSay((string)(ga64 <= gb64));
 }
 
 // list <= rotation
-f40()
+f43()
 {
         llOwnerSay((string)(ga65 <= gb65));
+}
+
+// list <= list
+f44()
+{
+        llOwnerSay((string)(ga66 <= gb66));
 }
 
 default

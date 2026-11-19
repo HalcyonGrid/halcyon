@@ -19,6 +19,14 @@ release notes name each item). Items are newest first within their release. This
    It applies the numbered scripts the database has not had, records each one, and is safe to repeat ([database.md](database.md#upgrading-a-database) has the list).
 3. **Read the items below** for the release you are going to, then start the grid servers and the regions.
 
+## Phlox rejects scripts it used to compile wrongly
+
+[phlox/migration.md](phlox/migration.md). No database upgrade. A script already stored in a grid keeps the bytecode it was compiled to and runs as before: only a **recompile** (the script's source compiled again, for instance saved again from a viewer) is affected, and a script that compiled before because of one of these defects now **fails to compile** with an error, instead of compiling to code that does not do what it says.
+
+1. **`<`, `<=`, `>` and `>=` compare integers and floats only.** A script that compared two keys, two vectors, two rotations or two lists with one of them (`if (v1 < v2)`, `if (llGetOwner() > id)`) used to compile and emit no code for the
+   comparison at all, operands included, which left the script's stack short. It is now an error such as `line 12:8 '<' is not a valid operation between vector and vector`. Look for a relational operator between two operands that are not both
+   numbers; compare the parts you meant (`v1.x < v2.x`, `llVecMag(v1) < llVecMag(v2)`, `llGetListLength(a) < llGetListLength(b)`), or keys with `==`. Equality (`==`, `!=`) between like types is unchanged, and so is every comparison of integers and floats.
+
 ## XML-RPC calls between Halcyon processes are UTF-8 and say so
 
 A call a region or a grid server makes to the user, grid or messaging server (`XmlRpcWire.Send`) used to turn every character outside ASCII into a literal `?`: an avatar name, a group name or an instant message with an accented letter, an emoji or a non-Latin script arrived damaged. It is now sent as UTF-8 and declared `encoding="utf-8"`, and every server reads it as UTF-8, so the text arrives as written. The XML declaration of the other XML-RPC text Halcyon writes (the string forms) said `utf-16` over UTF-8 bytes; it says `utf-8` now. Nothing to do: a Halcyon process on either side of a call must be this version for the accent to survive, and an older peer reads the new body as UTF-8 as it always read bodies. Text already stored with a `?` in it stays as it is.

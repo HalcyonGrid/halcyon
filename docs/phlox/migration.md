@@ -42,10 +42,12 @@ decided for the whole repository, Phlox included) and 0025 (the import and the A
   `llGet/Set/ResetAnimationOverride` shims existed but were missing from the shim map; they were
   added to it (brief 23 item 2), which a new function at index 531 needs, so that those three
   calls now reach the engine's "not implemented" notice instead of indexing past the map.
-- **Defects kept for compatibility** (pinned by the corpus, not fixed): the type checker
-  accepts `key < key`, `vector < vector`, `rotation < rotation`, `list < list` (and the
-  `<=`, `>`, `>=` forms) but no code is emitted for them, operands included; `TRUE = 1;` and
+- **Defects kept for compatibility** (pinned by the corpus, not fixed): `TRUE = 1;` and
   `TRUE++;` compile (to a store at global index -1); see `tests/Halcyon.Phlox.Tests/Corpus/quirks`.
+- **Fixed: `key < key`, `vector < vector`, `rotation < rotation`, `list < list`** (and the `<=`, `>`, `>=`
+  forms) passed the type checker and emitted no code, operands included. They are compile errors
+  (`'<' is not a valid operation between vector and vector`), pinned in `Corpus/matrix/binary-{lt,gt,le,ge}*`.
+  A stored script keeps its bytecode; one that is recompiled fails ([upgrading.md](../upgrading.md)).
 - **Unmerged Phlox branches.** `phlox/euler-rotation-functions` (the Phlox half of an Euler
   rotation feature whose engine half is Halcyon's `EulerRotationFunctions` branch) was
   kept as a local branch, not merged. See the handoff status log for why. The other,
