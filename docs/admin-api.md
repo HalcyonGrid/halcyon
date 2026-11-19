@@ -226,7 +226,7 @@ curl -sS "$BASE/v1/scopes/process:control/holders?limit=50" -H "Authorization: B
 ### Accounts through the API
 
 The account routes ([routes](#routes)) are the Halcyon-side replacement for what a website writes into the `users` table by hand. Creating an account is the console's `create user`
-(`UserProfileManager.AddUser`), so the starting inventory and the Argon2id password come from the one implementation. What is different from the console, and why:
+(`UserProfileManager.AddUser`), so the starting inventory, the default outfit ([inventory/new-accounts.md](inventory/new-accounts.md)) and the Argon2id password come from the one implementation. What is different from the console, and why:
 
 - **No god avatar's password.** `PUT .../password` on an account with an in-world god level is `403 forbidden` (the message says so) and writes nothing: a password change is the one write that gives the caller a working login to the account, and `users:write` must not become that for a god. Set it on the server (the console's `reset user password`) until a scope for it exists. Blocking, unblocking and deleting such an account are allowed (they take nothing over).
 - **No god level, no scope.** An account is made with neither; god level is an in-world power and is no part of this API (ADR 0036), and access is `/v1/users/{id}/scopes`.

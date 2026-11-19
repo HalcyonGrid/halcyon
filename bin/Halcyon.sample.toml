@@ -332,6 +332,10 @@
     # Default is ./inventory/Libraries.xml
     LibrariesXMLFile="./inventory/Libraries.xml"
 
+    # The library folder a new account is dressed in when it is made (the user server reads it): a path below the
+    #  library root. Unset is "Initial Outfits/Default"; "" dresses no one (see docs/inventory/new-accounts.md).
+    #default_outfit = "Initial Outfits/Default"
+
     # Specifies the location and filename of the inventory library assets
     #  control file.  The path can be relative or absolute.
     # Setting is optional. Default is ./assets/AssetSets.xml

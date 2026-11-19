@@ -294,7 +294,9 @@ their own host, a stopped process leaving the rotation, nothing under `/config`.
 - **The test account.** The Compose grids' user server runs a command file at start-up (`[UserServer]
   startup_console_commands_file`, [configuration](configuration.md)): `ensure user Test User ${HALCYON_TEST_PASSWORD} ...`
   at the fixed UUID `5d8a2c10-0000-4000-8000-000000ac0001`, so a grid comes up with one account to log in as and nothing
-  has to attach to a console. `ensure user` leaves an existing account alone, so a restart changes nothing.
+  has to attach to a console. `ensure user` leaves an existing account alone, so a restart changes nothing. The account is dressed in the default
+  outfit when it is made (the library's `Initial Outfits/Default`, [inventory/new-accounts.md](inventory/new-accounts.md)), so a viewer that logs in as it
+  sees an avatar, not a cloud; an account that exists from before is not dressed.
 - **The test world.** The Compose grids' regions load a ready-made world into themselves once ([the test world](../deploy/compose/README.md#the-test-world)): `compose.yaml` mounts a folder read-only at **`/config/seed`**
   (`artifacts/seed`, where `mise run seed:build` writes `region-a.oar` and `region-b.oar`, when `HALCYON_SEED_DIR` names it; an empty folder in the repository otherwise, so Docker never creates a
   host folder as root) and sets `HALCYON__STARTUP__SEED_OAR` to the region's archive only when `HALCYON_SEED` is set and not empty (`${HALCYON_SEED:+/config/seed/region-a.oar}`; the mise tasks set it unless
