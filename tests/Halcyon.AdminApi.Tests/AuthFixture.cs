@@ -250,7 +250,7 @@ namespace Halcyon.AdminApi.Tests
             Accounts = new TestAccounts();
             Admin = Accounts.Add("Grid", "Owner", Password, 255);
 
-            // What the upgrade gives an administrator of the old kind: every scope an account may hold, the console's included (god level
+            // What the upgrade gives an administrator of the old kind: every scope an account may hold, the console's two are gone (god level
             // is no part of it: Accounts.Add's level is only what the account has in the world).
             Accounts.Grant(Admin, Scopes.AccountGrantable);
             Store = new SteeredTokenStore(new MemoryTokenStore());

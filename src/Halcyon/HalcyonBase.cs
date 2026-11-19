@@ -74,11 +74,6 @@ namespace Halcyon
         protected bool m_autoCreateClientStack = true;
 
         /// <summary>
-        /// The file used to load and save prim backup xml if no filename has been specified
-        /// </summary>
-        protected const string DEFAULT_PRIM_BACKUP_FILENAME = "prim-backup.xml";
-
-        /// <summary>
         /// The file used to load and save a region archive if no filename has been specified
         /// </summary>
         protected const string DEFAULT_OAR_BACKUP_FILENAME = "region.oar";

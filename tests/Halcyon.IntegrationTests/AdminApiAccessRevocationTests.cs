@@ -20,14 +20,13 @@ using NUnit.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// The admin API's console routes end to end (handoff brief 10 stage 4 item 3): a grid region (the user, grid and messaging servers beside it,
-    /// one set for the fixture) with the API on, and the user server's API on too, both with their tokens in one Valkey container, as in a grid.
-    /// A god-level account logs in at the user server (a region serves no <c>auth</c>), takes its token to the region, runs a console command and gets
-    /// its output, streams the console, revokes its tokens, and the next call is refused at once and the stream ends. (Until handoff brief 47 the simulator
-    /// here was standalone and served the login itself; ADR 0040 removes that mode.)
+    /// How an admin API token ends, end to end against real processes (handoff brief 10 stage 4 item 3, ported by brief 43 stage 5 from the console routes, which are gone): a grid region (the user, grid and
+    /// messaging servers beside it, one set for the fixture) with the API on, and the user server's API on too, both with their tokens in one Valkey container, as in a grid. An open event stream ends when its
+    /// token is revoked one by one or its login lapses, and an access change made with <c>hc-database</c> on the server revokes the running processes' tokens while a grant revokes nothing. (The first test of
+    /// this fixture, a command through the console, went with the console; the log stream and the job events carry the same heartbeat re-check.)
     /// </summary>
     [TestFixture]
-    public class AdminApiConsoleTests
+    public class AdminApiAccessRevocationTests
     {
         /// <summary>The Valkey the Compose grid runs (deploy/compose/compose.yaml) and the admin API's own tests use.</summary>
         private const string ValkeyImage = "valkey/valkey:9.1";
@@ -102,7 +101,7 @@ namespace Halcyon.IntegrationTests
         {
             string last = WebsiteAccountTests.UniqueSurname();
             // The website's owner: god level 250 by a direct write to users, as the toolkit does. God level gives nothing in the API (ADR 0036), so the
-            // account is then given what a grid's administrator holds with hc-database's data layer: the administrator template, and the two console scopes.
+            // account is then given what a grid's administrator holds with hc-database's data layer: the administrator template.
             UUID admin = WebsiteAccountTests.RegisterLikeTheWebsite("Console", last, Password, "console-" + last + "@example.org", godLevel: 250);
             AdminAccessSupport.GrantEverything(admin);
 
@@ -162,136 +161,6 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
-        public async Task AnAdministratorRunsACommandStreamsTheConsoleAndARevokeEndsBoth()
-        {
-            (HttpClient httpClient, UUID admin, string last, string resp, _) = await StartSimulator();
-            using HttpClient http = httpClient;
-
-            // A grid region serves tokens, the console and the typed operations of a region process, and no accounts: those are the user server's, which serves auth, the access routes and the regions.
-            using (HttpResponseMessage capabilities = await http.GetAsync("/v1/capabilities"))
-            {
-                JsonElement groups = JsonDocument.Parse(await capabilities.Content.ReadAsStringAsync()).RootElement.GetProperty("groups");
-                Assert.That(groups.EnumerateArray().Select(e => e.GetString()), Is.EquivalentTo(new[] { "tokens", "console", "process", "running-regions", "jobs", "events", "diagnostics" }), m_simulator.OutputTail());
-            }
-            using (HttpResponseMessage login = await http.PostAsJsonAsync("/v1/auth/login", new { name = "Console " + last, password = Password }))
-                Assert.That(login.StatusCode, Is.EqualTo(HttpStatusCode.NotFound), "a region serves no auth");
-            using (HttpResponseMessage usersCapabilities = await m_users.GetAsync("/v1/capabilities"))
-                Assert.That(await usersCapabilities.Content.ReadAsStringAsync(), Does.Contain("\"auth\""), "the user server serves it");
-
-            string token = await Login(last);
-
-            // The stream, opened before the command so it sees the command's lines as they are written.
-            using HttpRequestMessage streamRequest = With(HttpMethod.Get, "/v1/console/stream", token);
-            using HttpResponseMessage stream = await http.SendAsync(streamRequest, HttpCompletionOption.ResponseHeadersRead);
-            Assert.That(stream.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-            using StreamReader events = new StreamReader(await stream.Content.ReadAsStreamAsync(), Encoding.UTF8);
-            StringBuilder streamed = new StringBuilder();
-
-            using (HttpRequestMessage run = With(HttpMethod.Post, "/v1/console/commands", token, new { command = "show regions" }))
-            using (HttpResponseMessage ran = await http.SendAsync(run))
-            {
-                string body = await ran.Content.ReadAsStringAsync();
-                Assert.That(ran.StatusCode, Is.EqualTo(HttpStatusCode.OK), body);
-                JsonElement result = JsonDocument.Parse(body).RootElement;
-                Assert.That(result.GetProperty("status").GetString(), Is.EqualTo("completed"), body);
-                Assert.That(result.GetProperty("output").GetRawText(), Does.Contain("Integration Test Region"), body);
-            }
-
-            // A setting that holds a secret (its name says so) is redacted in the API's output, and what only the terminal may run is refused.
-            using (HttpRequestMessage config = With(HttpMethod.Post, "/v1/console/commands", token, new { command = "config get SharedStore connection" }))
-            using (HttpResponseMessage got = await http.SendAsync(config))
-            {
-                string body = await got.Content.ReadAsStringAsync();
-                Assert.That(got.StatusCode, Is.EqualTo(HttpStatusCode.OK), body);
-                Assert.That(body, Does.Contain("connection: [redacted]"), body);
-                Assert.That(body, Does.Not.Contain(resp), "the value of a connection setting is in the answer");
-            }
-            foreach (string refused in new[] { "config set Startup something else", "config save", "command-script /nonexistent", "conf se Startup something else" })
-            {
-                using HttpRequestMessage forbidden = With(HttpMethod.Post, "/v1/console/commands", token, new { command = refused });
-                using HttpResponseMessage answer = await http.SendAsync(forbidden);
-                string body = await answer.Content.ReadAsStringAsync();
-                Assert.That(answer.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden), refused + ": " + body);
-                Assert.That(body, Does.Contain("forbidden_command"), refused + ": " + body);
-            }
-
-            // A command line that holds a secret leaves it nowhere: not in the answer, not in the console stream, not in the process's log (the
-            // line itself is never logged; the audit line names the command only). A region has no "create user" (accounts are made on the user server), so
-            // the line the old test sent is now one the region does not know, and a known command carries the secret as an argument too: both paths are the route's.
-            string secretLast = WebsiteAccountTests.UniqueSurname();
-            const string NewPassword = "n3w-account-s3cret-pw";
-            foreach (string line in new[] { "show regions " + NewPassword, "create user Secret " + secretLast + " " + NewPassword + " 1000 1000 secret-" + secretLast + "@example.org" })
-            {
-                using (HttpRequestMessage create = With(HttpMethod.Post, "/v1/console/commands", token, new { command = line }))
-                using (HttpResponseMessage created = await http.SendAsync(create))
-                {
-                    string body = await created.Content.ReadAsStringAsync();
-                    Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.OK), body);
-                    Assert.That(body, Does.Not.Contain(NewPassword), "the password is in the command's answer: " + line);
-                }
-            }
-
-            // The same line arrives on the stream (after the scrollback of start-up's lines).
-            using (CancellationTokenSource seen = new CancellationTokenSource(TimeSpan.FromSeconds(30)))
-            {
-                string line;
-                do
-                {
-                    line = await events.ReadLineAsync(seen.Token);
-                    streamed.AppendLine(line);
-                }
-                while (line != null && !(line.StartsWith("data: ", StringComparison.Ordinal) && line.Contains("Region Name: Integration Test Region")));
-                Assert.That(line, Is.Not.Null, "the stream ended before the command's line");
-            }
-
-            using (HttpRequestMessage revoke = With(HttpMethod.Post, "/v1/tokens/revoke-all?user=" + admin, token))
-            using (HttpResponseMessage revoked = await http.SendAsync(revoke))
-                Assert.That(revoked.StatusCode, Is.EqualTo(HttpStatusCode.OK), await revoked.Content.ReadAsStringAsync());
-
-            // The very next call is refused: the marker is in the shared store, read on every request.
-            using (HttpRequestMessage again = With(HttpMethod.Post, "/v1/console/commands", token, new { command = "show regions" }))
-            using (HttpResponseMessage refused = await http.SendAsync(again))
-                Assert.That(refused.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
-
-            // The stream ends at its next heartbeat (15 seconds), when it checks its token again.
-            using (CancellationTokenSource ends = new CancellationTokenSource(TimeSpan.FromSeconds(40)))
-            {
-                bool ended = false;
-                try
-                {
-                    string rest;
-                    while ((rest = await events.ReadLineAsync(ends.Token)) != null)
-                        streamed.AppendLine(rest);
-                    ended = true;
-                }
-                catch (IOException)
-                {
-                    ended = true;
-                }
-                catch (HttpRequestException)
-                {
-                    ended = true;
-                }
-                Assert.That(ended, Is.True, "the stream kept going with a revoked token");
-            }
-
-            // What the stream carried (the scrollback and the live lines) never held the value of the secret setting.
-            Assert.That(streamed.ToString(), Does.Contain("connection: [redacted]"), "the stream carried the command's line");
-            Assert.That(streamed.ToString().Split('\n').Where(l => l.Contains("connection:")), Has.All.Not.Contain(resp), "the stream carried a connection setting's value");
-
-            Assert.That(streamed.ToString(), Does.Not.Contain(NewPassword), "the password reached the console stream");
-
-            string output = m_simulator.Output();
-            Assert.That(output, Does.Not.Contain(NewPassword), "the command line's password was logged");
-            Assert.That(output, Does.Contain("Refused 403 on POST /v1/console/commands: user " + admin.Guid), "a command only the terminal may run is audited as a refusal");
-            Assert.That(output, Does.Contain("Refused 401 on POST /v1/console/commands: from "), "the attempt with the revoked token is audited");
-            Assert.That(output, Does.Contain("runs the console command \"create\""), "the audit line names the command's first word only");
-            Assert.That(output, Does.Not.Contain(token), "the token was logged");
-            Assert.That(output, Does.Not.Contain(Password), "the password was logged");
-            Assert.That(output, Does.Contain("runs the console command \"show\""), "the audit line");
-        }
-
-        [Test]
         public async Task AStreamEndsWhenItsTokenIsRevokedOneByOneAndWhenItsLoginLapses()
         {
             // A login idles out after a minute (the user server's setting for this fixture): an open stream at the region must not keep it alive.
@@ -299,9 +168,9 @@ namespace Halcyon.IntegrationTests
             using HttpClient http = httpClient;
             string login = await Login(last);
 
-            // A service token with console:read, revoked by its identifier (not the user's marker).
+            // A service token with diagnostics:read, revoked by its identifier (not the user's marker).
             string service;
-            using (HttpRequestMessage make = With(HttpMethod.Post, "/v1/tokens", login, new { label = "reader", scopes = new[] { "console:read" } }))
+            using (HttpRequestMessage make = With(HttpMethod.Post, "/v1/tokens", login, new { label = "reader", scopes = new[] { "diagnostics:read" } }))
             using (HttpResponseMessage made = await http.SendAsync(make))
             {
                 string body = await made.Content.ReadAsStringAsync();
@@ -318,12 +187,12 @@ namespace Halcyon.IntegrationTests
                     .First(t => t.GetProperty("label").GetString() == "reader").GetProperty("tokenId").GetString();
             }
 
-            using HttpRequestMessage serviceStreamRequest = With(HttpMethod.Get, "/v1/console/stream", service);
+            using HttpRequestMessage serviceStreamRequest = With(HttpMethod.Get, "/v1/diagnostics/log", service);
             using HttpResponseMessage serviceStream = await http.SendAsync(serviceStreamRequest, HttpCompletionOption.ResponseHeadersRead);
             Assert.That(serviceStream.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             using StreamReader serviceEvents = new StreamReader(await serviceStream.Content.ReadAsStreamAsync(), Encoding.UTF8);
 
-            using HttpRequestMessage loginStreamRequest = With(HttpMethod.Get, "/v1/console/stream", login);
+            using HttpRequestMessage loginStreamRequest = With(HttpMethod.Get, "/v1/diagnostics/log", login);
             using HttpResponseMessage loginStream = await http.SendAsync(loginStreamRequest, HttpCompletionOption.ResponseHeadersRead);
             Assert.That(loginStream.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             using StreamReader loginEvents = new StreamReader(await loginStream.Content.ReadAsStreamAsync(), Encoding.UTF8);
@@ -333,14 +202,14 @@ namespace Halcyon.IntegrationTests
             using (HttpResponseMessage revoked = await http.SendAsync(revoke))
                 Assert.That(revoked.StatusCode, Is.AnyOf(HttpStatusCode.NoContent, HttpStatusCode.OK), await revoked.Content.ReadAsStringAsync());
             Assert.That(await EndsWithin(serviceEvents, TimeSpan.FromSeconds(40)), Is.True, "the stream of a revoked token kept going");
-            using (HttpRequestMessage again = With(HttpMethod.Get, "/v1/console/stream", service))
+            using (HttpRequestMessage again = With(HttpMethod.Get, "/v1/diagnostics/log", service))
             using (HttpResponseMessage refused = await http.SendAsync(again))
                 Assert.That(refused.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
 
             // Nobody uses the login again: its stream's heartbeats look at the token without using it, so after the idle minute it
             // is gone and the stream ends (within a heartbeat of that).
             Assert.That(await EndsWithin(loginEvents, TimeSpan.FromSeconds(120)), Is.True, "an open stream kept an idle login alive");
-            using (HttpRequestMessage lapsed = With(HttpMethod.Post, "/v1/console/commands", login, new { command = "show regions" }))
+            using (HttpRequestMessage lapsed = With(HttpMethod.Get, "/v1/process", login))
             using (HttpResponseMessage answer = await http.SendAsync(lapsed))
                 Assert.That(answer.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized), "the login lapsed");
         }
@@ -396,7 +265,7 @@ namespace Halcyon.IntegrationTests
 
             // hc-database removes a scope; the running simulator, which the tool cannot reach, collects the recorded revocation within seconds.
             string account = "Console " + last;
-            (int exit, string output) = HcDatabase("--access-remove", AdminScopes.ConsoleRead, "--account", account);
+            (int exit, string output) = HcDatabase("--access-remove", AdminScopes.DiagnosticsRead, "--account", account);
             Assert.That(exit, Is.EqualTo(0), output);
             Assert.That(output, Does.Contain("Recorded the revocation").And.Not.Contain(last), "the account's name is not echoed");
 
@@ -426,15 +295,15 @@ namespace Halcyon.IntegrationTests
 
             string second = await Login(last);
             string[] without = await ScopesOf(await WhoAmI(m_users, second));
-            Assert.That(without, Does.Not.Contain(AdminScopes.ConsoleRead));
-            Assert.That(without, Does.Contain(AdminScopes.ConsoleExecute));
+            Assert.That(without, Does.Not.Contain(AdminScopes.DiagnosticsRead));
+            Assert.That(without, Does.Contain(AdminScopes.JobsRead));
 
             // A grant revokes nothing: the second token keeps working (through a whole collection cycle) and keeps what it was issued with.
-            (exit, output) = HcDatabase("--access-grant", AdminScopes.ConsoleRead, "--account", account);
+            (exit, output) = HcDatabase("--access-grant", AdminScopes.DiagnosticsRead, "--account", account);
             Assert.That(exit, Is.EqualTo(0), output);
             await Task.Delay(TimeSpan.FromSeconds(14));
             Assert.That(await ScopesOf(await WhoAmI(m_users, second)), Is.EquivalentTo(without), "still valid, and without the new scope");
-            Assert.That(await ScopesOf(await WhoAmI(m_users, await Login(last))), Does.Contain(AdminScopes.ConsoleRead), "a new login has it");
+            Assert.That(await ScopesOf(await WhoAmI(m_users, await Login(last))), Does.Contain(AdminScopes.DiagnosticsRead), "a new login has it");
 
             // Removing auth:login ends access and keeps the prepared set: granting it back restores exactly what the account had.
             (exit, output) = HcDatabase("--access-remove", AdminScopes.AuthLogin, "--account", account);
@@ -444,26 +313,6 @@ namespace Halcyon.IntegrationTests
             (exit, output) = HcDatabase("--access-grant", AdminScopes.AuthLogin, "--account", account);
             Assert.That(exit, Is.EqualTo(0), output);
             Assert.That(await ScopesOf(await WhoAmI(m_users, await Login(last))), Is.EquivalentTo(AdminScopes.AccountGrantable.Where(sc => sc != AdminScopes.AuthLogin)));
-        }
-
-        [Test]
-        public async Task QuitThroughTheApiAnswersAndStopsTheProcess()
-        {
-            (HttpClient httpClient, _, string last, _, _) = await StartSimulator();
-            using HttpClient http = httpClient;
-            string token = await Login(last);
-
-            using (HttpRequestMessage run = With(HttpMethod.Post, "/v1/console/commands", token, new { command = "quit" }))
-            using (HttpResponseMessage answer = await http.SendAsync(run))
-            {
-                string body = await answer.Content.ReadAsStringAsync();
-                Assert.That(answer.StatusCode, Is.EqualTo(HttpStatusCode.OK), "the answer arrives although the process is stopping: " + body);
-                Assert.That(JsonDocument.Parse(body).RootElement.GetProperty("status").GetString(), Is.AnyOf("running", "completed"), body);
-            }
-
-            Assert.That(m_simulator.WaitForExit(TimeSpan.FromSeconds(60)), Is.True, "the process did not stop: " + m_simulator.OutputTail());
-            Assert.That(m_simulator.Output(), Does.Contain("runs the console command \"quit\""), "audited");
-            Assert.That(m_simulator.Output(), Does.Not.Contain(token));
         }
     }
 }

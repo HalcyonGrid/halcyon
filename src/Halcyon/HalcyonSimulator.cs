@@ -183,10 +183,6 @@ namespace Halcyon
         {
             MainServer.RegisterHttpConsoleCommands(m_console);
 
-            m_console.Commands.AddCommand("base", false, "trust reload",
-                                          "trust reload",
-                                          "Reloads the trust configuration for the trust manager", HandleTrustReload);
-
             m_console.Commands.AddCommand("region", false, "force update",
                                           "force update",
                                           "Force the update of all objects on clients",
@@ -211,26 +207,6 @@ namespace Halcyon
             m_console.Commands.AddCommand("region", false, "change region",
                                           "change region <region name>",
                                           "Change current console region", ChangeSelectedRegion);
-
-            m_console.Commands.AddCommand("region", false, "save xml",
-                                          "save xml",
-                                          "Save a region's data in XML format", SaveXml);
-
-            m_console.Commands.AddCommand("region", false, "save xml2",
-                                          "save xml2",
-                                          "Save a region's data in XML2 format", SaveXml2);
-
-            m_console.Commands.AddCommand("region", false, "load xml",
-                                          "load xml [-newIDs [<x> <y> <z>]]",
-                                          "Load a region's data from XML format", LoadXml);
-
-            m_console.Commands.AddCommand("region", false, "load xml2",
-                                          "load xml2",
-                                          "Load a region's data from XML2 format", LoadXml2);
-
-            m_console.Commands.AddCommand("region", false, "save prims xml2",
-                                          "save prims xml2 [<prim name> <file name>]",
-                                          "Save named prim to XML2", SavePrimsXml2);
 
             m_console.Commands.AddCommand("region", false, "load oar",
                                           "load oar [--allow-reassign] [--ignore-errors] <oar name>",
@@ -296,9 +272,6 @@ namespace Halcyon
                                           "show regions",
                                           "Show region data", HandleShow);
 
-            m_console.Commands.AddCommand("region", false, "show queues",
-                                          "show queues",
-                                          "Show queue data", HandleShow);
             m_console.Commands.AddCommand("region", false, "show ratings",
                                           "show ratings",
                                           "Show rating data", HandleShow);
@@ -389,11 +362,6 @@ namespace Halcyon
             m_console.Commands.AddCommand("region", false, "command-script",
                                           "command-script <script>",
                                           "Run a command script from file", RunCommand);
-
-            // What reads or writes the configuration, or runs commands from a file, is for the terminal: the admin API refuses it.
-            m_console.Commands.RestrictToTerminal("config set");
-            m_console.Commands.RestrictToTerminal("config save");
-            m_console.Commands.RestrictToTerminal("command-script");
 
             m_console.Commands.AddCommand("region", false, "remove-region",
                                           "remove-region <name>",
@@ -527,11 +495,6 @@ namespace Halcyon
                     m_log.Info("[!]" + currentLine);
                 }
             }
-        }
-
-        private void HandleTrustReload(string module, string[] args)
-        {
-            TrustManager.Instance.ReloadTrustLists();
         }
 
         private void HandleForceUpdate(string module, string[] args)
@@ -964,10 +927,6 @@ namespace Halcyon
                             });
                     break;
 
-                case "queues":
-                    Notice(GetQueuesReport());
-                    break;
-
                 case "ratings":
                     m_sceneManager.ForEachScene(
                     delegate(Scene scene)
@@ -1242,149 +1201,6 @@ namespace Halcyon
 
             SceneManager.BlacklistOp operation = SceneManager.BlacklistOp.Show;
             m_sceneManager.BlacklistOperation(operation, String.Empty, String.Empty);
-        }
-
-        private string GetQueuesReport()
-        {
-            string report = String.Empty;
-
-            m_sceneManager.ForEachScene(delegate(Scene scene)
-                                            {
-                                                scene.ForEachClient(delegate(IClientAPI client)
-                                                                        {
-                                                                            if (client is Halcyon.Region.ClientStack.LindenUDP.LLClientView)
-                                                                            {
-                                                                                report = report + client.Name + "\n";
-
-                                                                                Halcyon.Region.ClientStack.LindenUDP.LLClientView stats =
-                                                                                    (Halcyon.Region.ClientStack.LindenUDP.LLClientView) client;
-
-                                                                                report = report + string.Format("{0,7} {1,7} {2,7} {3,7} {4,7} {5,7} {6,7} {7,7} {8,7} {9,7}\n",
-                                                                                             "Send",
-                                                                                             "In",
-                                                                                             "Out",
-                                                                                             "Resend",
-                                                                                             "Land",
-                                                                                             "Wind",
-                                                                                             "Cloud",
-                                                                                             "Task",
-                                                                                             "Texture",
-                                                                                             "Asset");
-                                                                                report = report + stats.Report() +
-                                                                                         "\n\n";
-                                                                            }
-                                                                        });
-                                            });
-
-            return report;
-        }
-
-        protected void SavePrimsXml2(string module, string[] cmdparams)
-        {
-            if (cmdparams.Length > 5)
-            {
-                m_sceneManager.SaveNamedPrimsToXml2(cmdparams[3], cmdparams[4]);
-            }
-            else
-            {
-                m_sceneManager.SaveNamedPrimsToXml2("Primitive", DEFAULT_PRIM_BACKUP_FILENAME);
-            }
-        }
-
-        protected void SaveXml(string module, string[] cmdparams)
-        {
-            m_log.Error("[CONSOLE]: PLEASE NOTE, save-xml is DEPRECATED and may be REMOVED soon.  If you are using this and there is some reason you can't use save-xml2, please file a mantis detailing the reason.");
-
-            if (cmdparams.Length > 0)
-            {
-                m_sceneManager.SaveCurrentSceneToXml(cmdparams[2]);
-            }
-            else
-            {
-                m_sceneManager.SaveCurrentSceneToXml(DEFAULT_PRIM_BACKUP_FILENAME);
-            }
-        }
-
-        protected void LoadXml(string module, string[] cmdparams)
-        {
-            m_log.Error("[CONSOLE]: PLEASE NOTE, load-xml is DEPRECATED and may be REMOVED soon.  If you are using this and there is some reason you can't use load-xml2, please file a mantis detailing the reason.");
-
-            Vector3 loadOffset = new Vector3(0, 0, 0);
-            if (cmdparams.Length > 2)
-            {
-                bool generateNewIDS = false;
-                if (cmdparams.Length > 3)
-                {
-                    if (cmdparams[3] == "-newUID")
-                    {
-                        generateNewIDS = true;
-                    }
-                    if (cmdparams.Length > 4)
-                    {
-                        loadOffset = loadOffset.WithX((float) Convert.ToDouble(cmdparams[4]));
-                        if (cmdparams.Length > 5)
-                        {
-                            loadOffset = loadOffset.WithY((float) Convert.ToDouble(cmdparams[5]));
-                        }
-                        if (cmdparams.Length > 6)
-                        {
-                            loadOffset = loadOffset.WithZ((float) Convert.ToDouble(cmdparams[6]));
-                        }
-                        m_console.Error("loadOffsets <X,Y,Z> = <" + loadOffset.X + "," + loadOffset.Y + "," +
-                                        loadOffset.Z + ">");
-                    }
-                }
-                m_sceneManager.LoadCurrentSceneFromXml(cmdparams[0], generateNewIDS, loadOffset);
-            }
-            else
-            {
-                try
-                {
-                    m_sceneManager.LoadCurrentSceneFromXml(DEFAULT_PRIM_BACKUP_FILENAME, false, loadOffset);
-                }
-                catch (FileNotFoundException)
-                {
-                    m_console.Error("Default xml not found. Usage: load-xml <filename>");
-                }
-            }
-        }
-
-        protected void SaveXml2(string module, string[] cmdparams)
-        {
-            if (cmdparams.Length > 2)
-            {
-                m_sceneManager.SaveCurrentSceneToXml2(cmdparams[2]);
-            }
-            else
-            {
-                m_sceneManager.SaveCurrentSceneToXml2(DEFAULT_PRIM_BACKUP_FILENAME);
-            }
-        }
-
-        protected void LoadXml2(string module, string[] cmdparams)
-        {
-            if (cmdparams.Length > 2)
-            {
-                try
-                {
-                    m_sceneManager.LoadCurrentSceneFromXml2(cmdparams[2]);
-                }
-                catch (FileNotFoundException)
-                {
-                    m_console.Error("Specified xml not found. Usage: load xml2 <filename>");
-                }
-            }
-            else
-            {
-                try
-                {
-                    m_sceneManager.LoadCurrentSceneFromXml2(DEFAULT_PRIM_BACKUP_FILENAME);
-                }
-                catch (FileNotFoundException)
-                {
-                    m_console.Error("Default xml not found. Usage: load xml2 <filename>");
-                }
-            }
         }
 
         /// <summary>

@@ -13207,12 +13207,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             }
         }
 
-        /// <summary>What <c>show queues</c> prints under this client's name. Nothing has filled it in for a long time, so it is empty.</summary>
-        public string Report()
-        {
-            return String.Empty;
-        }
-
         #region IClientIPEndpoint Members
 
         public IPAddress EndPoint

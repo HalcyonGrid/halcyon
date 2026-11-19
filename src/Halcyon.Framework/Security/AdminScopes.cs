@@ -24,8 +24,6 @@ namespace Halcyon.Security
         /// <summary>Logging in with a password. Checked at login and not carried in the token, so no service token can hold it.</summary>
         public const string AuthLogin = "auth:login";
 
-        public const string ConsoleExecute = "console:execute";
-        public const string ConsoleRead = "console:read";
         public const string RegionsRead = "regions:read";
         public const string RegionsWrite = "regions:write";
         public const string UsersRead = "users:read";
@@ -90,17 +88,39 @@ namespace Halcyon.Security
         public const int MinTemplateNameLength = 2;
         public const int MaxDescriptionLength = 200;
 
+        /// <summary>
+        /// The two scopes of the remote console, which no longer exists (ADR 0019 Amendment 2, ADR 0037 decision 14, handoff brief 43 stage 5). They are not scopes any more: no route asks for
+        /// either, no account may hold one and no token may be made with one. A stored token or custom template that still names one is read back <b>without it</b> (the rest of it is
+        /// kept), and the name is logged once by whoever read it (<see cref="WithoutRemoved"/> says which). The core upgrade that removed the grants (0015) and this list are the whole story of
+        /// what was removed.
+        /// </summary>
+        public static readonly IReadOnlyList<string> Removed = new[] { "console:execute", "console:read" };
+
+        /// <summary>True for the name of a scope that was removed (<see cref="Removed"/>).</summary>
+        public static bool IsRemoved(string scope)
+        {
+            return scope != null && Removed.Contains(scope, StringComparer.Ordinal);
+        }
+
+        /// <summary><paramref name="scopes"/> without the names of removed scopes (<see cref="Removed"/>), in the same order; the same list when it names none.</summary>
+        public static IReadOnlyList<string> WithoutRemoved(IReadOnlyList<string> scopes)
+        {
+            if (scopes == null)
+                return Array.Empty<string>();
+            return scopes.Any(IsRemoved) ? scopes.Where(s => !IsRemoved(s)).ToArray() : scopes;
+        }
+
         /// <summary>Every scope the code knows.</summary>
         public static readonly IReadOnlyList<string> All = new[]
         {
-            AuthLogin, ConsoleExecute, ConsoleRead, RegionsRead, RegionsWrite, UsersRead, UsersWrite, TokensAdmin, AccessRead, AccessWrite, ImRead, ImWrite,
+            AuthLogin, RegionsRead, RegionsWrite, UsersRead, UsersWrite, TokensAdmin, AccessRead, AccessWrite, ImRead, ImWrite,
             AnnounceWrite, ProcessControl, DiagnosticsRead, DiagnosticsWrite, JobsRead, RegionsControl, SessionsWrite, ModerationWrite, GridWrite, ContentRead, ContentWrite, EstatesRead, EstatesWrite, RegionSelf,
         };
 
         /// <summary>The scopes a service token may be given (by someone who holds each of them): <c>auth:login</c> and <c>region:self</c> are not among them.</summary>
         public static readonly IReadOnlyList<string> Grantable = new[]
         {
-            ConsoleExecute, ConsoleRead, RegionsRead, RegionsWrite, UsersRead, UsersWrite, TokensAdmin, AccessRead, AccessWrite, ImRead, ImWrite,
+            RegionsRead, RegionsWrite, UsersRead, UsersWrite, TokensAdmin, AccessRead, AccessWrite, ImRead, ImWrite,
             AnnounceWrite, ProcessControl, DiagnosticsRead, DiagnosticsWrite, JobsRead, RegionsControl, SessionsWrite, ModerationWrite, GridWrite, ContentRead, ContentWrite, EstatesRead, EstatesWrite,
         };
 
@@ -108,19 +128,17 @@ namespace Halcyon.Security
         public static readonly IReadOnlyList<string> AccountGrantable = new[] { AuthLogin }.Concat(Grantable).ToArray();
 
         /// <summary>
-        /// <c>administrator</c>: every scope an account may hold, <b>as defined when it is applied</b>, except the two console scopes
-        /// (ADR 0019 Amendment 2: the console routes are removed at the end of brief 43, so they are granted only one by one,
-        /// deliberately, by someone who holds them).
+        /// <c>administrator</c>: every scope an account may hold, <b>as defined when it is applied</b>.
         /// </summary>
-        public static readonly IReadOnlyList<string> Administrator = AccountGrantable.Where(s => s != ConsoleExecute && s != ConsoleRead).ToArray();
+        public static readonly IReadOnlyList<string> Administrator = AccountGrantable;
 
-        /// <summary><c>observer</c>: logging in, and looking, not changing. Not the console (ADR 0019, review of stage 4, F1).</summary>
+        /// <summary><c>observer</c>: logging in, and looking, not changing.</summary>
         public static readonly IReadOnlyList<string> Observer = new[] { AuthLogin, RegionsRead, UsersRead, AccessRead, DiagnosticsRead, JobsRead, ContentRead, EstatesRead };
 
         /// <summary>The built-in templates, in code: they cannot be edited or deleted.</summary>
         public static readonly IReadOnlyList<RoleTemplate> BuiltInTemplates = new[]
         {
-            new RoleTemplate(AdministratorName, "Every scope an account may hold, except the console's, as defined when it is applied.", Administrator, true),
+            new RoleTemplate(AdministratorName, "Every scope an account may hold, as defined when it is applied.", Administrator, true),
             new RoleTemplate(ObserverName, "Logging in and looking: regions, users, access, diagnostics, jobs, content and estates, changing nothing.", Observer, true),
         };
 

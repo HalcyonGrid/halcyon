@@ -107,8 +107,6 @@ namespace Halcyon.IntegrationTests
                 api.Set("enabled", true);
                 api.Set("listen", "127.0.0.1:" + apiPort);
                 api.Set("token_store", "resp");
-                // Switched off so that the restart this test sends is the only thing that ends the process, and the audit shows the operation by name.
-                api.Set("console_passthrough", false);
                 Halcyon.Configuration.IConfig store = config.Configs["SharedStore"] ?? config.AddConfig("SharedStore");
                 store.Set("connection", resp);
             }, TestGrid.UniqueRegionX());
@@ -152,7 +150,7 @@ namespace Halcyon.IntegrationTests
             Region region = await StartSimulator();
             using HttpClient http = region.Http;
 
-            // A grid region serves tokens, the console's group (off here: console_passthrough = false), and the typed operations of a region process.
+            // A grid region serves tokens and the typed operations of a region process, and no console.
             using (HttpResponseMessage capabilities = await http.GetAsync("/v1/capabilities"))
             {
                 JsonElement groups = JsonDocument.Parse(await capabilities.Content.ReadAsStringAsync()).RootElement.GetProperty("groups");
@@ -161,7 +159,7 @@ namespace Halcyon.IntegrationTests
 
             string admin = await Login(region);
             (HttpStatusCode consoleStatus, _, _) = await Call(http, HttpMethod.Post, "/v1/console/commands", admin, new { command = "help" });
-            Assert.That(consoleStatus, Is.EqualTo(HttpStatusCode.NotFound), "the passthrough is off");
+            Assert.That(consoleStatus, Is.EqualTo(HttpStatusCode.NotFound), "there is no console route");
 
             // The process: its name, the one region it hosts, and what its exit codes mean.
             (HttpStatusCode processStatus, JsonElement process, _) = await Call(http, HttpMethod.Get, "/v1/process", admin);

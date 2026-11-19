@@ -122,7 +122,6 @@ namespace Halcyon
             typeof(Halcyon.Region.CoreModules.Avatar.InstantMessage.MessageTransferModule),
             typeof(Halcyon.Region.CoreModules.Avatar.InstantMessage.OfflineMessageModule),
             typeof(Halcyon.Region.CoreModules.Avatar.InstantMessage.PresenceModule),
-            typeof(Halcyon.Region.CoreModules.Avatar.Inventory.Archiver.InventoryArchiverModule),
             typeof(Halcyon.Region.CoreModules.Avatar.Inventory.Transfer.InventoryTransferModule),
             typeof(Halcyon.Region.CoreModules.Avatar.Lure.LureModule),
             typeof(Halcyon.Region.CoreModules.Avatar.MuteList.MuteListModule),

@@ -55,7 +55,7 @@ namespace Halcyon.AdminApi.Tests
                 Kind = PrincipalKind.Service,
                 UserId = Guid.NewGuid(),
                 UserName = "grid manager",
-                Scopes = new[] { "console:execute" },
+                Scopes = new[] { "announce:write" },
                 Label = "grid manager",
                 Origin = "test",
             });

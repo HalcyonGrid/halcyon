@@ -193,7 +193,6 @@ namespace Halcyon.IntegrationTests
                 api.Set("listen", "127.0.0.1:" + apiPort);
                 api.Set("token_store", "resp");
                 api.Set("content_directory", contentDirectory);
-                api.Set("console_passthrough", false);
                 api.Set("rate_limit_destructive_per_minute", 0);
                 api.Set("rate_limit_write_per_minute", 0);
                 IConfig store = config.Configs["SharedStore"] ?? config.AddConfig("SharedStore");

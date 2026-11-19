@@ -52,7 +52,7 @@ namespace Halcyon.AdminApi.Tests
                 Kind = PrincipalKind.User,
                 UserId = userId,
                 UserName = "Test Admin",
-                Scopes = new[] { "tokens:admin", "console:execute", "console:read" },
+                Scopes = new[] { "tokens:admin", "announce:write", "regions:read" },
                 EstateRoles = new[] { new EstateRole(101, "owner") },
                 Label = "login",
                 Origin = "login",
@@ -70,7 +70,7 @@ namespace Halcyon.AdminApi.Tests
                 Kind = PrincipalKind.Service,
                 UserId = userId,
                 UserName = "grid manager",
-                Scopes = new[] { "console:execute" },
+                Scopes = new[] { "announce:write" },
                 Label = "grid manager",
                 Origin = "created by an administrator",
             };
@@ -96,7 +96,7 @@ namespace Halcyon.AdminApi.Tests
             Assert.That(document.UserId, Is.EqualTo(user));
             Assert.That(document.Kind, Is.EqualTo(PrincipalKind.User));
             Assert.That(document.UserName, Is.EqualTo("Test Admin"));
-            Assert.That(document.Scopes, Is.EqualTo(new[] { "console:execute", "console:read", "tokens:admin" }), "sorted");
+            Assert.That(document.Scopes, Is.EqualTo(new[] { "announce:write", "regions:read", "tokens:admin" }), "sorted");
             Assert.That(document.EstateRoles, Is.EqualTo(new[] { new EstateRole(101, "owner") }));
             Assert.That(document.IdleTimeout, Is.EqualTo(TimeSpan.FromMinutes(60)));
             Assert.That(document.ExpiresAt, Is.EqualTo(document.IssuedAt + TimeSpan.FromHours(12)));
@@ -381,8 +381,8 @@ namespace Halcyon.AdminApi.Tests
             IssuedToken narrow = await Store.CreateAsync(Service(user));
             IssuedToken wide = await Store.CreateAsync(Login(user));
 
-            Assert.That((await Store.ValidateAsync(narrow.Token)).Principal.Scopes, Is.EqualTo(new[] { "console:execute" }));
-            Assert.That((await Store.ValidateAsync(wide.Token)).Principal.Scopes, Is.EqualTo(new[] { "console:execute", "console:read", "tokens:admin" }));
+            Assert.That((await Store.ValidateAsync(narrow.Token)).Principal.Scopes, Is.EqualTo(new[] { "announce:write" }));
+            Assert.That((await Store.ValidateAsync(wide.Token)).Principal.Scopes, Is.EqualTo(new[] { "announce:write", "regions:read", "tokens:admin" }));
 
             string invented = TokenRules.NewToken(user);
             TokenCheck check = await Store.ValidateAsync(invented);
@@ -819,6 +819,35 @@ namespace Halcyon.AdminApi.Tests
                     Assert.That(all, Does.Not.Contain(secret.Substring(0, 16)), "not even a prefix");
                 }
             }
+        }
+
+        // ---- scopes that were removed (brief 43 stage 5: the console's two) ----
+
+        [Test]
+        public async Task ATokenThatStillNamesARemovedScopeKeepsItsOtherScopesAndTheNameIsDroppedWithOneLogLine()
+        {
+            // A token issued before the remote console was removed holds console:execute (and, here, console:read). The store reads it back without those names and says so once.
+            TokenRules.ForgetNamedRemovedScopes();
+            using LogCapture log = new LogCapture();
+            IssuedToken old = await Store.CreateAsync(new NewPrincipal
+            {
+                Kind = PrincipalKind.Service,
+                UserId = Guid.NewGuid(),
+                UserName = "grid manager",
+                Scopes = new[] { "console:execute", "console:read", "announce:write" },
+                Label = "issued before the console was removed",
+                Origin = "created by an administrator",
+            });
+
+            TokenCheck first = await Store.ValidateAsync(old.Token);
+            TokenCheck second = await Store.ValidateAsync(old.Token);
+
+            Assert.That(first.IsValid, Is.True, "the token still works for what it can do");
+            Assert.That(first.Principal.Scopes, Is.EqualTo(new[] { "announce:write" }));
+            Assert.That(second.Principal.Scopes, Is.EqualTo(new[] { "announce:write" }));
+            Assert.That(log.Lines.Count(l => l.Contains("console:execute") && l.Contains("removed")), Is.EqualTo(1), "named once, not on every request");
+            Assert.That(log.Lines.Count(l => l.Contains("console:read") && l.Contains("removed")), Is.EqualTo(1));
+            Assert.That(String.Join("\n", log.Lines), Does.Not.Contain(old.Token), "never the token");
         }
     }
 

@@ -209,3 +209,7 @@ struck through above.
 - **Every account write takes the `auth:login` rows first**, as every guarded removal does, so two writes cannot wait for each other in a cycle.
 - **Time-of-grant takeover, stated:** a `users:write` holder can set the password of a grant-less account and a later template application gives that holder a working admin login. Grant access only to accounts whose
   credentials the grantor controls. `users:read` lists emails and last login, and `observer` includes it.
+
+## Note (2026-11-18, handoff brief 43 stage 5): the console scopes are gone
+
+`console:execute` and `console:read`, which this record keeps out of `administrator` and says to grant one by one, no longer exist: the remote console was removed ([ADR 0019](0019-one-admin-api-opaque-tokens.md) Amendment 3, [ADR 0037](0037-typed-operations-in-the-admin-api.md) "Stage 5 as built"). Core upgrade 15 deletes the grants core upgrade 7 made; a stored token, template or grant that names either is read without it, with one log line. Everything above about those two scopes (the template exceptions, the equivalence to every scope, the copy at the upgrade) is history. `administrator` is every scope an account may hold, with no exception.

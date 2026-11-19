@@ -100,6 +100,5 @@ namespace Halcyon.Region.Framework.Interfaces
         /// <param name="stream"></param>
         void SaveToStream(string filename, Stream stream);
 
-        void InstallPlugin(string name, ITerrainEffect plug);
     }
 }

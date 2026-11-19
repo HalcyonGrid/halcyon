@@ -1,6 +1,6 @@
 # 0019. One admin API with opaque tokens in a RESP-compatible store
 
-- Status: Implemented through handoff brief 10 stage 6 (2026-11-16; see the stage 6 note at the end), and amended the same day by the owner: point 1's `console` group is a transition bridge and handoff brief 43 adds typed routes. Accepted 2026-11-12 (design decided and the token-store approach proven by a spike)
+- Status: **Amendment 3 (2026-11-18): the console routes are removed** (the text below that serves them is history). Implemented through handoff brief 10 stage 6 (2026-11-16; see the stage 6 note at the end), and amended the same day by the owner: point 1's `console` group is a transition bridge and handoff brief 43 adds typed routes. Accepted 2026-11-12 (design decided and the token-store approach proven by a spike)
 - Date: 2026-11-12
 - Supersedes: 0006
 
@@ -256,3 +256,11 @@ account on the XMPP server, and its answer says so. Nothing else in this record 
 ## Note (2026-11-17, handoff brief 34): the store is the grid's, in `[SharedStore]`
 
 The RESP store this record introduced is now a component of the whole grid ([ADR 0034](0034-grid-shared-state-store.md)): its connection plumbing (the parse, the start-up probe of every command family, the eviction warning, the server's clock, the one exception for any client failure, and never logging a connection string) is the project `Halcyon.SharedStore`, which the token store sits on, and the inventory service keeps its capability registrations in the same server. The settings moved with it: `[AdminApi] resp_connection` and `resp_connection_file` are **removed** (a configuration that still sets either stops the API starting, with a message naming `[SharedStore] connection`) and the connection is `[SharedStore] connection` or `connection_file`, with a password accepted only from the environment or the file. `[AdminApi] token_store` has three values: `auto` (the default: follow `[SharedStore]`), `memory` (force it) and `resp` (require it). The token store's behaviour (documents, the not-valid-before marker, the throttle, fail closed, the server's clock) is unchanged and the contract suite passes on memory, Valkey and Garnet as before.
+
+## Amendment 3 (2026-11-18, handoff brief 43 stage 5): the console routes are removed
+
+Amendment 2 decided it; stage 5 of handoff brief 43 did it, after checking that no operator task was console-only ([ADR 0037](0037-typed-operations-in-the-admin-api.md), "Stage 5 as built"; [docs/admin-operations.md](../admin-operations.md)). **`POST /v1/console/commands` and `GET /v1/console/stream` are gone on every process, the scopes `console:execute` and `console:read` no longer exist, and `[AdminApi] console_passthrough` is ignored with one warning for one release.** This supersedes everything above that says the routes are served, that `console_passthrough` switches them, that `console:execute` is equivalent to every scope and should rarely be granted, that the console stream is the operator's terminal, and the "Review fixes to the console routes" (they fixed what is deleted); those paragraphs stay as the record of what was built and why it was removed. Points 1 to 8 stand otherwise.
+
+- **Core upgrade 15** deletes the grants and the custom templates' rows of both scopes (core upgrade 7, which granted them once to every account of god level 250 or more, is frozen). A token or a template that still names one is read back without it, with one log line.
+- The website toolkit's recipe is three typed calls with `announce:write`, `process:control` and `diagnostics:read`; its old token must be replaced ([docs/website-toolkit/admin-api.md](../website-toolkit/admin-api.md), [docs/upgrading.md](../upgrading.md#the-remote-console-is-removed-handoff-brief-43-stage-5)).
+- The local console of each process is unchanged: it is the developer's tool at a terminal, and nothing remote reaches it.

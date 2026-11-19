@@ -90,8 +90,8 @@ namespace Halcyon.AdminApi
         private bool m_disposed;
 
         /// <summary>
-        /// How long stopping waits for the answers in flight: a console command that stops the process (<c>quit</c>) gets its
-        /// answer, and the console streams end, before the listener closes.
+        /// How long stopping waits for the answers in flight: a shutdown that stops the process (<c>POST /v1/process/shutdown</c>) gets its
+        /// answer, and the event streams end, before the listener closes.
         /// </summary>
         public static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(5);
 
@@ -123,17 +123,6 @@ namespace Halcyon.AdminApi
                 throw new ConfigException("The admin API cannot start: " + String.Join(" ", problems));
 
             List<AdminApiRouteGroup> groupList = (groups ?? Enumerable.Empty<AdminApiRouteGroup>()).ToList();
-
-            // [AdminApi] console_passthrough = false (ADR 0037 decision 14): the console group is not served, so its routes answer 404 and neither
-            // /v1/capabilities nor the OpenAPI document lists it. What it owns (the console feed) is let go. The local console is not touched.
-            if (!settings.ConsolePassthrough)
-            {
-                foreach (AdminApiRouteGroup console in groupList.Where(g => g.Name == "console").ToList())
-                {
-                    console.Owned?.Dispose();
-                    groupList.Remove(console);
-                }
-            }
 
             string duplicate = groupList.GroupBy(g => g.Name).Where(g => g.Count() > 1).Select(g => g.Key).FirstOrDefault();
             if (duplicate != null)
@@ -395,7 +384,7 @@ namespace Halcyon.AdminApi
         /// <exception cref="ConfigException">Enabled, and the settings have a problem.</exception>
         public static AdminApiServer FromConfig(IConfigSource source, IEnumerable<AdminApiRouteGroup> groups, Func<bool> isUp = null, SharedStoreConnection sharedStore = null)
         {
-            // What the groups hold (the console's feed) is let go of when no server takes them.
+            // What the groups hold (a log feed, say) is let go of when no server takes them.
             List<AdminApiRouteGroup> groupList = (groups ?? Enumerable.Empty<AdminApiRouteGroup>()).ToList();
             try
             {

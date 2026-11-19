@@ -81,13 +81,6 @@ namespace Halcyon.AdminApi
         public const int DefaultRateLimitAnnouncePerMinute = 10;
 
         /// <summary>
-        /// Whether the console routes (<c>POST /v1/console/commands</c>, <c>GET /v1/console/stream</c>) are served (ADR 0037 decision 14). Default true as
-        /// built: off, neither route is registered (404), and <c>GET /v1/capabilities</c> and the OpenAPI document do not list <c>console</c>. The local
-        /// console is not touched. The passthrough is removed at the end of brief 43, and this setting with it.
-        /// </summary>
-        public bool ConsolePassthrough { get; set; } = true;
-
-        /// <summary>
         /// The one folder the typed content routes read and write (<c>[AdminApi] content_directory</c>, ADR 0037 decision 8), as written; empty means <see cref="DefaultContentDirectoryName"/> under
         /// <c>Util.dataDir()</c> (AGENTS.md rule 11). A relative path is relative to the data directory, not the working directory. Served by a region process; one process's folder is not another's.
         /// </summary>
@@ -251,7 +244,6 @@ namespace Halcyon.AdminApi
                 settings.RemovedAdminMinGodLevel = config.GetString("admin_min_god_level", String.Empty);
             settings.SessionIdleMinutes = config.GetInt("session_idle_minutes", settings.SessionIdleMinutes);
             settings.SessionAbsoluteHours = config.GetInt("session_absolute_hours", settings.SessionAbsoluteHours);
-            settings.ConsolePassthrough = config.GetBoolean("console_passthrough", settings.ConsolePassthrough);
             settings.ContentDirectory = config.GetString("content_directory", settings.ContentDirectory);
             settings.ContentMaxArchiveMegabytes = config.GetInt("content_max_archive_mb", settings.ContentMaxArchiveMegabytes);
             settings.ContentMaxEntryMegabytes = config.GetInt("content_max_entry_mb", settings.ContentMaxEntryMegabytes);

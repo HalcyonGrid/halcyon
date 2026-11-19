@@ -194,83 +194,6 @@ namespace Halcyon.Framework.Console
             }
         }
 
-        private static readonly AsyncLocal<bool> s_inputUnavailable = new AsyncLocal<bool>();
-
-        /// <summary>
-        /// While the returned scope is open, on this thread and the work it starts, a command that prompts for input
-        /// (<see cref="CmdPrompt(string)"/>, <see cref="PasswdPrompt"/>) gets <see cref="ConsoleInputUnavailableException"/> instead of
-        /// reading the terminal: a command run on behalf of someone who is not at the terminal (the admin API) must not wait for, or
-        /// take, what the operator types.
-        /// </summary>
-        public static IDisposable WithoutInput()
-        {
-            bool previous = s_inputUnavailable.Value;
-            s_inputUnavailable.Value = true;
-            return new InputScope(previous);
-        }
-
-        /// <summary>Whether input is unavailable here (<see cref="WithoutInput"/>).</summary>
-        public static bool InputUnavailable
-        {
-            get { return s_inputUnavailable.Value; }
-        }
-
-        private sealed class InputScope : IDisposable
-        {
-            private readonly bool m_previous;
-
-            public InputScope(bool previous)
-            {
-                m_previous = previous;
-            }
-
-            public void Dispose()
-            {
-                s_inputUnavailable.Value = m_previous;
-            }
-        }
-
-        private static readonly AsyncLocal<bool> s_apiCaller = new AsyncLocal<bool>();
-
-        /// <summary>
-        /// While the returned scope is open, on this thread and the work it starts, a command line is run on behalf of a caller of
-        /// the admin API: a command marked <see cref="ICommands.RestrictToTerminal"/> is refused
-        /// (<see cref="CommandForbiddenException"/>) before it runs.
-        /// </summary>
-        public static IDisposable AsApiCaller()
-        {
-            bool previous = s_apiCaller.Value;
-            s_apiCaller.Value = true;
-            return new ApiCallerScope(previous);
-        }
-
-        /// <summary>Whether the command being run is for a caller of the admin API (<see cref="AsApiCaller"/>).</summary>
-        public static bool IsApiCaller
-        {
-            get { return s_apiCaller.Value; }
-        }
-
-        private sealed class ApiCallerScope : IDisposable
-        {
-            private readonly bool m_previous;
-
-            public ApiCallerScope(bool previous)
-            {
-                m_previous = previous;
-            }
-
-            public void Dispose()
-            {
-                s_apiCaller.Value = m_previous;
-            }
-        }
-
-        private static void ThrowIfInputUnavailable(string prompt)
-        {
-            if (s_inputUnavailable.Value)
-                throw new ConsoleInputUnavailableException(prompt);
-        }
-
         protected virtual void WriteConsoleLine(ConsoleColor color, string format, params object[] args)
         {
             try
@@ -326,13 +249,11 @@ namespace Halcyon.Framework.Console
 
         public string CmdPrompt(string p)
         {
-            ThrowIfInputUnavailable(p);
             return ReadLine(String.Format("{0}: ", p), false, true);
         }
 
         public string CmdPrompt(string p, string def)
         {
-            ThrowIfInputUnavailable(p);
             string ret = ReadLine(String.Format("{0} [{1}]: ", p, def), false, true);
             if (String.IsNullOrEmpty(ret))
                 ret = def;
@@ -419,7 +340,6 @@ namespace Halcyon.Framework.Console
         // (Done with no echo and suitable for passwords)
         public string PasswdPrompt(string p)
         {
-            ThrowIfInputUnavailable(p);
             return ReadLine(String.Format("{0}: ", p), false, false);
         }
 
@@ -432,35 +352,4 @@ namespace Halcyon.Framework.Console
         }
     }
 
-    /// <summary>
-    /// A command asked for input where none can be given (<see cref="ConsoleBase.WithoutInput"/>): it must be given every
-    /// argument on its command line.
-    /// </summary>
-    public sealed class ConsoleInputUnavailableException : InvalidOperationException
-    {
-        public ConsoleInputUnavailableException(string prompt)
-            : base("The command asked for input (\"" + prompt + "\"), which cannot be given here; give every argument on the command line.")
-        {
-            Prompt = prompt;
-        }
-
-        /// <summary>What the command asked for (the prompt's text, written by the command's code).</summary>
-        public string Prompt { get; }
-    }
-
-    /// <summary>
-    /// A command that an API caller may not run (<see cref="ICommands.RestrictToTerminal"/>) was asked for through the API.
-    /// Nothing ran.
-    /// </summary>
-    public sealed class CommandForbiddenException : InvalidOperationException
-    {
-        public CommandForbiddenException(string command)
-            : base("The command \"" + command + "\" can only be run at the console, not through the admin API.")
-        {
-            Command = command;
-        }
-
-        /// <summary>The command as it was registered ("config set").</summary>
-        public string Command { get; }
-    }
 }

@@ -6,8 +6,8 @@ using NUnit.Framework;
 namespace Halcyon.AdminApi.Tests
 {
     /// <summary>
-    /// ADR 0037 decision 1: a typed route calls the service or module method directly, never a console command. The passthrough (<c>Consoles/</c>) is the only place in the API that
-    /// runs a command line; nothing else in the library, and none of the simulator's route groups, may name the console's way of running one.
+    /// ADR 0037 decision 1: a typed route calls the service or module method directly, never a console command. There is no passthrough any more (brief 43 stage 5: the remote console is removed), so nothing in the library, and none of
+    /// the simulator's route groups, may name the console's way of running a command line: no exception is made.
     /// </summary>
     [TestFixture]
     public sealed class NoCommandLineTests
@@ -25,7 +25,6 @@ namespace Halcyon.AdminApi.Tests
         {
             string root = Root();
             string[] files = Directory.GetFiles(Path.Combine(root, "src", "Halcyon.AdminApi"), "*.cs", SearchOption.AllDirectories)
-                .Where(f => !f.Replace('\\', '/').Contains("/Consoles/"))
                 .Concat(new[] { "SimulatorOperationRoutes.cs", "SimulatorSessionRoutes.cs", "SimulatorModerationRoutes.cs", "SimulatorLifecycleRoutes.cs", "SimulatorContentRoutes.cs", "RegionLifecycle.cs" }.Select(f => Path.Combine(root, "src", "Halcyon", "Startup", f)))
                 .ToArray();
             Assert.That(files.Length, Is.GreaterThan(30));

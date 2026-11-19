@@ -124,7 +124,7 @@ to this machine's address, before you start the grid: the regions register that 
 
 The [admin API](../../docs/admin-api.md) is on in the user server (port 9701: log in there), Test Region A (9702) and Test
 Region B (9703), with its tokens in the `valkey` service, so a token from the user server's login works on both regions'
-consoles (`POST /v1/console/commands`, `GET /v1/console/stream`) and a revoke is seen by all three at once. The ports are
+typed operations (`GET /v1/process`, `POST /v1/process/alerts`, ...; there is no remote console) and a revoke is seen by all three at once. The ports are
 **not published**: a container on the Compose network reaches them on the `net` service (`http://net:9701/`), and a port line
 on `net` (`"127.0.0.1:9701:9701"`) publishes one to this machine. Without TLS the API is for a test grid only (the processes
 say so in their logs). The developer grid (`compose.dev.yaml`) listens on `127.0.0.1:9701` to `9703` and publishes Valkey on

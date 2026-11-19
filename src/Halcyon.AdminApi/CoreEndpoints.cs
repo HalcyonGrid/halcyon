@@ -60,7 +60,7 @@ namespace Halcyon.AdminApi
             ApiCapabilities capabilities = new ApiCapabilities(groups);
             v1.MapGet("/capabilities", () => TypedResults.Ok(capabilities))
                 .WithName("getCapabilities")
-                .WithSummary("The route groups this process serves (auth, tokens, console, regions, users). Unauthenticated.")
+                .WithSummary("The route groups this process serves (auth, tokens, regions, users, process, running-regions, jobs, events, diagnostics, ...). Unauthenticated.")
                 .ProducesApiErrors();
         }
 

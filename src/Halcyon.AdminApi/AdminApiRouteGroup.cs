@@ -39,11 +39,11 @@ namespace Halcyon.AdminApi
     public sealed class AdminApiRouteGroup
     {
         /// <summary>The groups ADR 0019 defines. A name outside this list is a programming error.</summary>
-        public static readonly IReadOnlyList<string> Names = new[] { "auth", "tokens", "console", "regions", "users", "role-templates", "scopes", "im", "process", "running-regions", "grid", "jobs", "events", "estates", "diagnostics" };
+        public static readonly IReadOnlyList<string> Names = new[] { "auth", "tokens", "regions", "users", "role-templates", "scopes", "im", "process", "running-regions", "grid", "jobs", "events", "estates", "diagnostics" };
 
         /// <param name="name">One of <see cref="Names"/>.</param>
         /// <param name="map">Maps the group's routes, relative to <c>/v1/&lt;name&gt;</c>.</param>
-        /// <param name="owned">What the group's routes hold for as long as they serve (the console's feed), disposed with the server, or when no server takes the group (the API is off); or null. It may be disposed more than once.</param>
+        /// <param name="owned">What the group's routes hold for as long as they serve (the log feed), disposed with the server, or when no server takes the group (the API is off); or null. It may be disposed more than once.</param>
         public AdminApiRouteGroup(string name, Action<RouteGroupBuilder> map, IDisposable owned = null)
         {
             if (!Names.Contains(name, StringComparer.Ordinal))

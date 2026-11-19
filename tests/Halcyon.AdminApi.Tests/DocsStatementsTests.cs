@@ -20,14 +20,16 @@ namespace Halcyon.AdminApi.Tests
         }
 
         [Test]
-        public void TheDocsSayThePassthroughIsReadAndOnByDefaultAndWhatItBypasses()
+        public void TheDocsSayThereIsNoRemoteConsoleAndWhyAndWhatRemains()
         {
             string docs = Read("docs", "admin-api.md");
 
-            Assert.That(docs, Does.Contain("is read now and its default is `true`"), "the setting is read, and the default is on (the existing toolkit behaviour)");
-            Assert.That(docs, Does.Not.Contain("it is not read\n  yet").And.Not.Contain("it is not read yet"), "the old sentence that said it was not read is gone");
-            Assert.That(docs, Does.Contain("the typed operations are not a boundary"));
-            Assert.That(docs, Does.Contain("bypass `process:control`, `confirm`, the rate limits"));
+            Assert.That(docs, Does.Contain("## There is no remote console"));
+            Assert.That(docs, Does.Contain("no `POST /v1/console/commands`, no `GET /v1/console/stream`").And.Contain("equivalent to every scope"), "and why");
+            Assert.That(docs, Does.Contain("The local console stays"), "the developer's tool at a terminal");
+            Assert.That(docs, Does.Not.Contain("console_passthrough"), "the setting is gone from the API's own page");
+            Assert.That(docs, Does.Not.Contain("| `console:execute` |").And.Not.Contain("| `console:read` |"), "neither scope is in the scope table");
+            Assert.That(Read("docs", "configuration.md"), Does.Contain("console_passthrough").And.Contain("removed"), "the configuration page says the setting is removed");
         }
 
         [Test]

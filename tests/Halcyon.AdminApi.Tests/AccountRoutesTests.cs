@@ -419,7 +419,7 @@ namespace Halcyon.AdminApi.Tests
             Assert.That(AdminScopes.EscalationByTakingOver(Array.Empty<string>(), null), Is.Empty);
             Assert.That(AdminScopes.EscalationByTakingOver(new[] { "REGIONS:READ" }, new[] { Scopes.RegionsRead }), Is.EqualTo(new[] { Scopes.RegionsRead }), "exact, ordinal comparison");
             Assert.That(AdminScopes.EscalationByTakingOver(Array.Empty<string>(), new[] { "legacy:thing", Scopes.RegionSelf }), Is.Empty, "a stray stored name is nobody's to hold");
-            Assert.That(AdminScopes.EscalationByTakingOver(new[] { Scopes.UsersWrite }, new[] { Scopes.ConsoleExecute }), Is.EqualTo(new[] { Scopes.ConsoleExecute }), "console:execute is equivalent to every scope");
+            Assert.That(AdminScopes.EscalationByTakingOver(new[] { Scopes.UsersWrite }, new[] { Scopes.ProcessControl }), Is.EqualTo(new[] { Scopes.ProcessControl }), "a scope the caller lacks");
         }
     }
 }

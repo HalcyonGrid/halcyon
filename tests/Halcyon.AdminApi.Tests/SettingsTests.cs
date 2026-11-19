@@ -386,7 +386,7 @@ namespace Halcyon.AdminApi.Tests
         public void WhatTheGroupsHoldIsLetGoWhenNoServerStarts()
         {
             Owned off = new Owned();
-            Assert.That(AdminApiServer.FromConfig(new ConfigSource(), new[] { new AdminApiRouteGroup("console", group => { }, off) }), Is.Null);
+            Assert.That(AdminApiServer.FromConfig(new ConfigSource(), new[] { new AdminApiRouteGroup("jobs", group => { }, off) }), Is.Null);
             Assert.That(off.Disposed, Is.True, "the API is off");
 
             ConfigSource broken = new ConfigSource();
@@ -394,7 +394,7 @@ namespace Halcyon.AdminApi.Tests
             config.Set("enabled", true);
             config.Set("token_store", "resp");
             Owned failed = new Owned();
-            Assert.Throws<ConfigException>(() => AdminApiServer.FromConfig(broken, new[] { new AdminApiRouteGroup("console", group => { }, failed) }));
+            Assert.Throws<ConfigException>(() => AdminApiServer.FromConfig(broken, new[] { new AdminApiRouteGroup("jobs", group => { }, failed) }));
             Assert.That(failed.Disposed, Is.True, "the API cannot start");
         }
 
@@ -402,7 +402,7 @@ namespace Halcyon.AdminApi.Tests
         public void WhatTheGroupsHoldIsDisposedWithTheServer()
         {
             Owned owned = new Owned();
-            ApiServerFixture api = new ApiServerFixture(groups: new[] { new AdminApiRouteGroup("console", group => { }, owned) });
+            ApiServerFixture api = new ApiServerFixture(groups: new[] { new AdminApiRouteGroup("jobs", group => { }, owned) });
             Assert.That(owned.Disposed, Is.False);
 
             api.Dispose();

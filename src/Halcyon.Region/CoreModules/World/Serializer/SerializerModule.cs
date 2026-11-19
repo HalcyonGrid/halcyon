@@ -39,39 +39,19 @@ namespace Halcyon.Region.CoreModules.World.Serializer
 {
     public class SerializerModule : IRegionModule, IRegionSerializerModule
     {
-        private Commander m_commander = new Commander("export");
-        private List<Scene> m_regions = new List<Scene>();
-        private string m_savedir = "exports" + "/";
-        private List<IFileSerializer> m_serializers = new List<IFileSerializer>();
-
         #region IRegionModule Members
 
         public void Initialize(Scene scene, IConfigSource source)
         {
-            scene.RegisterModuleCommander(m_commander);
-            scene.EventManager.OnPluginConsole += EventManager_OnPluginConsole;
             scene.RegisterModuleInterface<IRegionSerializerModule>(this);
-
-            lock (m_regions)
-            {
-                m_regions.Add(scene);
-            }
         }
 
         public void PostInitialize()
         {
-            lock (m_serializers)
-            {
-                m_serializers.Add(new SerializeTerrain());
-                m_serializers.Add(new SerializeObjects());
-            }
-
-            LoadCommanderCommands();
         }
 
         public void Close()
         {
-            m_regions.Clear();
         }
 
         public string Name
@@ -88,29 +68,9 @@ namespace Halcyon.Region.CoreModules.World.Serializer
 
         #region IRegionSerializer Members
 
-        public void LoadPrimsFromXml(Scene scene, string fileName, bool newIDS, Vector3 loadOffset)
-        {
-            SceneXmlLoader.LoadPrimsFromXml(scene, fileName, newIDS, loadOffset);
-        }
-
-        public void SavePrimsToXml(Scene scene, string fileName)
-        {
-            SceneXmlLoader.SavePrimsToXml(scene, fileName);
-        }
-
-        public void LoadPrimsFromXml2(Scene scene, string fileName)
-        {
-            SceneXmlLoader.LoadPrimsFromXml2(scene, fileName);
-        }
-
         public void LoadPrimsFromXml2(Scene scene, TextReader reader, bool startScripts)
         {
             SceneXmlLoader.LoadPrimsFromXml2(scene, reader, startScripts);
-        }
-
-        public void SavePrimsToXml2(Scene scene, string fileName)
-        {
-            SceneXmlLoader.SavePrimsToXml2(scene, fileName);
         }
 
         public void SavePrimsToXml2(Scene scene, TextWriter stream, Vector3 min, Vector3 max)
@@ -118,11 +78,6 @@ namespace Halcyon.Region.CoreModules.World.Serializer
             SceneXmlLoader.SavePrimsToXml2(scene, stream, min, max);
         }
         
-        public void SaveNamedPrimsToXml2(Scene scene, string primName, string fileName)
-        {
-            SceneXmlLoader.SaveNamedPrimsToXml2(scene, primName, fileName);
-        }
-
         public SceneObjectGroup DeserializeGroupFromXml2(string xmlString)
         {
             return SceneXmlLoader.DeserializeGroupFromXml2(xmlString);
@@ -138,95 +93,11 @@ namespace Halcyon.Region.CoreModules.World.Serializer
             return SceneXmlLoader.SaveGroupToOriginalXml(grp);
         }
         
-        public void SavePrimListToXml2(List<EntityBase> entityList, string fileName)
-        {
-            SceneXmlLoader.SavePrimListToXml2(entityList, fileName);
-        }
-
         public void SavePrimListToXml2(List<EntityBase> entityList, TextWriter stream, Vector3 min, Vector3 max)
         {
             SceneXmlLoader.SavePrimListToXml2(entityList, stream, min, max);
         }
 
-        public List<string> SerializeRegion(Scene scene, string saveDir)
-        {
-            List<string> results = new List<string>();
-
-            if (!Directory.Exists(saveDir))
-            {
-                Directory.CreateDirectory(saveDir);
-            }
-
-            lock (m_serializers)
-            {
-                foreach (IFileSerializer serializer in m_serializers)
-                {
-                    results.Add(serializer.WriteToFile(scene, saveDir));
-                }
-            }
-
-            TextWriter regionInfoWriter = new StreamWriter(saveDir + "README.TXT");
-            regionInfoWriter.WriteLine("Region Name: " + scene.RegionInfo.RegionName);
-            regionInfoWriter.WriteLine("Region ID: " + scene.RegionInfo.RegionID.ToString());
-            regionInfoWriter.WriteLine("Backup Time: UTC " + DateTime.UtcNow.ToString());
-            regionInfoWriter.WriteLine("Serialize Version: 0.1");
-            regionInfoWriter.Close();
-
-            TextWriter manifestWriter = new StreamWriter(saveDir + "region.manifest");
-            foreach (string line in results)
-            {
-                manifestWriter.WriteLine(line);
-            }
-            manifestWriter.Close();
-
-            return results;
-        }
-
         #endregion
-
-        private void EventManager_OnPluginConsole(string[] args)
-        {
-            if (args[0] == "export")
-            {
-                string[] tmpArgs = new string[args.Length - 2];
-                int i = 0;
-                for (i = 2; i < args.Length; i++)
-                    tmpArgs[i - 2] = args[i];
-
-                m_commander.ProcessConsoleCommand(args[1], tmpArgs);
-            }
-        }
-
-        private void InterfaceSaveRegion(Object[] args)
-        {
-            foreach (Scene region in m_regions)
-            {
-                if (region.RegionInfo.RegionName == (string) args[0])
-                {
-                    // List<string> results = SerializeRegion(region, m_savedir + region.RegionInfo.RegionID.ToString() + "/");
-                    SerializeRegion(region, m_savedir + region.RegionInfo.RegionID.ToString() + "/");
-                }
-            }
-        }
-
-        private void InterfaceSaveAllRegions(Object[] args)
-        {
-            foreach (Scene region in m_regions)
-            {
-                // List<string> results = SerializeRegion(region, m_savedir + region.RegionInfo.RegionID.ToString() + "/");
-                SerializeRegion(region, m_savedir + region.RegionInfo.RegionID.ToString() + "/");
-            }
-        }
-
-        private void LoadCommanderCommands()
-        {
-            Command serializeSceneCommand = new Command("save", CommandIntentions.COMMAND_NON_HAZARDOUS, InterfaceSaveRegion, "Saves the named region into the exports directory.");
-            serializeSceneCommand.AddArgument("region-name", "The name of the region you wish to export", "String");
-
-            Command serializeAllScenesCommand = new Command("save-all",CommandIntentions.COMMAND_NON_HAZARDOUS,  InterfaceSaveAllRegions, "Saves all regions into the exports directory.");
-
-            m_commander.RegisterCommand("save", serializeSceneCommand);
-            m_commander.RegisterCommand("save-all", serializeAllScenesCommand);
-        }
     }
 }

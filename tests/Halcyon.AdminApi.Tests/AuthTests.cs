@@ -154,8 +154,7 @@ namespace Halcyon.AdminApi.Tests
 
             Assert.That(plan.Skipped, Is.Empty);
             JsonElement details = body.RootElement.GetProperty("details");
-            Assert.That(TokenScopesOf(details), Is.EquivalentTo(Scopes.AccountGrantable.Where(s => s != Scopes.AuthLogin && s != Scopes.ConsoleExecute && s != Scopes.ConsoleRead)));
-            Assert.That(TokenScopesOf(details), Does.Not.Contain(Scopes.ConsoleExecute).And.Not.Contain(Scopes.ConsoleRead));
+            Assert.That(TokenScopesOf(details), Is.EquivalentTo(Scopes.AccountGrantable.Where(s => s != Scopes.AuthLogin)));
         }
 
         [Test]
@@ -222,6 +221,27 @@ namespace Halcyon.AdminApi.Tests
         }
 
         [Test]
+        public async Task Login_AGrantRowThatStillNamesARemovedConsoleScopeIsIgnoredAndNamedOnceAndTheRestIsKept()
+        {
+            // Brief 43 stage 5: core upgrade 15 deletes the grants of console:execute and console:read; a row that survives (written by hand, or by a copy of the old code) grants nothing.
+            using AuthFixture auth = new AuthFixture();
+            UserProfileData person = auth.Accounts.Add("Old", "Console", AuthFixture.Password, 0);
+            auth.Accounts.Grant(person, Scopes.AuthLogin, Scopes.RegionsRead, "console:execute", "console:read");
+            using LogCapture log = new LogCapture();
+
+            for (int i = 0; i < 2; i++)
+            {
+                using HttpResponseMessage response = await auth.PostLogin("Old Console", AuthFixture.Password);
+                using JsonDocument body = await Json(response);
+                Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+                Assert.That(TokenScopesOf(body.RootElement.GetProperty("details")), Is.EqualTo(new[] { Scopes.RegionsRead }), "a removed scope is never in a login");
+            }
+
+            Assert.That(log.Lines.Count(l => l.Contains("console:execute") && l.Contains("ignored")), Is.EqualTo(1), "named once, not on every login");
+            Assert.That(log.Lines.Count(l => l.Contains("console:read") && l.Contains("ignored")), Is.EqualTo(1));
+        }
+
+        [Test]
         public async Task Login_CarriesTheEstateRolesButTheyGrantNoScope()
         {
             using AuthFixture auth = new AuthFixture();
@@ -251,8 +271,8 @@ namespace Halcyon.AdminApi.Tests
 
             Assert.That(Scopes.BuiltInTemplates, Has.Count.EqualTo(2));
             Assert.That(administrator.BuiltIn && observer.BuiltIn, Is.True);
-            Assert.That(administrator.Scopes, Is.EquivalentTo(Scopes.AccountGrantable.Except(new[] { Scopes.ConsoleExecute, Scopes.ConsoleRead })),
-                "administrator applied equals what an account may hold, less console:execute and console:read");
+            Assert.That(administrator.Scopes, Is.EquivalentTo(Scopes.AccountGrantable),
+                "administrator applied equals what an account may hold");
             Assert.That(administrator.Scopes, Does.Contain(Scopes.AuthLogin).And.Contain(Scopes.AccessRead).And.Contain(Scopes.AccessWrite));
             Assert.That(observer.Scopes, Is.EquivalentTo(new[] { Scopes.AuthLogin, Scopes.RegionsRead, Scopes.UsersRead, Scopes.AccessRead, Scopes.DiagnosticsRead, Scopes.JobsRead, Scopes.ContentRead, Scopes.EstatesRead }));
             Assert.That(Scopes.Grantable, Does.Not.Contain(Scopes.AuthLogin), "no service token can be given auth:login");
@@ -260,14 +280,6 @@ namespace Halcyon.AdminApi.Tests
             Assert.That(Scopes.Grantable, Does.Not.Contain(Scopes.RegionSelf), "never from a login or a service token");
             Assert.That(Scopes.AccountGrantable, Does.Not.Contain(Scopes.RegionSelf));
             Assert.That(administrator.Scopes, Does.Not.Contain(Scopes.RegionSelf));
-        }
-
-        [Test]
-        public void NeitherBuiltInTemplateGivesTheConsole()
-        {
-            // Review of brief 10 stage 4, F1, and ADR 0019 Amendment 2: the console is not part of any template; both scopes go with brief 43.
-            foreach (RoleTemplate template in Scopes.BuiltInTemplates)
-                Assert.That(template.Scopes, Does.Not.Contain(Scopes.ConsoleRead).And.Not.Contain(Scopes.ConsoleExecute), template.Name);
         }
 
         [TestCase("ab", true)]
@@ -858,11 +870,11 @@ namespace Halcyon.AdminApi.Tests
             // the token in the URL, and so in proxy and browser logs.
             using AuthFixture auth = new AuthFixture();
             string admin = await auth.TokenFor("Grid Owner");
-            string leaked = await CreateService(auth, admin, ServiceToken("leaks", Scopes.ConsoleRead));
+            string leaked = await CreateService(auth, admin, ServiceToken("leaks", Scopes.DiagnosticsRead));
 
             foreach (string path in new[] { "/v1/tokens/" + leaked, "/v1/auth/whoami/" + leaked, "/v1/x/" + leaked + "/y" })
             {
-                string another = await CreateService(auth, admin, ServiceToken("again " + path.Length, Scopes.ConsoleRead));
+                string another = await CreateService(auth, admin, ServiceToken("again " + path.Length, Scopes.DiagnosticsRead));
                 using HttpResponseMessage response = await auth.Send(HttpMethod.Delete, path, admin);
                 Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest), path);
                 (string error, string message) = await ApiServerFixture.ReadError(response);
@@ -875,7 +887,7 @@ namespace Halcyon.AdminApi.Tests
             Assert.That((await auth.Send(HttpMethod.Get, "/v1/auth/whoami", admin)).StatusCode, Is.EqualTo(HttpStatusCode.OK), "the caller's own bearer token is not the one in the URL");
 
             // The identifier is not a token and still works in the path.
-            string victim = await CreateService(auth, admin, ServiceToken("victim", Scopes.ConsoleRead));
+            string victim = await CreateService(auth, admin, ServiceToken("victim", Scopes.DiagnosticsRead));
             string id = (await auth.Store.ValidateAsync(victim)).Principal.TokenId;
             Assert.That((await auth.Send(HttpMethod.Delete, "/v1/tokens/" + id, admin)).StatusCode, Is.EqualTo(HttpStatusCode.OK));
         }
@@ -945,7 +957,7 @@ namespace Halcyon.AdminApi.Tests
             using AuthFixture auth = new AuthFixture();
             string admin = await auth.TokenFor("Grid Owner");
 
-            using HttpResponseMessage created = await auth.Send(HttpMethod.Post, "/v1/tokens", admin, ServiceToken("grid manager", Scopes.ConsoleExecute));
+            using HttpResponseMessage created = await auth.Send(HttpMethod.Post, "/v1/tokens", admin, ServiceToken("grid manager", Scopes.ProcessControl));
             Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.Created));
             using JsonDocument body = await Json(created);
             string service = body.RootElement.GetProperty("token").GetString();
@@ -958,7 +970,7 @@ namespace Halcyon.AdminApi.Tests
 
             using HttpResponseMessage me = await auth.Send(HttpMethod.Get, "/v1/auth/whoami", service);
             using JsonDocument who = await Json(me);
-            Assert.That(who.RootElement.GetProperty("scopes").EnumerateArray().Select(s => s.GetString()), Is.EqualTo(new[] { Scopes.ConsoleExecute }));
+            Assert.That(who.RootElement.GetProperty("scopes").EnumerateArray().Select(s => s.GetString()), Is.EqualTo(new[] { Scopes.ProcessControl }));
         }
 
         [Test]
@@ -966,11 +978,11 @@ namespace Halcyon.AdminApi.Tests
         {
             using AuthFixture auth = new AuthFixture();
             string admin = await auth.TokenFor("Grid Owner");
-            string service = await CreateService(auth, admin, ServiceToken("grid manager", Scopes.ConsoleExecute, Scopes.ConsoleRead));
+            string service = await CreateService(auth, admin, ServiceToken("grid manager", Scopes.ProcessControl, Scopes.DiagnosticsRead));
 
             HttpResponseMessage[] answers =
             {
-                await auth.Send(HttpMethod.Post, "/v1/tokens", service, ServiceToken("again", Scopes.ConsoleExecute)),
+                await auth.Send(HttpMethod.Post, "/v1/tokens", service, ServiceToken("again", Scopes.ProcessControl)),
                 await auth.Send(HttpMethod.Get, "/v1/tokens", service),
                 await auth.Send(HttpMethod.Delete, "/v1/tokens/" + new string('0', 32), service),
                 await auth.Send(HttpMethod.Post, "/v1/tokens/revoke-all?user=" + auth.Admin.ID.Guid, service),
@@ -990,17 +1002,17 @@ namespace Halcyon.AdminApi.Tests
         {
             using AuthFixture auth = new AuthFixture();
             string admin = await auth.TokenFor("Grid Owner");
-            string delegated = await CreateService(auth, admin, ServiceToken("token desk", Scopes.TokensAdmin, Scopes.ConsoleRead));
+            string delegated = await CreateService(auth, admin, ServiceToken("token desk", Scopes.TokensAdmin, Scopes.DiagnosticsRead));
 
-            using HttpResponseMessage escalate = await auth.Send(HttpMethod.Post, "/v1/tokens", delegated, ServiceToken("more", Scopes.ConsoleExecute));
+            using HttpResponseMessage escalate = await auth.Send(HttpMethod.Post, "/v1/tokens", delegated, ServiceToken("more", Scopes.ProcessControl));
             Assert.That(escalate.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
             (string error, string _) = await ApiServerFixture.ReadError(escalate);
             Assert.That(error, Is.EqualTo("scope_not_held"));
 
-            using HttpResponseMessage mixed = await auth.Send(HttpMethod.Post, "/v1/tokens", delegated, ServiceToken("mixed", Scopes.ConsoleRead, Scopes.UsersWrite));
+            using HttpResponseMessage mixed = await auth.Send(HttpMethod.Post, "/v1/tokens", delegated, ServiceToken("mixed", Scopes.DiagnosticsRead, Scopes.UsersWrite));
             Assert.That(mixed.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden), "one scope too many refuses the lot");
 
-            Assert.That(await CreateService(auth, delegated, ServiceToken("less", Scopes.ConsoleRead)), Is.Not.Null, "a subset of its own is fine");
+            Assert.That(await CreateService(auth, delegated, ServiceToken("less", Scopes.DiagnosticsRead)), Is.Not.Null, "a subset of its own is fine");
         }
 
         [Test]
@@ -1014,10 +1026,10 @@ namespace Halcyon.AdminApi.Tests
                 ServiceToken("region", Scopes.RegionSelf),
                 ServiceToken("unknown", "console:everything"),
                 ServiceToken("none"),
-                ServiceToken("", Scopes.ConsoleRead),
-                new { label = "past", scopes = new[] { Scopes.ConsoleRead }, expiresAt = DateTimeOffset.UtcNow.AddMinutes(-1) },
-                new { label = "too soon", scopes = new[] { Scopes.ConsoleRead }, expiresAt = DateTimeOffset.UtcNow.AddSeconds(10) },
-                new { label = "too far", scopes = new[] { Scopes.ConsoleRead }, expiresAt = DateTimeOffset.UtcNow.AddYears(11) },
+                ServiceToken("", Scopes.DiagnosticsRead),
+                new { label = "past", scopes = new[] { Scopes.DiagnosticsRead }, expiresAt = DateTimeOffset.UtcNow.AddMinutes(-1) },
+                new { label = "too soon", scopes = new[] { Scopes.DiagnosticsRead }, expiresAt = DateTimeOffset.UtcNow.AddSeconds(10) },
+                new { label = "too far", scopes = new[] { Scopes.DiagnosticsRead }, expiresAt = DateTimeOffset.UtcNow.AddYears(11) },
             };
 
             foreach (object body in bad)
@@ -1028,7 +1040,7 @@ namespace Halcyon.AdminApi.Tests
 
             DateTimeOffset expiry = DateTimeOffset.UtcNow.AddDays(30);
             using HttpResponseMessage capped = await auth.Send(HttpMethod.Post, "/v1/tokens", admin,
-                new { label = "a month", scopes = new[] { Scopes.ConsoleRead }, expiresAt = expiry });
+                new { label = "a month", scopes = new[] { Scopes.DiagnosticsRead }, expiresAt = expiry });
             Assert.That(capped.StatusCode, Is.EqualTo(HttpStatusCode.Created));
             using JsonDocument json = await Json(capped);
             Assert.That(json.RootElement.GetProperty("details").GetProperty("expiresAt").GetDateTimeOffset(), Is.EqualTo(expiry).Within(TimeSpan.FromSeconds(5)));
@@ -1039,7 +1051,7 @@ namespace Halcyon.AdminApi.Tests
         {
             using AuthFixture auth = new AuthFixture();
             string admin = await auth.TokenFor("Grid Owner");
-            string service = await CreateService(auth, admin, ServiceToken("grid manager", Scopes.ConsoleExecute));
+            string service = await CreateService(auth, admin, ServiceToken("grid manager", Scopes.ProcessControl));
             await auth.Send(HttpMethod.Get, "/v1/auth/whoami", service);
 
             using HttpResponseMessage list = await auth.Send(HttpMethod.Get, "/v1/tokens", admin);
@@ -1062,7 +1074,7 @@ namespace Halcyon.AdminApi.Tests
         {
             using AuthFixture auth = new AuthFixture();
             string admin = await auth.TokenFor("Grid Owner");
-            using HttpResponseMessage created = await auth.Send(HttpMethod.Post, "/v1/tokens", admin, ServiceToken("grid manager", Scopes.ConsoleExecute));
+            using HttpResponseMessage created = await auth.Send(HttpMethod.Post, "/v1/tokens", admin, ServiceToken("grid manager", Scopes.ProcessControl));
             using JsonDocument body = await Json(created);
             string service = body.RootElement.GetProperty("token").GetString();
             string id = body.RootElement.GetProperty("details").GetProperty("tokenId").GetString();
@@ -1083,7 +1095,7 @@ namespace Halcyon.AdminApi.Tests
             auth.Accounts.Grant(second, Scopes.AccountGrantable);
             string admin = await auth.TokenFor("Grid Owner");
             string other = await auth.TokenFor("Second Admin");
-            string service = await CreateService(auth, other, ServiceToken("made by the second", Scopes.ConsoleRead));
+            string service = await CreateService(auth, other, ServiceToken("made by the second", Scopes.DiagnosticsRead));
 
             using HttpResponseMessage revoked = await auth.Send(HttpMethod.Post, "/v1/tokens/revoke-all?user=" + second.ID.Guid, admin);
             Assert.That(revoked.StatusCode, Is.EqualTo(HttpStatusCode.OK));
@@ -1105,7 +1117,7 @@ namespace Halcyon.AdminApi.Tests
             string admin = await auth.TokenFor("Grid Owner");
             auth.Store.AfterCreate = () => auth.Store.Refuse[admin] = TokenRefusal.Revoked;
 
-            using HttpResponseMessage raced = await auth.Send(HttpMethod.Post, "/v1/tokens", admin, ServiceToken("raced", Scopes.ConsoleRead));
+            using HttpResponseMessage raced = await auth.Send(HttpMethod.Post, "/v1/tokens", admin, ServiceToken("raced", Scopes.DiagnosticsRead));
 
             Assert.That(raced.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
             Assert.That(await raced.Content.ReadAsStringAsync(), Does.Not.Contain(auth.Store.LastCreated.Token));
@@ -1121,14 +1133,14 @@ namespace Halcyon.AdminApi.Tests
             UserProfileData person = auth.Accounts.Add("Soon", "Admin", AuthFixture.Password, 0);
             auth.Accounts.Grant(person, Scopes.AccountGrantable);
             string login = await auth.TokenFor("Soon Admin");
-            string service = await CreateService(auth, login, ServiceToken("made before", Scopes.ConsoleRead));
+            string service = await CreateService(auth, login, ServiceToken("made before", Scopes.DiagnosticsRead));
 
             IPrincipalInvalidator before = PrincipalInvalidation.Current;
             PrincipalInvalidation.Current = new TokenStorePrincipalInvalidator(auth.Store);
             try
             {
                 using LogCapture log = new LogCapture();
-                auth.Accounts.Remove(person, Scopes.ConsoleRead);   // stored first, then the hook, as the removal does
+                auth.Accounts.Remove(person, Scopes.DiagnosticsRead);   // stored first, then the hook, as the removal does
                 PrincipalInvalidation.User(person.ID, "scope removed");
                 Assert.That(log.Lines, Has.Some.Contains("Revoked the tokens of " + person.ID));
             }
@@ -1144,7 +1156,7 @@ namespace Halcyon.AdminApi.Tests
             using HttpResponseMessage again = await auth.PostLogin("Soon Admin", AuthFixture.Password);
             using JsonDocument body = await Json(again);
             Assert.That(TokenScopesOf(body.RootElement.GetProperty("details")),
-                Is.EquivalentTo(Scopes.AccountGrantable.Where(s => s != Scopes.AuthLogin && s != Scopes.ConsoleRead)));
+                Is.EquivalentTo(Scopes.AccountGrantable.Where(s => s != Scopes.AuthLogin && s != Scopes.DiagnosticsRead)));
         }
 
         [Test]
@@ -1205,7 +1217,7 @@ namespace Halcyon.AdminApi.Tests
                 string admin = await auth.TokenFor("Grid Owner");
                 (await auth.PostLogin("Grid Owner", "guess-7d1f-hunter2")).Dispose();
                 (await auth.PostLogin("Nobody Here", AuthFixture.Password)).Dispose();
-                string service = await CreateService(auth, admin, ServiceToken("grid manager", Scopes.ConsoleExecute));
+                string service = await CreateService(auth, admin, ServiceToken("grid manager", Scopes.ProcessControl));
                 (await auth.Send(HttpMethod.Get, "/v1/auth/whoami", service)).Dispose();
                 (await auth.Send(HttpMethod.Get, "/v1/auth/whoami?access_token=" + service, null)).Dispose();
                 (await auth.Send(HttpMethod.Get, "/v1/tokens", admin)).Dispose();

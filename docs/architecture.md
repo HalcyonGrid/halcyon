@@ -39,11 +39,9 @@ The admin API (ADR 0019), when a process enables it, has a listener of its own, 
 process from elsewhere: the remote console, the XML-RPC remote admin (`/xmlrpc/RemoteAdmin`) and the user server's JWTs are
 removed (ADR 0019 point 8). The simulator, the user server and the grid server host it; the messaging server does not, and is
 administered at its console. Each process serves the route groups for what it owns (`GET /v1/capabilities`): the user server
-`auth`, `tokens` and `console` (and the account, access and region-definition routes); the grid server and a region `tokens` and `console`, and the
-`console` routes act on the console of the process that answers. The bearer tokens are kept in a store (`token_store`): in the
+`auth` and `tokens` (and the account, access and region-definition routes); the grid server and a region `tokens` and the typed operations (`process`, `jobs`, `events`, `diagnostics`, and a region's `running-regions`), which act on the process that answers. The bearer tokens are kept in a store (`token_store`): in the
 process, or, for a grid, in a Valkey or Garnet server that every hosting process shares, so a login on the user server works on every
-region and a revoke is seen by all at once. The console routes are a transition bridge (ADR 0019 amendment): typed routes
-follow in brief 43. The website toolkit's grid manager reaches a region through it
+region and a revoke is seen by all at once. **There is no remote console** (ADR 0019 Amendment 3): every operator task has a typed route with a scope of its own (ADR 0037, [admin-operations.md](admin-operations.md)), and the console of a process is its developer's terminal. The website toolkit's grid manager reaches a region through three of them
 ([website-toolkit/admin-api.md](website-toolkit/admin-api.md)).
 
 ### Who talks to whom

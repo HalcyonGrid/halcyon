@@ -1,9 +1,11 @@
 # Admin operations: every console command, and what replaces it
 
 For grid operators and whoever writes a tool against the [admin API](admin-api.md). The owner's rule is that **nobody needs the console**: the
-console's command lines were the only operator interface until the `/v1` API, and the API's `console` routes are a transition bridge that
-[ADR 0019](adr/0019-one-admin-api-opaque-tokens.md) (Amendment 2) and [ADR 0037](adr/0037-typed-operations-in-the-admin-api.md) remove at the end. This page
+console's command lines were the only operator interface until the `/v1` API, and the API's `console` routes were a transition bridge that
+[ADR 0019](adr/0019-one-admin-api-opaque-tokens.md) (Amendment 2) and [ADR 0037](adr/0037-typed-operations-in-the-admin-api.md) removed at the end (stage 5, 2026-11-18: [there is no remote console](admin-api.md#there-is-no-remote-console)). This page
 is the audit that makes that possible: **every command of every process that has a console, with a verdict**. Nothing is dropped silently.
+
+**Status (stage 5, 2026-11-18): the console routes are removed.** The passthrough (`POST /v1/console/commands`, `GET /v1/console/stream`), the scopes `console:execute` and `console:read`, their grants (core upgrade 15) and `[AdminApi] console_passthrough` are gone, and **no operator task is console-only**: the gate in "What stage 5 removed, and the gate" below was checked row by row before anything was deleted. What remains at the local console is the developer's tool at a terminal, listed by reason in "Commands that remain at the local console". The commands the owner approved deleting as not relevant (2026-11-17) and the dead ones are **deleted**, each with a test that it is not there (`RemovedConsoleCommandsTests`); their rows below keep the verdict and say "Deleted". The rest of this page is the audit as stages 0 to 4 left it, with the stage 5 changes marked.
 
 **Status (stage 4).** Stage 4 built the diagnostics: every `show` read an operator needs is a typed JSON route under `diagnostics:read` (rows below, "built, stage 4"), the process's log is `GET /v1/diagnostics/log` and its level `PUT /v1/diagnostics/log-level` (`diagnostics:write`, new), and the user server's `show password-stats` is `GET /v1/users/password-stats`. Two verdicts changed with what the build found: **`show queues` is dead** (its per-client report is empty, so there is nothing to return) and **`show threads` has no route** (it was deleted on 2026-11-17 and a route would have nothing to show). `show http-handlers`, `show childseeds`, `show remotes`, `show collisions` and `show updates` stay console-only, and no route returns a capability path. ADR 0037, "Stage 4 as built", has the rest.
 
@@ -179,12 +181,12 @@ Registered by `HalcyonSimulator.RegisterConsoleCommands` unless another file is 
 | `saveexplicit oar <region> <oar> <store_assets>` | the same, for the named region | content | overwrites the file | region, path, 0 or 1 | **route** (the same route) | the same |
 | `saveportable oar <oar> [creator uuid ...]` | writes the **first** region to an archive, assets always included, "suitable for export": only assets created by the listed ids (`ArchiveRegion(path, id, creatorIds)`) | content | overwrites the file | path, creators | **route** (`allowedCreators` in the body, the region explicit) | the same |
 | `scan oar <oar>` | reads an archive and logs the creators of its assets; changes nothing | content | no | path | **route** (a job; the result lists the creators; built per region, and it does not record them in `asset_creators` as the console's scan does: stage 3) | `POST /v1/running-regions/{id}/archives:scan`, `content:read` |
-| `save xml`, `load xml [-newIDs [x y z]]` | the old XML object format: the code itself logs that it is DEPRECATED and may be removed | content | `load` adds objects | path | **not relevant**: deprecated by its own message; OAR holds what a grid needs. Doubt: none known | none |
-| `save xml2`, `load xml2` | the region's objects as XML2, no assets, terrain or parcels | content | `load` adds objects | path | **not relevant**: OAR is the grid's archive format and carries everything XML2 lacks. Doubt: a toolkit may use XML2 (H3, not verified); the owner decides | none |
-| `save prims xml2 [<prim name> <file>]` | saves the prims with a name to XML2 (default name `Primitive`) | content | overwrites a file | name, path | **not relevant**: as `save xml2` | none |
-| `export save <region>`, `export save-all` | the `export` commander: writes a region's (or every region's) objects as XML under `exports/<regionId>/` in the working directory | content | overwrites files | a region name | **not relevant**: a second archive format with no consumer; it also writes under the working directory (AGENTS.md rule 11) | none |
-| `load iar <first> <last> <inventory path> [<archive>]` | loads a user inventory archive through the legacy inventory path; its own help says "EXPERIMENTAL, PLEASE DO NOT USE YET"; registered by the first scene only | content | adds items | names, paths | **not relevant**: the help says not to use it, and inventory is now the inventory service's. Doubt: an operator may want to copy an inventory; if so it is a new `content` route against the inventory service, not this | none |
-| `save iar <first> <last> <inventory path> [<archive>]` | the same, saving | content | overwrites a file | names, paths | **not relevant**: as `load iar` | none |
+| `save xml`, `load xml [-newIDs [x y z]]` | the old XML object format: the code itself logs that it is DEPRECATED and may be removed | content | `load` adds objects | path | **not relevant; deleted 2026-11-18** (stage 5): deprecated by its own message; OAR holds what a grid needs. Doubt: none known | none |
+| `save xml2`, `load xml2` | the region's objects as XML2, no assets, terrain or parcels | content | `load` adds objects | path | **not relevant; deleted 2026-11-18** (stage 5): OAR is the grid's archive format and carries everything XML2 lacks. Doubt: a toolkit may use XML2 (H3, not verified); the owner decides | none |
+| `save prims xml2 [<prim name> <file>]` | saves the prims with a name to XML2 (default name `Primitive`) | content | overwrites a file | name, path | **not relevant; deleted 2026-11-18** (stage 5): as `save xml2` | none |
+| `export save <region>`, `export save-all` | the `export` commander: writes a region's (or every region's) objects as XML under `exports/<regionId>/` in the working directory | content | overwrites files | a region name | **not relevant; deleted 2026-11-18** (stage 5, with the serializers only it used): a second archive format with no consumer; it also writes under the working directory (AGENTS.md rule 11) | none |
+| `load iar <first> <last> <inventory path> [<archive>]` | loads a user inventory archive through the legacy inventory path; its own help says "EXPERIMENTAL, PLEASE DO NOT USE YET"; registered by the first scene only | content | adds items | names, paths | **not relevant; deleted 2026-11-18** (stage 5, the inventory archiver module with it; `InventoryArchiveReadRequest` stays because two integration tests drive inventory writes through it): the help says not to use it, and inventory is now the inventory service's. Doubt: an operator may want to copy an inventory; if so it is a new `content` route against the inventory service, not this | none |
+| `save iar <first> <last> <inventory path> [<archive>]` | the same, saving | content | overwrites a file | names, paths | **not relevant; deleted 2026-11-18** (stage 5): as `load iar` | none |
 
 The terrain commander (`terrain <name>`): the console runs it in the selected region or in every region (finding 1); the typed routes name the region.
 
@@ -202,7 +204,7 @@ The terrain commander (`terrain <name>`): the console runs it in the selected re
 | `terrain revert` | loads the revert map into the heightmap | content | yes: the terrain | none | **route** (`confirm`) | `POST .../terrain:revert`, `content:write` |
 | `terrain stats` | prints the heightmap's minimum, maximum and mean | runtime | no | none | **console-only**: its own help says "for debugging purposes" | none |
 | `terrain newbrushes <bool>` | switches the viewer terrain brushes to experimental ones; its help: "a debug setting and may be removed at any time" | developer-only | no | a boolean | **console-only**: a developer's switch | none |
-| `terrain effect <name\|list\|reload>` | runs a terrain plugin effect, lists them or reloads the plugins | content | edits the terrain | a name | **not relevant**: the older simulator's terrain plugins (and `reload` loads them at run time, which rule 1 forbids). Doubt: a grid might script an effect; the owner decides | none |
+| `terrain effect <name\|list\|reload>` | runs a terrain plugin effect, lists them or reloads the plugins | content | edits the terrain | a name | **not relevant; deleted 2026-11-18** (stage 5, with the one compiled-in effect, `ChannelDigger`, and the plug-in table): the older simulator's terrain plugins (and `reload` loads them at run time, which rule 1 forbids). Doubt: a grid might script an effect; the owner decides | none |
 
 ### Diagnostics and runtime reads
 
@@ -213,7 +215,7 @@ The terrain commander (`terrain <name>`): the console runs it in the selected re
 | `show ratings` | one line per region: name and maturity (PG, MATURE, ADULT) | runtime | no | none | **route** (a field of the running region) | the same |
 | `show owners [minPrims]` | per owner of objects: object count, prim count, id, name | runtime | no | optional threshold | **route (built, stage 4)**: per region, most prims first, at most 1000 owners | `GET /v1/running-regions/{id}/owners`, `diagnostics:read` |
 | `show object <uuid\|localId>` | logs the part's name, id and position (and its root's) | runtime | no | an id | **route (built, stage 4)** (by UUID; a local id is a console convenience) | `GET /v1/running-regions/{id}/objects/{uuid}`, `diagnostics:read` |
-| `show queues` | for each client: its packet queue counters (send, in, out, resend, land, wind, cloud, task, texture, asset) as a formatted text | runtime | no | none | **dead** (decided in stage 4): the per-client report is a method that returns an empty string and nothing fills it in (`LLClientView.Report()`), so the command prints each client's name and the column headings and no number, and a route would return an empty text per agent. No route is built; stage 5 proposes deleting the command and `Report()`. If an operator wants a client's queue depth, it is a new, real report (the UDP client has `OutboundQueueSize` and `UnackedBytes`), or a metric, and is the owner's call | none |
+| `show queues` | for each client: its packet queue counters (send, in, out, resend, land, wind, cloud, task, texture, asset) as a formatted text | runtime | no | none | **dead; deleted 2026-11-18** (decided in stage 4, the owner confirmed it the same day): the command, `GetQueuesReport` and `LLClientView.Report()` are gone; `docs/metrics.md` promises no per-client queue figure, and a real report is a new metric (`OutboundQueueSize`, `UnackedBytes`: the owner's call). Was: the per-client report is a method that returns an empty string and nothing fills it in (`LLClientView.Report()`), so the command prints each client's name and the column headings and no number, and a route would return an empty text per agent. No route is built; stage 5 proposes deleting the command and `Report()`. If an operator wants a client's queue depth, it is a new, real report (the UDP client has `OutboundQueueSize` and `UnackedBytes`), or a metric, and is the owner's call | none |
 | `show caps [agentId]` | prints each agent's registered capabilities with **their paths** (secret) | runtime | no | optional id | **route, names only (built, stage 4)**: no path is ever returned; the console keeps the paths | `GET /v1/running-regions/{id}/agents/{agentId}/capabilities`, `diagnostics:read` |
 | `show childseeds [agentId]` | prints each child agent's seed capability **paths** (secret) | developer-only | no | optional id | **console-only**: secret-bearing, and the neighbour hand-off it shows is a developer's concern | none |
 | `show assets [reset]` | **removed** (brief 45 stage C; it logged the asset store's counters: reads, not found, writes, already present, and with `reset` zeroed them) | runtime | `reset` zeroed counters | optional word | **metrics**: `chattel.asset.duration` counts the same events by outcome (`found`, `not_found`, `error`; `stored`, `exists`, `error`) and by source; one difference: a read of the null asset ID is not an asset read and is no longer counted | none |
@@ -266,10 +268,10 @@ The terrain commander (`terrain <name>`): the console runs it in the selected re
 | `trace script [itemId]` | `TraceScript` is an empty method | **dead** | does nothing. **Deleted 2026-11-17** (handler and registration; `trace disable all` stays) |
 | `Add-InventoryHost <host>` | registered to `RunCommand`, which has no case for it | **dead** | does nothing. **Deleted 2026-11-17** (the registration) |
 | `modules load <name>` | prints that modules can no longer be loaded at run time | **dead** | ADR 0012: no run-time loading. **Deleted 2026-11-17** (the registration and the `load` case of `HandleModules`; `modules list` and `modules unload` stay) |
-| `trust reload` | re-reads `trustednetworks.txt` (the default list if the file is missing) | **not relevant** | The list only gates the user server's messaging-server calls (`MessageServersConnector`); a restart rereads it. Doubt: reloading without a restart; with several user server copies it would be per copy |
-| `sun`, and `sun year_length\|day_length\|day_night_offset\|update_interval\|day_time_sun_hour_scale` (6 registrations, one row) | prints or sets a sun parameter of the selected region in memory | **not relevant** | The same settings are `[Sun]` keys read at start; a change is lost at restart. Doubt: live tuning of the day length; the owner decides |
-| `wind`, `wind base wind_plugin <name>` (3), `wind base wind_update_rate`, and each plugin's parameters (`SimpleRandomWind` 1, `ZephyrWind` 6, `ConfigurableWind` 5): 17 registrations, one row | prints or sets a wind parameter or the active plugin of the selected region in memory | **not relevant** | The same settings are `[Wind]` keys read at start; a change is lost at restart. Same doubt as `sun` |
-| `tree plant`, `tree active <bool>` | the optional TreePopulator module: plants trees, or switches its activity (default off) | **not relevant** | the older simulator's automatic tree growth, off by default; no Halcyon workflow uses it |
+| `trust reload` | re-reads `trustednetworks.txt` (the default list if the file is missing) | **not relevant; deleted 2026-11-18** (stage 5, in both processes; `TrustManager` still reads the file at start) | The list only gates the user server's messaging-server calls (`MessageServersConnector`); a restart rereads it. Doubt: reloading without a restart; with several user server copies it would be per copy |
+| `sun`, and `sun year_length\|day_length\|day_night_offset\|update_interval\|day_time_sun_hour_scale` (6 registrations, one row) | prints or sets a sun parameter of the selected region in memory | **not relevant; deleted 2026-11-18** (stage 5: the commands, `SetSunParameter` and the parser only they used; the `[Sun]` keys and the module stay) | The same settings are `[Sun]` keys read at start; a change is lost at restart. Doubt: live tuning of the day length; the owner decides |
+| `wind`, `wind base wind_plugin <name>` (3), `wind base wind_update_rate`, and each plugin's parameters (`SimpleRandomWind` 1, `ZephyrWind` 6, `ConfigurableWind` 5): 17 registrations, one row | prints or sets a wind parameter or the active plugin of the selected region in memory | **not relevant; deleted 2026-11-18** (stage 5: the commands and their handlers; the `[Wind]` keys and the module stay) | The same settings are `[Wind]` keys read at start; a change is lost at restart. Same doubt as `sun` |
+| `tree plant`, `tree active <bool>` | the optional TreePopulator module: plants trees, or switches its activity (default off) | **not relevant; deleted 2026-11-18** (stage 5: the commands; the optional module stays) | the older simulator's automatic tree growth, off by default; no Halcyon workflow uses it |
 
 ## User server
 
@@ -288,7 +290,7 @@ Registered by `UserServerCommandModule` (12) plus the nine base commands and `he
 | `default logins [file]` | the same for the first-login locations of new accounts | grid setting | replaces the list | optional path | **route**, built in stage 2 | `GET`, `PUT /v1/grid/default-logins`, `grid:write` |
 | `logoff-user <first> <last> <message>` | looks the user up, finds the region they are on through the grid server, tells it to log them off and marks the agent offline | session | ends the session | names, message | **route** (by user id; a `users` group route: brief 11's group takes it) | `POST /v1/users/{id}/logoff`, `sessions:write` |
 | `test-inventory` | posts `RootFolders` for the last account created in this session to the inventory URL and ignores the answer | developer-only | no | none | **dead**: a probe whose result nothing reads (`m_lastCreatedUser` is empty unless an account was just created). **Deleted 2026-11-17** (the registration, the case and the field) | none |
-| `trust reload` | as the simulator's | | | | **not relevant** (see above) | none |
+| `trust reload` | as the simulator's | | | | **not relevant; deleted 2026-11-18** (see above) | none |
 
 ## Grid server
 
@@ -362,34 +364,51 @@ that answers. Fields are request then response. The names are proposals for the 
 
 ## Tallies
 
-A row is a distinct command line, or a family with its rule (the sun, wind and tree rows, and rows that name two registrations of one thing, such as
-`show users [full]` and `show users full`); the *registrations* column counts what the rows cover. A command that several processes register
-(`trust reload`, `create user`, `reset user password`, `show password-stats`, the base commands) is one row. Counted from the tables above by script
-on 2026-11-17; stage 5 counts again. (Revised 2026-11-18, stage 4: `show queues` moved from route to dead, so route is 58 rows and dead 6; nothing else changed verdict.)
+A row is a distinct command line, or a family with its rule (the sun, wind and tree rows, and rows that name two registrations of one thing, such as `show users [full]` and `show users full`). Counted from the tables above by script on 2026-11-18
+(stage 5, which also counted that no row is unclassified); the registrations behind the rows are the 182 counted at the start and did not change with a verdict (stage 5 then deleted the ones marked "deleted").
 
-| Verdict | Rows | Registrations |
-| --- | --- | --- |
-| **route** (typed here) | 58 | 60 |
-| **brief 11** (accounts and region definitions; `ensure user` also brief 12) | 4 | 4 |
-| **metrics** | 2 | 2 |
-| **in-world only** | 0 | 0 |
-| **console-only**, by reason: developer-only 29 rows, the console's own mechanics 2 rows (`help`, `change region`; the four commander topic entries are the same kind and have no row), secret-bearing 1 row (`show childseeds`; `show http-handlers` is counted as developer-only and probably secret-bearing too) | 32 (+1 prose row for the topic entries) | 36 (32 + 4 topic entries) |
-| **dead** | 6 | 6 |
-| **not relevant** (the owner decides each; the doubt is written in its row) | 15 | 40 |
-| **Total** | 117 (+1) | **148** |
+| Verdict | Rows |
+| --- | --- |
+| **route** (typed here) | 58 |
+| **brief 11** (accounts and region definitions; `ensure user` also brief 12) | 4 |
+| **metrics** | 2 |
+| **in-world only** | 0 |
+| **console-only**, by reason: developer-only (including the commands the doubts name), the console's own mechanics (`help`, `change region`) and secret-bearing (`show childseeds`); the four commander topic entries are the same kind and have no row | 32 |
+| **dead** (all deleted) | 6 |
+| **not relevant** (13 rows deleted in stage 5 or before; `show modules` and the messaging server's two stay at the local terminal until the owner decides; the user server's `trust reload` is the same command as the simulator's, counted in each table) | 16 |
+| **removed with standalone mode** (ADR 0040) | 3 |
+| **Unclassified** | **0** |
+| **Total rows** | 121 |
 
-The registrations add up to the 148 distinct lines counted above (144 in the rows, 4 commander topic entries). **No operator task is console-only**: the
-console-only rows are developer switches and debugging aids, the console's own state, and two secret-bearing views. The 15 not-relevant rows are
-the owner's to confirm before stage 5 deletes them; the ones with a stated doubt are `save xml2`/`load xml2`/`save prims xml2`, `terrain effect`,
-`sun`, `wind`, `trust reload`, `load iar`/`save iar`, `clear cache`, `register` and `Region.ChangeParcelFlags` (the old XML-RPC method, below).
+**No operator task is console-only.** The console-only rows are developer switches and debugging aids, the console's own state and one secret-bearing view; the three doubts the owner may want to settle (`edit scale`, `get script status`, `show http-handlers`) are named in the gate below.
 
-## Order of removals at the end (stage 5)
+## What stage 5 removed, and the gate
 
-The scopes `console:execute` and `console:read` stay in the code, the docs and the grants until the end, and `administrator` leaves them out already. At
-the end, in this order so that no step leaves a half-removed state: (1) the recipe test passes with `console_passthrough = false`; (2) the console
-routes, their code and tests go; (3) `[AdminApi] console_passthrough` goes (a start-up warning for a configuration that still sets it); (4) the two
-scopes leave `Scopes.cs`, `AccountGrantable`, the framework's `AdminScopes` (where `console:execute` is treated as equivalent to every scope), the docs and
-the OpenAPI document; (5) a core upgrade script (the **next free** number in `database/upgrades/core/`; 0008 at the time of writing, which brief 39
-may already hold) deletes both scopes from `adminapi_account_scopes` and from `adminapi_role_template_scopes`; a service token issued with one keeps a
-scope nothing accepts, and ADR 0036 already ignores an unknown stored scope (named once in the log); (6) `hc-database --access-*` texts that
-mention them, the ADR 0019 note, `AGENTS.md`, the release notes and `docs/upgrading.md`.
+ADR 0037 decision 14 allowed the passthrough to go **only if** four things held. They were checked on 2026-11-18, before the routes were deleted:
+
+1. **No row of this page is unclassified.** Every row of the tables above has a verdict (route, brief 11 or 12, metrics, console-only with its reason, dead, or not relevant with its reason and doubt); the tallies below were counted again by script and add up to the registrations counted at the start.
+2. **No operator task is console-only.** The console-only rows were read one by one: they are developer switches and debugging aids, the console's own state and one secret-bearing view (list below). Every task an operator does has a route or is deleted: process control, alerts, region lifecycle, sessions, moderation, content, terrain, the grid's settings, estates, the reads (`show users|regions|ratings|owners|object|caps`, `show info|uptime|version`, `show password-stats`, the log and its level) and the accounts (brief 11). Three console-only rows carry a doubt that an operator might want a route one day, and are reported to the owner rather than decided: `edit scale` (resizes every object of a name: a cleanup tool), `get script status` (a support read of a script's state) and `show http-handlers` (kept console-only because it prints capability uploader paths).
+3. **The recipe's test passes** with a service token holding `announce:write`, `process:control` and `diagnostics:read` and no console scope, against the real simulator (`AdminApiToolkitRecipeTests`: `alert general`, restart with exit code 63 and the same token working on the process the supervisor starts, quit with exit code 64).
+4. **Every "blocked" row of stage 2 is resolved.** The rows that waited on shared settings (`login level|reset|text`, `default regions|logins`, `enable|disable registration`) were built in stage 2 as rows of `gridsettings` that every copy reads (ADR 0037, "Stage 2 as built"), with two-copy tests; no row of this page says "blocked" any more.
+
+What was removed, in this order so that no step left a half-removed state: (1) the recipe's test; (2) the console routes (`Halcyon.AdminApi.Consoles`, the three route groups' registrations in the simulator, the user server and the grid server, the group name `console`), their tests and `AdminApiConsoleTests`
+(its two tests about hc-database and idle logins are ported to `AdminApiAccessRevocationTests` on `diagnostics:read` and `GET /v1/diagnostics/log`); (3) the setting `console_passthrough` (an `ObsoleteSettings` row: one warning in the simulator, the user server and the grid server, no alias); (4) the scopes from `Scopes.cs`, `AdminScopes`
+(the framework's), the templates, the docs and the OpenAPI document; (5) core upgrade 15, `remove-console-scopes`, which deletes the grants and the custom templates' rows; a token or template that still names a removed scope is read back without it, with one log line (`AdminScopes.Removed`; `TokenRules` and `MySQLAdminAccess`); (6) the hooks of the console that only the
+passthrough used (the API-caller scope, `RestrictToTerminal`, the no-input scope and the exceptions they threw); (7) the docs, `AGENTS.md`, the release notes and [upgrading.md](upgrading.md#the-remote-console-is-removed-handoff-brief-43-stage-5).
+
+Two integration tests of stage 2 drove the **local** console's `remove-region` through the passthrough to show that it no longer deletes a region's objects and that it shares the offline job's gate; with the route gone they have no way to reach the console of a running process, and were deleted. The code they pin (`HalcyonBase.CloseRegion`, one close path for the console and the job) is covered through the offline route by `AdminApiRegionLifecycleTests`.
+
+## Commands that remain at the local console, and why
+
+The local console of each process is the developer's tool at a terminal; nothing remote reaches it and nothing an operator needs depends on it. By reason:
+
+| Reason | Commands |
+| --- | --- |
+| **Developer-only** | `forcegc`, `force update`, `debug packet|scene|crossings|oars|http|eq|permissions`, `bypass permissions`, `force permissions` (a typed route would be a way to disable a region's permission checks remotely), `edit scale` (doubt above), `predecode-j2k`, `get script status` (doubt above), `trace disable all`, `modules list|unload`, `terrain stats`, `terrain newbrushes`, `show collisions`, `show updates`, `show remotes`, `httprequest queuelength|debug`, `config get|set|save` (`config get` reads secrets), `command-script` (runs any command from a file) |
+| **Secret-bearing** | `show childseeds` and `show http-handlers` (they print capability paths, which are bearer secrets; `show caps` has a route that returns the capability **names** only) |
+| **The console's own mechanics, and what only a terminal can do** | `change region`, `help` and the `terrain`/`export`-style topic entries of the commanders, the levels `ALL`, `FATAL` and `OFF` of `set log level` (the route takes `DEBUG`, `INFO`, `WARN` and `ERROR`: one request cannot flood the console or silence it), `ensure user` for a start-up command file (the Compose test grid's account; `create user` and `reset user password` have routes) |
+| **Not relevant, kept until the owner decides** (never remote: the first has no admin API, and the module list is fixed in the code) | `show modules`; the messaging server's `clear cache` and `register` |
+
+**Deleted in stage 5** (the owner's decisions of 2026-11-17 and 2026-11-18, each with a test of absence in `RemovedConsoleCommandsTests`, which starts from the real registrations): `save xml`, `load xml`, `save xml2`, `load xml2`, `save prims xml2`, the `export` commander (`export save`, `export save-all`), `load iar`, `save iar`, `sun` and its five parameters, `wind` and its plugins' parameters, `tree plant`, `tree active`,
+`trust reload` (the simulator's and the user server's), `terrain effect`, and `show queues` (with `GetQueuesReport` and `LLClientView.Report()`; the metrics catalog ([metrics.md](metrics.md)) promises no queue figure). Deleted earlier: `clear assets`, `trace script`, `Add-InventoryHost`, `modules load`, `test-inventory`, `show threads`, `show stats`, `show assets`.
+

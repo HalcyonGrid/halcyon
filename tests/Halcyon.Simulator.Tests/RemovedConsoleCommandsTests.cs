@@ -1,0 +1,119 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text.RegularExpressions;
+using Halcyon.Region.Framework.Interfaces;
+using NUnit.Framework;
+
+namespace Halcyon.Simulator.Tests
+{
+    /// <summary>
+    /// The console commands the owner decided to delete (handoff brief 43 stage 5; ADR 0037 decision 5 of 2026-11-17 and the decision of 2026-11-18 on <c>show queues</c>) are not there: the XML and XML2 object
+    /// formats and the <c>export</c> commander, the inventory archives, the <c>sun</c>, <c>wind</c> and <c>tree</c> commands, <c>trust reload</c> (the simulator's and the user server's), <c>terrain effect</c> and <c>show queues</c>,
+    /// and the dead ones deleted before them. A command is registered by a string in the source (<c>AddCommand</c>, a commander, a format that builds the words), and every process is built from that source, so
+    /// the scan over every file under <c>src</c> is a test of the simulator, the user server, the grid server and the messaging server together; the code that existed only for the commands is checked by type.
+    /// </summary>
+    [TestFixture]
+    public sealed class RemovedConsoleCommandsTests
+    {
+        private static string Root()
+        {
+            string dir = AppContext.BaseDirectory;
+            while (dir != null && !File.Exists(Path.Combine(dir, "Halcyon.slnx")))
+                dir = Path.GetDirectoryName(dir);
+            return dir ?? throw new InvalidOperationException("The repository root was not found.");
+        }
+
+        private static readonly Lazy<(string File, string Text)[]> s_sources = new Lazy<(string, string)[]>(() =>
+        {
+            string src = Path.Combine(Root(), "src");
+            return Directory.GetFiles(src, "*.cs", SearchOption.AllDirectories)
+                .Where(f => !f.Replace('\\', '/').Contains("/obj/") && !f.Replace('\\', '/').Contains("/bin/"))
+                .Select(f => (Path.GetRelativePath(src, f), File.ReadAllText(f)))
+                .ToArray();
+        });
+
+        // What each removed command's registration looks like in source: the words as a string literal, or the call that builds them.
+        public static readonly string[] Registrations =
+        {
+            "\"save xml\"", "\"load xml\"", "\"save xml2\"", "\"load xml2\"", "\"save prims xml2\"",
+            "new Commander(\"export\")",
+            "\"load iar\"", "\"save iar\"",
+            "\"tree plant\"", "\"tree active\"",
+            "String.Format(\"sun {0}\"", "String.Format(\"wind {0} {1}\"", "String.Format(\"wind base wind_plugin {0}\"", "String.Format(\"wind base wind_update_rate\"",
+            "AddCommand(this, String.Empty, \"sun\"", "AddCommand(this, \"sun\"", "AddCommand(this, String.Empty, \"wind\"", "AddCommand(this, \"wind\"",
+            "\"trust reload\"",
+            "new Command(\"effect\"",
+            "\"show queues\"", "GetQueuesReport",
+            // Deleted before stage 5 (docs/admin-operations.md, "Not relevant, and dead"):
+            "\"clear assets\"", "\"trace script\"", "\"Add-InventoryHost\"", "\"modules load\"", "\"test-inventory\"", "\"show threads\"", "\"show stats\"", "\"show assets\"",
+        };
+
+        [TestCaseSource(nameof(Registrations))]
+        public void NoSourceFileRegistersTheCommand(string registration)
+        {
+            string[] found = s_sources.Value.Where(s => s.Text.Contains(registration, StringComparison.Ordinal)).Select(s => s.File).ToArray();
+
+            Assert.That(found, Is.Empty, registration + " is a removed console command; it must not be registered by anything");
+        }
+
+        [Test]
+        public void NoCommandIsRegisteredWithTheWordsOfAnyRemovedCommandWhateverTheCallLooksLike()
+        {
+            // The same, looser: any AddCommand call, whatever the spelling, whose words begin with a removed command's first words.
+            Regex call = new Regex("AddCommand\\s*\\((?<args>[^;]*?)\\)\\s*;", RegexOptions.Singleline | RegexOptions.CultureInvariant);
+            Regex removedWords = new Regex("\"(save|load) (xml2?|iar|prims)\\b|\"(sun|wind)(\"| )|\"tree |\"trust |\"show queues|\"export", RegexOptions.CultureInvariant);
+
+            List<string> found = new List<string>();
+            foreach ((string file, string text) in s_sources.Value)
+            {
+                foreach (Match m in call.Matches(text))
+                {
+                    if (removedWords.IsMatch(m.Groups["args"].Value))
+                        found.Add(file + ": " + Regex.Replace(m.Value, "\\s+", " ").Substring(0, Math.Min(120, Regex.Replace(m.Value, "\\s+", " ").Length)));
+                }
+            }
+
+            Assert.That(found, Is.Empty);
+        }
+
+        [Test]
+        public void TheCodeThatExistedOnlyForTheRemovedCommandsIsGone()
+        {
+            Assembly region = typeof(Halcyon.Region.Framework.Scenes.Scene).Assembly;
+
+            // The inventory archiver module and its writer (the commands were its whole use), and the export commander's serializers.
+            foreach (string gone in new[]
+            {
+                "Halcyon.Region.CoreModules.Avatar.Inventory.Archiver.InventoryArchiverModule",
+                "Halcyon.Region.CoreModules.Avatar.Inventory.Archiver.InventoryArchiveWriteRequest",
+                "Halcyon.Region.Framework.Interfaces.IInventoryArchiverModule",
+                "Halcyon.Region.CoreModules.World.Serializer.IFileSerializer",
+                "Halcyon.Region.CoreModules.World.Serializer.SerializeObjects",
+                "Halcyon.Region.CoreModules.World.Serializer.SerializeTerrain",
+                "Halcyon.Region.Modules.Terrain.Extensions.DefaultEffects.Effects.ChannelDigger",
+            })
+                Assert.That(region.GetType(gone), Is.Null, gone);
+
+            // The file-based XML forms of the serializer, the sun's console setter, the terrain's plug-in installer.
+            Assert.That(typeof(IRegionSerializerModule).GetMethods().Select(m => m.Name),
+                Has.None.EqualTo("SavePrimsToXml").And.None.EqualTo("LoadPrimsFromXml").And.None.EqualTo("SaveNamedPrimsToXml2").And.None.EqualTo("SerializeRegion"));
+            Assert.That(typeof(IRegionSerializerModule).GetMethods().SelectMany(m => m.GetParameters()).Select(p => p.Name), Has.None.EqualTo("fileName").And.None.EqualTo("saveDir"), "no method of the serializer takes a file or a directory any more");
+            Assert.That(typeof(IRegionSerializerModule).GetMethods().Where(m => m.Name == "LoadPrimsFromXml2").Select(m => m.GetParameters().Length), Is.EqualTo(new[] { 3 }), "only the reader form of the xml2 loader remains: no overload takes a file name");
+            Assert.That(typeof(IRegionSerializerModule).GetMethods().Where(m => m.Name == "SavePrimsToXml2").Select(m => m.GetParameters().Length), Is.EqualTo(new[] { 4 }), "and only the writer form of the saver");
+            Assert.That(typeof(ISunModule).GetMethod("SetSunParameter"), Is.Null);
+            Assert.That(typeof(ITerrainModule).GetMethod("InstallPlugin"), Is.Null);
+            Assert.That(typeof(Halcyon.Region.Framework.Scenes.SceneManager).GetMethods().Select(m => m.Name),
+                Has.None.EqualTo("SaveCurrentSceneToXml").And.None.EqualTo("LoadCurrentSceneFromXml").And.None.EqualTo("SaveCurrentSceneToXml2").And.None.EqualTo("LoadCurrentSceneFromXml2").And.None.EqualTo("SaveNamedPrimsToXml2"));
+            Assert.That(typeof(Halcyon.Region.ClientStack.LindenUDP.LLClientView).GetMethod("Report"), Is.Null, "show queues printed this, and it returned an empty string");
+        }
+
+        [Test]
+        public void TheCatalogNoLongerListsTheInventoryArchiverModule()
+        {
+            Assert.That(RegionModuleCatalog.RegionModules.Select(e => e.Type).Concat(RegionModuleCatalog.LegacyRegionModules).Select(t => t.FullName), Has.None.Contains("InventoryArchiver"));
+        }
+    }
+}

@@ -215,6 +215,8 @@ and does not set `public_url`; a grid whose pages live elsewhere sets the `[Grid
 
 ## The instant-message bridge and its XMPP server in a grid
 
+> **Experimental, and potentially incomplete** (the owner, 2026-11-18). The phone bridge is built and tested but shelved for later design work: it may change shape, lose pieces or be removed, and a grid should not rely on it yet. Group instant messages and the mirror of in-world messages to the phone are not built, the announcement checks (ejabberd on MySQL, TLS, Kubernetes, a real phone) were not done, and it is exclusive with the built-in offline message service.
+
 `halcyon-imbridge` (ADR messaging/0001, handoff brief 41; "Halcyon.ImBridge" is a working name) is built on `Halcyon.ServiceHost` and has **one port, 8011**, which the regions call (their two
 offline URLs, behind a secret in the path) and the health endpoints answer on; **never publish it**. It is **not part of the default grid**: it is the overlay `deploy/compose/compose.phone.yaml`
 (`docker compose -f compose.yaml -f compose.phone.yaml up --wait`), because **the bridge and the built-in offline message service are exclusive on a grid** (ADR messaging/0001 Amendment 5: a region cannot use both the service and `OfflineMessageURL`, and the bridge does not chain to the service). The overlay points the regions at the

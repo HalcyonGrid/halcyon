@@ -98,12 +98,13 @@ namespace Halcyon.Grid.GridServer
             // The admin API (ADR 0019, 0031), off unless HALCYON__ADMINAPI__ENABLED=true. The grid servers read [AdminApi]
             // from the environment only: where one installation shares Halcyon.toml between a simulator and the grid
             // servers, the simulator's [AdminApi] must not start a second listener on the same address here.
-            // It serves tokens and console (this process's; no accounts here: logging in is the user server's).
-            m_adminApi = Halcyon.AdminApi.AdminApiServer.FromConfig(new Halcyon.Configuration.EnvironmentConfigSource(),
+            // It serves tokens (this process's; no accounts here: logging in is the user server's).
+            Halcyon.Configuration.EnvironmentConfigSource adminApiEnvironment = new Halcyon.Configuration.EnvironmentConfigSource();
+            Halcyon.Configuration.ObsoleteSettings.Warn(adminApiEnvironment);
+            m_adminApi = Halcyon.AdminApi.AdminApiServer.FromConfig(adminApiEnvironment,
                 new[]
                 {
                     Halcyon.AdminApi.Auth.TokenRoutes.Group(),
-                    Halcyon.AdminApi.Consoles.ConsoleRoutes.Group(m_console),
                     // The process routes (shutdown, no restart) and the jobs and their event stream: every API-hosting process serves them (ADR 0037).
                     Halcyon.AdminApi.Operations.ProcessRoutes.Group(new Halcyon.AdminApi.Operations.ProcessControl
                     {

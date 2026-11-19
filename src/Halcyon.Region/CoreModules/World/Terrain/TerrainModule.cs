@@ -82,7 +82,6 @@ namespace Halcyon.Region.CoreModules.World.Terrain
             new Dictionary<StandardTerrainEffects, ITerrainPaintableEffect>();
 
         private ITerrainChannel m_channel;
-        private Dictionary<string, ITerrainEffect> m_plugineffects;
         private ITerrainChannel m_revert;
         private Scene m_scene;
         private volatile bool m_tainted;
@@ -136,7 +135,6 @@ namespace Halcyon.Region.CoreModules.World.Terrain
             }
 
             InstallDefaultEffects();
-            LoadPlugins();
         }
 
         public void RegionLoaded(Scene scene)
@@ -390,36 +388,6 @@ namespace Halcyon.Region.CoreModules.World.Terrain
         {
             CheckForTerrainUpdates();
         }
-
-        #region Plugin Loading Methods
-
-        private void LoadPlugins()
-        {
-            m_plugineffects = new Dictionary<string, ITerrainEffect>();
-
-            // Effects used to be discovered by scanning the DLLs in a Terrain/ directory.
-            // There is one, and it is compiled in.
-            InstallPlugin("ChannelDigger", new Halcyon.Region.Modules.Terrain.Extensions.DefaultEffects.Effects.ChannelDigger());
-        }
-
-        public void InstallPlugin(string pluginName, ITerrainEffect effect)
-        {
-            lock (m_plugineffects)
-            {
-                if (!m_plugineffects.ContainsKey(pluginName))
-                {
-                    m_plugineffects.Add(pluginName, effect);
-                    m_log.Info("E ... " + pluginName);
-                }
-                else
-                {
-                    m_plugineffects[pluginName] = effect;
-                    m_log.Warn("E ... " + pluginName + " (Replaced)");
-                }
-            }
-        }
-
-        #endregion
 
         #endregion
 
@@ -1102,33 +1070,6 @@ namespace Halcyon.Region.CoreModules.World.Terrain
             }
         }
 
-        private void InterfaceRunPluginEffect(Object[] args)
-        {
-            if ((string) args[0] == "list")
-            {
-                m_log.Info("List of loaded plugins");
-                foreach (KeyValuePair<string, ITerrainEffect> kvp in m_plugineffects)
-                {
-                    m_log.Info(kvp.Key);
-                }
-                return;
-            }
-            if ((string) args[0] == "reload")
-            {
-                LoadPlugins();
-                return;
-            }
-            if (m_plugineffects.ContainsKey((string) args[0]))
-            {
-                m_plugineffects[(string) args[0]].RunEffect(m_channel);
-                CheckForTerrainUpdates();
-            }
-            else
-            {
-                m_log.Warn("No such plugin effect loaded.");
-            }
-        }
-
         private void InstallInterfaces()
         {
             // Load / Save
@@ -1203,11 +1144,6 @@ namespace Halcyon.Region.CoreModules.World.Terrain
                             "Enables experimental brushes which replace the standard terrain brushes. WARNING: This is a debug setting and may be removed at any time.");
             experimentalBrushesCommand.AddArgument("Enabled?", "true / false - Enable new brushes", "Boolean");
 
-            //Plugins
-            Command pluginRunCommand =
-                new Command("effect", CommandIntentions.COMMAND_HAZARDOUS, InterfaceRunPluginEffect, "Runs a specified plugin effect");
-            pluginRunCommand.AddArgument("name", "The plugin effect you wish to run, or 'list' to see all plugins", "String");
-
             m_commander.RegisterCommand("load", loadFromFileCommand);
             m_commander.RegisterCommand("load-tile", loadFromTileCommand);
             m_commander.RegisterCommand("save", saveToFileCommand);
@@ -1219,7 +1155,6 @@ namespace Halcyon.Region.CoreModules.World.Terrain
             m_commander.RegisterCommand("revert", revertRegionCommand);
             m_commander.RegisterCommand("newbrushes", experimentalBrushesCommand);
             m_commander.RegisterCommand("stats", showDebugStatsCommand);
-            m_commander.RegisterCommand("effect", pluginRunCommand);
             m_commander.RegisterCommand("flip", flipCommand);
             m_commander.RegisterCommand("rescale", rescaleCommand);
 
