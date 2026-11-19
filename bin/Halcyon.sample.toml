@@ -56,8 +56,9 @@
     # "basic" - the default when Halcyon is run as a foreground process, this
     #   console has a full command line for administering and controlling
     #   various aspects of the region from the terminal window.
-    # The remote console ("rest") is gone: the admin API's console routes
-    # ([AdminApi] below, docs/admin-api.md) replace it.
+    # The remote console ("rest") is gone and nothing replaces it as a command
+    # line: the admin API ([AdminApi] below, docs/admin-api.md) has typed routes
+    # for what an operator does.
     #console = "basic"
 
     # Path to a text file that contains single-line commands as they would be

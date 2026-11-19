@@ -62,7 +62,7 @@ Every image has the same base, so a node pulls it once:
 
 `docker stop` and Kubernetes send SIGTERM. Every Halcyon process handles SIGTERM and SIGINT with the orderly shutdown
 of the console's `shutdown` command (a simulator logs its agents out, persists and deregisters), turns `/health/ready`
-to 503 first, and exits **0**. The console's `shutdown` (typed, or sent through the admin API's console route) exits 64, and `restart` exits 63;
+to 503 first, and exits **0**. The console's `shutdown` (typed at the terminal; the admin API's `POST /v1/process/shutdown` does the same) exits 64, and `restart` exits 63;
 a supervisor that restarts on any exit (`restart: unless-stopped`, Kubernetes) restarts all of them.
 
 Measured on the Compose test grid: a region with no objects stops in about a second, and a grid server in about 20 ms.

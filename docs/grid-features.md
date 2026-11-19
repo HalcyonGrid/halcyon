@@ -114,7 +114,7 @@ estates, regions, servers, page content, OAR clean-up).
 | 29 | Estates: owner, managers, access, bans, covenant, terrain, telehub (viewer tools) | Complete | `EstateManagementModule`, `EstateOwnerMessage` handlers in `LLClientView`; `estate_*`, `estateban`, `telehubs` |
 | 30 | Creating estates and assigning regions to them | Partial | A region with no estate gets a new one at its first start, owned by its master avatar (`MySQLEstateData.LoadEstateSettings`). Sharing one estate between regions means editing `estate_map`, which the toolkit's estate pages do |
 | 31 | Region definitions | Partial | A TOML file per region, or XML served from a URL (`RegionLoaderWebServer`, which the toolkit's `RegXML.aspx` feeds). The `adminapi` source and `/v1/regions` are built (brief 11 stage 2, 2026-11-17): a definition is a row, a process reads the enabled ones for its HTTP port, `enabled` keeps a region offline across a restart, and the same route serves the toolkit's XML |
-| 32 | Region restart, shutdown, messages | Complete | Viewer estate tools, region console (`restart`, `backup`, `kick user`, `login disable`), and the same commands through the admin API's console route. Starting a process is not Halcyon's job (ADR 0020 point 3) |
+| 32 | Region restart, shutdown, messages | Complete | Viewer estate tools, the simulator's local console (`restart`, `shutdown`, `backup`, `kick user`), and the admin API's typed routes for the same tasks (`POST /v1/process/restart` and `/shutdown`, `POST /v1/process/alerts`, `POST /v1/running-regions/{id}/backup`, `.../agents/{agentId}/kick`; the login level through `PUT /v1/grid/login`). Starting a process is not Halcyon's job (ADR 0020 point 3) |
 | 33 | God tools, kick, freeze, eject | Complete | `GodsModule`, `LandManagementModule`, `EstateManagementModule` |
 | 34 | Teleport, region crossing, landmarks, home | Complete | `AvatarTransitController`, `LureModule`, `RESTInterregionComms`; the viewer tests cover teleport and logout |
 
@@ -157,8 +157,8 @@ estates, regions, servers, page content, OAR clean-up).
 
 | # | Feature | Status | Today |
 | --- | --- | --- | --- |
-| 50 | Admin interface | Partial | A console in every process; the `/v1` API (login, tokens, and a passthrough to the console in the simulator, the user server and the grid server; [admin-api.md](admin-api.md)). The XML-RPC remote admin, the remote console and their JWTs are removed (brief 10 stage 5). Typed routes are brief 43 |
-| 51 | Backups | Partial | OAR and IAR (`ArchiverModule`, `InventoryArchiverModule`), the `backup` command; database and WHIP backups are the operator's and are not documented |
+| 50 | Admin interface | Partial | A console at the terminal of every process (local only); the `/v1` API (login, tokens and the typed operations: process control, regions, sessions, content, grid settings, estates, accounts, access and diagnostics; [admin-api.md](admin-api.md)). The XML-RPC remote admin, the remote console and their JWTs are removed (brief 10 stage 5, brief 43 stage 5) |
+| 51 | Backups | Partial | OAR (`ArchiverModule`, and the `archives:save` and `archives:load` routes; there are no inventory archives), the `backup` command and route; database and WHIP backups are the operator's and are not documented |
 | 52 | Moderation and abuse reports | Absent | `LLClientView` has the `UserReport` handler commented out (line 5026); no report capability is offered (`capability-names.txt`) |
 | 53 | User directory and lookup | Partial | The avatar picker and name search work (`GenerateAgentPickerRequestResponse`); an operator cannot list accounts except by SQL or the toolkit |
 | 54 | Voice | Partial | The two voice modules ([configuration.md](configuration.md)) exist, off, and need outside services. Out of scope here: ADR 0023 (own WebRTC voice, later) |
@@ -201,8 +201,8 @@ with a missing URL, the row says "not tried in a viewer". The minimum is the bas
 | 47 | Only estate-wide messages | `POST /v1/announce`: a system message to every online agent, through the messaging server's presence list | M | admin API, messaging server (scaling.md: presence is its weak point) |
 | 48 | `llEmail` does nothing while `[SMTP] enabled` is false | Left as it is: the owner skips mail; the instant-message bridge is the replacement | none | the bridge |
 | 49 | No email of offline messages | Skipped (the bridge) | none | the bridge |
-| 50 | Console per process; `/v1` has login, tokens and the console passthrough, no typed routes yet | Briefs 11, 12, 43 | L (briefed) | admin API |
-| 51 | OAR, IAR and `backup` exist; the rest is undocumented | `docs/backups.md`: what to dump (MySQL core and region databases, WHIP, configuration), restoring, and an OAR schedule | S | none |
+| 50 | Console per process (local only); `/v1` has login, tokens and the typed routes | Briefs 11, 12, 43 | L (briefed) | admin API |
+| 51 | OAR and `backup` exist; the rest is undocumented | `docs/backups.md`: what to dump (MySQL core and region databases, WHIP, configuration), restoring, and an OAR schedule | S | none |
 | 52 | "Report Abuse" sends a message nobody handles; nothing is recorded and the resident is told nothing | Handle `UserReport` and offer the report capability; store reporter, subject, region, position, category, summary and a screenshot asset id in a new table; list and close in the API; `show abuse` at the console | M | grid services process, admin API |
 | 53 | An operator cannot list accounts | `GET /v1/users?search=` (brief 11 stage 1) | in 11 | admin API |
 | 54 | Voice modules are off | Out of scope; ADR 0023 | none | none |
