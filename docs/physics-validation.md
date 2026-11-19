@@ -138,50 +138,72 @@ what PhysX did.
     sliding forward and snapping back while you hold. Walk up and down the walk field's gentle
     ramp (B 173 to 183, y 150) and the ramp station in Region A: the avatar should follow the
     surface smoothly, with no hop at the foot or the top. If one of these misbehaves, it is
-    the region's report or the viewer's guess, and the next section says how to tell which.
+    the region's report or the viewer's guess, and the paragraph below says how to tell which.
 
     **The viewer predicts, the region corrects: what a viewer does with what the region
-    reports.** A viewer (read in the Firestorm source: `LLViewerObject::processUpdateMessage`,
-    `LLViewerObject::interpolateLinearMotion`, `LLViewerObject::idleUpdate`,
-    `LLVOAvatar::updateCharacter`, `LLAgent::propagate`; not run) has no physics of its own for
-    any avatar, **its own included**. `LLAgent::propagate` turns the camera and the avatar's
-    yaw from the keys; the position comes only from the region's terse updates
-    (`LLViewerObject::processUpdateMessage`, case `OUT_TERSE_IMPROVED`, which takes the position,
-    the velocity, the acceleration and the collision plane of an avatar) and is then walked on
-    the velocity of the last one every frame (`LLViewerObject::interpolateLinearMotion`, called
-    through `LLVOAvatar::idleUpdate` for the avatar of the viewer and for others alike). The
-    source's own comment there says the simulator sends no update while an object continues on
-    the path the velocity and acceleration predict. A new update places the avatar at the
-    position it carries at once, with no smoothing (`setPositionParent` in
-    `processUpdateMessage`), so any disagreement between the walk the viewer predicted and where
-    the region has the avatar shows as a snap. The velocity also drives the avatar's walk and
-    run animation blending (`mSpeed` and `mSpeedAccum` in `LLVOAvatar::updateCharacter`), so a
-    velocity reported into a wall keeps the legs going. The viewer stops predicting after the
-    time set by `InterpolationTime` (3 s) only when the circuit has had no packets that long
-    (`interpolateLinearMotion` checks `getLastPacketInTime`), which a live region's circuit
-    never has. Reading the code, the ping-delay extrapolation (`PingInterpolate`) is off by
-    default, and the collision plane is used only for a foot-plane debug display (disabled in
-    the viewer), not to place the avatar.
+    reports.** Read in the Firestorm 6.3.10 source (May 2020) and compared with 4.4.0 (2013),
+    where each rule below is the same; nothing was run. **What the 7.2.5 viewer does is
+    Recalled, not Documented: the code is probably unchanged, but it was not read.**
+    - **No physics of its own, for any avatar, its own included.** *Documented for 6.3.10:*
+      `LLAgent::propagate` (llagent.cpp) turns the avatar from the yaw and pitch keys and does
+      nothing to its position. The position comes from the region's terse updates
+      (`LLViewerObject::processUpdateMessage`, the `OUT_TERSE_IMPROVED` case, llviewerobject.cpp:
+      position, velocity, acceleration, rotation, angular velocity and, for an avatar, the
+      collision plane) and is walked on between them (`LLViewerObject::idleUpdate` calls
+      `interpolateLinearMotion`; `LLVOAvatar::idleUpdate` calls `LLViewerObject::idleUpdate` for
+      the viewer's own avatar and for others alike). `send_agent_update`
+      (llviewermessage.cpp) carries the body and head rotation, the camera, the control flags
+      and the state, at `AGENT_UPDATES_PER_SECOND` (10, llappviewer.h), and **no position**.
+    - **A new update is applied at once.** *Documented:* `processUpdateMessage` calls
+      `setPositionParent` with the update's position whenever it differs from the viewer's or
+      the avatar's velocity is not zero: no smoothing, no threshold. A difference of more than
+      0.5 m is only counted (`LLStatViewer::AGENT_POSITION_SNAP`, a statistic), not treated
+      differently. So any disagreement between the walk the viewer predicted and the region's
+      position shows as a snap, as big as the disagreement.
+    - **Between updates it walks on the last velocity.** *Documented:*
+      `interpolateLinearMotion` adds `(velocity + 0.5 * (dt - 1/45 s) * acceleration) * dt` to
+      the position each frame (`PHYSICS_TIMESTEP`, llviewerobject.cpp), unless the Develop
+      switch `VelocityInterpolate` (default on, settings.xml) is off. Its own comment says the
+      simulator sends no update while an object continues on the path the velocity and
+      acceleration predict, so **an object that stops with no new update keeps going**. For an
+      avatar the predicted height is kept above the terrain (`resolveLandHeightGlobal`), not
+      above prims. The ping-delay extrapolation `PingInterpolate` is off by default. The
+      prediction is phased out only when the circuit has been silent (`getLastPacketInTime`
+      against `InterpolationTime` 3 s, with `InterpolationPhaseOut` 1 s; `LLViewerObjectList::update`
+      passes the two to the setters in swapped order, which is why the numbers read oddly),
+      which a live region's circuit never is. *Not verified by reading:* how that plays out in a
+      real session.
+    - **The velocity also drives the animation.** *Documented:* `LLVOAvatar::updateCharacter`
+      takes `mSpeed` and `mSpeedAccum` from the velocity (the walk and run blending, the pelvis
+      lag), so a velocity reported into a wall keeps the legs going.
+    - **The collision plane is used.** *Documented in both versions:* `setFootPlane` stores it;
+      `LLWorld::resolveStepHeightGlobal` (llworld.cpp), reached from
+      `LLVOAvatar::resolveHeightGlobal`, takes the nearer of the terrain and that plane as the
+      ground under the avatar, and the avatar's ankles and its "in the air" test
+      (`FOOT_GROUND_COLLISION_TOLERANCE`, 0.25 m, in `updateCharacter`) use it. A plane that
+      drops out for one update (the region sends `(0, 0, 0, 1)` when the controller is not on
+      the ground) pops the feet for that update. The terse update carries it at every update.
     What the region sent before this was fixed, for an avatar held against a fixed wall: the
     *commanded* velocity (7.7 m/s at a run, 3.8 at a walk) while the avatar had stopped, with
-    no further update, so the viewer walked its avatar through the wall for as long as the key
-    was held and snapped it back at the next update (when the key was let go). That is the
-    rubber-band the owner saw, and it fits "I never tunneled but it looked like I would": the
-    region's avatar never passed the wall. It now reports the velocity the avatar has (zero
-    against a wall, the slide's velocity along one), within about 60 ms of stopping, and the
-    position it has then (the update used the position of the last scene heartbeat, up to
-    31 ms and 0.24 m at a run old). The same walk up a ramp was reported with no vertical
+    no further update, so by the rules above the viewer walked its avatar through the wall for
+    as long as the key was held and snapped it back at the next update (when the key was let
+    go). That is the rubber-band the owner saw, and it fits "I never tunneled but it looked like
+    I would": the region's avatar never passed the wall. It now reports the velocity the avatar
+    has (zero against a wall, the slide's velocity along one), within about 60 ms of stopping,
+    and the position it has then (the update used the position of the last scene heartbeat,
+    up to 31 ms and 0.24 m at a run old). The same walk up a ramp was reported with no vertical
     speed and no update for the whole climb, so the viewer's avatar stayed level while the
     real one rose 0.8 m, and was snapped up at the end (0.93 m of error over the walk field's
     ramp). It now reports the climb's vertical speed (0.31 m/s at a walk) and sends an update
     when a viewer walking the last report would be 0.1 m from the avatar (at most ten a
-    second). What the viewer still does that the region cannot fix: it walks the avatar forward
-    until the stop update arrives, an overrun of the speed times the delay (at a run, 7.7 m/s
-    times about 30 ms of the region's step and queue, plus the one-way trip: 0.25 m before the
-    network, 0.5 m at 30 ms each way; at a walk half that); it is the same in Second Life.
-    *Not verified by reading:* that the settings of a given viewer are the defaults (a viewer
-    can turn velocity interpolation off), and how far the packets of a real session arrive
-    apart. The unit tests are in `tests/Halcyon.Physics.Tests/JoltPrimTests.AvatarBlocked.cs` and
+    second). The ground flag, and so the collision plane, dropped for one step at the foot of
+    a ramp; it is held now. What the viewer still does that the region cannot fix: it walks the
+    avatar forward until the stop update arrives, an overrun of the speed times the delay (at a
+    run, 7.7 m/s times about 30 ms of the region's step and queue is 0.23 m before the network,
+    0.46 m with 30 ms each way; half that at a walk); it is the same in Second Life.
+    *Not verified by reading:* the settings of a given viewer (a viewer can turn velocity
+    interpolation off), the 7.2.5 code, and how far apart the packets of a real session arrive.
+    The unit tests are in `tests/Halcyon.Physics.Tests/JoltPrimTests.AvatarBlocked.cs` and
     `JoltPrimTests.AvatarSlope*.cs`: they record, for each physics step, what the terse update
     would carry and what a viewer that walks the last report would make of it. A headless viewer
     test is still to be written: it would hold the forward control into the walk field's wall for
