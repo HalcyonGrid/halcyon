@@ -26,7 +26,7 @@ instant-messaging bridge, which another session is researching and which this pa
   rule* is [ADR 0032](adr/0032-grid-services-scale-horizontally.md) (every grid-side service runs as several copies, and the
   brief states its "scaling position"); *grid services process* in the briefs below now means the process that owns that one feature: the owner decided
   (2026-11-16) on one process per responsibility, not one umbrella process, with a shared service host library written by
-  the first brief (see ADR 0033). Names are provisional; where a brief says `Halcyon.GridServices`, read the feature's own process.
+  the first brief (see ADR 0033). There is no such umbrella process; where a brief says `Halcyon.GridServices`, read the feature's own process.
 
 ## What the toolkit supplies to a Halcyon grid today
 

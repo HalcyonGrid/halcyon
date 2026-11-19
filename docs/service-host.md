@@ -5,7 +5,7 @@ repeats, so that a new service is its routes, its settings and its data and noth
 first service built on it is `Halcyon.OfflineMessages` (`src/Halcyon.OfflineMessages/`, brief 37; its pages are in [offline-messages/](offline-messages/api.md));
 read its `Program.cs` and `OfflineService.cs` beside this page. The grid pages (`Halcyon.GridPages`) and the instant-message bridge (`Halcyon.ImBridge`) are built on it too.
 
-"Halcyon.ServiceHost" is the working name ADR 0033 gave the library; it is concrete code with no interface (AGENTS.md rule 2: it has one
+"Halcyon.ServiceHost" is the library's final name; it is concrete code with no interface (AGENTS.md rule 2: it has one
 implementation, and the second user is the next service). It references `Halcyon.Framework` (configuration, the health classes) and
 `Halcyon.AdminApi` (the hook below), and nothing else. **It opens no database**: a service opens its own MySQL connection from its own
 connection-string setting (and, for the same reason as the offline service, not through `ISimpleDB`: a service has its own connection string and its own store; MySqlConnector always connects as `utf8mb4`, so no `CharSet` is set, and `ISimpleDB` itself says `utf8mb4` since brief 42).

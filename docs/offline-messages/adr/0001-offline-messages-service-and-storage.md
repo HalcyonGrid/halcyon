@@ -121,3 +121,7 @@ the process's name (a working name), whether it should also serve the legacy XML
 - The region side is built (`OfflineMessageModule`, `OfflineMessageServiceClient`, `LegacyOfflineClient`; the settings are in `docs/configuration.md`), so the line above that left it to stage 3 is done, and the coexistence guide exists
   ([toolkit-coexistence.md](../toolkit-coexistence.md): moving either way, drain before moving back, what the upgrade does to the table, what each side guarantees, `OfflineMessageURLCompat`, what the toolkit must not do). Its two one-off statements are held by `OfflineMessagesTests`.
 - Nothing in the decisions changed. This record stayed Proposed until the owner accepted it on 2026-11-18 (see Status).
+
+## Note, 2026-11-18 (name final)
+
+The owner declared the name final: `Halcyon.OfflineMessages`, its image and its `[OfflineMessages]` settings section are no longer working names. The lines above that call it a working name are left as written.

@@ -192,7 +192,7 @@ control front, checks that both copies answer it, restarts and empties the Valke
 
 ## The offline message service in a grid
 
-`halcyon-offlinemessages` (ADR 0033, handoff brief 37; "Halcyon.OfflineMessages" is a working name) is the first process built on
+`halcyon-offlinemessages` (ADR 0033, handoff brief 37) is the first process built on
 `Halcyon.ServiceHost` ([service-host.md](service-host.md)), and the template for the ones after it. It has **one port, 8008**, which
 the regions call and the health endpoints answer on; **never publish it** (the Compose file does not). It reads
 `/config/offlinemessages.toml` and `HALCYON__OFFLINEMESSAGES__*` variables over it; the token (`HALCYON_OFFLINE_TOKEN`, the same

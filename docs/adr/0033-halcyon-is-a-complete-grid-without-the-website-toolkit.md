@@ -176,3 +176,7 @@ nobody). The findings that shape this record:
 ## Note, 2026-11-16 (brief 42)
 
 The lines above that describe `offlines` and the other text columns as `utf8` describe the dump as it was read. Core upgrade 5 (brief 42, ADR 0035) made `offlines.offlineMessage` and `fromAgentName`, and the other columns that hold a resident's text, `utf8mb4` with `utf8mb4_unicode_520_ci`; the offline service's script therefore only widens `fromAgentName`, restating the character set and collation.
+
+## Note, 2026-11-18 (names final)
+
+The owner declared the names final: `Halcyon.OfflineMessages` (and its `[OfflineMessages]` section and image) and `Halcyon.ServiceHost` are no longer working names, and neither is `Halcyon.GridPages`. The decision text above is left as written. (`Halcyon.ImBridge` stays a working name: the bridge is shelved and experimental.)

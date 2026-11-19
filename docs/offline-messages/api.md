@@ -1,6 +1,6 @@
 # The offline message service's HTTP interface
 
-The offline message service (`Halcyon.OfflineMessages`, `src/Halcyon.OfflineMessages/`; "Halcyon.OfflineMessages" is a working name, ADR 0033, handoff
+The offline message service (`Halcyon.OfflineMessages`, `src/Halcyon.OfflineMessages/`, ADR 0033, handoff
 brief 37) keeps the instant messages that could not be delivered because the recipient was not logged in, and hands them over, **claimed and then
 acknowledged**, when the recipient next logs in. It is a grid process on the service host library ([docs/service-host.md](../service-host.md)): one port
 (8008 by default, internal, **never published**), the regions as its only callers, MySQL as its only state. This page is the contract (ADR 0029 point 5):
