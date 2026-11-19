@@ -1370,7 +1370,6 @@ namespace Halcyon.Framework.Communications
                 {
                     storage.CreateFolder(folder);
                 }
-                return true;
             }
             catch (InventoryStorageException)
             {
@@ -1388,7 +1387,18 @@ namespace Halcyon.Framework.Communications
                 }
                 return false;
             }
+
+            // The account is dressed once, here, where every way of making an account arrives (the admin API, the console's create and ensure
+            // user): a failure of the outfit is its own warning and leaves an undressed account, never an account without an inventory.
+            DefaultOutfit?.Apply(userProf.ID, storage, m_storage.GetUserAppearance, m_storage.UpdateUserAppearance);
+            return true;
         }
+
+        /// <summary>
+        /// The outfit a new account is dressed in (<c>[Library] default_outfit</c>, handoff brief 49); null dresses none. Set by the process
+        /// that makes accounts (the user server) before it makes any; an existing account is never touched.
+        /// </summary>
+        public DefaultOutfit DefaultOutfit { get; set; }
 
         /// <summary>
         /// Reset a user password.

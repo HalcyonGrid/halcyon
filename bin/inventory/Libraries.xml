@@ -42,6 +42,12 @@
   </Section>  
   <!---->
   <!---->
+  <!-- The outfits a new account is dressed in ([Library] default_outfit names the one a grid uses) -->
+  <Section Name="Initial Outfits Library">
+    <Key Name="foldersFile" Value="InitialOutfitsLibrary/InitialOutfitsLibraryFolders.xml"/>
+    <Key Name="itemsFile" Value="InitialOutfitsLibrary/InitialOutfitsLibraryItems.xml"/>
+  </Section>
+  <!---->
   <Section Name="Landmarks Library">
     <Key Name="foldersFile" Value="LandmarksLibrary/LandmarksLibraryFolders.xml"/>
     <Key Name="itemsFile" Value="LandmarksLibrary/LandmarksLibraryItems.xml"/>

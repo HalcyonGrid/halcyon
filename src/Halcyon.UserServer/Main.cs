@@ -370,6 +370,19 @@ namespace Halcyon.Grid.UserServer
             m_userDataBaseService.Initialize(this);
             RegisterInterface<UserDataBaseService>(m_userDataBaseService);
 
+            // Every account made from here on (the admin API, the console, the start-up script below) is dressed once in the library's default outfit
+            // (handoff brief 49). Set before the script runs. The library is read on first use; a bad setting stops the start.
+            string defaultOutfit = Halcyon.Data.DefaultOutfit.ParseSetting(m_configuration.Configs["Library"]);
+            if (defaultOutfit == null)
+            {
+                m_log.Info("[STARTUP]: New accounts are not dressed ([Library] default_outfit is empty): they start with the empty appearance");
+            }
+            else
+            {
+                m_userDataBaseService.DefaultOutfit = Halcyon.Data.DefaultOutfit.FromLibraryFiles(Cfg.LibraryXmlfile, Cfg.LibraryName, defaultOutfit);
+                m_log.InfoFormat("[STARTUP]: New accounts are dressed with the library folder \"{0}\" ([Library] default_outfit)", defaultOutfit);
+            }
+
             // Where the migration to Argon2id stands (ADR 0021), for an operator reading the log at debug level.
             if (m_log.IsDebugEnabled)
             {

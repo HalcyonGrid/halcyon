@@ -63,7 +63,7 @@ estates, regions, servers, page content, OAR clean-up).
 
 | # | Feature | Status | Today |
 | --- | --- | --- | --- |
-| 1 | Account creation by an operator | Partial | User server console `create user` and `ensure user` (`UserServerCommandModule`) call `UserProfileManager.AddUser`: the `users` row (Argon2id, ADR 0021), the starting inventory folders (`InventorySkeleton`). The admin API creates an account the same way (`POST /v1/users`, [admin-api.md](admin-api.md#accounts-through-the-api)); no web |
+| 1 | Account creation by an operator | Partial | User server console `create user` and `ensure user` (`UserServerCommandModule`) call `UserProfileManager.AddUser`: the `users` row (Argon2id, ADR 0021), the starting inventory folders (`InventorySkeleton`) and the default outfit ([inventory/new-accounts.md](inventory/new-accounts.md)). The admin API creates an account the same way (`POST /v1/users`, [admin-api.md](admin-api.md#accounts-through-the-api)); no web |
 | 2 | Self-registration (a web form, email confirmation) | Toolkit only | `Register.aspx`: name, password, email, avatar pick, terms pop-up, two preferences |
 | 3 | Passwords: storage, login check, operator reset | Complete | `UserProfileManager.AuthenticatePassword`, `reset user password`; ADR 0021 |
 | 4 | Password reset by the resident | Toolkit only | `ResetPass.aspx` and `ConfirmReset.aspx` (an emailed link) |

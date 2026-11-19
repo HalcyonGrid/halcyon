@@ -232,8 +232,8 @@ namespace Halcyon.IntegrationTests.Viewer
                 int items = 0;
                 Collect(tree, versions, ref items);
 
-                Assert.That(versions.Count, Is.EqualTo(21 + 3), "the skeleton's 21 folders and the three made here");
-                Assert.That(items, Is.EqualTo(1));
+                Assert.That(versions.Count, Is.EqualTo(21 + 1 + 3), "the skeleton's 21 folders, the default outfit's folder in My Outfits and the three made here");
+                Assert.That(items, Is.EqualTo(1 + 18), "the one made here and the default outfit's six wearables and twelve links");
                 foreach (KeyValuePair<UUID, int> version in versions)
                     Assert.That(version.Value, Is.EqualTo(VersionOf(version.Key)), "the version of " + version.Key + " as stored");
 
@@ -289,6 +289,7 @@ namespace Halcyon.IntegrationTests.Viewer
                 UUID cof = FolderOfType(account, FolderType.CurrentOutfit);
                 UUID shirt = SeedItem(account, FolderOfType(account, FolderType.Clothing), "shirt");
                 int before = VersionOf(cof);
+                long linksBefore = CountIn(cof);    // the default outfit's links: a new account wears it
 
                 InventoryItem link = await viewer.Client.Inventory.CreateLinkAsync(cof, shirt, "shirt", "", InventoryType.Wearable, UUID.Random());
                 Assert.That(link, Is.Not.Null, "LibreMetaverse created the link through AIS\n" + World.Logs());
@@ -302,7 +303,7 @@ namespace Halcyon.IntegrationTests.Viewer
 
                 Assert.That(await viewer.Client.AisClient.RemoveItemAsync(link.UUID), Is.True);
                 Assert.That(VersionOf(cof), Is.EqualTo(before + 2));
-                Assert.That(CountIn(cof), Is.EqualTo(0));
+                Assert.That(CountIn(cof), Is.EqualTo(linksBefore));
             }
         }
 
@@ -341,7 +342,7 @@ namespace Halcyon.IntegrationTests.Viewer
                 Assert.That(ParentOf(Root(viewer)), Is.EqualTo(UUID.Zero), "the root is still the root");
 
                 OSDMap fetched = Ok(await Ais("GET", ais, "/category/" + myOutfits + "/children?depth=1"));
-                Assert.That(((OSDMap)((OSDMap)fetched["_embedded"])["categories"]).Count, Is.EqualTo(3));
+                Assert.That(((OSDMap)((OSDMap)fetched["_embedded"])["categories"]).Count, Is.EqualTo(3 + 1), "the three saved here and the default outfit's folder");
             }
         }
 

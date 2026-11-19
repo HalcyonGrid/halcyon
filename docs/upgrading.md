@@ -73,6 +73,24 @@ vehicles, locked axes and scripted physical objects after the upgrade.
   set the position of a physical object, in a loop or to reset it, will now see it move; one that kept calling `llSetPos` on a physical object that never moved will now teleport it every time. Moving an
   object by `llMoveToTarget` or forces is unchanged, and so is moving a non-physical prim or a selected one.
 
+## New accounts are dressed in a default outfit: `[Library] default_outfit`
+
+[inventory/new-accounts.md](inventory/new-accounts.md), [configuration.md](configuration.md). No database upgrade; nothing needs doing.
+
+**What you will notice**
+
+- **A new account starts wearing the library's default outfit**, not the empty appearance a viewer shows as a cloud. Every way of making an account does it, once, as the account is made: the admin
+  API's `POST /v1/users`, the console's `create user` and `ensure user` (the Compose test account), and `halcyon-admin grid init`'s first administrator. The account's inventory gains six wearables (Body Parts,
+  Clothing), six links in Current Outfit and one folder with six links under My Outfits (22 folders, 18 items); its appearance row is stored with serial 1.
+- **Accounts that already exist are not touched**: no retroactive dressing. An existing account without an appearance still shows a cloud until its owner wears something.
+- **The shipped outfit is a placeholder**: the six basic starter assets that were already in `bin/assets` (`Initial Outfits/Default` in the library, new files `bin/inventory/InitialOutfitsLibrary/`, listed
+  in `Libraries.xml`). A grid that edited `Libraries.xml` keeps its file: add the new `Initial Outfits Library` section from the shipped one, or set `default_outfit` to a folder of its own library. The library
+  gains two folders and six items, so a viewer's Library shows an `Initial Outfits` folder.
+- **A grid that wants no outfit** sets `[Library] default_outfit = ""` (in the user server's `Halcyon.toml`, or `HALCYON__LIBRARY__DEFAULT_OUTFIT=` for the environment). A setting that is not a path of 1 to 4
+  folder names stops the user server's start-up naming the key; a folder that is not in the library is a warning when an account is made, and the account starts undressed.
+- **The library files are read by the user server**: its image already carries `bin/inventory`. The user server has no asset connection, so it does not check that the outfit's assets exist: they are loaded
+  into the asset store with the other default asset sets when the first region starts.
+
 ## One client address holds only a share of the login gate: `[Security] login_max_pending_per_address`
 
 [security.md](security.md#bounding-logins-checked-at-once), [configuration.md](configuration.md), [metrics.md](metrics.md). No database upgrade; nothing needs doing unless many people log in from one address.

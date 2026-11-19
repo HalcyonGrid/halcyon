@@ -63,10 +63,34 @@ namespace Halcyon.GridInit
         private readonly GridAnswers m_answers;
         private readonly string m_adminPassword;
 
-        public DatabaseSetup(GridAnswers answers, string databaseAdminPassword)
+        private readonly Halcyon.Data.DefaultOutfit m_outfit;
+
+        /// <param name="outfit">What the first administrator is dressed in when its account is made; null dresses no one (see <see cref="OutfitFromEnvironment"/>).</param>
+        public DatabaseSetup(GridAnswers answers, string databaseAdminPassword, Halcyon.Data.DefaultOutfit outfit = null)
         {
             m_answers = answers;
             m_adminPassword = databaseAdminPassword ?? string.Empty;
+            m_outfit = outfit;
+        }
+
+        /// <summary>
+        /// The default outfit as the user server would read it from its environment (<c>[Library] default_outfit</c>, <c>LibrariesXMLFile</c>, <c>LibraryName</c> as <c>HALCYON__LIBRARY__...</c> variables), the library
+        /// being <c>./inventory/Libraries.xml</c> or the one beside the executable when the variable is not set. Null when the grid chose no default outfit.
+        /// </summary>
+        public static Halcyon.Data.DefaultOutfit OutfitFromEnvironment()
+        {
+            Halcyon.Configuration.IConfig library = new Halcyon.Configuration.EnvironmentConfigSource().Configs["Library"];
+            string folder = Halcyon.Data.DefaultOutfit.ParseSetting(library);
+            if (folder == null)
+                return null;
+            string file = library?.GetString("LibrariesXMLFile", null);
+            if (string.IsNullOrEmpty(file))
+            {
+                file = Path.Combine("inventory", "Libraries.xml");
+                if (!File.Exists(file))
+                    file = Path.Combine(AppContext.BaseDirectory, "inventory", "Libraries.xml");
+            }
+            return Halcyon.Data.DefaultOutfit.FromLibraryFiles(file, library?.GetString("LibraryName", "Library") ?? "Library", folder);
         }
 
         public static IReadOnlyList<string> Grants => new[] { "SELECT", "INSERT", "UPDATE", "DELETE" };
@@ -457,11 +481,13 @@ namespace Halcyon.GridInit
 
                 string inventory = "its starting inventory was made";
                 StepOutcome outcome = StepOutcome.Done;
+                StepResult outfitStep = null;
                 try
                 {
                     MySqlInventoryStorage storage = new MySqlInventoryStorage(connect);
                     foreach (InventoryFolderBase folder in Halcyon.Data.InventorySkeleton.Create(uuid))
                         storage.CreateFolder(folder);
+                    outfitStep = DressAdministrator(uuid, name, users, storage);
                 }
                 catch (Exception e) when (e is InventoryStorageException || e is MySqlException)
                 {
@@ -470,6 +496,8 @@ namespace Halcyon.GridInit
                 }
 
                 results.Add(new StepResult { Step = "first administrator: the account " + name, Outcome = outcome, Detail = "created (id " + id + "); " + inventory });
+                if (outfitStep != null)
+                    results.Add(outfitStep);
             }
 
             int code = Tool(new[] { "--access-apply", "administrator", "--account", name }.Concat(ConnectionArguments(m_answers.CoreSchema)), out string output, out string error);
@@ -485,6 +513,29 @@ namespace Halcyon.GridInit
                 Lines = audit,
             });
             return results;
+        }
+
+        /// <summary>
+        /// Dresses the account just made in the default outfit, through the code the user server uses for every account it makes; a grid that chose no outfit says so and nothing else is written. Never
+        /// fails the run: an account that cannot be dressed is a warning and starts with the empty appearance.
+        /// </summary>
+        private StepResult DressAdministrator(UUID uuid, string name, MySQLUserData users, MySqlInventoryStorage storage)
+        {
+            string step = "first administrator: the default outfit";
+            if (m_outfit == null)
+                return new StepResult { Step = step, Outcome = StepOutcome.Kept, Detail = "none ([Library] default_outfit is empty): the account starts with the empty appearance" };
+
+            Halcyon.Data.DefaultOutfitResult result = m_outfit.Apply(uuid, storage, users.GetUserAppearance, users.UpdateUserAppearance);
+            switch (result.Outcome)
+            {
+                case Halcyon.Data.DefaultOutfitOutcome.Applied:
+                    return new StepResult { Step = step, Outcome = StepOutcome.Done, Detail = result.ItemsCopied + " items from the library folder \"" + m_outfit.FolderPath + "\" worn by " + name };
+                case Halcyon.Data.DefaultOutfitOutcome.AlreadyDressed:
+                    return new StepResult { Step = step, Outcome = StepOutcome.Kept, Detail = "the account already had an appearance or a worn item" };
+                default:
+                    return new StepResult { Step = step, Outcome = StepOutcome.Warning, Detail = "the account is not dressed (it starts with the empty appearance): " + result.Message
+                        + " Run grid init where the library is (a directory with inventory/Libraries.xml) or set HALCYON__LIBRARY__LIBRARIESXMLFILE." };
+            }
         }
 
         private static int ParseGranted(string output)

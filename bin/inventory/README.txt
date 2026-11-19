@@ -19,4 +19,8 @@ every region installation, otherwise library items will fail in the regions
 where the inventory configuration is not present.  The reasons for this are historical
 and will probably be lifted in a future revision.
 
+The folder a new account is dressed in is a folder of this library: InitialOutfitsLibrary holds "Initial Outfits/Default"
+(the setting [Library] default_outfit names the folder; docs/inventory/new-accounts.md says what an outfit folder holds). Its items
+carry their wearable type in a "flags" key.
+
 Files in the attic directory are currently unused.

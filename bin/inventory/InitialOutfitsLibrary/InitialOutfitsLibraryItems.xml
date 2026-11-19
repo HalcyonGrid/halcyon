@@ -1,0 +1,74 @@
+<Nini>
+  <!--
+    The items of an outfit folder: wearables only (inventoryType 18; assetType 13 for a body part, 5 for clothing).
+    "flags" is the wearable type: 0 shape, 1 skin, 2 hair, 3 eyes, 4 shirt, 5 pants, 6 shoes, 7 socks, 8 jacket,
+    9 gloves, 10 undershirt, 11 underpants, 12 skirt, 13 alpha, 14 tattoo, 15 physics.
+    An outfit has one item of each type it uses, and must have a shape, skin, hair and eyes. At most 32 items.
+    The assetID of each item is an asset of an asset set (bin/assets).
+  -->
+  <Section Name="Shape">
+    <Key Name="inventoryID" Value="5c86b033-b9cc-11dc-95ff-0800200c9a66" />
+    <Key Name="assetID" Value="66c41e39-38f9-f75a-024e-585989bfab73" />
+    <Key Name="folderID" Value="49a10001-b9bf-11dc-95ff-0800200c9a66"/>
+    <Key Name="description" Value="Shape" />
+    <Key Name="name" Value="Shape" />
+    <Key Name="assetType" Value="13" />
+    <Key Name="inventoryType" Value="18" />
+    <Key Name="flags" Value="0" />
+  </Section>
+
+  <Section Name="Skin">
+    <Key Name="inventoryID" Value="5c86b030-b9cc-11dc-95ff-0800200c9a66" />
+    <Key Name="assetID" Value="77c41e39-38f9-f75a-024e-585989bbabbb" />
+    <Key Name="folderID" Value="49a10001-b9bf-11dc-95ff-0800200c9a66"/>
+    <Key Name="description" Value="Skin" />
+    <Key Name="name" Value="Skin" />
+    <Key Name="assetType" Value="13" />
+    <Key Name="inventoryType" Value="18" />
+    <Key Name="flags" Value="1" />
+  </Section>
+
+  <Section Name="Hair">
+    <Key Name="inventoryID" Value="d342e6c1-b9d2-11dc-95ff-0800200c9a66" />
+    <Key Name="assetID" Value="d342e6c0-b9d2-11dc-95ff-0800200c9a66" />
+    <Key Name="folderID" Value="49a10001-b9bf-11dc-95ff-0800200c9a66"/>
+    <Key Name="description" Value="Hair" />
+    <Key Name="name" Value="Hair" />
+    <Key Name="assetType" Value="13" />
+    <Key Name="inventoryType" Value="18" />
+    <Key Name="flags" Value="2" />
+  </Section>
+
+  <Section Name="Eyes">
+    <Key Name="inventoryID" Value="49a10002-b9cc-11dc-95ff-0800200c9a66" />
+    <Key Name="assetID" Value="4bb6fa4d-1cd2-498a-a84c-95c1a0e745a7" />
+    <Key Name="folderID" Value="49a10001-b9bf-11dc-95ff-0800200c9a66"/>
+    <Key Name="description" Value="Eyes" />
+    <Key Name="name" Value="Eyes" />
+    <Key Name="assetType" Value="13" />
+    <Key Name="inventoryType" Value="18" />
+    <Key Name="flags" Value="3" />
+  </Section>
+
+  <Section Name="Shirt">
+    <Key Name="inventoryID" Value="d5e46210-b9d1-11dc-95ff-0800200c9a66" />
+    <Key Name="assetID" Value="00000000-38f9-1111-024e-222222111110" />
+    <Key Name="folderID" Value="49a10001-b9bf-11dc-95ff-0800200c9a66"/>
+    <Key Name="description" Value="Shirt" />
+    <Key Name="name" Value="Shirt" />
+    <Key Name="assetType" Value="5" />
+    <Key Name="inventoryType" Value="18" />
+    <Key Name="flags" Value="4" />
+  </Section>
+
+  <Section Name="Pants">
+    <Key Name="inventoryID" Value="d5e46211-b9d1-11dc-95ff-0800200c9a66" />
+    <Key Name="assetID" Value="00000000-38f9-1111-024e-222222111120" />
+    <Key Name="folderID" Value="49a10001-b9bf-11dc-95ff-0800200c9a66"/>
+    <Key Name="description" Value="Pants" />
+    <Key Name="name" Value="Pants" />
+    <Key Name="assetType" Value="5" />
+    <Key Name="inventoryType" Value="18" />
+    <Key Name="flags" Value="5" />
+  </Section>
+</Nini>

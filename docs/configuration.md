@@ -139,6 +139,7 @@ and if `[Library]` also has the key (the sample, which is the master file in the
 | `LibraryName` | `Library` | The name of the library folder every user sees (other values cause translation problems in viewers). |
 | `LibrariesXMLFile` | `./inventory/Libraries.xml` | The library inventory definition. |
 | `AssetSetsXMLFile` | `./assets/AssetSets.xml` | The default asset sets to load into an empty asset store. |
+| `default_outfit` | `Initial Outfits/Default` | The library folder (a path below the library root, 1 to 4 names separated by `/`) a **new account** is dressed in when it is made: its wearables are copied into the account's inventory, linked from Current Outfit and My Outfits, and stored as its appearance. Read by the **user server** (and by `grid init` for the first administrator, from `HALCYON__LIBRARY__DEFAULT_OUTFIT`). `""` dresses no one (a new account starts with the empty appearance, a cloud in a viewer until something is worn). A bad path stops start-up naming the key; a folder that is not in the library is one warning per new account and an undressed account. Existing accounts are never touched. What an outfit folder is: [inventory/new-accounts.md](inventory/new-accounts.md). |
 
 The rest of the old `[StandAlone]` section is removed with standalone mode (ADR 0040) and is ignored with one warning per key (see "Settings that are read
 and ignored" below); a file that has any `[StandAlone]` key also gets one error-level line at start-up saying that standalone mode is gone and that the

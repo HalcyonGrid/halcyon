@@ -42,6 +42,16 @@ namespace Halcyon.GridInit
         public Func<string, string> PromptSecret { get; init; }
 
         public SecretGenerator Generator { get; init; } = new SecretGenerator();
+
+        /// <summary>
+        /// The outfit the first administrator is dressed in (handoff brief 49): the same <see cref="Halcyon.Data.DefaultOutfit"/> the user server dresses every new account in. Null (the default) reads
+        /// the process's environment the way the user server reads its settings (<c>HALCYON__LIBRARY__DEFAULT_OUTFIT</c>, <c>HALCYON__LIBRARY__LIBRARIESXMLFILE</c>, <c>HALCYON__LIBRARY__LIBRARYNAME</c>), with the
+        /// library at <c>./inventory/Libraries.xml</c> or, failing that, beside the executable; an empty default outfit setting dresses no one.
+        /// </summary>
+        public Halcyon.Data.DefaultOutfit DefaultOutfit { get; init; }
+
+        /// <summary>True when <see cref="DefaultOutfit"/> is the choice of the caller and not the environment's (a test that says "none" is not read as "ask the environment").</summary>
+        public bool DefaultOutfitGiven { get; init; }
     }
 
     /// <summary>
@@ -99,7 +109,16 @@ namespace Halcyon.GridInit
                 string adminPassword = a.Secrets.DatabaseAdminPassword ?? Ask(env, "the database administrator's password (" + a.DatabaseAdminUser + " on " + a.DatabaseHost + ")", false);
                 if (string.IsNullOrEmpty(adminPassword))
                     return Failed(env, report, "The database administrator's password is required (HALCYON_INIT_DATABASE_ADMIN_PASSWORD, --database-admin-password-file, or a prompt at a terminal). Nothing was changed.");
-                database = new DatabaseSetup(a, adminPassword);
+                Halcyon.Data.DefaultOutfit outfit;
+                try
+                {
+                    outfit = env.DefaultOutfitGiven ? env.DefaultOutfit : DatabaseSetup.OutfitFromEnvironment();
+                }
+                catch (InvalidOperationException e)
+                {
+                    return Failed(env, report, e.Message + " Nothing was changed.");
+                }
+                database = new DatabaseSetup(a, adminPassword, outfit);
                 try
                 {
                     IReadOnlyList<string> incomplete = database.IncompleteSchemas();
@@ -200,6 +219,7 @@ namespace Halcyon.GridInit
                 + string.Join(", ", new[] { a.CoreSchema, a.RdbSchema, a.WebsiteSchema }.Where(s => s != null)) + " and nothing else";
             yield return "database: the upgrade scripts of both schemas (whatever has not been applied)";
             yield return "first administrator: the account " + a.AdminFirstName + " " + a.AdminLastName + " (created when absent, with its starting inventory)";
+            yield return "first administrator: the default outfit (worn by the account when it is made; from the library's [Library] default_outfit folder)";
             yield return "first administrator: the administrator role template applied";
         }
 

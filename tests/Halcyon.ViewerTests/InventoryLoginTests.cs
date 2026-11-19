@@ -54,7 +54,7 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         [Test]
-        public async Task ANewAccountIsGivenTheRootAndTwentyFoldersIncludingTheSixTheViewerLooksFor()
+        public async Task ANewAccountIsGivenTheRootTwentyFoldersAndTheOutfitsFolderIncludingTheSixTheViewerLooksFor()
         {
             ViewerAccount account = await World.CreateAccount();
             await using (ViewerSession viewer = await ViewerSession.LogIn(World, account))
@@ -62,7 +62,7 @@ namespace Halcyon.IntegrationTests.Viewer
                 Hashtable[] folders = Skeleton(viewer);
                 string rootId = (string)((Hashtable)((ArrayList)viewer.LoginResponse["inventory-root"])[0])["folder_id"];
 
-                Assert.That(folders.Length, Is.EqualTo(21));
+                Assert.That(folders.Length, Is.EqualTo(22), "the 21 of the skeleton and the default outfit's folder in My Outfits");
                 foreach ((string name, int type) in s_viewerFolders)
                 {
                     Hashtable folder = folders.SingleOrDefault(f => (int)f["type_default"] == type);
@@ -93,7 +93,7 @@ namespace Halcyon.IntegrationTests.Viewer
             await using (ViewerSession viewer = await ViewerSession.LogIn(World, account))
             {
                 Hashtable[] folders = Skeleton(viewer);
-                Assert.That(folders.Length, Is.EqualTo(21), "the six were added before the skeleton was read");
+                Assert.That(folders.Length, Is.EqualTo(22), "the six were added before the skeleton was read (and the outfit's folder is the 22nd)");
                 foreach ((string name, int type) in s_viewerFolders)
                     Assert.That(folders.Count(f => (int)f["type_default"] == type), Is.EqualTo(1), name);
                 firstLogin = folders.Select(f => (string)f["folder_id"]).OrderBy(x => x).ToArray();
@@ -130,7 +130,7 @@ namespace Halcyon.IntegrationTests.Viewer
             await using (ViewerSession viewer = await ViewerSession.LogIn(World, account))
             {
                 Hashtable[] folders = Skeleton(viewer);
-                Assert.That(folders.Length, Is.EqualTo(21));
+                Assert.That(folders.Length, Is.EqualTo(22), "the 21 of the skeleton and the default outfit's folder in My Outfits");
                 Assert.That((string)((Hashtable)((ArrayList)viewer.LoginResponse["inventory-root"])[0])["folder_id"], Is.EqualTo(rootId));
                 Hashtable root = folders.Single(f => (string)f["folder_id"] == rootId);
                 Assert.That((string)root["parent_id"], Is.EqualTo("00000000-0000-0000-0000-000000000000"));
