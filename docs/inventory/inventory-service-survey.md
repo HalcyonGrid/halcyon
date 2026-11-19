@@ -10,6 +10,8 @@ at `50b54c51d0be` (the primary target) and Linden Lab's `secondlife/viewer` `dev
 reference). File names are under `indra/newview/` unless they say otherwise; "FS" and "LL" give the line in each.
 Nothing here copies viewer code. Cool VL Viewer's source is a tarball on a site that could not be read one file at a
 time, so its AIS use is not checked (its capability list could not be checked either; `docs/viewer-support.md`).
+The line numbers are those of that `master`. The owner's release is Firestorm 7.2.5; the parts of this section re-checked against it on 2026-11-18 (the category-version rules of FIRE-33455 and
+FIRE-33337 in `AISUpdate`, and `FetchCOF`) read the same there, a few tens of lines earlier; the rest was not re-read against 7.2.5.
 
 ## 1. The AISv3 protocol, as the viewers use it
 
@@ -169,8 +171,12 @@ the viewer's requested folder ID while creating a folder under a different, rand
   (`src/Halcyon.Framework/InventoryFolderBase.cs:90`) and the reader casts (`MysqlStorageImpl.cs:540`), so a folder bumped past
   65,535 times reads back lower. Firestorm then ignores or refetches (section 1). `InventoryFolderBase` is an XML-serialized type
   (`XmlSerializationGuardTests`, `SerializableInventory`).
-- The login's `cof_version` is the avatar's appearance serial (`UserLoginService.cs:382`), not the current outfit folder's
-  version. Viewers use it for server-side appearance, which Halcyon does not have (ADR 0022 point 4).
+- The login's `cof_version` is the avatar's appearance serial (`UserLoginService.cs`), not the current outfit folder's
+  version. Documented for Firestorm 7.2.5, unchanged on master 26.4.0: the viewer **never reads it** from the login
+  response; the name occurs only in the server-side-baking request, which Halcyon does not have (ADR 0022 point 4).
+  What a viewer compares at login is each folder's `version` in `inventory-skeleton` with its cache
+  ([new-accounts.md](new-accounts.md#what-the-viewer-does-with-cof_version-documented-for-firestorm-725)). Other viewers
+  were not read.
 
 ## 4. Caches of inventory in the region, and single-writer assumptions
 
