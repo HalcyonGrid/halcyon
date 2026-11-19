@@ -184,8 +184,8 @@ namespace Halcyon.Data
 
         /// <summary>
         /// Puts the Test Kit folder, with its contents, in the account's inventory: every folder and item has an id made from the account and
-        /// its name, and is made only if no folder or item has that id. Nothing is ever changed or deleted, so a resident who renamed or removed
-        /// a kit item finds the item as it left it (a removed one is made again only if it was purged). The assets are the library's and the
+        /// its name, and is made only if no folder or item has that id, wherever in the account it is. Nothing is ever changed or deleted, so a
+        /// resident who renamed, moved or trashed a kit item finds the item as it left it (a purged one is made again). The assets are the library's and the
         /// asset sets' (the user server has no asset connection), so the kit holds what they hold: no landmark, no object and no notecard with
         /// an embedded item, which need an asset made by a region.
         /// </summary>
@@ -219,8 +219,16 @@ namespace Halcyon.Data
                     continue;
                 InventoryFolderBase folder = InventorySkeleton.NewFolder(owner, parent == null ? root.ID : ids[parent], name, (short)FolderType.None);
                 folder.ID = id;
-                storage.CreateFolder(folder);
-                result.FoldersMade++;
+                try
+                {
+                    storage.CreateFolder(folder);
+                    result.FoldersMade++;
+                }
+                catch (InventoryWriteFailedException) when (storage.GetAllFolders(owner).Any(f => f.ID == id))
+                {
+                    // Another user server started at the same moment and made it first (a duplicate key): it is there, which is all that is wanted.
+                    m_log.InfoFormat("[TEST DATA]: Folder {0} of {1} was made by another process", name, owner);
+                }
             }
 
             List<KitItem> items = KitItems(library, result);
@@ -229,12 +237,15 @@ namespace Halcyon.Data
             foreach (KitItem item in items)
             {
                 UUID id = Id(owner, KitFolderName + "/" + item.Folder + "/" + item.Name);
-                if (existingItems.Contains(id))
+                // In the kit's folders, or anywhere in the store: an item the resident moved out of the kit (to the Trash, or elsewhere) and
+                // maybe renamed there is theirs now, and is neither pulled back nor rewritten. The store's create replaces a row with the
+                // same id, so an id that is there is never passed to it.
+                if (existingItems.Contains(id) || storage.FindItem(id) != null)
                 {
                     result.ItemsAlreadyThere++;
                     continue;
                 }
-                storage.CreateItem(new InventoryItemBase
+                InventoryItemBase made = new InventoryItemBase
                 {
                     ID = id,
                     Owner = owner,
@@ -252,8 +263,17 @@ namespace Halcyon.Data
                     NextPermissions = item.Permissions,
                     GroupPermissions = 0,
                     EveryOnePermissions = 0,
-                });
-                result.ItemsMade++;
+                };
+                try
+                {
+                    storage.CreateItem(made);
+                    result.ItemsMade++;
+                }
+                catch (InventoryWriteFailedException) when (storage.FindItem(id) != null)
+                {
+                    // Made by another process at the same moment.
+                    result.ItemsAlreadyThere++;
+                }
             }
 
             if (result.Missing.Count > 0)

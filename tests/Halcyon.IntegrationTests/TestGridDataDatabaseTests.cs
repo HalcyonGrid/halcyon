@@ -236,6 +236,44 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
+        public void AKitItemTheResidentMovedOutOfTheKitIsNotPulledBackOrChanged()
+        {
+            UUID account = Make();
+            TestGridData.EnsureKit(m_store, m_library, account);
+            Dictionary<string, InventoryFolderBase> folders = KitFolders(account);
+            InventoryFolderBase trash = m_store.GetAllFolders(account).Single(f => f.Type == (short)FolderType.Trash);
+            InventoryFolderBase root = m_store.GetAllFolders(account).Single(f => f.ParentID == UUID.Zero);
+
+            List<InventoryItemBase> kit = m_store.GetItemsInFolders(new[] { folders["Test Kit"].ID });
+            InventoryItemBase trashed = kit.Single(i => i.Name == "Test script");
+            InventoryItemBase elsewhere = kit.Single(i => i.Name == "Test sound");
+            m_store.MoveItem(trashed, trash);
+            elsewhere.Name = "Kept at the top";
+            elsewhere.Description = "renamed after moving it out";
+            elsewhere.CurrentPermissions = (uint)PermissionMask.Copy;
+            m_store.MoveItem(elsewhere, root);
+            m_store.SaveItem(elsewhere);
+
+            int rowsBefore = Count("SELECT COUNT(*) AS n FROM inventoryitems WHERE avatarID = @a", ("@a", account.ToString()));
+            int kitVersion = m_store.GetAllFolders(account).Single(f => f.Name == TestGridData.KitFolderName).Version;
+
+            TestGridData.KitResult again = TestGridData.EnsureKit(m_store, m_library, account);
+
+            Assert.That(again.ItemsMade, Is.EqualTo(0), "an item that exists anywhere in the account is not made again");
+            Assert.That(again.ItemsAlreadyThere, Is.EqualTo(214));
+            Assert.That(Count("SELECT COUNT(*) AS n FROM inventoryitems WHERE avatarID = @a", ("@a", account.ToString())), Is.EqualTo(rowsBefore));
+            Assert.That(m_store.GetItemsInFolders(new[] { folders["Test Kit"].ID }).Select(i => i.ID), Does.Not.Contain(trashed.ID).And.Not.Contain(elsewhere.ID));
+            InventoryItemBase inTrash = m_store.GetItem(trashed.ID, UUID.Zero);
+            Assert.That(inTrash.Folder, Is.EqualTo(trash.ID));
+            InventoryItemBase top = m_store.GetItem(elsewhere.ID, UUID.Zero);
+            Assert.That(top.Folder, Is.EqualTo(root.ID));
+            Assert.That(top.Name, Is.EqualTo("Kept at the top"));
+            Assert.That(top.Description, Is.EqualTo("renamed after moving it out"));
+            Assert.That(top.CurrentPermissions, Is.EqualTo((uint)PermissionMask.Copy));
+            Assert.That(m_store.GetAllFolders(account).Single(f => f.Name == TestGridData.KitFolderName).Version, Is.EqualTo(kitVersion), "no write into the kit");
+        }
+
+        [Test]
         public void ARunThatStoppedHalfWayIsFinishedWithoutRepeatingWhatWasDone()
         {
             UUID account = Make();
