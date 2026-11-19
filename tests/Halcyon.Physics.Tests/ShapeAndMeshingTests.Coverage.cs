@@ -11,9 +11,9 @@ using ShapeType = Halcyon.Physics.Manager.ShapeType;
 namespace Halcyon.Physics.Tests
 {
     /// <summary>
-    /// How well a prim's collision shape fills the prim's own volume and no more: the visual mesh
-    /// is the oracle, and points of a grid across its bounds are asked whether they are inside the
-    /// prim and whether they are inside the shape.
+    /// Which collision shape each prim family gets, and how well a convex shape fills the prim's
+    /// own volume and no more: the visual mesh is the oracle, and the points of a grid across its
+    /// bounds are asked whether they are inside the prim and whether they are inside the shape.
     /// </summary>
     public partial class ShapeAndMeshingTests
     {
@@ -29,8 +29,8 @@ namespace Halcyon.Physics.Tests
         }
 
         /// <summary>
-        /// A convex shape or a compound of them at the origin's far side from the ground, probed with a
-        /// small sphere (a triangle mesh has no inside to probe, so this is for hulls).
+        /// A convex shape or a compound of them, probed with a tiny sphere at each point (a triangle
+        /// mesh has no inside to probe, so this is for hulls).
         /// </summary>
         private Coverage Probe(PrimitiveBaseShape pbs, PhysicsShape shape)
         {
@@ -63,35 +63,57 @@ namespace Halcyon.Physics.Tests
             return coverage;
         }
 
-        [Test]
-        public void TwcScratchCoverage()
+        private static PrimitiveBaseShape Family(string family)
         {
-            (string, PrimitiveBaseShape)[] shapes =
+            switch (family)
             {
-                ("hollow box .5", PrimShapes.Box().Hollow(0.5f).Sized(2f, 2f, 2f)),
-                ("hollow box .8", PrimShapes.Box().Hollow(0.8f).Sized(2f, 2f, 2f)),
-                ("box twist .5", PrimShapes.Box().Twist(0.5f).Sized(2f, 2f, 2f)),
-                ("box twist 1", PrimShapes.Box().Twist(1f).Sized(2f, 2f, 2f)),
-                ("box path cut", PrimShapes.Box().Cut(0.25f, 0.75f).Sized(2f, 2f, 2f)),
-                ("cyl profile cut", PrimShapes.Cylinder().ProfileCut(0.25f, 0.75f).Sized(2f, 2f, 2f)),
-                ("cyl hollow .5", PrimShapes.Cylinder().Hollow(0.5f).Sized(2f, 2f, 2f)),
-                ("torus", PrimShapes.Torus().Sized(2f, 2f, 2f)),
-                ("torus twist", PrimShapes.Torus().Twist(0.5f).Sized(2f, 2f, 2f)),
-                ("sphere dimple", PrimShapes.Sphere().ProfileCut(0f, 0.5f).Sized(2f, 2f, 2f)),
-                ("tube hollow cut", PrimShapes.Tube().Hollow(0.3f).Cut(0f, 0.75f).Sized(2f, 2f, 2f)),
-                ("prism hollow", PrimShapes.Prism().Hollow(0.4f).Sized(2f, 2f, 2f)),
-                ("box tapered", PrimShapes.Box().Taper(0.5f).Sized(2f, 2f, 2f)),
-            };
-
-            foreach ((string name, PrimitiveBaseShape pbs) in shapes)
-            {
-                foreach (bool dynamic in new[] { true })
-                {
-                    PhysicsShape shape = Mesh(pbs, dynamic);
-                    Coverage c = Probe(pbs, shape);
-                    TestContext.Out.WriteLine("{0,-18} dynamic {1,-5} {2,-22} hulls {3,3} filled {4,5:P0} surplus {5,5:P0}", name, dynamic, shape.Type, shape.Complexity, c.Filled, c.Surplus);
-                }
+                case "box": return PrimShapes.Box();
+                case "sphere": return PrimShapes.Sphere();
+                case "cube twisted": return PrimShapes.Box().Twist(0.5f);
+                case "cube hollow": return PrimShapes.Box().Hollow(0.5f);
+                case "cube tapered": return PrimShapes.Box().Taper(0.5f);
+                case "cube path cut": return PrimShapes.Box().Cut(0.25f, 0.75f);
+                case "cylinder": return PrimShapes.Cylinder();
+                case "prism": return PrimShapes.Prism();
+                case "torus": return PrimShapes.Torus();
+                case "sphere dimpled": return PrimShapes.Sphere().ProfileCut(0f, 0.5f);
+                default: throw new ArgumentException(family);
             }
+        }
+
+        /// <summary>
+        /// The shape type for each prim family, static and physical, as the physics layer decides
+        /// today: a static prim is a triangle mesh (solid from both sides, concave where the prim is)
+        /// unless it is a plain box or sphere; a physical one is a plain box or sphere, or a set of
+        /// convex hulls from the Ratcliff decomposer.
+        /// </summary>
+        [TestCase("box", ShapeType.PrimitiveBox, ShapeType.PrimitiveBox)]
+        [TestCase("sphere", ShapeType.PrimitiveSphere, ShapeType.PrimitiveSphere)]
+        [TestCase("cube twisted", ShapeType.TriMesh, ShapeType.DecomposedConvexHulls)]
+        [TestCase("cube hollow", ShapeType.TriMesh, ShapeType.DecomposedConvexHulls)]
+        [TestCase("cube tapered", ShapeType.TriMesh, ShapeType.DecomposedConvexHulls)]
+        [TestCase("cube path cut", ShapeType.TriMesh, ShapeType.DecomposedConvexHulls)]
+        [TestCase("cylinder", ShapeType.TriMesh, ShapeType.DecomposedConvexHulls)]
+        [TestCase("prism", ShapeType.TriMesh, ShapeType.DecomposedConvexHulls)]
+        [TestCase("torus", ShapeType.TriMesh, ShapeType.DecomposedConvexHulls)]
+        [TestCase("sphere dimpled", ShapeType.TriMesh, ShapeType.DecomposedConvexHulls)]
+        public void EachPrimFamilyGetsItsShapeType(string family, ShapeType whenStatic, ShapeType whenPhysical)
+        {
+            Assert.That(Mesh(Family(family).Sized(2f, 2f, 2f), false).Type, Is.EqualTo(whenStatic), "static");
+            Assert.That(Mesh(Family(family).Sized(2f, 2f, 2f), true).Type, Is.EqualTo(whenPhysical), "physical");
+        }
+
+        [Test]
+        public void ADecomposedPhysicalHollowCubeKeepsItsHoleMostlyOpen()
+        {
+            // The decomposer approximates the hollow with hulls; one hull would fill the hole entirely.
+            PrimitiveBaseShape pbs = PrimShapes.Box().Hollow(0.8f).Sized(2f, 2f, 2f);
+            Coverage decomposed = Probe(pbs, Mesh(pbs, true));
+            Coverage singleHull = Probe(pbs, PhysicsShape.CreateSingleConvex(PrimOracle.Of(pbs).Verts, 1UL));
+
+            Assert.That(singleHull.Surplus, Is.EqualTo(1.0).Within(0.01), "one hull fills the hole entirely");
+            Assert.That(decomposed.Surplus, Is.LessThan(0.5), "the decomposition leaves most of the hole open");
+            Assert.That(decomposed.Filled, Is.GreaterThan(0.9), "and holds the wall");
         }
     }
 }
