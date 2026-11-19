@@ -113,6 +113,19 @@ what PhysX did.
     uneven terrain.
     *Tune:* constants `STEP_OFFSET` (0.45 m) and `MAX_WALKABLE_SLOPE` (65°) in
     `JoltCharacter.cs`.
+    *If the avatar breaks into a run or glides while you press only walk-forward:* turn off
+    tap-tap-hold to run first (Preferences > Move & View, or `AllowTapTapHoldRun` in Debug Settings): a
+    second press of the same key within 0.25 s is a temporary run that the viewer sends as "always run",
+    and the region chooses RUN from that alone. For a glide, switch on Developer > Avatar > Animation Info:
+    `stand*` while the avatar moves means the region believed no movement key was held (so the viewer sent
+    updates without the key: the remote-desktop key path is the first suspect); `walk*` means the region
+    chose right and the legs are paced from a reported speed that is too low. The headless measurement
+    (`tests/Halcyon.ViewerTests/WalkAnimationMeasurementTests.cs`, run with the viewer tests) holds
+    forward steadily with turns and prints the reported against the implied speed and the animation
+    sequence: a held forward is reported at exactly the walk speed throughout, with WALK the whole time,
+    the avatar stops within one update when the flags clear (no coasting), and a held key that is
+    dropped for 50 ms in every 200 ms makes the region flip between WALK and STAND at each drop (a model
+    of what a key path that turns a held key into release-and-press pairs would do).
 17. **Walking into things.** Walk into walls, corners, small prims and doorways. The avatar
     should stop at walls without jitter and fit through doors it fitted through before.
     Walking into a physical object shoves it, and the shove is bounded. A light prim (a beach
@@ -262,7 +275,15 @@ what PhysX did.
 18. **Avatars and avatars.** Walk into another avatar, and push one along. Each should be told
     once, the walker should not pass through, and the pushed avatar moves on its own next frame
     (up to about 33 ms later than under PhysX). Watch for stuttering when two avatars stand
-    touching. *On the test grid:* the avatar pair spot at the start of the walk field (B 112, 124).
+    touching. *On the test grid:* the avatar pair spot at the start of the walk field (B 112, 124),
+    and the Bot partner box beside it (B 107, 124) for a second avatar when you have only one viewer:
+    touch it, or say `/7018 make`, and a bot (Pair Partner, in your appearance) appears on the far side
+    of the spot and faces you; `/7018 walk at me` and `/7018 walk through` make it walk into you,
+    `/7018 stand` holds it still so that you can push it, `/7018 follow me` and `/7018 remove` do what
+    they say, and it goes by itself after 10 minutes without a command. A bot walks and is pushed
+    like an avatar (it is one: the same character controller), but its updates are made by the
+    region and not sent by a viewer, so a viewer-side finding (a stutter you see) is for you to
+    watch on your own avatar.
 19. **Riding.** Stand on a large physical platform (more than 1.25 m across) that moves. After
     about a second the avatar rides it. Small platforms, and non-physical (scripted) moving
     prims, do not carry the avatar sideways. A rising non-physical elevator lifts it. That was

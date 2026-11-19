@@ -53,8 +53,11 @@ Each line is one thing to try and what "works" means.
 - [ ] **Cross regions.** Walk, then fly, over a region border: no fall through the ground, no
       disconnect, objects on both sides appear, the avatar can go back.
       (On the test world: walk the border path east from the welcome sign past the marker post at
-      248, 134 into Region B, to the post at 8, 134 and on to the end of the path 96 m in; the
-      physical ball at 250, 140 can be pushed over the border.)
+      248, 146 into Region B, to the post at 8, 146 and on to the end of the path 96 m in. The path
+      crosses the border on a bridge over a trench 5 m deep, 16 m along the path and 20 m across:
+      staying on the path shows the crossing holds, and if you fall through at the crossing you land
+      on the trench floor, where you can see it and walk out up the ramp at its west end. The
+      physical ball at 250, 144 can be pushed over the border.)
 - [ ] **Log out and in again.** Quit the viewer, log in again at once: no "already logged
       in" error, the avatar returns where it logged out.
 
@@ -204,7 +207,7 @@ Two accounts. The creator makes a box (next owner may copy and transfer, not mod
 - [ ] **A teleporter pad.** Touch the pad at 156, 122 (Region B's, at 32, 122, in B): the world map opens at the other region and its Teleport button arrives at its landing point.
 - [ ] **The giver box's contents (task inventory).** Open the Content tab of the giver box (right-click, Edit, Content): the notecard, the cube and the script are listed; copy the cube
       from it into your inventory by dragging.
-- [ ] **Physical objects.** Push the physical ball at 250, 140 east over the border: it rolls across and keeps rolling in Region B (nothing returns it to inventory); knock down the stack of five
+- [ ] **Physical objects.** Push the physical ball at 250, 144 east over the border: it rolls across and keeps rolling in Region B (nothing returns it to inventory); knock down the stack of five
       boxes at 140, 106.
 
 ### Brief 32: the flat walk field (avatars against objects)
@@ -226,6 +229,9 @@ something else, that is the finding. Walk east along y = 128; walk each object f
       stay inside the fence; the light crate moves and may tip; the heavy metal ball and crate (2 m) hardly move; the stack of four crates (199, 127) topples and settles to rest. Balls and crates spin when
       pushed (kept from PhysX, check 17). A hard shove that takes a ball out of the gate leaves it on the level field, where it stops: note how far it went.
 - [ ] **Avatars and avatars (check 18).** Two avatars on the avatar pair spot (112, 124): walk into each other and push one along. Each is told once; the walker does not pass through.
+      With one viewer: stand on the spot and touch the Bot partner box beside it (107, 124), or say `/7018 make`: a bot, Pair Partner, wearing your appearance, appears on the far side of the
+      spot and faces you. `/7018 walk at me` and `/7018 walk through` make it walk into you; `/7018 stand` keeps it still so that you can push it; `/7018 follow me` and `/7018 remove` do what
+      they say. It is removed on its own after 10 minutes without a command.
 - [ ] **Riding (check 19).** Step on the elevator (176, 118) and stand still: it lifts you 3 m, waits and brings you down. Step on the slider (176, 110): it moves 6 m east and back; it does
       not carry you sideways, so you may be left behind. Both are non-physical and move by a script (`mover`, steps of `llSetPos`), as residents' elevators do. There is no moving physical platform
       in the field: a large physical platform of your own (more than 1.25 m across) is the other half of check 19.
