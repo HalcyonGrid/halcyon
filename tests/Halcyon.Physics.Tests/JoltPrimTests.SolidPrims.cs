@@ -18,7 +18,7 @@ namespace Halcyon.Physics.Tests
         /// <summary>Where the solid prims of these tests stand, and how big they are.</summary>
         private static readonly Vector3 SolidAt = new Vector3(100f, 100f, Ground + 1f);
 
-        private JoltPrim AddStaticPrim(PrimitiveBaseShape pbs, Vector3 position, Quaternion? rotation = null)
+        private JoltPrim AddStaticPrim(PrimitiveBaseShape pbs, Vector3 position, Quaternion? rotation = null, byte[] serializedShape = null)
         {
             BulkShapeData data = new BulkShapeData
             {
@@ -27,6 +27,7 @@ namespace Halcyon.Physics.Tests
                 Rotation = rotation ?? Quaternion.Identity,
                 Size = pbs.Scale,
                 Material = Material.WOOD,
+                SerializedShapes = serializedShape,
             };
 
             System.Threading.Tasks.Task<JoltPrim> add = System.Threading.Tasks.Task.Run(() => m_scene.AddPrimShape("solid", JoltScene.AddPrimShapeFlags.FromSceneStartup, data));

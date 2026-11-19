@@ -111,5 +111,105 @@ namespace Halcyon.Physics.Tests
 
             Assert.That(entered, Is.Empty, "the avatar's centre was inside the visual mesh");
         }
+
+        [TestCase(0.5f, 4f, TestName = "AnAvatarWalksThroughAHollowPrimsHole_Box")]
+        [TestCase(0.5f, 3.6f, TestName = "AnAvatarWalksThroughAHollowPrimsHole_SmallerBox")]
+        public void AnAvatarWalksThroughAHollowPrimsHole(float hollow, float side)
+        {
+            // A hollow box lying on its side is a tunnel (a doorway): its hole is half the side each way.
+            // The prim stands with the hole's floor on the ground.
+            PrimitiveBaseShape pbs = PrimShapes.Box().Hollow(hollow).Sized(side, side, 6f);
+            Quaternion onItsSide = Quaternion.CreateFromAxisAngle(Vector3.UnitY, 90f * Utils.DEG_TO_RAD);
+            Vector3 at = new Vector3(SolidAt.X, SolidAt.Y, Ground + side * hollow / 2f);
+            AddStaticPrim(pbs, at, onItsSide);
+
+            JoltCharacter avatar = AddAvatar(new Vector3(at.X - 7f, at.Y, Ground + StandingCentre + 0.05f));
+            Seconds(1f);
+            avatar.Velocity = new Vector3(2f, 0f, 0f);
+            Seconds(10f);
+
+            Vector3 end = Where(avatar);
+            Assert.That(end.X, Is.GreaterThan(at.X + 3.5f), "through the tunnel and out of the far end");
+            Assert.That(end.Y, Is.EqualTo(at.Y).Within(0.3f));
+            Assert.That(end.Z, Is.EqualTo(Ground + StandingCentre).Within(0.1f), "on the ground, not lifted onto the prim");
+        }
+
+        /// <summary>
+        /// A one-sided sheet, as a mesh asset can be (a wall or a floor made of a single layer of
+        /// triangles, with no back to it): a 6 m by 3 m wall in the plane x = 0 facing +x.
+        /// </summary>
+        private static byte[] OneSidedWall()
+        {
+            System.Numerics.Vector3[] verts =
+            {
+                new System.Numerics.Vector3(0f, -3f, -1.5f), new System.Numerics.Vector3(0f, 3f, -1.5f),
+                new System.Numerics.Vector3(0f, 3f, 1.5f), new System.Numerics.Vector3(0f, -3f, 1.5f),
+            };
+
+            return PhysicsShape.CreateTriMesh(verts, new[] { 0, 1, 2, 0, 2, 3 }, 12345UL).Serialize();
+        }
+
+        [TestCase(-1f, TestName = "AnAvatarIsStoppedByAOneSidedWall_FromItsFront")]
+        [TestCase(1f, TestName = "AnAvatarIsStoppedByAOneSidedWall_FromItsBack")]
+        public void AnAvatarIsStoppedByAOneSidedWall(float side)
+        {
+            // The wall faces +x: side -1 starts in front of it, 1 behind it.
+            PrimitiveBaseShape pbs = PrimShapes.Box().Twist(0.5f).Sized(1f, 6f, 3f);
+            Vector3 at = new Vector3(SolidAt.X, SolidAt.Y, Ground + 1.5f);
+            AddStaticPrim(pbs, at, null, OneSidedWall());
+
+            JoltCharacter avatar = AddAvatar(new Vector3(at.X + 4f * -side, at.Y, Ground + StandingCentre + 0.05f));
+            Seconds(1f);
+            avatar.Velocity = new Vector3(2f * side, 0f, 0f);
+            Seconds(5f);
+
+            float stillOnItsOwnSide = (Where(avatar).X - at.X) * -side;
+            Assert.That(stillOnItsOwnSide, Is.GreaterThan(0f), "the avatar went through the wall");
+        }
+
+        [Test]
+        public void APhysicalPrimThrownUpAtAOneSidedFloorFromBelowDoesNotPassThrough()
+        {
+            System.Numerics.Vector3[] verts =
+            {
+                new System.Numerics.Vector3(-3f, -3f, 0f), new System.Numerics.Vector3(3f, -3f, 0f),
+                new System.Numerics.Vector3(3f, 3f, 0f), new System.Numerics.Vector3(-3f, 3f, 0f),
+            };
+            byte[] sheet = PhysicsShape.CreateTriMesh(verts, new[] { 0, 1, 2, 0, 2, 3 }, 54321UL).Serialize();
+
+            // A floor facing up, 3 m over the ground, and a box thrown at it from below.
+            AddStaticPrim(PrimShapes.Box().Twist(0.5f).Sized(6f, 6f, 0.1f), new Vector3(SolidAt.X, SolidAt.Y, Ground + 3f), null, sheet);
+            JoltPrim box = AddPhysicalBox(new Vector3(SolidAt.X, SolidAt.Y, Ground + 1f), new Vector3(0.5f, 0.5f, 0.5f));
+            WaitFor(box);
+            box.SetVelocity(new Vector3(0f, 0f, 9f), false);
+            WaitFor(box);
+
+            float highest = 0f;
+            for (int i = 0; i < 120; i++)
+            {
+                Step(1);
+                highest = Math.Max(highest, PositionOf(box).Z);
+            }
+
+            Assert.That(highest, Is.GreaterThan(Ground + 2.3f), "the box reached the floor");
+            Assert.That(highest, Is.LessThan(Ground + 3f), "the box came out on top of the floor");
+        }
+
+        [Test]
+        public void AnAvatarCannotWalkThroughTheWallOfAHollowPrim()
+        {
+            // The same tunnel, walked at from the side: the wall is solid.
+            PrimitiveBaseShape pbs = PrimShapes.Box().Hollow(0.5f).Sized(4f, 4f, 6f);
+            Quaternion onItsSide = Quaternion.CreateFromAxisAngle(Vector3.UnitY, 90f * Utils.DEG_TO_RAD);
+            Vector3 at = new Vector3(SolidAt.X, SolidAt.Y, Ground + 1f);
+            AddStaticPrim(pbs, at, onItsSide);
+
+            JoltCharacter avatar = AddAvatar(new Vector3(at.X, at.Y - 5f, Ground + StandingCentre + 0.05f));
+            Seconds(1f);
+            avatar.Velocity = new Vector3(0f, 2f, 0f);
+            Seconds(6f);
+
+            Assert.That(Where(avatar).Y, Is.LessThan(at.Y - 2f - 0.15f), "held outside the wall (it is 2 m from the tunnel's axis)");
+        }
     }
 }
