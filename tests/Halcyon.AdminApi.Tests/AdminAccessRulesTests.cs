@@ -21,8 +21,8 @@ namespace Halcyon.AdminApi.Tests
         public void EscalatesNamesTheScopesTheCallerLacksInOrderAndComparesExactly()
         {
             Assert.That(AdminScopes.Escalates(s_callerHolds, new[] { Scopes.UsersRead, Scopes.RegionsRead }), Is.Empty);
-            Assert.That(AdminScopes.Escalates(s_callerHolds, new[] { Scopes.TokensAdmin, Scopes.RegionsRead, Scopes.ConsoleRead, Scopes.TokensAdmin }),
-                Is.EqualTo(new[] { Scopes.ConsoleRead, Scopes.TokensAdmin }), "sorted, each once");
+            Assert.That(AdminScopes.Escalates(s_callerHolds, new[] { Scopes.TokensAdmin, Scopes.RegionsRead, Scopes.DiagnosticsRead, Scopes.TokensAdmin }),
+                Is.EqualTo(new[] { Scopes.DiagnosticsRead, Scopes.TokensAdmin }), "sorted, each once");
             Assert.That(AdminScopes.Escalates(s_callerHolds, new[] { "REGIONS:READ", "regions:read " }), Is.EqualTo(new[] { "REGIONS:READ", "regions:read " }), "no case or space folding");
             Assert.That(AdminScopes.Escalates(null, new[] { Scopes.RegionsRead }), Is.EqualTo(new[] { Scopes.RegionsRead }), "a caller with nothing escalates by everything");
             Assert.That(AdminScopes.Escalates(s_callerHolds, null), Is.Empty);
@@ -66,14 +66,14 @@ namespace Halcyon.AdminApi.Tests
             Assert.That(AdminScopes.EscalationByGranting(s_callerHolds, Scopes.RegionsRead), Is.Empty);
             Assert.That(AdminScopes.EscalationByGranting(s_callerHolds, Scopes.RegionsWrite), Is.EqualTo(new[] { Scopes.RegionsWrite }));
             Assert.That(AdminScopes.EscalationByRemoving(s_callerHolds, Scopes.UsersRead), Is.Empty);
-            Assert.That(AdminScopes.EscalationByRemoving(s_callerHolds, Scopes.ConsoleExecute), Is.EqualTo(new[] { Scopes.ConsoleExecute }));
+            Assert.That(AdminScopes.EscalationByRemoving(s_callerHolds, Scopes.ProcessControl), Is.EqualTo(new[] { Scopes.ProcessControl }));
         }
 
         [Test]
         public void RemovingAllIsRefusedWholeWhenTheTargetHoldsAScopeTheCallerLacks()
         {
             Assert.That(AdminScopes.EscalationByRemovingAll(s_callerHolds, new[] { Scopes.RegionsRead, Scopes.UsersRead }), Is.Empty);
-            Assert.That(AdminScopes.EscalationByRemovingAll(s_callerHolds, new[] { Scopes.RegionsRead, Scopes.UsersRead, Scopes.ConsoleExecute }), Is.EqualTo(new[] { Scopes.ConsoleExecute }));
+            Assert.That(AdminScopes.EscalationByRemovingAll(s_callerHolds, new[] { Scopes.RegionsRead, Scopes.UsersRead, Scopes.ProcessControl }), Is.EqualTo(new[] { Scopes.ProcessControl }));
             Assert.That(AdminScopes.EscalationByRemovingAll(s_callerHolds, Array.Empty<string>()), Is.Empty, "an account that holds nothing: nothing to refuse");
         }
 

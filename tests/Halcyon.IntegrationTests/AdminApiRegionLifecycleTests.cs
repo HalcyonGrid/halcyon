@@ -135,7 +135,7 @@ namespace Halcyon.IntegrationTests
             return Convert.ToInt64(command.ExecuteScalar());
         }
 
-        private async Task<Region> StartSimulator(bool consolePassthrough = false, Guid? existingRegion = null, int? locationX = null)
+        private async Task<Region> StartSimulator(Guid? existingRegion = null, int? locationX = null)
         {
             string last = WebsiteAccountTests.UniqueSurname();
             UUID admin = WebsiteAccountTests.RegisterLikeTheWebsite("Lifecycle", last, Password, "lifecycle-" + last + "@example.org", godLevel: 250);
@@ -153,7 +153,6 @@ namespace Halcyon.IntegrationTests
                 api.Set("enabled", true);
                 api.Set("listen", "127.0.0.1:" + apiPort);
                 api.Set("token_store", "resp");
-                api.Set("console_passthrough", consolePassthrough);
                 // The loop below takes a region offline more often than six times a minute.
                 api.Set("rate_limit_destructive_per_minute", 0);
                 Halcyon.Configuration.IConfig store = config.Configs["SharedStore"] ?? config.AddConfig("SharedStore");
@@ -385,33 +384,6 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
-        public async Task TheConsolesRemoveRegionKeepsEveryObjectToo()
-        {
-            // The console's remove-region used to delete every object first, rows included (the owner's decision of 2026-11-17: a bug). It runs the same close path as the route now.
-            Region region = await StartSimulator(consolePassthrough: true);
-            using HttpClient http = region.Http;
-            Assert.That(ObjectsInDatabase(region.Id), Is.EqualTo(SeededObjects));
-
-            (HttpStatusCode ran, JsonElement body, _) = await Call(http, HttpMethod.Post, "/v1/console/commands", region.Admin, new { command = "remove-region " + region.Name });
-            Assert.That(ran, Is.EqualTo(HttpStatusCode.OK), body.ToString() + m_simulator.OutputTail());
-
-            for (int i = 0; i < 100 && (await Call(http, HttpMethod.Get, "/v1/running-regions", region.Admin)).Body.GetProperty("regions").GetArrayLength() > 0; i++)
-                await Task.Delay(200);
-            Assert.That((await Call(http, HttpMethod.Get, "/v1/running-regions", region.Admin)).Body.GetProperty("regions").GetArrayLength(), Is.EqualTo(0));
-            Assert.That(ObjectsInDatabase(region.Id), Is.EqualTo(SeededObjects), "the console no longer deletes the region's objects when it removes the region");
-            Assert.That(RegionsKnownToTheGrid(region.Id), Is.EqualTo(0));
-        }
-
-        private static long HttpPortTheGridKnows(Guid regionId)
-        {
-            using MySqlConnection connection = new MySqlConnection(HalcyonDatabase.CoreConnectionString);
-            connection.Open();
-            using MySqlCommand command = new MySqlCommand("SELECT serverHttpPort FROM regions WHERE uuid = @region", connection);
-            command.Parameters.AddWithValue("@region", regionId.ToString());
-            return Convert.ToInt64(command.ExecuteScalar());
-        }
-
-        [Test]
         public async Task ARegionMovedThroughTheOnlineRouteIsRefusedWhileAnotherProcessServesItAndAcceptedAfterwardsWithEveryObject()
         {
             // Process 1 serves the region (with objects). Process 2 serves a region of its own, takes it offline, and is then pointed at the first region's definition (its region file is rewritten).
@@ -458,36 +430,13 @@ namespace Halcyon.IntegrationTests
             Assert.That(processOne.HasExited, Is.False);
         }
 
-        [Test]
-        public async Task AnOfflineJobAndTheConsolesRemoveRegionAtTheSameTimeCloseTheSceneOnceAndKeepEveryObject()
+        private static long HttpPortTheGridKnows(Guid regionId)
         {
-            // The console's remove-region takes the same gate as the jobs and a scene that has already left is not closed again.
-            Region region = await StartSimulator(consolePassthrough: true);
-            using HttpClient http = region.Http;
-
-            Task<(HttpStatusCode Status, JsonElement Body, HttpResponseMessage Response)> offline = Call(http, HttpMethod.Delete, "/v1/running-regions/" + region.Id, region.Admin, new { confirm = region.Name });
-            Task<(HttpStatusCode Status, JsonElement Body, HttpResponseMessage Response)> console = Call(http, HttpMethod.Post, "/v1/console/commands", region.Admin, new { command = "remove-region " + region.Name });
-            await Task.WhenAll(offline, console);
-            if (offline.Result.Status == HttpStatusCode.Accepted)
-            {
-                // Whichever closed it first, the job ends (it may find the region already gone) and nothing is closed twice.
-                string job = offline.Result.Body.GetProperty("jobId").GetString();
-                for (int i = 0; i < 100; i++)
-                {
-                    string state = (await Call(http, HttpMethod.Get, "/v1/jobs/" + job, region.Admin)).Body.GetProperty("state").GetString();
-                    if (state == "succeeded" || state == "failed" || state == "cancelled")
-                        break;
-                    await Task.Delay(200);
-                }
-            }
-
-            for (int i = 0; i < 100 && (await Call(http, HttpMethod.Get, "/v1/running-regions", region.Admin)).Body.GetProperty("regions").GetArrayLength() > 0; i++)
-                await Task.Delay(200);
-            Assert.That((await Call(http, HttpMethod.Get, "/v1/running-regions", region.Admin)).Body.GetProperty("regions").GetArrayLength(), Is.EqualTo(0));
-            Assert.That(m_simulator.HasExited, Is.False, m_simulator.OutputTail());
-            Assert.That(ObjectsInDatabase(region.Id), Is.EqualTo(SeededObjects));
-            Assert.That(m_simulator.Output(), Does.Not.Contain("NullReferenceException").And.Not.Contain("APPLICATION EXCEPTION DETECTED"), "the scene was closed once");
-            Assert.That(RegionsKnownToTheGrid(region.Id), Is.EqualTo(0));
+            using MySqlConnection connection = new MySqlConnection(HalcyonDatabase.CoreConnectionString);
+            connection.Open();
+            using MySqlCommand command = new MySqlCommand("SELECT serverHttpPort FROM regions WHERE uuid = @region", connection);
+            command.Parameters.AddWithValue("@region", regionId.ToString());
+            return Convert.ToInt64(command.ExecuteScalar());
         }
     }
 }

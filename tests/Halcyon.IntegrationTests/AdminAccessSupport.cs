@@ -16,12 +16,11 @@ namespace Halcyon.IntegrationTests
             return new MySQLAdminAccess(HalcyonDatabase.CoreConnectionString);
         }
 
-        /// <summary>Applies <c>administrator</c> and then grants the two console scopes, which the template leaves out: what the upgrade gives a god-level-250 account.</summary>
+        /// <summary>Applies <c>administrator</c>: every scope an account may hold (what the upgrade gives a god-level-250 account, less the removed console scopes).</summary>
         public static void GrantEverything(UUID user)
         {
             MySQLAdminAccess access = Open();
             access.Grant(user.Guid, AdminScopes.Administrator, MySQLAdminAccess.NobodyGranted, AdminScopes.AdministratorName);
-            access.Grant(user.Guid, new[] { AdminScopes.ConsoleExecute, AdminScopes.ConsoleRead }, MySQLAdminAccess.NobodyGranted, null);
         }
     }
 }

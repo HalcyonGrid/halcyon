@@ -8,9 +8,10 @@ namespace Halcyon.IntegrationTests
     /// <summary>Core upgrade 7 and the <c>--access-*</c> commands (handoff brief 44 stage A, ADR 0036), on a server with MySQL's default sql_mode.</summary>
     public partial class HalcyonDatabaseToolTests
     {
+        /// <summary>What core upgrade 7 grants to a god-level-250 account: the first ten scopes, console:execute and console:read among them. Core upgrade 15 then deletes those two (ADR 0037 decision 14), so a whole upgrade leaves eight.</summary>
         private const string FirstScopeList = "auth:login,console:execute,console:read,regions:read,regions:write,tokens:admin,users:read,users:write,access:read,access:write";
 
-        private static readonly string[] s_upgradeScopes = FirstScopeList.Split(',').OrderBy(s => s, StringComparer.Ordinal).ToArray();
+        private static readonly string[] s_upgradeScopes = FirstScopeList.Split(',').Where(s => !s.StartsWith("console:", StringComparison.Ordinal)).OrderBy(s => s, StringComparer.Ordinal).ToArray();
 
         private void AddUser(string schema, string id, string first, string last, int godLevel, string salt = "")
         {
@@ -44,15 +45,16 @@ namespace Halcyon.IntegrationTests
 
             Assert.That(result.ExitCode, Is.EqualTo(0), result.Output);
             Assert.That(result.Output, Does.Contain("Applied core upgrade 7: adminapi-access-by-granted-scopes"));
+            Assert.That(result.Output, Does.Contain("Applied core upgrade 15: remove-console-scopes"), "the same run takes the console scopes away again");
             string[] expected250 = s_upgradeScopes.Select(s => s + "|administrator|" + nil).ToArray();
-            Assert.That(Grants(schema, "aaaaaaaa-0000-0000-0000-000000000250"), Is.EqualTo(expected250), "every scope that exists, auth:login included, granted by nobody via administrator");
+            Assert.That(Grants(schema, "aaaaaaaa-0000-0000-0000-000000000250"), Is.EqualTo(expected250), "every scope that exists now, auth:login included, granted by nobody via administrator (the two console scopes upgrade 7 granted are gone)");
             Assert.That(Grants(schema, "aaaaaaaa-0000-0000-0000-000000000255"), Is.EqualTo(expected250));
             Assert.That(Grants(schema, "aaaaaaaa-0000-0000-0000-000000000249"), Is.Empty, "a lowered band gets nothing: the script cannot know the setting");
             Assert.That(Grants(schema, "aaaaaaaa-0000-0000-0000-000000000000"), Is.Empty);
             Assert.That(Query("SELECT CAST(COUNT(*) AS CHAR) FROM " + schema + ".adminapi_account_scopes"), Is.EqualTo(new[] { (2 * s_upgradeScopes.Length).ToString() }));
 
-            // Run by hand again (the tool records a script, so remove its record): nothing is granted twice and the rows are unchanged.
-            Execute("DELETE FROM schema_version WHERE version = 7", schema);
+            // Run by hand again (the tool records a script, so remove its record; 15 with 7, or 7 would grant the console scopes back): nothing is granted twice and the rows are unchanged.
+            Execute("DELETE FROM schema_version WHERE version IN (7, 15)", schema);
             Assert.That(RunTool(UpgradeArguments("core", schema)).ExitCode, Is.EqualTo(0));
             Assert.That(Query("SELECT CAST(COUNT(*) AS CHAR) FROM " + schema + ".adminapi_account_scopes"), Is.EqualTo(new[] { (2 * s_upgradeScopes.Length).ToString() }), "safe twice");
             Assert.That(Query("SELECT CAST(COUNT(*) AS CHAR) FROM " + schema + ".adminapi_role_templates"), Is.EqualTo(new[] { "0" }));
@@ -77,26 +79,37 @@ namespace Halcyon.IntegrationTests
             AddUser(schema, id, "Site", "Operator", 0);
 
             var applied = RunTool(AccessArguments(schema, "--access-apply", "administrator", "--account", "Site Operator"));
+            int count = AdminScopes.Administrator.Count;
             Assert.That(applied.ExitCode, Is.EqualTo(0), applied.Output);
-            Assert.That(applied.Output, Does.Contain("10 granted, 0 already held").And.Contain(id).And.Contain("op access.grant target " + id + " scope auth:login via administrator outcome granted"));
+            Assert.That(applied.Output, Does.Contain(count + " granted, 0 already held").And.Contain(id).And.Contain("op access.grant target " + id + " scope auth:login via administrator outcome granted"));
             Assert.That(applied.Output, Does.Not.Contain("Operator").And.Not.Contain("halcyon-tool"), "neither the name nor the database password is echoed");
-            Assert.That(Grants(schema, id).Select(g => g.Split('|')[0]), Is.EquivalentTo(new[]
-                { "auth:login", "regions:read", "regions:write", "users:read", "users:write", "tokens:admin", "access:read", "access:write", "im:read", "im:write" }), "administrator: no console scope");
+            Assert.That(Grants(schema, id).Select(g => g.Split('|')[0]), Is.EquivalentTo(AdminScopes.Administrator), "administrator: every scope an account may hold, and no console scope (there is none)");
 
             var again = RunTool(AccessArguments(schema, "--access-apply", "administrator", "--account", "Site Operator"));
-            Assert.That(again.Output, Does.Contain("0 granted, 10 already held"));
+            Assert.That(again.Output, Does.Contain("0 granted, " + count + " already held"));
 
-            var grant = RunTool(AccessArguments(schema, "--access-grant", "console:execute", "--account", "Site Operator"));
+            // The remote console's two scopes are not scopes any more (brief 43 stage 5): the tool refuses them like any other name, and nothing is written.
+            foreach (string removed in AdminScopes.Removed)
+            {
+                var refused = RunTool(AccessArguments(schema, "--access-grant", removed, "--account", "Site Operator"));
+                Assert.That(refused.ExitCode, Is.EqualTo(1), refused.Output);
+                Assert.That(refused.Output, Does.Contain("not a scope an account may hold"));
+            }
+
+            Assert.That(Grants(schema, id).Select(g => g.Split('|')[0]), Is.EquivalentTo(AdminScopes.Administrator), "nothing was granted");
+            var grant = RunTool(AccessArguments(schema, "--access-remove", "grid:write", "--account", "Site Operator"));
             Assert.That(grant.ExitCode, Is.EqualTo(0), grant.Output);
-            Assert.That(grant.Output, Does.Contain("Granted console:execute"));
-            Assert.That(RunTool(AccessArguments(schema, "--access-grant", "console:execute", "--account", "Site Operator")).Output, Does.Contain("already holds"));
+            grant = RunTool(AccessArguments(schema, "--access-grant", "grid:write", "--account", "Site Operator"));
+            Assert.That(grant.ExitCode, Is.EqualTo(0), grant.Output);
+            Assert.That(grant.Output, Does.Contain("Granted grid:write"));
+            Assert.That(RunTool(AccessArguments(schema, "--access-grant", "grid:write", "--account", "Site Operator")).Output, Does.Contain("already holds"));
 
             var show = RunTool(AccessArguments(schema, "--access-show", "--account", "Site Operator"));
             Assert.That(show.ExitCode, Is.EqualTo(0), show.Output);
-            Assert.That(show.Output, Does.Contain("holds 11 scope(s) and can log in").And.Contain("console:execute").And.Contain("via administrator"));
+            Assert.That(show.Output, Does.Contain("holds " + count + " scope(s) and can log in").And.Contain("process:control").And.Contain("via administrator"));
 
-            var holders = RunTool(AccessArguments(schema, "--access-holders", "console:execute"));
-            Assert.That(holders.Output, Does.Contain("1 account(s) hold console:execute").And.Contain(id));
+            var holders = RunTool(AccessArguments(schema, "--access-holders", "process:control"));
+            Assert.That(holders.Output, Does.Contain("1 account(s) hold process:control").And.Contain(id));
         }
 
         [Test]

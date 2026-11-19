@@ -204,9 +204,10 @@ namespace Halcyon.Grid.UserServer
             // The admin API (ADR 0019, 0031), off unless HALCYON__ADMINAPI__ENABLED=true. The grid servers read [AdminApi]
             // from the environment only: where one installation shares Halcyon.toml between a simulator and the grid
             // servers, the simulator's [AdminApi] must not start a second listener on the same address here.
-            // It serves auth and the access routes (the accounts are here), tokens and console (this process's); its token store then backs the
+            // It serves auth and the access routes (the accounts are here), tokens (this process's); its token store then backs the
             // permission-change hook and the viewer login's throttle.
             EnvironmentConfigSource adminApiConfig = new EnvironmentConfigSource();
+            ObsoleteSettings.Warn(adminApiConfig);
             Halcyon.AdminApi.AdminApiSettings adminApiSettings = Halcyon.AdminApi.AdminApiSettings.FromConfig(adminApiConfig);
             Halcyon.AdminApi.Auth.AdminAccounts accounts = Halcyon.AdminApi.Auth.AdminAccounts.From(m_userDataBaseService,
                 Halcyon.AdminApi.Auth.AdminApiHosting.EstateRolesFrom(Cfg.DatabaseConnect),
@@ -215,7 +216,6 @@ namespace Halcyon.Grid.UserServer
             {
                 Halcyon.AdminApi.Auth.AuthRoutes.Group(new Halcyon.AdminApi.Auth.AdminLogin(accounts, adminApiSettings, m_securityConfig) { TrustedProxies = m_httpServer.TrustedProxies }),
                 Halcyon.AdminApi.Auth.TokenRoutes.Group(),
-                Halcyon.AdminApi.Consoles.ConsoleRoutes.Group(m_console),
                 // The process routes (shutdown, no restart) and the jobs and their event stream: every API-hosting process serves them (ADR 0037).
                 Halcyon.AdminApi.Operations.ProcessRoutes.Group(new Halcyon.AdminApi.Operations.ProcessControl
                 {

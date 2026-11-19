@@ -31,6 +31,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Halcyon.Security;
 
 namespace Halcyon.AdminApi.Tokens
 {
@@ -66,6 +67,10 @@ namespace Halcyon.AdminApi.Tokens
         private static readonly byte[] s_tokenIdDomain = Encoding.ASCII.GetBytes("halcyon-admin-api-token-id\0");
 
         private static readonly JsonSerializerOptions s_json = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+
+        private static readonly log4net.ILog m_log = log4net.LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
+
+        private static readonly HashSet<string> s_namedRemoved = new HashSet<string>(StringComparer.Ordinal);
 
         /// <summary>
         /// How often a valid token's sliding lifetime and last use are written back: a sixtieth of its idle timeout, at most
@@ -376,12 +381,37 @@ namespace Halcyon.AdminApi.Tokens
             try
             {
                 PrincipalDocument document = JsonSerializer.Deserialize<PrincipalDocument>(json, s_json);
-                return document != null && IsTokenId(document.TokenId) && document.UserId != Guid.Empty ? document : null;
+                if (document == null || !IsTokenId(document.TokenId) || document.UserId == Guid.Empty)
+                    return null;
+
+                // A token issued before the remote console was removed may still name its two scopes (ADR 0037 decision 14): it is read back without them, and works for the rest.
+                return document.Scopes.Any(AdminScopes.IsRemoved) ? document.WithScopes(NameRemoved(document.Scopes)) : document;
             }
             catch (JsonException)
             {
                 return null;
             }
+        }
+
+        private static IReadOnlyList<string> NameRemoved(IReadOnlyList<string> scopes)
+        {
+            foreach (string removed in scopes.Where(AdminScopes.IsRemoved))
+            {
+                bool first;
+                lock (s_namedRemoved)
+                    first = s_namedRemoved.Add(removed);
+                if (first)
+                    m_log.WarnFormat("[ADMIN API]: A token names the scope {0}, which was removed with the remote console (ADR 0037): ignored. The token works for the scopes it has left; make a new one with the typed routes' scopes (docs/website-toolkit/admin-api.md).", removed);
+            }
+
+            return AdminScopes.WithoutRemoved(scopes);
+        }
+
+        /// <summary>Forgets which removed scopes were named, so the next token that names one logs it again (for tests: the log is once per process).</summary>
+        internal static void ForgetNamedRemovedScopes()
+        {
+            lock (s_namedRemoved)
+                s_namedRemoved.Clear();
         }
 
         internal static string Serialize(TokenRecord record)

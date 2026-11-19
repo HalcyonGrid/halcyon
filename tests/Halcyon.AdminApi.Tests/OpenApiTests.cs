@@ -24,7 +24,7 @@ namespace Halcyon.AdminApi.Tests
 
         private static AdminApiRouteGroup TestGroup()
         {
-            return new AdminApiRouteGroup("console", group =>
+            return new AdminApiRouteGroup("scopes", group =>
             {
                 // A listener test, not an access test: the routes take no token (every group route must say what it takes).
                 group.AllowWithoutToken();
@@ -67,7 +67,7 @@ namespace Halcyon.AdminApi.Tests
             using JsonDocument document = await FetchDocument(api);
             JsonElement root = document.RootElement;
 
-            JsonElement post = root.GetProperty("paths").GetProperty("/v1/console/echo").GetProperty("post");
+            JsonElement post = root.GetProperty("paths").GetProperty("/v1/scopes/echo").GetProperty("post");
             Assert.That(post.GetProperty("operationId").GetString(), Is.EqualTo("echo"));
             Assert.That(SchemaRef(post.GetProperty("requestBody").GetProperty("content")), Is.EqualTo("#/components/schemas/EchoRequest"));
 

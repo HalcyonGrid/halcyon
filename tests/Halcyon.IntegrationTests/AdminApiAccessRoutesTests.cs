@@ -207,7 +207,7 @@ namespace Halcyon.IntegrationTests
             JsonElement administrator = templates[0];
             Assert.That(administrator.GetProperty("builtIn").GetBoolean(), Is.True);
             Assert.That(Strings(administrator.GetProperty("scopes")), Is.EquivalentTo(AdminScopes.Administrator));
-            Assert.That(Strings(administrator.GetProperty("scopes")), Does.Not.Contain(AdminScopes.ConsoleExecute).And.Not.Contain(AdminScopes.ConsoleRead));
+            Assert.That(Strings(administrator.GetProperty("scopes")).Intersect(AdminScopes.Removed), Is.Empty, "no console scope: the console is gone");
             JsonElement custom = templates.Single(t => t.GetProperty("name").GetString() == name);
             Assert.That(custom.GetProperty("builtIn").GetBoolean(), Is.False);
             Assert.That(custom.GetProperty("description").GetString(), Is.EqualTo("ops team"));
@@ -444,7 +444,7 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
-        public async Task AdministratorAppliedByALoginGivesEverythingButTheConsole()
+        public async Task AdministratorAppliedByALoginGivesEverythingAnAccountMayHold()
         {
             Guid account = NewAccount();
             string token = await Login(AllScopes.Where(s => s != AdminScopes.AuthLogin));
@@ -453,7 +453,7 @@ namespace Halcyon.IntegrationTests
 
             Assert.That(status, Is.EqualTo(HttpStatusCode.OK), body.GetRawText());
             Assert.That(Held(account), Is.EquivalentTo(AdminScopes.Administrator));
-            Assert.That(Held(account), Does.Not.Contain(AdminScopes.ConsoleExecute).And.Not.Contain(AdminScopes.ConsoleRead));
+            Assert.That(Held(account).Intersect(AdminScopes.Removed), Is.Empty, "no console scope: the console is gone");
         }
 
         [Test]
@@ -619,7 +619,7 @@ namespace Halcyon.IntegrationTests
         public async Task ATemplateIsEditedOrDeletedOnlyByACallerHoldingEveryScopeOfTheOldAndTheNewList()
         {
             string name = NewTemplateName();
-            m_access.PutTemplate(name, "ops", new[] { AdminScopes.RegionsRead, AdminScopes.ConsoleRead });
+            m_access.PutTemplate(name, "ops", new[] { AdminScopes.RegionsRead, AdminScopes.GridWrite });
             string editor = await Login(new[] { AdminScopes.AccessWrite });
             string partial = await Login(new[] { AdminScopes.AccessWrite, AdminScopes.RegionsRead });
             string full = await Login(AllScopes.Where(sc => sc != AdminScopes.AuthLogin));
@@ -630,7 +630,7 @@ namespace Halcyon.IntegrationTests
             Assert.That(status, Is.EqualTo(HttpStatusCode.Forbidden), "stripping a template it could not use: " + body.GetRawText());
             // Replacing a harmless-to-the-caller old list with a new list that has a scope it lacks, and the other way round.
             (status, _) = await Call(HttpMethod.Put, "/v1/role-templates/" + name, partial, new { description = "", scopes = new[] { "regions:read" } });
-            Assert.That(status, Is.EqualTo(HttpStatusCode.Forbidden), "the old list has console:read, which the caller lacks");
+            Assert.That(status, Is.EqualTo(HttpStatusCode.Forbidden), "the old list has grid:write, which the caller lacks");
             string other = NewTemplateName();
             m_access.PutTemplate(other, "", new[] { AdminScopes.RegionsRead });
             (status, _) = await Call(HttpMethod.Put, "/v1/role-templates/" + other, partial, new { description = "", scopes = new[] { "regions:read", "tokens:admin" } });
@@ -675,10 +675,10 @@ namespace Halcyon.IntegrationTests
                 m_access.PutTemplate(name, "", new[] { AdminScopes.RegionsRead });
                 Task<(HttpStatusCode Status, JsonElement Body)> apply = Call(HttpMethod.Post, "/v1/users/" + target + "/scopes:apply", weak, new { template = name });
                 Task<(HttpStatusCode Status, JsonElement Body)> replace = Call(HttpMethod.Put, "/v1/role-templates/" + name, full,
-                    new { description = "", scopes = new[] { "regions:read", "console:execute" } });
+                    new { description = "", scopes = new[] { "regions:read", "grid:write" } });
                 await Task.WhenAll(apply, replace);
 
-                Assert.That(Held(target), Is.SubsetOf(new[] { "regions:read" }), "round " + round + ": never console:execute");
+                Assert.That(Held(target), Is.SubsetOf(new[] { "regions:read" }), "round " + round + ": never grid:write");
                 Assert.That(apply.Result.Status, Is.AnyOf(HttpStatusCode.OK, HttpStatusCode.Forbidden), "round " + round);
             }
         }
@@ -1003,17 +1003,17 @@ namespace Halcyon.IntegrationTests
             string name = NewTemplateName();
 
             // Writing a template with a scope the caller lacks is refused too (second amendment); one made by someone else is still not appliable to itself.
-            (HttpStatusCode status, _) = await Call(HttpMethod.Put, "/v1/role-templates/" + name, token, new { description = "", scopes = new[] { "regions:read", "console:execute" } });
+            (HttpStatusCode status, _) = await Call(HttpMethod.Put, "/v1/role-templates/" + name, token, new { description = "", scopes = new[] { "regions:read", "grid:write" } });
             Assert.That(status, Is.EqualTo(HttpStatusCode.Forbidden));
-            m_access.PutTemplate(name, "", new[] { "regions:read", "console:execute" });
+            m_access.PutTemplate(name, "", new[] { "regions:read", "grid:write" });
 
             foreach (string template in new[] { "administrator", "observer", name })
             {
                 (status, _) = await Call(HttpMethod.Post, "/v1/users/" + self + "/scopes:apply", token, new { template });
                 Assert.That(status, Is.EqualTo(HttpStatusCode.Forbidden), template);
             }
-            (status, _) = await Call(HttpMethod.Put, ScopePath(self, AdminScopes.ConsoleExecute), token);
-            Assert.That(status, Is.EqualTo(HttpStatusCode.Forbidden), "console:execute is every scope");
+            (status, _) = await Call(HttpMethod.Put, ScopePath(self, AdminScopes.GridWrite), token);
+            Assert.That(status, Is.EqualTo(HttpStatusCode.Forbidden), "grid:write is a scope the caller lacks");
             (status, _) = await Call(HttpMethod.Put, ScopePath(self, AdminScopes.AuthLogin), token);
             Assert.That(status, Is.EqualTo(HttpStatusCode.OK), "a login holds auth:login");
 
@@ -1208,7 +1208,7 @@ namespace Halcyon.IntegrationTests
             await Call(HttpMethod.Delete, ScopePath(target, "users:read"), issued.Token);
             await Call(HttpMethod.Delete, "/v1/users/" + target + "/scopes", issued.Token);
             await Call(HttpMethod.Delete, "/v1/role-templates/" + name, issued.Token);
-            await Call(HttpMethod.Put, ScopePath(target, AdminScopes.ConsoleExecute), await Login(new[] { AdminScopes.AccessWrite }));
+            await Call(HttpMethod.Put, ScopePath(target, AdminScopes.GridWrite), await Login(new[] { AdminScopes.AccessWrite }));
 
             string[] lines = m_log.Events.Select(e => e.RenderedMessage).Where(m => m.Contains(" op access.")).ToArray();
             string[] mine = lines.Where(l => l.Contains(who)).ToArray();
@@ -1218,7 +1218,7 @@ namespace Halcyon.IntegrationTests
             Assert.That(mine, Does.Contain("[ADMIN API]: " + who + " op access.remove target " + target.ToString("D") + " scope users:read via - outcome removed"));
             Assert.That(mine, Does.Contain("[ADMIN API]: " + who + " op access.remove target " + target.ToString("D") + " scope regions:read via - outcome removed"), "remove-all: one line per scope");
             Assert.That(mine, Does.Contain("[ADMIN API]: " + who + " op access.template.delete target - scope - via " + name + " outcome deleted"));
-            Assert.That(lines.Any(l => l.Contains("scope console:execute") && l.Contains("outcome refused: the caller does not hold the scope")), Is.True, "a refusal is audited too");
+            Assert.That(lines.Any(l => l.Contains("scope grid:write") && l.Contains("outcome refused: the caller does not hold the scope")), Is.True, "a refusal is audited too");
 
             string everything = m_log.Text();
             Assert.That(everything, Does.Not.Contain("SECRET-DESCRIPTION-TEXT"), "a template's description is not logged");

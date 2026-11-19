@@ -288,7 +288,7 @@ namespace Halcyon.Admin.Tests
             Assert.That(Halcyon.AdminApi.AdminApiRouteGroup.Names, Is.EquivalentTo(served), "AdminApiRouteGroup.Names and the groups served differ");
 
             // And the commands: every group served has a command for each of its routes (the test above), so a group with no route at all would be invisible there.
-            Assert.That(served.Where(g => g != "console"), Is.Not.Empty);
+            Assert.That(served, Is.Not.Empty);
         }
 
         /// <summary>

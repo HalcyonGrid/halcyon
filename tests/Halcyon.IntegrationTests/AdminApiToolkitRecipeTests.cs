@@ -100,7 +100,6 @@ namespace Halcyon.IntegrationTests
                 api.Set("enabled", true);
                 api.Set("listen", "127.0.0.1:" + apiPort);
                 api.Set("token_store", "resp");
-                api.Set("console_passthrough", false);
                 Halcyon.Configuration.IConfig store = config.Configs["SharedStore"] ?? config.AddConfig("SharedStore");
                 store.Set("connection", resp);
             }, regionX);

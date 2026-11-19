@@ -335,9 +335,9 @@ namespace Halcyon.AdminApi.Tests
             using HttpResponseMessage none = await f.Auth.Send(HttpMethod.Get, "/v1/diagnostics/log", null);
             Assert.That(none.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
 
-            string writer = await f.ServiceToken("diagnostics:write", "jobs:read", "console:read");
+            string writer = await f.ServiceToken("diagnostics:write", "jobs:read", "regions:read");
             using HttpResponseMessage denied = await f.Auth.Send(HttpMethod.Get, "/v1/diagnostics/log", writer);
-            Assert.That(denied.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden), "diagnostics:write is not diagnostics:read, and console:read is not either");
+            Assert.That(denied.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden), "diagnostics:write is not diagnostics:read, and regions:read is not either");
         }
 
         [Test]
@@ -424,7 +424,7 @@ namespace Halcyon.AdminApi.Tests
             using DiagnosticsFixture f = new DiagnosticsFixture();
             Assert.That((await f.SetLevel(null, new { level = "INFO" })).Status, Is.EqualTo(HttpStatusCode.Unauthorized));
 
-            string reader = await f.ServiceToken("diagnostics:read", "jobs:read", "process:control", "console:execute");
+            string reader = await f.ServiceToken("diagnostics:read", "jobs:read", "process:control", "announce:write");
             (HttpStatusCode status, JsonElement body) = await f.SetLevel(reader, new { level = "ERROR" });
 
             Assert.That(status, Is.EqualTo(HttpStatusCode.Forbidden));

@@ -15,8 +15,6 @@ namespace Halcyon.Admin
         /// <summary>Routes of the API that have no command, and why. The test fails for a route in neither list, and for an entry here that has gone from the API.</summary>
         public static readonly IReadOnlyDictionary<string, string> NoCommand = new Dictionary<string, string>
         {
-            ["POST /v1/console/commands"] = "ADR 0019 Amendment 2 and ADR 0037: the owner wants no remote console and no need for one; brief 43 stage 5 removes the route. The typed commands that replace it arrive with their routes.",
-            ["GET /v1/console/stream"] = "As the console's commands: the remote console is removed at the end of brief 43; reading the log is `log tail` (GET /v1/diagnostics/log), which carries the log and never a command's output.",
         };
 
         private const int MaxOffset = 100000;

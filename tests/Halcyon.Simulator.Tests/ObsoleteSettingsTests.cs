@@ -112,6 +112,8 @@ namespace Halcyon.Simulator.Tests
         [TestCase("JWT", "enabled", "true")]
         [TestCase("JWT", "enabled", "false")]
         [TestCase("Startup", "Stats_URI", "stats")]
+        [TestCase("AdminApi", "console_passthrough", "true")]
+        [TestCase("AdminApi", "console_passthrough", "false")]
         [TestCase("Modules", "UserServices", "LocalUserServicesConnector")]
         [TestCase("Modules", "UserServices", "RemoteUserServicesConnector")]
         public void AnObsoleteKeyIsIgnoredWithOneWarningNamingIt(string section, string key, string value)
@@ -273,6 +275,18 @@ namespace Halcyon.Simulator.Tests
             Assert.That(warnings, Has.Length.EqualTo(1));
             Assert.That(warnings[0], Does.Contain("metrics over OTLP"));
             Assert.That(warnings[0], Does.Contain("docs/metrics.md"));
+        }
+
+        [Test]
+        public void ThePassthroughSettingIsIgnoredAndTheWarningSaysThereIsNoRemoteConsole()
+        {
+            // ADR 0037 decision 14, brief 43 stage 5: the console routes are removed, so the switch for them is too (one release of warning, no alias).
+            Load("[AdminApi]\nconsole_passthrough = false\n");
+
+            string[] warnings = Warnings(" is ignored: ");
+            Assert.That(warnings, Has.Length.EqualTo(1));
+            Assert.That(warnings[0], Does.Contain("[AdminApi] console_passthrough is ignored"));
+            Assert.That(warnings[0], Does.Contain("no remote console").And.Contain("typed routes"));
         }
 
         /// <summary>The module names that carried the old product's name were renamed (ADR 0039), with no alias: the old key is ignored and the warning names the new one.</summary>

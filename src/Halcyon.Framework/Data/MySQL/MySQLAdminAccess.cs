@@ -62,6 +62,10 @@ namespace Halcyon.Data.MySQL
 
         private const int MaxDeadlockRetries = 3;
 
+        private static readonly log4net.ILog m_log = log4net.LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
+
+        private static readonly HashSet<string> s_namedRemoved = new HashSet<string>(StringComparer.Ordinal);
+
         /// <summary>The most custom role templates there may be (a template is a few rows; a hundred is more than a grid has ever needed).</summary>
         public const int MaxCustomTemplates = 100;
 
@@ -387,7 +391,7 @@ namespace Halcyon.Data.MySQL
                     }
                 }
 
-                return headers.Select(row => new StoredRoleTemplate(row["name"], row["description"] ?? String.Empty, scopes[row["name"]],
+                return headers.Select(row => new StoredRoleTemplate(row["name"], row["description"] ?? String.Empty, WithoutRemoved(row["name"], scopes[row["name"]]),
                     ParseTime(row["created"]), ParseTime(row["updated"]))).ToList();
             }
         }
@@ -401,6 +405,32 @@ namespace Halcyon.Data.MySQL
             }
         }
 
+        /// <summary>
+        /// A stored template that still names a scope that was removed with the remote console (<see cref="AdminScopes.Removed"/>) is read back without it, the rest kept, and the name is
+        /// logged once per process. Core upgrade 15 deletes such rows; one that is there anyway (written by hand) is not an error and is not reported again on every read or apply.
+        /// </summary>
+        private static IReadOnlyList<string> WithoutRemoved(string template, IReadOnlyList<string> scopes)
+        {
+            foreach (string removed in scopes.Where(AdminScopes.IsRemoved))
+            {
+                bool first;
+                lock (s_namedRemoved)
+                    first = s_namedRemoved.Add(removed);
+                if (first)
+                    m_log.WarnFormat("[ADMIN API]: A role template names the scope {0}, which was removed with the remote console (ADR 0037): ignored. Core upgrade 15 deletes such rows; the template is {1}.",
+                        removed, AdminScopes.HasTemplateNameShape(template) ? "\"" + template + "\"" : "(a name of an odd shape)");
+            }
+
+            return AdminScopes.WithoutRemoved(scopes);
+        }
+
+        /// <summary>Forgets which removed scopes were named, so the next read that meets one logs it again (for tests: the log is once per process).</summary>
+        public static void ForgetNamedRemovedScopes()
+        {
+            lock (s_namedRemoved)
+                s_namedRemoved.Clear();
+        }
+
         private static StoredRoleTemplate ReadTemplate(ISimpleDB conn, string name)
         {
             Dictionary<string, object> parms = new Dictionary<string, object> { ["?name"] = name };
@@ -410,7 +440,7 @@ namespace Halcyon.Data.MySQL
 
             List<string> scopes = conn.QueryWithResults("SELECT scope FROM adminapi_role_template_scopes WHERE template = ?name ORDER BY scope", parms)
                 .Select(row => row["scope"]).ToList();
-            return new StoredRoleTemplate(header[0]["name"], header[0]["description"] ?? String.Empty, scopes, ParseTime(header[0]["created"]), ParseTime(header[0]["updated"]));
+            return new StoredRoleTemplate(header[0]["name"], header[0]["description"] ?? String.Empty, WithoutRemoved(header[0]["name"], scopes), ParseTime(header[0]["created"]), ParseTime(header[0]["updated"]));
         }
 
         /// <summary>

@@ -17,7 +17,7 @@ namespace Halcyon.Configuration
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
         private const string RemoteConsoleGone =
-            "the remote console is removed (ADR 0019); the admin API's console routes replace it (docs/admin-api.md)";
+            "there is no remote console (ADR 0019, ADR 0037); the admin API's typed routes replace it (docs/admin-api.md)";
 
         private const string JwtGone =
             "JWTs and the XML-RPC remote admin are removed (ADR 0019); the admin API's login and service tokens replace them (docs/admin-api.md)";
@@ -66,6 +66,7 @@ namespace Halcyon.Configuration
             ("Network", "ConsoleAllowedOrigin", null, RemoteConsoleGone + "; [AdminApi] allowed_origins names the origins that may call the API from a browser"),
             ("JWT", "enabled", null, JwtGone),
             ("Startup", "Stats_URI", null, "statistics are exported as metrics over OTLP (ADR 0038, docs/metrics.md); the statistics JSON is no longer served"),
+            ("AdminApi", "console_passthrough", null, "there is no remote console (ADR 0019, ADR 0037): the console routes and this switch are removed, and the admin API's typed routes do what an operator needed the console for (docs/admin-api.md)"),
             ("Network", "SSLCertFile", null, JwtGone),
             ("Network", "http_listener_ssl", null, HttpsListenerGone),
             ("Network", "http_listener_sslport", null, HttpsListenerGone),

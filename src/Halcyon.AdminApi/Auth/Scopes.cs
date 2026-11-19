@@ -42,8 +42,6 @@ namespace Halcyon.AdminApi.Auth
         /// <summary>Logging in with a password. Checked at login, never in a token (so <c>whoami</c> does not list it and no service token can hold it).</summary>
         public const string AuthLogin = AdminScopes.AuthLogin;
 
-        public const string ConsoleExecute = AdminScopes.ConsoleExecute;
-        public const string ConsoleRead = AdminScopes.ConsoleRead;
         public const string RegionsRead = AdminScopes.RegionsRead;
         public const string RegionsWrite = AdminScopes.RegionsWrite;
         public const string UsersRead = AdminScopes.UsersRead;
@@ -78,10 +76,10 @@ namespace Halcyon.AdminApi.Auth
         /// <summary>The scopes an account may hold: <see cref="Grantable"/> and <see cref="AuthLogin"/>.</summary>
         public static readonly IReadOnlyList<string> AccountGrantable = AdminScopes.AccountGrantable;
 
-        /// <summary><c>administrator</c>: every scope an account may hold, as defined when it is applied, except the two console scopes.</summary>
+        /// <summary><c>administrator</c>: every scope an account may hold, as defined when it is applied.</summary>
         public static readonly IReadOnlyList<string> Administrator = AdminScopes.Administrator;
 
-        /// <summary><c>observer</c>: logging in and looking, changing nothing; not the console (review of brief 10 stage 4, F1).</summary>
+        /// <summary><c>observer</c>: logging in and looking, changing nothing.</summary>
         public static readonly IReadOnlyList<string> Observer = AdminScopes.Observer;
 
         /// <summary>The built-in role templates, in code (they cannot be edited or deleted): the table in <c>docs/admin-api.md</c> says the same.</summary>

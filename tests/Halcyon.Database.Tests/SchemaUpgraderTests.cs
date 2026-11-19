@@ -218,6 +218,30 @@ namespace Halcyon.Database.Tests
         }
 
         [Test]
+        public void TheFifteenthCoreUpgradeDeletesOnlyTheRowsThatNameTheTwoConsoleScopes()
+        {
+            // Handoff brief 43 stage 5 (ADR 0037 decision 14): the remote console is gone, and so are its two scopes. Core upgrade 7 (frozen) granted them; this removes the grants and the template rows.
+            UpgradeScript fifteenth = SchemaUpgrader.Scripts(SchemaKind.Core).Single(s => s.Version == 15);
+            string text = fifteenth.Read();
+            string[] statements = SqlScript.Split(text).ToArray();
+
+            Assert.That(fifteenth.Name, Is.EqualTo("remove-console-scopes"));
+            Assert.That(statements, Is.EqualTo(new[]
+            {
+                "DELETE FROM `adminapi_account_scopes` WHERE `scope` IN ('console:execute', 'console:read')",
+                "DELETE FROM `adminapi_role_template_scopes` WHERE `scope` IN ('console:execute', 'console:read')",
+            }), "two deletes, each limited to the two names, and nothing else; safe twice");
+            Assert.That(text, Does.Not.Contain("DROP").And.Not.Contain("TRUNCATE").And.Not.Contain("UPDATE").And.Not.Contain("INSERT").And.Not.Contain("ALTER").And.Not.Contain("CREATE"));
+            Assert.That(text, Does.Not.Contain("\r"), "LF line endings");
+
+            // Core upgrade 7 is frozen: it still grants them (it ran on every database that has it), and 15 is what takes them away.
+            string seventh = SchemaUpgrader.Scripts(SchemaKind.Core).Single(s => s.Version == 7).Read();
+            Assert.That(seventh, Does.Contain("UNION ALL SELECT 'console:execute'").And.Contain("UNION ALL SELECT 'console:read'"));
+
+            Assert.That(Schemas.Read(SchemaKind.Core), Does.Contain("VALUES ('core', 15, 'remove-console-scopes'"), "the dump records the upgrade, so a new database is not upgraded again");
+        }
+
+        [Test]
         public void TheCoreDumpAlreadyIncludesEveryCoreUpgrade()
         {
             // A database made from the dump must not be "upgraded" again, and one made before must be: the dump

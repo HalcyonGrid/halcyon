@@ -123,13 +123,12 @@ namespace Halcyon.Admin.Tests
         }
 
         /// <summary>
-        /// Every group a process of the grid serves: the user server's (auth, tokens, the access, account and region definition routes) and the console's, and the bridge's
+        /// Every group a process of the grid serves: the user server's (auth, tokens, the access, account and region definition routes), the grid settings, the estates, the diagnostics and the bridge's
         /// <c>im</c>. The routes reach no database unless a request gets as far as one; nothing here sends one.
         /// </summary>
         public static IEnumerable<AdminApiRouteGroup> Everything()
         {
             List<AdminApiRouteGroup> groups = new List<AdminApiRouteGroup>(LoginAndTokens(new MemoryAccounts(), new AdminApiSettings()));
-            groups.Add(Halcyon.AdminApi.Consoles.ConsoleRoutes.Group(new Halcyon.Framework.Console.CommandConsole("Test")));
             groups.AddRange(AccessRoutes.Groups(new MemoryAccounts().Accounts(), new MySQLAdminAccess(Unreachable),
                 group =>
                 {

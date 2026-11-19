@@ -280,7 +280,6 @@ namespace Halcyon.AdminApi.Tests
         public void TheNewSettingsHaveTheirDefaultsAndRefuseNonsense()
         {
             AdminApiSettings settings = new AdminApiSettings();
-            Assert.That(settings.ConsolePassthrough, Is.True, "as built: the passthrough stays until the typed routes cover the console");
             Assert.That(settings.JobRetentionMinutes, Is.EqualTo(60));
             Assert.That((settings.RateLimitReadPerMinute, settings.RateLimitWritePerMinute, settings.RateLimitDestructivePerMinute, settings.RateLimitAnnouncePerMinute),
                 Is.EqualTo((300, 60, 6, 10)));
@@ -301,10 +300,10 @@ namespace Halcyon.AdminApi.Tests
         public void TheSettingsAreReadFromTheConfiguration()
         {
             Halcyon.Configuration.TomlConfigSource source = Halcyon.Configuration.TomlConfigSource.Parse(
-                "[AdminApi]\nconsole_passthrough = false\njob_retention_minutes = 5\nrate_limit_read_per_minute = 7\nrate_limit_write_per_minute = 8\nrate_limit_destructive_per_minute = 9\nrate_limit_announce_per_minute = 10\n", "test.toml");
+                "[AdminApi]\njob_retention_minutes = 5\nrate_limit_read_per_minute = 7\nrate_limit_write_per_minute = 8\nrate_limit_destructive_per_minute = 9\nrate_limit_announce_per_minute = 10\n", "test.toml");
             AdminApiSettings settings = AdminApiSettings.FromConfig(source, new System.Collections.Hashtable());
-            Assert.That((settings.ConsolePassthrough, settings.JobRetentionMinutes, settings.RateLimitReadPerMinute, settings.RateLimitWritePerMinute, settings.RateLimitDestructivePerMinute, settings.RateLimitAnnouncePerMinute),
-                Is.EqualTo((false, 5, 7, 8, 9, 10)));
+            Assert.That((settings.JobRetentionMinutes, settings.RateLimitReadPerMinute, settings.RateLimitWritePerMinute, settings.RateLimitDestructivePerMinute, settings.RateLimitAnnouncePerMinute),
+                Is.EqualTo((5, 7, 8, 9, 10)));
         }
 
         [Test]
@@ -351,7 +350,7 @@ namespace Halcyon.AdminApi.Tests
             }
 
             Assert.That(Halcyon.Security.AdminScopes.Observer, Does.Contain("diagnostics:read").And.Contain("jobs:read"));
-            Assert.That(Halcyon.Security.AdminScopes.Observer, Does.Not.Contain("announce:write").And.Not.Contain("process:control").And.Not.Contain("console:read"));
+            Assert.That(Halcyon.Security.AdminScopes.Observer, Does.Not.Contain("announce:write").And.Not.Contain("process:control"));
             Assert.That(Halcyon.Security.AdminScopes.Observer, Does.Contain("content:read").And.Contain("estates:read"), "the owner's decision of 2026-11-18: an observer may look at content and estates");
             Assert.That(Halcyon.Security.AdminScopes.Observer, Does.Not.Contain("content:write").And.Not.Contain("estates:write").And.Not.Contain("diagnostics:write"), "and change nothing (the log level is a write)");
         }

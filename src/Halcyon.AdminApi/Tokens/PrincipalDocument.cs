@@ -99,6 +99,16 @@ namespace Halcyon.AdminApi.Tokens
         /// <summary>Where it came from, such as "login" or "created by an administrator". Never a credential.</summary>
         public string Origin { get; init; }
 
+        /// <summary>The same document with other scopes (a stored token that named a removed scope, read back without it).</summary>
+        internal PrincipalDocument WithScopes(IReadOnlyList<string> scopes)
+        {
+            return new PrincipalDocument
+            {
+                TokenId = TokenId, Kind = Kind, UserId = UserId, UserName = UserName, Scopes = scopes, EstateRoles = EstateRoles, IssuedAt = IssuedAt, ExpiresAt = ExpiresAt,
+                IdleTimeout = IdleTimeout, RegionPort = RegionPort, RegionHost = RegionHost, Label = Label, Origin = Origin,
+            };
+        }
+
         public bool HasScope(string scope)
         {
             return Scopes.Contains(scope, StringComparer.Ordinal);

@@ -80,9 +80,9 @@ namespace Halcyon.IntegrationTests
             MySQLAdminAccess access = Open();
             access.Grant(account, AdminScopes.AccountGrantable, Operator, null);
 
-            Assert.That(access.Remove(account, "console:read"), Is.True);
-            Assert.That(access.Remove(account, "console:read"), Is.False, "not held any more");
-            Assert.That(access.GrantsOf(account).Select(g => g.Scope), Does.Not.Contain("console:read").And.Contain("auth:login"));
+            Assert.That(access.Remove(account, "grid:write"), Is.True);
+            Assert.That(access.Remove(account, "grid:write"), Is.False, "not held any more");
+            Assert.That(access.GrantsOf(account).Select(g => g.Scope), Does.Not.Contain("grid:write").And.Contain("auth:login"));
 
             IReadOnlyList<string> removed = access.RemoveAll(account);
             Assert.That(removed, Has.Count.EqualTo(AdminScopes.AccountGrantable.Count - 1));
@@ -368,6 +368,48 @@ namespace Halcyon.IntegrationTests
             {
                 Sql("DELETE FROM adminapi_role_templates WHERE name = 'observer'");
                 Sql("DELETE FROM adminapi_role_template_scopes WHERE template = 'observer'");
+            }
+        }
+
+        [Test]
+        public void ACustomTemplateThatStillNamesTheRemovedConsoleScopesIsReadWithoutThemAndTheNamesAreLoggedOnce()
+        {
+            // Handoff brief 43 stage 5: the remote console and its two scopes are gone. Core upgrade 15 deletes the template rows that name them; a row that is there anyway (written by hand, or
+            // by a copy of the old code that was still running) is read back without those two names, the rest of the template is kept, and the process says so once per name.
+            string name = "t-" + Guid.NewGuid().ToString("N").Substring(0, 10);
+            Sql("INSERT INTO adminapi_role_templates (name, description, created, updated) VALUES (@n, 'was ops', UTC_TIMESTAMP(), UTC_TIMESTAMP())", ("@n", name));
+            foreach (string scope in new[] { "regions:read", "console:execute", "console:read" })
+                Sql("INSERT INTO adminapi_role_template_scopes (template, scope) VALUES (@n, @s)", ("@n", name), ("@s", scope));
+
+            log4net.Appender.MemoryAppender memory = new log4net.Appender.MemoryAppender();
+            log4net.Repository.Hierarchy.Hierarchy repository = (log4net.Repository.Hierarchy.Hierarchy)log4net.LogManager.GetRepository(typeof(MySQLAdminAccess).Assembly);
+            log4net.Core.Level before = repository.Root.Level;
+            repository.Root.AddAppender(memory);
+            repository.Root.Level = log4net.Core.Level.All;
+            repository.Configured = true;
+            try
+            {
+                MySQLAdminAccess.ForgetNamedRemovedScopes();
+                MySQLAdminAccess access = Open();
+
+                Assert.That(access.Template(name).Scopes, Is.EqualTo(new[] { "regions:read" }), "one template, by name");
+                Assert.That(access.Templates().Single(t => t.Name == name).Scopes, Is.EqualTo(new[] { "regions:read" }), "the list");
+                RoleTemplate resolved = access.Resolve(name);
+                Assert.That(resolved.Scopes, Is.EqualTo(new[] { "regions:read" }));
+                ApplyPlan plan = AdminScopes.PlanApply(Array.Empty<string>(), resolved);
+                Assert.That(plan.ToGrant, Is.EqualTo(new[] { "regions:read" }), "applying it grants the rest and nothing else");
+                Assert.That(plan.Skipped, Is.Empty, "the dropped names are gone, not skipped and reported on every apply");
+
+                string[] lines = memory.GetEvents().Select(e => e.RenderedMessage).ToArray();
+                Assert.That(lines.Count(l => l.Contains("console:execute") && l.Contains("removed")), Is.EqualTo(1), "named once, not on every read");
+                Assert.That(lines.Count(l => l.Contains("console:read") && l.Contains("removed")), Is.EqualTo(1));
+            }
+            finally
+            {
+                repository.Root.RemoveAppender(memory);
+                repository.Root.Level = before;
+                Sql("DELETE FROM adminapi_role_template_scopes WHERE template = @n", ("@n", name));
+                Sql("DELETE FROM adminapi_role_templates WHERE name = @n", ("@n", name));
             }
         }
 

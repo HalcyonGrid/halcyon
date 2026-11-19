@@ -70,11 +70,11 @@ namespace Halcyon.AdminApi.Tests
         [Test]
         public async Task CapabilitiesListTheGroupsInTheOrderGiven()
         {
-            using ApiServerFixture api = new ApiServerFixture(groups: new[] { EmptyGroup("console"), EmptyGroup("auth"), EmptyGroup("tokens") });
+            using ApiServerFixture api = new ApiServerFixture(groups: new[] { EmptyGroup("jobs"), EmptyGroup("auth"), EmptyGroup("tokens") });
 
             using HttpResponseMessage response = await api.Http.GetAsync("/v1/capabilities");
 
-            Assert.That(await response.Content.ReadAsStringAsync(), Is.EqualTo("{\"groups\":[\"console\",\"auth\",\"tokens\"]}"));
+            Assert.That(await response.Content.ReadAsStringAsync(), Is.EqualTo("{\"groups\":[\"jobs\",\"auth\",\"tokens\"]}"));
         }
 
         [Test]
@@ -102,7 +102,7 @@ namespace Halcyon.AdminApi.Tests
             Auth.AdminLogin login = new Auth.AdminLogin(new TestAccounts().Accounts(), new AdminApiSettings());
             IEnumerable<AdminApiRouteGroup> groups = new[]
             {
-                Auth.AuthRoutes.Group(login), Auth.TokenRoutes.Group(), Consoles.ConsoleRoutes.Group(new Halcyon.Framework.Console.CommandConsole("Test")),
+                Auth.AuthRoutes.Group(login), Auth.TokenRoutes.Group(),
             };
             using ApiServerFixture api = new ApiServerFixture(groups: groups);
             using JsonDocument document = await OpenApiTests.FetchDocument(api);
@@ -123,9 +123,7 @@ namespace Halcyon.AdminApi.Tests
                     JsonElement responses = operation.GetProperty("responses");
                     JsonProperty success = responses.EnumerateObject().FirstOrDefault(r => r.Name.StartsWith("2", StringComparison.Ordinal));
                     Assert.That(success.Value.ValueKind, Is.EqualTo(JsonValueKind.Object), where + " has no success answer");
-                    // JSON, or a typed event stream (the console's lines).
-                    JsonElement content = success.Value.GetProperty("content");
-                    JsonElement media = content.TryGetProperty("application/json", out JsonElement json) ? json : content.GetProperty(Consoles.ConsoleRoutes.EventStream);
+                    JsonElement media = success.Value.GetProperty("content").GetProperty("application/json");
                     Assert.That(media.GetProperty("schema").TryGetProperty("$ref", out _), Is.True, where + " has no typed answer");
 
                     Assert.That(responses.TryGetProperty("500", out JsonElement error), Is.True, where + " declares no 500");
@@ -139,7 +137,6 @@ namespace Halcyon.AdminApi.Tests
                 "get /v1/health", "get /v1/capabilities",
                 "post /v1/auth/login", "post /v1/auth/logout", "get /v1/auth/whoami",
                 "post /v1/tokens", "get /v1/tokens", "delete /v1/tokens/{id}", "post /v1/tokens/revoke-all",
-                "post /v1/console/commands", "get /v1/console/stream",
             }));
         }
     }

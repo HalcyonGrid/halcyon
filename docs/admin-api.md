@@ -91,7 +91,7 @@ and retries, above; the viewer login goes ahead unthrottled). They are not re-ar
 code they sit in is synchronous. (`UserProfileManager.UpdateUserProfile` no longer reads the stored god level before every update: a
 token's scopes do not depend on it, ADR 0036.)
 
-**For the routes that come next (handoff brief 11 and the console routes).**
+**For the routes that come next (handoff brief 11 and the typed operations).**
 - A **service token carries its creator's user id**, with no estate roles. A route that decides by `UserId` (own
   estate, "me") must also check the principal's **kind** (`context.Principal().Kind`), or the website's service token will act
   with the administrator's identity. Decide by scope first; use the user id only for what a login (kind `User`) is allowed to
@@ -108,8 +108,6 @@ token's scopes do not depend on it, ADR 0036.)
 | Scope | Allows |
 | --- | --- |
 | `auth:login` | Logging in with a password (`POST /v1/auth/login`). Checked at login and **not carried in the token**, so `whoami` does not list it and no service token can hold it |
-| `console:execute` | Running a console command (`POST /v1/console/commands`). **Arbitrary administration**: anything the console can do, destructive commands included; grant it rarely ([the console](#the-console)) |
-| `console:read` | Reading the console's output (`GET /v1/console/stream`) |
 | `regions:read`, `regions:write` | Region definitions ([below](#region-definitions-through-the-api)): reading and searching (read); creating, changing (`enabled` too) and deleting (write). Neither reads nor writes a running region; `GET /v1/running-regions` (what a process runs now, [below](#typed-operations)) is a `regions:read` read |
 | `users:read`, `users:write` | Accounts ([below](#accounts-through-the-api)): reading and searching (read); creating, setting a password, blocking, unblocking and deleting (write). A write on an account that holds scopes also needs those scopes ([the takeover rule](#accounts-through-the-api)) |
 | `tokens:admin` | Every `/v1/tokens` route: making service tokens, listing and revoking tokens |
@@ -152,15 +150,11 @@ and there is no un-apply: removing access is removing scopes. Two templates are 
 | `administrator` | `auth:login`, `regions:read`, `regions:write`, `users:read`, `users:write`, `tokens:admin`, `access:read`, `access:write`, `im:read`, `im:write`, `announce:write`, `process:control`, `diagnostics:read`, `diagnostics:write`, `jobs:read`, `regions:control`, `sessions:write`, `moderation:write`, `grid:write`, `content:read`, `content:write`, `estates:read`, `estates:write` |
 | `observer` | `auth:login`, `regions:read`, `users:read`, `access:read`, `diagnostics:read`, `jobs:read`, `content:read`, `estates:read` |
 
-`administrator` is every scope an account may hold **as the code defines them at the moment it is applied**, except `console:execute` and
-`console:read` (the console routes are going away, [ADR 0019](adr/0019-one-admin-api-opaque-tokens.md) Amendment 2: those two are granted one by one,
-deliberately, by someone who holds them). **`console:execute` is equivalent to every scope**: the user server's console can reset any account's
-password, and that account then logs in with whatever it holds, so **granting `console:execute` grants everything**, which is why the template leaves it out on
-purpose. **A scope added by a later release reaches nobody until someone applies the template again** (or grants
-it): re-apply `administrator` after an upgrade that adds scopes; the release notes say so.
+`administrator` is every scope an account may hold **as the code defines them at the moment it is applied**. **A scope added by a later release reaches nobody until someone applies the template again** (or grants
+it): re-apply `administrator` after an upgrade that adds scopes; the release notes say so. (The remote console's two scopes, `console:execute` and `console:read`, are gone with the console: [there is no remote console](#there-is-no-remote-console).)
 
-**Who gets access on the day this lands.** The upgrade (core upgrade 7) grants every scope that exists at that release, `auth:login` and, this once,
-the two console scopes included, to every account whose god level is 250 or more, so an existing grid's administrators keep what they had (the
+**Who gets access on the day this lands.** The upgrade (core upgrade 7) granted every scope that existed at that release, `auth:login` and, that once,
+the two console scopes (core upgrade 15 deletes those two again), to every account whose god level is 250 or more, so an existing grid's administrators keep what they had (the
 default `admin_min_god_level` was 250). An account in a lower band that an operator had let in gets nothing: apply `observer` to it. **A fresh
 grid, a website-toolkit grid whose owner registered through the website, and a grid that lost every holder of a scope** give access from the server,
 with the database credentials and not through the API or the console:
@@ -168,9 +162,9 @@ with the database credentials and not through the API or the console:
 ```sh
 hc-database --access-apply administrator --account "Grid Admin" --host HOST --user USER --password PASSWORD
 hc-database --access-show --account "Grid Admin" --host HOST --user USER --password PASSWORD     # what it holds
-hc-database --access-grant console:read --account "Grid Admin" ...                                # one scope
+hc-database --access-grant grid:write --account "Grid Admin" ...                                  # one scope
 hc-database --access-remove all --account "Former Admin" ...                                     # and revoke its tokens
-hc-database --access-holders console:execute ...                                                 # who holds a scope
+hc-database --access-holders process:control ...                                               # who holds a scope
 ```
 
 These commands are not subject to the API's no-escalation rule (the credentials already open everything), and they print what they did. A removal
@@ -196,8 +190,6 @@ does not have:
   lacks and apply that. **A login holds `auth:login`** for this rule (its token cannot carry it, but only an account that held it could log in), **a service
   token does not**: a service token can neither grant `auth:login` nor apply a template that lists it (`observer` and `administrator` both do), and one can
   hold `access:read` or `access:write` only if its creator does.
-- **`console:execute` is equivalent to every scope** (the console resets a password, and that account then logs in with whatever it holds), so **granting
-  it grants everything**; only an account that holds it can give it, and that is why `administrator` leaves it out.
 - **A scope never loses its last holder.** A holder is an account that exists, is not blocked and **holds `auth:login`** (an account that cannot log in cannot use
   a scope). A removal that would leave a scope an account may hold with no such account is `409 last_holder` naming the scope, whoever asks; two removals at once
   cannot both pass. Removing `auth:login` from an account makes it stop counting for every other scope it holds, so that is checked too (and `409` names the scope
@@ -226,9 +218,9 @@ it, grant the scopes one by one, or apply a custom template that leaves it out, 
 BASE=http://127.0.0.1:9701; ID=<the account's id>
 curl -sS -X POST $BASE/v1/users/$ID/scopes:apply -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' --data '{"template": "observer"}'
 curl -sS $BASE/v1/users/$ID/scopes -H "Authorization: Bearer $TOKEN"                        # check what it holds
-curl -sS -X PUT $BASE/v1/users/$ID/scopes/console:read -H "Authorization: Bearer $TOKEN"   # one more, if you hold it
+curl -sS -X PUT $BASE/v1/users/$ID/scopes/jobs:read -H "Authorization: Bearer $TOKEN"   # one more, if you hold it
 curl -sS -X DELETE $BASE/v1/users/$ID/scopes/auth:login -H "Authorization: Bearer $TOKEN"  # close access: its tokens are revoked, the prepared set stays
-curl -sS "$BASE/v1/scopes/console:execute/holders?limit=50" -H "Authorization: Bearer $TOKEN"   # who holds console:execute
+curl -sS "$BASE/v1/scopes/process:control/holders?limit=50" -H "Authorization: Bearer $TOKEN"   # who holds process:control
 ```
 
 ### Accounts through the API
@@ -417,10 +409,8 @@ Neither needs a token, nor does `GET /v1/health`.
 | `GET /v1/im/links[?state=&limit=50&offset=0]` | `im:read` | The links between avatars and phone accounts, a page at a time in avatar-id order (`limit` 1 to 200, `offset` 0 to 100000, `next` is the next offset or null); `state` is `pending`, `active` or `revoked`. Each link: `avatarId`, `account` (the phone account's local part, for removing it on the XMPP server), `state`, `createdAt`, `activatedAt`, `lastUsedAt`, `inviteExpiresAt` (a pending link's) |
 | `GET /v1/im/links/{avatarId}` | `im:read` | One link. `400 invalid_request` for an id that is not a UUID, `404 link_not_found` |
 | `DELETE /v1/im/links/{avatarId}` | `im:write` | Revokes the link: `{avatarId, state: "revoked", changed, note}`; `changed` is false when it was already revoked. The row stays; the phone account is left on the XMPP server and the phone is not told (`note` says so). `404 link_not_found` |
-| `POST /v1/console/commands` `{"command": "alert general Restart in 5 minutes"}` | `console:execute` | Runs one command line on this process's console: `{"status", "output": [lines], "truncated", "message"}` ([below](#the-console)). `409 console_busy` while another command from the API still runs |
-| `GET /v1/console/stream` (header `Last-Event-ID` to resume) | `console:read` | This process's console output as server-sent events ([below](#the-console)) |
 | `GET /v1/process` | `diagnostics:read` | The process: `name` (what `confirm` must be for a shutdown or restart), `version`, `startedAt`, `uptimeSeconds`, `runId`, `regions` (`id`, `name`; a region process's), `exitCodes` (`restart` 63, only where the process has a restart, `shutdown` 64, `signal` 0) ([below](#typed-operations)) |
-| `GET /v1/diagnostics/log` (header `Last-Event-ID` to resume) | `diagnostics:read` | This process's **log** as server-sent events, the typed replacement of the console stream's one legitimate use ([below](#diagnostics)): `id: <run>-<line>`, `data: {"line", "time", "level", "text"}`, the scrollback (the last 1000 lines) first, `event: gap` where lines were missed, a heartbeat comment every 15 seconds at which the token is checked again. **Never a command's output**; every line is cleaned of what looks like a secret first. At most 16 streams per process and 3 per administrator. Served by the simulator, the user server and the grid server |
+| `GET /v1/diagnostics/log` (header `Last-Event-ID` to resume) | `diagnostics:read` | This process's **log** as server-sent events, the process's own log, which is all the removed console stream was legitimately for ([below](#diagnostics)): `id: <run>-<line>`, `data: {"line", "time", "level", "text"}`, the scrollback (the last 1000 lines) first, `event: gap` where lines were missed, a heartbeat comment every 15 seconds at which the token is checked again. **Never a command's output**; every line is cleaned of what looks like a secret first. At most 16 streams per process and 3 per administrator. Served by the simulator, the user server and the grid server |
 | `PUT /v1/diagnostics/log-level` `{"level": "INFO"}` | `diagnostics:write` | Sets the level of the console appender (the terminal's and the stream's; not the log file's) to `DEBUG`, `INFO`, `WARN` or `ERROR`: `{"level", "previous"}`. `ALL`, `FATAL` and `OFF` are not set by this route (`400`): one request cannot flood the console or silence it. A write: rate-limited and audited |
 | `POST /v1/process/shutdown` `{"confirm": "<name>", "delaySeconds": 0, "message": "...", "runId": "..."}` | `process:control` | Stops the process **with every region in it**, exit code 64: `200 {"exitCode", "runId"}` once it has begun to stop, or `202` with a job while `delaySeconds` of countdown alerts run. Destructive (`confirm`), takes `runId` and an `Idempotency-Key` ([below](#typed-operations)). Under Compose or Kubernetes the supervisor restarts the process on this exit too |
 | `POST /v1/process/restart` (the same body) | `process:control` | The same with exit code 63, **the whole process and every region in it: there is no per-region restart here**. A region process only |
@@ -482,36 +472,34 @@ Neither needs a token, nor does `GET /v1/health`.
 | `GET /v1/events` (header `Last-Event-ID` to resume) | `jobs:read` | Every job's changes as server-sent events (`event: job`, `data`: the job document) ([below](#typed-operations)) |
 
 Which process serves what: the **user server** serves `auth`, the access routes, the account routes and the region definitions (the groups `role-templates`, `users` (which also holds the log-off), `scopes`, `regions` and `grid` (the login settings and the two location lists); the account
-routes and the access routes share the `users` group, which a server takes only once), `tokens` and `console` (the accounts and the definitions are there); the **grid server** serves `tokens`, `console`, `process` (shutdown only), `grid` (the registration switch), `jobs` and `events`, and a **grid region** serves `tokens`, `console`, `process`, `running-regions`, `jobs` and `events`. A process with no core database connection serves none of the access, account and region routes. **The instant-message bridge** serves `im` (below) on its own `[AdminApi]` listener, when `HALCYON__ADMINAPI__ENABLED=true` is set for it; it serves no other group.
-With `token_store = "resp"` shared by all of them, a token from the user server's login works on every process. **The
-`console` routes are each process's own**: they run on and read the console of the process that answers, so a client talks to
-the region (or server) it means, at that process's `listen` address; no balancer may stand between them.
+routes and the access routes share the `users` group, which a server takes only once), `tokens` (the accounts and the definitions are there), `process` (shutdown only), `diagnostics`, `jobs` and `events`; the **grid server** serves `tokens`, `process` (shutdown only), `grid` (the registration switch), `diagnostics`, `jobs` and `events`, and a **grid region** serves `tokens`, `process`, `running-regions`, `diagnostics`, `jobs` and `events`. A process with no core database connection serves none of the access, account and region routes. **The instant-message bridge** serves `im` (below) on its own `[AdminApi]` listener, when `HALCYON__ADMINAPI__ENABLED=true` is set for it; it serves no other group.
+With `token_store = "resp"` shared by all of them, a token from the user server's login works on every process. **A region process's routes are its own**: they act on the process that answers, so a client talks to
+the region it means, at that process's `listen` address; no balancer may stand between them.
 
 Every error is `{"error": "code", "message": "..."}`. The codes: `invalid_request` (`400`: a value the route refuses, such as an
-empty command or an unknown scope), `invalid_template_name` and `unknown_scope` (`400`: a template name that is not 2 to 32 lower-case letters, digits and dashes or is a
+empty or over-long alert or an unknown scope), `invalid_template_name` and `unknown_scope` (`400`: a template name that is not 2 to 32 lower-case letters, digits and dashes or is a
 built-in's; a scope that is not exactly one an account may hold, `region:self` included), `bad_request` (`400`: a body that is not the JSON the route takes, an unknown field included),
-`token_in_query` (`400`), `unauthorized` (`401`), `invalid_credentials` (`401`), `forbidden`, `scope_not_held` and
-`forbidden_command` (`403`), `not_found` (`404`), `template_not_found`, `user_not_found` and `region_not_found` and `link_not_found` (`404`), `method_not_allowed` (`405`), `console_busy`, `last_holder`, `too_many_templates`, `name_taken` (an account's, or a region definition's), `password_required`, `region_exists`, `location_taken`, `port_taken` and `definition_invalid` (`409`), `owner_required` (`400`), `payload_too_large`
+`token_in_query` (`400`), `unauthorized` (`401`), `invalid_credentials` (`401`), `forbidden`, `scope_not_held` (`403`), `not_found` (`404`), `template_not_found`, `user_not_found` and `region_not_found` and `link_not_found` (`404`), `method_not_allowed` (`405`), `last_holder`, `too_many_templates`, `name_taken` (an account's, or a region definition's), `password_required`, `region_exists`, `location_taken`, `port_taken` and `definition_invalid` (`409`), `owner_required` (`400`), `payload_too_large`
 (`413`, a body over 1 MiB), `unsupported_media_type` (`415`, a body that is not `application/json`), `too_many_requests` (`429`),
 `internal_error` (`500`) and `unavailable` (`503`). The typed operations add `confirmation_required` (`400`, with `expected`), `confirmation_mismatch`, `stale_run`, `process_busy`, `request_in_progress`, `not_cancellable`, `job_committed`, `region_busy`, `region_running`, `region_disabled`, `too_many_regions` and `region_registered_elsewhere` (`409`), `idempotency_key_reused` (`422`), `region_not_found`, `agent_not_found`, `object_not_found`, `job_not_found`, `estate_not_found` and `file_not_found` (`404`), `estate_region_running` (`409`), `file_exists` (`409`) and `invalid_file_name` (`400`).
 
 ## Typed operations
 
-The console's commands are being replaced by typed routes: each calls the service or module method directly with typed arguments, has a scope of its own, and is audited ([ADR 0037](adr/0037-typed-operations-in-the-admin-api.md),
+The console's commands are replaced by typed routes: each calls the service or module method directly with typed arguments, has a scope of its own, and is audited ([ADR 0037](adr/0037-typed-operations-in-the-admin-api.md),
 [the audit of every console command](admin-operations.md)). **A typed route never builds, parses or runs a command line**, and takes the region, the agent or the owner by id: never the console's "selected region".
-The sets so far: the process, the alerts, the running regions' agents, the jobs everything long runs as, sessions and moderation, the grid's settings, the content folder, archives and terrain, estates, and the diagnostics (what the `show` commands print as JSON, and the process's log). `console_passthrough` (below) can be turned off as soon as the routes a grid uses exist.
+The sets so far: the process, the alerts, the running regions' agents, the jobs everything long runs as, sessions and moderation, the grid's settings, the content folder, archives and terrain, estates, and the diagnostics (what the `show` commands print as JSON, and the process's log).
 
 **After an upgrade: no account gains the new scopes by itself.** A role is a template that is copied onto an account when it is applied, so `administrator` grants the new scopes (`announce:write`, `process:control`,
 `diagnostics:read`, `jobs:read`, and from stage 2 `regions:control`, `sessions:write`, `moderation:write`, `grid:write`, and from stage 3 `content:read`, `content:write`, `estates:read`, `estates:write`, and from stage 4 `diagnostics:write`) only when it is applied again (`POST /v1/users/{id}/scopes:apply` `{"template": "administrator"}`, or `hc-database --access-apply administrator --user "First Last"`), and `observer`
-likewise gains `diagnostics:read` and `jobs:read` (not `announce:write`, `process:control` or `diagnostics:write`). A **service token's scopes are fixed when it is made**: the website toolkit's existing token, made with `console:execute`, gains
-nothing. Re-apply `administrator` to the account that makes it, log in again, and make a new token with `announce:write`, `process:control` and `diagnostics:read` (the creator must hold each).
+likewise gains `diagnostics:read` and `jobs:read` (not `announce:write`, `process:control` or `diagnostics:write`). A **service token's scopes are fixed when it is made**: the website toolkit's existing token, made with `console:execute` (a scope that no longer exists), works for nothing
+and cannot be edited. Re-apply `administrator` to the account that makes it, log in again, and make a new token with `announce:write`, `process:control` and `diagnostics:read` (the creator must hold each).
 
 **Which process.** These routes act on the process that answers (a region simulator owns its regions and its viewers' circuits; a client addresses the region process it means and no balancer may stand between).
 **"Every region" is the client's work: one call to each region process** (`halcyon-admin` will do it with `--all`; so can the toolkit). One token works on every process when they share a RESP store.
 
 ### Shutting down and restarting a process
 
-`POST /v1/process/shutdown` exits with code 64 and `POST /v1/process/restart` with 63, the same exits the console's `quit` and `restart` make, **ending the process and every region in it**.
+`POST /v1/process/shutdown` exits with code 64 and `POST /v1/process/restart` with 63, the same exits the local console's `quit` and `restart` make, **ending the process and every region in it**.
 There is no per-region restart in these routes. A supervisor that restarts a process on any exit (Compose `restart: unless-stopped`, Kubernetes) starts it again after a shutdown too: the shutdown route is a stop
 only under a supervisor that does not. Both are destructive: the body carries `"confirm": "<the process's name>"` (the `name` of `GET /v1/process`, such as `simulator-pod-1-9000`: the role, the host and the port, so two pods that listen on one port have different names).
 **`confirm` is a guard against a slip, not a secret**: anyone who may read the process (`diagnostics:read`) is told the name, and a stop that leaves `confirm` out is answered with what it must be. It stops a script from
@@ -655,138 +643,31 @@ A route that can take more than a few seconds answers `202 Accepted` with `Locat
 dropped, a heartbeat comment every 15 seconds **at which the token is checked again** (a revoked or expired token ends the stream), at most 16 streams per process and **at most 3 per administrator** (a login and the service tokens it made count together; a fourth is `429 too_many_requests`; the console stream is held to the same), and **a stream lives at most an hour**: it then ends, and the client reconnects with `Last-Event-ID` and loses nothing the process still keeps. `DELETE /v1/jobs/{id}` cancels a job where its work can
 stop (a countdown, a queued job) and needs the scope that started it in addition to `jobs:read`.
 
-### `console_passthrough`
+## There is no remote console
 
-`[AdminApi] console_passthrough` (default `true`; environment `HALCYON__ADMINAPI__CONSOLE_PASSTHROUGH`). Set to `false`, neither console route is served (`404`), and `GET /v1/capabilities` and the OpenAPI document do not
-list `console`; the process's own terminal console is untouched. The console routes and this setting are removed at the end of brief 43, when no operator task needs the console ([the console](#the-console)).
+The admin API has **no console routes**: no `POST /v1/console/commands`, no `GET /v1/console/stream`, no scope that runs a command line. The owner's rule ([ADR 0019](adr/0019-one-admin-api-opaque-tokens.md) Amendment 2,
+[ADR 0037](adr/0037-typed-operations-in-the-admin-api.md) decision 14) is that nobody needs the console: every task an operator does has a typed route that calls the service or module method directly, with typed arguments,
+a scope of its own, a confirmation where it destroys something, an audit line and a rate limit ([typed operations](#typed-operations); [admin-operations.md](admin-operations.md) is the audit of every console command and
+says what replaced it, or why it was deleted). A console command line is the wrong interface for an API: it is parsed text, it has process-global state (the "selected region" one caller changes for every other),
+it takes paths on the server's disk, and the one scope that could run it, `console:execute`, was equivalent to every scope (the console can reset any account's password, and that account then logs in with whatever it holds).
+Removing it removes the one place in the API that ran a command line, and with it the scope that made every other scope's boundary optional. **Both scopes, `console:execute` and `console:read`, are gone**: the core upgrade deletes
+their grants and the custom templates' rows, and a token or template that still names one is read back without it, with one log line ([upgrading](upgrading.md#the-remote-console-is-removed-handoff-brief-43-stage-5)). The process's log
+is `GET /v1/diagnostics/log` (`diagnostics:read`): the log, cleaned of secrets, and never a command's output. A request for either old path is the ordinary `404` on every process.
 
-**Until then, plainly: with `console_passthrough` on (the default), the typed operations are not a boundary.** Anyone who holds `console:execute` can run `quit`, `restart`, `alert general` and any other console command, so they **bypass `process:control`, `confirm`, the rate limits, the idempotency keys and the typed audit line** (the console's own audit line names only the first word of the command). `administrator` does not hold `console:execute`, and no template does; an account that holds it was given it one scope at a time (or by core upgrade 7, which gave every scope to an account of god level 250 or more). A grid that has moved its toolkit to the typed routes should set `console_passthrough = false` and remove `console:execute` and `console:read` from every account and service token.
+**The local console stays**, as the developer's tool at a terminal (`[Startup] console`, `local` or `basic`): it is not a way into a running grid, and nothing an operator needs depends on it. What it still has that has no
+route, and why (`admin-operations.md` lists each command):
 
-## The console
+- **Developer-only**: `forcegc`, `force update`, `debug packet|scene|crossings|oars|http|eq|permissions`, `bypass permissions` and `force permissions` (a route for either would be a way to disable a region's
+  permission checks remotely), `edit scale`, `predecode-j2k`, `get script status`, `trace disable all`, `modules list|unload`, `terrain stats|newbrushes`, `show collisions`, `show updates`, `show remotes`, `show http-handlers`,
+  `httprequest queuelength|debug`, `config get|set|save` (`config get` reads secrets) and `command-script` (runs any command from a file).
+- **Secret-bearing**: `show childseeds` prints capability paths, which are bearer secrets for an avatar's session. (`show caps` has a route that lists the capability **names** only: no route returns a path.)
+- **The console's own mechanics, and what only the terminal can do**: `change region`, `help`, the levels `ALL`, `FATAL` and `OFF` of `set log level` (the route takes `DEBUG`, `INFO`, `WARN` and `ERROR`), and the start-up
+  command file of the user server (`ensure user`, which the Compose test grid uses; `create user` and `reset user password` have routes).
+- **Not relevant, kept until the owner decides**: `show modules` (the module list is fixed in the code), and the messaging server's `clear cache` and `register` (it hosts no admin API: they were never remote).
 
-These two routes stand in for the remote console (`/StartSession/` and its polling) and the XML-RPC remote admin's
-`Console.Command`, both removed with no compatibility shim (ADR 0019 point 8). They are the local console's commands, the same ones an operator types; `help all` lists them. The
-old calls and their replacements, for the website toolkit, are in [website-toolkit/admin-api.md](website-toolkit/admin-api.md#7-the-old-calls-and-what-replaces-them).
+The commands the owner approved deleting as not relevant to Halcyon (the XML and XML2 object formats and the `export` commander, `load iar` and `save iar`, the `sun`, `wind` and `tree` commands, `trust reload`,
+`terrain effect`) and the dead ones (`show queues`, `show threads`, `clear assets`, `trace script`, `Add-InventoryHost`, `modules load`, `test-inventory`) are deleted, each with a test that they are not there.
 
-**A transition bridge, not the end state** ([ADR 0019](adr/0019-one-admin-api-opaque-tokens.md), amendment of 2026-11-16). The
-console is a command line for a person at a terminal; an API should offer typed routes, each with its own scope, that do what the
-commands do, so that nobody needs the console. These two routes exist because the old remote console and remote admin were
-nothing but command runners, and the website toolkit's grid manager uses them for `alert general`, restart and quit. The plan
-(handoff brief 43 audits every console command and assigns each a typed route and a scope) is:
-
-- **The typed routes come first, family by family**, each calling the service or module method directly and never building a
-  command line, so no command-line injection exists. As they land this page lists them, and the toolkit recipe moves to them.
-- **The passthrough is removed at the end** (ADR 0019, Amendment 2: the owner wants no remote access to the console and no need for
-  it). Until the typed routes cover the command set, `[AdminApi] console_passthrough` **is read now and its default is `true`** (the existing toolkit
-  behaviour: a grid that has not set it serves both console routes); `false` turns them off ([below](#console_passthrough)). It exists so the toolkit recipe keeps working; the last stage of the brief
-  that completes the coverage removes both routes, the scopes `console:execute` and `console:read`, their grants and the setting,
-  and says so in the release notes. The local console is not affected.
-- **`console:execute` is arbitrary administration**: a token holding it can run anything the console can, destructive commands
-  included, and none of the typed routes' scopes or confirmations apply to it. Grant it rarely, to a person and not to a website's
-  service token once the typed routes serve that website. Commands that will have no typed route (developer-only, interactive, or
-  too little value) are listed, with the reason, in `docs/admin-operations.md` when brief 43 writes it.
-
-**Running a command** (`POST /v1/console/commands`). The line is run as the console runs a typed line (`RunCommand`: an
-abbreviation that fits one command runs it), on a thread of its own, and the answer waits for it, up to 30 seconds. Commands
-from the API run **one at a time** on a process: a second one waits up to five seconds for the first, then gets `409
-console_busy` with `Retry-After: 1`. (A command typed at the terminal meanwhile is not held back, as it never was.) The answer:
-
-- `status`: `completed` (the line named a command, which ran and returned); `unknown_command` (it named none, or an
-  abbreviation that fits several; nothing ran); `needs_input` (the command asked a question, as `create user` without its
-  arguments does: the API cannot answer one, so the prompt fails the command instead of waiting for, or taking, what the operator
-  types; give every argument on the line, and `message` says what was asked); `failed` (the command threw: `message` names the
-  exception's type, the process's log says where, and neither shows its text, which may quote the arguments); `running` (it had
-  not returned after 30 seconds and carries on, or the process began stopping, as `quit` makes it: the answer still comes back).
-  The console has no exit codes, so this is all it can tell: a command that reports a failure by writing a line reports
-  `completed`, and its line says what went wrong.
-- `output`: **the lines the command's own work wrote** to the console while it ran, log lines of that work included. They are
-  told apart from everything else the process writes at the same time by a scope that follows the command's thread and the work it
-  starts (`AsyncLocal`), so a log line of another thread, written meanwhile, does not end up in the answer. **Where the output is
-  not complete:** a command that hands work to a thread it did not start (the scene's heartbeat, a timer, a queue that already
-  exists), or that keeps working after the answer (`running`), writes those lines to the console only: they are in the stream,
-  not in the answer. `quit` is like that: its answer, `running`, holds what it wrote before the process began to stop. At most 10,000 lines or a million characters; `truncated` says when
-  there were more.
-- `message`: a sentence for people.
-
-The audit line names the administrator **by id**, the kind of token and its identifier, and the command **by its first word
-only when that is a command's name** (`"alert"`); never the rest of the line, which can hold a password (`create user`) or a
-name. A service token's id is its creator's, so the line names the person who made the token (see above).
-
-**The stream** (`GET /v1/console/stream`) is [server-sent events](https://html.spec.whatwg.org/multipage/server-sent-events.html)
-(`text/event-stream`), which a browser's `EventSource` reads (with the token in the `Authorization` header: `EventSource`
-cannot set one, so use a fetch-based reader, or `curl -N`):
-
-```
-: console stream
-
-id: 5e1f09a2-1041
-data: {"line":1041,"text":"[SCENE]: Region Test Region A started"}
-
-event: gap
-data: {"missed":250}
-
-: heartbeat
-```
-
-- It starts with the **scrollback**, the last 1,000 lines the process wrote (as the removed remote console kept), then each line as it
-  is written. Each line's `id` is `<run>-<line>`: `run` tells this run of the process from an earlier one, `line` counts from 1.
-- **Resume** with `Last-Event-ID: <id>` (an `EventSource` sends it by itself when it reconnects): the lines after that one. If
-  some are no longer kept, or a reader fell more than 1,000 lines behind, an `event: gap` says how many were missed; after
-  a restart of the process (an id of another run) it says `{"missed": null}` and the whole scrollback follows.
-- A **heartbeat** comment every 15 seconds, and at each one **the token is checked again**: a token that was revoked (one by
-  one, or all of a user's by the marker), has expired, or a token store that cannot be reached, **ends the stream** at the next
-  heartbeat at the latest; reconnecting with that token gets the usual `401`. The check is a look, not a use (`ITokenStore.PeekAsync`): it
-  judges as every request does but does not refresh the token's idle timeout, so an open stream does not keep a login from idling out.
-- It ends when the client goes or the process stops. At most 16 streams are open on one process; past that, `503`.
-- A line longer than 8,192 characters is cut (`[cut]`).
-
-Every line the process writes to its console is in the stream, which is what an operator at the terminal sees: its log lines
-and every command's output, typed or sent through the API.
-
-### What the console can see and do
-
-**`console:execute` is equivalent to every scope, and should rarely be granted.** A console command is whatever an operator at
-the terminal can type, so a token that can run commands can read secrets (`config get` of a setting that came from the
-environment, such as a database password or the token store's connection), reset any account's password, create accounts, run
-command scripts, load and save region archives and stop the process. It could write itself a principal document with every scope
-into the token store. Give it to the one service that needs to run commands (the website's grid manager) and to nobody else; the
-other scopes are separate only in the routes they open, not in what a holder of `console:execute` can arrange.
-
-**`console:read` is granted on its own and is in no template.** The stream is the operator's terminal, which shows every command's output and
-every log line, and is for administrators: neither built-in template includes it, so it is granted one account at a time, by someone who holds it. A
-service token can carry `console:read` only when its creator holds it.
-
-**What the API's output leaves out.** The console's output event (what the stream, its scrollback and a command's answer are made
-of) differs from the terminal in two ways:
-
-- The value of a setting whose name contains `password`, `secret`, `token`, `key`, `connection` or `credential` (any case) is
-  shown as `[redacted]`, in the output of `config get` and in the echo of `config set`. The terminal shows the value.
-- The capability paths that `show caps` prints are shown as `[redacted]`. (`show childseeds` prints no capability today.) The
-  "Recreating caps" warning no longer names the old and new paths at all, in the log or anywhere else.
-
-The rule that no secret is written to a log still stands: the redaction is a second barrier for what a command prints on purpose,
-not a licence to log a secret.
-
-**What the API refuses.** `config set`, `config save` and `command-script` (and any command that reads a file of command lines)
-are for the terminal: sent through `POST /v1/console/commands` they are not run and the answer is `403` with `forbidden_command`.
-A command that reads command lines from a file must be marked as such where it is registered
-(`ICommands.RestrictToTerminal`), or the API would let its caller run any command through a file.
-
-**A wedged console cannot lock out a restart.** The one-at-a-time rule does not apply to `quit`, `shutdown` and `restart` (the
-command's first word, as the console resolves it, abbreviations included): they run at once even while another command from the
-API still holds the console, so the website's grid manager can restart a process whose `load oar` never returns. They still need
-`console:execute` and are audited like any other command.
-
-**A command line holds no control characters.** A line with any C0 control (including a tab, a line break and escape), C1 control
-or DEL is refused with `400`, and nothing runs: a command that echoes an argument (most "not found" notices do) would otherwise
-write terminal escape sequences to the operator's terminal and the process's log files.
-
-**Refused attempts are audited, rate limited.** A request to a route that takes a token and is answered `401` (no valid token),
-`403` (a token without the scope, or a command only the terminal may run) or `409` (the console is busy) leaves one line in
-the log: `Refused 403 on POST /v1/console/commands: user <id>, service token <token id>`; for a `401` the caller's address
-instead (there is no identity). The line holds the route's template and never the path, a header, the body or a token. It is
-logged once per status, route and caller in ten seconds, and the next line says how many were left out, so a flood of refusals
-is not a flood of log lines. A failed login is not part of this: it has its own throttle and log line.
 
 ## Setting up the token store
 
@@ -927,12 +808,12 @@ A real deployment changes:
 network in the clear**, and the process logs a warning at start-up. Either set `tls_certificate` (and `tls_key`, unless the
 key is in the certificate's PEM file) so the listener speaks only HTTPS, or keep the listener on loopback or a private network and put a
 TLS-terminating reverse proxy in front. A proxy must pass the `Authorization` header and must not balance several processes behind
-one address (each process's console is its own). Behind a proxy every login comes from the proxy's address; see
+one address (each region process's routes are its own). Behind a proxy every login comes from the proxy's address; see
 [Concepts](#concepts) for what that does to the login throttle.
 
 ## Examples
 
-Run these against a process whose API is on: the user server of a grid (`[AdminApi] enabled = true`), or a region for the `tokens` and `console` routes
+Run these against a process whose API is on: the user server of a grid (`[AdminApi] enabled = true`), or a region for the `tokens` route and the typed operations
 (for the Compose grid the address is `http://net:9701` from inside the network, or a published port). The account must hold
 `auth:login` ([what a login gets](#what-a-login-gets)).
 
@@ -961,36 +842,32 @@ curl -sS http://127.0.0.1:9701/v1/auth/whoami -H "Authorization: Bearer $TOKEN"
 Invoke-RestMethod -Uri http://127.0.0.1:9701/v1/auth/whoami -Headers $headers
 ```
 
-**Make a service token** (for a program; here only `console:execute`, to run commands, ending a year from now). The token is in the `201` answer, once:
+**Make a service token** (for a program; here only `diagnostics:read`, to read what a process says about itself, ending a year from now). The token is in the `201` answer, once:
 
 ```sh
 curl -sS -X POST http://127.0.0.1:9701/v1/tokens -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-     --data '{"label": "monitoring script", "scopes": ["console:execute"], "expiresAt": "2027-11-16T00:00:00Z"}'
+     --data '{"label": "monitoring script", "scopes": ["diagnostics:read"], "expiresAt": "2027-11-16T00:00:00Z"}'
 ```
 
 ```powershell
 $service = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:9701/v1/tokens -Headers $headers -ContentType 'application/json' `
-    -Body (@{ label = 'monitoring script'; scopes = @('console:execute'); expiresAt = '2027-11-16T00:00:00Z' } | ConvertTo-Json)
+    -Body (@{ label = 'monitoring script'; scopes = @('diagnostics:read'); expiresAt = '2027-11-16T00:00:00Z' } | ConvertTo-Json)
 $service.token; $service.details.tokenId
 ```
 
-**Run a console command** (on the process that serves the address; the answer is `{status, output, truncated, message}`, [the console](#the-console)):
+**Read a process, and stop it** (on the process that serves the address; the typed routes of [typed operations](#typed-operations) have the bodies):
 
 ```sh
-curl -sS -X POST http://127.0.0.1:9701/v1/console/commands -H "Authorization: Bearer $SERVICE_TOKEN" \
-     -H 'Content-Type: application/json' --data '{"command": "show regions"}'
+curl -sS http://127.0.0.1:9702/v1/process -H "Authorization: Bearer $SERVICE_TOKEN"        # name, run id, regions: needs diagnostics:read
+curl -sS -X POST http://127.0.0.1:9702/v1/process/alerts -H "Authorization: Bearer $SERVICE_TOKEN" \
+     -H 'Content-Type: application/json' --data '{"message": "Restart in 5 minutes"}'        # needs announce:write
 ```
 
-```powershell
-Invoke-RestMethod -Method Post -Uri http://127.0.0.1:9701/v1/console/commands -Headers @{ Authorization = "Bearer $($service.token)" } `
-    -ContentType 'application/json' -Body (@{ command = 'show regions' } | ConvertTo-Json)
-```
-
-**Follow the console's output** (needs `console:read`, which an account is granted on its own, in no template; `-N` stops curl buffering; resume with
+**Follow the process's log** (needs `diagnostics:read`; `-N` stops curl buffering; resume with
 `-H 'Last-Event-ID: <the last id>'`):
 
 ```sh
-curl -sS -N http://127.0.0.1:9701/v1/console/stream -H "Authorization: Bearer $TOKEN"
+curl -sS -N http://127.0.0.1:9702/v1/diagnostics/log -H "Authorization: Bearer $TOKEN"
 ```
 
 **List and revoke**:
@@ -1017,10 +894,10 @@ status, route and caller in ten seconds) without ever writing a token, a passwor
 | What you see | Why, and what to do |
 | --- | --- |
 | Nothing listens on the address | `enabled` is false (the log says "Off"), or a start-up problem stopped the whole process (a `[ADMIN API]` fatal line names the setting: the address, a missing certificate, `token_store = "resp"` with no connection, a connection that carries a password in a settings file), or the RESP server could not be reached at start-up. Two processes cannot share an address: each needs its own `listen` |
-| `GET /v1/capabilities` does not list `console`, or a route is `404` | That process does not serve the group: the messaging server hosts no API; a grid region and the grid server serve no accounts (a region: `tokens`, `console` and the typed operations; the grid server: `tokens`, `console`, `process`, `jobs`, `events`), so `POST /v1/auth/login` goes to the user server |
+| `GET /v1/capabilities` does not list a group, or a route is `404` | That process does not serve the group: the messaging server hosts no API; a grid region and the grid server serve no accounts, and **no process serves a console** (a region: `tokens` and the typed operations; the grid server: `tokens`, `console`, `process`, `jobs`, `events`), so `POST /v1/auth/login` goes to the user server |
 | **`503` on everything but `/v1/health`, and `/v1/health` says `down`**: the **store is down** | The API fails closed. Check the Valkey or Garnet server and the network to it; the log says "Lost the connection to the RESP token store" and, when it is back, "reachable again". Viewers and regions are not affected. A store that is full under `noeviction` also refuses writes (`503`): raise `maxmemory` or find what filled it |
 | `503` with `Retry-After: 1` on a login | This process is already checking its limit of logins (`login_max_pending`), or the account's permissions changed while the token was being issued: try again |
-| `503` on `GET /v1/console/stream` | Sixteen streams are already open on that process; close one |
+| `503` on `GET /v1/diagnostics/log` or `GET /v1/events` | Sixteen streams are already open on that process; close one |
 | **`401` on a token that worked** (it is **revoked**, or has lapsed) | Every refusal looks the same on purpose. Causes: the token was revoked (logout, `DELETE`, a revoke-all); a login passed its idle timeout (60 minutes) or its 12-hour cap; a service token reached its `expiresAt`; the **account lost access** (a scope removed, estate manager roles changed, an operator's password reset), which revokes every token it holds, service tokens it made included; the store lost the data (no persistence) or you changed to another store; the process uses `memory` and restarted; a proxy dropped the `Authorization` header. Make a new token. `401` is never retried by a program |
 | `401 invalid_credentials` on a login | The name or password is wrong, the account is blocked, or it does not hold `auth:login`: all the same answer, no sooner than a second after the request |
 | `403 forbidden` on `scopes:apply`, a grant or a removal, though the token has `access:write` | The request would grant or remove a scope the caller does not hold (the answer does not say which): the whole request is refused and nothing changed. Check `GET /v1/auth/whoami` against the template's list or the account's scopes. A service token never holds `auth:login`, so it cannot apply `observer` or `administrator` |
@@ -1035,24 +912,20 @@ status, route and caller in ten seconds) without ever writing a token, a passwor
 | A region process does not start a region though a definition exists | The definition is `enabled: false` (the log has an `Info` line naming it): `PUT /v1/regions/{id}` `{"enabled": true}` and restart the process |
 | `409 too_many_templates` | There are 100 custom templates already; delete one. Replacing one that exists is still allowed |
 | `400 token_in_query` | A token was in the URL, query or path. It is **revoked** if it was valid. Send it in the `Authorization` header only |
-| `403 forbidden` | The token lacks the route's scope. `403 scope_not_held` when making a service token: the creator lacks a scope it asked for. `403 forbidden_command`: the command is for the terminal only |
+| `403 forbidden` | The token lacks the route's scope. `403 scope_not_held` when making a service token: the creator lacks a scope it asked for. A token made with the removed `console:execute` holds no scope that works: make a new one |
 | **`429` with `Retry-After`** on a login: **throttled** | This address failed 10 times in 15 minutes to log in as one name (`throttle_admin_name_failures`), or 30 times whatever the name (`throttle_admin_address_failures`). The refusal ends with the window, whatever the password. Other addresses are not affected. **Slowing:** separately, after five failures against a name from anywhere, each further failed login is answered a quarter second later, up to three seconds (`throttle_slowing_max_seconds`); a correct password is never held back by it. Behind a reverse proxy everyone shares one address, so one attacker can lock the administrator out for the window: raise the two limits or reach the login directly ([Concepts](#concepts), [security.md](security.md#throttled-logins)) |
 | **A stream ends** by itself | It checks the token every 15 seconds, at each heartbeat, and ends when the token was revoked, lapsed, or the store cannot be reached (a reconnect then gets `401` or `503`). It also ends when the process stops, or the client or a proxy drops it (a proxy that buffers or times out an idle response: switch its buffering off; the stream sends `X-Accel-Buffering: no`). A resumed stream sends `Last-Event-ID` and gets what it missed; an `event: gap` says how many lines were lost |
-| `409 console_busy` | Another API command is still running on that process; retry after a second. `quit`, `shutdown` and `restart` are never held back |
-| A command answers `running` | It had not finished in 30 seconds and carries on (the stream shows the rest), or it stopped the process, as `quit` does |
-| A command answers `unknown_command`, `needs_input`, `failed` | No command by that name on that process (`help`); it asked a question: give every argument on the line; it threw (the process's log has the type and stack) |
 | The log warns "Listening on ... without TLS" | The listener is off loopback with no certificate: set `tls_certificate` or put a TLS proxy in front |
 | The log warns the store's `maxmemory-policy` is not `noeviction`, or notes it keeps no append-only file | Fix the server ([the settings above](#what-the-server-must-do)) |
 | The log warns the clock is out by more than a minute | The process's clock and the store's differ; tokens are judged by the store's clock, so only the note matters, but fix the time source |
 | Tokens vanish at every restart | `token_store` is `memory`, or the store has no persistence |
-| A `config set` or `command-script` is refused | These are for the terminal only; run them at the console |
 
 ## Operator's checklist
 
 Before the API is reachable from anywhere but the machine itself:
 
 1. **Decide whether the grid needs it at all.** `enabled` is off by default. A grid whose website drives the grid manager, or an operator who
-   wants a remote console, turns it on in the processes involved.
+   wants the typed routes (there is no remote console), turns it on in the processes involved.
 2. **Run a store, and it is not the memory store** (a grid): Valkey or Garnet, `noeviction`, persistence on, a password, a private
    network. Back up its data.
 3. **Give each process its own `listen`**, on loopback or a private address, and put TLS on the listener or a TLS proxy in front;
@@ -1060,9 +933,9 @@ Before the API is reachable from anywhere but the machine itself:
 4. **Set `token_store = "resp"` and the connection** in every process that serves the API, the password from the environment or a
    file, never a settings file.
 5. **Use a dedicated administrator account** (granted `administrator`, with a long password) for making tokens. Log in, make what you need,
-   log out. **Know who holds the powerful scopes**: `GET /v1/scopes/console:execute/holders` (it is every scope), `access:write` and `tokens:admin`.
+   log out. **Know who holds the powerful scopes**: `GET /v1/scopes/process:control/holders` (it stops processes), `moderation:write` and `content:write` (they delete and replace content), `access:write` and `tokens:admin`.
 6. **Make service tokens with the fewest scopes, an expiry, and a label that says what each is for**, and store them as secrets.
-   Remember that **`console:execute` equals every scope**: grant it to one service that needs it, rarely, and to nothing else.
+   Remember that **`process:control` stops every region of a process**: grant it to one service that needs it, and to nothing else.
    Service tokens carry their creator's user id: a change to that account ends them.
 7. **Write down how to revoke**: `DELETE /v1/tokens/{id}` for one, `POST /v1/tokens/revoke-all?user=` for an account (the emergency
    button). A block through the API revokes the account's tokens itself; **revoke by hand an account that a website blocked** by writing the `users` table, which Halcyon does not see.

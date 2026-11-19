@@ -31,7 +31,7 @@ namespace Halcyon.AdminApi.Tests
 
         private static AdminApiRouteGroup TestGroup()
         {
-            return new AdminApiRouteGroup("console", group =>
+            return new AdminApiRouteGroup("scopes", group =>
             {
                 // A listener test, not an access test: the routes take no token (every group route must say what it takes).
                 group.AllowWithoutToken();
@@ -62,12 +62,12 @@ namespace Halcyon.AdminApi.Tests
         {
             using ApiServerFixture api = new ApiServerFixture(groups: new[] { TestGroup() });
 
-            using HttpResponseMessage response = await api.Http.GetAsync("/v1/console/ok");
+            using HttpResponseMessage response = await api.Http.GetAsync("/v1/scopes/ok");
 
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             Assert.That(response.Content.Headers.ContentType.MediaType, Is.EqualTo("application/json"));
             Assert.That(await response.Content.ReadAsStringAsync(), Is.EqualTo("{\"status\":\"fine\"}"));
-            Assert.That(api.Server.RouteGroups, Is.EqualTo(new[] { "console" }));
+            Assert.That(api.Server.RouteGroups, Is.EqualTo(new[] { "scopes" }));
         }
 
         [Test]
@@ -90,7 +90,7 @@ namespace Halcyon.AdminApi.Tests
         {
             using ApiServerFixture api = new ApiServerFixture(groups: new[] { TestGroup() });
 
-            using HttpResponseMessage response = await api.Http.DeleteAsync("/v1/console/ok");
+            using HttpResponseMessage response = await api.Http.DeleteAsync("/v1/scopes/ok");
 
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.MethodNotAllowed));
             Assert.That((await ApiServerFixture.ReadError(response)).Error, Is.EqualTo("method_not_allowed"));
@@ -101,7 +101,7 @@ namespace Halcyon.AdminApi.Tests
         {
             using ApiServerFixture api = new ApiServerFixture(groups: new[] { TestGroup() });
 
-            using HttpResponseMessage response = await api.Http.GetAsync("/v1/console/throw");
+            using HttpResponseMessage response = await api.Http.GetAsync("/v1/scopes/throw");
             string body = await response.Content.ReadAsStringAsync();
 
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.InternalServerError));
@@ -118,7 +118,7 @@ namespace Halcyon.AdminApi.Tests
         {
             using ApiServerFixture api = new ApiServerFixture(groups: new[] { TestGroup() });
 
-            using HttpResponseMessage response = await api.Http.GetAsync("/v1/console/status/" + status);
+            using HttpResponseMessage response = await api.Http.GetAsync("/v1/scopes/status/" + status);
 
             Assert.That((int)response.StatusCode, Is.EqualTo(status));
             Assert.That((await ApiServerFixture.ReadError(response)).Error, Is.EqualTo(code));
@@ -129,7 +129,7 @@ namespace Halcyon.AdminApi.Tests
         {
             using ApiServerFixture api = new ApiServerFixture(groups: new[] { TestGroup() });
 
-            using HttpResponseMessage response = await api.Http.PostAsync("/v1/console/echo", Json("{\"text\":\"hello\"}"));
+            using HttpResponseMessage response = await api.Http.PostAsync("/v1/scopes/echo", Json("{\"text\":\"hello\"}"));
 
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             Assert.That(await response.Content.ReadAsStringAsync(), Is.EqualTo("{\"text\":\"hello\"}"));
@@ -142,7 +142,7 @@ namespace Halcyon.AdminApi.Tests
         {
             using ApiServerFixture api = new ApiServerFixture(groups: new[] { TestGroup() });
 
-            using HttpResponseMessage response = await api.Http.PostAsync("/v1/console/echo", Json(body));
+            using HttpResponseMessage response = await api.Http.PostAsync("/v1/scopes/echo", Json(body));
 
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
             Assert.That((await ApiServerFixture.ReadError(response)).Error, Is.EqualTo("bad_request"));
@@ -153,7 +153,7 @@ namespace Halcyon.AdminApi.Tests
         {
             using ApiServerFixture api = new ApiServerFixture(groups: new[] { TestGroup() });
 
-            using HttpResponseMessage response = await api.Http.PostAsync("/v1/console/echo", new StringContent("text=hello", Encoding.UTF8, "application/x-www-form-urlencoded"));
+            using HttpResponseMessage response = await api.Http.PostAsync("/v1/scopes/echo", new StringContent("text=hello", Encoding.UTF8, "application/x-www-form-urlencoded"));
 
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.UnsupportedMediaType));
             Assert.That((await ApiServerFixture.ReadError(response)).Error, Is.EqualTo("unsupported_media_type"));
@@ -165,7 +165,7 @@ namespace Halcyon.AdminApi.Tests
             using ApiServerFixture api = new ApiServerFixture(groups: new[] { TestGroup() });
             string text = new string('a', (int)AdminApiServer.MaxRequestBodyBytes + 1);
 
-            using HttpResponseMessage response = await api.Http.PostAsync("/v1/console/echo", Json("{\"text\":\"" + text + "\"}"));
+            using HttpResponseMessage response = await api.Http.PostAsync("/v1/scopes/echo", Json("{\"text\":\"" + text + "\"}"));
 
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.RequestEntityTooLarge));
             Assert.That((await ApiServerFixture.ReadError(response)).Error, Is.EqualTo("payload_too_large"));
@@ -176,7 +176,7 @@ namespace Halcyon.AdminApi.Tests
         {
             using ApiServerFixture api = new ApiServerFixture(groups: new[] { TestGroup() });
 
-            foreach (string path in new[] { "/v1/console/ok", "/v1/nothing", "/v1/console/throw" })
+            foreach (string path in new[] { "/v1/scopes/ok", "/v1/nothing", "/v1/scopes/throw" })
             {
                 using HttpResponseMessage response = await api.Http.GetAsync(path);
 
@@ -200,14 +200,14 @@ namespace Halcyon.AdminApi.Tests
             using (HttpResponseMessage other = await Preflight(api, "https://evil.example.com"))
                 Assert.That(other.Headers.Contains("Access-Control-Allow-Origin"), Is.False);
 
-            using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, "/v1/console/ok"))
+            using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, "/v1/scopes/ok"))
             {
                 request.Headers.Add("Origin", "https://evil.example.com");
                 using HttpResponseMessage response = await api.Http.SendAsync(request);
                 Assert.That(response.Headers.Contains("Access-Control-Allow-Origin"), Is.False);
             }
 
-            using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, "/v1/console/ok"))
+            using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, "/v1/scopes/ok"))
             {
                 request.Headers.Add("Origin", "https://admin.example.org");
                 using HttpResponseMessage response = await api.Http.SendAsync(request);
@@ -227,7 +227,7 @@ namespace Halcyon.AdminApi.Tests
 
         private static async Task<HttpResponseMessage> Preflight(ApiServerFixture api, string origin)
         {
-            using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Options, "/v1/console/echo");
+            using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Options, "/v1/scopes/echo");
             request.Headers.Add("Origin", origin);
             request.Headers.Add("Access-Control-Request-Method", "POST");
             request.Headers.Add("Access-Control-Request-Headers", "authorization,content-type");
@@ -296,7 +296,7 @@ namespace Halcyon.AdminApi.Tests
 
             Assert.That(api.BaseAddress.Scheme, Is.EqualTo("https"));
 
-            using (HttpResponseMessage response = await api.Http.GetAsync("/v1/console/ok"))
+            using (HttpResponseMessage response = await api.Http.GetAsync("/v1/scopes/ok"))
                 Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
             // Plain HTTP to the same port gets no answer from the API.
@@ -304,7 +304,7 @@ namespace Halcyon.AdminApi.Tests
             Uri insecure = new UriBuilder(api.BaseAddress) { Scheme = "http" }.Uri;
             try
             {
-                using HttpResponseMessage response = await plain.GetAsync(new Uri(insecure, "/v1/console/ok"));
+                using HttpResponseMessage response = await plain.GetAsync(new Uri(insecure, "/v1/scopes/ok"));
                 Assert.That(response.StatusCode, Is.Not.EqualTo(HttpStatusCode.OK));
             }
             catch (HttpRequestException)

@@ -1038,7 +1038,7 @@ namespace Halcyon.IntegrationTests
             MySQLAdminAccounts accounts = new MySQLAdminAccounts(HalcyonDatabase.CoreConnectionString);
             Guid target = await Create(await Service(new[] { AdminScopes.UsersWrite }));
             m_access.Grant(target, new[] { AdminScopes.RegionsRead }, MySQLAdminAccess.NobodyGranted, null);
-            string[] held = AllScopes.Where(s => s != AdminScopes.ConsoleExecute).ToArray();
+            string[] held = AllScopes.Where(s => s != AdminScopes.GridWrite).ToArray();
             m_users.Passwords.HashNewPassword("a new password", out string phc, out string placeholder);
             string before = Stored(target);
 
@@ -1060,7 +1060,7 @@ namespace Halcyon.IntegrationTests
 
                     // The other request has granted a scope the caller lacks, and not yet committed it.
                     using (MySqlCommand grant = new MySqlCommand(
-                        "INSERT INTO adminapi_account_scopes (userId, scope, granted, grantedBy, via) VALUES (@u, 'console:execute', UTC_TIMESTAMP(), @g, NULL)", other, transaction))
+                        "INSERT INTO adminapi_account_scopes (userId, scope, granted, grantedBy, via) VALUES (@u, 'grid:write', UTC_TIMESTAMP(), @g, NULL)", other, transaction))
                     {
                         grant.Parameters.AddWithValue("@u", target.ToString());
                         grant.Parameters.AddWithValue("@g", Guid.Empty.ToString());
@@ -1076,7 +1076,7 @@ namespace Halcyon.IntegrationTests
                     AccountChange result = await write;
 
                     Assert.That(result.Outcome, Is.EqualTo(AccountOutcome.Escalation), "seeing the scope that arrived");
-                    Assert.That(result.Lacking, Is.EqualTo(new[] { AdminScopes.ConsoleExecute }));
+                    Assert.That(result.Lacking, Is.EqualTo(new[] { AdminScopes.GridWrite }));
                 }
             }
 

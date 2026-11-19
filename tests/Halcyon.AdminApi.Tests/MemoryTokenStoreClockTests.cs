@@ -21,7 +21,7 @@ namespace Halcyon.AdminApi.Tests
                 Kind = PrincipalKind.User,
                 UserId = user,
                 UserName = "Test Admin",
-                Scopes = new[] { "console:read" },
+                Scopes = new[] { "regions:read" },
                 IdleTimeout = TimeSpan.FromMinutes(AdminApiSettings.DefaultSessionIdleMinutes),
                 Lifetime = TimeSpan.FromHours(AdminApiSettings.DefaultSessionAbsoluteHours),
             };

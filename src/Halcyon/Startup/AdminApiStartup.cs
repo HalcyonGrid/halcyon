@@ -29,7 +29,6 @@ using System;
 using System.Collections.Generic;
 using Halcyon.AdminApi;
 using Halcyon.AdminApi.Auth;
-using Halcyon.AdminApi.Consoles;
 using Halcyon.Framework;
 using Halcyon.Framework.Communications;
 
@@ -54,7 +53,7 @@ namespace Halcyon
         }
 
         /// <summary>
-        /// The route groups a region serves: <c>tokens</c> and <c>console</c> (this process's console), the typed operations of a region process (<c>process</c>, <c>running-regions</c>, <c>jobs</c>, <c>events</c>), <c>diagnostics</c> (its log), and nothing else. The accounts are the
+        /// The route groups a region serves: <c>tokens</c>, the typed operations of a region process (<c>process</c>, <c>running-regions</c>, <c>jobs</c>, <c>events</c>), <c>diagnostics</c> (its log), and nothing else. The accounts are the
         /// user server's, which serves <c>auth</c>, the access routes and <c>regions</c>; a token from it works here when both share a RESP
         /// store (ADR 0040).
         /// </summary>
@@ -62,8 +61,6 @@ namespace Halcyon
         {
             List<AdminApiRouteGroup> groups = new List<AdminApiRouteGroup>();
             groups.Add(TokenRoutes.Group());
-            if (MainConsole.Instance != null)
-                groups.Add(ConsoleRoutes.Group(MainConsole.Instance));
 
             // The typed operations of a region process (brief 43): process, running-regions, jobs and events. They call the scenes, so they live here.
             groups.AddRange(SimulatorOperationRoutes.Groups(halcyon));

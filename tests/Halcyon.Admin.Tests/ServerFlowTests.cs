@@ -131,8 +131,8 @@ namespace Halcyon.Admin.Tests
         public async Task ATokenMayNotHoldMoreThanItsMakerDoesAndRevokeAllEndsEveryTokenOfAnAccount()
         {
             string login = await m_server.Login();
-            CliResult beyond = await Admin(login, "token", "create", "--label", "x", "--scope", "console:execute");
-            Assert.That(beyond.Exit, Is.EqualTo(0), "the administrator holds every scope an account may hold, the console's included");
+            CliResult beyond = await Admin(login, "token", "create", "--label", "x", "--scope", "process:control");
+            Assert.That(beyond.Exit, Is.EqualTo(0), "the administrator holds every scope an account may hold");
 
             CliResult unknown = await Admin(login, "token", "create", "--label", "x", "--scope", "region:self");
             Assert.That(unknown.Exit, Is.EqualTo(1));
