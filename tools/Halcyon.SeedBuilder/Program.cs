@@ -1,0 +1,64 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text.Json;
+
+namespace Halcyon.SeedBuilder
+{
+    /// <summary>
+    /// <c>Halcyon.SeedBuilder [--content DIR] [--output DIR]</c>: writes <c>region-a.oar</c>, <c>region-b.oar</c> and <c>manifest.json</c> (what is in them, for the tests that check a running grid against it) to
+    /// the output directory (default <c>artifacts/seed</c>), from the scripts and notecards in the content directory (default <c>deploy/compose/seed</c>). Run from the repository root by
+    /// <c>mise run seed:build</c>. Exit code 0 on success, 2 for a bad command line, 1 for anything else.
+    /// </summary>
+    public static class Program
+    {
+        public static int Main(string[] args)
+        {
+            string content = Path.Combine("deploy", "compose", "seed");
+            string output = Path.Combine("artifacts", "seed");
+
+            for (int i = 0; i < args.Length; i++)
+            {
+                if ((args[i] == "--content" || args[i] == "--output") && i + 1 < args.Length)
+                {
+                    if (args[i] == "--content")
+                        content = args[++i];
+                    else
+                        output = args[++i];
+                }
+                else
+                {
+                    Console.Error.WriteLine("Usage: Halcyon.SeedBuilder [--content DIR] [--output DIR]");
+                    return 2;
+                }
+            }
+
+            try
+            {
+                Run(content, output);
+                return 0;
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException)
+            {
+                Console.Error.WriteLine("The seed world could not be built: " + e.Message);
+                return 1;
+            }
+        }
+
+        /// <summary>Builds the world and writes the archives and the manifest.</summary>
+        public static void Run(string contentDirectory, string outputDirectory)
+        {
+            BuiltRegion[] regions = SeedWorld.Build(new ContentFiles(contentDirectory));
+            List<object> manifest = new List<object>();
+
+            foreach (BuiltRegion region in regions)
+            {
+                OarWriter.Write(Path.Combine(outputDirectory, region.ArchiveName), region);
+                manifest.Add(new { name = region.Name, archive = region.ArchiveName, objects = region.Objects.Count, prims = region.PrimCount, assets = region.Assets.Count });
+                Console.WriteLine(region.ArchiveName + ": " + region.Name + ", " + region.Objects.Count + " objects (" + region.PrimCount + " prims), " + region.Assets.Count + " assets");
+            }
+
+            File.WriteAllText(Path.Combine(outputDirectory, "manifest.json"), JsonSerializer.Serialize(new { owner = SeedIds.TestAccount.ToString(), regions = manifest }, new JsonSerializerOptions { WriteIndented = true }) + "\n");
+        }
+    }
+}

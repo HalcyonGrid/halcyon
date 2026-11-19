@@ -29,6 +29,7 @@ using Halcyon.ApplicationPlugins.ChatLog;
 using Halcyon.ApplicationPlugins.CreateCommsManager;
 using Halcyon.ApplicationPlugins.LoadRegions;
 using Halcyon.ApplicationPlugins.RegionModulesController;
+using Halcyon.ApplicationPlugins.SeedRegion;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -249,6 +250,8 @@ namespace Halcyon
                 new RegionModulesStartup(),
                 new CommunicationsStartup(),
                 regionLoading,
+                // After the regions have loaded their content and before anything else can change it: the admin API starts listening in the next step.
+                new RegionSeedStartup(),
                 m_adminApiStartup,
                 new ChatLogFileBackend(),
             };

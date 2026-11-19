@@ -1,0 +1,219 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net.Http;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using NUnit.Framework;
+using static Halcyon.ContainerTests.Processes;
+
+namespace Halcyon.ContainerTests
+{
+    /// <summary>
+    /// The Compose test grid with its seed world (handoff brief 32; <c>mise run grid:up</c> does what the fixture does by hand: <c>HALCYON_SEED=1</c> and <c>HALCYON_SEED_DIR</c> at <c>artifacts/seed</c>, which
+    /// <c>mise run seed:build</c> writes). When <c>up --wait</c> returns both regions hold the objects the build's manifest lists, owned by the test account; a restart does not load the archive again; and a region
+    /// that has content and no marker is left as it is. One grid for the fixture, always taken down with its volumes.
+    /// </summary>
+    [TestFixture]
+    [NonParallelizable]
+    public class SeededGridTests
+    {
+        private static readonly TimeSpan UpTimeLimit = TimeSpan.FromMinutes(15);
+        private const string TestAccount = "5d8a2c10-0000-4000-8000-000000ac0001";
+        private const string RegionAId = "5d8a2c10-0000-4000-8000-0000000a0001";
+        private const string RegionBId = "5d8a2c10-0000-4000-8000-0000000b0001";
+
+        private string m_composeFile;
+        private string m_project;
+        private JsonElement m_manifest;
+        private readonly Dictionary<string, string> m_environment = new Dictionary<string, string>();
+
+        [OneTimeSetUp]
+        public void BringUpTheGridWithTheSeed()
+        {
+            string seed = Path.Combine(RepositoryRoot(), "artifacts", "seed");
+            string manifest = Path.Combine(seed, "manifest.json");
+            Assert.That(File.Exists(manifest), Is.True, "Not found: " + manifest + ". Run `mise run seed:build` first (`mise run test:containers` does).");
+            m_manifest = JsonDocument.Parse(File.ReadAllText(manifest)).RootElement.Clone();
+
+            m_composeFile = Path.Combine(RepositoryRoot(), "deploy", "compose", "compose.yaml");
+            m_project = "halcyon-seed-" + Guid.NewGuid().ToString("N").Substring(0, 8);
+
+            // What deploy/compose/seed-switch.sh sets for the mise tasks.
+            m_environment["HALCYON_SEED"] = "1";
+            m_environment["HALCYON_SEED_DIR"] = seed;
+            foreach (KeyValuePair<string, string> pair in m_environment)
+                Environment.SetEnvironmentVariable(pair.Key, pair.Value);
+
+            ProcessResult up = Compose(UpTimeLimit, "up", "--wait", "--quiet-pull");
+            Assert.That(up.ExitCode, Is.EqualTo(0),
+                "docker compose up --wait failed (are ports 8000, 8002, 8004, 9000 and 9001 free on 127.0.0.1, and are the images built with `mise run images:build`?)\n" + up.Output + "\n" + Logs());
+        }
+
+        [OneTimeTearDown]
+        public void TakeDownTheGrid()
+        {
+            if (m_project != null)
+                Compose(TimeSpan.FromMinutes(3), "down", "--volumes", "--remove-orphans");
+
+            foreach (string name in m_environment.Keys)
+                Environment.SetEnvironmentVariable(name, null);
+        }
+
+        private JsonElement Expected(string name)
+        {
+            return m_manifest.GetProperty("regions").EnumerateArray().Single(r => r.GetProperty("name").GetString() == name);
+        }
+
+        private int Prims(string regionId)
+        {
+            return int.Parse(Mysql("halcyon_rdb", "SELECT COUNT(*) FROM prims WHERE RegionUUID = '" + regionId + "'").Trim());
+        }
+
+        [Test, Order(1)]
+        public void BothRegionsHoldTheSeededObjectsOwnedAndCreatedByTheTestAccountWhenUpReturns()
+        {
+            Assert.That(m_manifest.GetProperty("owner").GetString(), Is.EqualTo(TestAccount));
+
+            foreach ((string name, string id) in new[] { ("Test Region A", RegionAId), ("Test Region B", RegionBId) })
+            {
+                int prims = Expected(name).GetProperty("prims").GetInt32();
+                Assert.That(prims, Is.GreaterThan(0), name);
+                Assert.That(Prims(id), Is.EqualTo(prims), name + " does not hold the prims of its archive\n" + Logs("region-a") + Logs("region-b"));
+
+                // Owner and creator of every prim: the test account, not the estate owner the archive's strangers would have become.
+                string owners = Mysql("halcyon_rdb", "SELECT DISTINCT OwnerID, CreatorID FROM prims WHERE RegionUUID = '" + id + "'").Trim();
+                Assert.That(owners, Is.EqualTo(TestAccount + "\t" + TestAccount), name);
+
+            }
+
+            // The Hello box's script is an inventory item of its prim, owned by the test account.
+            Assert.That(Mysql("halcyon_rdb", "SELECT ownerID, assetType FROM primitems WHERE name = 'hello' AND primID IN (SELECT UUID FROM prims WHERE RegionUUID = '" + RegionAId + "')").Trim(), Is.EqualTo(TestAccount + "\t10"));
+
+            // The estate of a new grid is the test account's.
+            Assert.That(Mysql("halcyon", "SELECT EstateOwner FROM estate_settings").Trim().Split('\n'), Does.Contain(TestAccount), "the estate is not the test account's");
+        }
+
+        [Test, Order(2)]
+        public void EachRegionWroteItsMarkerAndSaidSoOnceInItsLog()
+        {
+            foreach ((string service, string id) in new[] { ("region-a", RegionAId), ("region-b", RegionBId) })
+            {
+                string log = Logs(service);
+                Assert.That(log, Does.Contain("[SEED]: Region ").And.Contain(" is seeded: ").And.Contain("[ARCHIVER]: Terrain loaded."), service + "\n" + log);
+                Assert.That(MarkerExists(service, id), Is.True, "no marker for " + service);
+            }
+        }
+
+        [Test, Order(3)]
+        public async Task TheTestAccountLogsInAndIsSentToARegion()
+        {
+            string hash = Convert.ToHexString(MD5.HashData(Encoding.UTF8.GetBytes("halcyon-test-pass"))).ToLowerInvariant();
+            string request = "<?xml version=\"1.0\"?><methodCall><methodName>login_to_simulator</methodName><params><param><value><struct>"
+                + Member("first", "Test") + Member("last", "User") + Member("passwd", "$1$" + hash) + Member("start", "last")
+                + Member("channel", "containertest") + Member("version", "1") + Member("platform", "Lin") + Member("mac", "00:00:00:00:00:00")
+                + Member("id0", "0") + Member("agree_to_tos", "true") + Member("read_critical", "true")
+                + "</struct></value></param></params></methodCall>";
+
+            using (HttpClient client = new HttpClient { Timeout = TimeSpan.FromSeconds(60) })
+            using (HttpResponseMessage response = await client.PostAsync("http://127.0.0.1:8002/", new StringContent(request, Encoding.UTF8, "text/xml")))
+            {
+                string body = await response.Content.ReadAsStringAsync();
+                Assert.That(Regex.IsMatch(body, @"<name>login</name>\s*<value>\s*<string>true</string>"), Is.True, "The test account's login was refused.\n" + body + "\n" + Logs("userserver"));
+                Assert.That(Regex.IsMatch(body, @"<name>sim_port</name>\s*<value>\s*<i4>900[01]</i4>"), Is.True, body);
+            }
+        }
+
+        [Test, Order(4)]
+        public void ARestartOfARegionDoesNotLoadTheArchiveAgain()
+        {
+            int before = Prims(RegionAId);
+
+            Assert.That(Compose(TimeSpan.FromMinutes(3), "restart", "--timeout", "60", "region-a").ExitCode, Is.EqualTo(0));
+            Assert.That(Compose(TimeSpan.FromMinutes(5), "up", "-d", "--wait", "region-a").ExitCode, Is.EqualTo(0), Logs("region-a"));
+
+            Assert.That(Prims(RegionAId), Is.EqualTo(before), "the archive was loaded again");
+            Assert.That(Logs("region-a"), Does.Contain("has used its seed already"));
+        }
+
+        [Test, Order(5)]
+        public void ARegionWithContentAndNoMarkerIsNeverSeededOverThatContent()
+        {
+            int before = Prims(RegionAId);
+            Assert.That(Compose(TimeSpan.FromMinutes(3), "stop", "--timeout", "60", "region-a").ExitCode, Is.EqualTo(0));
+
+            // A tester's edit, and a volume that has lost its marker (or never had one: a grid that was started without the seed and given the seed after).
+            Mysql("halcyon_rdb", "UPDATE prims SET Name = 'edited by hand' WHERE RegionUUID = '" + RegionAId + "' AND Name = 'Hello box'");
+            RemoveMarker(RegionAId);
+            Assert.That(MarkerExists("region-a", RegionAId), Is.False);
+
+            Assert.That(Compose(TimeSpan.FromMinutes(5), "up", "-d", "--wait", "region-a").ExitCode, Is.EqualTo(0), Logs("region-a"));
+
+            Assert.That(Prims(RegionAId), Is.EqualTo(before), "the archive was loaded over the region's content");
+            Assert.That(Mysql("halcyon_rdb", "SELECT COUNT(*) FROM prims WHERE RegionUUID = '" + RegionAId + "' AND Name = 'edited by hand'").Trim(), Is.EqualTo("1"), "the edit was lost");
+            Assert.That(Logs("region-a"), Does.Contain("the seed is for an empty region"));
+            Assert.That(MarkerExists("region-a", RegionAId), Is.False, "a skipped region is not marked");
+        }
+
+        #region Docker
+
+        private static string Member(string name, string value)
+        {
+            return "<member><name>" + name + "</name><value><string>" + System.Security.SecurityElement.Escape(value) + "</string></value></member>";
+        }
+
+        private ProcessResult Compose(TimeSpan limit, params string[] arguments)
+        {
+            List<string> all = new List<string> { "compose", "-p", m_project, "-f", m_composeFile };
+            all.AddRange(arguments);
+            return Run(limit, "docker", all.ToArray());
+        }
+
+        private string Logs(string service = null)
+        {
+            ProcessResult logs = service == null
+                ? Compose(TimeSpan.FromMinutes(1), "logs", "--no-color", "--tail", "200")
+                : Compose(TimeSpan.FromMinutes(1), "logs", "--no-color", "--tail", "600", service);
+            return Regex.Replace(logs.Output, "\u001b\\[[0-9;?]*[A-Za-z]", string.Empty);
+        }
+
+        /// <summary>Whether <c>/data/seed/ID.done</c> is in the region's volume (docker cp needs no shell in the image).</summary>
+        private bool MarkerExists(string service, string regionId)
+        {
+            string target = Path.Combine(Path.GetTempPath(), "halcyon-marker-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                return Compose(TimeSpan.FromSeconds(60), "cp", service + ":/data/seed/" + regionId + ".done", target).ExitCode == 0 && File.Exists(target);
+            }
+            finally
+            {
+                if (File.Exists(target))
+                    File.Delete(target);
+            }
+        }
+
+        /// <summary>Removes the marker from the region's volume with the MySQL image the grid already has (the region's own image has no shell).</summary>
+        private void RemoveMarker(string regionId)
+        {
+            string image = Compose(TimeSpan.FromSeconds(30), "config", "--format", "json").Output;
+            string mysql = JsonDocument.Parse(image).RootElement.GetProperty("services").GetProperty("mysql").GetProperty("image").GetString();
+            ProcessResult removed = Run(TimeSpan.FromSeconds(120), "docker", "run", "--rm", "-v", m_project + "_region-a-data:/data", "--entrypoint", "rm", mysql, "-f", "/data/seed/" + regionId + ".done");
+            Assert.That(removed.ExitCode, Is.EqualTo(0), removed.Output);
+        }
+
+        /// <summary>Runs a statement as root in the grid's MySQL and returns its rows, tab separated.</summary>
+        private string Mysql(string database, string sql)
+        {
+            ProcessResult result = Compose(TimeSpan.FromSeconds(60), "exec", "-T", "-e", "MYSQL_PWD=halcyon-test-root", "mysql",
+                "mysql", "-uroot", "-N", database, "-e", sql);
+            Assert.That(result.ExitCode, Is.EqualTo(0), "mysql: " + result.Output);
+            return result.Output;
+        }
+
+        #endregion
+    }
+}

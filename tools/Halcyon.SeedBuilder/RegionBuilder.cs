@@ -1,0 +1,265 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Linq;
+using System.Text;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Scenes;
+using LibreMetaverse;
+
+namespace Halcyon.SeedBuilder
+{
+    /// <summary>An asset the archive carries (a script, a notecard, a mesh, an object): written to <c>assets/</c> and stored by the region when the archive is loaded.</summary>
+    public sealed record SeedAsset(UUID Id, AssetType Type, byte[] Data);
+
+    /// <summary>One region of the world as built: its objects, the assets they use that the archive must carry, and its land.</summary>
+    public sealed class BuiltRegion
+    {
+        /// <summary>The region's name, as in <c>deploy/compose/config/regions</c>.</summary>
+        public string Name { get; init; }
+
+        /// <summary>The file the archive is written to, <c>region-a.oar</c>.</summary>
+        public string ArchiveName { get; init; }
+
+        /// <summary>0 for the region at the west, 1 for the one beside it to the east.</summary>
+        public int Column { get; init; }
+
+        /// <summary>The objects (root parts with their links).</summary>
+        public IReadOnlyList<SceneObjectGroup> Objects { get; init; }
+
+        /// <summary>The assets the objects use that are not default assets of the grid.</summary>
+        public IReadOnlyList<SeedAsset> Assets { get; init; }
+
+        /// <summary>The land, <c>[x, y]</c> in metres, x to the east.</summary>
+        public float[,] Heights { get; init; }
+
+        /// <summary>The prims in all the objects: what the region's database holds a row for.</summary>
+        public int PrimCount
+        {
+            get { return Objects.Sum(o => o.GetParts().Count); }
+        }
+    }
+
+    /// <summary>
+    /// The shorthand the world is built with: a prim of a shape at a place (in region metres), more prims linked to it, hover text, a sit target, and what is inside (a script, a notecard, an object). Everything is
+    /// owned and created by the test account, with every permission for the owner and the next owner unless a method says otherwise, and every identifier is made from names (<see cref="SeedIds"/>).
+    /// </summary>
+    public sealed class RegionBuilder
+    {
+        /// <summary>The permissions of everything the world makes: copy, modify, transfer and move (and export for the owner, as a new prim has it).</summary>
+        private const uint Full = (uint)(PermissionMask.Copy | PermissionMask.Modify | PermissionMask.Transfer | PermissionMask.Move);
+
+        private readonly string m_name;
+        private readonly ContentFiles m_content;
+        private readonly List<SceneObjectGroup> m_objects = new List<SceneObjectGroup>();
+        private readonly Dictionary<UUID, SeedAsset> m_assets = new Dictionary<UUID, SeedAsset>();
+
+        /// <summary>The seconds since 1970 every part and item of the world says it was made at (fixed, so that a rebuild writes the same text).</summary>
+        public const int CreationDate = 1_700_000_000;
+
+        public RegionBuilder(string regionName, ContentFiles content)
+        {
+            m_name = regionName;
+            m_content = content;
+        }
+
+        public IReadOnlyList<SceneObjectGroup> Objects { get { return m_objects; } }
+
+        public IReadOnlyCollection<SeedAsset> Assets { get { return m_assets.Values; } }
+
+        public ContentFiles Content { get { return m_content; } }
+
+        // ---- shapes -----------------------------------------------------------------------------------------
+
+        public static PrimitiveBaseShape Box() { return PrimitiveBaseShape.CreateBox(); }
+
+        public static PrimitiveBaseShape Cylinder() { return PrimitiveBaseShape.CreateCylinder(); }
+
+        public static PrimitiveBaseShape Sphere() { return PrimitiveBaseShape.CreateSphere(); }
+
+        // ---- objects ----------------------------------------------------------------------------------------
+
+        /// <summary>A new object: one prim of <paramref name="shape"/>, <paramref name="size"/> metres, its centre at <paramref name="position"/> (region metres).</summary>
+        public SceneObjectGroup Add(string name, PrimitiveBaseShape shape, Vector3 size, Vector3 position)
+        {
+            SceneObjectPart root = NewPart(name, name, shape, size);
+            root.GroupPosition = position;
+            SceneObjectGroup group = new SceneObjectGroup(root);
+            m_objects.Add(group);
+            return group;
+        }
+
+        /// <summary>A prim linked to <paramref name="group"/>, its centre at <paramref name="position"/> (region metres). The root of every object here has no rotation, so the offset is the difference.</summary>
+        public SceneObjectPart Link(SceneObjectGroup group, string name, PrimitiveBaseShape shape, Vector3 size, Vector3 position)
+        {
+            SceneObjectPart part = NewPart(group.RootPart.Name + "/" + name, name, shape, size);
+            part.GroupPosition = group.RootPart.GroupPosition;
+            part.OffsetPosition = position - group.RootPart.GroupPosition;
+            group.AddPart(part);
+            return part;
+        }
+
+        private SceneObjectPart NewPart(string key, string name, PrimitiveBaseShape shape, Vector3 size)
+        {
+            shape.Scale = size;
+            SceneObjectPart part = new SceneObjectPart(SeedIds.TestAccount, shape, Vector3.Zero, Quaternion.Identity, Vector3.Zero, false);
+            part.Name = name;
+            part.UUID = SeedIds.Named(m_name + "/part/" + key + "/" + CountOf(key));
+            part.CreatorID = SeedIds.TestAccount;
+            part.LastOwnerID = SeedIds.TestAccount;
+            part.CreationDate = CreationDate;
+            part.Rezzed = DateTime.UnixEpoch.AddSeconds(CreationDate);
+            part.Material = 3; // wood, as a new prim
+            part.BaseMask = Full | (uint)PermissionMask.Export;
+            part.OwnerMask = Full | (uint)PermissionMask.Export;
+            part.NextOwnerMask = Full;
+            part.EveryoneMask = 0;
+            part.GroupMask = 0;
+            return part;
+        }
+
+        private readonly Dictionary<string, int> m_keyCounts = new Dictionary<string, int>();
+
+        // Two parts with the same name in one object (or two objects with one name) still get different identifiers, and always the same ones.
+        private int CountOf(string key)
+        {
+            m_keyCounts.TryGetValue(key, out int count);
+            m_keyCounts[key] = count + 1;
+            return count;
+        }
+
+        // ---- looks ------------------------------------------------------------------------------------------
+
+        /// <summary>The colour of every face of the part that has no colour of its own.</summary>
+        public static void Colour(SceneObjectPart part, float red, float green, float blue, float alpha = 1f)
+        {
+            Primitive.TextureEntry textures = part.Shape.Textures;
+            textures.DefaultTexture.RGBA = new Color4(red, green, blue, alpha);
+            part.Shape.Textures = textures;
+        }
+
+        /// <summary>Hover text above the part, opaque, in the given colour (255 at most for each). The text is cut at 254 characters by the part itself.</summary>
+        public static void HoverText(SceneObjectPart part, string text, byte red = 255, byte green = 255, byte blue = 255)
+        {
+            part.Text = text;
+            // The simulator keeps the alpha inverted (llSetText's 1.0 is 0 here): 0 is fully opaque.
+            part.TextColor = Color.FromArgb(0, red, green, blue);
+        }
+
+        /// <summary>The object is physical: it falls, rolls and is pushed.</summary>
+        public static void Physical(SceneObjectGroup group)
+        {
+            group.RootPart.ObjectFlags |= (uint)PrimFlags.Physics;
+        }
+
+        /// <summary>The object cannot be copied by anyone (by its owner and by the next owner): taking it removes it from the world, rezzing it removes it from the inventory.</summary>
+        public static void NoCopy(SceneObjectGroup group)
+        {
+            foreach (SceneObjectPart part in group.GetParts())
+            {
+                part.BaseMask &= ~(uint)PermissionMask.Copy;
+                part.OwnerMask &= ~(uint)PermissionMask.Copy;
+                part.NextOwnerMask &= ~(uint)PermissionMask.Copy;
+            }
+        }
+
+        /// <summary>Puts a default texture of the grid, with whatever <paramref name="configure"/> sets on it (repeats, offsets, rotation, colour, glow, full bright), on every face of the part that has none of its own.</summary>
+        public static void Texture(SceneObjectPart part, UUID textureId, Action<Primitive.TextureEntryFace> configure = null)
+        {
+            Primitive.TextureEntry textures = part.Shape.Textures;
+            textures.DefaultTexture.TextureID = textureId;
+            configure?.Invoke(textures.DefaultTexture);
+            part.Shape.Textures = textures;
+        }
+
+        // ---- inside -----------------------------------------------------------------------------------------
+
+        /// <summary>A script from the content directory, in the part's inventory; it starts when the region starts the object.</summary>
+        public void AddScript(SceneObjectPart part, string scriptName)
+        {
+            byte[] source = m_content.Script(scriptName);
+            UUID assetId = SeedIds.ForContent("script/" + scriptName, source);
+            m_assets[assetId] = new SeedAsset(assetId, AssetType.LSLText, source);
+            AddItem(part, scriptName, AssetType.LSLText, InventoryType.LSL, assetId, Full);
+        }
+
+        /// <summary>A notecard from the content directory, in the part's inventory.</summary>
+        public void AddNotecard(SceneObjectPart part, string cardName, string itemName)
+        {
+            byte[] card = Notecard(m_content.Notecard(cardName));
+            UUID assetId = SeedIds.ForContent("notecard/" + cardName, card);
+            m_assets[assetId] = new SeedAsset(assetId, AssetType.Notecard, card);
+            AddItem(part, itemName, AssetType.Notecard, InventoryType.Notecard, assetId, Full);
+        }
+
+        /// <summary>
+        /// A small box in the part's inventory as an object item, with every permission: what a giver hands over. The object is stored in the asset's XML form, the one a region reads from an inventory
+        /// object that is not in the binary form.
+        /// </summary>
+        public void AddObjectItem(SceneObjectPart part, string itemName, Vector3 size)
+        {
+            SceneObjectPart cube = NewPart("gift/" + part.UUID + "/" + itemName, itemName, PrimitiveBaseShape.CreateBox(), size);
+            cube.GroupPosition = Vector3.Zero;
+            SceneObjectGroup gift = new SceneObjectGroup(cube);
+            byte[] xml = new UTF8Encoding(false).GetBytes(Halcyon.Region.Framework.Scenes.Serialization.SceneObjectSerializer.ToOriginalXmlFormat(gift, false));
+            UUID assetId = SeedIds.ForContent("object/" + itemName, xml);
+            m_assets[assetId] = new SeedAsset(assetId, AssetType.Object, xml);
+            AddItem(part, itemName, AssetType.Object, InventoryType.Object, assetId, Full);
+        }
+
+        /// <summary>An item of any type in the part's inventory, for an asset the archive carries or a default asset of the grid.</summary>
+        public TaskInventoryItem AddItem(SceneObjectPart part, string name, AssetType type, InventoryType inventoryType, UUID assetId, uint permissions)
+        {
+            TaskInventoryItem item = new TaskInventoryItem
+            {
+                ItemID = SeedIds.Named(m_name + "/item/" + part.UUID + "/" + name),
+                AssetID = assetId,
+                Name = name,
+                Description = String.Empty,
+                Type = (int)type,
+                InvType = (int)inventoryType,
+                CreatorID = SeedIds.TestAccount,
+                OwnerID = SeedIds.TestAccount,
+                LastOwnerID = SeedIds.TestAccount,
+                BasePermissions = permissions | (uint)PermissionMask.Export,
+                CurrentPermissions = permissions,
+                NextPermissions = permissions,
+                EveryonePermissions = 0,
+                GroupPermissions = 0,
+                ParentPartID = part.UUID,
+                ParentID = part.UUID,
+                CreationDate = (uint)CreationDate,
+            };
+            part.Inventory.AddInventoryItem(item, false, false);
+            return item;
+        }
+
+        /// <summary>Carries an asset in the archive.</summary>
+        public void AddAsset(SeedAsset asset)
+        {
+            m_assets[asset.Id] = asset;
+        }
+
+        /// <summary>The bytes of a notecard asset with the text in it and no embedded items.</summary>
+        public static byte[] Notecard(string text)
+        {
+            text = text.Replace("\r\n", "\n");
+            byte[] bytes = Encoding.UTF8.GetBytes(text);
+            string document = "Linden text version 2\n{\nLLEmbeddedItems version 1\n{\ncount 0\n}\nText length " + bytes.Length + "\n" + text + "}\n";
+            return new UTF8Encoding(false).GetBytes(document);
+        }
+
+        public BuiltRegion Finish(string archiveName, int column)
+        {
+            return new BuiltRegion
+            {
+                Name = m_name,
+                ArchiveName = archiveName,
+                Column = column,
+                Objects = m_objects.ToArray(),
+                Assets = m_assets.Values.OrderBy(a => a.Id.ToString(), StringComparer.Ordinal).ToArray(),
+                Heights = TerrainModel.Heights(column),
+            };
+        }
+    }
+}

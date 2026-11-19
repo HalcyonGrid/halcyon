@@ -46,6 +46,10 @@ namespace Halcyon.ContainerTests
             // A name that cannot collide with a developer's grid; the ports it publishes can, which the message says.
             m_project = "halcyon-ct-" + Guid.NewGuid().ToString("N").Substring(0, 8);
 
+            // This is the grid as `docker compose up` starts it: no seed world (HALCYON_SEED is what `mise run grid:up` sets).
+            Environment.SetEnvironmentVariable("HALCYON_SEED", null);
+            Environment.SetEnvironmentVariable("HALCYON_SEED_DIR", null);
+
             ProcessResult up = Compose(UpTimeLimit, "up", "--wait", "--quiet-pull");
             Assert.That(up.ExitCode, Is.EqualTo(0),
                 "docker compose up --wait failed (are ports 8000, 8002, 8004, 9000 and 9001 free on 127.0.0.1, and are the images built with `mise run images:build`?)\n"
@@ -87,6 +91,13 @@ namespace Halcyon.ContainerTests
             string rows = Mysql("halcyon", "SELECT regionName, locX, locY, serverPort FROM regions ORDER BY locX");
 
             Assert.That(rows, Does.Contain("Test Region A").And.Contain("Test Region B"), rows + "\n" + Logs());
+        }
+
+        [Test, Order(2)]
+        public void AGridStartedWithoutTheSeedHasNoObjectsAndNoSeedWasTried()
+        {
+            Assert.That(Mysql("halcyon_rdb", "SELECT COUNT(*) FROM prims").Trim(), Is.EqualTo("0"), "a grid started without HALCYON_SEED has a seeded world");
+            Assert.That(Logs("region-a") + Logs("region-b"), Does.Not.Contain("[SEED]"), "a region tried to seed with no seed_oar set");
         }
 
         [Test, Order(3)]

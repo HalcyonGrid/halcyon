@@ -15,7 +15,7 @@ compiles the C++ server).
 mise run grid:dev          # build, start the grid, wait until it is ready, then watch the build output
 ```
 
-`grid:dev` is `mise run build`, then `docker compose -f compose.yaml -f compose.dev.yaml up --wait`, then `docker
+`grid:dev` is `mise run build`, `mise run seed:build` (unless `HALCYON_SEED=0`), then `docker compose -f compose.yaml -f compose.dev.yaml up --wait`, then `docker
 compose watch`. (`up --wait` and `up --watch` cannot be combined in Compose 5.7, so they are two steps.) When it prints
 that the grid is ready, log in (below). **Ctrl-C stops the watching, not the grid**; `mise run grid:dev:down` stops the
 grid and keeps its database and assets, `mise run grid:dev:reset` stops it and deletes both and the state under
@@ -37,6 +37,9 @@ server on every start if it does not exist (`ensure user`, from a start-up comma
 `5d8a2c10-0000-4000-8000-000000ac0001`), so it is there when `up --wait` returns, and `grid:dev:reset` makes it afresh.
 The Compose test grid has the same account. More accounts: `docker attach halcyon-devgrid-userserver-1`, then `create user
 First Last password 1000 1000 you@example.com` (detach with Ctrl-P Ctrl-Q).
+
+Both regions come with [the test world](../deploy/compose/README.md#the-test-world), loaded the first time they start (`HALCYON_SEED=0 mise run grid:dev` starts them empty; `grid:dev:reset` deletes the database and
+the markers under `run/<service>/var/seed`, so the next start loads it again). A region you changed by hand is never seeded over.
 
 If the viewer's Audio crashes after you arrive, that is FMOD, not the grid: turn the audio off.
 

@@ -53,7 +53,18 @@ namespace Halcyon.Testing
         public void BulkRemoveObjects(IEnumerable<SceneObjectGroup> groups) { m_inner.BulkRemoveObjects(groups); }
         public void RemoveObject(UUID uuid, UUID regionUUID) { m_inner.RemoveObject(uuid, regionUUID); }
         public List<SceneObjectGroup> LoadObjects(UUID regionUUID) { return m_inner.LoadObjects(regionUUID); }
-        public void StoreTerrain(double[,] terrain, UUID regionID, int revision) { m_inner.StoreTerrain(terrain, regionID, revision); }
+        /// <summary>The terrain the last <see cref="StoreTerrain"/> call stored (a copy), with its revision; null before any.</summary>
+        public Tuple<double[,], int> LastTerrain { get { lock (m_lock) return m_terrain; } }
+
+        private Tuple<double[,], int> m_terrain;
+
+        public void StoreTerrain(double[,] terrain, UUID regionID, int revision)
+        {
+            lock (m_lock)
+                m_terrain = Tuple.Create((double[,])terrain.Clone(), revision);
+            m_inner.StoreTerrain(terrain, regionID, revision);
+        }
+
         public Tuple<double[,], int> LoadTerrain(UUID regionID) { return m_inner.LoadTerrain(regionID); }
         public void StoreLandObject(ILandObject Parcel) { m_inner.StoreLandObject(Parcel); }
         public void RemoveLandObject(UUID globalID) { m_inner.RemoveLandObject(globalID); }

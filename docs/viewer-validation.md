@@ -14,8 +14,16 @@ longer matches what the viewers do is a bug in this file: fix it.
 
 1. `mise run images:build` and `mise run grid:up` start the Compose test grid and print the
    grid URI (the login URI to enter in the viewer's grid manager), or point the viewer at a
-   grid you already run. See [containers.md](containers.md).
-2. Make two accounts on the user server's console (`create user First Last password 1000 1000 mail@example.com`),
+   grid you already run. See [containers.md](containers.md). **The grid comes with a world**: both
+   regions are loaded with the same stations every time (a welcome sign at the landing point, a
+   chair, a Hello box, a giver box, a border path, a shape gallery, a texture wall, teleporter pads,
+   a no-copy cube, physical objects and a mesh ramp), owned by the account below; the lines
+   that a station serves name it ("the chair by the welcome sign"), and
+   [the test world](../deploy/compose/README.md#the-test-world) lists where each one is. A grid you
+   already run has no world unless you loaded one (`[Startup] seed_oar`, [configuration.md](configuration.md));
+   `HALCYON_SEED=0 mise run grid:up` starts the Compose grid empty.
+2. Log in as **Test User** (password `halcyon-test-pass`: the grid makes the account). Make a second
+   account on the user server's console (`create user First Last password 1000 1000 mail@example.com`),
    so that chat, IM, give and group items have someone on the other end. A second
    viewer (the other target) or the same viewer on another machine is the second client.
 3. Use a fresh viewer cache (or a new viewer profile) for the first pass: a warm cache hides
@@ -36,10 +44,17 @@ Each line is one thing to try and what "works" means.
 - [ ] **Fly.** Fly up and down, hover, land. Flying over the region edge is covered by
       "cross regions".
 - [ ] **Sit.** Right-click a prim, Sit Here: the avatar sits, the sit animation plays; Stand Up.
+      (On the test world: the chair south-west of the welcome sign, 120, 122.)
 - [ ] **Teleport.** World map double-click inside the region, a landmark, Home, and a
       teleport to another region on the test grid: arrival at the destination, nothing left behind.
+      (On the test world: touch the teleporter pad at 156, 122: the world map opens at Region B's
+      landing point, and its Teleport button takes you there; the pad in B at 32, 122 does the same
+      back to A.)
 - [ ] **Cross regions.** Walk, then fly, over a region border: no fall through the ground, no
       disconnect, objects on both sides appear, the avatar can go back.
+      (On the test world: walk the border path east from the welcome sign past the marker post at
+      248, 134 into Region B, to the post at 8, 134 and on to the end of the path 96 m in; the
+      physical ball at 250, 140 can be pushed over the border.)
 - [ ] **Log out and in again.** Quit the viewer, log in again at once: no "already logged
       in" error, the avatar returns where it logged out.
 
@@ -54,17 +69,27 @@ Each line is one thing to try and what "works" means.
       changes and the other viewer sees the change.
 - [ ] **Attach and detach** an object (Wear on a body part): it appears on the avatar and for the other viewer.
 - [ ] **Give.** Drag an inventory item onto the other avatar: the other viewer gets the offer and
-      accepts it into its inventory; decline also works.
+      accepts it into its inventory; decline also works. (On the test world: touch the giver box at
+      146, 122: you are given the notecard "Test notecard" and the object "Test cube", both with every
+      permission, into your Notecards and Objects folders.)
 - [ ] **Rename, move, delete, empty the Trash.**
 
 ### Building and assets
 
 - [ ] **Rez and edit prims.** Build a box, a sphere, a cylinder; change size, rotation, position,
       shape, texture, colour, glow, transparency; link two prims; unlink; Take and Rez from inventory.
+      (On the test world: build in the flat 80 m square at x 150 to 230, y 20 to 100, which is empty on purpose.
+      The shape gallery at 92 to 120, y 150 and 156 has one of each primitive type and cut, hollow,
+      twist and taper variants to compare with what you make: each piece's hover text names its shape.
+      The chair is linked, so link and unlink can be tried on it.)
 - [ ] **Rez and edit mesh.** Rez a mesh from inventory or a mesh upload; it renders at all
       levels of detail, the physics shape works (an avatar can stand on it).
+      (On the test world: the mesh ramp at 205, 150 is a mesh made for it, with a physics shape: walk up it and
+      stand on top; zoom out and in to see its levels of detail.)
 - [ ] **Textures.** Textures on the avatar, on prims, in the inventory preview and the sky all
       load; none stay grey or blurry.
+      (On the test world: the texture wall at 150 to 177, y 164: ten panels, each with a default texture and one
+      thing set on the face, named by its hover text: repeats, offset, rotation, colour, glow, transparency, full bright, mirrored, shiny.)
 - [ ] **Upload a texture.** File > Upload > Image: the upload completes, the texture appears
       in the Textures folder and can be applied to a prim.
 - [ ] **Upload a sound, an animation and a mesh** (the same menu): each appears in inventory.
@@ -73,7 +98,8 @@ Each line is one thing to try and what "works" means.
 
 - [ ] **Scripts run and chat.** Create a script that says "Hello" in chat on touch and a timer:
       it compiles, runs, and both viewers hear it. Edit and save it in the viewer's editor, and see
-      the edit take effect.
+      the edit take effect. (On the test world: touch the Hello box at 136, 122: it says Hello, and again every
+      minute; Region B has one at 40, 122. Open its Content to see the script, and edit it.)
 - [ ] **Script errors** show in the editor's error panel with the line number.
 
 ### Communication
@@ -168,6 +194,18 @@ Two accounts. The creator makes a box (next owner may copy and transfer, not mod
 - [ ] **Contents.** Put a notecard that is no-copy for the next owner into a box, take it and give it: the recipient's rezzed
       box is no-copy, and stays no-copy after the notecard is deleted from it.
 - [ ] **Everyone.** In an item's Properties tick "Anyone can copy", then untick it: after a relog it is still unticked.
+
+### Brief 32: the test world
+
+- [ ] **The world is there.** Log in as Test User on a grid started with `mise run grid:up`: the welcome sign's hover text at 128, 136 names the stations, and each one named
+      in the lines above is where [the README](../deploy/compose/README.md#the-test-world) says. A second login, and a grid restart, show the same objects (the seed is loaded once).
+- [ ] **A no-copy object (brief 28).** Take the red no-copy cube at 110, 122: it leaves the world; its item in inventory has no Copy under its permissions; rez it from inventory: it
+      appears and the item leaves your inventory.
+- [ ] **A teleporter pad.** Touch the pad at 156, 122 (Region B's, at 32, 122, in B): the world map opens at the other region and its Teleport button arrives at its landing point.
+- [ ] **The giver box's contents (task inventory).** Open the Content tab of the giver box (right-click, Edit, Content): the notecard, the cube and the script are listed; copy the cube
+      from it into your inventory by dragging.
+- [ ] **Physical objects.** Push the physical ball at 250, 140 east over the border: it rolls across and keeps rolling in Region B (nothing returns it to inventory); knock down the stack of five
+      boxes at 140, 106.
 
 ### Brief 14: ViewerAsset and task inventory
 

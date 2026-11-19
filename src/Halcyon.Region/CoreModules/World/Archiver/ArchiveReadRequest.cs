@@ -1420,6 +1420,10 @@ namespace Halcyon.Region.CoreModules.World.Archiver
             terrainModule.LoadFromStream(terrainPath, ms);
             ms.Close();
 
+            // Physics gets the new terrain now, not at the scene's next terrain tick (a second or more away): the objects of the archive go in next, and a physical one that falls on the old
+            // ground in that second has fallen through the new one by the time it is replaced, and is returned as an object that went off the world.
+            m_scene.EventManager.TriggerTerrainTick();
+
             m_log.DebugFormat("[ARCHIVER]: Restored terrain {0}", terrainPath);
 
             return true;
