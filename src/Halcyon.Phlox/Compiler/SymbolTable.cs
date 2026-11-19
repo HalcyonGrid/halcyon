@@ -995,8 +995,53 @@ namespace Halcyon.Phlox.Compiler
             return valueType == destType || promotion == destType;
         }
 
+        /// <summary>The identifier an assignment, increment or decrement stores to: the ID itself, the one inside
+        /// a parenthesised EXPR, or the vector or rotation a subscript names. Null for anything else.</summary>
+        private static LSLAst AssignedIdentifier(LSLAst lhs)
+        {
+            while (lhs != null)
+            {
+                if (lhs.Type == LslTokens.ID)
+                {
+                    return lhs;
+                }
+
+                if ((lhs.Type == LslTokens.EXPR || lhs.Type == LslTokens.SUBSCRIPT) && lhs.ChildCount > 0)
+                {
+                    lhs = lhs.Child(0);
+                    continue;
+                }
+
+                return null;
+            }
+
+            return null;
+        }
+
+        private static bool ResolvesToConstant(LSLAst id)
+        {
+            //the type pass records the symbol on a node it has typed; a subscripted assignment's target
+            //is not typed, so resolve it the same way (without reporting anything)
+            Symbol symbol = id.symbol ?? (id.scope == null ? null : id.scope.Resolve(id.Text));
+            return symbol is ConstantSymbol;
+        }
+
         public bool IsAssignable(LSLAst lhs)
         {
+            //a predefined constant (TRUE, PI, ZERO_VECTOR ...) is not a variable: it can not be stored to,
+            //incremented or decremented, whole or by subscript. A local or parameter that takes a
+            //constant's name resolves to its own symbol, and stays assignable.
+            LSLAst target = AssignedIdentifier(lhs);
+            if (target != null && ResolvesToConstant(target))
+            {
+                _listener.Error(
+                    "line " + target.Token.Line + ":" + target.Token.CharPositionInLine + " '" +
+                    target.Text + "' is not assignable"
+                );
+
+                return false;
+            }
+
             //lhs will either be an id direct or an EXPR with an ID child
             if (lhs.Type == LslTokens.ID)
             {

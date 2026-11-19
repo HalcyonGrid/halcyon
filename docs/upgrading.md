@@ -26,6 +26,10 @@ release notes name each item). Items are newest first within their release. This
 1. **`<`, `<=`, `>` and `>=` compare integers and floats only.** A script that compared two keys, two vectors, two rotations or two lists with one of them (`if (v1 < v2)`, `if (llGetOwner() > id)`) used to compile and emit no code for the
    comparison at all, operands included, which left the script's stack short. It is now an error such as `line 12:8 '<' is not a valid operation between vector and vector`. Look for a relational operator between two operands that are not both
    numbers; compare the parts you meant (`v1.x < v2.x`, `llVecMag(v1) < llVecMag(v2)`, `llGetListLength(a) < llGetListLength(b)`), or keys with `==`. Equality (`==`, `!=`) between like types is unchanged, and so is every comparison of integers and floats.
+2. **A predefined constant cannot be assigned to, incremented or decremented.** `TRUE = 1;`, `TRUE++;`, `--FALSE;`, `PI *= 2;`, `STATUS_PHYSICS = 3;` and `ZERO_VECTOR.x = 1.0;` used to compile, to a store at an
+   impossible global index (-1) instead of a variable. Each is now an error such as `line 5:4 'TRUE' is not assignable`. Look for a constant on the left of `=`, `+=`, `-=`, `*=`, `/=`, `%=`,
+   `<<=`, `>>=`, or next to `++` or `--`; usually the script meant a variable of its own (`integer on = TRUE; ... on = FALSE;`). A local variable or parameter that happens to take a constant's name is a variable
+   in its own scope and is unaffected. Reading a constant is unchanged.
 
 ## XML-RPC calls between Halcyon processes are UTF-8 and say so
 

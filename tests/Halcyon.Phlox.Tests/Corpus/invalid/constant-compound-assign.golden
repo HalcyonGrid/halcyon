@@ -1,0 +1,7 @@
+== diagnostics
+error "line 3:4 'PI' is not assignable"
+error "line 4:4 'PI' is not assignable"
+error "line 5:4 'PI' is not assignable"
+error "line 6:4 'STATUS_PHYSICS' is not assignable"
+== script
+none

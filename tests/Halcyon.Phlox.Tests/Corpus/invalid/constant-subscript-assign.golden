@@ -1,0 +1,6 @@
+== diagnostics
+error "line 3:4 'ZERO_VECTOR' is not assignable"
+error "line 4:4 'ZERO_ROTATION' is not assignable"
+error "line 5:4 'ZERO_VECTOR' is not assignable"
+== script
+none

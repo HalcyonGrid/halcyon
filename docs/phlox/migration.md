@@ -42,8 +42,12 @@ decided for the whole repository, Phlox included) and 0025 (the import and the A
   `llGet/Set/ResetAnimationOverride` shims existed but were missing from the shim map; they were
   added to it (brief 23 item 2), which a new function at index 531 needs, so that those three
   calls now reach the engine's "not implemented" notice instead of indexing past the map.
-- **Defects kept for compatibility** (pinned by the corpus, not fixed): `TRUE = 1;` and
-  `TRUE++;` compile (to a store at global index -1); see `tests/Halcyon.Phlox.Tests/Corpus/quirks`.
+- **Fixed: assigning to, incrementing or decrementing a predefined constant** (`TRUE = 1;`, `TRUE++;`, `PI *= 2;`,
+  `ZERO_VECTOR.x = 1.0;`) compiled to a store at global index -1. They are compile errors
+  (`'TRUE' is not assignable`, the checker's message for any operand that cannot be assigned to), pinned in
+  `Corpus/invalid/constant-*`. A local or parameter that takes a constant's name is a variable in its scope and
+  stays assignable (`Corpus/quirks/local-shadows-constant`). A stored script keeps its bytecode; one that is
+  recompiled fails ([upgrading.md](../upgrading.md)).
 - **Fixed: `key < key`, `vector < vector`, `rotation < rotation`, `list < list`** (and the `<=`, `>`, `>=`
   forms) passed the type checker and emitted no code, operands included. They are compile errors
   (`'<' is not a valid operation between vector and vector`), pinned in `Corpus/matrix/binary-{lt,gt,le,ge}*`.
