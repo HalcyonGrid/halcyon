@@ -59,12 +59,6 @@ namespace Halcyon.Region.OptionalModules.World.TreePopulator
             m_scene = scene;
             m_scene.RegisterModuleInterface<IRegionModule>(this);
 
-            m_scene.AddCommand(
-                this, "tree plant", "tree plant", "Start populating trees", HandleTreeConsoleCommand);
-
-            m_scene.AddCommand(
-                this, "tree active", "tree active <boolean>", "Change activity state for trees module", HandleTreeConsoleCommand);
-
             try
             {
                 m_tree_density = config.Configs["Trees"].GetDouble("tree_density", m_tree_density);
@@ -101,56 +95,6 @@ namespace Halcyon.Region.OptionalModules.World.TreePopulator
         }
 
         #endregion
-
-        /// <summary>
-        /// Handle a tree command from the console.
-        /// </summary>
-        /// <param name="module"></param>
-        /// <param name="cmdparams"></param>
-        public void HandleTreeConsoleCommand(string module, string[] cmdparams)
-        {
-            if (m_scene.ConsoleScene() != null && m_scene.ConsoleScene() != m_scene)
-                return;
-
-            if (cmdparams[1] == "active")
-            {
-                if (cmdparams.Length <= 2)
-                {
-                    if (m_active_trees)
-                        m_log.InfoFormat("[TREES]: Trees are currently active");
-                    else
-                        m_log.InfoFormat("[TREES]: Trees are currently not active");
-                }
-                else if (cmdparams[2] == "true" && !m_active_trees)
-                {
-                    m_log.InfoFormat("[TREES]: Activating Trees");
-                    m_active_trees = true;
-                    activeizeTreeze(m_active_trees);
-                }
-                else if (cmdparams[2] == "false" && m_active_trees)
-                {
-                    m_log.InfoFormat("[TREES]: Trees no longer active, for now...");
-                    m_active_trees = false;
-                    activeizeTreeze(m_active_trees);
-                }
-                else
-                {
-                    m_log.InfoFormat("[TREES]: When setting the tree module active via the console, you must specify true or false");
-                }
-            }
-            else if (cmdparams[1] == "plant")
-            {
-                m_log.InfoFormat("[TREES]: New tree planting");
-                UUID uuid = m_scene.RegionInfo.EstateSettings.EstateOwner;
-                if (uuid == UUID.Zero)
-                    uuid = m_scene.RegionInfo.MasterAvatarAssignedUUID;
-                CreateTree(uuid, new Vector3(128.0f, 128.0f, 0.0f));
-            }
-            else
-            {
-                m_log.InfoFormat("[TREES]: Unknown command");
-            }
-        }
 
         private void activeizeTreeze(bool activeYN)
         {

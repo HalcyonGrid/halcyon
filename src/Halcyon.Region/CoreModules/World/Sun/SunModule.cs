@@ -283,16 +283,6 @@ namespace Halcyon.Region.CoreModules
             m_scene = scene;
             m_frame = 0;
 
-            // This one puts an entry in the main help screen
-            m_scene.AddCommand(this, String.Empty, "sun", "Usage: sun [param] [value] - Get or Update Sun module paramater", null);
-
-            // This one enables the ability to type just "sun" without any parameters
-            m_scene.AddCommand(this, "sun", String.Empty, String.Empty, HandleSunConsoleCommand);
-            foreach (KeyValuePair<string, string> kvp in GetParamList())
-            {
-                m_scene.AddCommand(this, String.Format("sun {0}", kvp.Key), String.Format("{0} - {1}", kvp.Key, kvp.Value), String.Empty, HandleSunConsoleCommand);
-            }
-
             // Use a fixed offset from UTC for Pacific time with no DST changes. Must be a specific unchanging offset, could be 0.
             TicksUTCOffset = -288000000000; // -8 * 60 * 60 * TICKS_PER_SECOND
 
@@ -551,11 +541,6 @@ namespace Halcyon.Region.CoreModules
             }
         }
 
-        public void SetSunParameter(string param, double value)
-        {
-            HandleSunConsoleCommand("sun", new string[] {param, value.ToString() });
-        }
-
         public float GetCurrentSunHour()
         {
             float ticksleftover = CurrentTime % SecondsPerSunCycle;
@@ -565,118 +550,5 @@ namespace Halcyon.Region.CoreModules
         }
 
         #endregion
-
-        public void HandleSunConsoleCommand(string module, string[] cmdparams)
-        {
-            if (m_scene.ConsoleScene() == null)
-            {
-                // FIXME: If console region is root then this will be printed by every module.  Currently, there is no
-                // way to prevent this, short of making the entire module shared (which is complete overkill).
-                // One possibility is to return a bool to signal whether the module has completely handled the command
-                m_log.InfoFormat("[Sun]: Please change to a specific region in order to set Sun parameters.");
-                return;
-            }
-
-            if (m_scene.ConsoleScene() != m_scene)
-            {
-                m_log.InfoFormat("[Sun]: Console Scene is not my scene.");
-                return;
-            }
-
-            m_log.InfoFormat("[Sun]: Processing command.");
-
-            foreach (string output in ParseCmdParams(cmdparams))
-            {
-                m_log.Info("[SUN] " + output);
-            }
-        }
-
-        private Dictionary<string, string> GetParamList()
-        {
-            Dictionary<string, string> Params = new Dictionary<string, string>();
-
-            Params.Add("year_length", "number of days to a year");
-            Params.Add("day_length", "number of seconds to a day");
-            Params.Add("day_night_offset", "induces a horizon shift");
-            Params.Add("update_interval", "how often to update the sun's position in frames");
-            Params.Add("day_time_sun_hour_scale", "scales day light vs nite hours to change day/night ratio");
-
-            return Params;
-        }
-
-        private List<string> ParseCmdParams(string[] args)
-        {
-            List<string> Output = new List<string>();
-
-            if ((args.Length == 1) || (args[1].ToLower() == "help") || (args[1].ToLower() == "list"))
-            {
-                Output.Add("The following parameters can be changed or viewed:");
-                foreach (KeyValuePair<string, string> kvp in GetParamList())
-                {
-                    Output.Add(String.Format("{0} - {1}",kvp.Key, kvp.Value));
-                }
-                return Output;
-            }
-
-            if (args.Length == 2)
-            {
-                try
-                {
-                    double value = GetSunParameter(args[1]);
-                    Output.Add(String.Format("Parameter {0} is {1}.", args[1], value.ToString()));
-                }
-                catch (Exception)
-                {
-                    Output.Add(String.Format("Unknown parameter {0}.", args[1]));
-                }
-
-            }
-            else if (args.Length == 3)
-            {
-                float value = 0.0f;
-                if (!float.TryParse(args[2], out value))
-                {
-                    Output.Add(String.Format("The parameter value {0} is not a valid number.", args[2]));
-                }
-
-                switch (args[1].ToLower())
-                {
-                    case "year_length":
-                        m_YearLengthDays = (int)value;
-                        break;
-
-                    case "day_length":
-                        m_DayLengthHours = value;
-                        break;
-
-                    case "day_night_offset":
-                        m_HorizonShift = value;
-                        break;
-
-                    case "day_time_sun_hour_scale":
-                        m_DayTimeSunHourScale = value;
-                        break;
-
-                    case "update_interval":
-                        m_UpdateInterval = (int)value;
-                        break;
-
-                    default:
-                        Output.Add(String.Format("Unknown parameter {0}.", args[1]));
-                        return Output;
-                }
-
-                Output.Add(String.Format("Parameter {0} set to {1}.", args[1], value.ToString()));
-
-                // Generate shared values
-                GenSunPos();
-
-                // When sun settings are updated, we should update all clients with new settings.
-                SunUpdateToAllClients();
-
-            }
-
-            return Output;
-        }
     }
 }

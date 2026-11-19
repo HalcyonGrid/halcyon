@@ -33,7 +33,6 @@ namespace Halcyon.Region.Framework.Interfaces
     {
         double GetSunParameter(string param);
 
-        void SetSunParameter(string param, double value);
 
         float GetCurrentSunHour();
     }
