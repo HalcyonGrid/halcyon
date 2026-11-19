@@ -150,48 +150,86 @@ what PhysX did.
     the region's report or the viewer's guess, and the paragraph below says how to tell which.
 
     **The viewer predicts, the region corrects: what a viewer does with what the region
-    reports.** Read in the Firestorm 6.3.10 source (May 2020) and compared with 4.4.0 (2013),
-    where each rule below is the same; nothing was run. **What the 7.2.5 viewer does is
-    Recalled, not Documented: the code is probably unchanged, but it was not read.**
-    - **No physics of its own, for any avatar, its own included.** *Documented for 6.3.10:*
-      `LLAgent::propagate` (llagent.cpp) turns the avatar from the yaw and pitch keys and does
-      nothing to its position. The position comes from the region's terse updates
-      (`LLViewerObject::processUpdateMessage`, the `OUT_TERSE_IMPROVED` case, llviewerobject.cpp:
-      position, velocity, acceleration, rotation, angular velocity and, for an avatar, the
-      collision plane) and is walked on between them (`LLViewerObject::idleUpdate` calls
-      `interpolateLinearMotion`; `LLVOAvatar::idleUpdate` calls `LLViewerObject::idleUpdate` for
-      the viewer's own avatar and for others alike). `send_agent_update`
-      (llviewermessage.cpp) carries the body and head rotation, the camera, the control flags
-      and the state, at `AGENT_UPDATES_PER_SECOND` (10, llappviewer.h), and **no position**.
-    - **A new update is applied at once.** *Documented:* `processUpdateMessage` calls
-      `setPositionParent` with the update's position whenever it differs from the viewer's or
-      the avatar's velocity is not zero: no smoothing, no threshold. A difference of more than
-      0.5 m is only counted (`LLStatViewer::AGENT_POSITION_SNAP`, a statistic), not treated
-      differently. So any disagreement between the walk the viewer predicted and the region's
-      position shows as a snap, as big as the disagreement.
-    - **Between updates it walks on the last velocity.** *Documented:*
-      `interpolateLinearMotion` adds `(velocity + 0.5 * (dt - 1/45 s) * acceleration) * dt` to
-      the position each frame (`PHYSICS_TIMESTEP`, llviewerobject.cpp), unless the Develop
-      switch `VelocityInterpolate` (default on, settings.xml) is off. Its own comment says the
-      simulator sends no update while an object continues on the path the velocity and
-      acceleration predict, so **an object that stops with no new update keeps going**. For an
-      avatar the predicted height is kept above the terrain (`resolveLandHeightGlobal`), not
-      above prims. The ping-delay extrapolation `PingInterpolate` is off by default. The
-      prediction is phased out only when the circuit has been silent (`getLastPacketInTime`
-      against `InterpolationTime` 3 s, with `InterpolationPhaseOut` 1 s; `LLViewerObjectList::update`
-      passes the two to the setters in swapped order, which is why the numbers read oddly),
-      which a live region's circuit never is. *Not verified by reading:* how that plays out in a
-      real session.
-    - **The velocity also drives the animation.** *Documented:* `LLVOAvatar::updateCharacter`
-      takes `mSpeed` and `mSpeedAccum` from the velocity (the walk and run blending, the pelvis
-      lag), so a velocity reported into a wall keeps the legs going.
-    - **The collision plane is used.** *Documented in both versions:* `setFootPlane` stores it;
-      `LLWorld::resolveStepHeightGlobal` (llworld.cpp), reached from
-      `LLVOAvatar::resolveHeightGlobal`, takes the nearer of the terrain and that plane as the
+    reports.** *Documented for Firestorm 7.2.5* (the release the owner runs, tag
+    `Firestorm_Release_7.2.5.81788`), read in the source on 2026-11-18 and compared with the
+    current development branch (master, version 26.4.0, newest commit 2026-11-18): **every
+    rule below is the same on master**. Earlier readings of 4.4.0 (2013) and 6.3.10 (2020)
+    agree with 7.2.5 except in three places the bullets mark: the rate of AgentUpdate (the
+    first bullet), the snap statistic's name and route, and a 4.4.0 teleport rule that is
+    gone (the second). Nothing was run.
+    - **No physics of its own, for any avatar, its own included.** *Documented for Firestorm
+      7.2.5; unchanged on master:* `LLAgent::propagate` (llagent.cpp) turns the avatar from the
+      yaw and pitch keys and does nothing to its position. An avatar's position comes from the
+      region's terse updates: `LLViewerObjectList::processObjectUpdate` reads the compressed
+      `Data` and calls `LLViewerObject::processUpdateMessage` (llviewerobject.cpp, the
+      `OUT_TERSE_IMPROVED` case of the compressed branch: an "agent" flag, then for an avatar
+      the collision plane, then the position as three floats, velocity, acceleration,
+      rotation and angular velocity), and the viewer walks it on between them
+      (`LLViewerObject::idleUpdate` calls `interpolateLinearMotion`; `LLVOAvatar::idleUpdate`
+      calls `LLViewerObject::idleUpdate` for the viewer's own avatar and for others alike).
+      `send_agent_update` (llviewermessage.cpp) carries the body and head rotation, the
+      state and flags, the camera and the control flags, and **no avatar position**.
+      **What changed since 6.3.10:** it is no longer sent at a fixed 10 a second
+      (`AGENT_UPDATES_PER_SECOND` is gone; it was still there in Firestorm 7.1.9). It is called
+      once a frame from the main loop (llappviewer.cpp) and sends at once when the control
+      flags change, otherwise when the camera, the body rotation or the head rotation has moved
+      past a threshold, at most 125 a second and at least one a second as a keep-alive
+      (`MAX_AGENT_UPDATES_PER_SECOND`, `MIN_AGENT_UPDATES_PER_SECOND`, with a follow-up send
+      after a control change). So a region can receive up to 125 AgentUpdates a second while
+      the keys or the camera change, and as few as one a second while the avatar stands still.
+    - **A new update is applied at once.** *Documented for Firestorm 7.2.5; unchanged on
+      master:* `processUpdateMessage` calls `setPositionParent` with the update's position
+      whenever it differs from the viewer's current (predicted) one, or the avatar's velocity
+      or acceleration is not zero: no smoothing and no threshold (`setPositionRegion` ignores
+      `damped` for a root object). A stale update (an older packet sequence number, within
+      65536) is dropped before it is applied (`mLatestRecvPacketID`). A difference of more
+      than 0.5 m for the viewer's own avatar is only counted, never treated differently:
+      `LLStatViewer::AGENT_POSITION_SNAP` (`LLViewerStats::addToMessage` puts its sum in the
+      `ViewerStats` capability report and a mean, deviation and count in the log; that report
+      is sent every 300 s, and only to a region that offers the `ViewerStats` capability,
+      which Halcyon does not, so on Halcyon the viewer neither sends nor logs it). Any
+      disagreement between the walk the viewer predicted and the region's position shows as a
+      snap, as big as the disagreement. (The 4.4.0 reading that the first two updates after a
+      teleport are ignored is gone: 7.2.5 has no such rule.)
+    - **Between updates it walks on the last velocity.** *Documented for Firestorm 7.2.5;
+      unchanged on master:* `interpolateLinearMotion` adds
+      `(velocity + 0.5 * (dt - 1/45 s) * acceleration) * dt` to the position each frame
+      (`PHYSICS_TIMESTEP`, llviewerobject.cpp) and `acceleration * dt` to the velocity, unless
+      the debug setting `VelocityInterpolate` (default on in app_settings/settings.xml) is
+      off. Its own comment says the simulator sends no update while an object continues on the
+      path the velocity and acceleration predict, so **an object that stops with no new update
+      keeps going**. For an avatar the predicted height is kept above the terrain plus half
+      the avatar's height (`LLWorld::resolveLandHeightGlobal`), not above prims. The
+      ping-delay extrapolation `PingInterpolate` is off by default (settings.xml; the
+      static's initial value in the code is on, but `LLViewerObjectList::update` sets it from
+      the setting every frame before any update is processed). The prediction is stopped only
+      when the circuit is dead, blocked or has been silent for longer than the phase-out
+      time: `LLViewerObjectList::update` passes `InterpolationTime` (3 s) to
+      `setPhaseOutUpdateInterpolationTime` and `InterpolationPhaseOut` (1 s) to
+      `setMaxUpdateInterpolationTime`, in swapped order, which is still so in 7.2.5 and on
+      master; with the defaults the effect is not a taper but a **cut: three seconds after
+      the last update, on a quiet circuit, the prediction goes to zero**, and a live region's
+      circuit is never quiet. Firestorm adds a region-crossing extrapolation of its own
+      (`RegionCrossExtrapolate`, fsregioncross.cpp, and the setting
+      `FSExperimentalRegionCrossingMovementFix`) that matters only at a region border. *Not
+      verified by reading:* how that plays out in a real session.
+    - **The velocity also drives the animation.** *Documented for Firestorm 7.2.5; unchanged
+      on master:* `LLVOAvatar::updateCharacter` takes `mSpeed` from the **horizontal** part of
+      the velocity (the vertical part is zeroed) and `mSpeedAccum` (0.95 and 0.05) from it (the
+      walk and run blending, the pelvis lag), so a velocity reported into a wall keeps the legs
+      going.
+    - **The collision plane is used.** *Documented for Firestorm 7.2.5; unchanged on master:*
+      `setFootPlane` stores it, **only from an update whose "agent" flag is set** (an avatar
+      update without the flag leaves the previous plane in place); the plane `(0, 0, 0, 1)` is
+      "no plane" (`LLVector4::isExactlyClear`) and the viewer clears it itself when the
+      region changes (`process_agent_movement_complete`). `LLWorld::resolveStepHeightGlobal`
+      (llworld.cpp), reached from `LLVOAvatar::resolveHeightGlobal`, takes the nearer of the
+      terrain and that plane (with 0.05 m of allowance for the physics engine's error) as the
       ground under the avatar, and the avatar's ankles and its "in the air" test
-      (`FOOT_GROUND_COLLISION_TOLERANCE`, 0.25 m, in `updateCharacter`) use it. A plane that
-      drops out for one update (the region sends `(0, 0, 0, 1)` when the controller is not on
-      the ground) pops the feet for that update. The terse update carries it at every update.
+      (`FOOT_GROUND_COLLISION_TOLERANCE`, 0.25 m, in `updateCharacter`) use it. A report of
+      `(0, 0, 0, 1)` (the region's value when the controller is not on the ground) makes the
+      viewer's ground the terrain alone, so on a prim the feet pop to the terrain for as long
+      as it lasts.
     What the region sent before this was fixed, for an avatar held against a fixed wall: the
     *commanded* velocity (7.7 m/s at a run, 3.8 at a walk) while the avatar had stopped, with
     no further update, so by the rules above the viewer walked its avatar through the wall for
@@ -209,9 +247,12 @@ what PhysX did.
     a ramp; it is held now. What the viewer still does that the region cannot fix: it walks the
     avatar forward until the stop update arrives, an overrun of the speed times the delay (at a
     run, 7.7 m/s times about 30 ms of the region's step and queue is 0.23 m before the network,
-    0.46 m with 30 ms each way; half that at a walk); it is the same in Second Life.
+    0.46 m with 30 ms each way; half that at a walk); the viewer does the same on any grid (what
+    a Second Life region sends was not read).
     *Not verified by reading:* the settings of a given viewer (a viewer can turn velocity
-    interpolation off), the 7.2.5 code, and how far apart the packets of a real session arrive.
+    interpolation off, and doing so in the Develop menu also sends the region a
+    `VelocityInterpolateOff` message, which Halcyon has no handler for and logs as an unhandled
+    packet), and how far apart the packets of a real session arrive.
     The unit tests are in `tests/Halcyon.Physics.Tests/JoltPrimTests.AvatarBlocked.cs` and
     `JoltPrimTests.AvatarSlope*.cs`: they record, for each physics step, what the terse update
     would carry and what a viewer that walks the last report would make of it. A headless viewer
