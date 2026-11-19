@@ -31,8 +31,8 @@ Every image has the same base, so a node pulls it once:
 
 - **The base** is Microsoft's ASP.NET Core 11 runtime on Ubuntu, the **chiseled "extra"** variant
   (`mcr.microsoft.com/dotnet/aspnet:11.0-resolute-chiseled-extra`): no shell, package manager, curl or wget, and ICU and
-  time zone data included. It is ASP.NET Core and not the plain runtime because Aperture (and the admin API to come)
-  need it. The build stage is `dotnet/sdk:11.0.100-resolute`, the version in `mise.toml`. Both are pinned by digest in
+  time zone data included. It is ASP.NET Core and not the plain runtime because Aperture and the admin API
+  (in the processes that host it) need it. The build stage is `dotnet/sdk:11.0.100-resolute`, the version in `mise.toml`. Both are pinned by digest in
   the Dockerfile; to move them, look up the new tag on MCR and replace the digests.
 - **Native libraries load in it.** Jolt Physics, SkiaSharp and SQLite need only `libc`, `libm`, `libdl`, `libpthread`,
   `libstdc++` and `libgcc_s`, which the image has, and a region boots and creates its Jolt scene in it. So the
