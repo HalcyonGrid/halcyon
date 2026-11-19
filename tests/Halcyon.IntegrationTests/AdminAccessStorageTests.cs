@@ -90,6 +90,47 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
+        public void AStrayGrantRowOfARemovedConsoleScopeCanBeRemovedOnItsOwnAndStillCannotBeGranted()
+        {
+            // Brief 43 stage 5, review 4: core upgrade 15 deleted the console scopes' grants, but a copy of the old code still running during a rolling upgrade can write one afterwards. Such a row
+            // grants nothing, yet it must be clearable one at a time (the removal paths used to refuse the name as "not a scope"). Granting it stays refused.
+            Guid account = NewAccount();
+            MySQLAdminAccess access = Open();
+            access.Grant(account, new[] { AdminScopes.AuthLogin, AdminScopes.RegionsRead }, Operator, null);
+            foreach (string removed in AdminScopes.Removed)
+                Sql("INSERT INTO adminapi_account_scopes (userId, scope, granted, grantedBy) VALUES (@u, @s, UTC_TIMESTAMP(), @by)", ("@u", account.ToString()), ("@s", removed), ("@by", Operator.ToString()));
+
+            Assert.That(access.Remove(account, "console:execute"), Is.True, "the stray row is removed by name");
+            Assert.That(access.Remove(account, "console:execute"), Is.False, "and is not there any more");
+            GuardedRemoval guarded = access.RemoveGuarded(account, new[] { "console:read" });
+            Assert.That(guarded.LastHolderOf, Is.Null, "a removed scope has no last holder to protect");
+            Assert.That(guarded.Removed, Is.EqualTo(new[] { "console:read" }));
+            Assert.That(access.GrantsOf(account).Select(g => g.Scope), Is.EqualTo(new[] { AdminScopes.AuthLogin, AdminScopes.RegionsRead }), "nothing else changed");
+
+            Assert.That(() => access.Grant(account, new[] { "console:execute" }, Operator, null), Throws.InstanceOf<ArgumentException>(), "a removed scope is still never granted");
+            Assert.That(() => access.Remove(account, "Console:Execute"), Throws.InstanceOf<ArgumentException>(), "the name is matched exactly, as for any scope");
+            Assert.That(() => access.RemoveGuarded(account, new[] { "console:execute " }), Throws.InstanceOf<ArgumentException>());
+        }
+
+        [Test]
+        public void ARemoveGuardedThatNamesAStrayRowAndARealScopeRemovesBothAndStillGuardsTheRealOne()
+        {
+            Guid only = NewAccount();
+            MySQLAdminAccess access = Open();
+            Sql("DELETE FROM adminapi_account_scopes WHERE scope = @scope", ("@scope", AdminScopes.RegionsWrite));
+            access.Grant(only, new[] { AdminScopes.AuthLogin, AdminScopes.RegionsWrite }, Operator, null);
+            Sql("INSERT INTO adminapi_account_scopes (userId, scope, granted, grantedBy) VALUES (@u, 'console:execute', UTC_TIMESTAMP(), @by)", ("@u", only.ToString()), ("@by", Operator.ToString()));
+
+            GuardedRemoval refused = access.RemoveGuarded(only, new[] { "console:execute", AdminScopes.RegionsWrite });
+            Assert.That(refused.LastHolderOf, Is.EqualTo(AdminScopes.RegionsWrite), "the real scope's guard still fires");
+            Assert.That(refused.Removed, Is.Empty, "all or none: the stray row stays too");
+            Assert.That(access.GrantsOf(only).Select(g => g.Scope), Does.Contain("console:execute"));
+
+            Assert.That(access.RemoveGuarded(only, new[] { "console:execute" }).Removed, Is.EqualTo(new[] { "console:execute" }));
+            Assert.That(access.GrantsOf(only).Select(g => g.Scope), Is.EqualTo(new[] { AdminScopes.AuthLogin, AdminScopes.RegionsWrite }));
+        }
+
+        [Test]
         public void ARemovalThatWouldLeaveAScopeWithNoHolderIsRefusedAndRemovesNothing()
         {
             Guid only = NewAccount();

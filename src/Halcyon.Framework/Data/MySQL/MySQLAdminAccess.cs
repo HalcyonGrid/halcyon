@@ -79,6 +79,12 @@ namespace Halcyon.Data.MySQL
                 throw new ArgumentException("That is not a scope an account may hold (it must be spelled exactly).", nameof(scope));
         }
 
+        private static void RequireRemovable(string scope)
+        {
+            if (!AdminScopes.CanBeRemoved(scope))
+                throw new ArgumentException("That is not a scope an account may hold or a removed one (it must be spelled exactly).", nameof(scope));
+        }
+
         /// <summary>Runs a whole transaction again when a deadlock rolled it back (MySQLSimpleDB says to), a few times.</summary>
         internal static T Retrying<T>(Func<T> transaction)
         {
@@ -174,10 +180,13 @@ namespace Halcyon.Data.MySQL
             return (granted, held);
         }
 
-        /// <summary>Removes one scope of an account without the <c>last_holder</c> check (the server-side tool's). True when the account held it.</summary>
+        /// <summary>
+        /// Removes one scope of an account without the <c>last_holder</c> check (the server-side tool's). True when the account held it. The name of a removed console scope is accepted
+        /// (<see cref="AdminScopes.CanBeRemoved"/>), so that a stray row an old binary wrote during a rolling upgrade can be cleared.
+        /// </summary>
         public bool Remove(Guid userId, string scope)
         {
-            RequireScope(scope);
+            RequireRemovable(scope);
             using (ISimpleDB conn = m_connections.GetConnection())
             {
                 return conn.QueryNoResults("DELETE FROM adminapi_account_scopes WHERE userId = ?user AND " + ScopeIs,
@@ -208,7 +217,7 @@ namespace Halcyon.Data.MySQL
         {
             string[] wanted = scopes.Distinct(StringComparer.Ordinal).OrderBy(s => s, StringComparer.Ordinal).ToArray();
             foreach (string scope in wanted)
-                RequireScope(scope);
+                RequireRemovable(scope);
 
             return Retrying(() => TryRemoveGuarded(userId, wanted));
         }
@@ -224,7 +233,7 @@ namespace Halcyon.Data.MySQL
             {
                 HashSet<Guid> loginHolders = LockLoginHolders(conn);
 
-                HashSet<string> held = new HashSet<string>(ReadGrants(conn, userId, false).Select(g => g.Scope).Where(AdminScopes.CanBeHeld), StringComparer.Ordinal);
+                HashSet<string> held = new HashSet<string>(ReadGrants(conn, userId, false).Select(g => g.Scope).Where(AdminScopes.CanBeRemoved), StringComparer.Ordinal);
                 string[] removing = wanted.Where(held.Contains).ToArray();
                 if (removing.Length == 0)
                     return new GuardedRemoval(Array.Empty<string>(), null);

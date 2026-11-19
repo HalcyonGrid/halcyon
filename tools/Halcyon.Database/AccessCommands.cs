@@ -181,14 +181,15 @@ namespace Halcyon.Database
             {
                 removing = access.GrantsOf(userId).Select(g => g.Scope).ToList();
             }
-            else if (AdminScopes.CanBeHeld(what))
+            else if (AdminScopes.CanBeRemoved(what))
             {
+                // A removed console scope's name is accepted too: a stray row an old binary wrote during a rolling upgrade can then be cleared by name.
                 removing = access.GrantsOf(userId).Select(g => g.Scope).Where(s => string.Equals(s, what, StringComparison.Ordinal)).ToList();
             }
             else
             {
                 // Exactly a scope an account may hold: the stored column ignores case and trailing spaces, so a loose spelling would match the real name.
-                // (A stray row of a name this version does not know goes with "all".)
+                // (A stray row of a name this version never knew goes with "all"; the name of a removed console scope can be removed by name.)
                 error.WriteLine("That is not a scope an account may hold, spelled exactly. They are: {0}. Or give all.", string.Join(", ", AdminScopes.AccountGrantable));
                 return 1;
             }

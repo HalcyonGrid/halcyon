@@ -39,8 +39,10 @@ the wind plugins' parameters (12 across `SimpleRandomWind`, `ZephyrWind` and `Co
 Hypothesis H1 of the brief holds: its counts were right to within the four topic entries; the dynamic families are what a default run registers (the
 `[Trees]` module is in the default catalog and registers `tree plant` and `tree active` even with `active_trees = false`).
 
-The in-world region console (`RegionConsoleModule`, the viewer's `SimConsoleAsync` capability for estate managers) has one command, `help`; it is a
-viewer feature, outside this page.
+The in-world region console (`RegionConsoleModule`, the viewer's `SimConsoleAsync` capability for estate managers) answers **`help` and nothing else**: a line the
+viewer sends is run only against that module's own command table (which holds `help`), never against the process's console, whoever sent it and whatever their god
+level (it used to hand every line to the process's console after a god-level estate manager sent `set console on`; review 4 of stage 5 found it and it was removed,
+`RegionConsoleModuleTests`). `set console on` and every other line get "Unknown command". It is a viewer feature, outside this page.
 
 ## What an operator needs to know about the console
 
@@ -74,10 +76,10 @@ These findings shape the typed routes; each was read in the code.
    `MainConsole.Instance.RunCommand("restart")`, so an estate manager's in-world "restart region" (a countdown ending in `RestartNow`) also ends the
    process and every region in it. Halcyon has no per-region restart today. Under Compose or Kubernetes the exit is restarted whatever its code
    (`docs/containers.md`).
-8. **Only `create user` and `reset user password` prompt**; the API's console route fails them with `needs_input`. A missing argument of any other
+8. **Only `create user` and `reset user password` prompt**; they took their arguments at a prompt, which no API route can answer, so their routes take every field in the request body (the console's route that failed them with `needs_input` is gone). A missing argument of any other
    command is a silent return or a usage line, which a typed route turns into `400`.
-9. **Two commands print capability paths**, which are bearer secrets for an avatar's session: `show caps` and `show childseeds` (the API's console
-   output redacts them, the terminal does not). `show http-handlers` prints every registered handler key and the simulator registers capability
+9. **Two commands print capability paths**, which are bearer secrets for an avatar's session: `show caps` and `show childseeds` (no remote
+   console carries them now; `show caps` has a route that lists the names only). `show http-handlers` prints every registered handler key and the simulator registers capability
    uploader paths as stream handlers (`capsBase + uploaderPath`), so it **probably** prints some too (hypothesis: not run with a viewer logged
    in). No typed route returns a capability path or a handler key.
 10. **The login level is a god-level number.** `login level <n>` refuses viewer logins by accounts whose god level is below `n` (`LoginService`,

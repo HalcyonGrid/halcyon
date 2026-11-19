@@ -145,6 +145,52 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
+        public void AStrayGrantRowOfARemovedConsoleScopeIsRemovedByNameAndStillRefusedForGranting()
+        {
+            // Brief 43 stage 5, review 4: a copy of the old code still running during a rolling upgrade can write a console grant after core upgrade 15 deleted them. It grants nothing, and
+            // --access-remove names it one at a time (it used to refuse the name as "not a scope", leaving only "all"); --access-grant still refuses it.
+            string schema = "tool_access_stray";
+            Assert.That(RunTool(InitArguments("core", schema)).ExitCode, Is.EqualTo(0));
+            const string id = "bbbbbbbb-0000-0000-0000-000000000007";
+            AddUser(schema, id, "Stray", "Row", 0);
+            Assert.That(RunTool(AccessArguments(schema, "--access-apply", "observer", "--account", "Stray Row")).ExitCode, Is.EqualTo(0));
+            string[] before = Grants(schema, id).ToArray();
+            Execute("INSERT INTO adminapi_account_scopes (userId, scope, granted, grantedBy) VALUES ('" + id + "', 'console:execute', UTC_TIMESTAMP(), '00000000-0000-0000-0000-000000000000')", schema);
+            Assert.That(Grants(schema, id), Has.Count.EqualTo(before.Length + 1));
+
+            var refused = RunTool(AccessArguments(schema, "--access-grant", "console:execute", "--account", "Stray Row"));
+            Assert.That(refused.ExitCode, Is.EqualTo(1), refused.Output);
+            Assert.That(refused.Output, Does.Contain("not a scope an account may hold"));
+
+            var loose = RunTool(AccessArguments(schema, "--access-remove", "CONSOLE:EXECUTE", "--account", "Stray Row"));
+            Assert.That(loose.ExitCode, Is.EqualTo(1), "a loose spelling is not the name: " + loose.Output);
+
+            var removed = RunTool(AccessArguments(schema, "--access-remove", "console:execute", "--account", "Stray Row"));
+            Assert.That(removed.ExitCode, Is.EqualTo(0), removed.Output);
+            Assert.That(removed.Output, Does.Contain("Removed 1 scope(s)"));
+            Assert.That(Grants(schema, id), Is.EqualTo(before), "that row only; the observer's scopes stay");
+        }
+
+        [Test]
+        public void TheFifteenthUpgradeKeepsTheRestOfAMixedTemplateAndLeavesItsHeaderRowAndAnEmptyOneToo()
+        {
+            // The migration deletes scope rows only (it is applied on this branch and is not changed): a custom template that names a console scope beside a real one keeps the real one, and a
+            // template that named only console scopes is left as a header with no scopes (harmless: it applies nothing). The read-back drops the names too (AdminAccessStorageTests).
+            string schema = "tool_access_mixed";
+            Assert.That(RunTool(InitArguments("core", schema)).ExitCode, Is.EqualTo(0));
+            Execute("INSERT INTO adminapi_role_templates (name, description, created, updated) VALUES ('mixed', 'ops', UTC_TIMESTAMP(), UTC_TIMESTAMP()), ('consoleonly', 'old', UTC_TIMESTAMP(), UTC_TIMESTAMP())", schema);
+            Execute("INSERT INTO adminapi_role_template_scopes (template, scope) VALUES ('mixed', 'regions:read'), ('mixed', 'console:execute'), ('mixed', 'console:read'), ('consoleonly', 'console:execute')", schema);
+            Execute("DELETE FROM schema_version WHERE version = 15", schema);
+
+            var result = RunTool(UpgradeArguments("core", schema));
+
+            Assert.That(result.ExitCode, Is.EqualTo(0), result.Output);
+            Assert.That(result.Output, Does.Contain("Applied core upgrade 15: remove-console-scopes"));
+            Assert.That(Query("SELECT CONCAT(template, '|', scope) FROM " + schema + ".adminapi_role_template_scopes ORDER BY template, scope"), Is.EqualTo(new[] { "mixed|regions:read" }), "the real scope stays, every console row goes");
+            Assert.That(Query("SELECT name FROM " + schema + ".adminapi_role_templates ORDER BY name"), Is.EqualTo(new[] { "consoleonly", "mixed" }), "the header rows stay, the empty one included");
+        }
+
+        [Test]
         public void ALooselySpelledScopeIsRefusedByTheToolAndNothingIsRemovedOrRevoked()
         {
             string schema = "tool_access_loose";

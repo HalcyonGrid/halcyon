@@ -384,6 +384,11 @@ namespace Halcyon.AdminApi.Tokens
                 if (document == null || !IsTokenId(document.TokenId) || document.UserId == Guid.Empty)
                     return null;
 
+                // A document stored with "scopes": null (not one this code wrote) is read as holding nothing, so it fails closed instead of throwing an ArgumentNullException that no
+                // caller catches (the catch below is for JSON that does not parse).
+                if (document.Scopes == null)
+                    return document.WithScopes(Array.Empty<string>());
+
                 // A token issued before the remote console was removed may still name its two scopes (ADR 0037 decision 14): it is read back without them, and works for the rest.
                 return document.Scopes.Any(AdminScopes.IsRemoved) ? document.WithScopes(NameRemoved(document.Scopes)) : document;
             }

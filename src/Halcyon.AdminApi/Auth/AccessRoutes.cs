@@ -369,11 +369,13 @@ namespace Halcyon.AdminApi.Auth
         {
             if (!TryUserId(id, out Guid userId))
                 return BadUserId();
-            if (!AdminScopes.CanBeHeld(scope))
+            if (!AdminScopes.CanBeRemoved(scope))
                 return UnknownScope();
 
+            // A removed console scope's name (a stray row an old binary wrote during a rolling upgrade) can be cleared by name: the row grants nothing, so removing it escalates nothing and
+            // the caller needs no more than access:write. Every other scope is checked as before.
             PrincipalDocument caller = context.Principal();
-            IReadOnlyList<string> lacking = AdminScopes.EscalationByRemoving(Held(caller), scope);
+            IReadOnlyList<string> lacking = AdminScopes.IsRemoved(scope) ? Array.Empty<string>() : AdminScopes.EscalationByRemoving(Held(caller), scope);
             if (lacking.Count > 0)
                 return Refused(caller, "access.remove", userId, lacking, null, "the caller does not hold the scope");
 
@@ -403,13 +405,15 @@ namespace Halcyon.AdminApi.Auth
                 return UserNotFound();
 
             // What the account holds, read once: the scopes checked are exactly the scopes removed (a scope granted in between stays, and is not a
-            // scope the caller was shown). A stored name an account may not hold (a stray row) grants nothing and is left for hc-database.
-            string[] held = await Task.Run(() => access.GrantsOf(userId).Select(g => g.Scope).Where(AdminScopes.CanBeHeld).ToArray());
+            // scope the caller was shown). A stored name an account may not hold and that was never a scope (a stray row) grants nothing and is left for hc-database; the name of a removed
+            // console scope goes with the rest (it grants nothing either, and needs no scope of the caller's: only the scopes an account may hold are checked against the caller).
+            string[] stored = await Task.Run(() => access.GrantsOf(userId).Select(g => g.Scope).Where(AdminScopes.CanBeRemoved).ToArray());
+            string[] held = stored.Where(AdminScopes.CanBeHeld).ToArray();
             IReadOnlyList<string> lacking = AdminScopes.EscalationByRemovingAll(Held(caller), held);
             if (lacking.Count > 0)
                 return Refused(caller, "access.remove", userId, lacking, null, "the account holds scopes the caller does not");
 
-            GuardedRemoval removal = await GuardedRemove(access, userId, held);
+            GuardedRemoval removal = await GuardedRemove(access, userId, stored);
             if (removal == null)
                 return UnknownScope();
             if (removal.LastHolderOf != null)

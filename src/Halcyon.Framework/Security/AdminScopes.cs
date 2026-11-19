@@ -242,6 +242,15 @@ namespace Halcyon.Security
             return scope != null && All.Contains(scope, StringComparer.Ordinal);
         }
 
+        /// <summary>
+        /// True for a name a stored grant row may be <b>removed</b> by: a scope an account may hold, or the name of a removed scope (<see cref="Removed"/>), so that a stray row written
+        /// by an old binary during a rolling upgrade can be cleared one at a time. Never a reason to grant: <see cref="CanBeHeld"/> stays the test for that.
+        /// </summary>
+        public static bool CanBeRemoved(string scope)
+        {
+            return CanBeHeld(scope) || IsRemoved(scope);
+        }
+
         /// <summary>True for a scope an account may hold (<see cref="AccountGrantable"/>).</summary>
         public static bool CanBeHeld(string scope)
         {

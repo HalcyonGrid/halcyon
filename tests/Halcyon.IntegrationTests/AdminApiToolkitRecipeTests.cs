@@ -110,6 +110,13 @@ namespace Halcyon.IntegrationTests
             return simulator;
         }
 
+        private async Task<string> MakeServiceToken(string adminToken, params string[] scopes)
+        {
+            (HttpStatusCode made, JsonElement service) = await Call(m_users, HttpMethod.Post, "/v1/tokens", adminToken, new { label = "scope check " + string.Join(" ", scopes), scopes, expiresAt = DateTimeOffset.UtcNow.AddDays(1) });
+            Assert.That(made, Is.EqualTo(HttpStatusCode.Created), service.ToString());
+            return service.GetProperty("token").GetString();
+        }
+
         [Test]
         public async Task TheGridManagersThreeActionsWorkWithATokenThatHasNoConsoleScope()
         {
@@ -158,6 +165,19 @@ namespace Halcyon.IntegrationTests
             // What the token is not: it cannot do what none of its three scopes allow.
             Assert.That((await Call(region, HttpMethod.Put, "/v1/process/logins", token, new { enabled = false })).Status, Is.EqualTo(HttpStatusCode.Forbidden), "regions:control is not in the recipe");
             Assert.That((await Call(region, HttpMethod.Put, "/v1/diagnostics/log-level", token, new { level = "INFO" })).Status, Is.EqualTo(HttpStatusCode.Forbidden), "diagnostics:write is not in the recipe");
+
+            // Fewer scopes are refused too: each of the three is needed for its own action, and none stands in for another. A token without process:control cannot stop the process
+            // (its confirm and run id are right, so only the scope can be what refuses), and one with only process:control can neither read the process nor send an alert.
+            string withoutControl = await MakeServiceToken(adminToken, "announce:write", "diagnostics:read");
+            Assert.That((await Call(region, HttpMethod.Post, "/v1/process/restart", withoutControl, new { confirm = name, runId })).Status, Is.EqualTo(HttpStatusCode.Forbidden), "announce:write and diagnostics:read cannot restart");
+            Assert.That((await Call(region, HttpMethod.Post, "/v1/process/shutdown", withoutControl, new { confirm = name, runId })).Status, Is.EqualTo(HttpStatusCode.Forbidden), "announce:write and diagnostics:read cannot shut down");
+            Assert.That((await Call(region, HttpMethod.Get, "/v1/process", withoutControl)).Status, Is.EqualTo(HttpStatusCode.OK), "the same token does read the process: the 403s above are the scope, not the token");
+            Assert.That((await Call(region, HttpMethod.Post, "/v1/process/alerts", withoutControl, new { message = "RECIPE-SCOPE-CHECK" })).Status, Is.EqualTo(HttpStatusCode.OK));
+
+            string controlOnly = await MakeServiceToken(adminToken, "process:control");
+            Assert.That((await Call(region, HttpMethod.Get, "/v1/process", controlOnly)).Status, Is.EqualTo(HttpStatusCode.Forbidden), "process:control cannot read the process (diagnostics:read)");
+            Assert.That((await Call(region, HttpMethod.Post, "/v1/process/alerts", controlOnly, new { message = "RECIPE-SCOPE-CHECK" })).Status, Is.EqualTo(HttpStatusCode.Forbidden), "process:control cannot alert (announce:write)");
+            Assert.That(first.HasExited, Is.False, "none of the refused calls stopped the process");
 
             // Action 2: restart (process:control): the process stops with exit code 63 and the supervisor starts it again.
             (HttpStatusCode restarted, JsonElement restart) = await Call(region, HttpMethod.Post, "/v1/process/restart", token, new { confirm = name, runId });
