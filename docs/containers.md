@@ -296,7 +296,11 @@ their own host, a stopped process leaving the rotation, nothing under `/config`.
 - **The test account.** The Compose grids' user server runs a command file at start-up (`[UserServer]
   startup_console_commands_file`, [configuration](configuration.md)): `ensure user Test User ${HALCYON_TEST_PASSWORD} ...`
   at the fixed UUID `5d8a2c10-0000-4000-8000-000000ac0001`, so a grid comes up with one account to log in as and nothing
-  has to attach to a console. `ensure user` leaves an existing account alone, so a restart changes nothing. The account is dressed in the default
+  has to attach to a console. `ensure user` leaves an existing account alone, so a restart changes nothing. The file makes a second account, **Test Friend**
+  (same password, fixed UUID `5d8a2c10-0000-4000-8000-000000ac0002`), and then runs `ensure test-data Test User Test Friend` (handoff brief 59), which makes the two friends with every right, puts both in the
+  group "Halcyon Testers" (Test User founds it; its extra role Tester holds the Invite and Send Notices powers and Test Friend holds it) and gives each account a "Test Kit" inventory folder
+  (one item of each kind the library has an asset for, a no-copy, a no-modify and a no-transfer item, a folder three deep and a folder of 200 small items): each part only when it is not there, nothing an
+  account owns is changed, and `grid init` renders none of it. The account is dressed in the default
   outfit when it is made (the library's `Initial Outfits/Default`, [inventory/new-accounts.md](inventory/new-accounts.md)), so a viewer that logs in as it
   sees an avatar, not a cloud; an account that exists from before is not dressed. The password defaults to
   `password` (`HALCYON_TEST_PASSWORD`): a test default that must never be used on a grid that is reachable from outside. A grid

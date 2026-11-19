@@ -28,6 +28,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Xml;
 using log4net;
@@ -65,6 +66,49 @@ namespace Halcyon.Framework.Communications.Cache
             libraryFolders.Add(ID, this);
 
             LoadLibraries(pLibrariesLocation);
+            AssignVersions();
+        }
+
+        /// <summary>
+        /// Gives every library folder a version made from what it holds. A viewer keeps the library in its cache and trusts a
+        /// folder whose version still matches, and the library never changes while a process runs, so every folder once said 1:
+        /// a viewer that had cached a folder without its items (or before the library gained some) was never told otherwise.
+        /// The version is a hash of the folder's own items and subfolders (never 0 or 1), so it is the same in every process that
+        /// reads the same files (the user server's login skeleton, the inventory service's answers) and changes when they do.
+        /// </summary>
+        private void AssignVersions()
+        {
+            foreach (InventoryFolderImpl folder in libraryFolders.Values)
+            {
+                // FNV-1a over the folder's name and type, then its items and subfolders in ID order.
+                uint hash = 2166136261;
+                Action<string> add = text =>
+                {
+                    foreach (byte b in System.Text.Encoding.UTF8.GetBytes(text ?? String.Empty))
+                        hash = (hash ^ b) * 16777619;
+                    hash = (hash ^ 0xFF) * 16777619;
+                };
+
+                add(folder.Name);
+                add(folder.Type.ToString());
+                foreach (InventoryItemBase item in folder.Items.OrderBy(i => i.ID))
+                {
+                    add(item.ID.ToString());
+                    add(item.AssetID.ToString());
+                    add(item.Name);
+                    add(item.Description);
+                    add(item.AssetType + "/" + item.InvType + "/" + item.Flags);
+                    add(item.BasePermissions + "/" + item.CurrentPermissions + "/" + item.GroupPermissions + "/" + item.EveryOnePermissions + "/" + item.NextPermissions);
+                }
+                foreach (InventoryFolderImpl child in folder.RequestListOfFolderImpls().OrderBy(f => f.ID))
+                {
+                    add(child.ID.ToString());
+                    add(child.Name);
+                    add(child.Type.ToString());
+                }
+
+                folder.Version = 2 + (int)(hash % 1000000000u);
+            }
         }
 
         public InventoryItemBase CreateItem(UUID inventoryID, UUID assetID, string name, string description,

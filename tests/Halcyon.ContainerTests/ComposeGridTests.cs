@@ -194,6 +194,8 @@ namespace Halcyon.ContainerTests
                 // The test grid's about page is the file in the mounted content folder; the others are the built-in pages.
                 Assert.That(await client.GetStringAsync("http://127.0.0.1:8009/about"), Does.Contain("deploy/compose/config/gridpages/pages/about.html"));
                 Assert.That(await client.GetStringAsync("http://127.0.0.1:8009/splash"), Does.Contain("Halcyon Test Grid"));
+                Assert.That(keys.GetValueOrDefault("gridname"), Is.EqualTo("Halcyon Test Grid"), gridInfo);
+                Assert.That(keys.GetValueOrDefault("gridnick"), Is.EqualTo("halcyon-test"), gridInfo);
                 Assert.That(await client.GetStringAsync("http://127.0.0.1:8009/destinations"), Does.Contain("Test Region A").And.Contain("secondlife://Test%20Region%20A/128/128/25"));
 
                 // The status sees every service of the grid up ...
@@ -293,6 +295,14 @@ namespace Halcyon.ContainerTests
             // Made by the user server's start-up command file (`ensure user`), with no console and no `create user`.
             string id = Mysql("halcyon", "SELECT UUID FROM users WHERE username = 'Test' AND lastname = 'User'").Trim();
             Assert.That(id, Is.EqualTo("5d8a2c10-0000-4000-8000-000000ac0001"), Logs("userserver"));
+
+            // Brief 59: Test Friend beside it, the two are friends and in one group, and each has a Test Kit.
+            string friendId = Mysql("halcyon", "SELECT UUID FROM users WHERE username = 'Test' AND lastname = 'Friend'").Trim();
+            Assert.That(friendId, Is.EqualTo("5d8a2c10-0000-4000-8000-000000ac0002"), Logs("userserver"));
+            Assert.That(Mysql("halcyon", "SELECT COUNT(*) FROM userfriends WHERE ownerID IN ('" + id + "', '" + friendId + "') AND friendID IN ('" + id + "', '" + friendId + "')").Trim(), Is.EqualTo("2"), Logs("userserver"));
+            Assert.That(Mysql("halcyon", "SELECT COUNT(*) FROM osgroupmembership m JOIN osgroup g ON g.GroupID = m.GroupID WHERE g.Name = 'Halcyon Testers' AND m.AgentID IN ('" + id + "', '" + friendId + "')").Trim(), Is.EqualTo("2"), Logs("userserver"));
+            foreach (string account in new[] { id, friendId })
+                Assert.That(Mysql("halcyon", "SELECT COUNT(*) FROM inventoryitems WHERE avatarID = '" + account + "' AND inventoryName LIKE 'Small item%'").Trim(), Is.EqualTo("200"), Logs("userserver"));
 
             string hash = Convert.ToHexString(MD5.HashData(Encoding.UTF8.GetBytes("password"))).ToLowerInvariant();
             string request = "<?xml version=\"1.0\"?><methodCall><methodName>login_to_simulator</methodName><params><param><value><struct>"

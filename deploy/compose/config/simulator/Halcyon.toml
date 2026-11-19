@@ -18,3 +18,9 @@ messaging_server_url = "http://127.0.0.1:8006"
 
 # The user server reads this section (inventory storage is MySQL, the only kind); nothing to set.
 [Inventory]
+
+# What get_grid_info tells a viewer the grid is called: the viewer labels the grid with gridname (with the login address
+# when there is none). The grid pages and llGetEnv read them too.
+[GridInfo]
+gridname = "Halcyon Test Grid"
+gridnick = "halcyon-test"

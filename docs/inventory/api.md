@@ -62,7 +62,7 @@ is `404`.
 
 | Name | Method | Body and answer |
 | --- | --- | --- |
-| `FetchInventoryDescendents2`, `FetchLibDescendents2` | POST | LLSD, as the region served them before the move (`folders`: `folder_id`, `owner_id`, `fetch_folders`, `fetch_items`); a zero `folder_id` is the agent's root; library folders are answered from the library |
+| `FetchInventoryDescendents2`, `FetchLibDescendents2` | POST | LLSD, as the region served them before the move (`folders`: `folder_id`, `owner_id`, `fetch_folders`, `fetch_items`); a zero `folder_id` is the agent's root; library folders are answered from the library, with their items, their subfolders (`categories`) and a `descendents` that counts both. A library folder's `version` (here, in the login skeleton and in AISv3) is made from the folder's own items and subfolders, never 1, so a viewer's cache of the library is refreshed when the library changes |
 | `FetchInventory2` | POST | LLSD `items`: `item_id`; the reply's `agent_id` is the capability's agent |
 | `FetchLib2` | POST | LLSD `items`: `item_id`, answered from the library |
 | `InventoryAPIv3`, `LibraryAPIv3` | see below | AISv3 |
