@@ -170,6 +170,13 @@ Only two cases are covered by tests (a car drives straight, a balloon hovers).
     sleeping vehicle (`VehicleMotor.CanApply`) is wrong.
 25. **Hovering and floating objects.** `llSetHoverHeight`, `llMoveToTarget`, `llLookAt`,
     `llRotLookAt` and buoyancy on non-vehicles: they should hold height and aim as before.
+    `llSetPos` and `llSetRot` on a physical object that nobody has selected put it where the
+    script says at once, as in Second Life (within llSetPos's 10 m limit for a root prim), and wake
+    it: it keeps its velocity and goes on from there, falls if it was put in the air, and is
+    pushed out of anything it was put inside. A physical object that is selected (being edited)
+    and a prim that is not physical are moved by a kinematic target and push what is in their way,
+    as before. The PhysX engine did nothing for a free physical object, so the viewer saw the
+    object move and the physics put it back.
 26. **Asymmetric spinning linksets.** A physical linkset of uneven shape that spins (a
     propeller, a lopsided wheel). Jolt may choose its principal axes differently from PhysX,
     which changes which way some of the vehicle's angular code goes. Not checked.
@@ -217,11 +224,3 @@ Only two cases are covered by tests (a car drives straight, a balloon hovers).
     each step and puts back what the step turned about the axis (a contact's torque), about the
     centre of mass, before anything reads the pose. Grabbing an object (mouse drag) still
     overrides its locks, as before.
-
-## Known, kept from PhysX on purpose
-
-Each of these is old behaviour that the port kept because changing it would change content.
-You may meet them while testing. Each is the owner's call:
-
-- Setting the position of a free physical object does nothing unless it is selected (being
-  edited).

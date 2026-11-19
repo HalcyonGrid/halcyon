@@ -43,6 +43,10 @@ vehicles, locked axes and scripted physical objects after the upgrade.
   (a contact's torque) is put back after it, so no pose is ever turned about a locked axis, and a lock set on an object that is already spinning stops that spin at once. An object being grabbed is still
   free of its locks while the grab lasts. Content that relied on the twitch is not expected; a locked object pressed hard by a contact may sit against it a little differently, since the turn the contact asked
   for about the locked axis is not allowed.
+- **`llSetPos` and `llSetRot` move a physical object (check 25).** On an object that was physical and not selected they changed the region's idea of where it was and left the physics body where it was, so a
+  physical object seemed to move and then settled back to where it had been. They now put the body where the script says, at once, wake it, and leave its velocity alone, as in Second Life. Scripts that
+  set the position of a physical object, in a loop or to reset it, will now see it move; one that kept calling `llSetPos` on a physical object that never moved will now teleport it every time. Moving an
+  object by `llMoveToTarget` or forces is unchanged, and so is moving a non-physical prim or a selected one.
 
 ## One client address holds only a share of the login gate: `[Security] login_max_pending_per_address`
 

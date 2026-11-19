@@ -1861,10 +1861,37 @@ namespace Halcyon.Physics
         /// <param name="newPosition"></param>
         internal void SyncSetPos(LibreMetaverse.Vector3 newPosition)
         {
-            if (this.HasActor)
+            if (!this.HasActor) return;
+
+            if (IsFreeDynamic)
+            {
+                PutFreeDynamicAt(newPosition, null);
+            }
+            else
             {
                 SyncSetPositionAndRotation();
             }
+        }
+
+        /// <summary>
+        /// llSetPos and llSetRot on a physical object that nobody has selected (which would make it
+        /// kinematic): the body is put where it was told to be, at once, and woken. It keeps the
+        /// velocity it had and goes on from there, as llSetPos on a physical object does in Second
+        /// Life; a prim that is not physical is moved by a kinematic target, pushing what is in its
+        /// way, which is <see cref="SyncSetPositionAndRotation"/>. A body put inside something is
+        /// pushed out of it by the engine. The pose to set comes with the command, not from the
+        /// fields, which the step's sync may have overwritten with the old pose since the call.
+        /// </summary>
+        private void PutFreeDynamicAt(LibreMetaverse.Vector3? position, LibreMetaverse.Quaternion? rotation)
+        {
+            lock (_terseConsistencyLock)
+            {
+                if (position.HasValue) _position = position.Value;
+                if (rotation.HasValue) _rotation = rotation.Value;
+            }
+
+            Bodies.SetPositionAndRotation(_body, PhysUtil.OmvVectorToJolt(_position), PhysUtil.OmvRotationToJolt(_rotation), Activation.Activate);
+            RequestPhysicsTerseUpdate();
         }
 
         private void SyncSetPositionAndRotation()
@@ -1921,7 +1948,13 @@ namespace Halcyon.Physics
 
         internal void SyncSetRotation(LibreMetaverse.Quaternion newRotation)
         {
-            if (this.HasActor)
+            if (!this.HasActor) return;
+
+            if (IsFreeDynamic)
+            {
+                PutFreeDynamicAt(null, newRotation);
+            }
+            else
             {
                 SyncSetPositionAndRotation();
             }
