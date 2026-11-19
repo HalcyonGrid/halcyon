@@ -27,6 +27,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using log4net;
 using LibreMetaverse;
@@ -263,7 +264,7 @@ namespace Halcyon.InventoryServer
 
                 if (fetchFolders)
                 {
-                    foreach (InventorySubFolderBase subFolder in folder.SubFolders)
+                    foreach (InventorySubFolderBase subFolder in SubFoldersOf(folder))
                     {
                         subFolder.SerializeToLLSD(contents, folder.ID);
                         count++;
@@ -283,6 +284,23 @@ namespace Halcyon.InventoryServer
             contents.WriteEndMap(/*"llsd"*/); //end llsd
 
             return (contents.GetSerializer());
+        }
+
+        /// <summary>
+        /// The subfolders of a folder as a fetch lists them. The database store fills a folder's <c>SubFolders</c>; the library
+        /// (<see cref="InventoryFolderImpl"/>, built from files) keeps its children in its own tree and leaves <c>SubFolders</c> empty,
+        /// so a fetch of a library folder named none of its subfolders and counted none of them (handoff brief 59).
+        /// </summary>
+        private static IEnumerable<InventorySubFolderBase> SubFoldersOf(InventoryFolderBase folder)
+        {
+            if (folder is InventoryFolderImpl library && folder.SubFolders.Count == 0)
+            {
+                return library.RequestListOfFolderImpls()
+                    .Select(child => new InventorySubFolderBase { ID = child.ID, Name = child.Name, Owner = child.Owner, Type = child.Type })
+                    .ToList();
+            }
+
+            return folder.SubFolders;
         }
 
         /// <summary>
