@@ -64,7 +64,7 @@ Records from 0008 onward document the 2026 modernization.
 | Series | Covers | Records |
 | --- | --- | --- |
 | [phlox](../phlox/adr/README.md) | The LSL compiler and virtual machine (`InWorldz/Halcyon.Phlox`), imported with its own records. | 10 |
-| [physics](../physics/adr/README.md) | The physics engines: the old PhysX plugin and Jolt Physics (`InWorldz/Halcyon.Physics`). | 4 |
+| [physics](../physics/adr/README.md) | The physics engines: the old PhysX plugin and Jolt Physics (`InWorldz/Halcyon.Physics`). | 5 |
 | [assets](../assets/adr/README.md) | Asset storage: WHIP and Chattel. | 2 |
 | [chattel](../chattel/adr/README.md) | The Chattel asset library (`InWorldz/Chattel`, `InWorldz/Chattel-AssetTools`), imported with its own records. | 12 |
 | [whip-client](../whip-client/adr/README.md) | The WHIP .NET client (`InWorldz/Halcyon.Whip.Client`), imported with its own records. | 8 |
