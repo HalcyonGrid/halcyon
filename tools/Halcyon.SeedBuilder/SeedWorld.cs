@@ -12,7 +12,7 @@ namespace Halcyon.SeedBuilder
     /// size are checked by the compiler and by the tests; the scripts and the notecards are readable files in <c>deploy/compose/seed/</c>.
     /// <para>Region A, north is +y: the welcome sign at the landing point (128, 128 is where a new avatar arrives), the chair, the Hello box, the giver box and the teleporter pad in a row 6 m south of the
     /// border path, the no-copy cube beside them; the shape gallery and the texture wall to the north, the mesh ramp north-east, the physical objects south-west of the flat 80 m square build area (x 150 to 230,
-    /// y 20 to 100), and a physical ball 6 m from the border. The border path runs east along y = 128 from the middle of A into B.</para>
+    /// y 20 to 100), and a physical ball 6 m from the border. The border path runs east along y = 128 from the middle of A into B, and crosses the border over a trench 5 m deep (16 m along the path, 20 m across, with a walk-out ramp at its west end): the tiles are a bridge at the path height, so a fall through at the crossing is visible.</para>
     /// </summary>
     public static class SeedWorld
     {
@@ -48,7 +48,7 @@ namespace Halcyon.SeedBuilder
             RegionBuilder b = new RegionBuilder(RegionAName, content);
 
             WelcomeSign(b);
-            BorderPath(b, 'A', firstCentreX: 136f, count: 8, markerX: 248f, markerText: "Region A\nThe border is 8 m east: walk on into Region B.", markerRed: 255, markerGreen: 90, markerBlue: 90);
+            BorderPath(b, 'A', firstCentreX: 136f, count: 8, markerX: 248f, markerText: "Region A\nThe border is 8 m east: walk on into Region B.\nThe path crosses it over a trench.", markerRed: 255, markerGreen: 90, markerBlue: 90);
             Chair(b);
             HelloBox(b, 136f, 122f);
             GiverBox(b);
@@ -66,7 +66,7 @@ namespace Halcyon.SeedBuilder
         {
             RegionBuilder b = new RegionBuilder(RegionBName, content);
 
-            BorderPath(b, 'B', firstCentreX: 8f, count: 6, markerX: 8f, markerText: "Region B\nYou crossed the border: Region A is back to the west.", markerRed: 110, markerGreen: 150, markerBlue: 255);
+            BorderPath(b, 'B', firstCentreX: 8f, count: 6, markerX: 8f, markerText: "Region B\nYou crossed the border: Region A is back to the west.\nThe trench was under the path.", markerRed: 110, markerGreen: 150, markerBlue: 255);
             LandingSign(b);
             Teleporter(b, "Teleporter to Region A", "teleport-to-a", 32f, 122f, "Touch: the map opens at Region A.", 255, 190, 120);
             HelloBox(b, 40f, 122f);
@@ -82,7 +82,7 @@ namespace Halcyon.SeedBuilder
             RegionBuilder.Colour(sign.RootPart, 0.95f, 0.9f, 0.7f);
             RegionBuilder.HoverText(sign.RootPart,
                 "Halcyon test world: Region A\n"
-                + "Sit: chair   Cross regions: path east\n"
+                + "Sit: chair   Cross regions: path east, over a trench\n"
                 + "Scripts: Hello box   Give: giver box\n"
                 + "Teleport: pad   Textures: wall   Shapes: gallery\n"
                 + "No-copy: red cube   Physics: balls, stack\n"
@@ -102,7 +102,11 @@ namespace Halcyon.SeedBuilder
                 + "Walk field: the flat area east of the path's end (x 104 to 204)");
         }
 
-        // Item 2: the border path, a line of flat prims from A's centre east over the seam and on into B, and a post on each side of the border.
+        /// <summary>The hover text of the two tiles that meet at the border: what a fall through the path there means (brief 58).</summary>
+        public const string TrenchText = "The path crosses the border over a trench 5 m deep: if you fall through at the crossing, you land in the trench.";
+
+        // Item 2: the border path, a line of flat prims from A's centre east over the seam and on into B, and a post on each side of the border. Under the path at the seam is a trench
+        // (TerrainModel): the tiles are a bridge at the path height, so a fall through at the crossing drops the avatar 5 m to a floor where it is seen, and staying on the tiles shows the crossing holds.
         private static void BorderPath(RegionBuilder b, char side, float firstCentreX, int count, float markerX, string markerText, byte markerRed, byte markerGreen, byte markerBlue)
         {
             for (int i = 0; i < count; i++)
@@ -111,9 +115,15 @@ namespace Halcyon.SeedBuilder
                 // Alternate two greys so that the tiles can be told apart from the air: a path of one colour is hard to see edge on.
                 float grey = i % 2 == 0 ? 0.55f : 0.65f;
                 RegionBuilder.Colour(tile.RootPart, grey, grey, grey);
+
+                // The tile on each side of the border says what is under it.
+                bool overSeam = side == 'A' ? i == count - 1 : i == 0;
+                if (overSeam)
+                    RegionBuilder.HoverText(tile.RootPart, TrenchText, 255, 220, 120);
             }
 
-            SceneObjectGroup post = b.Add("Border post " + side, RegionBuilder.Cylinder(), new Vector3(0.6f, 0.6f, 6f), new Vector3(markerX, PathY + 6f, OnGround(6f)));
+            // The posts stand beside the path, north of the trench (its rim ends 3 m beyond y 138).
+            SceneObjectGroup post = b.Add("Border post " + side, RegionBuilder.Cylinder(), new Vector3(0.6f, 0.6f, 6f), new Vector3(markerX, PathY + 18f, OnGround(6f)));
             RegionBuilder.Colour(post.RootPart, markerRed / 255f, markerGreen / 255f, markerBlue / 255f);
             RegionBuilder.HoverText(post.RootPart, markerText, markerRed, markerGreen, markerBlue);
         }
@@ -258,8 +268,8 @@ namespace Halcyon.SeedBuilder
             RegionBuilder.Colour(ball.RootPart, 0.95f, 0.5f, 0.1f);
             RegionBuilder.Physical(ball);
 
-            // It starts 3 m up and falls when the region starts: the first thing that shows physics runs. 6 m west of the border it is where an avatar crossing finds it.
-            SceneObjectGroup borderBall = b.Add("Physical ball at the border", RegionBuilder.Sphere(), new Vector3(1f, 1f, 1f), new Vector3(250f, 140f, OnGround(1f) + 3f));
+            // It starts 3 m up and falls when the region starts: the first thing that shows physics runs. 6 m west of the border, 16 m north of the path (beside the trench), it is where an avatar crossing finds it.
+            SceneObjectGroup borderBall = b.Add("Physical ball at the border", RegionBuilder.Sphere(), new Vector3(1f, 1f, 1f), new Vector3(250f, 144f, OnGround(1f) + 3f));
             RegionBuilder.Colour(borderBall.RootPart, 0.95f, 0.85f, 0.1f);
             RegionBuilder.HoverText(borderBall.RootPart, "Physical ball: push it over the border.", 255, 240, 150);
             RegionBuilder.Physical(borderBall);

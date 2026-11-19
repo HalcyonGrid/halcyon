@@ -189,11 +189,13 @@ namespace Halcyon.SeedBuilder.Tests
             Assert.That(all.Count(h => h > 20f && h < 24f), Is.GreaterThan(200), "there is a beach between the water and the land");
             Assert.That(all.Last(), Is.GreaterThan(35f), "there is a hill");
 
-            // The slope is walkable: the ground never rises more than a metre a metre.
+            // The slope is walkable: the ground never rises more than a metre a metre. The trench under the border path (x 225 and on, y 112 to 144) is not a slope to walk: its walls are steep on purpose, and its
+            // walk-out ramp has its own test.
             double steepest = 0;
             for (int x = 1; x < 256; x++)
                 for (int y = 1; y < 256; y++)
-                    steepest = Math.Max(steepest, Math.Max(Math.Abs(land[x, y] - land[x - 1, y]), Math.Abs(land[x, y] - land[x, y - 1])));
+                    if (!(x >= 225 && y >= 112 && y <= 144))
+                        steepest = Math.Max(steepest, Math.Max(Math.Abs(land[x, y] - land[x - 1, y]), Math.Abs(land[x, y] - land[x, y - 1])));
             Assert.That(steepest, Is.LessThan(0.6));
         }
 

@@ -53,8 +53,11 @@ Each line is one thing to try and what "works" means.
 - [ ] **Cross regions.** Walk, then fly, over a region border: no fall through the ground, no
       disconnect, objects on both sides appear, the avatar can go back.
       (On the test world: walk the border path east from the welcome sign past the marker post at
-      248, 134 into Region B, to the post at 8, 134 and on to the end of the path 96 m in; the
-      physical ball at 250, 140 can be pushed over the border.)
+      248, 146 into Region B, to the post at 8, 146 and on to the end of the path 96 m in. The path
+      crosses the border on a bridge over a trench 5 m deep, 16 m along the path and 20 m across:
+      staying on the path shows the crossing holds, and if you fall through at the crossing you land
+      on the trench floor, where you can see it and walk out up the ramp at its west end. The
+      physical ball at 250, 144 can be pushed over the border.)
 - [ ] **Log out and in again.** Quit the viewer, log in again at once: no "already logged
       in" error, the avatar returns where it logged out.
 

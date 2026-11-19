@@ -29,6 +29,42 @@ namespace Halcyon.SeedBuilder
         /// </summary>
         public const double FieldMinX = 104, FieldMaxX = 204, FieldMinY = 104, FieldMaxY = 156;
 
+        /// <summary>
+        /// The trench under the border path at the seam (brief 58): a rectangular dig in global metres, centred on the border (x = 256) and on the path (y = 128), with a flat floor
+        /// <see cref="TrenchDepth"/> below the land: floor x 248 to 264 (8 m each side of the border) and y 118 to 138 (10 m each side of the path). The north, south and east edges are softened over
+        /// <see cref="TrenchRim"/> m (a raised cosine: steep, on purpose, so that a fallen avatar sees a wall); the west end is a walk-out ramp <see cref="TrenchRamp"/> m long (a smoothstep, at most 0.4 m of
+        /// rise for each metre). The floor is at 20 m, the region's water height. The dig is one function of the global x, so that the seam still matches by construction.
+        /// </summary>
+        public const double TrenchMinX = 248, TrenchMaxX = 264, TrenchMinY = 118, TrenchMaxY = 138, TrenchDepth = 5, TrenchRim = 3, TrenchRamp = 20;
+
+        // How much of the trench's depth there is at (gx, y): 1 on the floor, 0 outside.
+        private static double TrenchShare(double gx, double y)
+        {
+            double along;
+            if (gx >= TrenchMinX && gx <= TrenchMaxX)
+                along = 1.0;
+            else if (gx < TrenchMinX)
+            {
+                double t = (TrenchMinX - gx) / TrenchRamp;
+                along = t >= 1.0 ? 0.0 : 1.0 - t * t * (3.0 - 2.0 * t);
+            }
+            else
+                along = RimShare(gx - TrenchMaxX);
+
+            double across;
+            if (y >= TrenchMinY && y <= TrenchMaxY)
+                across = 1.0;
+            else
+                across = RimShare(y < TrenchMinY ? TrenchMinY - y : y - TrenchMaxY);
+
+            return along * across;
+        }
+
+        private static double RimShare(double distance)
+        {
+            return distance >= TrenchRim ? 0.0 : 0.5 * (1.0 + Math.Cos(Math.PI * distance / TrenchRim));
+        }
+
         // A feature: centre (global metres), radius, and the height it adds at the centre (negative digs).
         private readonly record struct Feature(double X, double Y, double Radius, double Height);
 
@@ -63,7 +99,7 @@ namespace Halcyon.SeedBuilder
                 if (distance < feature.Radius)
                     height += feature.Height * 0.5 * (1.0 + Math.Cos(Math.PI * distance / feature.Radius));
             }
-            return height;
+            return height - TrenchDepth * TrenchShare(gx, y);
         }
 
         /// <summary>The height field of a region, <c>[x, y]</c> with x to the east and y to the north, one value per metre.</summary>
