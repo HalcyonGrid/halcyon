@@ -288,8 +288,8 @@ namespace Halcyon.Region.CoreModules.Avatar.Profiles
                     return new ChangeResult { Status = 400, Message = "sl_about_text is a text of at most " + AvatarProfileRules.MaxAboutBytes + " bytes" };
                 if (body.TryGetValue("fl_about_text", out value) && !TryText(value, AvatarProfileRules.MaxAboutBytes, out flAbout))
                     return new ChangeResult { Status = 400, Message = "fl_about_text is a text of at most " + AvatarProfileRules.MaxAboutBytes + " bytes" };
-                if (body.TryGetValue("notes", out value) && !TryText(value, AvatarProfileRules.MaxNotesBytes, out notes))
-                    return new ChangeResult { Status = 400, Message = "notes is a text of at most " + AvatarProfileRules.MaxNotesBytes + " bytes" };
+                if (body.TryGetValue("notes", out value) && !TryText(value, m_settings.NotesMaxBytes, out notes))
+                    return new ChangeResult { Status = 400, Message = "notes is a text of at most " + m_settings.NotesMaxBytes + " bytes" };
                 if (body.TryGetValue("sl_image_id", out value))
                 {
                     if (!TryImage(value, out UUID id))
@@ -303,13 +303,26 @@ namespace Halcyon.Region.CoreModules.Avatar.Profiles
                     flImage = id;
                 }
 
-                if (notes != null)
-                    m_store.SetNotes(m_agentId, target, notes);
+                // Everything that can be refused is checked before anything is written, so a refusal leaves nothing behind: the note's target must be an account (a note for an id that is nobody
+                // would be a row nothing ever reads) and, for a note that is a new row, the owner must have room.
+                bool writesNote = notes != null;
+                if (writesNote && m_scene.CommsManager.UserService.GetUserProfile(target) == null)
+                    return new ChangeResult { Status = 404, Message = "No such avatar" };
+                if (writesNote && notes.TrimEnd().Length > 0 && m_store.WouldExceedNoteLimit(m_agentId, target, m_settings.MaxNotesPerAgent))
+                    return new ChangeResult { Status = 409, Message = "Too many notes: delete one first" };
 
+                // The profile first (a 404 there ends the request), then the note.
                 if (own && (slAbout != null || flAbout != null || slImage.HasValue || flImage.HasValue))
                 {
                     if (!UpdateProfile(slAbout, flAbout, slImage, flImage))
                         return new ChangeResult { Status = 404, Message = "No such avatar" };
+                }
+
+                if (writesNote)
+                {
+                    // The limit was checked above; the store checks it again in the one statement that writes, for a region that wrote at the same moment.
+                    if (!m_store.SetNotes(m_agentId, target, notes, m_settings.MaxNotesPerAgent))
+                        return new ChangeResult { Status = 409, Message = "Too many notes: delete one first" };
                 }
 
                 return new ChangeResult();

@@ -45,6 +45,8 @@ namespace Halcyon.Region.CoreModules.Avatar.Profiles
         private ConnectionFactory _regionConnFactory;
 
         private ProfileStore _profileStore;
+        private AgentProfileSettings _profileSettings;
+        private Halcyon.Framework.Communications.IUserService _userService;
 
         private string _currencyString = "I'z$";
 
@@ -68,6 +70,8 @@ namespace Halcyon.Region.CoreModules.Avatar.Profiles
 
             _connFactory = new ConnectionFactory("MySQL", connstr);
             _profileStore = new ProfileStore(_connFactory);
+            _profileSettings = AgentProfileSettings.FromConfig(config);
+            _userService = scene.CommsManager.UserService;
 
             string storageConnStr = profileConfig.GetString("storage_connection_string", String.Empty);
 
@@ -688,11 +692,19 @@ namespace Halcyon.Region.CoreModules.Avatar.Profiles
 
         public void AvatarNotesUpdate(IClientAPI remoteClient, UUID queryTargetID, string queryNotes)
         {
-            // The same bound and the same cleaning as the AgentProfile capability's notes (AvatarProfileRules): the two ways write one table.
-            if (!AvatarProfileRules.TryCleanText(queryNotes, AvatarProfileRules.MaxNotesBytes, out string notes))
+            // The same bound, cleaning and limits as the AgentProfile capability's notes (AvatarProfileRules, [AgentProfile] NotesMaxBytes and MaxNotesPerAgent): the two ways write one table.
+            // The message has no reply, so a note that is refused is dropped, and logged by id only.
+            if (!AvatarProfileRules.TryCleanText(queryNotes, _profileSettings.NotesMaxBytes, out string notes))
                 return;
 
-            _profileStore.SetNotes(remoteClient.AgentId, queryTargetID, notes);
+            if (_userService.GetUserProfile(queryTargetID) == null)
+            {
+                m_log.DebugFormat("[PROFILE]: A note by {0} about an id that is no account was dropped", remoteClient.AgentId);
+                return;
+            }
+
+            if (!_profileStore.SetNotes(remoteClient.AgentId, queryTargetID, notes, _profileSettings.MaxNotesPerAgent))
+                m_log.DebugFormat("[PROFILE]: A note by {0} was dropped: the agent keeps the most notes it may", remoteClient.AgentId);
         }
 
     }

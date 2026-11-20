@@ -267,8 +267,42 @@ namespace Halcyon.IntegrationTests.Viewer
                 // Empty clears it; a note over the bound is refused.
                 Assert.That((await agent.Put(b.Id, new OSDMap { ["notes"] = OSD.FromString("  \n") })).Status, Is.EqualTo(HttpStatusCode.OK));
                 Assert.That((await agent.Profile(b.Id))["notes"].AsString(), Is.Empty);
-                Assert.That((await agent.Put(b.Id, new OSDMap { ["notes"] = OSD.FromString(new string('n', 65531)) })).Status, Is.EqualTo(HttpStatusCode.BadRequest));
-                Assert.That((await agent.Put(b.Id, new OSDMap { ["notes"] = OSD.FromString(new string('n', 65530)) })).Status, Is.EqualTo(HttpStatusCode.OK));
+                Assert.That((await agent.Put(b.Id, new OSDMap { ["notes"] = OSD.FromString(new string('n', 4097)) })).Status, Is.EqualTo(HttpStatusCode.BadRequest), "[AgentProfile] NotesMaxBytes is 4096");
+                Assert.That((await agent.Put(b.Id, new OSDMap { ["notes"] = OSD.FromString(new string('n', 4096)) })).Status, Is.EqualTo(HttpStatusCode.OK));
+
+                // A note about an id that is no account is not found and writes nothing.
+                UUID nobody = UUID.Random();
+                Assert.That((await agent.Put(nobody, new OSDMap { ["notes"] = OSD.FromString("who?") })).Status, Is.EqualTo(HttpStatusCode.NotFound));
+                Assert.That(Query("SELECT COUNT(*) FROM usernotes WHERE targetuuid = @t", ("@t", nobody.ToString())), Is.EqualTo("0"));
+            }
+        }
+
+        [Test]
+        public async Task NotesAreBoundedPerAgentAndInSizeBySettings()
+        {
+            ChildProcess region = await World.StartRegion("Agent Profile Notes Region", TestGrid.UniqueRegionX(), config =>
+            {
+                Halcyon.Configuration.IConfig section = config.AddConfig("AgentProfile");
+                section.Set("MaxNotesPerAgent", 2);
+                section.Set("NotesMaxBytes", 100);
+            });
+            ViewerAccount a = await World.CreateReturningAccount(), b = await World.CreateAccount(), c = await World.CreateAccount(), d = await World.CreateAccount();
+            await using (Agent agent = await Agent.LogIn(a, "uri:Agent Profile Notes Region&128&128&30"))
+            {
+                Assert.That((await agent.Put(b.Id, new OSDMap { ["notes"] = OSD.FromString("first") })).Status, Is.EqualTo(HttpStatusCode.OK), World.Logs(region));
+                Assert.That((await agent.Put(c.Id, new OSDMap { ["notes"] = OSD.FromString("second") })).Status, Is.EqualTo(HttpStatusCode.OK));
+
+                Assert.That((await agent.Put(d.Id, new OSDMap { ["notes"] = OSD.FromString("third") })).Status, Is.EqualTo(HttpStatusCode.Conflict), "a new note over MaxNotesPerAgent");
+                Assert.That(Query("SELECT COUNT(*) FROM usernotes WHERE useruuid = @a", ("@a", a.Id.ToString())), Is.EqualTo("2"));
+                Assert.That((await agent.Profile(d.Id))["notes"].AsString(), Is.Empty);
+
+                Assert.That((await agent.Put(b.Id, new OSDMap { ["notes"] = OSD.FromString("first, changed") })).Status, Is.EqualTo(HttpStatusCode.OK), "an existing note may always be changed");
+                Assert.That((await agent.Profile(b.Id))["notes"].AsString(), Is.EqualTo("first, changed"));
+
+                Assert.That((await agent.Put(c.Id, new OSDMap { ["notes"] = OSD.FromString("") })).Status, Is.EqualTo(HttpStatusCode.OK), "an empty note deletes");
+                Assert.That((await agent.Put(d.Id, new OSDMap { ["notes"] = OSD.FromString("third") })).Status, Is.EqualTo(HttpStatusCode.OK), "and makes room");
+
+                Assert.That((await agent.Put(b.Id, new OSDMap { ["notes"] = OSD.FromString(new string('n', 101)) })).Status, Is.EqualTo(HttpStatusCode.BadRequest), "[AgentProfile] NotesMaxBytes");
             }
         }
 
@@ -374,11 +408,21 @@ namespace Halcyon.IntegrationTests.Viewer
             ViewerAccount a = await World.CreateAccount();
             await using (Agent agent = await Agent.LogIn(a))
             {
+                // The limiter's minute starts at this agent's first write (AgentRateLimiter), not on the clock, so 33 writes that all fall in one minute cannot straddle a boundary; the exact
+                // counts are asserted only when they did (a slow machine that took a minute would see a new window, which is the limiter working, not a failure: its clock is tested in AgentRateLimiterTests).
+                System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
                 List<HttpStatusCode> statuses = new List<HttpStatusCode>();
                 for (int i = 0; i < 33; i++)
                     statuses.Add((await agent.PutOwn("sl_about_text", OSD.FromString("text " + i))).Status);
-                Assert.That(statuses.Take(30), Is.All.EqualTo(HttpStatusCode.OK));
-                Assert.That(statuses.Skip(30), Is.All.EqualTo((HttpStatusCode)429), "[AgentProfile] WritesPerMinute is 30");
+                if (watch.Elapsed < TimeSpan.FromSeconds(50))
+                {
+                    Assert.That(statuses.Take(30), Is.All.EqualTo(HttpStatusCode.OK));
+                    Assert.That(statuses.Skip(30), Is.All.EqualTo((HttpStatusCode)429), "[AgentProfile] WritesPerMinute is 30");
+                }
+                else
+                {
+                    Assert.That(statuses, Is.All.EqualTo(HttpStatusCode.OK).Or.EqualTo((HttpStatusCode)429), "the writes took over a minute: only that nothing else was answered");
+                }
 
                 List<HttpStatusCode> tickets = new List<HttpStatusCode>();
                 for (int i = 0; i < 22; i++)

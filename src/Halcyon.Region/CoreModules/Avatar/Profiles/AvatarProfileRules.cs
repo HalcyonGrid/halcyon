@@ -20,7 +20,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Profiles
         /// </summary>
         public const int MaxAboutBytes = 65000;
 
-        /// <summary>The most bytes (UTF-8) of a private note about another avatar: the viewer's limit (<c>notes_edit</c>, 65530) and a <c>text</c> column's.</summary>
+        /// <summary>The most bytes (UTF-8) a private note can be given: the viewer's limit (<c>notes_edit</c>, 65530) and a <c>text</c> column's. What a region accepts is <c>[AgentProfile] NotesMaxBytes</c> (4096), never more than this.</summary>
         public const int MaxNotesBytes = 65530;
 
         /// <summary>
