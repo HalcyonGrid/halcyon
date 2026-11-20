@@ -36,7 +36,7 @@ namespace Halcyon.Region.Framework.Scenes
     /// <see cref="Reconcile"/>, which the places that change a linkset call (link, unlink, delete, restore after a failed take) and by <see cref="ClearGroup"/> (the mark taken off): a prim
     /// that is not part of an animated object any more is stopped and its viewers are told, and one whose group is deleted is not counted. Once an interval the send also finds
     /// any that a path missed.
-    /// <b>Sending.</b> A change marks its prim; at most once every <see cref="AnimatedObjectSettings.UpdateIntervalMs"/> (from the frame loop) the marked prims are put in the queue of each viewer
+    /// <b>Sending</b> is <see cref="PerViewerSendQueue"/>, which the PBR override messages share (handoff brief 17 stage e); what follows is what it does. A change marks its prim; at most once every <see cref="AnimatedObjectSettings.UpdateIntervalMs"/> (from the frame loop) the marked prims are put in the queue of each viewer
     /// that has been sent them, and each viewer is sent the prims at the head of its queue, up to <see cref="AnimatedObjectSettings.MaxMessagesPerViewerPerInterval"/>: the whole current list of the
     /// prim, as it is when its turn comes, so a change made while it waited is what is sent, and a prim that is changed again while it is queued keeps its place and is sent once. The queue is
     /// first in, first out, so a prim that changes every interval cannot keep the others waiting, and it holds each prim at most once, so it is bounded by the prims the viewer has been sent

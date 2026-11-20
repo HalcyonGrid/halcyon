@@ -42,6 +42,13 @@ rewrite of the document** under a new asset id (never the bytes the viewer sent)
 material, as a new settings item names its default (it was refused by stage b). Applying a material to a face is stage d, below: **take stages c and d together**, because a
 region with c and not d offers an editor that saves and a build tool that cannot apply. Nothing in any grid service changes.
 
+## PBR materials, overrides to the other viewers: nothing to run (handoff brief 17, stage e)
+
+A region now sends each prim's PBR **override** to the viewers that have the prim, as a `GenericStreamingMessage` ([pbr-materials.md](pbr-materials.md#telling-the-viewers)): after a change (at most one message for a prim in
+`[PbrMaterials] UpdateIntervalMs`, and at most `MaxMessagesPerViewerPerInterval` messages a viewer in that interval, the rest waiting their turn), and to a viewer that is sent the prim for the first time. **There is no
+database upgrade, no new setting (the two keys above were already defined), no new process and nothing in any grid service**, and no stored byte changes. A base colour or roughness set on a face in the PBR tab now shows to the
+other viewers, and after a relog or for a viewer that arrives later, as the owner saw it. A viewer that does not draw PBR sends and receives nothing different.
+
 ## PBR materials, applying a material: one optional section, nothing else to run (handoff brief 17, stage d)
 
 A region now offers **`ModifyMaterialParams`**, so a material can be applied to a face, removed, and given an override from Firestorm's PBR tab ([pbr-materials.md](pbr-materials.md#applying-a-material-who-may-and-which-assets)), and the
@@ -50,14 +57,13 @@ material editor and the PBR tab work end to end. **There is no database upgrade,
 - **The simulator announces `PBRMaterialSwatchEnabled`** in `SimulatorFeatures` (the viewer's own preview of a material). Nothing else about the announcement changes: `GLTFEnabled` (the glTF scene switch) and the terrain
   PBR keys stay unannounced.
 - **A new optional section, `[PbrMaterials]`** in `Halcyon.toml`, bounds the requests: `MaxUpdatesPerRequest` 255, `UpdatesPerAgentPerMinute` 2000, `UpdateIntervalMs` 250 and `MaxMessagesPerViewerPerInterval` 32
-  ([configuration.md](configuration.md#pbrmaterials), the last two are read by stage e). The defaults need no edit, and there is no `Enabled` switch: a grid that does not want PBR has no editor to turn off, and an
+  ([configuration.md](configuration.md#pbrmaterials), the last two are read by the override messages of stage e). The defaults need no edit, and there is no `Enabled` switch: a grid that does not want PBR has no editor to turn off, and an
   object that carries a material still sends it. The section is new, so there is no old name and no alias.
 - **A request that is refused is not an error in the log**: a viewer that asks to apply a material it has no right to (an asset id that is in none of the object, the object's contents, the agent's inventory or the library)
   is answered `{ success: false }` and the prim is sent back to that viewer alone; the region logs ids at Debug and never a document. A request that waits for an item that is still arriving in the object holds its HTTP
   thread for at most two seconds.
 
-**Until stage e lands, an override is not shown to anyone but the viewer that set it**: a face's override is stored and persists, and the message that tells other viewers is the next stage. A viewer that does not draw PBR
-sees each face's legacy texture and colour as before. A rollback to an earlier release drops materials and overrides when an object is next saved, as stage a says.
+**A region of stage d alone showed an override only to the viewer that set it**; stage e sends it to the others (above). A viewer that does not draw PBR sees each face's legacy texture and colour as before. A rollback to an earlier release drops materials and overrides when an object is next saved, as stage a says.
 
 ## Bakes on Mesh: nothing to run, every viewer bakes once (handoff brief 15)
 

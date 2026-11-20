@@ -19,7 +19,7 @@ namespace Halcyon.IntegrationTests.Viewer
     /// A face's PBR override reaches the other viewers (handoff brief 17 stage e, ADR 0042 point 4, docs/pbr-materials.md "Telling the viewers"). The owner's viewer sets it through
     /// <c>ModifyMaterialParams</c> as <c>ObjectManager.SetMaterialOverrideAsync</c> does; every viewer that has the prim is sent a <c>GenericStreamingMessage</c> of method 0x4175 (the
     /// data is LLSD notation, read here from the packet as well as through LibreMetaverse's own <c>GLTFMaterialOverrideReceived</c>, which parses it as the viewer does), the object
-    /// update does not carry it, and a viewer that arrives later is sent it after the object update.
+    /// update does not carry it, and a viewer that arrives later is sent it with the object (the message may reach it before the object update, which a viewer copes with, measured here through LibreMetaverse's own cache).
     /// </summary>
     [TestFixture]
     public class PbrOverrideTests
@@ -78,6 +78,8 @@ namespace Halcyon.IntegrationTests.Viewer
                     {
                         lock (watcher.m_events)
                         {
+                            // The event carries the object's whole set: what it held before is replaced (an empty one clears it).
+                            watcher.m_parsed.RemoveAll(p => p.Local == e.Override.LocalID);
                             foreach (KeyValuePair<int, AssetMaterial> face in e.Override.FaceOverrides)
                                 watcher.m_parsed.Add((e.Override.LocalID, face.Key, face.Value));
                         }
@@ -92,6 +94,9 @@ namespace Halcyon.IntegrationTests.Viewer
 
             public uint LocalOf(UUID prim) { lock (m_events) return m_local[prim]; }
 
+            /// <summary>The local id as the message writes it: an LLSD integer, which is signed, and the region's local ids may pass 2^31.</summary>
+            public int SignedLocalOf(UUID prim) { return unchecked((int)LocalOf(prim)); }
+
             /// <summary>The override messages (method 0x4175) the viewer was sent for the cube, in order.</summary>
             public List<string> Messages(UUID prim)
             {
@@ -105,16 +110,14 @@ namespace Halcyon.IntegrationTests.Viewer
             /// <summary>Messages of every other method the viewer was sent: none is expected.</summary>
             public int OtherMethods() { lock (m_events) return m_events.Count(e => e.Kind.StartsWith("m") && e.Kind != "m4175"); }
 
-            /// <summary>True when the first override message for the cube came after the first object update for it (the viewer keeps one that comes first, so this is the region's choice, and it is the better one).</summary>
-            public bool MessageCameAfterTheUpdate(UUID prim)
+            /// <summary>
+            /// The override LibreMetaverse holds on the cube's face, as a viewer would draw it: on the tracked object's own texture entry. The message may reach the viewer before the cube's object
+            /// update (the update leaves in the region's update queue), and a viewer keeps a message for an object it does not know and applies it when the object arrives; this is that, measured.
+            /// </summary>
+            public AssetMaterial OverrideOnTheObject(UUID prim, int face)
             {
-                lock (m_events)
-                {
-                    uint local = m_local[prim];
-                    int update = m_events.First(e => e.Kind == "update" && e.Local == local).Order;
-                    int message = m_events.First(e => e.Kind == "m4175" && e.Local == local).Order;
-                    return message > update;
-                }
+                Primitive found = Viewer.Client.Network.CurrentSim.ObjectsPrimitives.Values.FirstOrDefault(p => p != null && p.ID == prim);
+                return found?.Textures?.FaceTextures[face]?.MaterialOverride;
             }
 
             public AssetMaterial ParsedFace(UUID prim, int face)
@@ -159,7 +162,7 @@ namespace Halcyon.IntegrationTests.Viewer
         private const string OrangeText = "'bc':[r0.5,r0.25,r0.125,r1]";
 
         [Test]
-        public async Task AnOverrideTheOwnerSetsReachesAViewerInViewAndOneThatArrivesLaterAfterTheObjectUpdateAndTheOwnerWhoLogsBackIn()
+        public async Task AnOverrideTheOwnerSetsReachesAViewerInViewAndOneThatArrivesLaterAndTheOwnerWhoLogsBackIn()
         {
             ViewerAccount alice = await World.CreateAccount();
             ViewerAccount bob = await World.CreateAccount();
@@ -178,19 +181,20 @@ namespace Halcyon.IntegrationTests.Viewer
 
                     await LoginTests.WaitFor(() => b.Messages(cubeId).Count > 0, "B to be sent the override as a GenericStreamingMessage (method 0x4175)");
                     string text = b.Messages(cubeId).Last();
-                    Assert.That(text, Does.StartWith("{'id':i" + b.LocalOf(cubeId) + ",'te':[i0],'od':[{"), "the cube's local id and face 0");
+                    Assert.That(text, Does.StartWith("{'id':i" + b.SignedLocalOf(cubeId) + ",'te':[i0],'od':[{"), "the cube's local id and face 0");
                     Assert.That(text, Does.Contain(OrangeText));
                     await LoginTests.WaitFor(() => b.ParsedFace(cubeId, 0) != null, "LibreMetaverse to have parsed it");
                     Assert.That(b.ParsedFace(cubeId, 0).BaseColorFactor, Is.EqualTo(new Color4(0.5f, 0.25f, 0.125f, 1f)), "as the viewer reads it: face 0 has the colour");
                     Assert.That(b.OtherMethods(), Is.EqualTo(0));
 
-                    // C logs in afterwards, sees the cube for the first time, and is told the override after the object update.
+                    // C logs in afterwards, sees the cube for the first time, and is told the override with it.
                     await using (Watcher c = await Watcher.Enter(carol))
                     {
                         await LoginTests.WaitFor(() => c.HasSeen(cubeId), "C to be sent the cube");
                         await LoginTests.WaitFor(() => c.Messages(cubeId).Count > 0, "C to be sent the override too");
                         Assert.That(c.Messages(cubeId).Last(), Does.Contain(OrangeText));
-                        Assert.That(c.MessageCameAfterTheUpdate(cubeId), Is.True, "after the object update");
+                        await LoginTests.WaitFor(() => c.OverrideOnTheObject(cubeId, 0) != null, "the override to be on the cube's face in C's view, whichever came first, the message or the object update");
+                        Assert.That(c.OverrideOnTheObject(cubeId, 0).BaseColorFactor, Is.EqualTo(new Color4(0.5f, 0.25f, 0.125f, 1f)));
                     }
                 }
 
@@ -200,7 +204,8 @@ namespace Halcyon.IntegrationTests.Viewer
                     await LoginTests.WaitFor(() => again.HasSeen(cubeId), "the owner, back, to be sent the cube");
                     await LoginTests.WaitFor(() => again.Messages(cubeId).Count > 0, "the owner, back, to be sent the override");
                     Assert.That(again.Messages(cubeId).Last(), Does.Contain(OrangeText));
-                    Assert.That(again.MessageCameAfterTheUpdate(cubeId), Is.True);
+                    await LoginTests.WaitFor(() => again.OverrideOnTheObject(cubeId, 0) != null, "the override to be on the cube's face in the owner's view");
+                    Assert.That(again.OverrideOnTheObject(cubeId, 0).BaseColorFactor, Is.EqualTo(new Color4(0.5f, 0.25f, 0.125f, 1f)));
                 }
             }
         }
@@ -222,8 +227,8 @@ namespace Halcyon.IntegrationTests.Viewer
                 Assert.That(await owner.Client.Objects.ClearMaterialOverrideAsync(owner.Client.Network.CurrentSim, cube.ID, 0), Is.True, World.Logs());
 
                 await LoginTests.WaitFor(() => b.Messages(cube.ID).Count == 2, "B to be sent the empty set");
-                Assert.That(b.Messages(cube.ID).Last(), Is.EqualTo("{'id':i" + b.LocalOf(cube.ID) + ",'te':[],'od':[]}"));
-                await LoginTests.WaitFor(() => b.ParsedFace(cube.ID, 0) == null, "LibreMetaverse to have dropped the face's override");
+                Assert.That(b.Messages(cube.ID).Last(), Is.EqualTo("{'id':i" + b.SignedLocalOf(cube.ID) + ",'te':[],'od':[]}"));
+                await LoginTests.WaitFor(() => b.OverrideOnTheObject(cube.ID, 0) == null, "LibreMetaverse to have dropped the override from the cube's face");
 
                 await using (Watcher c = await Watcher.Enter(carol))
                 {
@@ -245,12 +250,19 @@ namespace Halcyon.IntegrationTests.Viewer
                 Primitive cube = await CubeWithMaterial(owner, alice);
                 await LoginTests.WaitFor(() => b.HasSeen(cube.ID), "B to be sent the cube");
 
-                // One change a request, each a different value: the viewer's own pace, inside the region's limit of 2000 entries a minute.
+                // 1000 changes, each a different value, as four requests of 250 entries (the viewer's own batch is up to 255: LLGLTFMaterialList::flushUpdatesOnce), inside the region's limit of 2000
+                // entries a minute. (One change a request measured about half a second each on this machine: slower than an interval, so a message for each, which is the budget's cap and not a flood.)
                 Stopwatch clock = Stopwatch.StartNew();
-                for (int i = 0; i < 1000; i++)
+                for (int batch = 0; batch < 4; batch++)
                 {
-                    float metallic = i == 999 ? 0.5f : 0.1f + (i % 80) / 100f;
-                    Assert.That(await Override(owner, cube.ID, new AssetMaterial { MetallicFactor = metallic }), Is.True, "change " + i + World.Logs());
+                    List<GLTFMaterialUpdate> updates = new List<GLTFMaterialUpdate>();
+                    for (int i = 0; i < 250; i++)
+                    {
+                        bool last = batch == 3 && i == 249;
+                        float metallic = last ? 0.5f : 0.1f + ((batch * 250 + i) % 80) / 100f;
+                        updates.Add(new GLTFMaterialUpdate { ObjectId = cube.ID, Side = 0, Override = new AssetMaterial { MetallicFactor = metallic } });
+                    }
+                    Assert.That(await owner.Client.Objects.SendMaterialUpdatesAsync(owner.Client.Network.CurrentSim, updates), Is.True, "batch " + batch + World.Logs());
                 }
                 clock.Stop();
 

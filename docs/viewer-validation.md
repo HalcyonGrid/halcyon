@@ -534,6 +534,25 @@ the other viewer (stage 17e): checks that need the second viewer to see an overr
 - [ ] **A library material.** Apply a material from the Library's Materials folder (if the grid has one): it applies without having to be in the cube's Contents. Record anything that differs.
 - [ ] **A face that does not draw PBR.** In a viewer that does not draw PBR (Cool VL Viewer) the faces you applied a material to show their old texture and colour, unchanged.
 
+### Brief 17: PBR materials
+
+The whole feature as the owner checks it, with **Firestorm's OpenSim build** and **Cool VL Viewer**, two avatars in one region (two accounts, two viewers), with stages 17a to 17e on the grid. The harness (`PbrMaterialTests`,
+`PbrMaterialInventoryTests`, `PbrOverrideTests`) drives the capabilities and the message as LibreMetaverse does, and reads what a second client is sent; it cannot draw ([pbr-materials.md](pbr-materials.md)). Record anything that differs.
+
+- [ ] **Make a material and save it.** In Firestorm: Inventory > New > New Material, set a base colour, a metallic and a roughness value, Save. The item is in the inventory and keeps its values (close and reopen it).
+- [ ] **Apply it to a face and see it drawn.** Drag the material onto one face of a cube you own (or choose it in the PBR tab of the build tool). The face draws the material in your view. Select the whole cube and apply: every face.
+- [ ] **A second Firestorm sees it.** The second avatar, in view of the cube, sees the face drawn with the material, and sees it removed when you remove it.
+- [ ] **Override a colour and the second viewer sees it change.** In the PBR tab change the base colour (or the roughness) of the face: it changes in your view and, within a second, in the second viewer's. Change it again and
+      watch: the second viewer follows to the last value. Clear the override (reset the face's change): the face goes back to the material's own colour in both.
+- [ ] **Relog and both still see it.** Both avatars log out and in. The cube, its material and its override are drawn as before, in both views, with the override showing from the first frame or soon after.
+- [ ] **A mixed object.** Make a cube with one face a PBR material and another face a legacy texture with a Blinn-Phong material (bump, shininess). Both faces look right in both viewers, and the legacy face is unchanged by the PBR face.
+- [ ] **Cool VL Viewer shows the fallback.** Log in with Cool VL Viewer in the same region: the PBR face shows its legacy texture and colour (the fallback; the viewer does not draw PBR), the object is otherwise normal, and nothing
+      is reported as an error.
+- [ ] **A copy-only material from the inventory.** Take a material that is copy-only (no modify, no transfer) and apply it to your own object: it applies, and **the item is in the object's Contents** afterwards.
+- [ ] **Someone else's object.** The second avatar, who may not edit your cube, tries to apply a material or an override to it: nothing changes in either view, and the second viewer's panel shows the cube as it was.
+- [ ] **Edit a material in an object's Contents.** Open a material that is in the cube's Contents, change a value, Save: the face drawing it changes, in both viewers.
+- [ ] **Take it and rez it.** Take the cube into your inventory, rez it again: the materials and the overrides are on it, in both viewers.
+
 ### Brief 31: TLS in front of the grid (ADR 0030)
 
 Automated: `TlsViewerTests` (the pinned Caddy in `tls internal` mode in the layout of ADR 0030 decision 9, two host names and a route per region process; a headless viewer logs in over

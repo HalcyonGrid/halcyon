@@ -16,7 +16,7 @@ namespace Halcyon.Region.Tests
 {
     /// <summary>
     /// What observers are sent when a prim's PBR overrides change (handoff brief 17 stage e, ADR 0042 point 4): one <c>GenericStreamingMessage</c> of method 0x4175 for each marked prim an
-    /// interval, a per-viewer budget, first in first out, each prim as it is when its turn comes, the viewer that is sent a prim for the first time told its set after the object update, and
+    /// interval, a per-viewer budget, first in first out, each prim as it is when its turn comes, the viewer that is sent a prim for the first time told its set (outside the budget), and
     /// the four limits of the viewer that no message may cross. The model is <c>AnimatedObjectServiceTests</c>.
     /// </summary>
     [TestFixture]
@@ -518,7 +518,7 @@ namespace Halcyon.Region.Tests
         // ---- the first send
 
         [Test]
-        public void AViewerSentThePrimForTheFirstTimeIsToldItsSetAfterTheObjectUpdateOutsideTheBudget()
+        public void AViewerSentThePrimForTheFirstTimeIsToldItsSetOutsideTheBudget()
         {
             Make(c => { c.AddConfig("PbrMaterials").Set("MaxMessagesPerViewerPerInterval", "2"); });
             SceneObjectPart[] parts = Linkset(10);

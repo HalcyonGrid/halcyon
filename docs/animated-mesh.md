@@ -57,7 +57,7 @@ agrees.
   inside the interval are merged, so what a viewer is told is the state at the end of the interval, and a prim that changes again while it waits keeps its place and is sent once, with its newest state. The queue is first in,
   first out (a prim that changes every interval cannot keep the others waiting), holds each prim once per viewer (so it is never longer than the prims that viewer has been sent), and is dropped with the viewer; a prim that is deleted
   or no longer in the viewer's view while it waits is skipped and costs no message. A viewer that is sent a prim for the first time (it arrives, or the prim comes into its draw distance, or a worn attachment is shown) is also
-  told its list at that moment, after the object update; that message is one for each prim the viewer is sent anyway and is not part of the budget. The message is reliable (it is a state, not a stream: a lost one would leave
+  told its list at that moment, right after the object update is queued (the update leaves in the client's update queue, so the list may reach the viewer first, and it is kept by id as above); that message is one for each prim the viewer is sent anyway and is not part of the budget. The message is reliable (it is a state, not a stream: a lost one would leave
   the viewer wrong). A prim that is not in a viewer's view is not sent to it.
 - **The functions.** `llStartObjectAnimation(string)`, `llStopObjectAnimation(string)` and `llGetObjectAnimationNames()` act on the prim the script is in (function table 540 to 542):
   - `llStartObjectAnimation` takes the **name** of an animation in the prim's own inventory (**Documented**, the wiki), else a **built-in** animation's name (**Documented**, the viewer's keyword file, not the wiki), case

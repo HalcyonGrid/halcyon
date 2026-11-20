@@ -4,8 +4,8 @@ Second Life added physically based materials in 2023 and 2024: a face of an obje
 textures, their factors, alpha mode, double-sidedness, texture transforms), and can carry a per-face **override** of any of those values. Firestorm's OpenSim build draws them and offers the material
 editor and the PBR tab of the build tool when the region offers the material capabilities ([ADR 0042](adr/0042-pbr-materials.md), handoff brief 17, built in stages).
 
-This page is the feature's page: each stage adds its section. **Stage a (what a face stores), stage b (the material document, the asset store's check, the blank material, archives), stage c (material items and the two inventory capabilities) and stage d (applying a material to a face: `ModifyMaterialParams`) are built**: the
-sections below. The override messages and the LSL functions are the stages that follow: **from stage c Firestorm shows its material editor and the PBR tab, and from stage d a material can be applied to a face, removed, and given an override, so the editor and the PBR tab work end to end; what is not there yet is the message that shows an override to the other viewers (stage e).** Every claim about a viewer carries a level: **Documented** (read in Firestorm `master`, the OpenSim build's source, with the
+This page is the feature's page: each stage adds its section. **Stage a (what a face stores), stage b (the material document, the asset store's check, the blank material, archives), stage c (material items and the two inventory capabilities), stage d (applying a material to a face: `ModifyMaterialParams`) and stage e (the override messages to the other viewers) are built**: the
+sections below. The LSL functions are the stage that follows: **from stage c Firestorm shows its material editor and the PBR tab, from stage d a material can be applied to a face, removed, and given an override, and from stage e every viewer that has the prim is told the override, so the editor and the PBR tab work end to end for everyone in view.** Every claim about a viewer carries a level: **Documented** (read in Firestorm `master`, the OpenSim build's source, with the
 file and function), **Recalled** (not read) or **Measured** (run). Nothing here is Measured in Second Life.
 
 ## What is stored
@@ -94,7 +94,7 @@ otherwise, which is why the record is optional field by field).
   `RemoveOverride(face)`, `ClearOverrides()`. `Copy()` already round-trips the bytes, so the copy carries the overrides and has a list of its own. `Equals` and `GetHashCode` include the overrides (no caller
   outside the tests compares two records today; a round trip compares what it stored).
 
-### The override message (the encoder; nothing sends it yet)
+### The override message (the encoder; "Telling the viewers" below sends it)
 
 `GltfOverrideMessage.Encode(localId, overrides, faceCount)` writes the data of a `GenericStreamingMessage` of method `0x4175` (**Documented**, `message_template.msg`,
 `llgenericstreamingmessage.cpp`, `llgltfmateriallist.cpp` `applyOverrideMessage`) as LLSD notation, with a `StringBuilder` so that the size is known:
@@ -308,10 +308,46 @@ to different ones). `SetMaterial(part, side, asset, override)` applies a materia
 
 A real prim has at most nine faces (a mesh eight), so the last two limits are not reachable with real prims (nine of the longest override are under 7168 bytes, nine materials with every other parameter on fit 255 bytes); they are held all the same and
 tested with a test seam that raises the face count. **A change that changes nothing** (the same material and override again, removing what is not there) is applied and marks nothing and tells no one. A change **marks the group changed** (it is stored with
-the next backup) and a changed material **schedules a full update with the extra data** (`ExtraData`) to every viewer that has the prim; an override-only change schedules none (the override is not in the object update: it is stage 17e's message).
-**The single call site where stage 17e marks the prim for the override message is `GltfMaterialService.MarkChanged`** (it is told whether the material changed; the case that needs the message is an override that changed on its own), and
-`SendAsItIs` is where the override message goes to the asker of a refused entry. The legacy texture, colour and Blinn-Phong material of a face are never touched (a viewer that does not draw PBR keeps showing them).
+the next backup) and a changed material **schedules a full update with the extra data** (`ExtraData`) to every viewer that has the prim; an override-only change schedules none (the override is not in the object update: it is the message of "Telling the viewers" below).
+**`GltfMaterialService.MarkChanged` is the single call site that marks the prim for that message** (it is told whether the material and whether an override changed), and
+`SendAsItIs` is where the object update and the override message go to the asker of a refused entry. The legacy texture, colour and Blinn-Phong material of a face are never touched (a viewer that does not draw PBR keeps showing them).
 `ObjectExtraParams` of type `0x80` from a client still changes nothing.
+
+## Telling the viewers
+
+The viewer never asks for overrides and never sends one by this message (**Documented**, `llgltfmateriallist.cpp`, `applyOverrideMessage`: the sender is compiled out); the object update carries a face's material (`0x80`) and not its
+override. So the region sends **each prim's whole override set** after a change and to every viewer the prim is sent to for the first time. The rules are animated mesh's ([animated-mesh.md](animated-mesh.md#what-halcyon-does),
+"Telling the viewers"), and the code is **one class both use**.
+
+- **The message.** `IClientAPI.SendGenericStreamingMessage(method, data)`; `LLClientView` sends a `GenericStreamingMessagePacket` (the template's `GenericStreamingMessage High 31 Trusted Unencoded`: a `MethodData` block with the
+  16-bit method and a `DataBlock` with a variable block of data) **reliably**, on the task throttle, as `ObjectAnimation` is: an override set is a state, and a lost message would leave the viewer drawing the old one until the next
+  change. The method is `0x4175` (**Documented**, `llgenericstreamingmessage.h`, `METHOD_GLTF_MATERIAL_OVERRIDE`) and the data is `GltfOverrideMessage.Encode(localId, overrides, faceCount)` (above). The local id is written as an LLSD
+  integer, which is **signed** (a region's local ids may pass 2^31: the viewer reads the integer back into an unsigned id). The set is **the prim's whole set**: a face that is not listed loses its override and an empty `te` clears them all, so a
+  prim whose last override was removed is sent once with `{'id':i..,'te':[],'od':[]}`.
+- **What marks a prim.** `GltfMaterialService.MarkChanged`, called once for each real change by `SetMaterial` and `SetOverride`: **a change of an override marks the prim**, and so does a material that is **replaced or removed and takes its
+  face's override with it** (`SetMaterial` replaces the face's override). The second case matters: the viewer **keeps a face's override when the region sends it a new material id** (**Documented**, `llviewerobject.cpp`, `setRenderMaterialID` with
+  `local_origin` false clears nothing; only the viewer's own request does, through `LLTextureEntry::setBaseMaterial`; `LLTextureEntry::setGLTFMaterial` leaves the override alone), so a region that dropped the override with the old material has to say so. A
+  material change that changes no override sends no override message (the object update carries it). A change that changes nothing marks nothing.
+- **Coalescing and the budget** (`PerViewerSendQueue`, shared with animated mesh; `ObjectAnimationService` and its tests are unchanged). A marked prim is put in the queue of every viewer that has been sent it (`SceneView.HasSentPart`) **at most once every
+  `UpdateIntervalMs`** (250; from the frame loop, next to animated mesh's), and each viewer is sent the prims at the head of its queue, **no more than `MaxMessagesPerViewerPerInterval` (32) in one interval**, each prim's set
+  **as it is when its turn comes**: 2000 changes to one prim inside an interval are one message with the last state, and a prim that changes while it waits keeps its place and is sent once, with its newest set. The queue is first in, first out (a
+  prim that changes every interval cannot keep the others waiting), holds each prim once per viewer (so it is never longer than the prims that viewer has been sent), and goes with the viewer; a prim that was deleted or that the viewer no longer has when
+  its turn comes is skipped and costs no message, and a prim that is unlinked while it waits is told as the prim it is. A 255-prim linkset whose overrides all change is told to a viewer over eight intervals (two seconds). **The bound is per prim *and* per
+  viewer**, which is what a per-object limit would not give: the one object of 255 prims cannot cost a viewer 255 messages in an interval. Why the shared class: the two messages want the same thing (a state per prim, told to the viewers that have it,
+  bounded in rate and in queue length) and differ only in the message built when a prim's turn comes, which is the one action each passes in; neither needed to bend, and animated mesh's own tests pass as they were.
+- **A first send** is outside the budget. In the place animated mesh sends a prim's animations to a viewer that is sent the prim (`SceneView.SendPartUpdate`: it arrives, the prim comes into its draw distance, a worn attachment is shown) the
+  region sends the prim's override set **right after it queues the object update**, **only if it has any**, so a viewer that arrives, or logs back in, draws the override as the owner saw it. **The message may reach the viewer before the object update**: the
+  update leaves in the client's update queue (`LLClientView`'s full update queue, flushed on its own timer) and the message goes at once, and **this was Measured** (`PbrOverrideTests`, a viewer that logs in afterwards received the message first). That is safe by the viewer's own design:
+  it keeps a message for an object it does not know, by region and local id, and applies it when the object arrives (**Documented**, `llgltfmateriallist.cpp`, `cacheFullUpdateGLTFOverride`, `applyQueuedOverrides`; LibreMetaverse's `Simulator.GLTFMaterialOverrides` does the same,
+  and the harness reads the override on the cube's own face after the cube arrives). Animated mesh's list has the same order and the same cure. That message is one for each prim the viewer is sent anyway and is not part of the budget. A prim with no override sends nothing.
+- **The refusal echo** of a refused `ModifyMaterialParams` entry (`GltfMaterialService.SendAsItIs`) sends the asker the prim's object update **and its override message** (an empty set for a prim with none, which clears the viewer's predicted
+  override), to the asker alone and only for a prim it was sent.
+- **The set is read when it is sent**, from `part.Shape.RenderMaterials` as it is then and never kept (the shape object is replaced by a copy when the extra parameters are set, and the service changes the record in place under its own lock; the record has a lock
+  of its own, so a message sees a consistent set), with the face count of the prim.
+- **The invariants hold for every message sent**: at most **7168** bytes, faces below 45 **and** below the prim's face count, at most four `tex` entries, an alpha mode of 0 to 2. `GltfOverrideMessage.Encode` enforces them whatever it is given (it is the
+  single writer; a set that cannot fit is cut, though the service refuses a change that would not fit, so only a stored set could be cut, and a hostile archive's set is dropped when it is read), and `GltfOverrideMessageServiceTests` reads every message a viewer
+  is sent and asserts all four, for the sets the service accepts and for a hostile stored set planted past the reader (faces 60, an alpha mode of 9 and of -4, a number that is not a number, two records for a face, forty-five faces of every field at its
+  longest), so a later change to the encoder cannot slip past.
 
 ## Limits, and where they are set
 
@@ -321,8 +357,8 @@ the next backup) and a changed material **schedules a full update with the extra
 | --- | --- | --- | --- |
 | `MaxUpdatesPerRequest` | `255` | entries in one `ModifyMaterialParams` request (1 to 255); more is `400`, nothing applied | stage d |
 | `UpdatesPerAgentPerMinute` | `2000` | entries one agent may send in a minute, counted per entry (1 to 1000000); over it `429`, nothing applied | stage d |
-| `UpdateIntervalMs` | `250` | the shortest time between two override messages for one prim (10 to 10000) | stage 17e |
-| `MaxMessagesPerViewerPerInterval` | `32` | override messages one viewer is sent in one interval (1 to 1000) | stage 17e |
+| `UpdateIntervalMs` | `250` | the shortest time between two override messages for one prim (10 to 10000) | stage e |
+| `MaxMessagesPerViewerPerInterval` | `32` | override messages one viewer is sent in one interval (1 to 1000); the rest wait their turn | stage e |
 
 The other limits are not settings: a body of 3 MiB, 14 materials and 255 bytes of extra parameters, 7168 bytes of override message, a document of 8 KiB read and 2048 written, two seconds of wait for an item that is arriving.
 `SimulatorFeatures` announces **`PBRMaterialSwatchEnabled: true`** (the viewer's own preview swatch of a material; **Documented**, `llviewerregion.cpp`, `setSimulatorFeatures`); `GLTFEnabled` is the viewer's glTF scene switch and not PBR materials
@@ -334,9 +370,34 @@ The other limits are not settings: a body of 3 MiB, 14 materials and 255 bytes o
 - **A material is not a right by its id.** The rule above closes the cheap path (naming an id seen in someone else's object) and keeps the item-in-contents chain honest, so a no-transfer or no-modify material only reaches an object through the item, whose permissions the object then
   carries. It does not make a material's contents secret: every observer fetches the asset by id and a viewer can always "save as" a copy of what it can see, as with textures. That residual is accepted and stated (ADR 0042).
 - **A hostile document cannot reach an observer**: a stored asset is read and checked again when a face would name it, and an override is parsed into `GltfOverride` and re-encoded by the region.
-- **Floods**: a request is bounded in bytes, entries, and (per agent) entries a minute, and a refused request or entry costs the log a line at Debug; the wait for an arriving item is two seconds for a request at most.
+- **Floods**: a request is bounded in bytes, entries, and (per agent) entries a minute, and a refused request or entry costs the log a line at Debug; the wait for an arriving item is two seconds for a request at most. **What observers receive is coalesced**:
+  at most one message per prim per interval and 32 per viewer per interval whatever the rate of change, a script's rate included (17f), a queue is never longer than the prims its viewer has been sent, and a deleted prim or a gone viewer leaves nothing behind.
+- **Observers**: an override is sent only to viewers that have been sent the prim, so a viewer is not told about, and cannot probe, objects out of its view; every message is at most 7168 bytes with faces below 45, so no stored or sent set can overflow a viewer.
 - **A refusal leaks nothing**: the answer is one fixed phrase that echoes nothing, the same for every reason an asset is refused, and the re-send of the prim is to the asker alone and only for a prim it was sent.
 - **Logs** carry ids and exception types, never a document, an override or an asset's bytes.
+
+## Known limits
+
+- **An override reaches a viewer within an interval and, for a busy region, later**: a viewer is told at most 32 prims an interval, so a prim that changes while 255 others do is told up to two seconds after. That is the cost of the bound, and both numbers are settings.
+- **A message lost in the network is resent by the reliable channel, not by the region**; a viewer that misses one (it was out of view when the prim changed) is told the whole set the next time the prim is sent to it, which is when it sees the prim again.
+- **A prim that goes out of a viewer's view and comes back is told again on the first send** even if nothing changed (a message for each prim it is sent anyway).
+- **Only the prim is addressed, never a link set**: each prim of a linkset is its own message; a 255-prim linkset is up to 255 messages over several intervals.
+- **No LSL yet** (17f), **no terrain PBR**, no `ModifyRegion`.
+- **Real-viewer checks are the owner's** ([viewer-validation.md](viewer-validation.md), "Brief 17: PBR materials"): the harness reads the message and LibreMetaverse parses it as a viewer does, but nothing in the harness draws.
+
+## Owner decisions
+
+The open questions of [ADR 0042](adr/0042-pbr-materials.md) and where they stand (the owner accepted the ADR as written on 2026-11-20; nothing below was changed by building):
+
+1. **The asset rule (point 5)**: built as written (stage d).
+2. **A script naming a material by key only when the object already holds it (point 7)**: stage 17f.
+3. **A new material item gets the blank material (point 6)**: built as written (stage c).
+4. **No switch to turn PBR off**: none; there is no `Enabled` key, and the cost for a viewer that does not use PBR is nil (it is sent no override messages for objects that have none).
+5. **The document limits (8 KiB read, 2048 written)**: built as written (stage b). Raise only if a real viewer's document is measured above 8 KiB.
+6. **Terrain PBR later**: later, a brief of its own.
+7. **`PBRMaterialSwatchEnabled` announced**: announced (stage d).
+
+Built in stage e and worth the owner's eye (neither changes an ADR decision): **an override that a replaced or removed material takes with it is sent** (the viewer would otherwise keep it, above), and **the first send is sent as the object update is queued, so it may arrive before the object** (the viewer keeps it: see "Telling the viewers").
 
 ## Archives
 
@@ -400,3 +461,13 @@ no-modify owner, stranger, friend with and without the edit right and from anoth
 and the terrain keys not), `RegionModuleCatalogTests` (the module is listed), `CapabilityCanaryTests` (`ModifyMaterialParams` in `capability-names.txt`), and `PbrMaterialTests` (viewer harness: LibreMetaverse's `ApplyMaterialAsync` and
 `SetMaterialOverrideAsync`; a second viewer reads face 0's material in the object update's extra parameters; the override is stored with the object, read back from the object the region serialises when it is taken into inventory; a stranger's request on the owner's cube is refused and the stranger's viewer is sent the cube
 as it is while a bystander is sent nothing; a copy-only material is refused from the inventory and accepted once it is in the cube's contents; a stranger naming the owner's material on the stranger's own cube is refused; the material is still on face 0 after the owner logs out and in).
+
+Stage e: `GltfOverrideMessageServiceTests` (region, the animated mesh tests as the model: a change reaches a viewer that has the prim as one message of method 0x4175 naming the prim and the face; a viewer that has not been sent the prim is sent nothing; 2000
+changes to one prim are one message with the last state; twenty prims changed fifty times are twenty messages; a 255-prim linkset reaches a viewer within 32 an interval, every prim once, in eight intervals; each viewer has its own budget and the operator's
+number is the budget; first in first out and a prim that changes every interval does not starve the others; a prim that changes while it waits is sent once with its newest set; after thirty random intervals the viewer's last message for each prim is the
+prim's state and the queue never passes the prims it was sent; a material change that changes no override sends no override message, a replaced or removed material that takes an override with it sends an empty `te`, removing the last override sends one empty
+`te` and no more; the frame loop sends once the interval has passed and the scene's own loop runs it; a first send is outside a budget of two, is the whole set, and is nothing for a prim with none or whose override was removed; a deleted prim, one deleted in the
+interval of its change and a child unlinked while it waits cost nothing and leave nothing; a leaving viewer's queue is dropped; the refusal's echo goes to the asker alone, empty for a prim with none, and to no one who was never sent the prim; every message obeys the
+four limits, for sets the service accepts, for a stored hostile set past the reader and for a prim with fewer faces than the set names), the existing `AnimatedObjectServiceTests` unchanged against the shared queue, and `PbrOverrideTests` (viewer harness: the owner's override
+on face 0 reaches a viewer in view as a packet of method 0x4175 with the cube's local id, face 0 and the colour, LibreMetaverse's `GLTFMaterialOverrideReceived` parses it, a viewer that logs in afterwards is sent it (and has it on the cube's face once the cube arrives, whichever came first on the wire), the owner who logs out
+and in is sent it and has it on the cube's face, clearing it sends an empty `te` and a later arrival nothing, and 1000 changes by the owner's viewer, sent as four requests of 250 entries, cost a viewer no more messages than there are intervals in the time they took, ending with the last state).
