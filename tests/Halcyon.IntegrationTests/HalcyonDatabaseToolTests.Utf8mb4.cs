@@ -171,7 +171,7 @@ namespace Halcyon.IntegrationTests
             // Core upgrades 6 (brief 37), 7 (brief 44) and 8 (brief 11) also run, and create offlinesenderrate, the three admin API access tables and region_definitions, which the frozen dump never had:
             // the tables that are not in the "before" list.
             Assert.That(Query("SELECT CONCAT(table_name, ' ', table_collation) FROM information_schema.tables WHERE table_schema = '" + schema + "' AND table_type = 'BASE TABLE' " +
-                    "AND table_name NOT IN ('offlinesenderrate', 'adminapi_account_scopes', 'adminapi_role_templates', 'adminapi_role_template_scopes', 'region_definitions', 'im_links', 'gridsettings', 'notecard_checked', 'notecard_embedded', 'display_names') ORDER BY 1"),
+                    "AND table_name NOT IN ('offlinesenderrate', 'adminapi_account_scopes', 'adminapi_role_templates', 'adminapi_role_template_scopes', 'region_definitions', 'im_links', 'gridsettings', 'notecard_checked', 'notecard_embedded', 'display_names', 'friend_offers') ORDER BY 1"),
                 Is.EqualTo(tableDefaultsBefore), "no table default moved");
             Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM " + schema + ".schema_version ORDER BY version"), Is.EqualTo(s_bothUpgrades));
 
@@ -225,7 +225,7 @@ namespace Halcyon.IntegrationTests
             var init = RunTool(InitArguments("both", "tool_u8_both"));
             Assert.That(init.ExitCode, Is.EqualTo(0), init.Output);
             Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM tool_u8_both.schema_version ORDER BY series, version"),
-                Is.EqualTo(new[] { "core 1", "core 2", "core 3", "core 4", "core 5", "core 6", "core 7", "core 8", "core 9", "core 10", "core 11", "core 12", "core 13", "core 14", "core 15", "core 16", "rdb 1", "rdb 2" }));
+                Is.EqualTo(new[] { "core 1", "core 2", "core 3", "core 4", "core 5", "core 6", "core 7", "core 8", "core 9", "core 10", "core 11", "core 12", "core 13", "core 14", "core 15", "core 16", "core 17", "rdb 1", "rdb 2" }));
 
             var upgrade = RunTool(UpgradeArguments("both", "tool_u8_both"));
             Assert.That(upgrade.ExitCode, Is.EqualTo(0), upgrade.Output);

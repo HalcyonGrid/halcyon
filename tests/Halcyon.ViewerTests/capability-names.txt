@@ -1,7 +1,9 @@
+AcceptFriendship
 AgentPreferences
 AgentProfile
 CopyInventoryFromNotecard
 CreateTaskInventoryItem
+DeclineFriendship
 EnvironmentSettings
 EventQueueGet
 ExtEnvironment
