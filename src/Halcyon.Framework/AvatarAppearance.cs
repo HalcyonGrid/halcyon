@@ -46,8 +46,24 @@ namespace Halcyon.Framework
 
         public readonly static byte VISUALPARAM_DEFAULT = 100;   // what to use for a default value? 0=alien, 150=fat scientist
 
-        public readonly static int TEXTURE_COUNT = 21;
-        public readonly static byte[] BAKE_INDICES = new byte[] { 8, 9, 10, 11, 19, 20 };
+        /// <summary>
+        /// The number of texture entries an avatar has: the viewer's <c>TEX_NUM_INDICES</c> (<c>llavatarappearancedefines.h</c>, ETextureIndex).
+        /// A texture entry holds this many faces, so a row stored when this was 21 loads unchanged and its later entries are empty.
+        /// </summary>
+        public readonly static int TEXTURE_COUNT = 45;
+
+        /// <summary>
+        /// The baked texture entries, in the order of the viewer's EBakedTextureIndex: head, upper body, lower body, eyes, skirt, hair
+        /// (8, 9, 10, 11, 19, 20) and, since Bakes on Mesh, left arm, left leg and aux 1 to 3 (40 to 44). A viewer bakes the last five
+        /// only in a region that announces <c>BakesOnMeshEnabled</c>.
+        /// </summary>
+        public readonly static byte[] BAKE_INDICES = new byte[] { 8, 9, 10, 11, 19, 20, 40, 41, 42, 43, 44 };
+
+        /// <summary>Whether a texture entry is one of the baked slots; anything else a client names as a baked texture is not one.</summary>
+        public static bool IsBakeIndex(int textureIndex)
+        {
+            return textureIndex >= 0 && textureIndex <= byte.MaxValue && Array.IndexOf(BAKE_INDICES, (byte)textureIndex) >= 0;
+        }
 
         // The viewer defines the initial/default/unknown appearance serial number (version)
         // in LLViewerInventoryCategory, as VERSION_INITIAL=-1 and VERSION_UNKNOWN=-1 (not zero).
