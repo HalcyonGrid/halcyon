@@ -31,13 +31,28 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(features["DynamicPathfindingEnabled"].AsBoolean(), Is.False);
             Assert.That(features["BakesOnMeshEnabled"].AsBoolean(), Is.True, "the region stores and relays all eleven baked slots (brief 15)");
 
+            // Animated mesh (brief 15 session 2): the two limits Firestorm reads, from AnimatedObjects (llagentbenefits.cpp, llviewerobject.cpp).
+            OSDMap animated = (OSDMap)features["AnimatedObjects"];
+            Assert.That(animated["AnimatedObjectMaxTris"].AsInteger(), Is.EqualTo(100000));
+            Assert.That(animated["MaxAgentAnimatedObjectAttachments"].AsInteger(), Is.EqualTo(2));
+
             OSDMap shapes = (OSDMap)features["PhysicsShapeTypes"];
             Assert.That(shapes.Keys.OrderBy(k => k), Is.EqualTo(new[] { "convex", "none", "prim" }));
 
             // Features of other briefs, and of Second Life only: absent, not false, so a viewer cannot mistake them for an answer.
-            foreach (string key in new[] { "AnimatedObjects", "GLTFEnabled", "PBRTerrainEnabled", "PBRMaterialSwatchEnabled",
+            foreach (string key in new[] { "GLTFEnabled", "PBRTerrainEnabled", "PBRMaterialSwatchEnabled",
                 "PBRTerrainTransformsEnabled", "MaxTextureResolution", "LuaScriptsEnabled", "VoiceServerType", "LSLSyntaxId", "god_names", "HostName" })
                 Assert.That(features.ContainsKey(key), Is.False, key + " is announced but Halcyon does not provide it.");
+        }
+
+        [Test]
+        public void TheAnimatedObjectLimitsAreTheOperatorsAndSwitchingItOffRemovesTheKey()
+        {
+            OSDMap animated = (OSDMap)Features("[AnimatedObjects]\nMaxTriangles = 50000\nMaxAgentAttachments = 5\n")["AnimatedObjects"];
+            Assert.That(animated["AnimatedObjectMaxTris"].AsInteger(), Is.EqualTo(50000));
+            Assert.That(animated["MaxAgentAnimatedObjectAttachments"].AsInteger(), Is.EqualTo(5));
+
+            Assert.That(Features("[AnimatedObjects]\nEnabled = false\n").ContainsKey("AnimatedObjects"), Is.False, "a region that does none does not say so");
         }
 
         [Test]

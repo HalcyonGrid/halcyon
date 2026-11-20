@@ -3788,6 +3788,27 @@ namespace Halcyon.Phlox.Types
                 ParamNames = new string[] {"pos", "params"},
                 TableIndex = 539
             }},
+            {"llStartObjectAnimation", new FunctionSig {
+                FunctionName =  "llStartObjectAnimation",
+                ReturnType = VarType.Void,
+                ParamTypes = new VarType[] {VarType.String},
+                ParamNames = new string[] {"anim"},
+                TableIndex = 540
+            }},
+            {"llStopObjectAnimation", new FunctionSig {
+                FunctionName =  "llStopObjectAnimation",
+                ReturnType = VarType.Void,
+                ParamTypes = new VarType[] {VarType.String},
+                ParamNames = new string[] {"anim"},
+                TableIndex = 541
+            }},
+            {"llGetObjectAnimationNames", new FunctionSig {
+                FunctionName =  "llGetObjectAnimationNames",
+                ReturnType = VarType.List,
+                ParamTypes = new VarType[] {},
+                ParamNames = new string[] {},
+                TableIndex = 542
+            }},
      };
 	}
 }

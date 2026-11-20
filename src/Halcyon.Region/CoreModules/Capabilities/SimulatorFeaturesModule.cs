@@ -84,6 +84,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
         private string m_GridURL = String.Empty;
         private string m_CurrencyBaseURI = String.Empty;
         private string m_DestinationGuideURL = String.Empty;
+        private AnimatedObjectSettings m_animatedObjects = new AnimatedObjectSettings();
         #region ISharedRegionModule Members
 
         public void Initialize(IConfigSource source)
@@ -120,6 +121,9 @@ namespace Halcyon.Region.CoreModules.Capabilities
             config = source.Configs["Mesh"];
             if (config != null)
                 m_MeshUploadAllowed = config.GetBoolean("AllowMeshUpload", m_MeshUploadAllowed);
+
+            // Animated mesh: the limits the region holds objects to ([AnimatedObjects], the same settings the region reads).
+            m_animatedObjects = AnimatedObjectSettings.FromConfig(source);
 
             // The materials capability is there only when RenderMaterialsModule runs, which it does unless switched off.
             config = source.Configs["RenderMaterials"];
@@ -208,6 +212,14 @@ namespace Halcyon.Region.CoreModules.Capabilities
                 // Bakes on Mesh (handoff brief 15): the viewer, told so, bakes eleven slots and sends all of them in AgentSetAppearance and the
                 // cached texture requests; the region stores them with the appearance and hands them to every observer (docs/bakes-on-mesh.md).
                 m_features["BakesOnMeshEnabled"] = true;
+                // Animated mesh (handoff brief 15 session 2): the two limits Firestorm reads from this map (llagentbenefits.cpp and llviewerobject.cpp); announced only while the region does it.
+                if (m_animatedObjects.Enabled)
+                {
+                    OSDMap animated = new OSDMap();
+                    animated["AnimatedObjectMaxTris"] = m_animatedObjects.MaxTriangles;
+                    animated["MaxAgentAnimatedObjectAttachments"] = m_animatedObjects.MaxAgentAttachments;
+                    m_features["AnimatedObjects"] = animated;
+                }
     
                 OSDMap typesMap = new OSDMap();
                 typesMap["convex"] = true;
