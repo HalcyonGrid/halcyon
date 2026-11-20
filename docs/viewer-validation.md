@@ -511,6 +511,11 @@ member list **with "UseGroupMemberPagination" on is no longer the first page onl
       description); `llGodLikeRezObject` is in the god-mode colour; a Second Life function that Halcyon lacks is not coloured. Log in again and open a script: the editor does not fetch the file a second time (the viewer's
       cache has the id; a debug log with `SyntaxLSL` shows "SyntaxID has not changed").
 
+- [ ] **Block Land Show in Search.** As an estate manager, tick "Block Land Show in Search" on the Region tab and Apply: the region's parcels (even ones with "Show in search" ticked) no longer appear in the Search
+      floater's Places or Land tabs, and appear again once you untick it and Apply. Record anything that differs.
+- [ ] **The picker with nothing to search for.** In Add Friend, type "!!" or "%%" (or a name with only accented letters): nothing is listed, never a page of residents. Type one letter and two letters: one finds nothing,
+      two finds the residents whose names begin with them.
+
 ### Brief 31: TLS in front of the grid (ADR 0030)
 
 Automated: `TlsViewerTests` (the pinned Caddy in `tls internal` mode in the layout of ADR 0030 decision 9, two host names and a route per region process; a headless viewer logs in over

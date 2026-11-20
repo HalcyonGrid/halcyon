@@ -531,76 +531,57 @@ namespace Halcyon.Data.MySQL
 
         #endregion
 
+        /// <summary>
+        /// The statement and parameters of a search for accounts by name, or null when the text has nothing to search for. The text is cleaned as <see cref="PickerNameText"/> does (ASCII letters and digits, words
+        /// separated by spaces), a word that is empty after cleaning is dropped, and <b>a text with no word finds nothing</b>: an empty word is the pattern <c>LIKE '%'</c>, which matches every account. One word is
+        /// a prefix of either name; two or more are a prefix of the first name and one of the last (the first two words).
+        /// </summary>
+        public static string BuildPickerStatement(string usersTable, string query, out Dictionary<string, object> parameters)
+        {
+            parameters = new Dictionary<string, object>();
+            List<string> words = new List<string>(2);
+            foreach (string word in PickerNameText.Clean(query).Split(' ', StringSplitOptions.RemoveEmptyEntries))
+                if (words.Count < 2)
+                    words.Add(word);
+            if (words.Count == 0)
+                return null;
+
+            parameters["?first"] = words[0] + "%";
+            if (words.Count == 1)
+                return "SELECT UUID,username,lastname FROM " + usersTable + " WHERE username like ?first OR lastname like ?first LIMIT 100";
+
+            parameters["?second"] = words[1] + "%";
+            return "SELECT UUID,username,lastname FROM " + usersTable + " WHERE username like ?first AND lastname like ?second LIMIT 100";
+        }
+
         public override List<AvatarPickerAvatar> GeneratePickerResults(UUID queryID, string query)
         {
             List<AvatarPickerAvatar> returnlist = new List<AvatarPickerAvatar>();
 
-            Regex objAlphaNumericPattern = new Regex("[^a-zA-Z0-9]");
+            string statement = BuildPickerStatement(m_usersTableName, query, out Dictionary<string, object> param);
+            if (statement == null)
+                return returnlist;   // nothing to search for is nothing found
 
-            string[] querysplit;
-            querysplit = query.Split(' ');
-            if (querysplit.Length > 1 && !String.IsNullOrWhiteSpace(querysplit[1]))
+            try
             {
-                Dictionary<string, object> param = new Dictionary<string, object>();
-                param["?first"] = objAlphaNumericPattern.Replace(querysplit[0], String.Empty) + "%";
-                param["?second"] = objAlphaNumericPattern.Replace(querysplit[1], String.Empty) + "%";
-
-                try
+                using (ISimpleDB conn = _connFactory.GetConnection())
                 {
-                    using (ISimpleDB conn = _connFactory.GetConnection())
+                    using (IDataReader reader = conn.QueryAndUseReader(statement, param))
                     {
-                        string squery = "SELECT UUID,username,lastname FROM " + m_usersTableName +
-                                " WHERE username like ?first AND lastname like ?second LIMIT 100";
-
-                        using (IDataReader reader = conn.QueryAndUseReader(squery, param))
+                        while (reader.Read())
                         {
-                            while (reader.Read())
-                            {
-                                AvatarPickerAvatar user = new AvatarPickerAvatar();
-                                user.AvatarID = new UUID(Convert.ToString(reader["UUID"]));
-                                user.firstName = (string)reader["username"];
-                                user.lastName = (string)reader["lastname"];
-                                returnlist.Add(user);
-                            }
+                            AvatarPickerAvatar user = new AvatarPickerAvatar();
+                            user.AvatarID = new UUID(Convert.ToString(reader["UUID"]));
+                            user.firstName = (string)reader["username"];
+                            user.lastName = (string)reader["lastname"];
+                            returnlist.Add(user);
                         }
                     }
-                }
-                catch (Exception e)
-                {
-                    m_log.Error(e.ToString());
-                    return returnlist;
                 }
             }
-            else
+            catch (Exception e)
             {
-                try
-                {
-                    Dictionary<string, object> param = new Dictionary<string, object>();
-                    param["?first"] = objAlphaNumericPattern.Replace(querysplit[0], String.Empty) + "%";
-
-                    using (ISimpleDB conn = _connFactory.GetConnection())
-                    {
-                        string squery = "SELECT UUID,username,lastname FROM " + m_usersTableName +
-                            " WHERE username like ?first OR lastname like ?first LIMIT 100";
-
-                        using (IDataReader reader = conn.QueryAndUseReader(squery, param))
-                        {
-                            while (reader.Read())
-                            {
-                                AvatarPickerAvatar user = new AvatarPickerAvatar();
-                                user.AvatarID = new UUID(Convert.ToString(reader["UUID"]));
-                                user.firstName = (string)reader["username"];
-                                user.lastName = (string)reader["lastname"];
-                                returnlist.Add(user);
-                            }
-                        }
-                    }
-                }
-                catch (Exception e)
-                {
-                    m_log.Error(e.ToString());
-                    return returnlist;
-                }
+                m_log.Error(e.ToString());
             }
             return returnlist;
         }

@@ -153,12 +153,17 @@ namespace Halcyon.Region.Communications.OGS1
         public virtual List<AvatarPickerAvatar> GeneratePickerResults(UUID queryID, string query)
         {
             List<AvatarPickerAvatar> pickerlist = new List<AvatarPickerAvatar>();
-            Regex objAlphaNumericPattern = new Regex("[^a-zA-Z0-9 ]");
+
+            // What the user service's search keeps (ASCII letters and digits and the space between the names): a text with none of them finds nothing, and is not worth the call.
+            string cleaned = PickerNameText.Clean(query);
+            if (PickerNameText.Characters(cleaned) == 0)
+                return pickerlist;
+
             try
             {
                 Hashtable param = new Hashtable();
                 param["queryid"] = (string)queryID.ToString();
-                param["avquery"] = objAlphaNumericPattern.Replace(query, String.Empty);
+                param["avquery"] = cleaned;
                 IList parameters = new ArrayList();
                 parameters.Add(param);
 

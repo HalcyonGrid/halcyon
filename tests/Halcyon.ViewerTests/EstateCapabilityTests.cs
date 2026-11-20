@@ -357,9 +357,13 @@ namespace Halcyon.IntegrationTests.Viewer
                 Assert.That(((OSDArray)listed["location"]).Count, Is.EqualTo(3));
                 Assert.That(((OSDMap)listed["resources"]).ContainsKey("memory"), Is.False, "no memory number is made up");
 
-                // Someone who may not list the parcel's objects is refused at the first step, by the test the message ParcelObjectOwnersRequest uses.
+                // Someone who may not list the parcel's objects is refused at the first step, by the test the message ParcelObjectOwnersRequest uses: with the answer for a parcel that is not there.
                 LlsdResponse refused = await plain.Viewer.PostCapability("LandResources", new OSDMap { ["parcel_id"] = OSD.FromUUID(parcel) });
-                Assert.That(refused.Status, Is.EqualTo(HttpStatusCode.Forbidden), refused.Raw);
+                Assert.That(refused.Status, Is.EqualTo(HttpStatusCode.NotFound), refused.Raw);
+
+                // A crafted fake parcel id with a point outside the region is the same 404 (it was a 500 and a warning in the log), for the stranger (a crafted id from the god is the same).
+                UUID outside = Util.BuildFakeParcelID(god.Viewer.Client.Network.CurrentSim.Handle, 300, 5);
+                Assert.That((await plain.Viewer.PostCapability("LandResources", new OSDMap { ["parcel_id"] = OSD.FromUUID(outside) })).Status, Is.EqualTo(HttpStatusCode.NotFound));
             }
         }
 

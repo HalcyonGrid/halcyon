@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Halcyon.Framework;
+using Halcyon.Framework.Servers.HttpServer;
 using Halcyon.Region.CoreModules.Avatar.DisplayNames;
 using Halcyon.Region.CoreModules.Capabilities;
 using Halcyon.Region.CoreModules.World.Land;
@@ -131,7 +132,7 @@ namespace Halcyon.Region.Tests.CoreModules
 
             OSDMap body = (OSDMap)Caps(m_owner).Attachments().Body;
 
-            Assert.That(body.ContainsKey("summary"), Is.False, "no summary: the viewer shows nothing for memory and URLs");
+            Assert.That(body.ContainsKey("summary"), Is.False, "no summary: the viewer leaves the totals blank and reads a missing number as zero");
             OSDMap item = (OSDMap)((OSDArray)((OSDMap)((OSDArray)body["attachments"])[0])["objects"])[0];
             Assert.That(((OSDMap)item["resources"]).ContainsKey("memory"), Is.False);
             Assert.That(((OSDMap)item["resources"]).ContainsKey("urls"), Is.False);
@@ -233,9 +234,57 @@ namespace Halcyon.Region.Tests.CoreModules
             CountOverParcel();
             UUID parcel = Parcel().landData.GlobalID;
 
-            Assert.That(Caps(m_stranger).Land(Post(parcel)).Status, Is.EqualTo(403), "the test ParcelObjectOwnersRequest uses");
-            Assert.That(Caps(m_stranger).LandGet("/x/details/" + parcel).Status, Is.EqualTo(403), "a URL passed on is checked again");
-            Assert.That(Caps(m_stranger).LandGet("/x/summary/" + parcel).Status, Is.EqualTo(403));
+            Assert.That(Caps(m_stranger).Land(Post(parcel)).Status, Is.EqualTo(404), "the test ParcelObjectOwnersRequest uses; the answer is the one for a parcel that is not there");
+            Assert.That(Caps(m_stranger).LandGet("/x/details/" + parcel).Status, Is.EqualTo(404), "a URL passed on is checked again");
+            Assert.That(Caps(m_stranger).LandGet("/x/summary/" + parcel).Status, Is.EqualTo(404));
+        }
+
+        [Test]
+        public void AParcelTheAgentMayNotListAndOneThatDoesNotExistAreAnsweredAlikeSoNothingLeaks()
+        {
+            ResourceCapsModule.ResourceCaps.Reply refused = Caps(m_stranger).Land(Post(Parcel().landData.GlobalID));
+            ResourceCapsModule.ResourceCaps.Reply missing = Caps(m_stranger).Land(Post(UUID.Random()));
+
+            Assert.That(refused.Status, Is.EqualTo(missing.Status));
+            Assert.That(OSDParser.SerializeLLSDXmlString(refused.Body), Is.EqualTo(OSDParser.SerializeLLSDXmlString(missing.Body)));
+        }
+
+        [Test]
+        public void AFakeParcelIdWithAPointOutsideTheRegionIsRefusedWith404AndWritesNoWarning()
+        {
+            using (RegionLogCapture log = new RegionLogCapture(log4net.Core.Level.Warn))
+            {
+                UUID outside = Util.BuildFakeParcelID(m_scene.RegionInfo.RegionHandle, 300, 5);
+                UUID farOut = Util.BuildFakeParcelID(m_scene.RegionInfo.RegionHandle, 0xffff, 0xffff);
+                UUID justOut = Util.BuildFakeParcelID(m_scene.RegionInfo.RegionHandle, 256, 0);
+
+                Assert.That(Caps(m_owner).Land(Post(outside)).Status, Is.EqualTo(404));
+                Assert.That(Caps(m_owner).Land(Post(farOut)).Status, Is.EqualTo(404));
+                Assert.That(Caps(m_owner).Land(Post(justOut)).Status, Is.EqualTo(404));
+                Assert.That(Caps(m_owner).LandGet("/x/details/" + outside).Status, Is.EqualTo(404));
+                Assert.That(Caps(m_owner).LandGet("/x/summary/" + farOut).Status, Is.EqualTo(404));
+                Assert.That(Caps(m_stranger).Land(Post(outside)).Status, Is.EqualTo(404), "the same for an agent who may list nothing");
+                Assert.That(log.Messages, Is.Empty, "a client's mistake is not a warning");
+            }
+        }
+
+        [Test]
+        public void AFakeParcelIdForAnotherRegionIsRefusedWith404WithNoWarning()
+        {
+            using (RegionLogCapture log = new RegionLogCapture(log4net.Core.Level.Warn))
+            {
+                UUID elsewhere = Util.BuildFakeParcelID(m_scene.RegionInfo.RegionHandle + 256UL * 4096, 10, 10);
+
+                Assert.That(Caps(m_owner).Land(Post(elsewhere)).Status, Is.EqualTo(404));
+                Assert.That(log.Messages, Is.Empty);
+            }
+        }
+
+        [Test]
+        public void ThePointsAtTheEdgeOfTheRegionAreStillFound()
+        {
+            Assert.That(Caps(m_owner).Land(Post(Util.BuildFakeParcelID(m_scene.RegionInfo.RegionHandle, 255, 255))).Status, Is.EqualTo(200));
+            Assert.That(Caps(m_owner).Land(Post(Util.BuildFakeParcelID(m_scene.RegionInfo.RegionHandle, 0, 0))).Status, Is.EqualTo(200));
         }
 
         [Test]
@@ -271,6 +320,31 @@ namespace Halcyon.Region.Tests.CoreModules
 
             Assert.That(() => OSDParser.SerializeLLSDXmlString(body), Throws.Nothing);
             Assert.That(((OSDArray)((OSDMap)((OSDArray)((OSDMap)body)["parcels"])[0])["objects"]).Count, Is.LessThanOrEqualTo(ResourceCapsModule.ResourceCaps.MaxObjects));
+        }
+
+        [Test]
+        public void TheModulesCapabilitiesAndTheTwoFollowUpUrlsOfLandResourcesAreGoneOnceTheCapabilitiesAreRemoved()
+        {
+            ResourceCapsModule module = new ResourceCapsModule();
+            module.AddRegion(m_scene);
+            module.RegionLoaded(m_scene);
+            BaseHttpServer server = new BaseHttpServer(9287, System.Net.IPAddress.Loopback);
+            Halcyon.Framework.Communications.Capabilities.Caps caps = new Halcyon.Framework.Communications.Capabilities.Caps(server, "abc", UUID.Random(), "Region");
+            try
+            {
+                m_scene.EventManager.TriggerOnRegisterCaps(m_owner, caps);
+                Assert.That(caps.CapsHandlers.ContainsCap("AttachmentResources"), Is.True);
+                Assert.That(caps.CapsHandlers.ContainsCap("LandResources"), Is.True);
+                Assert.That(server.GetStreamHandlerKeys().Count(k => k.Contains(caps.CapsBase)), Is.EqualTo(3), "AttachmentResources, the LandResources POST and its follow-up GET");
+
+                caps.DeregisterHandlers();
+
+                Assert.That(server.GetStreamHandlerKeys().Where(k => k.Contains(caps.CapsBase)), Is.Empty, "nothing of the agent's two capabilities answers any more, the follow-up GET included");
+            }
+            finally
+            {
+                module.RemoveRegion(m_scene);
+            }
         }
 
         [Test]

@@ -71,8 +71,11 @@ namespace Halcyon.Region.CoreModules.World.Estate
         /// <summary>What the three capabilities do for one agent. Public so a test can build one over a scene.</summary>
         public sealed class EstateCaps
         {
-            /// <summary>The most entries of one list the answer carries (the viewer's own limits are 500 to 750); a longer list is cut and the rest is not sent.</summary>
-            public const int MaxListEntries = 5000;
+            /// <summary>The most entries of one list the answer carries (the viewer's own limits are 500 to 750); a longer list is cut and the rest is not sent, with one Info line of counts.</summary>
+            public const int MaxListEntries = 20000;
+
+            /// <summary>The most bytes the four lists of one answer take together: 1 MiB (the entries are measured once, so this holds whatever the ids are); the lists are cut to fit as well as to <see cref="MaxListEntries"/>.</summary>
+            public const int MaxAnswerBytes = 1024 * 1024;
 
             /// <summary><c>EstateAccess</c> reads one agent may make in a minute: the viewer asks when the access tab opens and after each change it makes.</summary>
             public const int ReadsPerMinute = 30;
@@ -82,6 +85,9 @@ namespace Halcyon.Region.CoreModules.World.Estate
 
             /// <summary>The largest sun hour the estate tools can send: a Linden hour is 0 to 24 and the tools add 6.</summary>
             public const double MaxSunHour = 30.0;
+
+            /// <summary>The smallest sun hour of a fixed sun (6: the sun's position 0 plus six); the only smaller one the tools send is 0, "use the global time".</summary>
+            public const double MinSunHour = 6.0;
 
             // The bits of the estate flags word that EstateManagementModule.ChangeEstateInfo reads (the viewer's REGION_FLAGS_*, in llregionflags.h).
             private const uint SunFixed = 0x00000010;
@@ -137,23 +143,43 @@ namespace Halcyon.Region.CoreModules.World.Estate
                 EstateSettings estate = m_scene.RegionInfo.EstateSettings;
                 OSDArray allowed = new OSDArray(), groups = new OSDArray(), banned = new OSDArray(), managers = new OSDArray();
 
-                foreach (UUID id in First(estate.EstateAccess))
-                    allowed.Add(new OSDMap { ["id"] = OSD.FromUUID(id) });
-                foreach (UUID id in First(estate.EstateGroups))
-                    groups.Add(new OSDMap { ["id"] = OSD.FromUUID(id) });
-                foreach (UUID id in First(estate.EstateManagers))
-                    managers.Add(new OSDMap { ["agent_id"] = OSD.FromUUID(id) });
+                // Each list is cut at MaxListEntries and all four together at MaxAnswerBytes (each entry's size is measured once, so the bound holds whatever the ids are): the managers first, then the agents allowed,
+                // the groups and the bans. The message sends every entry; the viewer's own limits are 500 to 750 and a grid with more has had to raise them there too.
+                int budget = MaxAnswerBytes - 4096;   // room for the answer's own envelope
+                UUID[] managerIds = estate.EstateManagers, allowedIds = estate.EstateAccess, groupIds = estate.EstateGroups;
 
-                EstateBan[] bans = estate.EstateBans;
-                for (int i = 0; i < bans.Length && i < MaxListEntries; i++)
+                // The bans as the message sends them: a null entry and the null id are not bans.
+                List<UUID> bannedIds = new List<UUID>();
+                foreach (EstateBan ban in estate.EstateBans)
+                    if (ban != null && ban.BannedUserID != UUID.Zero)
+                        bannedIds.Add(ban.BannedUserID);
+
+                int managersSent = Take(managerIds.Length, ManagerEntryBytes, ref budget);
+                for (int i = 0; i < managersSent; i++)
+                    managers.Add(new OSDMap { ["agent_id"] = OSD.FromUUID(managerIds[i]) });
+                int allowedSent = Take(allowedIds.Length, IdEntryBytes, ref budget);
+                for (int i = 0; i < allowedSent; i++)
+                    allowed.Add(new OSDMap { ["id"] = OSD.FromUUID(allowedIds[i]) });
+                int groupsSent = Take(groupIds.Length, IdEntryBytes, ref budget);
+                for (int i = 0; i < groupsSent; i++)
+                    groups.Add(new OSDMap { ["id"] = OSD.FromUUID(groupIds[i]) });
+                int bannedSent = Take(bannedIds.Count, BanEntryBytes, ref budget);
+                for (int i = 0; i < bannedSent; i++)
                 {
                     banned.Add(new OSDMap
                     {
-                        ["id"] = OSD.FromUUID(bans[i].BannedUserID),
+                        ["id"] = OSD.FromUUID(bannedIds[i]),
                         ["ban_date"] = OSD.FromString("0000-00-00 00:00:00"),
                         ["banning_id"] = OSD.FromUUID(UUID.Zero),
                         ["last_login_date"] = OSD.FromString(string.Empty),
                     });
+                }
+
+                if (managersSent < managerIds.Length || allowedSent < allowedIds.Length || groupsSent < groupIds.Length || bannedSent < bannedIds.Count)
+                {
+                    // Counts only: no name or id of the estate's lists goes into a log.
+                    m_log.InfoFormat("[ESTATE CAPS]: EstateAccess was cut to its bounds: managers {0} of {1}, allowed agents {2} of {3}, allowed groups {4} of {5}, banned agents {6} of {7}",
+                        managersSent, managerIds.Length, allowedSent, allowedIds.Length, groupsSent, groupIds.Length, bannedSent, bannedIds.Count);
                 }
 
                 return new Reply
@@ -163,11 +189,26 @@ namespace Halcyon.Region.CoreModules.World.Estate
                 };
             }
 
-            private static IEnumerable<UUID> First(UUID[] list)
+            /// <summary>How many of <paramref name="count"/> entries of <paramref name="entryBytes"/> each are sent: at most <see cref="MaxListEntries"/> and what is left of the answer's size budget, which is reduced by them.</summary>
+            private static int Take(int count, int entryBytes, ref int budget)
             {
-                for (int i = 0; i < list.Length && i < MaxListEntries; i++)
-                    yield return list[i];
+                int n = Math.Max(0, Math.Min(Math.Min(count, MaxListEntries), budget / entryBytes));
+                budget -= n * entryBytes;
+                return n;
             }
+
+            // The size of one entry as the answer serialises it (LLSD XML, UTF-8), taken from a sample: every id is the same length, so it is the size of any entry.
+            private static int Measure(OSDMap entry) { return System.Text.Encoding.UTF8.GetByteCount(OSDParser.SerializeLLSDXmlString(entry)); }
+
+            private static readonly int IdEntryBytes = Measure(new OSDMap { ["id"] = OSD.FromUUID(UUID.Random()) });
+            private static readonly int ManagerEntryBytes = Measure(new OSDMap { ["agent_id"] = OSD.FromUUID(UUID.Random()) });
+            private static readonly int BanEntryBytes = Measure(new OSDMap
+            {
+                ["id"] = OSD.FromUUID(UUID.Random()),
+                ["ban_date"] = OSD.FromString("0000-00-00 00:00:00"),
+                ["banning_id"] = OSD.FromUUID(UUID.Zero),
+                ["last_login_date"] = OSD.FromString(string.Empty),
+            });
 
             public string GetAccess(string request, string path, string param, OSHttpRequest httpRequest, OSHttpResponse httpResponse)
             {
@@ -207,7 +248,9 @@ namespace Halcyon.Region.CoreModules.World.Estate
                 uint sun = m_estate.GetEstateSunParameter();
                 if (map.TryGetValue("sun_hour", out OSD hour) && hour.Type != OSDType.Unknown)
                 {
-                    if (!TryNumber(hour, out double value) || !(value >= 0.0 && value <= MaxSunHour))   // not a number, or outside, fails (NaN fails both)
+                    // The viewer's encoding: 0 is "use the global time", else the sun's position plus six hours, 6 to 30 (LLEstateInfoModel::getSunHour; EstateManagementModule.GetEstateSunParameter). Anything else
+                    // is refused, a number between 0 and 6 included: it would be a sun before the start of the day.
+                    if (!TryNumber(hour, out double value) || !(value == 0.0 || (value >= MinSunHour && value <= MaxSunHour)))   // not a number, or outside, fails (NaN fails both)
                         ok = false;
                     else
                         sun = (uint)(int)(value * 1024.0);   // as the viewer's message sends it: (S32)(hour * 1024)
@@ -219,7 +262,9 @@ namespace Halcyon.Region.CoreModules.World.Estate
                 UUID invoice = map.TryGetValue("invoice", out OSD inv) && inv.Type == OSDType.UUID ? inv.AsUUID() : UUID.Random();
                 // The estate tools are sent the estate's info afterwards, as the message does: to the agent's client when it is here (not to a circuit that is gone).
                 IClientAPI client = m_scene.GetScenePresence(m_agentId)?.ControllingClient;
-                m_estate.ChangeEstateInfo(client, invoice, flags, sun);
+                // "Allow parcel environment" is switched first: when it cannot be (no environment state, or the store refused) nothing else is applied and the answer is an error, not success.
+                if (!m_estate.ChangeEstateInfo(client, invoice, flags, sun, refuseWhenEnvironmentCannotBeSet: true))
+                    return Failure(500, "The parcel environment setting could not be changed here, so nothing was changed.");
                 return new Reply { Status = 200, Body = new OSDMap { ["success"] = OSD.FromBoolean(true) } };
             }
 
