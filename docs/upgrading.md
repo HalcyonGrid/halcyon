@@ -112,6 +112,14 @@ needed one answer with a user-service call for every online member before). A ba
 - **Group bans.** A ban of an id that is no account is `404` for the whole request; a database failure reading the list or lifting a ban is `500` (it was an empty list, and "not there"); an invitation to a banned
   account is refused with the neutral text "That resident cannot be invited to the group." (it used to say the resident is banned).
 
+## Estate and region capabilities: nothing to run (handoff brief 20 session C)
+
+A region now offers `EstateAccess`, `EstateChangeInfo`, `DispatchRegionInfo`, `AttachmentResources` and `LandResources` ([estate-capabilities.md](estate-capabilities.md)). **Nothing to run, nothing to set, no schema change.**
+What an operator sees: the viewer's estate tools now send an estate change and a region-tab change through the capabilities instead of the old `EstateOwnerMessage` methods (the methods stay and do the same); the
+region-tab's "Block parcel search" is now stored (the old message could not carry it); the land's "Scripts..." button and the "My Scripts" panel now work and **list objects and attachments with no memory or URL number**
+(Halcyon has none to give: a size of 0 KB beside an entry means "not known", and the totals are blank). **One changed bound on the old path as well:** a region-tab agent limit outside 0 to 255 is brought inside it (300 used to
+become 44), and an object bonus that is not a number from 0 to 100 is ignored.
+
 ## Upload URLs are unguessable, used once and expire
 
 The URL a viewer is given to send an upload to (a notecard or script save, a settings save, a new file, a baked texture) used to be the agent's capability path followed by a four-digit
