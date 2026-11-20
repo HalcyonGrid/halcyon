@@ -4,8 +4,8 @@ Second Life added physically based materials in 2023 and 2024: a face of an obje
 textures, their factors, alpha mode, double-sidedness, texture transforms), and can carry a per-face **override** of any of those values. Firestorm's OpenSim build draws them and offers the material
 editor and the PBR tab of the build tool when the region offers the material capabilities ([ADR 0042](adr/0042-pbr-materials.md), handoff brief 17, built in stages).
 
-This page is the feature's page: each stage adds its section. **Stage a (what a face stores) and stage b (the material document, the asset store's check, the blank material, archives) are built**: the
-sections below. The capabilities, the override messages and the LSL functions are the stages that follow, and nothing a resident can see exists yet. Every claim about a viewer carries a level: **Documented** (read in Firestorm `master`, the OpenSim build's source, with the
+This page is the feature's page: each stage adds its section. **Stage a (what a face stores), stage b (the material document, the asset store's check, the blank material, archives) and stage c (material items and the two inventory capabilities) are built**: the
+sections below. Applying a material to a face (`ModifyMaterialParams`), the override messages and the LSL functions are the stages that follow: **from stage c Firestorm shows its material editor and the PBR tab, and a material can be made and saved, but it cannot yet be applied to a face.** Every claim about a viewer carries a level: **Documented** (read in Firestorm `master`, the OpenSim build's source, with the
 file and function), **Recalled** (not read) or **Measured** (run). Nothing here is Measured in Second Life.
 
 ## What is stored
@@ -163,7 +163,7 @@ texture infos, the same numbers) **1939** bytes, 1834 with ordinary numbers. Bot
 
 **LibreMetaverse 3.3.0 (Measured).** `AssetMaterial.Encode()` makes the **bare glTF JSON**, with no LLSD wrapper, and its `Decode()` reads only that and fails on the viewer's wrapper. A viewer's asset is the
 wrapper, so the bare form is **not** an asset (`TryReadAsset` refuses it and the asset store would too): the headless harness reads Halcyon's asset by taking the wrapper's `data` string out and giving *that*
-to `AssetMaterial`. A caller that rewrites (the upload capabilities of the stage that follows) can read a bare text with `TryReadJson`.
+to `AssetMaterial`. The upload capabilities (stage c) read the viewer's wrapper only and **refuse the bare form**, which no viewer could read back; `TryReadJson` is the reader of the document inside the wrapper.
 
 ## Every path that stores a material
 
@@ -175,8 +175,9 @@ operator's own files, but one rule). Audit (`git grep -n "AddAsset" src`, 2026-1
 | Path | Where | What it stores | Material |
 | --- | --- | --- | --- |
 | UDP upload, completion | `AssetXferUploader.StoreUploadedAsset` (also for an item made from the upload, `DoCreateItem`, and a task item updated from it) | the type the viewer named | checked at the store; a refusal is `AssetUploadComplete` with `success` false and an alert, nothing stored (**tested**, `PbrMaterialDocumentTests`) |
-| UDP new item with no transaction | `Scene.CreateNewInventoryItem` | the viewer's asset type with a one-byte body | **refused** for 57 (a one-byte asset is no material), a refusal alert; stage 17c makes such an item name the blank material |
-| Update of an item through a capability | `Scene.CapsUpdateInventoryItemAsset` (`UpdateNotecardAgentInventory`, `UpdateScriptAgent`) | the item's own asset type | checked at the store (a material item posted here); a refusal alert, the item is unchanged |
+| UDP new item | `Scene.CreateNewInventoryItem` | for 57 no asset of its own: the item names the **blank material** (below, whatever the transaction id says); for any other type the viewer's asset type with a one-byte body | a material item stores nothing; the glTF scene and binary types (58, 59) are refused by the store, an alert "Unable to create the item." (**tested**) |
+| Update of an item through a capability | `Scene.CapsUpdateInventoryItemAsset` (`UpdateNotecardAgentInventory`, `UpdateScriptAgent`) | the item's own asset type | checked at the store (a material item posted here); an alert "Unable to update the item.", the item is unchanged (**tested**) |
+| `UpdateMaterialAgentInventory`, `UpdateMaterialTaskInventory` | `MaterialCapsModule`, `Scene.CapsUpdateMaterialAsset` | the **rewrite** of a checked document, a new asset | checked by `TryReadAsset`, rewritten, and checked again by the store ("Material items and saving", below) |
 | `NewFileAgentInventory` | `InventoryCapsModule` (`NewAgentInventoryRequest`, `UploadCompleteHandler`) | texture, sound, animation, snapshot, wearable, mesh, object | **refused before an uploader is made** for the type names `material`, `gltf` and `glbin`, in either of the two type fields; any other unknown type is still stored as a texture (not changed: reported) |
 | Task inventory capabilities | `TaskInventoryCapsModule`, `UpdateScriptTask`, `UpdateNotecardTaskInventory`, task script and notecard creation | scripts and notecards only (the capability fixes the type) | cannot reach 57 |
 | Archive load | `ArchiveReadRequest.LoadAsset`, `AssetsDearchiver` | any type an entry's extension names (57 now has one: `material.llsd`) | checked at the store; a failing material is **not stored, one warning by id, and the load goes on** (**tested**, `ArchiveMaterialTests`) |
@@ -199,6 +200,43 @@ next start like every set, named in the marker file once stored), one asset of t
 by hand**: `BlankMaterialAssetSetTests` fails when it differs from what the code writes (`HALCYON_UPDATE_MATERIAL_ASSETS=1` rewrites it, as the EEP defaults are), checks that it passes the checker and reads
 as the default, that the set file carries the viewers' id and type, that `AssetSets.xml` lists the set, and that loading the set stores the asset. The id is the viewers' and never changes; a changed default would need an
 asset of another id (an asset store never replaces an asset).
+
+## Material items and saving
+
+**A material item is asset type 57 and inventory type 26.** (**Documented**, `llinventorytype.h`: `IT_MATERIAL` is 26 and `IT_SETTINGS` 25, and the type table maps inventory type 26 to asset type 57. ADR 0042 and
+the brief say "inventory type 57" in several places; 57 is the asset type's number, and **an item of asset type 57 with inventory type 57 is not a material item and is refused**.) The capability names and the two-step
+upload follow the settings capabilities ([environment.md](environment.md), "Settings assets").
+
+**A new material item** (**Documented**, `llviewerinventory.cpp`, `create_new_item`, and `llmaterialeditor.cpp`, `createInventoryItem`): the inventory's "New Material" is a UDP `CreateInventoryItem` of asset type
+57 and inventory type 26 with a null transaction id; the editor's save and "save as" send a generated one and then upload through the capability. **Halcyon makes the item at once, naming the blank material, whatever the
+transaction id says** (a generated id used to wait for a UDP upload that never comes, a null one stored a one-byte asset that the store now refuses), in the folder the viewer asked for, with the next owner
+permissions asked, and tells the viewer of it as for any item. **An inventory type other than 26 with asset type 57 is refused** (a warning in the log, no item). The blank material need not be in the asset store for
+the item to be made; it is there once the default asset sets have been loaded, which a running grid has done. (An AISv3 create of a material item is the inventory service's and this stage does not change it.)
+
+**Saving** (**Documented**, `llmaterialeditor.cpp`, `updateInventoryItem`; `llviewerassetupload.cpp`, `LLBufferedAssetUploadInfo`): the viewer posts `{ item_id }` for an item in its inventory to
+**`UpdateMaterialAgentInventory`** and `{ task_id, item_id }` for an item in an object to **`UpdateMaterialTaskInventory`**; **it never sends a `task_id` to the agent capability** (it picks the URL by the task id)
+and it offers the editor only when the region offers both. Halcyon's capabilities answer as the settings ones do:
+
+| Step | What happens |
+| --- | --- |
+| The ask | `POST` only, at most 16 KiB (more is `413`, unread). The agent item must be **the agent's own**, asset type 57 and inventory type 26, with **modify** in its current permissions (the viewer is sent "That item is not a material." or "You may not modify that material."). The task item: the object exists, its contents hold the item, the item is a material, the agent may edit the object's contents (`CanEditObjectInventory`) **and** the item gives modify (the rule the settings task capability uses). The agent capability accepts a `task_id` too, as the settings ones do (no viewer sends one there); the task capability requires it. Any other outcome is `{ uploader: "", state: "error" }`. |
+| The uploader | a one-shot URL (one post, ten minutes, 32 an agent, its own random path), **at most 16 KiB** (`GltfMaterialDocument.MaxAssetBytes`; more is `413`, unread). The tests of the ask run **again** when the bytes arrive: the item may have moved or lost its right in between. |
+| The bytes | read by `GltfMaterialDocument.TryReadAsset`, **the viewer's wrapper only** (`LLMaterialEditor::getEncodedAsset` writes it; LibreMetaverse's `RequestUpdateMaterialAgentInventoryAsync` and `RequestUpdateMaterialTaskInventoryAsync` send it too, **Measured** by the harness tests). LibreMetaverse's bare glTF JSON (`AssetMaterial.Encode()`) is **refused**: no viewer could read it back. A refusal sends the viewer "That material cannot be saved: " and a fixed reason. |
+| What is stored | **`ToAssetBytes` of the checked values**, Halcyon's own canonical form, as a **new asset** with a new id (never the uploaded bytes; an asset never changes, so a face that named the old one keeps it), through the asset store, whose check passes it again. |
+| The item | the agent's item is updated through the region's inventory write (a write the store did not complete is an error and the viewer is alerted, as for any item); the object's item through the prim's inventory (the object's inventory serial rises and the viewer is sent the object's properties). |
+| The answer | `{ state: "complete", new_asset, new_inventory_item }` **only when the asset is stored and the item names it**; anything else `{ uploader: "", state: "error" }`. |
+
+Texture ids inside the document are **not** checked against any inventory (as no legacy texture on a face ever was). Nothing is logged but ids and exception types, never a document, a name or a URL.
+
+**Limits and costs.** The ask at most 16 KiB; the upload at most 16 KiB; a document of at most 8 KiB of JSON (the checker's limit) and at most 2048 bytes written. No setting, no metric, no cache, and nothing new in
+any grid service (the inventory service is not touched: the region writes the item as it does for settings; scaling: no change).
+
+**What a viewer sees now.** `UpdateMaterialAgentInventory` and `UpdateMaterialTaskInventory` are offered, so Firestorm's material editor opens and its PBR tab shows
+(`LLMaterialEditor::capabilitiesAvailable`). **Applying a material to a face needs `ModifyMaterialParams`, which is stage 17d: until then a face cannot be given a material** (the viewer logs the failure and refreshes
+its panel).
+
+**What a stage that reads a material to use it must do.** A stored asset of type 57 from before stage b, or one written outside a region, was never checked: any path that reads a material **to use it** reads it
+through the asset store and the checker (`TryReadAsset`), as the archive gatherer does. Saving never reads one.
 
 ## Archives
 
@@ -237,4 +275,14 @@ input size and that no reason carries the input), `AssetStoreMaterialTests` (fra
 data refused), `BlankMaterialAssetSetTests` (framework: the shipped file, its id, the list, the set stored at start, a hostile material in a default set), `ArchiveMaterialTests` (region: the extension, a save's entries, a
 load back, a hostile asset in an archive, a material in an object's contents, a face whose material is not stored), `NewFileAgentInventoryMaterialTests` (region: which type names) and `PbrMaterialDocumentTests` (viewer
 harness: `NewFileAgentInventory` refuses the three names in either field, the control that a texture still uploads, a hostile material uploaded over UDP stores nothing, a good one is stored as sent, a new
-material made over UDP).
+material made over UDP: that last test is replaced in stage c by the tests below).
+
+Stage c: `MaterialCapsTests` (region, on a scene with a stubbed inventory storage: the ask refused for an item that is not the agent's, not a material (inventory type 57 included), without modify, unknown, in an
+object the agent may not edit, an object or item that does not exist, and the task capability with no object; the 16 KiB bounds with `413` for the ask and for the uploader; a single-use uploader; a hostile
+document is an `error` and nothing changes; a good one is stored as `ToAssetBytes` and not as sent, under a new id, and the item names it; bare glTF JSON refused; a right lost between the ask and the bytes; a
+write the store did not complete; the two catches that turn the store's refusal into an alert and had no test, `CapsUpdateInventoryItemAsset` for a material item and `CreateNewInventoryItem` for the glTF types;
+the new material item with and without a transaction) and `PbrMaterialInventoryTests` (viewer harness: a UDP `CreateInventoryItem` with a null and with a generated transaction names the blank material and the viewer
+is told, a wrong inventory type is refused; LibreMetaverse's `CreateMaterialAsync` makes an item whose asset, fetched through `ViewerAsset` with `material_id`, is the canonical form with the values sent;
+`RequestUpdateMaterialAgentInventoryAsync` replaces an existing item's asset; a material in a cube is saved by its owner through `RequestUpdateMaterialTaskInventoryAsync` and not by a visitor; a hostile upload is an
+`error` and the item is unchanged; the uploader takes one post and refuses more than 16 KiB with `413`; an item that is not a material or has no modify gets no uploader), and `CapabilityCanaryTests` with the two
+new names in `capability-names.txt`.

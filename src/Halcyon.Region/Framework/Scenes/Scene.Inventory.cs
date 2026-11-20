@@ -1516,6 +1516,15 @@ namespace Halcyon.Region.Framework.Scenes
                 return;
             }
 
+            if (assetType == (sbyte)AssetType.Material)
+            {
+                // A new PBR material: the blank material, never an empty asset and never a wait for a UDP upload that does not come (ADR 0042 point 6). The transaction id is ignored: the inventory's
+                // "New Material" sends none, the editor a generated one, and then uploads the real document through UpdateMaterialAgentInventory, which replaces the asset.
+                if (!TryCreateBlankMaterialItem(remoteClient, folderID, name, callbackID, description, invType, nextOwnerMask, creationDate))
+                    m_log.WarnFormat("[AGENT INVENTORY]: {0} asked for a material item of an inventory type that is not a material's", remoteClient.AgentId);
+                return;
+            }
+
             if (transactionID == UUID.Zero)
             {
                 UserProfileData profile = CommsManager.UserService.GetUserProfile(remoteClient.AgentId);

@@ -46,6 +46,8 @@ SetDisplayName
 SimulatorFeatures
 UpdateAgentInformation
 UpdateAgentLanguage
+UpdateMaterialAgentInventory
+UpdateMaterialTaskInventory
 UpdateNotecardAgentInventory
 UpdateNotecardTaskInventory
 UpdateScriptAgent

@@ -82,6 +82,7 @@ namespace Halcyon
             new RegionModuleEntry("EnvironmentModule", typeof(Halcyon.Region.CoreModules.World.LightShare.EnvironmentModule)),
             new RegionModuleEntry("ExtEnvironmentModule", typeof(Halcyon.Region.CoreModules.World.LightShare.ExtEnvironmentModule)),
             new RegionModuleEntry("SettingsCapsModule", typeof(Halcyon.Region.CoreModules.Capabilities.SettingsCapsModule)),
+            new RegionModuleEntry("MaterialCapsModule", typeof(Halcyon.Region.CoreModules.Capabilities.MaterialCapsModule)),
             new RegionModuleEntry("MoapModule", typeof(Halcyon.Region.CoreModules.World.Media.Moap.MoapModule)),
             new RegionModuleEntry("AgentProfileModule", typeof(Halcyon.Region.CoreModules.Avatar.Profiles.AgentProfileModule)),
             new RegionModuleEntry("DisplayNamesModule", typeof(Halcyon.Region.CoreModules.Avatar.DisplayNames.DisplayNamesModule)),
