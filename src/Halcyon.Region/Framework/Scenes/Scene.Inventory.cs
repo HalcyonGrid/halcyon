@@ -280,6 +280,13 @@ namespace Halcyon.Region.Framework.Scenes
                         remoteClient.SendAgentAlertMessage("Asset server error, try again later", false);
                         return new UpdateItemResponse();
                     }
+                    catch (NotSupportedException e)
+                    {
+                        // The store refused the asset (a material that fails the check: ADR 0042 point 3): nothing was stored and the item is unchanged. The message carries a fixed reason, never data.
+                        m_log.DebugFormat("[AGENT INVENTORY] Caps update refused: {0}", e.Message);
+                        remoteClient.SendAgentAlertMessage("Unable to update the item.", false);
+                        return new UpdateItemResponse();
+                    }
 
                     item.AssetID = asset.FullID;
                     if (!InventoryWriteGuard.Run(remoteClient, "Updating item " + itemID, () => userInfo.UpdateItem(item)))
@@ -1551,8 +1558,16 @@ namespace Halcyon.Region.Framework.Scenes
                         if (remoteClient != null) remoteClient.SendAgentAlertMessage("Unable to upload asset. Please try again later.", false);
                         return;
                     }
+                    catch (NotSupportedException e)
+                    {
+                        // The store takes no asset of this type from here (a material made empty, a glTF type: ADR 0042 point 3), and nothing was stored: a refusal, not a crash. The exception's
+                        // message names the asset and a fixed reason, never data.
+                        m_log.DebugFormat("[AGENT INVENTORY]: Create inventory item refused: {0}", e.Message);
+                        if (remoteClient != null) remoteClient.SendAgentAlertMessage("Unable to create the item.", false);
+                        return;
+                    }
 
-                    CreateNewInventoryItem(remoteClient, folderID, asset.Name, 0, callbackID, asset.FullID, (AssetType)asset.Type, description, 
+                    CreateNewInventoryItem(remoteClient, folderID, asset.Name, 0, callbackID, asset.FullID, (AssetType)asset.Type, description,
                         invType, nextOwnerMask, creationDate, remoteClient.AgentId.ToString());
                 }
                 else

@@ -170,6 +170,11 @@ namespace Halcyon.Region.CoreModules.World.Archiver
                 {
                     m_log.ErrorFormat("[ARCHIVER] Uploading asset {0} failed: {1}", filename, e);
                 }
+                catch (NotSupportedException e)
+                {
+                    // Refused by the store (a material that fails the check, a glTF scene type): not stored, and the rest goes on.
+                    m_log.WarnFormat("[ARCHIVER] Asset {0} was not stored: {1}", filename, e.Message);
+                }
             }
             else
             {

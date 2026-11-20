@@ -27,6 +27,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -106,6 +107,36 @@ namespace Halcyon.Region.Framework.Scenes
             {
                 GetSceneObjectAssetUuids(assetUuid, assetUuids);
             }
+            else if (AssetType.Material == assetType)
+            {
+                GetMaterialAssetUuids(assetUuid, assetUuids);
+            }
+        }
+
+        /// <summary>
+        /// Record the texture ids inside a material asset (handoff brief 17 stage b). The asset is read through the asset store and the one checker; a material that is not there, or that does not pass the check,
+        /// adds nothing more (the archiver will not store such an asset on load either), and is logged at Debug by id, never its contents.
+        /// </summary>
+        protected void GetMaterialAssetUuids(UUID materialUuid, IDictionary<UUID, int> assetUuids)
+        {
+            AssetBase asset = GetAsset(materialUuid);
+            if (asset == null)
+            {
+                m_log.DebugFormat("[ASSET GATHERER]: Material {0} is not in the asset store: its textures are not gathered", materialUuid);
+                return;
+            }
+
+            if (!Halcyon.Framework.Materials.GltfMaterialDocument.TryReadAsset(asset.Data, out Halcyon.Framework.Materials.GltfMaterialValues values, out string reason))
+            {
+                m_log.DebugFormat("[ASSET GATHERER]: Material {0} cannot be read ({1}): its textures are not gathered", materialUuid, reason);
+                return;
+            }
+
+            foreach (Guid texture in values.TextureIds)
+            {
+                if (texture != Guid.Empty)
+                    assetUuids[new UUID(texture)] = 1;
+            }
         }
 
         /// <summary>
@@ -165,7 +196,23 @@ namespace Halcyon.Region.Framework.Scenes
                                     assetUuids[entry.SpecularID] = 1;
                             }
 
+                            // the textures of each face's PBR override (the override-to-no-texture id names no asset)
+                            foreach (Halcyon.Framework.Materials.GltfOverride faceOverride in part.Shape.RenderMaterials.GetOverrides())
+                            {
+                                foreach (Guid texture in new Guid?[] { faceOverride.BaseColorTexture, faceOverride.NormalTexture, faceOverride.MetallicRoughnessTexture, faceOverride.EmissiveTexture }
+                                    .Where(t => t.HasValue && t.Value != Guid.Empty && t.Value != Halcyon.Framework.Materials.GltfOverride.OverrideToNoTexture).Select(t => t.Value))
+                                {
+                                    assetUuids[new UUID(texture)] = 1;
+                                }
+                            }
                         }
+                    }
+
+                    // each face's PBR material asset, and the textures inside it
+                    foreach (Halcyon.Framework.Materials.GltfFaceMaterial faceMaterial in part.Shape.GltfMaterials)
+                    {
+                        if (!assetUuids.ContainsKey(faceMaterial.Asset))
+                            GatherAssetUuids(faceMaterial.Asset, AssetType.Material, assetUuids);
                     }
 
                     TaskInventoryDictionary taskDictionary = (TaskInventoryDictionary)part.TaskInventory.Clone();
