@@ -93,5 +93,22 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(limiter.SweepCount - sweeps, Is.EqualTo(2));
             Assert.That(limiter.Count, Is.EqualTo(1));
         }
+
+        [Test]
+        public void ARequestOfSeveralEntriesIsCountedWholeOrNotAtAll()
+        {
+            FakeTime time = new FakeTime();
+            AgentRateLimiter limiter = new AgentRateLimiter(time);
+            UUID agent = UUID.Random();
+
+            Assert.That(limiter.TryTake(agent, 10, 6), Is.True, "six of ten");
+            Assert.That(limiter.TryTake(agent, 10, 5), Is.False, "five more would be eleven: refused");
+            Assert.That(limiter.TryTake(agent, 10, 4), Is.True, "and nothing of the refused five was counted: four more make exactly ten");
+            Assert.That(limiter.TryTake(agent, 10), Is.False, "the window is full");
+
+            time.Advance(TimeSpan.FromSeconds(61));
+            Assert.That(limiter.TryTake(agent, 10, 11), Is.False, "more than the limit in one request never fits, even in a fresh window");
+            Assert.That(limiter.TryTake(agent, 10, 10), Is.True);
+        }
     }
 }
