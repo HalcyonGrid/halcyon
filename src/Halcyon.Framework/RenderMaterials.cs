@@ -3,6 +3,8 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using Halcyon.Framework.Materials;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
 using ProtoBuf;
@@ -381,11 +383,112 @@ namespace Halcyon.Framework
             get;
             set;
         }
+
+        /// <summary>
+        /// The per-face PBR overrides (handoff brief 17 stage a, ADR 0042 point 1): member 2, sorted by face, one per face, none empty. An empty list writes no bytes, so a prim
+        /// with no override is stored exactly as before; a reader of the older contract keeps the legacy materials and drops this member. Always read through
+        /// <see cref="AfterDeserialization"/>. Guarded by the same lock as <see cref="Materials"/>.
+        /// </summary>
+        [ProtoMember(2)]
+        protected List<GltfOverride> Overrides {
+            get;
+            set;
+        }
 #endregion
 
         public RenderMaterials()
         {
             Materials = new Dictionary<Guid, RenderMaterial> ();
+            Overrides = new List<GltfOverride> ();
+        }
+
+        /// <summary>
+        /// Every read path comes through here (the shape's bytes, the Thoosa snapshot nested in member 56, a copy): an override that fails <see cref="GltfOverride.Normalise"/>
+        /// or is empty is dropped, a second record for a face is dropped, the list is sorted, and a set whose message would not fit the viewers' buffer at any face count
+        /// (<see cref="GltfOverrideMessage.Fits"/>) is dropped whole, so that nothing stored can make a message the observers cannot take.
+        /// </summary>
+        [ProtoAfterDeserialization]
+        private void AfterDeserialization()
+        {
+            List<GltfOverride> kept = new List<GltfOverride>();
+            if (Overrides != null)
+            {
+                foreach (GltfOverride stored in Overrides)
+                {
+                    if (stored == null || !stored.Normalise() || stored.IsEmpty || kept.Any(k => k.Face == stored.Face))
+                        continue;
+                    kept.Add(stored);
+                }
+            }
+            kept.Sort((a, b) => a.Face.CompareTo(b.Face));
+
+            if (!GltfOverrideMessage.Fits(kept, GltfOverride.MaxFaces))
+                kept.Clear();
+
+            Overrides = kept;
+        }
+
+        /// <summary>The overrides, sorted by face, as copies: changing what is returned changes nothing here.</summary>
+        public List<GltfOverride> GetOverrides()
+        {
+            lock (Materials)
+            {
+                return Overrides.Select(o => o.Copy()).ToList();
+            }
+        }
+
+        /// <summary>The override of a face as a copy, or null when it has none.</summary>
+        public GltfOverride GetOverride(uint face)
+        {
+            lock (Materials)
+            {
+                GltfOverride found = Overrides.FirstOrDefault(o => o.Face == face);
+                return found == null ? null : found.Copy();
+            }
+        }
+
+        /// <summary>
+        /// Sets a face's override (the face is the record's own): a copy of <paramref name="value"/> is checked with <see cref="GltfOverride.Normalise"/> and replaces whatever
+        /// the face had; an empty one removes it. Returns false, and changes nothing, for a record that cannot be kept (a face of 45 or more, a number that is not finite).
+        /// The viewers' size limit is the caller's to check (<see cref="GltfOverrideMessage.Fits"/>), against the prim's face count.
+        /// </summary>
+        public bool SetOverride(GltfOverride value)
+        {
+            if (value == null)
+                return false;
+
+            GltfOverride copy = value.Copy();
+            if (!copy.Normalise())
+                return false;
+
+            lock (Materials)
+            {
+                Overrides.RemoveAll(o => o.Face == copy.Face);
+                if (!copy.IsEmpty)
+                {
+                    Overrides.Add(copy);
+                    Overrides.Sort((a, b) => a.Face.CompareTo(b.Face));
+                }
+            }
+            return true;
+        }
+
+        /// <summary>Removes a face's override; false when it had none.</summary>
+        public bool RemoveOverride(uint face)
+        {
+            lock (Materials)
+            {
+                return Overrides.RemoveAll(o => o.Face == face) > 0;
+            }
+        }
+
+        /// <summary>Removes every override.</summary>
+        public void ClearOverrides()
+        {
+            lock (Materials)
+            {
+                Overrides.Clear();
+            }
         }
 
         public bool RemoveMaterial(UUID id)
@@ -524,7 +627,8 @@ namespace Halcyon.Framework
                     return false;
             }
 
-            return true;
+            // The per-face overrides are part of what a prim's materials are (no caller outside the tests compares two records today).
+            return this.Overrides.SequenceEqual(other.Overrides);
         }
 
         public override int GetHashCode ()
@@ -534,6 +638,8 @@ namespace Halcyon.Framework
                 int hashcode = 0;
                 foreach (var mat in Materials.Values)
                     hashcode ^= mat.GetHashCode ();
+                foreach (var o in Overrides)
+                    hashcode ^= o.GetHashCode ();
 
                 return hashcode;
             }

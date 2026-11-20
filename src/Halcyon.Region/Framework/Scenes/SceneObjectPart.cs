@@ -4512,6 +4512,11 @@ namespace Halcyon.Region.Framework.Scenes
 
         public void UpdateExtraParam(ushort type, bool inUse, byte[] data)
         {
+            // A face's PBR material is never taken from a client (the viewer does not send it; handoff brief 17, ADR 0042 point 1): it changes nothing, so nothing is
+            // copied, marked for backup or sent to viewers.
+            if (type == PrimitiveBaseShape.RenderMaterialParamType)
+                return;
+
             PrimitiveBaseShape tempShape = m_shape.Copy();
 
             tempShape.ReadInUpdateExtraParam(type, inUse, data);

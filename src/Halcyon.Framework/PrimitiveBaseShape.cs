@@ -30,10 +30,12 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Xml;
 using System.Xml.Schema;
 using System.Xml.Serialization;
+using Halcyon.Framework.Materials;
 using log4net;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
@@ -347,6 +349,117 @@ namespace Halcyon.Framework
             get { return (ExtendedMeshFlags & AnimatedMeshEnabledFlag) != 0; }
         }
 
+        /// <summary>The extra parameter type of a face's PBR material (the viewer's <c>PARAMS_RENDER_MATERIAL</c>): a count byte, then for each entry a face index byte and the 16 bytes of the material asset's id.</summary>
+        public const ushort RenderMaterialParamType = 0x80;
+
+        /// <summary>The most entries the parameter holds (the viewer's <c>pack</c> caps the count at 14).</summary>
+        public const int MaxGltfMaterialEntries = 14;
+
+        /// <summary>The whole extra parameters field of an object update is one variable block of at most this many bytes (<c>message_template.msg</c>).</summary>
+        public const int MaxExtraParamsBytes = 255;
+
+        private const int GltfMaterialEntrySize = 17;   // a face index byte and a 16 byte id
+
+        // Replaced whole, never changed in place: a reader holding the array sees one consistent list.
+        private GltfFaceMaterial[] m_gltfMaterials = new GltfFaceMaterial[0];
+
+        /// <summary>
+        /// The material asset each face names (handoff brief 17 stage a, ADR 0042 point 1): sorted by face, at most one entry per face, never a null asset, at most 14 entries,
+        /// every face below 45. Empty, the default, is "no parameter": it is not in the extra parameters sent to viewers and not in the object XML, so an object with no PBR is stored
+        /// and sent exactly as before. Persisted in the extra parameters bytes (the region database and the Thoosa snapshot) and as <c>GltfMaterials</c> in object XML.
+        /// </summary>
+        [XmlIgnore]
+        public IReadOnlyList<GltfFaceMaterial> GltfMaterials
+        {
+            get { return m_gltfMaterials; }
+        }
+
+        /// <summary>
+        /// Sets a face's material asset, replacing what it had; the null id removes it (and removing what is not there is no error). Returns false, and changes nothing,
+        /// for a face of 45 or more and for a fifteenth entry.
+        /// </summary>
+        public bool SetGltfMaterial(byte face, UUID asset)
+        {
+            if (face >= GltfOverride.MaxFaces)
+                return false;
+
+            List<GltfFaceMaterial> list = new List<GltfFaceMaterial>(m_gltfMaterials);
+            bool had = list.RemoveAll(m => m.Face == face) > 0;
+            if (asset != UUID.Zero)
+            {
+                if (!had && list.Count >= MaxGltfMaterialEntries)
+                    return false;
+                list.Add(new GltfFaceMaterial(face, asset));
+                list.Sort((a, b) => a.Face.CompareTo(b.Face));
+            }
+            m_gltfMaterials = list.ToArray();
+            return true;
+        }
+
+        /// <summary>Removes every face's material.</summary>
+        public void ClearGltfMaterials()
+        {
+            m_gltfMaterials = new GltfFaceMaterial[0];
+        }
+
+        // Every read of the entries, from a stored blob or from object XML, comes through here: a face of 45 or more, a null id and a repeated face (the first is kept) are dropped.
+        private static GltfFaceMaterial[] StrictGltfMaterials(IEnumerable<KeyValuePair<int, UUID>> entries)
+        {
+            List<GltfFaceMaterial> list = new List<GltfFaceMaterial>();
+            foreach (KeyValuePair<int, UUID> entry in entries)
+            {
+                if (entry.Key < 0 || entry.Key >= GltfOverride.MaxFaces || entry.Value == UUID.Zero || list.Any(m => m.Face == entry.Key))
+                    continue;
+                list.Add(new GltfFaceMaterial((byte)entry.Key, entry.Value));
+            }
+            list.Sort((a, b) => a.Face.CompareTo(b.Face));
+            return list.ToArray();
+        }
+
+        /// <summary>The object XML form of <see cref="GltfMaterials"/>: one <c>Face</c> per entry with its <c>Index</c> and <c>Asset</c>.</summary>
+        public class GltfMaterialsXml
+        {
+            [XmlElement("Face")]
+            public List<GltfFaceXml> Faces = new List<GltfFaceXml>();
+        }
+
+        public class GltfFaceXml
+        {
+            public int Index;
+            public UUID Asset;
+        }
+
+        /// <summary>
+        /// Object XML has no extra parameters blob, so the materials have an element of their own, written only when there is an entry (after <c>ExtendedMeshFlags</c>, so
+        /// the order of every existing element is unchanged). Read with the blob's rules: more than 14 entries are ignored as a whole; an entry whose face is 45 or more or below
+        /// zero, whose asset is missing or null, or that repeats a face is dropped.
+        /// </summary>
+        [XmlElement("GltfMaterials")]
+        public GltfMaterialsXml XmlGltfMaterials
+        {
+            get
+            {
+                GltfMaterialsXml xml = new GltfMaterialsXml();
+                foreach (GltfFaceMaterial material in m_gltfMaterials)
+                    xml.Faces.Add(new GltfFaceXml { Index = material.Face, Asset = material.Asset });
+                return xml;
+            }
+            set
+            {
+                if (value == null || value.Faces == null || value.Faces.Count > MaxGltfMaterialEntries)
+                {
+                    m_gltfMaterials = new GltfFaceMaterial[0];
+                    return;
+                }
+                m_gltfMaterials = StrictGltfMaterials(value.Faces.Where(f => f != null).Select(f => new KeyValuePair<int, UUID>(f.Index, f.Asset)));
+            }
+        }
+
+        public bool ShouldSerializeXmlGltfMaterials()
+        {
+            return m_gltfMaterials.Length > 0;
+        }
+
         #endregion
 
         #region Constructors
@@ -504,6 +617,7 @@ namespace Halcyon.Framework
             shape.TextureEntryBytes = (byte[])TextureEntryBytes.Clone();
             shape.Media = new PrimMedia(Media);
             shape.RenderMaterials = RenderMaterials.Copy();
+            shape.m_gltfMaterials = (GltfFaceMaterial[])m_gltfMaterials.Clone();
 
             return shape;
         }
@@ -684,6 +798,20 @@ namespace Halcyon.Framework
                 TotalBytesLength += 2 + 4;// type
             }
 
+            // A face's PBR material is the last parameter, written only when there is an entry. The whole field is at most 255 bytes: if the entries would not fit,
+            // they are dropped from the highest face down until they do (only a hostile stored blob can come to this: the worst real prims are 239 and 233 bytes).
+            GltfFaceMaterial[] gltfMaterials = m_gltfMaterials;
+            int gltfCount = gltfMaterials.Length;
+            while (gltfCount > 0 && TotalBytesLength + 2 + 4 + 1 + GltfMaterialEntrySize * gltfCount > MaxExtraParamsBytes)
+                gltfCount--;
+            if (gltfCount < gltfMaterials.Length)
+                m_log.DebugFormat("[SHAPE]: {0} of {1} PBR material entries do not fit the {2} byte extra parameters limit and are not sent or stored in them.", gltfMaterials.Length - gltfCount, gltfMaterials.Length, MaxExtraParamsBytes);
+            if (gltfCount > 0)
+            {
+                ExtraParamsNum++;
+                TotalBytesLength += 2 + 4 + 1 + (uint)(GltfMaterialEntrySize * gltfCount);// type, size, count and entries
+            }
+
             byte[] returnbytes = new byte[TotalBytesLength];
 
             // uint paramlength = ExtraParamsNum;
@@ -765,7 +893,26 @@ namespace Halcyon.Framework
                 returnbytes[i++] = (byte)((ExtendedMeshFlags >> 24) & 0xFF);
             }
 
-            if (!FlexiEntry && !LightEntry && !SculptEntry && !ProjectionEntry && ExtendedMeshFlags == 0)
+            if (gltfCount > 0)
+            {
+                // type (2 bytes), size (4) = 1 + 17n, then the count byte and n times the face index byte and the id's 16 bytes, all little-endian
+                uint gltfSize = (uint)(1 + GltfMaterialEntrySize * gltfCount);
+                returnbytes[i++] = (byte)(RenderMaterialParamType & 0xFF);
+                returnbytes[i++] = (byte)((RenderMaterialParamType >> 8) & 0xFF);
+                returnbytes[i++] = (byte)(gltfSize & 0xFF);
+                returnbytes[i++] = (byte)((gltfSize >> 8) & 0xFF);
+                returnbytes[i++] = (byte)((gltfSize >> 16) & 0xFF);
+                returnbytes[i++] = (byte)((gltfSize >> 24) & 0xFF);
+                returnbytes[i++] = (byte)gltfCount;
+                for (int n = 0; n < gltfCount; n++)
+                {
+                    returnbytes[i++] = gltfMaterials[n].Face;
+                    gltfMaterials[n].Asset.GetBytes().CopyTo(returnbytes, i);
+                    i += 16;
+                }
+            }
+
+            if (!FlexiEntry && !LightEntry && !SculptEntry && !ProjectionEntry && ExtendedMeshFlags == 0 && gltfCount == 0)
             {
                 byte[] returnbyte = new byte[1];
                 returnbyte[0] = 0;
@@ -828,6 +975,11 @@ namespace Halcyon.Framework
                     }
                     ReadExtendedMeshData(data, 0);
                     break;
+
+                case RenderMaterialParamType:
+                    // The viewer never sends this parameter (LLViewerObject::parameterChanged asserts it): a face's material is applied through ModifyMaterialParams, which
+                    // checks the asset. A client that sends it must not get round that check, so it changes nothing, in use or not.
+                    return;
             }
         }
 
@@ -852,6 +1004,7 @@ namespace Halcyon.Framework
             bool lGotSculpt = false;
             bool lGotFilter = false;
             bool lGotExtendedMesh = false;
+            bool lGotGltfMaterials = false;
 
             int i = 0;
             byte extraParamCount = 0;
@@ -920,6 +1073,11 @@ namespace Halcyon.Framework
                         }
                         break;
 
+                    case RenderMaterialParamType:
+                        if (ReadGltfMaterialData(data, i, length))
+                            lGotGltfMaterials = true;
+                        break;
+
                     default:
                         // A parameter this class does not keep: skipped by its own size, so the ones after it are still read.
                         break;
@@ -938,6 +1096,30 @@ namespace Halcyon.Framework
                 ProjectionEntry = false;
             if (!lGotExtendedMesh)
                 ExtendedMeshFlags = 0;
+            if (!lGotGltfMaterials)
+                m_gltfMaterials = new GltfFaceMaterial[0];
+        }
+
+        // The PBR material parameter, read strictly: only a size of exactly 1 + 17n with n = the count byte, 1 to 14, is taken (anything else is ignored, and the caller still
+        // skips it by its length); an entry whose face is 45 or more, whose id is null or that repeats a face (the first is kept) is dropped.
+        private bool ReadGltfMaterialData(byte[] data, int pos, int length)
+        {
+            if (length < 1 + GltfMaterialEntrySize)
+                return false;
+
+            int count = data[pos];
+            if (count < 1 || count > MaxGltfMaterialEntries || length != 1 + GltfMaterialEntrySize * count)
+                return false;
+
+            List<KeyValuePair<int, UUID>> entries = new List<KeyValuePair<int, UUID>>(count);
+            int p = pos + 1;
+            for (int n = 0; n < count; n++)
+            {
+                entries.Add(new KeyValuePair<int, UUID>(data[p], new UUID(data, p + 1)));
+                p += GltfMaterialEntrySize;
+            }
+            m_gltfMaterials = StrictGltfMaterials(entries);
+            return true;
         }
 
         public void ReadSculptData(byte[] data, int pos)
