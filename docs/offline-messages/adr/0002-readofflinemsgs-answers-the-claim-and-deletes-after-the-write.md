@@ -1,6 +1,6 @@
 # 0002. `ReadOfflineMsgs` answers from a claim and deletes what it carried only after the answer was written
 
-- Status: Accepted by the worker of handoff brief 20 session B (2026-11-20), for the owner's review; nothing in it is a decision about a process or a stored format that ADR 0033 had not already made.
+- Status: Accepted (2026-11-20, the owner; written by the worker of handoff brief 20 session B). Nothing in it is a decision about a process or a stored format that ADR 0033 had not already made.
 - Date: 2026-11-20
 - Decided by: the worker of brief 20 session B; the owner's direction was that `ReadOfflineMsgs` uses the claim and acknowledge protocol through the region module, never the `offlines` table, and does nothing harmful on a grid that
   runs the IM bridge or `OfflineMessageURL`.
