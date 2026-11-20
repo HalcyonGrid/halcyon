@@ -441,6 +441,15 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             }
         }
 
+        /// <summary>The region's own day cycle as a legacy viewer is answered, or null when it has none (nothing was ever set, or only the parcel switch was).</summary>
+        public string RegionAsLegacy()
+        {
+            OSDMap day;
+            lock (m_lock)
+                day = m_region?.Day;
+            return day == null ? null : WindlightConverter.ToLegacy(day, m_regionId);
+        }
+
         /// <summary>A legacy Windlight viewer saved its settings: the region's environment becomes their conversion. False (nothing changed) when they cannot be converted.</summary>
         public bool ReplaceRegionFromWindlight(string legacyLlsd, byte source)
         {

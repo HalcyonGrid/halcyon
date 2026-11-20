@@ -23,6 +23,12 @@ namespace Halcyon.Region.Framework.Interfaces
         /// </summary>
         bool SetAllowParcelEnvironment(bool allow);
 
+        /// <summary>
+        /// The region's environment as the legacy <c>EnvironmentSettings</c> capability answers it (LLSD XML, the Windlight shape: the ground-level sky track and the water, a lossy reverse of the
+        /// conversion in docs/environment.md), or null when the region has no extended day cycle of its own and the legacy row, if any, is the answer.
+        /// </summary>
+        string RegionEnvironmentAsLegacy();
+
         /// <summary>A legacy viewer saved Windlight settings: the region's extended environment becomes their conversion, and the agents are told.</summary>
         void ReplaceRegionFromWindlight(string legacyLlsd);
     }
