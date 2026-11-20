@@ -27,6 +27,14 @@ viewer **rebakes once** at its next login (it remembers whether the last region 
 no longer shows its resident as unbaked to everyone else; the Universal wearable is not kept in the region's copy of the appearance (the viewer's Current Outfit folder holds it). A simulator of an older release in the same
 grid ignores the five new slots.
 
+## Animated mesh: nothing to run, one new settings section (handoff brief 15)
+
+A region now offers animated mesh ([animated-mesh.md](animated-mesh.md)): residents can tick Edit > Features > Animated Mesh on a rigged mesh object they may edit, scripts can run animations on it with
+`llStartObjectAnimation`, and every viewer that sees it draws it moving. **There is no database upgrade**: the mark is stored in the extra parameters data an object already has (and as an optional element in object
+XML), and only for an object that is animated; every object that is not is stored as before. What an operator will notice: `SimulatorFeatures` announces `AnimatedObjects` with the limits of the new `[AnimatedObjects]`
+section (`MaxTriangles`, `MaxAgentAttachments`, `MaxRunningObjects`, `MaxAnimationsPerPrim`, `UpdateIntervalMs`; `Enabled = false` switches it all off: [configuration.md](configuration.md)); the animations an object runs are
+**not stored**, so a script has to start them again after a region restart; a region of an earlier version in the same grid reads an animated object without harm and saves it without the mark.
+
 ## Upload URLs are unguessable, used once and expire
 
 The URL a viewer is given to send an upload to (a notecard or script save, a settings save, a new file, a baked texture) used to be the agent's capability path followed by a four-digit

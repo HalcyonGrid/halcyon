@@ -387,6 +387,32 @@ with Firestorm's OpenSim build (and Cool VL Viewer if there is time), **with a B
 - [ ] **The classic avatar still works.** Without the mesh body (a system avatar with a shirt and trousers): both viewers see it dressed, as before.
 - [ ] **The grid's cache.** Log in with a second account wearing the same outfit (copy it to them): its bake is found in the cache (the second viewer's rez is quicker; the region log has no upload for each slot).
 
+### Brief 15 session 2: animated mesh
+
+The harness (`AnimatedMeshTests`) sends the packet the Animated Mesh checkbox sends (`ObjectExtraParams`, type `0x70`, four bytes) and reads what a second client is sent (the object update's extra parameters, the
+`ObjectAnimation` messages, from a script's `llStartObjectAnimation`); it cannot draw, and it has no rigged mesh. These are the owner's checks, with Firestorm's OpenSim build (and Cool VL Viewer if there is time),
+**with an animated mesh object**: any mesh rigged to the avatar skeleton (a free animesh pet will do), an animation or two in its contents, and two viewers in one region ([animated-mesh.md](animated-mesh.md)).
+
+- [ ] **The region is taken as animesh-capable.** Edit the rigged mesh: Edit > Features shows an **Animated Mesh** checkbox, enabled for the root of an object you may edit. In a region of a grid without it (an older
+      Halcyon) it is greyed out; here it is not.
+- [ ] **Marking it.** Tick Animated Mesh: the object does not change visibly until it is animated, and nothing is said. Untick, tick again: the same. Relog: the box is still ticked.
+- [ ] **An animesh pet walking.** Put a walk animation and a script in the object: `llStartObjectAnimation("walk")` (the animation's inventory name) on touch, `llStopObjectAnimation("walk")` on the next. Touch: the
+      object animates, in your view **and in the second viewer's**; touch again: it stops. `llOwnerSay(llList2CSV(llGetObjectAnimationNames()))` says the name.
+- [ ] **A viewer that arrives later.** With the pet animating, log the second viewer in next to it (or fly it into view from a distance): the pet is already animated when it appears, not after the next touch.
+- [ ] **A built-in animation.** `llStartObjectAnimation("hello")` (or another built-in name): the pet plays it.
+- [ ] **A script that cannot start what is not there.** `llStartObjectAnimation("no-such-animation")` prints an error on the debug channel and changes nothing; the same on an object whose box is not ticked prints
+      nothing and the object does not animate.
+- [ ] **Unticking while it runs.** Untick Animated Mesh while the pet animates: it stops animating, in both viewers; `llGetObjectAnimationNames()` is empty. Tick again and touch: it animates again.
+- [ ] **A linkset.** Link a cube to the pet as a child: it still animates. A script in a child prim starts its own animation: both viewers show it joined with the root's.
+- [ ] **Worn.** Wear the pet (attach it) with the script running: it animates on you, in both viewers. Attach a second and a third animated object: the checkbox of the one over the limit (2 by default, `[AnimatedObjects]
+      MaxAgentAttachments`) is greyed out, and a worn object over the limit that starts an animation prints an error on the debug channel.
+- [ ] **Someone else's pet.** The second avatar cannot tick or untick Animated Mesh on your object (it is greyed out for them, and if they edit it the box does not change for you).
+- [ ] **A script that starts and stops in a loop** (`for (i = 0; i < 1000; ++i) { llStartObjectAnimation("walk"); llStopObjectAnimation("walk"); } llStartObjectAnimation("walk");`): the second viewer's frame rate and
+      the region's time dilation are unaffected, and the pet ends up walking.
+- [ ] **Take and rez.** Take the pet into inventory and rez it again: it is still marked animated (the box is ticked); its animation does **not** run until the script starts it again (animations are not stored).
+- [ ] **A region archive.** Save an OAR of a region with an animated mesh object, load it into an empty region: the box is ticked on the loaded object.
+- [ ] **A mesh over the triangle budget.** A mesh object with more triangles than the budget (100000 by default) has its checkbox greyed out; the viewer says why.
+
 ### Brief 31: TLS in front of the grid (ADR 0030)
 
 Automated: `TlsViewerTests` (the pinned Caddy in `tls internal` mode in the layout of ADR 0030 decision 9, two host names and a route per region process; a headless viewer logs in over
