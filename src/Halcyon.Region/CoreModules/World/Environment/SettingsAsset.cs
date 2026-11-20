@@ -519,12 +519,10 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                             throw Bad("a keyframe is on the wrong kind of track");
                         kept["key_name"] = OSD.FromString(frameName);
                     }
-                    else if (key.TryGetValue("key_id", out OSD id) && (id.Type == OSDType.UUID || id.Type == OSDType.String) && UUID.TryParse(id.AsString(), out UUID asset))
-                    {
-                        kept["key_id"] = OSD.FromUUID(asset);   // an asset the viewer fetches itself
-                    }
                     else
                     {
+                        // A key_id with no key_name: the viewers' validator lets it through but their day cycle reader only gives a keyframe a frame by its key_name, so it plays nothing there, and resolving
+                        // it here would be an asset read in the middle of llGetEnvironment (and an asset id a resident can name without owning it). It is refused, not stored as a key that means nothing.
                         throw Bad("a keyframe names no frame");
                     }
 

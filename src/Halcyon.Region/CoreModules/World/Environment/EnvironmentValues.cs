@@ -67,7 +67,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             return seconds / dayLength;
         }
 
-        /// <summary>The frame of a track at a day position, interpolated; null when the track has no usable key.</summary>
+        /// <summary>The frame of a track at a day position, interpolated; null when the track has no usable key. A key names its frame by <c>key_name</c>, the only way a day cycle checked by <see cref="SettingsAsset"/> can: a key with only a <c>key_id</c> is refused there, as the viewers give it no frame either.</summary>
         public static OSDMap FrameAt(OSDMap day, int track, double position)
         {
             OSDArray tracks = day["tracks"] as OSDArray;

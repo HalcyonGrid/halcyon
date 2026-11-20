@@ -406,13 +406,28 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
-        public void AKeyframeMayNameAnAssetInsteadOfAFrame()
+        public void AKeyframeThatNamesOnlyAnAssetIsRefusedBecauseNeitherTheViewersNorTheRegionCanUseIt()
+        {
+            // The viewers' day cycle reader gives a keyframe a frame only through key_name (it accepts a key_id in its validator but never resolves it), so such a key plays nothing; llGetEnvironment would
+            // have returned the default for it. A document with one is refused rather than stored with a key that means nothing.
+            OSDMap day = TinyDay();
+            ((OSDArray)((OSDArray)day["tracks"])[1]).Add(new OSDMap { ["key_keyframe"] = OSD.FromReal(0.5), ["key_id"] = OSD.FromUUID(UUID.Random()) });
+            SettingsCheck check = SettingsAsset.Check(Notation(day));
+
+            Assert.That(check.Ok, Is.False);
+            Assert.That(check.Error, Does.Contain("names no frame"));
+        }
+
+        [Test]
+        public void AKeyframeThatNamesAFrameAndAnAssetKeepsTheFrameAndDropsTheAsset()
         {
             OSDMap day = TinyDay();
-            UUID asset = UUID.Random();
-            ((OSDArray)((OSDArray)day["tracks"])[1]).Add(new OSDMap { ["key_keyframe"] = OSD.FromReal(0.5), ["key_id"] = OSD.FromUUID(asset) });
-            OSDMap result = SettingsAsset.Check(Notation(day)).Settings;
-            Assert.That(((OSDMap)((OSDArray)((OSDArray)result["tracks"])[1])[1])["key_id"].AsUUID(), Is.EqualTo(asset));
+            OSDMap key = (OSDMap)((OSDArray)((OSDArray)day["tracks"])[1])[0];
+            key["key_id"] = OSD.FromUUID(UUID.Random());
+            OSDMap kept = (OSDMap)((OSDArray)((OSDArray)SettingsAsset.Check(Notation(day)).Settings["tracks"])[1])[0];
+
+            Assert.That(kept.ContainsKey("key_name"), Is.True);
+            Assert.That(kept.ContainsKey("key_id"), Is.False);
         }
 
         [Test]
