@@ -8180,16 +8180,18 @@ namespace Halcyon.Scripting
         }
 
         /// <summary>
-        /// llScriptProfiler: PROFILE_SCRIPT_MEMORY (bit 1) starts recording the peak of this script's memory use,
-        /// anything else (PROFILE_NONE) stops it. The peak is kept after profiling stops and cleared when the script is
-        /// reset. Phlox's memory is the VM's own accounting (MemoryInfo), not Mono's, so the numbers are not Second Life's.
+        /// llScriptProfiler: exactly PROFILE_SCRIPT_MEMORY (1) starts recording the peak of this script's memory use,
+        /// anything else (PROFILE_NONE, or any other value: 2, 3, -1) stops it, as measured in Second Life on 2026-11-19
+        /// (a flag that merely has the memory bit set does not profile). The peak is kept after profiling stops and cleared
+        /// when the script is reset. Phlox's memory is the VM's own accounting (MemoryInfo), not Mono's, so the numbers are
+        /// not Second Life's.
         /// </summary>
         public void llScriptProfiler(int flags)
         {
             if (_thisScript == null)
                 return;
 
-            if ((flags & ScriptBaseClass.PROFILE_SCRIPT_MEMORY) != 0)
+            if (flags == ScriptBaseClass.PROFILE_SCRIPT_MEMORY)
                 _thisScript.ScriptState.MemInfo.StartProfiling();
             else
                 _thisScript.ScriptState.MemInfo.StopProfiling();

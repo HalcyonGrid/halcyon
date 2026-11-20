@@ -19,6 +19,12 @@ release notes name each item). Items are newest first within their release. This
    It applies the numbered scripts the database has not had, records each one, and is safe to repeat ([database.md](database.md#upgrading-a-database) has the list).
 3. **Read the items below** for the release you are going to, then start the grid servers and the regions.
 
+## `llScriptProfiler` starts profiling only for exactly `PROFILE_SCRIPT_MEMORY`
+
+`llScriptProfiler(flags)` used to start memory profiling for any odd value (it tested the memory bit), so `llScriptProfiler(3)` or `llScriptProfiler(-1)` profiled. In Second Life only
+`PROFILE_SCRIPT_MEMORY` (1) itself profiles and every other value stops profiling (measured 2026-11-19), and Halcyon now does the same. A script that passes anything other than `PROFILE_NONE` (0)
+or `PROFILE_SCRIPT_MEMORY` (1) and relied on it profiling must pass 1. Nothing to do for a script that uses the two constants.
+
 ## The library's owner is Second Life's (handoff brief 59 follow-up, ADR inventory/0005)
 
 [inventory/api.md](inventory/api.md), [ADR inventory/0005](inventory/adr/0005-library-owner-is-second-lifes.md). No database upgrade, no setting, no schema change.

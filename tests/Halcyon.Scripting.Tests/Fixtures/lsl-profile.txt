@@ -21,6 +21,6 @@ prof-after-none|llGetSPMaxMemory	i:1	Measured	20390
 prof-restart|restart	i:0	Measured	0 19106
 prof-after-restart|llGetSPMaxMemory	i:1	Measured	19106
 prof-flag-2|flag|i:2	i:0	Measured	0 19106 19106
-prof-flag-3|flag|i:3	i:0	Measured	0 19186 19186	i:1	Second Life: only PROFILE_SCRIPT_MEMORY itself (1) starts profiling, 3 does not; Halcyon tests the memory bit, so any odd value starts it
-prof-flag-neg|flag|i:-1	i:0	Measured	0 19186 19186	i:1	Second Life: only PROFILE_SCRIPT_MEMORY itself (1) starts profiling, -1 does not; Halcyon tests the memory bit, so any odd value starts it
+prof-flag-3|flag|i:3	i:0	Measured	0 19186 19186
+prof-flag-neg|flag|i:-1	i:0	Measured	0 19186 19186
 prof-seq-200|sequence|i:200	i:1|i:1|i:1|i:1	Measured	1 1 1 1 19186 23160 23160
