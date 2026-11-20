@@ -25,9 +25,11 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+using System;
 using System.IO;
 using System.Net;
 using System.Text;
+using System.Threading;
 
 namespace Halcyon.Framework.Servers.HttpServer
 {
@@ -140,6 +142,36 @@ namespace Halcyon.Framework.Servers.HttpServer
         {
             get { return (Response.StatusDescription); }
             set { Response.StatusDescription = value; }
+        }
+
+        private Action<bool> m_completed;
+
+        /// <summary>
+        /// Called once, with true when the answer was written to the client without an error and with false when it could not be (the client went away, the write failed). A handler sets
+        /// it when what it does next depends on whether the answer got out: the offline messages capability deletes the messages the answer carried only then. It runs on a thread of the
+        /// server's, after the handler has returned; an exception in it is logged and goes no further. True means the last byte was handed to the connection, not that the viewer read it.
+        /// </summary>
+        public Action<bool> Completed
+        {
+            get { return Volatile.Read(ref m_completed); }
+            set { Volatile.Write(ref m_completed, value); }
+        }
+
+        /// <summary>Calls <see cref="Completed"/> if it is set, once.</summary>
+        internal void NotifyCompleted(bool delivered, log4net.ILog log)
+        {
+            Action<bool> completed = Interlocked.Exchange(ref m_completed, null);
+            if (completed == null)
+                return;
+
+            try
+            {
+                completed(delivered);
+            }
+            catch (Exception e)
+            {
+                log.ErrorFormat("[BASE HTTP SERVER]: A response's completion handler threw {0}", e.GetType().Name);
+            }
         }
 
         public OSHttpResponse() { }

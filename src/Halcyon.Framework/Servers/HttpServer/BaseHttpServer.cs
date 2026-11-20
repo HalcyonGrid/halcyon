@@ -556,9 +556,14 @@ namespace Halcyon.Framework.Servers.HttpServer
 
                     response.OutputStream.BeginWrite(buffer, 0, buffer.Length, ResponseWriteFinished, Tuple.Create(request, response, requestHandler));
                 }
+                else
+                {
+                    response.NotifyCompleted(false, m_log);   // nothing is written
+                }
             }
             catch (Exception e)
             {
+                response.NotifyCompleted(false, m_log);
                 //fill out request end time to get an actual count in case the exception is thrown in response.Write
                 request.EndTime = Environment.TickCount;
                 int tickdiff = request.EndTime - request.StartTime;
@@ -588,9 +593,11 @@ namespace Halcyon.Framework.Servers.HttpServer
                 response.OutputStream.EndWrite(ar);
                 parms.Item2.OutputStream.Flush(); //should be a NOP
                 parms.Item2.OutputStream.Close();
+                response.NotifyCompleted(true, m_log);
             }
             catch (Exception e)
             {
+                response.NotifyCompleted(false, m_log);
                 m_log.ErrorFormat(
                     "[BASE HTTP SERVER]: ResponseWriteFinished() threw {0} while processing {1} {2} {3} {4} {5}",
                     e,
