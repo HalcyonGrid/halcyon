@@ -1500,9 +1500,10 @@ namespace Halcyon.Region.Framework.Scenes
             if (!Permissions.CanCreateUserInventory(invType, remoteClient.AgentId))
                 return;
 
-            if (transactionID == UUID.Zero && assetType == (sbyte)AssetType.Settings)
+            if (assetType == (sbyte)AssetType.Settings)
             {
-                // A new sky, water or day cycle: the default of its kind, never an empty asset (brief 16).
+                // A new sky, water or day cycle: the default of its kind, never an empty asset (brief 16). The transaction id is ignored: the viewer's editors send a null one for a plain
+                // new item but a generated one for Save As and save-new (LLSettingsVOBase::createInventoryItem), and then upload the settings through the capability, which replaces the asset.
                 if (!TryCreateDefaultSettingsItem(remoteClient, folderID, name, callbackID, description, invType, nextOwnerMask, creationDate, wearableType))
                     m_log.WarnFormat("[AGENT INVENTORY]: {0} asked for a settings item of a kind that does not exist", remoteClient.AgentId);
                 return;

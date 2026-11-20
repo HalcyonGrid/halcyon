@@ -296,7 +296,7 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         /// <summary>A settings item made as the viewer makes one: the UDP CreateInventoryItem, asset type 56, inventory type 25, the sub type in the wearable type, no transaction.</summary>
-        private static async Task<(UUID Item, UUID Asset, uint Flags)> CreateSettingsItem(Agent agent, ViewerAccount account, byte subType, string name)
+        private static async Task<(UUID Item, UUID Asset, uint Flags)> CreateSettingsItem(Agent agent, ViewerAccount account, byte subType, string name, UUID transaction = default)
         {
             UUID item = UUID.Zero, asset = UUID.Zero;
             uint flags = 0;
@@ -319,7 +319,7 @@ namespace Halcyon.IntegrationTests.Viewer
                 AgentData = new CreateInventoryItemPacket.AgentDataBlock { AgentID = agent.Viewer.Client.Self.AgentID, SessionID = agent.Viewer.Client.Self.SessionID },
                 InventoryBlock = new CreateInventoryItemPacket.InventoryBlockBlock
                 {
-                    CallbackID = 1, FolderID = NotecardTestKit.FolderOfType(account, (FolderType)56), TransactionID = UUID.Zero, NextOwnerMask = (uint)PermissionMask.All,
+                    CallbackID = 1, FolderID = NotecardTestKit.FolderOfType(account, (FolderType)56), TransactionID = transaction, NextOwnerMask = (uint)PermissionMask.All,
                     Type = 56, InvType = 25, WearableType = subType, Name = Utils.StringToBytes(name), Description = Utils.StringToBytes("(No Description)"),
                 },
             });
@@ -371,6 +371,28 @@ namespace Halcyon.IntegrationTests.Viewer
                     Assert.That(fetched.StatusCode, Is.EqualTo(HttpStatusCode.OK), World.Logs());
                     Assert.That(await fetched.Content.ReadAsByteArrayAsync(), Is.EqualTo(asset.Data));
                 }
+            }
+        }
+
+        /// <summary>Save As and "save new" in the viewer's settings editors make the item with a fresh, non-null transaction id (<c>LLSettingsVOBase::createInventoryItem</c> generates one) and then upload through the capability.</summary>
+        [TestCase((byte)0, "sky")]
+        [TestCase((byte)1, "water")]
+        [TestCase((byte)2, "daycycle")]
+        public async Task ANewSettingsItemWithATransactionIdIsGivenTheDefaultOfItsKindAndTheUploadThenReplacesIt(byte subType, string type)
+        {
+            await using (Agent agent = await Agent.LogIn(m_plain))
+            {
+                var made = await CreateSettingsItem(agent, m_plain, subType, "Saved as " + type, UUID.Random());
+
+                Assert.That(made.Asset, Is.Not.EqualTo(UUID.Zero), "the viewer's callback fires only when the simulator answers with the item");
+                Assert.That(made.Flags & 0xff, Is.EqualTo((uint)subType));
+                AssetBase asset = World.Assets.GetAsset(made.Asset, AssetRequestInfo.InternalRequest());
+                Assert.That(Encoding.UTF8.GetString(asset.Data), Does.Contain("'type':'" + type + "'"));
+
+                OSDMap edited = type == "sky" ? Shipped("clear-day-sky.llsd") : type == "water" ? Shipped("calm-water.llsd") : Shipped("halcyon-day.llsd");
+                edited["name"] = OSD.FromString("Saved as " + type);
+                OSDMap result = (OSDMap)(await Upload(agent, made.Item, Notation(edited))).Body;
+                Assert.That(result["state"].AsString(), Is.EqualTo("complete"));
             }
         }
 
