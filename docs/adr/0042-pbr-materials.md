@@ -1,8 +1,8 @@
 # 0042. PBR (glTF) materials: face references in the extra parameters, overrides in the render materials record, every material document checked and rewritten
 
-- Status: Proposed (awaiting the owner's acceptance; nothing is built until then)
+- Status: Accepted (2026-11-20, the owner, with every recommended answer to the seven open questions below; proposed 2026-11-20)
 - Date: 2026-11-20
-- Decided by: the owner, when accepted (the design is the worker's: handoff brief 17, design session)
+- Decided by: the owner (2026-11-20); the design is the worker's: handoff brief 17, design session
 - Builds on: 0022 (the viewer support target; point 2 names PBR materials, point 6 says stored data changes are additive), thoosa/0001 (stored formats), 0011 (LibreMetaverse 3), assets/0002 (no asset cache in the simulator), 0027 (Aperture serves the viewer's assets)
 - Related: the extended mesh parameter of animated mesh (`docs/animated-mesh.md`), whose storage pattern this record follows; the settings assets of EEP (`docs/environment.md`), whose document checks and "which assets a set may name" rule this record follows
 
