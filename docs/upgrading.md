@@ -19,6 +19,13 @@ release notes name each item). Items are newest first within their release. This
    It applies the numbered scripts the database has not had, records each one, and is safe to repeat ([database.md](database.md#upgrading-a-database) has the list).
 3. **Read the items below** for the release you are going to, then start the grid servers and the regions.
 
+## PBR materials, storage: nothing to run (handoff brief 17, stage a)
+
+A face can now keep a PBR (glTF) material and an override of its values ([pbr-materials.md](pbr-materials.md#what-is-stored), [ADR 0042](adr/0042-pbr-materials.md)). **There is no database upgrade, no setting and
+nothing to run**: the material is an extra parameter inside the blob that was already stored, the override rides in the render materials record that was already stored, and an object with no PBR is stored byte for
+byte as before. **A rollback loses PBR**: a region of an earlier release reads a PBR object without harm but drops the materials and overrides when it saves the object. Nothing in this stage shows to a resident;
+the capabilities and messages that use the storage come in the stages that follow.
+
 ## Bakes on Mesh: nothing to run, every viewer bakes once (handoff brief 15)
 
 A region now announces `BakesOnMeshEnabled`, so Firestorm's OpenSim build, Cool VL Viewer and Kokua bake eleven textures instead of six and let residents wear a Universal wearable and a mesh body made for Bakes on Mesh
