@@ -587,7 +587,10 @@ The `AgentProfile` and `UploadAgentProfileImage` capabilities ([profiles.md](pro
 | --- | --- | --- |
 | `Enabled` | `true` | The two capabilities at all. `false` offers neither: a viewer falls back to the UDP profile messages and the generic messages for picks and notes, which are always served. |
 | `MaxImageBytes` | `524288` | The largest profile picture upload, in bytes (16 KiB to 4 MiB). The viewer sends at most 256 by 256 pixels, a few tens of kilobytes. A larger body is refused with `413` before it is read to the end. |
-| `MaxImageDimension` | `1024` | The longest side of a profile picture in pixels (64 to 2048), read from the codestream's header before anything is decoded. |
+| `MaxImageDimension` | `512` | The longest side of a profile picture in pixels (64 to 2048), read from the codestream's header before anything is decoded. The viewer sends at most 256 (`LLProfileImagePicker::notify`, `MAX_DIM`). Was 1024 before the session A review. |
+| `MaxConcurrentImageDecodes` | `2` | How many picture decodes may run at once in the whole process (1 to 16): decoding is CPU-bound and what is decoded is a stranger's upload. A decode that gets no slot within a second is answered `503` (the ticket is spent) and a decode that runs over three seconds is cancelled and refused. |
+| `NotesMaxBytes` | `4096` | The most bytes (UTF-8) of a private note (64 to 65530). Halcyon's choice: the viewer's own note field takes 65530 (`max_length` in `panel_profile_notes.xml`), so a longer note is refused with `400`. |
+| `MaxNotesPerAgent` | `1000` | The most notes one agent keeps (1 to 100000). A note for an avatar the agent has no note about yet is `409` past this; changing a note, or deleting one with an empty text, never is. A note about an id that is no account is `404`. |
 | `ReadsPerMinute` | `120` | Profiles one agent may read in a minute (1 to 6000), then `429`. |
 | `WritesPerMinute` | `30` | Profile changes one agent may make in a minute (1 to 600), then `429`. |
 | `ImageUploadsPerHour` | `20` | Picture uploads (tickets for one) one agent may ask for in an hour (1 to 600), then `429`: every picture is an asset kept for ever. |

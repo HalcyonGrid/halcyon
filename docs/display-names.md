@@ -40,7 +40,7 @@ The module is `DisplayNamesModule` (`src/Halcyon.Region/CoreModules/Avatar/Displ
 | Cache | `Cache-Control: max-age=` `CacheSeconds` (600): the longest a viewer in another region holds a name that has changed (see "Who is told"). |
 | A change | `POST` as above; the answer is `200` (or `413` over 4 KiB, `400` for a malformed body, `429` over `ChangeRequestsPerMinute` (6) a minute, good or bad), the outcome is the event. |
 | The old name | Must be the name the account shows now; else status **409**, nothing changes. |
-| The new name | Trimmed; every run of space-like characters inside is one space; at most `MaxLength` (31) characters; **refused, never mended**, when it has a control, bidirectional embedding, override or isolate, direction mark, zero-width, private-use, unassigned or unpaired-surrogate character (the sanitiser the group names use, `GroupText`, which the environment names' rule also follows: [environment.md](environment.md)), so nobody ends up with a name they did not type; a zero-width joiner that holds an emoji sequence together is kept. **It must have a letter or a digit** (an emoji alone or punctuation alone is refused, as Second Life's notification says). **No banned-word list.** Not unique: two residents may have the same display name, and a display name may equal someone else's legacy name; every viewer shows the user name beside it. |
+| The new name | Trimmed; every run of space-like characters inside is one space; at most `MaxLength` (31) characters; **refused, never mended**, when it has a control, bidirectional embedding, override or isolate, direction mark, zero-width, private-use, unassigned or unpaired-surrogate character (the sanitiser the group names use, `GroupText`, which the environment names' rule also follows: [environment.md](environment.md)), so nobody ends up with a name they did not type; a zero-width joiner that holds an emoji sequence together is kept. **The name is normalised to NFC** (not the compatibility forms) before it is checked and stored, so a precomposed and a decomposed spelling are one name, and the length is counted after it. **The characters that draw nothing but pass for letters are refused wherever they are**: the Hangul fillers U+115F, U+1160, U+3164 and U+FFA0, the braille blank U+2800, the Khmer inherent vowels U+17B4 and U+17B5 and the Mongolian vowel separator U+180E, so a name cannot be made of nothing or padded with it; **a run of more than three combining marks (Mn, Mc, Me, counted in the decomposed form) is refused**, so a name cannot be a stack of marks that draws over its neighbours. **It must have a letter or a digit** (an emoji alone or punctuation alone is refused, as Second Life's notification says). **No banned-word list.** Not unique: two residents may have the same display name, and a display name may equal someone else's legacy name; every viewer shows the user name beside it. |
 | Reset | An empty name, the account's legacy name or its user name. It **does not wait and does not start a wait**: the row stays, so a resident cannot change, reset and change again to get round the wait. |
 | The wait | `ChangeIntervalDays` (default **7**, 0 to 364; 0 is no wait) from a change, counted on the database's clock, so that regions whose clocks differ agree. Inside it: status 403, `AgentDisplayNameUpdateThresholdExceeded`. A change to the name the account already has is a success that changes nothing and starts no wait. |
 | A block | An operator's block (below) makes `display_name_next_update` the largest date, so the viewer says "cannot change"; every change and reset is refused with `SetDisplayNameBlocked`. |
@@ -56,8 +56,8 @@ The sample is `bin/Halcyon.sample.toml`.
 
 Core upgrade 16 adds one table, `display_names` ([database.md](database.md)): `agent_id` (primary key), `display_name` (`varchar(64)`, `utf8mb4` with `utf8mb4_unicode_520_ci` written out, empty for none),
 `changed_at` and `next_change_at` (seconds, the database's clock; 0 for never; `4294967295` for blocked). **The `users` table is not changed.** No row means no display name and no wait; the first change makes the row.
-Every write is one conditional statement (the wait and the old name are in its `WHERE`), so regions may race and exactly one wins. A grid whose database has not had the upgrade has no display names: the capabilities
-answer `500` and say so in the region's log (run `hc-database --upgrade --type core`).
+Every write is one conditional statement (the wait and the old name are in its `WHERE`), so regions may race and exactly one wins. A grid whose database has not had the upgrade has no display names: **a region looks for the table when it loads, logs one warning and does not offer the capabilities** (viewers show legacy names), instead of answering `500` to every lookup;
+run `hc-database --upgrade --type core` before the regions start, or restart a region after it. A database that cannot be asked at that moment is not taken for one without the table: the capabilities are offered, and a lookup fails as a database failure does.
 
 ### Moderation
 
@@ -94,8 +94,18 @@ region writes; the hostile-input rules above protect the viewer's own drawing.
 for the wait (Halcyon's does not: the original viewer code, commented out in Firestorm's `onReset`, says a reset should be allowed even while the dialog is locked, which is **Documented**, and what the server does is Recalled);
 Second Life sends `DisplayNameUpdate` to friends and to the avatars near; its server refuses banned words. Halcyon chose each as above because it is the simpler rule, not because it was measured.
 
+## Known limits
+
+- **The limiters are per region instance.** The lookup and change counts live in the region process that served the request, so each region an agent visits gives it a fresh budget. What bounds the changes themselves is the wait,
+  which is in the database and so shared by every region.
+- **A fixed window.** A count is a window that starts at the agent's first request, so an agent can make twice the limit within a few seconds across a boundary (`AgentRateLimiter`): the limits guard the database, not a burst of two.
+- **Case and accents in the old-name check.** `display_name = ?expected` is compared under `utf8mb4_unicode_520_ci`, which ignores case, accents and more; a request whose old name differs from the stored one only that way is taken
+  as current. It is a request for the same account's name, so it is harmless.
+- **Group names are not held to the filler and mark rules.** The sanitiser that group names use (`GroupText`) is shared and was not changed: a group name can still be a Hangul filler or a stack of marks. Whether it should is a
+  separate decision.
+
 ## Tests
 
-`DisplayNameRulesTests` and `DisplayNameEventsTests` (`tests/Halcyon.Region.Tests/CoreModules/`: the name rules with hostile and international input, the settings' bounds, the rate limiter, the event bodies and error tags);
+`DisplayNameRulesTests` (every case of the filler, mark-stack and NFC rules) and `DisplayNameEventsTests` (`tests/Halcyon.Region.Tests/CoreModules/`: the name rules with hostile and international input, the settings' bounds, the rate limiter, the event bodies and error tags);
 `DisplayNameTests` (`tests/Halcyon.ViewerTests/`: a headless viewer on a real region: the batch and its bound, the cache header, a change with its reply and the other viewer being told, the conflict, the wait,
-reset, an operator's block and reset, hostile names, a request flood, the setting off). The SQL is run by those tests against MySQL; `SchemaUpgraderTests` and `HalcyonDatabaseToolTests` hold the upgrade.
+reset, an operator's block and reset, hostile names, two simultaneous changes from one agent with exactly one winner, a request flood, the setting off); `DisplayNameStoreRaceTests` and `DisplayNamesSchemaTests` (`tests/Halcyon.IntegrationTests/`, MySQL: sixteen simultaneous writes with one winner; a database without the table offers nothing); `AgentRateLimiterTests`. The SQL is run by those tests against MySQL; `SchemaUpgraderTests` and `HalcyonDatabaseToolTests` hold the upgrade.

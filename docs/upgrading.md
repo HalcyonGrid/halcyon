@@ -44,7 +44,7 @@ Debug, not Info.
 
 Residents can now set a display name ([display-names.md](display-names.md)): a region offers `GetDisplayNames` and `SetDisplayName`, and viewers draw the display name beside the account's name.
 **What you must do: run `hc-database --upgrade --type core` first.** The upgrade adds one table, `display_names`, to the core database; it changes no existing table, column or row, the website toolkit does not
-know the table, and it is safe to run twice. **A region whose database lacks core upgrade 16 answers `500` to the two capabilities** and logs it; nothing else about the region changes. The legacy first and last
+know the table, and it is safe to run twice. **A region whose database lacks core upgrade 16 logs one warning when it loads and does not offer the two capabilities** (viewers show legacy names); nothing else about the region changes. The table is looked for when the region loads, so run the upgrade before the regions start, or restart a region after it. The legacy first and last
 name remain what chat, instant messages, notices, logs and scripts carry (`llGetDisplayName` still answers the legacy name).
 
 What an operator will notice: the new `[DisplayNames]` section (`Enabled`, `ChangeIntervalDays` (7), `MaxLength` (31), `CacheSeconds` (600), `MaxIdsPerLookup` (100), `LookupsPerMinute` (120),
@@ -59,6 +59,13 @@ and the stored data is the profile's own**: the texts and pictures the UDP messa
 `[AgentProfile]` section (`Enabled`, `MaxImageBytes`, `MaxImageDimension`, `ReadsPerMinute`, `WritesPerMinute`, `ImageUploadsPerHour`: [configuration.md](configuration.md#agentprofile)); a profile text is now cleaned of
 control and bidirectional override characters and refused over 65000 bytes (notes 65530), on both paths; every profile picture a resident uploads is a **new** texture asset kept for ever (so the asset store grows by one for
 each upload, at most `ImageUploadsPerHour` an agent), described as uploaded by that agent. A profile is not hideable from search: the viewer's "Show in search" and "Hide age" settings are accepted and not stored.
+
+**Changed after review (the same release): `[AgentProfile] MaxImageDimension` now defaults to 512, not 1024.** The viewer sends a picture of at most 256 by 256 pixels, so nothing a current viewer sends is
+affected; a grid that wants larger pictures sets the key (up to 2048). A picture must also have tiles of at least 64 pixels (unless the picture is smaller) and at most 256 of them, a body that reaches its end, and a free
+decode slot (new `MaxConcurrentImageDecodes`, 2; **`503`** when none frees within a second: the viewer asks for a new ticket). **What is stored is the bare JPEG 2000 codestream**, cut at its end marker; a JP2 wrapper or
+trailing bytes the sender added are dropped. Private notes are bounded by the new `NotesMaxBytes` (**4096**, not 65530; the viewer's own field takes 65530, so a longer note is refused with `400`) and `MaxNotesPerAgent`
+(1000 notes an agent; a new note past it is `409`), and a note about an id that is no account is `404`. Display names are stored in NFC and refuse the blank-looking fillers (U+3164 and its kin) and stacks of more than
+three combining marks.
 
 ## Upload URLs are unguessable, used once and expire
 
