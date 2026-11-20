@@ -17942,7 +17942,10 @@ namespace Halcyon.Scripting
                     ScriptShoutError("llStartObjectAnimation: too many animated objects are running animations in this region (the limit is " + service.Settings.MaxRunningObjects + ")");
                     break;
                 case ObjectAnimationResult.TooManyAttachments:
-                    ScriptShoutError("llStartObjectAnimation: the wearer already runs animations on " + service.Settings.MaxAgentAttachments + " animated objects");
+                    ScriptShoutError("llStartObjectAnimation: the wearer already wears " + service.Settings.MaxAgentAttachments + " animated objects, the most the region allows an avatar to animate; this one was attached after them and is not animated");
+                    break;
+                case ObjectAnimationResult.WearerNotPresent:
+                    ScriptShoutError("llStartObjectAnimation: the avatar wearing this object is not in the region, so its animated object limit cannot be counted");
                     break;
             }
         }

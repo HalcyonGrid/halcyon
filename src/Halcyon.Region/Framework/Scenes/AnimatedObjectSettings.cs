@@ -44,6 +44,13 @@ namespace Halcyon.Region.Framework.Scenes
         /// </summary>
         public int UpdateIntervalMs { get; private set; } = 250;
 
+        /// <summary>
+        /// The most <c>ObjectAnimation</c> messages one viewer is sent in one interval, whatever the number of prims that changed. The interval's other changes wait, in the order they
+        /// came, and are sent in the intervals that follow (each with its state at that time, so a later change to a prim that is waiting is what is sent). One animated linkset can be
+        /// 255 prims with a script in each, and each prim is its own message; this bounds what that costs each observer.
+        /// </summary>
+        public int MaxMessagesPerViewerPerInterval { get; private set; } = 32;
+
         public static AnimatedObjectSettings FromConfig(IConfigSource source)
         {
             AnimatedObjectSettings settings = new AnimatedObjectSettings();
@@ -57,6 +64,7 @@ namespace Halcyon.Region.Framework.Scenes
             settings.MaxRunningObjects = Clamp(config.GetInt("MaxRunningObjects", settings.MaxRunningObjects), 0, 100000);
             settings.MaxAnimationsPerPrim = Clamp(config.GetInt("MaxAnimationsPerPrim", settings.MaxAnimationsPerPrim), 1, 64);
             settings.UpdateIntervalMs = Clamp(config.GetInt("UpdateIntervalMs", settings.UpdateIntervalMs), 10, 10000);
+            settings.MaxMessagesPerViewerPerInterval = Clamp(config.GetInt("MaxMessagesPerViewerPerInterval", settings.MaxMessagesPerViewerPerInterval), 1, 1000);
             return settings;
         }
 

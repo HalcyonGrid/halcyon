@@ -1741,6 +1741,9 @@ namespace Halcyon.Region.Framework.Scenes
                     }
                 }
             }
+
+            // A deleted object is not an animated object running animations: it gives its place in the region's limit back at once.
+            Scene.ObjectAnimations?.Reconcile(this);
         }
 
         private bool m_wasBackedUpWhenDeleted;
@@ -1768,6 +1771,9 @@ namespace Halcyon.Region.Framework.Scenes
                 if (m_wasBackedUpWhenDeleted)
                     AttachToBackup();
             }
+
+            // What it was running (a take that is undone leaves the lists on its prims) counts again.
+            Scene.ObjectAnimations?.Reconcile(this);
 
             SendFullUpdateToAllClientsImmediate(false);
         }
@@ -2868,6 +2874,10 @@ namespace Halcyon.Region.Framework.Scenes
 
             otherGroupRoot.LinkNum = 2;
 
+            // A child carries no animated mesh mark: only the root's means anything, and one read from storage is dropped the same way (AddPart).
+            if (otherGroupRoot.Shape != null && otherGroupRoot.Shape.ExtendedMeshFlags != 0)
+                otherGroupRoot.Shape.ExtendedMeshFlags = 0;
+
             otherGroupRoot.SetParentAndUpdatePhysics(this);
             otherGroupRoot.ClearUndoState();
             otherGroupRoot.AddFlag(PrimFlags.CreateSelected);
@@ -2914,6 +2924,9 @@ namespace Halcyon.Region.Framework.Scenes
 
             RootPart.ClearUndoState();
             RecalcScriptedStatus();
+
+            // Prims that came in under a root that is not animated stop what they ran; those that came in under one that is count under this group now.
+            m_scene.ObjectAnimations?.Reconcile(this);
 
             HasGroupChanged = true;
             ScheduleGroupForFullUpdate(PrimUpdateFlags.ForcedFullUpdate);
@@ -3014,6 +3027,13 @@ namespace Halcyon.Region.Framework.Scenes
             // Update the ServerWeight/LandImpact and StreamingCost
             RecalcPrimWeights();
             RecalcScriptedStatus();
+
+            // The prim is its own object now, not part of an animated one (it carries no mark): what it ran stops, and its viewers are told it runs nothing.
+            if (m_scene.ObjectAnimations != null)
+            {
+                m_scene.ObjectAnimations.Reconcile(this);
+                m_scene.ObjectAnimations.Reconcile(objectGroup);
+            }
 
             if (sendGroupUpdate)
             {
