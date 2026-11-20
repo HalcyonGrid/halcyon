@@ -48,8 +48,10 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
             /// <summary>Bans the account (the second argument) from the group (the first); the third is who bans.</summary>
             public Func<UUID, UUID, UUID, GroupBanResult> Add;
             public Func<UUID, UUID, bool> Remove;
-            /// <summary>Whether the account cannot be banned from the group: its owners.</summary>
-            public Func<UUID, UUID, bool> CannotBeBanned;
+            /// <summary>The group's owners, who cannot be banned from it. One read of the group's members: <see cref="GroupBanCaps"/> asks once for a request, never once for each id.</summary>
+            public Func<UUID, ISet<UUID>> Owners;
+            /// <summary>Whether the account exists: a ban of an id that is no account is refused (a ban list is not a place to keep arbitrary ids).</summary>
+            public Func<UUID, bool> AccountExists;
         }
 
         private readonly UUID m_agentId;
@@ -114,23 +116,32 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
                     if (!TryReadChange(body, out int action, out List<UUID> ids))
                         return Failure(400, "ban_action is 1 or 2 and ban_ids is one to " + MaxIdsPerRequest + " account ids");
 
-                    foreach (UUID id in ids)
+                    if (action == BanDelete)
                     {
-                        if (action == BanDelete)
+                        foreach (UUID id in ids)
+                            m_ops.Remove(group, id);   // a failure of the database is an exception: a 500, never an answer that says the ban is gone
+                    }
+                    else
+                    {
+                        // The viewer takes oneself out of the request, and an owner cannot be banned from the group they own: the owners are read once for the whole request.
+                        ISet<UUID> owners = m_ops.Owners(group);
+                        List<UUID> targets = ids.FindAll(id => id != m_agentId && !owners.Contains(id));
+
+                        // Every id must be an account, and the request is refused whole, with nothing written, when one is not.
+                        foreach (UUID id in targets)
                         {
-                            m_ops.Remove(group, id);
-                            continue;
+                            if (!m_ops.AccountExists(id))
+                                return Failure(404, "One of the ids is not an account");
                         }
 
-                        // The viewer takes oneself out of the request, and an owner cannot be banned from the group they own.
-                        if (id == m_agentId || m_ops.CannotBeBanned(group, id))
-                            continue;
-
-                        GroupBanResult result = m_ops.Add(group, id, m_agentId);
-                        if (result == GroupBanResult.Unavailable)
-                            return Failure(503, "Groups are temporarily unavailable");
-                        if (result == GroupBanResult.ListFull)
-                            break;   // what fit is in; the answer is the list as it is, which is how the viewer sees it
+                        foreach (UUID id in targets)
+                        {
+                            GroupBanResult result = m_ops.Add(group, id, m_agentId);
+                            if (result == GroupBanResult.Unavailable)
+                                return Failure(503, "Groups are temporarily unavailable");
+                            if (result == GroupBanResult.ListFull)
+                                break;   // what fit is in; the answer is the list as it is, which is how the viewer sees it
+                        }
                     }
                 }
 

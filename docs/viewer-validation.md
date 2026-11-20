@@ -481,6 +481,21 @@ Settings), on by default; with the setting off it sends the old request.
 - [ ] **A large group's member list.** In a group with more than 50 members the Members tab lists them (Firestorm's option "UseGroupMemberPagination" off: one answer, up to 5000). With the option **on**, **record** what the tab
       shows: Halcyon answers the first page only (a known difference: the check request asks Second Life what it does).
 
+### Brief 20 session B review: what changed after the review
+
+These lines follow the block above and **replace two of its lines**: the refusal of an invitation to a banned account now reads "That resident cannot be invited to the group." (it no longer says why), and a large group's
+member list **with "UseGroupMemberPagination" on is no longer the first page only** (a repeat of the same request is the next page).
+
+- [ ] **A large group, pagination on.** In a group of a few hundred members (a test grid can fill `osgroupmembership`), turn "UseGroupMemberPagination" on in Debug Settings and open the Members tab: the list fills page after page
+      to the end (the viewer repeats its request and Halcyon answers the next page each time; an agent may make 30 requests a minute, so a group of more than about 1,500 members at 50 a page stops at a limit and the log says why), the
+      owners and officers are the first rows to arrive, and the count the tab shows is the members it received. Close the panel and open it again after a minute: it starts at the top. Record anything that differs.
+- [ ] **A large group, pagination off.** A group of more than 5000 members: the tab shows 5000 members and the owners and officers are among them (this is the cut, and the count shown is 5000: the answer has no field for the true count).
+- [ ] **Offline messages that carry an odd character.** B is out. A sends B a message, then one with a character a keyboard cannot type (a script can: `llInstantMessage` with `llUnescapeURL("%EF%BF%BF")`), then another. B logs in: the first and
+      the last show in order, none is lost, and the odd one shows without the character.
+- [ ] **A friendship offer to an id that is no account** (a script or a test tool offering to a random key) shows nothing to anyone and leaves no row in `friend_offers`; **eleven offers in a minute** from one account: the
+      eleventh is not delivered and the sender sees "You are offering friendship too quickly."
+- [ ] **A ban of an id that is no account** (paste a random key into the ban-by-id field if the viewer allows it) is refused and nothing is banned, not even the other residents in the same request.
+
 ### Brief 31: TLS in front of the grid (ADR 0030)
 
 Automated: `TlsViewerTests` (the pinned Caddy in `tls internal` mode in the layout of ADR 0030 decision 9, two host names and a route per region process; a headless viewer logs in over

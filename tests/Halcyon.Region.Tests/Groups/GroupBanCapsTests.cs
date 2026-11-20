@@ -30,6 +30,10 @@ namespace Halcyon.Region.Tests.Groups
             public int Limit = 500;
             public bool Unavailable;
             public bool Throw;
+            public bool RemoveThrows;
+            public int OwnersReads;
+            /// <summary>The accounts that exist; null means every account does.</summary>
+            public HashSet<UUID> Accounts;
             public readonly List<string> Asked = new List<string>();
         }
 
@@ -50,8 +54,14 @@ namespace Halcyon.Region.Tests.Groups
                     w.Bans.Add(new GroupBanEntry { AgentID = target, BannedAt = 1_700_000_000 });
                     return GroupBanResult.Added;
                 },
-                Remove = (group, target) => { w.Asked.Add("remove"); return w.Bans.RemoveAll(b => b.AgentID == target) > 0; },
-                CannotBeBanned = (group, target) => w.Owners.Contains(target),
+                Remove = (group, target) =>
+                {
+                    w.Asked.Add("remove");
+                    if (w.RemoveThrows) throw new GroupBansUnavailableException();
+                    return w.Bans.RemoveAll(b => b.AgentID == target) > 0;
+                },
+                Owners = group => { w.OwnersReads++; return w.Owners; },
+                AccountExists = id => { w.Asked.Add("exists"); return w.Accounts == null || w.Accounts.Contains(id); },
             };
             return new GroupBanCaps(m_agent, ops, limiter ?? new AgentRateLimiter(), perMinute);
         }
@@ -227,6 +237,70 @@ namespace Halcyon.Region.Tests.Groups
 
             Assert.That(caps.Get(Query()).Status, Is.EqualTo(200));
             Assert.That(caps.Get(Query()).Status, Is.EqualTo(429));
+        }
+
+        [Test]
+        public void AHundredIdsAskForTheOwnersOnce()
+        {
+            // The owners are read from the database (the whole member list of the group): once for the request, never once for each id.
+            World w = new World();
+            UUID[] ids = Enumerable.Range(0, 100).Select(_ => UUID.Random()).ToArray();
+
+            GroupBanCaps.Reply reply = Caps(w).Post(Query(), Body(1, ids));
+
+            Assert.That(reply.Status, Is.EqualTo(200));
+            Assert.That(w.Bans, Has.Count.EqualTo(100));
+            Assert.That(w.OwnersReads, Is.EqualTo(1), "exactly one owners read for a request of a hundred ids");
+        }
+
+        [Test]
+        public void ALiftingAsksForNoOwnersAndNoAccounts()
+        {
+            World w = new World();
+            UUID[] ids = Enumerable.Range(0, 20).Select(_ => UUID.Random()).ToArray();
+
+            Assert.That(Caps(w).Post(Query(), Body(2, ids)).Status, Is.EqualTo(200));
+
+            Assert.That(w.OwnersReads, Is.EqualTo(0));
+            Assert.That(w.Asked, Does.Not.Contain("exists"), "a ban of an account that has since gone can still be lifted");
+        }
+
+        // ---- a ban is of an account that exists (review of brief 20 session B, finding 7) ----
+
+        [Test]
+        public void AnIdThatIsNoAccountRefusesTheWholeRequestWith404AndWritesNothing()
+        {
+            UUID real = UUID.Random(), ghost = UUID.Random();
+            World w = new World { Accounts = new HashSet<UUID> { real } };
+
+            GroupBanCaps.Reply reply = Caps(w).Post(Query(), Body(1, real, ghost));
+
+            Assert.That(reply.Status, Is.EqualTo(404));
+            Assert.That(w.Bans, Is.Empty, "not even the id that is an account");
+            Assert.That(w.Asked, Does.Not.Contain("add"));
+        }
+
+        [Test]
+        public void ABanOfRealAccountsStillWorksAndOneselfAndOwnersNeedNoLookup()
+        {
+            UUID real = UUID.Random();
+            World w = new World { Accounts = new HashSet<UUID> { real } };
+
+            GroupBanCaps.Reply reply = Caps(w).Post(Query(), Body(1, real));
+
+            Assert.That(reply.Status, Is.EqualTo(200));
+            Assert.That(w.Bans.Select(b => b.AgentID), Is.EqualTo(new[] { real }));
+        }
+
+        [Test]
+        public void ADatabaseThatFailsOnRemovalIsA500AndNotAnEmptyAnswer()
+        {
+            World w = new World { RemoveThrows = true };
+
+            GroupBanCaps.Reply reply = Caps(w).Post(Query(), Body(2, UUID.Random()));
+
+            Assert.That(reply.Status, Is.EqualTo(500));
+            Assert.That(reply.Body.ContainsKey("ban_list"), Is.False, "the viewer must not be shown an empty list as if the ban were lifted");
         }
 
         [Test]

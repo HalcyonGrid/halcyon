@@ -25,6 +25,9 @@ namespace Halcyon.Region.CoreModules.Avatar.Friends
         /// <summary>Calls one agent may make to <c>AcceptFriendship</c> and <c>DeclineFriendship</c> in a minute, 1 to 600 (a viewer answers each offer it was given when it logged in, one request each).</summary>
         public int RequestsPerMinute { get; private set; } = 60;
 
+        /// <summary>Friendship offers one agent may make in a minute, 1 to 600: more are neither recorded nor sent (a flood of offers is a flood of messages to strangers).</summary>
+        public int OffersPerMinute { get; private set; } = 10;
+
         public int OfferTtlSeconds { get { return OfferTtlDays * 86400; } }
 
         public static FriendSettings FromConfig(IConfigSource source)
@@ -37,6 +40,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Friends
             settings.OfferTtlDays = Clamp(config.GetInt("OfferTtlDays", settings.OfferTtlDays), 1, 365);
             settings.MaxOffersPerAgent = Clamp(config.GetInt("MaxOffersPerAgent", settings.MaxOffersPerAgent), 1, 1000);
             settings.RequestsPerMinute = Clamp(config.GetInt("RequestsPerMinute", settings.RequestsPerMinute), 1, 600);
+            settings.OffersPerMinute = Clamp(config.GetInt("OffersPerMinute", settings.OffersPerMinute), 1, 600);
             return settings;
         }
 

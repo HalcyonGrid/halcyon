@@ -97,6 +97,21 @@ cannot be accepted**: the offering account offers again. New settings: `[Friends
 Two limits changed for a large group: **`GroupMemberData` answers a page of at most 1000, and with no page size a group of more than 5000 members is cut at 5000** (the viewer's default is no page size; groups that large
 needed one answer with a user-service call for every online member before). A ban stops an account joining a group (it does not remove a member); `GroupAPIv1` is the capability behind the viewer's Banned Residents tab.
 
+**Review fixes to the same change (handoff brief 20 session B review), what an operator sees.** No new table and no new upgrade.
+
+- **Offline message text loses more characters.** U+FFFE, U+FFFF and the Unicode non-characters U+FDD0 to U+FDEF are removed from a message's text and a sender's name, as the control characters already were, when the service
+  stores a message **and when it hands one out** (so a row stored before this is cleaned at the claim: nothing in the table is rewritten), and the region removes them again when it builds the `ReadOfflineMsgs` answer and in the text it
+  posts to the website toolkit's page. One such message used to make a whole `ReadOfflineMsgs` answer invalid XML and the batch was acknowledged and deleted with it ([offline-messages/viewer-capability.md](offline-messages/viewer-capability.md)).
+- **One new setting**, `[Messaging] OfflineMessageReadBudgetSeconds` (8, 2 to 30): the claims of one `ReadOfflineMsgs` share it, so the answer reaches a viewer that gives up after 30 seconds ([configuration.md](configuration.md#messaging)).
+  A read that fails to write its answer now frees its guard (before, it could block the agent's offline messages until the region restarted).
+- **`[Friends] OffersPerMinute`** (10, 1 to 600): an agent that makes more friendship offers in a minute has the rest dropped (it is told); an offer to an id that is no account is no longer recorded
+  ([configuration.md](configuration.md#friends)). A friendship that fails to be made after its offer was accepted puts the offer back.
+- **`GroupMemberData` order and paging.** The list is now ordered **owners first, then the members who hold a power beyond the Everyone role's, then the rest**, so a group larger than 5000 asked for with no page size keeps
+  its owners and officers inside the cut; and **a repeat of the same paging request within 60 seconds is answered with the next page**, so a viewer with Firestorm's `UseGroupMemberPagination` on reads a large group to the end
+  instead of page one for ever ([groups.md](groups.md#the-ban-list)). The page size you ask for is still the page you get; the repeat is what changed.
+- **Group bans.** A ban of an id that is no account is `404` for the whole request; a database failure reading the list or lifting a ban is `500` (it was an empty list, and "not there"); an invitation to a banned
+  account is refused with the neutral text "That resident cannot be invited to the group." (it used to say the resident is banned).
+
 ## Upload URLs are unguessable, used once and expire
 
 The URL a viewer is given to send an upload to (a notecard or script save, a settings save, a new file, a baked texture) used to be the agent's capability path followed by a four-digit

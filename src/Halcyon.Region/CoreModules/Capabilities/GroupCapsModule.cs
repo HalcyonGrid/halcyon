@@ -52,6 +52,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
         private Scene m_scene;
         protected IGroupsModule m_groupService;
         private readonly AgentRateLimiter m_limiter = new AgentRateLimiter();
+        private readonly GroupMemberCursors m_cursors = new GroupMemberCursors();
 
         public void Initialize(IConfigSource source)
         {
@@ -95,7 +96,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
         {
             UUID capID = UUID.Random();
             GroupMemberDataHandler handler = 
-                new GroupMemberDataHandler("/CAPS/" + capID + "/", "GroupMemberData", agentID, m_scene, m_limiter);
+                new GroupMemberDataHandler("/CAPS/" + capID + "/", "GroupMemberData", agentID, m_scene, m_limiter, m_cursors);
             caps.RegisterHandler("GroupMemberData", handler);
         }
 
@@ -110,17 +111,19 @@ namespace Halcyon.Region.CoreModules.Capabilities
         private readonly UUID m_agentID;
         private readonly Scene m_scene;
         private readonly AgentRateLimiter m_limiter;
+        private readonly GroupMemberCursors m_cursors;
 
         /// <summary>The most member list requests one agent may make in a minute, and the most bytes of one: a request is a group id and four numbers.</summary>
         internal const int RequestsPerMinute = 30;
         internal const int MaxRequestBytes = 4 * 1024;
 
-        public GroupMemberDataHandler(string path, string name, UUID agentID, Scene scene, AgentRateLimiter limiter = null)
+        public GroupMemberDataHandler(string path, string name, UUID agentID, Scene scene, AgentRateLimiter limiter = null, GroupMemberCursors cursors = null)
             : base("POST", path, name, agentID.ToString())
         {
             m_agentID = agentID;
             m_scene = scene;
             m_limiter = limiter ?? new AgentRateLimiter();
+            m_cursors = cursors ?? new GroupMemberCursors();
         }
 
         private bool IsMyFriend(UUID otherUser, List<FriendListItem> friends)
@@ -202,7 +205,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
                 OSDMap members = new OSDMap();
                 List<string> titleList = new List<string>();
                 int count = 0;
-                foreach (GroupMembersData gmd in GroupMemberPaging.Page(groupService.GroupMembersRequest(null, m_scene, m_agentID, groupID), pageSize, pageStart, sortColumn, sortDescending))
+                foreach (GroupMembersData gmd in m_cursors.Serve(m_agentID, groupID, groupService.GroupMembersRequest(null, m_scene, m_agentID, groupID), pageSize, pageStart, sortColumn, sortDescending))
                 {
                     OSDMap member = new OSDMap();
                     member["donated_square_meters"] = gmd.Contribution;

@@ -5,6 +5,10 @@ using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
+using System.Xml;
+using NSubstitute;
+using Halcyon.Framework.Servers.HttpServer;
+using Halcyon.Region.CoreModules.Avatar.DisplayNames;
 using System.Threading.Tasks;
 using Halcyon.Configuration;
 using Halcyon.Framework;
@@ -40,12 +44,16 @@ namespace Halcyon.Region.Tests.CoreModules
         {
             public List<(string Path, string Body)> Seen = new List<(string, string)>();
             public Func<string, string, (HttpStatusCode Status, string Body)> Respond = (path, body) => (HttpStatusCode.OK, "{}");
+            /// <summary>How long a claim takes to be answered (it honours the caller's cancellation, as a real call does).</summary>
+            public TimeSpan ClaimDelay = TimeSpan.Zero;
 
             protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, System.Threading.CancellationToken cancellationToken)
             {
                 string body = request.Content == null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
                 lock (Seen)
                     Seen.Add((request.RequestUri.AbsolutePath, body));
+                if (ClaimDelay > TimeSpan.Zero && request.RequestUri.AbsolutePath == "/offline/v1/claim")
+                    await Task.Delay(ClaimDelay, cancellationToken);
                 var answer = Respond(request.RequestUri.AbsolutePath, body);
                 return new HttpResponseMessage(answer.Status) { Content = new StringContent(answer.Body, Encoding.UTF8, "application/json") };
             }
@@ -427,6 +435,234 @@ namespace Halcyon.Region.Tests.CoreModules
                 Assert.That(OSDParser.SerializeLLSDXmlString(read.Body), Does.Not.Contain(Token).And.Not.Contain("offline.example"));
                 Assert.That(log.Text(), Does.Not.Contain(Token).And.Not.Contain("offline.example"));
             }
+        }
+
+        // ---- text the answer's XML cannot carry (review of brief 20 session B, finding 1) ----
+
+        private static string WithText(string json, string marker, string escaped)
+        {
+            return json.Replace(marker, escaped);
+        }
+
+        private static void AssertWellFormed(string xml)
+        {
+            using (XmlReader reader = XmlReader.Create(new System.IO.StringReader(xml)))
+                while (reader.Read()) { }
+        }
+
+        [Test]
+        public void AMessageWithANonCharacterOrALoneSurrogateStillSerialisesAsXml()
+        {
+            // A message stored before the service stripped U+FFFE and U+FFFF (or one the service cannot clean) must not make the answer for the others invalid.
+            GridInstantMessage im = new GridInstantMessage
+            {
+                fromAgentID = Guid.NewGuid(), toAgentID = Guid.NewGuid(), fromAgentName = "Fr￿ed", dialog = (byte)InstantMessageDialog.MessageFromAgent,
+                message = "a￿b￾c﷐d\uD800e\u0001f", imSessionID = Guid.NewGuid(), RegionID = Guid.NewGuid(),
+            };
+
+            OSDMap map = OfflineMessageLlsd.ToLlsd(im);
+            string xml = OSDParser.SerializeLLSDXmlString(new OSDMap { ["messages"] = new OSDArray { map } });
+
+            AssertWellFormed(xml);
+            Assert.That(map["message"].AsString(), Is.EqualTo("abcd�ef"), "the characters that cannot be written are gone, a lone surrogate is U+FFFD");
+            Assert.That(map["from_agent_name"].AsString(), Is.EqualTo("Fred"));
+        }
+
+        [Test]
+        public async Task OneMessageWithANonCharacterOrALoneSurrogateInABatchDoesNotBreakTheAnswerForTheOthers()
+        {
+            string nonChar = WithText(Message(2, m_client.AgentId, "MARK"), "MARK", "a\\uffffb");
+            string lone = WithText(Message(3, m_client.AgentId, "MARK"), "MARK", "a\\ud800b");
+            Claims(new[] { Message(1, m_client.AgentId, "first"), nonChar, lone, Message(4, m_client.AgentId, "last") });
+
+            OfflineRead read = await m_module.ReadAsync(m_client.AgentId);
+            Assert.That(read.Status, Is.EqualTo(200));
+
+            ReadOfflineMessagesHandler handler = new ReadOfflineMessagesHandler("/cap/x", m_client.AgentId, m_module, new AgentRateLimiter());
+            byte[] bytes = handler.Serializer(read.Body);
+            string xml = Encoding.UTF8.GetString(bytes);
+
+            AssertWellFormed(xml);
+            string[] texts = ((OSDArray)read.Body["messages"]).Select(m => ((OSDMap)m)["message"].AsString()).ToArray();
+            Assert.That(texts, Does.Contain("first"));
+            Assert.That(texts, Does.Contain("last"));
+            Assert.That(texts, Does.Contain("ab"), "the message with U+FFFF arrives without it");
+        }
+
+        // ---- the handler: every path ends by releasing the guard and the claim (finding 2, and item 8) ----
+
+        private (IHttpServer Server, List<(int Status, byte[] Body, OSHttpResponse Response)> Sent) FakeServer()
+        {
+            IHttpServer server = Substitute.For<IHttpServer>();
+            List<(int Status, byte[] Body, OSHttpResponse Response)> sent = new List<(int Status, byte[] Body, OSHttpResponse Response)>();
+            server.When(s => s.SendResponse(Arg.Any<OSHttpRequest>(), Arg.Any<OSHttpResponse>(), Arg.Any<IRequestHandler>(), Arg.Any<byte[]>()))
+                .Do(call => { OSHttpResponse r = call.Arg<OSHttpResponse>(); lock (sent) sent.Add((r.StatusCode, call.Arg<byte[]>(), r)); });
+            return (server, sent);
+        }
+
+        private sealed class RecordingResponse : OSHttpResponse
+        {
+            private int m_status;
+            private string m_type;
+            public override int StatusCode { get { return m_status; } set { m_status = value; } }
+            public override string ContentType { get { return m_type; } set { m_type = value; } }
+        }
+
+        private async Task Handle(ReadOfflineMessagesHandler handler, IHttpServer server, OSHttpResponse response)
+        {
+            handler.Handle(server, "/cap/x", new OSHttpRequest(), response);
+            await m_module.WhenIdle();
+        }
+
+        [Test]
+        public async Task AFailureToSerialiseAnswers500WithAnEmptyBodyFreesTheGuardAndGivesTheMessagesBack()
+        {
+            Claims(new[] { Message(1, m_client.AgentId, "one"), Message(2, m_client.AgentId, "two") });
+            (IHttpServer server, var sent) = FakeServer();
+            ReadOfflineMessagesHandler handler = new ReadOfflineMessagesHandler("/cap/x", m_client.AgentId, m_module, new AgentRateLimiter())
+            {
+                Serializer = body => throw new InvalidOperationException("the serialiser failed"),
+            };
+
+            await Handle(handler, server, new RecordingResponse());
+
+            Assert.That(sent, Has.Count.EqualTo(1), "an answer is sent");
+            Assert.That(sent[0].Status, Is.EqualTo(500));
+            Assert.That(sent[0].Body, Is.Empty, "an empty body");
+            JsonElement ack = m_http.Acks.Single();
+            Assert.That(Ids(ack, "delivered"), Is.Empty, "nothing is deleted");
+            Assert.That(Ids(ack, "failed"), Is.EquivalentTo(new[] { 1L, 2L }), "the claim is released");
+
+            // The guard is free: a second read works (it would be 429 if the guard were still held).
+            Claims(new[] { Message(3, m_client.AgentId, "three") });
+            OfflineRead again = await m_module.ReadAsync(m_client.AgentId);
+            Assert.That(again.Status, Is.EqualTo(200));
+        }
+
+        [Test]
+        public async Task AThrowFromSendResponseReleasesTheClaimAndTheGuardToo()
+        {
+            Claims(new[] { Message(1, m_client.AgentId, "one") });
+            IHttpServer server = Substitute.For<IHttpServer>();
+            server.When(s => s.SendResponse(Arg.Any<OSHttpRequest>(), Arg.Any<OSHttpResponse>(), Arg.Any<IRequestHandler>(), Arg.Any<byte[]>()))
+                .Do(_ => throw new System.IO.IOException("the connection broke"));
+            ReadOfflineMessagesHandler handler = new ReadOfflineMessagesHandler("/cap/x", m_client.AgentId, m_module, new AgentRateLimiter());
+
+            await Handle(handler, server, new RecordingResponse());
+
+            JsonElement ack = m_http.Acks.Single();
+            Assert.That(Ids(ack, "delivered"), Is.Empty);
+            Assert.That(Ids(ack, "failed"), Is.EquivalentTo(new[] { 1L }));
+            Claims(new[] { Message(2, m_client.AgentId, "two") });
+            Assert.That((await m_module.ReadAsync(m_client.AgentId)).Status, Is.EqualTo(200), "the guard is free");
+        }
+
+        [Test]
+        public async Task WhenTheServerSaysTheAnswerWasNotWrittenTheHandlerReleasesTheMessages()
+        {
+            Claims(new[] { Message(1, m_client.AgentId, "one"), Message(2, m_client.AgentId, "two") });
+            (IHttpServer server, var sent) = FakeServer();
+            ReadOfflineMessagesHandler handler = new ReadOfflineMessagesHandler("/cap/x", m_client.AgentId, m_module, new AgentRateLimiter());
+
+            await Handle(handler, server, new RecordingResponse());
+            Assert.That(sent.Single().Status, Is.EqualTo(200));
+            Assert.That(m_http.Acks, Is.Empty, "nothing is acknowledged before the server reports the write");
+
+            sent.Single().Response.Completed(false);   // what BaseHttpServer does when the write failed
+            await m_module.WhenIdle();
+
+            JsonElement ack = m_http.Acks.Single();
+            Assert.That(Ids(ack, "delivered"), Is.Empty);
+            Assert.That(Ids(ack, "failed"), Is.EquivalentTo(new[] { 1L, 2L }));
+            Claims(new[] { Message(3, m_client.AgentId, "three") });
+            Assert.That((await m_module.ReadAsync(m_client.AgentId)).Status, Is.EqualTo(200), "the guard is free after the release");
+        }
+
+        [Test]
+        public async Task WhenTheServerSaysTheAnswerWasWrittenTheHandlerDeletesTheMessages()
+        {
+            Claims(new[] { Message(1, m_client.AgentId, "one") });
+            (IHttpServer server, var sent) = FakeServer();
+            ReadOfflineMessagesHandler handler = new ReadOfflineMessagesHandler("/cap/x", m_client.AgentId, m_module, new AgentRateLimiter());
+
+            await Handle(handler, server, new RecordingResponse());
+            sent.Single().Response.Completed(true);
+            await m_module.WhenIdle();
+
+            Assert.That(Ids(m_http.Acks.Single(), "delivered"), Is.EquivalentTo(new[] { 1L }));
+        }
+
+        [Test]
+        public async Task AnAnswerThatCameLaterThanTheViewerWaitsIsNotWrittenAndTheMessagesAreReleased()
+        {
+            // HttpListener gives a handler no sign that the client has gone, so the one thing known is the viewer's own timeout (30 s, HTTP_REQUEST_TIMEOUT_DEFAULT): past it nobody is listening.
+            Claims(new[] { Message(1, m_client.AgentId, "one") });
+            (IHttpServer server, var sent) = FakeServer();
+            ReadOfflineMessagesHandler handler = new ReadOfflineMessagesHandler("/cap/x", m_client.AgentId, m_module, new AgentRateLimiter()) { ViewerTimeout = TimeSpan.Zero };
+
+            await Handle(handler, server, new RecordingResponse());
+
+            Assert.That(sent.Single().Status, Is.EqualTo(503), "no body with messages is sent to a closed connection");
+            Assert.That(sent.Single().Body, Is.Empty);
+            JsonElement ack = m_http.Acks.Single();
+            Assert.That(Ids(ack, "delivered"), Is.Empty);
+            Assert.That(Ids(ack, "failed"), Is.EquivalentTo(new[] { 1L }));
+        }
+
+        // ---- the claims share one budget (finding 3) ----
+
+        [Test]
+        public void TheReadBudgetIsASettingFromTwoToThirtySecondsEightByDefault()
+        {
+            Assert.That(m_module.ReadBudget, Is.EqualTo(TimeSpan.FromSeconds(8)));
+
+            foreach ((string value, int seconds) in new[] { ("0", 2), ("1", 2), ("5", 5), ("30", 30), ("500", 30), ("-3", 2) })
+            {
+                OfflineMessageModule module = new OfflineMessageModule { HttpHandler = m_http };
+                ConfigSource config = new ConfigSource();
+                IConfig messaging = config.AddConfig("Messaging");
+                messaging.Set("OfflineMessageModule", "OfflineMessageModule");
+                messaging.Set("OfflineMessageService", ServiceUrl);
+                messaging.Set("OfflineMessageToken", Token);
+                messaging.Set("OfflineMessageReadBudgetSeconds", value);
+                module.Initialize(m_scene, config);
+                Assert.That(module.ReadBudget, Is.EqualTo(TimeSpan.FromSeconds(seconds)), value);
+                module.Close();
+            }
+        }
+
+        [Test]
+        public async Task AClaimThatTakesLongerThanTheBudgetIsGivenUpAtTheBudgetNotAtTheClaimTimeout()
+        {
+            m_module.ReadBudget = TimeSpan.FromMilliseconds(300);
+            m_http.ClaimDelay = TimeSpan.FromSeconds(30);   // the service hangs
+            Claims(new[] { Message(1, m_client.AgentId, "one") });
+
+            System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
+            OfflineRead read = await m_module.ReadAsync(m_client.AgentId);
+
+            Assert.That(watch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(5)), "the 20 s claim timeout does not apply when the budget is shorter");
+            Assert.That(read.Status, Is.EqualTo(503), "a claim lost first: the viewer asks the old way");
+            await m_module.FinishReadAsync(read, written: false);
+            m_http.ClaimDelay = TimeSpan.Zero;
+            Claims(new[] { Message(2, m_client.AgentId, "two") });
+            Assert.That((await m_module.ReadAsync(m_client.AgentId)).Status, Is.EqualTo(200));
+        }
+
+        [Test]
+        public async Task TheClaimsOfOneReadTogetherStopAtTheBudgetAndTheRestIsDeliveredTheUdpWay()
+        {
+            m_module.ReadBudget = TimeSpan.FromMilliseconds(500);
+            m_http.ClaimDelay = TimeSpan.FromMilliseconds(220);
+            string[] Full(int start) { return Enumerable.Range(start, 100).Select(i => Message(i, m_client.AgentId, "m" + i)).ToArray(); }
+            Claims(Full(1), Full(101), Full(201), Full(301), Full(401));
+
+            OfflineRead read = await m_module.ReadAsync(m_client.AgentId);
+
+            Assert.That(read.Status, Is.EqualTo(200));
+            Assert.That(m_http.Claims, Is.LessThan(OfflineMessageModule.MaxClaimsPerRead), "the budget ended the loop before the claim bound");
+            Assert.That(m_http.Claims, Is.GreaterThanOrEqualTo(1));
+            Assert.That(read.Truncated, Is.True, "there may be more: they are delivered after the answer");
         }
 
         [Test]

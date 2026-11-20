@@ -47,6 +47,9 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
         /// <summary>The time the once-a-minute error line is measured against; a test sets it.</summary>
         internal Func<DateTime> Clock = () => DateTime.UtcNow;
 
+        /// <summary>A test seam: called between the count of a group's bans and the insert, to widen the window the named lock closes.</summary>
+        internal Action BetweenBanCountAndInsert;
+
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
         private static readonly TimeSpan ErrorLogInterval = TimeSpan.FromMinutes(1);
@@ -1125,7 +1128,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
 
             if (IsAgentBanned(groupID, agentID))
             {
-                reason = "That resident is banned from the group.";
+                reason = "That resident cannot be invited to the group.";   // neutral: an inviter without the ban power must not learn that a ban exists
                 return (int)Constants.GenericReturnCodes.PERMISSION;
             }
 
@@ -1306,7 +1309,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
             using (ISimpleDB db = GetConnection())
             {
                 if (db == null)
-                    return bans;
+                    throw new GroupBansUnavailableException();
 
                 try
                 {
@@ -1319,11 +1322,13 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
                 }
                 catch (Exception e)
                 {
-                    if (!NoSuchTable(e))
-                    {
-                        s_connectionFailed = true;
-                        LogConnectionFailure(e);
-                    }
+                    // A database without the table has no bans; any other failure is not "an empty list" (the viewer would show it as one).
+                    if (NoSuchTable(e))
+                        return bans;
+
+                    s_connectionFailed = true;
+                    LogConnectionFailure(e);
+                    throw new GroupBansUnavailableException();
                 }
             }
 
@@ -1359,6 +1364,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
                         if (Int64.Parse(count[0]["n"]) >= maxBans)
                             return GroupBanResult.ListFull;
 
+                        BetweenBanCountAndInsert?.Invoke();
                         db.QueryNoResults("INSERT INTO group_bans (group_id, agent_id, banned_at, banned_by) VALUES (?groupID, ?agentID, UNIX_TIMESTAMP(), ?by)", parms);
                         return GroupBanResult.Added;
                     }
@@ -1381,7 +1387,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
             using (ISimpleDB db = GetConnection())
             {
                 if (db == null)
-                    return false;
+                    throw new GroupBansUnavailableException();
 
                 try
                 {
@@ -1391,7 +1397,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
                 {
                     s_connectionFailed = true;
                     LogConnectionFailure(e);
-                    return false;
+                    throw new GroupBansUnavailableException();
                 }
             }
         }
@@ -1408,6 +1414,51 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
             inviteInfo.Expired = result["Expired"] == "1" || String.Equals(result["Expired"], "true", StringComparison.OrdinalIgnoreCase);
 
             return inviteInfo;
+        }
+
+        public bool TakeAgentToGroupInvite(GroupRequestID requestID, LibreMetaverse.UUID inviteID)
+        {
+            using (ISimpleDB db = GetConnection())
+            {
+                if (db == null)
+                    return false;
+
+                try
+                {
+                    // The row count is the answer: the one call that deletes the row is the one that answers the invitation.
+                    return db.QueryNoResults("DELETE FROM osgroupinvite WHERE osgroupinvite.InviteID = ?inviteID", new Dictionary<string, object> { { "?inviteID", inviteID } }) > 0;
+                }
+                catch (Exception e)
+                {
+                    s_connectionFailed = true;
+                    LogConnectionFailure(e);
+                    return false;
+                }
+            }
+        }
+
+        public void RestoreAgentToGroupInvite(GroupInviteInfo invite)
+        {
+            using (ISimpleDB db = GetConnection())
+            {
+                if (db == null)
+                    return;
+
+                try
+                {
+                    // Not over a newer invitation of the same agent to the same group, and not twice: the insert says what it is for in one statement.
+                    db.QueryNoResults("INSERT INTO osgroupinvite (InviteID, GroupID, RoleID, AgentID) " +
+                        " SELECT ?inviteID, ?groupID, ?roleID, ?agentID FROM DUAL " +
+                        " WHERE NOT EXISTS (SELECT 1 FROM osgroupinvite WHERE osgroupinvite.AgentID = ?agentID AND osgroupinvite.GroupID = ?groupID)" +
+                        "   AND NOT EXISTS (SELECT 1 FROM osgroupinvite WHERE osgroupinvite.InviteID = ?inviteID)",
+                        new Dictionary<string, object> { { "?inviteID", invite.InviteID }, { "?groupID", invite.GroupID }, { "?roleID", invite.RoleID }, { "?agentID", invite.AgentID } });
+                }
+                catch (Exception e)
+                {
+                    s_connectionFailed = true;
+                    LogConnectionFailure(e);
+                }
+            }
         }
 
         public void RemoveAgentToGroupInvite(GroupRequestID requestID, LibreMetaverse.UUID inviteID)

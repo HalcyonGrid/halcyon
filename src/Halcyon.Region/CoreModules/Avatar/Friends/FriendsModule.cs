@@ -124,6 +124,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Friends
         private FriendOfferStore m_offers;
         private bool m_offersReady;
         private readonly AgentRateLimiter m_capLimiter = new AgentRateLimiter();
+        private readonly AgentRateLimiter m_offerLimiter = new AgentRateLimiter();
 
         //private C5.HashSet<UUID> _newLogins = new C5.HashSet<UUID>();
 
@@ -723,15 +724,17 @@ namespace Halcyon.Region.CoreModules.Avatar.Friends
         /// </summary>
         private FriendshipCaps.Answer AcceptOffer(IClientAPI client, UUID friendID, UUID callingCardFolder)
         {
-            FriendshipCaps.Answer taken = TakeOffer(client, friendID);
-            if (taken != FriendshipCaps.Answer.Done)
-                return taken;
-
-            if (IsFriend(client.AgentId, friendID))
-                return FriendshipCaps.Answer.Done;   // an offer from someone who is already a friend: the offer is used up and there is nothing to make
-
-            CompleteAcceptance(client, friendID, callingCardFolder);
-            return FriendshipCaps.Answer.Done;
+            // An offer that is taken and whose friendship then cannot be made (the writes failed) is put back: it is not used up for nothing, and the viewer may answer it again.
+            return FriendOfferRules.Accept(
+                () => TakeOffer(client, friendID),
+                () => IsFriend(client.AgentId, friendID),   // an offer from someone who is already a friend: the offer is used up and there is nothing to make
+                () => CompleteAcceptance(client, friendID, callingCardFolder),
+                () => m_offers.Record(friendID, client.AgentId, m_settings.OfferTtlSeconds, m_settings.MaxOffersPerAgent),
+                e =>
+                {
+                    m_log.ErrorFormat("[FRIEND]: Making the friendship of {0} and {1} failed ({2}); the offer is put back", client.AgentId, friendID, e.GetType().Name);
+                    client.SendAlertMessage("Friendship offers are temporarily unavailable. Please try again later.");
+                });
         }
 
         private FriendshipCaps.Answer TakeOffer(IClientAPI client, UUID friendID)
@@ -905,16 +908,30 @@ namespace Halcyon.Region.CoreModules.Avatar.Friends
         /// <summary>Writes the offer down before it is sent. False, with the sender told, when it could not be: an offer that is not on record cannot be answered, so it is not made.</summary>
         private bool TryRecordOffer(GridInstantMessage im, IClientAPI sender)
         {
+            // Counted against the sender's minute (<c>[Friends] OffersPerMinute</c>), the recipient must be an account, and the offer is written down.
             if (m_offersReady)
             {
-                try
+                UUID from = new UUID(im.fromAgentID);
+                UUID to = new UUID(im.toAgentID);
+                FriendOfferRules rules = new FriendOfferRules(m_offerLimiter, m_settings.OffersPerMinute,
+                    id => m_initialScene.CommsManager.UserService.GetUserProfile(id) != null,
+                    (a, b) => m_offers.Record(a, b, m_settings.OfferTtlSeconds, m_settings.MaxOffersPerAgent));
+
+                switch (rules.Take(from, to))
                 {
-                    m_offers.Record(new UUID(im.fromAgentID), new UUID(im.toAgentID), m_settings.OfferTtlSeconds, m_settings.MaxOffersPerAgent);
-                    return true;
-                }
-                catch (Exception e)
-                {
-                    m_log.ErrorFormat("[FRIEND]: Recording a friendship offer from {0} failed ({1})", im.fromAgentID, e.GetType().Name);
+                    case OfferIntake.Recorded:
+                        return true;
+                    case OfferIntake.TooFast:
+                        m_log.WarnFormat("[FRIEND]: {0} is making friendship offers faster than {1} a minute: this one is dropped", from, m_settings.OffersPerMinute);
+                        if (sender != null)
+                            sender.SendAlertMessage("You are offering friendship too quickly. Please wait a little.");
+                        return false;
+                    case OfferIntake.NoSuchAccount:
+                        m_log.WarnFormat("[FRIEND]: {0} offered friendship to {1}, which is no account: dropped", from, to);
+                        return false;
+                    default:
+                        m_log.ErrorFormat("[FRIEND]: Recording a friendship offer from {0} failed", from);
+                        break;
                 }
             }
 

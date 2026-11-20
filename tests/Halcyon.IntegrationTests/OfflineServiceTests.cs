@@ -273,6 +273,22 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
+        public async Task AMessageStoredBeforeTheNonCharacterRuleIsClaimedWithoutThemSoItCannotBreakAnAnswerForTheOthers()
+        {
+            // A row with U+FFFF in its text or its sender's name (written by the toolkit, or by the service before it removed them) would make the XML of ReadOfflineMsgs invalid for a whole login.
+            using (Service service = new Service(null))
+            {
+                string agent = CreateAccount();
+                ToolkitRow(agent, 0, "a￿b￾c﷐d", name: "Fr￿ed");
+
+                JsonNode message = (await service.Claim(agent))["messages"][0];
+
+                Assert.That(message["message"].GetValue<string>(), Is.EqualTo("abcd"));
+                Assert.That(message["fromAgentName"].GetValue<string>(), Is.EqualTo("Fred"));
+            }
+        }
+
+        [Test]
         public async Task AMailboxOfUnreadableRowsAtTheLowestIdsNeverStrandsTheReadableOnesBehindThem()
         {
             // 130 rows with a sender id that is not a UUID come first (the toolkit wrote them): more than one batch of 100. One claim must reach the good rows, and

@@ -295,6 +295,33 @@ namespace Halcyon.Region.Tests.CoreModules
                 Assert.That(body.RootElement.GetProperty("message").GetString(), Is.EqualTo("a�b"));
         }
 
+        [Test]
+        public async Task TheNonCharactersAreRemovedFromTheTextBeforeItIsSentToTheService()
+        {
+            StartService();
+            m_http.Respond = _ => (HttpStatusCode.OK, "{\"stored\":true,\"id\":1}");
+
+            m_transfer.Undelivered(Im(m_client.AgentId, UUID.Random(), "a￿b￾c﷐d"));
+            await Quiet();
+
+            using (JsonDocument body = JsonDocument.Parse(m_http.Calls.Single().Body))
+                Assert.That(body.RootElement.GetProperty("message").GetString(), Is.EqualTo("abcd"), "U+FFFE and U+FFFF end an XML writer, which the answer of ReadOfflineMsgs is written with");
+        }
+
+        [Test]
+        public async Task TheLegacyPostCleansWhatAnXmlWriterCannotWriteSoTheMessageIsStillSent()
+        {
+            Start(("OfflineMessageURL", LegacyUrl));
+            m_http.Respond = _ => (HttpStatusCode.OK, "<?xml version=\"1.0\" encoding=\"utf-8\"?><boolean>true</boolean>");
+
+            m_transfer.Undelivered(Im(m_client.AgentId, UUID.Random(), "a￿b\uD800c"));
+            await Quiet();
+
+            System.Xml.Linq.XDocument xml = System.Xml.Linq.XDocument.Parse(m_http.Calls.Single().Body);
+            Assert.That(xml.Root.Element("message").Value, Is.EqualTo("ab�c"));
+            Assert.That(m_client.InstantMessages.Single().message, Is.EqualTo("User is not logged in. Message saved."));
+        }
+
         [TestCase("{\"stored\":true,\"id\":3}", "User is not logged in. Message saved.")]
         [TestCase("{\"stored\":false,\"reason\":\"mailbox_full\"}", "User is not logged in. Message not saved: their mailbox is full.")]
         [TestCase("{\"stored\":false,\"reason\":\"rate_limited\"}", "User is not logged in. Message not saved: too many messages sent, try later.")]

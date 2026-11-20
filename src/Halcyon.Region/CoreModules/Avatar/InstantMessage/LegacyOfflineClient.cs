@@ -62,12 +62,17 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
         /// </summary>
         public async Task<bool> SaveAsync(GridInstantMessage im, bool ampersandAsEntity, CancellationToken cancellationToken)
         {
-            if (ampersandAsEntity && im.message != null && im.message.IndexOf('&') >= 0)
+            // What an XML writer cannot write (U+FFFE, U+FFFF, a lone surrogate, most controls) would throw out of the serialiser and the message would not be stored at all.
+            string text = XmlSafeText.Clean(im.message);
+            string name = XmlSafeText.Clean(im.fromAgentName);
+            if (ampersandAsEntity && text.IndexOf('&') >= 0)
+                text = text.Replace("&", "&amp;");
+            if (!String.Equals(text, im.message ?? String.Empty, StringComparison.Ordinal) || !String.Equals(name, im.fromAgentName ?? String.Empty, StringComparison.Ordinal))
             {
                 GridInstantMessage copy = new GridInstantMessage
                 {
-                    fromAgentID = im.fromAgentID, fromAgentName = im.fromAgentName, toAgentID = im.toAgentID, dialog = im.dialog, fromGroup = im.fromGroup,
-                    message = im.message.Replace("&", "&amp;"), imSessionID = im.imSessionID, offline = im.offline, Position = im.Position,
+                    fromAgentID = im.fromAgentID, fromAgentName = name, toAgentID = im.toAgentID, dialog = im.dialog, fromGroup = im.fromGroup,
+                    message = text, imSessionID = im.imSessionID, offline = im.offline, Position = im.Position,
                     binaryBucket = im.binaryBucket, ParentEstateID = im.ParentEstateID, RegionID = im.RegionID, timestamp = im.timestamp,
                 };
                 im = copy;

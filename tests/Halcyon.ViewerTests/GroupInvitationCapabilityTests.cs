@@ -126,6 +126,23 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         [Test]
+        public async Task ConcurrentAcceptsOfOneInvitationMakeOneMemberAndAnswerYesOnce()
+        {
+            // The invitation is taken first by a conditional delete, so two answers at the same moment cannot both add the member and both say "You have been added".
+            await using Resident alice = await GroupTestKit.NewResident("Alice", false);
+            await using Resident dave = await NewOne("Dave");
+            UUID group = await CreateGroup(alice);
+            await Invite(alice, dave, group);
+
+            LlsdResponse[] answers = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => Answer(dave, "AcceptGroupInvite", group)));
+
+            Assert.That(answers.Count(a => Success(a)), Is.EqualTo(1), "exactly one of six simultaneous accepts is the answer");
+            Assert.That(Members(group, dave.Id), Is.EqualTo(1));
+            await Task.Delay(TimeSpan.FromSeconds(2));
+            Assert.That(dave.Messages.Count(m => m.Message.StartsWith("You have been added to the group")), Is.EqualTo(1), "and the invitee is told once");
+        }
+
+        [Test]
         public async Task ADeclineByTheCapabilityEndsTheInvitationAndAnAcceptAfterItFindsNothing()
         {
             await using Resident alice = await GroupTestKit.NewResident("Alice", false);

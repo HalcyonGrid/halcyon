@@ -116,6 +116,23 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         [Test]
+        public async Task AnOfferToAnIdThatIsNoAccountIsNotRecordedAndAnOfferToARealAccountStillIs()
+        {
+            // Review of brief 20 session B finding 6b: a row for each random id is a place to keep ids, and a flood of offers to strangers is not a feature.
+            UUID nobody = UUID.Random();
+            Mailbox aliceBox = new Mailbox(), bobBox = new Mailbox();
+            await using ViewerSession alice = await LogIn(await NewAccount("Alice"), aliceBox);
+            await using ViewerSession bob = await LogIn(await NewAccount("Bob"), bobBox);
+
+            alice.Client.Friends.OfferFriendship(nobody, "who are you");
+            await Task.Delay(TimeSpan.FromSeconds(3));
+            Assert.That(Number("SELECT COUNT(*) FROM friend_offers WHERE to_agent_id = '" + nobody + "'"), Is.EqualTo(0), "nothing is recorded for an id nobody holds");
+
+            await Offer(alice, bobBox, bob);
+            Assert.That(Offers(bob.Account.Id, alice.Account.Id), Is.EqualTo(1));
+        }
+
+        [Test]
         public async Task BothCapabilitiesAreOffered()
         {
             await using (ViewerSession agent = await LogIn(await NewAccount("Cap"), new Mailbox()))

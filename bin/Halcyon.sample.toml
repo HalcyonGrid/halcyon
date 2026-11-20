@@ -428,6 +428,10 @@
     # it gives up asking for its messages (default 60; nothing is claimed in the meantime, so nothing is lost).
     # OfflineMessageTimeoutSeconds = 5
     # OfflineMessageRootWaitSeconds = 60
+    # Seconds the claims of one ReadOfflineMsgs (the capability current viewers read their offline messages with) may take together
+    # (default 8, 2 to 30): the viewer gives up after 30, so a read that runs longer answers to nobody. What is left waiting is
+    # delivered the old way after the answer.
+    # OfflineMessageReadBudgetSeconds = 8
     # To keep the website toolkit's offline page instead, use ITS address and EMPTY the service above in your own Halcyon.toml
     # (both set is a conflict: the module does not run and the log names the two keys):
     #   OfflineMessageService = ""
@@ -802,6 +806,7 @@
 #    OfferTtlDays = 30
 #    MaxOffersPerAgent = 200
 #    RequestsPerMinute = 60
+#    OffersPerMinute = 10
 
 [ChatLogModule]
     # Enable or disable the serverside chat logging module as a whole. Unless a

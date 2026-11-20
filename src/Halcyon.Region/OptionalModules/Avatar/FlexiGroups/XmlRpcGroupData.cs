@@ -363,6 +363,10 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
         public GroupBanResult AddGroupBan(UUID groupID, UUID agentID, UUID bannedBy, int maxBans) { return GroupBanResult.Unavailable; }
         public bool RemoveGroupBan(UUID groupID, UUID agentID) { return false; }
 
+        // The remote service removes an invitation by id and cannot say whether it did, nor take one back: the caller removes it after the join, as it always did.
+        public bool TakeAgentToGroupInvite(GroupRequestID requestID, UUID inviteID) { return true; }
+        public void RestoreAgentToGroupInvite(GroupInviteInfo invite) { }
+
         public void RemoveAgentToGroupInvite(GroupRequestID requestID, UUID inviteID)
         {
             Hashtable param = new Hashtable();

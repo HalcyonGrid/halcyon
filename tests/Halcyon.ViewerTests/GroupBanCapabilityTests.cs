@@ -81,6 +81,12 @@ namespace Halcyon.IntegrationTests.Viewer
             return resident;
         }
 
+        /// <summary>The id of an account that exists: a ban of an id that is no account is a 404.</summary>
+        private static async Task<UUID> Account(string who)
+        {
+            return (await World.CreateAccount(who, "Groups" + Guid.NewGuid().ToString("N").Substring(0, 6))).Id;
+        }
+
         private static void StoreInvitation(UUID group, UUID agent)
         {
             Sql("INSERT INTO osgroupinvite (InviteID, GroupID, RoleID, AgentID) VALUES (@i, @g, '00000000-0000-0000-0000-000000000000', @a)", ("@i", UUID.Random().ToString()), ("@g", group.ToString()), ("@a", agent.ToString()));
@@ -102,7 +108,7 @@ namespace Halcyon.IntegrationTests.Viewer
         {
             await using Resident alice = await GroupTestKit.NewResident("Alice", false);
             UUID group = await CreateGroup(alice);
-            UUID target = UUID.Random();
+            UUID target = await Account("Target");   // a ban is of an account that exists
 
             OSDMap after = List(await Post(alice, group, 1, target));
             Assert.That(after.Keys, Is.EqualTo(new[] { target.ToString() }));
@@ -139,6 +145,42 @@ namespace Halcyon.IntegrationTests.Viewer
             StoreInvitation(group, dave.Id);
             LlsdResponse after = await ViewerSession.PostLlsd(accept, new OSDMap { ["group"] = OSD.FromUUID(group) });
             Assert.That(((OSDMap)after.Body)["success"].AsBoolean(), Is.True, "lifted: the invitation is good");
+        }
+
+        [Test]
+        public async Task ABannedAccountCannotJoinAnOpenEnrollmentGroupAndAnAccountThatIsNotBannedCan()
+        {
+            // JoinGroupRequest is the UDP message of "Join" in the group's profile: the provider refuses a banned account whatever the path (review of brief 20 session B, item 8).
+            await using Resident alice = await GroupTestKit.NewResident("Alice", false);
+            await using Resident dave = await Quiet("Dave");
+            await using Resident erin = await GroupTestKit.NewResident("Erin", false);
+            UUID group = await CreateGroup(alice, openEnrollment: true);
+            Assert.That(List(await Post(alice, group, 1, dave.Id)).ContainsKey(dave.Id.ToString()), Is.True);
+
+            dave.Client.Groups.RequestJoinGroup(group);
+            await Task.Delay(TimeSpan.FromSeconds(4));
+            Assert.That(Count("SELECT COUNT(*) FROM osgroupmembership WHERE GroupID = @g AND AgentID = @a", group, dave.Id), Is.EqualTo(0), "the banned account is not a member after asking to join an open group");
+
+            erin.Client.Groups.RequestJoinGroup(group);
+            await Eventually(() => Count("SELECT COUNT(*) FROM osgroupmembership WHERE GroupID = @g AND AgentID = @a", group, erin.Id) == 1, "an account that is not banned joining the open group", done: joined => joined);
+
+            Assert.That(List(await Post(alice, group, 2, dave.Id)).Count, Is.EqualTo(0));
+            dave.Client.Groups.RequestJoinGroup(group);
+            await Eventually(() => Count("SELECT COUNT(*) FROM osgroupmembership WHERE GroupID = @g AND AgentID = @a", group, dave.Id) == 1, "the account joining once its ban was lifted", done: joined => joined);
+        }
+
+        [Test]
+        public async Task ABanOfAnIdThatIsNoAccountIsA404AndWritesNothing()
+        {
+            await using Resident alice = await GroupTestKit.NewResident("Alice", false);
+            await using Resident carol = await GroupTestKit.NewResident("Carol", false);
+            UUID group = await CreateGroup(alice);
+
+            LlsdResponse refused = await Post(alice, group, 1, carol.Id, UUID.Random());
+
+            Assert.That(refused.Status, Is.EqualTo(HttpStatusCode.NotFound), refused.Raw);
+            Assert.That(List(await Get(alice, group)).Count, Is.EqualTo(0), "not even the id that is an account was banned");
+            Assert.That(List(await Post(alice, group, 1, carol.Id)).ContainsKey(carol.Id.ToString()), Is.True, "and a request of real accounts still works");
         }
 
         [Test]
@@ -192,7 +234,7 @@ namespace Halcyon.IntegrationTests.Viewer
             for (int i = 0; i < 499; i++)
                 Sql("INSERT INTO group_bans (group_id, agent_id, banned_at, banned_by) VALUES (@g, @a, UNIX_TIMESTAMP(), @b)", ("@g", group.ToString()), ("@a", UUID.Random().ToString()), ("@b", alice.Id.ToString()));
 
-            OSDMap list = List(await Post(alice, group, 1, UUID.Random(), UUID.Random(), UUID.Random()));
+            OSDMap list = List(await Post(alice, group, 1, await Account("One"), await Account("Two"), await Account("Three")));
             Assert.That(list.Count, Is.EqualTo(500), "one fitted and the answer is the list as it is");
             Assert.That(Bans(group), Is.EqualTo(500));
         }

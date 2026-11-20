@@ -69,7 +69,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
         /// <summary>Whether the group has banned the account. A ban keeps the account from joining (an invitation, open enrollment); it does not remove a member.</summary>
         bool IsAgentBanned(UUID groupID, UUID agentID);
 
-        /// <summary>The group's bans, oldest first.</summary>
+        /// <summary>The group's bans, oldest first. <exception cref="GroupBansUnavailableException">The database could not be read: an empty list would be shown to the viewer as a group with no bans.</exception></summary>
         List<GroupBanEntry> GetGroupBans(UUID groupID);
 
         /// <summary>
@@ -77,9 +77,22 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
         /// </summary>
         GroupBanResult AddGroupBan(UUID groupID, UUID agentID, UUID bannedBy, int maxBans);
 
-        /// <summary>Lifts a ban; false when there was none.</summary>
+        /// <summary>Lifts a ban; false when there was none. <exception cref="GroupBansUnavailableException">The database could not be reached: a ban that was not lifted is not "a ban that was not there".</exception></summary>
         bool RemoveGroupBan(UUID groupID, UUID agentID);
         void RemoveAgentToGroupInvite(GroupRequestID requestID, UUID inviteID);
+
+        /// <summary>
+        /// Removes the invitation and says whether <b>this call</b> removed it (one conditional delete: of any number of answers made at the same moment exactly one gets true), so that an invitation is
+        /// answered once however many requests race for it. A provider that cannot delete conditionally (the remote XML-RPC service) answers true without removing it and leaves the removal to
+        /// <see cref="RemoveAgentToGroupInvite"/>, as before.
+        /// </summary>
+        bool TakeAgentToGroupInvite(GroupRequestID requestID, UUID inviteID);
+
+        /// <summary>
+        /// Puts an invitation that <see cref="TakeAgentToGroupInvite"/> took back, with its life starting again, when what accepting it should have done failed. Does nothing when the agent holds an
+        /// invitation to that group by now (a newer one wins).
+        /// </summary>
+        void RestoreAgentToGroupInvite(GroupInviteInfo invite);
 
 
         bool AddAgentToGroupRole(GroupRequestID requestID, UUID inviterID, UUID AgentID, UUID GroupID, UUID RoleID, bool bypassChecks);
@@ -129,6 +142,12 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
     }
 
     public enum GroupBanResult { Added, AlreadyBanned, ListFull, Unavailable }
+
+    /// <summary>The ban list could not be read or changed because the group database could not be reached; carries no text of the failure (a message can hold a host or a statement).</summary>
+    public sealed class GroupBansUnavailableException : Exception
+    {
+        public GroupBansUnavailableException() : base("The group ban list is unavailable") { }
+    }
 
     public class GroupInviteInfo
     {

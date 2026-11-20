@@ -158,7 +158,7 @@ a table, not a count of rows, because rows are deleted on delivery and a count w
 
 The service speaks JSON and builds no XML. **Text is stored as it was sent**; escaping is the serialiser's job on the way out. A bare `&`, `<`, `>`, quotes, a literal `&amp;`
 or `&lt;`, newlines, CR LF, tabs and an emoji go in and come out unchanged (`EveryCharacterClassRoundTripsAndOnlyTheControlCharacterGoes`). On the way in, the control
-characters U+0000 to U+0008, U+000B, U+000C, U+000E to U+001F and U+007F are removed from `message` and `fromAgentName` (tab, line feed and carriage return stay) and a surrogate
+characters U+0000 to U+0008, U+000B, U+000C, U+000E to U+001F and U+007F, **and the Unicode non-characters U+FDD0 to U+FDEF, U+FFFE and U+FFFF** (the last two end an XML writer: one such message made a whole `ReadOfflineMsgs` answer invalid), are removed from `message` and `fromAgentName` (tab, line feed and carriage return stay), **at the claim as well as at the store** (a row stored before the rule is cleaned as it is handed out), and a surrogate
 with no partner (an unpaired escape such as `\ud800`) is replaced by U+FFFD, so one resident's odd message is stored, not refused. One message that cannot be written
 out never fails the others in a claim (see `claim`). The tables are `utf8mb4` and the connection is MySqlConnector's (`utf8mb4`), so an emoji is kept whole.
 
