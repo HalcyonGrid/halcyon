@@ -56,6 +56,29 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
         int RemoveAgentFromGroup(GroupRequestID requestID, UUID RequesterID, UUID AgentID, UUID GroupID);
 
         GroupInviteInfo GetAgentToGroupInvite(GroupRequestID requestID, UUID inviteID);
+
+        /// <summary>
+        /// The invitation sent to the agent for the group, or null: a group holds one for an agent at a time (a new one replaces it). This is how <c>AcceptGroupInvite</c> and <c>DeclineGroupInvite</c>
+        /// find the invitation: by the invitee and the group, so a request can only ever reach its own caller's invitation. A provider that cannot look one up by invitee returns null.
+        /// </summary>
+        GroupInviteInfo GetAgentInviteToGroup(GroupRequestID requestID, UUID agentID, UUID groupID);
+
+        /// <summary>Whether this provider keeps group ban lists and the store has them (core upgrade 18). When it does not, nobody is banned and <c>GroupAPIv1</c> is not offered.</summary>
+        bool GroupBansAvailable();
+
+        /// <summary>Whether the group has banned the account. A ban keeps the account from joining (an invitation, open enrollment); it does not remove a member.</summary>
+        bool IsAgentBanned(UUID groupID, UUID agentID);
+
+        /// <summary>The group's bans, oldest first.</summary>
+        List<GroupBanEntry> GetGroupBans(UUID groupID);
+
+        /// <summary>
+        /// Bans the account, unless the group already holds <paramref name="maxBans"/> (the count and the insert are one step under a lock on the group, so the limit is exact however many bans race for the last places).
+        /// </summary>
+        GroupBanResult AddGroupBan(UUID groupID, UUID agentID, UUID bannedBy, int maxBans);
+
+        /// <summary>Lifts a ban; false when there was none.</summary>
+        bool RemoveGroupBan(UUID groupID, UUID agentID);
         void RemoveAgentToGroupInvite(GroupRequestID requestID, UUID inviteID);
 
 
@@ -96,6 +119,16 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
         /// </summary>
         int DeleteExpired();
     }
+
+    /// <summary>One entry of a group's ban list.</summary>
+    public sealed class GroupBanEntry
+    {
+        public UUID AgentID;
+        /// <summary>When the ban was made, seconds since the epoch by the database's clock.</summary>
+        public long BannedAt;
+    }
+
+    public enum GroupBanResult { Added, AlreadyBanned, ListFull, Unavailable }
 
     public class GroupInviteInfo
     {

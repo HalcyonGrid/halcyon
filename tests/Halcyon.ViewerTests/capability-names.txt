@@ -1,9 +1,11 @@
 AcceptFriendship
+AcceptGroupInvite
 AgentPreferences
 AgentProfile
 CopyInventoryFromNotecard
 CreateTaskInventoryItem
 DeclineFriendship
+DeclineGroupInvite
 EnvironmentSettings
 EventQueueGet
 ExtEnvironment
@@ -16,6 +18,7 @@ GetMesh
 GetObjectCost
 GetObjectPhysicsData
 GetTexture
+GroupAPIv1
 GroupMemberData
 HomeLocation
 InventoryAPIv3
@@ -26,6 +29,7 @@ NewFileAgentInventory
 ObjectMedia
 ObjectMediaNavigate
 ParcelPropertiesUpdate
+ReadOfflineMsgs
 RemoteParcelRequest
 RenderMaterials
 RequestTaskInventory

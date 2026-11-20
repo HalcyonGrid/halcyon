@@ -19,6 +19,7 @@ a region is not a service behind a balancer); the shared state is the core datab
 | `osrole`, `osgrouprolemembership` | the roles (Everyone and Owners exist from creation) and who holds which |
 | `osgroupmembership` | the members: group, agent, selected role, contribution, list-in-profile, accept-notices |
 | `osgroupinvite` | pending invitations (with `TMStamp`) |
+| `group_bans` | the accounts a group has banned (core upgrade 18; [the ban list](#the-ban-list)) |
 | `osgroupnotice` | the notices, with the sender, subject, text and the item a notice carries |
 | `offlines` | a notice for an offline member is stored as its notice id only, and rebuilt from `osgroupnotice` when it is replayed |
 
@@ -54,7 +55,8 @@ rule. Each has a test (`GroupLifecycleTests`, `GroupNoticeTests`, `GroupTests` i
 | Activate a group | `ActivateGroup` | membership (or no group): `Scene.MayActivateGroup`, in the UDP handler and in `ScenePresence` |
 | Roles the agent holds (titles) | `GroupTitlesRequest` | the agent's own roles only |
 | A group's profile | `GroupProfileRequest` | none: public, as the viewer's group search shows it |
-| The member list (`GroupMembersRequest`, and the `GroupMemberData` capability) | `GroupMembersRequest` | a member (or a god) sees the list; anyone else sees the owners only |
+| The member list (`GroupMembersRequest`, and the `GroupMemberData` capability) | `GroupMembersRequest` | a member (or a god) sees the list; anyone else sees the owners only; the capability answers a bounded, stably ordered page (below) |
+| The ban list (`GroupAPIv1`) | `MayManageBans` | a member whose roles hold `GroupBanAccess` (the Owners role holds every power), or a god; one `403` for every other reason (below) |
 | Role data, role members | `GroupRoleDataRequest`, `GroupRoleMembersRequest` | a member or a god; nobody else (before brief 38: anyone, any group id) |
 | Create a group | `CreateGroup` | a unique name; the fee when `[Economy] PriceGroupCreate` is above 0; making groups is not otherwise limited, by number or rate |
 | Change a group's identity and options | `UpdateGroupInfo` | `ChangeIdentity` for the charter, insignia, list, publish and mature flags; `ChangeOptions` for open enrollment and the fee; the part a sender may not change is left as it was and the rest applies |
@@ -63,11 +65,11 @@ rule. Each has a test (`GroupLifecycleTests`, `GroupNoticeTests`, `GroupTests` i
 | One notice | `GroupNoticeRequest` | the same |
 | Create, change, delete a role | `GroupRoleUpdate` | `CreateRole`, `RoleProperties` (name, title, description), `ChangeActions` (the powers), `DeleteRole`; a role keeps only powers its maker holds; the Everyone and Owners roles cannot be deleted; the Owners role's powers are the owners' to change |
 | Give or take a role | `GroupRoleChanges` | `AssignMember`, `AssignMemberLimited`, `RemoveMember`; the role's powers must all be held by the sender; the Owners role only by an owner; the receiver must be a member |
-| Join | `JoinGroupRequest` | open enrollment, or a pending invitation that has not expired; the 100-group limit |
+| Join | `JoinGroupRequest` | open enrollment, or a pending invitation that has not expired; the 100-group limit; **not banned** (checked in the provider's `AddAgentToGroup`, so every way in meets it) |
 | Leave | `LeaveGroupRequest` | the agent's own membership |
 | Eject | `EjectGroupMemberRequest` | `Eject` |
-| Invite | `InviteGroupRequest` | `Invite`, and the role rule above: the Owners role is never given by an invitation (the row does not record who sent it, so it cannot be checked again at accept) |
-| Accept or decline an invitation (instant message) | `OnInstantMessage` | the invitation was sent to the agent; not expired ("This invitation has expired."); the role still exists |
+| Invite | `InviteGroupRequest` | `Invite`, and the role rule above: the Owners role is never given by an invitation (the row does not record who sent it, so it cannot be checked again at accept); an account the group has banned is refused ("That resident is banned from the group.") |
+| Accept or decline an invitation (instant message, and the capabilities `AcceptGroupInvite` and `DeclineGroupInvite`) | `AnswerInvitation` (the one method both paths call: [invitations.md](invitations.md)) | the invitation was sent to the agent; not expired ("This invitation has expired."); the role still exists; the agent is not banned; the 100-group limit |
 | Send a notice (instant message) | `OnInstantMessage` | `SendNotices`; the sender is stored as the authenticated name, not the name in the message; a message with no client behind it sends none |
 | Take or decline a notice's item | `OnInstantMessage` | the notice IM's session id answers only to the member it was sent to, once; membership and `ReceiveNotices` are checked again at the accept |
 | Group chat: start, send, drop | `XmlRpcGroupsMessaging` | `JoinChat`; muters are skipped |
@@ -95,6 +97,32 @@ choice:
 
 The Everyone role of a new group has `AllowSetHome`, `JoinChat`, `AllowVoiceChat` and `ReceiveNotices` (the viewer's own defaults, less
 `Accountable`); the Owners role has every bit.
+
+### The ban list
+
+`GroupAPIv1` is **the group's ban list** (core upgrade 18, the table `group_bans`): what the viewer's "Banned Residents" tab and its "ban from all groups" use (Firestorm `llgroupmgr.cpp`,
+`getGroupBanRequestCoro`, `postGroupBanRequestCoro`, `processGroupBanRequest`; `llpanelgrouproles.cpp`, `LLPanelGroupBanListSubTab`; `llpanelgroupbulkban.cpp`; `roles_constants.h`, `GP_GROUP_BAN_ACCESS = 1 << 51`: all
+**Documented**). **It is not the member list**: the brief that planned this capability described it as "the member list for large groups", and the viewer does not use it for that (the member list is `GroupMemberData`,
+below). A ban list is what it is for, so that is what was built.
+
+| | |
+| --- | --- |
+| Read | `GET {cap}?group_id=` answers `{ group_id, ban_list: { <account id>: { ban_date } } }` (an LLSD date; the viewer shows it). An empty list is an empty map. |
+| Change | `POST {cap}?group_id=` with `{ ban_action: 1 (ban) or 2 (lift), ban_ids: [ids] }`; answers the list as it is afterwards, which is how the viewer sees what really happened. At most **100 ids** a request (the viewer's own limit, "to match server cap"; more is refused whole, `400`) and **500 bans** a group (the viewer's `GB_MAX_BANNED_AGENTS`): what fits is added and the answer is the list; the count and the insert are one step under a MySQL lock on the group, so the limit is exact however many regions race for the last places. An id twice is one; lifting a ban that is not there is not an error; **oneself and the group's owners are never banned** (chosen: not in the viewer). |
+| Who | A member whose roles hold `GroupBanAccess`, or a god. The Owners role holds every power. **Every other reason to refuse is the same `403`**: a stranger, a member without the power, a group that does not exist: the capability tells nobody which groups exist, and a probe cannot read a list it may not read. The power is asked before the body is read. |
+| What a ban does | **It stops a join, by every path**: the provider's `AddAgentToGroup` refuses a banned account whatever the caller says about checks (an invitation that was sent before the ban fails at its accept and is removed), and an invitation to a banned account is refused ("That resident is banned from the group."), after the inviter's own power is checked, so an inviter without the power learns nothing about bans. **It does not remove a member** (the viewer ejects separately: "a ban alone does not remove a current member", `banFromAllGroupsCoro`). |
+| Bounds | 30 requests a minute for an agent (`429`), a body of 16 KiB (`413`). A database away is `503`; a failure is `500` with no text. |
+| No table | A region whose database lacks core upgrade 18 logs one warning when it loads, **does not offer `GroupAPIv1`** and bans nobody; the `XmlRpc` provider has no ban list either. |
+| Not built | A ban reason (the viewer reads none, `// TODO: Ban Reason`), and an expiry. A ban survives the account leaving the group and the group's other changes; rows of a group that is gone stay (they are 100 bytes). |
+
+**The member list of a large group.** `GroupMemberData` reads the whole list from the database and, for each member who is online, asks the user service for their privacy preferences: a group of 100,000 was a single
+answer that cost 100,000 reads. It now takes the viewer's paging (`page_size`, `page_start`, `sort_column` 2 donated, 3 online, 4 title, `sort_descending`; **column 1, name, needs names the region does not have, and is the
+stable order**), answers **a page of at most 1000** (the viewer asks for 50) in a **fixed order** (the sort, then the account id) so that `page_start` means the same thing every time, and, with no `page_size` (the viewer's
+default: Firestorm's option `UseGroupMemberPagination` is off), **cuts a group larger than 5000 at 5000**. A request is read to 4 KiB (`413`), an agent may make 30 a minute (`429`). **Who may see** is unchanged (a member or
+a god sees the list; anyone else sees the owners). *Not known:* what a paging viewer expects when it asks again. Firestorm repeats its request with the **same** `page_start` while the page it got was full and brought a new member
+(`processCapGroupMembersResponse`), which only works if Second Life's server remembers where the last page ended; Halcyon answers the page asked for, so a viewer with the option on is shown the first page and stops. The
+check request `20-invitations-offline-groups` asks. The database read is still the whole list (a page is cut from it): bounding the read itself needs a provider change, and the cost that was removed is the per-member
+user-service call, which is the one that stalls.
 
 ## What is per process, and the bounds
 
@@ -138,7 +166,7 @@ between the check and the write is negligible beside it. The service's `core_con
 
 - **Group money** (`grid-features.md` row 17): no group ledger; contributions do nothing; buying group-owned land above 0 is blocked.
 - **A default group for a new account** (brief 4 of the grid-features list, after the account service).
-- **`GroupAPIv1` and the invitation capabilities** (brief 20), group voice.
+- **Group voice.** (`GroupAPIv1`, the invitation capabilities and the member list's paging are above and in [invitations.md](invitations.md).)
 - **Cross-process role push** and **cross-process chat session state** (above): by design not done; delivery works without them.
 - **The notices' limits and life in Second Life** (how long a subject and a message may be, how many the list shows, whether a departed member still
   sees them) have not been measured; no Second Life number is used in code or in these docs until it is. Halcyon keeps notices for ever,

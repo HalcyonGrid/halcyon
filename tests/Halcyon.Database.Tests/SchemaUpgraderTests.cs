@@ -286,6 +286,28 @@ namespace Halcyon.Database.Tests
         }
 
         [Test]
+        public void TheEighteenthCoreUpgradeAddsTheGroupBansTableAndChangesNothingElse()
+        {
+            // Handoff brief 20 session B item 5 (docs/groups.md): the accounts a group has banned, kept by GroupAPIv1.
+            UpgradeScript eighteenth = SchemaUpgrader.Scripts(SchemaKind.Core).Single(s => s.Version == 18);
+            string text = eighteenth.Read();
+            string[] statements = SqlScript.Split(text).ToArray();
+
+            Assert.That(eighteenth.Name, Is.EqualTo("group-bans"));
+            Assert.That(statements, Has.Length.EqualTo(1));
+            Assert.That(statements[0], Does.StartWith("CREATE TABLE IF NOT EXISTS `group_bans`").And.Contain("DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci"), "safe twice, utf8mb4 from the start");
+            Assert.That(statements[0], Does.Contain("PRIMARY KEY (`group_id`, `agent_id`)"), "an account is banned from a group once");
+            Assert.That(statements[0], Does.Contain("`group_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci").And.Contain("`agent_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci"), "written out");
+            Assert.That(text, Does.Not.Contain("DROP").And.Not.Contain("DELETE").And.Not.Contain("TRUNCATE").And.Not.Contain("UPDATE `").And.Not.Contain("INSERT INTO").And.Not.Contain("ALTER"), "no row is written and nothing existing is changed");
+            Assert.That(text, Does.Not.Contain("\r"), "LF line endings");
+
+            string dump = Schemas.Read(SchemaKind.Core);
+            Assert.That(dump, Does.Contain("CREATE TABLE `group_bans`"), "in the base dump too");
+            Assert.That(dump, Does.Not.Contain("INSERT INTO `group_bans`"), "and with no rows");
+            Assert.That(dump, Does.Contain("VALUES ('core', 18, 'group-bans'"), "the dump records the upgrade, so a new database is not upgraded again");
+        }
+
+        [Test]
         public void TheCoreDumpAlreadyIncludesEveryCoreUpgrade()
         {
             // A database made from the dump must not be "upgraded" again, and one made before must be: the dump
@@ -435,9 +457,10 @@ namespace Halcyon.Database.Tests
                 // the two of gridsettings (core 13: a setting's name and its text)
                 // the nine of the notecard record (core 14: ids, and an embedded item's name and description)
                 // the two of display_names (core 16: the account's id and the display name it set)
-                // and the two of friend_offers (core 17: the two accounts of an offer);
+                // the two of friend_offers (core 17: the two accounts of an offer)
+                // and the three of group_bans (core 18: the group, the banned account and who banned it);
                 // in the region dump the nine of the extended environments (region upgrade 2: ids, and a day cycle's name and LLSD).
-                int idColumnsWrittenMb4 = schema == "core" ? 1 + 8 + 6 + 2 + 2 + 9 + 2 + 2 : 4 + 5;
+                int idColumnsWrittenMb4 = schema == "core" ? 1 + 8 + 6 + 2 + 2 + 9 + 2 + 2 + 3 : 4 + 5;
 
                 Assert.That(converted, Is.EqualTo(AuditedTextColumns(schema).Values.Sum(c => c.Length) + idColumnsWrittenMb4), schema + " dump");
             }

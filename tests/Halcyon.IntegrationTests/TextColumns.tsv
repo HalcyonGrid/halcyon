@@ -13,6 +13,7 @@
 #        Core upgrade 14 (brief 48) adds notecard_checked and notecard_embedded the same way: ids, and the embedded item's name and description (the saved item's text, written utf8mb4 from the start).
 #        Core upgrade 16 (brief 20) adds display_names the same way: the account's id and the display name a resident set (written utf8mb4 from the start; the viewer's limit is 31 characters).
 #        Core upgrade 17 (brief 20 session B) adds friend_offers the same way: the two account ids of a pending friendship offer (written utf8mb4 from the start; no resident text).
+#        Core upgrade 18 (brief 20 session B) adds group_bans the same way: the group, the banned account and the account that banned it (written utf8mb4 from the start; no resident text).
 #        Region upgrade 2 (brief 16) adds region_environment and parcel_environment the same way: the ids, and a day cycle's name and its LLSD (the names of its frames are a resident's text, written utf8mb4 from the start).
 # toolkit: yes when the column is also in SchemaContract.tsv (the website toolkit reads or writes it).
 # users.username, users.lastname and regions.regionName are identifiers on purpose: the login lookup and the unique key depend on their collation.
@@ -156,6 +157,9 @@ core	friend_offers	from_agent_id	id-mb4	no
 core	friend_offers	to_agent_id	id-mb4	no
 core	gridsettings	name	id-mb4	no
 core	gridsettings	value	id-mb4	no
+core	group_bans	agent_id	id-mb4	no
+core	group_bans	banned_by	id-mb4	no
+core	group_bans	group_id	id-mb4	no
 core	hostsregister	host	id	no
 core	im_account_state	UUID	id	no
 core	im_account_state	lastname	id	no

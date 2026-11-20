@@ -987,6 +987,13 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
             if (GroupID == UUID.Zero)
                 return false;   // not a valid group
 
+            // A group's ban holds against every way in, an invitation that skips the other checks included (docs/groups.md "The ban list").
+            if (IsAgentBanned(GroupID, AgentID))
+            {
+                m_log.WarnFormat("[GROUPS]: {0} is banned from group {1} and was not added", AgentID, GroupID);
+                return false;
+            }
+
             if (!skipPermissionTests)
             {
                 if (!AgentCanJoinGroup(requestID, AgentID, GroupID, RoleID))
@@ -1116,6 +1123,12 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
                 }
             }
 
+            if (IsAgentBanned(groupID, agentID))
+            {
+                reason = "That resident is banned from the group.";
+                return (int)Constants.GenericReturnCodes.PERMISSION;
+            }
+
             // A group does not hold more invitations than it has had time to answer or expire (the invitee's own, if any, is replaced below).
             using (ISimpleDB counting = GetConnection())
             {
@@ -1216,6 +1229,174 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
                 }
             }
         }
+
+        public GroupInviteInfo GetAgentInviteToGroup(GroupRequestID requestID, LibreMetaverse.UUID agentID, LibreMetaverse.UUID groupID)
+        {
+            using (ISimpleDB db = GetConnection())
+            {
+                if (db == null)
+                    return null;
+
+                // Expired is worked out by the database, which stamped the row. A group holds one invitation for an agent (AddAgentToGroupInvite replaces any), so the newest if there were ever two.
+                string query =  " SELECT GroupID, RoleID, InviteID, AgentID, " +
+                                " (?days > 0 AND TMStamp < DATE_SUB(NOW(), INTERVAL ?days DAY)) AS Expired FROM osgroupinvite" +
+                                " WHERE osgroupinvite.AgentID = ?agentID AND osgroupinvite.GroupID = ?groupID ORDER BY TMStamp DESC LIMIT 1";
+
+                Dictionary<string, object> parms = new Dictionary<string, object>();
+                parms.Add("?agentID", agentID);
+                parms.Add("?groupID", groupID);
+                parms.Add("?days", InviteTtlDays);
+
+                List<Dictionary<string, string>> results = db.QueryWithResults(query, parms);
+                return results.Count == 1 ? this.MapGroupInviteInfoFromResult(results[0]) : null;
+            }
+        }
+
+        #region The ban list (core upgrade 18, docs/groups.md)
+
+        private static bool NoSuchTable(Exception e)
+        {
+            return e is MySqlConnector.MySqlException mysql && mysql.Number == 1146;
+        }
+
+        public bool GroupBansAvailable()
+        {
+            using (ISimpleDB db = GetConnection())
+            {
+                if (db == null)
+                    return false;
+
+                List<Dictionary<string, string>> rows = db.QueryWithResults("SELECT COUNT(*) AS n FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'group_bans'");
+                return rows.Count > 0 && Int64.Parse(rows[0]["n"]) > 0;
+            }
+        }
+
+        /// <summary>
+        /// A group database that has not had core upgrade 18 has no bans (it is not an error to join); any other failure reads as banned, so that a failing database is never a way past a ban, and
+        /// is recorded as a database failure (the resident is told groups are unavailable).
+        /// </summary>
+        public bool IsAgentBanned(LibreMetaverse.UUID groupID, LibreMetaverse.UUID agentID)
+        {
+            using (ISimpleDB db = GetConnection())
+            {
+                if (db == null)
+                    return true;
+
+                try
+                {
+                    List<Dictionary<string, string>> rows = db.QueryWithResults("SELECT COUNT(*) AS n FROM group_bans WHERE group_id = ?groupID AND agent_id = ?agentID",
+                        new Dictionary<string, object> { { "?groupID", groupID }, { "?agentID", agentID } });
+                    return rows.Count > 0 && Int64.Parse(rows[0]["n"]) > 0;
+                }
+                catch (Exception e)
+                {
+                    if (NoSuchTable(e))
+                        return false;
+
+                    s_connectionFailed = true;
+                    LogConnectionFailure(e);
+                    return true;
+                }
+            }
+        }
+
+        public List<GroupBanEntry> GetGroupBans(LibreMetaverse.UUID groupID)
+        {
+            List<GroupBanEntry> bans = new List<GroupBanEntry>();
+            using (ISimpleDB db = GetConnection())
+            {
+                if (db == null)
+                    return bans;
+
+                try
+                {
+                    foreach (Dictionary<string, string> row in db.QueryWithResults("SELECT agent_id, banned_at FROM group_bans WHERE group_id = ?groupID ORDER BY banned_at, agent_id",
+                        new Dictionary<string, object> { { "?groupID", groupID } }))
+                    {
+                        if (UUID.TryParse(row["agent_id"], out UUID agent))
+                            bans.Add(new GroupBanEntry { AgentID = agent, BannedAt = Int64.Parse(row["banned_at"]) });
+                    }
+                }
+                catch (Exception e)
+                {
+                    if (!NoSuchTable(e))
+                    {
+                        s_connectionFailed = true;
+                        LogConnectionFailure(e);
+                    }
+                }
+            }
+
+            return bans;
+        }
+
+        public GroupBanResult AddGroupBan(LibreMetaverse.UUID groupID, LibreMetaverse.UUID agentID, LibreMetaverse.UUID bannedBy, int maxBans)
+        {
+            using (ISimpleDB db = GetConnection())
+            {
+                if (db == null)
+                    return GroupBanResult.Unavailable;
+
+                Dictionary<string, object> parms = new Dictionary<string, object>
+                {
+                    { "?groupID", groupID }, { "?agentID", agentID }, { "?by", bannedBy }, { "?lockName", "halcyon:group-bans:" + groupID },
+                };
+
+                try
+                {
+                    // The count and the insert are one step under a lock on the group (a named MySQL lock, held by this connection): the limit is exact whatever number of regions race for the last places.
+                    List<Dictionary<string, string>> got = db.QueryWithResults("SELECT GET_LOCK(?lockName, 5) AS locked", parms);
+                    if (got.Count == 0 || got[0]["locked"] != "1")
+                        return GroupBanResult.Unavailable;
+
+                    try
+                    {
+                        List<Dictionary<string, string>> there = db.QueryWithResults("SELECT COUNT(*) AS n FROM group_bans WHERE group_id = ?groupID AND agent_id = ?agentID", parms);
+                        if (Int64.Parse(there[0]["n"]) > 0)
+                            return GroupBanResult.AlreadyBanned;
+
+                        List<Dictionary<string, string>> count = db.QueryWithResults("SELECT COUNT(*) AS n FROM group_bans WHERE group_id = ?groupID", parms);
+                        if (Int64.Parse(count[0]["n"]) >= maxBans)
+                            return GroupBanResult.ListFull;
+
+                        db.QueryNoResults("INSERT INTO group_bans (group_id, agent_id, banned_at, banned_by) VALUES (?groupID, ?agentID, UNIX_TIMESTAMP(), ?by)", parms);
+                        return GroupBanResult.Added;
+                    }
+                    finally
+                    {
+                        db.QueryWithResults("SELECT RELEASE_LOCK(?lockName) AS released", parms);
+                    }
+                }
+                catch (Exception e)
+                {
+                    s_connectionFailed = true;
+                    LogConnectionFailure(e);
+                    return GroupBanResult.Unavailable;
+                }
+            }
+        }
+
+        public bool RemoveGroupBan(LibreMetaverse.UUID groupID, LibreMetaverse.UUID agentID)
+        {
+            using (ISimpleDB db = GetConnection())
+            {
+                if (db == null)
+                    return false;
+
+                try
+                {
+                    return db.QueryNoResults("DELETE FROM group_bans WHERE group_id = ?groupID AND agent_id = ?agentID", new Dictionary<string, object> { { "?groupID", groupID }, { "?agentID", agentID } }) > 0;
+                }
+                catch (Exception e)
+                {
+                    s_connectionFailed = true;
+                    LogConnectionFailure(e);
+                    return false;
+                }
+            }
+        }
+
+        #endregion
 
         private GroupInviteInfo MapGroupInviteInfoFromResult(Dictionary<string, string> result)
         {
