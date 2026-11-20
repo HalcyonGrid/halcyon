@@ -404,6 +404,22 @@ fails when one passes an identifier that is a session id, a secure session id or
 a login session). A new log line needing to say "which session" says which agent. The stream's redaction also hides the value of a
 key named `session`, `circuit`, `ses` or `sid` as a net, not as the rule.
 
+## Bearer URLs, and where their randomness comes from
+
+A capability URL (the seed, every capability the seed names, the URL an upload is sent to, a script's `llRequestURL` address) is a bearer secret: whoever holds it is the agent as far as that one call goes, so a
+URL is a path nobody can guess and it is never logged (`LogSecretGuardTests` holds the identifiers that name one out of log calls; the HTTP server writes a `/CAPS/` path to no log line; the admin API's log stream
+redacts the shape as a net).
+
+* **A capability's path** is the agent's capability object path (`UUID.Random()`, which is `Guid.NewGuid()`: 122 random bits from the operating system's generator) with a suffix, or a path of its own made the same way.
+* **An upload's URL** is made by one class, `OneShotUploaders` (through `Caps.RegisterUploader`): `/CAPS/UL/` and 128 bits from `RandomNumberGenerator`, independent of the agent's capability path (a leaked upload URL must not
+  hand over the agent's capabilities), one post and then gone (a second, or a racing, post gets nothing), removed after ten minutes, at most 32 pending per agent (the oldest is dropped for a new one) and removed with the agent's capabilities.
+  Possession of the URL is the whole proof: the handler does not ask who posts.
+* **Circuit codes, session ids, tokens, nonces and pairing codes** come from `RandomNumberGenerator` or `UUID.Random()`. `Util.RandomClass` is `Random.Shared`: thread-safe, and for what is no secret (a spawn point,
+  where a tree grows, retry jitter); it is predictable and never mints a secret.
+
+`RandomnessGuardTests` holds the last rule at the source: every use of `Util.RandomClass`, `new Random(...)`, `Random.Shared` or `System.Random` under `src/` is on a list with the reason it is not a secret, a new
+one fails the build until it is either replaced or listed, and the files that mint capabilities, uploads, sessions, tokens and codes may have none at all.
+
 ## The record of what an administrator did
 
 Every admin API operation writes an audit line (`[ADMIN-API] user ... op ... outcome ...`, [admin-api.md](admin-api.md)). In the

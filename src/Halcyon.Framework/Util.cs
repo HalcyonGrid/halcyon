@@ -73,7 +73,6 @@ namespace Halcyon.Framework
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
         private static uint nextXferID = 5000;
-        private static Random randomClass = new Random();
         // Get a list of invalid file characters (OS dependent)
         private static string regexInvalidFileChars = "[" + new String(Path.GetInvalidFileNameChars()) + "]";
         private static string regexInvalidPathChars = "[" + new String(Path.GetInvalidPathChars()) + "]";
@@ -284,19 +283,27 @@ namespace Halcyon.Framework
             }
         }
 
+        /// <summary>
+        /// A shared pseudo-random source for things that are not secrets (a spawn point, where a tree grows, a retry's jitter). It is <see cref="Random.Shared"/>: safe to use from any
+        /// thread (a plain <c>new Random()</c> kept in a static field is not, and corrupts under concurrent use), and <b>not cryptographic</b>: its next value follows from the last few.
+        /// Never mint a capability, token, session, circuit code, nonce or invite from it (<c>RandomnessGuardTests</c> fails the build on it in the places that do); use
+        /// <see cref="UUID.Random"/> (a <see cref="Guid.NewGuid"/>, from the operating system's generator) or <see cref="System.Security.Cryptography.RandomNumberGenerator"/>.
+        /// </summary>
         public static Random RandomClass
         {
-            get { return randomClass; }
+            get { return Random.Shared; }
         }
 
+        /// <summary>A viewer's UDP circuit code: positive, from the operating system's cryptographic generator. With the agent's id and session id it is what a UDP circuit is opened with.</summary>
+        public static uint NewCircuitCode()
+        {
+            return (uint)RandomNumberGenerator.GetInt32(1, Int32.MaxValue);
+        }
+
+        /// <summary>A random string over <paramref name="alphabet"/> from the operating system's cryptographic generator (fit for a token or a code).</summary>
         public static string RandomString(uint length, string alphabet = "abcdefghijklmnopqrstuvwyxzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
         {
-            var chars = new char[length];
-            for (var i = 0u; i < length; i++)
-            {
-                chars[i] = alphabet[RandomClass.Next(alphabet.Length)];
-            }
-            return new string(chars);
+            return RandomNumberGenerator.GetString(alphabet, checked((int)length));
         }
 
         public static ulong UIntsToLong(uint X, uint Y)

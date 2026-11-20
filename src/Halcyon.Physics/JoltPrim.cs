@@ -1578,7 +1578,7 @@ namespace Halcyon.Physics
                 _vehicleDynamics.Simulate(timeStep, frameNum);
         }
 
-        private static Random _PrimRand = new Random();
+        private static readonly Random _PrimRand = Random.Shared;
 
         private void AddDepenetrationForce()
         {

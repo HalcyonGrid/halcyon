@@ -242,9 +242,6 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
                 try
                 {
-                    string capsBase = m_Caps.CapsBase;
-                    string uploaderPath = Util.RandomClass.Next(5000, 8000).ToString("0000");
-
                     Hashtable hash = (Hashtable)LLSD.LLSDDeserialize(Utils.StringToBytes(request));
                     LLSDTaskScriptUpdate llsdUpdateRequest = new LLSDTaskScriptUpdate();
                     LLSDHelpers.DeserializeOSDMap(hash, llsdUpdateRequest);
@@ -253,17 +250,12 @@ namespace Halcyon.Region.CoreModules.Capabilities
                         new TaskInventoryScriptUpdater(
                             llsdUpdateRequest.item_id,
                             llsdUpdateRequest.task_id,
-                            llsdUpdateRequest.is_script_running,
-                            capsBase + uploaderPath,
-                            m_httpServer);
+                            llsdUpdateRequest.is_script_running);
 
                     uploader.OnUpLoad += TaskScriptUpdated;
 
-                    m_httpServer.AddStreamHandler(new BinaryStreamHandler("POST", capsBase + uploaderPath, uploader.uploaderCaps));
-
-                    string uploaderURL = m_httpServer.PublicServerURI + capsBase + uploaderPath;
                     LLSDAssetUploadResponse uploadResponse = new LLSDAssetUploadResponse();
-                    uploadResponse.uploader = uploaderURL;
+                    uploadResponse.uploader = m_Caps.RegisterUploader(uploader.uploaderCaps);
                     uploadResponse.state = "upload";
 
                     // m_log.InfoFormat("[CAPS]: " +"ScriptTaskInventory response: {0}", LLSDHelpers.SerializeLLSDReply(uploadResponse)));
@@ -309,19 +301,12 @@ namespace Halcyon.Region.CoreModules.Capabilities
                 LLSDItemUpdate llsdRequest = new LLSDItemUpdate();
                 LLSDHelpers.DeserializeOSDMap(hash, llsdRequest);
 
-                string capsBase = m_Caps.CapsBase;
-                string uploaderPath = Util.RandomClass.Next(5000, 8000).ToString("0000");
-
-                ItemUpdater uploader =
-                    new ItemUpdater(llsdRequest.item_id, capsBase + uploaderPath, m_httpServer);
+                ItemUpdater uploader = new ItemUpdater(llsdRequest.item_id);
 
                 uploader.OnUpLoad += ItemUpdated;
 
-                m_httpServer.AddStreamHandler(new BinaryStreamHandler("POST", capsBase + uploaderPath, uploader.uploaderCaps));
-                string uploaderURL = m_httpServer.PublicServerURI + capsBase + uploaderPath;
-
                 LLSDAssetUploadResponse uploadResponse = new LLSDAssetUploadResponse();
-                uploadResponse.uploader = uploaderURL;
+                uploadResponse.uploader = m_Caps.RegisterUploader(uploader.uploaderCaps);
                 uploadResponse.state = "upload";
 
                 //            m_log.InfoFormat("[CAPS]: " +
@@ -350,11 +335,9 @@ namespace Halcyon.Region.CoreModules.Capabilities
                     if (client == null || !m_Scene.TryFindTaskNotecardToSave(client, taskID, itemID, out part, out item))
                         return TaskNotecardRefused();
 
-                    string uploaderPath = m_Caps.CapsBase + UUID.Random();
-                    TaskNotecardUpdater uploader = new TaskNotecardUpdater(itemID, taskID, uploaderPath, m_httpServer, TaskNotecardUpdated);
-                    m_httpServer.AddStreamHandler(new BinaryStreamHandler("POST", uploaderPath, uploader.uploaderCaps));
+                    TaskNotecardUpdater uploader = new TaskNotecardUpdater(itemID, taskID, TaskNotecardUpdated);
 
-                    return OSDParser.SerializeLLSDXmlString(new OSDMap { ["uploader"] = OSD.FromString(m_httpServer.PublicServerURI + uploaderPath), ["state"] = OSD.FromString("upload") });
+                    return OSDParser.SerializeLLSDXmlString(new OSDMap { ["uploader"] = OSD.FromString(m_Caps.RegisterUploader(uploader.uploaderCaps)), ["state"] = OSD.FromString("upload") });
                 }
                 catch (Exception e)
                 {
@@ -543,18 +526,12 @@ namespace Halcyon.Region.CoreModules.Capabilities
                     return OSDParser.SerializeLLSDXmlString(errorResponse);
                 }
 
-                string uploaderPath = Util.RandomClass.Next(5000, 8000).ToString("0000");
-                string uploaderURL = m_Caps.HttpListener.PublicServerURI + m_Caps.CapsBase + uploaderPath;
                 AssetUploader uploader =
                     new AssetUploader(assetName, assetDes, newAsset, newInvItem, parentFolder, inventory_type,
-                                      asset_type, nextOwnerPerm, groupPerm, everyonePerm, 
-                                      m_Caps.CapsBase + uploaderPath, m_Caps.HttpListener);
+                                      asset_type, nextOwnerPerm, groupPerm, everyonePerm);
                 uploader.OnUpLoad += UploadCompleteHandler;
 
-                m_Caps.HttpListener.AddStreamHandler(
-                    new BinaryStreamHandler("POST", m_Caps.CapsBase + uploaderPath, uploader.uploaderCaps));
-
-                uploadResponse["uploader"] = uploaderURL;
+                uploadResponse["uploader"] = m_Caps.RegisterUploader(uploader.uploaderCaps);
                 uploadResponse["state"] = "upload";
                 uploadResponse["resource_cost"] = resourceCost;
                 uploadResponse["upload_price"] = uploadCost;
@@ -1072,11 +1049,9 @@ namespace Halcyon.Region.CoreModules.Capabilities
                 public event UpLoadedAsset OnUpLoad;
                 private UpLoadedAsset handlerUpLoad = null;
 
-                private string uploaderPath = String.Empty;
                 private UUID newAssetID;
                 private UUID inventoryItemID;
                 private UUID parentFolder;
-                private IHttpServer httpListener;
                 private string m_assetName = String.Empty;
                 private string m_assetDes = String.Empty;
 
@@ -1089,15 +1064,12 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
                 public AssetUploader(string assetName, string description, UUID assetID, UUID inventoryItem,
                                      UUID parentFolderID, string invType, string assetType, 
-                                     PermissionMask nextOwnerPerm, PermissionMask groupPerm, PermissionMask everyonePerm,
-                                     string path, IHttpServer httpServer)
+                                     PermissionMask nextOwnerPerm, PermissionMask groupPerm, PermissionMask everyonePerm)
                 {
                     m_assetName = assetName;
                     m_assetDes = description;
                     newAssetID = assetID;
                     inventoryItemID = inventoryItem;
-                    uploaderPath = path;
-                    httpListener = httpServer;
                     parentFolder = parentFolderID;
                     m_assetType = assetType;
                     m_invType = invType;
@@ -1110,10 +1082,8 @@ namespace Halcyon.Region.CoreModules.Capabilities
                 ///
                 /// </summary>
                 /// <param name="data"></param>
-                /// <param name="path"></param>
-                /// <param name="param"></param>
                 /// <returns></returns>
-                public string uploaderCaps(byte[] data, string path, string param)
+                public string uploaderCaps(byte[] data)
                 {
                     UUID inv = inventoryItemID;
                     string res = String.Empty;
@@ -1123,8 +1093,6 @@ namespace Halcyon.Region.CoreModules.Capabilities
                     uploadComplete.state = "complete";
 
                     res = LLSDHelpers.SerializeLLSDReply(uploadComplete);
-
-                    httpListener.RemoveStreamHandler("POST", uploaderPath);
 
                     handlerUpLoad = OnUpLoad;
                     if (handlerUpLoad != null)
@@ -1144,24 +1112,18 @@ namespace Halcyon.Region.CoreModules.Capabilities
             {
                 private readonly UUID m_itemID;
                 private readonly UUID m_primID;
-                private readonly string m_uploaderPath;
-                private readonly IHttpServer m_httpListener;
                 private readonly Func<UUID, UUID, byte[], UpdateItemResponse> m_update;
 
-                public TaskNotecardUpdater(UUID itemID, UUID primID, string path, IHttpServer httpServer, Func<UUID, UUID, byte[], UpdateItemResponse> update)
+                public TaskNotecardUpdater(UUID itemID, UUID primID, Func<UUID, UUID, byte[], UpdateItemResponse> update)
                 {
                     m_itemID = itemID;
                     m_primID = primID;
-                    m_uploaderPath = path;
-                    m_httpListener = httpServer;
                     m_update = update;
                 }
 
-                public string uploaderCaps(byte[] data, string path, string param)
+                /// <summary>One upload per uploader: the registry has taken the URL away before this runs, so a second post finds nothing.</summary>
+                public string uploaderCaps(byte[] data)
                 {
-                    // One upload per request for an uploader: a second post to the same URL finds nothing.
-                    m_httpListener.RemoveStreamHandler("POST", m_uploaderPath);
-
                     try
                     {
                         UpdateItemResponse response = m_update(m_itemID, m_primID, data);
@@ -1194,25 +1156,19 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
                 private UpdateItem handlerUpdateItem = null;
 
-                private string uploaderPath = String.Empty;
                 private UUID inventoryItemID;
-                private IHttpServer httpListener;
 
-                public ItemUpdater(UUID inventoryItem, string path, IHttpServer httpServer)
+                public ItemUpdater(UUID inventoryItem)
                 {
                     inventoryItemID = inventoryItem;
-                    uploaderPath = path;
-                    httpListener = httpServer;
                 }
 
                 /// <summary>
                 ///
                 /// </summary>
                 /// <param name="data"></param>
-                /// <param name="path"></param>
-                /// <param name="param"></param>
                 /// <returns></returns>
-                public string uploaderCaps(byte[] data, string path, string param)
+                public string uploaderCaps(byte[] data)
                 {
                     UUID inv = inventoryItemID;
                     string res = String.Empty;
@@ -1228,7 +1184,6 @@ namespace Halcyon.Region.CoreModules.Capabilities
                     {
                         // Nothing was saved (refused, or the store failed: the viewer has been told why). It used to be answered "complete" with a zero asset, which a
                         // viewer takes for a saved notecard or script.
-                        httpListener.RemoveStreamHandler("POST", uploaderPath);
                         return OSDParser.SerializeLLSDXmlString(new OSDMap { ["uploader"] = OSD.FromString(String.Empty), ["state"] = OSD.FromString("error") });
                     }
 
@@ -1268,8 +1223,6 @@ namespace Halcyon.Region.CoreModules.Capabilities
                         res = LLSDHelpers.SerializeLLSDReply(uploadComplete);
                     }
 
-                    httpListener.RemoveStreamHandler("POST", uploaderPath);
-
                     return res;
                 }
             }
@@ -1286,40 +1239,28 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
             private UpdateTaskScript handlerUpdateTaskScript = null;
 
-            private string uploaderPath = String.Empty;
             private UUID inventoryItemID;
             private UUID primID;
             private bool isScriptRunning;
-            private IHttpServer httpListener;
 
-            public TaskInventoryScriptUpdater(UUID inventoryItemID, UUID primID, int isScriptRunning,
-                                                string path, IHttpServer httpServer)
+            public TaskInventoryScriptUpdater(UUID inventoryItemID, UUID primID, int isScriptRunning)
             {
                 this.inventoryItemID = inventoryItemID;
                 this.primID = primID;
 
                 // This comes in over the packet as an integer, but actually appears to be treated as a bool
                 this.isScriptRunning = (0 == isScriptRunning ? false : true);
-
-                uploaderPath = path;
-                httpListener = httpServer;
             }
 
             /// <summary>
             ///
             /// </summary>
             /// <param name="data"></param>
-            /// <param name="path"></param>
-            /// <param name="param"></param>
             /// <returns></returns>
-            public string uploaderCaps(byte[] data, string path, string param)
+            public string uploaderCaps(byte[] data)
             {
                 try
                 {
-                    //                    m_log.InfoFormat("[CAPS]: " +
-                    //                                     "TaskInventoryScriptUpdater received data: {0}, path: {1}, param: {2}",
-                    //                                     data, path, param));
-
                     string res = String.Empty;
 
                     UpdateItemResponse response = new UpdateItemResponse();
@@ -1362,10 +1303,6 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
                         res = LLSDHelpers.SerializeLLSDReply(uploadComplete);
                     }
-
-                    httpListener.RemoveStreamHandler("POST", uploaderPath);
-
-                    // m_log.InfoFormat("[CAPS]: TaskInventoryScriptUpdater.uploaderCaps res: {0}", res);
 
                     return res;
                 }

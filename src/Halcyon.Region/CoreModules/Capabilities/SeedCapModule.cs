@@ -104,7 +104,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
             IRequestHandler reqHandler = new RestStreamHandler("POST", caps.CapsBase + m_requestPath, handler.SeedCapRequest);
             caps.RegisterHandler("SEED", reqHandler); 
 
-            m_log.DebugFormat("[CAPS]: Registered seed capability {0} for {1}", caps.CapsBase + m_requestPath, agentID);
+            m_log.DebugFormat("[CAPS]: Registered seed capability for {0}", agentID);
         }
 
         private class SeedCapsHandler

@@ -160,6 +160,15 @@ namespace Halcyon.Framework.Communications.Capabilities
         }
 
         /// <summary>
+        /// Gives the viewer a one-shot URL to send an upload to: <paramref name="accept"/> gets the posted bytes, once, and returns the answer. The URL is unguessable, not derived from this
+        /// capability path, removed after its post or after ten minutes, and removed with the agent's capabilities (see <see cref="OneShotUploaders"/>). Returns the full URL; never log it.
+        /// </summary>
+        public string RegisterUploader(Func<byte[], string> accept)
+        {
+            return m_httpListener.PublicServerURI + OneShotUploaders.Shared.Register(m_httpListener, m_agentID, accept);
+        }
+
+        /// <summary>
         /// Remove all CAPS service handlers.
         ///
         /// </summary>
@@ -168,6 +177,8 @@ namespace Halcyon.Framework.Communications.Capabilities
         /// <param name="restMethod"></param>
         public void DeregisterHandlers()
         {
+            OneShotUploaders.Shared.CancelAgent(m_agentID);
+
             if (m_capsHandlers != null)
             {
                 foreach (string capsName in m_capsHandlers.Caps)
