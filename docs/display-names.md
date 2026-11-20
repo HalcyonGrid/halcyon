@@ -74,10 +74,39 @@ A region reads the table at every request, so either takes effect at once (a vie
 
 ### What does not change: legacy names stay the wire identity
 
-A display name is a label. **Chat, instant messages, group notices, the friends list, calling cards, offers, the avatar picker, search and every `from` name the region sends carry the legacy name as before**, and the
-LSL functions `llGetDisplayName` and `llRequestDisplayName` still answer the legacy name (an LSL function's behaviour is a contract; whether they should answer the display name is the owner's decision). The viewer
-draws the display name itself, from its own cache, over the legacy name it was sent. So a display name never reaches a log, a mute list, a ban list or a script, and a resident cannot impersonate another in any text the
-region writes; the hostile-input rules above protect the viewer's own drawing.
+A display name is a label. **Chat, instant messages, group notices, the friends list, calling cards, offers, the avatar picker, search and every `from` name the region sends carry the legacy name as before**; the
+viewer draws the display name itself, from its own cache, over the legacy name it was sent. So a display name never reaches a log, a mute list, a ban list or an object's chat, and a resident cannot impersonate
+another in any text the region writes; the hostile-input rules above protect the viewer's own drawing. **The one place a script sees a display name is the four name functions below**, which return it only when a
+script asks for it by name; `llKey2Name`, `llDetectedName` and `llGetObjectDetails` still carry the legacy name.
+
+### What a script sees
+
+Owner decision (2026-11-20): `llGetDisplayName` and `llRequestDisplayName` answer the display name, as Second Life does, and `llGetUsername` and `llRequestUsername` its user name (lower case, `first.last`).
+They were the legacy name before ([upgrading.md](upgrading.md#lsl-names-llgetdisplayname-and-llgetusername-answer-what-second-life-answers)). Levels as above: the wiki is **Documented** (the LSL wiki pages
+`llGetDisplayName`, `llRequestDisplayName`, `llGetUsername` and `llRequestUsername`, read 2026-11-20); nothing here is **Measured** yet (the check request `20-lsl-names` is written).
+
+| Function | What it answers | Level |
+| --- | --- | --- |
+| `llGetDisplayName(key)` | The display name of an avatar **in the region** (a root or a child agent); **an empty string** for a key that is not such an avatar: a bad key, the null key, an object, an avatar elsewhere. An account with no display name gets its legacy name, with the placeholder last name "Resident" left out (`DisplayNameRules.LegacyName`): the same string `GetDisplayNames` gives as `display_name`, because both read the one record (`AgentNames.EffectiveDisplayName`). | The wiki: "an empty string" for a key not present in or known to the region (Documented); the same record as the capability (Halcyon's design, tested). Second Life also answers for a child agent and "for a short period after the avatar leaves" (Documented): Halcyon answers for child agents too and not after. |
+| `llRequestDisplayName(key)` | By `dataserver`, the same name for **any avatar on the grid**, in the region or not, online or not; the legacy-derived name when none is stored. A key that is not an account, a bad key or the null key is answered with an **empty string**. | The wiki: the avatar need not be in the region or online (Documented); "if the request fails for any reason, there will be no error notice or dataserver event" (Documented): **Halcyon answers empty instead of staying silent**, so a script that waits is not left hanging; the owner's instruction, and the check request asks what Second Life does. |
+| `llGetUsername(key)` | The user name of an avatar in the region: lower case, `first.last`, and **the first name alone when the last name is "Resident"** (`DisplayNameRules.UserName`, which is also the capability's `username`). Empty for a key that is not such an avatar. It was "First Last". | The wiki: "If the avatar's lastname is "Resident", only the firstname will be returned" with the example "joe" not "joe.resident" (Documented); lower case and a dot between the names: Documented in the viewer (`LLAvatarName::fromString`, the same rule the capability's `username` follows; the wiki page for the function gives no general format). |
+| `llRequestUsername(key)` | By `dataserver`, the user name of any avatar on the grid; empty for a key that is not an account or not a key. | The wiki: the event is not raised if the id is not an avatar (Documented): Halcyon answers empty, as above. |
+
+**The delay is 0.** The wiki gives a forced delay of 0.0 seconds for all four (Documented); the old code slept 0.1 s in the two requests (as `llRequestAgentData` does). A script that asks for names in a loop is
+bounded by the lookup's memory below, not by a sleep. **The check request asks what Second Life does** (it may be 0.1 s: the wiki is sometimes out of date), and the constant is one line
+(`NameFunctionDelay` in `LSLSystemAPI.cs`).
+
+**Where the names come from.** The region's `DisplayNameDirectory` (`src/Halcyon.Region/CoreModules/Avatar/DisplayNames/`), registered by the module that offers the capabilities, so there is one lookup and one rule.
+It reads `DisplayNameStore` (two `SELECT`s, as the capability does) and **keeps what it read for 30 seconds in a memory of at most 2048 names** (two generations of 1024: when the newer is full the older is dropped), misses
+included, so `llGetDisplayName` in a loop is one read, and a made-up key asked for again is not another. A change made through **this region's** capability drops the name at once; a change made in another region is seen by
+this region's scripts within 30 seconds (the viewer's own cache is `CacheSeconds`, 10 minutes). The capability itself does not use the memory: it reads the table at every request, as before. A script never sees a database
+error: a name that cannot be read is answered with the legacy name (the get) or an empty string (the request), and the log gets one Debug line with the exception's type.
+
+**With display names off** (`[DisplayNames] Enabled = false`, no core connection or no table), there is no lookup: `llGetDisplayName` answers the legacy name (as the viewers show), and `llRequestDisplayName` the legacy name
+from the user service. `llGetUsername` and `llRequestUsername` do not depend on display names and answer the user name either way.
+
+**Getting the legacy name.** `llKey2Name(key)` still answers "First Last" for an avatar in the region (and an object's name for an object). There is no function for the legacy name of an avatar elsewhere.
+A script that compared `llGetDisplayName` or `llGetUsername` with a stored "First Last" must use `llKey2Name`, or compare against the new form.
 
 ## Security
 
@@ -108,4 +137,4 @@ Second Life sends `DisplayNameUpdate` to friends and to the avatars near; its se
 
 `DisplayNameRulesTests` (every case of the filler, mark-stack and NFC rules) and `DisplayNameEventsTests` (`tests/Halcyon.Region.Tests/CoreModules/`: the name rules with hostile and international input, the settings' bounds, the rate limiter, the event bodies and error tags);
 `DisplayNameTests` (`tests/Halcyon.ViewerTests/`: a headless viewer on a real region: the batch and its bound, the cache header, a change with its reply and the other viewer being told, the conflict, the wait,
-reset, an operator's block and reset, hostile names, two simultaneous changes from one agent with exactly one winner, a request flood, the setting off); `DisplayNameStoreRaceTests` and `DisplayNamesSchemaTests` (`tests/Halcyon.IntegrationTests/`, MySQL: sixteen simultaneous writes with one winner; a database without the table offers nothing); `AgentRateLimiterTests`. The SQL is run by those tests against MySQL; `SchemaUpgraderTests` and `HalcyonDatabaseToolTests` hold the upgrade.
+reset, an operator's block and reset, hostile names, two simultaneous changes from one agent with exactly one winner, a request flood, the setting off); `DisplayNameStoreRaceTests` and `DisplayNamesSchemaTests` (`tests/Halcyon.IntegrationTests/`, MySQL: sixteen simultaneous writes with one winner; a database without the table offers nothing); `AgentRateLimiterTests`; `DisplayNameDirectoryTests` (`tests/Halcyon.Region.Tests/CoreModules/`: the lookup's memory, its bound, its time and the forgetting) and `NameFunctionTests` (`tests/Halcyon.Scripting.Tests/`: the four functions on a scene with a present avatar, bad keys, the delay and the agreement with the capability's record, one through the compiler and the VM). The SQL is run by those tests against MySQL; `SchemaUpgraderTests` and `HalcyonDatabaseToolTests` hold the upgrade.

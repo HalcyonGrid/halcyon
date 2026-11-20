@@ -452,6 +452,10 @@ Added after the review of session A (the harness covers the rules; these are wha
 - [ ] **A long note.** Paste more than 4096 characters into the Notes tab and save: Halcyon refuses it (`NotesMaxBytes`; the viewer's own field takes 65530), and the note you had before is still there on reopening. Then the viewer's own message for a refused save is the check: it should say the save failed, not seem to succeed.
 - [ ] **A blank-looking display name.** Paste a name of a Hangul filler (U+3164, from a character-map tool) into the display name dialog: the viewer says the name contains invalid characters.
 
+### Brief 20: LSL names
+
+- [ ] **A script's names.** Rez a prim with a script that says `llGetDisplayName(llGetOwner())` and `llGetUsername(llGetOwner())` on touch, and `llRequestDisplayName` of a key of an avatar who is not in the region (a `dataserver` handler says the answer): after a display name change in the dialog it says the new name at once (the `llRequestDisplayName` one within 30 seconds if the change was made in another region), and the user name is lower case with a dot (`first.last`, the first name alone for the last name Resident).
+
 ### Brief 31: TLS in front of the grid (ADR 0030)
 
 Automated: `TlsViewerTests` (the pinned Caddy in `tls internal` mode in the layout of ADR 0030 decision 9, two host names and a route per region process; a headless viewer logs in over

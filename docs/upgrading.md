@@ -45,12 +45,26 @@ Debug, not Info.
 Residents can now set a display name ([display-names.md](display-names.md)): a region offers `GetDisplayNames` and `SetDisplayName`, and viewers draw the display name beside the account's name.
 **What you must do: run `hc-database --upgrade --type core` first.** The upgrade adds one table, `display_names`, to the core database; it changes no existing table, column or row, the website toolkit does not
 know the table, and it is safe to run twice. **A region whose database lacks core upgrade 16 logs one warning when it loads and does not offer the two capabilities** (viewers show legacy names); nothing else about the region changes. The table is looked for when the region loads, so run the upgrade before the regions start, or restart a region after it. The legacy first and last
-name remain what chat, instant messages, notices, logs and scripts carry (`llGetDisplayName` still answers the legacy name).
+name remain what chat, instant messages, notices and logs carry (the four name functions of scripts answer differently: see [LSL names](#lsl-names-llgetdisplayname-and-llgetusername-answer-what-second-life-answers)).
 
 What an operator will notice: the new `[DisplayNames]` section (`Enabled`, `ChangeIntervalDays` (7), `MaxLength` (31), `CacheSeconds` (600), `MaxIdsPerLookup` (100), `LookupsPerMinute` (120),
 `ChangeRequestsPerMinute` (6): [configuration.md](configuration.md#displaynames)); `Enabled = false` offers neither capability, and viewers show legacy names only. A name change is told to the viewers in the region at once and
 to the rest when the name they hold expires (at most `CacheSeconds`). **There is no web page, console command or admin route to moderate a name yet**: reset or block with SQL on `display_names` (the two statements
 are in [display-names.md](display-names.md#moderation)).
+
+## LSL names: `llGetDisplayName` and `llGetUsername` answer what Second Life answers (script-visible; nothing to run)
+
+Owner decision, 2026-11-20 ([display-names.md](display-names.md#what-a-script-sees)). Four functions answered the legacy name "First Last"; now:
+
+- `llGetDisplayName(key)` answers the **display name** of an avatar in the region (the legacy name, without "Resident", for an account that has none; an empty string for a key that is not an avatar in the region).
+- `llRequestDisplayName(key)` answers it by `dataserver` for **any avatar on the grid** (it used to be the legacy name, from the user service). An id that is not an account, or not a key, now answers an empty string; a bad key used to throw an error into the script engine.
+- `llGetUsername(key)` and `llRequestUsername(key)` answer the **user name**: lower case, `first.last`, and the first name alone for the last name "Resident" (`ada.lovelace`, `joe`), no longer "Ada Lovelace".
+- The forced delay of the two requests is 0 (the wiki's), not 0.1 s.
+
+**What to change:** a script that compared the result of `llGetDisplayName` or `llGetUsername` with a stored legacy name ("First Last") will no longer match. For an avatar in the region `llKey2Name(key)` still gives
+"First Last". There is no function for the legacy name of an avatar who is not in the region. A display name is not unique and the resident chooses it: **never use it to identify anyone** (use the key); the user name is the
+stable text. A region with `[DisplayNames] Enabled = false` (or without the table) answers the legacy name from `llGetDisplayName`, as the viewers show. A change of display name through this region is seen by its scripts at once, one made in
+another region within 30 seconds.
 
 ## Profiles by capability: nothing to run, one new settings section (handoff brief 20)
 
