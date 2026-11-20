@@ -105,6 +105,24 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
+        public void ThePictureAtTheLargestSizeTheSettingAllowsIsDecodedUnderTheLimitsItIsGiven()
+        {
+            // The decoder's own limits are made from the setting: a legal picture at the edge of it must not be refused by them. 512 by 512 is the default maximum; an alpha channel makes four components.
+            ProfileImageDecodeGate gate = NewGate();
+            using (SKBitmap bitmap = Picture(512, 512))
+            {
+                byte[] jp2 = J2K.Encode(bitmap, true);
+                Assert.That(jp2.Length, Is.LessThan(MaxBytes * 2));
+                Assert.That(ProfileImageRules.TryCheck(jp2, jp2.Length, 512, gate, out byte[] stored, out string reason), Is.True, reason);
+                Assert.That(J2K.TryDecode(stored, out SKBitmap decoded), Is.True);
+                using (decoded)
+                    Assert.That((decoded.Width, decoded.Height), Is.EqualTo((512, 512)));
+            }
+
+            Assert.That(ProfileImageRules.TryCheck(Jp2(64, 64), MaxBytes, 64, gate, out _, out string small), Is.True, "and at the smallest the setting can be: " + small);
+        }
+
+        [Test]
         public void ATileSideOf64IsAccepted()
         {
             ProfileImageDecodeGate gate = NewGate();
