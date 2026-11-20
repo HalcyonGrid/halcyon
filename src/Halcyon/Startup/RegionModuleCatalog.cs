@@ -87,6 +87,7 @@ namespace Halcyon
             new RegionModuleEntry("DisplayNamesModule", typeof(Halcyon.Region.CoreModules.Avatar.DisplayNames.DisplayNamesModule)),
             new RegionModuleEntry("EstateCapsModule", typeof(Halcyon.Region.CoreModules.World.Estate.EstateCapsModule)),
             new RegionModuleEntry("ResourceCapsModule", typeof(Halcyon.Region.CoreModules.Capabilities.ResourceCapsModule)),
+            new RegionModuleEntry("LslSyntaxModule", typeof(Halcyon.Scripting.LslSyntax.LslSyntaxModule)),
             new RegionModuleEntry("Halcyon.Region.CoreModules.Capabilities.TaskInventoryCapsModule", typeof(Halcyon.Region.CoreModules.Capabilities.TaskInventoryCapsModule)),
             new RegionModuleEntry("TerrainModule", typeof(Halcyon.Region.CoreModules.World.Terrain.TerrainModule)),
             new RegionModuleEntry("WorldMapModule", typeof(Halcyon.Region.CoreModules.World.WorldMap.WorldMapModule)),

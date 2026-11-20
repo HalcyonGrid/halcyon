@@ -26,6 +26,7 @@ GroupAPIv1
 GroupMemberData
 HomeLocation
 InventoryAPIv3
+LSLSyntax
 LandResources
 LibraryAPIv3
 MapLayer
@@ -39,6 +40,7 @@ RemoteParcelRequest
 RenderMaterials
 RequestTaskInventory
 ResourceCostSelected
+ScriptDefinitions
 SetDisplayName
 SimulatorFeatures
 UpdateAgentInformation

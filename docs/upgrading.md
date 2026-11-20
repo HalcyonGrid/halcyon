@@ -120,6 +120,12 @@ region-tab's "Block parcel search" is now stored (the old message could not carr
 (Halcyon has none to give: a size of 0 KB beside an entry means "not known", and the totals are blank). **One changed bound on the old path as well:** a region-tab agent limit outside 0 to 255 is brought inside it (300 used to
 become 44), and an object bonus that is not a number from 0 to 100 is ignored.
 
+## The script editor knows Halcyon's functions: nothing to run (handoff brief 20 session C)
+
+A region now announces `LSLSyntaxId` in its simulator features and offers `LSLSyntax` and `ScriptDefinitions` ([script-editor-syntax.md](script-editor-syntax.md)). **Nothing to run, nothing to set.** The viewers' script
+editor then colours, completes and describes what Halcyon compiles (the Halcyon-only `iw*`, `bot*` and `hal*` functions and constants are known, and a Second Life function Halcyon lacks is not) instead of using Second Life's
+list; a function shows its signature and no description. The file is generated from the compiler's tables, so it follows Halcyon's releases by itself: a viewer fetches it once for each new version.
+
 ## Upload URLs are unguessable, used once and expire
 
 The URL a viewer is given to send an upload to (a notecard or script save, a settings save, a new file, a baked texture) used to be the agent's capability path followed by a four-digit

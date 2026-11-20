@@ -505,6 +505,9 @@ member list **with "UseGroupMemberPagination" on is no longer the first page onl
 - [ ] **Script Limits.** On a parcel you own with a scripted object on it, About Land, "Scripts...": the floater lists the object with its owner and position; the memory and URL totals are blank and each size reads 0 KB
       (expected: Halcyon has no number). The "Highlight" and "Return" buttons act on the listed object. Do the same on someone else's parcel: nothing is listed (refused).
 - [ ] **My Scripts and Wearing.** Wear an object with a script: Avatar > My Scripts lists it, and the Wearing panel's temporary attachments show its name.
+- [ ] **The script editor.** Open a script in a prim's contents on a Halcyon region: `iwGetLastOwner`, `botCreateBot` and `halGetLastOwner` are coloured as functions and show a tooltip with their signature (and no
+      description); `llGodLikeRezObject` is in the god-mode colour; a Second Life function that Halcyon lacks is not coloured. Log in again and open a script: the editor does not fetch the file a second time (the viewer's
+      cache has the id; a debug log with `SyntaxLSL` shows "SyntaxID has not changed").
 
 ### Brief 31: TLS in front of the grid (ADR 0030)
 
