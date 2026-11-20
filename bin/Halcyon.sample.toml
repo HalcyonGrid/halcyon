@@ -773,7 +773,7 @@
 #    UpdateIntervalMs = 250
 #    MaxMessagesPerViewerPerInterval = 32
 
-# PBR materials: the limits ModifyMaterialParams requests (and, from stage 17e, override messages) are held to
+# PBR materials: the limits ModifyMaterialParams requests (and the override messages observers are sent) are held to
 #  (docs/configuration.md, docs/pbr-materials.md). A section of its own; every key is optional and the values
 #  shown are the defaults. There is no Enabled key: PBR is not switched off.
 #[PbrMaterials]

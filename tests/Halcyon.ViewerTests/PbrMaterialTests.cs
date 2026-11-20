@@ -18,7 +18,7 @@ namespace Halcyon.IntegrationTests.Viewer
     /// Applying a PBR material to a face (handoff brief 17 stage d, ADR 0042 point 5, docs/pbr-materials.md "Applying a material: who may, and which assets"), driven as LibreMetaverse and the viewer drive it:
     /// <c>ObjectManager.ApplyMaterialAsync</c> and <c>SetMaterialOverrideAsync</c> post an LLSD XML array of <c>{ object_id, side, asset_id, gltf_json }</c> to <c>ModifyMaterialParams</c>
     /// (<c>LLGLTFMaterialList::flushUpdatesOnce</c>, <c>modifyMaterialCoro</c>), and a second viewer reads the face's material in the extra parameters of the object update (type 0x80,
-    /// <c>LLRenderMaterialParams</c>). A face's override is stored by the region and is not sent to anyone yet (stage 17e): it is read here from the object the region serialises when the owner takes it into inventory (the region's own backup runs every five minutes).
+    /// <c>LLRenderMaterialParams</c>). A face's override is stored by the region and sent to the other viewers as its own message (<c>PbrOverrideTests</c>); here it is read from the object the region serialises when the owner takes it into inventory (the region's own backup runs every five minutes).
     /// </summary>
     [TestFixture]
     public class PbrMaterialTests
@@ -199,7 +199,7 @@ namespace Halcyon.IntegrationTests.Viewer
                 Assert.That(await owner.Client.Objects.SetMaterialOverrideAsync(owner.Client.Network.CurrentSim, cube.ID, 1, colour), Is.True);
                 int sent = observer.Updates(cube.ID);
                 await Task.Delay(1500);
-                Assert.That(observer.Updates(cube.ID), Is.EqualTo(sent), "an override alone is not an object update (stage 17e sends it as its own message)");
+                Assert.That(observer.Updates(cube.ID), Is.EqualTo(sent), "an override alone is not an object update (it is its own message: PbrOverrideTests)");
 
                 Halcyon.Region.Framework.Scenes.SceneObjectGroup held = await TakeAndRead(owner, alice, cube);
                 PrimitiveBaseShape shape = held.RootPart.Shape;

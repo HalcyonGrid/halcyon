@@ -3184,6 +3184,22 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             OutPacket(pack, ThrottleOutPacketType.Task);
         }
 
+        /// <summary>
+        /// A <c>GenericStreamingMessage</c> (high frequency, trusted, unencoded: a method and a variable block of data). Halcyon sends one method, a prim's PBR material overrides; the
+        /// caller made the data (the encoder holds it to the viewer's 7168 bytes). Reliable, as <see cref="SendObjectAnimation"/> is: the overrides are a state, and a lost message would
+        /// leave the viewer drawing the old one until the next change. The name of the throttle is the same: it is object data.
+        /// </summary>
+        public void SendGenericStreamingMessage(ushort method, byte[] data)
+        {
+            GenericStreamingMessagePacket pack = (GenericStreamingMessagePacket)PacketPool.Instance.GetPacket(PacketType.GenericStreamingMessage);
+            pack.MethodData = new GenericStreamingMessagePacket.MethodDataBlock();
+            pack.MethodData.Method = method;
+            pack.DataBlock = new GenericStreamingMessagePacket.DataBlockBlock();
+            pack.DataBlock.Data = data;
+            pack.Header.Reliable = true;
+            OutPacket(pack, ThrottleOutPacketType.Task);
+        }
+
         #endregion
 
         #region Avatar Packet/data sending Methods
