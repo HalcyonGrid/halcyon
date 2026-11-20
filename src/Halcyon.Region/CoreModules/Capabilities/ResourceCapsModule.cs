@@ -22,7 +22,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
     /// The capabilities <c>AttachmentResources</c> and <c>LandResources</c> (handoff brief 20 session C item 6, <c>docs/estate-capabilities.md</c>): the lists behind the viewer's "My Scripts" panel, the
     /// "Wearing" panel's temporary attachments and the land's "Script Limits" floater. <b>Halcyon answers what it knows and nothing it does not</b>: which attachments the agent wears, and which scripted
     /// objects stand on a parcel (with their names, owners and positions), but no memory or URL numbers (the script engine can report a script's memory only through a scheduler request that waits
-    /// up to ten seconds, which a list of objects cannot afford) and no summary: a field Halcyon has no number for is left out, so a viewer shows nothing for it instead of a zero that looks like a measurement.
+    /// up to ten seconds, which a list of objects cannot afford) and no summary: a field Halcyon has no number for is left out (the viewer reads a missing one as zero, so each row shows 0 KB and 0 URLs and the totals line is blank: <c>docs/estate-capabilities.md</c> says so).
     /// </summary>
     public class ResourceCapsModule : INonSharedRegionModule
     {
@@ -190,6 +190,9 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
             private const string SummaryKind = "summary", DetailsKind = "details";
 
+            /// <summary>The one text of the <c>404</c>: a parcel that is not in this region, a point outside it, and a parcel the agent may not list.</summary>
+            private const string NoSuchParcel = "There is no such parcel for you in this region.";
+
             /// <summary>
             /// The parcel the viewer names: its global id, or the "fake" id the viewer is given for a place it was told about by location (<c>Util.BuildFakeParcelID</c>, which names the region and the point),
             /// when that is a point of this region. Null when there is none here.
@@ -203,8 +206,11 @@ namespace Halcyon.Region.CoreModules.Capabilities
                     if (parcel.landData.GlobalID == id)
                         return parcel;
 
+                // A point is two sixteen bit numbers: any agent may name one outside the region, and the land module throws (and warns) for it, so it is a parcel that is not here and nothing more.
                 Util.ParseFakeParcelID(id, out ulong handle, out uint x, out uint y);
-                return handle == m_scene.RegionInfo.RegionHandle ? m_scene.LandChannel.GetLandObject((int)x, (int)y) : null;
+                if (handle != m_scene.RegionInfo.RegionHandle || x >= Constants.RegionSize || y >= Constants.RegionSize)
+                    return null;
+                return m_scene.LandChannel.GetLandObject((int)x, (int)y);
             }
 
             /// <summary>The parcel's script lists are for the ones who may see the parcel's objects: the test the <c>ParcelObjectOwnersRequest</c> message uses (<c>LandObject.sendLandObjectOwners</c>).</summary>
@@ -214,8 +220,17 @@ namespace Halcyon.Region.CoreModules.Capabilities
             }
 
             /// <summary>
-            /// <c>POST {cap}</c> with <c>{ parcel_id }</c> (<c>LLPanelScriptLimitsRegionMemory::getLandScriptResourcesCoro</c>): <c>{ ScriptResourceSummary: url, ScriptResourceDetails: url }</c>. The same
-            /// answer for a parcel that is not here and for one the agent may not list is a <c>404</c> and a <c>403</c>: a parcel's existence is not a secret (the map shows it), its objects are.
+            /// The parcel the agent may list, or null: a parcel that is not here and one the agent may not list are the same answer (a <c>404</c>), so the answer says nothing about a parcel the agent may not see.
+            /// </summary>
+            private ILandObject FindListableParcel(UUID id)
+            {
+                ILandObject parcel = FindParcel(id);
+                return parcel != null && MayList(parcel) ? parcel : null;
+            }
+
+            /// <summary>
+            /// <c>POST {cap}</c> with <c>{ parcel_id }</c> (<c>LLPanelScriptLimitsRegionMemory::getLandScriptResourcesCoro</c>): <c>{ ScriptResourceSummary: url, ScriptResourceDetails: url }</c>. A parcel that is not here, a point outside the region and a parcel the agent
+            /// may not list are all the same <c>404</c>, so the answer says nothing about a parcel the agent may not see.
             /// </summary>
             public Reply Land(OSD body)
             {
@@ -225,11 +240,8 @@ namespace Halcyon.Region.CoreModules.Capabilities
                 if (!(body is OSDMap map) || !map.TryGetValue("parcel_id", out OSD id) || id.Type != OSDType.UUID)
                     return Failure(400, "The request is a map with the parcel_id.");
 
-                ILandObject parcel = FindParcel(id.AsUUID());
-                if (parcel == null)
-                    return Failure(404, "There is no such parcel in this region.");
-                if (!MayList(parcel))
-                    return Failure(403, "You may not list the scripts of this parcel.");
+                if (FindListableParcel(id.AsUUID()) == null)
+                    return Failure(404, NoSuchParcel);
 
                 string parcelId = id.AsUUID().ToString();
                 return new Reply
@@ -245,7 +257,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
             /// <summary>
             /// <c>GET {cap}/summary/{parcel}</c>: an empty map. The viewer reads <c>summary.used</c> and <c>summary.available</c> (memory and URLs): Halcyon has no budget of either for a parcel and no cheap
-            /// count of what is used, so it sends neither (the viewer logs that the summary has no memory and URL information and shows nothing for them), and the floater's "Refresh" is enabled by the answer.
+            /// count of what is used, so it sends neither (the viewer logs that the summary has no memory and URL information and leaves the totals line blank; each row shows 0 KB and 0 URLs), and the floater's "Refresh" is enabled by the answer.
             /// <c>GET {cap}/details/{parcel}</c>: <c>{ parcels: [ { id, local_id, name, owner_id, is_group_owned, objects: [ { id, name, owner_id, is_group_owned, location, resources: { } } ] } ] }</c>,
             /// the scripted objects over the parcel (the set the parcel's land impact is counted from), at most <see cref="MaxObjects"/>.
             /// </summary>
@@ -259,11 +271,9 @@ namespace Halcyon.Region.CoreModules.Capabilities
                     return Failure(404, "Not found");
                 string kind = parts[parts.Length - 2];
 
-                ILandObject parcel = FindParcel(id);
+                ILandObject parcel = FindListableParcel(id);
                 if (parcel == null)
-                    return Failure(404, "There is no such parcel in this region.");
-                if (!MayList(parcel))
-                    return Failure(403, "You may not list the scripts of this parcel.");
+                    return Failure(404, NoSuchParcel);
 
                 if (kind == SummaryKind)
                     return new Reply { Status = 200, Body = new OSDMap() };
