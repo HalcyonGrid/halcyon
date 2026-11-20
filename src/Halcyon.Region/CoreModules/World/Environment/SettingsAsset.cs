@@ -461,7 +461,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
 
             OSDArray keptTracks = new OSDArray();
             int waterKeys = 0;
-            int skyKeys = 0;
+            int groundKeys = 0;
             for (int index = 0; index < tracks.Count && index < MaxTracks; index++)
             {
                 OSDArray track = tracks[index] as OSDArray;
@@ -498,16 +498,17 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                     keptTrack.Add(kept);
                     if (index == 0)
                         waterKeys++;
-                    else
-                        skyKeys++;
+                    else if (index == 1)
+                        groundKeys++;
                 }
                 keptTracks.Add(keptTrack);
             }
 
             if (waterKeys < 1)
                 throw Bad("the day cycle has no water");
-            if (skyKeys < 1)
-                throw Bad("the day cycle has no sky");
+            // The viewers take a day with an empty water track or an empty ground-level sky track (1) as invalid (LLEnvironment::recordEnvironment), even when a higher sky track has keys.
+            if (groundKeys < 1)
+                throw Bad("the day cycle has no sky on its ground-level track");
 
             r["tracks"] = keptTracks;
             r["frames"] = keptFrames;

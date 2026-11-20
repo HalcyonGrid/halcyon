@@ -275,6 +275,27 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
+        public void ADayCycleWithAnEmptyWaterTrackOrAnEmptyGroundLevelSkyTrackIsRefusedAsTheViewerRefusesIt()
+        {
+            // LLEnvironment::recordEnvironment takes a day whose water track (0) or ground-level sky track (1) is empty as invalid, even when a higher sky track has keys.
+            OSDMap skyOnlyAbove = TinyDay();
+            OSDArray tracks = (OSDArray)skyOnlyAbove["tracks"];
+            tracks.Add(tracks[1]);
+            tracks[1] = new OSDArray();
+            SettingsCheck check = SettingsAsset.Check(Notation(skyOnlyAbove));
+            Assert.That(check.Ok, Is.False, "a sky on track 2 only");
+            Assert.That(check.Error, Does.Contain("ground-level"));
+
+            OSDMap noWater = TinyDay();
+            ((OSDArray)noWater["tracks"])[0] = new OSDArray();
+            Assert.That(SettingsAsset.Check(Notation(noWater)).Error, Does.Contain("no water"));
+
+            OSDMap okWithAnExtraTrack = TinyDay();
+            ((OSDArray)okWithAnExtraTrack["tracks"]).Add(new OSDArray());
+            Assert.That(SettingsAsset.Check(Notation(okWithAnExtraTrack)).Ok, Is.True, "the higher tracks may be empty");
+        }
+
+        [Test]
         public void ADayCycleIsHeldToTheViewersTrackAndKeyframeLimits()
         {
             OSDMap tooMany = TinyDay();
