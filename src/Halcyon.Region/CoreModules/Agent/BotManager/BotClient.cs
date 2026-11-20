@@ -65,7 +65,7 @@ namespace Halcyon.Region.CoreModules.Agent.BotManager
         #region Constructor
         public BotClient(string firstName, string lastName, Scene scene, Vector3 startPos, UUID ownerID)
         {
-            m_circuitCode = (uint)Util.RandomClass.Next(0, int.MaxValue);
+            m_circuitCode = Util.NewCircuitCode();
             m_UUID = UUID.Random();
             m_sessionId = UUID.Random();
             m_firstName = firstName;

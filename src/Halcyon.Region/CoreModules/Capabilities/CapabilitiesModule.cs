@@ -111,8 +111,9 @@ namespace Halcyon.Region.CoreModules.Capabilities
                 if (m_capsObjects.TryGetValue(agentId, out caps))
                 {
                     // Not the paths: a capability path is a bearer secret, and the log reaches the console's output event (the admin API's stream).
+                    bool samePath = caps.CapsObjectPath == capsPath;
                     m_log.WarnFormat("[CAPS]: Recreating caps for agent {0}.  The new caps path {1} the old one.",
-                                        agentId, caps.CapsObjectPath == capsPath ? "is" : "is not");
+                                        agentId, samePath ? "is" : "is not");
                 }
 
                 caps = new Caps(MainServer.Instance, capsPath, agentId, m_scene.RegionInfo.RegionName);

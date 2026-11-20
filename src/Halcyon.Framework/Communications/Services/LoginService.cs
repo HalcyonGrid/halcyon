@@ -508,7 +508,7 @@ namespace Halcyon.Framework.Communications.Services
                         logResponse.InventoryLibraryOwner = GetLibraryOwner();
                         logResponse.InventoryLibrary = GetInventoryLibrary();
 
-                        logResponse.CircuitCode = Util.RandomClass.Next();
+                        logResponse.CircuitCode = (int)Util.NewCircuitCode();
                         logResponse.Lastname = userProfile.SurName;
                         logResponse.Firstname = userProfile.FirstName;
                         logResponse.AgentID = agentID;

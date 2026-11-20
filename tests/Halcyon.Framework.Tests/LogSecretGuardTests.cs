@@ -16,6 +16,9 @@ namespace Halcyon.Framework.Tests
     /// call's closing parenthesis) and fails when its arguments or interpolation holes use an identifier that is a session id, a secure session id or a circuit code. String literals are
     /// not read (a message may say "session mismatch"; it may not carry the id), and comments are not code.
     ///
+    /// A capability path (the seed, a capability's URL) and an uploader URL are bearer secrets of the same kind: the identifiers that name one (<c>CapsBase</c>, <c>capsPath</c>, <c>uploaderUrl</c>,
+    /// <c>uploaderPath</c> and the like) are held out of log calls the same way.
+    ///
     /// The one exemption is written into the pattern with its reason, and nothing is allow-listed by file or line: <c>imSessionID</c> is the id of an instant-message conversation (a group
     /// chat or a conference, a value both parties and the group already know and that no call accepts as authority), not a login session.
     /// </summary>
@@ -27,7 +30,7 @@ namespace Halcyon.Framework.Tests
 
         // An identifier that names a session id, a secure session id or a circuit code, in any case and with any prefix or suffix (m_sessionId, aCircuit.SessionID, UCC.CircuitCode.Code's CircuitCode).
         // Exempt: imSessionID, an instant-message conversation's id (see the class comment). `cc` and `ses` are the abbreviations the code has used for a circuit code and a session.
-        private static readonly Regex s_secretName = new Regex(@"^(?!im_?session)(?:\w*session_?id\w*|\w*secure_?session\w*|\w*circuit_?code\w*|cc|ccode|ses|sessionguid)$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+        private static readonly Regex s_secretName = new Regex(@"^(?!im_?session)(?:\w*session_?id\w*|\w*secure_?session\w*|\w*circuit_?code\w*|cc|ccode|ses|sessionguid|\w*uploader_?(?:url|path)\w*|\w*caps_?(?:base|path|seed|object_?path)\w*|\w*seed_?(?:cap|url)\w*)$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
         private static readonly Regex s_identifier = new Regex(@"[A-Za-z_]\w*", RegexOptions.CultureInvariant);
 
@@ -230,6 +233,9 @@ namespace Halcyon.Framework.Tests
                 "m_log.InfoFormat(\"{0}\", agent.CurrentAgent.SessionID.ToString());",
                 "log.Warn(string.Format(\"{0}\", cc));",
                 "m_log.Debug($\"{string.Join(\",\", sessionIds)}\");",
+                "m_log.DebugFormat(\"seed {0}\", caps.CapsBase + path);",
+                "m_log.InfoFormat(\"uploader {0}\", uploaderURL);",
+                "m_log.Error($\"to {uploaderPath}\");",
             };
             foreach (string call in bad)
                 Assert.That(LogCalls(call).Select(c => SecretName(c.Arguments)).FirstOrDefault(), Is.Not.Null, call);

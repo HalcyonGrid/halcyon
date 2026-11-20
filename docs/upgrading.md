@@ -19,6 +19,14 @@ release notes name each item). Items are newest first within their release. This
    It applies the numbered scripts the database has not had, records each one, and is safe to repeat ([database.md](database.md#upgrading-a-database) has the list).
 3. **Read the items below** for the release you are going to, then start the grid servers and the regions.
 
+## Upload URLs are unguessable, used once and expire
+
+The URL a viewer is given to send an upload to (a notecard or script save, a settings save, a new file, a baked texture) used to be the agent's capability path followed by a four-digit
+number, or by a GUID, and stayed registered until it was used. It is now `/CAPS/UL/` followed by 128 random bits that have nothing of the agent's capability path in them, it takes one
+post, it is removed after ten minutes if nothing was posted, a viewer holds at most 32 at once (the oldest goes), and all of an agent's go with its capabilities. A viewer only ever posts to the URL it was given, so
+**there is nothing to do**; a reverse proxy that forwards `/CAPS/` keeps working. The same release draws circuit codes from the operating system's generator and no longer writes a `/CAPS/` path, a seed
+capability or an uploader URL to the log ([security.md](security.md#bearer-urls-and-where-their-randomness-comes-from)).
+
 ## Extended environments (EEP): region upgrade 2 (handoff brief 16)
 
 A region now offers the `ExtEnvironment`, `UpdateSettingsAgentInventory` and `UpdateSettingsTaskInventory` capabilities, so the current viewers' sky, water and day-cycle editors work ([environment.md](environment.md)).

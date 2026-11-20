@@ -20,7 +20,7 @@ namespace Halcyon.Data.SimpleDB
         private string _connectionString;
         private MySqlConnection _conn;
         private int _commandTimeout = 30;
-        private Random _rand = new Random();
+        private readonly Random _rand = Random.Shared;
 
         /// <summary>
         /// The minimum amount of time to pause before retrying a transaction the

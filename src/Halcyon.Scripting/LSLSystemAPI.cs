@@ -109,7 +109,7 @@ namespace Halcyon.Scripting
         /// Random number generator used for all scripts. This does not have to be 
         /// locked before use because all scripts run inside the script engine thread
         /// </summary>
-        private static Random s_random = new Random();
+        private static readonly Random s_random = Random.Shared;
 
         public LSLSystemAPI(IScriptEngine ScriptEngine, SceneObjectPart host, uint localID, UUID itemID)
         {

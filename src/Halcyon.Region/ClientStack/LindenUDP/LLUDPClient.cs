@@ -208,7 +208,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         /// Random number generator to select random streams to start sending data on
         /// during the dequeue phase
         /// </summary>
-        private Random _rand = new Random();
+        private readonly Random _rand = Random.Shared;
 
         /// <summary>
         /// keeps tract of what buckets were empty on the last dequeue to inform

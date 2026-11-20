@@ -341,8 +341,9 @@ namespace Halcyon.Region.CoreModules.Capabilities
                 m_eqLock = new object();
                 m_agentID = agentID;
                 m_Caps = caps;
-                Random rnd = new Random(Environment.TickCount);
-                m_batches = new EventQueueBatches(rnd.Next(30000000));
+                // Where this queue's batch ids start (a viewer's ack of an id from a queue that is gone is told from one of this queue's by it): not a secret, but this module
+                // mints capabilities and the guard keeps every pseudo-random source out of it.
+                m_batches = new EventQueueBatches(System.Security.Cryptography.RandomNumberGenerator.GetInt32(30000000));
                 DebugLevel = debugLevel;
             }
 
