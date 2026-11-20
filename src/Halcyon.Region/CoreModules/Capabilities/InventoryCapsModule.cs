@@ -1046,7 +1046,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
                 UUID.TryParse(notecardItem.CreatorId, out creator);
 
                 // A notecard copied out of the library into the agent's inventory still has the library owner as its creator: it is bridged against the library.
-                library = NotecardRecordKeeper.IsLibraryNotecard(library, creator, m_Scene.CommsManager.LibraryRoot.Owner);
+                library = NotecardRecordKeeper.IsLibraryNotecard(library, creator);
                 return true;
             }
 
