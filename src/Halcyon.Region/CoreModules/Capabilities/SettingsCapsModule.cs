@@ -4,6 +4,7 @@ using System;
 using System.Reflection;
 using Halcyon.Configuration;
 using Halcyon.Framework;
+using Halcyon.Framework.Servers;
 using Halcyon.Framework.Servers.HttpServer;
 using Halcyon.Region.Framework.Interfaces;
 using Halcyon.Region.Framework.Scenes;
@@ -26,6 +27,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
         private Scene m_scene;
+        private UploaderRegistry m_uploaders;
 
         public string Name { get { return "SettingsCapsModule"; } }
 
@@ -33,13 +35,22 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
         public void Initialize(IConfigSource source) { }
 
-        public void AddRegion(Scene scene) { m_scene = scene; }
+        public void AddRegion(Scene scene)
+        {
+            m_scene = scene;
+            m_uploaders = new UploaderRegistry(path => MainServer.Instance.RemoveStreamHandler("POST", path));
+        }
 
-        public void RegionLoaded(Scene scene) { scene.EventManager.OnRegisterCaps += OnRegisterCaps; }
+        public void RegionLoaded(Scene scene)
+        {
+            scene.EventManager.OnRegisterCaps += OnRegisterCaps;
+            scene.EventManager.OnDeregisterCaps += OnDeregisterCaps;
+        }
 
         public void RemoveRegion(Scene scene)
         {
             scene.EventManager.OnRegisterCaps -= OnRegisterCaps;
+            scene.EventManager.OnDeregisterCaps -= OnDeregisterCaps;
             m_scene = null;
         }
 
@@ -47,13 +58,19 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
         private void OnRegisterCaps(UUID agentId, Caps caps)
         {
-            RegisterCaps(m_scene, agentId, caps);
+            RegisterCaps(m_scene, m_uploaders, agentId, caps);
+        }
+
+        /// <summary>The agent's capabilities are going: so are the uploaders it asked for and never used.</summary>
+        private void OnDeregisterCaps(UUID agentId, Caps caps)
+        {
+            m_uploaders?.Forget(agentId);
         }
 
         /// <summary>Registers both capabilities for one agent. Public so a test can do it with a scene and a Caps.</summary>
-        public static void RegisterCaps(Scene scene, UUID agentId, Caps caps)
+        public static void RegisterCaps(Scene scene, UploaderRegistry uploaders, UUID agentId, Caps caps)
         {
-            SettingsCaps handler = new SettingsCaps(scene, agentId, caps);
+            SettingsCaps handler = new SettingsCaps(scene, uploaders, agentId, caps);
             caps.RegisterHandler("UpdateSettingsAgentInventory", new RestStreamHandler("POST", caps.CapsBase + "/" + UUID.Random(), handler.RequestUpload));
             caps.RegisterHandler("UpdateSettingsTaskInventory", new RestStreamHandler("POST", caps.CapsBase + "/" + UUID.Random(), handler.RequestUpload));
         }
@@ -62,12 +79,14 @@ namespace Halcyon.Region.CoreModules.Capabilities
         public class SettingsCaps
         {
             private readonly Scene m_scene;
+            private readonly UploaderRegistry m_uploaders;
             private readonly UUID m_agentId;
             private readonly Caps m_caps;
 
-            public SettingsCaps(Scene scene, UUID agentId, Caps caps)
+            public SettingsCaps(Scene scene, UploaderRegistry uploaders, UUID agentId, Caps caps)
             {
                 m_scene = scene;
+                m_uploaders = uploaders;
                 m_agentId = agentId;
                 m_caps = caps;
             }
@@ -105,8 +124,9 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
                     IHttpServer http = m_caps.HttpListener;
                     string uploaderPath = m_caps.CapsBase + "/" + UUID.Random();
-                    Uploader uploader = new Uploader(m_scene, m_agentId, itemId, taskId, uploaderPath, http);
+                    Uploader uploader = new Uploader(m_scene, m_uploaders, m_agentId, itemId, taskId, uploaderPath);
                     http.AddStreamHandler(new BinaryStreamHandler("POST", uploaderPath, uploader.Upload));
+                    m_uploaders.Add(m_agentId, uploaderPath);   // at most a few at a time, ten minutes each, and gone with the agent
 
                     return OSDParser.SerializeLLSDXmlString(new OSDMap { ["uploader"] = OSD.FromString(http.PublicServerURI + uploaderPath), ["state"] = OSD.FromString("upload") });
                 }
@@ -123,26 +143,27 @@ namespace Halcyon.Region.CoreModules.Capabilities
         private sealed class Uploader
         {
             private readonly Scene m_scene;
+            private readonly UploaderRegistry m_uploaders;
             private readonly UUID m_agentId;
             private readonly UUID m_itemId;
             private readonly UUID m_taskId;
             private readonly string m_path;
-            private readonly IHttpServer m_http;
 
-            public Uploader(Scene scene, UUID agentId, UUID itemId, UUID taskId, string path, IHttpServer http)
+            public Uploader(Scene scene, UploaderRegistry uploaders, UUID agentId, UUID itemId, UUID taskId, string path)
             {
                 m_scene = scene;
+                m_uploaders = uploaders;
                 m_agentId = agentId;
                 m_itemId = itemId;
                 m_taskId = taskId;
                 m_path = path;
-                m_http = http;
             }
 
             public string Upload(byte[] data, string path, string param)
             {
-                // One upload per uploader: a second post to the same URL finds nothing.
-                m_http.RemoveStreamHandler("POST", m_path);
+                // One upload per uploader, and only while it is still the agent's and unexpired: a second post to the same URL finds nothing.
+                if (!m_uploaders.Take(m_agentId, m_path))
+                    return OSDParser.SerializeLLSDXmlString(new OSDMap { ["uploader"] = OSD.FromString(string.Empty), ["state"] = OSD.FromString("error") });
 
                 try
                 {

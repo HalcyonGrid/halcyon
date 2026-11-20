@@ -527,6 +527,44 @@ namespace Halcyon.IntegrationTests.Viewer
             }
         }
 
+        private static async Task<string> AskForUploader(Agent agent, UUID item)
+        {
+            LlsdResponse start = await ViewerSession.PostLlsd(await agent.Cap("UpdateSettingsAgentInventory"), new OSDMap { ["item_id"] = OSD.FromUUID(item) });
+            OSDMap offer = (OSDMap)start.Body;
+            Assert.That(offer["state"].AsString(), Is.EqualTo("upload"), start.Raw);
+            return offer["uploader"].AsString();
+        }
+
+        private static async Task<HttpStatusCode> SendTo(string uploader, byte[] bytes)
+        {
+            using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, new Uri(uploader)) { Content = new ByteArrayContent(bytes) })
+            using (HttpResponseMessage response = await s_http.SendAsync(request))
+                return response.StatusCode;
+        }
+
+        [Test]
+        public async Task AnAgentHasAtMostFourOutstandingUploadersAndTheyGoWhenItLogsOut()
+        {
+            string first, last;
+            string[] all = new string[5];
+            await using (Agent agent = await Agent.LogIn(m_plain))
+            {
+                var made = await CreateSettingsItem(agent, m_plain, 1, "Many uploads");
+                for (int i = 0; i < all.Length; i++)
+                    all[i] = await AskForUploader(agent, made.Item);
+                first = all[0];
+                last = all[4];
+
+                Assert.That(await SendTo(first, Notation(Shipped("calm-water.llsd"))), Is.EqualTo(HttpStatusCode.NotFound), "the fifth request took down the first uploader");
+                Assert.That(all.Distinct().Count(), Is.EqualTo(5), "each a URL of its own");
+                Assert.That(await SendTo(all[1], Notation(Shipped("calm-water.llsd"))), Is.EqualTo(HttpStatusCode.OK), "the others are still there");
+                Assert.That(await SendTo(all[1], Notation(Shipped("calm-water.llsd"))), Is.EqualTo(HttpStatusCode.NotFound), "and one use each");
+            }
+
+            // The agent has logged out: the uploader it never used is gone with its capabilities.
+            Assert.That(await SendTo(last, Notation(Shipped("calm-water.llsd"))), Is.EqualTo(HttpStatusCode.NotFound));
+        }
+
         [Test]
         public async Task ASettingsUploadThatIsNotValidIsRefusedAndTheItemKeepsItsAsset()
         {
