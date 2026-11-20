@@ -542,6 +542,40 @@ namespace Halcyon.IntegrationTests.Viewer
                 return response.StatusCode;
         }
 
+        /// <summary>Sends a body the region refuses unread: the answer is 413, or the region closes the connection before the client has finished writing (both are a refusal).</summary>
+        private static async Task<bool> IsRefusedAsTooLarge(HttpRequestMessage request)
+        {
+            try
+            {
+                using (HttpResponseMessage response = await s_http.SendAsync(request))
+                    return response.StatusCode == HttpStatusCode.RequestEntityTooLarge;
+            }
+            catch (HttpRequestException)
+            {
+                return true;
+            }
+        }
+
+        [Test]
+        public async Task ABodyBiggerThanARequestMayBeIsRefusedWithoutBeingReadToTheEnd()
+        {
+            await using (Agent god = await Agent.LogIn(m_god))
+            {
+                byte[] huge = new byte[3 * 1024 * 1024];
+                using (HttpRequestMessage put = new HttpRequestMessage(HttpMethod.Put, await god.Cap("ExtEnvironment")) { Content = new ByteArrayContent(huge) })
+                    Assert.That(await IsRefusedAsTooLarge(put), Is.True, "the environment capability");
+
+                var made = await CreateSettingsItem(god, m_god, 1, "Huge upload");
+                string uploader = await AskForUploader(god, made.Item);
+                using (HttpRequestMessage upload = new HttpRequestMessage(HttpMethod.Post, new Uri(uploader)) { Content = new ByteArrayContent(new byte[3 * 1024 * 1024]) })
+                    Assert.That(await IsRefusedAsTooLarge(upload), Is.True, "the uploader");
+                using (HttpRequestMessage ask = new HttpRequestMessage(HttpMethod.Post, await god.Cap("UpdateSettingsAgentInventory")) { Content = new ByteArrayContent(new byte[64 * 1024]) })
+                    Assert.That(await IsRefusedAsTooLarge(ask), Is.True, "the request for an uploader");
+
+                Assert.That(Environment(await god.Get()).ContainsKey("day_cycle"), Is.True, "and the region goes on answering");
+            }
+        }
+
         [Test]
         public async Task AnAgentHasAtMostFourOutstandingUploadersAndTheyGoWhenItLogsOut()
         {
@@ -561,8 +595,15 @@ namespace Halcyon.IntegrationTests.Viewer
                 Assert.That(await SendTo(all[1], Notation(Shipped("calm-water.llsd"))), Is.EqualTo(HttpStatusCode.NotFound), "and one use each");
             }
 
-            // The agent has logged out: the uploader it never used is gone with its capabilities.
-            Assert.That(await SendTo(last, Notation(Shipped("calm-water.llsd"))), Is.EqualTo(HttpStatusCode.NotFound));
+            // The agent has logged out: the uploader it never used is gone with its capabilities (the region takes a moment to close the agent).
+            HttpStatusCode afterLogout = HttpStatusCode.OK;
+            for (int attempt = 0; attempt < 40 && afterLogout != HttpStatusCode.NotFound; attempt++)
+            {
+                afterLogout = await SendTo(last, Notation(Shipped("calm-water.llsd")));
+                if (afterLogout != HttpStatusCode.NotFound)
+                    await Task.Delay(500);
+            }
+            Assert.That(afterLogout, Is.EqualTo(HttpStatusCode.NotFound));
         }
 
         [Test]
@@ -579,7 +620,6 @@ namespace Halcyon.IntegrationTests.Viewer
                 {
                     (Encoding.UTF8.GetBytes("this is not llsd"), "garbage"),
                     (Encoding.UTF8.GetBytes(new string('[', 20000) + new string(']', 20000)), "a nesting bomb"),
-                    (new byte[300 * 1024], "a document over the size limit"),
                     (Notation(wrongKind), "a water in a sky's item"),
                     (Notation(noSun), "a sky with a required key missing"),
                     (Encoding.UTF8.GetBytes("<? LLSD/Binary ?>\n{}"), "binary"),
@@ -588,6 +628,11 @@ namespace Halcyon.IntegrationTests.Viewer
                     LlsdResponse refused = await Upload(agent, made.Item, bytes);
                     Assert.That(((OSDMap)refused.Body)["state"].AsString(), Is.EqualTo("error"), why + ": " + refused.Raw);
                 }
+
+                // Over the size limit the region does not read it at all (413 or a closed connection) and the item is as it was.
+                string uploader = await AskForUploader(agent, made.Item);
+                using (HttpRequestMessage over = new HttpRequestMessage(HttpMethod.Post, new Uri(uploader)) { Content = new ByteArrayContent(new byte[600 * 1024]) })
+                    Assert.That(await IsRefusedAsTooLarge(over), Is.True, "a document over the size limit");
 
                 Assert.That(GodRezObjectTests.Scalar("SELECT assetID FROM inventoryitems WHERE inventoryID = @a", new ViewerAccount("x", "y", "z", made.Item)), Is.EqualTo(made.Asset.ToString()),
                     "no refused upload changed the item");

@@ -315,6 +315,58 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(((OSDArray)tracks[2]).Count, Is.EqualTo(1), "while the one the owner set is theirs");
         }
 
+        private static OSDMap PaddedSky(int padKeys)
+        {
+            OSDMap sky = DefaultEnvironments.ClearDaySky();
+            for (int i = 0; i < padKeys; i++)
+                sky["pad_" + i] = OSD.FromString(new string('p', 200));   // a key the viewers do not know, kept because it is a small scalar
+            return sky;
+        }
+
+        /// <summary>A day with 56 padded sky frames on <paramref name="track"/> and the default water on track 0 (and, where it is not track 1, a plain sky there too).</summary>
+        private static OSDMap BigDay(int track, int padKeys)
+        {
+            OSDMap frames = new OSDMap { ["w"] = DefaultEnvironments.CalmWater(), ["ground"] = DefaultEnvironments.ClearDaySky() };
+            OSDArray tracks = new OSDArray();
+            for (int i = 0; i < SettingsAsset.MaxTracks; i++)
+                tracks.Add(new OSDArray());
+            ((OSDArray)tracks[0]).Add(new OSDMap { ["key_keyframe"] = OSD.FromReal(0), ["key_name"] = OSD.FromString("w") });
+            if (track != 1)
+                ((OSDArray)tracks[1]).Add(new OSDMap { ["key_keyframe"] = OSD.FromReal(0), ["key_name"] = OSD.FromString("ground") });
+            for (int i = 0; i < SettingsAsset.MaxKeyframesPerTrack; i++)
+            {
+                frames["big_" + track + "_" + i] = PaddedSky(padKeys);
+                ((OSDArray)tracks[track]).Add(new OSDMap { ["key_keyframe"] = OSD.FromReal(i / 56.0), ["key_name"] = OSD.FromString("big_" + track + "_" + i) });
+            }
+            return new OSDMap { ["type"] = OSD.FromString("daycycle"), ["name"] = OSD.FromString("Big"), ["tracks"] = tracks, ["frames"] = frames };
+        }
+
+        [Test]
+        public void AnAssetThatMakesTheCombinedDayCycleTooBigIsRefusedBeforeAnythingIsStored()
+        {
+            // The region already has a big day (the track 2 frames); the asset is another big one and each is within the limit alone: together they are not.
+            OSDMap current = BigDay(2, 20);
+            SettingsCheck currentCheck = SettingsAsset.CheckParsed(current);
+            Assert.That(currentCheck.Ok, Is.True, currentCheck.Error);
+            m_store.StoreRegionExtEnvironment(new StoredEnvironment { RegionId = m_region, Version = 5, DayCycle = SettingsAsset.ToStoredText(currentCheck.Settings), Source = StoredEnvironment.SourceViewer });
+            m_state = NewState();
+            Assert.That(m_state.Load(), Is.True);
+            Assert.That(m_state.Describe(UUID.Zero, -1)["is_default"].AsBoolean(), Is.False, "the big day is the region's");
+
+            byte[] assetBytes = SettingsAsset.ToAssetBytes(BigDay(1, 25));
+            Assert.That(assetBytes.Length, Is.LessThan(SettingsAsset.MaxBytes), "the asset alone is within the limit");
+            Assert.That(SettingsAsset.Check(assetBytes).Ok, Is.True);
+            UUID asset = AddAsset(assetBytes);
+
+            EnvironmentUpdate update = m_state.Apply(UUID.Zero, -1, 1, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(asset) }));
+
+            Assert.That(update.Status, Is.EqualTo(400));
+            Assert.That(update.Message, Does.Contain("larger than"));
+            Assert.That(m_state.RegionVersion, Is.EqualTo(5), "nothing changed");
+            Assert.That(m_store.LoadRegionExtEnvironment(m_region).Version, Is.EqualTo(5), "and nothing was stored: the row is not left with a day cycle the next start would not read");
+            Assert.That(m_store.LoadRegionExtEnvironment(m_region).DayCycle, Is.EqualTo(SettingsAsset.ToStoredText(currentCheck.Settings)));
+        }
+
         [Test]
         public void ADayCycleAssetWithATrackTakesOnlyThatTrackOfIt()
         {

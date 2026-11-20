@@ -102,7 +102,7 @@ Aperture. The legacy `regionenvironment` table is read once, to make a region's 
 ## Halcyon's rules
 
 - **Everything a viewer sends is checked before it is stored.** A settings asset or an inline day cycle is parsed from LLSD notation or XML (binary is refused) after its size
-  (at most 256 KiB) and its nesting depth (at most 16) are measured on the bytes, before any parser runs; it must be a sky, a water or a day cycle with the required keys of the right
+  (at most 512 KiB) and its nesting depth (at most 16) are measured on the bytes, before any parser runs; it must be a sky, a water or a day cycle with the required keys of the right
   types; numbers outside the viewer's ranges are clamped as the viewer clamps them, and a number that is not finite refuses the whole document; a day cycle is limited to the 5 and 56
   above and 300 frames; what is stored is Halcyon's own serialisation of the checked document, never the bytes the viewer sent.
 - A refusal is `403` (not allowed; the body says nothing about any other parcel) or `400` (not valid), with `{ success: false, message }`. Capability URLs are secrets and are never logged.

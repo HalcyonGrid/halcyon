@@ -9,7 +9,8 @@ namespace Halcyon.Region.CoreModules.World.LightShare
 {
     /// <summary>
     /// What a request that carries LLSD from a viewer is held to before any parser reads it (handoff brief 16): its size, its text format and how deeply it nests are measured on the
-    /// bytes themselves, because the parsers of the LLSD library are recursive and a few kilobytes of "[[[[[[" would take the stack of the whole simulator with them. Only LLSD notation
+    /// bytes themselves, as defence in depth: the LLSD library's notation and XML parsers each stop at a nesting depth of their own and throw ("Maximum nesting depth exceeded"), so a few kilobytes of
+    /// "[[[[[[" is an exception there, not a crash; counting first keeps the limit Halcyon's own (16, the most any settings document needs), costs no parse of a document that is refused, and does not depend on the library keeping that guard. Only LLSD notation
     /// and LLSD XML are accepted (the viewer writes notation, with its header line; binary is refused), and an XML document type declaration or an entity is refused so no parser
     /// has an entity to expand. The result is parsed with the library; a result that parsed is then walked once more with its own depth and node limits.
     /// </summary>

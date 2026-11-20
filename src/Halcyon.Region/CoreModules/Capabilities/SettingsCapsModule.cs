@@ -26,6 +26,9 @@ namespace Halcyon.Region.CoreModules.Capabilities
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
+        /// <summary>The request for an uploader is a map of two ids: a body of more than this is refused with 413 unread.</summary>
+        private const int MaxAskBytes = 16 * 1024;
+
         private Scene m_scene;
         private UploaderRegistry m_uploaders;
 
@@ -71,8 +74,8 @@ namespace Halcyon.Region.CoreModules.Capabilities
         public static void RegisterCaps(Scene scene, UploaderRegistry uploaders, UUID agentId, Caps caps)
         {
             SettingsCaps handler = new SettingsCaps(scene, uploaders, agentId, caps);
-            caps.RegisterHandler("UpdateSettingsAgentInventory", new RestStreamHandler("POST", caps.CapsBase + "/" + UUID.Random(), handler.RequestUpload));
-            caps.RegisterHandler("UpdateSettingsTaskInventory", new RestStreamHandler("POST", caps.CapsBase + "/" + UUID.Random(), handler.RequestUpload));
+            caps.RegisterHandler("UpdateSettingsAgentInventory", new RestStreamHandler("POST", caps.CapsBase + "/" + UUID.Random(), handler.RequestUpload) { MaxRequestBytes = MaxAskBytes });
+            caps.RegisterHandler("UpdateSettingsTaskInventory", new RestStreamHandler("POST", caps.CapsBase + "/" + UUID.Random(), handler.RequestUpload) { MaxRequestBytes = MaxAskBytes });
         }
 
         /// <summary>What the two capabilities do for one agent, away from the HTTP plumbing.</summary>
@@ -125,7 +128,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
                     IHttpServer http = m_caps.HttpListener;
                     string uploaderPath = m_caps.CapsBase + "/" + UUID.Random();
                     Uploader uploader = new Uploader(m_scene, m_uploaders, m_agentId, itemId, taskId, uploaderPath);
-                    http.AddStreamHandler(new BinaryStreamHandler("POST", uploaderPath, uploader.Upload));
+                    http.AddStreamHandler(new BinaryStreamHandler("POST", uploaderPath, uploader.Upload) { MaxRequestBytes = CoreModules.World.LightShare.SettingsAsset.MaxBytes });
                     m_uploaders.Add(m_agentId, uploaderPath);   // at most a few at a time, ten minutes each, and gone with the agent
 
                     return OSDParser.SerializeLLSDXmlString(new OSDMap { ["uploader"] = OSD.FromString(http.PublicServerURI + uploaderPath), ["state"] = OSD.FromString("upload") });

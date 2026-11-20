@@ -224,7 +224,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
         /// </summary>
         public EnvironmentUpdate Apply(UUID parcelId, int parcelLocalId, int trackNo, string requestBody)
         {
-            if (!LlsdGuard.TryParse(requestBody, SettingsAsset.MaxBytes + 4096, out OSD parsed, out string guardError))
+            if (!LlsdGuard.TryParse(requestBody, SettingsAsset.MaxRequestBytes, out OSD parsed, out string guardError))
                 return EnvironmentUpdate.Fail(HttpStatusCode.BadRequest, guardError);
 
             OSDMap env = (parsed as OSDMap)?["environment"] as OSDMap;

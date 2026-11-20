@@ -41,8 +41,11 @@ namespace Halcyon.Region.CoreModules.World.LightShare
     /// </summary>
     public static class SettingsAsset
     {
-        /// <summary>The largest settings document accepted, in bytes: a day cycle with a hundred frames is about 150 KiB.</summary>
-        public const int MaxBytes = 256 * 1024;
+        /// <summary>The largest settings document accepted, in bytes: a default sky frame is about 1 KB and a day cycle with a hundred frames about 150 KiB; a big hand-made one is plausible, so the bound is generous.</summary>
+        public const int MaxBytes = 512 * 1024;
+
+        /// <summary>The largest request body an environment capability reads: a request wraps a document of up to <see cref="MaxBytes"/> in LLSD XML, which is bulkier than the notation the limit is stated in.</summary>
+        public const int MaxRequestBytes = 2 * MaxBytes + 4096;
 
         public const int MaxTracks = 5;
         public const int MaxKeyframesPerTrack = 56;
@@ -99,6 +102,9 @@ namespace Halcyon.Region.CoreModules.World.LightShare
 
         private static SettingsCheck Done(SettingsKind kind, OSDMap settings)
         {
+            // The checked document is what is stored, and what is stored is held to the limit too: a day cycle built from an asset and the frames already there can be bigger than either.
+            if (Encoding.UTF8.GetByteCount(ToStoredText(settings)) > MaxBytes)
+                return SettingsCheck.Fail("The settings are larger than " + (MaxBytes / 1024) + " KiB.");
             return new SettingsCheck { Kind = kind, Settings = settings };
         }
 

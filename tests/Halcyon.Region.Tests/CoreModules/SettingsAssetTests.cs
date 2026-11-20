@@ -69,17 +69,27 @@ namespace Halcyon.Region.Tests.CoreModules
         [Test]
         public void ADocumentOverTheSizeLimitIsRefusedBeforeItIsParsed()
         {
-            byte[] big = Encoding.UTF8.GetBytes("<? llsd/notation ?>\n{'name':'" + new string('x', SettingsAsset.MaxBytes) + "'}");
+            byte[] big = Encoding.UTF8.GetBytes("<? llsd/notation ?>\n{'name':'" + new string('x', 600 * 1024) + "'}");
             SettingsCheck check = SettingsAsset.Check(big);
             Assert.That(check.Ok, Is.False);
             Assert.That(check.Error, Does.Contain("larger than"));
+        }
+
+        [Test]
+        public void TheLibrarysOwnParsersRefuseAnAbsurdNestingToo()
+        {
+            // The guard is defence in depth, not the only thing between a hostile document and the stack: this is what the library does with the same input.
+            string notation = new string('[', 100000) + new string(']', 100000);
+            Assert.That(() => OSDParser.DeserializeLLSDNotation(notation), Throws.Exception.Message.Contains("nesting"));
+            string xml = "<llsd>" + string.Concat(System.Linq.Enumerable.Repeat("<array>", 100000)) + string.Concat(System.Linq.Enumerable.Repeat("</array>", 100000)) + "</llsd>";
+            Assert.That(() => OSDParser.DeserializeLLSDXml(xml), Throws.Exception.Message.Contains("nesting"));
         }
 
         [TestCase(100000)]
         [TestCase(17)]
         public void DeeplyNestedNotationIsRefusedWithoutBeingParsed(int depth)
         {
-            // A parser that recurses would take the process's stack: the refusal comes from counting the brackets.
+            // The refusal comes from counting the brackets, before the library's parsers (which have a depth guard of their own: the next test) are asked.
             string hostile = new string('[', depth) + new string(']', depth);
             SettingsCheck check = SettingsAsset.Check(Encoding.UTF8.GetBytes(hostile));
             Assert.That(check.Ok, Is.False);
