@@ -27,6 +27,7 @@ namespace Halcyon.Region.Tests
         private UUID m_agent;
         private MockClientAPI m_client;
         private List<InventoryItemBase> m_created;
+        private InventoryProvidersSwap m_providers;
 
         [SetUp]
         public void SetUp()
@@ -35,7 +36,8 @@ namespace Halcyon.Region.Tests
             m_created = new List<InventoryItemBase>();
             IInventoryStorage storage = Substitute.For<IInventoryStorage>();
             storage.When(s => s.CreateItem(Arg.Any<InventoryItemBase>())).Do(call => m_created.Add(call.Arg<InventoryItemBase>()));
-            ProviderRegistry.Instance.RegisterInterface<InventoryProviders>(new InventoryProviders(storage));
+            // The registry keeps the first storage registered in the process; this fixture's is put in its place for its tests.
+            m_providers = new InventoryProvidersSwap(new InventoryProviders(storage));
 
             m_agent = UUID.Random();
             m_client = new MockClientAPI { AgentId = m_agent };
@@ -47,6 +49,7 @@ namespace Halcyon.Region.Tests
         public void TearDown()
         {
             SceneHelper.TearDownScene(m_scene);
+            m_providers.Dispose();
         }
 
         /// <summary>An item in the library (a root item of it) with the given masks.</summary>
