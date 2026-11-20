@@ -965,6 +965,12 @@ namespace Halcyon.Framework
         /// Tells the viewer which animations run on one prim of an animated mesh object (the <c>ObjectAnimation</c> message): the prim's whole list, so an empty one says none run.
         /// </summary>
         void SendObjectAnimation(UUID objectId, UUID[] animIDs, int[] seqs);
+
+        /// <summary>
+        /// Sends a <c>GenericStreamingMessage</c> (handoff brief 17 stage e): a method number and its data. Halcyon sends one method, <c>0x4175</c>, a prim's PBR material overrides
+        /// (<c>GltfOverrideMessage.Encode</c>); the data is at most 7168 bytes then, the viewer's buffer.
+        /// </summary>
+        void SendGenericStreamingMessage(ushort method, byte[] data);
         void SendRegionHandshake(RegionInfo regionInfo, RegionHandshakeArgs args);
 
         void SendChatMessage(string message, byte type, Vector3 fromPos, string fromName, UUID fromAgentID, UUID ownerID,

@@ -941,6 +941,10 @@ namespace Halcyon.Region.CoreModules.Agent.BotManager
         {
         }
 
+        public void SendGenericStreamingMessage(ushort method, byte[] data)
+        {
+        }
+
         public void SendRegionHandshake(RegionInfo regionInfo, RegionHandshakeArgs args)
         {
         }

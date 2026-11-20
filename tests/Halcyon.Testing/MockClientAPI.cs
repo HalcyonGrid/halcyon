@@ -667,9 +667,19 @@ namespace Halcyon.Testing
                 ObjectAnimationsSent.Add((objectId, animIDs, seqs));
         }
 
+        /// <summary>Every GenericStreamingMessage this client was sent: the method and its data.</summary>
+        public readonly System.Collections.Generic.List<(ushort Method, byte[] Data)> GenericStreamingMessagesSent
+            = new System.Collections.Generic.List<(ushort, byte[])>();
+
+        public void SendGenericStreamingMessage(ushort method, byte[] data)
+        {
+            lock (GenericStreamingMessagesSent)
+                GenericStreamingMessagesSent.Add((method, data));
+        }
+
         public void SendRegionHandshake(RegionInfo regionInfo, RegionHandshakeArgs args)
         {
-            
+
         }
 
         public void SendChatMessage(string message, byte type, LibreMetaverse.Vector3 fromPos, string fromName, LibreMetaverse.UUID fromAgentID, LibreMetaverse.UUID ownerID, byte source, byte audible)
