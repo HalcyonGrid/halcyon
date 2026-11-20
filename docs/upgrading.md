@@ -19,6 +19,16 @@ release notes name each item). Items are newest first within their release. This
    It applies the numbered scripts the database has not had, records each one, and is safe to repeat ([database.md](database.md#upgrading-a-database) has the list).
 3. **Read the items below** for the release you are going to, then start the grid servers and the regions.
 
+## Extended environments (EEP): region upgrade 2 (handoff brief 16)
+
+A region now offers the `ExtEnvironment`, `UpdateSettingsAgentInventory` and `UpdateSettingsTaskInventory` capabilities, so the current viewers' sky, water and day-cycle editors work ([environment.md](environment.md)).
+**Run `hc-database --upgrade --type rdb --schema NAME` on every region database** (region upgrade 2 adds the tables `region_environment` and `parcel_environment`; nothing existing is changed): a region whose
+database has not had it still starts and serves everything else, logs an error that says so, and answers `ExtEnvironment` with an error. A region that had Windlight settings saved through the legacy
+`EnvironmentSettings` capability has them converted to an extended environment **once**, at its first start after the upgrade (the old `regionenvironment` row is left as it was); a Windlight viewer that saves
+afterwards has its save converted too. The legacy capability is still offered until the legacy paths are retired (brief 19). The default sky, water and day cycle ship as assets in
+`bin/assets/EnvironmentAssetSet` (listed in `AssetSets.xml`: a grid that overrides `AssetSets.xml` adds the set to its own); a region without them still answers every viewer, from the defaults it carries.
+A new settings item a viewer makes before the set is loaded names an asset that is not in the store until the set is loaded at the next start.
+
 ## `llScriptProfiler` starts profiling only for exactly `PROFILE_SCRIPT_MEMORY`
 
 `llScriptProfiler(flags)` used to start memory profiling for any odd value (it tested the memory bit), so `llScriptProfiler(3)` or `llScriptProfiler(-1)` profiled. In Second Life only

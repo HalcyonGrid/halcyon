@@ -210,6 +210,8 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                 m_scene.StorageManager.DataStore.StoreRegionEnvironmentString(regionID, request);
                 setResponse.success = true;
                 environString = request;
+                // An extended-environment viewer must see what a Windlight viewer saved (brief 16): the same settings, converted.
+                m_scene.RequestModuleInterface<IExtEnvironment>()?.ReplaceRegionFromWindlight(request);
                 m_log.InfoFormat("[{0}]: Environment settings updated by user {1}", Name, agentID);
             }
             catch (Exception e)

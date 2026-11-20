@@ -281,9 +281,9 @@ namespace Halcyon.Region.CoreModules.Capabilities
             //m_log.InfoFormat("########### eq ChatterBoxSessionAgentListUpdates #############\n{0}", item);
         }
 
-        public void ParcelProperties(ParcelPropertiesMessage parcelPropertiesMessage, UUID avatarID)
+        public void ParcelProperties(ParcelPropertiesMessage parcelPropertiesMessage, UUID avatarID, int environmentVersion, bool allowEnvironmentOverride)
         {
-            OSD item = EventQueueHelper.ParcelProperties(parcelPropertiesMessage);
+            OSD item = EventQueueHelper.ParcelProperties(parcelPropertiesMessage, environmentVersion, allowEnvironmentOverride);
             Enqueue(item, avatarID);
         }
 

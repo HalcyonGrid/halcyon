@@ -79,7 +79,7 @@ namespace Halcyon.Testing
         {
         }
 
-        public void ParcelProperties(LibreMetaverse.Messages.Linden.ParcelPropertiesMessage parcelPropertiesMessage, LibreMetaverse.UUID avatarID)
+        public void ParcelProperties(LibreMetaverse.Messages.Linden.ParcelPropertiesMessage parcelPropertiesMessage, LibreMetaverse.UUID avatarID, int environmentVersion, bool allowEnvironmentOverride)
         {
         }
 

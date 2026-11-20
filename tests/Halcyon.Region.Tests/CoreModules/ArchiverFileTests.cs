@@ -36,6 +36,7 @@ namespace Halcyon.Region.Tests.CoreModules
             public uint GetRegionFlags() { return 0; }
             public bool IsManager(UUID avatarID) { return false; }
             public void sendRegionHandshakeToAll() { }
+            public void sendRegionInfoPacketToAll() { }
             public EstateResult EstateBanUser(UUID user, bool isBanned) { return EstateResult.Success; }
             public EstateResult EstateAllowUser(UUID user, bool isAllowed) { return EstateResult.Success; }
             public EstateResult EstateAllowGroup(UUID group, bool isAllowed) { return EstateResult.Success; }

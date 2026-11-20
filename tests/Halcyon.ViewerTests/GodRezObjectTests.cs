@@ -82,7 +82,7 @@ namespace Halcyon.IntegrationTests.Viewer
         /// Makes the account a god the way a region's own request to the user server does (<c>update_user_profile</c>): the
         /// user server keeps a profile cache, so a change made in the database would not be seen for five minutes.
         /// </summary>
-        private static async Task SetGodLevel(ViewerAccount account, int level)
+        internal static async Task SetGodLevel(ViewerAccount account, int level)
         {
             var request = new XmlRpcCore.XmlRpcRequest("update_user_profile", new System.Collections.ArrayList
             {

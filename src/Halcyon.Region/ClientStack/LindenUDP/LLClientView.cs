@@ -4395,7 +4395,9 @@ namespace Halcyon.Region.ClientStack.LindenUDP
                 IEventQueue eq = Scene.RequestModuleInterface<IEventQueue>();
                 if (eq != null)
                 {
-                    eq.ParcelProperties(updateMessage, this.AgentId);
+                    IExtEnvironment environment = Scene.RequestModuleInterface<IExtEnvironment>();
+                    eq.ParcelProperties(updateMessage, this.AgentId,
+                        environment == null ? 0 : environment.ParcelEnvironmentVersion(landData.GlobalID), environment == null || environment.AllowParcelEnvironment);
                 }
                 else
                 {

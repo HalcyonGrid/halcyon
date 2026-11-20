@@ -66,8 +66,9 @@ namespace Halcyon.Framework.Communications.Capabilities
 
                 if (!handler.HandlerIsExternal)
                 {
-                    m_httpListener.RemoveStreamHandler("POST", handler.RequestHandler.Path);
-                    m_httpListener.RemoveStreamHandler("GET", handler.RequestHandler.Path);
+                    // A capability may answer more than one verb at its URL (ExtEnvironment answers GET, PUT and DELETE): all of them go with it.
+                    foreach (string method in new[] { "POST", "GET", "PUT", "DELETE" })
+                        m_httpListener.RemoveStreamHandler(method, handler.RequestHandler.Path);
                 }
 
                 m_capsHandlers.Remove(capsName);

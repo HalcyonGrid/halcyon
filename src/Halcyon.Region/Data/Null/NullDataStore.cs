@@ -136,16 +136,24 @@ namespace Halcyon.Data.Null
             
         }
 
+        // The legacy Windlight settings are kept in memory too, as the extended environments are below.
+        private readonly Dictionary<UUID, string> m_legacyEnvironments = new Dictionary<UUID, string>();
+
         public string LoadRegionEnvironmentString(UUID regionID)
         {
-            return null;
+            lock (m_legacyEnvironments)
+                return m_legacyEnvironments.TryGetValue(regionID, out string text) ? text : null;
         }
         public void StoreRegionEnvironmentString(UUID regionID, string data)
         {
+            lock (m_legacyEnvironments)
+                m_legacyEnvironments[regionID] = data;
         }
 
         public void RemoveRegionEnvironment(UUID regionID)
         {
+            lock (m_legacyEnvironments)
+                m_legacyEnvironments.Remove(regionID);
         }
 
         // The extended (EEP) environments are kept in memory: a region with no database still answers what was set, until it restarts.

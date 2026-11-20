@@ -3,6 +3,7 @@ CopyInventoryFromNotecard
 CreateTaskInventoryItem
 EnvironmentSettings
 EventQueueGet
+ExtEnvironment
 FetchInventory2
 FetchInventoryDescendents2
 FetchLib2
@@ -32,5 +33,7 @@ UpdateNotecardAgentInventory
 UpdateNotecardTaskInventory
 UpdateScriptAgent
 UpdateScriptTask
+UpdateSettingsAgentInventory
+UpdateSettingsTaskInventory
 UploadBakedTexture
 ViewerAsset
