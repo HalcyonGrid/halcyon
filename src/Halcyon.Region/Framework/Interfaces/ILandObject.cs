@@ -84,6 +84,9 @@ namespace Halcyon.Region.Framework.Interfaces
         void updateLandSold(UUID avatarID, UUID groupID, bool groupOwned);
         List<SceneObjectGroup> GetPrimsOverByOwner(UUID targetID, bool scriptedOnly);
 
+        /// <summary>The objects over the parcel (the set its land impact is counted from) that hold a script, whoever owns them; a copy.</summary>
+        List<SceneObjectGroup> GetScriptedPrimsOver();
+
         void deedToGroup(UUID groupID);
 
         void setParcelObjectMaxOverride(overrideParcelMaxPrimCountDelegate overrideDel);

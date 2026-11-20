@@ -1152,6 +1152,29 @@ namespace Halcyon.Region.CoreModules.World.Land
             m_scene.returnObjects(objs);
         }
 
+        public List<SceneObjectGroup> GetScriptedPrimsOver()
+        {
+            List<SceneObjectGroup> scripted = new List<SceneObjectGroup>();
+            List<SceneObjectGroup> mine;
+
+            lock (primsOverMe)
+            {
+                mine = new List<SceneObjectGroup>(primsOverMe);
+            }
+            foreach (SceneObjectGroup obj in mine)
+            {
+                foreach (SceneObjectPart part in obj.GetParts())
+                {
+                    if (part.Inventory.ContainsScripts())
+                    {
+                        scripted.Add(obj);
+                        break;
+                    }
+                }
+            }
+            return scripted;
+        }
+
         public List<SceneObjectGroup> GetPrimsOverByOwner(UUID targetID, bool scriptedOnly)
         {
             List<SceneObjectGroup> prims = new List<SceneObjectGroup>();

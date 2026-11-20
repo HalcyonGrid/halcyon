@@ -1,4 +1,5 @@
 using System;
+using Halcyon.Framework;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -285,6 +286,80 @@ namespace Halcyon.IntegrationTests.Viewer
                 Assert.That((await manager.RegionInfo(new OSDMap { ["agent_limit"] = OSD.FromString("many") })).Status, Is.EqualTo(HttpStatusCode.BadRequest));
 
                 Assert.That(await manager.EstateFlags(), Is.EqualTo(before));
+            }
+        }
+
+        // ---- AttachmentResources and LandResources (handoff brief 20 session C item 6): what Halcyon knows, and no number it does not
+
+        [Test]
+        public async Task AnAgentWithNoAttachmentsReadsAnEmptyListAndNoSummary()
+        {
+            await using (Agent plain = await Agent.LogIn(m_plain))
+            {
+                LlsdResponse response = await ViewerSession.GetLlsd(await plain.Cap("AttachmentResources"));
+
+                Assert.That(response.Status, Is.EqualTo(HttpStatusCode.OK), response.Raw);
+                OSDMap body = (OSDMap)response.Body;
+                Assert.That(((OSDArray)body["attachments"]).Count, Is.EqualTo(0));
+                Assert.That(body.ContainsKey("summary"), Is.False, "no number is made up");
+            }
+        }
+
+        private static OSDMap NewScript(UUID primId)
+        {
+            return new OSDMap
+            {
+                ["object_id"] = OSD.FromUUID(primId),
+                ["inventory_type"] = OSD.FromInteger((int)InventoryType.LSL),
+                ["asset_type"] = OSD.FromInteger((int)AssetType.LSLText),
+                ["sub_type"] = OSD.FromInteger(0),
+                ["name"] = OSD.FromString("Counter"),
+                ["description"] = OSD.FromString("(No Description)"),
+                ["permissions"] = new OSDMap { ["base"] = OSD.FromInteger(0x7FFFFFFF), ["owner"] = OSD.FromInteger(0x7FFFFFFF), ["everyone"] = OSD.FromInteger(0), ["group"] = OSD.FromInteger(0), ["next_owner"] = OSD.FromInteger(0x2000 | 0x8000) },
+                ["params"] = new OSDMap { ["enabled"] = OSD.FromBoolean(true), ["vm"] = OSD.FromString("mono") },
+            };
+        }
+
+        [Test]
+        public async Task ASeeingGodListsTheScriptedObjectsOfAParcelInTheThreeStepsTheViewerTakes()
+        {
+            await using (Agent god = await Agent.LogIn(m_god))
+            await using (Agent plain = await Agent.LogIn(m_plain))
+            {
+                await Task.Delay(3000);
+                Primitive box = await TaskInventoryTests.RezBox(god.Viewer, m_god);
+                LlsdResponse created = await god.Viewer.PostCapability("CreateTaskInventoryItem", NewScript(box.ID));
+                Assert.That(created.Status, Is.EqualTo(HttpStatusCode.OK), created.Raw);
+
+                // The id the viewer is given for a parcel it was told about by location (RemoteParcelRequest answers with it): the region and the point.
+                Vector3 at = god.Viewer.Client.Self.SimPosition;
+                UUID parcel = Util.BuildFakeParcelID(god.Viewer.Client.Network.CurrentSim.Handle, (uint)at.X, (uint)at.Y);
+
+                LlsdResponse urls = await god.Viewer.PostCapability("LandResources", new OSDMap { ["parcel_id"] = OSD.FromUUID(parcel) });
+                Assert.That(urls.Status, Is.EqualTo(HttpStatusCode.OK), urls.Raw);
+                Uri summary = new Uri(((OSDMap)urls.Body)["ScriptResourceSummary"].AsString());
+                Uri details = new Uri(((OSDMap)urls.Body)["ScriptResourceDetails"].AsString());
+
+                LlsdResponse summaryResponse = await ViewerSession.GetLlsd(summary);
+                Assert.That(summaryResponse.Status, Is.EqualTo(HttpStatusCode.OK), summaryResponse.Raw);
+                Assert.That(((OSDMap)summaryResponse.Body).ContainsKey("summary"), Is.False, "no budget or count is made up");
+
+                OSDMap listed = null;
+                await LoginTests.WaitFor(() =>
+                {
+                    LlsdResponse response = ViewerSession.GetLlsd(details).GetAwaiter().GetResult();
+                    Assert.That(response.Status, Is.EqualTo(HttpStatusCode.OK), response.Raw);
+                    OSDMap entry = (OSDMap)((OSDArray)((OSDMap)response.Body)["parcels"]).Single();
+                    listed = ((OSDArray)entry["objects"]).Cast<OSDMap>().FirstOrDefault(o => o["id"].AsUUID() == box.ID);
+                    return listed != null;
+                }, "the parcel's land count to include the scripted box");
+                Assert.That(listed["owner_id"].AsUUID(), Is.EqualTo(m_god.Id));
+                Assert.That(((OSDArray)listed["location"]).Count, Is.EqualTo(3));
+                Assert.That(((OSDMap)listed["resources"]).ContainsKey("memory"), Is.False, "no memory number is made up");
+
+                // Someone who may not list the parcel's objects is refused at the first step, by the test the message ParcelObjectOwnersRequest uses.
+                LlsdResponse refused = await plain.Viewer.PostCapability("LandResources", new OSDMap { ["parcel_id"] = OSD.FromUUID(parcel) });
+                Assert.That(refused.Status, Is.EqualTo(HttpStatusCode.Forbidden), refused.Raw);
             }
         }
 

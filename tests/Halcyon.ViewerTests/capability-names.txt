@@ -2,6 +2,7 @@ AcceptFriendship
 AcceptGroupInvite
 AgentPreferences
 AgentProfile
+AttachmentResources
 CopyInventoryFromNotecard
 CreateTaskInventoryItem
 DeclineFriendship
@@ -25,6 +26,7 @@ GroupAPIv1
 GroupMemberData
 HomeLocation
 InventoryAPIv3
+LandResources
 LibraryAPIv3
 MapLayer
 MeshUploadFlag
