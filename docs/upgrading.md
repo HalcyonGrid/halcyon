@@ -32,10 +32,16 @@ release notes name each item). Items are newest first within their release. This
   the release before did. Nothing to do; the old cache file stays unused on the viewer's disk until it is cleared.
 - **Items an account already copied from the library are not changed.** An item copied before (the default outfit included) keeps the old id as its creator. The name service answers both ids with the library's name ("Mr Halcyon"), so
   no creator shows blank; a library notecard copied before still opens its embedded items; an OAR that names either id as a creator or owner loads. To move every stored row to the new id, run
-  `UPDATE inventoryitems SET creatorID = 'ba2a564a-f0f1-4b82-9c61-b7520bfcd09f' WHERE creatorID = '11111111-1111-0000-0000-000100bba000'` on the core database; nothing needs it.
+  `UPDATE inventoryitems SET creatorID = 'ba2a564a-f0f1-4b82-9c61-b7520bfcd09f' WHERE creatorID = '11111111-1111-0000-0000-000100bba000'` on the core database; nothing needs it. That update leaves
+  `notecard_embedded.creator_id` and the regions' `prims` and `primitems` creator columns on the old id; that is harmless too, because the name answer covers both ids, so do not run a similar update on them.
 - A copy out of the library is the agent's and never holds a right the library item's own base does not: the shipped library lists full rights, so nothing changes for it; a library file you wrote with a next-owner mask beyond its base mask now copies with
   the base. A grid that added its own library under `Libraries.xml` gets the same owner on it: a library has no owner of its own to name, and there is no setting for it.
-- The starter outfit's six wearable assets were regenerated: their text names the new id as creator and owner. Their asset ids did not change.
+- The starter outfit's six wearable assets were regenerated: their text names the new id as creator and owner. Their asset ids did not change, and the outfit's `revision` was not raised, so **the six `.dat` files changed bytes
+  under the same asset ids**. An asset store never replaces an asset it holds: a grid that already loaded the outfit keeps the old text (the old id inside), and a new grid gets the new text. Nothing parses a wearable's text for an
+  owner, so both work the same; no action is needed.
+- **Upgrade the user server, the inventory service and the regions together.** A mixed set shows the change half applied: the user server logs an account in with the new library owner id while an older inventory service or region still
+  answers with the old one. The library keeps working (the agent's capability answers library ids, as the fallback), but the viewers' library-specific behaviour (`from_library`, the library's drag source and menus) is inconsistent for
+  the items the old process owns, and an older region's UDP fetch (`HandleFetchInventory`) does not recognise the new id as the library's. A rolling upgrade is therefore fine only as a short step; finish it before relying on either.
 
 ## The Library opens with its items in Firestorm; a library folder's version follows what it holds (handoff brief 59)
 
