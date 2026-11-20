@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Reflection;
 using Halcyon.Configuration;
@@ -38,6 +39,8 @@ namespace Halcyon.Region.CoreModules.Avatar.DisplayNames
         private Scene m_scene;
         private readonly AgentRateLimiter m_lookups = new AgentRateLimiter();
         private readonly AgentRateLimiter m_changes = new AgentRateLimiter();
+        private readonly AgentRateLimiter m_searches = new AgentRateLimiter();
+        private AvatarPickerSearch m_picker;
 
         public string Name { get { return "DisplayNamesModule"; } }
 
@@ -78,6 +81,11 @@ namespace Halcyon.Region.CoreModules.Avatar.DisplayNames
             }
 
             m_store = store;
+            // The avatar picker's search: the legacy half is the user service's own (the AvatarPickerRequest message's, so the two ways agree), the display name half a prefix match on this store.
+            m_picker = new AvatarPickerSearch(
+                query => scene.SceneGridService.GenerateAgentPickerRequestResponse(UUID.Zero, query)?.Select(a => a.AvatarID).ToList() ?? new List<UUID>(),
+                store.FindByDisplayNamePrefix,
+                store.Lookup);
             // The region's scripts ask this for display names (llGetDisplayName and llRequestDisplayName), so a script and the capability answer from the same record.
             m_directory = new DisplayNameDirectory(store.Get);
             scene.RegisterModuleInterface(m_directory);
@@ -96,9 +104,11 @@ namespace Halcyon.Region.CoreModules.Avatar.DisplayNames
 
         private void OnRegisterCaps(UUID agentId, Caps caps)
         {
-            DisplayNameCaps handler = new DisplayNameCaps(m_scene, m_settings, m_store, agentId, m_lookups, m_changes, m_directory);
+            DisplayNameCaps handler = new DisplayNameCaps(m_scene, m_settings, m_store, agentId, m_lookups, m_changes, m_directory, m_picker, m_searches);
             caps.RegisterHandler("GetDisplayNames", new RestStreamHandler("GET", caps.CapsBase + "/" + UUID.Random(), handler.GetDisplayNames));
             caps.RegisterHandler("SetDisplayName", new RestStreamHandler("POST", caps.CapsBase + "/" + UUID.Random(), handler.SetDisplayName) { MaxRequestBytes = MaxSetBytes });
+            if (m_picker != null)
+                caps.RegisterHandler("AvatarPickerSearch", new RestStreamHandler("GET", caps.CapsBase + "/" + UUID.Random(), handler.PickerSearch));
         }
 
         /// <summary>What the two capabilities do for one agent. Public so a test can build one over a scene.</summary>
@@ -111,9 +121,17 @@ namespace Halcyon.Region.CoreModules.Avatar.DisplayNames
             private readonly AgentRateLimiter m_lookupLimiter;
             private readonly AgentRateLimiter m_changeLimiter;
             private readonly DisplayNameDirectory m_directory;
+            private readonly AvatarPickerSearch m_picker;
+            private readonly AgentRateLimiter m_searchLimiter;
 
-            public DisplayNameCaps(Scene scene, DisplayNameSettings settings, DisplayNameStore store, UUID agentId, AgentRateLimiter lookups, AgentRateLimiter changes, DisplayNameDirectory directory = null)
+            /// <summary><c>AvatarPickerSearch</c> requests one agent may make in a minute: a search is a person typing a name and pressing Find.</summary>
+            public const int SearchesPerMinute = 20;
+
+            public DisplayNameCaps(Scene scene, DisplayNameSettings settings, DisplayNameStore store, UUID agentId, AgentRateLimiter lookups, AgentRateLimiter changes, DisplayNameDirectory directory = null,
+                                   AvatarPickerSearch picker = null, AgentRateLimiter searches = null)
             {
+                m_picker = picker;
+                m_searchLimiter = searches;
                 m_scene = scene;
                 m_settings = settings;
                 m_store = store;
@@ -203,6 +221,49 @@ namespace Halcyon.Region.CoreModules.Avatar.DisplayNames
             private static DateTime Date(long seconds)
             {
                 return DateTimeOffset.FromUnixTimeSeconds(Math.Max(0, Math.Min(seconds, 4294967295L))).UtcDateTime;
+            }
+
+            #endregion
+
+            #region AvatarPickerSearch
+
+            /// <summary>
+            /// <c>GET {cap}/?page_size=100&amp;names=text</c> (<c>LLFloaterAvatarPicker::find</c>, <c>findByNameCoro</c>, <c>processResponse</c>): <c>{ agents: [ the records GetDisplayNames gives ] }</c>, the accounts whose legacy
+            /// name or display name starts with the text (<see cref="AvatarPickerSearch"/>). A search for one character finds nothing, a text of more than 64 characters or with a control character is <c>400</c>
+            /// (the viewer shows its error text for a 400), an agent may search 20 times a minute, then <c>429</c>. Only what <c>GetDisplayNames</c> already gives anyone is in the answer.
+            /// </summary>
+            public string PickerSearch(string request, string path, string param, OSHttpRequest httpRequest, OSHttpResponse httpResponse)
+            {
+                try
+                {
+                    if (!m_searchLimiter.TryTake(m_agentId, SearchesPerMinute))
+                    {
+                        httpResponse.StatusCode = 429;
+                        return Error("Too many requests");
+                    }
+
+                    int.TryParse(httpRequest.QueryString["page_size"], out int pageSize);
+                    AvatarPickerSearch.Result result = m_picker.Find(httpRequest.QueryString["names"], pageSize);
+                    if (result.Status != 200)
+                    {
+                        httpResponse.StatusCode = result.Status;
+                        return Error("That is not a name to search for");
+                    }
+
+                    OSDArray agents = new OSDArray();
+                    foreach (AgentNames names in result.Agents)
+                        agents.Add(Describe(names, m_settings));
+
+                    httpResponse.ContentType = "application/llsd+xml";
+                    return OSDParser.SerializeLLSDXmlString(new OSDMap { ["agents"] = agents });
+                }
+                catch (Exception e)
+                {
+                    // The type only: the text searched for is not worth logging.
+                    m_log.ErrorFormat("[DISPLAY NAMES]: AvatarPickerSearch for {0} failed ({1})", m_agentId, e.GetType().Name);
+                    httpResponse.StatusCode = (int)HttpStatusCode.InternalServerError;
+                    return Error("The search could not be made");
+                }
             }
 
             #endregion

@@ -72,9 +72,24 @@ UPDATE display_names SET next_change_at = 4294967295 WHERE agent_id = '<uuid>'; 
 
 A region reads the table at every request, so either takes effect at once (a viewer that holds the old name asks again within `CacheSeconds`).
 
+### Searching by name: `AvatarPickerSearch`
+
+Handoff brief 20 session C item 8. The viewer's avatar picker (Firestorm `llfloateravatarpicker.cpp`, `LLFloaterAvatarPicker::find`, `findByNameCoro`, `processResponse`; **Documented**, `master`, 2026-11-20) asks
+`GET {AvatarPickerSearch}/?page_size=100&names=<text>` (the text escaped, each period turned into a space) when the region offers the capability, and sends the `AvatarPickerRequest` message otherwise. The answer is
+`{ agents: [ the records GetDisplayNames gives ] }`; a `400` is shown as an error text, and a search by UUID goes to `GetDisplayNames`. **It is offered with the other two capabilities** (`[DisplayNames] Enabled`): without them a
+viewer is on the message, which finds legacy names only.
+
+| | |
+| --- | --- |
+| What is searched | **Legacy names: the user service's own search, the one the `AvatarPickerRequest` message uses** (`GenerateAgentPickerRequestResponse`: a first and last name prefix, or one prefix against either name; at most 100), so the two ways agree. **Display names: a prefix match** on the stored names (`display_names`, case and accent blind as the column compares; an account with no display name is found by its legacy name). The `%` and `_` a resident types are characters, never a pattern. Each account is listed once, legacy matches first, at most `page_size` (1 to 100; anything else is 100). |
+| What is answered | **Only the public record `GetDisplayNames` gives anyone**: id, user name, display name, legacy names, `is_display_name_default` and the two dates. No email, flags, home or login time. Whether an account is listed in the directory (the UDP path ignores that preference as well) is not consulted. |
+| Bounds | A text of fewer than 2 characters finds nothing (one letter would list a slice of the grid); of more than 64 characters, or with a control character, is `400`; an agent may search **20 times a minute**, then `429` (per region instance, as the limiters above). A store that fails is `500` and logged with the exception's type, never an empty answer, and never the text searched for. |
+| Cost | The legacy half is the user service's search (a prefix match on `users`, as the message always did); the display half is one `SELECT` on `display_names`, **which is not indexed on the name, so it reads the table** (a row for each account that ever changed its name, bounded by the rate above); the accounts found are read in **one** batch of two statements. No schema change. |
+| Tests | `AvatarPickerSearchTests` (`tests/Halcyon.Region.Tests/CoreModules/`: the rules over fake stores: both halves, once each, the period form, the bounds, one batch, the wildcard text, the record) and `AvatarPickerSearchCapabilityTests` (`tests/Halcyon.ViewerTests/`: a real region and MySQL: a legacy prefix with the record's fields and nothing more, the UDP search finding the same account, a display name prefix, `Z%` and `Ze_ra` finding nothing, the page size and text bounds, a flood). |
+
 ### What does not change: legacy names stay the wire identity
 
-A display name is a label. **Chat, instant messages, group notices, the friends list, calling cards, offers, the avatar picker, search and every `from` name the region sends carry the legacy name as before**; the
+A display name is a label. **Chat, instant messages, group notices, the friends list, calling cards, offers, the avatar picker's own list (the `AvatarPickerSearch` capability above also finds a display name, and answers the record the viewer draws it from), search and every `from` name the region sends carry the legacy name as before**; the
 viewer draws the display name itself, from its own cache, over the legacy name it was sent. So a display name never reaches a log, a mute list, a ban list or an object's chat, and a resident cannot impersonate
 another in any text the region writes; the hostile-input rules above protect the viewer's own drawing. **The one place a script sees a display name is the four name functions below**, which return it only when a
 script asks for it by name; `llKey2Name`, `llDetectedName` and `llGetObjectDetails` still carry the legacy name.

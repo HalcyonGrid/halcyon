@@ -119,7 +119,7 @@ Aperture. The legacy `regionenvironment` table is read once, to make a region's 
 
 The viewer's estate tools hold it as region flag bit 9, `REGION_FLAGS_ALLOW_ENVIRONMENT_OVERRIDE` (**Documented**: `llregionflags.h`; `llpanelenvironment.cpp`, `LLPanelEnvironmentInfo::refreshFromEstate`, which takes it from the flags
 the viewer got in `RegionHandshake`, `RegionInfo` and the simulator stats, and from the estate info it was sent; `llestateinfomodel.cpp`, `LLEstateInfoModel::commitEstateInfoCaps` and `commitEstateInfoDataserver`, which send
-the whole flags word back; LibreMetaverse names the bit `NullLayer`). Halcyon, which offers no `EstateChangeInfo` capability, receives the checkbox in the old way, the flags of an `EstateOwnerMessage` `estatechangeinfo`.
+the whole flags word back; LibreMetaverse names the bit `NullLayer`). Halcyon receives the checkbox both ways, on one logic: the flags of an `EstateOwnerMessage` `estatechangeinfo`, and the `override_environment` field of the `EstateChangeInfo` capability, which the viewer tries first ([estate-capabilities.md](estate-capabilities.md); Firestorm's `commitEstateInfoCapsCoro` sends it).
 
 - Halcyon announces bit 9 in the region flags (`RegionHandshake`, `RegionInfo`, the simulator stats, `llGetRegionFlags`) and in the estate flags the estate tools read and echo back, **while the region allows parcel
   environments**, and the checkbox is the bit in the flags an estate manager's tools send. A change sends `RegionInfo` to every agent and re-sends every parcel's properties (they carry

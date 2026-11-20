@@ -111,6 +111,33 @@ namespace Halcyon.Region.CoreModules.Avatar.DisplayNames
             return found;
         }
 
+        /// <summary>
+        /// The ids of up to <paramref name="limit"/> accounts whose display name starts with <paramref name="prefix"/> (case and accent blind, as the column compares). The prefix is escaped for LIKE, so
+        /// a resident's "%" or "_" is a character and not a pattern. An account with no display name is not listed (its legacy name is what the legacy search finds). <b>The column is not indexed</b>, so this reads
+        /// the table: it holds a row for each account that ever changed its name, and the capability that asks is rate limited.
+        /// </summary>
+        public IReadOnlyList<UUID> FindByDisplayNamePrefix(string prefix, int limit)
+        {
+            List<UUID> ids = new List<UUID>();
+            if (string.IsNullOrEmpty(prefix) || limit < 1)
+                return ids;
+
+            // '|' is the escape character, named in the statement, so the SQL mode does not change what it means.
+            string pattern = prefix.Replace("|", "||").Replace("%", "|%").Replace("_", "|_") + "%";
+            Dictionary<string, object> parms = new Dictionary<string, object> { ["?pattern"] = pattern };
+
+            using (ISimpleDB db = m_factory.GetConnection())
+            {
+                foreach (Dictionary<string, string> row in db.QueryWithResults(
+                    "SELECT agent_id FROM display_names WHERE display_name <> '' AND display_name LIKE ?pattern ESCAPE '|' LIMIT " + limit.ToString(CultureInfo.InvariantCulture), parms))
+                {
+                    if (UUID.TryParse(row["agent_id"], out UUID id))
+                        ids.Add(id);
+                }
+            }
+            return ids;
+        }
+
         /// <summary>One account's names, or null when there is no such account.</summary>
         public AgentNames Get(UUID id)
         {

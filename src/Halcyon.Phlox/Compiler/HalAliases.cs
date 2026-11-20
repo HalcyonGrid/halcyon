@@ -9,7 +9,7 @@ namespace Halcyon.Phlox.Compiler
     /// or the same constant value as the original, so the bytecode is identical whichever spelling a script uses, and the
     /// engine and the shim know only the <c>iw</c> names. The <c>iw</c> names keep working, with no warning.
     /// </summary>
-    internal static class HalAliases
+    public static class HalAliases
     {
         /// <summary>The <c>hal</c> alias of a system function name, or null if the function has none.</summary>
         public static string ForFunction(string name)

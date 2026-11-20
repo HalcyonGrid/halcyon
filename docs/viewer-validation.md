@@ -496,6 +496,21 @@ member list **with "UseGroupMemberPagination" on is no longer the first page onl
       eleventh is not delivered and the sender sees "You are offering friendship too quickly."
 - [ ] **A ban of an id that is no account** (paste a random key into the ban-by-id field if the viewer allows it) is refused and nothing is banned, not even the other residents in the same request.
 
+### Brief 20 session C: estate and region capabilities, the script editor, name search
+
+- [ ] **The estate tools.** As an estate manager (Firestorm, About Land / Region/Estate, Estate tab): the Access tab fills with the allowed residents, groups, banned residents and managers; a banned resident shows "n/a"
+      for the ban date and the banned-by (Halcyon does not record them). Tick and untick "Allow public access", "Allow voice chat" and "Fixed sun" and press Apply: the change holds after you close and reopen the floater, and
+      the Region tab's "Block parcel search" check survives the same way. Record anything that differs.
+- [ ] **A resident who is no manager** opens the same floater: no lists, and nothing they press changes the estate.
+- [ ] **Script Limits.** On a parcel you own with a scripted object on it, About Land, "Scripts...": the floater lists the object with its owner and position; the memory and URL totals are blank and each size reads 0 KB
+      (expected: Halcyon has no number). The "Highlight" and "Return" buttons act on the listed object. Do the same on someone else's parcel: nothing is listed (refused).
+- [ ] **My Scripts and Wearing.** Wear an object with a script: Avatar > My Scripts lists it, and the Wearing panel's temporary attachments show its name.
+- [ ] **The avatar picker finds display names.** B has set a display name (say "Zanzibar Quux"). A opens Add Friend (or Pay) and searches "Zanz": B is in the list, with the display name and the user name; searching B's
+      legacy name finds B too; a single letter finds nothing; searching "Z%" finds nothing. Record anything that differs.
+- [ ] **The script editor.** Open a script in a prim's contents on a Halcyon region: `iwGetLastOwner`, `botCreateBot` and `halGetLastOwner` are coloured as functions and show a tooltip with their signature (and no
+      description); `llGodLikeRezObject` is in the god-mode colour; a Second Life function that Halcyon lacks is not coloured. Log in again and open a script: the editor does not fetch the file a second time (the viewer's
+      cache has the id; a debug log with `SyntaxLSL` shows "SyntaxID has not changed").
+
 ### Brief 31: TLS in front of the grid (ADR 0030)
 
 Automated: `TlsViewerTests` (the pinned Caddy in `tls internal` mode in the layout of ADR 0030 decision 9, two host names and a route per region process; a headless viewer logs in over

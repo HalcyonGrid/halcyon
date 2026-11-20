@@ -2,11 +2,16 @@ AcceptFriendship
 AcceptGroupInvite
 AgentPreferences
 AgentProfile
+AttachmentResources
+AvatarPickerSearch
 CopyInventoryFromNotecard
 CreateTaskInventoryItem
 DeclineFriendship
 DeclineGroupInvite
+DispatchRegionInfo
 EnvironmentSettings
+EstateAccess
+EstateChangeInfo
 EventQueueGet
 ExtEnvironment
 FetchInventory2
@@ -22,6 +27,8 @@ GroupAPIv1
 GroupMemberData
 HomeLocation
 InventoryAPIv3
+LSLSyntax
+LandResources
 LibraryAPIv3
 MapLayer
 MeshUploadFlag
@@ -34,6 +41,7 @@ RemoteParcelRequest
 RenderMaterials
 RequestTaskInventory
 ResourceCostSelected
+ScriptDefinitions
 SetDisplayName
 SimulatorFeatures
 UpdateAgentInformation

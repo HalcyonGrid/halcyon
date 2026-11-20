@@ -14,8 +14,8 @@ namespace Halcyon.Region.Tests.CoreModules
 {
     /// <summary>
     /// The estate's "Allow parcel environment" (handoff brief 16, review H2): region flag bit 9 (<c>REGION_FLAGS_ALLOW_ENVIRONMENT_OVERRIDE</c>) is announced in the region flags and the estate flags
-    /// while the region allows parcel environments, and the viewer's estate tools switch it with the flags they send in <c>estatechangeinfo</c> (the old, EstateOwnerMessage way: the region offers no
-    /// <c>EstateChangeInfo</c> capability).
+    /// while the region allows parcel environments, and the viewer's estate tools switch it with the flags they send in <c>estatechangeinfo</c> (the old, EstateOwnerMessage way: the <c>EstateChangeInfo</c>
+    /// capability has its own tests, <c>EstateCapsTests</c>, on the same logic).
     /// </summary>
     [TestFixture]
     public class EstateParcelEnvironmentFlagTests

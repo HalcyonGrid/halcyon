@@ -57,5 +57,9 @@ repository and was adapted to this layout.
 - The LSL function tables (`Types/Defaults.cs`, `Glue/SyscallShim.cs`, `Glue/ISystemAPI.cs`)
   are maintained by hand, in step; `FullTests/FunctionTables.cs` checks they agree. A new
   function takes the next `TableIndex`; existing ones never change, compiled scripts store them.
+  The script editor's syntax file (`LSLSyntax`, `ScriptDefinitions`) is generated from these tables and the constants and events
+  (`Halcyon.Scripting/LslSyntax`, [docs/script-editor-syntax.md](../../docs/script-editor-syntax.md)): a new function or constant
+  needs no edit there, a **new event** needs its argument names in `LslSyntaxDocument.EventArgumentNames` and a new god
+  function an entry in `GodModeFunctions`; `LslSyntaxDocumentTests` fails until they are there.
 - Keep tests on observable language semantics, bytecode behaviour, runtime state and
   compatibility.

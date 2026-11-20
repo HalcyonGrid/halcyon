@@ -49,14 +49,14 @@ namespace Halcyon.Region.CoreModules.World.Estate
 
         private EstateTerrainXferHandler TerrainUploader = null;
 
+        /// <summary>The largest object bonus factor the region tab accepts (the viewer's spinner stops far below it).</summary>
+        public const float MaxObjectBonus = 100f;
+
         #region Packet Data Responders
 
         private void sendDetailedEstateData(IClientAPI remote_client, UUID invoice)
         {
-            uint sun = 0;
-
-            if (!m_scene.RegionInfo.EstateSettings.UseGlobalTime)
-                sun=(uint)(m_scene.RegionInfo.EstateSettings.SunPosition*1024.0) + 0x1800;
+            uint sun = GetEstateSunParameter();
             UUID estateOwner;
             if (m_scene.RegionInfo.EstateSettings.EstateOwner != UUID.Zero)
                 estateOwner = m_scene.RegionInfo.EstateSettings.EstateOwner;
@@ -97,8 +97,23 @@ namespace Halcyon.Region.CoreModules.World.Estate
                     m_scene.RegionInfo.EstateSettings.EstateID);
         }
 
+        public uint GetEstateSunParameter()
+        {
+            if (m_scene.RegionInfo.EstateSettings.UseGlobalTime)
+                return 0;
+            return (uint)(m_scene.RegionInfo.EstateSettings.SunPosition * 1024.0) + 0x1800;
+        }
+
+        // The old message ("setregioninfo") has nine fields; the capability has a tenth, the parcel search switch.
         private void estateSetRegionInfoHandler(bool blockTerraform, bool noFly, bool allowDamage, bool blockLandResell, int maxAgents, float objectBonusFactor,
                                                 int matureLevel, bool restrictPushObject, bool allowParcelChanges)
+        {
+            SetRegionInfo(blockTerraform, noFly, allowDamage, blockLandResell, maxAgents, objectBonusFactor, matureLevel, restrictPushObject, allowParcelChanges, null);
+        }
+
+        /// <summary>The one logic of the estate tools' region tab, for the <c>setregioninfo</c> message and the <c>DispatchRegionInfo</c> capability (docs/estate-capabilities.md).</summary>
+        public void SetRegionInfo(bool blockTerraform, bool noFly, bool allowDamage, bool blockLandResell, int maxAgents, float objectBonusFactor,
+                                  int matureLevel, bool restrictPushObject, bool allowParcelChanges, bool? blockParcelSearch)
         {
             if (blockTerraform)
                 m_scene.RegionInfo.RegionSettings.BlockTerraform = true;
@@ -120,9 +135,11 @@ namespace Halcyon.Region.CoreModules.World.Estate
             else
                 m_scene.RegionInfo.RegionSettings.AllowLandResell = true;
 
-            m_scene.RegionInfo.RegionSettings.AgentLimit = (byte) maxAgents;
+            // The limit is a byte on the wire (RegionInfo): a number outside it is brought inside, not wrapped. A bonus that is not a sane number leaves the setting as it was.
+            m_scene.RegionInfo.RegionSettings.AgentLimit = Math.Max(0, Math.Min(255, maxAgents));
 
-            m_scene.RegionInfo.RegionSettings.ObjectBonus = objectBonusFactor;
+            if (float.IsFinite(objectBonusFactor) && objectBonusFactor >= 0f && objectBonusFactor <= MaxObjectBonus)
+                m_scene.RegionInfo.RegionSettings.ObjectBonus = objectBonusFactor;
 
             if (matureLevel <= 13)
                 m_scene.RegionInfo.RegionSettings.Maturity = 0;
@@ -140,6 +157,9 @@ namespace Halcyon.Region.CoreModules.World.Estate
                 m_scene.RegionInfo.RegionSettings.AllowLandJoinDivide = true;
             else
                 m_scene.RegionInfo.RegionSettings.AllowLandJoinDivide = false;
+
+            if (blockParcelSearch.HasValue)
+                m_scene.RegionInfo.RegionSettings.BlockShowInSearch = blockParcelSearch.Value;
 
             m_scene.RegionInfo.RegionSettings.Save();
 
@@ -1054,6 +1074,12 @@ namespace Halcyon.Region.CoreModules.World.Estate
 
         public void handleEstateChangeInfo(IClientAPI remoteClient, UUID invoice, UUID senderID, UInt32 parms1, UInt32 parms2)
         {
+            ChangeEstateInfo(remoteClient, invoice, parms1, parms2);
+        }
+
+        /// <summary>The one logic of the estate tools' "change estate info", for the <c>estatechangeinfo</c> message and the <c>EstateChangeInfo</c> capability (docs/estate-capabilities.md).</summary>
+        public void ChangeEstateInfo(IClientAPI remoteClient, UUID invoice, UInt32 parms1, UInt32 parms2)
+        {
             if (parms2 == 0)
             {
                 m_scene.RegionInfo.EstateSettings.UseGlobalTime = true;
@@ -1112,7 +1138,8 @@ namespace Halcyon.Region.CoreModules.World.Estate
 
             TriggerEstateToolsSunUpdate();
 
-            sendDetailedEstateData(remoteClient, invoice);
+            if (remoteClient != null)
+                sendDetailedEstateData(remoteClient, invoice);
         }
 
         private enum SimWideDeletesFlags

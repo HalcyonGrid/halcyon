@@ -41,7 +41,7 @@ namespace Halcyon.Region.Tests.CoreModules
 
             // Features of other briefs, and of Second Life only: absent, not false, so a viewer cannot mistake them for an answer.
             foreach (string key in new[] { "GLTFEnabled", "PBRTerrainEnabled", "PBRMaterialSwatchEnabled",
-                "PBRTerrainTransformsEnabled", "MaxTextureResolution", "LuaScriptsEnabled", "VoiceServerType", "LSLSyntaxId", "god_names", "HostName" })
+                "PBRTerrainTransformsEnabled", "MaxTextureResolution", "LuaScriptsEnabled", "VoiceServerType", "god_names", "HostName" })
                 Assert.That(features.ContainsKey(key), Is.False, key + " is announced but Halcyon does not provide it.");
         }
 

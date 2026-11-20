@@ -314,6 +314,15 @@ namespace Halcyon.Phlox.Types
         {
         }
 
+        /// <summary>
+        /// Every supported event, with its signature, in the order of the table. The script editor's syntax file is generated from this
+        /// (handoff brief 20 session C), so an event added to the table reaches the editor.
+        /// </summary>
+        public IEnumerable<FunctionSig> All
+        {
+            get { return _supportedEvents.Values; }
+        }
+
         public FunctionSig GetEventByName(string name)
         {
             return _supportedEvents[name];
