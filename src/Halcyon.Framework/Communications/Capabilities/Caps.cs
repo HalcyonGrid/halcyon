@@ -119,6 +119,15 @@ namespace Halcyon.Framework.Communications.Capabilities
         }
 
         /// <summary>
+        /// Register another verb at the URL of a capability registered with <see cref="RegisterHandler(string, IRequestHandler)"/> (a viewer that reads one URL from the seed and uses it for a GET and a PUT).
+        /// <see cref="DeregisterHandler"/> and <see cref="DeregisterHandlers"/> remove it with the capability: a handler added straight to <see cref="HttpListener"/> would be left behind.
+        /// </summary>
+        public void RegisterAdditionalVerb(string capName, IRequestHandler handler)
+        {
+            m_capsHandlers.AddVerb(capName, handler);
+        }
+
+        /// <summary>
         /// Register an external handler. The service for this capability is somewhere else
         /// given by the URL.
         /// </summary>
@@ -166,6 +175,12 @@ namespace Halcyon.Framework.Communications.Capabilities
         public string RegisterUploader(Func<byte[], string> accept, int maxRequestBytes = 0)
         {
             return m_httpListener.PublicServerURI + OneShotUploaders.Shared.Register(m_httpListener, m_agentID, accept, maxRequestBytes);
+        }
+
+        /// <summary>As <see cref="RegisterUploader"/>, for an upload whose answer also says the HTTP status (503 for "not now": the ticket is spent all the same).</summary>
+        public string RegisterUploaderWithStatus(Func<byte[], (string Body, int Status)> accept, int maxRequestBytes = 0)
+        {
+            return m_httpListener.PublicServerURI + OneShotUploaders.Shared.RegisterWithStatus(m_httpListener, m_agentID, accept, maxRequestBytes);
         }
 
         /// <summary>

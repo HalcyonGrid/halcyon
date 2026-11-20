@@ -267,8 +267,42 @@ namespace Halcyon.IntegrationTests.Viewer
                 // Empty clears it; a note over the bound is refused.
                 Assert.That((await agent.Put(b.Id, new OSDMap { ["notes"] = OSD.FromString("  \n") })).Status, Is.EqualTo(HttpStatusCode.OK));
                 Assert.That((await agent.Profile(b.Id))["notes"].AsString(), Is.Empty);
-                Assert.That((await agent.Put(b.Id, new OSDMap { ["notes"] = OSD.FromString(new string('n', 65531)) })).Status, Is.EqualTo(HttpStatusCode.BadRequest));
-                Assert.That((await agent.Put(b.Id, new OSDMap { ["notes"] = OSD.FromString(new string('n', 65530)) })).Status, Is.EqualTo(HttpStatusCode.OK));
+                Assert.That((await agent.Put(b.Id, new OSDMap { ["notes"] = OSD.FromString(new string('n', 4097)) })).Status, Is.EqualTo(HttpStatusCode.BadRequest), "[AgentProfile] NotesMaxBytes is 4096");
+                Assert.That((await agent.Put(b.Id, new OSDMap { ["notes"] = OSD.FromString(new string('n', 4096)) })).Status, Is.EqualTo(HttpStatusCode.OK));
+
+                // A note about an id that is no account is not found and writes nothing.
+                UUID nobody = UUID.Random();
+                Assert.That((await agent.Put(nobody, new OSDMap { ["notes"] = OSD.FromString("who?") })).Status, Is.EqualTo(HttpStatusCode.NotFound));
+                Assert.That(Query("SELECT COUNT(*) FROM usernotes WHERE targetuuid = @t", ("@t", nobody.ToString())), Is.EqualTo("0"));
+            }
+        }
+
+        [Test]
+        public async Task NotesAreBoundedPerAgentAndInSizeBySettings()
+        {
+            ChildProcess region = await World.StartRegion("Agent Profile Notes Region", TestGrid.UniqueRegionX(), config =>
+            {
+                Halcyon.Configuration.IConfig section = config.AddConfig("AgentProfile");
+                section.Set("MaxNotesPerAgent", 2);
+                section.Set("NotesMaxBytes", 100);
+            });
+            ViewerAccount a = await World.CreateReturningAccount(), b = await World.CreateAccount(), c = await World.CreateAccount(), d = await World.CreateAccount();
+            await using (Agent agent = await Agent.LogIn(a, "uri:Agent Profile Notes Region&128&128&30"))
+            {
+                Assert.That((await agent.Put(b.Id, new OSDMap { ["notes"] = OSD.FromString("first") })).Status, Is.EqualTo(HttpStatusCode.OK), World.Logs(region));
+                Assert.That((await agent.Put(c.Id, new OSDMap { ["notes"] = OSD.FromString("second") })).Status, Is.EqualTo(HttpStatusCode.OK));
+
+                Assert.That((await agent.Put(d.Id, new OSDMap { ["notes"] = OSD.FromString("third") })).Status, Is.EqualTo(HttpStatusCode.Conflict), "a new note over MaxNotesPerAgent");
+                Assert.That(Query("SELECT COUNT(*) FROM usernotes WHERE useruuid = @a", ("@a", a.Id.ToString())), Is.EqualTo("2"));
+                Assert.That((await agent.Profile(d.Id))["notes"].AsString(), Is.Empty);
+
+                Assert.That((await agent.Put(b.Id, new OSDMap { ["notes"] = OSD.FromString("first, changed") })).Status, Is.EqualTo(HttpStatusCode.OK), "an existing note may always be changed");
+                Assert.That((await agent.Profile(b.Id))["notes"].AsString(), Is.EqualTo("first, changed"));
+
+                Assert.That((await agent.Put(c.Id, new OSDMap { ["notes"] = OSD.FromString("") })).Status, Is.EqualTo(HttpStatusCode.OK), "an empty note deletes");
+                Assert.That((await agent.Put(d.Id, new OSDMap { ["notes"] = OSD.FromString("third") })).Status, Is.EqualTo(HttpStatusCode.OK), "and makes room");
+
+                Assert.That((await agent.Put(b.Id, new OSDMap { ["notes"] = OSD.FromString(new string('n', 101)) })).Status, Is.EqualTo(HttpStatusCode.BadRequest), "[AgentProfile] NotesMaxBytes");
             }
         }
 
@@ -285,6 +319,52 @@ namespace Halcyon.IntegrationTests.Viewer
                 Assert.That(picks, Has.Count.EqualTo(1));
                 Assert.That(((OSDMap)picks[0])["id"].AsUUID(), Is.EqualTo(pick));
                 Assert.That(((OSDMap)picks[0])["name"].AsString(), Is.EqualTo("The park"));
+            }
+        }
+
+        /// <summary>The interests the region sends the viewer for an avatar, by the UDP <c>AvatarInterestsReply</c> that a profile request brings.</summary>
+        private static async Task<Avatar.Interests> InterestsOf(Agent asker, UUID avatar)
+        {
+            TaskCompletionSource<Avatar.Interests> reply = new TaskCompletionSource<Avatar.Interests>();
+            EventHandler<AvatarInterestsReplyEventArgs> handler = (s, e) => { if (e.AvatarID == avatar) reply.TrySetResult(e.Interests); };
+            asker.Viewer.Client.Avatars.AvatarInterestsReply += handler;
+            try
+            {
+                asker.Viewer.Client.Avatars.RequestAvatarProperties(avatar);
+                Task done = await Task.WhenAny(reply.Task, Task.Delay(TimeSpan.FromSeconds(30)));
+                Assert.That(done, Is.SameAs(reply.Task), "the region did not send AvatarInterestsReply.\n" + World.Logs());
+                return reply.Task.Result;
+            }
+            finally
+            {
+                asker.Viewer.Client.Avatars.AvatarInterestsReply -= handler;
+            }
+        }
+
+        [Test]
+        public async Task InterestsRoundTripThroughTheUdpMessagesWithWantsStayingWantsAndSkillsStayingSkills()
+        {
+            // OpenProfile.cs writes the packet's wants into the "wantTo" columns by two swaps that cancel (the delegate's skills slots carry the wants, and the UPDATE swaps the pairs back): this holds
+            // that the result is right, so that nobody "fixes" one side and breaks the data.
+            ViewerAccount a = await World.CreateAccount();
+            await using (Agent agent = await Agent.LogIn(a))
+            {
+                Avatar.Interests sent = new Avatar.Interests { WantToMask = 21, WantToText = "to build and to script", SkillsMask = 42, SkillsText = "modelling and animation", LanguagesText = "English, French" };
+                agent.Viewer.Client.Self.UpdateInterests(sent);
+
+                await LoginTests.WaitFor(() => InterestsOf(agent, a.Id).GetAwaiter().GetResult().SkillsText == "modelling and animation", "the interests update to be read back");
+                Avatar.Interests read = await InterestsOf(agent, a.Id);
+                Assert.That(read.WantToMask, Is.EqualTo(21u), "wants stay wants");
+                Assert.That(read.WantToText, Is.EqualTo("to build and to script"));
+                Assert.That(read.SkillsMask, Is.EqualTo(42u), "skills stay skills");
+                Assert.That(read.SkillsText, Is.EqualTo("modelling and animation"));
+                Assert.That(read.LanguagesText, Is.EqualTo("English, French"));
+
+                // And the stored columns are the right way round for anything else that reads them (the website toolkit's profile page, a later capability).
+                Assert.That(Query("SELECT skillsMask FROM users WHERE UUID = @a", ("@a", a.Id.ToString())), Is.EqualTo("42"));
+                Assert.That(Query("SELECT skillsText FROM users WHERE UUID = @a", ("@a", a.Id.ToString())), Is.EqualTo("modelling and animation"));
+                Assert.That(Query("SELECT wantToMask FROM users WHERE UUID = @a", ("@a", a.Id.ToString())), Is.EqualTo("21"));
+                Assert.That(Query("SELECT wantToText FROM users WHERE UUID = @a", ("@a", a.Id.ToString())), Is.EqualTo("to build and to script"));
             }
         }
 
@@ -307,23 +387,27 @@ namespace Halcyon.IntegrationTests.Viewer
                 UUID asset = ((OSDMap)done.Body)["new_asset"].AsUUID();
                 Assert.That(asset, Is.Not.EqualTo(UUID.Zero));
 
-                // Stored as a texture the agent created, with exactly the bytes sent.
+                // Stored as a texture the agent created. The picture was sent as a JP2 file (what Halcyon's encoder writes); what is kept is the bare codestream (what the viewer's decoder reads), same size.
                 AssetBase stored = World.Assets.GetAsset(asset, AssetRequestInfo.InternalRequest());
                 Assert.That(stored, Is.Not.Null);
                 Assert.That(stored.Type, Is.EqualTo((sbyte)AssetType.Texture));
                 Assert.That(stored.Description, Does.Contain(a.Id.ToString()), "an asset has no creator field: the description says who uploaded it");
                 Assert.That(stored.Local, Is.False);
                 Assert.That(stored.Temporary, Is.False);
-                Assert.That(stored.Data, Is.EqualTo(bytes));
+                Assert.That(stored.Data.Take(4).ToArray(), Is.EqualTo(new byte[] { 0xFF, 0x4F, 0xFF, 0x51 }), "a bare codestream, not the JP2 file that was sent");
+                Assert.That(stored.Data.TakeLast(2).ToArray(), Is.EqualTo(new byte[] { 0xFF, 0xD9 }));
+                Assert.That(J2K.TryDecode(stored.Data, out SKBitmap decoded), Is.True);
+                using (decoded)
+                    Assert.That((decoded.Width, decoded.Height), Is.EqualTo((64, 48)));
 
                 // The profile names it now, for the agent and for anyone, by both ways.
                 Assert.That((await agent.Profile(a.Id))["sl_image_id"].AsUUID(), Is.EqualTo(asset));
                 Assert.That((await Udp(agent, a.Id)).ProfileImage, Is.EqualTo(asset));
                 Assert.That((await agent.Profile(a.Id))["fl_image_id"].AsUUID(), Is.EqualTo(UUID.Zero), "only the field asked for");
 
-                // One post per ticket: the URL is gone.
+                // One post per ticket: the URL is gone, so the server finds no handler for it and answers 404, and nothing is stored a second time.
                 LlsdResponse second = await Agent.Post(uploader, bytes);
-                Assert.That(second.Status, Is.Not.EqualTo(HttpStatusCode.OK).Or.Matches<LlsdResponse>(r => r.Raw.Contains("error") || r.Raw.Length == 0));
+                Assert.That(second.Status, Is.EqualTo(HttpStatusCode.NotFound), second.Raw);
 
                 // The first-life picture is its own field, and a picture is removed by the null id.
                 var (_, flUploader) = await agent.Ticket("fl_image_id");
@@ -370,11 +454,21 @@ namespace Halcyon.IntegrationTests.Viewer
             ViewerAccount a = await World.CreateAccount();
             await using (Agent agent = await Agent.LogIn(a))
             {
+                // The limiter's minute starts at this agent's first write (AgentRateLimiter), not on the clock, so 33 writes that all fall in one minute cannot straddle a boundary; the exact
+                // counts are asserted only when they did (a slow machine that took a minute would see a new window, which is the limiter working, not a failure: its clock is tested in AgentRateLimiterTests).
+                System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
                 List<HttpStatusCode> statuses = new List<HttpStatusCode>();
                 for (int i = 0; i < 33; i++)
                     statuses.Add((await agent.PutOwn("sl_about_text", OSD.FromString("text " + i))).Status);
-                Assert.That(statuses.Take(30), Is.All.EqualTo(HttpStatusCode.OK));
-                Assert.That(statuses.Skip(30), Is.All.EqualTo((HttpStatusCode)429), "[AgentProfile] WritesPerMinute is 30");
+                if (watch.Elapsed < TimeSpan.FromSeconds(50))
+                {
+                    Assert.That(statuses.Take(30), Is.All.EqualTo(HttpStatusCode.OK));
+                    Assert.That(statuses.Skip(30), Is.All.EqualTo((HttpStatusCode)429), "[AgentProfile] WritesPerMinute is 30");
+                }
+                else
+                {
+                    Assert.That(statuses, Is.All.EqualTo(HttpStatusCode.OK).Or.EqualTo((HttpStatusCode)429), "the writes took over a minute: only that nothing else was answered");
+                }
 
                 List<HttpStatusCode> tickets = new List<HttpStatusCode>();
                 for (int i = 0; i < 22; i++)

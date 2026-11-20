@@ -65,6 +65,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Profiles
             }
 
             m_store = new ProfileStore(new ConnectionFactory("MySQL", connection));
+            ProfileImageDecodeGate.Shared.Configure(m_settings.MaxConcurrentImageDecodes);
             scene.EventManager.OnRegisterCaps += OnRegisterCaps;
         }
 
@@ -83,7 +84,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Profiles
             caps.RegisterHandler("AgentProfile", get);
 
             // The same capability URL takes a PUT for a change: the viewer reads one URL from the seed and uses it for both (put_avatar_properties_coro).
-            caps.HttpListener.AddStreamHandler(new RestStreamHandler("PUT", get.Path, handler.PutProfile) { MaxRequestBytes = MaxPutBytes });
+            caps.RegisterAdditionalVerb("AgentProfile", new RestStreamHandler("PUT", get.Path, handler.PutProfile) { MaxRequestBytes = MaxPutBytes });
             caps.RegisterHandler("UploadAgentProfileImage", new RestStreamHandler("POST", caps.CapsBase + "/" + UUID.Random(), handler.RequestImageUpload) { MaxRequestBytes = MaxAskBytes });
         }
 
@@ -287,8 +288,8 @@ namespace Halcyon.Region.CoreModules.Avatar.Profiles
                     return new ChangeResult { Status = 400, Message = "sl_about_text is a text of at most " + AvatarProfileRules.MaxAboutBytes + " bytes" };
                 if (body.TryGetValue("fl_about_text", out value) && !TryText(value, AvatarProfileRules.MaxAboutBytes, out flAbout))
                     return new ChangeResult { Status = 400, Message = "fl_about_text is a text of at most " + AvatarProfileRules.MaxAboutBytes + " bytes" };
-                if (body.TryGetValue("notes", out value) && !TryText(value, AvatarProfileRules.MaxNotesBytes, out notes))
-                    return new ChangeResult { Status = 400, Message = "notes is a text of at most " + AvatarProfileRules.MaxNotesBytes + " bytes" };
+                if (body.TryGetValue("notes", out value) && !TryText(value, m_settings.NotesMaxBytes, out notes))
+                    return new ChangeResult { Status = 400, Message = "notes is a text of at most " + m_settings.NotesMaxBytes + " bytes" };
                 if (body.TryGetValue("sl_image_id", out value))
                 {
                     if (!TryImage(value, out UUID id))
@@ -302,13 +303,26 @@ namespace Halcyon.Region.CoreModules.Avatar.Profiles
                     flImage = id;
                 }
 
-                if (notes != null)
-                    m_store.SetNotes(m_agentId, target, notes);
+                // Everything that can be refused is checked before anything is written, so a refusal leaves nothing behind: the note's target must be an account (a note for an id that is nobody
+                // would be a row nothing ever reads) and, for a note that is a new row, the owner must have room.
+                bool writesNote = notes != null;
+                if (writesNote && m_scene.CommsManager.UserService.GetUserProfile(target) == null)
+                    return new ChangeResult { Status = 404, Message = "No such avatar" };
+                if (writesNote && notes.TrimEnd().Length > 0 && m_store.WouldExceedNoteLimit(m_agentId, target, m_settings.MaxNotesPerAgent))
+                    return new ChangeResult { Status = 409, Message = "Too many notes: delete one first" };
 
+                // The profile first (a 404 there ends the request), then the note.
                 if (own && (slAbout != null || flAbout != null || slImage.HasValue || flImage.HasValue))
                 {
                     if (!UpdateProfile(slAbout, flAbout, slImage, flImage))
                         return new ChangeResult { Status = 404, Message = "No such avatar" };
+                }
+
+                if (writesNote)
+                {
+                    // The limit was checked above; the store checks it again in the one statement that writes, for a region that wrote at the same moment.
+                    if (!m_store.SetNotes(m_agentId, target, notes, m_settings.MaxNotesPerAgent))
+                        return new ChangeResult { Status = 409, Message = "Too many notes: delete one first" };
                 }
 
                 return new ChangeResult();
@@ -396,7 +410,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Profiles
                     httpResponse.ContentType = "application/llsd+xml";
                     return OSDParser.SerializeLLSDXmlString(new OSDMap
                     {
-                        ["uploader"] = OSD.FromString(m_caps.RegisterUploader(uploader.Upload, m_settings.MaxImageBytes)),
+                        ["uploader"] = OSD.FromString(m_caps.RegisterUploaderWithStatus(uploader.Upload, m_settings.MaxImageBytes)),
                         ["state"] = OSD.FromString("upload"),
                     });
                 }
@@ -408,10 +422,13 @@ namespace Halcyon.Region.CoreModules.Avatar.Profiles
                 }
             }
 
-            /// <summary>Checks, stores and applies a picture: the new asset's id, or null with the reason (in words that name nothing of the upload).</summary>
+            /// <summary>
+            /// Checks, stores and applies a picture: the new asset's id, or null with the reason (in words that name nothing of the upload; <see cref="ProfileImageRules.BusyReason"/> when the process is decoding
+            /// as many pictures as it allows). What is stored is the bare codestream <see cref="ProfileImageRules"/> found, never the bytes as sent.
+            /// </summary>
             public UUID? StoreImage(byte[] data, bool secondLife, out string reason)
             {
-                if (!ProfileImageRules.TryCheck(data, m_settings.MaxImageBytes, m_settings.MaxImageDimension, out reason))
+                if (!ProfileImageRules.TryCheck(data, m_settings.MaxImageBytes, m_settings.MaxImageDimension, out byte[] codestream, out reason))
                     return null;
 
                 UUID assetId = UUID.Random();   // never the viewer's: an upload cannot replace an asset
@@ -419,7 +436,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Profiles
                 AssetBase asset = new AssetBase(assetId, "Profile picture", (sbyte)AssetType.Texture, m_agentId.ToString())
                 {
                     Description = "Profile picture uploaded by " + m_agentId,
-                    Data = data,
+                    Data = codestream,
                     Local = false,
                     Temporary = false,
                 };
@@ -436,6 +453,28 @@ namespace Halcyon.Region.CoreModules.Avatar.Profiles
                 return assetId;
             }
 
+            /// <summary>
+            /// What the one-shot uploader answers for the bytes posted to it: <c>state: complete</c> with the new asset (200), <c>state: error</c> for a picture that is refused (200, the viewer reads the state and asks
+            /// for a new ticket) and, when the process is already decoding as many pictures as <c>MaxConcurrentImageDecodes</c> allows, <c>state: error</c> with <b>503</b>. The ticket is spent in every case.
+            /// </summary>
+            public (string Body, int Status) AcceptUpload(byte[] data, bool secondLife)
+            {
+                try
+                {
+                    UUID? id = StoreImage(data, secondLife, out string reason);
+                    if (id.HasValue)
+                        return (OSDParser.SerializeLLSDXmlString(new OSDMap { ["state"] = OSD.FromString("complete"), ["new_asset"] = OSD.FromUUID(id.Value) }), 200);
+
+                    return (OSDParser.SerializeLLSDXmlString(new OSDMap { ["state"] = OSD.FromString("error"), ["message"] = OSD.FromString(reason ?? "failed") }),
+                        reason == ProfileImageRules.BusyReason ? (int)HttpStatusCode.ServiceUnavailable : 200);
+                }
+                catch (Exception e)
+                {
+                    m_log.ErrorFormat("[AGENT PROFILE]: A profile picture upload by {0} failed ({1})", m_agentId, e.GetType().Name);
+                    return (OSDParser.SerializeLLSDXmlString(new OSDMap { ["state"] = OSD.FromString("error"), ["message"] = OSD.FromString("failed") }), 200);
+                }
+            }
+
             /// <summary>One upload: takes the picture's bytes once. Anything but a stored picture the profile now names is <c>state: error</c>.</summary>
             private sealed class ImageUploader
             {
@@ -448,21 +487,9 @@ namespace Halcyon.Region.CoreModules.Avatar.Profiles
                     m_secondLife = secondLife;
                 }
 
-                public string Upload(byte[] data)
+                public (string Body, int Status) Upload(byte[] data)
                 {
-                    try
-                    {
-                        UUID? id = m_owner.StoreImage(data, m_secondLife, out string reason);
-                        if (id.HasValue)
-                            return OSDParser.SerializeLLSDXmlString(new OSDMap { ["state"] = OSD.FromString("complete"), ["new_asset"] = OSD.FromUUID(id.Value) });
-
-                        return OSDParser.SerializeLLSDXmlString(new OSDMap { ["state"] = OSD.FromString("error"), ["message"] = OSD.FromString(reason ?? "failed") });
-                    }
-                    catch (Exception e)
-                    {
-                        m_log.ErrorFormat("[AGENT PROFILE]: A profile picture upload by {0} failed ({1})", m_owner.m_agentId, e.GetType().Name);
-                        return OSDParser.SerializeLLSDXmlString(new OSDMap { ["state"] = OSD.FromString("error"), ["message"] = OSD.FromString("failed") });
-                    }
+                    return m_owner.AcceptUpload(data, m_secondLife);
                 }
             }
 

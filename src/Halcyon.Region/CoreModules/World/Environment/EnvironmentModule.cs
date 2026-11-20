@@ -143,8 +143,8 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                     }));
 
 
-            // Set handler
-            caps.RegisterHandler(
+            // Set handler: the same URL and capability, another verb (removed with the capability).
+            caps.RegisterAdditionalVerb(
                 capsName,
                 new RestStreamHandler(
                     "POST",

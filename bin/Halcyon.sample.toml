@@ -787,7 +787,10 @@
 #[AgentProfile]
 #    Enabled = true
 #    MaxImageBytes = 524288
-#    MaxImageDimension = 1024
+#    MaxImageDimension = 512
+#    MaxConcurrentImageDecodes = 2
+#    NotesMaxBytes = 4096
+#    MaxNotesPerAgent = 1000
 #    ReadsPerMinute = 120
 #    WritesPerMinute = 30
 #    ImageUploadsPerHour = 20

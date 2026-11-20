@@ -35,21 +35,47 @@ namespace Halcyon.Region.CoreModules.Avatar.Profiles
         }
 
         /// <summary>
-        /// Keeps <paramref name="notes"/> as <paramref name="owner"/>'s note about <paramref name="target"/>; a note that is empty once its trailing whitespace is gone deletes the row.
-        /// Leading spaces stay (they are formatting).
+        /// Keeps <paramref name="notes"/> as <paramref name="owner"/>'s note about <paramref name="target"/>; a note that is empty once its trailing whitespace is gone deletes the row (always allowed).
+        /// Leading spaces stay (they are formatting). A note for a target the owner has no note about yet is refused, with nothing written, when the owner already keeps
+        /// <paramref name="maxNotesPerOwner"/>; changing an existing note is never refused. The count and the insert are one statement, so regions writing at the same moment cannot all pass the check
+        /// on the same count (they can race past the limit by the number of writers at that instant). False when refused for the limit.
         /// </summary>
-        public void SetNotes(UUID owner, UUID target, string notes)
+        public bool SetNotes(UUID owner, UUID target, string notes, int maxNotesPerOwner)
         {
             string text = (notes ?? string.Empty).TrimEnd();
             if (text == LegacyEmptyNote)
                 text = string.Empty;
 
-            Dictionary<string, object> parms = new Dictionary<string, object> { ["?owner"] = owner, ["?target"] = target, ["?notes"] = text };
+            Dictionary<string, object> parms = new Dictionary<string, object> { ["?owner"] = owner, ["?target"] = target, ["?notes"] = text, ["?max"] = maxNotesPerOwner };
             using (ISimpleDB db = m_factory.GetConnection())
             {
-                db.QueryNoResults(text.Length == 0
-                    ? "DELETE FROM usernotes WHERE useruuid=?owner AND targetuuid=?target"
-                    : "INSERT INTO usernotes(useruuid, targetuuid, notes) VALUES(?owner,?target,?notes) ON DUPLICATE KEY UPDATE notes=?notes", parms);
+                if (text.Length == 0)
+                {
+                    db.QueryNoResults("DELETE FROM usernotes WHERE useruuid=?owner AND targetuuid=?target", parms);
+                    return true;
+                }
+
+                // One statement: the row is written when the owner already has one for this target (an update) or has room for another.
+                db.QueryNoResults(
+                    "INSERT INTO usernotes(useruuid, targetuuid, notes) SELECT ?owner, ?target, ?notes FROM DUAL " +
+                    "WHERE EXISTS (SELECT 1 FROM usernotes WHERE useruuid=?owner AND targetuuid=?target) OR (SELECT COUNT(*) FROM usernotes WHERE useruuid=?owner) < ?max " +
+                    "ON DUPLICATE KEY UPDATE notes=?notes", parms);
+
+                // The affected-row count cannot tell a refusal from a rewrite of the same text, so ask what is there.
+                List<Dictionary<string, string>> rows = db.QueryWithResults("SELECT notes FROM usernotes WHERE useruuid=?owner AND targetuuid=?target", parms);
+                return rows.Count > 0 && rows[0]["notes"] == text;
+            }
+        }
+
+        /// <summary>True when a note of <paramref name="owner"/> about <paramref name="target"/> would be a new row over <paramref name="maxNotesPerOwner"/>: what a request asks before it writes anything else.</summary>
+        public bool WouldExceedNoteLimit(UUID owner, UUID target, int maxNotesPerOwner)
+        {
+            using (ISimpleDB db = m_factory.GetConnection())
+            {
+                List<Dictionary<string, string>> rows = db.QueryWithResults(
+                    "SELECT (SELECT COUNT(*) FROM usernotes WHERE useruuid=?owner) AS total, (SELECT COUNT(*) FROM usernotes WHERE useruuid=?owner AND targetuuid=?target) AS mine",
+                    new Dictionary<string, object> { ["?owner"] = owner, ["?target"] = target });
+                return rows.Count > 0 && long.Parse(rows[0]["mine"]) == 0 && long.Parse(rows[0]["total"]) >= maxNotesPerOwner;
             }
         }
 

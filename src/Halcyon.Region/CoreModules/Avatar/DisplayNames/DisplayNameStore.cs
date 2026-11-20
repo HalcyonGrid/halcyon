@@ -49,6 +49,16 @@ namespace Halcyon.Region.CoreModules.Avatar.DisplayNames
 
         public DisplayNameStore(ConnectionFactory factory) { m_factory = factory; }
 
+        /// <summary>Whether the core database has the <c>display_names</c> table (core upgrade 16 has been run). A region asks once, when it loads.</summary>
+        public bool TableExists()
+        {
+            using (ISimpleDB db = m_factory.GetConnection())
+            {
+                List<Dictionary<string, string>> rows = db.QueryWithResults("SELECT COUNT(*) AS n FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'display_names'");
+                return rows.Count > 0 && long.Parse(rows[0]["n"], CultureInfo.InvariantCulture) > 0;
+            }
+        }
+
         /// <summary>The names of up to a few hundred accounts, in two reads. An id with no account is not in the result.</summary>
         public Dictionary<UUID, AgentNames> Lookup(IReadOnlyCollection<UUID> ids)
         {

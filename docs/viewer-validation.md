@@ -446,6 +446,12 @@ Firestorm's OpenSim build (and Cool VL Viewer if there is time), two accounts in
 - [ ] **Show in search and Hide age.** The "Show in search" box is there and ticked; unticking it changes nothing in the people search (known; the owner decides). There is no "Hide age" box.
 - [ ] **A viewer without the capability.** In a region with `[AgentProfile] Enabled = false`, the profile opens through the older messages (the floater says so in its log) and an edit saves.
 
+Added after the review of session A (the harness covers the rules; these are what only a viewer shows):
+
+- [ ] **A picture, decoded by the viewer.** After the photo upload above, close and reopen the profile and open it from the second account: the picture draws (the asset is the bare codestream the viewer's decoder reads, not the file it was uploaded as), and its size is what you chose.
+- [ ] **A long note.** Paste more than 4096 characters into the Notes tab and save: Halcyon refuses it (`NotesMaxBytes`; the viewer's own field takes 65530), and the note you had before is still there on reopening. Then the viewer's own message for a refused save is the check: it should say the save failed, not seem to succeed.
+- [ ] **A blank-looking display name.** Paste a name of a Hangul filler (U+3164, from a character-map tool) into the display name dialog: the viewer says the name contains invalid characters.
+
 ### Brief 31: TLS in front of the grid (ADR 0030)
 
 Automated: `TlsViewerTests` (the pinned Caddy in `tls internal` mode in the layout of ADR 0030 decision 9, two host names and a route per region process; a headless viewer logs in over

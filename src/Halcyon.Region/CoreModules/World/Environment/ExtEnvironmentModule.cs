@@ -203,11 +203,11 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             ExtEnvironmentCaps handler = new ExtEnvironmentCaps(scene, state, module, agentId);
             string path = caps.CapsBase + "/" + UUID.Random();
 
-            // The capability's name is what the seed answer lists; the other two verbs share the URL (CapsHandlers removes all of them with it).
+            // The capability's name is what the seed answer lists; the other two verbs share the URL (RegisterAdditionalVerb: they are removed with the capability).
             // A body bigger than a request may be is refused with 413 before it is read to the end.
             caps.RegisterHandler("ExtEnvironment", new RestStreamHandler("GET", path, handler.Get) { MaxRequestBytes = SettingsAsset.MaxRequestBytes });
-            caps.HttpListener.AddStreamHandler(new RestStreamHandler("PUT", path, handler.Put) { MaxRequestBytes = SettingsAsset.MaxRequestBytes });
-            caps.HttpListener.AddStreamHandler(new RestStreamHandler("DELETE", path, handler.Delete) { MaxRequestBytes = SettingsAsset.MaxRequestBytes });
+            caps.RegisterAdditionalVerb("ExtEnvironment", new RestStreamHandler("PUT", path, handler.Put) { MaxRequestBytes = SettingsAsset.MaxRequestBytes });
+            caps.RegisterAdditionalVerb("ExtEnvironment", new RestStreamHandler("DELETE", path, handler.Delete) { MaxRequestBytes = SettingsAsset.MaxRequestBytes });
         }
 
         /// <summary>The agents are told the region's environment changed.</summary>
