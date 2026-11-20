@@ -56,7 +56,10 @@ namespace Halcyon.IntegrationTests.Viewer
                 Assert.That(features["AvatarHoverHeightEnabled"].AsBoolean(), Is.True);
                 Assert.That(((OSDMap)features["PhysicsShapeTypes"]).Keys.OrderBy(k => k), Is.EqualTo(new[] { "convex", "none", "prim" }));
                 Assert.That(features["BakesOnMeshEnabled"].AsBoolean(), Is.True, "the region stores and relays all eleven baked slots (brief 15)");
-                foreach (string absent in new[] { "AnimatedObjects", "GLTFEnabled", "god_names" })
+                OSDMap animated = (OSDMap)features["AnimatedObjects"];
+                Assert.That(animated["AnimatedObjectMaxTris"].AsInteger(), Is.GreaterThan(0), "the triangle budget Firestorm reads (llviewerobject.cpp, getAnimatedObjectMaxTris)");
+                Assert.That(animated["MaxAgentAnimatedObjectAttachments"].AsInteger(), Is.GreaterThan(0), "the attachment limit Firestorm reads (llagentbenefits.cpp)");
+                foreach (string absent in new[] { "GLTFEnabled", "god_names" })
                     Assert.That(features.ContainsKey(absent), Is.False, absent);
 
                 OSDMap extras = (OSDMap)features["OpenSimExtras"];

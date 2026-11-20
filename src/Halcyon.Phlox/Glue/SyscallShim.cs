@@ -602,6 +602,9 @@ namespace Halcyon.Phlox.Glue
 				Shim_botOutfitRemove,       //537
 				Shim_botOutfitSaveAs,       //538
 				Shim_llGetEnvironment,      //539
+				Shim_llStartObjectAnimation,    //540
+				Shim_llStopObjectAnimation,     //541
+				Shim_llGetObjectAnimationNames, //542
         };
 
         public void SetScriptEventFlags()
@@ -5723,6 +5726,27 @@ namespace Halcyon.Phlox.Glue
             int p0 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
 
             self._systemAPI.llScriptProfiler(p0);
+        }
+
+        static private void Shim_llStartObjectAnimation(SyscallShim self)
+        {
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            self._systemAPI.llStartObjectAnimation(p0);
+        }
+
+        static private void Shim_llStopObjectAnimation(SyscallShim self)
+        {
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            self._systemAPI.llStopObjectAnimation(p0);
+        }
+
+        static private void Shim_llGetObjectAnimationNames(SyscallShim self)
+        {
+            LSLList ret = self._systemAPI.llGetObjectAnimationNames();
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
         }
 
         static private void Shim_llGetEnvironment(SyscallShim self)

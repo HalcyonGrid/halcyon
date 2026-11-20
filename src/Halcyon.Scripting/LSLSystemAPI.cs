@@ -17915,6 +17915,59 @@ namespace Halcyon.Scripting
             }
         }
 
+        /// <summary>
+        /// llStartObjectAnimation(name): starts an animation on the animated mesh object this script's prim belongs to (handoff brief 15 session 2). The animation is one in this prim's own
+        /// inventory, else a built-in one; it is tracked on this prim, as Second Life does (the LSL wiki). On an object that is not animated mesh it does nothing. An animation that is not
+        /// there, and a limit of the region's, are errors on the debug channel. Starting one that already runs changes nothing.
+        /// </summary>
+        public void llStartObjectAnimation(string anim)
+        {
+            ObjectAnimationService service = World.ObjectAnimations;
+            if (!service.IsAnimated(m_host))
+                return;
+
+            UUID animationId = service.ResolveToStart(m_host, anim);
+            if (animationId == UUID.Zero)
+            {
+                ScriptShoutError("llStartObjectAnimation: Could not find animation '" + anim + "'");
+                return;
+            }
+
+            switch (service.Start(m_host, animationId))
+            {
+                case ObjectAnimationResult.TooManyOnPrim:
+                    ScriptShoutError("llStartObjectAnimation: too many animations running on this prim (the region allows " + service.Settings.MaxAnimationsPerPrim + ")");
+                    break;
+                case ObjectAnimationResult.TooManyObjects:
+                    ScriptShoutError("llStartObjectAnimation: too many animated objects are running animations in this region (the limit is " + service.Settings.MaxRunningObjects + ")");
+                    break;
+                case ObjectAnimationResult.TooManyAttachments:
+                    ScriptShoutError("llStartObjectAnimation: the wearer already runs animations on " + service.Settings.MaxAgentAttachments + " animated objects");
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// llStopObjectAnimation(name or key): stops an animation of this prim (handoff brief 15 session 2). A name is looked up as <c>llStartObjectAnimation</c> does; a key is taken as it is.
+        /// Stopping one that is not running, or on an object that is not animated mesh, does nothing.
+        /// </summary>
+        public void llStopObjectAnimation(string anim)
+        {
+            ObjectAnimationService service = World.ObjectAnimations;
+            UUID animationId = service.ResolveToStop(m_host, anim);
+            if (animationId != UUID.Zero)
+                service.Stop(m_host, animationId);
+        }
+
+        /// <summary>
+        /// llGetObjectAnimationNames(): the names of the animations running on this prim, in the order they started: the inventory item's name, else the built-in animation's, else the
+        /// key as a string. Empty on an object that is not animated mesh.
+        /// </summary>
+        public LSL_List llGetObjectAnimationNames()
+        {
+            return new LSL_List(World.ObjectAnimations.NamesOf(m_host).Cast<object>().ToList());
+        }
+
         public void botOutfitSaveAs(string botID, string newOutfitName)
         {
             const int delay = 1000;

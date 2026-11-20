@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using LibreMetaverse;
+using Halcyon.Framework;
 
 namespace Halcyon.Region.Framework.Scenes
 {
@@ -183,6 +184,76 @@ namespace Halcyon.Region.Framework.Scenes
                     Interlocked.Increment(ref m_messagesSent);
                 }
             }
+        }
+
+        /// <summary>
+        /// The animation a script means by a name, for starting: an animation in the prim's own inventory, else one of the viewer's built-in animations by name (the viewer's keyword file
+        /// says "inventory or built-in"; the wiki says inventory). Never a key: an animation cannot be started by an id a script was handed. Zero when there is none.
+        /// </summary>
+        public UUID ResolveToStart(SceneObjectPart part, string name)
+        {
+            UUID id = InventoryAnimation(part, name);
+            return id != UUID.Zero ? id : BuiltInAnimation(name);
+        }
+
+        /// <summary>The animation a script means by a name or key, for stopping: as <see cref="ResolveToStart"/>, or a key (any key: stopping one that is not running changes nothing).</summary>
+        public UUID ResolveToStop(SceneObjectPart part, string name)
+        {
+            UUID id = ResolveToStart(part, name);
+            if (id == UUID.Zero)
+                UUID.TryParse(name, out id);
+            return id;
+        }
+
+        /// <summary>
+        /// The names a script is told for the prim's running animations: the name of the animation in the prim's inventory, else the built-in animation's name, else the key as a string
+        /// (the wiki: "If an animation can't be found, the key is returned instead").
+        /// </summary>
+        public List<string> NamesOf(SceneObjectPart part)
+        {
+            List<string> names = new List<string>();
+            foreach (PartObjectAnimations.Running running in part.GetObjectAnimations())
+            {
+                string name = null;
+                lock (part.TaskInventory)
+                {
+                    foreach (TaskInventoryItem item in part.TaskInventory.Values)
+                    {
+                        if (item.AssetID == running.AnimationId && item.Type == (int)AssetType.Animation)
+                        {
+                            name = item.Name;
+                            break;
+                        }
+                    }
+                }
+                if (name == null)
+                    AnimationSet.Animations.AnimsNames.TryGetValue(running.AnimationId, out name);
+                names.Add(name ?? running.AnimationId.ToString());
+            }
+            return names;
+        }
+
+        private static UUID InventoryAnimation(SceneObjectPart part, string name)
+        {
+            lock (part.TaskInventory)
+            {
+                foreach (TaskInventoryItem item in part.TaskInventory.Values)
+                {
+                    if (item.Name == name)
+                        return item.Type == (int)AssetType.Animation ? item.AssetID : UUID.Zero;
+                }
+            }
+            return UUID.Zero;
+        }
+
+        private static UUID BuiltInAnimation(string name)
+        {
+            foreach (KeyValuePair<string, UUID> known in AnimationSet.Animations.AnimsUUID)
+            {
+                if (string.Equals(known.Key, name, StringComparison.OrdinalIgnoreCase))
+                    return known.Value;
+            }
+            return UUID.Zero;
         }
 
         private bool HasRunning(SceneObjectGroup group)
