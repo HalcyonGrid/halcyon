@@ -59,7 +59,8 @@ namespace Halcyon.IntegrationTests.Viewer
                 OSDMap animated = (OSDMap)features["AnimatedObjects"];
                 Assert.That(animated["AnimatedObjectMaxTris"].AsInteger(), Is.GreaterThan(0), "the triangle budget Firestorm reads (llviewerobject.cpp, getAnimatedObjectMaxTris)");
                 Assert.That(animated["MaxAgentAnimatedObjectAttachments"].AsInteger(), Is.GreaterThan(0), "the attachment limit Firestorm reads (llagentbenefits.cpp)");
-                foreach (string absent in new[] { "GLTFEnabled", "god_names" })
+                Assert.That(features["PBRMaterialSwatchEnabled"].AsBoolean(), Is.True, "the viewer's own material swatch preview (brief 17 stage d, ADR 0042 point 4)");
+                foreach (string absent in new[] { "GLTFEnabled", "PBRTerrainEnabled", "PBRTerrainTransformsEnabled", "god_names" })
                     Assert.That(features.ContainsKey(absent), Is.False, absent);
 
                 OSDMap extras = (OSDMap)features["OpenSimExtras"];
