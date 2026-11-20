@@ -297,6 +297,14 @@ namespace Halcyon.Framework
                     asset.ID, asset.Type, reqInfo.Origin));
             }
 
+            // A material is stored only when it passes the one checker (handoff brief 17 stage b, ADR 0042 point 3), from every origin: every observer's viewer parses it. The asset is stored as it
+            // was given; the capabilities store the rewrite. The reason is a fixed phrase, never the document.
+            if (!IsMaterialStorageAllowed(asset, out string materialReason))
+            {
+                throw new NotSupportedException(String.Format("Not allowing asset storage ID:{0} Type:{1} Source:{2}: {3}",
+                    asset.ID, asset.Type, reqInfo.Origin, materialReason));
+            }
+
             // Scripts and notecards hold "\n" only, whichever path they came in by (HalcyonGrid/halcyon#3, #5).
             asset.Data = TextAssetLineEndings.Normalise(asset.Type, asset.Data);
 
@@ -362,6 +370,10 @@ namespace Halcyon.Framework
                         // An asset with no data (its file is missing) is not stored: the store never replaces an asset, so an empty one would shut out the real one.
                         if (asset.Data == null)
                             throw new FileNotFoundException("its data file is missing");
+
+                        // The operator's own files, but one rule for a material: it passes the check on every path (ADR 0042 point 3). A set that cannot be stored in full is retried at the next start.
+                        if (!IsMaterialStorageAllowed(asset, out string materialReason))
+                            throw new NotSupportedException(materialReason);
 
                         Store(asset);
                     }
@@ -479,6 +491,32 @@ namespace Halcyon.Framework
             if (asset.Type == (sbyte)AssetType.Object &&
                 requestInfo.Origin == AssetRequestInfo.RequestOrigin.SRC_NET)
             {
+                return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>The viewers' asset types for a glTF scene and a glTF binary (<c>LLAssetType::AT_GLTF</c>, <c>AT_GLTF_BIN</c>): the viewer's scene features, which no Halcyon path takes (ADR 0042 point 3).</summary>
+        public const sbyte GltfSceneAssetType = 58;
+        public const sbyte GltfBinaryAssetType = 59;
+
+        /// <summary>
+        /// The material asset rule (ADR 0042 point 3): an asset of type 57 passes <see cref="Halcyon.Framework.Materials.GltfMaterialDocument"/>, and the glTF scene and binary types (58 and 59) are not stored at
+        /// all. Any other type is not looked at. The reason is a fixed phrase.
+        /// </summary>
+        public static bool IsMaterialStorageAllowed(AssetBase asset, out string reason)
+        {
+            reason = null;
+            if (asset == null)
+                return true;
+
+            if (asset.Type == (sbyte)AssetType.Material)
+                return Halcyon.Framework.Materials.GltfMaterialDocument.TryReadAsset(asset.Data, out _, out reason);
+
+            if (asset.Type == GltfSceneAssetType || asset.Type == GltfBinaryAssetType)
+            {
+                reason = "glTF scene assets are not stored";
                 return false;
             }
 

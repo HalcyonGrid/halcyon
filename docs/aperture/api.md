@@ -129,7 +129,7 @@ there: that is the list Aperture serves.
 | `gesture_id` | gesture | 21 | yes |
 | `settings_id` | environment settings | 56 | yes |
 | `material_id` | render material | 57 | yes |
-| `gltf_id`, `glbin_id` | glTF document, glTF binary | 58, 59 | yes (for PBR materials, brief 17; no such asset exists until then) |
+| `gltf_id`, `glbin_id` | glTF document, glTF binary | 58, 59 | yes, but **no Halcyon path stores such an asset** (brief 17 stage b: the asset store refuses types 58 and 59, [pbr-materials.md](../pbr-materials.md#every-path-that-stores-a-material)), so a request finds nothing |
 | `callcard_id`, `script_id`, `object_id`, `notecard_id`, `category_id`, `lsltext_id`, `lslbyte_id`, `simstate_id`, `link_id`, `link_f_id`, `widget_id`, `person_id` | calling card, legacy script, object, notecard, folder, LSL source, LSL bytecode, simstate, links, widget, person | 2, 4, 6, 7, 8, 10, 11, 22, 24, 25, 40, 45 | **never**: `404`, the same as an unknown ID |
 
 The never-served list is fixed in the code: listing one of those types in `AllowedAssetTypes` does nothing but log a warning.

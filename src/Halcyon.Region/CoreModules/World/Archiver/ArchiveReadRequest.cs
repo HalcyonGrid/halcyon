@@ -1316,6 +1316,12 @@ namespace Halcyon.Region.CoreModules.World.Archiver
                 {
                     m_log.ErrorFormat("[ARCHIVER]: Uploading asset {0} failed: {1}", assetID, e);
                 }
+                catch (NotSupportedException e)
+                {
+                    // The store takes no asset of this kind (a material that fails the check, a glTF scene type: ADR 0042 point 3): this one is not stored and the load goes on. By id, with the
+                    // exception's fixed reason, never the asset's data.
+                    m_log.WarnFormat("[ARCHIVER]: Asset {0} of type {1} was not stored: {2}", assetID, assetType, e.Message);
+                }
                 return true;
             }
             else

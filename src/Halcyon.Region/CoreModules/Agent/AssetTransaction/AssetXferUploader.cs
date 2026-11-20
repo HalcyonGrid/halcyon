@@ -227,8 +227,8 @@ namespace Halcyon.Region.CoreModules.Agent.AssetTransaction
             }
             catch (NotSupportedException)
             {
-                // A type the store does not take from the network (an object): nothing is stored, and the upload is not complete.
-                m_log.ErrorFormat("[ASSET TRANSACTIONS]: The store refused the asset of transaction {0}: its type is not accepted from a viewer", TransactionID);
+                // A type the store does not take from the network (an object), or a material that does not pass the check (ADR 0042 point 3): nothing is stored, and the upload is not complete.
+                m_log.ErrorFormat("[ASSET TRANSACTIONS]: The store refused the asset of transaction {0}: it is not accepted from a viewer", TransactionID);
                 ourClient.SendAgentAlertMessage("Unable to upload asset.", false);
                 return false;
             }

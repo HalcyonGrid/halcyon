@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using Halcyon.Framework;
 using LibreMetaverse;
 using LibreMetaverse.StructuredData;
 
@@ -50,7 +51,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
 
         public const int MaxTracks = 5;
         public const int MaxKeyframesPerTrack = 56;
-        public const int MaxFrames = 300;
+        public const int MaxFrames = LlsdGuard.MaxDayFrames;
         public const int MaxNameLength = 63;
         public const int MaxFrameNameLength = 128;
         public const int MaxLayers = 8;

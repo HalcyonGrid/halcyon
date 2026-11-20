@@ -74,6 +74,21 @@ namespace Halcyon.Region.CoreModules.Capabilities
         private static readonly ILog m_log =
             LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
+        /// <summary>
+        /// The type names of a PBR material and the glTF scene and binary (the viewer's <c>material</c>, <c>gltf</c> and <c>glbin</c>) that <c>NewFileAgentInventory</c> refuses in either of its two type fields
+        /// (handoff brief 17 stage b, ADR 0042 point 6): the viewer never uploads a material that way (the editor uses <c>UpdateMaterialAgentInventory</c>), and a type this capability does not know is stored as a
+        /// texture, which would put a material's bytes on a texture item.
+        /// </summary>
+        public static bool IsMaterialUploadType(string type)
+        {
+            if (string.IsNullOrEmpty(type))
+                return false;
+            string name = type.Trim();
+            return string.Equals(name, "material", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(name, "gltf", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(name, "glbin", StringComparison.OrdinalIgnoreCase);
+        }
+
         private Scene m_Scene;
 
         #region INonSharedRegionModule
@@ -445,6 +460,16 @@ namespace Halcyon.Region.CoreModules.Capabilities
                 UUID parentFolder = map["folder_id"].AsUUID();
                 string inventory_type = map["inventory_type"].AsString();
 
+                // A material, a glTF scene or a glTF binary is not uploaded this way: refused before an uploader is made (ADR 0042 point 6).
+                if (IsMaterialUploadType(asset_type) || IsMaterialUploadType(inventory_type))
+                {
+                    m_log.DebugFormat("[CAPS UPLOAD] NewFileAgentInventory refused a material type for {0}", m_agentID);
+                    OSDMap errorResponse = new OSDMap();
+                    errorResponse["uploader"] = String.Empty;
+                    errorResponse["state"] = "error";
+                    return OSDParser.SerializeLLSDXmlString(errorResponse);
+                }
+
                 PermissionMask nextOwnerPerm = PermissionMask.All;
                 if (map.ContainsKey("next_owner_mask")) nextOwnerPerm = (PermissionMask)map["next_owner_mask"].AsUInteger();
                 PermissionMask groupPerm = PermissionMask.None;
@@ -556,6 +581,13 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
 
             {
+                // The request refuses a material type before an uploader exists, so this is not reached with one; kept as the second line of the same rule.
+                if (IsMaterialUploadType(inventoryType) || IsMaterialUploadType(assetType))
+                {
+                    m_log.DebugFormat("[CAPS UPLOAD] An upload of a material type for {0} was dropped", m_Caps.AgentID);
+                    return;
+                }
+
                 sbyte assType = (sbyte)AssetType.Texture;
                 sbyte inType = (sbyte)InventoryType.Texture;
                 int meshCount = 0, textureCount = 0;   // of a mesh upload: billed after the item is stored, below

@@ -26,6 +26,14 @@ nothing to run**: the material is an extra parameter inside the blob that was al
 byte as before. **A rollback loses PBR**: a region of an earlier release reads a PBR object without harm but drops the materials and overrides when it saves the object. Nothing in this stage shows to a resident;
 the capabilities and messages that use the storage come in the stages that follow.
 
+## PBR materials, documents: nothing to run (handoff brief 17, stage b)
+
+A material asset (asset type 57) is now checked before it is stored, on every path ([pbr-materials.md](pbr-materials.md#the-material-document)): a document that holds an image which is not a texture id, scene data
+or a number that is not a finite single, or that is over 8 KiB of JSON, is refused; asset types 58 and 59 are never stored; and `NewFileAgentInventory` refuses the types `material`, `gltf` and `glbin`. **There is no
+database upgrade and no setting.** What an operator may notice: the blank material, `968cbad0-4dad-d64e-71b5-72bf13ad051a`, is stored as a new default asset set (`MaterialsAssetSet`) at the next start, as every
+new set is; a region archive now carries the materials of the faces it saves with the textures they name, and a load skips a material asset that fails the check with one warning by id; a UDP "New Material" is refused
+until stage 17c. **Material assets already in the asset server are not rewritten or removed.** Nothing shows to a resident yet: the capabilities that make and apply materials come in the stages that follow.
+
 ## Bakes on Mesh: nothing to run, every viewer bakes once (handoff brief 15)
 
 A region now announces `BakesOnMeshEnabled`, so Firestorm's OpenSim build, Cool VL Viewer and Kokua bake eleven textures instead of six and let residents wear a Universal wearable and a mesh body made for Bakes on Mesh
