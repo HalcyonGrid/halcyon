@@ -566,6 +566,17 @@ Animated mesh ([animated-mesh.md](animated-mesh.md)): the limits the region anno
 | `UpdateIntervalMs` | `250` | The shortest time between two `ObjectAnimation` messages for one prim (10 to 10000); changes inside it are merged. |
 | `MaxMessagesPerViewerPerInterval` | `32` | The most `ObjectAnimation` messages one viewer is sent in one interval (1 to 1000). A linkset of many prims that all change waits its turn over the following intervals, in order, rather than being sent at once or dropped. |
 
+## [PbrMaterials]
+
+PBR (glTF) materials ([pbr-materials.md](pbr-materials.md#limits-and-where-they-are-set)): the limits a region holds `ModifyMaterialParams` requests and override messages to. Absent, every key has its default. There is no `Enabled` key: a grid does not switch PBR off (ADR 0042).
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `MaxUpdatesPerRequest` | `255` | The most entries one `ModifyMaterialParams` request may carry (1 to 255, the viewer's own batch size). A request with more is refused whole with `400`; nothing in it is applied. |
+| `UpdatesPerAgentPerMinute` | `2000` | The most entries one agent may send in a minute, counted per entry (1 to 1000000), then `429` for the whole request and nothing applied. |
+| `UpdateIntervalMs` | `250` | The shortest time between two override messages for one prim (10 to 10000), read by the stage that sends them (17e); changes inside it are merged. |
+| `MaxMessagesPerViewerPerInterval` | `32` | The most override messages one viewer is sent in one interval (1 to 1000), read by stage 17e. |
+
 ## [DisplayNames]
 
 Display names ([display-names.md](display-names.md)): the rules a grid holds a resident's name change to. Absent, every key has its default. The names are stored in the core database (`[Startup] core_connection_string`, core upgrade 16).

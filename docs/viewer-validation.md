@@ -516,6 +516,24 @@ member list **with "UseGroupMemberPagination" on is no longer the first page onl
 - [ ] **The picker with nothing to search for.** In Add Friend, type "!!" or "%%" (or a name with only accented letters): nothing is listed, never a page of residents. Type one letter and two letters: one finds nothing,
       two finds the residents whose names begin with them.
 
+### Brief 17d: PBR materials, applying a material
+
+The harness (`PbrMaterialTests`, `PbrMaterialInventoryTests`) drives the capabilities as LibreMetaverse does and reads what a second client is sent (the object update's extra parameters); it cannot draw. These are the owner's checks, with
+Firestorm's OpenSim build, **with stages 17c and 17d on the grid together**, two viewers in one region and a texture or two in the inventory ([pbr-materials.md](pbr-materials.md)). The override of a face is stored but not yet sent to
+the other viewer (stage 17e): checks that need the second viewer to see an override wait for it.
+
+- [ ] **The editor and the PBR tab are there.** Inventory > New > New Material: an item appears. Open it: the material editor opens, with base colour, metallic-roughness, emissive and normal slots; set a base colour and a
+      metallic value, Save: the item keeps it (close and reopen). Edit a prim: the Texture tab has a PBR option (Materials / PBR radio buttons).
+- [ ] **Apply a material to a face.** With the PBR option on, drag the saved material from the inventory onto one face of a cube (or choose it in the PBR tab). The face draws the material in your view **and in the second viewer's**.
+      Select the whole cube and apply: every face. Remove the material (the PBR tab's "Blank"/clear): the face draws its old texture again in both.
+- [ ] **An override.** In the PBR tab change the base colour or roughness of the face: it changes in your view. Relog: the face still has the change (the override is stored). The other viewer does not see it until stage 17e.
+- [ ] **A material that is not free.** Make a material, then give it **no modify** and **no transfer** in its properties (or take a copy-only one from someone). Apply it to a cube you own: it applies, and the item is
+      in the cube's Contents afterwards (the viewer puts it there first). A **no-copy** material moves out of your inventory into the cube. Applying one to a worn attachment is refused by the viewer unless it is a library or a full-permission material.
+- [ ] **Someone else's object.** The second viewer, not a friend, selects your cube and tries to apply a material: nothing changes, in either view, and the second viewer's selection shows the cube as it was. A friend who was given
+      the edit right may apply; one who was not may not.
+- [ ] **A library material.** Apply a material from the Library's Materials folder (if the grid has one): it applies without having to be in the cube's Contents. Record anything that differs.
+- [ ] **A face that does not draw PBR.** In a viewer that does not draw PBR (Cool VL Viewer) the faces you applied a material to show their old texture and colour, unchanged.
+
 ### Brief 31: TLS in front of the grid (ADR 0030)
 
 Automated: `TlsViewerTests` (the pinned Caddy in `tls internal` mode in the layout of ADR 0030 decision 9, two host names and a route per region process; a headless viewer logs in over
