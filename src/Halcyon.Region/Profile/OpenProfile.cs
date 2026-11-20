@@ -44,6 +44,8 @@ namespace Halcyon.Region.CoreModules.Avatar.Profiles
         private ConnectionFactory _connFactory;
         private ConnectionFactory _regionConnFactory;
 
+        private ProfileStore _profileStore;
+
         private string _currencyString = "I'z$";
 
         public void Initialize(Scene scene, IConfigSource config)
@@ -65,6 +67,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Profiles
             m_Enabled = true;
 
             _connFactory = new ConnectionFactory("MySQL", connstr);
+            _profileStore = new ProfileStore(_connFactory);
 
             string storageConnStr = profileConfig.GetString("storage_connection_string", String.Empty);
 
@@ -472,28 +475,11 @@ namespace Halcyon.Region.CoreModules.Avatar.Profiles
 
             UUID avatarID = new UUID(args[0]);
 
-            using (ISimpleDB db = _connFactory.GetConnection())
-            {
-                Dictionary<UUID, string> picksRequest = new Dictionary<UUID, string>();
+            Dictionary<UUID, string> picksRequest = new Dictionary<UUID, string>();
+            foreach (KeyValuePair<UUID, string> pick in _profileStore.GetPicks(avatarID))
+                picksRequest[pick.Key] = pick.Value;
 
-                Dictionary<string, object> parms = new Dictionary<string, object>();
-                parms.Add("?avatarID", avatarID);
-
-                string query = "SELECT pickuuid, name from userpicks " +
-                                        "WHERE creatoruuid=?avatarID";
-
-                List<Dictionary<string, string>> results = db.QueryWithResults(query, parms);
-
-                foreach (Dictionary<string, string> row in results)
-                {
-                    picksRequest[new UUID(row["pickuuid"].ToString())] = row["name"].ToString();
-                }
-
-                remoteClient.SendAvatarPicksReply(avatarID,
-                            picksRequest);
-
-            }
-
+            remoteClient.SendAvatarPicksReply(avatarID, picksRequest);
         }
 
         // Picks Request
@@ -687,7 +673,6 @@ namespace Halcyon.Region.CoreModules.Avatar.Profiles
 
         }
 
-        private const string LEGACY_EMPTY = "No notes currently for this avatar!";
         public void HandleAvatarNotesRequest(Object sender, string method, List<String> args)
         {
 
@@ -698,51 +683,16 @@ namespace Halcyon.Region.CoreModules.Avatar.Profiles
             UUID avatarID = remoteClient.AgentId;
             UUID targetAvatarID = new UUID(args[0]);
 
-            using (ISimpleDB db = _connFactory.GetConnection())
-            {
-                Dictionary<string, object> parms = new Dictionary<string, object>();
-                parms.Add("?avatarID", avatarID);
-                parms.Add("?targetID", targetAvatarID);
-
-                string query = "SELECT notes from usernotes where useruuid=?avatarID AND targetuuid=?targetID";
-                List<Dictionary<string, string>> notesResult = db.QueryWithResults(query, parms);
-
-                string notes = String.Empty;
-                if (notesResult.Count > 0)
-                    notes = notesResult[0]["notes"];
-                if (notes == LEGACY_EMPTY)  // filter out the old text that said there was no text. ;)
-                    notes = String.Empty;
-
-                remoteClient.SendAvatarNotesReply(targetAvatarID, notes);
-            }
-
+            remoteClient.SendAvatarNotesReply(targetAvatarID, _profileStore.GetNotes(avatarID, targetAvatarID));
         }
 
         public void AvatarNotesUpdate(IClientAPI remoteClient, UUID queryTargetID, string queryNotes)
         {
-            UUID avatarID = remoteClient.AgentId;
+            // The same bound and the same cleaning as the AgentProfile capability's notes (AvatarProfileRules): the two ways write one table.
+            if (!AvatarProfileRules.TryCleanText(queryNotes, AvatarProfileRules.MaxNotesBytes, out string notes))
+                return;
 
-            // allow leading spaces for formatting, but TrimEnd will help us detect an empty field other than spaces
-            string notes = queryNotes.TrimEnd();
-
-            // filter out the old text that said there was no text. ;)
-            if (notes == LEGACY_EMPTY)
-                notes = String.Empty;
-
-            using (ISimpleDB db = _connFactory.GetConnection())
-            {
-                Dictionary<string, object> parms = new Dictionary<string, object>();
-                parms.Add("?avatarID", avatarID);
-                parms.Add("?targetID", queryTargetID);
-                parms.Add("?notes", notes);
-
-                string query;
-                if (String.IsNullOrEmpty(notes))
-                    query = "DELETE FROM usernotes WHERE useruuid=?avatarID AND targetuuid=?targetID";
-                else
-                    query = "INSERT INTO usernotes(useruuid, targetuuid, notes) VALUES(?avatarID,?targetID,?notes) ON DUPLICATE KEY UPDATE notes=?notes";
-                db.QueryNoResults(query, parms);
-            }
+            _profileStore.SetNotes(remoteClient.AgentId, queryTargetID, notes);
         }
 
     }

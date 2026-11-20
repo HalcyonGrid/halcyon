@@ -419,10 +419,10 @@ The harness (`AnimatedMeshTests`) sends the packet the Animated Mesh checkbox se
 - [ ] **A big animated linkset.** A pet of many prims (tens, each with a script that starts an animation at once): the second viewer shows every part moving within a few seconds (the region sends 32 messages a
       viewer every 250 ms by default, `[AnimatedObjects] MaxMessagesPerViewerPerInterval`), and its frame rate holds.
 
-### Brief 20 session A: display names
+### Brief 20 session A: display names and profiles
 
-The harness (`DisplayNameTests`) is a LibreMetaverse client that asks the capabilities as a viewer does and reads the event queue; it cannot show a dialog or draw a name tag. These are the owner's checks, with
-Firestorm's OpenSim build (and Cool VL Viewer if there is time), two accounts in one region ([display-names.md](display-names.md)).
+The harness (`DisplayNameTests`, `AgentProfileTests`) is a LibreMetaverse client that asks the capabilities as a viewer does and reads the event queue; it cannot show a dialog or draw a name tag. These are the owner's checks, with
+Firestorm's OpenSim build (and Cool VL Viewer if there is time), two accounts in one region ([display-names.md](display-names.md), [profiles.md](profiles.md)).
 
 - [ ] **Display names: the dialog.** Avatar > Preferences (or the profile's menu) > Set Display Name opens the dialog. Type a new name twice and save: a notice says the name is set (and that it takes a while to
       spread); the profile and your name tag show the new name with your user name in brackets within a few seconds.
@@ -435,6 +435,16 @@ Firestorm's OpenSim build (and Cool VL Viewer if there is time), two accounts in
 - [ ] **A grid without them.** In a region with `[DisplayNames] Enabled = false`, the dialog's save says the name could not be set and every name shows as the legacy name.
 - [ ] **Another region.** The second account in a neighbouring region sees the new name after at most ten minutes (`CacheSeconds`), without any notice.
 - [ ] **Chat and instant messages keep the legacy name.** The name in local chat, in an IM window title and in a group notice is still the legacy name (the viewer may draw the display name over it).
+
+- [ ] **Profiles: reading.** Open the second account's profile from the first (right-click > Profile): the About, Second Life and First Life tabs fill in, the picture shows, the groups it lists show, the picks tab lists its
+      picks, and your own private note about it (Notes tab) is there and empty for a stranger. It opens without a delay of seconds.
+- [ ] **Profiles: writing.** Edit your own About text (Second Life tab) and save: it shows to the second account on its next open, and in the old floater of a viewer without the capability (a region with
+      `[AgentProfile] Enabled = false`). Save the First Life text and a note about the second account the same way; the note is not visible to them.
+- [ ] **A picture.** Click your profile picture (or Upload photo): choose a large image; it is scaled to 256 pixels, shows in your profile within a few seconds and in the second account's view of it. Remove the photo: the
+      generic avatar picture returns. Pick a texture from your inventory as the picture: it shows.
+- [ ] **A text over the limit** (paste more than 65000 bytes into About): the viewer stops at its own limit; nothing is half-saved. **A right-to-left override** pasted into About does not reorder the text for the other viewer.
+- [ ] **Show in search and Hide age.** The "Show in search" box is there and ticked; unticking it changes nothing in the people search (known; the owner decides). There is no "Hide age" box.
+- [ ] **A viewer without the capability.** In a region with `[AgentProfile] Enabled = false`, the profile opens through the older messages (the floater says so in its log) and an edit saves.
 
 ### Brief 31: TLS in front of the grid (ADR 0030)
 

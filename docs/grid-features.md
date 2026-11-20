@@ -91,7 +91,7 @@ estates, regions, servers, page content, OAR clean-up).
 
 | # | Feature | Status | Today |
 | --- | --- | --- | --- |
-| 19 | Profiles, interests, picks, notes | Complete | `OpenProfile` (`src/Halcyon.Region/Profile/OpenProfile.cs`), `AvatarProfilesModule`; `userpicks`, `usernotes`, `users` |
+| 19 | Profiles, interests, picks, notes | Complete | `OpenProfile` (`src/Halcyon.Region/Profile/OpenProfile.cs`), `AvatarProfilesModule`; `userpicks`, `usernotes`, `users`; and the `AgentProfile` and `UploadAgentProfileImage` capabilities the current viewers use (`AgentProfileModule`, [profiles.md](profiles.md), brief 20): the same data, the same rules. A profile does not hide from search (`allow_publish` is not stored) |
 | 20 | Partners | Toolkit only | `UserProfileData.Partner` is shown; it is set only by the toolkit's partner pages or SQL |
 | 21 | Classifieds | Complete | `OpenProfile` classified handlers; the fee goes through `AvatarCurrency` (needs a balance, row 37) |
 | 22 | Search: people, places, land for sale, classifieds, groups | Complete | `AvatarSearchModule` (core database plus each region's, through `RdbHosts`); `SearchServerURI` for a web search is unset |

@@ -1,4 +1,5 @@
 AgentPreferences
+AgentProfile
 CopyInventoryFromNotecard
 CreateTaskInventoryItem
 EnvironmentSettings
@@ -37,5 +38,6 @@ UpdateScriptAgent
 UpdateScriptTask
 UpdateSettingsAgentInventory
 UpdateSettingsTaskInventory
+UploadAgentProfileImage
 UploadBakedTexture
 ViewerAsset

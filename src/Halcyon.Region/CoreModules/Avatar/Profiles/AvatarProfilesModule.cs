@@ -97,16 +97,8 @@ namespace Halcyon.Region.CoreModules.Avatar.Profiles
             UserProfileData profile = m_scene.CommsManager.UserService.GetUserProfile(avatarID);
             if (null != profile)
             {
-                Byte[] charterMember;
-                if (String.IsNullOrEmpty(profile.CustomType))
-                {
-                    charterMember = new Byte[1];
-                    charterMember[0] = (Byte)((profile.UserFlags & 0xf00) >> 8);
-                }
-                else
-                {
-                    charterMember = Utils.StringToBytes(profile.CustomType);
-                }
+                // The account type is the same one the AgentProfile capability reports (AvatarProfileRules).
+                Byte[] charterMember = AvatarProfileRules.CharterMemberBytes(profile);
 
                 remoteClient.SendAvatarProperties(profile.ID, profile.AboutText,
                                                   Util.UnixToLocalDateTime(profile.Created).ToString("M/d/yyyy", CultureInfo.InvariantCulture),
@@ -127,8 +119,9 @@ namespace Halcyon.Region.CoreModules.Avatar.Profiles
             {
                 Profile.Image = newProfile.Image;
                 Profile.FirstLifeImage = newProfile.FirstLifeImage;
-                Profile.AboutText = newProfile.AboutText;
-                Profile.FirstLifeAboutText = newProfile.FirstLifeAboutText;
+                // The texts are cleaned and bounded as the AgentProfile capability's are (AvatarProfileRules), so the two ways store the same thing.
+                Profile.AboutText = AvatarProfileRules.CleanOrKeep(newProfile.AboutText, Profile.AboutText, AvatarProfileRules.MaxAboutBytes);
+                Profile.FirstLifeAboutText = AvatarProfileRules.CleanOrKeep(newProfile.FirstLifeAboutText, Profile.FirstLifeAboutText, AvatarProfileRules.MaxAboutBytes);
                 Profile.ProfileURL = newProfile.ProfileURL;
             }
             else

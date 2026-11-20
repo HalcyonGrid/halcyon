@@ -579,6 +579,19 @@ Display names ([display-names.md](display-names.md)): the rules a grid holds a r
 | `LookupsPerMinute` | `120` | `GetDisplayNames` requests one agent may make in a minute (1 to 6000), then `429`. |
 | `ChangeRequestsPerMinute` | `6` | `SetDisplayName` requests one agent may make in a minute (1 to 600), good or bad, then `429`. |
 
+## [AgentProfile]
+
+The `AgentProfile` and `UploadAgentProfileImage` capabilities ([profiles.md](profiles.md)). Absent, every key has its default. They read and write the core database (`[Startup] core_connection_string`); no schema change.
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `Enabled` | `true` | The two capabilities at all. `false` offers neither: a viewer falls back to the UDP profile messages and the generic messages for picks and notes, which are always served. |
+| `MaxImageBytes` | `524288` | The largest profile picture upload, in bytes (16 KiB to 4 MiB). The viewer sends at most 256 by 256 pixels, a few tens of kilobytes. A larger body is refused with `413` before it is read to the end. |
+| `MaxImageDimension` | `1024` | The longest side of a profile picture in pixels (64 to 2048), read from the codestream's header before anything is decoded. |
+| `ReadsPerMinute` | `120` | Profiles one agent may read in a minute (1 to 6000), then `429`. |
+| `WritesPerMinute` | `30` | Profile changes one agent may make in a minute (1 to 600), then `429`. |
+| `ImageUploadsPerHour` | `20` | Picture uploads (tickets for one) one agent may ask for in an hour (1 to 600), then `429`: every picture is an asset kept for ever. |
+
 ## [AvatarFactory]
 
 | Key | Default | What it does |
