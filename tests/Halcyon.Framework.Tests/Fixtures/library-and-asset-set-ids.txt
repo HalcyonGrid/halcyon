@@ -182,6 +182,7 @@ asset 8eaed61f-92ff-6485-de83-4dcc938a478e type 1 file OSSndPieMenuAppear.ogg
 asset 8f458549-173b-23ff-d4ff-bfaa5ea2371b type 0 file 8f458549-173b-23ff-d4ff-bfaa5ea2371b.j2c
 asset 92e66e00-f56f-598a-7997-048aa64cde18 type 0 file 92e66e00-f56f-598a-7997-048aa64cde18.j2c
 asset 96013094-0481-5d02-87df-edf28ee8a23f type 13 file starter_hair.dat
+asset 968cbad0-4dad-d64e-71b5-72bf13ad051a type 57 file blank-material.llsd
 asset 96b4de31-f4fa-337d-ec78-451e3609769e type 0 file 96b4de31-f4fa-337d-ec78-451e3609769e.j2c
 asset 9742065b-19b5-297c-858a-29711d539043 type 0 file FALLBACK_BAKED_AUX1_32X32.j2k
 asset 99bd60a2-3250-efc9-2e39-2fbcadefbecc type 0 file 99bd60a2-3250-efc9-2e39-2fbcadefbecc.j2c
