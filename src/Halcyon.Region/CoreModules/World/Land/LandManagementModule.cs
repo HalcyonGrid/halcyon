@@ -43,6 +43,8 @@ using Halcyon.Region.Framework.Interfaces;
 using Halcyon.Region.Framework.Scenes;
 using Halcyon.Physics.Manager;
 using Caps=Halcyon.Framework.Communications.Capabilities.Caps;
+using OSDMap = LibreMetaverse.StructuredData.OSDMap;
+using OSDArray = LibreMetaverse.StructuredData.OSDArray;
 using Halcyon.Data.SimpleDB;
 
 namespace Halcyon.Region.CoreModules.World.Land
@@ -1622,7 +1624,8 @@ namespace Halcyon.Region.CoreModules.World.Land
                     (request, path, param, httpRequest, httpResponse)
                         => RemoteParcelRequest(request, path, param, agentID, caps),
                     "RemoteParcelRequest",
-                    agentID.ToString()));
+                    agentID.ToString())
+                { MaxRequestBytes = MaxRemoteParcelRequestBytes });
 
             UUID parcelCapID = UUID.Random();
             caps.RegisterHandler(
@@ -1697,10 +1700,74 @@ namespace Halcyon.Region.CoreModules.World.Land
         }
 
 
+        /// <summary>A request is a map of a location, a region id or handle: a body of more than this is not one.</summary>
+        private const int MaxRemoteParcelRequestBytes = 4 * 1024;
+
+        // A parcel id in the fake form (Util.BuildFakeParcelID) holds a point as two sixteen bit numbers.
+        private static bool TryPoint(OSD value, out uint coordinate)
+        {
+            coordinate = 0;
+            if (value == null || (value.Type != OSDType.Real && value.Type != OSDType.Integer))
+                return false;
+            double number = value.AsReal();
+            if (!(number >= 0.0 && number < 65536.0))   // NaN fails both
+                return false;
+            coordinate = (uint)number;
+            return true;
+        }
+
+        /// <summary>
+        /// The fake parcel id the request names, or the null id when it names nothing this region can make sense of: a body that is not a map, a location that is not a list of two numbers (reals or integers), a
+        /// region handle that is not eight bytes, a region that is missing, the null id or unknown to the grid. A request the viewer would not send is not an error: nothing is thrown and nothing is logged above Debug.
+        /// </summary>
+        private UUID ResolveRemoteParcel(string request)
+        {
+            // The handler's own size bound has cut the body; the viewer's region handle is binary, which LlsdGuard refuses, so the library parses the (small, shallow) document and an unparsable one throws.
+            if (string.IsNullOrWhiteSpace(request) || request.Length > MaxRemoteParcelRequestBytes || !(OSDParser.DeserializeLLSDXml(request) is OSDMap map))
+                return UUID.Zero;
+
+            if (!map.TryGetValue("location", out OSD location) || !(location is OSDArray list) || list.Count < 2)
+                return UUID.Zero;
+            if (!TryPoint(list[0], out uint x) || !TryPoint(list[1], out uint y))
+                return UUID.Zero;
+
+            if (map.TryGetValue("region_handle", out OSD handleValue))
+            {
+                // If you do a "About Landmark" on a landmark a second time, the viewer sends the region_handle it got earlier via RegionHandleRequest: eight bytes, big endian.
+                if (handleValue.Type != OSDType.Binary)
+                    return UUID.Zero;
+                byte[] bytes = handleValue.AsBinary();
+                if (bytes == null || bytes.Length != 8)
+                    return UUID.Zero;
+                return Util.BuildFakeParcelID(Util.BytesToUInt64Big(bytes), x, y);
+            }
+
+            UUID regionID = UUID.Zero;
+            if (map.TryGetValue("region_id", out OSD idValue))
+            {
+                if (idValue.Type == OSDType.UUID)
+                    regionID = idValue.AsUUID();
+                else if (idValue.Type != OSDType.String || !UUID.TryParse(idValue.AsString(), out regionID))
+                    regionID = UUID.Zero;
+            }
+            if (regionID == UUID.Zero)
+                return UUID.Zero;
+
+            if (regionID == m_scene.RegionInfo.RegionID)
+            {
+                // a parcel request for a local parcel => no need to query the grid
+                return Util.BuildFakeParcelID(m_scene.RegionInfo.RegionHandle, x, y);
+            }
+
+            // a parcel request for a parcel in another region. Ask the grid about the region
+            RegionInfo info = m_scene.CommsManager.GridService.RequestNeighbourInfo(regionID);
+            return info == null ? UUID.Zero : Util.BuildFakeParcelID(info.RegionHandle, x, y);
+        }
+
         // we cheat here: As we don't have (and want) a grid-global parcel-store, we can't return the
         // "real" parcelID, because we wouldn't be able to map that to the region the parcel belongs to.
         // So, we create a "fake" parcelID by using the regionHandle (64 bit), and the local (integer) x
-        // and y coordinate (each 8 bit), encoded in a UUID (128 bit).
+        // and y coordinate (each 16 bit), encoded in a UUID (128 bit).
         //
         // Request format:
         // <llsd>
@@ -1715,56 +1782,18 @@ namespace Halcyon.Region.CoreModules.World.Land
         //     <uuid>xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx</uuid>
         //   </map>
         // </llsd>
-        private string RemoteParcelRequest(string request, string path, string param, UUID agentID, Caps caps)
+        // (or region_handle, eight bytes, in place of region_id). The answer is { parcel_id }, the null id for a request that names no parcel.
+        internal string RemoteParcelRequest(string request, string path, string param, UUID agentID, Caps caps)
         {
             UUID parcelID = UUID.Zero;
             try
             {
-                Hashtable hash = new Hashtable();
-                hash = (Hashtable)LLSD.LLSDDeserialize(Utils.StringToBytes(request));
-                if (hash.ContainsKey("location"))
-                {
-                    ArrayList list = (ArrayList)hash["location"];
-                    uint x = (uint)(double)list[0];
-                    uint y = (uint)(double)list[1];
-                    if (hash.ContainsKey("region_handle"))
-                    {
-                        // if you do a "About Landmark" on a landmark a second time, the viewer sends the
-                        // region_handle it got earlier via RegionHandleRequest
-                        ulong regionHandle = Util.BytesToUInt64Big((byte[])hash["region_handle"]);
-                        parcelID = Util.BuildFakeParcelID(regionHandle, x, y);
-                    }
-                    else
-                    {   // region_id case
-                        UUID regionID = UUID.Zero;
-                        if (hash.ContainsKey("region_id"))
-                            regionID = (UUID)hash["region_id"];
-                        if (regionID == UUID.Zero)
-                            m_log.Warn("[LAND]: RemoteParcelRequest got null or missing region ID.");
-                        else
-                        if (regionID == m_scene.RegionInfo.RegionID)
-                        {
-                            // a parcel request for a local parcel => no need to query the grid
-                            parcelID = Util.BuildFakeParcelID(m_scene.RegionInfo.RegionHandle, x, y);
-                        }
-                        else
-                        {
-                            // a parcel request for a parcel in another region. Ask the grid about the region
-                            RegionInfo info = m_scene.CommsManager.GridService.RequestNeighbourInfo(regionID);
-                            if (info != null)
-                                parcelID = Util.BuildFakeParcelID(info.RegionHandle, x, y);
-                        }
-                    }
-                }
+                parcelID = ResolveRemoteParcel(request);
             }
-            catch (LLSD.LLSDParseException e)
+            catch (Exception e)
             {
-                m_log.ErrorFormat("[LAND]: Fetch error: {0}", e.Message);
-                m_log.ErrorFormat("[LAND]: ... in request {0}", request);
-            }
-            catch(InvalidCastException)
-            {
-                m_log.ErrorFormat("[LAND]: Wrong type in request {0}", request);
+                // The type only, and not above Debug: the request is a viewer's (or anyone's) and is not worth logging.
+                m_log.DebugFormat("[LAND]: RemoteParcelRequest could not be answered ({0})", e.GetType().Name);
             }
 
             LLSDRemoteParcelResponse response = new LLSDRemoteParcelResponse();
