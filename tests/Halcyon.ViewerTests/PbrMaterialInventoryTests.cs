@@ -101,5 +101,201 @@ namespace Halcyon.IntegrationTests.Viewer
                 Assert.That(told, Is.EqualTo(UUID.Zero), "and the viewer was told of none");
             }
         }
+
+        // ---- saving: the two capabilities, driven as LibreMetaverse and the viewer drive them
+
+        private static readonly HttpClient s_http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+
+        /// <summary>A material the way the editor makes one: a metallic factor, a roughness factor and a base colour texture.</summary>
+        private static AssetMaterial AMaterial(float metallic, UUID texture)
+        {
+            AssetMaterial material = new AssetMaterial { MetallicFactor = metallic, RoughnessFactor = 0.75f };
+            material.TextureIds[0] = texture;
+            return material;
+        }
+
+        /// <summary>A material item of the account's, in its Textures folder (any folder will do), naming the blank material unless told otherwise.</summary>
+        private static UUID SeedMaterialItem(ViewerAccount owner, string name, uint current = Full, UUID asset = default)
+        {
+            return Seed(owner, FolderType.Texture, asset == UUID.Zero ? GltfMaterialDocument.BlankAssetId : asset, AssetType.Material, (InventoryType)MaterialInvType, name, Full, current, Full);
+        }
+
+        private static async Task<byte[]> FetchThroughViewerAsset(ViewerSession viewer, UUID material)
+        {
+            string cap = (await viewer.Capability("ViewerAsset")).ToString().TrimEnd('/');
+            using (HttpResponseMessage fetched = await s_http.GetAsync(cap + "/?material_id=" + material))
+            {
+                Assert.That(fetched.StatusCode, Is.EqualTo(HttpStatusCode.OK), World.Logs());
+                return await fetched.Content.ReadAsByteArrayAsync();
+            }
+        }
+
+        private static GltfMaterialValues Read(byte[] bytes)
+        {
+            Assert.That(GltfMaterialDocument.TryReadAsset(bytes, out GltfMaterialValues values, out string reason), Is.True, reason);
+            return values;
+        }
+
+        /// <summary>The assertion every saved material shares: Halcyon's canonical form, with the values that were sent.</summary>
+        private static void AssertCanonical(byte[] stored, float metallic, UUID texture)
+        {
+            GltfMaterialValues values = Read(stored);
+            Assert.That(stored, Is.EqualTo(GltfMaterialDocument.ToAssetBytes(values)), "Halcyon's own canonical form, not the viewer's bytes");
+            Assert.That(values.Metallic, Is.EqualTo(metallic).Within(1e-6));
+            Assert.That(values.Roughness, Is.EqualTo(0.75f).Within(1e-6));
+            Assert.That(values.TextureIds[0], Is.EqualTo(texture.Guid));
+        }
+
+        [Test]
+        public async Task LibreMetaversesCreateMaterialMakesAnItemWhoseAssetIsTheCanonicalFormWithTheValuesSent()
+        {
+            // CreateMaterialAsync does the viewer's own sequence (its documentation: LLMaterialEditor::saveIfNeeded): an empty material item through CreateInventoryItem, the permissions, then the
+            // document through UpdateMaterialAgentInventory.
+            ViewerAccount alice = await World.CreateAccount();
+            UUID texture = World.AddTexture("pbr base colour").FullID;
+            string name = Unique("made by the editor");
+            await using (ViewerSession viewer = await ViewerSession.LogIn(World, alice))
+            {
+                IDictionary<string, Uri> offered = await viewer.Capabilities("UpdateMaterialAgentInventory", "UpdateMaterialTaskInventory");
+                Assert.That(offered.ContainsKey("UpdateMaterialAgentInventory") && offered.ContainsKey("UpdateMaterialTaskInventory"), Is.True, "the editor needs both");
+                var result = await viewer.Client.Inventory.CreateMaterialAsync(AMaterial(0.25f, texture), name, "a test material", Permissions.FullPermissions, FolderOfType(alice, FolderType.Texture));
+
+                Assert.That(result.Success, Is.True, result.Status + " " + result.Error);
+                Row made = Items(alice).Single(i => i.Name == name);
+                Assert.That(made.Id, Is.EqualTo(result.ItemID));
+                Assert.That(made.Asset, Is.Not.EqualTo(GltfMaterialDocument.BlankAssetId), "the upload replaced the blank material");
+                Assert.That(made.Asset, Is.EqualTo(result.AssetID));
+                AssetBase stored = World.Assets.GetAsset(made.Asset, AssetRequestInfo.InternalRequest());
+                Assert.That(stored.Type, Is.EqualTo((sbyte)AssetType.Material));
+                AssertCanonical(stored.Data, 0.25f, texture);
+                Assert.That(await FetchThroughViewerAsset(viewer, made.Asset), Is.EqualTo(stored.Data), "Aperture serves type 57 through ViewerAsset (material_id)");
+            }
+        }
+
+        [Test]
+        public async Task AnExistingMaterialItemIsReplacedByRequestUpdateMaterialAgentInventory()
+        {
+            ViewerAccount alice = await World.CreateAccount();
+            UUID texture = World.AddTexture("pbr replaced").FullID;
+            UUID item = SeedMaterialItem(alice, Unique("existing material"));
+            await using (ViewerSession viewer = await ViewerSession.LogIn(World, alice))
+            {
+                await viewer.Client.Inventory.RequestUpdateMaterialAgentInventoryAsync(AMaterial(0.5f, texture), item);
+
+                Row after = Items(alice).Single(i => i.Id == item);
+                Assert.That(after.Asset, Is.Not.EqualTo(GltfMaterialDocument.BlankAssetId), "the item names a new asset");
+                AssertCanonical(World.Assets.GetAsset(after.Asset, AssetRequestInfo.InternalRequest()).Data, 0.5f, texture);
+                Assert.That(World.Assets.GetAsset(GltfMaterialDocument.BlankAssetId, AssetRequestInfo.InternalRequest()), Is.Not.Null, "the blank material itself is untouched");
+            }
+        }
+
+        /// <summary>Drops the owner's material item into the object, as a viewer's drag and drop does (a UDP <c>UpdateTaskInventory</c>), and returns the item's id in the object.</summary>
+        private static async Task<UUID> DropIntoBox(ViewerSession viewer, Primitive box, ViewerAccount owner, UUID item, string name)
+        {
+            viewer.Client.Network.SendPacket(new UpdateTaskInventoryPacket
+            {
+                AgentData = new UpdateTaskInventoryPacket.AgentDataBlock { AgentID = viewer.Client.Self.AgentID, SessionID = viewer.Client.Self.SessionID },
+                UpdateData = new UpdateTaskInventoryPacket.UpdateDataBlock { LocalID = box.LocalID, Key = 0 },
+                InventoryData = new UpdateTaskInventoryPacket.InventoryDataBlock
+                {
+                    ItemID = item, FolderID = FolderOfType(owner, FolderType.Texture), CreatorID = owner.Id, OwnerID = owner.Id, GroupID = UUID.Zero,
+                    BaseMask = Full, OwnerMask = Full, GroupMask = 0, EveryoneMask = 0, NextOwnerMask = Full, GroupOwned = false, TransactionID = UUID.Zero,
+                    Type = (sbyte)AssetType.Material, InvType = MaterialInvType, Flags = 0, SaleType = 0, SalePrice = 0, Name = Utils.StringToBytes(name), Description = new byte[0], CreationDate = 0, CRC = 0,
+                },
+            });
+            UUID found = UUID.Zero;
+            await LoginTests.WaitFor(() =>
+            {
+                OSDMap entry = ((OSDArray)((OSDMap)TaskContents(viewer, box.ID).GetAwaiter().GetResult().Body)["contents"]).Cast<OSDMap>().FirstOrDefault(i => i["name"].AsString() == name);
+                found = entry == null ? UUID.Zero : entry["item_id"].AsUUID();
+                return found != UUID.Zero;
+            }, "the material to be in the object's contents", 15);
+            return found;
+        }
+
+        [Test]
+        public async Task AMaterialInAnObjectIsSavedByItsOwnerThroughRequestUpdateMaterialTaskInventoryAndNotByAVisitor()
+        {
+            ViewerAccount alice = await World.CreateAccount();
+            ViewerAccount bob = await World.CreateAccount();
+            UUID texture = World.AddTexture("pbr in a box").FullID;
+            string name = Unique("material in a box");
+            UUID agentItem = SeedMaterialItem(alice, name);
+            await using (ViewerSession aliceViewer = await ViewerSession.LogIn(World, alice))
+            await using (ViewerSession bobViewer = await ViewerSession.LogIn(World, bob))
+            {
+                Primitive box = await RezBox(aliceViewer, alice);
+                UUID taskItem = await DropIntoBox(aliceViewer, box, alice, agentItem, name);
+                UUID before = await TaskAsset(aliceViewer, box.ID, taskItem);
+
+                // A visitor with no right to edit the object's contents: refused, and the item keeps its asset.
+                try { await bobViewer.Client.Inventory.RequestUpdateMaterialTaskInventoryAsync(AMaterial(0.9f, texture), taskItem, box.ID); } catch (Exception) { /* a refusal may surface as an exception */ }
+                await Task.Delay(1000);
+                Assert.That(await TaskAsset(aliceViewer, box.ID, taskItem), Is.EqualTo(before), "Bob may not edit Alice's object: nothing changed");
+
+                // The owner: the item names a new, canonical asset.
+                await aliceViewer.Client.Inventory.RequestUpdateMaterialTaskInventoryAsync(AMaterial(0.5f, texture), taskItem, box.ID);
+                UUID after = await TaskAssetAfterChange(aliceViewer, box.ID, taskItem, before);
+                Assert.That(after, Is.Not.EqualTo(before));
+                AssertCanonical(World.Assets.GetAsset(after, AssetRequestInfo.InternalRequest()).Data, 0.5f, texture);
+            }
+        }
+
+        [Test]
+        public async Task AHostileMaterialUploadedThroughTheCapabilityIsAnErrorAndNothingChanges()
+        {
+            ViewerAccount alice = await World.CreateAccount();
+            UUID item = SeedMaterialItem(alice, Unique("hostile target"));
+            await using (ViewerSession viewer = await ViewerSession.LogIn(World, alice))
+            {
+                LlsdResponse ticket = await viewer.PostCapability("UpdateMaterialAgentInventory", new OSDMap { ["item_id"] = OSD.FromUUID(item) });
+                OSDMap offer = (OSDMap)ticket.Body;
+                Assert.That(offer["state"].AsString(), Is.EqualTo("upload"), ticket.Raw);
+                byte[] hostile = PbrMaterialDocumentTests.WrapperWith("{\"asset\":{\"version\":\"2.0\"},\"images\":[{\"uri\":\"data:image/png;base64,AAAA\"}],\"textures\":[{\"source\":0}],\"materials\":[{\"normalTexture\":{\"index\":0}}]}");
+
+                using (HttpResponseMessage response = await Http.PostAsync(new Uri(offer["uploader"].AsString()), new ByteArrayContent(hostile)))
+                {
+                    OSDMap answer = (OSDMap)OSDParser.DeserializeLLSDXml(await response.Content.ReadAsStringAsync());
+                    Assert.That(answer["state"].AsString(), Is.EqualTo("error"));
+                }
+
+                Assert.That(Items(alice).Single(i => i.Id == item).Asset, Is.EqualTo(GltfMaterialDocument.BlankAssetId), "the item is unchanged");
+            }
+        }
+
+        [Test]
+        public async Task AnUploaderTakesOnePostAndRefusesAnOversizedBodyWith413()
+        {
+            ViewerAccount alice = await World.CreateAccount();
+            UUID item = SeedMaterialItem(alice, Unique("oversize target"));
+            await using (ViewerSession viewer = await ViewerSession.LogIn(World, alice))
+            {
+                OSDMap offer = (OSDMap)(await viewer.PostCapability("UpdateMaterialAgentInventory", new OSDMap { ["item_id"] = OSD.FromUUID(item) })).Body;
+                using (HttpResponseMessage big = await Http.PostAsync(new Uri(offer["uploader"].AsString()), new ByteArrayContent(new byte[GltfMaterialDocument.MaxAssetBytes + 1])))
+                    Assert.That(big.StatusCode, Is.EqualTo(HttpStatusCode.RequestEntityTooLarge));
+
+                OSDMap again = (OSDMap)(await viewer.PostCapability("UpdateMaterialAgentInventory", new OSDMap { ["item_id"] = OSD.FromUUID(item) })).Body;
+                using (HttpResponseMessage good = await Http.PostAsync(new Uri(again["uploader"].AsString()), new ByteArrayContent(GltfMaterialDocument.ToAssetBytes(new GltfMaterialValues { Metallic = 0.5f }))))
+                    Assert.That(good.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+                using (HttpResponseMessage second = await Http.PostAsync(new Uri(again["uploader"].AsString()), new ByteArrayContent(GltfMaterialDocument.ToAssetBytes(new GltfMaterialValues { Metallic = 0.6f }))))
+                    Assert.That(second.StatusCode, Is.EqualTo(HttpStatusCode.NotFound), "the uploader took one post");
+            }
+        }
+
+        [Test]
+        public async Task AnItemThatIsNotAMaterialOrHasNoModifyGetsNoUploader()
+        {
+            ViewerAccount alice = await World.CreateAccount();
+            UUID noModify = SeedMaterialItem(alice, Unique("no modify"), current: C | T | V);
+            UUID texture = Seed(alice, FolderType.Texture, World.AddTexture("not a material").FullID, AssetType.Texture, InventoryType.Texture, Unique("a texture"), Full, Full, Full);
+            await using (ViewerSession viewer = await ViewerSession.LogIn(World, alice))
+            {
+                foreach (UUID item in new[] { noModify, texture, UUID.Random() })
+                {
+                    OSDMap offer = (OSDMap)(await viewer.PostCapability("UpdateMaterialAgentInventory", new OSDMap { ["item_id"] = OSD.FromUUID(item) })).Body;
+                    Assert.That(offer["state"].AsString(), Is.EqualTo("error"), item.ToString());
+                }
+            }
+        }
     }
 }

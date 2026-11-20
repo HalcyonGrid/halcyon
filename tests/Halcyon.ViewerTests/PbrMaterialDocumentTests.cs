@@ -18,7 +18,7 @@ namespace Halcyon.IntegrationTests.Viewer
     [TestFixture]
     public class PbrMaterialDocumentTests
     {
-        private static byte[] WrapperWith(string json)
+        internal static byte[] WrapperWith(string json)
         {
             using (System.IO.MemoryStream s = new System.IO.MemoryStream())
             {
