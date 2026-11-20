@@ -291,7 +291,7 @@ decisions are [ADR offline-messages/0001](offline-messages/adr/0001-offline-mess
 11. **A neither-set grid**: the proposal's "neither set means off" holds for a hand-written configuration; the packaged grid is not that case because the sample sets the service.
 12. **`stats`, not a status count**: `GET /offline/v1/stats` (`stored`, `claimed`, `expired`, `exhausted`) is for an operator; `status` says only which service and contract answer.
 
-**Not built, and why.** The **`ReadOfflineMsgs` capability** (brief 20 item 4: it uses `claim` and `ack` with the HTTP reply as the delivery). **Email of offline messages** (skipped by the owner; the instant-message bridge is the replacement). **A per-region token** (one token opens every
+**Not built, and why.** (The **`ReadOfflineMsgs` capability** was in this list and is built, brief 20 session B: [offline-messages/viewer-capability.md](offline-messages/viewer-capability.md).) **Email of offline messages** (skipped by the owner; the instant-message bridge is the replacement). **A per-region token** (one token opens every
 mailbox, ADR 0033's accepted position; [api.md](offline-messages/api.md), "Trust model"). **The service speaking the page's XML protocol** (no region needs it; the bridge is its own legacy-protocol endpoint; the bridge and the built-in service are exclusive on a grid, and the bridge has no mode that calls the service, ADR messaging/0001 Amendment 5).
 **The shared store** (not needed). **Instruments of its own** (counts of stores, refusals and claims would be the first; none exists).
 
