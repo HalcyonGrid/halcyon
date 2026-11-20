@@ -3644,7 +3644,10 @@ namespace Halcyon.Region.Framework.Scenes
                 if (!AvatarAppearance.IsBakeIndex(index))
                     continue;
 
-                if(m_appearance.Texture != null && m_appearance.Texture.FaceTextures[index] != null)
+                // A slot that holds nothing (the default avatar texture, or no id) is not a bake to remember: the grid would hand it to everyone with that hash.
+                if (m_appearance.Texture != null && m_appearance.Texture.FaceTextures[index] != null
+                    && m_appearance.Texture.FaceTextures[index].TextureID != UUID.Zero
+                    && m_appearance.Texture.FaceTextures[index].TextureID != AppearanceManager.DEFAULT_AVATAR_TEXTURE)
                     bakedTextures[cache.CacheID] = m_appearance.Texture.FaceTextures[index].TextureID;
             }
 

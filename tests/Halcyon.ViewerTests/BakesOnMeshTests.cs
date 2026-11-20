@@ -253,6 +253,26 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         [Test]
+        public async Task ASlotThatHoldsNothingIsNotCachedWhateverCacheIdItCameWith()
+        {
+            ViewerAccount wearer = await DressedAccount();
+            Dictionary<byte, UUID> bakes = AllElevenBakes();
+            UUID emptyHash = UUID.Random();
+
+            await using (ViewerSession first = await LogIn(wearer, new Seen()))
+            {
+                // Aux 3 is left at the default avatar texture, as a viewer leaves a slot it did not bake, and still sent with a cache id.
+                Dictionary<byte, UUID> baked = bakes.Where(b => b.Key != 44).ToDictionary(b => b.Key, b => b.Value);
+                Dictionary<byte, UUID> ids = baked.ToDictionary(b => b.Key, b => UUID.Random());
+                ids[44] = emptyHash;
+                SetAppearance(first, Baked(baked).GetBytes(), 2, ids);
+
+                await LoginTests.WaitFor(() => Rows("SELECT COUNT(*) FROM cachedbakedtextures WHERE texture IN ('" + string.Join("','", baked.Values) + "')", wearer) == "10", "the ten baked textures to be cached");
+                Assert.That(Rows("SELECT COUNT(*) FROM cachedbakedtextures WHERE cache = '" + emptyHash + "'", wearer), Is.EqualTo("0"), "an empty slot is not cached");
+            }
+        }
+
+        [Test]
         public async Task AnEmptyTextureEntryLeavesTheBakesAsTheyWereAsTheViewerSaysItDoes()
         {
             ViewerAccount wearer = await DressedAccount();
