@@ -289,6 +289,33 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
+        public void AParcelWithNoDayCycleOfItsOwnStartsFromTheRegionsDayNotTheDefaultOne()
+        {
+            // The region has its own water and its own sky tracks.
+            OSDMap water = DefaultEnvironments.CalmWater();
+            water["water_fog_color"] = new OSDArray { OSD.FromReal(0.1), OSD.FromReal(0.2), OSD.FromReal(0.3) };
+            water["name"] = OSD.FromString("Region water");
+            UUID regionWater = AddAsset(SettingsAsset.ToAssetBytes(water));
+            Assert.That(m_state.Apply(UUID.Zero, -1, 0, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(regionWater) })).Ok, Is.True);
+            Assert.That(m_state.Apply(UUID.Zero, -1, 3, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(AddAsset(DefaultEnvironments.AssetBytesOf(SettingsKind.Sky))) })).Ok, Is.True);
+
+            // A parcel owner sets only a sky track.
+            UUID parcel = UUID.Random();
+            UUID sky = AddAsset(DefaultEnvironments.AssetBytesOf(SettingsKind.Sky));
+            EnvironmentUpdate update = m_state.Apply(parcel, 4, 2, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(sky) }));
+
+            Assert.That(update.Ok, Is.True, update.Message);
+            OSDMap day = (OSDMap)update.Environment["day_cycle"];
+            OSDArray tracks = (OSDArray)day["tracks"];
+            OSDMap frames = (OSDMap)day["frames"];
+            string waterKey = ((OSDMap)((OSDArray)tracks[0])[0])["key_name"].AsString();
+            Assert.That(((OSDArray)((OSDMap)frames[waterKey])["water_fog_color"])[2].AsReal(), Is.EqualTo(0.3).Within(1e-9), "the region's water, not the default's");
+            Assert.That(((OSDArray)tracks[1]).Count, Is.EqualTo(4), "and the region's ground-level sky track");
+            Assert.That(((OSDArray)tracks[3]).Count, Is.EqualTo(1), "and its track 3");
+            Assert.That(((OSDArray)tracks[2]).Count, Is.EqualTo(1), "while the one the owner set is theirs");
+        }
+
+        [Test]
         public void ADayCycleAssetWithATrackTakesOnlyThatTrackOfIt()
         {
             m_state.Apply(UUID.Zero, -1, -1, Body(new OSDMap { ["day_cycle"] = Day("Mine") }));

@@ -210,12 +210,12 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             return entry == null ? DefaultRow(parcelId) : entry.Row.Clone();
         }
 
+        /// <summary>The day cycle a change starts from, as a copy to work on: the row's own, else (for a parcel) the region's, else the default. A parcel owner who sets one track keeps the region's others.</summary>
         private OSDMap CurrentDay(UUID parcelId)
         {
             Entry entry = parcelId == UUID.Zero ? m_region : (m_parcels.TryGetValue(parcelId, out Entry p) ? p : null);
-            if (entry != null && entry.Day != null)
-                return (OSDMap)OSDParser.DeserializeLLSDNotation(SettingsAsset.ToStoredText(entry.Day));   // a copy to work on
-            return (OSDMap)OSDParser.DeserializeLLSDNotation(DefaultDayText);
+            OSDMap day = entry?.Day ?? (parcelId == UUID.Zero ? null : m_region?.Day) ?? DefaultDay;
+            return (OSDMap)OSDParser.DeserializeLLSDNotation(SettingsAsset.ToStoredText(day));
         }
 
         /// <summary>
