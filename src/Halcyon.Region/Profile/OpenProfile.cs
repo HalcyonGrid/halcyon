@@ -209,6 +209,10 @@ namespace Halcyon.Region.CoreModules.Avatar.Profiles
                 parms.Add("?wantToText", queryWantToText);
                 parms.Add("?languagesText", queryLanguagesText);
 
+                // WARNING: this swap looks like a bug and is not one; do not "fix" it on its own. LLClientView.HandleAvatarInterestsUpdate passes the packet's WantTo values in the delegate positions named
+                // "skills" and the packet's Skills values in the positions named "wantTo", so ?skillsMask here is the packet's WantToMask and ?wantToMask is its SkillsMask. This UPDATE swaps them back: the
+                // column skillsMask gets the packet's SkillsMask and wantToMask the packet's WantToMask, which is what HandleAvatarInterestsRequest reads out and what the profile reply sends.
+                // The two swaps cancel. Change one and the wants and skills trade places in the database (AgentProfileTests.InterestsRoundTripThroughTheUdpMessages... holds it).
                 string query = "UPDATE users set skillsMask=?wantToMask, skillsText=?wantToText, wantToMask=?skillsMask, " +
                             "wantToText=?skillsText, languagesText=?languagesText where UUID=?avatarID";
 

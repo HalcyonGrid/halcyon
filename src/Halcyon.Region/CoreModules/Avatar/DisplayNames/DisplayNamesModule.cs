@@ -59,7 +59,24 @@ namespace Halcyon.Region.CoreModules.Avatar.DisplayNames
                 return;
             }
 
-            m_store = new DisplayNameStore(new ConnectionFactory("MySQL", connection));
+            DisplayNameStore store = new DisplayNameStore(new ConnectionFactory("MySQL", connection));
+
+            // A grid whose core database has not had core upgrade 16 has no display names: say so once, here, and offer nothing, instead of answering 500 to every lookup. The table is looked for
+            // when the region loads, so run `hc-database --upgrade --type core` before the regions start. A database that cannot be asked now is not taken for one without the table.
+            try
+            {
+                if (!store.TableExists())
+                {
+                    m_log.Warn("[DISPLAY NAMES]: The core database has no display_names table (core upgrade 16), so display names are off in this region: run hc-database --upgrade --type core, then restart the region.");
+                    return;
+                }
+            }
+            catch (Exception e)
+            {
+                m_log.WarnFormat("[DISPLAY NAMES]: The core database could not be asked whether it has the display_names table ({0}); the capabilities are offered.", e.GetType().Name);
+            }
+
+            m_store = store;
             scene.EventManager.OnRegisterCaps += OnRegisterCaps;
         }
 

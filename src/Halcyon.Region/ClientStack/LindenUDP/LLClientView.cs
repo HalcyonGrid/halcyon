@@ -5940,6 +5940,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             }
             #endregion
 
+            // The packet's WantTo values go in the delegate's "skills" positions and its Skills values in the "wantTo" ones, on purpose: OpenProfile.cs's UPDATE swaps them back. The two swaps cancel (see there).
             AvatarInterestsUpdate handlerAvatarInterestUpdate = OnAvatarInterestsUpdate;
             if (handlerAvatarInterestUpdate != null)
                 handlerAvatarInterestUpdate(this,

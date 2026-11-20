@@ -322,6 +322,52 @@ namespace Halcyon.IntegrationTests.Viewer
             }
         }
 
+        /// <summary>The interests the region sends the viewer for an avatar, by the UDP <c>AvatarInterestsReply</c> that a profile request brings.</summary>
+        private static async Task<Avatar.Interests> InterestsOf(Agent asker, UUID avatar)
+        {
+            TaskCompletionSource<Avatar.Interests> reply = new TaskCompletionSource<Avatar.Interests>();
+            EventHandler<AvatarInterestsReplyEventArgs> handler = (s, e) => { if (e.AvatarID == avatar) reply.TrySetResult(e.Interests); };
+            asker.Viewer.Client.Avatars.AvatarInterestsReply += handler;
+            try
+            {
+                asker.Viewer.Client.Avatars.RequestAvatarProperties(avatar);
+                Task done = await Task.WhenAny(reply.Task, Task.Delay(TimeSpan.FromSeconds(30)));
+                Assert.That(done, Is.SameAs(reply.Task), "the region did not send AvatarInterestsReply.\n" + World.Logs());
+                return reply.Task.Result;
+            }
+            finally
+            {
+                asker.Viewer.Client.Avatars.AvatarInterestsReply -= handler;
+            }
+        }
+
+        [Test]
+        public async Task InterestsRoundTripThroughTheUdpMessagesWithWantsStayingWantsAndSkillsStayingSkills()
+        {
+            // OpenProfile.cs writes the packet's wants into the "wantTo" columns by two swaps that cancel (the delegate's skills slots carry the wants, and the UPDATE swaps the pairs back): this holds
+            // that the result is right, so that nobody "fixes" one side and breaks the data.
+            ViewerAccount a = await World.CreateAccount();
+            await using (Agent agent = await Agent.LogIn(a))
+            {
+                Avatar.Interests sent = new Avatar.Interests { WantToMask = 21, WantToText = "to build and to script", SkillsMask = 42, SkillsText = "modelling and animation", LanguagesText = "English, French" };
+                agent.Viewer.Client.Self.UpdateInterests(sent);
+
+                await LoginTests.WaitFor(() => InterestsOf(agent, a.Id).GetAwaiter().GetResult().SkillsText == "modelling and animation", "the interests update to be read back");
+                Avatar.Interests read = await InterestsOf(agent, a.Id);
+                Assert.That(read.WantToMask, Is.EqualTo(21u), "wants stay wants");
+                Assert.That(read.WantToText, Is.EqualTo("to build and to script"));
+                Assert.That(read.SkillsMask, Is.EqualTo(42u), "skills stay skills");
+                Assert.That(read.SkillsText, Is.EqualTo("modelling and animation"));
+                Assert.That(read.LanguagesText, Is.EqualTo("English, French"));
+
+                // And the stored columns are the right way round for anything else that reads them (the website toolkit's profile page, a later capability).
+                Assert.That(Query("SELECT skillsMask FROM users WHERE UUID = @a", ("@a", a.Id.ToString())), Is.EqualTo("42"));
+                Assert.That(Query("SELECT skillsText FROM users WHERE UUID = @a", ("@a", a.Id.ToString())), Is.EqualTo("modelling and animation"));
+                Assert.That(Query("SELECT wantToMask FROM users WHERE UUID = @a", ("@a", a.Id.ToString())), Is.EqualTo("21"));
+                Assert.That(Query("SELECT wantToText FROM users WHERE UUID = @a", ("@a", a.Id.ToString())), Is.EqualTo("to build and to script"));
+            }
+        }
+
         [Test]
         public async Task APictureIsUploadedThroughTheOneShotUploaderCheckedAndStoredAsANewAssetOfTheAgent()
         {

@@ -219,6 +219,33 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         [Test]
+        public async Task TwoChangesFromOneAgentAtTheSameMomentHaveExactlyOneWinner()
+        {
+            for (int round = 0; round < 3; round++)
+            {
+                ViewerAccount account = await World.CreateAccount();
+                await using (Agent agent = await Agent.LogIn(account))
+                {
+                    int before = agent.Events.Messages.Count(m => m.Name == "SetDisplayNameReply");
+                    LlsdResponse[] posted = await Task.WhenAll(agent.Set(Legacy(account), "Racer One"), agent.Set(Legacy(account), "Racer Two"));
+                    Assert.That(posted.Select(p => p.Status), Is.All.EqualTo(HttpStatusCode.OK), "the HTTP answer is never the outcome");
+                    await LoginTests.WaitFor(() => agent.Events.Messages.Count(m => m.Name == "SetDisplayNameReply") >= before + 2, "both SetDisplayNameReply events");
+
+                    int[] statuses = agent.Events.Messages.Where(m => m.Name == "SetDisplayNameReply").Skip(before).Select(m => m.Body["status"].AsInteger()).OrderBy(s => s).ToArray();
+                    Assert.That(statuses.Count(s => s == 200), Is.EqualTo(1), "round " + round + ": exactly one change was made, the answers were " + string.Join(", ", statuses));
+                    Assert.That(statuses.Single(s => s != 200), Is.EqualTo(409).Or.EqualTo(403), "the other was told the name moved on (409) or that it must wait (403)");
+
+                    string stored = Query("SELECT display_name FROM display_names WHERE agent_id = @a", ("@a", account.Id.ToString()));
+                    Assert.That(stored, Is.EqualTo("Racer One").Or.EqualTo("Racer Two"));
+                    Assert.That(Query("SELECT COUNT(*) FROM display_names WHERE agent_id = @a", ("@a", account.Id.ToString())), Is.EqualTo("1"));
+                    await LoginTests.WaitFor(() => agent.Events.Messages.Any(m => m.Name == "DisplayNameUpdate"), "the changing viewer to be told");
+                    await Task.Delay(1000);   // a second announcement, were there one, would be on its way too
+                    Assert.That(agent.Events.Messages.Count(m => m.Name == "DisplayNameUpdate"), Is.EqualTo(1), "the region was told once: the loser changed nothing");
+                }
+            }
+        }
+
+        [Test]
         public async Task TheWaitHoldsAResetDoesNotWaitAndDoesNotStartOne()
         {
             ViewerAccount account = await World.CreateAccount();
@@ -276,6 +303,8 @@ namespace Halcyon.IntegrationTests.Viewer
         [TestCase("bo\tb", "AgentDisplayNameSetInvalidUnicode", TestName = "Tab")]
         [TestCase("bo\nb", "AgentDisplayNameSetInvalidUnicode", TestName = "Newline")]
         [TestCase("bo\0b", "AgentDisplayNameSetInvalidUnicode", TestName = "Nul")]
+        [TestCase("ㅤ", "AgentDisplayNameSetInvalidUnicode", TestName = "HangulFillerLooksBlank")]
+        [TestCase("Zalgo̶̶̶̶̶", "AgentDisplayNameSetInvalidUnicode", TestName = "StackedCombiningMarks")]
         [TestCase("!!! ???", "AgentDisplayNameSetOnlyPunctuation", TestName = "OnlyPunctuation")]
         public async Task AHostileNameIsRefusedAndNothingIsStored(string name, string tag)
         {
