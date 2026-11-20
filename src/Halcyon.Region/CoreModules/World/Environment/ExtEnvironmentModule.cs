@@ -95,16 +95,17 @@ namespace Halcyon.Region.CoreModules.World.LightShare
 
         public bool SetAllowParcelEnvironment(bool allow)
         {
-            if (m_state == null)
+            Scene scene = m_scene;
+            if (m_state == null || scene == null)
                 return false;
             if (m_state.AllowParcelOverride == allow)
                 return true;
             if (!m_state.SetAllowParcelOverride(allow))
                 return false;
 
-            m_log.InfoFormat("[ENVIRONMENT]: Parcel environments are now {0} in {1}", allow ? "allowed" : "not allowed", m_scene.RegionInfo.RegionName);
+            m_log.InfoFormat("[ENVIRONMENT]: Parcel environments are now {0} in {1}", allow ? "allowed" : "not allowed", scene.RegionInfo.RegionName);
             RegionChanged();
-            foreach (ILandObject parcel in m_scene.LandChannel.AllParcels())
+            foreach (ILandObject parcel in scene.LandChannel.AllParcels())
                 ParcelChanged(parcel);
             return true;
         }
@@ -113,13 +114,15 @@ namespace Halcyon.Region.CoreModules.World.LightShare
         {
             values = new List<object>();
             badRule = 0;
-            if (m_state == null || m_scene == null)
+            // RemoveRegion nulls the field from another thread: read it once.
+            Scene scene = m_scene;
+            if (m_state == null || scene == null)
                 return EnvironmentReadStatus.NoParcel;
 
             UUID parcelId = UUID.Zero;
             if (!(position.X == -1 && position.Y == -1))
             {
-                ILandObject parcel = m_scene.LandChannel.GetLandObject(position.X, position.Y);
+                ILandObject parcel = scene.LandChannel.GetLandObject(position.X, position.Y);
                 if (parcel == null)
                     return EnvironmentReadStatus.NoParcel;
                 parcelId = parcel.landData.GlobalID;

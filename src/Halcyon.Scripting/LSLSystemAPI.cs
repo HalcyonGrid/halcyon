@@ -17889,7 +17889,21 @@ namespace Halcyon.Scripting
             }
 
             double now = (DateTime.UtcNow - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds;
-            switch (environment.ReadEnvironment(pos, rules, now, out List<object> values, out int bad))
+            EnvironmentReadStatus status;
+            List<object> values;
+            int bad;
+            try
+            {
+                status = environment.ReadEnvironment(pos, rules, now, out values, out bad);
+            }
+            catch (Exception e)
+            {
+                // The region side failed (the region is going away, a land lookup threw): the script gets what it gets for a position with no parcel. The type only is logged.
+                m_log.DebugFormat("[LSL]: llGetEnvironment failed on the region side ({0})", e.GetType().Name);
+                return new LSL_List();
+            }
+
+            switch (status)
             {
                 case EnvironmentReadStatus.UnknownRule:
                     ScriptShoutError("llGetEnvironment: unknown rule " + bad);
