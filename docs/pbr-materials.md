@@ -4,8 +4,8 @@ Second Life added physically based materials in 2023 and 2024: a face of an obje
 textures, their factors, alpha mode, double-sidedness, texture transforms), and can carry a per-face **override** of any of those values. Firestorm's OpenSim build draws them and offers the material
 editor and the PBR tab of the build tool when the region offers the material capabilities ([ADR 0042](adr/0042-pbr-materials.md), handoff brief 17, built in stages).
 
-This page is the feature's page: each stage adds its section. **Stage a (what a face stores) is built**: the sections below. The capabilities, the material documents, the override messages and the LSL
-functions are the stages that follow, and nothing a resident can see exists yet. Every claim about a viewer carries a level: **Documented** (read in Firestorm `master`, the OpenSim build's source, with the
+This page is the feature's page: each stage adds its section. **Stage a (what a face stores) and stage b (the material document, the asset store's check, the blank material, archives) are built**: the
+sections below. The capabilities, the override messages and the LSL functions are the stages that follow, and nothing a resident can see exists yet. Every claim about a viewer carries a level: **Documented** (read in Firestorm `master`, the OpenSim build's source, with the
 file and function), **Recalled** (not read) or **Measured** (run). Nothing here is Measured in Second Life.
 
 ## What is stored
@@ -117,6 +117,98 @@ integer. **The observer's limits are invariants** (each **Documented**, and each
 Every record is checked on a copy first (`Normalise`; an empty one and a second record for a face are left out). **Measured** (a test, on Halcyon itself): the worst case, nine faces with every field present
 and every number at the longest text a single-precision value can have, is **6855** bytes, **791** for one such face, within the limit; forty such faces do not fit.
 
+## The material document
+
+A material asset (asset type **57**) and the `gltf_json` of a face override are glTF 2.0 documents that **every observer's viewer parses**: the viewer reads them with tinygltf built with its image loader, so
+an image `uri` that is a `data:` URI or a file path is decoded or read on the observer's machine (**Documented**, the viewer's `llgltfloader.cpp` and `LLGLTFMaterialList::onAssetLoadComplete` read with an
+empty base directory; what tinygltf then does with such a `uri` is **Recalled**). So **nothing of type 57 is stored unless it passed one checker**, and what Halcyon's own paths store is Halcyon's rewrite, never the
+bytes a client sent: the model is the EEP settings document ([environment.md](environment.md), "Halcyon's rules"). The checker is `GltfMaterialDocument` in the framework (`src/Halcyon.Framework/Materials/`),
+because the asset store calls it; the LLSD guard it uses, `LlsdGuard`, moved to the framework with it (one guard, no copy; the EEP settings code uses the same class).
+
+**What it takes.** `TryReadAsset` reads an asset, `TryReadJson` a bare glTF text (an asset's `data`, and what LibreMetaverse's `AssetMaterial` writes: see below), `TryReadOverride` a face's `gltf_json`.
+
+| Step | Rule |
+| --- | --- |
+| Size, first, on the bytes | an asset at most **16 KiB**; its glTF JSON, or a `gltf_json`, at most **8 KiB** of UTF-8; nothing is parsed before |
+| The wrapper | an LLSD map of at most eight keys with `version` `"1.0"` or `"1.1"`, `type` `"GLTF 2.0"` and `data`, **all strings**. **Binary** (the form the viewer writes, with or without its `<? LLSD/Binary ?>` header line) is read by a strict reader of exactly that shape: `{`, a count, `k` keys each followed by an `s` string, `}` and the end; a nested value, another type, a repeated key, a bad length or UTF-8, a byte after the end are all refused. **Notation and XML** go through `LlsdGuard` first (its size, depth and node limits, no DOCTYPE, entity or binary value) and must have the same shape |
+| The JSON | parsed with `System.Text.Json` at a depth of **16**; a repeated key in an object that is read is refused; the document must be an object |
+| **Refused** (the whole document) | scene data (`buffers`, `bufferViews`, `accessors`, `meshes`, `nodes`, `scenes`, `scene`, `skins`, `animations`, `cameras`); any `images[]` entry that is not **exactly** `{ "uri": "<a UUID>" }` (so no `data:` URI, path, URL, `bufferView` or `mimeType`: the UUID is 36 characters in either case, nothing around it); an `extensionsRequired` other than `KHR_texture_transform`; more than one material; more than eight images or eight textures; a texture `source` or a texture info `index` that is not an integer in range; a number that is not a finite single-precision value (`1e999`, `1e39`); a value of the wrong type or length for a field that is kept (`baseColorFactor` has four numbers, `emissiveFactor` three) |
+| **Kept** | what the viewer reads (**Documented**, `LLGLTFMaterial::setFromModel` in `llgltfmaterial.cpp`, `setFromTexture` in `llgltfmaterial_templates.h`): the base colour factor and texture, the metallic and roughness factors and the metallic-roughness texture, the normal and emissive textures, the emissive factor, alpha mode and cutoff, double sided, each texture's `KHR_texture_transform` (offset, scale, rotation) and the two `extras` flags `override_alpha_mode` and `override_double_sided` |
+| **Clamped** | metallic, roughness and alpha cutoff to 0..1 (the viewer's own clamp), colour factors to 0..1 (the glTF specification's range), every transform component to a magnitude of 1e6; an alpha mode is `MASK` (2), `BLEND` (1) or anything else, opaque (0), as the viewer reads it |
+| **Dropped** | everything else: samplers, names, the `asset` block's generator, `extras` keys it does not know, unknown extensions, and the **occlusion texture** (the viewer takes the metallic-roughness texture for it, and the rewrite writes it that way) |
+| Texture ids | **not checked** against any inventory, in an asset or an override: as no legacy texture on a face ever was, a texture is fetched by id by every observer already |
+
+A transform whose value is not two numbers is the viewer's default, not an error (the viewer's `vec2FromJson` does the same). **A whole number in a transform is accepted** (`"scale":[2,1]`), although the viewer's
+reader takes only a *real* there (**Documented**: `vec2FromJson` and `floatFromJson` test `IsReal`, and tinygltf reads a JSON number with no fraction as an integer, `ParseJsonAsValue` in `tiny_gltf.h`, so a
+document written that way is read by a viewer as "no transform"). LibreMetaverse writes whole numbers that way (**Measured**, 3.3.0), so refusing them would refuse its documents; Halcyon rewrites them
+with a fraction (below), so an observer reads what the document meant.
+
+**What it writes.** `ToAssetBytes` is Halcyon's canonical asset: **LLSD binary**, `version` `"1.1"`, `type` `"GLTF 2.0"` and `data` the minified glTF JSON of `ToJson`, the same values always the same bytes. The
+JSON is in the shape the viewer's `LLGLTFMaterial::writeToModel` and `writeToTexture` give (read, not copied): a texture is written only when it has an id or a transform, each as an `images`/`textures` pair of
+its own; the occlusion texture is written as the metallic-roughness one; the emissive factor only when it is not the default; the two `extras` flags only when a flag is set and its field is at the default; a
+transform as `KHR_texture_transform`. Numbers are the shortest text that reads back as the same single-precision value, **except that every number of a transform is written with a fraction** (`2.0`), for the
+reason above. **At most 2048 bytes of JSON** for every material the checker can produce (the viewer's own declared maximum, `LLGLTFMaterial::MAX_ASSET_LENGTH`, which nothing in the viewer enforces): a test holds the
+worst case, every texture and transform and every number at its longest text, which is **1548** bytes.
+
+**The input limit is four times that**, because tinygltf writes every number as a double. **Measured** (tests of this stage, on documents they generate; Firestorm itself was not run): the largest JSON LibreMetaverse
+3.3.0 writes (four textures, four transforms, every number a single widened to a double at its longest text) is **1915** bytes, and a document in the shape tinygltf writes (every field, a transform on all five
+texture infos, the same numbers) **1939** bytes, 1834 with ordinary numbers. Both are far under 8 KiB, so ADR 0042's open question 5 does not arise.
+
+**Overrides.** `TryReadOverride` reads the same document and then applies the viewer's rule for what an override is (**Documented**, `LLGLTFMaterial::getOverrideLLSD`): a field that differs from the glTF default
+(base colour 1,1,1,1; emissive 0,0,0; metallic and roughness 1; alpha mode opaque; alpha cutoff 0.5; not double sided; offset 0,0; scale 1,1; rotation 0), a texture id that is not null (`ffffffff-ffff-ffff-ffff-ffffffffffff`,
+"override to no texture", is kept as itself), and an alpha mode or sidedness whose `extras` flag says so. The result is a `GltfOverride` with the face left 0 (the caller names it), already passed through
+`GltfOverride.Normalise()`. An empty string is not a document: it means "clear the override" and is the caller's to handle.
+
+**Reasons.** Every refusal gives a fixed phrase ("an image is not a texture id", "the document is larger than 8 KiB"), never any of the input, so a reason can be logged. The checker never logs.
+
+**LibreMetaverse 3.3.0 (Measured).** `AssetMaterial.Encode()` makes the **bare glTF JSON**, with no LLSD wrapper, and its `Decode()` reads only that and fails on the viewer's wrapper. A viewer's asset is the
+wrapper, so the bare form is **not** an asset (`TryReadAsset` refuses it and the asset store would too): the headless harness reads Halcyon's asset by taking the wrapper's `data` string out and giving *that*
+to `AssetMaterial`. A caller that rewrites (the upload capabilities of the stage that follows) can read a bare text with `TryReadJson`.
+
+## Every path that stores a material
+
+**`AssetStore.AddAsset` is the one choke point**: it refuses an asset of type 57 that fails `TryReadAsset` (a `NotSupportedException` with a fixed reason, the existing refusal path of `IsAssetStorageAllowed`; nothing
+is stored), from every origin, and **it never stores an asset of type 58 or 59** (the viewer's glTF scene and binary, the `GLTFEnabled` features, which no Halcyon path takes). A passing asset is stored **as it was
+given**: the capabilities of the next stage store the rewrite. The default asset sets are stored by `LoadDefaultAssets`, which applies the same check before it stores (the one deliberate addition to the choke point: the
+operator's own files, but one rule). Audit (`git grep -n "AddAsset" src`, 2026-11-20); a path that takes a viewer-named type refuses, a path that stores a fixed type of its own cannot reach 57:
+
+| Path | Where | What it stores | Material |
+| --- | --- | --- | --- |
+| UDP upload, completion | `AssetXferUploader.StoreUploadedAsset` (also for an item made from the upload, `DoCreateItem`, and a task item updated from it) | the type the viewer named | checked at the store; a refusal is `AssetUploadComplete` with `success` false and an alert, nothing stored (**tested**, `PbrMaterialDocumentTests`) |
+| UDP new item with no transaction | `Scene.CreateNewInventoryItem` | the viewer's asset type with a one-byte body | **refused** for 57 (a one-byte asset is no material), a refusal alert; stage 17c makes such an item name the blank material |
+| Update of an item through a capability | `Scene.CapsUpdateInventoryItemAsset` (`UpdateNotecardAgentInventory`, `UpdateScriptAgent`) | the item's own asset type | checked at the store (a material item posted here); a refusal alert, the item is unchanged |
+| `NewFileAgentInventory` | `InventoryCapsModule` (`NewAgentInventoryRequest`, `UploadCompleteHandler`) | texture, sound, animation, snapshot, wearable, mesh, object | **refused before an uploader is made** for the type names `material`, `gltf` and `glbin`, in either of the two type fields; any other unknown type is still stored as a texture (not changed: reported) |
+| Task inventory capabilities | `TaskInventoryCapsModule`, `UpdateScriptTask`, `UpdateNotecardTaskInventory`, task script and notecard creation | scripts and notecards only (the capability fixes the type) | cannot reach 57 |
+| Archive load | `ArchiveReadRequest.LoadAsset`, `AssetsDearchiver` | any type an entry's extension names (57 now has one: `material.llsd`) | checked at the store; a failing material is **not stored, one warning by id, and the load goes on** (**tested**, `ArchiveMaterialTests`) |
+| Default asset sets | `AssetStore.LoadDefaultAssets` (every set listed in `AssetSets.xml`) | the sets' own assets | the same check before the store; a set holding a failing material is not named in the marker file and is tried again at the next start. The blank material is one of them (below) |
+| Objects, animations, dynamic and baked textures, profile pictures, LSL (`osSetDynamicTextureData`, notecards made by a script) | `Scene.Inventory`, `ScenePresence`, `DynamicTextureModule`, `AssetCapsModule`, `AgentProfileModule`, `LSLSystemAPI` | a fixed type each (object, animation, texture, notecard) | cannot reach 57 |
+| The grid's asset server, Aperture, Chattel | WHIP, `Halcyon.Aperture`, `Chattel` | Aperture only reads; Chattel is the asset library under the store and knows no types | **outside the check**: an asset written to the asset server by something that is not a region (an operator's own client, Chattel's speed test tool) is not looked at. The stage that applies a material to a face reads the asset through the store and checks it, so such an asset is never applied; a viewer can still fetch it by id |
+
+An asset stored before this change (the UDP upload accepted any type 57 bytes) is not rewritten or removed: the apply of a later stage refuses to name it (it reads and checks), and its holder's own viewer can still open
+the item (the limit EEP has too, [environment.md](environment.md), "Known limits").
+
+**`NewFileAgentInventory` and other unknown types.** The capability picks the stored type from `inventory_type`; a name it does not know (`notecard`, anything invented) is stored as a **texture**, with the bytes
+as sent. That is unchanged and is not material-specific; this stage refuses only the three material names. (The notecard rule, [inventory/notecards.md](inventory/notecards.md), already holds that such a path stores no
+notecard.)
+
+## The blank material
+
+The viewers name a default material by a constant of their own, `BLANK_MATERIAL_ASSET_ID`, **`968cbad0-4dad-d64e-71b5-72bf13ad051a`** (**Documented**, `indra_constants.cpp`): the material picker's "blank", and the asset
+of a material item whose asset id is null (`LLSelectMgr::selectionSetGLTFMaterial`). Halcyon ships it as a **default asset**: `bin/assets/MaterialsAssetSet/` (listed in `bin/assets/AssetSets.xml`, stored at the
+next start like every set, named in the marker file once stored), one asset of type 57, **the default material written by `ToAssetBytes`** (every glTF default, no texture). The file is **generated, not written
+by hand**: `BlankMaterialAssetSetTests` fails when it differs from what the code writes (`HALCYON_UPDATE_MATERIAL_ASSETS=1` rewrites it, as the EEP defaults are), checks that it passes the checker and reads
+as the default, that the set file carries the viewers' id and type, that `AssetSets.xml` lists the set, and that loading the set stores the asset. The id is the viewers' and never changes; a changed default would need an
+asset of another id (an asset store never replaces an asset).
+
+## Archives
+
+A material asset has the archive extension **`material.llsd`** in both directions (`ArchiveConstants`). A region archive saved with assets carries, for every object it saves: each **face's material**
+(`PrimitiveBaseShape.GltfMaterials`), the **textures each face's override names** (the override-to-no-texture id names no asset), and the **textures inside each material asset it gathers**, whether the
+asset is a face's or an item in an object's contents (`UuidGatherer.GetMaterialAssetUuids`: the asset is read through the asset store and the checker, with no cache; a material the store does not hold or that does not pass
+the check adds nothing more and is logged at Debug by id). Loading an archive stores each material asset through the choke point: **one that fails is not stored, one warning by id, and the rest of the load
+goes on** (before, the refusal would have aborted the load). The faces and overrides themselves ride in the object as stored (object XML: `GltfMaterials` and `RenderMaterialsBytes`) and are checked as they are read
+(stage a).
+
 ## Old data and older regions
 
 - **An object stored before this change** has no `0x80` parameter and no override member, and reads as "no PBR". **An object with no PBR is stored byte for byte as before** in the region database, in Thoosa and in object
@@ -138,3 +230,11 @@ prims whole), a client's `0x80` through `SceneObjectPart.UpdateExtraParam`, the 
 elements), Thoosa round trips and unchanged bytes), `GltfOverrideTests` (framework: `Normalise` and equality and copy), `RenderMaterialsOverrideTests` (framework: the bytes with no override, a round trip, an
 older contract reading the new bytes, hostile stored records), `GltfOverrideMessageTests` (framework: the exact text for a known set, order, gaps, clamps, the limits, the size measurement), and
 `RegionStoreTests` (integration, MySQL: a prim with materials and overrides on two faces stored and loaded, and a prim with none storing the same `ExtraParams` and `Materials` bytes as before).
+
+Stage b: `GltfMaterialDocumentTests` (framework: a viewer-shaped asset written by hand in each wrapper format, LibreMetaverse's documents, Halcyon's output read back by LibreMetaverse's `AssetMaterial`, every refusal
+above one by one, the clamps, what is dropped, the override rule, the exact canonical text of the blank material, the transform numbers with a fraction, the 2048 byte worst case, the measurements of the
+input size and that no reason carries the input), `AssetStoreMaterialTests` (framework: a failing material refused from either origin and nothing stored, a passing one stored as given, types 58 and 59 refused, null
+data refused), `BlankMaterialAssetSetTests` (framework: the shipped file, its id, the list, the set stored at start, a hostile material in a default set), `ArchiveMaterialTests` (region: the extension, a save's entries, a
+load back, a hostile asset in an archive, a material in an object's contents, a face whose material is not stored), `NewFileAgentInventoryMaterialTests` (region: which type names) and `PbrMaterialDocumentTests` (viewer
+harness: `NewFileAgentInventory` refuses the three names in either field, the control that a texture still uploads, a hostile material uploaded over UDP stores nothing, a good one is stored as sent, a new
+material made over UDP).
