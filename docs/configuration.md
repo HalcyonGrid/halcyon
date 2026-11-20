@@ -559,10 +559,11 @@ Animated mesh ([animated-mesh.md](animated-mesh.md)): the limits the region anno
 | --- | --- | --- |
 | `Enabled` | `true` | Animated mesh at all. `false` leaves `AnimatedObjects` out of `SimulatorFeatures`, refuses the mark and runs no object animation. |
 | `MaxTriangles` | `100000` | The triangle budget of one animated object, announced as `AnimatedObjectMaxTris`. The region refuses one that is certainly over it by its stored vertex counts; the viewer counts exactly. |
-| `MaxAgentAttachments` | `2` | How many animated objects an avatar may wear and run (0 to 38), announced as `MaxAgentAnimatedObjectAttachments`. |
+| `MaxAgentAttachments` | `2` | How many animated objects an avatar may wear and run (0 to 38), announced as `MaxAgentAnimatedObjectAttachments`. A worn animated object attached after the limit was reached is worn but is refused its animations. |
 | `MaxRunningObjects` | `100` | How many animated objects may have an animation running at once in the region. |
 | `MaxAnimationsPerPrim` | `16` | How many animations may run on one prim (1 to 64). |
 | `UpdateIntervalMs` | `250` | The shortest time between two `ObjectAnimation` messages for one prim (10 to 10000); changes inside it are merged. |
+| `MaxMessagesPerViewerPerInterval` | `32` | The most `ObjectAnimation` messages one viewer is sent in one interval (1 to 1000). A linkset of many prims that all change waits its turn over the following intervals, in order, rather than being sent at once or dropped. |
 
 ## [AvatarFactory]
 

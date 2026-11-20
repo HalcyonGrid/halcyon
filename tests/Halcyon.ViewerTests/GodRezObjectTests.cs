@@ -278,7 +278,12 @@ namespace Halcyon.IntegrationTests.Viewer
         internal static async Task<Primitive> InstallScript(Visitor owner, string scriptText)
         {
             Primitive box = await RezBox(owner.Viewer, owner.Account);
+            return await InstallScriptInto(owner, box, scriptText);
+        }
 
+        /// <summary>As <see cref="InstallScript"/>, in a prim the owner already has (a box, or an object rezzed from inventory).</summary>
+        internal static async Task<Primitive> InstallScriptInto(Visitor owner, Primitive box, string scriptText)
+        {
             LlsdResponse created = await owner.Viewer.PostCapability("CreateTaskInventoryItem", new OSDMap
             {
                 ["object_id"] = OSD.FromUUID(box.ID),

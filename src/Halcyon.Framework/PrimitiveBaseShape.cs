@@ -330,7 +330,15 @@ namespace Halcyon.Framework
         /// Persisted in the extra parameters bytes (the region database and the Thoosa snapshot) and as <c>ExtendedMeshFlags</c> in object XML.
         /// </summary>
         [DefaultValue(0u)]
-        public uint ExtendedMeshFlags { get; set; }
+        public uint ExtendedMeshFlags
+        {
+            get { return m_extendedMeshFlags; }
+            // Only the defined bit is ever kept, from whatever source: object XML, a stored blob, a viewer's parameter. A word read from storage with other bits
+            // set (4294967294, say) is a word with none, so a junk bit never reaches a viewer and never makes the shape differ from one that was never marked.
+            set { m_extendedMeshFlags = value & AnimatedMeshEnabledFlag; }
+        }
+
+        private uint m_extendedMeshFlags;
 
         /// <summary>True when the extended mesh parameter marks this prim (when it is a root) as an animated object.</summary>
         [XmlIgnore]
@@ -854,57 +862,70 @@ namespace Halcyon.Framework
 
             for (int k = 0; k < extraParamCount; k++)
             {
-                if (i + 6 > data.Length)
+                if (data.Length - i < 6)
                     break;
 
                 ushort epType = Utils.BytesToUInt16(data, i);
-
                 i += 2;
                 uint paramLength = Utils.BytesToUInt(data, i);
-
                 i += 4;
+
+                // A stored blob is not trusted: a parameter that claims more bytes than are left is truncated or hostile, so it and everything after it
+                // are ignored (what was read before it stays), and every parameter advances the reader by the length it declares, whatever its type, so
+                // one that is not the size its type needs cannot make the next read start in the middle of it.
+                if (paramLength > (uint)(data.Length - i))
+                    break;
+                int length = (int)paramLength;
+
                 switch (epType)
                 {
                     case FlexiEP:
-                        ReadFlexiData(data, i);
-                        i += 16;
-                        lGotFlexi = true;
+                        if (length >= 16)
+                        {
+                            ReadFlexiData(data, i);
+                            lGotFlexi = true;
+                        }
                         break;
 
                     case LightEP:
-                        ReadLightData(data, i);
-                        i += 16;
-                        lGotLight = true;
+                        if (length >= 16)
+                        {
+                            ReadLightData(data, i);
+                            lGotLight = true;
+                        }
                         break;
 
                     case SculptEP:
-                        ReadSculptData(data, i);
-                        i += 17;
-                        lGotSculpt = true;
+                        if (length >= 17)
+                        {
+                            ReadSculptData(data, i);
+                            lGotSculpt = true;
+                        }
                         break;
+
                     case ProjectionEP:
-                        ReadProjectionData(data, i);
-                        i += 28;
-                        lGotFilter = true;
+                        if (length >= 28)
+                        {
+                            ReadProjectionData(data, i);
+                            lGotFilter = true;
+                        }
                         break;
 
                     case ExtendedMeshParamType:
-                        if (paramLength == ExtendedMeshParamSize && i + ExtendedMeshParamSize <= data.Length)
+                        // The viewers reject a size other than four (LLNetworkData::isValid); so does this.
+                        if (length == ExtendedMeshParamSize)
                         {
                             ReadExtendedMeshData(data, i);
                             lGotExtendedMesh = true;
                         }
-                        i += ExtendedMeshParamSize;
                         break;
 
                     default:
-                        // A parameter this class does not keep: skip it by its own size, so the ones after it are still read.
-                        if (paramLength > (uint)(data.Length - i))
-                            k = extraParamCount;
-                        else
-                            i += (int)paramLength;
+                        // A parameter this class does not keep: skipped by its own size, so the ones after it are still read.
                         break;
                 }
+
+                i += length;
             }
 
             if (!lGotFlexi)
@@ -923,9 +944,10 @@ namespace Halcyon.Framework
         {
             byte[] SculptTextureUUID = new byte[16];
             UUID SculptUUID = UUID.Zero;
-            byte SculptTypel = data[16+pos];
+            byte SculptTypel;
 
-            if (data.Length+pos >= 17)
+            // The bounds are checked before anything is read: a truncated parameter is "no sculpt", never an exception.
+            if (data != null && pos >= 0 && data.Length - pos >= 17)
             {
                 SculptEntry = true;
                 SculptTextureUUID = new byte[16];
@@ -1087,7 +1109,7 @@ namespace Halcyon.Framework
 
         public void ReadFlexiData(byte[] data, int pos)
         {
-            if (data.Length-pos >= 16)
+            if (data != null && pos >= 0 && data.Length-pos >= 16)
             {
                 FlexiEntry = true;
                 FlexiSoftness = ((data[pos] & 0x80) >> 6) | ((data[pos + 1] & 0x80) >> 7);
@@ -1137,7 +1159,7 @@ namespace Halcyon.Framework
 
         public void ReadLightData(byte[] data, int pos)
         {
-            if (data.Length - pos >= 16)
+            if (data != null && pos >= 0 && data.Length - pos >= 16)
             {
                 LightEntry = true;
                 Color4 lColor = new Color4(data, pos, false);
@@ -1184,7 +1206,7 @@ namespace Halcyon.Framework
         {
             byte[] projectionTextureUUID = new byte[16];
 
-            if (data.Length - pos >= 28)
+            if (data != null && pos >= 0 && data.Length - pos >= 28)
             {
                 ProjectionEntry = true;
                 Array.Copy(data, pos, projectionTextureUUID,0, 16);

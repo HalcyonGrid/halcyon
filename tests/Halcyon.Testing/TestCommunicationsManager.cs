@@ -56,6 +56,24 @@ namespace Halcyon.Testing
                 cached[profile.ID] = profile;
             }
 
+            private readonly System.Collections.Generic.Dictionary<UUID, System.Collections.Generic.List<FriendListItem>> friendLists = new();
+
+            /// <summary>
+            /// <paramref name="objectOwner"/> has given <paramref name="friend"/> these rights (<c>FriendRights</c> bits, 4 is "edit my objects"): what the region's permissions module reads
+            /// when it asks whether a friend may edit an object. The friend's cached user info is the one that has them.
+            /// </summary>
+            public void SetFriendRights(UUID friend, UUID objectOwner, uint rights)
+            {
+                if (!friendLists.TryGetValue(friend, out var list))
+                    friendLists[friend] = list = new System.Collections.Generic.List<FriendListItem>();
+                list.Add(new FriendListItem { FriendListOwner = friend, Friend = objectOwner, FriendListOwnerPerms = rights });
+            }
+
+            internal CachedUserInfo InfoFor(CommunicationsManager comms, UUID id)
+            {
+                return friendLists.TryGetValue(id, out var list) ? new CachedUserInfo(comms, new UserProfileData { ID = id }, list) : null;
+            }
+
             /// <summary>The user server now has a different level; the region's cache does not know yet.</summary>
             public void ChangeInStorageOnly(UUID id, int godLevel)
             {
@@ -80,7 +98,15 @@ namespace Halcyon.Testing
 
         private class EmptyUserProfileManager : UserProfileManager
         {
-            public EmptyUserProfileManager(CommunicationsManager commsManager) : base(commsManager) { }
+            private readonly CommunicationsManager comms;
+
+            public EmptyUserProfileManager(CommunicationsManager commsManager) : base(commsManager) { comms = commsManager; }
+
+            public override CachedUserInfo GetUserInfo(UUID uuid)
+            {
+                // an account that was given friends (SetFriendRights) has its friend list here; the rest are the manager's own answer
+                return Profiles.InfoFor(comms, uuid) ?? base.GetUserInfo(uuid);
+            }
 
             public TestProfiles Profiles { get; } = new TestProfiles();
 

@@ -1980,7 +1980,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// <summary>
         /// The extended mesh parameter (animated mesh) comes from the client and turns on work for every viewer that sees the object, so more is asked of it than of the other extra
         /// parameters: it is four bytes, it is for the root prim, and an object that would be newly animated is checked against the region's limits (<see cref="AnimatedObjectRules"/>).
-        /// A request that is refused changes nothing and the viewer is sent the object as it is, which puts its checkbox back.
+        /// A request that is refused changes nothing and the viewer that asked (only that one) is sent the object as it is, which puts its checkbox back.
         /// </summary>
         private bool AcceptAnimatedMeshParam(UUID agentID, SceneObjectGroup group, uint primLocalID, bool inUse, byte[] data)
         {
@@ -2004,8 +2004,12 @@ namespace Halcyon.Region.Framework.Scenes
             if (refusal == AnimatedMeshRefusal.None)
                 return true;
 
-            m_log.InfoFormat("[ANIMATED MESH]: {0} refused for object {1}: {2}", agentID, group.UUID, refusal);
-            part.ScheduleFullUpdate(PrimUpdateFlags.ExtraData);
+            // A request a viewer can repeat as fast as it likes costs a line at Debug and one update to the viewer that asked (which puts its checkbox back): nothing is logged at Info and
+            // nobody else in view is sent anything.
+            m_log.DebugFormat("[ANIMATED MESH]: {0} refused for object {1}: {2}", agentID, group.UUID, refusal);
+            ScenePresence requester = m_parentScene.GetScenePresence(agentID);
+            if (requester != null && !requester.IsDeleted && !requester.IsInTransit)
+                part.SendFullUpdate(requester.ControllingClient, requester.GenerateClientFlags(part.UUID), PrimUpdateFlags.ExtraData);
             return false;
         }
 

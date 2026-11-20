@@ -16,6 +16,8 @@ namespace Halcyon.Region.Framework.Scenes
         TooManyAttachments,
         /// <summary>The object is certainly over the triangle budget.</summary>
         OverBudget,
+        /// <summary>The root prim is not a mesh, or its mesh has no known vertex count (a stored mesh whose data has not been read).</summary>
+        NotMesh,
     }
 
     /// <summary>
@@ -32,6 +34,11 @@ namespace Halcyon.Region.Framework.Scenes
 
             if (group.RootPart != part)
                 return AnimatedMeshRefusal.NotRoot;
+
+            // Only a mesh is an animated object, so the triangle budget below can be checked: a plain prim marked animated would be a skeleton nobody paid for, and the region cannot
+            // count it. A mesh whose vertex count is not known (a stored one whose data has not been read) cannot be checked either, so it is refused until it is.
+            if (!part.Shape.SculptEntry || part.Shape.SculptType != (byte)SculptType.Mesh || part.Shape.VertexCount <= 0)
+                return AnimatedMeshRefusal.NotMesh;
 
             if (group.IsAttachment)
             {

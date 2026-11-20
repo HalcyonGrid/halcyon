@@ -32,8 +32,13 @@ grid ignores the five new slots.
 A region now offers animated mesh ([animated-mesh.md](animated-mesh.md)): residents can tick Edit > Features > Animated Mesh on a rigged mesh object they may edit, scripts can run animations on it with
 `llStartObjectAnimation`, and every viewer that sees it draws it moving. **There is no database upgrade**: the mark is stored in the extra parameters data an object already has (and as an optional element in object
 XML), and only for an object that is animated; every object that is not is stored as before. What an operator will notice: `SimulatorFeatures` announces `AnimatedObjects` with the limits of the new `[AnimatedObjects]`
-section (`MaxTriangles`, `MaxAgentAttachments`, `MaxRunningObjects`, `MaxAnimationsPerPrim`, `UpdateIntervalMs`; `Enabled = false` switches it all off: [configuration.md](configuration.md)); the animations an object runs are
-**not stored**, so a script has to start them again after a region restart; a region of an earlier version in the same grid reads an animated object without harm and saves it without the mark.
+section (`MaxTriangles`, `MaxAgentAttachments`, `MaxRunningObjects`, `MaxAnimationsPerPrim`, `UpdateIntervalMs`, `MaxMessagesPerViewerPerInterval`; `Enabled = false` switches it all off: [configuration.md](configuration.md)); the animations an
+object runs are **not stored**, so a script has to start them again after a region restart; a region of an earlier version in the same grid reads an animated object without harm and saves it without the mark.
+
+Two rules an operator may be asked about. **Only a mesh can be marked animated**: a resident who ticks the box on a plain prim finds it unticked again (the viewer offers the box for one; the region refuses), and so for a
+mesh whose vertex count the region does not know yet (an old stored object; it is read when the mesh is next rezzed). And **a viewer is sent at most `MaxMessagesPerViewerPerInterval` (32) animation messages an interval**: a
+large linkset with a script in every prim, all animating at once, is shown over a few intervals (255 prims take two seconds), not all at once; raise the setting to shorten that, lower it to spend less. A refused mark is logged at
+Debug, not Info.
 
 ## Upload URLs are unguessable, used once and expire
 

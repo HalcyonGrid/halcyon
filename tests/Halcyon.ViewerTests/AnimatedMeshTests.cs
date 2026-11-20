@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Halcyon.Framework;
 using LibreMetaverse;
 using LibreMetaverse.Packets;
+using MySqlConnector;
 using NUnit.Framework;
 
 namespace Halcyon.IntegrationTests.Viewer
@@ -106,7 +107,81 @@ namespace Halcyon.IntegrationTests.Viewer
         private static readonly byte[] Checked = { 1, 0, 0, 0 };
         private static readonly byte[] Unchecked = { 0, 0, 0, 0 };
 
-        /// <summary>A pet: an observer in the region, the owner with a box whose script obeys chat on a channel, and the channel.</summary>
+        /// <summary>
+        /// The region marks only a mesh as animated (docs/animated-mesh.md), and a harness viewer cannot make one: the region will not turn a prim into a mesh through its extra
+        /// parameters, and a mesh upload needs a money module the harness does not have. So the mesh object is made as a take makes an object asset: the region's serializer writes a
+        /// group whose root is a mesh with a known vertex count as the bytes a take stores (an object asset in the asset store), and an inventory item of the owner is pointed at it.
+        /// Rezzing that item is then a mesh object in the region, owned by the owner, that a viewer can edit and script as any other. (The item is one the owner made by taking a box, so
+        /// that it is a real row of the inventory service's; the mesh asset the object names is not in the store, and nothing here draws it.)
+        /// </summary>
+        private static async Task<UUID> MakeAMeshObjectItem(ViewerAccount owner)
+        {
+            UUID boxAsset = await GodRezObjectTests.MakeAnObjectAsset(owner);
+
+            PrimitiveBaseShape shape = PrimitiveBaseShape.CreateBox();
+            shape.SculptEntry = true;
+            shape.SculptType = (byte)SculptType.Mesh;
+            shape.SculptTexture = UUID.Random();
+            shape.VertexCount = 300;
+            Halcyon.Region.Framework.Scenes.SceneObjectPart root = new Halcyon.Region.Framework.Scenes.SceneObjectPart(owner.Id, shape, new Vector3(128, 128, 30), Quaternion.Identity, Vector3.Zero, false);
+            root.Name = "Animesh test object";
+            root.OwnerID = owner.Id;
+            root.CreatorID = owner.Id;
+            root.BaseMask = root.OwnerMask = root.NextOwnerMask = 0x7FFFFFFF;
+            Halcyon.Region.Framework.Scenes.SceneObjectGroup group = new Halcyon.Region.Framework.Scenes.SceneObjectGroup(root);
+            byte[] bytes = new Halcyon.Region.Data.Thoosa.Engines.SerializationEngine().InventoryObjectSerializer.SerializeGroupToInventoryBytes(group, Halcyon.Region.Framework.Scenes.Serialization.SerializationFlags.None);
+
+            AssetBase mesh = World.AddAsset(AssetType.Object, bytes, "Animesh test object");
+            using (MySqlConnection connection = new MySqlConnection(HalcyonDatabase.CoreConnectionString))
+            {
+                connection.Open();
+                using (MySqlCommand command = new MySqlCommand("UPDATE inventoryitems SET assetID = @new WHERE avatarID = @a AND assetID = @old", connection))
+                {
+                    command.Parameters.AddWithValue("@new", mesh.FullID.ToString());
+                    command.Parameters.AddWithValue("@a", owner.Id.ToString());
+                    command.Parameters.AddWithValue("@old", boxAsset.ToString());
+                    Assert.That(command.ExecuteNonQuery(), Is.GreaterThan(0), "the inventory item now holds the mesh object");
+                }
+            }
+
+            return new UUID(GodRezObjectTests.Scalar("SELECT inventoryID FROM inventoryitems WHERE avatarID = @a AND assetID = '" + mesh.FullID + "' LIMIT 1", owner));
+        }
+
+        /// <summary>Rezzes the inventory item (as a viewer's drag from inventory does) and returns the prim that appears, owned by the visitor.</summary>
+        private static async Task<Primitive> RezFromInventory(GodRezObjectTests.Visitor owner, UUID item)
+        {
+            HashSet<uint> before;
+            lock (owner.Objects)
+                before = owner.Objects.Values.Select(p => p.LocalID).ToHashSet();
+            Vector3 position = owner.Viewer.Client.Self.SimPosition + new Vector3(0, 0, 2);
+            owner.Viewer.Client.Network.SendPacket(new RezObjectPacket
+            {
+                AgentData = new RezObjectPacket.AgentDataBlock { AgentID = owner.Viewer.Client.Self.AgentID, SessionID = owner.Viewer.Client.Self.SessionID, GroupID = UUID.Zero },
+                RezData = new RezObjectPacket.RezDataBlock
+                {
+                    FromTaskID = UUID.Zero, BypassRaycast = 1, RayStart = position, RayEnd = position, RayTargetID = UUID.Zero, RayEndIsIntersection = false,
+                    RezSelected = false, RemoveItem = false, ItemFlags = 0, GroupMask = 0, EveryoneMask = 0, NextOwnerMask = 0x7FFFFFFF,
+                },
+                InventoryData = new RezObjectPacket.InventoryDataBlock
+                {
+                    ItemID = item, FolderID = UUID.Zero, CreatorID = owner.Account.Id, OwnerID = owner.Account.Id, GroupID = UUID.Zero,
+                    BaseMask = 0x7FFFFFFF, OwnerMask = 0x7FFFFFFF, GroupMask = 0, EveryoneMask = 0, NextOwnerMask = 0x7FFFFFFF,
+                    GroupOwned = false, TransactionID = UUID.Zero, Type = (sbyte)AssetType.Object, InvType = (sbyte)InventoryType.Object,
+                    Flags = 0, SaleType = 0, SalePrice = 0, Name = Utils.StringToBytes("Animesh test object"), Description = new byte[0], CreationDate = 0, CRC = 0,
+                },
+            });
+
+            Primitive rezzed = null;
+            await LoginTests.WaitFor(() =>
+            {
+                lock (owner.Objects)
+                    rezzed = owner.Objects.Values.FirstOrDefault(p => !before.Contains(p.LocalID) && p.ParentID == 0 && (p.OwnerID == owner.Account.Id || (p.Flags & PrimFlags.ObjectYouOwner) != 0));
+                return rezzed != null;
+            }, "the mesh object rezzed from inventory to be sent to the viewer");
+            return rezzed;
+        }
+
+        /// <summary>A pet: an observer in the region, the owner with a mesh object whose script obeys chat on a channel, and the channel.</summary>
         private sealed class Pet : IAsyncDisposable
         {
             public Watcher Observer;
@@ -119,10 +194,12 @@ namespace Halcyon.IntegrationTests.Viewer
             {
                 Pet pet = new Pet { Channel = System.Threading.Interlocked.Increment(ref s_channel) };
                 pet.OwnerAccount = await World.CreateAccount();
+                UUID item = await MakeAMeshObjectItem(pet.OwnerAccount);
                 ViewerAccount watcherAccount = await World.CreateAccount();
                 pet.Observer = await Watcher.Enter(watcherAccount);
                 pet.Owner = await GodRezObjectTests.Visitor.Enter(pet.OwnerAccount, null);
-                pet.Box = await GodRezObjectTests.InstallScript(pet.Owner, PetScript.Replace("CHANNEL", pet.Channel.ToString()));
+                Primitive mesh = await RezFromInventory(pet.Owner, item);
+                pet.Box = await GodRezObjectTests.InstallScriptInto(pet.Owner, mesh, PetScript.Replace("CHANNEL", pet.Channel.ToString()));
                 await LoginTests.WaitFor(() => pet.Observer.HasSeen(pet.Box.LocalID), "the other viewer to be sent the box");
                 return pet;
             }
@@ -172,6 +249,23 @@ namespace Halcyon.IntegrationTests.Viewer
 
             // The same packet from the owner is taken, so the silence above is the region's refusal and not a packet that never arrived.
             await pet.Mark();
+        }
+
+        [Test]
+        public async Task APlainBoxCannotBeMarkedAnimatedOnlyAMeshCan()
+        {
+            // The viewer's checkbox is enabled for a plain prim (its triangle estimate is 0), so the viewer sends the request; the region refuses it and no other viewer is told anything.
+            ViewerAccount ownerAccount = await World.CreateAccount();
+            await using Watcher observer = await Watcher.Enter(await World.CreateAccount());
+            await using GodRezObjectTests.Visitor owner = await GodRezObjectTests.Visitor.Enter(ownerAccount, null);
+            Primitive box = await GodRezObjectTests.RezBox(owner.Viewer, ownerAccount);
+            await LoginTests.WaitFor(() => observer.HasSeen(box.LocalID), "the other viewer to be sent the box");
+
+            SendExtendedMesh(owner.Viewer, box.LocalID, true, Checked);
+            SendExtendedMesh(owner.Viewer, box.LocalID, true, Checked);
+            await Task.Delay(3000);
+
+            Assert.That(observer.IsAnimated(box.LocalID), Is.False, "a prim that is not a mesh is not an animated object");
         }
 
         [Test]

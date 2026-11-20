@@ -805,9 +805,13 @@ namespace Halcyon.Testing
             
         }
 
+        /// <summary>Every prim this client was sent a full update for (the part, as the scene gave it).</summary>
+        public readonly System.Collections.Generic.List<object> PrimitivesSent = new System.Collections.Generic.List<object>();
+
         public void SendPrimitiveToClient(object sop, uint clientFlags, LibreMetaverse.Vector3 lpos, PrimUpdateFlags updateFlags)
         {
-            
+            lock (PrimitivesSent)
+                PrimitivesSent.Add(sop);
         }
 
         public void SendPrimitiveToClientImmediate(object sop, uint clientFlags, LibreMetaverse.Vector3 lpos)

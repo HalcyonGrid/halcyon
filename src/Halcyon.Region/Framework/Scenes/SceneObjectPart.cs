@@ -4527,6 +4527,10 @@ namespace Halcyon.Region.Framework.Scenes
             bool wasAnimated = m_shape.AnimatedMeshEnabled;
             m_shape = tempShape.Copy();
 
+            // Only a mesh is an animated object (docs/animated-mesh.md): a root that stops being one, the build tool turning it into a plain shape, is not animated any more.
+            if (wasAnimated && m_shape.AnimatedMeshEnabled && !(m_shape.SculptEntry && m_shape.SculptType == (byte)LibreMetaverse.SculptType.Mesh))
+                m_shape.ExtendedMeshFlags = 0;
+
             if (wasAnimated && !m_shape.AnimatedMeshEnabled && m_parentGroup != null && m_parentGroup.Scene != null)
             {
                 // No longer an animated object: whatever ran on it stops, and the viewers are told.

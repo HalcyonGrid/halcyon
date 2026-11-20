@@ -30,6 +30,8 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/Halcyon.Framework/Halcyon.Framework.csproj" />
+    <!-- The region's object serializer is used as code: a harness viewer cannot make a mesh object (the animated mesh tests write one as the object asset a take stores). -->
+    <ProjectReference Include="../../src/Halcyon.Region/Halcyon.Region.csproj" />
     <!-- The schema loader is used as code. -->
     <ProjectReference Include="../../tools/Halcyon.Database/Halcyon.Database.csproj" />
     <!-- The proxy tier's routing table is rendered by the code that writes the Compose grid's (TestProxy). -->
