@@ -135,8 +135,8 @@ namespace Halcyon.StarterOutfit.Tests
         {
             AssetWearable wearable = Parse("shirt", "starter_shirt.dat");
 
-            Assert.That(wearable.Creator.ToString(), Is.EqualTo("11111111-1111-0000-0000-000100bba000"));
-            Assert.That(wearable.Owner.ToString(), Is.EqualTo("11111111-1111-0000-0000-000100bba000"));
+            Assert.That(wearable.Creator.ToString(), Is.EqualTo("ba2a564a-f0f1-4b82-9c61-b7520bfcd09f"), "the library's owner (ADR inventory/0005)");
+            Assert.That(wearable.Owner.ToString(), Is.EqualTo("ba2a564a-f0f1-4b82-9c61-b7520bfcd09f"));
             Assert.That(wearable.ForSale.ToString(), Is.EqualTo("Not"));
         }
     }

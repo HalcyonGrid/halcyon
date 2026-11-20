@@ -37,6 +37,12 @@ using LibreMetaverse;
 
 namespace Halcyon.Framework.Communications.Cache
 {
+    /// <summary>The permission masks of an agent's copy of a library item.</summary>
+    public struct LibraryCopyMasks
+    {
+        public uint Base, Current, Next, Everyone, Group;
+    }
+
     /// <summary>
     /// Basically a hack to give us a Inventory library while we don't have a inventory server
     /// once the server is fully implemented then should read the data from that
@@ -45,7 +51,48 @@ namespace Halcyon.Framework.Communications.Cache
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
-        private UUID libOwner = new UUID("11111111-1111-0000-0000-000100bba000");
+        /// <summary>
+        /// The library's owner: Second Life's library owner, the id the viewers choose the library capability, the "from the library" rights and the library's
+        /// cache file by (ADR inventory/0005). Every place that names the library's owner reads this.
+        /// </summary>
+        public static readonly UUID OwnerId = new UUID("ba2a564a-f0f1-4b82-9c61-b7520bfcd09f");
+
+        /// <summary>
+        /// The id the library had before ADR inventory/0005. It is no longer the owner of anything the library serves; it stays to recognise what was stored under it
+        /// (the creator of an item copied out of the library, an OAR's creator, a fetch that still names it).
+        /// </summary>
+        public static readonly UUID LegacyOwnerId = new UUID("11111111-1111-0000-0000-000100bba000");
+
+        /// <summary>The name the name service answers for the library's owner (and for the legacy id), as it always has (ADR inventory/0005 point 6).</summary>
+        public const string OwnerFirstName = "Mr";
+
+        /// <summary>The last name of the library owner's answer.</summary>
+        public const string OwnerLastName = "Halcyon";
+
+        /// <summary>Whether an id is the library's owner: the current one, or the legacy one that stored rows may still carry.</summary>
+        public static bool IsLibraryOwner(UUID id)
+        {
+            return id == OwnerId || id == LegacyOwnerId;
+        }
+
+        /// <summary>
+        /// The masks of the copy of a library item that an agent makes: the item's next-owner permissions, and never a right the library item's own base does not hold
+        /// (a library file may list a next-owner mask beyond the base; the copy then is no stronger than the item). The everyone and group masks are limited the same way.
+        /// </summary>
+        public static LibraryCopyMasks CopyMasksOf(InventoryItemBase item)
+        {
+            uint next = item.NextPermissions & item.BasePermissions;
+            return new LibraryCopyMasks
+            {
+                Base = next,
+                Current = next,
+                Next = next,
+                Everyone = item.EveryOnePermissions & next,
+                Group = item.GroupPermissions & next,
+            };
+        }
+
+        private UUID libOwner = OwnerId;
 
         /// <summary>
         /// Holds the root library folder and all its descendents.  This is really only used during inventory

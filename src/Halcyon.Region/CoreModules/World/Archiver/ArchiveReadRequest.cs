@@ -59,8 +59,6 @@ namespace Halcyon.Region.CoreModules.World.Archiver
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
         private static readonly String ASSET_CREATORS = "asset_creators";
 
-        private static readonly UUID LIBRARY_USER = new UUID("11111111-1111-0000-0000-000100bba000");
-
         private static readonly UUID DEFAULT_TERRAIN_1 = new UUID("b8d3965a-ad78-bf43-699b-bff8eca6c975");  // Terrain Dirt
         private static readonly UUID DEFAULT_TERRAIN_2 = new UUID("abb783e6-3e93-26c0-248a-247666855da3");  // Terrain Grass
         private static readonly UUID DEFAULT_TERRAIN_3 = new UUID("179cdabd-398a-9b6b-1391-4dc333ba321f");  // Terrain Mountain
@@ -136,7 +134,8 @@ namespace Halcyon.Region.CoreModules.World.Archiver
             new Dictionary<UUID, bool>
             {
                 {UUID.Zero, true},
-                {LIBRARY_USER, true} //the "Mr Halcyon" user
+                {LibraryRootFolder.OwnerId, true}, //the library's owner, the "Mr Halcyon" user (ADR inventory/0005)
+                {LibraryRootFolder.LegacyOwnerId, true} //the same user as an OAR saved before that record names it
             };
 
         public ArchiveReadRequest(IConfigSource config, Scene scene, string loadPath, bool merge, Guid requestId, bool allowUserReassignment, bool skipErrorGroups, int debug)
@@ -526,8 +525,8 @@ namespace Halcyon.Region.CoreModules.World.Archiver
             if (m_allowedUUIDs == null)
                 return false;   // filter disabled
 
-            // Also include the LIBRARY_USER in the creator whitelist.
-            if (creatorID == LIBRARY_USER)
+            // Also include the library's owner (and the id it had before ADR inventory/0005) in the creator whitelist.
+            if (LibraryRootFolder.IsLibraryOwner(creatorID))
                 return false;
 
             return !m_allowedUUIDs.Contains(creatorID);

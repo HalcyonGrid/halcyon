@@ -900,9 +900,12 @@ namespace Halcyon.Testing
             
         }
 
+        /// <summary>The names the region answered to name requests, in order.</summary>
+        public List<(LibreMetaverse.UUID Id, string First, string Last)> NameReplies { get; } = new List<(LibreMetaverse.UUID, string, string)>();
+
         public void SendNameReply(LibreMetaverse.UUID profileId, string firstname, string lastname)
         {
-            
+            NameReplies.Add((profileId, firstname, lastname));
         }
 
         public void SendAlertMessage(string message)

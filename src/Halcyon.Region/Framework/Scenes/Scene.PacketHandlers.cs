@@ -390,7 +390,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// <param name="ownerID"></param>
         public void HandleFetchInventory(IClientAPI remoteClient, UUID itemID, UUID ownerID)
         {
-            if (ownerID == CommsManager.LibraryRoot.Owner)
+            if (LibraryRootFolder.IsLibraryOwner(ownerID))
             {
                 //m_log.Debug("request info for library item");
                 return;

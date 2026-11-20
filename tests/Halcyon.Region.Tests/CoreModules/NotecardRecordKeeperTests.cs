@@ -5,6 +5,7 @@ using System.Text;
 using Halcyon.Data;
 using Halcyon.Data.MySQL;
 using Halcyon.Framework;
+using Halcyon.Framework.Communications.Cache;
 using Halcyon.Region.Framework;
 using Halcyon.Region.Framework.Scenes;
 using Halcyon.Testing;
@@ -405,12 +406,11 @@ namespace Halcyon.Region.Tests.CoreModules
         [Test]
         public void ALibraryNotecardCopiedIntoAnAgentsInventoryIsBridgedAgainstTheLibraryBecauseItsCreatorIsTheLibraryOwner()
         {
-            UUID libraryOwner = UUID.Random(), agent = UUID.Random();
+            UUID libraryOwner = LibraryRootFolder.OwnerId, agent = UUID.Random();
 
-            Assert.That(NotecardRecordKeeper.IsLibraryNotecard(false, libraryOwner, libraryOwner), Is.True, "the copy's creator is the library owner");
-            Assert.That(NotecardRecordKeeper.IsLibraryNotecard(true, agent, libraryOwner), Is.True, "found in the library itself");
-            Assert.That(NotecardRecordKeeper.IsLibraryNotecard(false, agent, libraryOwner), Is.False, "a resident's notecard is checked against the resident");
-            Assert.That(NotecardRecordKeeper.IsLibraryNotecard(false, UUID.Zero, UUID.Zero), Is.False, "no library owner is not a match for a creator that did not parse");
+            Assert.That(NotecardRecordKeeper.IsLibraryNotecard(false, libraryOwner), Is.True, "the copy's creator is the library owner");
+            Assert.That(NotecardRecordKeeper.IsLibraryNotecard(true, agent), Is.True, "found in the library itself");
+            Assert.That(NotecardRecordKeeper.IsLibraryNotecard(false, agent), Is.False, "a resident's notecard is checked against the resident");
 
             // End to end through the keeper: the library holds the item; the library owner has no inventory rows.
             UUID item = UUID.Random(), asset = UUID.Random();
@@ -418,10 +418,18 @@ namespace Halcyon.Region.Tests.CoreModules
             {
                 AssetID = asset, AssetType = (int)AssetType.Texture, InvType = (int)InventoryType.Texture, BasePermissions = All3, CurrentPermissions = All3, NextPermissions = All3,
             };
-            Assert.That(m_keeper.FindForCopy(UUID.Random(), item, libraryOwner, NotecardRecordKeeper.IsLibraryNotecard(false, libraryOwner, libraryOwner), () => NotecardBytes((item, asset)), id => id == item ? libraryItem : null).Row,
+            Assert.That(m_keeper.FindForCopy(UUID.Random(), item, libraryOwner, NotecardRecordKeeper.IsLibraryNotecard(false, libraryOwner), () => NotecardBytes((item, asset)), id => id == item ? libraryItem : null).Row,
                 Is.Not.Null);
             Assert.That(m_keeper.FindForCopy(UUID.Random(), item, libraryOwner, false, () => NotecardBytes((item, asset)), null).Refusal, Is.EqualTo(NotecardCopyRefusal.NotAvailable),
                 "against the creator's inventory instead, the library owner holds nothing");
+        }
+
+        [Test]
+        public void ALibraryNotecardCopiedBeforeTheLibraryOwnerChangedIsStillTheLibrarysBecauseItsCreatorIsTheLegacyOwner()
+        {
+            // ADR inventory/0005 point 5: the rows stored under the old id are left as they are, and the bridge reads both.
+            Assert.That(NotecardRecordKeeper.IsLibraryNotecard(false, LibraryRootFolder.LegacyOwnerId), Is.True, "a copy made when the library had the old owner");
+            Assert.That(NotecardRecordKeeper.IsLibraryNotecard(false, UUID.Zero), Is.False, "a creator that did not parse is not the library");
         }
 
         [Test]

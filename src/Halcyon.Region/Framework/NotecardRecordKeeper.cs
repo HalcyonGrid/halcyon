@@ -34,6 +34,7 @@ using LibreMetaverse;
 using Halcyon.Data;
 using Halcyon.Data.MySQL;
 using Halcyon.Framework;
+using Halcyon.Framework.Communications.Cache;
 
 namespace Halcyon.Region.Framework
 {
@@ -183,11 +184,12 @@ namespace Halcyon.Region.Framework
 
         /// <summary>
         /// Whether a legacy notecard is checked against the library's inventory and not a resident's: a notecard in the library itself, or one copied from it into
-        /// an agent's inventory (AISv3 copy keeps the library owner as the item's creator, and the library owner has no inventory of their own to ask).
+        /// an agent's inventory (the copy keeps the library owner as the item's creator, and the library owner has no inventory of their own to ask). The library's owner and
+        /// the id the library had before ADR inventory/0005 both count, because a notecard an account copied then still names the old id as its creator (stored rows are left as they are).
         /// </summary>
-        public static bool IsLibraryNotecard(bool foundInLibrary, UUID notecardCreator, UUID libraryOwner)
+        public static bool IsLibraryNotecard(bool foundInLibrary, UUID notecardCreator)
         {
-            return foundInLibrary || (libraryOwner != UUID.Zero && notecardCreator == libraryOwner);
+            return foundInLibrary || LibraryRootFolder.IsLibraryOwner(notecardCreator);
         }
 
         /// <summary>

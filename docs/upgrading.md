@@ -19,6 +19,24 @@ release notes name each item). Items are newest first within their release. This
    It applies the numbered scripts the database has not had, records each one, and is safe to repeat ([database.md](database.md#upgrading-a-database) has the list).
 3. **Read the items below** for the release you are going to, then start the grid servers and the regions.
 
+## The library's owner is Second Life's (handoff brief 59 follow-up, ADR inventory/0005)
+
+[inventory/api.md](inventory/api.md), [ADR inventory/0005](inventory/adr/0005-library-owner-is-second-lifes.md). No database upgrade, no setting, no schema change.
+
+**What you will notice**
+
+- **The library's owner id is `ba2a564a-f0f1-4b82-9c61-b7520bfcd09f`**, Second Life's library owner (it was `11111111-1111-0000-0000-000100bba000`). It is in the login response's `inventory-lib-owner`, on every library folder and item
+  every service returns, and as the creator of every library item. Firestorm therefore asks `LibraryAPIv3` for the library (the agent's capability still answers it, as a fallback), and the viewers' library-specific
+  behaviour applies to Halcyon's library as it does to Second Life's (a library PBR material can be applied to a face without full rights, a library item is dragged as a library item).
+- **A viewer that has logged in before fetches the library once more.** A viewer's library cache file is named by the owner id, so the first login after the upgrade finds none and fetches every library folder, as the version change of
+  the release before did. Nothing to do; the old cache file stays unused on the viewer's disk until it is cleared.
+- **Items an account already copied from the library are not changed.** An item copied before (the default outfit included) keeps the old id as its creator. The name service answers both ids with the library's name ("Mr Halcyon"), so
+  no creator shows blank; a library notecard copied before still opens its embedded items; an OAR that names either id as a creator or owner loads. To move every stored row to the new id, run
+  `UPDATE inventoryitems SET creatorID = 'ba2a564a-f0f1-4b82-9c61-b7520bfcd09f' WHERE creatorID = '11111111-1111-0000-0000-000100bba000'` on the core database; nothing needs it.
+- A copy out of the library is the agent's and never holds a right the library item's own base does not: the shipped library lists full rights, so nothing changes for it; a library file you wrote with a next-owner mask beyond its base mask now copies with
+  the base. A grid that added its own library under `Libraries.xml` gets the same owner on it: a library has no owner of its own to name, and there is no setting for it.
+- The starter outfit's six wearable assets were regenerated: their text names the new id as creator and owner. Their asset ids did not change.
+
 ## The Library opens with its items in Firestorm; a library folder's version follows what it holds (handoff brief 59)
 
 [inventory/api.md](inventory/api.md). No database upgrade, no setting.
@@ -26,8 +44,8 @@ release notes name each item). Items are newest first within their release. This
 **What you will notice**
 
 - **The Library shows its items.** Firestorm fetches inventory through AISv3 (`InventoryAPIv3`, which Halcyon offers and its setting `FSUseAis3Api` turns on by default), and its AIS fetch
-  asks the *library* capability (`LibraryAPIv3`) for a folder only when the folder's owner is Second Life's library owner, which Halcyon's library is not (the library owner id is
-  `11111111-1111-0000-0000-000100bba000`). So Firestorm asked the agent's own capability for every library folder, and the inventory service answered `404`: the viewer retried, gave the
+  asks the *library* capability (`LibraryAPIv3`) for a folder only when the folder's owner is Second Life's library owner, which Halcyon's library was not (its owner id was
+  `11111111-1111-0000-0000-000100bba000`; it is Second Life's now, see the next section). So Firestorm asked the agent's own capability for every library folder, and the inventory service answered `404`: the viewer retried, gave the
   folder the version 0 and left it empty, and fetched it again at every login (a viewer saves a folder to its cache only when it knows its version and holds all it says it holds):
   "Library: folders but no items". The agent's own capability, `InventoryAPIv3`, now also reads the library: a `GET` of a library folder (`category/{id}/children`) or item
   (`item/{id}`) is answered from the library, the same answer `LibraryAPIv3` gives, with the library's owner; every other method against a library id is `403` (the library stays read-only),

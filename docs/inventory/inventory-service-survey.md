@@ -31,7 +31,7 @@ refuse what is too big.
 **Which capability a library folder is asked of.** In Firestorm's AIS background fetch (`LLInventoryModelBackgroundFetch::bulkFetchViaAis`, `llinventorymodelbackgroundfetch.cpp`, the
 calls to `AISAPI::FetchCategoryChildren` and `FetchCategorySubset`) the library capability is chosen only when the folder's owner is `ALEXANDRIA_LINDEN_ID` (`indra_constants.cpp`), which is Second Life's library
 owner; only the legacy `bulkFetch` was changed to use the owner the login gave (`getLibraryOwnerID`). A library whose owner is any other id is therefore asked of the **inventory** capability, so that
-capability has to answer for it. When it does not (a `404`), `onAISFolderCalback` retries and then gives the folder the version 0, and `LLInventoryModel::cache` saves a folder only if its version is known
+capability has to answer for it. Halcyon's library has had that owner since ADR inventory/0005 (it was `11111111-1111-0000-0000-000100bba000`), so Firestorm asks `LibraryAPIv3`; the answer on the inventory capability stays as the fallback. When it does not (a `404`), `onAISFolderCalback` retries and then gives the folder the version 0, and `LLInventoryModel::cache` saves a folder only if its version is known
 and it holds what it says, so the folder is empty in the viewer and fetched again at every login. Halcyon answers library ids on `InventoryAPIv3` (read-only), see [api.md](api.md#aisv3-viewer-port).
 
 ### Requests the target viewers make

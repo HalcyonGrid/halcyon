@@ -1009,6 +1009,29 @@ namespace Halcyon.InventoryServer.Tests
         }
 
         [Test]
+        public void ACopyOfALibraryItemHoldsNoRightTheLibraryItemsOwnBaseDoesNotHaveAndKeepsItsCreator()
+        {
+            // A library file that lists a next-owner mask beyond the item's base (ADR inventory/0005 point 7).
+            uint limit = (uint)(PermissionMask.Copy | PermissionMask.Transfer);
+            m_libSubItem.BasePermissions = limit;
+            m_libSubItem.CurrentPermissions = limit;
+            m_libSubItem.NextPermissions = 0x7FFFFFFF;
+            m_libSubItem.EveryOnePermissions = 0x7FFFFFFF;
+
+            AisResult copied = Ais("COPY", "category/" + m_libClothing.ID, query: "tid=" + UUID.Random(), library: true, destination: m_clothing.ID.ToString());
+            AssertOk(copied);
+
+            UUID outfitCopy = m_store.FoldersIn(Map(copied)["category_id"].AsUUID()).Single().ID;
+            InventoryItemBase pants = m_store.ItemsIn(outfitCopy).Single();
+            Assert.That(pants.Owner, Is.EqualTo(m_agent), "the copy is the agent's");
+            Assert.That(pants.CreatorId, Is.EqualTo(m_libSubItem.CreatorId), "the library's creator is kept");
+            Assert.That(pants.BasePermissions, Is.EqualTo(limit));
+            Assert.That(pants.CurrentPermissions, Is.EqualTo(limit));
+            Assert.That(pants.NextPermissions, Is.EqualTo(limit));
+            Assert.That(pants.EveryOnePermissions & ~limit, Is.EqualTo(0u));
+        }
+
+        [Test]
         public void CopyingALibraryFolderWithDepthZeroLeavesItsSubfoldersOut()
         {
             AisResult copied = Ais("COPY", "category/" + m_libClothing.ID, query: "tid=" + UUID.Random() + ",depth=0", library: true, destination: m_clothing.ID.ToString());

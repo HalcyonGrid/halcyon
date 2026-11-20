@@ -37,10 +37,11 @@ longer matches what the viewers do is a bug in this file: fix it.
 3. Use a fresh viewer cache (or a new viewer profile) for the first pass: a warm cache hides
    asset and inventory problems. The Library is cached too, by folder version: Halcyon gives a library
    folder a version made from what it holds, so a viewer fetches it again when it changes (the first login
-   after this build refetches it once). Firestorm fetches the Library through the agent's own inventory
-   capability (it takes Halcyon's library for a folder it must ask that capability for), which Halcyon answers
-   read-only: log in after this build, open the Library, expect its folders to list their items; if one still
+   after this build refetches it once). Firestorm fetches the Library through the library capability (the
+   library's owner is Second Life's library owner id, ADR inventory/0005), and the agent's own capability still
+   answers it read-only: log in after this build, open the Library, expect its folders to list their items; if one still
    shows none, clear the viewer's cache once and log in again.
+   The first login after the owner id change refetches the Library once; an item copied out of it names the library's name ("Mr Halcyon") as its creator, in its properties.
    A viewer stores a grid's information (its name, its splash page, its pages) when the grid is added to the
    grid manager, so after the grid's pages or name change, or when the splash is missing or black, refresh the
    grid in the viewer's grid manager (Firestorm: Preferences > OpenSim, select the grid, Refresh) or remove it and
