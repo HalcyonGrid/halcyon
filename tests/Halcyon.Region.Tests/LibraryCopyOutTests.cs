@@ -109,5 +109,68 @@ namespace Halcyon.Region.Tests
 
             Assert.That(CopyOut(source), Is.Null);
         }
+
+        /// <summary>A prim the agent owns, in the scene.</summary>
+        private SceneObjectPart OwnPrim()
+        {
+            SceneObjectPart part = new SceneObjectPart(m_agent, PrimitiveBaseShape.CreateBox(), new Vector3(10, 10, 10), Quaternion.Identity, Vector3.Zero, false) { Name = "box" };
+            m_scene.AddNewSceneObject(new SceneObjectGroup(part), false);
+            return part;
+        }
+
+        [Test]
+        public void ALibraryItemDroppedIntoThePrimOfTheAgentIsLimitedByTheItemsBase()
+        {
+            InventoryItemBase source = LibraryItem(baseMask: C | T, current: Full, next: Full);
+            SceneObjectPart part = OwnPrim();
+
+            m_scene.UpdateTaskInventory(m_client, UUID.Zero, new TaskInventoryItem { ItemID = source.ID }, part.LocalId);
+
+            TaskInventoryItem dropped = part.TaskInventory.Values.SingleOrDefault();
+            Assert.That(dropped, Is.Not.Null, "the item is in the prim");
+            Assert.That(dropped.OwnerID, Is.EqualTo(m_agent));
+            AssertNoRightBeyond(C | T, dropped.BasePermissions, dropped.CurrentPermissions, dropped.NextPermissions, dropped.GroupPermissions, dropped.EveryonePermissions);
+        }
+
+        [Test]
+        public void ALibraryItemWithARestrictedNextOwnerMaskButFullCurrentDroppedIntoThePrimOfTheAgentGivesTheNextOwnerMask()
+        {
+            // As the copy into the agent's inventory: the library's next-owner mask is what the agent receives.
+            InventoryItemBase source = LibraryItem(baseMask: Full, current: Full, next: C | T);
+            SceneObjectPart part = OwnPrim();
+
+            m_scene.UpdateTaskInventory(m_client, UUID.Zero, new TaskInventoryItem { ItemID = source.ID }, part.LocalId);
+
+            TaskInventoryItem dropped = part.TaskInventory.Values.SingleOrDefault();
+            Assert.That(dropped, Is.Not.Null);
+            AssertNoRightBeyond(C | T, dropped.BasePermissions, dropped.CurrentPermissions, dropped.NextPermissions, dropped.GroupPermissions, dropped.EveryonePermissions);
+        }
+
+        [Test]
+        public void AShippedStyleFullRightsLibraryItemDroppedIntoThePrimOfTheAgentKeepsFullRights()
+        {
+            InventoryItemBase source = LibraryItem(baseMask: Full, current: Full, next: Full, everyone: Full, group: 0);
+            SceneObjectPart part = OwnPrim();
+
+            m_scene.UpdateTaskInventory(m_client, UUID.Zero, new TaskInventoryItem { ItemID = source.ID }, part.LocalId);
+
+            TaskInventoryItem dropped = part.TaskInventory.Values.SingleOrDefault();
+            Assert.That(dropped, Is.Not.Null);
+            Assert.That(new[] { dropped.BasePermissions, dropped.CurrentPermissions, dropped.NextPermissions, dropped.EveryonePermissions }, Has.All.EqualTo(Full));
+            Assert.That(dropped.GroupPermissions, Is.EqualTo(0u));
+        }
+
+        [Test]
+        public void ALibraryScriptRezzedIntoThePrimOfTheAgentIsLimitedByTheItemsBase()
+        {
+            InventoryItemBase source = LibraryItem(baseMask: C | T, current: Full, next: Full, invType: (int)InventoryType.LSL);
+            SceneObjectPart part = OwnPrim();
+
+            m_scene.RezScript(m_client, new InventoryItemBase { ID = source.ID }, UUID.Zero, part.LocalId);
+
+            TaskInventoryItem rezzed = part.TaskInventory.Values.SingleOrDefault();
+            Assert.That(rezzed, Is.Not.Null, "the script is in the prim");
+            AssertNoRightBeyond(C | T, rezzed.BasePermissions, rezzed.CurrentPermissions, rezzed.NextPermissions, rezzed.GroupPermissions, rezzed.EveryonePermissions);
+        }
     }
 }

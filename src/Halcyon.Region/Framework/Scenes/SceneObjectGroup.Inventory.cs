@@ -31,6 +31,7 @@ using System.Reflection;
 using LibreMetaverse;
 using log4net;
 using Halcyon.Framework;
+using Halcyon.Framework.Communications.Cache;
 using Halcyon.Region.Framework.Interfaces;
 using System.Collections.Generic;
 using System.Xml;
@@ -130,9 +131,11 @@ namespace Halcyon.Region.Framework.Scenes
         /// <param name="localID"></param>
         /// <param name="item"></param>
         /// <param name="copyItemID">The item UUID that should be used by the new item.</param>
+        /// <param name="fromLibrary">The item is the library's: what goes into the prim is what an agent's copy of it would be (the item's next-owner mask, limited
+        /// by the item's own base: ADR inventory/0005 point 7), not the library item's own masks.</param>
         /// <returns></returns>
         public bool AddInventoryItem(IClientAPI remoteClient, uint localID,
-                                     InventoryItemBase item, UUID copyItemID)
+                                     InventoryItemBase item, UUID copyItemID, bool fromLibrary = false)
         {
             UUID newItemId = (copyItemID != UUID.Zero) ? copyItemID : item.ID;
 
@@ -150,25 +153,34 @@ namespace Halcyon.Region.Framework.Scenes
                 taskItem.Type = item.AssetType;
                 taskItem.InvType = item.InvType;
 
+                // The masks the item gives: its own, or (a library item) those of an agent's copy of it.
+                uint baseMask = item.BasePermissions, currentMask = item.CurrentPermissions, everyoneMask = item.EveryOnePermissions,
+                    groupMask = item.GroupPermissions, nextMask = item.NextPermissions;
+                if (fromLibrary)
+                {
+                    LibraryCopyMasks copy = LibraryRootFolder.CopyMasksOf(item);
+                    baseMask = copy.Base;
+                    currentMask = copy.Current;
+                    everyoneMask = copy.Everyone;
+                    groupMask = copy.Group;
+                    nextMask = copy.Next;
+                }
+
                 if (remoteClient != null &&
                         remoteClient.AgentId != part.OwnerID &&
                         m_scene.Permissions.PropagatePermissions())
                 {
-                    taskItem.BasePermissions = item.BasePermissions &
-                            item.NextPermissions;
-                    taskItem.CurrentPermissions = item.CurrentPermissions &
-                            item.NextPermissions;
-                    taskItem.EveryonePermissions = item.EveryOnePermissions &
-                            item.NextPermissions;
-                    taskItem.GroupPermissions = item.GroupPermissions &
-                            item.NextPermissions;
-                    taskItem.NextPermissions = item.NextPermissions;
+                    taskItem.BasePermissions = baseMask & nextMask;
+                    taskItem.CurrentPermissions = currentMask & nextMask;
+                    taskItem.EveryonePermissions = everyoneMask & nextMask;
+                    taskItem.GroupPermissions = groupMask & nextMask;
+                    taskItem.NextPermissions = nextMask;
                 } else {
-                    taskItem.BasePermissions = item.BasePermissions;
-                    taskItem.CurrentPermissions = item.CurrentPermissions;
-                    taskItem.EveryonePermissions = item.EveryOnePermissions;
-                    taskItem.GroupPermissions = item.GroupPermissions;
-                    taskItem.NextPermissions = item.NextPermissions;
+                    taskItem.BasePermissions = baseMask;
+                    taskItem.CurrentPermissions = currentMask;
+                    taskItem.EveryonePermissions = everyoneMask;
+                    taskItem.GroupPermissions = groupMask;
+                    taskItem.NextPermissions = nextMask;
                 }
 
                 taskItem.Flags = item.Flags;
