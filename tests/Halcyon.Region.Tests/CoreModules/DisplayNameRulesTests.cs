@@ -114,6 +114,75 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(Check(new string('\u200B', 100000), out _), Is.EqualTo(DisplayNameRules.Verdict.TooLong));
         }
 
+        [TestCase("ㅤ", Description = "Hangul filler")]
+        [TestCase("ᅟ", Description = "Hangul choseong filler")]
+        [TestCase("ᅠ", Description = "Hangul jungseong filler")]
+        [TestCase("ﾠ", Description = "halfwidth Hangul filler")]
+        [TestCase("⠀", Description = "braille blank")]
+        [TestCase("឴", Description = "Khmer inherent vowel Aq")]
+        [TestCase("឵", Description = "Khmer inherent vowel Aa")]
+        [TestCase("᠎", Description = "Mongolian vowel separator")]
+        [TestCase("ㅤㅤㅤ", Description = "several")]
+        [TestCase("ㅤ ⠀", Description = "with a space between")]
+        [TestCase("Bobㅤ", Description = "after a name: it would pad it")]
+        [TestCase("ㅤBob", Description = "before one")]
+        public void ABlankLookingCharacterIsRefusedWhereverItIs(string requested)
+        {
+            Assert.That(Check(requested, out string name), Is.EqualTo(DisplayNameRules.Verdict.InvalidCharacters), "a name made of filler characters shows as no name");
+            Assert.That(name, Is.Empty);
+        }
+
+        [Test]
+        public void ARunOfMoreThanThreeCombiningMarksIsRefusedAndThreeAreKept()
+        {
+            string three = "á̂̃b";   // three Mn after a
+            Assert.That(Check(three, out string name), Is.EqualTo(DisplayNameRules.Verdict.Ok), "an accent stack a language may need");
+            Assert.That(name, Is.EqualTo(three.Normalize(System.Text.NormalizationForm.FormC)), "stored composed: the first accent joins its letter");
+
+            Assert.That(Check("á̂̃̄b", out _), Is.EqualTo(DisplayNameRules.Verdict.InvalidCharacters), "four in a row");
+            Assert.That(Check("Z" + new string('̶', 40) + "algo", out _), Is.EqualTo(DisplayNameRules.Verdict.InvalidCharacters), "a stack of forty");
+            Assert.That(Check("á̂̃ b́̂̃", out _), Is.EqualTo(DisplayNameRules.Verdict.Ok), "the count restarts after a base character");
+
+            // Spacing (Mc) and enclosing (Me) marks count too: an Indic vowel sign is Mc, a keycap is Me.
+            Assert.That(Check("कााााb", out _), Is.EqualTo(DisplayNameRules.Verdict.InvalidCharacters), "four spacing marks");
+            Assert.That(Check("a⃝⃞⃝⃞b", out _), Is.EqualTo(DisplayNameRules.Verdict.InvalidCharacters), "four enclosing marks");
+            Assert.That(Check("á̂ा⃝b", out _), Is.EqualTo(DisplayNameRules.Verdict.InvalidCharacters), "a mix of the three kinds");
+
+            // A joiner that holds marks together does not restart the count.
+            Assert.That(Check("á̂‍̃̄b", out _), Is.Not.EqualTo(DisplayNameRules.Verdict.Ok), "four marks with a joiner among them");
+        }
+
+        [Test]
+        public void PrecomposedAndDecomposedFormsAreOneNameAndTheLengthIsCountedAfterNormalising()
+        {
+            string precomposed = "Renée";
+            string decomposed = "Renée";
+            Assert.That(Check(precomposed, out string a), Is.EqualTo(DisplayNameRules.Verdict.Ok));
+            Assert.That(Check(decomposed, out string b), Is.EqualTo(DisplayNameRules.Verdict.Ok));
+            Assert.That(b, Is.EqualTo(a), "stored the same");
+            Assert.That(a, Is.EqualTo(precomposed), "in the composed form");
+            Assert.That(a.Normalize(System.Text.NormalizationForm.FormC), Is.EqualTo(a));
+
+            // 31 decomposed e-acute are 62 characters before normalising and 31 after: allowed; 32 are not.
+            string thirtyOne = string.Concat(System.Linq.Enumerable.Repeat("é", 31));
+            Assert.That(Check(thirtyOne, out string name), Is.EqualTo(DisplayNameRules.Verdict.Ok), "counted after normalising");
+            Assert.That(name, Is.EqualTo(string.Concat(System.Linq.Enumerable.Repeat("é", 31))));
+            Assert.That(Check(thirtyOne + "é", out _), Is.EqualTo(DisplayNameRules.Verdict.TooLong));
+
+            // Hangul jamo compose to syllables; the compatibility forms (NFKC) are left alone.
+            Assert.That(Check("한", out name), Is.EqualTo(DisplayNameRules.Verdict.Ok));
+            Assert.That(name, Is.EqualTo("한"));
+            Assert.That(Check("ﬁx", out name), Is.EqualTo(DisplayNameRules.Verdict.Ok));
+            Assert.That(name, Is.EqualTo("ﬁx"), "NFC, not NFKC: a ligature is kept");
+        }
+
+        [Test]
+        public void ANameOfOnlyMarksOrOnlyFillersHasNoLetterOrDigit()
+        {
+            Assert.That(Check("́̂", out _), Is.Not.EqualTo(DisplayNameRules.Verdict.Ok), "marks with nothing to mark");
+            Assert.That(Check("́", out _), Is.EqualTo(DisplayNameRules.Verdict.OnlyPunctuation));
+        }
+
         [TestCase("Ada", "Lovelace", "Ada Lovelace", "ada.lovelace")]
         [TestCase("Ada", "Resident", "Ada", "ada")]
         [TestCase("Ada", "resident", "Ada", "ada")]

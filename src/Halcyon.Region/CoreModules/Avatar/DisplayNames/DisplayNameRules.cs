@@ -49,17 +49,23 @@ namespace Halcyon.Region.CoreModules.Avatar.DisplayNames
             if (trimmed.Length == 0)
                 return Verdict.Reset;
 
-            // The sanitiser keeps what a viewer shows; a name it would change has something in it nobody should be given.
+            // The sanitiser keeps what a viewer shows; a name it would change has something in it nobody should be given (this also finds an unpaired surrogate, which normalising would throw on).
             if (GroupText.Name(trimmed) != trimmed)
                 return Verdict.InvalidCharacters;
 
-            StringBuilder single = new StringBuilder(trimmed.Length);
+            // One name has one spelling: the composed form (NFC, not the compatibility forms, which change what a resident typed). The length is counted on this.
+            string composed = trimmed.Normalize(NormalizationForm.FormC);
+
+            StringBuilder single = new StringBuilder(composed.Length);
             bool previousSpace = false;
             bool letterOrDigit = false;
             int characters = 0;
-            foreach (Rune rune in trimmed.EnumerateRunes())
+            foreach (Rune rune in composed.EnumerateRunes())
             {
                 UnicodeCategory category = Rune.GetUnicodeCategory(rune);
+                if (IsBlankLooking(rune.Value))
+                    return Verdict.InvalidCharacters;
+
                 if (category == UnicodeCategory.SpaceSeparator)
                 {
                     if (!previousSpace)
@@ -78,6 +84,8 @@ namespace Halcyon.Region.CoreModules.Avatar.DisplayNames
                     letterOrDigit = true;
             }
 
+            if (HasMarkStack(composed))
+                return Verdict.InvalidCharacters;
             if (characters > maxLength)
                 return Verdict.TooLong;
             if (!letterOrDigit)
@@ -85,6 +93,56 @@ namespace Halcyon.Region.CoreModules.Avatar.DisplayNames
 
             name = single.ToString();
             return Verdict.Ok;
+        }
+
+        /// <summary>
+        /// Whether the name has a run of more than <see cref="MaxCombiningMarks"/> combining marks (Mn, Mc, Me), counted in the decomposed form so that an accent that composes into its letter is still an accent:
+        /// a stack of them draws over the lines above and below the name. A zero-width joiner that holds marks together is not a base: it neither adds to the run nor ends it.
+        /// </summary>
+        private static bool HasMarkStack(string composed)
+        {
+            int marks = 0;
+            foreach (Rune rune in composed.Normalize(NormalizationForm.FormD).EnumerateRunes())
+            {
+                UnicodeCategory category = Rune.GetUnicodeCategory(rune);
+                if (category == UnicodeCategory.NonSpacingMark || category == UnicodeCategory.SpacingCombiningMark || category == UnicodeCategory.EnclosingMark)
+                {
+                    if (++marks > MaxCombiningMarks)
+                        return true;
+                }
+                else if (rune.Value != 0x200D)
+                {
+                    marks = 0;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>The longest run of combining marks (Mn, Mc, Me) a name may have: an accent stack a language needs is three or fewer.</summary>
+        private const int MaxCombiningMarks = 3;
+
+        /// <summary>
+        /// The characters that draw nothing but are letters or marks, so they pass for "a letter" and make a name that shows as blank: the Hangul fillers U+115F, U+1160, U+3164 and U+FFA0 (category Lo), the braille
+        /// blank U+2800 (So), the Khmer inherent vowels U+17B4 and U+17B5 (Mn) and the Mongolian vowel separator U+180E (Cf in current Unicode; named here so that it stays refused if a table calls it something else).
+        /// They are refused wherever they are, not only when a name is made of nothing else: at the end of a name they pad it.
+        /// </summary>
+        private static bool IsBlankLooking(int codePoint)
+        {
+            switch (codePoint)
+            {
+                case 0x115F:
+                case 0x1160:
+                case 0x3164:
+                case 0xFFA0:
+                case 0x2800:
+                case 0x17B4:
+                case 0x17B5:
+                case 0x180E:
+                    return true;
+                default:
+                    return false;
+            }
         }
 
         /// <summary>
