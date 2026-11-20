@@ -24,10 +24,10 @@ namespace Halcyon.IntegrationTests.Viewer
     public class LibraryTests
     {
         /// <summary>The items the shipped library files hold (counted from the files; the library-ids fixture lists every one).</summary>
-        public const int ShippedItems = 129;
+        public const int ShippedItems = 132;
 
         /// <summary>The folders below the library root.</summary>
-        public const int ShippedFolders = 19;
+        public const int ShippedFolders = 20;
 
         private static readonly UUID LibraryRoot = new UUID("00000112-000f-0000-0000-000100bba000");
         /// <summary>Second Life's library owner (Firestorm's ALEXANDRIA_LINDEN_ID): the owner Halcyon's library has since ADR inventory/0005.</summary>

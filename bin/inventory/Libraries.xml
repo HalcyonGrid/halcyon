@@ -78,6 +78,13 @@
   </Section>
   <!---->
   <!---->
+  <!-- The default sky, water and day cycle (docs/environment.md) -->
+  <Section Name="Settings Library">
+    <Key Name="foldersFile" Value="SettingsLibrary/SettingsLibraryFolders.xml"/>
+    <Key Name="itemsFile" Value="SettingsLibrary/SettingsLibraryItems.xml"/>
+  </Section>
+  <!---->
+  <!---->
   <Section Name="Sounds Library">
     <Key Name="foldersFile" Value="SoundsLibrary/SoundsLibraryFolders.xml"/>
     <Key Name="itemsFile" Value="SoundsLibrary/SoundsLibraryItems.xml"/>

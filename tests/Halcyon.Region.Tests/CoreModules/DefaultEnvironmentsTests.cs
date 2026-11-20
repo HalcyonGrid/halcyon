@@ -59,6 +59,27 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
+        public void TheLibrarysSettingsFolderHoldsTheThreeDefaultsWithTheirAssetIdsAndSubTypes()
+        {
+            string library = Path.Combine(AssetSetDirectory(), "..", "..", "inventory", "SettingsLibrary");
+            IConfig folder = SectionXmlFile.Read(Path.Combine(library, "SettingsLibraryFolders.xml")).Configs["Settings Library"];
+            Assert.That(folder.GetInt("type", 0), Is.EqualTo(56), "the viewers' settings folder type");
+            ConfigSource items = SectionXmlFile.Read(Path.Combine(library, "SettingsLibraryItems.xml"));
+            Assert.That(items.Configs.Count, Is.EqualTo(3));
+
+            foreach (SettingsKind kind in Kinds)
+            {
+                IConfig item = items.Configs[DefaultEnvironments.AssetNameOf(kind)];
+                Assert.That(item, Is.Not.Null, kind.ToString());
+                Assert.That(item.GetString("assetID", ""), Is.EqualTo(DefaultEnvironments.AssetIdOf(kind).ToString()), "the item names the shipped asset");
+                Assert.That(item.GetString("folderID", ""), Is.EqualTo(folder.GetString("folderID", "")));
+                Assert.That(item.GetInt("assetType", 0), Is.EqualTo(56));
+                Assert.That(item.GetInt("inventoryType", 0), Is.EqualTo(25));
+                Assert.That(item.GetInt("flags", -1), Is.EqualTo(kind == SettingsKind.Sky ? 0 : kind == SettingsKind.Water ? 1 : 2), "the sub type is in the flags");
+            }
+        }
+
+        [Test]
         public void TheGeneratedBytesAreTheSameEveryTime()
         {
             foreach (SettingsKind kind in Kinds)
