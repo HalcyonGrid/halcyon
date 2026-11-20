@@ -266,9 +266,10 @@ namespace Halcyon.Framework.Communications
 
         public void HandleUUIDNameRequest(UUID uuid, IClientAPI remote_client)
         {
-            if (uuid == LibraryRoot.Owner)
+            // The library's owner, and the id the library had before ADR inventory/0005 (an item copied before then names it as its creator): the library's name.
+            if (LibraryRootFolder.IsLibraryOwner(uuid))
             {
-                remote_client.SendNameReply(uuid, "Mr", "Halcyon");
+                remote_client.SendNameReply(uuid, LibraryRootFolder.OwnerFirstName, LibraryRootFolder.OwnerLastName);
             }
             else
             {
@@ -355,6 +356,9 @@ namespace Halcyon.Framework.Communications
 
         public string UUIDNameRequestString(UUID uuid)
         {
+            if (LibraryRootFolder.IsLibraryOwner(uuid))
+                return LibraryRootFolder.OwnerFirstName + " " + LibraryRootFolder.OwnerLastName;
+
             string firstName = null;
             string lastName = null;
 
