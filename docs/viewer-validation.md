@@ -412,6 +412,12 @@ The harness (`AnimatedMeshTests`) sends the packet the Animated Mesh checkbox se
 - [ ] **Take and rez.** Take the pet into inventory and rez it again: it is still marked animated (the box is ticked); its animation does **not** run until the script starts it again (animations are not stored).
 - [ ] **A region archive.** Save an OAR of a region with an animated mesh object, load it into an empty region: the box is ticked on the loaded object.
 - [ ] **A mesh over the triangle budget.** A mesh object with more triangles than the budget (100000 by default) has its checkbox greyed out; the viewer says why.
+- [ ] **A plain prim.** Tick Animated Mesh on a plain cube you own (the viewer enables the box for one): the box unticks itself again, in your viewer only; nothing changes for the second viewer, and the region log says
+      nothing at Info. (The region marks only a mesh; whether Second Life does the same is Recalled, not measured, so note what it does.)
+- [ ] **Unlinking an animating part.** Link a second mesh to the pet and give it its own script and animation; with both animating, unlink the second: it stops animating in both viewers at once, and the pet goes on.
+      Link it back under the pet: it animates again once its script starts the animation.
+- [ ] **A big animated linkset.** A pet of many prims (tens, each with a script that starts an animation at once): the second viewer shows every part moving within a few seconds (the region sends 32 messages a
+      viewer every 250 ms by default, `[AnimatedObjects] MaxMessagesPerViewerPerInterval`), and its frame rate holds.
 
 ### Brief 31: TLS in front of the grid (ADR 0030)
 

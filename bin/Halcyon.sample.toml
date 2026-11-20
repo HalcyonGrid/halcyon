@@ -757,10 +757,17 @@
     # Default is "SecondLife"
     #SitTargetCompatibilityMode="SecondLife"
 
-    # Animated mesh limits are announced here to viewers (SimulatorFeatures: AnimatedObjects) and held to by the
-    #  region. They have a section of their own, [AnimatedObjects], every key optional (docs/configuration.md,
-    #  docs/animated-mesh.md): Enabled = true, MaxTriangles = 100000, MaxAgentAttachments = 2, MaxRunningObjects = 100,
-    #  MaxAnimationsPerPrim = 16, UpdateIntervalMs = 250.
+# Animated mesh: the limits the region announces to viewers (SimulatorFeatures: AnimatedObjects) and holds
+#  objects to. A section of its own, not part of [SimulatorFeatures]; every key is optional and the values
+#  shown are the defaults (docs/configuration.md, docs/animated-mesh.md). Only a mesh can be marked animated.
+#[AnimatedObjects]
+#    Enabled = true
+#    MaxTriangles = 100000
+#    MaxAgentAttachments = 2
+#    MaxRunningObjects = 100
+#    MaxAnimationsPerPrim = 16
+#    UpdateIntervalMs = 250
+#    MaxMessagesPerViewerPerInterval = 32
 
 [ChatLogModule]
     # Enable or disable the serverside chat logging module as a whole. Unless a
