@@ -80,6 +80,44 @@ namespace Halcyon.Framework
         }
 
         /// <summary>
+        /// Decodes a codestream that came from someone who is not trusted, only to learn that it decodes and how big it is: the decoder refuses (<c>false</c>) what would be more than
+        /// <paramref name="maxPixels"/> pixels or <paramref name="maxMemoryBytes"/> of working memory or more than <paramref name="maxTileComponents"/> tile-components before it allocates for them,
+        /// uses one thread, and stops with an <see cref="OperationCanceledException"/> soon after <paramref name="cancel"/> is cancelled (CoreJ2K observes the token while it decodes). False for anything
+        /// that does not decode.
+        /// </summary>
+        public static bool TryDecodeUntrusted(byte[] j2kData, long maxPixels, long maxMemoryBytes, long maxTileComponents, System.Threading.CancellationToken cancel, out int width, out int height)
+        {
+            width = height = 0;
+            if (j2kData == null || j2kData.Length == 0)
+                return false;
+
+            try
+            {
+                CoreJ2K.Configuration.J2KDecoderConfiguration config = new CoreJ2K.Configuration.J2KDecoderConfiguration()
+                    .WithLimits(CoreJ2K.DecoderLimits.Strict.WithMaxPixels(maxPixels).WithMaxMemoryBytes(maxMemoryBytes).WithMaxTileComponents(maxTileComponents))
+                    .WithMaxDegreeOfParallelism(1)
+                    .WithCancellationToken(cancel);
+                CoreJ2K.J2kDecodeResult result = CoreJ2K.J2kImage.DecodeBytes(j2kData, config);
+                using (CoreJ2K.Util.InterleavedImage image = result.Image)
+                {
+                    if (image == null)
+                        return false;
+                    width = image.Width;
+                    height = image.Height;
+                    return true;
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
         /// Encodes a bitmap as a JPEG 2000 codestream suitable for a texture asset.
         /// </summary>
         public static byte[] Encode(SKBitmap bitmap, bool lossless)

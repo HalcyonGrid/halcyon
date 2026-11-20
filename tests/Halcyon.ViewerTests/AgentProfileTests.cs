@@ -307,23 +307,27 @@ namespace Halcyon.IntegrationTests.Viewer
                 UUID asset = ((OSDMap)done.Body)["new_asset"].AsUUID();
                 Assert.That(asset, Is.Not.EqualTo(UUID.Zero));
 
-                // Stored as a texture the agent created, with exactly the bytes sent.
+                // Stored as a texture the agent created. The picture was sent as a JP2 file (what Halcyon's encoder writes); what is kept is the bare codestream (what the viewer's decoder reads), same size.
                 AssetBase stored = World.Assets.GetAsset(asset, AssetRequestInfo.InternalRequest());
                 Assert.That(stored, Is.Not.Null);
                 Assert.That(stored.Type, Is.EqualTo((sbyte)AssetType.Texture));
                 Assert.That(stored.Description, Does.Contain(a.Id.ToString()), "an asset has no creator field: the description says who uploaded it");
                 Assert.That(stored.Local, Is.False);
                 Assert.That(stored.Temporary, Is.False);
-                Assert.That(stored.Data, Is.EqualTo(bytes));
+                Assert.That(stored.Data.Take(4).ToArray(), Is.EqualTo(new byte[] { 0xFF, 0x4F, 0xFF, 0x51 }), "a bare codestream, not the JP2 file that was sent");
+                Assert.That(stored.Data.TakeLast(2).ToArray(), Is.EqualTo(new byte[] { 0xFF, 0xD9 }));
+                Assert.That(J2K.TryDecode(stored.Data, out SKBitmap decoded), Is.True);
+                using (decoded)
+                    Assert.That((decoded.Width, decoded.Height), Is.EqualTo((64, 48)));
 
                 // The profile names it now, for the agent and for anyone, by both ways.
                 Assert.That((await agent.Profile(a.Id))["sl_image_id"].AsUUID(), Is.EqualTo(asset));
                 Assert.That((await Udp(agent, a.Id)).ProfileImage, Is.EqualTo(asset));
                 Assert.That((await agent.Profile(a.Id))["fl_image_id"].AsUUID(), Is.EqualTo(UUID.Zero), "only the field asked for");
 
-                // One post per ticket: the URL is gone.
+                // One post per ticket: the URL is gone, so the server finds no handler for it and answers 404, and nothing is stored a second time.
                 LlsdResponse second = await Agent.Post(uploader, bytes);
-                Assert.That(second.Status, Is.Not.EqualTo(HttpStatusCode.OK).Or.Matches<LlsdResponse>(r => r.Raw.Contains("error") || r.Raw.Length == 0));
+                Assert.That(second.Status, Is.EqualTo(HttpStatusCode.NotFound), second.Raw);
 
                 // The first-life picture is its own field, and a picture is removed by the null id.
                 var (_, flUploader) = await agent.Ticket("fl_image_id");

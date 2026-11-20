@@ -33,9 +33,13 @@ namespace Halcyon.Framework.Servers.HttpServer
     public delegate string BinaryMethod(byte[] data, string path, string param);
     public delegate string BinaryStreamMethod(Stream data, string path, string param, OSHttpRequest httpRequest, OSHttpResponse httpResponse);
 
+    /// <summary>A handler of a body that also says the HTTP status to answer with (200 when it does not matter).</summary>
+    public delegate (string Body, int Status) BinaryStatusMethod(byte[] data, string path, string param);
+
     public class BinaryStreamHandler : BaseStreamHandler
     {
         private BinaryMethod m_method;
+        private BinaryStatusMethod m_statusMethod;
         private BinaryStreamMethod m_streamMethod;
 
         /// <summary>
@@ -62,12 +66,19 @@ namespace Halcyon.Framework.Servers.HttpServer
             m_streamMethod = binaryMethod;
         }
 
+        /// <summary>A handler of a (bounded, see <see cref="MaxRequestBytes"/>) body that chooses the status it answers with: a refusal the client should retry later is 503, not 200.</summary>
+        public BinaryStreamHandler(string httpMethod, string path, BinaryStatusMethod statusMethod)
+            : base(httpMethod, path, null, null)
+        {
+            m_statusMethod = statusMethod;
+        }
+
         public override byte[] Handle(string path, Stream request, OSHttpRequest httpRequest, OSHttpResponse httpResponse)
         {
             string param = GetParam(path);
             string responseString;
 
-            if (m_method != null)
+            if (m_method != null || m_statusMethod != null)
             {
                 byte[] data;
                 if (MaxRequestBytes > 0)
@@ -82,7 +93,17 @@ namespace Halcyon.Framework.Servers.HttpServer
                 {
                     data = ReadFully(request);
                 }
-                responseString = m_method(data, path, param);
+                if (m_statusMethod != null)
+                {
+                    (string body, int status) = m_statusMethod(data, path, param);
+                    if (status != 200 && httpResponse != null)
+                        httpResponse.StatusCode = status;
+                    responseString = body;
+                }
+                else
+                {
+                    responseString = m_method(data, path, param);
+                }
             }
             else
             {

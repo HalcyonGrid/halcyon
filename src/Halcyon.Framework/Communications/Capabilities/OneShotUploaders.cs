@@ -34,7 +34,7 @@ namespace Halcyon.Framework.Communications.Capabilities
             public string Path;
             public UUID AgentId;
             public IHttpServer Http;
-            public Func<byte[], string> Accept;
+            public Func<byte[], (string Body, int Status)> Accept;
             public ITimer Expiry;
         }
 
@@ -81,11 +81,19 @@ namespace Halcyon.Framework.Communications.Capabilities
         /// </summary>
         public string Register(IHttpServer http, UUID agentId, Func<byte[], string> accept, int maxRequestBytes = 0)
         {
+            return RegisterWithStatus(http, agentId, data => (accept(data), 200), maxRequestBytes);
+        }
+
+        /// <summary>
+        /// As <see cref="Register"/>, for an upload whose answer also says the HTTP status (a handler that cannot take the bytes now answers 503 and the ticket is spent all the same: the viewer asks for a new one).
+        /// </summary>
+        public string RegisterWithStatus(IHttpServer http, UUID agentId, Func<byte[], (string Body, int Status)> accept, int maxRequestBytes = 0)
+        {
             Entry entry = new Entry { Path = NewPath(), AgentId = agentId, Http = http, Accept = accept };
             List<Entry> dropped = null;
 
             // The handler is in place before the entry is, so an expiry can never find an entry whose handler is not yet registered (and leave it behind).
-            http.AddStreamHandler(new BinaryStreamHandler("POST", entry.Path, (data, path, param) => Take(entry, data)) { MaxRequestBytes = maxRequestBytes });
+            http.AddStreamHandler(new BinaryStreamHandler("POST", entry.Path, (BinaryStatusMethod)((data, path, param) => Take(entry, data))) { MaxRequestBytes = maxRequestBytes });
 
             lock (m_lock)
             {
@@ -157,11 +165,11 @@ namespace Halcyon.Framework.Communications.Capabilities
             entry.Expiry?.Dispose();
         }
 
-        private string Take(Entry entry, byte[] data)
+        private (string Body, int Status) Take(Entry entry, byte[] data)
         {
             // The server removed the handler a moment ago when a second post gets here, but a request already inside it holds the handler: it is told no.
             if (!Claim(entry))
-                return Refused();
+                return (Refused(), 200);
 
             Release(entry);
             return entry.Accept(data);

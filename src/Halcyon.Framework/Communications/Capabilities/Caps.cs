@@ -177,6 +177,12 @@ namespace Halcyon.Framework.Communications.Capabilities
             return m_httpListener.PublicServerURI + OneShotUploaders.Shared.Register(m_httpListener, m_agentID, accept, maxRequestBytes);
         }
 
+        /// <summary>As <see cref="RegisterUploader"/>, for an upload whose answer also says the HTTP status (503 for "not now": the ticket is spent all the same).</summary>
+        public string RegisterUploaderWithStatus(Func<byte[], (string Body, int Status)> accept, int maxRequestBytes = 0)
+        {
+            return m_httpListener.PublicServerURI + OneShotUploaders.Shared.RegisterWithStatus(m_httpListener, m_agentID, accept, maxRequestBytes);
+        }
+
         /// <summary>
         /// Remove all CAPS service handlers.
         ///

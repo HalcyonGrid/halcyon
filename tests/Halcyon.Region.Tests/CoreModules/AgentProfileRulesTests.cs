@@ -107,8 +107,8 @@ namespace Halcyon.Region.Tests.CoreModules
         [Test]
         public void APictureThatIsAJpeg2000CodestreamBareOrInAFileWithinTheLimitsIsAccepted()
         {
-            Assert.That(ProfileImageRules.TryCheck(Codestream(64, 48), 512 * 1024, 1024, out string reason), Is.True, "bare: " + reason);
-            Assert.That(ProfileImageRules.TryCheck(Jp2(64, 48), 512 * 1024, 1024, out reason), Is.True, "in a JP2 file: " + reason);
+            Assert.That(ProfileImageRules.TryCheck(Codestream(64, 48), 512 * 1024, 1024, out _, out string reason), Is.True, "bare: " + reason);
+            Assert.That(ProfileImageRules.TryCheck(Jp2(64, 48), 512 * 1024, 1024, out _, out reason), Is.True, "in a JP2 file: " + reason);
         }
 
         [Test]
@@ -120,15 +120,15 @@ namespace Halcyon.Region.Tests.CoreModules
             // The codestream box claims to be longer than the data: refused.
             byte[] longer = (byte[])file.Clone();
             longer[box] = 0x7F;
-            Assert.That(ProfileImageRules.TryCheck(longer, 512 * 1024, 1024, out string reason), Is.False);
+            Assert.That(ProfileImageRules.TryCheck(longer, 512 * 1024, 1024, out _, out string reason), Is.False);
             Assert.That(reason, Is.EqualTo("not a JPEG 2000 codestream"));
 
             // No codestream box at all: only the signature and one box.
             byte[] none = file.Take(box).ToArray();
-            Assert.That(ProfileImageRules.TryCheck(none, 512 * 1024, 1024, out _), Is.False);
+            Assert.That(ProfileImageRules.TryCheck(none, 512 * 1024, 1024, out _, out _), Is.False);
 
             // The signature alone.
-            Assert.That(ProfileImageRules.TryCheck(file.Take(12).ToArray(), 512 * 1024, 1024, out _), Is.False);
+            Assert.That(ProfileImageRules.TryCheck(file.Take(12).ToArray(), 512 * 1024, 1024, out _, out _), Is.False);
         }
 
         [Test]
@@ -136,40 +136,40 @@ namespace Halcyon.Region.Tests.CoreModules
         {
             byte[] good = Codestream(64, 48);
 
-            Assert.That(ProfileImageRules.TryCheck(null, 512 * 1024, 1024, out string reason), Is.False);
+            Assert.That(ProfileImageRules.TryCheck(null, 512 * 1024, 1024, out _, out string reason), Is.False);
             Assert.That(reason, Is.EqualTo("empty"));
-            Assert.That(ProfileImageRules.TryCheck(new byte[0], 512 * 1024, 1024, out _), Is.False);
-            Assert.That(ProfileImageRules.TryCheck(good, good.Length - 1, 1024, out reason), Is.False);
+            Assert.That(ProfileImageRules.TryCheck(new byte[0], 512 * 1024, 1024, out _, out _), Is.False);
+            Assert.That(ProfileImageRules.TryCheck(good, good.Length - 1, 1024, out _, out reason), Is.False);
             Assert.That(reason, Is.EqualTo("too large"));
-            Assert.That(ProfileImageRules.TryCheck(Encoding.ASCII.GetBytes("<html>not a picture at all, just text that is long enough to have a header</html>"), 512 * 1024, 1024, out reason), Is.False);
+            Assert.That(ProfileImageRules.TryCheck(Encoding.ASCII.GetBytes("<html>not a picture at all, just text that is long enough to have a header</html>"), 512 * 1024, 1024, out _, out reason), Is.False);
             Assert.That(reason, Is.EqualTo("not a JPEG 2000 codestream"));
-            Assert.That(ProfileImageRules.TryCheck(new byte[] { 0xFF, 0x4F, 0xFF, 0x51 }, 512 * 1024, 1024, out _), Is.False, "a header with no body");
+            Assert.That(ProfileImageRules.TryCheck(new byte[] { 0xFF, 0x4F, 0xFF, 0x51 }, 512 * 1024, 1024, out _, out _), Is.False, "a header with no body");
         }
 
         [Test]
         public void ASideOverTheLimitIsRefusedBeforeAnythingIsDecoded()
         {
             byte[] big = Codestream(300, 20);
-            Assert.That(ProfileImageRules.TryCheck(big, 512 * 1024, 256, out string reason), Is.False);
+            Assert.That(ProfileImageRules.TryCheck(big, 512 * 1024, 256, out _, out string reason), Is.False);
             Assert.That(reason, Is.EqualTo("wrong size"));
-            Assert.That(ProfileImageRules.TryCheck(big, 512 * 1024, 300, out reason), Is.True, reason);
+            Assert.That(ProfileImageRules.TryCheck(big, 512 * 1024, 300, out _, out reason), Is.True, reason);
 
             // A small file that says it is 100000 by 100000 pixels: refused on the header, so no one pays to decode it.
             byte[] lying = (byte[])Codestream(16, 16).Clone();
             lying[10] = 0x86; lying[11] = 0xA0;   // Xsiz: 100000
             lying[14] = 0x86; lying[15] = 0xA0;   // Ysiz: 100000
-            Assert.That(ProfileImageRules.TryCheck(lying, 512 * 1024, 1024, out reason), Is.False);
+            Assert.That(ProfileImageRules.TryCheck(lying, 512 * 1024, 1024, out _, out reason), Is.False);
             Assert.That(reason, Is.EqualTo("wrong size"));
 
             // The same lie in a JP2 file's codestream, and a body cut short (a codestream that cannot be decoded is refused whatever its header says).
             byte[] lyingFile = (byte[])Jp2(16, 16).Clone();
             int at = IndexOf(lyingFile, Encoding.ASCII.GetBytes("jp2c")) + 4;
             lyingFile[at + 10] = 0x86; lyingFile[at + 11] = 0xA0;
-            Assert.That(ProfileImageRules.TryCheck(lyingFile, 512 * 1024, 1024, out reason), Is.False);
+            Assert.That(ProfileImageRules.TryCheck(lyingFile, 512 * 1024, 1024, out _, out reason), Is.False);
             Assert.That(reason, Is.EqualTo("wrong size"));
 
             byte[] garbage = Codestream(16, 16).Take(60).Concat(Enumerable.Repeat((byte)0xAB, 200)).ToArray();
-            Assert.That(ProfileImageRules.TryCheck(garbage, 512 * 1024, 1024, out _), Is.False, "a header with a body that is not the picture");
+            Assert.That(ProfileImageRules.TryCheck(garbage, 512 * 1024, 1024, out _, out _), Is.False, "a header with a body that is not the picture");
         }
 
         [Test]
@@ -221,7 +221,7 @@ namespace Halcyon.Region.Tests.CoreModules
             AgentProfileSettings defaults = AgentProfileSettings.FromConfig(null);
             Assert.That(defaults.Enabled, Is.True);
             Assert.That(defaults.MaxImageBytes, Is.EqualTo(512 * 1024));
-            Assert.That(defaults.MaxImageDimension, Is.EqualTo(1024));
+            Assert.That(defaults.MaxImageDimension, Is.EqualTo(512));
 
             AgentProfileSettings wild = AgentProfileSettings.FromConfig(Halcyon.Configuration.TomlConfigSource.Parse(
                 "[AgentProfile]\nEnabled = false\nMaxImageBytes = 999999999\nMaxImageDimension = 1\nReadsPerMinute = 0\nWritesPerMinute = 99999\nImageUploadsPerHour = -1\n", "test"));
