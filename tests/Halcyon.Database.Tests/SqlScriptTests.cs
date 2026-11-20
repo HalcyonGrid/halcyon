@@ -78,7 +78,7 @@ namespace Halcyon.Database.Tests
             Assert.Throws<System.FormatException>(() => SqlScript.Split("DELIMITER \nSELECT 1;"));
         }
 
-        [TestCase(SchemaKind.Core, 60)]
+        [TestCase(SchemaKind.Core, 61)]
         [TestCase(SchemaKind.Region, 12)]
         public void TheEmbeddedDumpsSplitIntoTheirTables(SchemaKind kind, int tables)
         {

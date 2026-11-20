@@ -769,6 +769,29 @@
 #    UpdateIntervalMs = 250
 #    MaxMessagesPerViewerPerInterval = 32
 
+# Display names: the rules a resident's name change is held to (docs/display-names.md, docs/configuration.md). A section
+#  of its own; every key is optional and the values shown are the defaults. Enabled = false offers neither capability, so
+#  viewers show legacy names only. The names live in the core database ([Startup] core_connection_string).
+#[DisplayNames]
+#    Enabled = true
+#    ChangeIntervalDays = 7
+#    MaxLength = 31
+#    CacheSeconds = 600
+#    MaxIdsPerLookup = 100
+#    LookupsPerMinute = 120
+#    ChangeRequestsPerMinute = 6
+
+# Profiles: the AgentProfile and UploadAgentProfileImage capabilities (docs/profiles.md, docs/configuration.md). A section of
+#  its own; every key is optional and the values shown are the defaults. Enabled = false offers neither capability and a
+#  viewer uses the UDP profile messages, which are always served.
+#[AgentProfile]
+#    Enabled = true
+#    MaxImageBytes = 524288
+#    MaxImageDimension = 1024
+#    ReadsPerMinute = 120
+#    WritesPerMinute = 30
+#    ImageUploadsPerHour = 20
+
 [ChatLogModule]
     # Enable or disable the serverside chat logging module as a whole. Unless a
     #  backend is set this doesn't do much.

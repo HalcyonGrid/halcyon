@@ -1,0 +1,101 @@
+# Display names
+
+Halcyon offers Second Life's display names to the target viewers ([ADR 0022](adr/0022-viewer-support-target.md), handoff brief 20 item 1): a resident may give their avatar a name of their own choosing that every
+viewer draws beside the account's name ("Captain Nemo (ada.lovelace)"), change it now and then, and reset it. **The legacy name stays the account's identity everywhere on the wire** (below).
+
+Every claim about Second Life or a viewer carries a level: **Documented** (read in the viewer's source, with the file and function, or on the wiki), **Recalled** (believed, not read; nothing here rests on a
+Recalled claim for a behaviour that matters without saying so) or **Measured** (run in Second Life). **None is Measured yet**: the check request `20-display-names` (a procedure, for the owner's next visit to Second Life)
+is written. The viewer read is Firestorm's `master` (the OpenSim build), on 2026-11-20.
+
+## What a viewer does
+
+**Documented** (Firestorm: `llavatarnamecache.cpp`, `requestNamesViaCapability`, `handleAvNameCacheSuccess`, `nameExpirationFromHeaders`; `llavatarname.cpp`, `LLAvatarName::fromLLSD`, `fromString`;
+`llappviewer.cpp`, `LLAppViewer::updateNameLookupUrl`; `llviewerdisplayname.cpp`, `LLViewerDisplayName::set`, `LLSetDisplayNameReply`, `LLDisplayNameUpdate`; `llfloaterdisplayname.cpp`, `onSave`, `onReset`,
+`onCacheSetName`; `llpanelprofile.cpp`, `LLPanelProfileSecondLife::onAvatarNameCacheSetName`; `llviewerregion.cpp`, the capability names; `skins/default/xui/en/notifications.xml`):
+
+- **`GetDisplayNames`.** The viewer asks `GET {capability}/?ids={uuid}&ids={uuid}...`, as many ids as fit in about 3500 characters of URL (about 88), 0.1 second apart at the fastest. The answer is
+  `{ agents: [ { id, username, display_name, legacy_first_name, legacy_last_name, is_display_name_default, display_name_expires, display_name_next_update } ], bad_ids: [ id ] }`. A `bad_ids` entry (or a failed request) makes
+  the viewer fall back to the legacy name for a minute. It keeps a name for the time in the answer's `Cache-Control: max-age`, an hour when there is none. A blank `display_name` is read as the user name.
+- **No capability, no display names.** The viewer's name cache has a lookup address only while the region offers `GetDisplayNames`; without it every name is the legacy name, and the name-change dialog's save and reset
+  say "could not set your display name" (`hasNameLookupURL`). That is how a grid tells viewers it has none.
+- **`SetDisplayName`.** The viewer `POST`s `{ display_name: [ old name, new name ] }` (new name empty to reset; the user name also resets). The HTTP answer is not the outcome: **the outcome comes on the event queue** as
+  `SetDisplayNameReply`, a body of `{ status, reason, content }` where `status` 200 is success and `content.display_name` the name; on failure `content.error_tag` names one of the viewer's own notifications
+  (`AgentDisplayNameUpdateThresholdExceeded`, `SetDisplayNameBlocked`, `AgentDisplayNameSetInvalidUnicode`, `AgentDisplayNameSetOnlyPunctuation`, `AgentDisplayNameSetBlocked`, `SetDisplayNameFailedLength`,
+  `SetDisplayNameFailedGeneric`) and `content.error_description` may carry a text by language. A **409** makes the viewer drop its cached name and ask again: the old name it sent was not the current one.
+- **`DisplayNameUpdate`**, also on the event queue: `{ agent_id, old_display_name, agent: { the same record } }`. The viewer puts the record in its cache whatever the recipient's relation to the agent, shows a
+  "X is now known as Y" notice (an option in Firestorm) and refreshes the name tag.
+- **The wait.** The viewer disables the change dialog while `display_name_next_update` is in the future and shows the date; a date **more than a year ahead** makes it say "you cannot change your display name"
+  (`onAvatarNameCacheSetName`): that is how a block is told.
+- **The length.** The dialog refuses a name of more than **31 characters** (code points, not bytes) before it asks (`onSave`).
+
+## What Halcyon does
+
+The module is `DisplayNamesModule` (`src/Halcyon.Region/CoreModules/Avatar/DisplayNames/`), one per region, reading and writing the grid's core database so that every region answers alike.
+
+| | |
+| --- | --- |
+| Offered when | `[DisplayNames] Enabled` (default `true`) and `[Startup] core_connection_string` is set. Off, **neither capability is offered** and every viewer shows legacy names. |
+| A name's record | `id`, `username` (the lower case `first.last`, or `first` for the placeholder last name "Resident", as `LLAvatarName::fromString` makes it), `display_name`, the legacy first and last names, `is_display_name_default`, `display_name_expires` (now plus `CacheSeconds`), `display_name_next_update` (when the next change is allowed). **An account with no display name shows its legacy name** ("First Last", or "First") with `is_display_name_default` true. |
+| The batch | At most `MaxIdsPerLookup` (100) distinct ids; **more is refused whole** with `400` (not trimmed: a partial answer would be a way to walk the accounts), more than twice that many even before duplicates are removed. An id that is not an account, or the null id, is in `bad_ids`. An agent may ask `LookupsPerMinute` (120) times a minute, then `429`. |
+| Cache | `Cache-Control: max-age=` `CacheSeconds` (600): the longest a viewer in another region holds a name that has changed (see "Who is told"). |
+| A change | `POST` as above; the answer is `200` (or `413` over 4 KiB, `400` for a malformed body, `429` over `ChangeRequestsPerMinute` (6) a minute, good or bad), the outcome is the event. |
+| The old name | Must be the name the account shows now; else status **409**, nothing changes. |
+| The new name | Trimmed; every run of space-like characters inside is one space; at most `MaxLength` (31) characters; **refused, never mended**, when it has a control, bidirectional embedding, override or isolate, direction mark, zero-width, private-use, unassigned or unpaired-surrogate character (the sanitiser the group names use, `GroupText`, which the environment names' rule also follows: [environment.md](environment.md)), so nobody ends up with a name they did not type; a zero-width joiner that holds an emoji sequence together is kept. **It must have a letter or a digit** (an emoji alone or punctuation alone is refused, as Second Life's notification says). **No banned-word list.** Not unique: two residents may have the same display name, and a display name may equal someone else's legacy name; every viewer shows the user name beside it. |
+| Reset | An empty name, the account's legacy name or its user name. It **does not wait and does not start a wait**: the row stays, so a resident cannot change, reset and change again to get round the wait. |
+| The wait | `ChangeIntervalDays` (default **7**, 0 to 364; 0 is no wait) from a change, counted on the database's clock, so that regions whose clocks differ agree. Inside it: status 403, `AgentDisplayNameUpdateThresholdExceeded`. A change to the name the account already has is a success that changes nothing and starts no wait. |
+| A block | An operator's block (below) makes `display_name_next_update` the largest date, so the viewer says "cannot change"; every change and reset is refused with `SetDisplayNameBlocked`. |
+| The reply | `SetDisplayNameReply` to the agent who asked. A too-long name has no notification of the viewer's that carries the length, so its reply has `error_description.en` and the viewer shows its generic failure in other languages. |
+| Who is told | On a change, `DisplayNameUpdate` goes to **every viewer in the region** (the root agents, and the child agents that see across the border; the changing agent's own among them). It is not sent to a friend in another region, or to anyone who is not in the region: **their viewer asks again when the name it holds expires**, so a name is at most `CacheSeconds` (10 minutes) out of date there. No event is sent for a request that changed nothing. |
+
+### Settings
+
+`[DisplayNames]`, all optional ([configuration.md](configuration.md#displaynames)): `Enabled`, `ChangeIntervalDays`, `MaxLength`, `CacheSeconds`, `MaxIdsPerLookup`, `LookupsPerMinute`, `ChangeRequestsPerMinute`.
+The sample is `bin/Halcyon.sample.toml`.
+
+### Storage
+
+Core upgrade 16 adds one table, `display_names` ([database.md](database.md)): `agent_id` (primary key), `display_name` (`varchar(64)`, `utf8mb4` with `utf8mb4_unicode_520_ci` written out, empty for none),
+`changed_at` and `next_change_at` (seconds, the database's clock; 0 for never; `4294967295` for blocked). **The `users` table is not changed.** No row means no display name and no wait; the first change makes the row.
+Every write is one conditional statement (the wait and the old name are in its `WHERE`), so regions may race and exactly one wins. A grid whose database has not had the upgrade has no display names: the capabilities
+answer `500` and say so in the region's log (run `hc-database --upgrade --type core`).
+
+### Moderation
+
+A grid operator resets a name, or blocks an account's changes, in the table; there is no web page for it and no console command (there is no remote console). **A typed administration route
+(`PUT`/`DELETE /v1/users/{id}/display-name`, a scope of its own, a `halcyon-admin` command and an audit line, as ADR 0037 does for the other operator tasks) is not built; it is the owner's to schedule**, and a
+brief for it would name the table and the two statements below.
+
+```sql
+UPDATE display_names SET display_name = '', next_change_at = 0 WHERE agent_id = '<uuid>';          -- reset the name, allow a change again
+UPDATE display_names SET next_change_at = 4294967295 WHERE agent_id = '<uuid>';                     -- block this account's changes (the row exists after the first change; INSERT one for an account that has none)
+```
+
+A region reads the table at every request, so either takes effect at once (a viewer that holds the old name asks again within `CacheSeconds`).
+
+### What does not change: legacy names stay the wire identity
+
+A display name is a label. **Chat, instant messages, group notices, the friends list, calling cards, offers, the avatar picker, search and every `from` name the region sends carry the legacy name as before**, and the
+LSL functions `llGetDisplayName` and `llRequestDisplayName` still answer the legacy name (an LSL function's behaviour is a contract; whether they should answer the display name is the owner's decision). The viewer
+draws the display name itself, from its own cache, over the legacy name it was sent. So a display name never reaches a log, a mute list, a ban list or a script, and a resident cannot impersonate another in any text the
+region writes; the hostile-input rules above protect the viewer's own drawing.
+
+## Security
+
+- **Who writes what.** A capability belongs to one agent and can only change that agent's name; the agent id is the capability's, never the request's. There is no way to name another account.
+- **Rate.** The wait bounds accepted changes (one per interval); `ChangeRequestsPerMinute` bounds the attempts. A flood of changes is bounded by the number of accounts (one event to a region per account per interval).
+- **Enumeration.** `GetDisplayNames` answers any account's names, as Second Life's does (a display name is public, and the legacy names are what every viewer already learns from the `UUIDNameRequest` message), bounded
+  by the batch size and the rate above. It returns names and dates only: no email, flags, home region or login time.
+- **Request size.** The change request is read to at most 4 KiB (`RestStreamHandler.MaxRequestBytes`); a name longer than 512 characters is not scanned.
+- **Logging.** The region logs the agent id and the exception's type for a failed request; never a name, an id list or a capability URL.
+
+## Second Life: what is Recalled
+
+**Recalled** (the check request `20-display-names` asks): the interval in Second Life is 7 days (the wiki page "Setting your display name"); a reset to the user name in Second Life counts as a change
+for the wait (Halcyon's does not: the original viewer code, commented out in Firestorm's `onReset`, says a reset should be allowed even while the dialog is locked, which is **Documented**, and what the server does is Recalled);
+Second Life sends `DisplayNameUpdate` to friends and to the avatars near; its server refuses banned words. Halcyon chose each as above because it is the simpler rule, not because it was measured.
+
+## Tests
+
+`DisplayNameRulesTests` and `DisplayNameEventsTests` (`tests/Halcyon.Region.Tests/CoreModules/`: the name rules with hostile and international input, the settings' bounds, the rate limiter, the event bodies and error tags);
+`DisplayNameTests` (`tests/Halcyon.ViewerTests/`: a headless viewer on a real region: the batch and its bound, the cache header, a change with its reply and the other viewer being told, the conflict, the wait,
+reset, an operator's block and reset, hostile names, a request flood, the setting off). The SQL is run by those tests against MySQL; `SchemaUpgraderTests` and `HalcyonDatabaseToolTests` hold the upgrade.

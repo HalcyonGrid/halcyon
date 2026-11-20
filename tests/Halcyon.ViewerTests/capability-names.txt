@@ -1,4 +1,5 @@
 AgentPreferences
+AgentProfile
 CopyInventoryFromNotecard
 CreateTaskInventoryItem
 EnvironmentSettings
@@ -8,6 +9,7 @@ FetchInventory2
 FetchInventoryDescendents2
 FetchLib2
 FetchLibDescendents2
+GetDisplayNames
 GetMesh
 GetObjectCost
 GetObjectPhysicsData
@@ -26,6 +28,7 @@ RemoteParcelRequest
 RenderMaterials
 RequestTaskInventory
 ResourceCostSelected
+SetDisplayName
 SimulatorFeatures
 UpdateAgentInformation
 UpdateAgentLanguage
@@ -35,5 +38,6 @@ UpdateScriptAgent
 UpdateScriptTask
 UpdateSettingsAgentInventory
 UpdateSettingsTaskInventory
+UploadAgentProfileImage
 UploadBakedTexture
 ViewerAsset

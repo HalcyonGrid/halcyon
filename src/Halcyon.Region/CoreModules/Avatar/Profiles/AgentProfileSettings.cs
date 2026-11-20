@@ -1,0 +1,58 @@
+// Copyright (c) InWorldz Halcyon Developers. All rights reserved. Licensed under the BSD 3-clause licence in the repository's LICENSE file.
+
+using System;
+using Halcyon.Configuration;
+
+namespace Halcyon.Region.CoreModules.Avatar.Profiles
+{
+    /// <summary>
+    /// The limits on the <c>AgentProfile</c> and <c>UploadAgentProfileImage</c> capabilities (handoff brief 20 item 2, <c>docs/profiles.md</c>), read from <c>[AgentProfile]</c>. Every key is optional.
+    /// </summary>
+    public sealed class AgentProfileSettings
+    {
+        /// <summary>The section the settings are read from.</summary>
+        public const string Section = "AgentProfile";
+
+        /// <summary>
+        /// Whether the region offers the two capabilities. Off, a viewer uses the UDP profile messages and the generic messages for picks, notes and classifieds, as every viewer did before them
+        /// (the viewers fall back when the capability is missing: <c>LLPanelProfileSecondLife::updateData</c>).
+        /// </summary>
+        public bool Enabled { get; private set; } = true;
+
+        /// <summary>The largest profile picture upload, in bytes of JPEG 2000 (the viewer sends at most 256 by 256 pixels, which is a few tens of kilobytes). 16 KiB to 4 MiB.</summary>
+        public int MaxImageBytes { get; private set; } = 512 * 1024;
+
+        /// <summary>The longest side of a profile picture, in pixels (the viewer's own limit is 256). 64 to 2048.</summary>
+        public int MaxImageDimension { get; private set; } = 1024;
+
+        /// <summary>Profiles one agent may read in a minute, 1 to 6000, then <c>429</c>. The viewer reads one for each profile it opens, and one for each avatar in the radar of some viewers.</summary>
+        public int ReadsPerMinute { get; private set; } = 120;
+
+        /// <summary>Profile changes (<c>PUT</c>) one agent may make in a minute, 1 to 600.</summary>
+        public int WritesPerMinute { get; private set; } = 30;
+
+        /// <summary>Profile picture uploads (tickets for one) one agent may ask for in an hour, 1 to 600: every upload is a new asset that is kept for ever.</summary>
+        public int ImageUploadsPerHour { get; private set; } = 20;
+
+        public static AgentProfileSettings FromConfig(IConfigSource source)
+        {
+            AgentProfileSettings settings = new AgentProfileSettings();
+            IConfig config = source == null ? null : source.Configs[Section];
+            if (config == null)
+                return settings;
+
+            settings.Enabled = config.GetBoolean("Enabled", settings.Enabled);
+            settings.MaxImageBytes = Clamp(config.GetInt("MaxImageBytes", settings.MaxImageBytes), 16 * 1024, 4 * 1024 * 1024);
+            settings.MaxImageDimension = Clamp(config.GetInt("MaxImageDimension", settings.MaxImageDimension), 64, 2048);
+            settings.ReadsPerMinute = Clamp(config.GetInt("ReadsPerMinute", settings.ReadsPerMinute), 1, 6000);
+            settings.WritesPerMinute = Clamp(config.GetInt("WritesPerMinute", settings.WritesPerMinute), 1, 600);
+            settings.ImageUploadsPerHour = Clamp(config.GetInt("ImageUploadsPerHour", settings.ImageUploadsPerHour), 1, 600);
+            return settings;
+        }
+
+        private static int Clamp(int value, int min, int max)
+        {
+            return Math.Max(min, Math.Min(max, value));
+        }
+    }
+}
