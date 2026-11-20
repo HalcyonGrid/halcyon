@@ -9,7 +9,7 @@ namespace Halcyon.StarterOutfit
     public static class WearableWriter
     {
         /// <summary>The owner of the library: the creator and owner a library item's asset names (as the older starter wearables do).</summary>
-        public const string LibraryOwner = "11111111-1111-0000-0000-000100bba000";
+        public static readonly string LibraryOwner = Halcyon.Framework.Communications.Cache.LibraryRootFolder.OwnerId.ToString();
 
         /// <summary>The viewer's own invisible texture: what a skin names for body paint it does not have (it is in the shipped texture asset set).</summary>
         public const string InvisibleTexture = "3a367d1c-bef1-6d43-7595-e88c1e3aadb3";
