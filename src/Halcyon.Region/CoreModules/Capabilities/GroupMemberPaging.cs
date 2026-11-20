@@ -12,7 +12,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
     /// <c>LLGroupMgr::groupMembersRequestCoro</c>: <c>page_size</c>, <c>page_start</c>, <c>sort_column</c> 1 to 4 for name, donated, online and title, <c>sort_descending</c>; its option
     /// <c>UseGroupMemberPagination</c> is off by default) and a viewer that does not asks for the lot. The answer is bounded either way: a page is at most <see cref="MaxPageSize"/>, and with no page size
     /// a group larger than <see cref="MaxUnpaged"/> is cut there, so no group can be dumped in one answer and no request costs a user-service call for every one of a hundred thousand members. The order is
-    /// fixed (by the account id, after the sort), so that <c>page_start</c> means the same thing on every request.
+    /// fixed (owners, then the members with powers, then the rest; the sort inside each; the account id last), so that <c>page_start</c> means the same thing on every request.
     /// </summary>
     public static class GroupMemberPaging
     {
@@ -22,27 +22,42 @@ namespace Halcyon.Region.CoreModules.Capabilities
         /// <summary>The most members an answer holds when the request asks for no page.</summary>
         public const int MaxUnpaged = 5000;
 
+        /// <summary>0 for an owner, 1 for a member who holds a power beyond the default Everyone role's (an officer), 2 for the rest.</summary>
+        public static int Tier(GroupMembersData member)
+        {
+            if (member.IsOwner)
+                return 0;
+            return (member.AgentPowers & ~(ulong)Constants.DefaultEveryonePowers) != 0 ? 1 : 2;
+        }
+
+        /// <summary>How many members a request for pages of <paramref name="pageSize"/> is answered with: the page size up to <see cref="MaxPageSize"/>, or <see cref="MaxUnpaged"/> when none is asked.</summary>
+        public static int PageLength(int pageSize)
+        {
+            return pageSize > 0 ? Math.Min(pageSize, MaxPageSize) : MaxUnpaged;
+        }
+
         public static List<GroupMembersData> Page(List<GroupMembersData> members, int pageSize, int pageStart, int sortColumn, bool descending)
         {
             if (members == null || members.Count == 0)
                 return new List<GroupMembersData>();
 
-            // The account id is the last key in every order: the same members in the same order whatever order the rows came in.
-            IOrderedEnumerable<GroupMembersData> ordered;
+            // The owners come first, then the members who hold a power beyond the Everyone role's, then the rest, whatever the sort: a cut (a page, or the bound on an unpaged answer) never hides the
+            // people who matter, and the viewer's eject and role screens find them in the first page. Inside a tier the viewer's sort applies, and the account id is the last key in every order: the same
+            // members in the same order whatever order the rows came in.
+            IOrderedEnumerable<GroupMembersData> ordered = members.OrderBy(Tier);
             switch (sortColumn)
             {
                 case 2:
-                    ordered = descending ? members.OrderByDescending(m => m.Contribution) : members.OrderBy(m => m.Contribution);
+                    ordered = descending ? ordered.ThenByDescending(m => m.Contribution) : ordered.ThenBy(m => m.Contribution);
                     break;
                 case 3:
-                    ordered = descending ? members.OrderByDescending(m => m.OnlineStatus).ThenByDescending(m => m.LastLogout) : members.OrderBy(m => m.OnlineStatus).ThenBy(m => m.LastLogout);
+                    ordered = descending ? ordered.ThenByDescending(m => m.OnlineStatus).ThenByDescending(m => m.LastLogout) : ordered.ThenBy(m => m.OnlineStatus).ThenBy(m => m.LastLogout);
                     break;
                 case 4:
-                    ordered = descending ? members.OrderByDescending(m => m.Title ?? string.Empty, StringComparer.OrdinalIgnoreCase) : members.OrderBy(m => m.Title ?? string.Empty, StringComparer.OrdinalIgnoreCase);
+                    ordered = descending ? ordered.ThenByDescending(m => m.Title ?? string.Empty, StringComparer.OrdinalIgnoreCase) : ordered.ThenBy(m => m.Title ?? string.Empty, StringComparer.OrdinalIgnoreCase);
                     break;
                 default:
                     // Name (column 1) needs the names, which the viewer looks up itself: the stable order stands, and an unknown column is no error.
-                    ordered = members.OrderBy(m => 0);
                     break;
             }
 
@@ -52,7 +67,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
             int skip;
             if (pageSize > 0)
             {
-                take = Math.Min(pageSize, MaxPageSize);
+                take = PageLength(pageSize);
                 skip = Math.Max(0, pageStart);
             }
             else

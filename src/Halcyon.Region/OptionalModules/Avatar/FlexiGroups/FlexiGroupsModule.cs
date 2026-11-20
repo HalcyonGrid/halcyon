@@ -1782,7 +1782,8 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
                 List = group => m_groupData.GetGroupBans(group),
                 Add = (group, target, by) => m_groupData.AddGroupBan(group, target, by, GroupBanCaps.MaxBansPerGroup),
                 Remove = (group, target) => m_groupData.RemoveGroupBan(group, target),
-                CannotBeBanned = (group, target) => m_groupData.GetGroupMembers(new GroupRequestID(), group, true).Exists(m => m.AgentID == target),
+                Owners = group => new HashSet<UUID>(m_groupData.GetGroupMembers(new GroupRequestID(), group, true).ConvertAll(m => m.AgentID)),
+                AccountExists = id => scene.CommsManager.UserService.GetUserProfile(id) != null,
             };
         }
 

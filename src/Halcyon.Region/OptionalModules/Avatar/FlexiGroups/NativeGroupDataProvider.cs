@@ -1125,7 +1125,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
 
             if (IsAgentBanned(groupID, agentID))
             {
-                reason = "That resident is banned from the group.";
+                reason = "That resident cannot be invited to the group.";   // neutral: an inviter without the ban power must not learn that a ban exists
                 return (int)Constants.GenericReturnCodes.PERMISSION;
             }
 
@@ -1306,7 +1306,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
             using (ISimpleDB db = GetConnection())
             {
                 if (db == null)
-                    return bans;
+                    throw new GroupBansUnavailableException();
 
                 try
                 {
@@ -1319,11 +1319,13 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
                 }
                 catch (Exception e)
                 {
-                    if (!NoSuchTable(e))
-                    {
-                        s_connectionFailed = true;
-                        LogConnectionFailure(e);
-                    }
+                    // A database without the table has no bans; any other failure is not "an empty list" (the viewer would show it as one).
+                    if (NoSuchTable(e))
+                        return bans;
+
+                    s_connectionFailed = true;
+                    LogConnectionFailure(e);
+                    throw new GroupBansUnavailableException();
                 }
             }
 
@@ -1381,7 +1383,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
             using (ISimpleDB db = GetConnection())
             {
                 if (db == null)
-                    return false;
+                    throw new GroupBansUnavailableException();
 
                 try
                 {
@@ -1391,7 +1393,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
                 {
                     s_connectionFailed = true;
                     LogConnectionFailure(e);
-                    return false;
+                    throw new GroupBansUnavailableException();
                 }
             }
         }

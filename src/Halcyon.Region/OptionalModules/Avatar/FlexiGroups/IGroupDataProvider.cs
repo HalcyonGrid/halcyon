@@ -69,7 +69,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
         /// <summary>Whether the group has banned the account. A ban keeps the account from joining (an invitation, open enrollment); it does not remove a member.</summary>
         bool IsAgentBanned(UUID groupID, UUID agentID);
 
-        /// <summary>The group's bans, oldest first.</summary>
+        /// <summary>The group's bans, oldest first. <exception cref="GroupBansUnavailableException">The database could not be read: an empty list would be shown to the viewer as a group with no bans.</exception></summary>
         List<GroupBanEntry> GetGroupBans(UUID groupID);
 
         /// <summary>
@@ -77,7 +77,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
         /// </summary>
         GroupBanResult AddGroupBan(UUID groupID, UUID agentID, UUID bannedBy, int maxBans);
 
-        /// <summary>Lifts a ban; false when there was none.</summary>
+        /// <summary>Lifts a ban; false when there was none. <exception cref="GroupBansUnavailableException">The database could not be reached: a ban that was not lifted is not "a ban that was not there".</exception></summary>
         bool RemoveGroupBan(UUID groupID, UUID agentID);
         void RemoveAgentToGroupInvite(GroupRequestID requestID, UUID inviteID);
 
@@ -129,6 +129,12 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
     }
 
     public enum GroupBanResult { Added, AlreadyBanned, ListFull, Unavailable }
+
+    /// <summary>The ban list could not be read or changed because the group database could not be reached; carries no text of the failure (a message can hold a host or a statement).</summary>
+    public sealed class GroupBansUnavailableException : Exception
+    {
+        public GroupBansUnavailableException() : base("The group ban list is unavailable") { }
+    }
 
     public class GroupInviteInfo
     {

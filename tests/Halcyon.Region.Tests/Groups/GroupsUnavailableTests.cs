@@ -127,6 +127,15 @@ namespace Halcyon.Region.Tests.Groups
             return m_log.GetEvents().Where(e => e.Level >= Level.Error).ToList();
         }
 
+        [Test]
+        public void AnUnreachableDatabaseIsNotAnEmptyBanListOrAFailedRemovalItIsAnException()
+        {
+            // The viewer must not be shown an empty "Banned Residents" list, or a ban that "was not there to lift", because the database is away.
+            Assert.Throws<GroupBansUnavailableException>(() => m_provider.GetGroupBans(UUID.Random()));
+            Assert.Throws<GroupBansUnavailableException>(() => m_provider.RemoveGroupBan(UUID.Random(), UUID.Random()));
+            Assert.That(m_provider.AddGroupBan(UUID.Random(), UUID.Random(), UUID.Random(), 500), Is.EqualTo(GroupBanResult.Unavailable), "as it always was");
+        }
+
         // ---- the error line ----
 
         [Test]
