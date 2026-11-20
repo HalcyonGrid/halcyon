@@ -73,9 +73,6 @@ namespace Halcyon.Region.CoreModules.Capabilities
                 m_agentId = agentId;
             }
 
-            /// <summary>How long a request waits, in all, for an item the viewer is putting into an object. A test seam: tests that need a short wait set it.</summary>
-            internal int GraceMilliseconds { get; set; } = MaterialAssetUse.GraceMilliseconds;
-
             private static string Answer(bool success, string message = null)
             {
                 OSDMap map = new OSDMap { ["success"] = OSD.FromBoolean(success) };
@@ -121,7 +118,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
                     }
 
                     // One rule for the request: it reads each asset it is asked about once and waits for an arriving item once, for all the entries.
-                    MaterialAssetUse use = m_scene.NewMaterialAssetUse(m_agentId, GraceMilliseconds);
+                    MaterialAssetUse use = m_scene.NewMaterialAssetUse(m_agentId);
                     string first = null;
                     foreach (OSD entry in entries)
                     {
