@@ -74,6 +74,11 @@ namespace Halcyon.Testing
         public string LoadRegionEnvironmentString(UUID regionID) { return m_inner.LoadRegionEnvironmentString(regionID); }
         public void StoreRegionEnvironmentString(UUID regionID, string data) { m_inner.StoreRegionEnvironmentString(regionID, data); }
         public void RemoveRegionEnvironment(UUID regionID) { m_inner.RemoveRegionEnvironment(regionID); }
+        public StoredEnvironment LoadRegionExtEnvironment(UUID regionID) { return m_inner.LoadRegionExtEnvironment(regionID); }
+        public void StoreRegionExtEnvironment(StoredEnvironment environment) { m_inner.StoreRegionExtEnvironment(environment); }
+        public List<StoredEnvironment> LoadParcelExtEnvironments(UUID regionID) { return m_inner.LoadParcelExtEnvironments(regionID); }
+        public void StoreParcelExtEnvironment(StoredEnvironment environment) { m_inner.StoreParcelExtEnvironment(environment); }
+        public void RemoveParcelExtEnvironment(UUID parcelID) { m_inner.RemoveParcelExtEnvironment(parcelID); }
         public void Shutdown() { m_inner.Shutdown(); }
 
         public void BulkStoreObjectInventories(IEnumerable<KeyValuePair<UUID, IEnumerable<TaskInventoryItem>>> objectInventories, IEnumerable<KeyValuePair<UUID, IEnumerable<UUID>>> deletedInventoryItems)

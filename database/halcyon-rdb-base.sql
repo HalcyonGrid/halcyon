@@ -346,6 +346,45 @@ CREATE TABLE `terrain` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 /*!40101 SET character_set_client = @saved_cs_client */;
 --
+-- Table structure for tables `region_environment` and `parcel_environment` (region upgrade 2, handoff brief 16)
+--
+-- Extended (EEP) environments set through the ExtEnvironment capability. See database/upgrades/rdb/0002.
+--
+
+CREATE TABLE `region_environment` (
+  `region_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `env_version` int NOT NULL DEFAULT 1,
+  `day_cycle` mediumtext CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NULL,
+  `day_asset_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
+  `day_name` varchar(63) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL DEFAULT '',
+  `day_length` int NOT NULL DEFAULT 14400,
+  `day_offset` int NOT NULL DEFAULT 57600,
+  `track_alt1` double NOT NULL DEFAULT 1000,
+  `track_alt2` double NOT NULL DEFAULT 2000,
+  `track_alt3` double NOT NULL DEFAULT 3000,
+  `flags` int unsigned NOT NULL DEFAULT 0,
+  `allow_parcel_override` tinyint(1) NOT NULL DEFAULT 1,
+  `source` tinyint unsigned NOT NULL DEFAULT 1,
+  `updated` int unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`region_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
+
+CREATE TABLE `parcel_environment` (
+  `parcel_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `region_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `env_version` int NOT NULL DEFAULT 1,
+  `day_cycle` mediumtext CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NULL,
+  `day_asset_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
+  `day_name` varchar(63) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL DEFAULT '',
+  `day_length` int NOT NULL DEFAULT 14400,
+  `day_offset` int NOT NULL DEFAULT 57600,
+  `flags` int unsigned NOT NULL DEFAULT 0,
+  `updated` int unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`parcel_id`),
+  KEY `parcel_environment_region` (`region_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
+
+--
 -- Table structure for table `schema_version`
 --
 -- The upgrade scripts in database/upgrades/<series>/ that this database has had, one row each. The core dump creates this table
@@ -362,6 +401,7 @@ CREATE TABLE IF NOT EXISTS `schema_version` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
 INSERT IGNORE INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('rdb', 1, 'utf8mb4-resident-text', UTC_TIMESTAMP());
+INSERT IGNORE INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('rdb', 2, 'extended-environment', UTC_TIMESTAMP());
 
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 

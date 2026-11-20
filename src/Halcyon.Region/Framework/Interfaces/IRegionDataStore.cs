@@ -113,6 +113,21 @@ namespace Halcyon.Region.Framework.Interfaces
         string LoadRegionEnvironmentString(UUID regionID);
         void StoreRegionEnvironmentString(UUID regionID, string data);
         void RemoveRegionEnvironment(UUID regionID);
+
+        /// <summary>The region's extended (EEP) environment, or null when none was ever stored (database region upgrade 2: <c>region_environment</c>).</summary>
+        StoredEnvironment LoadRegionExtEnvironment(UUID regionID);
+
+        /// <summary>Writes the region's extended environment (insert or replace); the caller sets <see cref="StoredEnvironment.Version"/>.</summary>
+        void StoreRegionExtEnvironment(StoredEnvironment environment);
+
+        /// <summary>Every parcel environment of the region (<c>parcel_environment</c>), the rows that hold no day cycle included (they carry the version).</summary>
+        List<StoredEnvironment> LoadParcelExtEnvironments(UUID regionID);
+
+        /// <summary>Writes one parcel's extended environment (insert or replace).</summary>
+        void StoreParcelExtEnvironment(StoredEnvironment environment);
+
+        /// <summary>Deletes a parcel's row; called when the parcel itself is removed.</summary>
+        void RemoveParcelExtEnvironment(UUID parcelID);
 #if USE_REGION_ENVIRONMENT_DATA
         RegionEnvironmentData LoadRegionEnvironmentData(UUID regionID);
         void StoreRegionEnvironmentData(RegionEnvironmentData env);

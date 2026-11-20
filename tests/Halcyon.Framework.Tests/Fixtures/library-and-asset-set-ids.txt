@@ -124,6 +124,7 @@ asset 4726f13e-bd07-f2fb-feb0-bfa2ac58ab61 type 0 file 4726f13e-bd07-f2fb-feb0-b
 asset 4bb6fa4d-1cd2-498a-a84c-95c1a0e745a7 type 13 file base_eyes.dat
 asset 4c8c3c77-de8d-bde2-b9b8-32635e0fd4a6 type 1 file OSSndClick.ogg
 asset 4f066c35-efa5-54f9-b8aa-7c2911e32bb0 type 13 file starter_shape.dat
+asset 513448de-c4fb-55a6-8207-0588766a03f2 type 56 file halcyon-day.llsd
 asset 52cc6bb6-2ee5-e632-d3ad-50197b1dcb8a type 0 file FALLBACK_BAKED_EYES_32X32.j2k
 asset 53339f20-1811-f774-0768-0989f5e57df2 type 20 file bouncy_ball_left.dat
 asset 54d6962d-b394-11dc-8314-0800200c9a66 type 10 file llAllowInventoryDrop.lsl
@@ -159,6 +160,7 @@ asset 77c41e39-38f9-f75a-024e-585989bbabbb type 13 file base_skin.dat
 asset 79504bf5-c3ec-0763-6563-d843de66d0a1 type 0 file 79504bf5-c3ec-0763-6563-d843de66d0a1.j2c
 asset 7a2b3a4a-53c2-53ac-5716-aac7d743c020 type 0 file 7a2b3a4a-53c2-53ac-5716-aac7d743c020.j2c
 asset 7aff2265-d05b-8b72-63c7-dbf96dc2f21f type 1 file OSSndPieMenuSliceHighlight.ogg
+asset 7b3a4999-6a36-5378-879c-a5bf2557841f type 56 file clear-day-sky.llsd
 asset 7c0cf89b-44b1-1ce2-dd74-07102a98ac2a type 0 file 7c0cf89b-44b1-1ce2-dd74-07102a98ac2a.j2c
 asset 7ca39b4c-bd19-4699-aff7-f93fd03d3e7b type 0 file femalehair.jp2
 asset 7ceba3f1-b1a0-11dc-8314-0800200c9a66 type 10 file llAddToLandBanList.lsl
@@ -198,6 +200,7 @@ asset b22af34d-740a-286f-f20a-e0818d91735e type 20 file give_and_handshake.dat
 asset b4ba225c-373f-446d-9f7e-6cb7b5cf9b3d type 0 file b4ba225c-373f-446d-9f7e-6cb7b5cf9b3d.j2c
 asset b8d3965a-ad78-bf43-699b-bff8eca6c975 type 0 file Terrain Dirt-b8d3965a-ad78-bf43-699b-bff8eca6c975.texture
 asset b8eed5f0-64b7-6e12-b67f-43fa8e773440 type 0 file b8eed5f0-64b7-6e12-b67f-43fa8e773440.j2c
+asset bba468d9-d840-557b-825f-eba336ecb704 type 56 file calm-water.llsd
 asset bbe4c7fc-7044-b05e-7b89-36924a67593c type 1 file OSSndPieMenuSliceHighlight.ogg
 asset be7295c0-a158-11e1-b3dd-0800200c9a66 type 1 file snd_StoneStone.ogg
 asset be7295c0-a158-11e1-b3dd-0800201c9a66 type 1 file snd_StoneMetal.ogg

@@ -404,11 +404,22 @@ namespace Halcyon.Region.CoreModules.Capabilities
             return placesReply;
         }
 
-        public static OSD ParcelProperties(ParcelPropertiesMessage parcelPropertiesMessage)
+        public static OSD ParcelProperties(ParcelPropertiesMessage parcelPropertiesMessage, int environmentVersion, bool allowEnvironmentOverride)
         {
             OSDMap message = new OSDMap();
             message.Add("message", OSD.FromString("ParcelProperties"));
-            OSD message_body = parcelPropertiesMessage.Serialize();
+            OSDMap message_body = parcelPropertiesMessage.Serialize();
+
+            // The block a viewer reads a parcel's environment version from: when it differs from the one it holds for the agent's own parcel, it asks for that environment again
+            // (llviewerparcelmgr.cpp, processParcelProperties; docs/environment.md). Without it the version is read as 0 and the override as allowed.
+            message_body["ParcelEnvironmentBlock"] = new OSDArray
+            {
+                new OSDMap
+                {
+                    ["ParcelEnvironmentVersion"] = OSD.FromInteger(environmentVersion),
+                    ["RegionAllowEnvironmentOverride"] = OSD.FromBoolean(allowEnvironmentOverride),
+                },
+            };
             message.Add("body", message_body);
             return message;
         }

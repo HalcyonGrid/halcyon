@@ -332,6 +332,25 @@ to the UDP asset upload for the same save; if Firestorm still uses UDP, note it:
 - [ ] **A group-owned box.** Deed a box with a notecard in it to a group; a member edits and saves the notecard; the member's text is there after a relog; an avatar who is not in the group cannot.
 
 
+### Brief 16: environments (EEP), session 1
+
+The harness (`EnvironmentTests`) drives the capabilities with a headless viewer's own requests, in the shapes the viewers' source writes, with a god of the grid standing in for an estate manager. What a
+real viewer draws has not been seen by anyone: these are the owner's checks, with Firestorm 7's OpenSim build (and Cool VL Viewer if there is time), on a grid that has run
+`hc-database --upgrade --type rdb` (region upgrade 2). Two viewers in the same region, one an estate manager.
+
+- [ ] **The default sky.** Log in to a region that never had an environment set: a clear blue sky, a sun, clouds and calm water (World > Environment > Environment Editor shows "Halcyon Day").
+- [ ] **A sky seen by others.** As the estate manager, World > Region/Estate > Environment: choose the sky or day cycle you made (or World > Environment > Environments Editor, edit, apply to the region):
+      the second viewer's sky changes within a few seconds and stays after a relog.
+- [ ] **The day cycle runs.** Set the day length to 4 hours and an offset; watch the sun cross the sky and set, the stars come out, the sun rise again; the second viewer sees the same time of day.
+- [ ] **Altitude tracks.** Set three altitudes in the region's Environment tab, fly up through them: the sky changes at each.
+- [ ] **A parcel's environment.** As the parcel's owner (not an estate manager), About Land > Environment: give the parcel its own sky; the second viewer standing on it sees it, one standing next door does
+      not; reset it and both see the region's. (The estate's "Allow parcel environment" checkbox is session 2: until then every region allows it.)
+- [ ] **A parcel's owner may not change the region's** and a resident who owns no land may not change a parcel's: the viewer's apply fails with a message, nothing changes.
+- [ ] **New sky, new water, new day cycle** (Inventory > + > New Settings): each is made with the default and opens in its editor; edit one, save, close, reopen: the change is kept; relog: still kept.
+- [ ] **Settings in an object.** Drop a settings item into a box, edit it from the box's Content, save: the change is kept.
+- [ ] **A region that had Windlight settings** (a region database from before this brief with a saved `regionenvironment` row): after the upgrade and a restart the region shows the same skies
+      as before, as an environment of the day cycle "Region (converted from Windlight)".
+
 ### Brief 31: TLS in front of the grid (ADR 0030)
 
 Automated: `TlsViewerTests` (the pinned Caddy in `tls internal` mode in the layout of ADR 0030 decision 9, two host names and a route per region process; a headless viewer logs in over

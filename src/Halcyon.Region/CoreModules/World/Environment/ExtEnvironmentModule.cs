@@ -1,0 +1,309 @@
+// Copyright (c) InWorldz Halcyon Developers. All rights reserved. Licensed under the BSD 3-clause licence in the repository's LICENSE file.
+
+using System;
+using System.Net;
+using System.Reflection;
+using Halcyon.Configuration;
+using Halcyon.Framework;
+using Halcyon.Framework.Servers.HttpServer;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using LibreMetaverse;
+using LibreMetaverse.StructuredData;
+using log4net;
+using Caps = Halcyon.Framework.Communications.Capabilities.Caps;
+
+namespace Halcyon.Region.CoreModules.World.LightShare
+{
+    /// <summary>
+    /// The <c>ExtEnvironment</c> capability: the region's and its parcels' extended (EEP) environments, read, set and reset by the viewers (handoff brief 16 item 3, docs/environment.md).
+    /// A region's environment is changed by an estate manager; a parcel's by the parcel's owner (or a member of its group with the land-environment power, or an estate manager) when the
+    /// region allows parcel environments. Everyone in the region may read them. A change is stored before it is seen, and then the agents are told: the region's change by a
+    /// <c>RegionInfo</c> message to everyone (a viewer asks for the region's environment again when it gets one), a parcel's by <c>ParcelProperties</c> with the new version to the agents on it.
+    /// A region with a legacy Windlight row and no extended one has it converted once at start (<see cref="WindlightConverter"/>); the legacy capability
+    /// (<see cref="EnvironmentModule"/>) goes on working beside this one until it is retired.
+    /// </summary>
+    public class ExtEnvironmentModule : INonSharedRegionModule, IExtEnvironment
+    {
+        private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
+
+        /// <summary>Group power 46 (<c>GP_LAND_ALLOW_ENVIRONMENT</c> in the viewers): a member of the group that owns a parcel may change its environment.</summary>
+        public const ulong LandEnvironmentPower = 1UL << 46;
+
+        private Scene m_scene;
+        private EnvironmentState m_state;
+        private bool m_enabled = true;
+
+        #region INonSharedRegionModule
+
+        public string Name { get { return "ExtEnvironmentModule"; } }
+
+        public Type ReplaceableInterface { get { return null; } }
+
+        public void Initialize(IConfigSource source)
+        {
+            IConfig config = source.Configs["Environment"];
+            if (config != null)
+                m_enabled = config.GetBoolean("Enabled", true);
+        }
+
+        public void AddRegion(Scene scene)
+        {
+            if (!m_enabled)
+                return;
+
+            m_scene = scene;
+            m_state = new EnvironmentState(scene.RegionInfo.RegionID, scene.StorageManager.DataStore, ReadAsset);
+            if (m_state.Load())
+                m_state.ConvertLegacyOnce();
+            scene.RegisterModuleInterface<IExtEnvironment>(this);
+        }
+
+        public void RegionLoaded(Scene scene)
+        {
+            if (!m_enabled)
+                return;
+
+            scene.EventManager.OnRegisterCaps += OnRegisterCaps;
+            scene.EventManager.OnLandObjectRemoved += OnLandObjectRemoved;
+        }
+
+        public void RemoveRegion(Scene scene)
+        {
+            if (!m_enabled)
+                return;
+
+            scene.EventManager.OnRegisterCaps -= OnRegisterCaps;
+            scene.EventManager.OnLandObjectRemoved -= OnLandObjectRemoved;
+            m_scene = null;
+        }
+
+        public void Close() { }
+
+        #endregion
+
+        #region IExtEnvironment
+
+        public int ParcelEnvironmentVersion(UUID parcelId)
+        {
+            return m_state == null ? EnvironmentState.UnsetVersion : m_state.ParcelVersion(parcelId);
+        }
+
+        public bool AllowParcelEnvironment { get { return m_state == null || m_state.AllowParcelOverride; } }
+
+        public void ReplaceRegionFromWindlight(string legacyLlsd)
+        {
+            if (m_state != null && m_state.ReplaceRegionFromWindlight(legacyLlsd, StoredEnvironment.SourceViewer))
+                RegionChanged();
+        }
+
+        #endregion
+
+        private AssetBase ReadAsset(UUID id)
+        {
+            try
+            {
+                return m_scene.CommsManager.AssetCache.GetAsset(id, AssetRequestInfo.GenericNetRequest());
+            }
+            catch (Exception e)
+            {
+                m_log.WarnFormat("[ENVIRONMENT]: Settings asset {0} could not be read ({1})", id, e.GetType().Name);
+                return null;
+            }
+        }
+
+        private void OnLandObjectRemoved(UUID globalId)
+        {
+            m_state?.ParcelRemoved(globalId);
+        }
+
+        private void OnRegisterCaps(UUID agentId, Caps caps)
+        {
+            if (m_state == null)
+                return;
+            RegisterCaps(m_scene, m_state, this, agentId, caps);
+        }
+
+        /// <summary>Registers the capability for one agent: one URL, three verbs. Public so a test can do it with a scene and a Caps.</summary>
+        public static void RegisterCaps(Scene scene, EnvironmentState state, ExtEnvironmentModule module, UUID agentId, Caps caps)
+        {
+            ExtEnvironmentCaps handler = new ExtEnvironmentCaps(scene, state, module, agentId);
+            string path = caps.CapsBase + "/" + UUID.Random();
+
+            // The capability's name is what the seed answer lists; the other two verbs share the URL (CapsHandlers removes all of them with it).
+            caps.RegisterHandler("ExtEnvironment", new RestStreamHandler("GET", path, handler.Get));
+            caps.HttpListener.AddStreamHandler(new RestStreamHandler("PUT", path, handler.Put));
+            caps.HttpListener.AddStreamHandler(new RestStreamHandler("DELETE", path, handler.Delete));
+        }
+
+        /// <summary>The agents are told the region's environment changed.</summary>
+        internal void RegionChanged()
+        {
+            Scene scene = m_scene;
+            IEstateModule estate = scene?.RequestModuleInterface<IEstateModule>();
+            if (estate != null)
+                estate.sendRegionInfoPacketToAll();
+        }
+
+        /// <summary>The agents on the parcel are told its environment changed (a new version in their <c>ParcelProperties</c>).</summary>
+        internal static void ParcelChanged(ILandObject parcel)
+        {
+            parcel.sendLandUpdateToAvatarsOverParcel();
+        }
+    }
+
+    /// <summary>What <see cref="ExtEnvironmentModule"/> does for one agent, away from the HTTP plumbing.</summary>
+    public class ExtEnvironmentCaps
+    {
+        private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
+
+        private readonly Scene m_scene;
+        private readonly EnvironmentState m_state;
+        private readonly ExtEnvironmentModule m_module;
+        private readonly UUID m_agentId;
+
+        public ExtEnvironmentCaps(Scene scene, EnvironmentState state, ExtEnvironmentModule module, UUID agentId)
+        {
+            m_scene = scene;
+            m_state = state;
+            m_module = module;
+            m_agentId = agentId;
+        }
+
+        private static string Reply(OSHttpResponse response, int status, OSDMap body)
+        {
+            response.StatusCode = status;
+            response.ContentType = "application/llsd+xml";
+            return OSDParser.SerializeLLSDXmlString(body);
+        }
+
+        private static string Refuse(OSHttpResponse response, HttpStatusCode status, string message)
+        {
+            // Nothing of the request is echoed: the message is ours.
+            return Reply(response, (int)status, new OSDMap { ["success"] = OSD.FromBoolean(false), ["message"] = OSD.FromString(message) });
+        }
+
+        /// <summary>Where a request points: the region (<c>parcelId</c> zero, no parcel), or a parcel by its local id. False with the answer to give.</summary>
+        private bool Resolve(OSHttpRequest request, OSHttpResponse response, out UUID parcelId, out int localId, out int trackNo, out ILandObject parcel, out string refusal)
+        {
+            parcelId = UUID.Zero;
+            localId = -1;
+            trackNo = -1;
+            parcel = null;
+            refusal = null;
+
+            string track = request.QueryString["trackno"];
+            if (!string.IsNullOrEmpty(track) && !int.TryParse(track, out trackNo))
+            {
+                refusal = Refuse(response, HttpStatusCode.BadRequest, "That track does not exist.");
+                return false;
+            }
+
+            string parcelText = request.QueryString["parcelid"];
+            if (string.IsNullOrEmpty(parcelText))
+                return true;
+
+            if (!int.TryParse(parcelText, out localId) || localId <= 0)
+            {
+                refusal = Refuse(response, HttpStatusCode.BadRequest, "That parcel does not exist.");
+                return false;
+            }
+
+            parcel = m_scene.LandChannel.GetLandObject(localId);
+            if (parcel == null)
+            {
+                refusal = Refuse(response, HttpStatusCode.NotFound, "That parcel does not exist.");
+                return false;
+            }
+            parcelId = parcel.landData.GlobalID;
+            return true;
+        }
+
+        /// <summary>May this agent change that environment? A region's: an estate manager. A parcel's: the owner and the group power when the region allows it, an estate manager always.</summary>
+        private bool MayChange(ILandObject parcel)
+        {
+            if (m_scene.Permissions.CanIssueEstateCommand(m_agentId, false))
+                return true;
+            if (parcel == null || !m_state.AllowParcelOverride)
+                return false;
+            return m_scene.Permissions.CanEditParcel(m_agentId, parcel, (GroupPowers)ExtEnvironmentModule.LandEnvironmentPower);
+        }
+
+        private string Denied(OSHttpResponse response, ILandObject parcel)
+        {
+            m_log.InfoFormat("[ENVIRONMENT]: {0} may not change the environment of {1} in {2}", m_agentId, parcel == null ? "the region" : "a parcel", m_scene.RegionInfo.RegionName);
+            if (parcel != null && !m_state.AllowParcelOverride)
+                return Refuse(response, HttpStatusCode.Forbidden, "This region does not allow parcel environments.");
+            return Refuse(response, HttpStatusCode.Forbidden, parcel == null ? "Insufficient estate permissions." : "You may not change the environment of this parcel.");
+        }
+
+        public string Get(string request, string path, string param, OSHttpRequest httpRequest, OSHttpResponse httpResponse)
+        {
+            try
+            {
+                if (!Resolve(httpRequest, httpResponse, out UUID parcelId, out int localId, out _, out _, out string refusal))
+                    return refusal;
+
+                OSDMap body = new OSDMap { ["success"] = OSD.FromBoolean(true), ["environment"] = m_state.Describe(parcelId, localId) };
+                return Reply(httpResponse, (int)HttpStatusCode.OK, body);
+            }
+            catch (Exception e)
+            {
+                m_log.ErrorFormat("[ENVIRONMENT]: Reading an environment for {0} failed ({1})", m_agentId, e.GetType().Name);
+                return Refuse(httpResponse, HttpStatusCode.InternalServerError, "The environment could not be read.");
+            }
+        }
+
+        public string Put(string request, string path, string param, OSHttpRequest httpRequest, OSHttpResponse httpResponse)
+        {
+            try
+            {
+                if (!Resolve(httpRequest, httpResponse, out UUID parcelId, out int localId, out int trackNo, out ILandObject parcel, out string refusal))
+                    return refusal;
+                if (!MayChange(parcel))
+                    return Denied(httpResponse, parcel);
+
+                EnvironmentUpdate update = m_state.Apply(parcelId, localId, trackNo, request);
+                return Finish(httpResponse, update, parcel);
+            }
+            catch (Exception e)
+            {
+                m_log.ErrorFormat("[ENVIRONMENT]: Setting an environment for {0} failed ({1})", m_agentId, e.GetType().Name);
+                return Refuse(httpResponse, HttpStatusCode.InternalServerError, "The environment could not be set.");
+            }
+        }
+
+        public string Delete(string request, string path, string param, OSHttpRequest httpRequest, OSHttpResponse httpResponse)
+        {
+            try
+            {
+                if (!Resolve(httpRequest, httpResponse, out UUID parcelId, out int localId, out int trackNo, out ILandObject parcel, out string refusal))
+                    return refusal;
+                if (!MayChange(parcel))
+                    return Denied(httpResponse, parcel);
+
+                EnvironmentUpdate update = m_state.Reset(parcelId, localId, trackNo);
+                return Finish(httpResponse, update, parcel);
+            }
+            catch (Exception e)
+            {
+                m_log.ErrorFormat("[ENVIRONMENT]: Resetting an environment for {0} failed ({1})", m_agentId, e.GetType().Name);
+                return Refuse(httpResponse, HttpStatusCode.InternalServerError, "The environment could not be reset.");
+            }
+        }
+
+        private string Finish(OSHttpResponse httpResponse, EnvironmentUpdate update, ILandObject parcel)
+        {
+            if (!update.Ok)
+                return Refuse(httpResponse, (HttpStatusCode)update.Status, update.Message);
+
+            m_log.InfoFormat("[ENVIRONMENT]: {0} changed the environment of {1} in {2}", m_agentId, parcel == null ? "the region" : "a parcel", m_scene.RegionInfo.RegionName);
+            if (parcel == null)
+                m_module.RegionChanged();
+            else
+                ExtEnvironmentModule.ParcelChanged(parcel);
+
+            return Reply(httpResponse, (int)HttpStatusCode.OK, new OSDMap { ["success"] = OSD.FromBoolean(true), ["environment"] = update.Environment });
+        }
+    }
+}

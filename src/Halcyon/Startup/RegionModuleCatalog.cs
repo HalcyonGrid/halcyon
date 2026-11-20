@@ -80,6 +80,8 @@ namespace Halcyon
             new RegionModuleEntry("PlusParcelModule", typeof(Halcyon.Region.CoreModules.Plus.PlusParcelModule)),
             new RegionModuleEntry("UrlModule", typeof(Halcyon.Region.CoreModules.Scripting.LSLHttp.UrlModule)),
             new RegionModuleEntry("EnvironmentModule", typeof(Halcyon.Region.CoreModules.World.LightShare.EnvironmentModule)),
+            new RegionModuleEntry("ExtEnvironmentModule", typeof(Halcyon.Region.CoreModules.World.LightShare.ExtEnvironmentModule)),
+            new RegionModuleEntry("SettingsCapsModule", typeof(Halcyon.Region.CoreModules.Capabilities.SettingsCapsModule)),
             new RegionModuleEntry("MoapModule", typeof(Halcyon.Region.CoreModules.World.Media.Moap.MoapModule)),
             new RegionModuleEntry("Halcyon.Region.CoreModules.Capabilities.TaskInventoryCapsModule", typeof(Halcyon.Region.CoreModules.Capabilities.TaskInventoryCapsModule)),
             new RegionModuleEntry("TerrainModule", typeof(Halcyon.Region.CoreModules.World.Terrain.TerrainModule)),

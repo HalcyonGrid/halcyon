@@ -55,7 +55,8 @@ namespace Halcyon.Region.Framework.Interfaces
                                   uint ttl, UUID transactionID, bool fromGroup, byte[] binaryBucket);
         void ChatterBoxSessionAgentListUpdates(UUID sessionID, UUID fromAgent, UUID toAgent, bool canVoiceChat, 
                                                bool isModerator, bool textMute, byte dialog);
-        void ParcelProperties(ParcelPropertiesMessage parcelPropertiesMessage, UUID avatarID);
+        /// <summary>The parcel's properties, with the block the viewers read its environment's version and the region's switch for parcel environments from (docs/environment.md).</summary>
+        void ParcelProperties(ParcelPropertiesMessage parcelPropertiesMessage, UUID avatarID, int environmentVersion, bool allowEnvironmentOverride);
         void GroupMembership(AgentGroupDataUpdatePacket groupUpdate, UUID avatarID);
         void ScriptRunning(UUID objectID, UUID itemID, bool running, bool mono, UUID avatarID);
         void QueryReply(PlacesReplyPacket groupUpdate, UUID avatarID);

@@ -46,6 +46,11 @@ namespace Halcyon.Region.Framework.Interfaces
         /// </summary>
         void sendRegionHandshakeToAll();
 
+        /// <summary>
+        /// Send every agent the region's info (<c>RegionInfo</c>): the viewers ask for the region's environment again when they get one (docs/environment.md).
+        /// </summary>
+        void sendRegionInfoPacketToAll();
+
         // Interface for llManageEstateAccess
         EstateResult EstateBanUser(UUID user, bool isBanned);
         EstateResult EstateAllowUser(UUID user, bool isAllowed);

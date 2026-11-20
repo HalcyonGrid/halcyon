@@ -1,0 +1,27 @@
+<Nini>
+  <!--
+    Halcyon's default environments: a clear daytime sky, a calm water and a day cycle of one 24-hour day (docs/environment.md), as settings assets (asset type 56).
+    The files are GENERATED from src/Halcyon.Region/CoreModules/World/Environment/DefaultEnvironments.cs by the test DefaultEnvironmentsTests (set
+    HALCYON_UPDATE_ENVIRONMENT_ASSETS=1 to rewrite them); the test fails when a file differs from the code or an id here differs from the code's.
+    The asset ids are fixed: they are made from a name inside a namespace and never change once shipped (an asset store never replaces an asset: a changed
+    default takes a new name, and so a new id).
+  -->
+  <Section Name="Halcyon Clear Day">
+    <Key Name="assetID" Value="7b3a4999-6a36-5378-879c-a5bf2557841f"/>
+    <Key Name="name" Value="Halcyon Clear Day"/>
+    <Key Name="assetType" Value="56"/>
+    <Key Name="fileName" Value="clear-day-sky.llsd"/>
+  </Section>
+  <Section Name="Halcyon Calm Water">
+    <Key Name="assetID" Value="bba468d9-d840-557b-825f-eba336ecb704"/>
+    <Key Name="name" Value="Halcyon Calm Water"/>
+    <Key Name="assetType" Value="56"/>
+    <Key Name="fileName" Value="calm-water.llsd"/>
+  </Section>
+  <Section Name="Halcyon Day">
+    <Key Name="assetID" Value="513448de-c4fb-55a6-8207-0588766a03f2"/>
+    <Key Name="name" Value="Halcyon Day"/>
+    <Key Name="assetType" Value="56"/>
+    <Key Name="fileName" Value="halcyon-day.llsd"/>
+  </Section>
+</Nini>

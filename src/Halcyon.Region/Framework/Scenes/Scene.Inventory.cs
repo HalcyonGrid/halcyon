@@ -1500,6 +1500,14 @@ namespace Halcyon.Region.Framework.Scenes
             if (!Permissions.CanCreateUserInventory(invType, remoteClient.AgentId))
                 return;
 
+            if (transactionID == UUID.Zero && assetType == (sbyte)AssetType.Settings)
+            {
+                // A new sky, water or day cycle: the default of its kind, never an empty asset (brief 16).
+                if (!TryCreateDefaultSettingsItem(remoteClient, folderID, name, callbackID, description, invType, nextOwnerMask, creationDate, wearableType))
+                    m_log.WarnFormat("[AGENT INVENTORY]: {0} asked for a settings item of a kind that does not exist", remoteClient.AgentId);
+                return;
+            }
+
             if (transactionID == UUID.Zero)
             {
                 UserProfileData profile = CommsManager.UserService.GetUserProfile(remoteClient.AgentId);

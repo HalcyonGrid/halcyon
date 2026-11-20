@@ -1,0 +1,523 @@
+// Copyright (c) InWorldz Halcyon Developers. All rights reserved. Licensed under the BSD 3-clause licence in the repository's LICENSE file.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Net;
+using System.Reflection;
+using System.Text;
+using Halcyon.Framework;
+using Halcyon.Region.Framework.Interfaces;
+using LibreMetaverse;
+using LibreMetaverse.StructuredData;
+using log4net;
+
+namespace Halcyon.Region.CoreModules.World.LightShare
+{
+    /// <summary>What a change to an environment came to: the HTTP status the capability answers with, a message for the viewer when it failed, and the environment as it now is.</summary>
+    public sealed class EnvironmentUpdate
+    {
+        public int Status = (int)HttpStatusCode.OK;
+        public string Message;
+        public OSDMap Environment;
+        public bool Changed;
+
+        public bool Ok { get { return Status == (int)HttpStatusCode.OK; } }
+
+        public static EnvironmentUpdate Fail(HttpStatusCode status, string message) { return new EnvironmentUpdate { Status = (int)status, Message = message }; }
+    }
+
+    /// <summary>
+    /// The extended environments of one region and its parcels, and the rules for changing them (handoff brief 16 item 3): every change is checked, stored, and only then visible; the version
+    /// of a row rises with each. The HTTP and permission side is the capability's (<see cref="ExtEnvironmentCaps"/>); this class takes a request body already read and answers with the
+    /// document a viewer expects (docs/environment.md).
+    /// </summary>
+    public sealed class EnvironmentState
+    {
+        private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
+
+        /// <summary>The viewers' value for "this parcel has no environment of its own" (<c>UNSET_PARCEL_ENVIRONMENT_VERSION</c>).</summary>
+        public const int UnsetVersion = -1;
+
+        private sealed class Entry
+        {
+            public StoredEnvironment Row;
+            public OSDMap Day;   // the parsed day cycle of Row, or null when it has none of its own
+        }
+
+        private readonly object m_lock = new object();
+        private readonly UUID m_regionId;
+        private readonly IRegionDataStore m_store;
+        private readonly Func<UUID, AssetBase> m_readAsset;
+        private Entry m_region;
+        private readonly Dictionary<UUID, Entry> m_parcels = new Dictionary<UUID, Entry>();
+
+        /// <summary>The default day cycle, parsed once: a region with none of its own answers with it.</summary>
+        private static readonly OSDMap DefaultDay = DefaultEnvironments.DefaultDayCycle();
+        private static readonly string DefaultDayText = SettingsAsset.ToStoredText(DefaultDay);
+
+        public EnvironmentState(UUID regionId, IRegionDataStore store, Func<UUID, AssetBase> readAsset)
+        {
+            m_regionId = regionId;
+            m_store = store;
+            m_readAsset = readAsset;
+        }
+
+        /// <summary>Loads what the database holds. False when the tables could not be read (an operator has not run the upgrade): the state is then empty and every write will fail the same way.</summary>
+        public bool Load()
+        {
+            try
+            {
+                StoredEnvironment region = m_store.LoadRegionExtEnvironment(m_regionId);
+                List<StoredEnvironment> parcels = m_store.LoadParcelExtEnvironments(m_regionId);
+                lock (m_lock)
+                {
+                    m_region = region == null ? null : Wrap(region);
+                    m_parcels.Clear();
+                    foreach (StoredEnvironment parcel in parcels)
+                        m_parcels[parcel.ParcelId] = Wrap(parcel);
+                }
+                return true;
+            }
+            catch (Exception e)
+            {
+                m_log.ErrorFormat("[ENVIRONMENT]: The extended environments of region {0} could not be read ({1}). Run `hc-database --upgrade --type rdb` on the region database (docs/database.md).", m_regionId, e.GetType().Name);
+                return false;
+            }
+        }
+
+        private static Entry Wrap(StoredEnvironment row)
+        {
+            OSDMap day = null;
+            if (row.DayCycle != null)
+            {
+                // What the database holds was checked when it was stored; a row that no longer is (edited by hand) is read as having no day cycle of its own.
+                SettingsCheck check = SettingsAsset.Check(row.DayCycle);
+                if (check.Ok && check.Kind == SettingsKind.DayCycle)
+                    day = check.Settings;
+                else
+                    row.DayCycle = null;
+            }
+            return new Entry { Row = row, Day = day };
+        }
+
+        public bool HasRegionRow { get { lock (m_lock) return m_region != null; } }
+
+        public bool AllowParcelOverride { get { lock (m_lock) return m_region == null || m_region.Row.AllowParcelOverride; } }
+
+        public int ParcelVersion(UUID parcelId)
+        {
+            lock (m_lock)
+                return m_parcels.TryGetValue(parcelId, out Entry e) ? e.Row.Version : UnsetVersion;
+        }
+
+        /// <summary>The version of the region's environment.</summary>
+        public int RegionVersion { get { lock (m_lock) return m_region == null ? 1 : m_region.Row.Version; } }
+
+        #region Reading
+
+        /// <summary>The <c>environment</c> map of a read: a region's (<paramref name="parcelId"/> zero) or a parcel's, as the viewers' <c>EnvironmentInfo::extract</c> reads it.</summary>
+        public OSDMap Describe(UUID parcelId, int parcelLocalId)
+        {
+            lock (m_lock)
+                return DescribeLocked(parcelId, parcelLocalId);
+        }
+
+        private OSDMap DescribeLocked(UUID parcelId, int parcelLocalId)
+        {
+            bool region = parcelId == UUID.Zero;
+            Entry entry = region ? m_region : (m_parcels.TryGetValue(parcelId, out Entry p) ? p : null);
+            StoredEnvironment row = entry == null ? DefaultRow(region ? UUID.Zero : parcelId) : entry.Row;
+            OSDMap day = entry == null ? null : entry.Day;
+            string dayText = row.DayCycle;
+            if (day == null && region)
+            {
+                day = DefaultDay;
+                dayText = DefaultDayText;
+            }
+
+            OSDMap env = new OSDMap
+            {
+                ["region_id"] = OSD.FromUUID(m_regionId),
+                ["parcel_id"] = OSD.FromInteger(region ? -1 : parcelLocalId),
+                ["is_default"] = OSD.FromBoolean(entry == null || row.DayCycle == null),
+                ["env_version"] = OSD.FromInteger(entry == null && !region ? UnsetVersion : row.Version),
+                ["day_length"] = OSD.FromInteger(row.DayLength),
+                ["day_offset"] = OSD.FromInteger(row.DayOffset),
+                ["flags"] = OSD.FromInteger((int)row.Flags),
+            };
+
+            if (region)
+                env["track_altitudes"] = new OSDArray { OSD.FromReal(row.Altitudes[0]), OSD.FromReal(row.Altitudes[1]), OSD.FromReal(row.Altitudes[2]) };
+
+            if (day != null)
+            {
+                env["day_cycle"] = day;
+                env["day_hash"] = OSD.FromInteger(Hash(dayText));
+                env["day_names"] = OSD.FromString(string.IsNullOrEmpty(row.DayName) ? day["name"].AsString() : row.DayName);
+                UUID asset = row.DayCycle == null && region ? DefaultEnvironments.DayCycleAssetId : row.DayAssetId;
+                if (asset != UUID.Zero)
+                    env["day_asset"] = OSD.FromUUID(asset);
+            }
+            return env;
+        }
+
+        private StoredEnvironment DefaultRow(UUID parcelId)
+        {
+            return new StoredEnvironment { RegionId = m_regionId, ParcelId = parcelId, Version = 1 };
+        }
+
+        /// <summary>A small number that changes when the text does (FNV-1a): the viewers compare it to know whether the day cycle they hold is this one.</summary>
+        private static int Hash(string text)
+        {
+            uint h = 2166136261;
+            foreach (byte b in Encoding.UTF8.GetBytes(text ?? string.Empty))
+                h = (h ^ b) * 16777619;
+            return (int)(h & 0x7fffffff);
+        }
+
+        #endregion
+
+        #region Changing
+
+        private StoredEnvironment Current(UUID parcelId)
+        {
+            bool region = parcelId == UUID.Zero;
+            Entry entry = region ? m_region : (m_parcels.TryGetValue(parcelId, out Entry p) ? p : null);
+            return entry == null ? DefaultRow(parcelId) : entry.Row.Clone();
+        }
+
+        private OSDMap CurrentDay(UUID parcelId)
+        {
+            Entry entry = parcelId == UUID.Zero ? m_region : (m_parcels.TryGetValue(parcelId, out Entry p) ? p : null);
+            if (entry != null && entry.Day != null)
+                return (OSDMap)OSDParser.DeserializeLLSDNotation(SettingsAsset.ToStoredText(entry.Day));   // a copy to work on
+            return (OSDMap)OSDParser.DeserializeLLSDNotation(DefaultDayText);
+        }
+
+        /// <summary>
+        /// Applies the body of a <c>PUT</c>: <c>{ environment: { day_length, day_offset, track_altitudes, day_cycle | day_asset (+ day_name), flags } }</c>.
+        /// <paramref name="trackNo"/> is -1 for none. Nothing changes unless everything in the request is acceptable.
+        /// </summary>
+        public EnvironmentUpdate Apply(UUID parcelId, int parcelLocalId, int trackNo, string requestBody)
+        {
+            if (!LlsdGuard.TryParse(requestBody, SettingsAsset.MaxBytes + 4096, out OSD parsed, out string guardError))
+                return EnvironmentUpdate.Fail(HttpStatusCode.BadRequest, guardError);
+
+            OSDMap env = (parsed as OSDMap)?["environment"] as OSDMap;
+            if (env == null)
+                return EnvironmentUpdate.Fail(HttpStatusCode.BadRequest, "The request holds no environment.");
+            if (trackNo < -1 || trackNo > SettingsAsset.MaxTracks - 1)
+                return EnvironmentUpdate.Fail(HttpStatusCode.BadRequest, "That track does not exist.");
+
+            bool region = parcelId == UUID.Zero;
+            lock (m_lock)
+            {
+                StoredEnvironment next = Current(parcelId);
+                string dayText = null;   // the new day cycle, when this request changes it
+
+                // The day cycle first: it can fail for reasons the numbers cannot.
+                if (env.TryGetValue("day_cycle", out OSD inline) && inline.Type != OSDType.Unknown)
+                {
+                    if (trackNo != -1)
+                        return EnvironmentUpdate.Fail(HttpStatusCode.BadRequest, "A day cycle cannot be applied to one track.");
+                    SettingsCheck check = SettingsAsset.CheckParsed(inline);
+                    if (!check.Ok)
+                        return EnvironmentUpdate.Fail(HttpStatusCode.BadRequest, check.Error);
+                    if (check.Kind != SettingsKind.DayCycle)
+                        return EnvironmentUpdate.Fail(HttpStatusCode.BadRequest, "That is not a day cycle.");
+                    dayText = SettingsAsset.ToStoredText(check.Settings);
+                    next.DayAssetId = UUID.Zero;
+                    next.DayName = check.Name;
+                }
+                else if (env.TryGetValue("day_asset", out OSD assetValue) && assetValue.Type != OSDType.Unknown)
+                {
+                    EnvironmentUpdate failure = ApplyAsset(parcelId, trackNo, env, assetValue, next, out dayText);
+                    if (failure != null)
+                        return failure;
+                }
+
+                EnvironmentUpdate numbers = ApplyNumbers(env, region, next);
+                if (numbers != null)
+                    return numbers;
+
+                if (dayText != null)
+                    next.DayCycle = dayText;
+                next.Version = (m_region == null && region ? 1 : Current(parcelId).Version) + 1;
+                next.Source = StoredEnvironment.SourceViewer;
+                next.RegionId = m_regionId;
+                next.ParcelId = parcelId;
+
+                EnvironmentUpdate stored = Store(next, region);
+                if (stored != null)
+                    return stored;
+                return new EnvironmentUpdate { Changed = true, Environment = DescribeLocked(parcelId, parcelLocalId) };
+            }
+        }
+
+        private static EnvironmentUpdate ApplyNumbers(OSDMap env, bool region, StoredEnvironment next)
+        {
+            if (env.TryGetValue("day_length", out OSD length) && length.Type != OSDType.Unknown && length.AsInteger() > 0)
+            {
+                if (!SettingsAsset.DayLengthOk(length.AsInteger()))
+                    return EnvironmentUpdate.Fail(HttpStatusCode.BadRequest, "The day length must be between 4 hours and 7 days.");
+                next.DayLength = length.AsInteger();
+            }
+            if (env.TryGetValue("day_offset", out OSD offset) && offset.Type != OSDType.Unknown && offset.AsInteger() > 0)
+            {
+                if (!SettingsAsset.DayOffsetOk(offset.AsInteger()))
+                    return EnvironmentUpdate.Fail(HttpStatusCode.BadRequest, "The day offset must be between 0 and 24 hours.");
+                next.DayOffset = offset.AsInteger();
+            }
+
+            if (region && env.TryGetValue("track_altitudes", out OSD alts) && alts is OSDArray list)
+            {
+                if (list.Count != 3 || list.Any(a => a.Type != OSDType.Real && a.Type != OSDType.Integer))
+                    return EnvironmentUpdate.Fail(HttpStatusCode.BadRequest, "There must be three track altitudes.");
+                double[] values = list.Select(a => a.AsReal()).ToArray();
+                if (values.Any(v => double.IsNaN(v) || double.IsInfinity(v) || v <= 0 || v > 10000) || !(values[0] < values[1] && values[1] < values[2]))
+                    return EnvironmentUpdate.Fail(HttpStatusCode.BadRequest, "The track altitudes must rise, between 0 and 10000 metres.");
+                next.Altitudes = values;
+            }
+
+            if (env.TryGetValue("flags", out OSD flags) && flags.Type != OSDType.Unknown)
+                next.Flags = (uint)flags.AsInteger() & 0xffff;
+            return null;
+        }
+
+        private EnvironmentUpdate ApplyAsset(UUID parcelId, int trackNo, OSDMap env, OSD assetValue, StoredEnvironment next, out string dayText)
+        {
+            dayText = null;
+            UUID assetId = assetValue.AsUUID();
+            AssetBase asset = assetId == UUID.Zero ? null : m_readAsset(assetId);
+            if (asset == null || asset.Type != (sbyte)AssetType.Settings)
+                return EnvironmentUpdate.Fail(HttpStatusCode.BadRequest, "That settings asset cannot be found.");
+
+            SettingsCheck check = SettingsAsset.Check(asset.Data);
+            if (!check.Ok)
+                return EnvironmentUpdate.Fail(HttpStatusCode.BadRequest, check.Error);
+
+            OSDMap day;
+            string error = Combine(CurrentDay(parcelId), check, trackNo, out day);
+            if (error != null)
+                return EnvironmentUpdate.Fail(HttpStatusCode.BadRequest, error);
+
+            SettingsCheck whole = SettingsAsset.CheckParsed(day);
+            if (!whole.Ok)
+                return EnvironmentUpdate.Fail(HttpStatusCode.BadRequest, whole.Error);
+
+            dayText = SettingsAsset.ToStoredText(whole.Settings);
+            bool wholeDay = trackNo == -1 && check.Kind == SettingsKind.DayCycle;
+            next.DayAssetId = wholeDay ? assetId : UUID.Zero;
+            string name = env.TryGetValue("day_name", out OSD named) && named.Type == OSDType.String ? named.AsString().Trim() : string.Empty;
+            next.DayName = name.Length > 0 ? new string(name.Where(c => !char.IsControl(c)).Take(SettingsAsset.MaxNameLength).ToArray()) : (wholeDay ? check.Name : whole.Name);
+            return null;
+        }
+
+        /// <summary>
+        /// A settings asset applied to a day cycle: a day cycle replaces it (or, with a track number, only that track of it); a sky replaces the sky tracks (or the one given), a water the water
+        /// track. A sky never goes on the water track nor a water on a sky track. Frames the result no longer uses are dropped.
+        /// </summary>
+        private static string Combine(OSDMap current, SettingsCheck asset, int trackNo, out OSDMap result)
+        {
+            result = current;
+            OSDArray tracks = (OSDArray)current["tracks"];
+            OSDMap frames = (OSDMap)current["frames"];
+            while (tracks.Count < SettingsAsset.MaxTracks)
+                tracks.Add(new OSDArray());
+
+            switch (asset.Kind)
+            {
+                case SettingsKind.DayCycle:
+                    if (trackNo == -1)
+                    {
+                        result = asset.Settings;
+                        return null;
+                    }
+                    OSDArray theirTracks = (OSDArray)asset.Settings["tracks"];
+                    OSDMap theirFrames = (OSDMap)asset.Settings["frames"];
+                    if (trackNo >= theirTracks.Count || ((OSDArray)theirTracks[trackNo]).Count == 0)
+                        return "That day cycle has nothing on that track.";
+                    tracks[trackNo] = theirTracks[trackNo];
+                    foreach (OSD key in (OSDArray)theirTracks[trackNo])
+                    {
+                        string name = ((OSDMap)key).TryGetValue("key_name", out OSD n) ? n.AsString() : null;
+                        if (name != null && theirFrames.TryGetValue(name, out OSD frame))
+                            frames[name] = frame;
+                    }
+                    break;
+
+                case SettingsKind.Sky:
+                    if (trackNo == 0)
+                        return "A sky cannot be put on the water track.";
+                    string skyFrame = FrameName("sky", asset.Settings);
+                    frames[skyFrame] = asset.Settings;
+                    OSDArray skyKey = new OSDArray { new OSDMap { ["key_keyframe"] = OSD.FromReal(0), ["key_name"] = OSD.FromString(skyFrame) } };
+                    if (trackNo == -1)
+                    {
+                        tracks[1] = skyKey;
+                        for (int i = 2; i < tracks.Count; i++)
+                            tracks[i] = new OSDArray();
+                    }
+                    else
+                    {
+                        tracks[trackNo] = skyKey;
+                    }
+                    break;
+
+                default:
+                    if (trackNo > 0)
+                        return "A water cannot be put on a sky track.";
+                    string waterFrame = FrameName("water", asset.Settings);
+                    frames[waterFrame] = asset.Settings;
+                    tracks[0] = new OSDArray { new OSDMap { ["key_keyframe"] = OSD.FromReal(0), ["key_name"] = OSD.FromString(waterFrame) } };
+                    break;
+            }
+
+            // Keep the frames something refers to.
+            HashSet<string> used = new HashSet<string>();
+            foreach (OSD track in tracks)
+            {
+                foreach (OSD key in (OSDArray)track)
+                {
+                    if (((OSDMap)key).TryGetValue("key_name", out OSD n))
+                        used.Add(n.AsString());
+                }
+            }
+            foreach (string name in ((IDictionary<string, OSD>)frames).Keys.Where(k => !used.Contains(k)).ToList())
+                frames.Remove(name);
+
+            result = current;
+            return null;
+        }
+
+        private static string FrameName(string kind, OSDMap settings)
+        {
+            return kind + ":" + Hash(SettingsAsset.ToStoredText(settings)).ToString("x8");
+        }
+
+        /// <summary>Applies a <c>DELETE</c>: a parcel goes back to the region's environment, the region back to the default day, its lengths and its altitudes.</summary>
+        public EnvironmentUpdate Reset(UUID parcelId, int parcelLocalId, int trackNo)
+        {
+            if (trackNo != -1)
+                return EnvironmentUpdate.Fail(HttpStatusCode.BadRequest, "A track cannot be reset on its own.");
+
+            bool region = parcelId == UUID.Zero;
+            lock (m_lock)
+            {
+                StoredEnvironment current = Current(parcelId);
+                StoredEnvironment next = DefaultRow(parcelId);
+                next.AllowParcelOverride = current.AllowParcelOverride;   // an estate setting, not a viewer's environment
+                next.Version = (region && m_region == null ? 1 : current.Version) + 1;
+                next.Source = StoredEnvironment.SourceViewer;
+
+                EnvironmentUpdate stored = Store(next, region);
+                if (stored != null)
+                    return stored;
+                return new EnvironmentUpdate { Changed = true, Environment = DescribeLocked(parcelId, parcelLocalId) };
+            }
+        }
+
+        /// <summary>A legacy Windlight viewer saved its settings: the region's environment becomes their conversion. False (nothing changed) when they cannot be converted.</summary>
+        public bool ReplaceRegionFromWindlight(string legacyLlsd, byte source)
+        {
+            WindlightResult converted = WindlightConverter.Convert(legacyLlsd);
+            if (!converted.Ok)
+            {
+                m_log.WarnFormat("[ENVIRONMENT]: The Windlight settings of region {0} were not converted to an extended environment: {1}", m_regionId, converted.Error);
+                return false;
+            }
+
+            lock (m_lock)
+            {
+                StoredEnvironment next = Current(UUID.Zero);
+                next.DayCycle = SettingsAsset.ToStoredText(converted.DayCycle);
+                next.DayAssetId = UUID.Zero;
+                next.DayName = converted.DayCycle["name"].AsString();
+                next.Version = (m_region == null ? 1 : next.Version) + 1;
+                next.Source = source;
+                next.RegionId = m_regionId;
+                next.ParcelId = UUID.Zero;
+                if (Store(next, true) != null)
+                    return false;
+            }
+
+            foreach (string note in converted.Notes)
+                m_log.InfoFormat("[ENVIRONMENT]: Windlight settings of region {0}: {1}", m_regionId, note);
+            return true;
+        }
+
+        /// <summary>Writes a row and, once it is written, makes it visible. Null on success; otherwise the answer to give (the old row stays).</summary>
+        private EnvironmentUpdate Store(StoredEnvironment next, bool region)
+        {
+            try
+            {
+                if (region)
+                    m_store.StoreRegionExtEnvironment(next);
+                else
+                    m_store.StoreParcelExtEnvironment(next);
+            }
+            catch (Exception e)
+            {
+                m_log.ErrorFormat("[ENVIRONMENT]: The extended environment of region {0} could not be stored ({1}). Has `hc-database --upgrade --type rdb` been run on the region database?", m_regionId, e.GetType().Name);
+                return EnvironmentUpdate.Fail(HttpStatusCode.InternalServerError, "The region could not store the environment.");
+            }
+
+            Entry entry = Wrap(next);
+            if (region)
+                m_region = entry;
+            else
+                m_parcels[next.ParcelId] = entry;
+            return null;
+        }
+
+        /// <summary>The parcel is gone: its row goes with it.</summary>
+        public void ParcelRemoved(UUID parcelId)
+        {
+            lock (m_lock)
+            {
+                if (!m_parcels.Remove(parcelId))
+                    return;
+            }
+            try
+            {
+                m_store.RemoveParcelExtEnvironment(parcelId);
+            }
+            catch (Exception e)
+            {
+                m_log.WarnFormat("[ENVIRONMENT]: The environment of parcel {0} could not be removed ({1})", parcelId, e.GetType().Name);
+            }
+        }
+
+        /// <summary>
+        /// The first time a region starts with a legacy Windlight row and no extended one: converts it once. The extended row's existence is what makes it once.
+        /// </summary>
+        public void ConvertLegacyOnce()
+        {
+            string legacy;
+            lock (m_lock)
+            {
+                if (m_region != null)
+                    return;
+            }
+            try
+            {
+                legacy = m_store.LoadRegionEnvironmentString(m_regionId);
+            }
+            catch (Exception e)
+            {
+                m_log.WarnFormat("[ENVIRONMENT]: The legacy environment of region {0} could not be read ({1})", m_regionId, e.GetType().Name);
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(legacy))
+                return;
+            if (LlsdGuard.TryParse(legacy, WindlightConverter.MaxLegacyBytes, out OSD parsed, out _) && parsed is OSDArray header && header.Count < 4)
+                return;   // what the legacy capability answers when nothing was saved: only the region's header, no settings
+            if (ReplaceRegionFromWindlight(legacy, StoredEnvironment.SourceConvertedWindlight))
+                m_log.InfoFormat("[ENVIRONMENT]: The Windlight settings of region {0} were converted to an extended environment", m_regionId);
+        }
+
+        #endregion
+    }
+}
