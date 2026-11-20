@@ -114,11 +114,17 @@ namespace Halcyon.IntegrationTests.Viewer
             Assert.That(ReadPasswordColumns(account), Is.EqualTo(before), "an Argon2id login writes nothing");
 
             // The operator's view of the migration: this account is counted among those with Argon2id.
+            // The user server's output already holds a line of this form before anyone asks: at debug level it logs "[STARTUP]: Passwords: 0 accounts: 0 with Argon2id, ..." when it starts,
+            // while the database is still empty (the harness runs it at debug level). The test used to wait for "any such line" and read "the last one", so it read that start-up
+            // line, which says 0, unless something had left accounts in the database before the server started (then it passed on a line that was not the answer to its command).
+            // So it counts the lines there are before it asks, waits for one more, and reads that one. The console command reads the database directly (it does not use the 5-second
+            // cache of GET /v1/users/password-stats), so the account made above is in the count at once and nothing needs to wait for a cache window.
+            Regex answer = new Regex(@"(\d+) accounts: (\d+) with Argon2id, (\d+) with only the legacy hash");
+            int answered = answer.Matches(World.UserServer.Output()).Count;
             World.UserServer.WriteLine("show password-stats");
-            await WaitFor(() => Regex.Matches(World.UserServer.Output(), @"(\d+) accounts: (\d+) with Argon2id, (\d+) with only the legacy hash").Count > 0
-                && Regex.Matches(World.UserServer.Output(), @"accounts: (\d+) with Argon2id").Count > 0, "show password-stats to answer");
-            MatchCollection answers = Regex.Matches(World.UserServer.Output(), @"accounts: (\d+) with Argon2id");
-            Assert.That(int.Parse(answers[answers.Count - 1].Groups[1].Value), Is.GreaterThanOrEqualTo(1), World.UserServer.OutputTail());
+            await WaitFor(() => answer.Matches(World.UserServer.Output()).Count > answered, "show password-stats to answer");
+            MatchCollection answers = answer.Matches(World.UserServer.Output());
+            Assert.That(int.Parse(answers[answered].Groups[2].Value), Is.GreaterThanOrEqualTo(1), World.UserServer.OutputTail());
         }
 
         private static string[] ReadPasswordColumns(ViewerAccount account)

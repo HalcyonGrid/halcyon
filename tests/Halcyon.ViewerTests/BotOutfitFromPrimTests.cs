@@ -35,6 +35,7 @@ namespace Halcyon.IntegrationTests.Viewer
             "    listen(integer channel, string name, key id, string message)\n    {\n" +
             "        if (message == \"save\") { botSetOutfit(\"Guard\"); llSay(0, \"saved\"); }\n" +
             "        else if (message == \"create\") { bot = botCreateBot(\"Winged\", \"NAMEPART\", \"Guard\", llGetPos() + <2.0, 0.0, 0.0>, BOT_CREATE_DEFAULT); llSay(0, \"bot \" + (string)bot); }\n" +
+            "        else if (message == \"kill\") { botRemoveBot(bot); llSay(0, \"killed\"); }\n" +
             "        else if (message == \"saveas\") { integer rc = botOutfitSaveAs(bot, \"Guard copy\"); llSay(0, \"saveas \" + (string)rc); }\n" +
             "        else if (message == \"remove\") { integer rc = botOutfitRemove(\"Guard copy\", \"Wings\"); llSay(0, \"remove \" + (string)rc); }\n" +
             "        else if (message == \"add\") { integer rc = botOutfitAdd(\"Guard\", \"ITEMNAME\", 9); llSay(0, \"add \" + (string)rc); }\n" +
@@ -143,6 +144,18 @@ namespace Halcyon.IntegrationTests.Viewer
             return (bot, wings);
         }
 
+        /// <summary>
+        /// Removes the bot the script made, and waits for the viewer to be told it is gone. A bot outlives the avatar that owns it (it goes by script, or when the region stops), and the region
+        /// is shared by every fixture of the assembly: one left here is an avatar in the way of whatever counts avatars after (the bot partner fixture's tests failed on two of them).
+        /// </summary>
+        private static async Task RemoveTheBot(GodRezObjectTests.Visitor visitor, int channel, UUID bot)
+        {
+            visitor.Viewer.Client.Self.Chat("kill", channel, ChatType.Normal);
+            await LoginTests.WaitFor(() => visitor.HasHeard("killed"), "the script to remove the bot");
+            Simulator sim = visitor.Viewer.Client.Network.CurrentSim;
+            await LoginTests.WaitFor(() => !sim.ObjectsAvatars.Values.Any(a => a.ID == bot), "the bot to leave the viewer's world", 60);
+        }
+
         [Test]
         public async Task ABotWearsAnAttachmentRezzedFromTheAssetAnOutfitStoresAndSavesItAgain()
         {
@@ -178,6 +191,8 @@ namespace Halcyon.IntegrationTests.Viewer
                 Assert.That(visitor.HeardStartingWith("remove "), Is.EqualTo("remove 0"));
                 Assert.That(Rows(owner, "Guard copy"), Is.Empty);
                 Assert.That(Rows(owner, "Guard"), Has.Count.EqualTo(1), "only the copy changed");
+
+                await RemoveTheBot(visitor, channel, bot);
             }
         }
 
@@ -210,7 +225,7 @@ namespace Halcyon.IntegrationTests.Viewer
                 Assert.That(Rows(owner, "Guard"), Is.EqualTo(new[] { "9|1|" + GodRezObjectTests.ObjectName + "|" + asset }),
                     "the row botOutfitAdd wrote, through the user server");
 
-                await CreateTheBotAndSeeItsWings(visitor, channel);
+                (UUID bot, _) = await CreateTheBotAndSeeItsWings(visitor, channel);
 
                 visitor.Viewer.Client.Self.Chat("saveas", channel, ChatType.Normal);
                 await LoginTests.WaitFor(() => visitor.HeardStartingWith("saveas ") != null, "botOutfitSaveAs to return");
@@ -220,6 +235,8 @@ namespace Halcyon.IntegrationTests.Viewer
                 await LoginTests.WaitFor(() => visitor.HeardStartingWith("remove ") != null, "botOutfitRemove to return");
                 Assert.That(visitor.HeardStartingWith("remove "), Is.EqualTo("remove 0"));
                 Assert.That(Rows(owner, "Guard copy"), Is.Empty);
+
+                await RemoveTheBot(visitor, channel, bot);
             }
         }
 
