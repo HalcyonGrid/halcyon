@@ -36,6 +36,12 @@ namespace Halcyon.Region.Framework.Interfaces
         /// </summary>
         EnvironmentReadStatus ReadEnvironment(Vector3 position, System.Collections.Generic.IReadOnlyList<int> rules, double epochSeconds, out System.Collections.Generic.List<object> values, out int badRule);
 
+        /// <summary>The region's environment for a region archive: LLSD XML <c>{ environment: ... }</c>, the shape the capability answers with; null when there is nothing to write.</summary>
+        string ExportRegionEnvironment();
+
+        /// <summary>A region archive's environment is applied as a viewer's request is, checked whole before anything is stored. False, and nothing changed, when it is not acceptable.</summary>
+        bool ImportRegionEnvironment(string llsdXml);
+
         /// <summary>A legacy viewer saved Windlight settings: the region's extended environment becomes their conversion, and the agents are told.</summary>
         void ReplaceRegionFromWindlight(string legacyLlsd);
     }

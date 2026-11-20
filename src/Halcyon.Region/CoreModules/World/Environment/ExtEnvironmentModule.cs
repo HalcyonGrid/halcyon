@@ -129,6 +129,26 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             return EnvironmentValues.TryRead(day, length, offset, altitudes, position.Z, epochSeconds, rules, out values, out badRule) ? EnvironmentReadStatus.Ok : EnvironmentReadStatus.UnknownRule;
         }
 
+        public string ExportRegionEnvironment()
+        {
+            return m_state == null ? null : OSDParser.SerializeLLSDXmlString(new OSDMap { ["environment"] = m_state.Describe(UUID.Zero, -1) });
+        }
+
+        public bool ImportRegionEnvironment(string llsdXml)
+        {
+            if (m_state == null)
+                return false;
+
+            EnvironmentUpdate update = m_state.Apply(UUID.Zero, -1, -1, llsdXml);
+            if (!update.Ok)
+            {
+                m_log.WarnFormat("[ENVIRONMENT]: The environment of an archive was not applied to {0}: {1}", m_scene?.RegionInfo.RegionName, update.Message);
+                return false;
+            }
+            RegionChanged();
+            return true;
+        }
+
         public string RegionEnvironmentAsLegacy()
         {
             return m_state?.RegionAsLegacy();
