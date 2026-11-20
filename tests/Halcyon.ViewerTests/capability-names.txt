@@ -3,6 +3,7 @@ AcceptGroupInvite
 AgentPreferences
 AgentProfile
 AttachmentResources
+AvatarPickerSearch
 CopyInventoryFromNotecard
 CreateTaskInventoryItem
 DeclineFriendship

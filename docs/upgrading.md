@@ -120,6 +120,11 @@ region-tab's "Block parcel search" is now stored (the old message could not carr
 (Halcyon has none to give: a size of 0 KB beside an entry means "not known", and the totals are blank). **One changed bound on the old path as well:** a region-tab agent limit outside 0 to 255 is brought inside it (300 used to
 become 44), and an object bonus that is not a number from 0 to 100 is ignored.
 
+## The avatar picker finds display names: nothing to run (handoff brief 20 session C)
+
+With display names on ([display-names.md](display-names.md)) a region also offers `AvatarPickerSearch`: the viewer's avatar picker (the dialog behind "Add friend", "Invite to group", "Pay" and so on) finds residents by display name as
+well as by name, 20 searches a minute at most. Nothing to run, nothing to set, no schema change; with `[DisplayNames] Enabled = false` the viewer uses the message and finds legacy names only, as before.
+
 ## The script editor knows Halcyon's functions: nothing to run (handoff brief 20 session C)
 
 A region now announces `LSLSyntaxId` in its simulator features and offers `LSLSyntax` and `ScriptDefinitions` ([script-editor-syntax.md](script-editor-syntax.md)). **Nothing to run, nothing to set.** The viewers' script
