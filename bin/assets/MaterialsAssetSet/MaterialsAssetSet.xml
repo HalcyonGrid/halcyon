@@ -1,0 +1,14 @@
+<Nini>
+  <!--
+    Halcyon's blank PBR material (asset type 57): the default material (every value the glTF default, no texture), under the id the viewers name by a constant of their own
+    (BLANK_MATERIAL_ASSET_ID). The viewer uses it for the material picker's "blank" and for a material item whose asset id is null (docs/pbr-materials.md).
+    The file is GENERATED from GltfMaterialDocument.ToAssetBytes(GltfMaterialValues.Default()) by the test BlankMaterialAssetSetTests (set HALCYON_UPDATE_MATERIAL_ASSETS=1 to rewrite it);
+    the test fails when the file differs from the code. The id is the viewers' and never changes; a changed default would need an asset of another id, because an asset store never replaces an asset.
+  -->
+  <Section Name="Halcyon Blank Material">
+    <Key Name="assetID" Value="968cbad0-4dad-d64e-71b5-72bf13ad051a"/>
+    <Key Name="name" Value="Blank Material"/>
+    <Key Name="assetType" Value="57"/>
+    <Key Name="fileName" Value="blank-material.llsd"/>
+  </Section>
+</Nini>

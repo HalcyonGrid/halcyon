@@ -371,6 +371,10 @@ namespace Halcyon.Framework
                         if (asset.Data == null)
                             throw new FileNotFoundException("its data file is missing");
 
+                        // The operator's own files, but one rule for a material: it passes the check on every path (ADR 0042 point 3). A set that cannot be stored in full is retried at the next start.
+                        if (!IsMaterialStorageAllowed(asset, out string materialReason))
+                            throw new NotSupportedException(materialReason);
+
                         Store(asset);
                     }
                     catch (Exception e)
