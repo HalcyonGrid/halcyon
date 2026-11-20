@@ -1071,9 +1071,9 @@ namespace Halcyon.Framework.Communications.Services
         /// <returns></returns>
         protected virtual ArrayList GetLibraryOwner()
         {
-            //for now create random inventory library owner
+            // Second Life's library owner (ADR inventory/0005): the viewers choose the library capability and their library cache by it.
             Hashtable TempHash = new Hashtable();
-            TempHash["agent_id"] = "11111111-1111-0000-0000-000100bba000";
+            TempHash["agent_id"] = LibraryRootFolder.OwnerId.ToString();
             ArrayList inventoryLibOwner = new ArrayList();
             inventoryLibOwner.Add(TempHash);
             return inventoryLibOwner;

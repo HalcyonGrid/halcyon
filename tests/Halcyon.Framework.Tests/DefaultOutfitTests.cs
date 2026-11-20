@@ -165,7 +165,7 @@ namespace Halcyon.Framework.Tests
             {
                 Assert.That(item.Owner, Is.EqualTo(m_owner));
                 Assert.That(libraryIds, Does.Not.Contain(item.ID), "a new item id, not the library's");
-                Assert.That(item.CreatorId, Is.EqualTo("11111111-1111-0000-0000-000100bba000"), "the library's creator is kept");
+                Assert.That(item.CreatorId, Is.EqualTo(LibraryRootFolder.OwnerId.ToString()), "the library's creator is kept");
                 Assert.That(item.AssetID, Is.Not.EqualTo(UUID.Zero));
                 Assert.That(item.InvType, Is.EqualTo((int)InventoryType.Wearable));
                 uint wanted = (uint)(PermissionMask.Copy | PermissionMask.Modify | PermissionMask.Transfer);
