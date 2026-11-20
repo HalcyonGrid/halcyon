@@ -61,7 +61,8 @@ namespace Halcyon.Region.CoreModules.Avatar.DisplayNames
 
         /// <summary>
         /// Searches for <paramref name="names"/> (the viewer turns periods into spaces: "first.last" is "first last"; here too), answering at most <paramref name="pageSize"/> accounts
-        /// (a size that is not from 1 to <see cref="MaxResults"/> is the bound). A store that fails throws: the caller answers 500 and a failure is never an empty result.
+        /// (a size that is not from 1 to <see cref="MaxResults"/> is the bound). A store that fails throws: the caller answers 500. <b>The legacy half is the exception the interface makes</b>: the region's user-data
+        /// plugin turns a failed call to the user server into an empty list (and one Warn line), so a user server that is down gives the display-name matches only (docs/display-names.md, "What a failure looks like").
         /// </summary>
         public Result Find(string names, int pageSize)
         {

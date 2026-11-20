@@ -132,6 +132,27 @@ become 44), and an object bonus that is not a number from 0 to 100 is ignored.
 With display names on ([display-names.md](display-names.md)) a region also offers `AvatarPickerSearch`: the viewer's avatar picker (the dialog behind "Add friend", "Invite to group", "Pay" and so on) finds residents by display name as
 well as by name, 20 searches a minute at most. Nothing to run, nothing to set, no schema change; with `[DisplayNames] Enabled = false` the viewer uses the message and finds legacy names only, as before.
 
+## Review fixes to the estate capabilities and the avatar picker: nothing to run (handoff brief 20 session C review)
+
+**Nothing to run, nothing to set, no schema change.** What an operator sees:
+
+- **"Block Land Show in Search" now does something.** The region tab's switch (`block_parcel_search`) was stored and announced and never enforced. **A region that has it set no longer appears in the Search floater's
+  Places and Land tabs**, whatever its parcels' own "Show in search" boxes say (a grid that had the box ticked will see those regions' parcels disappear from search); unsetting it lists them again at once. Events,
+  Classifieds and People are not affected ([estate-capabilities.md](estate-capabilities.md#block-land-show-in-search-block_parcel_search)).
+- **A search by name with nothing to search for finds nothing, on the UDP message too.** The user data layer turned a text with no ASCII letter or digit in it ("!!", "%%", "__", an accented name alone, an empty text) into the pattern
+  `LIKE '%'` and listed the first 100 accounts; it now finds nothing, and an empty word is dropped ("!! smith" is searched as "smith", and a text with a leading space as the word after it). This changes the
+  `AvatarPickerRequest` message and the people search as well as the capability. The capability also refuses a text with fewer than 2 such characters after cleaning. A display name that begins with a letter outside ASCII is searched
+  by the text after it ([display-names.md](display-names.md#searching-by-name-avatarpickersearch)). **If the user server is down the capability gives display-name matches only (and the region logs a warning), not an error.**
+- **The avatar picker's display-name scan is limited**: it is made only when the legacy half did not fill the page, and at most four at once in a region process (a fifth search is told `429` and retries). The scan reads
+  `display_names` (no index on the name: roughly 10 to 30 ms for 100,000 rows, estimated); an index is the next step for a grid with a very large number of names.
+- **`LandResources` answers `404` for a parcel the agent may not list** (it was `403`), the same as for a parcel that is not there; a parcel id naming a point outside the region is `404` (it was `500` and a warning in the log).
+- **`EstateAccess` is cut at 20000 entries a list and 1 MiB in all** (it was 5000), with one Info line of counts in the region log when it is; null and zero-id bans are skipped, as the message skips them.
+- **`sun_hour` is 0 or 6 to 30** (the viewer's encoding); a number between 0 and 6 is refused with `400`. The `estatechangeinfo` message ignores a sun parameter it cannot have been sent (neither 0 nor 0x1800 to 0x7800),
+  where it used to set a sun position of millions of hours.
+- **"Allow parcel environment" that cannot be changed** (no environment state, or the store refused): the `EstateChangeInfo` capability answers `500` and applies nothing, where it answered success; the message applies its
+  other flags and both write one Warn line.
+- **`RemoteParcelRequest`** (About Landmark, place information) accepts a location of integers as well as reals and answers a zero parcel id, not an exception, for a request it cannot read.
+
 ## The script editor knows Halcyon's functions: nothing to run (handoff brief 20 session C)
 
 A region now announces `LSLSyntaxId` in its simulator features and offers `LSLSyntax` and `ScriptDefinitions` ([script-editor-syntax.md](script-editor-syntax.md)). **Nothing to run, nothing to set.** The viewers' script

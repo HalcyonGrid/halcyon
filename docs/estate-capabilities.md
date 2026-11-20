@@ -54,19 +54,44 @@ settings.
 - **Permission is the messages' own**: `Scene.Permissions.CanIssueEstateCommand(agent, false)` (the estate owner, a manager, a god; the test every `EstateOwnerMessage` method uses in `LLClientView`). Anyone else is
   refused with `403` and nothing is read or changed.
 - **`EstateAccess`** answers the lists the `getinfo` message sends. **Halcyon records neither when nor by whom an agent was banned, nor when they last logged in** (`EstateBan` has the agent and the estate): each banned
-  agent carries `ban_date` `0000-00-00 00:00:00` and a null `banning_id` (the viewer shows "n/a" for both), and `last_login_date` is empty (the viewer shows nothing): not made up. A list is cut at 5000 entries.
+  agent carries `ban_date` `0000-00-00 00:00:00` and a null `banning_id` (the viewer shows "n/a" for both), and `last_login_date` is empty (the viewer shows nothing): not made up. **A list is cut at 20000 entries, and the four lists together at 1 MiB of answer** (each kind of entry is measured once, so the bound holds
+  whatever the ids are; the managers are listed first, then the allowed agents, the allowed groups and the bans, so a very large list can leave the ones after it short). A request that was cut writes **one Info line of counts**
+  (`EstateAccess was cut to its bounds: managers x of y, ...`: no name and no id). The `getinfo` message sends every entry; **the viewer's own limits are 500 to 750**, so a grid with more entries has raised them
+  in the viewer as well. A banned entry that is null or has the null id is skipped, as the message skips it (`SendBannedUserList`).
 - **`EstateChangeInfo`**: the flags word is **built from the estate's current flags**, then each field the request carries sets or clears its bit (`is_sun_fixed` 0x10, `is_externally_visible` 0x8000,
   `allow_direct_teleport` 0x100000, `deny_anonymous` 0x800000, `allow_voice_chat` 0x10000000, `deny_age_unverified` 0x40000000, `override_environment` bit 9: "Allow parcel environment", [environment.md](environment.md)),
-  and the sun is `sun_hour` times 1024 (a sun hour of 0 is "use the global time", exactly as the message's 0). **A field the request leaves out keeps its setting**, so does one the capability has no field for (deny
+  and the sun is `sun_hour` times 1024. **`sun_hour` is the viewer's own encoding and nothing else** (**Documented**: `llestateinfomodel.cpp`, `LLEstateInfoModel::getSunHour`, `sendEstateInfo`, `commitEstateInfoCapsCoro`; the
+  viewer sends the value it was given, which the region built as the sun's position plus six hours, `GetEstateSunParameter`): **0 is "use the global time"** (exactly as the message's 0, and what a viewer that does
+  not fix the sun sends: Firestorm never does), **otherwise 6 to 30** (position 0 to 24 plus six). A number strictly between 0 and 6, or outside 0 to 30, is `400`: it used to be accepted and the message's
+  `(parameter - 0x1800)` underflowed to a sun position of about 4.19 million hours. **The same hardening is in the shared logic, so the message cannot do it either**: a sun parameter that is neither 0 nor 0x1800 to
+  0x7800 is **ignored** (the sun keeps its setting; the message's other flags are still applied). **A field the request leaves out keeps its setting**, so does one the capability has no field for (deny
   identified, deny transacted). **The estate's name is not changed** (the message does not change it either). `override_public_access` and `block_bots` are accepted and **not stored**: Halcyon has no such settings.
   The agent is sent the estate's info afterwards, as the message sends it, and the region sends `RegionInfo` to everyone as before.
+  **`override_environment` ("Allow parcel environment") is switched first, and only when the request would change it.** When it cannot be switched (the region has no environment state, or the store refused:
+  `IExtEnvironment.SetAllowParcelEnvironment` is false) **the capability answers `500` (a text with no more than the reason class) and applies nothing: no other field of the request was applied**, and one Warn
+  line is written (the region's name, no more). It used to answer `success: true`. The message cannot answer, so it **applies its other flags, writes the same one Warn line, and the info the estate tools
+  are sent afterwards shows the switch as it is**, not as asked.
 - **`DispatchRegionInfo`**: `sim_access` 13, 21 and 42 are PG, Mature and Adult (the message's own mapping: 13 or less, 21 or less, else Adult); `allow_land_resell` is the message's "block land resell" turned round;
-  **`block_parcel_search` is stored** (the region's "show in search" switch, which the old message could not set); `block_fly_over` is accepted and **not stored** (no such setting). A field left out keeps its setting.
+  **`block_parcel_search` is stored and enforced** (the region's "show in search" switch, which the old message could not set; see "Block Land Show in Search" below); `block_fly_over` is accepted and **not stored** (no such
+  setting). A field left out keeps its setting.
   **Two bounds apply to both ways** (a change to the message's path, made on purpose): the agent limit is brought into 0 to 255 (it was cast to a byte, so 300 became 44), and an object bonus that is not a finite number
   from 0 to 100 leaves the setting as it was.
-- **Bounds**: a body of more than 4 KiB is refused with `413` unread; the LLSD is read with the document guard (`LlsdGuard`: depth and node counts); a field of the wrong type, a sun hour outside 0 to 30, or a body that is
+- **Bounds**: a body of more than 4 KiB is refused with `413` unread; the LLSD is read with the document guard (`LlsdGuard`: depth and node counts); a field of the wrong type, a sun hour that is neither 0 nor 6 to 30, or a body that is
   not a map is `400` and **nothing is applied** (the request is checked whole before any setting changes); an agent may make 30 reads and 20 changes (both changing capabilities share the budget) a minute, then `429`,
   counted before the permission is asked.
+
+### Block Land Show in Search (`block_parcel_search`)
+
+**Documented** (Firestorm: `skins/default/xui/en/panel_region_general.xml`, the check box `block_parcel_search_check`, label "Block Land Show in Search" with a tool tip that reads the other way round, "Let people see this
+region and its parcels in search results"; `llfloaterland.cpp`, `LLPanelLandGeneral::refresh`: **a parcel's own "Show in search" box is disabled in a region that has the flag**). The region flag is
+`REGION_FLAGS_BLOCK_PARCEL_SEARCH` (bit 29), which `GetRegionFlags` announced and nothing enforced. **It means what its label says: the region's parcels are not listed in search.** Halcyon now enforces exactly that
+in the two searches that list parcels, and nothing else:
+
+- **Places** (`DirPlacesQuery`, the Search floater's Places tab) and **Land for sale** (`DirLandQuery`) leave out every parcel of a region whose `regionsettings.block_show_in_search` is set, on top of the parcel's own
+  "Show in search" flag. A region with no settings row blocks nothing. **The flag is read from the database at each query, not remembered**: the search runs over the grid's region databases (as it always did), so a
+  switch set by any region is seen at once by the searches made in every region, and unsetting it lists the parcels again at once. The capability saves the setting when it stores it (`RegionSettings.Save`).
+- **Not affected, because the flag does not say so**: Events and Classifieds (listings residents make, not parcels), the People search, and Popular Places (which this release does not offer at all: the viewer is told
+  "not in place yet").
 
 ### `AttachmentResources` and `LandResources`: what Halcyon knows and no number it does not
 
@@ -79,9 +104,11 @@ cheap per-region read of the scripts' memory from the scheduler's own bookkeepin
 - **`AttachmentResources`** lists the capability's agent's attachments (a root agent in this region; otherwise an empty list) grouped by attachment point, with the viewer's own name for the point as `location` (a HUD
   point has no name in the viewer's table, so it is listed without one and the panel shows it blank). At most 255 attachments, names cleaned of what XML cannot carry (`XmlSafeText`) and cut at 255 characters. 30 requests a minute (one budget for this and the three steps of `LandResources`).
 - **`LandResources`**: `POST { parcel_id }` is answered with the two URLs, which are this capability's own URL with `/summary/{parcel}` and `/details/{parcel}` (verbs of the same registration, removed with it; the parcel
-  id is the parcel's global id, or the "fake" id a viewer is given for a place it was told about by location, which names this region and a point). **The permission is the one the `ParcelObjectOwnersRequest` message uses**
-  (`CanEditParcel` with the land-options power: the parcel's owner, a member of its group with the power, a manager, a god), **checked again at each `GET`**, so a URL passed on is of no use to another agent. A parcel that
-  is not in this region is `404`, one the agent may not list is `403`. The summary is an empty map (`200`, so that "Refresh" is enabled); the details are the parcel's scripted objects (the set its land impact is counted from, at
+  id is the parcel's global id, or the "fake" id a viewer is given for a place it was told about by location, which names this region and a point: **a point is two sixteen bit numbers, so one outside the region (256 or
+  more) is refused before the land is asked**, with no warning in the log). **The permission is the one the `ParcelObjectOwnersRequest` message uses**
+  (`CanEditParcel` with the land-options power: the parcel's owner, a member of its group with the power, a manager, a god), **checked again at each `GET`**, so a URL passed on is of no use to another agent. **A parcel that
+  is not in this region, a point outside it and a parcel the agent may not list are all the same `404`**, so the answer says nothing about a parcel the agent may not see (the last used to be `403`, and a crafted point answered
+  `500` and wrote a warning). The summary is an empty map (`200`, so that "Refresh" is enabled); the details are the parcel's scripted objects (the set its land impact is counted from, at
   most 2000) with `id`, `name`, `owner_id`, `is_group_owned`, `location` and an empty `resources`, and the parcel's `id`, `local_id`, `name`, `owner_id` and `is_group_owned`. No `owner_name`: the viewer looks the
   owners up itself, as it does for a server that does not send it. A body of more than 1 KiB is `413`; 30 requests a minute in all, shared by the three steps and by `AttachmentResources`.
 
@@ -102,17 +129,23 @@ estate and the one bit for this region only, as the message always did. **No sto
 - **Who**: the capability's agent, and only with the estate rule; a stranger changes nothing and reads no list.
 - **Reads leak nothing more than the message does**: ids only; no name, email or date that is not stored.
 - **Logging**: the agent's id and the exception's type; never a body, an id list or a URL.
-- **Rates and sizes**: above. The lists are cut at 5000, the details at 2000 objects, the attachments at 255.
+- **Rates and sizes**: above. The lists are cut at 20000 entries each and 1 MiB together (one Info line of counts when that happens), the details at 2000 objects, the attachments at 255.
+- **A client's mistake is not a warning**: a point outside the region, a parcel that is not there and a parcel the agent may not list are answers (`404`), not log lines; the one Warn these capabilities write is the
+  parcel environment switch that could not be changed, and it holds the region's name only.
 
 ## Known limits
 
 - **The limiters are per region instance** (as [display-names.md](display-names.md#known-limits)): an agent that visits another region has a fresh budget there; and a fixed window.
-- **An estate list is cut at 5000 in the capability and not in the message.** The viewer's own limits are 500 to 750; a grid with more has had to change them in the viewer too.
+- **An estate list is cut at 20000 entries, and the four together at 1 MiB, in the capability, and not in the message** (it was 5000, and silent: now one Info line of counts per request that was cut). The viewer's own
+  limits are 500 to 750; a grid with more has had to change them in the viewer too. Of 20000 entries of one kind about 14000 fit the size bound, so the entry bound is reached only by a list of managers or the like.
+- **"Block Land Show in Search" is read from the region's saved settings**, which the region tab saves at once; a region with no settings row (a very old region database) is not blocked.
 - **A scripted object over a parcel is listed once per object, not once per script**, and only once the region has counted it over the parcel (the set the land impact is made from); a new object may take a moment to appear.
 
 ## Tests
 
 `EstateCapsTests` (`tests/Halcyon.Region.Tests/CoreModules/`: the field names the viewer reads, the permission, the agreement of the capability and the message on the same settings, a field left out, wrong types, a sun
-hour of zero, the bounds and the rates) and `ResourceCapsTests` (the attachments by point and the viewer's names, no number made up, hostile names, the three steps, the permission at each, a fake parcel id, bad requests,
-the rates); `EstateCapabilityTests` (`tests/Halcyon.ViewerTests/`: a headless viewer on a real region, a real manager and a god: the capabilities offered, a stranger refused and nothing changed, the lists the messages
+hour of zero, the viewer's sun encoding on both ways, the sun the message ignores, the answer's size bound and its null and zero-id bans, a parcel environment switch that cannot be made, the search switch saved, the bounds and
+the rates) and `ResourceCapsTests` (the attachments by point and the viewer's names, no number made up, hostile names, the three steps, the permission at each and the same `404`, a fake parcel id inside and outside the region,
+bad requests, the rates, the follow-up URLs gone with the capabilities); `BlockParcelSearchTests` (`tests/Halcyon.IntegrationTests/`, MySQL: the places and land searches with a region that blocks, one that does not and one with no
+settings row, read at each query); `RemoteParcelRequestTests` (the "About Landmark" capability: reals and integers, a short or mistyped location, a body that is no map); `EstateCapabilityTests` (`tests/Halcyon.ViewerTests/`: a headless viewer on a real region, a real manager and a god: the capabilities offered, a stranger refused and nothing changed, the lists the messages
 set, a change seen through `getinfo` and `RegionInfo` to another agent, a body too large or not LLSD, a flood, and the three steps of `LandResources` on a scripted box); the names are in `capability-names.txt`.
