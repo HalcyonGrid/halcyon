@@ -146,7 +146,7 @@ The hover text on the plank, at the border, says what it is; the sign at 244, 11
 - `mise run grid:down -- -v` deletes the databases and the volumes (the markers too), so the next `grid:up` seeds again;
 - an empty grid is `HALCYON_SEED=0 mise run grid:up`; to take the world out of a grid that has it, reset the grid (`grid:down -- -v`) and start it with `HALCYON_SEED=0`.
 
-Test User owns everything and is the estate owner of a new grid (both regions' `master_avatar_uuid` is its fixed UUID). The headless viewer tests do not use this world: they build their own scenes in code.
+Test User owns everything and is the estate owner of a new grid (both regions' `master_avatar_uuid` is its fixed UUID). The headless viewer tests do not use this world, except `CrossingBridgeTests`, which starts two regions with its archives and walks both bridges over the border (it fails if an avatar falls at the crossing); the others build their own scenes in code.
 
 ## What is published
 
