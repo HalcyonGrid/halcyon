@@ -62,7 +62,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
         {
             if (!LlsdGuard.TryParse(data, MaxBytes, out OSD parsed, out string error))
                 return SettingsCheck.Fail(error);
-            return Check(parsed);
+            return CheckParsed(parsed);
         }
 
         /// <summary>Parses and checks the text of a request body.</summary>
@@ -70,11 +70,11 @@ namespace Halcyon.Region.CoreModules.World.LightShare
         {
             if (!LlsdGuard.TryParse(text, MaxBytes, out OSD parsed, out string error))
                 return SettingsCheck.Fail(error);
-            return Check(parsed);
+            return CheckParsed(parsed);
         }
 
         /// <summary>Checks a document that was parsed within the limits of <see cref="LlsdGuard"/>.</summary>
-        public static SettingsCheck Check(OSD parsed)
+        public static SettingsCheck CheckParsed(OSD parsed)
         {
             OSDMap map = parsed as OSDMap;
             if (map == null)

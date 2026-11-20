@@ -159,7 +159,7 @@ namespace Halcyon.Region.Tests.CoreModules
             {
                 OSDMap water = Water();
                 water["fresnel_scale"] = OSD.FromReal(bad);
-                Assert.That(SettingsAsset.Check((OSD)water).Error, Does.Contain("finite"), bad.ToString());
+                Assert.That(SettingsAsset.CheckParsed(water).Error, Does.Contain("finite"), bad.ToString());
             }
         }
 
