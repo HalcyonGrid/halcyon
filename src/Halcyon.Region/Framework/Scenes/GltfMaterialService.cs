@@ -205,6 +205,12 @@ namespace Halcyon.Region.Framework.Scenes
             // Stage 17e: the override message of the prim goes to this viewer here too (the prim as it is: its whole override set, or an empty one).
         }
 
+        /// <summary>Is <paramref name="side"/> a face of the prim: <c>-1</c> for every face, or below its face count? What a caller asks before it spends anything on the rest of an entry.</summary>
+        public bool SideIsValid(SceneObjectPart part, int side)
+        {
+            return part != null && TryFaces(side, FaceCountOf(part), out _);
+        }
+
         private static bool IsLive(SceneObjectPart part)
         {
             return part != null && part.ParentGroup != null && !part.ParentGroup.IsDeleted && part.ParentGroup.Scene != null;

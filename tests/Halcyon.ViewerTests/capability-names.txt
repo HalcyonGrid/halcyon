@@ -32,6 +32,7 @@ LandResources
 LibraryAPIv3
 MapLayer
 MeshUploadFlag
+ModifyMaterialParams
 NewFileAgentInventory
 ObjectMedia
 ObjectMediaNavigate
