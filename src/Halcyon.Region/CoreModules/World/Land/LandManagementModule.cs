@@ -28,6 +28,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using log4net;
 using Halcyon.Configuration;
@@ -323,12 +324,18 @@ namespace Halcyon.Region.CoreModules.World.Land
         public void ResetSimLandObjects()
         {
             //Remove all the land objects in the sim and add a blank, full sim land object set to public
+            List<UUID> removed;
             lock (m_landList)
             {
+                removed = m_landList.Values.Select(p => p.landData.GlobalID).ToList();
                 m_landList.Clear();
                 m_lastLandLocalID = LandChannel.START_LAND_LOCAL_ID - 1;
                 m_landIDList.Initialize();
             }
+
+            // Every parcel that goes is announced, as removeLandObject does, so what is kept per parcel (its stored land row, its extended environment) goes with it.
+            foreach (UUID globalId in removed)
+                m_scene.EventManager.TriggerLandObjectRemoved(globalId);
 
             ILandObject fullSimParcel = new LandObject(UUID.Zero, false, m_scene);
 
