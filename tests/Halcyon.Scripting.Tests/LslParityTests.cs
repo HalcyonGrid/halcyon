@@ -20,7 +20,7 @@ namespace Halcyon.Scripting.Tests
     /// Replays Fixtures/lsl-parity.txt: small return values on which Halcyon differed from Second Life, found as
     /// HalcyonGrid/halcyon issues #64 (hex floats in string casts) and #113 (<c>llList2ListStrided</c> when start equals end,
     /// which is every one-element list with start 0 and end -1). Each line is a case of the Second Life harness's `parity`
-    /// suite (handoff sl-checks) with the answer Second Life gave when the harness ran there (2026-11-19, every case
+    /// suite with the answer Second Life gave when the harness ran there (2026-11-19, every case
     /// <c>Measured</c>); the third column says how well that answer is known. A line with a fourth column is a known difference:
     /// Halcyon answers that instead of Second Life's. Those cases are pinned twice: a normal test holds Halcyon's present answer,
     /// and an Explicit one expects Second Life's (run it to list what is still different). The decision on each difference is
