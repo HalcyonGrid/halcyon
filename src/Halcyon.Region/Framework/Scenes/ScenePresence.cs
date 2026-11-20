@@ -3617,8 +3617,19 @@ namespace Halcyon.Region.Framework.Scenes
         /// <param name="visualParam"></param>
         public void SetAppearance(byte[] texture, List<byte> visualParam, WearableCache[] cachedItems, uint serial)
         {
-            Primitive.TextureEntry textureEnt = new Primitive.TextureEntry(texture, 0, texture.Length);
-            m_appearance.SetAppearance(textureEnt, visualParam.ToArray());
+            // A viewer that has not finished baking sends an empty texture entry, and the viewer's own comment says what that means: "the baked
+            // texture IDs on the server will be untouched" (llagent.cpp, LLAgent::sendAgentSetAppearance). An empty entry read as a real one would
+            // blank every bake the avatar has, the eleven of Bakes on Mesh among them, until the next full message.
+            if (texture != null && texture.Length > 0)
+            {
+                Primitive.TextureEntry textureEnt = new Primitive.TextureEntry(texture, 0, texture.Length);
+                m_appearance.SetAppearance(textureEnt, visualParam.ToArray());
+            }
+            else
+            {
+                m_appearance.SetVisualParams(visualParam.ToArray());
+                m_appearance.SetHeight();
+            }
             if (m_appearance.AvatarHeight > 0)
                 SetHeight(m_appearance.AvatarHeight);
 
@@ -3629,8 +3640,12 @@ namespace Halcyon.Region.Framework.Scenes
                 int index = cache.TextureIndex >= 5 ? cache.TextureIndex :
                     (int)AppearanceManager.BakeTypeToAgentTextureIndex((BakeType)cache.TextureIndex);
 
+                // Only a baked slot goes into the cache the whole grid reads (a client could name any entry and any cache id), and a cache id is held once.
+                if (!AvatarAppearance.IsBakeIndex(index))
+                    continue;
+
                 if(m_appearance.Texture != null && m_appearance.Texture.FaceTextures[index] != null)
-                    bakedTextures.Add(cache.CacheID, m_appearance.Texture.FaceTextures[index].TextureID);
+                    bakedTextures[cache.CacheID] = m_appearance.Texture.FaceTextures[index].TextureID;
             }
 
             // Cof version number.

@@ -55,7 +55,8 @@ namespace Halcyon.IntegrationTests.Viewer
                 Assert.That(features["MeshUploadEnabled"].AsBoolean(), Is.True, "the sample enables [Mesh] AllowMeshUpload");
                 Assert.That(features["AvatarHoverHeightEnabled"].AsBoolean(), Is.True);
                 Assert.That(((OSDMap)features["PhysicsShapeTypes"]).Keys.OrderBy(k => k), Is.EqualTo(new[] { "convex", "none", "prim" }));
-                foreach (string absent in new[] { "BakesOnMeshEnabled", "AnimatedObjects", "GLTFEnabled", "god_names" })
+                Assert.That(features["BakesOnMeshEnabled"].AsBoolean(), Is.True, "the region stores and relays all eleven baked slots (brief 15)");
+                foreach (string absent in new[] { "AnimatedObjects", "GLTFEnabled", "god_names" })
                     Assert.That(features.ContainsKey(absent), Is.False, absent);
 
                 OSDMap extras = (OSDMap)features["OpenSimExtras"];

@@ -393,24 +393,20 @@ namespace Halcyon.Region.CoreModules.Avatar.AvatarFactory
         void AgentCachedTextureRequest(IClientAPI client, List<CachedAgentArgs> args)
         {
             ScenePresence sp = m_scene.GetScenePresence(client.AgentId);
-            // Look up hashes to make sure that the request is valid
-            AvatarAppearance app = sp.Appearance;
-            List<CachedAgentArgs> cachedTextures = m_scene.CommsManager.AvatarService.GetCachedBakedTextures(args);
-            if (cachedTextures == null || cachedTextures.Count == 0)
+            if (sp == null)
+                return;
+
+            // The viewer names each baked slot by its texture entry: 8 to 11, 19 and 20 and, with Bakes on Mesh, 40 to 44. The answer has one
+            // block for every slot asked about (the viewer counts the answers and waits for each), and a slot that is not a baked one, or
+            // that the cache does not hold, gets the null id, which makes the viewer bake and upload it.
+            List<CachedAgentArgs> asked = args.Where(a => AvatarAppearance.IsBakeIndex(a.TextureIndex)).ToList();
+            List<CachedAgentArgs> found = asked.Count == 0 ? null : m_scene.CommsManager.AvatarService.GetCachedBakedTextures(asked);
+
+            List<CachedAgentArgs> cachedTextures = new List<CachedAgentArgs>();
+            foreach (CachedAgentArgs arg in args)
             {
-                cachedTextures = new List<CachedAgentArgs>();
-                foreach (CachedAgentArgs arg in args)
-                    cachedTextures.Add(new CachedAgentArgs() { ID = UUID.Zero, TextureIndex = arg.TextureIndex });
-            }
-            else if (cachedTextures.Count != args.Count)
-            {
-                //This happens if we don't have all of the textures in the database, 
-                //  so we need to re-add UUID.Zero to tell the client to rebake
-                foreach (CachedAgentArgs arg in args)
-                {
-                    if (cachedTextures.Find((a) => a.TextureIndex == arg.TextureIndex) == null)
-                        cachedTextures.Add(new CachedAgentArgs() { ID = UUID.Zero, TextureIndex = arg.TextureIndex });
-                }
+                CachedAgentArgs hit = found == null ? null : found.Find((a) => a.TextureIndex == arg.TextureIndex);
+                cachedTextures.Add(new CachedAgentArgs() { ID = hit != null ? hit.ID : UUID.Zero, TextureIndex = arg.TextureIndex });
             }
 
             client.SendAgentCachedTexture(cachedTextures);
