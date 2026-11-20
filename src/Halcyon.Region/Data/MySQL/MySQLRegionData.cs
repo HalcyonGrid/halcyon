@@ -1233,6 +1233,142 @@ namespace Halcyon.Data.MySQL
             }
         }
 
+        #region Extended (EEP) environments: region_environment and parcel_environment (region upgrade 2, brief 16)
+
+        private const string RegionEnvironmentColumns =
+            "region_id, env_version, day_cycle, day_asset_id, day_name, day_length, day_offset, track_alt1, track_alt2, track_alt3, flags, allow_parcel_override, source";
+
+        private const string ParcelEnvironmentColumns =
+            "parcel_id, region_id, env_version, day_cycle, day_asset_id, day_name, day_length, day_offset, flags";
+
+        private static StoredEnvironment ReadRegionExtEnvironment(IDataReader reader)
+        {
+            return new StoredEnvironment
+            {
+                RegionId = new UUID(Convert.ToString(reader["region_id"])),
+                ParcelId = UUID.Zero,
+                Version = Convert.ToInt32(reader["env_version"]),
+                DayCycle = reader["day_cycle"] is DBNull ? null : Convert.ToString(reader["day_cycle"]),
+                DayAssetId = new UUID(Convert.ToString(reader["day_asset_id"])),
+                DayName = Convert.ToString(reader["day_name"]),
+                DayLength = Convert.ToInt32(reader["day_length"]),
+                DayOffset = Convert.ToInt32(reader["day_offset"]),
+                Altitudes = new double[] { Convert.ToDouble(reader["track_alt1"]), Convert.ToDouble(reader["track_alt2"]), Convert.ToDouble(reader["track_alt3"]) },
+                Flags = Convert.ToUInt32(reader["flags"]),
+                AllowParcelOverride = Convert.ToInt32(reader["allow_parcel_override"]) != 0,
+                Source = Convert.ToByte(reader["source"]),
+            };
+        }
+
+        private static StoredEnvironment ReadParcelExtEnvironment(IDataReader reader)
+        {
+            return new StoredEnvironment
+            {
+                ParcelId = new UUID(Convert.ToString(reader["parcel_id"])),
+                RegionId = new UUID(Convert.ToString(reader["region_id"])),
+                Version = Convert.ToInt32(reader["env_version"]),
+                DayCycle = reader["day_cycle"] is DBNull ? null : Convert.ToString(reader["day_cycle"]),
+                DayAssetId = new UUID(Convert.ToString(reader["day_asset_id"])),
+                DayName = Convert.ToString(reader["day_name"]),
+                DayLength = Convert.ToInt32(reader["day_length"]),
+                DayOffset = Convert.ToInt32(reader["day_offset"]),
+                Flags = Convert.ToUInt32(reader["flags"]),
+            };
+        }
+
+        public StoredEnvironment LoadRegionExtEnvironment(UUID regionID)
+        {
+            using (MySqlConnection conn = GetConnection())
+            using (MySqlCommand cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = "SELECT " + RegionEnvironmentColumns + " FROM region_environment WHERE region_id = ?regionID";
+                cmd.Parameters.AddValue("regionID", regionID.ToString());
+                using (IDataReader reader = cmd.ExecuteReader())
+                    return reader.Read() ? ReadRegionExtEnvironment(reader) : null;
+            }
+        }
+
+        public void StoreRegionExtEnvironment(StoredEnvironment e)
+        {
+            using (MySqlConnection conn = GetConnection())
+            using (MySqlCommand cmd = conn.CreateCommand())
+            {
+                cmd.CommandText =
+                    "INSERT INTO region_environment (region_id, env_version, day_cycle, day_asset_id, day_name, day_length, day_offset, track_alt1, track_alt2, track_alt3, flags, allow_parcel_override, source, updated) " +
+                    "VALUES (?regionID, ?version, ?dayCycle, ?dayAsset, ?dayName, ?dayLength, ?dayOffset, ?alt1, ?alt2, ?alt3, ?flags, ?allow, ?source, UNIX_TIMESTAMP()) " +
+                    "ON DUPLICATE KEY UPDATE env_version = VALUES(env_version), day_cycle = VALUES(day_cycle), day_asset_id = VALUES(day_asset_id), day_name = VALUES(day_name), " +
+                    "day_length = VALUES(day_length), day_offset = VALUES(day_offset), track_alt1 = VALUES(track_alt1), track_alt2 = VALUES(track_alt2), track_alt3 = VALUES(track_alt3), " +
+                    "flags = VALUES(flags), allow_parcel_override = VALUES(allow_parcel_override), source = VALUES(source), updated = VALUES(updated)";
+                cmd.Parameters.AddValue("regionID", e.RegionId.ToString());
+                cmd.Parameters.AddValue("version", e.Version);
+                cmd.Parameters.AddValue("dayCycle", e.DayCycle);
+                cmd.Parameters.AddValue("dayAsset", e.DayAssetId.ToString());
+                cmd.Parameters.AddValue("dayName", e.DayName ?? string.Empty);
+                cmd.Parameters.AddValue("dayLength", e.DayLength);
+                cmd.Parameters.AddValue("dayOffset", e.DayOffset);
+                cmd.Parameters.AddValue("alt1", e.Altitudes[0]);
+                cmd.Parameters.AddValue("alt2", e.Altitudes[1]);
+                cmd.Parameters.AddValue("alt3", e.Altitudes[2]);
+                cmd.Parameters.AddValue("flags", e.Flags);
+                cmd.Parameters.AddValue("allow", e.AllowParcelOverride ? 1 : 0);
+                cmd.Parameters.AddValue("source", e.Source);
+                cmd.ExecuteNonQuery();
+            }
+        }
+
+        public List<StoredEnvironment> LoadParcelExtEnvironments(UUID regionID)
+        {
+            List<StoredEnvironment> found = new List<StoredEnvironment>();
+            using (MySqlConnection conn = GetConnection())
+            using (MySqlCommand cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = "SELECT " + ParcelEnvironmentColumns + " FROM parcel_environment WHERE region_id = ?regionID";
+                cmd.Parameters.AddValue("regionID", regionID.ToString());
+                using (IDataReader reader = cmd.ExecuteReader())
+                {
+                    while (reader.Read())
+                        found.Add(ReadParcelExtEnvironment(reader));
+                }
+            }
+            return found;
+        }
+
+        public void StoreParcelExtEnvironment(StoredEnvironment e)
+        {
+            using (MySqlConnection conn = GetConnection())
+            using (MySqlCommand cmd = conn.CreateCommand())
+            {
+                cmd.CommandText =
+                    "INSERT INTO parcel_environment (parcel_id, region_id, env_version, day_cycle, day_asset_id, day_name, day_length, day_offset, flags, updated) " +
+                    "VALUES (?parcelID, ?regionID, ?version, ?dayCycle, ?dayAsset, ?dayName, ?dayLength, ?dayOffset, ?flags, UNIX_TIMESTAMP()) " +
+                    "ON DUPLICATE KEY UPDATE region_id = VALUES(region_id), env_version = VALUES(env_version), day_cycle = VALUES(day_cycle), day_asset_id = VALUES(day_asset_id), " +
+                    "day_name = VALUES(day_name), day_length = VALUES(day_length), day_offset = VALUES(day_offset), flags = VALUES(flags), updated = VALUES(updated)";
+                cmd.Parameters.AddValue("parcelID", e.ParcelId.ToString());
+                cmd.Parameters.AddValue("regionID", e.RegionId.ToString());
+                cmd.Parameters.AddValue("version", e.Version);
+                cmd.Parameters.AddValue("dayCycle", e.DayCycle);
+                cmd.Parameters.AddValue("dayAsset", e.DayAssetId.ToString());
+                cmd.Parameters.AddValue("dayName", e.DayName ?? string.Empty);
+                cmd.Parameters.AddValue("dayLength", e.DayLength);
+                cmd.Parameters.AddValue("dayOffset", e.DayOffset);
+                cmd.Parameters.AddValue("flags", e.Flags);
+                cmd.ExecuteNonQuery();
+            }
+        }
+
+        public void RemoveParcelExtEnvironment(UUID parcelID)
+        {
+            using (MySqlConnection conn = GetConnection())
+            using (MySqlCommand cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = "DELETE FROM parcel_environment WHERE parcel_id = ?parcelID";
+                cmd.Parameters.AddValue("parcelID", parcelID.ToString());
+                cmd.ExecuteNonQuery();
+            }
+        }
+
+        #endregion
+
 #if USE_REGION_ENVIRONMENT_DATA
         private static RegionEnvironmentData BuildRegionEnvironment(IDataReader row)
         {

@@ -26,6 +26,7 @@
  */
 
 using System.Collections.Generic;
+using System.Linq;
 using LibreMetaverse;
 using Halcyon.Framework;
 using Halcyon.Region.Framework.Interfaces;
@@ -35,7 +36,7 @@ using System;
 namespace Halcyon.Data.Null
 {
     /// <summary>
-    /// NULL DataStore, do not store anything
+    /// NULL DataStore, do not store anything (but the extended environments, which it keeps in memory)
     /// </summary>
     public class NullDataStore : IRegionDataStore
     {
@@ -145,6 +146,41 @@ namespace Halcyon.Data.Null
 
         public void RemoveRegionEnvironment(UUID regionID)
         {
+        }
+
+        // The extended (EEP) environments are kept in memory: a region with no database still answers what was set, until it restarts.
+        private readonly object m_environmentLock = new object();
+        private readonly Dictionary<UUID, StoredEnvironment> m_regionEnvironments = new Dictionary<UUID, StoredEnvironment>();
+        private readonly Dictionary<UUID, StoredEnvironment> m_parcelEnvironments = new Dictionary<UUID, StoredEnvironment>();
+
+        public StoredEnvironment LoadRegionExtEnvironment(UUID regionID)
+        {
+            lock (m_environmentLock)
+                return m_regionEnvironments.TryGetValue(regionID, out StoredEnvironment found) ? found.Clone() : null;
+        }
+
+        public void StoreRegionExtEnvironment(StoredEnvironment environment)
+        {
+            lock (m_environmentLock)
+                m_regionEnvironments[environment.RegionId] = environment.Clone();
+        }
+
+        public List<StoredEnvironment> LoadParcelExtEnvironments(UUID regionID)
+        {
+            lock (m_environmentLock)
+                return m_parcelEnvironments.Values.Where(e => e.RegionId == regionID).Select(e => e.Clone()).ToList();
+        }
+
+        public void StoreParcelExtEnvironment(StoredEnvironment environment)
+        {
+            lock (m_environmentLock)
+                m_parcelEnvironments[environment.ParcelId] = environment.Clone();
+        }
+
+        public void RemoveParcelExtEnvironment(UUID parcelID)
+        {
+            lock (m_environmentLock)
+                m_parcelEnvironments.Remove(parcelID);
         }
 
 #if USE_REGION_ENVIRONMENT_DATA

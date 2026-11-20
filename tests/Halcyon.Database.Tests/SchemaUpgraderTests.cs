@@ -389,8 +389,9 @@ namespace Halcyon.Database.Tests
                 // the six of region_definitions (core 8: the region's id and owner, its name, its two addresses and its outside address)
                 // the two of im_links (core 9: the avatar's id and the handle of its phone account)
                 // the two of gridsettings (core 13: a setting's name and its text)
-                // and the nine of the notecard record (core 14: ids, and an embedded item's name and description).
-                int idColumnsWrittenMb4 = schema == "core" ? 1 + 8 + 6 + 2 + 2 + 9 : 0;
+                // and the nine of the notecard record (core 14: ids, and an embedded item's name and description);
+                // in the region dump the nine of the extended environments (region upgrade 2: ids, and a day cycle's name and LLSD).
+                int idColumnsWrittenMb4 = schema == "core" ? 1 + 8 + 6 + 2 + 2 + 9 : 4 + 5;
 
                 Assert.That(converted, Is.EqualTo(AuditedTextColumns(schema).Values.Sum(c => c.Length) + idColumnsWrittenMb4), schema + " dump");
             }
