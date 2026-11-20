@@ -1105,6 +1105,9 @@ namespace Halcyon.Region.CoreModules.World.Estate
             else
                 m_scene.RegionInfo.EstateSettings.DenyMinors = false;
 
+            // "Allow parcel environment" (region flag bit 9, REGION_FLAGS_ALLOW_ENVIRONMENT_OVERRIDE): kept with the region's environment, not in the estate's settings.
+            m_scene.RequestModuleInterface<IExtEnvironment>()?.SetAllowParcelEnvironment((parms1 & (uint)Constants.RegionFlagsAllowEnvironmentOverride) != 0);
+
             SaveEstateDataAndUpdateRegions((uint)EstateSettings.EstateSaveOptions.EstateSaveSettingsOnly);
 
             TriggerEstateToolsSunUpdate();
@@ -1390,9 +1393,13 @@ namespace Halcyon.Region.CoreModules.World.Estate
 
             // TODO: SkipUpdateInterestList
 
+            // Bit 9 (the viewers' REGION_FLAGS_ALLOW_ENVIRONMENT_OVERRIDE, LibreMetaverse's NullLayer): the estate's "Allow parcel environment". The viewers read it from here
+            // (RegionHandshake, RegionInfo, simulator stats) to enable a parcel's Environment tab.
+            if (m_scene.RequestModuleInterface<IExtEnvironment>()?.AllowParcelEnvironment == true)
+                flags |= Constants.RegionFlagsAllowEnvironmentOverride;
+
             // Omitted
             //
-            // Omitted: NullLayer (what is that?)
             // Omitted: SkipAgentAction (what does it do?)
 
             return (uint)flags;
@@ -1429,6 +1436,10 @@ namespace Halcyon.Region.CoreModules.World.Estate
                 flags |= Constants.RegionFlagsTaxFree;
             if (m_scene.RegionInfo.EstateSettings.DenyMinors)
                 flags |= (RegionFlags.DenyAgeUnverified);
+
+            // The viewer's estate tools echo these flags back in "estatechangeinfo": the checkbox for parcel environments is read from, and written to, bit 9.
+            if (m_scene.RequestModuleInterface<IExtEnvironment>()?.AllowParcelEnvironment == true)
+                flags |= Constants.RegionFlagsAllowEnvironmentOverride;
 
             return (uint)flags;
         }

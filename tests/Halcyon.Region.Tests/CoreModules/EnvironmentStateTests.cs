@@ -99,6 +99,59 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
+        public void WithParcelEnvironmentsSwitchedOffAParcelsOwnEnvironmentIsHiddenNotDeletedAndSwitchingBackOnShowsItAgain()
+        {
+            UUID parcel = UUID.Random();
+            m_state.Apply(parcel, 3, -1, Body(new OSDMap { ["day_cycle"] = Day("Parcel day") }));
+
+            Assert.That(m_state.SetAllowParcelOverride(false), Is.True);
+            OSDMap hidden = m_state.Describe(parcel, 3);
+            Assert.That(hidden.ContainsKey("day_cycle"), Is.False, "a parcel's day cycle is not shown where the region does not allow parcel environments");
+            Assert.That(hidden["is_default"].AsBoolean(), Is.True);
+            Assert.That(hidden["env_version"].AsInteger(), Is.EqualTo(-1), "and the viewers are told it has none");
+            Assert.That(m_state.ParcelVersion(parcel), Is.EqualTo(-1));
+            Assert.That(m_store.LoadParcelExtEnvironments(m_region).Single().DayCycle, Is.Not.Null, "the row is still there");
+
+            Assert.That(m_state.SetAllowParcelOverride(true), Is.True);
+            Assert.That(((OSDMap)m_state.Describe(parcel, 3)["day_cycle"])["name"].AsString(), Is.EqualTo("Parcel day"));
+            Assert.That(m_state.ParcelVersion(parcel), Is.EqualTo(2));
+        }
+
+        [Test]
+        public void TheSwitchForParcelEnvironmentsIsStoredWithTheRegionsRowChangesNoVersionAndSurvivesARestartAndAReset()
+        {
+            Assert.That(m_state.AllowParcelOverride, Is.True, "on until an estate manager says otherwise");
+            int version = m_state.RegionVersion;
+
+            Assert.That(m_state.SetAllowParcelOverride(false), Is.True);
+
+            Assert.That(m_state.AllowParcelOverride, Is.False);
+            Assert.That(m_state.RegionVersion, Is.EqualTo(version), "the day did not change");
+            Assert.That(m_state.Describe(UUID.Zero, -1)["is_default"].AsBoolean(), Is.True, "and the region keeps the default day");
+            Assert.That(m_store.LoadRegionExtEnvironment(m_region).AllowParcelOverride, Is.False);
+
+            EnvironmentState restarted = NewState();
+            Assert.That(restarted.Load(), Is.True);
+            Assert.That(restarted.AllowParcelOverride, Is.False);
+
+            m_state.Reset(UUID.Zero, -1, -1);
+            Assert.That(m_state.AllowParcelOverride, Is.False, "an estate setting, not part of a viewer's environment");
+        }
+
+        [Test]
+        public void AGodsSetOfAParcelWhileParcelEnvironmentsAreOffAnswersWhatItStored()
+        {
+            UUID parcel = UUID.Random();
+            m_state.SetAllowParcelOverride(false);
+
+            EnvironmentUpdate update = m_state.Apply(parcel, 3, -1, Body(new OSDMap { ["day_cycle"] = Day("God's day") }));
+
+            Assert.That(update.Ok, Is.True);
+            Assert.That(((OSDMap)update.Environment["day_cycle"])["name"].AsString(), Is.EqualTo("God's day"));
+            Assert.That(m_state.Describe(parcel, 3).ContainsKey("day_cycle"), Is.False, "but a read still hides it");
+        }
+
+        [Test]
         public void ASetOfADayCycleStoresItRaisesTheVersionAndAnswersWhatARegionReadsBack()
         {
             OSDMap env = new OSDMap { ["day_cycle"] = Day(), ["day_length"] = OSD.FromInteger(28800), ["day_offset"] = OSD.FromInteger(7200), ["flags"] = OSD.FromInteger(0) };

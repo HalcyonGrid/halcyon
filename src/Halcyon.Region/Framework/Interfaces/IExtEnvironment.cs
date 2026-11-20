@@ -17,6 +17,12 @@ namespace Halcyon.Region.Framework.Interfaces
         /// <summary>May a parcel's owner give the parcel an environment of its own (the region's setting; true until an estate manager says otherwise).</summary>
         bool AllowParcelEnvironment { get; }
 
+        /// <summary>
+        /// The estate's "Allow parcel environment" checkbox: stored with the region, and the agents told (the region flag in a new <c>RegionInfo</c>, and each parcel's properties, which carry it too). False,
+        /// and nothing changed, when it could not be stored.
+        /// </summary>
+        bool SetAllowParcelEnvironment(bool allow);
+
         /// <summary>A legacy viewer saved Windlight settings: the region's extended environment becomes their conversion, and the agents are told.</summary>
         void ReplaceRegionFromWindlight(string legacyLlsd);
     }

@@ -103,12 +103,34 @@ namespace Halcyon.Region.CoreModules.World.LightShare
 
         public bool HasRegionRow { get { lock (m_lock) return m_region != null; } }
 
-        public bool AllowParcelOverride { get { lock (m_lock) return m_region == null || m_region.Row.AllowParcelOverride; } }
+        public bool AllowParcelOverride { get { lock (m_lock) return AllowLocked; } }
+
+        private bool AllowLocked { get { return m_region == null || m_region.Row.AllowParcelOverride; } }
+
+        /// <summary>
+        /// The estate's "Allow parcel environment" switch (the region flag the viewers read): stored in the region's row, which is made, with no day cycle of its own, when there is none. Changes nothing
+        /// else and no version (the day did not change). True when it is as asked (nothing to store, or stored); false, with the old value kept, when the row could not be written.
+        /// </summary>
+        public bool SetAllowParcelOverride(bool allow)
+        {
+            lock (m_lock)
+            {
+                if (m_region != null && m_region.Row.AllowParcelOverride == allow)
+                    return true;
+
+                StoredEnvironment next = Current(UUID.Zero);
+                next.AllowParcelOverride = allow;
+                next.RegionId = m_regionId;
+                next.ParcelId = UUID.Zero;
+                return Store(next, true) == null;
+            }
+        }
 
         public int ParcelVersion(UUID parcelId)
         {
+            // A region that does not allow parcel environments has none to show: the viewers are told the parcel has none of its own.
             lock (m_lock)
-                return m_parcels.TryGetValue(parcelId, out Entry e) ? e.Row.Version : UnsetVersion;
+                return AllowLocked && m_parcels.TryGetValue(parcelId, out Entry e) ? e.Row.Version : UnsetVersion;
         }
 
         /// <summary>The version of the region's environment.</summary>
@@ -123,10 +145,11 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                 return DescribeLocked(parcelId, parcelLocalId);
         }
 
-        private OSDMap DescribeLocked(UUID parcelId, int parcelLocalId)
+        private OSDMap DescribeLocked(UUID parcelId, int parcelLocalId, bool asChanged = false)
         {
             bool region = parcelId == UUID.Zero;
-            Entry entry = region ? m_region : (m_parcels.TryGetValue(parcelId, out Entry p) ? p : null);
+            // With the region's switch off a parcel's own environment is hidden, not deleted: switching it back on shows it again. A set or a reset answers with what it did (asChanged): only a god gets that far while the switch is off.
+            Entry entry = region ? m_region : ((AllowLocked || asChanged) && m_parcels.TryGetValue(parcelId, out Entry p) ? p : null);
             StoredEnvironment row = entry == null ? DefaultRow(region ? UUID.Zero : parcelId) : entry.Row;
             OSDMap day = entry == null ? null : entry.Day;
             string dayText = row.DayCycle;
@@ -251,7 +274,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                 EnvironmentUpdate stored = Store(next, region);
                 if (stored != null)
                     return stored;
-                return new EnvironmentUpdate { Changed = true, Environment = DescribeLocked(parcelId, parcelLocalId) };
+                return new EnvironmentUpdate { Changed = true, Environment = DescribeLocked(parcelId, parcelLocalId, true) };
             }
         }
 
@@ -414,7 +437,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                 EnvironmentUpdate stored = Store(next, region);
                 if (stored != null)
                     return stored;
-                return new EnvironmentUpdate { Changed = true, Environment = DescribeLocked(parcelId, parcelLocalId) };
+                return new EnvironmentUpdate { Changed = true, Environment = DescribeLocked(parcelId, parcelLocalId, true) };
             }
         }
 

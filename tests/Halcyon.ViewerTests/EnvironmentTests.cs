@@ -27,7 +27,7 @@ namespace Halcyon.IntegrationTests.Viewer
         private const string RegionName = "Environment Region";
 
         private ChildProcess m_region;
-        private ViewerAccount m_god, m_plain, m_second;
+        private ViewerAccount m_god, m_plain, m_second, m_manager;
         private static readonly HttpClient s_http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
 
         [OneTimeSetUp]
@@ -37,15 +37,23 @@ namespace Halcyon.IntegrationTests.Viewer
             m_god = await World.CreateAccount();
             m_plain = await World.CreateAccount();
             m_second = await World.CreateAccount();
+            m_manager = await World.CreateAccount();
 
             // An account's first login goes to the grid's default region whatever it asks for; every later one honours its start location.
-            foreach (ViewerAccount account in new[] { m_god, m_plain, m_second })
+            foreach (ViewerAccount account in new[] { m_god, m_plain, m_second, m_manager })
             {
                 await using (await ViewerSession.LogIn(World, account))
                 {
                 }
             }
             await GodRezObjectTests.SetGodLevel(m_god, 200);
+
+            // A real estate manager, with no god level: the god adds the account to the estate's managers, as the viewer's estate tools do.
+            await using (Agent god = await Agent.LogIn(m_god))
+            {
+                god.Viewer.Client.Estate.AddEstateManager(m_manager.Id, false);
+                await LoginTests.WaitFor(() => GodRezObjectTests.Scalar("SELECT COUNT(*) FROM estate_managers WHERE uuid = @a", m_manager) != "0", "the estate manager to be added");
+            }
 
             // The test simulators leave the default asset sets out (loading them is slow), so the three defaults the region hands out are stored here, from the shipped files, with the
             // ids the shipped list gives them: what loading the asset set does.
@@ -68,13 +76,29 @@ namespace Halcyon.IntegrationTests.Viewer
             public int ParcelLocalId;
             public int RegionInfos;
             public int ParcelUpdates;
+            public uint RegionFlags;     // from the latest RegionHandshake or RegionInfo
+            public string EstateInfoFlags, EstateInfoSun;   // from the latest estateupdateinfo
 
             public static async Task<Agent> LogIn(ViewerAccount account)
             {
                 Agent agent = new Agent();
                 agent.Viewer = await ViewerSession.LogIn(World, account, Start, client =>
                 {
-                    client.Network.RegisterCallback(PacketType.RegionInfo, (s, e) => System.Threading.Interlocked.Increment(ref agent.RegionInfos));
+                    client.Network.RegisterCallback(PacketType.RegionInfo, (s, e) =>
+                    {
+                        agent.RegionFlags = ((RegionInfoPacket)e.Packet).RegionInfo.RegionFlags;
+                        System.Threading.Interlocked.Increment(ref agent.RegionInfos);
+                    });
+                    client.Network.RegisterCallback(PacketType.RegionHandshake, (s, e) => agent.RegionFlags = ((RegionHandshakePacket)e.Packet).RegionInfo.RegionFlags);
+                    client.Network.RegisterCallback(PacketType.EstateOwnerMessage, (s, e) =>
+                    {
+                        EstateOwnerMessagePacket message = (EstateOwnerMessagePacket)e.Packet;
+                        if (Utils.BytesToString(message.MethodData.Method).TrimEnd('\0') == "estateupdateinfo")
+                        {
+                            agent.EstateInfoFlags = Utils.BytesToString(message.ParamList[3].Parameter).TrimEnd('\0');
+                            agent.EstateInfoSun = Utils.BytesToString(message.ParamList[4].Parameter).TrimEnd('\0');
+                        }
+                    });
                     client.Parcels.ParcelProperties += (s, e) =>
                     {
                         agent.ParcelLocalId = e.Parcel.LocalID;
@@ -285,6 +309,86 @@ namespace Halcyon.IntegrationTests.Viewer
                 Assert.That(reset["is_default"].AsBoolean(), Is.True);
                 Assert.That(reset.ContainsKey("day_cycle"), Is.False);
                 Assert.That(reset["env_version"].AsInteger(), Is.GreaterThan(set["env_version"].AsInteger()));
+            }
+        }
+
+        /// <summary>The viewer's estate tools: ask for the estate's info, then send it back with the parcel-environment checkbox as given (<c>estatechangeinfo</c>: the name, the flags, the sun).</summary>
+        private static async Task SetParcelEnvironmentsAllowed(Agent agent, bool allow, bool expectRegionInfo = true)
+        {
+            agent.EstateInfoFlags = null;
+            agent.Viewer.Client.Estate.EstateOwnerMessage("getinfo", "");
+            await LoginTests.WaitFor(() => agent.EstateInfoFlags != null, "the estate's info");
+
+            uint flags = uint.Parse(agent.EstateInfoFlags);
+            flags = allow ? flags | (1u << 9) : flags & ~(1u << 9);
+            int infos = agent.RegionInfos;
+            // As the viewer's LLEstateInfoModel::commitEstateInfoDataserver sends it: a method, an invoice, and null-terminated strings.
+            byte[] Text(string text) { return Encoding.UTF8.GetBytes(text + "\0"); }
+            agent.Viewer.Client.Network.SendPacket(new EstateOwnerMessagePacket
+            {
+                AgentData = new EstateOwnerMessagePacket.AgentDataBlock { AgentID = agent.Viewer.Client.Self.AgentID, SessionID = agent.Viewer.Client.Self.SessionID, TransactionID = UUID.Zero },
+                MethodData = new EstateOwnerMessagePacket.MethodDataBlock { Method = Text("estatechangeinfo"), Invoice = UUID.Random() },
+                ParamList = new[] { "Estate", flags.ToString(), agent.EstateInfoSun }.Select(p => new EstateOwnerMessagePacket.ParamListBlock { Parameter = Text(p) }).ToArray(),
+            });
+            if (expectRegionInfo)
+                await LoginTests.WaitFor(() => agent.RegionInfos > infos, "the region to answer with RegionInfo");
+            else
+                await Task.Delay(500);
+        }
+
+        [Test]
+        public async Task ARealEstateManagerSwitchesParcelEnvironmentsOffAndOnAndTheRegionAnnouncesTheFlagAndRefusesAndHidesWhileItIsOff()
+        {
+            await using (Agent manager = await Agent.LogIn(m_manager))
+            await using (Agent second = await Agent.LogIn(m_second))
+            await using (Agent god = await Agent.LogIn(m_god))
+            {
+                string query = "?parcelid=" + second.ParcelLocalId;
+                try
+                {
+                    Assert.That(manager.RegionFlags & (1u << 9), Is.Not.EqualTo(0u), "the handshake announces REGION_FLAGS_ALLOW_ENVIRONMENT_OVERRIDE, which enables a parcel's Environment tab");
+
+                    Environment(await manager.Put(new OSDMap { ["day_cycle"] = NamedDay("Manager's parcel day") }, query));
+                    Assert.That(((OSDMap)Environment(await second.Get(query))["day_cycle"])["name"].AsString(), Is.EqualTo("Manager's parcel day"));
+
+                    int infos = second.RegionInfos;
+                    await SetParcelEnvironmentsAllowed(manager, false);
+                    await LoginTests.WaitFor(() => second.RegionInfos > infos, "the other agent to be sent RegionInfo");
+                    Assert.That(second.RegionFlags & (1u << 9), Is.EqualTo(0u), "RegionInfo no longer carries the flag");
+
+                    LlsdResponse refused = await manager.Put(new OSDMap { ["day_cycle"] = NamedDay("Not now") }, query);
+                    Assert.That(refused.Status, Is.EqualTo(HttpStatusCode.Forbidden), refused.Raw);
+                    Assert.That(((OSDMap)refused.Body)["message"].AsString(), Does.Contain("parcel"));
+                    Assert.That((await manager.Delete(query)).Status, Is.EqualTo(HttpStatusCode.Forbidden));
+                    Assert.That(Environment(await second.Get(query)).ContainsKey("day_cycle"), Is.False, "the parcel's own environment is hidden while parcel environments are off");
+
+                    Environment(await manager.Put(new OSDMap { ["day_cycle"] = NamedDay("Region day while off") }));   // the region's own is the manager's whatever the switch says
+                    Assert.That((await god.Put(new OSDMap { ["day_cycle"] = NamedDay("A god's parcel day") }, query)).Status, Is.EqualTo(HttpStatusCode.OK), "a god is let through");
+
+                    await SetParcelEnvironmentsAllowed(manager, true);
+                    Assert.That(((OSDMap)Environment(await second.Get(query))["day_cycle"])["name"].AsString(), Is.EqualTo("A god's parcel day"), "switched back on, the parcel's environment is shown again");
+                    Assert.That(manager.RegionFlags & (1u << 9), Is.Not.EqualTo(0u));
+                    Environment(await manager.Delete(query));
+                }
+                finally
+                {
+                    await SetParcelEnvironmentsAllowed(manager, true, false);
+                    Environment(await manager.Delete());
+                    Environment(await god.Delete(query));
+                }
+            }
+        }
+
+        [Test]
+        public async Task ARealEstateManagerWhoIsNotAGodChangesTheRegionsEnvironmentAndAnUnprivilegedAgentStillCannot()
+        {
+            await using (Agent manager = await Agent.LogIn(m_manager))
+            await using (Agent plain = await Agent.LogIn(m_plain))
+            {
+                OSDMap changed = Environment(await manager.Put(new OSDMap { ["day_cycle"] = NamedDay("Manager's day") }));
+                Assert.That(changed["day_names"].AsString(), Is.EqualTo("Manager's day"));
+                Assert.That((await plain.Put(new OSDMap { ["day_cycle"] = NamedDay("Plain day") })).Status, Is.EqualTo(HttpStatusCode.Forbidden));
+                Environment(await manager.Delete());
             }
         }
 
