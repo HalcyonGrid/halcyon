@@ -71,34 +71,13 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
             m_http.Dispose();
         }
 
-        /// <summary>Text for the serialiser: an unpaired surrogate (a script can make one) is replaced, since the writer throws on it and the message would be lost.</summary>
+        /// <summary>
+        /// Text for the serialiser and for the service: what an XML writer cannot write is taken out (the control characters, U+FFFE, U+FFFF and the other Unicode non-characters) and an unpaired
+        /// surrogate (a script can make one) is replaced, since the JSON writer throws on it and the message would be lost. The service cleans what it stores the same way.
+        /// </summary>
         internal static string Safe(string text)
         {
-            if (String.IsNullOrEmpty(text))
-                return text ?? String.Empty;
-
-            StringBuilder cleaned = null;
-            for (int i = 0; i < text.Length; i++)
-            {
-                char c = text[i];
-                if (Char.IsHighSurrogate(c) && i + 1 < text.Length && Char.IsLowSurrogate(text[i + 1]))
-                {
-                    cleaned?.Append(c).Append(text[i + 1]);
-                    i++;
-                    continue;
-                }
-
-                if (Char.IsSurrogate(c))
-                {
-                    cleaned = cleaned ?? new StringBuilder(text, 0, i, text.Length);
-                    cleaned.Append('�');
-                    continue;
-                }
-
-                cleaned?.Append(c);
-            }
-
-            return cleaned == null ? text : cleaned.ToString();
+            return XmlSafeText.Clean(text);
         }
 
         private static double Finite(float value)

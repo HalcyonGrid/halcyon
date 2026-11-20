@@ -28,6 +28,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Net.Http;
 using System.Reflection;
@@ -97,6 +98,12 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
         internal TimeSpan ServiceTimeout { get; private set; } = TimeSpan.FromSeconds(5);
         /// <summary>How long a claim or an acknowledgement may take: longer than the service's statement timeout (10 s), so the answer to a claim the service did make is not thrown away.</summary>
         internal TimeSpan ClaimTimeout { get; set; } = TimeSpan.FromSeconds(20);
+        /// <summary>
+        /// The most time the claims of one <c>ReadOfflineMsgs</c> may take altogether (<c>[Messaging] OfflineMessageReadBudgetSeconds</c>, 2 to 30, 8). The viewer's own request times out after 30 s
+        /// (<c>HTTP_REQUEST_TIMEOUT_DEFAULT</c>), so a read that took longer is answered to a connection nobody is listening to.
+        /// </summary>
+        internal TimeSpan ReadBudget { get; set; } = TimeSpan.FromSeconds(DefaultReadBudgetSeconds);
+        internal const int DefaultReadBudgetSeconds = 8;
         /// <summary>How long after a lost claim the rows stay leased (the service's lease is 120 s): the one re-claim waits this long.</summary>
         internal TimeSpan LeaseWait { get; set; } = TimeSpan.FromSeconds(125);
         internal TimeSpan LegacyTimeout { get; } = TimeSpan.FromSeconds(15);
@@ -178,6 +185,8 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
                 ServiceTimeout = TimeSpan.FromSeconds(Math.Max(1, cnf.GetInt("OfflineMessageTimeoutSeconds", 5)));
             if (cnf.Contains("OfflineMessageRootWaitSeconds"))
                 RootWait = TimeSpan.FromSeconds(Math.Max(1, cnf.GetInt("OfflineMessageRootWaitSeconds", 60)));
+            if (cnf.Contains("OfflineMessageReadBudgetSeconds"))
+                ReadBudget = TimeSpan.FromSeconds(Math.Clamp(cnf.GetInt("OfflineMessageReadBudgetSeconds", DefaultReadBudgetSeconds), 2, 30));
 
             if (!String.IsNullOrWhiteSpace(service))
             {
@@ -776,12 +785,18 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
 
         // ---- ReadOfflineMsgs (handoff brief 20 session B item 4, docs/offline-messages/viewer-capability.md) ----
 
+        private static TimeSpan Min(TimeSpan a, TimeSpan b)
+        {
+            return a < b ? a : b;
+        }
+
         /// <summary>
         /// The claim half of <c>ReadOfflineMsgs</c>: claims the agent's messages from the built-in service (up to <see cref="MaxClaimsPerRead"/> times, until a claim comes back empty), puts the ones the
         /// answer can carry into it, hands the others to the scene as the UDP path does and acknowledges those at once, and leaves the rest of the acknowledgement to <see cref="FinishReadAsync"/>, which runs
         /// once the answer has been written: <b>a message is deleted at the service only when it was delivered</b>. What fails to read is released, what the service should never have handed out (another agent's, a
         /// dialog off its list) is deleted without being shown to anyone, and a claim that is lost after something was gathered still answers with what was gathered. The agent must be a root agent here (nothing is
         /// leased to an agent who is not), and only one read for an agent is in flight at a time, the guard the UDP request uses too.
+        /// The claims of one read share <see cref="ReadBudget"/>.
         /// </summary>
         internal async Task<OfflineRead> ReadAsync(UUID agent)
         {
@@ -803,6 +818,7 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
             read.Client = client;
             read.HoldsGuard = true;
             OSDArray messages = new OSDArray();
+            long started = Stopwatch.GetTimestamp();
             try
             {
                 bool lastWasEmpty = false;
@@ -811,10 +827,19 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
                     if (round > 0 && FindScene(agent) == null)
                         break;   // the agent went away: nothing more is leased to nobody
 
+                    // The viewer gives up after 30 s, so the claims of one read share a budget: no claim is started with less than a quarter of it left (a claim cut short leaves its rows leased for
+                    // the service's lease), and no claim may run past it. What is left waiting is delivered the UDP way after the answer.
+                    TimeSpan remaining = ReadBudget - Stopwatch.GetElapsedTime(started);
+                    if (round > 0 && remaining < TimeSpan.FromTicks(ReadBudget.Ticks / 4))
+                    {
+                        read.Truncated = true;
+                        break;
+                    }
+
                     ClaimAnswer claim;
                     try
                     {
-                        using (CancellationTokenSource timeout = new CancellationTokenSource(ClaimTimeout))
+                        using (CancellationTokenSource timeout = new CancellationTokenSource(Min(ClaimTimeout, remaining)))
                             claim = await m_service.ClaimAsync(agent, timeout.Token).ConfigureAwait(false);
                     }
                     catch (Exception e)
@@ -880,7 +905,9 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
                     {
                         try
                         {
-                            using (CancellationTokenSource timeout = new CancellationTokenSource(ClaimTimeout))
+                            // An acknowledgement may use what is left of the budget, and at least a second.
+                            TimeSpan left = ReadBudget - Stopwatch.GetElapsedTime(started);
+                            using (CancellationTokenSource timeout = new CancellationTokenSource(Min(ClaimTimeout, left > TimeSpan.FromSeconds(1) ? left : TimeSpan.FromSeconds(1))))
                                 await m_service.AckAsync(agent, claim.ClaimId, deliveredNow, Array.Empty<long>(), timeout.Token).ConfigureAwait(false);
                         }
                         catch (Exception e)

@@ -153,6 +153,19 @@ namespace Halcyon.OfflineMessages.Tests
         }
 
         [Test]
+        public void TheNonCharactersAreRemovedBecauseTheyEndAnXmlWriter()
+        {
+            // U+FFFE and U+FFFF cannot be written by an XML writer (ReadOfflineMsgs answers LLSD XML: one such message made the whole answer invalid), and U+FDD0 to U+FDEF are the other
+            // Unicode non-characters of the Basic Multilingual Plane.
+            Assert.That(OfflineRules.CleanText("a￿b"), Is.EqualTo("ab"));
+            Assert.That(OfflineRules.CleanText("a￾b"), Is.EqualTo("ab"));
+            for (char c = '﷐'; c <= '﷯'; c++)
+                Assert.That(OfflineRules.CleanText("a" + c + "b"), Is.EqualTo("ab"), ((int)c).ToString("X4"));
+            Assert.That(OfflineRules.CleanText("�﷏ﷰ"), Is.EqualTo("�﷏ﷰ"), "the neighbours are ordinary characters");
+            Assert.That(OfflineRules.CleanName("An￿ne", 64), Is.EqualTo("Anne"), "a name is cleaned like text");
+        }
+
+        [Test]
         public void EverythingElseIsKeptAsItWasSent()
         {
             string text = "A & B <b> \"q\" 'a' &amp; &lt; \r\n line two\t\U0001F600 café 中文 \u0085 ​";

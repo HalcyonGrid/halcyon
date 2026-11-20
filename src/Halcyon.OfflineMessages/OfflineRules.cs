@@ -115,12 +115,13 @@ namespace Halcyon.OfflineMessages
 
         private static bool IsRemovedControl(char c)
         {
-            return c <= '\u0008' || c == '\u000B' || c == '\u000C' || (c >= '\u000E' && c <= '\u001F') || c == '\u007F';
+            // The non-characters go too: U+FFFE and U+FFFF cannot be written by an XML writer, and the answer of ReadOfflineMsgs is XML.
+            return c <= '\u0008' || c == '\u000B' || c == '\u000C' || (c >= '\u000E' && c <= '\u001F') || c == '\u007F' || Halcyon.Framework.XmlSafeText.IsNonCharacter(c);
         }
 
         /// <summary>
         /// Text as it is stored: the control characters U+0000 to U+0008, U+000B, U+000C, U+000E to U+001F and U+007F are removed (tab, line feed and carriage
-        /// return stay), a surrogate that has no partner is replaced by U+FFFD, and nothing else changes: no escaping, no trimming, no normalising.
+        /// return stay), the Unicode non-characters U+FDD0 to U+FDEF, U+FFFE and U+FFFF are removed (an XML writer cannot write the last two), a surrogate that has no partner is replaced by U+FFFD, and nothing else changes: no escaping, no trimming, no normalising.
         /// Escaping is the serialiser's job on the way out.
         /// </summary>
         public static string CleanText(string text)
