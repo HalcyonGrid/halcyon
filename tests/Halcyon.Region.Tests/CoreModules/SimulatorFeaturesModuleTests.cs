@@ -29,12 +29,13 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(features["MeshRezEnabled"].AsBoolean(), Is.True, features.ToString());
             Assert.That(features["AvatarHoverHeightEnabled"].AsBoolean(), Is.True);
             Assert.That(features["DynamicPathfindingEnabled"].AsBoolean(), Is.False);
+            Assert.That(features["BakesOnMeshEnabled"].AsBoolean(), Is.True, "the region stores and relays all eleven baked slots (brief 15)");
 
             OSDMap shapes = (OSDMap)features["PhysicsShapeTypes"];
             Assert.That(shapes.Keys.OrderBy(k => k), Is.EqualTo(new[] { "convex", "none", "prim" }));
 
             // Features of other briefs, and of Second Life only: absent, not false, so a viewer cannot mistake them for an answer.
-            foreach (string key in new[] { "BakesOnMeshEnabled", "AnimatedObjects", "GLTFEnabled", "PBRTerrainEnabled", "PBRMaterialSwatchEnabled",
+            foreach (string key in new[] { "AnimatedObjects", "GLTFEnabled", "PBRTerrainEnabled", "PBRMaterialSwatchEnabled",
                 "PBRTerrainTransformsEnabled", "MaxTextureResolution", "LuaScriptsEnabled", "VoiceServerType", "LSLSyntaxId", "god_names", "HostName" })
                 Assert.That(features.ContainsKey(key), Is.False, key + " is announced but Halcyon does not provide it.");
         }

@@ -205,6 +205,9 @@ namespace Halcyon.Region.CoreModules.Capabilities
                 }
                 m_features["DynamicPathfindingEnabled"] = m_DynamicPathfindingEnabled;
                 m_features["AvatarHoverHeightEnabled"] = true;
+                // Bakes on Mesh (handoff brief 15): the viewer, told so, bakes eleven slots and sends all of them in AgentSetAppearance and the
+                // cached texture requests; the region stores them with the appearance and hands them to every observer (docs/bakes-on-mesh.md).
+                m_features["BakesOnMeshEnabled"] = true;
     
                 OSDMap typesMap = new OSDMap();
                 typesMap["convex"] = true;

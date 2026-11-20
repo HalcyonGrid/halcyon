@@ -367,6 +367,26 @@ The harness (`EnvironmentTests`) covers the estate checkbox's messages, a real e
       and time into the day; with the day shortened to four hours the time moves with the sun.
 - [ ] **A region archive.** Save an OAR of a region whose environment you set, change the environment, load the archive: the environment you saved is back, in both viewers.
 
+### Brief 15 session 1: Bakes on Mesh
+
+The harness (`BakesOnMeshTests`) sends the packets a viewer sends (`AgentSetAppearance`, `AgentCachedTexture`, an `UploadBakedTexture` post) and reads what a second client is sent; it cannot draw. These are the owner's checks,
+with Firestorm's OpenSim build (and Cool VL Viewer if there is time), **with a Bakes on Mesh body** (any mesh body made for it, with its Universal wearable and, if it has them, alpha layers), two viewers in one region
+([bakes-on-mesh.md](bakes-on-mesh.md)).
+
+- [ ] **The region is taken as Bakes on Mesh.** Log in: Firestorm's Develop > Consoles (or the Advanced menu's debug settings) show `CurrentlyUsingBakesOnMesh` true, and Inventory > + > New Clothes offers a Universal
+      wearable (a region without the key does not).
+- [ ] **One rebake after the switch.** The first login after the grid started announcing the key bakes the avatar again (a few seconds of grey or cloud at most) and not again at the next login.
+- [ ] **Wearing a Bakes on Mesh body.** Wear the mesh body, a skin on its Universal wearable (or the viewer's own skin) and some clothing: the body shows the skin and the clothes on it (the mesh's faces are not
+      grey, white or the default avatar texture), in your own view and in the second viewer's.
+- [ ] **A tattoo or an alpha layer** on the Universal wearable shows on the mesh body (left arm, left leg and aux 1 to 3 are the slots the body's faces draw) and is the same for the second viewer.
+- [ ] **A relog restores it.** Log out and in: the body is dressed at once for the second viewer (it is drawn from the stored appearance before your viewer says anything) and for you after your viewer's bake; no
+      Universal wearable is missing from Inventory > Current Outfit.
+- [ ] **A crossing keeps it.** Walk or teleport to a neighbouring region of the same grid: the second viewer still sees the avatar dressed, and so do you.
+- [ ] **A viewer that is still baking does not blank the avatar.** Change an outfit and, while "Rezzing" or the cloud shows, look at yourself from the second viewer: it shows the old look until the new one is ready, and
+      never the unbaked grey.
+- [ ] **The classic avatar still works.** Without the mesh body (a system avatar with a shirt and trousers): both viewers see it dressed, as before.
+- [ ] **The grid's cache.** Log in with a second account wearing the same outfit (copy it to them): its bake is found in the cache (the second viewer's rez is quicker; the region log has no upload for each slot).
+
 ### Brief 31: TLS in front of the grid (ADR 0030)
 
 Automated: `TlsViewerTests` (the pinned Caddy in `tls internal` mode in the layout of ADR 0030 decision 9, two host names and a route per region process; a headless viewer logs in over

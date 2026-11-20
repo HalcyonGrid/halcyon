@@ -55,6 +55,13 @@ namespace Halcyon.Framework
         public readonly static int TATTOO = 14;
         public readonly static int PHYSICS = 15;
 
+        /// <summary>
+        /// The viewer's WT_UNIVERSAL (<c>llwearabletype.h</c>): the wearable of Bakes on Mesh, whose layers are baked into the left arm, left leg and aux 1 to 3
+        /// slots. A viewer sends it in <c>AgentIsNowWearing</c> in a region that announces <c>BakesOnMeshEnabled</c>. Halcyon does not keep it with the appearance
+        /// (see docs/bakes-on-mesh.md, "Known limits"): the bakes are in the texture entry, and the viewer puts the wearable on from its Current Outfit folder.
+        /// </summary>
+        public readonly static int UNIVERSAL = 16;
+
         public readonly static int INVALID = 255;
         public readonly static int NONE = -1;
 
