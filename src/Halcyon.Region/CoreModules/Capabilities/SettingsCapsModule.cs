@@ -103,12 +103,9 @@ namespace Halcyon.Region.CoreModules.Capabilities
                         return Refused();
                     }
 
-                    IHttpServer http = m_caps.HttpListener;
-                    string uploaderPath = m_caps.CapsBase + "/" + UUID.Random();
-                    Uploader uploader = new Uploader(m_scene, m_agentId, itemId, taskId, uploaderPath, http);
-                    http.AddStreamHandler(new BinaryStreamHandler("POST", uploaderPath, uploader.Upload));
+                    Uploader uploader = new Uploader(m_scene, m_agentId, itemId, taskId);
 
-                    return OSDParser.SerializeLLSDXmlString(new OSDMap { ["uploader"] = OSD.FromString(http.PublicServerURI + uploaderPath), ["state"] = OSD.FromString("upload") });
+                    return OSDParser.SerializeLLSDXmlString(new OSDMap { ["uploader"] = OSD.FromString(m_caps.RegisterUploader(uploader.Upload)), ["state"] = OSD.FromString("upload") });
                 }
                 catch (Exception e)
                 {
@@ -126,24 +123,18 @@ namespace Halcyon.Region.CoreModules.Capabilities
             private readonly UUID m_agentId;
             private readonly UUID m_itemId;
             private readonly UUID m_taskId;
-            private readonly string m_path;
-            private readonly IHttpServer m_http;
 
-            public Uploader(Scene scene, UUID agentId, UUID itemId, UUID taskId, string path, IHttpServer http)
+            public Uploader(Scene scene, UUID agentId, UUID itemId, UUID taskId)
             {
                 m_scene = scene;
                 m_agentId = agentId;
                 m_itemId = itemId;
                 m_taskId = taskId;
-                m_path = path;
-                m_http = http;
             }
 
-            public string Upload(byte[] data, string path, string param)
+            /// <summary>One upload per uploader: the registry has taken the URL away before this runs, so a second post finds nothing.</summary>
+            public string Upload(byte[] data)
             {
-                // One upload per uploader: a second post to the same URL finds nothing.
-                m_http.RemoveStreamHandler("POST", m_path);
-
                 try
                 {
                     UpdateItemResponse response = m_scene.CapsUpdateSettingsAsset(m_agentId, m_itemId, m_taskId, data);

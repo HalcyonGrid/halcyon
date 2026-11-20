@@ -293,13 +293,10 @@ namespace Halcyon.Region.CoreModules.Capabilities
                 {
                     AssetStore assetCache = m_Scene.CommsManager.AssetCache;
                     IJ2KDecoder layerDecoder = m_Scene.RequestModuleInterface<IJ2KDecoder>();
-                    String uploaderPath = m_Caps.CapsBase + "/" + UUID.Random();
-                    BakedTextureUploader uploader = new BakedTextureUploader(m_Caps, uploaderPath, assetCache, layerDecoder);
-                    m_Caps.HttpListener.AddStreamHandler(new BinaryStreamHandler("POST", uploaderPath, uploader.BakedTextureUploaded));
+                    BakedTextureUploader uploader = new BakedTextureUploader(m_Caps, assetCache, layerDecoder);
 
-                    string uploaderURL = m_Caps.HttpListener.PublicServerURI + uploaderPath;
                     LLSDAssetUploadResponse uploadResponse = new LLSDAssetUploadResponse();
-                    uploadResponse.uploader = uploaderURL;
+                    uploadResponse.uploader = m_Caps.RegisterUploader(uploader.BakedTextureUploaded);
                     uploadResponse.state = "upload";
                     return LLSDHelpers.SerializeLLSDReply(uploadResponse);
                 }
@@ -314,13 +311,11 @@ namespace Halcyon.Region.CoreModules.Capabilities
             protected class BakedTextureUploader
             {
                 private Caps m_Caps;
-                private string m_uploaderPath;
                 private AssetStore m_assetCache;
                 private IJ2KDecoder m_layerDecoder;
 
-                public BakedTextureUploader(Caps caps, string path, AssetStore assetCache, IJ2KDecoder layerDecoder)
+                public BakedTextureUploader(Caps caps, AssetStore assetCache, IJ2KDecoder layerDecoder)
                 {
-                    m_uploaderPath = path;
                     m_Caps = caps;
                     m_assetCache = assetCache;
                     m_layerDecoder = layerDecoder;
@@ -330,10 +325,8 @@ namespace Halcyon.Region.CoreModules.Capabilities
                 /// Handle raw uploaded baked texture data.
                 /// </summary>
                 /// <param name="data"></param>
-                /// <param name="path"></param>
-                /// <param name="param"></param>
                 /// <returns></returns>
-                public string BakedTextureUploaded(byte[] data, string path, string param)
+                public string BakedTextureUploaded(byte[] data)
                 {
                     String result;
                     bool decodeFailed = false;
@@ -341,7 +334,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
                     if (data.Length <= 0)
                     {
-                        m_log.ErrorFormat("[CAPS]: Invalid length {0} on UploadBakeRequestPut for {1}", data.Length, path);
+                        m_log.ErrorFormat("[CAPS]: Invalid length {0} on UploadBakeRequestPut for {1}", data.Length, m_Caps.AgentID);
                         decodeFailed = true;
                     }
                     else if (m_layerDecoder != null)
@@ -374,7 +367,6 @@ namespace Halcyon.Region.CoreModules.Capabilities
                         // m_log.DebugFormat("[BAKED TEXTURE UPLOADER]: baked texture upload completed for {0}", newAssetID);
                     }
 
-                    m_Caps.HttpListener.RemoveStreamHandler("POST", m_uploaderPath);
                     return (result);
                 }
             }

@@ -426,7 +426,7 @@ namespace Halcyon.Framework.Servers.HttpServer
                             if (DebugLevel >= 3)
                                 m_log.DebugFormat(
                                     "[BASE HTTP SERVER]: HTTP IN {0} :{1} {2} content type handler {3} {4} from {5}",
-                                    request.SeqNo, Port, request.ContentType, request.HttpMethod, request.Url.PathAndQuery, request.RemoteIPEndPoint);
+                                    request.SeqNo, Port, request.ContentType, request.HttpMethod, LoggablePath(request.Url.PathAndQuery), request.RemoteIPEndPoint);
 
                             buffer = HandleHTTPRequest(request, response);
                             break;
@@ -438,7 +438,7 @@ namespace Halcyon.Framework.Servers.HttpServer
                             if (DebugLevel >= 3)
                                 m_log.DebugFormat(
                                     "[BASE HTTP SERVER]: HTTP IN {0} :{1} {2} content type handler {3} {4} from {5}",
-                                    request.SeqNo, Port, request.ContentType, request.HttpMethod, request.Url.PathAndQuery, request.RemoteIPEndPoint);
+                                    request.SeqNo, Port, request.ContentType, request.HttpMethod, LoggablePath(request.Url.PathAndQuery), request.RemoteIPEndPoint);
 
                             buffer = HandleLLSDRequests(request, response);
                             break;
@@ -507,7 +507,7 @@ namespace Halcyon.Framework.Servers.HttpServer
                         "[BASE HTTP SERVER]: Slow handling of {0} {1} {2} {3} {4} from {5} took {6}ms",
                         request.SeqNo,
                         request.HttpMethod,
-                        request.Url.AbsolutePath,
+                        LoggablePath(request.Url.AbsolutePath),
                         requestHandler != null ? requestHandler.Name : String.Empty,
                         requestHandler != null ? requestHandler.Description : String.Empty,
                         request.RemoteIPEndPoint,
@@ -568,7 +568,7 @@ namespace Halcyon.Framework.Servers.HttpServer
                     e,
                     request.SeqNo,
                     request.HttpMethod,
-                    request.Url.AbsolutePath,
+                    LoggablePath(request.Url.AbsolutePath),
                     requestHandler != null ? requestHandler.Name : String.Empty,
                     requestHandler != null ? requestHandler.Description : String.Empty,
                     tickdiff);
@@ -596,7 +596,7 @@ namespace Halcyon.Framework.Servers.HttpServer
                     e,
                     request.SeqNo,
                     request.HttpMethod,
-                    request.Url.AbsolutePath,
+                    LoggablePath(request.Url.AbsolutePath),
                     requestHandler != null ? requestHandler.Name : String.Empty,
                     requestHandler != null ? requestHandler.Description : String.Empty);
 
@@ -616,7 +616,7 @@ namespace Halcyon.Framework.Servers.HttpServer
                 request.SeqNo,
                 Port,
                 request.HttpMethod,
-                request.Url.PathAndQuery,
+                LoggablePath(request.Url.PathAndQuery),
                 requestHandler.Name,
                 requestHandler.Description,
                 request.RemoteIPEndPoint);
@@ -633,7 +633,7 @@ namespace Halcyon.Framework.Servers.HttpServer
                 Port,
                 request.ContentType,
                 request.HttpMethod,
-                request.Url.PathAndQuery,
+                LoggablePath(request.Url.PathAndQuery),
                 request.RemoteIPEndPoint);
 
             if (DebugLevel >= 5)
@@ -647,7 +647,7 @@ namespace Halcyon.Framework.Servers.HttpServer
                 request.SeqNo,
                 Port,
                 request.HttpMethod,
-                request.Url.PathAndQuery,
+                LoggablePath(request.Url.PathAndQuery),
                 request.RemoteIPEndPoint);
 
             if (DebugLevel >= 5)
@@ -674,6 +674,18 @@ namespace Halcyon.Framework.Servers.HttpServer
 
                 m_log.DebugFormat("[BASE HTTP SERVER]: {0}...", output.Replace("\n", @"\n"));
             }
+        }
+
+        /// <summary>A request path as it may be logged: a capability URL (<c>/CAPS/...</c>, the seed, an uploader) is a bearer secret and is never written to a log, so only its first segment is.</summary>
+        internal static string LoggablePath(string path)
+        {
+            return path != null && path.StartsWith("/CAPS/", StringComparison.Ordinal) ? "/CAPS/(redacted)" : path;
+        }
+
+        /// <summary>The handler a request with this method and path would be given, as the server finds it (the longest registered path the request's path starts with); false when the server would answer 404.</summary>
+        public bool TryFindStreamHandler(string httpMethod, string path, out IRequestHandler streamHandler)
+        {
+            return TryGetStreamHandler(GetHandlerKey(httpMethod, path), out streamHandler);
         }
 
         private bool TryGetStreamHandler(string handlerKey, out IRequestHandler streamHandler)
@@ -799,7 +811,7 @@ namespace Halcyon.Framework.Servers.HttpServer
                 {
                     m_log.WarnFormat(
                         "[BASE HTTP SERVER]: Handler not found for http request {0} {1}",
-                        request.HttpMethod, request.Url.PathAndQuery);
+                        request.HttpMethod, LoggablePath(request.Url.PathAndQuery));
                 }
             }
             else
