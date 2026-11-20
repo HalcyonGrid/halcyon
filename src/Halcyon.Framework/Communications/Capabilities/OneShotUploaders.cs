@@ -77,15 +77,15 @@ namespace Halcyon.Framework.Communications.Capabilities
 
         /// <summary>
         /// Registers a one-shot POST handler on <paramref name="http"/> for <paramref name="agentId"/> and returns its path (the caller puts the server's public address in front of it for the
-        /// viewer). <paramref name="accept"/> gets the posted bytes and returns the answer; it runs for the first post only.
+        /// viewer). <paramref name="accept"/> gets the posted bytes and returns the answer; it runs for the first post only. A positive <paramref name="maxRequestBytes"/> refuses a larger body with 413 before it is read to the end.
         /// </summary>
-        public string Register(IHttpServer http, UUID agentId, Func<byte[], string> accept)
+        public string Register(IHttpServer http, UUID agentId, Func<byte[], string> accept, int maxRequestBytes = 0)
         {
             Entry entry = new Entry { Path = NewPath(), AgentId = agentId, Http = http, Accept = accept };
             List<Entry> dropped = null;
 
             // The handler is in place before the entry is, so an expiry can never find an entry whose handler is not yet registered (and leave it behind).
-            http.AddStreamHandler(new BinaryStreamHandler("POST", entry.Path, (data, path, param) => Take(entry, data)));
+            http.AddStreamHandler(new BinaryStreamHandler("POST", entry.Path, (data, path, param) => Take(entry, data)) { MaxRequestBytes = maxRequestBytes });
 
             lock (m_lock)
             {

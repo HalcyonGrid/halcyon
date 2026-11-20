@@ -17,7 +17,43 @@ namespace Halcyon.Region.Framework.Interfaces
         /// <summary>May a parcel's owner give the parcel an environment of its own (the region's setting; true until an estate manager says otherwise).</summary>
         bool AllowParcelEnvironment { get; }
 
+        /// <summary>
+        /// The estate's "Allow parcel environment" checkbox: stored with the region, and the agents told (the region flag in a new <c>RegionInfo</c>, and each parcel's properties, which carry it too). False,
+        /// and nothing changed, when it could not be stored.
+        /// </summary>
+        bool SetAllowParcelEnvironment(bool allow);
+
+        /// <summary>
+        /// The region's environment as the legacy <c>EnvironmentSettings</c> capability answers it (LLSD XML, the Windlight shape: the ground-level sky track and the water, a lossy reverse of the
+        /// conversion in docs/environment.md), or null when the region has no extended day cycle of its own and the legacy row, if any, is the answer.
+        /// </summary>
+        string RegionEnvironmentAsLegacy();
+
+        /// <summary>
+        /// What <c>llGetEnvironment</c> lists for a position (<c>x</c> and <c>y</c> both -1 is the region; otherwise the parcel there, its own environment where the region allows one, else the region's;
+        /// <c>z</c> picks the sky track) at the moment <paramref name="epochSeconds"/>. <see cref="EnvironmentReadStatus.UnknownRule"/> with the rule in <paramref name="badRule"/>, or
+        /// <see cref="EnvironmentReadStatus.NoParcel"/> when there is no parcel there.
+        /// </summary>
+        EnvironmentReadStatus ReadEnvironment(Vector3 position, System.Collections.Generic.IReadOnlyList<int> rules, double epochSeconds, out System.Collections.Generic.List<object> values, out int badRule);
+
+        /// <summary>The region's environment for a region archive: LLSD XML <c>{ environment: ... }</c>, the shape the capability answers with; null when there is nothing to write.</summary>
+        string ExportRegionEnvironment();
+
+        /// <summary>A region archive's environment is applied as a viewer's request is, checked whole before anything is stored. False, and nothing changed, when it is not acceptable.</summary>
+        bool ImportRegionEnvironment(string llsdXml);
+
         /// <summary>A legacy viewer saved Windlight settings: the region's extended environment becomes their conversion, and the agents are told.</summary>
         void ReplaceRegionFromWindlight(string legacyLlsd);
+    }
+}
+
+namespace Halcyon.Region.Framework.Interfaces
+{
+    /// <summary>The outcome of <see cref="IExtEnvironment.ReadEnvironment"/>.</summary>
+    public enum EnvironmentReadStatus
+    {
+        Ok,
+        UnknownRule,
+        NoParcel,
     }
 }

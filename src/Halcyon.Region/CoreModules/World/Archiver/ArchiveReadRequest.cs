@@ -986,6 +986,7 @@ namespace Halcyon.Region.CoreModules.World.Archiver
             List<string> serializedSceneObjects = new List<string>();
             List<KeyValuePair<string, byte[]>> terrains = new List<KeyValuePair<string, byte[]>>();
             List<KeyValuePair<string, byte[]>> settings = new List<KeyValuePair<string, byte[]>>();
+            List<byte[]> environments = new List<byte[]>();
             string filePath = "NONE";
 
             if (allowedUUIDs != null)
@@ -1035,6 +1036,10 @@ namespace Halcyon.Region.CoreModules.World.Archiver
                     else if (!m_merge && filePath.StartsWith(ArchiveConstants.SETTINGS_PATH))
                     {
                         settings.Add(new KeyValuePair<string, byte[]>(filePath, data));
+                    }
+                    else if (!m_merge && filePath.StartsWith(ArchiveConstants.ENVIRONMENT_PATH))
+                    {
+                        environments.Add(data);
                     }
                 }
                 //m_log.Debug("[ARCHIVER]: Reached end of archive");
@@ -1123,6 +1128,14 @@ namespace Halcyon.Region.CoreModules.World.Archiver
                 {
                     LoadRegionSettings(setting.Key, setting.Value);
                     m_log.InfoFormat("[ARCHIVER]: Region settings loaded.");
+                }
+
+                // The region's environment, checked as a viewer's request is; one that is not acceptable is left out (logged by the module) and does not fail the load.
+                IExtEnvironment environment = m_scene.RequestModuleInterface<IExtEnvironment>();
+                foreach (byte[] text in environments)
+                {
+                    if (environment != null && environment.ImportRegionEnvironment(System.Text.Encoding.UTF8.GetString(text)))
+                        m_log.InfoFormat("[ARCHIVER]: Region environment loaded.");
                 }
             }
             catch (Exception e)

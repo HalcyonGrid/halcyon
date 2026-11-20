@@ -166,6 +166,12 @@ namespace Halcyon.Region.CoreModules.World.LightShare
 
             string response = String.Empty;
 
+            // The extended environment is the region's truth where it has one: a legacy viewer is told that day (the ground-level sky track and the water), not a Windlight row that an
+            // extended viewer's change has made stale. Without one, the legacy row (or nothing) answers as it always did.
+            string extended = m_scene.RequestModuleInterface<IExtEnvironment>()?.RegionEnvironmentAsLegacy();
+            if (extended != null)
+                return extended;
+
             // Check if we have cached the environment settings.
             if (environString == null)
             {

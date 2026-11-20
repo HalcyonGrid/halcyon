@@ -563,5 +563,6 @@ namespace Halcyon.Phlox.Glue
         void botOutfitAdd(string outfitName, string itemName, int attachPoint);//Returns int via async return
         void botOutfitRemove(string outfitName, string itemName);//Returns int via async return
         void botOutfitSaveAs(string botID, string newOutfitName);//Returns int via async return
+        LSLList llGetEnvironment(Vector3 pos, LSLList parms);
     }
 }

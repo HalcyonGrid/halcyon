@@ -71,7 +71,7 @@ So Halcyon: after a **region** change it re-sends `RegionInfo` to every agent (t
 - The asset is LLSD in **notation** (the viewer writes `LLSD_NOTATION` and reads any LLSD format). It is fetched through `ViewerAsset` with the query parameter `settings_id`
   (Aperture serves it: [aperture/api.md](aperture/api.md)).
 - A new item is made with the UDP `CreateInventoryItem` message (asset type 56, inventory type 25, the sub type in `WearableType`) and a **null transaction id** when it is
-  to hold the default; the viewer then expects the simulator to have given the item the default asset of that sub type ("Simulator should have given it the default for the type").
+  to hold the default (the editors' Save As and save-new send a **generated** one, then upload through the capability: Halcyon ignores the transaction id for a settings item and gives it the default either way); the viewer then expects the simulator to have given the item the default asset of that sub type ("Simulator should have given it the default for the type").
   A settings made in the viewer is uploaded through `UpdateSettingsAgentInventory`: `POST { item_id }` answers `{ uploader, state: "upload" }`, the bytes go to the uploader, which answers
   `{ state: "complete", new_asset, new_inventory_item }`. For an item in an object the same body also has `task_id`; **the viewer posts that one to the `UpdateSettingsAgentInventory` URL**
   (`updateInventoryItem`, the object overload), so Halcyon's agent capability accepts a `task_id` too.
@@ -90,8 +90,8 @@ So Halcyon: after a **region** change it re-sends `RegionInfo` to every agent (t
 `roles_constants.h`: `GP_LAND_ALLOW_ENVIRONMENT` is group power bit 46; `llregionflags.h`: `REGION_FLAGS_ALLOW_ENVIRONMENT_OVERRIDE`, bit 9):
 
 - The **region**'s environment is changed by a god or an estate manager (the estate owner included).
-- A **parcel**'s is changed by a god, or by anyone who is allowed to change the parcel when the region allows parcel environments: the parcel's owner, or a member of the owning group with the
-  land-environment power. Nobody else, not even an estate manager, unless the region allows it (the estate "Allow parcel environment" setting is the region flag).
+- A **parcel**'s is changed by a god (always: `canAgentUpdateParcelEnvironment` returns true for a god before it looks at the flag), or, **while the region's override flag is on**, by anyone who is allowed to
+  change the parcel: its owner, or a member of the owning group with the land-environment power. With the flag **off** the viewer offers it to nobody but a god.
 - Everybody may **read** a region's or a parcel's environment: it is what they see.
 
 ## What Halcyon stores
@@ -99,21 +99,89 @@ So Halcyon: after a **region** change it re-sends `RegionInfo` to every agent (t
 Region database upgrade 2 ([database.md](database.md)) adds `region_environment` and `parcel_environment`; settings assets are ordinary assets of type 56 in the asset store, served by
 Aperture. The legacy `regionenvironment` table is read once, to make a region's first EEP environment, and left as it was.
 
+## The estate's "Allow parcel environment"
+
+The viewer's estate tools hold it as region flag bit 9, `REGION_FLAGS_ALLOW_ENVIRONMENT_OVERRIDE` (**Documented**: `llregionflags.h`; `llpanelenvironment.cpp`, `LLPanelEnvironmentInfo::refreshFromEstate`, which takes it from the flags
+the viewer got in `RegionHandshake`, `RegionInfo` and the simulator stats, and from the estate info it was sent; `llestateinfomodel.cpp`, `LLEstateInfoModel::commitEstateInfoCaps` and `commitEstateInfoDataserver`, which send
+the whole flags word back; LibreMetaverse names the bit `NullLayer`). Halcyon, which offers no `EstateChangeInfo` capability, receives the checkbox in the old way, the flags of an `EstateOwnerMessage` `estatechangeinfo`.
+
+- Halcyon announces bit 9 in the region flags (`RegionHandshake`, `RegionInfo`, the simulator stats, `llGetRegionFlags`) and in the estate flags the estate tools read and echo back, **while the region allows parcel
+  environments**, and the checkbox is the bit in the flags an estate manager's tools send. A change sends `RegionInfo` to every agent and re-sends every parcel's properties (they carry
+  `RegionAllowEnvironmentOverride` too).
+- **It is stored per region**, in the region's `region_environment` row (`allow_parcel_override`, true until someone clears it; a region with no row yet gets one with no day cycle of its own, so the version does not
+  rise). Viewers show the checkbox as an estate setting; in Halcyon each region of an estate has its own, set from whichever region the manager is standing in. No schema change.
+- **While it is off** (the reviewer's recommendation, adopted as the owner's decision): a parcel's environment is **refused for everybody but a god** (an estate manager included, as the viewer's own rule has it) and **hidden**: a
+  read of a parcel answers as if it had none of its own (no day cycle, the unset version) and its `ParcelProperties` carries the unset version, so a viewer shows the region's. The parcel's row is kept; switching the
+  switch back on shows it again. The region's own environment is the estate manager's whatever the switch says.
+- An older viewer that rebuilds the flags word from the bits it knows would clear the bit with any other estate change; the viewers read here send back what they were given.
+
 ## Halcyon's rules
 
 - **Everything a viewer sends is checked before it is stored.** A settings asset or an inline day cycle is parsed from LLSD notation or XML (binary is refused) after its size
-  (at most 256 KiB) and its nesting depth (at most 16) are measured on the bytes, before any parser runs; it must be a sky, a water or a day cycle with the required keys of the right
+  (at most 512 KiB) and its nesting depth (at most 16) are measured on the bytes, before any parser runs; it must be a sky, a water or a day cycle with the required keys of the right
   types; numbers outside the viewer's ranges are clamped as the viewer clamps them, and a number that is not finite refuses the whole document; a day cycle is limited to the 5 and 56
   above and 300 frames; what is stored is Halcyon's own serialisation of the checked document, never the bytes the viewer sent.
+- **A sky asset applied with no track becomes the whole sky and a water becomes the water track** (Halcyon's rule, the owner's decision: the viewers' panels always send a track for a sky or a water, so a request with none
+  is only a day cycle's; **Recalled** for Second Life, not measured): the ground-level sky track takes the sky, the three above it are emptied, and the frames nothing uses any more go. A day cycle needs keys on its
+  **water track (0) and its ground-level sky track (1)**, as the viewer's `LLEnvironment::recordEnvironment` requires; a day with an empty one is refused.
+- **A parcel with no day cycle of its own starts from the region's day**, not the default one: a parcel owner who sets only one sky track keeps the region's water and its other tracks.
+- **Size.** A settings document is at most **512 KiB** (a default sky frame is about 1 KB; a hand-made day cycle of a few hundred frames fits). The limit is measured on the bytes sent and again on the document as it
+  would be stored, so an asset applied to a day that is already big, which makes a combined day over the limit, is refused (`400`) **before** anything is written. A request body bigger than 1 MiB (an LLSD XML
+  request carries up to twice the notation size) is refused with `413` before it is read to the end, and so is an upload of more than 512 KiB to a settings uploader (opt-in `MaxRequestBytes` on the HTTP handlers; the
+  rest of the framework's handlers are not bounded by it).
+- **Text.** A name is cut on a text-element boundary (never inside a surrogate pair or between a letter and its accents) and loses control characters and the bidirectional embedding, override and isolate characters
+  (U+202A to U+202E, U+2066 to U+2069); a frame name with any of them is refused. A keyframe's `key_id` is taken as it is, with no check that the asset exists (the viewer fetches it itself and copes with a missing one).
+- **Uploaders.** An agent has at most **32** outstanding one-shot uploader URLs (a new one past that takes down the oldest), each lives **ten minutes**, and all of an agent's go when its capabilities do (see `OneShotUploaders`). The settings uploader refuses a body larger than the settings size limit with 413.
 - A refusal is `403` (not allowed; the body says nothing about any other parcel) or `400` (not valid), with `{ success: false, message }`. Capability URLs are secrets and are never logged.
 - The defaults are Halcyon's own: a clear daytime sky, a calm water and a 24-hour day cycle, written from the structure above and shipped as library assets with fixed ids
   (`bin/assets/EnvironmentAssetSet`); they are generated by code and a test fails when the files differ from it.
 
+## The legacy capability
+
+`EnvironmentSettings` still answers (brief 19 retires it). Its **GET answers from the region's extended day** when the region has one: a lossy reverse of the Windlight conversion above. The legacy form has
+one day of skies and one water, so only the **ground-level sky track (1)** and the **first water keyframe** are carried; the three higher sky tracks, the other water keyframes, the atmosphere layers and the textures
+are not. A sky keeps the haze values it holds in `legacy_haze` whole; the cloud scroll of a sky whose scroll was off keeps no rate (Windlight stored it 10 high and the EEP form zeroes it); the sun angles are rewritten
+from `sun_rotation` (the same direction, not necessarily the angles first written); `lightnorm` and `preset_num` are not made; a colour's fourth component is its largest. A frame name loses its `sky:` prefix. A region with
+no extended day of its own answers from its legacy row as it always did. A legacy viewer's **POST** converts to the extended day and is then read back through the reverse: **a Windlight save is not byte-stable**
+(the values above), and a viewer that reads it back sees the day it saved, as converted.
+
+## Region archives
+
+A region archive (OAR) written by this release has the region's environment in its own entry, `environment/<region>.xml`: LLSD XML `{ environment: ... }`, the shape the capability answers with (day cycle inline, day
+length, offset, altitudes, flags). A load applies it as a viewer's request is applied (checked whole; **a bad entry is logged and left out, and does not fail the load**); an archive made by an earlier build has no such entry and loads
+as it always did, leaving the region's environment as it was; a merge load does not touch it. The estate's parcel-environment switch is not in an archive (it is an estate setting). **Parcels are not in an archive at all**
+(it holds no land data), so their environments are not either. A settings asset in an object's contents has an archive file extension now (`_settings.llsd`), so an archive of an object that holds one saves whole.
+An older simulator reading a new archive ignores the entry.
+
+## Parcels that go
+
+A parcel's environment is keyed by the parcel's global id and goes with the parcel: removing a parcel (a join) and resetting the region's land announce it, and the row and the in-memory entry are deleted. **A parcel made by
+subdividing has a new global id and starts with no environment of its own** (the region's applies); the parcel it was cut from keeps its own.
+
+## The library and a new item through AIS
+
+The three defaults are the library's **Settings** folder (`bin/inventory/SettingsLibrary`; folder type 56, three items of asset type 56 and inventory type 25 with the sub type in the flags), with the fixed ids of the
+assets. A viewer fetches the library again once (the root's version changed with its new folder). A settings item is also created through **AISv3** (`POST /category/{id}` with an `items` array whose entry has
+type 56, inventory type 25 and the sub type in its flags): it is given the default asset of its kind, whatever asset the request names, as the UDP `CreateInventoryItem` gives it; any other kind of item is still refused
+(the target viewers create those over UDP; Firestorm's own comment says its AIS creation of notecards is not enabled).
+
+## LSL
+
+**`llGetEnvironment(vector position, list rules)`** is done (**Documented**: the Second Life LSL wiki's `llGetEnvironment`, read 2026-11-20; the check request `environment` asks Second Life for the shape of every rule's
+answer). `<-1,-1,z>` is the region's environment, any other x and y the parcel there (its own where the region allows parcel environments, else the region's), `z` picks the sky track (1 on the ground, 2 to 4 from the
+altitudes up; an empty track gives way to the one below). It lists, for each rule in order, the values the wiki gives: `SKY_AMBIENT`, `SKY_TEXTURE_DEFAULTS`, `SKY_CLOUDS`, `SKY_DOME`, `SKY_GAMMA`, `SKY_GLOW`, `SKY_LIGHT`,
+`SKY_MOON`, `SKY_PLANET`, `SKY_REFRACTION`, `SKY_STAR_BRIGHTNESS`, `SKY_SUN`, `SKY_TRACKS`, `SKY_REFLECTION_PROBE_AMBIANCE`, `WATER_BLUR_MULTIPLIER`, `WATER_FOG`, `WATER_FRESNEL`, `WATER_TEXTURE_DEFAULTS`,
+`WATER_NORMAL_SCALE`, `WATER_REFRACTION`, `WATER_WAVE_DIRECTION` and `ENVIRONMENT_DAYINFO`, with the wiki's numbers. The frame is the interpolation of the track's two keys either side of the moment (numbers and
+vectors linearly, rotations by normalised linear interpolation); the moment is the clock plus the day offset, in a day of the day length (**Recalled**, as is which track an altitude picks). **Approximated**
+(the viewers compute them from the atmosphere model or fixed constants, not from the settings): `SKY_LIGHT`'s fade colour and total ambient (the sun's colour and the ambient), the sun's and the moon's own ambient and
+diffuse colours (the ambient; the sun's colour, the moon's brightness), `SKY_DOME`'s offset and radius (0.96 and 15000), and a glow's size and focus (its first and third numbers). An unknown rule (a rule only
+`llSetEnvironment` takes) is an error on the debug channel and an empty list; a position with no parcel is an empty list. No script permission and no delay.
+
+**Not done:** `llSetEnvironment` (a script changing a region's or parcel's environment: needs the settable rule set with its ranges, track-by-track overrides and a permission rule of its own) and
+`llReplaceAgentEnvironment` (its function is for experiences, which Halcyon does not have: it would only answer `ENV_NOT_EXPERIENCE`; a per-agent environment also needs a viewer message path that is not
+written). `llSetAgentEnvironment` is not a function the wiki lists. Their constants (`ENV_OK` and the others) are not defined.
+
 ## What is not done yet
 
-Brief 16's second session: `llGetEnvironment`, `llSetAgentEnvironment` and `llReplaceAgentEnvironment` (item 5, with their Second Life check); the estate's "Allow parcel environment" checkbox (the
-switch exists, `region_environment.allow_parcel_override`, true until it is wired to the estate tools, which also announce the region flag, bit 9); library items for the three defaults (a library change
-has to be in every process's library files); the legacy `EnvironmentSettings` capability answering from the extended environment (today it answers from the legacy row, which a legacy viewer's save and the
-first start keep in step with the extended one in one direction only: legacy to extended); environments in region archives; the estate-manager (not god) path of the permission tests in the harness;
-and the real-viewer checks in [viewer-validation.md](viewer-validation.md). What Second Life's simulator does with a sky or water asset applied with no `trackno` is **Recalled**, not Documented:
-Halcyon takes a sky as the whole sky (the ground-level track, the three above it emptied) and a water as the water track.
+`llSetEnvironment` and `llReplaceAgentEnvironment`, above. The real-viewer checks in [viewer-validation.md](viewer-validation.md). What Second Life's simulator does with a sky or water asset applied with no
+`trackno` is **Recalled**, not Documented (the rule above). The legacy `waterFogDensity` is converted as the viewers copy it (the old default of 16 may be an exponent, not a density: not decided).

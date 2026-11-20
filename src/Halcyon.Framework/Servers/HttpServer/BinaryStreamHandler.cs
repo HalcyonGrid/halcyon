@@ -38,6 +38,12 @@ namespace Halcyon.Framework.Servers.HttpServer
         private BinaryMethod m_method;
         private BinaryStreamMethod m_streamMethod;
 
+        /// <summary>
+        /// The most bytes of body a <see cref="BinaryMethod"/> handler reads; 0 (the default) reads whatever arrives. A request that declares more, or sends more than this without declaring it, is
+        /// answered <c>413</c> without being read to the end. Set on handlers that take a resident's upload.
+        /// </summary>
+        public long MaxRequestBytes { get; set; }
+
         public BinaryStreamHandler(string httpMethod, string path, BinaryMethod binaryMethod)
             : this(httpMethod, path, binaryMethod, null, null) {}
 
@@ -63,7 +69,19 @@ namespace Halcyon.Framework.Servers.HttpServer
 
             if (m_method != null)
             {
-                byte[] data = ReadFully(request);
+                byte[] data;
+                if (MaxRequestBytes > 0)
+                {
+                    if (!TryReadBounded(request, httpRequest.ContentLength, MaxRequestBytes, out data))
+                    {
+                        httpResponse.StatusCode = 413;
+                        return new byte[0];
+                    }
+                }
+                else
+                {
+                    data = ReadFully(request);
+                }
                 responseString = m_method(data, path, param);
             }
             else
@@ -72,6 +90,28 @@ namespace Halcyon.Framework.Servers.HttpServer
             }
 
             return Encoding.UTF8.GetBytes(responseString);
+        }
+
+        /// <summary>Reads at most <paramref name="maxBytes"/> bytes. False, having read no more than a chunk past the limit, when the body declares (<paramref name="declaredLength"/>, -1 for not said) or turns out to have more.</summary>
+        public static bool TryReadBounded(Stream stream, long declaredLength, long maxBytes, out byte[] data)
+        {
+            data = null;
+            if (declaredLength > maxBytes)
+                return false;
+
+            byte[] chunk = new byte[8192];
+            using (MemoryStream buffer = new MemoryStream())
+            {
+                int read;
+                while ((read = stream.Read(chunk, 0, chunk.Length)) > 0)
+                {
+                    if (buffer.Length + read > maxBytes)
+                        return false;
+                    buffer.Write(chunk, 0, read);
+                }
+                data = buffer.ToArray();
+                return true;
+            }
         }
 
         private static byte[] ReadFully(Stream stream)

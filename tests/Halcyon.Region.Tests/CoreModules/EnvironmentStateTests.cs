@@ -99,6 +99,59 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
+        public void WithParcelEnvironmentsSwitchedOffAParcelsOwnEnvironmentIsHiddenNotDeletedAndSwitchingBackOnShowsItAgain()
+        {
+            UUID parcel = UUID.Random();
+            m_state.Apply(parcel, 3, -1, Body(new OSDMap { ["day_cycle"] = Day("Parcel day") }));
+
+            Assert.That(m_state.SetAllowParcelOverride(false), Is.True);
+            OSDMap hidden = m_state.Describe(parcel, 3);
+            Assert.That(hidden.ContainsKey("day_cycle"), Is.False, "a parcel's day cycle is not shown where the region does not allow parcel environments");
+            Assert.That(hidden["is_default"].AsBoolean(), Is.True);
+            Assert.That(hidden["env_version"].AsInteger(), Is.EqualTo(-1), "and the viewers are told it has none");
+            Assert.That(m_state.ParcelVersion(parcel), Is.EqualTo(-1));
+            Assert.That(m_store.LoadParcelExtEnvironments(m_region).Single().DayCycle, Is.Not.Null, "the row is still there");
+
+            Assert.That(m_state.SetAllowParcelOverride(true), Is.True);
+            Assert.That(((OSDMap)m_state.Describe(parcel, 3)["day_cycle"])["name"].AsString(), Is.EqualTo("Parcel day"));
+            Assert.That(m_state.ParcelVersion(parcel), Is.EqualTo(2));
+        }
+
+        [Test]
+        public void TheSwitchForParcelEnvironmentsIsStoredWithTheRegionsRowChangesNoVersionAndSurvivesARestartAndAReset()
+        {
+            Assert.That(m_state.AllowParcelOverride, Is.True, "on until an estate manager says otherwise");
+            int version = m_state.RegionVersion;
+
+            Assert.That(m_state.SetAllowParcelOverride(false), Is.True);
+
+            Assert.That(m_state.AllowParcelOverride, Is.False);
+            Assert.That(m_state.RegionVersion, Is.EqualTo(version), "the day did not change");
+            Assert.That(m_state.Describe(UUID.Zero, -1)["is_default"].AsBoolean(), Is.True, "and the region keeps the default day");
+            Assert.That(m_store.LoadRegionExtEnvironment(m_region).AllowParcelOverride, Is.False);
+
+            EnvironmentState restarted = NewState();
+            Assert.That(restarted.Load(), Is.True);
+            Assert.That(restarted.AllowParcelOverride, Is.False);
+
+            m_state.Reset(UUID.Zero, -1, -1);
+            Assert.That(m_state.AllowParcelOverride, Is.False, "an estate setting, not part of a viewer's environment");
+        }
+
+        [Test]
+        public void AGodsSetOfAParcelWhileParcelEnvironmentsAreOffAnswersWhatItStored()
+        {
+            UUID parcel = UUID.Random();
+            m_state.SetAllowParcelOverride(false);
+
+            EnvironmentUpdate update = m_state.Apply(parcel, 3, -1, Body(new OSDMap { ["day_cycle"] = Day("God's day") }));
+
+            Assert.That(update.Ok, Is.True);
+            Assert.That(((OSDMap)update.Environment["day_cycle"])["name"].AsString(), Is.EqualTo("God's day"));
+            Assert.That(m_state.Describe(parcel, 3).ContainsKey("day_cycle"), Is.False, "but a read still hides it");
+        }
+
+        [Test]
         public void ASetOfADayCycleStoresItRaisesTheVersionAndAnswersWhatARegionReadsBack()
         {
             OSDMap env = new OSDMap { ["day_cycle"] = Day(), ["day_length"] = OSD.FromInteger(28800), ["day_offset"] = OSD.FromInteger(7200), ["flags"] = OSD.FromInteger(0) };
@@ -233,6 +286,85 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(m_state.Apply(UUID.Zero, -1, 2, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(water) })).Message, Does.Contain("sky track"));
             Assert.That(m_state.Apply(UUID.Zero, -1, 0, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(water) })).Ok, Is.True);
             Assert.That(m_state.Apply(UUID.Zero, -1, 2, Body(new OSDMap { ["day_cycle"] = Day() })).Status, Is.EqualTo(400), "an inline day cycle is not one track");
+        }
+
+        [Test]
+        public void AParcelWithNoDayCycleOfItsOwnStartsFromTheRegionsDayNotTheDefaultOne()
+        {
+            // The region has its own water and its own sky tracks.
+            OSDMap water = DefaultEnvironments.CalmWater();
+            water["water_fog_color"] = new OSDArray { OSD.FromReal(0.1), OSD.FromReal(0.2), OSD.FromReal(0.3) };
+            water["name"] = OSD.FromString("Region water");
+            UUID regionWater = AddAsset(SettingsAsset.ToAssetBytes(water));
+            Assert.That(m_state.Apply(UUID.Zero, -1, 0, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(regionWater) })).Ok, Is.True);
+            Assert.That(m_state.Apply(UUID.Zero, -1, 3, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(AddAsset(DefaultEnvironments.AssetBytesOf(SettingsKind.Sky))) })).Ok, Is.True);
+
+            // A parcel owner sets only a sky track.
+            UUID parcel = UUID.Random();
+            UUID sky = AddAsset(DefaultEnvironments.AssetBytesOf(SettingsKind.Sky));
+            EnvironmentUpdate update = m_state.Apply(parcel, 4, 2, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(sky) }));
+
+            Assert.That(update.Ok, Is.True, update.Message);
+            OSDMap day = (OSDMap)update.Environment["day_cycle"];
+            OSDArray tracks = (OSDArray)day["tracks"];
+            OSDMap frames = (OSDMap)day["frames"];
+            string waterKey = ((OSDMap)((OSDArray)tracks[0])[0])["key_name"].AsString();
+            Assert.That(((OSDArray)((OSDMap)frames[waterKey])["water_fog_color"])[2].AsReal(), Is.EqualTo(0.3).Within(1e-9), "the region's water, not the default's");
+            Assert.That(((OSDArray)tracks[1]).Count, Is.EqualTo(4), "and the region's ground-level sky track");
+            Assert.That(((OSDArray)tracks[3]).Count, Is.EqualTo(1), "and its track 3");
+            Assert.That(((OSDArray)tracks[2]).Count, Is.EqualTo(1), "while the one the owner set is theirs");
+        }
+
+        private static OSDMap PaddedSky(int padKeys)
+        {
+            OSDMap sky = DefaultEnvironments.ClearDaySky();
+            for (int i = 0; i < padKeys; i++)
+                sky["pad_" + i] = OSD.FromString(new string('p', 200));   // a key the viewers do not know, kept because it is a small scalar
+            return sky;
+        }
+
+        /// <summary>A day with 56 padded sky frames on <paramref name="track"/> and the default water on track 0 (and, where it is not track 1, a plain sky there too).</summary>
+        private static OSDMap BigDay(int track, int padKeys)
+        {
+            OSDMap frames = new OSDMap { ["w"] = DefaultEnvironments.CalmWater(), ["ground"] = DefaultEnvironments.ClearDaySky() };
+            OSDArray tracks = new OSDArray();
+            for (int i = 0; i < SettingsAsset.MaxTracks; i++)
+                tracks.Add(new OSDArray());
+            ((OSDArray)tracks[0]).Add(new OSDMap { ["key_keyframe"] = OSD.FromReal(0), ["key_name"] = OSD.FromString("w") });
+            if (track != 1)
+                ((OSDArray)tracks[1]).Add(new OSDMap { ["key_keyframe"] = OSD.FromReal(0), ["key_name"] = OSD.FromString("ground") });
+            for (int i = 0; i < SettingsAsset.MaxKeyframesPerTrack; i++)
+            {
+                frames["big_" + track + "_" + i] = PaddedSky(padKeys);
+                ((OSDArray)tracks[track]).Add(new OSDMap { ["key_keyframe"] = OSD.FromReal(i / 56.0), ["key_name"] = OSD.FromString("big_" + track + "_" + i) });
+            }
+            return new OSDMap { ["type"] = OSD.FromString("daycycle"), ["name"] = OSD.FromString("Big"), ["tracks"] = tracks, ["frames"] = frames };
+        }
+
+        [Test]
+        public void AnAssetThatMakesTheCombinedDayCycleTooBigIsRefusedBeforeAnythingIsStored()
+        {
+            // The region already has a big day (the track 2 frames); the asset is another big one and each is within the limit alone: together they are not.
+            OSDMap current = BigDay(2, 20);
+            SettingsCheck currentCheck = SettingsAsset.CheckParsed(current);
+            Assert.That(currentCheck.Ok, Is.True, currentCheck.Error);
+            m_store.StoreRegionExtEnvironment(new StoredEnvironment { RegionId = m_region, Version = 5, DayCycle = SettingsAsset.ToStoredText(currentCheck.Settings), Source = StoredEnvironment.SourceViewer });
+            m_state = NewState();
+            Assert.That(m_state.Load(), Is.True);
+            Assert.That(m_state.Describe(UUID.Zero, -1)["is_default"].AsBoolean(), Is.False, "the big day is the region's");
+
+            byte[] assetBytes = SettingsAsset.ToAssetBytes(BigDay(1, 25));
+            Assert.That(assetBytes.Length, Is.LessThan(SettingsAsset.MaxBytes), "the asset alone is within the limit");
+            Assert.That(SettingsAsset.Check(assetBytes).Ok, Is.True);
+            UUID asset = AddAsset(assetBytes);
+
+            EnvironmentUpdate update = m_state.Apply(UUID.Zero, -1, 1, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(asset) }));
+
+            Assert.That(update.Status, Is.EqualTo(400));
+            Assert.That(update.Message, Does.Contain("larger than"));
+            Assert.That(m_state.RegionVersion, Is.EqualTo(5), "nothing changed");
+            Assert.That(m_store.LoadRegionExtEnvironment(m_region).Version, Is.EqualTo(5), "and nothing was stored: the row is not left with a day cycle the next start would not read");
+            Assert.That(m_store.LoadRegionExtEnvironment(m_region).DayCycle, Is.EqualTo(SettingsAsset.ToStoredText(currentCheck.Settings)));
         }
 
         [Test]

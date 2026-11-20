@@ -163,9 +163,9 @@ namespace Halcyon.Framework.Communications.Capabilities
         /// Gives the viewer a one-shot URL to send an upload to: <paramref name="accept"/> gets the posted bytes, once, and returns the answer. The URL is unguessable, not derived from this
         /// capability path, removed after its post or after ten minutes, and removed with the agent's capabilities (see <see cref="OneShotUploaders"/>). Returns the full URL; never log it.
         /// </summary>
-        public string RegisterUploader(Func<byte[], string> accept)
+        public string RegisterUploader(Func<byte[], string> accept, int maxRequestBytes = 0)
         {
-            return m_httpListener.PublicServerURI + OneShotUploaders.Shared.Register(m_httpListener, m_agentID, accept);
+            return m_httpListener.PublicServerURI + OneShotUploaders.Shared.Register(m_httpListener, m_agentID, accept, maxRequestBytes);
         }
 
         /// <summary>

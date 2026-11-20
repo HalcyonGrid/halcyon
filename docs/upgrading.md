@@ -37,6 +37,21 @@ afterwards has its save converted too. The legacy capability is still offered un
 `bin/assets/EnvironmentAssetSet` (listed in `AssetSets.xml`: a grid that overrides `AssetSets.xml` adds the set to its own); a region without them still answers every viewer, from the defaults it carries.
 A new settings item a viewer makes before the set is loaded names an asset that is not in the store until the set is loaded at the next start.
 
+**Session 2 (the same upgrade; nothing more to run).**
+
+- **The estate's "Allow parcel environment" checkbox works** and a region announces region flag bit 9 while it is on (it is on until an estate manager clears it; stored per region in the region's `region_environment` row, no schema change).
+  **While it is off, parcel environments are refused for everyone but a god and hidden from every viewer** (an estate manager can no longer change a parcel's environment then, as the viewers have it); switching it
+  back on shows them again.
+- **The legacy `EnvironmentSettings` capability answers from the region's extended day**, not from the old Windlight row, once the region has one: a lossy reverse (the ground-level sky track and the first water keyframe only; see [environment.md](environment.md)).
+  A Windlight viewer that saves and reads back sees its day as converted, which is not always byte for byte what it sent.
+- **The size limit of a settings document is 512 KiB** (it was 256 KiB in session 1); a request body over 1 MiB and an upload over 512 KiB are refused with `413`; a day cycle must have keys on its water track and its ground-level
+  sky track.
+- **The library has a new Settings folder** (the three defaults): every viewer fetches the library once more after the upgrade (the root's version changed). A grid that overrides `Libraries.xml` adds the `Settings Library`
+  section to its own. A settings item can also be created through AISv3.
+- **Region archives written by this release carry the region's environment** (`environment/<region>.xml`); an older simulator ignores the entry, and an older archive loads here without one.
+- **`llGetEnvironment`** is available to scripts (function table entry 539; a script compiled before keeps working). `llSetEnvironment` and `llReplaceAgentEnvironment` are not.
+- A parcel's environment goes with the parcel when the region's land is reset; a subdivided parcel starts with none.
+
 ## `llScriptProfiler` starts profiling only for exactly `PROFILE_SCRIPT_MEMORY`
 
 `llScriptProfiler(flags)` used to start memory profiling for any odd value (it tested the memory bit), so `llScriptProfiler(3)` or `llScriptProfiler(-1)` profiled. In Second Life only

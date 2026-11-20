@@ -103,6 +103,14 @@ namespace Halcyon.Region.CoreModules.World.Archiver
 
             m_log.InfoFormat("[ARCHIVER]: Added region settings to archive.");
 
+            // The region's extended environment (brief 16): its own entry, so a reader that does not know it never mistakes it for region settings.
+            string environment = m_scene.RequestModuleInterface<IExtEnvironment>()?.ExportRegionEnvironment();
+            if (environment != null)
+            {
+                m_archiveWriter.WriteFile(String.Format("{0}{1}.xml", ArchiveConstants.ENVIRONMENT_PATH, m_scene.RegionInfo.RegionName), environment);
+                m_log.InfoFormat("[ARCHIVER]: Added the region's environment to archive.");
+            }
+
             // Write out terrain
             string terrainPath
                 = String.Format("{0}{1}.r32", ArchiveConstants.TERRAINS_PATH, m_scene.RegionInfo.RegionName);

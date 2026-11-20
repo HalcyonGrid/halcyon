@@ -3,7 +3,7 @@
 -- Two new tables, utf8mb4 with utf8mb4_unicode_520_ci from the start. They hold what a viewer sets through the ExtEnvironment capability:
 --
 --   region_environment   one row per region (region_id, the primary key): the region's day cycle (the settings LLSD of a sky, water and day cycle track set, as
---                        LLSD notation: at most 256 KiB, validated before it is stored), the day length and offset in seconds, the three altitudes where the
+--                        LLSD notation: at most 512 KiB, validated before it is stored), the day length and offset in seconds, the three altitudes where the
 --                        sky tracks change, the flags the viewer sent, whether parcels may override the region's environment (allow_parcel_override) and where the
 --                        row came from (source: 1 a viewer set it, 2 converted from the region's legacy Windlight row in regionenvironment, once). day_cycle NULL
 --                        means "the shipped default day cycle"; env_version rises with every change and never falls.

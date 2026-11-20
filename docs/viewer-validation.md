@@ -351,6 +351,22 @@ real viewer draws has not been seen by anyone: these are the owner's checks, wit
 - [ ] **A region that had Windlight settings** (a region database from before this brief with a saved `regionenvironment` row): after the upgrade and a restart the region shows the same skies
       as before, as an environment of the day cycle "Region (converted from Windlight)".
 
+### Brief 16: environments (EEP), session 2
+
+The harness (`EnvironmentTests`) covers the estate checkbox's messages, a real estate manager who is not a god, Save As, the uploaders' limits and the size bounds; what a viewer draws and shows is the owner's. Same setup as session 1
+(Firestorm 7's OpenSim build, two viewers, one an estate manager who is not a god).
+
+- [ ] **The parcel Environment tab is enabled.** As a parcel's owner (not an estate manager), About Land > Environment is usable on a fresh region (it was greyed out for everyone before the region announced bit 9).
+- [ ] **Allow parcel environment, off.** As the estate manager, World > Region/Estate > Environment: untick "Allow parcel environment" and confirm. The parcel owner's tab greys out, a parcel that had its own environment shows the
+      region's (also in the second viewer), and an apply from the tab fails with the region's message. As a god, if you have one, the parcel can still be changed. Tick it again: the parcel's own environment is back.
+- [ ] **Save As and new settings from the editor.** In the sky, water and day cycle editors: Save As a new name, and "save" of a brand-new setting made from the editor: the new inventory item appears, holds what you edited
+      after you reopen it, and survives a relog (this failed in the first session's build).
+- [ ] **The Settings library folder.** Library > Settings has "Halcyon Clear Day", "Halcyon Calm Water" and "Halcyon Day"; apply one to your parcel or the region from the library.
+- [ ] **A Windlight viewer** (a viewer that only knows Windlight, if you have one): the region's sky is the ground-level sky track; an EEP viewer changes the region's day and the legacy viewer, after a relog, sees it.
+- [ ] **llGetEnvironment.** A script `llOwnerSay(llList2CSV(llGetEnvironment(<-1,-1,0>, [SKY_SUN, ENVIRONMENT_DAYINFO])))` in your region answers a rotation, a float, a vector, an integer, two vectors, and the day length, offset
+      and time into the day; with the day shortened to four hours the time moves with the sun.
+- [ ] **A region archive.** Save an OAR of a region whose environment you set, change the environment, load the archive: the environment you saved is back, in both viewers.
+
 ### Brief 31: TLS in front of the grid (ADR 0030)
 
 Automated: `TlsViewerTests` (the pinned Caddy in `tls internal` mode in the layout of ADR 0030 decision 9, two host names and a route per region process; a headless viewer logs in over

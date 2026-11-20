@@ -103,12 +103,34 @@ namespace Halcyon.Region.CoreModules.World.LightShare
 
         public bool HasRegionRow { get { lock (m_lock) return m_region != null; } }
 
-        public bool AllowParcelOverride { get { lock (m_lock) return m_region == null || m_region.Row.AllowParcelOverride; } }
+        public bool AllowParcelOverride { get { lock (m_lock) return AllowLocked; } }
+
+        private bool AllowLocked { get { return m_region == null || m_region.Row.AllowParcelOverride; } }
+
+        /// <summary>
+        /// The estate's "Allow parcel environment" switch (the region flag the viewers read): stored in the region's row, which is made, with no day cycle of its own, when there is none. Changes nothing
+        /// else and no version (the day did not change). True when it is as asked (nothing to store, or stored); false, with the old value kept, when the row could not be written.
+        /// </summary>
+        public bool SetAllowParcelOverride(bool allow)
+        {
+            lock (m_lock)
+            {
+                if (m_region != null && m_region.Row.AllowParcelOverride == allow)
+                    return true;
+
+                StoredEnvironment next = Current(UUID.Zero);
+                next.AllowParcelOverride = allow;
+                next.RegionId = m_regionId;
+                next.ParcelId = UUID.Zero;
+                return Store(next, true) == null;
+            }
+        }
 
         public int ParcelVersion(UUID parcelId)
         {
+            // A region that does not allow parcel environments has none to show: the viewers are told the parcel has none of its own.
             lock (m_lock)
-                return m_parcels.TryGetValue(parcelId, out Entry e) ? e.Row.Version : UnsetVersion;
+                return AllowLocked && m_parcels.TryGetValue(parcelId, out Entry e) ? e.Row.Version : UnsetVersion;
         }
 
         /// <summary>The version of the region's environment.</summary>
@@ -123,10 +145,11 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                 return DescribeLocked(parcelId, parcelLocalId);
         }
 
-        private OSDMap DescribeLocked(UUID parcelId, int parcelLocalId)
+        private OSDMap DescribeLocked(UUID parcelId, int parcelLocalId, bool asChanged = false)
         {
             bool region = parcelId == UUID.Zero;
-            Entry entry = region ? m_region : (m_parcels.TryGetValue(parcelId, out Entry p) ? p : null);
+            // With the region's switch off a parcel's own environment is hidden, not deleted: switching it back on shows it again. A set or a reset answers with what it did (asChanged): only a god gets that far while the switch is off.
+            Entry entry = region ? m_region : ((AllowLocked || asChanged) && m_parcels.TryGetValue(parcelId, out Entry p) ? p : null);
             StoredEnvironment row = entry == null ? DefaultRow(region ? UUID.Zero : parcelId) : entry.Row;
             OSDMap day = entry == null ? null : entry.Day;
             string dayText = row.DayCycle;
@@ -187,12 +210,12 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             return entry == null ? DefaultRow(parcelId) : entry.Row.Clone();
         }
 
+        /// <summary>The day cycle a change starts from, as a copy to work on: the row's own, else (for a parcel) the region's, else the default. A parcel owner who sets one track keeps the region's others.</summary>
         private OSDMap CurrentDay(UUID parcelId)
         {
             Entry entry = parcelId == UUID.Zero ? m_region : (m_parcels.TryGetValue(parcelId, out Entry p) ? p : null);
-            if (entry != null && entry.Day != null)
-                return (OSDMap)OSDParser.DeserializeLLSDNotation(SettingsAsset.ToStoredText(entry.Day));   // a copy to work on
-            return (OSDMap)OSDParser.DeserializeLLSDNotation(DefaultDayText);
+            OSDMap day = entry?.Day ?? (parcelId == UUID.Zero ? null : m_region?.Day) ?? DefaultDay;
+            return (OSDMap)OSDParser.DeserializeLLSDNotation(SettingsAsset.ToStoredText(day));
         }
 
         /// <summary>
@@ -201,7 +224,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
         /// </summary>
         public EnvironmentUpdate Apply(UUID parcelId, int parcelLocalId, int trackNo, string requestBody)
         {
-            if (!LlsdGuard.TryParse(requestBody, SettingsAsset.MaxBytes + 4096, out OSD parsed, out string guardError))
+            if (!LlsdGuard.TryParse(requestBody, SettingsAsset.MaxRequestBytes, out OSD parsed, out string guardError))
                 return EnvironmentUpdate.Fail(HttpStatusCode.BadRequest, guardError);
 
             OSDMap env = (parsed as OSDMap)?["environment"] as OSDMap;
@@ -251,7 +274,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                 EnvironmentUpdate stored = Store(next, region);
                 if (stored != null)
                     return stored;
-                return new EnvironmentUpdate { Changed = true, Environment = DescribeLocked(parcelId, parcelLocalId) };
+                return new EnvironmentUpdate { Changed = true, Environment = DescribeLocked(parcelId, parcelLocalId, true) };
             }
         }
 
@@ -309,8 +332,8 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             dayText = SettingsAsset.ToStoredText(whole.Settings);
             bool wholeDay = trackNo == -1 && check.Kind == SettingsKind.DayCycle;
             next.DayAssetId = wholeDay ? assetId : UUID.Zero;
-            string name = env.TryGetValue("day_name", out OSD named) && named.Type == OSDType.String ? named.AsString().Trim() : string.Empty;
-            next.DayName = name.Length > 0 ? new string(name.Where(c => !char.IsControl(c)).Take(SettingsAsset.MaxNameLength).ToArray()) : (wholeDay ? check.Name : whole.Name);
+            string name = env.TryGetValue("day_name", out OSD named) && named.Type == OSDType.String ? SettingsAsset.CleanText(named.AsString(), SettingsAsset.MaxNameLength) : string.Empty;
+            next.DayName = name.Length > 0 ? name : (wholeDay ? check.Name : whole.Name);
             return null;
         }
 
@@ -414,8 +437,40 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                 EnvironmentUpdate stored = Store(next, region);
                 if (stored != null)
                     return stored;
-                return new EnvironmentUpdate { Changed = true, Environment = DescribeLocked(parcelId, parcelLocalId) };
+                return new EnvironmentUpdate { Changed = true, Environment = DescribeLocked(parcelId, parcelLocalId, true) };
             }
+        }
+
+        /// <summary>
+        /// The day cycle in force for the region (<paramref name="parcelId"/> zero) or a parcel, with the day length and offset and the region's track altitudes: a parcel's own where the region
+        /// allows parcel environments and it has one, else the region's, else the default day.
+        /// </summary>
+        public void Resolve(UUID parcelId, out OSDMap day, out int dayLength, out int dayOffset, out double[] altitudes)
+        {
+            lock (m_lock)
+            {
+                StoredEnvironment regionRow = m_region?.Row;
+                altitudes = regionRow == null ? new double[] { 1000, 2000, 3000 } : (double[])regionRow.Altitudes.Clone();
+                if (parcelId != UUID.Zero && AllowLocked && m_parcels.TryGetValue(parcelId, out Entry parcel) && parcel.Day != null)
+                {
+                    day = parcel.Day;
+                    dayLength = parcel.Row.DayLength;
+                    dayOffset = parcel.Row.DayOffset;
+                    return;
+                }
+                day = m_region?.Day ?? DefaultDay;
+                dayLength = regionRow?.DayLength ?? 14400;
+                dayOffset = regionRow?.DayOffset ?? 57600;
+            }
+        }
+
+        /// <summary>The region's own day cycle as a legacy viewer is answered, or null when it has none (nothing was ever set, or only the parcel switch was).</summary>
+        public string RegionAsLegacy()
+        {
+            OSDMap day;
+            lock (m_lock)
+                day = m_region?.Day;
+            return day == null ? null : WindlightConverter.ToLegacy(day, m_regionId);
         }
 
         /// <summary>A legacy Windlight viewer saved its settings: the region's environment becomes their conversion. False (nothing changed) when they cannot be converted.</summary>

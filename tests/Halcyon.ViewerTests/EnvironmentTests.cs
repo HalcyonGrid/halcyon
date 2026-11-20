@@ -27,7 +27,7 @@ namespace Halcyon.IntegrationTests.Viewer
         private const string RegionName = "Environment Region";
 
         private ChildProcess m_region;
-        private ViewerAccount m_god, m_plain, m_second;
+        private ViewerAccount m_god, m_plain, m_second, m_manager;
         private static readonly HttpClient s_http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
 
         [OneTimeSetUp]
@@ -37,15 +37,23 @@ namespace Halcyon.IntegrationTests.Viewer
             m_god = await World.CreateAccount();
             m_plain = await World.CreateAccount();
             m_second = await World.CreateAccount();
+            m_manager = await World.CreateAccount();
 
             // An account's first login goes to the grid's default region whatever it asks for; every later one honours its start location.
-            foreach (ViewerAccount account in new[] { m_god, m_plain, m_second })
+            foreach (ViewerAccount account in new[] { m_god, m_plain, m_second, m_manager })
             {
                 await using (await ViewerSession.LogIn(World, account))
                 {
                 }
             }
             await GodRezObjectTests.SetGodLevel(m_god, 200);
+
+            // A real estate manager, with no god level: the god adds the account to the estate's managers, as the viewer's estate tools do.
+            await using (Agent god = await Agent.LogIn(m_god))
+            {
+                god.Viewer.Client.Estate.AddEstateManager(m_manager.Id, false);
+                await LoginTests.WaitFor(() => GodRezObjectTests.Scalar("SELECT COUNT(*) FROM estate_managers WHERE uuid = @a", m_manager) != "0", "the estate manager to be added");
+            }
 
             // The test simulators leave the default asset sets out (loading them is slow), so the three defaults the region hands out are stored here, from the shipped files, with the
             // ids the shipped list gives them: what loading the asset set does.
@@ -68,13 +76,29 @@ namespace Halcyon.IntegrationTests.Viewer
             public int ParcelLocalId;
             public int RegionInfos;
             public int ParcelUpdates;
+            public uint RegionFlags;     // from the latest RegionHandshake or RegionInfo
+            public string EstateInfoFlags, EstateInfoSun;   // from the latest estateupdateinfo
 
             public static async Task<Agent> LogIn(ViewerAccount account)
             {
                 Agent agent = new Agent();
                 agent.Viewer = await ViewerSession.LogIn(World, account, Start, client =>
                 {
-                    client.Network.RegisterCallback(PacketType.RegionInfo, (s, e) => System.Threading.Interlocked.Increment(ref agent.RegionInfos));
+                    client.Network.RegisterCallback(PacketType.RegionInfo, (s, e) =>
+                    {
+                        agent.RegionFlags = ((RegionInfoPacket)e.Packet).RegionInfo.RegionFlags;
+                        System.Threading.Interlocked.Increment(ref agent.RegionInfos);
+                    });
+                    client.Network.RegisterCallback(PacketType.RegionHandshake, (s, e) => agent.RegionFlags = ((RegionHandshakePacket)e.Packet).RegionInfo.RegionFlags);
+                    client.Network.RegisterCallback(PacketType.EstateOwnerMessage, (s, e) =>
+                    {
+                        EstateOwnerMessagePacket message = (EstateOwnerMessagePacket)e.Packet;
+                        if (Utils.BytesToString(message.MethodData.Method).TrimEnd('\0') == "estateupdateinfo")
+                        {
+                            agent.EstateInfoFlags = Utils.BytesToString(message.ParamList[3].Parameter).TrimEnd('\0');
+                            agent.EstateInfoSun = Utils.BytesToString(message.ParamList[4].Parameter).TrimEnd('\0');
+                        }
+                    });
                     client.Parcels.ParcelProperties += (s, e) =>
                     {
                         agent.ParcelLocalId = e.Parcel.LocalID;
@@ -288,6 +312,125 @@ namespace Halcyon.IntegrationTests.Viewer
             }
         }
 
+        /// <summary>The viewer's estate tools: ask for the estate's info, then send it back with the parcel-environment checkbox as given (<c>estatechangeinfo</c>: the name, the flags, the sun).</summary>
+        private static async Task SetParcelEnvironmentsAllowed(Agent agent, bool allow, bool expectRegionInfo = true)
+        {
+            agent.EstateInfoFlags = null;
+            agent.Viewer.Client.Estate.EstateOwnerMessage("getinfo", "");
+            await LoginTests.WaitFor(() => agent.EstateInfoFlags != null, "the estate's info");
+
+            uint flags = uint.Parse(agent.EstateInfoFlags);
+            flags = allow ? flags | (1u << 9) : flags & ~(1u << 9);
+            int infos = agent.RegionInfos;
+            // As the viewer's LLEstateInfoModel::commitEstateInfoDataserver sends it: a method, an invoice, and null-terminated strings.
+            byte[] Text(string text) { return Encoding.UTF8.GetBytes(text + "\0"); }
+            agent.Viewer.Client.Network.SendPacket(new EstateOwnerMessagePacket
+            {
+                AgentData = new EstateOwnerMessagePacket.AgentDataBlock { AgentID = agent.Viewer.Client.Self.AgentID, SessionID = agent.Viewer.Client.Self.SessionID, TransactionID = UUID.Zero },
+                MethodData = new EstateOwnerMessagePacket.MethodDataBlock { Method = Text("estatechangeinfo"), Invoice = UUID.Random() },
+                ParamList = new[] { "Estate", flags.ToString(), agent.EstateInfoSun }.Select(p => new EstateOwnerMessagePacket.ParamListBlock { Parameter = Text(p) }).ToArray(),
+            });
+            if (expectRegionInfo)
+                await LoginTests.WaitFor(() => agent.RegionInfos > infos, "the region to answer with RegionInfo");
+            else
+                await Task.Delay(500);
+        }
+
+        [Test]
+        public async Task ARealEstateManagerSwitchesParcelEnvironmentsOffAndOnAndTheRegionAnnouncesTheFlagAndRefusesAndHidesWhileItIsOff()
+        {
+            await using (Agent manager = await Agent.LogIn(m_manager))
+            await using (Agent second = await Agent.LogIn(m_second))
+            await using (Agent god = await Agent.LogIn(m_god))
+            {
+                string query = "?parcelid=" + second.ParcelLocalId;
+                try
+                {
+                    Assert.That(manager.RegionFlags & (1u << 9), Is.Not.EqualTo(0u), "the handshake announces REGION_FLAGS_ALLOW_ENVIRONMENT_OVERRIDE, which enables a parcel's Environment tab");
+
+                    Environment(await manager.Put(new OSDMap { ["day_cycle"] = NamedDay("Manager's parcel day") }, query));
+                    Assert.That(((OSDMap)Environment(await second.Get(query))["day_cycle"])["name"].AsString(), Is.EqualTo("Manager's parcel day"));
+
+                    int infos = second.RegionInfos;
+                    await SetParcelEnvironmentsAllowed(manager, false);
+                    await LoginTests.WaitFor(() => second.RegionInfos > infos, "the other agent to be sent RegionInfo");
+                    Assert.That(second.RegionFlags & (1u << 9), Is.EqualTo(0u), "RegionInfo no longer carries the flag");
+
+                    LlsdResponse refused = await manager.Put(new OSDMap { ["day_cycle"] = NamedDay("Not now") }, query);
+                    Assert.That(refused.Status, Is.EqualTo(HttpStatusCode.Forbidden), refused.Raw);
+                    Assert.That(((OSDMap)refused.Body)["message"].AsString(), Does.Contain("parcel"));
+                    Assert.That((await manager.Delete(query)).Status, Is.EqualTo(HttpStatusCode.Forbidden));
+                    Assert.That(Environment(await second.Get(query)).ContainsKey("day_cycle"), Is.False, "the parcel's own environment is hidden while parcel environments are off");
+
+                    Environment(await manager.Put(new OSDMap { ["day_cycle"] = NamedDay("Region day while off") }));   // the region's own is the manager's whatever the switch says
+                    Assert.That((await god.Put(new OSDMap { ["day_cycle"] = NamedDay("A god's parcel day") }, query)).Status, Is.EqualTo(HttpStatusCode.OK), "a god is let through");
+
+                    await SetParcelEnvironmentsAllowed(manager, true);
+                    Assert.That(((OSDMap)Environment(await second.Get(query))["day_cycle"])["name"].AsString(), Is.EqualTo("A god's parcel day"), "switched back on, the parcel's environment is shown again");
+                    Assert.That(manager.RegionFlags & (1u << 9), Is.Not.EqualTo(0u));
+                    Environment(await manager.Delete(query));
+                }
+                finally
+                {
+                    await SetParcelEnvironmentsAllowed(manager, true, false);
+                    Environment(await manager.Delete());
+                    Environment(await god.Delete(query));
+                }
+            }
+        }
+
+        [Test]
+        public async Task ARealEstateManagerWhoIsNotAGodChangesTheRegionsEnvironmentAndAnUnprivilegedAgentStillCannot()
+        {
+            await using (Agent manager = await Agent.LogIn(m_manager))
+            await using (Agent plain = await Agent.LogIn(m_plain))
+            {
+                OSDMap changed = Environment(await manager.Put(new OSDMap { ["day_cycle"] = NamedDay("Manager's day") }));
+                Assert.That(changed["day_names"].AsString(), Is.EqualTo("Manager's day"));
+                Assert.That((await plain.Put(new OSDMap { ["day_cycle"] = NamedDay("Plain day") })).Status, Is.EqualTo(HttpStatusCode.Forbidden));
+                Environment(await manager.Delete());
+            }
+        }
+
+        [Test]
+        public async Task ALegacyViewerIsAnsweredFromTheExtendedEnvironmentAndWhatItSavesIsSeenByAnExtendedViewer()
+        {
+            await using (Agent god = await Agent.LogIn(m_god))
+            await using (Agent plain = await Agent.LogIn(m_plain))
+            {
+                try
+                {
+                    // An extended viewer (a god) sets the region's day: a legacy viewer is told that day, not a stale Windlight row.
+                    OSDMap day = NamedDay("Seen by Windlight");
+                    OSDArray groundTrack = (OSDArray)((OSDArray)day["tracks"])[1];
+                    Environment(await god.Put(new OSDMap { ["day_cycle"] = day }));
+
+                    LlsdResponse legacy = await ViewerSession.GetLlsd(await plain.Cap("EnvironmentSettings"));
+                    Assert.That(legacy.Status, Is.EqualTo(HttpStatusCode.OK), legacy.Raw);
+                    OSDArray message = (OSDArray)legacy.Body;
+                    Assert.That(message.Count, Is.EqualTo(4), "the header, the day's keyframes, the skies and the water");
+                    Assert.That(((OSDArray)message[1]).Count, Is.EqualTo(groundTrack.Count), "the ground-level sky track is the legacy day");
+                    Assert.That(((OSDMap)message[2]).Count, Is.GreaterThan(0));
+
+                    // A legacy viewer saves Windlight settings: the extended environment becomes their conversion, and the legacy answer is that day (the names it used).
+                    OSD row = OSDParser.DeserializeLLSDXml(File.ReadAllText(Repo("tests", "Halcyon.Region.Tests", "Fixtures", "windlight-region-row.llsd.xml")));
+                    LlsdResponse saved = await ViewerSession.PostLlsd(await god.Cap("EnvironmentSettings"), row);
+                    Assert.That(((OSDMap)saved.Body)["success"].AsBoolean(), Is.True, saved.Raw);
+
+                    OSDMap extended = Environment(await plain.Get());
+                    Assert.That(((OSDMap)((OSDMap)extended["day_cycle"])["frames"]).Keys, Does.Contain("sky:Midday"), "an extended viewer sees what the legacy one saved");
+
+                    OSDArray again = (OSDArray)(await ViewerSession.GetLlsd(await plain.Cap("EnvironmentSettings"))).Body;
+                    Assert.That(((OSDMap)again[2]).Keys, Is.EquivalentTo(new[] { "Midnight", "Dusk", "Midday" }), "and the legacy answer is the same day back, in its own names");
+                    Assert.That(((OSDArray)again[1]).Count, Is.EqualTo(4));
+                }
+                finally
+                {
+                    Environment(await god.Delete());
+                }
+            }
+        }
+
         #region Settings items and assets
 
         private static byte[] Notation(OSD value)
@@ -296,7 +439,7 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         /// <summary>A settings item made as the viewer makes one: the UDP CreateInventoryItem, asset type 56, inventory type 25, the sub type in the wearable type, no transaction.</summary>
-        private static async Task<(UUID Item, UUID Asset, uint Flags)> CreateSettingsItem(Agent agent, ViewerAccount account, byte subType, string name)
+        private static async Task<(UUID Item, UUID Asset, uint Flags)> CreateSettingsItem(Agent agent, ViewerAccount account, byte subType, string name, UUID transaction = default)
         {
             UUID item = UUID.Zero, asset = UUID.Zero;
             uint flags = 0;
@@ -319,7 +462,7 @@ namespace Halcyon.IntegrationTests.Viewer
                 AgentData = new CreateInventoryItemPacket.AgentDataBlock { AgentID = agent.Viewer.Client.Self.AgentID, SessionID = agent.Viewer.Client.Self.SessionID },
                 InventoryBlock = new CreateInventoryItemPacket.InventoryBlockBlock
                 {
-                    CallbackID = 1, FolderID = NotecardTestKit.FolderOfType(account, (FolderType)56), TransactionID = UUID.Zero, NextOwnerMask = (uint)PermissionMask.All,
+                    CallbackID = 1, FolderID = NotecardTestKit.FolderOfType(account, (FolderType)56), TransactionID = transaction, NextOwnerMask = (uint)PermissionMask.All,
                     Type = 56, InvType = 25, WearableType = subType, Name = Utils.StringToBytes(name), Description = Utils.StringToBytes("(No Description)"),
                 },
             });
@@ -374,6 +517,28 @@ namespace Halcyon.IntegrationTests.Viewer
             }
         }
 
+        /// <summary>Save As and "save new" in the viewer's settings editors make the item with a fresh, non-null transaction id (<c>LLSettingsVOBase::createInventoryItem</c> generates one) and then upload through the capability.</summary>
+        [TestCase((byte)0, "sky")]
+        [TestCase((byte)1, "water")]
+        [TestCase((byte)2, "daycycle")]
+        public async Task ANewSettingsItemWithATransactionIdIsGivenTheDefaultOfItsKindAndTheUploadThenReplacesIt(byte subType, string type)
+        {
+            await using (Agent agent = await Agent.LogIn(m_plain))
+            {
+                var made = await CreateSettingsItem(agent, m_plain, subType, "Saved as " + type, UUID.Random());
+
+                Assert.That(made.Asset, Is.Not.EqualTo(UUID.Zero), "the viewer's callback fires only when the simulator answers with the item");
+                Assert.That(made.Flags & 0xff, Is.EqualTo((uint)subType));
+                AssetBase asset = World.Assets.GetAsset(made.Asset, AssetRequestInfo.InternalRequest());
+                Assert.That(Encoding.UTF8.GetString(asset.Data), Does.Contain("'type':'" + type + "'"));
+
+                OSDMap edited = type == "sky" ? Shipped("clear-day-sky.llsd") : type == "water" ? Shipped("calm-water.llsd") : Shipped("halcyon-day.llsd");
+                edited["name"] = OSD.FromString("Saved as " + type);
+                OSDMap result = (OSDMap)(await Upload(agent, made.Item, Notation(edited))).Body;
+                Assert.That(result["state"].AsString(), Is.EqualTo("complete"));
+            }
+        }
+
         [Test]
         public async Task ASettingsAssetIsUploadedCheckedStoredAndTheItemNamesIt()
         {
@@ -401,6 +566,85 @@ namespace Halcyon.IntegrationTests.Viewer
             }
         }
 
+        private static async Task<string> AskForUploader(Agent agent, UUID item)
+        {
+            LlsdResponse start = await ViewerSession.PostLlsd(await agent.Cap("UpdateSettingsAgentInventory"), new OSDMap { ["item_id"] = OSD.FromUUID(item) });
+            OSDMap offer = (OSDMap)start.Body;
+            Assert.That(offer["state"].AsString(), Is.EqualTo("upload"), start.Raw);
+            return offer["uploader"].AsString();
+        }
+
+        private static async Task<HttpStatusCode> SendTo(string uploader, byte[] bytes)
+        {
+            using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, new Uri(uploader)) { Content = new ByteArrayContent(bytes) })
+            using (HttpResponseMessage response = await s_http.SendAsync(request))
+                return response.StatusCode;
+        }
+
+        /// <summary>Sends a body the region refuses unread: the answer is 413, or the region closes the connection before the client has finished writing (both are a refusal).</summary>
+        private static async Task<bool> IsRefusedAsTooLarge(HttpRequestMessage request)
+        {
+            try
+            {
+                using (HttpResponseMessage response = await s_http.SendAsync(request))
+                    return response.StatusCode == HttpStatusCode.RequestEntityTooLarge;
+            }
+            catch (HttpRequestException)
+            {
+                return true;
+            }
+        }
+
+        [Test]
+        public async Task ABodyBiggerThanARequestMayBeIsRefusedWithoutBeingReadToTheEnd()
+        {
+            await using (Agent god = await Agent.LogIn(m_god))
+            {
+                byte[] huge = new byte[3 * 1024 * 1024];
+                using (HttpRequestMessage put = new HttpRequestMessage(HttpMethod.Put, await god.Cap("ExtEnvironment")) { Content = new ByteArrayContent(huge) })
+                    Assert.That(await IsRefusedAsTooLarge(put), Is.True, "the environment capability");
+
+                var made = await CreateSettingsItem(god, m_god, 1, "Huge upload");
+                string uploader = await AskForUploader(god, made.Item);
+                using (HttpRequestMessage upload = new HttpRequestMessage(HttpMethod.Post, new Uri(uploader)) { Content = new ByteArrayContent(new byte[3 * 1024 * 1024]) })
+                    Assert.That(await IsRefusedAsTooLarge(upload), Is.True, "the uploader");
+                using (HttpRequestMessage ask = new HttpRequestMessage(HttpMethod.Post, await god.Cap("UpdateSettingsAgentInventory")) { Content = new ByteArrayContent(new byte[64 * 1024]) })
+                    Assert.That(await IsRefusedAsTooLarge(ask), Is.True, "the request for an uploader");
+
+                Assert.That(Environment(await god.Get()).ContainsKey("day_cycle"), Is.True, "and the region goes on answering");
+            }
+        }
+
+        [Test]
+        public async Task AnAgentHasAtMostFourOutstandingUploadersAndTheyGoWhenItLogsOut()
+        {
+            string first, last;
+            string[] all = new string[5];
+            await using (Agent agent = await Agent.LogIn(m_plain))
+            {
+                var made = await CreateSettingsItem(agent, m_plain, 1, "Many uploads");
+                for (int i = 0; i < all.Length; i++)
+                    all[i] = await AskForUploader(agent, made.Item);
+                first = all[0];
+                last = all[4];
+
+                Assert.That(await SendTo(first, Notation(Shipped("calm-water.llsd"))), Is.EqualTo(HttpStatusCode.NotFound), "the fifth request took down the first uploader");
+                Assert.That(all.Distinct().Count(), Is.EqualTo(5), "each a URL of its own");
+                Assert.That(await SendTo(all[1], Notation(Shipped("calm-water.llsd"))), Is.EqualTo(HttpStatusCode.OK), "the others are still there");
+                Assert.That(await SendTo(all[1], Notation(Shipped("calm-water.llsd"))), Is.EqualTo(HttpStatusCode.NotFound), "and one use each");
+            }
+
+            // The agent has logged out: the uploader it never used is gone with its capabilities (the region takes a moment to close the agent).
+            HttpStatusCode afterLogout = HttpStatusCode.OK;
+            for (int attempt = 0; attempt < 40 && afterLogout != HttpStatusCode.NotFound; attempt++)
+            {
+                afterLogout = await SendTo(last, Notation(Shipped("calm-water.llsd")));
+                if (afterLogout != HttpStatusCode.NotFound)
+                    await Task.Delay(500);
+            }
+            Assert.That(afterLogout, Is.EqualTo(HttpStatusCode.NotFound));
+        }
+
         [Test]
         public async Task ASettingsUploadThatIsNotValidIsRefusedAndTheItemKeepsItsAsset()
         {
@@ -415,7 +659,6 @@ namespace Halcyon.IntegrationTests.Viewer
                 {
                     (Encoding.UTF8.GetBytes("this is not llsd"), "garbage"),
                     (Encoding.UTF8.GetBytes(new string('[', 20000) + new string(']', 20000)), "a nesting bomb"),
-                    (new byte[300 * 1024], "a document over the size limit"),
                     (Notation(wrongKind), "a water in a sky's item"),
                     (Notation(noSun), "a sky with a required key missing"),
                     (Encoding.UTF8.GetBytes("<? LLSD/Binary ?>\n{}"), "binary"),
@@ -424,6 +667,11 @@ namespace Halcyon.IntegrationTests.Viewer
                     LlsdResponse refused = await Upload(agent, made.Item, bytes);
                     Assert.That(((OSDMap)refused.Body)["state"].AsString(), Is.EqualTo("error"), why + ": " + refused.Raw);
                 }
+
+                // Over the size limit the region does not read it at all (413 or a closed connection) and the item is as it was.
+                string uploader = await AskForUploader(agent, made.Item);
+                using (HttpRequestMessage over = new HttpRequestMessage(HttpMethod.Post, new Uri(uploader)) { Content = new ByteArrayContent(new byte[600 * 1024]) })
+                    Assert.That(await IsRefusedAsTooLarge(over), Is.True, "a document over the size limit");
 
                 Assert.That(GodRezObjectTests.Scalar("SELECT assetID FROM inventoryitems WHERE inventoryID = @a", new ViewerAccount("x", "y", "z", made.Item)), Is.EqualTo(made.Asset.ToString()),
                     "no refused upload changed the item");

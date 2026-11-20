@@ -1,6 +1,8 @@
 // Copyright (c) InWorldz Halcyon Developers. All rights reserved. Licensed under the BSD 3-clause licence in the repository's LICENSE file.
 
 using System;
+using System.Collections.Generic;
+using System.Collections.Specialized;
 using System.Net;
 using System.Reflection;
 using Halcyon.Configuration;
@@ -89,7 +91,68 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             return m_state == null ? EnvironmentState.UnsetVersion : m_state.ParcelVersion(parcelId);
         }
 
-        public bool AllowParcelEnvironment { get { return m_state == null || m_state.AllowParcelOverride; } }
+        public bool AllowParcelEnvironment { get { return m_state != null && m_state.AllowParcelOverride; } }
+
+        public bool SetAllowParcelEnvironment(bool allow)
+        {
+            if (m_state == null)
+                return false;
+            if (m_state.AllowParcelOverride == allow)
+                return true;
+            if (!m_state.SetAllowParcelOverride(allow))
+                return false;
+
+            m_log.InfoFormat("[ENVIRONMENT]: Parcel environments are now {0} in {1}", allow ? "allowed" : "not allowed", m_scene.RegionInfo.RegionName);
+            RegionChanged();
+            foreach (ILandObject parcel in m_scene.LandChannel.AllParcels())
+                ParcelChanged(parcel);
+            return true;
+        }
+
+        public EnvironmentReadStatus ReadEnvironment(Vector3 position, IReadOnlyList<int> rules, double epochSeconds, out List<object> values, out int badRule)
+        {
+            values = new List<object>();
+            badRule = 0;
+            if (m_state == null || m_scene == null)
+                return EnvironmentReadStatus.NoParcel;
+
+            UUID parcelId = UUID.Zero;
+            if (!(position.X == -1 && position.Y == -1))
+            {
+                ILandObject parcel = m_scene.LandChannel.GetLandObject(position.X, position.Y);
+                if (parcel == null)
+                    return EnvironmentReadStatus.NoParcel;
+                parcelId = parcel.landData.GlobalID;
+            }
+
+            m_state.Resolve(parcelId, out OSDMap day, out int length, out int offset, out double[] altitudes);
+            return EnvironmentValues.TryRead(day, length, offset, altitudes, position.Z, epochSeconds, rules, out values, out badRule) ? EnvironmentReadStatus.Ok : EnvironmentReadStatus.UnknownRule;
+        }
+
+        public string ExportRegionEnvironment()
+        {
+            return m_state == null ? null : OSDParser.SerializeLLSDXmlString(new OSDMap { ["environment"] = m_state.Describe(UUID.Zero, -1) });
+        }
+
+        public bool ImportRegionEnvironment(string llsdXml)
+        {
+            if (m_state == null)
+                return false;
+
+            EnvironmentUpdate update = m_state.Apply(UUID.Zero, -1, -1, llsdXml);
+            if (!update.Ok)
+            {
+                m_log.WarnFormat("[ENVIRONMENT]: The environment of an archive was not applied to {0}: {1}", m_scene?.RegionInfo.RegionName, update.Message);
+                return false;
+            }
+            RegionChanged();
+            return true;
+        }
+
+        public string RegionEnvironmentAsLegacy()
+        {
+            return m_state?.RegionAsLegacy();
+        }
 
         public void ReplaceRegionFromWindlight(string legacyLlsd)
         {
@@ -131,9 +194,10 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             string path = caps.CapsBase + "/" + UUID.Random();
 
             // The capability's name is what the seed answer lists; the other two verbs share the URL (CapsHandlers removes all of them with it).
-            caps.RegisterHandler("ExtEnvironment", new RestStreamHandler("GET", path, handler.Get));
-            caps.HttpListener.AddStreamHandler(new RestStreamHandler("PUT", path, handler.Put));
-            caps.HttpListener.AddStreamHandler(new RestStreamHandler("DELETE", path, handler.Delete));
+            // A body bigger than a request may be is refused with 413 before it is read to the end.
+            caps.RegisterHandler("ExtEnvironment", new RestStreamHandler("GET", path, handler.Get) { MaxRequestBytes = SettingsAsset.MaxRequestBytes });
+            caps.HttpListener.AddStreamHandler(new RestStreamHandler("PUT", path, handler.Put) { MaxRequestBytes = SettingsAsset.MaxRequestBytes });
+            caps.HttpListener.AddStreamHandler(new RestStreamHandler("DELETE", path, handler.Delete) { MaxRequestBytes = SettingsAsset.MaxRequestBytes });
         }
 
         /// <summary>The agents are told the region's environment changed.</summary>
@@ -152,7 +216,20 @@ namespace Halcyon.Region.CoreModules.World.LightShare
         }
     }
 
-    /// <summary>What <see cref="ExtEnvironmentModule"/> does for one agent, away from the HTTP plumbing.</summary>
+    /// <summary>What a capability call came to: the HTTP status and the LLSD body to answer with.</summary>
+    public readonly struct CapsAnswer
+    {
+        public readonly int Status;
+        public readonly string Body;
+
+        public CapsAnswer(int status, string body)
+        {
+            Status = status;
+            Body = body;
+        }
+    }
+
+    /// <summary>What <see cref="ExtEnvironmentModule"/> does for one agent. The decisions (<see cref="Read"/>, <see cref="Set"/>, <see cref="Reset"/>) take the query and the body and answer a status and a body, so a test can drive them without HTTP; the three handlers are only the plumbing.</summary>
     public class ExtEnvironmentCaps
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
@@ -170,132 +247,134 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             m_agentId = agentId;
         }
 
-        private static string Reply(OSHttpResponse response, int status, OSDMap body)
+        private static CapsAnswer Reply(int status, OSDMap body)
         {
-            response.StatusCode = status;
-            response.ContentType = "application/llsd+xml";
-            return OSDParser.SerializeLLSDXmlString(body);
+            return new CapsAnswer(status, OSDParser.SerializeLLSDXmlString(body));
         }
 
-        private static string Refuse(OSHttpResponse response, HttpStatusCode status, string message)
+        private static CapsAnswer Refuse(HttpStatusCode status, string message)
         {
             // Nothing of the request is echoed: the message is ours.
-            return Reply(response, (int)status, new OSDMap { ["success"] = OSD.FromBoolean(false), ["message"] = OSD.FromString(message) });
+            return Reply((int)status, new OSDMap { ["success"] = OSD.FromBoolean(false), ["message"] = OSD.FromString(message) });
         }
 
         /// <summary>Where a request points: the region (<c>parcelId</c> zero, no parcel), or a parcel by its local id. False with the answer to give.</summary>
-        private bool Resolve(OSHttpRequest request, OSHttpResponse response, out UUID parcelId, out int localId, out int trackNo, out ILandObject parcel, out string refusal)
+        private bool Resolve(NameValueCollection query, out UUID parcelId, out int localId, out int trackNo, out ILandObject parcel, out CapsAnswer refusal)
         {
             parcelId = UUID.Zero;
             localId = -1;
             trackNo = -1;
             parcel = null;
-            refusal = null;
+            refusal = default;
 
-            string track = request.QueryString["trackno"];
+            string track = query["trackno"];
             if (!string.IsNullOrEmpty(track) && !int.TryParse(track, out trackNo))
             {
-                refusal = Refuse(response, HttpStatusCode.BadRequest, "That track does not exist.");
+                refusal = Refuse(HttpStatusCode.BadRequest, "That track does not exist.");
                 return false;
             }
 
-            string parcelText = request.QueryString["parcelid"];
+            string parcelText = query["parcelid"];
             if (string.IsNullOrEmpty(parcelText))
                 return true;
 
             if (!int.TryParse(parcelText, out localId) || localId <= 0)
             {
-                refusal = Refuse(response, HttpStatusCode.BadRequest, "That parcel does not exist.");
+                refusal = Refuse(HttpStatusCode.BadRequest, "That parcel does not exist.");
                 return false;
             }
 
             parcel = m_scene.LandChannel.GetLandObject(localId);
             if (parcel == null)
             {
-                refusal = Refuse(response, HttpStatusCode.NotFound, "That parcel does not exist.");
+                refusal = Refuse(HttpStatusCode.NotFound, "That parcel does not exist.");
                 return false;
             }
             parcelId = parcel.landData.GlobalID;
             return true;
         }
 
-        /// <summary>May this agent change that environment? A region's: an estate manager. A parcel's: the owner and the group power when the region allows it, an estate manager always.</summary>
+        /// <summary>
+        /// May this agent change that environment? A region's: an estate manager (the estate owner, a god). A parcel's: a god always, as the viewers have it
+        /// (<c>LLEnvironment::canAgentUpdateParcelEnvironment</c>); anyone else only while the region allows parcel environments, and then the parcel's owner, a member of the
+        /// owning group with the land-environment power, or an estate manager.
+        /// </summary>
         private bool MayChange(ILandObject parcel)
         {
-            if (m_scene.Permissions.CanIssueEstateCommand(m_agentId, false))
+            if (parcel == null)
+                return m_scene.Permissions.CanIssueEstateCommand(m_agentId, false);
+            if (m_scene.Permissions.HasGodLevel(m_agentId, true))
                 return true;
-            if (parcel == null || !m_state.AllowParcelOverride)
+            if (!m_state.AllowParcelOverride)
                 return false;
             return m_scene.Permissions.CanEditParcel(m_agentId, parcel, (GroupPowers)ExtEnvironmentModule.LandEnvironmentPower);
         }
 
-        private string Denied(OSHttpResponse response, ILandObject parcel)
+        private CapsAnswer Denied(ILandObject parcel)
         {
             m_log.InfoFormat("[ENVIRONMENT]: {0} may not change the environment of {1} in {2}", m_agentId, parcel == null ? "the region" : "a parcel", m_scene.RegionInfo.RegionName);
             if (parcel != null && !m_state.AllowParcelOverride)
-                return Refuse(response, HttpStatusCode.Forbidden, "This region does not allow parcel environments.");
-            return Refuse(response, HttpStatusCode.Forbidden, parcel == null ? "Insufficient estate permissions." : "You may not change the environment of this parcel.");
+                return Refuse(HttpStatusCode.Forbidden, "This region does not allow parcel environments.");
+            return Refuse(HttpStatusCode.Forbidden, parcel == null ? "Insufficient estate permissions." : "You may not change the environment of this parcel.");
         }
 
-        public string Get(string request, string path, string param, OSHttpRequest httpRequest, OSHttpResponse httpResponse)
+        /// <summary>Everyone may read: a region's environment, or a parcel's.</summary>
+        public CapsAnswer Read(NameValueCollection query)
         {
             try
             {
-                if (!Resolve(httpRequest, httpResponse, out UUID parcelId, out int localId, out _, out _, out string refusal))
+                if (!Resolve(query, out UUID parcelId, out int localId, out _, out _, out CapsAnswer refusal))
                     return refusal;
 
-                OSDMap body = new OSDMap { ["success"] = OSD.FromBoolean(true), ["environment"] = m_state.Describe(parcelId, localId) };
-                return Reply(httpResponse, (int)HttpStatusCode.OK, body);
+                return Reply((int)HttpStatusCode.OK, new OSDMap { ["success"] = OSD.FromBoolean(true), ["environment"] = m_state.Describe(parcelId, localId) });
             }
             catch (Exception e)
             {
                 m_log.ErrorFormat("[ENVIRONMENT]: Reading an environment for {0} failed ({1})", m_agentId, e.GetType().Name);
-                return Refuse(httpResponse, HttpStatusCode.InternalServerError, "The environment could not be read.");
+                return Refuse(HttpStatusCode.InternalServerError, "The environment could not be read.");
             }
         }
 
-        public string Put(string request, string path, string param, OSHttpRequest httpRequest, OSHttpResponse httpResponse)
+        public CapsAnswer Set(NameValueCollection query, string body)
         {
             try
             {
-                if (!Resolve(httpRequest, httpResponse, out UUID parcelId, out int localId, out int trackNo, out ILandObject parcel, out string refusal))
+                if (!Resolve(query, out UUID parcelId, out int localId, out int trackNo, out ILandObject parcel, out CapsAnswer refusal))
                     return refusal;
                 if (!MayChange(parcel))
-                    return Denied(httpResponse, parcel);
+                    return Denied(parcel);
 
-                EnvironmentUpdate update = m_state.Apply(parcelId, localId, trackNo, request);
-                return Finish(httpResponse, update, parcel);
+                return Finish(m_state.Apply(parcelId, localId, trackNo, body), parcel);
             }
             catch (Exception e)
             {
                 m_log.ErrorFormat("[ENVIRONMENT]: Setting an environment for {0} failed ({1})", m_agentId, e.GetType().Name);
-                return Refuse(httpResponse, HttpStatusCode.InternalServerError, "The environment could not be set.");
+                return Refuse(HttpStatusCode.InternalServerError, "The environment could not be set.");
             }
         }
 
-        public string Delete(string request, string path, string param, OSHttpRequest httpRequest, OSHttpResponse httpResponse)
+        public CapsAnswer Reset(NameValueCollection query)
         {
             try
             {
-                if (!Resolve(httpRequest, httpResponse, out UUID parcelId, out int localId, out int trackNo, out ILandObject parcel, out string refusal))
+                if (!Resolve(query, out UUID parcelId, out int localId, out int trackNo, out ILandObject parcel, out CapsAnswer refusal))
                     return refusal;
                 if (!MayChange(parcel))
-                    return Denied(httpResponse, parcel);
+                    return Denied(parcel);
 
-                EnvironmentUpdate update = m_state.Reset(parcelId, localId, trackNo);
-                return Finish(httpResponse, update, parcel);
+                return Finish(m_state.Reset(parcelId, localId, trackNo), parcel);
             }
             catch (Exception e)
             {
                 m_log.ErrorFormat("[ENVIRONMENT]: Resetting an environment for {0} failed ({1})", m_agentId, e.GetType().Name);
-                return Refuse(httpResponse, HttpStatusCode.InternalServerError, "The environment could not be reset.");
+                return Refuse(HttpStatusCode.InternalServerError, "The environment could not be reset.");
             }
         }
 
-        private string Finish(OSHttpResponse httpResponse, EnvironmentUpdate update, ILandObject parcel)
+        private CapsAnswer Finish(EnvironmentUpdate update, ILandObject parcel)
         {
             if (!update.Ok)
-                return Refuse(httpResponse, (HttpStatusCode)update.Status, update.Message);
+                return Refuse((HttpStatusCode)update.Status, update.Message);
 
             m_log.InfoFormat("[ENVIRONMENT]: {0} changed the environment of {1} in {2}", m_agentId, parcel == null ? "the region" : "a parcel", m_scene.RegionInfo.RegionName);
             if (parcel == null)
@@ -303,7 +382,29 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             else
                 ExtEnvironmentModule.ParcelChanged(parcel);
 
-            return Reply(httpResponse, (int)HttpStatusCode.OK, new OSDMap { ["success"] = OSD.FromBoolean(true), ["environment"] = update.Environment });
+            return Reply((int)HttpStatusCode.OK, new OSDMap { ["success"] = OSD.FromBoolean(true), ["environment"] = update.Environment });
+        }
+
+        private static string Send(OSHttpResponse response, CapsAnswer answer)
+        {
+            response.StatusCode = answer.Status;
+            response.ContentType = "application/llsd+xml";
+            return answer.Body;
+        }
+
+        public string Get(string request, string path, string param, OSHttpRequest httpRequest, OSHttpResponse httpResponse)
+        {
+            return Send(httpResponse, Read(httpRequest.QueryString));
+        }
+
+        public string Put(string request, string path, string param, OSHttpRequest httpRequest, OSHttpResponse httpResponse)
+        {
+            return Send(httpResponse, Set(httpRequest.QueryString, request));
+        }
+
+        public string Delete(string request, string path, string param, OSHttpRequest httpRequest, OSHttpResponse httpResponse)
+        {
+            return Send(httpResponse, Reset(httpRequest.QueryString));
         }
     }
 }

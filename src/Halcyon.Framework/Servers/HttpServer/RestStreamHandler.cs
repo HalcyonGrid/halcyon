@@ -39,6 +39,12 @@ namespace Halcyon.Framework.Servers.HttpServer
             get { return m_restMethod; }
         }
 
+        /// <summary>
+        /// The most bytes of request body this handler reads; 0 (the default) reads whatever arrives, as every handler always has. A request that declares more, or that sends more than
+        /// this without declaring it, is answered <c>413</c> without being read to the end. Set it on handlers that take a resident's document (the environment and settings capabilities do).
+        /// </summary>
+        public long MaxRequestBytes { get; set; }
+
         public RestStreamHandler(string httpMethod, string path, RestMethod restMethod)
             : this(httpMethod, path, restMethod, null, null) {}
 
@@ -48,13 +54,38 @@ namespace Halcyon.Framework.Servers.HttpServer
             m_restMethod = restMethod;
         }
 
+        /// <summary>
+        /// Reads a request body as UTF-8 text, at most <paramref name="maxBytes"/> bytes of it. False, with nothing read past the limit, when the body declares (<paramref name="declaredLength"/>, -1 when
+        /// it does not say) or turns out to have more.
+        /// </summary>
+        public static bool TryReadBounded(Stream stream, long declaredLength, long maxBytes, out string text)
+        {
+            text = null;
+            if (!BinaryStreamHandler.TryReadBounded(stream, declaredLength, maxBytes, out byte[] data))
+                return false;
+
+            // As a StreamReader reads it: a byte order mark is not text.
+            text = Encoding.UTF8.GetString(data, 0, data.Length).TrimStart('\uFEFF');
+            return true;
+        }
+
         public override byte[] Handle(string path, Stream request, OSHttpRequest httpRequest, OSHttpResponse httpResponse)
         {
-            Encoding encoding = Encoding.UTF8;
-            StreamReader streamReader = new StreamReader(request, encoding);
-
-            string requestBody = streamReader.ReadToEnd();
-            streamReader.Close();
+            string requestBody;
+            if (MaxRequestBytes > 0)
+            {
+                if (!TryReadBounded(request, httpRequest.ContentLength, MaxRequestBytes, out requestBody))
+                {
+                    httpResponse.StatusCode = 413;
+                    return new byte[0];
+                }
+            }
+            else
+            {
+                StreamReader streamReader = new StreamReader(request, Encoding.UTF8);
+                requestBody = streamReader.ReadToEnd();
+                streamReader.Close();
+            }
 
             string param = GetParam(path);
             string responseString = m_restMethod(requestBody, path, param, httpRequest, httpResponse);

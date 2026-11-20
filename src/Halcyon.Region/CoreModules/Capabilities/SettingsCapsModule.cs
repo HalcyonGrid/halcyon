@@ -25,6 +25,9 @@ namespace Halcyon.Region.CoreModules.Capabilities
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
+        /// <summary>The request for an uploader is a map of two ids: a body of more than this is refused with 413 unread.</summary>
+        private const int MaxAskBytes = 16 * 1024;
+
         private Scene m_scene;
 
         public string Name { get { return "SettingsCapsModule"; } }
@@ -54,8 +57,8 @@ namespace Halcyon.Region.CoreModules.Capabilities
         public static void RegisterCaps(Scene scene, UUID agentId, Caps caps)
         {
             SettingsCaps handler = new SettingsCaps(scene, agentId, caps);
-            caps.RegisterHandler("UpdateSettingsAgentInventory", new RestStreamHandler("POST", caps.CapsBase + "/" + UUID.Random(), handler.RequestUpload));
-            caps.RegisterHandler("UpdateSettingsTaskInventory", new RestStreamHandler("POST", caps.CapsBase + "/" + UUID.Random(), handler.RequestUpload));
+            caps.RegisterHandler("UpdateSettingsAgentInventory", new RestStreamHandler("POST", caps.CapsBase + "/" + UUID.Random(), handler.RequestUpload) { MaxRequestBytes = MaxAskBytes });
+            caps.RegisterHandler("UpdateSettingsTaskInventory", new RestStreamHandler("POST", caps.CapsBase + "/" + UUID.Random(), handler.RequestUpload) { MaxRequestBytes = MaxAskBytes });
         }
 
         /// <summary>What the two capabilities do for one agent, away from the HTTP plumbing.</summary>
@@ -105,7 +108,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
                     Uploader uploader = new Uploader(m_scene, m_agentId, itemId, taskId);
 
-                    return OSDParser.SerializeLLSDXmlString(new OSDMap { ["uploader"] = OSD.FromString(m_caps.RegisterUploader(uploader.Upload)), ["state"] = OSD.FromString("upload") });
+                    return OSDParser.SerializeLLSDXmlString(new OSDMap { ["uploader"] = OSD.FromString(m_caps.RegisterUploader(uploader.Upload, CoreModules.World.LightShare.SettingsAsset.MaxBytes)), ["state"] = OSD.FromString("upload") });
                 }
                 catch (Exception e)
                 {

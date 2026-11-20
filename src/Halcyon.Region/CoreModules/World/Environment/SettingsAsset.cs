@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using LibreMetaverse;
@@ -41,8 +42,11 @@ namespace Halcyon.Region.CoreModules.World.LightShare
     /// </summary>
     public static class SettingsAsset
     {
-        /// <summary>The largest settings document accepted, in bytes: a day cycle with a hundred frames is about 150 KiB.</summary>
-        public const int MaxBytes = 256 * 1024;
+        /// <summary>The largest settings document accepted, in bytes: a default sky frame is about 1 KB and a day cycle with a hundred frames about 150 KiB; a big hand-made one is plausible, so the bound is generous.</summary>
+        public const int MaxBytes = 512 * 1024;
+
+        /// <summary>The largest request body an environment capability reads: a request wraps a document of up to <see cref="MaxBytes"/> in LLSD XML, which is bulkier than the notation the limit is stated in.</summary>
+        public const int MaxRequestBytes = 2 * MaxBytes + 4096;
 
         public const int MaxTracks = 5;
         public const int MaxKeyframesPerTrack = 56;
@@ -99,6 +103,9 @@ namespace Halcyon.Region.CoreModules.World.LightShare
 
         private static SettingsCheck Done(SettingsKind kind, OSDMap settings)
         {
+            // The checked document is what is stored, and what is stored is held to the limit too: a day cycle built from an asset and the frames already there can be bigger than either.
+            if (Encoding.UTF8.GetByteCount(ToStoredText(settings)) > MaxBytes)
+                return SettingsCheck.Fail("The settings are larger than " + (MaxBytes / 1024) + " KiB.");
             return new SettingsCheck { Kind = kind, Settings = settings };
         }
 
@@ -221,18 +228,42 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             target[key] = Math.Abs(length - 1) < 1e-6 ? Array(q) : Array(q.Select(x => x / length).ToArray());
         }
 
-        private static string Text(string value, int max)
+        /// <summary>A control character or one of the bidirectional embedding, override and isolate characters (U+202A to U+202E, U+2066 to U+2069): none of them belongs in a name a resident reads.</summary>
+        public static bool IsHiddenControl(char c)
         {
-            StringBuilder clean = new StringBuilder();
+            return char.IsControl(c) || (c >= '\u202A' && c <= '\u202E') || (c >= '\u2066' && c <= '\u2069');
+        }
+
+        /// <summary>
+        /// A name a resident wrote, made safe to store and show: control and direction-override characters removed, trimmed, and cut to at most <paramref name="max"/> UTF-16 characters on a text-element
+        /// boundary (a surrogate pair or a letter with its accents is kept whole or left out whole), so no lone surrogate is ever stored.
+        /// </summary>
+        public static string CleanText(string value, int max)
+        {
+            StringBuilder stripped = new StringBuilder();
             foreach (char c in value ?? string.Empty)
             {
-                if (!char.IsControl(c))
-                    clean.Append(c);
-                if (clean.Length >= max)
-                    break;
+                if (!IsHiddenControl(c))
+                    stripped.Append(c);
             }
-            return clean.ToString().Trim();
+
+            string text = stripped.ToString().Trim();
+            if (text.Length <= max)
+                return text;
+
+            StringBuilder cut = new StringBuilder();
+            TextElementEnumerator elements = StringInfo.GetTextElementEnumerator(text);
+            while (elements.MoveNext())
+            {
+                string element = elements.GetTextElement();
+                if (cut.Length + element.Length > max)
+                    break;
+                cut.Append(element);
+            }
+            return cut.ToString().Trim();
         }
+
+        private static string Text(string value, int max) { return CleanText(value, max); }
 
         private static void Name(OSDMap source, OSDMap target, string fallback)
         {
@@ -438,6 +469,8 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             {
                 if (pair.Key.Length == 0 || pair.Key.Length > MaxFrameNameLength)
                     throw Bad("a frame has a name that is empty or too long");
+                if (pair.Key.Any(IsHiddenControl))
+                    throw Bad("a frame has a name with control or text-direction characters");
                 OSDMap frame = pair.Value as OSDMap;
                 if (frame == null)
                     throw Bad("a frame is not a map");
@@ -461,7 +494,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
 
             OSDArray keptTracks = new OSDArray();
             int waterKeys = 0;
-            int skyKeys = 0;
+            int groundKeys = 0;
             for (int index = 0; index < tracks.Count && index < MaxTracks; index++)
             {
                 OSDArray track = tracks[index] as OSDArray;
@@ -498,16 +531,17 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                     keptTrack.Add(kept);
                     if (index == 0)
                         waterKeys++;
-                    else
-                        skyKeys++;
+                    else if (index == 1)
+                        groundKeys++;
                 }
                 keptTracks.Add(keptTrack);
             }
 
             if (waterKeys < 1)
                 throw Bad("the day cycle has no water");
-            if (skyKeys < 1)
-                throw Bad("the day cycle has no sky");
+            // The viewers take a day with an empty water track or an empty ground-level sky track (1) as invalid (LLEnvironment::recordEnvironment), even when a higher sky track has keys.
+            if (groundKeys < 1)
+                throw Bad("the day cycle has no sky on its ground-level track");
 
             r["tracks"] = keptTracks;
             r["frames"] = keptFrames;

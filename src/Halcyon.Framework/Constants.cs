@@ -38,6 +38,9 @@ namespace Halcyon.Framework
         /// </summary>
         public const LibreMetaverse.RegionFlags RegionFlagsTaxFree = (LibreMetaverse.RegionFlags)0x20;
 
+        /// <summary>Region flag bit 9, <c>REGION_FLAGS_ALLOW_ENVIRONMENT_OVERRIDE</c> in the viewers (LibreMetaverse names it <c>NullLayer</c>): the estate's "Allow parcel environment" (brief 16).</summary>
+        public const LibreMetaverse.RegionFlags RegionFlagsAllowEnvironmentOverride = (LibreMetaverse.RegionFlags)(1u << 9);
+
         public const uint RegionSize = 256;
         public const byte TerrainPatchSize = 16;
         public const float OUTSIDE_REGION = (float)RegionSize;  // first invalid location (use < OUTSIDE_REGION)
