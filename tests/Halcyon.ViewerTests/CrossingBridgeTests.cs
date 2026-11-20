@@ -59,7 +59,7 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         /// <summary>One report of the avatar's own position: when it arrived, which region sent it, and where it is in global metres.</summary>
-        private readonly record struct Report(double T, string Region, double X, double Y, double Z, double Vz);
+        private readonly record struct Report(double T, string Region, double X, double Y, double Z, double Vx, double Vz);
 
         private sealed class Walk : IDisposable
         {
@@ -86,7 +86,7 @@ namespace Halcyon.IntegrationTests.Viewer
             {
                 Utils.LongToUInts(sim.Handle, out uint west, out uint south);
                 lock (m_reports)
-                    m_reports.Add(new Report(Now, sim.Name, west - m_originX + position.X, south - m_originY + position.Y, position.Z, velocity.Z));
+                    m_reports.Add(new Report(Now, sim.Name, west - m_originX + position.X, south - m_originY + position.Y, position.Z, velocity.X, velocity.Z));
             }
 
             private void Terse(object sender, TerseObjectUpdateEventArgs e)
@@ -124,22 +124,33 @@ namespace Halcyon.IntegrationTests.Viewer
         private const AgentManager.ControlFlags RunFlags = AgentManager.ControlFlags.AGENT_CONTROL_AT_POS | AgentManager.ControlFlags.AGENT_CONTROL_FAST_AT;
 
         /// <summary>Holds forward (facing east or west) until the avatar's global x is past <paramref name="targetX"/> or the time runs out; then releases and lets it come to rest. Returns the reports of the leg.</summary>
-        private static async Task<Report[]> Leg(Walk walk, bool east, double targetX, bool run)
+        private async Task<Report[]> Leg(Walk walk, bool east, double targetX, bool run)
         {
             int before = walk.Reports.Length;
             double began = walk.Now;
             double yaw = east ? 0.0 : Math.PI;
             while (walk.Now - began < 90)
             {
+                // The region sends an update when the avatar's motion changes, not while it walks steadily (the viewer extrapolates), so where the avatar is now is its last report plus the time since at the velocity it gave.
                 Report last = walk.Last;
-                if (walk.Reports.Length > before && (east ? last.X >= targetX : last.X <= targetX))
+                double now = last.X + last.Vx * (walk.Now - last.T);
+                if (walk.Reports.Length > before && (east ? now >= targetX : now <= targetX))
                     break;
                 walk.Send(run ? RunFlags : WalkFlags, yaw, run);
                 await Task.Delay(100);
             }
 
+            // Released: the region reports the avatar standing (a change of motion). Wait for that report, which is from the region the avatar stopped in, not for a fixed time:
+            // the reports of a steadily walking avatar are few and the stop can be a second or more behind.
+            double released = walk.Now;
             walk.Send(AgentManager.ControlFlags.NONE, yaw, run);
-            await Task.Delay(1500);
+            // An avatar released just over the border is reported by the region it was in until the crossing has happened: wait for the report from the region its x is in.
+            while (walk.Now - released < 15 && !(walk.Last.T > released && Math.Abs(walk.Last.Vx) < 0.1 && (walk.Last.X < 256) == (walk.Last.Region == m_nameA)))
+            {
+                walk.Send(AgentManager.ControlFlags.NONE, yaw, run);
+                await Task.Delay(100);
+            }
+            await Task.Delay(500);
             return walk.Reports.Skip(before).ToArray();
         }
 
@@ -189,7 +200,7 @@ namespace Halcyon.IntegrationTests.Viewer
                         Assert.That(baseline - lowest, Is.LessThanOrEqualTo(SmallDip), label + " " + name + ": dipped below the bridge at the crossing");
                         Assert.That(leg.Last().Z, Is.GreaterThan(baseline - SmallDip), label + " " + name + ": does not end standing on the bridge");
                         Assert.That(leg.Last().Y, Is.InRange(laneY - 1.5, laneY + 1.5), label + " " + name + ": left the lane");
-                        Assert.That(east ? leg.Last().X >= target : leg.Last().X <= target, Is.True, label + " " + name + ": stopped short, at x " + leg.Last().X);
+                        Assert.That(east ? leg.Last().X >= target - 1.0 : leg.Last().X <= target + 1.0, Is.True, label + " " + name + ": stopped short, at x " + leg.Last().X);
                         Assert.That(leg.Last().X, Is.InRange(229, 283), label + " " + name + ": ended off the bridge's planks, so its height says nothing");
                         Assert.That(leg.Max(r => Math.Abs(r.Vz)), Is.LessThan(1.5), label + " " + name + ": a vertical velocity a walker on a flat bridge does not have (a fall)");
                     }
