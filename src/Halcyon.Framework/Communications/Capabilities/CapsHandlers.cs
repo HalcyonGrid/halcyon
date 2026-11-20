@@ -64,14 +64,47 @@ namespace Halcyon.Framework.Communications.Capabilities
             {
                 var handler = m_capsHandlers[capsName];
 
-                if (!handler.HandlerIsExternal)
-                {
-                    // A capability may answer more than one verb at its URL (ExtEnvironment answers GET, PUT and DELETE): all of them go with it.
-                    foreach (string method in new[] { "POST", "GET", "PUT", "DELETE" })
-                        m_httpListener.RemoveStreamHandler(method, handler.RequestHandler.Path);
-                }
+                RemoveFromListener(handler);
 
                 m_capsHandlers.Remove(capsName);
+            }
+        }
+
+        /// <summary>
+        /// Takes down every verb a capability answers: its own handler and each one added with <see cref="AddVerb"/>. Each is removed by its own method and path, so nothing is guessed and nothing is left.
+        /// </summary>
+        private void RemoveFromListener(CapsHandler handler)
+        {
+            if (handler.HandlerIsExternal)
+                return;
+
+            if (handler.RequestHandler != null)
+                m_httpListener.RemoveStreamHandler(handler.RequestHandler.HttpMethod, handler.RequestHandler.Path);
+            foreach (IRequestHandler extra in handler.AdditionalHandlers)
+                m_httpListener.RemoveStreamHandler(extra.HttpMethod, extra.Path);
+            handler.AdditionalHandlers.Clear();
+        }
+
+        /// <summary>
+        /// Registers another verb at the URL of a capability that is already registered (the viewer reads one URL from the seed and uses it for GET and PUT, for example). The handler's path must be the
+        /// capability's own and its verb not one it already answers; it goes when the capability does.
+        /// </summary>
+        public void AddVerb(string capsName, IRequestHandler handler)
+        {
+            if (handler == null)
+                throw new System.ArgumentNullException(nameof(handler));
+
+            lock (m_capsHandlers)
+            {
+                if (!m_capsHandlers.TryGetValue(capsName, out CapsHandler capability) || capability.HandlerIsExternal || capability.RequestHandler == null)
+                    throw new System.ArgumentException("There is no capability of that name served here.", nameof(capsName));
+                if (capability.RequestHandler.Path != handler.Path)
+                    throw new System.ArgumentException("An additional verb answers at the capability's own URL.", nameof(handler));
+                if (capability.RequestHandler.HttpMethod == handler.HttpMethod || capability.AdditionalHandlers.Exists(h => h.HttpMethod == handler.HttpMethod))
+                    throw new System.ArgumentException("The capability already answers that verb.", nameof(handler));
+
+                capability.AdditionalHandlers.Add(handler);
+                m_httpListener.AddStreamHandler(handler);
             }
         }
 
@@ -102,9 +135,9 @@ namespace Halcyon.Framework.Communications.Capabilities
             {
                 lock (m_capsHandlers)
                 {
-                    if (m_capsHandlers.ContainsKey(idx))
+                    if (m_capsHandlers.TryGetValue(idx, out CapsHandler replaced))
                     {
-                        m_httpListener.RemoveStreamHandler("POST", m_capsHandlers[idx].RequestHandler.Path);
+                        RemoveFromListener(replaced);
                         m_capsHandlers.Remove(idx);
                     }
     

@@ -62,6 +62,9 @@ namespace Halcyon.Framework.Communications.Capabilities
         /// </summary>
         public IRequestHandler RequestHandler { get; set; }
 
+        /// <summary>The other verbs this capability answers at its URL (<see cref="Caps.RegisterAdditionalVerb"/>), so that removing the capability removes every one of them.</summary>
+        public List<IRequestHandler> AdditionalHandlers { get; } = new List<IRequestHandler>();
+
         /// <summary>
         /// The path to an external handler for this CAP
         /// </summary>

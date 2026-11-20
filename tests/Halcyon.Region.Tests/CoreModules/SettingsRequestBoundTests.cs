@@ -68,5 +68,20 @@ namespace Halcyon.Region.Tests.CoreModules
                 Assert.That(((RestStreamHandler)found).MaxRequestBytes, Is.EqualTo(SettingsAsset.MaxRequestBytes), verb);
             }
         }
+
+        [Test]
+        public void AfterTheAgentsCapabilitiesAreRemovedNoVerbOfExtEnvironmentIsFound()
+        {
+            Caps caps = NewAgent();
+            EnvironmentState state = new EnvironmentState(UUID.Random(), new Halcyon.Data.Null.NullDataStore(), id => null);
+            ExtEnvironmentModule.RegisterCaps(m_scene, state, new ExtEnvironmentModule(), caps.AgentID, caps);
+            string path = caps.CapsHandlers["ExtEnvironment"].RequestHandler.Path;
+            Assert.That(m_server.TryFindStreamHandler("PUT", path, out _), Is.True);
+
+            caps.DeregisterHandlers();
+
+            foreach (string verb in new[] { "GET", "PUT", "DELETE" })
+                Assert.That(m_server.TryFindStreamHandler(verb, path, out _), Is.False, verb + " answers 404 at the old URL");
+        }
     }
 }

@@ -83,7 +83,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Profiles
             caps.RegisterHandler("AgentProfile", get);
 
             // The same capability URL takes a PUT for a change: the viewer reads one URL from the seed and uses it for both (put_avatar_properties_coro).
-            caps.HttpListener.AddStreamHandler(new RestStreamHandler("PUT", get.Path, handler.PutProfile) { MaxRequestBytes = MaxPutBytes });
+            caps.RegisterAdditionalVerb("AgentProfile", new RestStreamHandler("PUT", get.Path, handler.PutProfile) { MaxRequestBytes = MaxPutBytes });
             caps.RegisterHandler("UploadAgentProfileImage", new RestStreamHandler("POST", caps.CapsBase + "/" + UUID.Random(), handler.RequestImageUpload) { MaxRequestBytes = MaxAskBytes });
         }
 

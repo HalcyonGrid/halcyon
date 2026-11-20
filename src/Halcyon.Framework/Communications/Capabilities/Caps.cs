@@ -119,6 +119,15 @@ namespace Halcyon.Framework.Communications.Capabilities
         }
 
         /// <summary>
+        /// Register another verb at the URL of a capability registered with <see cref="RegisterHandler(string, IRequestHandler)"/> (a viewer that reads one URL from the seed and uses it for a GET and a PUT).
+        /// <see cref="DeregisterHandler"/> and <see cref="DeregisterHandlers"/> remove it with the capability: a handler added straight to <see cref="HttpListener"/> would be left behind.
+        /// </summary>
+        public void RegisterAdditionalVerb(string capName, IRequestHandler handler)
+        {
+            m_capsHandlers.AddVerb(capName, handler);
+        }
+
+        /// <summary>
         /// Register an external handler. The service for this capability is somewhere else
         /// given by the URL.
         /// </summary>
