@@ -147,6 +147,12 @@ namespace Halcyon.Region.CoreModules.Avatar.Search
 
         private const int MAX_RESULTS = 100;
 
+        /// <summary>
+        /// The condition that leaves out the parcels of a region whose "Block Land Show in Search" switch is set (<c>block_parcel_search</c> of <c>DispatchRegionInfo</c>; <c>regionsettings.block_show_in_search</c>):
+        /// for a query that joins <c>regionsettings</c> on the parcel's region. A region with no settings row is not blocked. Read from the database at each query, so a change is seen at once and by every region.
+        /// </summary>
+        private const string NotBlockedFromSearch = "(regionsettings.block_show_in_search IS NULL OR regionsettings.block_show_in_search = 0)";
+
         class RDBConnectionQuery
         {
             private const int QUERY_SIZE = 50;
@@ -421,7 +427,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Search
             return regions;
         }
 
-        protected void DirPlacesQuery(IClientAPI remoteClient, UUID queryID, string queryText, int queryFlags, int category, string simName,
+        public void DirPlacesQuery(IClientAPI remoteClient, UUID queryID, string queryText, int queryFlags, int category, string simName,
                 int queryStart)
         {
 //            m_log.DebugFormat("[LAND SEARCH]: In Places Search for queryText: {0} with queryFlag: {1} with category {2} for simName {3}",
@@ -446,10 +452,11 @@ namespace Halcyon.Region.CoreModules.Avatar.Search
 
             int queryEnd = queryStart + count - 1;  // 0-based
 
-            query = "select * from land where LandFlags & "+ParcelFlags.ShowDirectory.ToString("d");
+            // The region's "Block Land Show in Search" (RegionSettings.BlockShowInSearch) leaves its parcels out, read from the region's settings at each query; a region with no settings row blocks nothing.
+            query = "select land.* from land LEFT JOIN regionsettings ON land.RegionUUID=regionsettings.regionUUID where land.LandFlags & " + ParcelFlags.ShowDirectory.ToString("d") + " AND " + NotBlockedFromSearch;
             if (category > 0)
-                query += " AND Category=?searchCategory";
-            query += " AND (Name REGEXP ?searchText OR Description REGEXP ?searchText) order by Name, Description";
+                query += " AND land.Category=?searchCategory";
+            query += " AND (land.Name REGEXP ?searchText OR land.Description REGEXP ?searchText) order by land.Name, land.Description";
 
             using (ISimpleDB db = _connFactory.GetConnection())
             {
@@ -562,6 +569,8 @@ namespace Halcyon.Region.CoreModules.Avatar.Search
             sqlTerms += " where (LandFlags & " + ((int)ParcelFlags.ForSale).ToString() + ")";
             // Limit "Land Sales" returns to parcels visible in search.
             sqlTerms += " and (LandFlags & " + ((int)ParcelFlags.ShowDirectory).ToString() + ")";
+            // And to parcels of a region that does not block its land from search (the region tab's "Block Land Show in Search").
+            sqlTerms += " and " + NotBlockedFromSearch;
 
             if (!(checkPGFlag || checkMatureFlag || checkAdultFlag))
             {
