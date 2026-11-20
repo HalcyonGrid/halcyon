@@ -55,7 +55,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                 return;
 
             m_scene = scene;
-            m_state = new EnvironmentState(scene.RegionInfo.RegionID, scene.StorageManager.DataStore, ReadAsset);
+            m_state = new EnvironmentState(scene.RegionInfo.RegionID, scene.StorageManager.DataStore, ReadAsset, MayUseAsset);
             if (m_state.Load())
                 m_state.ConvertLegacyOnce();
             scene.RegisterModuleInterface<IExtEnvironment>(this);
@@ -95,16 +95,17 @@ namespace Halcyon.Region.CoreModules.World.LightShare
 
         public bool SetAllowParcelEnvironment(bool allow)
         {
-            if (m_state == null)
+            Scene scene = m_scene;
+            if (m_state == null || scene == null)
                 return false;
             if (m_state.AllowParcelOverride == allow)
                 return true;
             if (!m_state.SetAllowParcelOverride(allow))
                 return false;
 
-            m_log.InfoFormat("[ENVIRONMENT]: Parcel environments are now {0} in {1}", allow ? "allowed" : "not allowed", m_scene.RegionInfo.RegionName);
+            m_log.InfoFormat("[ENVIRONMENT]: Parcel environments are now {0} in {1}", allow ? "allowed" : "not allowed", scene.RegionInfo.RegionName);
             RegionChanged();
-            foreach (ILandObject parcel in m_scene.LandChannel.AllParcels())
+            foreach (ILandObject parcel in scene.LandChannel.AllParcels())
                 ParcelChanged(parcel);
             return true;
         }
@@ -113,13 +114,15 @@ namespace Halcyon.Region.CoreModules.World.LightShare
         {
             values = new List<object>();
             badRule = 0;
-            if (m_state == null || m_scene == null)
+            // RemoveRegion nulls the field from another thread: read it once.
+            Scene scene = m_scene;
+            if (m_state == null || scene == null)
                 return EnvironmentReadStatus.NoParcel;
 
             UUID parcelId = UUID.Zero;
             if (!(position.X == -1 && position.Y == -1))
             {
-                ILandObject parcel = m_scene.LandChannel.GetLandObject(position.X, position.Y);
+                ILandObject parcel = scene.LandChannel.GetLandObject(position.X, position.Y);
                 if (parcel == null)
                     return EnvironmentReadStatus.NoParcel;
                 parcelId = parcel.landData.GlobalID;
@@ -139,13 +142,14 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             if (m_state == null)
                 return false;
 
-            EnvironmentUpdate update = m_state.Apply(UUID.Zero, -1, -1, llsdXml);
+            EnvironmentUpdate update = m_state.ApplyArchiveEntry(llsdXml);
             if (!update.Ok)
             {
                 m_log.WarnFormat("[ENVIRONMENT]: The environment of an archive was not applied to {0}: {1}", m_scene?.RegionInfo.RegionName, update.Message);
                 return false;
             }
-            RegionChanged();
+            if (update.Changed)
+                RegionChanged();
             return true;
         }
 
@@ -173,6 +177,12 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                 m_log.WarnFormat("[ENVIRONMENT]: Settings asset {0} could not be read ({1})", id, e.GetType().Name);
                 return null;
             }
+        }
+
+        private bool MayUseAsset(UUID agentId, UUID assetId)
+        {
+            Scene scene = m_scene;
+            return scene != null && scene.AgentMayUseSettingsAsset(agentId, assetId);
         }
 
         private void OnLandObjectRemoved(UUID globalId)
@@ -344,7 +354,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                 if (!MayChange(parcel))
                     return Denied(parcel);
 
-                return Finish(m_state.Apply(parcelId, localId, trackNo, body), parcel);
+                return Finish(m_state.Apply(m_agentId, parcelId, localId, trackNo, body), parcel);
             }
             catch (Exception e)
             {

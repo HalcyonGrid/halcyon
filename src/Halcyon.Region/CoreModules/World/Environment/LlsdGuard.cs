@@ -17,7 +17,23 @@ namespace Halcyon.Region.CoreModules.World.LightShare
     public static class LlsdGuard
     {
         public const int MaxDepth = 16;
-        public const int MaxNodes = 40000;
+
+        /// <summary>
+        /// The most values one document may hold (every map, array and scalar), sized from measured frames and the day cycle limits (<see cref="SettingsAsset.MaxFrames"/>). Measured: the shipped sky frame is 105
+        /// nodes and the water 26; the largest sky a viewer can make is the shipped one with each of the three atmosphere configurations at <see cref="SettingsAsset.MaxLayers"/> layers (a layer is a map of five numbers,
+        /// six with anisotropy): 105 - 28 + 49 + 49 + 57 = 232, rounded up to <see cref="MaxFrameNodes"/> for a few extra keys. Arithmetic: 300 frames x 250 = 75000, plus the structure (5 tracks x 56 keys x 3 nodes = 840,
+        /// and the maps around them, within <see cref="MaxStructureNodes"/>), is 76000; twice that, 152000, is the limit, so the largest realistic day fits with 100% to spare. The byte limit
+        /// (<see cref="SettingsAsset.MaxBytes"/>, 512 KiB) still bounds what is read and parsed first; this bounds the tree a terse document (two bytes a value in notation) could build from it:
+        /// at most 152000 nodes, a few MiB, not a quarter of a million.
+        /// </summary>
+        public const int MaxNodes = 2 * (SettingsAsset.MaxFrames * MaxFrameNodes + MaxStructureNodes);
+
+        /// <summary>The nodes of the largest sky frame a viewer makes (232 measured), with room for a few keys it does not know.</summary>
+        public const int MaxFrameNodes = 250;
+
+        /// <summary>The nodes of a day cycle around its frames: its tracks (5 of 56 keys, 3 nodes a key) and its own keys.</summary>
+        public const int MaxStructureNodes = 1000;
+
         public const int MaxStringLength = 1024;
 
         /// <summary>The text of <paramref name="data"/> without its LLSD header line, and which of the two formats it is. False with a reason that names nothing of the input.</summary>
@@ -299,6 +315,23 @@ namespace Halcyon.Region.CoreModules.World.LightShare
         {
             parsed = null;
             return TryRead(text, maxBytes, out string body, out bool isXml, out error) && TryParse(body, isXml, out parsed, out error);
+        }
+
+        /// <summary>How many values a parsed document holds, counted as <see cref="MaxNodes"/> counts them: every map, array and scalar (a map's keys are not values).</summary>
+        public static int CountNodes(OSD value)
+        {
+            int count = 1;
+            if (value is OSDMap map)
+            {
+                foreach (KeyValuePair<string, OSD> pair in (IDictionary<string, OSD>)map)
+                    count += CountNodes(pair.Value);
+            }
+            else if (value is OSDArray array)
+            {
+                foreach (OSD item in array)
+                    count += CountNodes(item);
+            }
+            return count;
         }
 
         private static bool WithinLimits(OSD value, int depth, int[] nodes, out string error)

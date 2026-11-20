@@ -81,7 +81,7 @@ So Halcyon: after a **region** change it re-sends `RegionInfo` to every agent (t
   `wave1_direction`, `wave2_direction` and `transparent_texture`; each has `type` (`"sky"`, `"water"`, `"daycycle"`) and a `name`. The viewer's own validator clamps numbers to a range and
   requires the keys marked required in `LLSettingsSky::validationList` and `LLSettingsWater::validationList` (`llsettingssky.cpp`, `llsettingswater.cpp`).
 - A day cycle (`llsettingsdaycycle.cpp`: `validateDayCycleTrack`, `validateDayCycleFrames`) has `tracks`, an array of at most **5** tracks (0 water, 1 to 4 sky), each an array of at most
-  **56** keyframes `{ key_keyframe: real 0..1, key_name: string }` (or `key_id`), and `frames`, a map from a frame's name to a complete sky or water settings map. It needs a water keyframe, a
+  **56** keyframes `{ key_keyframe: real 0..1, key_name: string }`, and `frames`, a map from a frame's name to a complete sky or water settings map. A keyframe may carry a `key_id` the validator lets through, but the viewer's day cycle reader (`llsettingsdaycycle.cpp`, `LLSettingsDay::initialize`) gives a keyframe a frame only through its `key_name`, so a key with only a `key_id` plays nothing (**Documented**); Halcyon refuses such a day cycle. It needs a water keyframe, a
   sky keyframe and a frame of each type. The day length is 14400 s (4 h) to 604800 s (7 d), the offset 0 to 86400 s (`MINIMUM_DAYLENGTH`, `MAXIMUM_DAYLENGTH`, `MAXIMUM_DAYOFFSET`).
 
 ### Permissions
@@ -93,6 +93,22 @@ So Halcyon: after a **region** change it re-sends `RegionInfo` to every agent (t
 - A **parcel**'s is changed by a god (always: `canAgentUpdateParcelEnvironment` returns true for a god before it looks at the flag), or, **while the region's override flag is on**, by anyone who is allowed to
   change the parcel: its owner, or a member of the owning group with the land-environment power. With the flag **off** the viewer offers it to nobody but a god.
 - Everybody may **read** a region's or a parcel's environment: it is what they see.
+
+### Which assets a set may name
+
+A `PUT` that names `day_asset` (a sky, a water or a day cycle) makes the region read that settings asset by id. **Halcyon's rule** (Second Life's rule is **not verified**; nothing here claims it): the agent
+who sends the request must have a right to the asset, which is one of
+
+- an asset an **item in the agent's own inventory** names: a settings item (asset type 56, inventory type 25) the agent owns, that is **not** a no-transfer item the agent did not make (a no-transfer item
+  given to the agent may be worn by them but is not shown to everyone in a region; the creator of it already holds its contents);
+- one of the three **shipped defaults** (the library's Settings folder, fixed ids);
+- the asset the **region's** environment already holds (`day_asset` of its row), or the target parcel's: anyone can read those from the capability already.
+
+Anything else answers `400` with the message a missing asset gets, so the answer does not tell an agent whether an id exists. The inventory is looked up by asset id from the agent's own folders (the folders of
+folder type 56 first, then the others); there is no storage query by asset, so a very large inventory costs a read of its folders for each such request (a request is a person's click, not a stream). A
+storage failure is a refusal. An inline `day_cycle` is a document the viewer sent, not an asset id, and needs no item. The `flags` field of the request (the item's no-modify and
+no-transfer bits) is **stored and echoed for the viewer's display only**: no decision reads it, so a client cannot claim an item is free by sending it. A region archive's environment is the operator's
+and may name any settings asset in the asset store, as the archive's own assets are loaded.
 
 ## What Halcyon stores
 
@@ -109,7 +125,7 @@ the whole flags word back; LibreMetaverse names the bit `NullLayer`). Halcyon, w
   environments**, and the checkbox is the bit in the flags an estate manager's tools send. A change sends `RegionInfo` to every agent and re-sends every parcel's properties (they carry
   `RegionAllowEnvironmentOverride` too).
 - **It is stored per region**, in the region's `region_environment` row (`allow_parcel_override`, true until someone clears it; a region with no row yet gets one with no day cycle of its own, so the version does not
-  rise). Viewers show the checkbox as an estate setting; in Halcyon each region of an estate has its own, set from whichever region the manager is standing in. No schema change.
+  rise, and that row does **not** stop the one-time conversion of the region's legacy Windlight row at the next start: only a row that holds a day cycle or has been changed does). Viewers show the checkbox as an estate setting; in Halcyon each region of an estate has its own, set from whichever region the manager is standing in. No schema change.
 - **While it is off** (the reviewer's recommendation, adopted as the owner's decision): a parcel's environment is **refused for everybody but a god** (an estate manager included, as the viewer's own rule has it) and **hidden**: a
   read of a parcel answers as if it had none of its own (no day cycle, the unset version) and its `ParcelProperties` carries the unset version, so a viewer shows the region's. The parcel's row is kept; switching the
   switch back on shows it again. The region's own environment is the estate manager's whatever the switch says.
@@ -129,8 +145,14 @@ the whole flags word back; LibreMetaverse names the bit `NullLayer`). Halcyon, w
   would be stored, so an asset applied to a day that is already big, which makes a combined day over the limit, is refused (`400`) **before** anything is written. A request body bigger than 1 MiB (an LLSD XML
   request carries up to twice the notation size) is refused with `413` before it is read to the end, and so is an upload of more than 512 KiB to a settings uploader (opt-in `MaxRequestBytes` on the HTTP handlers; the
   rest of the framework's handlers are not bounded by it).
-- **Text.** A name is cut on a text-element boundary (never inside a surrogate pair or between a letter and its accents) and loses control characters and the bidirectional embedding, override and isolate characters
-  (U+202A to U+202E, U+2066 to U+2069); a frame name with any of them is refused. A keyframe's `key_id` is taken as it is, with no check that the asset exists (the viewer fetches it itself and copes with a missing one).
+  **Values.** A parsed document is also held to **152000 values** (`LlsdGuard.MaxNodes`: every map, array and scalar), sized from measurement: the shipped sky frame is 105 values and the water 26; the largest sky a viewer can make
+  is the shipped one with each of its three atmosphere configurations at the 8 layers allowed (a layer is a map of five numbers, six with anisotropy): 105 - 28 + 49 + 49 + 57 = **232**, rounded up to 250 for a few extra keys.
+  300 frames x 250 = 75000, plus 1000 for a day's tracks (5 x 56 keys x 3 values = 840, and the maps round them), is 76000; twice that is the limit, so the largest realistic day fits with 100% to spare. The byte limit (512 KiB)
+  still bounds what is read first (300 default-sized frames are about 470 KB; 300 of the largest are over it, so bytes are the binding limit for real documents); the value limit bounds the tree a terse document
+  (two bytes a value in notation) could build from those bytes.
+- **Text.** A name is cut on a text-element boundary (never inside a surrogate pair or between a letter and its accents) and loses control characters, the bidirectional embedding, override and isolate characters
+  (U+202A to U+202E, U+2066 to U+2069), the direction marks (U+200E, U+200F, U+061C) and the zero-width characters (U+200B to U+200D, U+2060, U+FEFF; a zero-width joiner inside an emoji sequence goes too, so the name shows its parts);
+  a frame name with any of them is refused. A keyframe with only a `key_id` is refused (see the day cycle above).
 - **Uploaders.** An agent has at most **32** outstanding one-shot uploader URLs (a new one past that takes down the oldest), each lives **ten minutes**, and all of an agent's go when its capabilities do (see `OneShotUploaders`). The settings uploader refuses a body larger than the settings size limit with 413.
 - A refusal is `403` (not allowed; the body says nothing about any other parcel) or `400` (not valid), with `{ success: false, message }`. Capability URLs are secrets and are never logged.
 - The defaults are Halcyon's own: a clear daytime sky, a calm water and a 24-hour day cycle, written from the structure above and shipped as library assets with fixed ids
@@ -148,7 +170,9 @@ no extended day of its own answers from its legacy row as it always did. A legac
 ## Region archives
 
 A region archive (OAR) written by this release has the region's environment in its own entry, `environment/<region>.xml`: LLSD XML `{ environment: ... }`, the shape the capability answers with (day cycle inline, day
-length, offset, altitudes, flags). A load applies it as a viewer's request is applied (checked whole; **a bad entry is logged and left out, and does not fail the load**); an archive made by an earlier build has no such entry and loads
+length, offset, altitudes, flags). A load applies it as a viewer's request is applied (checked whole; **a bad entry is logged and left out, and does not fail the load**; a leading UTF-8 byte order mark is not part of the document;
+**only the first** of several `environment/` entries is applied and a warning names how many were left out, so the agents are told once); an entry that says `is_default` (the region had no day cycle of its own) is **not stored as an explicit
+row**: a region that has a day of its own is reset to the default, only the numbers the entry carries that differ from the region's are applied, and a region that is already as the entry says stores nothing and tells nobody; an archive made by an earlier build has no such entry and loads
 as it always did, leaving the region's environment as it was; a merge load does not touch it. The estate's parcel-environment switch is not in an archive (it is an estate setting). **Parcels are not in an archive at all**
 (it holds no land data), so their environments are not either. A settings asset in an object's contents has an archive file extension now (`_settings.llsd`), so an archive of an object that holds one saves whole.
 An older simulator reading a new archive ignores the entry.
@@ -175,11 +199,18 @@ altitudes up; an empty track gives way to the one below). It lists, for each rul
 vectors linearly, rotations by normalised linear interpolation); the moment is the clock plus the day offset, in a day of the day length (**Recalled**, as is which track an altitude picks). **Approximated**
 (the viewers compute them from the atmosphere model or fixed constants, not from the settings): `SKY_LIGHT`'s fade colour and total ambient (the sun's colour and the ambient), the sun's and the moon's own ambient and
 diffuse colours (the ambient; the sun's colour, the moon's brightness), `SKY_DOME`'s offset and radius (0.96 and 15000), and a glow's size and focus (its first and third numbers). An unknown rule (a rule only
-`llSetEnvironment` takes) is an error on the debug channel and an empty list; a position with no parcel is an empty list. No script permission and no delay.
+`llSetEnvironment` takes) is an error on the debug channel and an empty list; a position with no parcel is an empty list. A failure on the region side (the region going away, a land lookup that throws) is an empty list and a debug line with the exception's type only, never a script fault. No script permission and no delay.
 
 **Not done:** `llSetEnvironment` (a script changing a region's or parcel's environment: needs the settable rule set with its ranges, track-by-track overrides and a permission rule of its own) and
 `llReplaceAgentEnvironment` (its function is for experiences, which Halcyon does not have: it would only answer `ENV_NOT_EXPERIENCE`; a per-agent environment also needs a viewer message path that is not
 written). `llSetAgentEnvironment` is not a function the wiki lists. Their constants (`ENV_OK` and the others) are not defined.
+
+## Known limits
+
+- `Set` and `Reset` check `MayChange` and then apply without a lock shared between the two, so a write in flight while an estate manager turns the parcel switch off can land once; it is hidden afterwards, like any
+  parcel environment while the switch is off (negligible).
+- The UDP asset upload and archive asset loads can store arbitrary bytes as asset type 56 without validation; this predates EEP. The region validates a settings asset when it uses one (every path above), but another
+  resident's viewer may parse a hostile settings item that was given to them. A follow-up, not done.
 
 ## What is not done yet
 

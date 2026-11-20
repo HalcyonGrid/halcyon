@@ -346,6 +346,23 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(SettingsAsset.Check(Notation(sky)).Settings["name"].AsString(), Is.EqualTo("Sunset now"));
         }
 
+        [TestCase('\u200E')]
+        [TestCase('\u200F')]
+        [TestCase('\u061C')]
+        [TestCase('\u200B')]
+        [TestCase('\u200C')]
+        [TestCase('\u200D')]
+        [TestCase('\u2060')]
+        [TestCase('\uFEFF')]
+        public void AnInvisibleMarkOrZeroWidthCharacterIsRemovedFromAName(char invisible)
+        {
+            Assert.That(SettingsAsset.IsHiddenControl(invisible), Is.True);
+            Assert.That(SettingsAsset.CleanText("Sun" + invisible + "set" + invisible, SettingsAsset.MaxNameLength), Is.EqualTo("Sunset"));
+            OSDMap sky = Sky();
+            sky["name"] = OSD.FromString("Sun" + invisible + "set");
+            Assert.That(SettingsAsset.Check(Notation(sky)).Settings["name"].AsString(), Is.EqualTo("Sunset"));
+        }
+
         [Test]
         public void ADayNameFromARequestIsCleanedTheSameWay()
         {
@@ -356,6 +373,14 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [TestCase("night\u202Eevil")]
+        [TestCase("night\u200Eevil")]
+        [TestCase("night\u200Fevil")]
+        [TestCase("night\u061Cevil")]
+        [TestCase("night\u200Bevil")]
+        [TestCase("night\u200Cevil")]
+        [TestCase("night\u200Devil")]
+        [TestCase("night\u2060evil")]
+        [TestCase("night\uFEFFevil")]
         [TestCase("night\u2066x")]
         [TestCase("night\u2069")]
         [TestCase("night\tx")]
@@ -406,13 +431,28 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
-        public void AKeyframeMayNameAnAssetInsteadOfAFrame()
+        public void AKeyframeThatNamesOnlyAnAssetIsRefusedBecauseNeitherTheViewersNorTheRegionCanUseIt()
+        {
+            // The viewers' day cycle reader gives a keyframe a frame only through key_name (it accepts a key_id in its validator but never resolves it), so such a key plays nothing; llGetEnvironment would
+            // have returned the default for it. A document with one is refused rather than stored with a key that means nothing.
+            OSDMap day = TinyDay();
+            ((OSDArray)((OSDArray)day["tracks"])[1]).Add(new OSDMap { ["key_keyframe"] = OSD.FromReal(0.5), ["key_id"] = OSD.FromUUID(UUID.Random()) });
+            SettingsCheck check = SettingsAsset.Check(Notation(day));
+
+            Assert.That(check.Ok, Is.False);
+            Assert.That(check.Error, Does.Contain("names no frame"));
+        }
+
+        [Test]
+        public void AKeyframeThatNamesAFrameAndAnAssetKeepsTheFrameAndDropsTheAsset()
         {
             OSDMap day = TinyDay();
-            UUID asset = UUID.Random();
-            ((OSDArray)((OSDArray)day["tracks"])[1]).Add(new OSDMap { ["key_keyframe"] = OSD.FromReal(0.5), ["key_id"] = OSD.FromUUID(asset) });
-            OSDMap result = SettingsAsset.Check(Notation(day)).Settings;
-            Assert.That(((OSDMap)((OSDArray)((OSDArray)result["tracks"])[1])[1])["key_id"].AsUUID(), Is.EqualTo(asset));
+            OSDMap key = (OSDMap)((OSDArray)((OSDArray)day["tracks"])[1])[0];
+            key["key_id"] = OSD.FromUUID(UUID.Random());
+            OSDMap kept = (OSDMap)((OSDArray)((OSDArray)SettingsAsset.Check(Notation(day)).Settings["tracks"])[1])[0];
+
+            Assert.That(kept.ContainsKey("key_name"), Is.True);
+            Assert.That(kept.ContainsKey("key_id"), Is.False);
         }
 
         [Test]

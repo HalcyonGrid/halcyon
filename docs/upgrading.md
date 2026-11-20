@@ -51,6 +51,8 @@ A new settings item a viewer makes before the set is loaded names an asset that 
 - **Region archives written by this release carry the region's environment** (`environment/<region>.xml`); an older simulator ignores the entry, and an older archive loads here without one.
 - **`llGetEnvironment`** is available to scripts (function table entry 539; a script compiled before keeps working). `llSetEnvironment` and `llReplaceAgentEnvironment` are not.
 - A parcel's environment goes with the parcel when the region's land is reset; a subdivided parcel starts with none.
+- **Setting an environment from a settings asset needs an item of your own that names it** (or a shipped default, or the asset the region already holds); a settings day cycle whose keyframe has only a `key_id`
+  and no `key_name` is refused, as the viewers never play one; names lose the direction marks and zero-width characters; a document is held to 152000 values ([environment.md](environment.md)).
 
 ## `llScriptProfiler` starts profiling only for exactly `PROFILE_SCRIPT_MEMORY`
 

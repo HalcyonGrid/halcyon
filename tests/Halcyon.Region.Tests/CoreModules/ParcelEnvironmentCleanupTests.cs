@@ -65,7 +65,7 @@ namespace Halcyon.Region.Tests.CoreModules
             m_land.ResetSimLandObjects();
             UUID parcel = m_land.AllParcels().Single().landData.GlobalID;
             OSDMap day = DefaultEnvironments.DefaultDayCycle();
-            Assert.That(state.Apply(parcel, 1, -1, OSDParser.SerializeLLSDXmlString(new OSDMap { ["environment"] = new OSDMap { ["day_cycle"] = day } })).Ok, Is.True);
+            Assert.That(state.ApplyTrusted(parcel, 1, -1, OSDParser.SerializeLLSDXmlString(new OSDMap { ["environment"] = new OSDMap { ["day_cycle"] = day } })).Ok, Is.True);
             Assert.That(store.LoadParcelExtEnvironments(m_scene.RegionInfo.RegionID), Has.Count.EqualTo(1));
 
             m_land.ResetSimLandObjects();

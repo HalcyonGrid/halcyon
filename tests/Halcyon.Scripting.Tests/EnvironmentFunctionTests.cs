@@ -144,5 +144,56 @@ default
 
             Assert.That(((LSLList)g[0]).Data, Is.Empty);
         }
+        private sealed class FailingEnvironment : IExtEnvironment
+        {
+            public int ParcelEnvironmentVersion(UUID parcelId) { return -1; }
+            public bool AllowParcelEnvironment { get { return true; } }
+            public bool SetAllowParcelEnvironment(bool allow) { return true; }
+            public string RegionEnvironmentAsLegacy() { return null; }
+            public EnvironmentReadStatus ReadEnvironment(Vector3 position, IReadOnlyList<int> rules, double epochSeconds, out List<object> values, out int badRule)
+            {
+                throw new System.InvalidOperationException("the scene went away");
+            }
+            public string ExportRegionEnvironment() { return null; }
+            public bool ImportRegionEnvironment(string llsdXml) { return false; }
+            public void ReplaceRegionFromWindlight(string legacyLlsd) { }
+        }
+
+        [Test]
+        public void AnExceptionFromTheRegionSideIsAnEmptyListNotAScriptFault()
+        {
+            // The region's environment module goes away or fails (a removed region, a store that throws): the script gets an empty list, as it does for a position with no parcel.
+            IExtEnvironment real = world.RequestModuleInterface<IExtEnvironment>();
+            world.UnregisterModuleInterface(real);
+            world.RegisterModuleInterface<IExtEnvironment>(new FailingEnvironment());
+
+            Interpreter interpreter = Run(@"
+list gGot; integer gAfter;
+default { state_entry() { gGot = llGetEnvironment(<-1, -1, 0>, [SKY_GAMMA]); gAfter = 1; } }");
+            object[] g = interpreter.ScriptState.Globals;
+
+            Assert.That(((LSLList)g[0]).Data, Is.Empty);
+            Assert.That(g[1], Is.EqualTo(1), "the script went on");
+        }
+
+        [Test]
+        public void ARegionThatHasGoneAwayAnswersNoParcelForTheRegionsOwnEnvironmentToo()
+        {
+            ExtEnvironmentModule module = new ExtEnvironmentModule();
+            module.Initialize(new ConfigSource());
+            Scene other = SceneHelper.CreateFullScene(9267, 1000, 1000);
+            try
+            {
+                module.AddRegion(other);
+                module.RemoveRegion(other);
+
+                Assert.That(module.ReadEnvironment(new Vector3(-1, -1, 0), new[] { EnvironmentRule.SKY_GAMMA }, 0, out List<object> values, out _), Is.EqualTo(EnvironmentReadStatus.NoParcel));
+                Assert.That(values, Is.Empty);
+            }
+            finally
+            {
+                SceneHelper.TearDownScene(other);
+            }
+        }
     }
 }

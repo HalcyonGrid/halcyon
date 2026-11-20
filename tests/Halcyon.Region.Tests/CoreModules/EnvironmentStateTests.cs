@@ -38,13 +38,20 @@ namespace Halcyon.Region.Tests.CoreModules
         {
             m_store = new NullDataStore();
             m_assets = new Dictionary<UUID, AssetBase>();
+            m_asked.Clear();
+            m_agentMayUse.Clear();
             m_state = NewState();
             Assert.That(m_state.Load(), Is.True);
         }
 
+        private readonly UUID m_agent = UUID.Random();
+        private readonly List<(UUID Agent, UUID Asset)> m_asked = new List<(UUID, UUID)>();
+        private readonly HashSet<UUID> m_agentMayUse = new HashSet<UUID>();
+
         private EnvironmentState NewState()
         {
-            return new EnvironmentState(m_region, m_store, id => m_assets.TryGetValue(id, out AssetBase a) ? a : null);
+            return new EnvironmentState(m_region, m_store, id => m_assets.TryGetValue(id, out AssetBase a) ? a : null,
+                (agent, asset) => { m_asked.Add((agent, asset)); return agent == m_agent && m_agentMayUse.Contains(asset); });
         }
 
         private UUID AddAsset(byte[] data, sbyte type = (sbyte)AssetType.Settings)
@@ -102,7 +109,7 @@ namespace Halcyon.Region.Tests.CoreModules
         public void WithParcelEnvironmentsSwitchedOffAParcelsOwnEnvironmentIsHiddenNotDeletedAndSwitchingBackOnShowsItAgain()
         {
             UUID parcel = UUID.Random();
-            m_state.Apply(parcel, 3, -1, Body(new OSDMap { ["day_cycle"] = Day("Parcel day") }));
+            m_state.ApplyTrusted(parcel, 3, -1, Body(new OSDMap { ["day_cycle"] = Day("Parcel day") }));
 
             Assert.That(m_state.SetAllowParcelOverride(false), Is.True);
             OSDMap hidden = m_state.Describe(parcel, 3);
@@ -144,7 +151,7 @@ namespace Halcyon.Region.Tests.CoreModules
             UUID parcel = UUID.Random();
             m_state.SetAllowParcelOverride(false);
 
-            EnvironmentUpdate update = m_state.Apply(parcel, 3, -1, Body(new OSDMap { ["day_cycle"] = Day("God's day") }));
+            EnvironmentUpdate update = m_state.ApplyTrusted(parcel, 3, -1, Body(new OSDMap { ["day_cycle"] = Day("God's day") }));
 
             Assert.That(update.Ok, Is.True);
             Assert.That(((OSDMap)update.Environment["day_cycle"])["name"].AsString(), Is.EqualTo("God's day"));
@@ -155,7 +162,7 @@ namespace Halcyon.Region.Tests.CoreModules
         public void ASetOfADayCycleStoresItRaisesTheVersionAndAnswersWhatARegionReadsBack()
         {
             OSDMap env = new OSDMap { ["day_cycle"] = Day(), ["day_length"] = OSD.FromInteger(28800), ["day_offset"] = OSD.FromInteger(7200), ["flags"] = OSD.FromInteger(0) };
-            EnvironmentUpdate update = m_state.Apply(UUID.Zero, -1, -1, Body(env));
+            EnvironmentUpdate update = m_state.ApplyTrusted(UUID.Zero, -1, -1, Body(env));
 
             Assert.That(update.Ok, Is.True, update.Message);
             Assert.That(update.Environment["env_version"].AsInteger(), Is.EqualTo(2));
@@ -169,7 +176,7 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(stored.DayCycle, Does.StartWith("{'type':'daycycle'"));
             Assert.That(stored.Source, Is.EqualTo(StoredEnvironment.SourceViewer));
 
-            Assert.That(m_state.Apply(UUID.Zero, -1, -1, Body(new OSDMap { ["day_length"] = OSD.FromInteger(14400) })).Environment["env_version"].AsInteger(), Is.EqualTo(3),
+            Assert.That(m_state.ApplyTrusted(UUID.Zero, -1, -1, Body(new OSDMap { ["day_length"] = OSD.FromInteger(14400) })).Environment["env_version"].AsInteger(), Is.EqualTo(3),
                 "a change that only touches a number is a change too");
             Assert.That(m_state.Describe(UUID.Zero, -1)["day_names"].AsString(), Is.EqualTo("My day"), "and leaves the day cycle as it was");
         }
@@ -178,7 +185,7 @@ namespace Halcyon.Region.Tests.CoreModules
         public void ASetOfAParcelKeepsItAwayFromTheRegionsAndItsVersionIsItsOwn()
         {
             UUID parcel = UUID.Random();
-            EnvironmentUpdate update = m_state.Apply(parcel, 3, -1, Body(new OSDMap { ["day_cycle"] = Day("Parcel day") }));
+            EnvironmentUpdate update = m_state.ApplyTrusted(parcel, 3, -1, Body(new OSDMap { ["day_cycle"] = Day("Parcel day") }));
 
             Assert.That(update.Ok, Is.True, update.Message);
             Assert.That(update.Environment["parcel_id"].AsInteger(), Is.EqualTo(3));
@@ -192,7 +199,7 @@ namespace Halcyon.Region.Tests.CoreModules
         [Test]
         public void ARefusedSetChangesNothingAndStoresNothing()
         {
-            m_state.Apply(UUID.Zero, -1, -1, Body(new OSDMap { ["day_cycle"] = Day() }));
+            m_state.ApplyTrusted(UUID.Zero, -1, -1, Body(new OSDMap { ["day_cycle"] = Day() }));
             int version = m_state.RegionVersion;
 
             foreach (var (body, why) in new[]
@@ -209,21 +216,21 @@ namespace Halcyon.Region.Tests.CoreModules
                 (Body(new OSDMap { ["day_asset"] = OSD.FromUUID(UUID.Random()) }), "an asset that does not exist"),
             })
             {
-                EnvironmentUpdate update = m_state.Apply(UUID.Zero, -1, -1, body);
+                EnvironmentUpdate update = m_state.ApplyTrusted(UUID.Zero, -1, -1, body);
                 Assert.That(update.Status, Is.EqualTo((int)HttpStatusCode.BadRequest), why);
                 Assert.That(update.Message, Is.Not.Empty, why);
             }
 
             Assert.That(m_state.RegionVersion, Is.EqualTo(version), "no refusal bumped the version");
             Assert.That(m_store.LoadRegionExtEnvironment(m_region).Version, Is.EqualTo(version));
-            Assert.That(m_state.Apply(UUID.Zero, -1, 9, Body(new OSDMap())).Status, Is.EqualTo((int)HttpStatusCode.BadRequest), "a track that does not exist");
+            Assert.That(m_state.ApplyTrusted(UUID.Zero, -1, 9, Body(new OSDMap())).Status, Is.EqualTo((int)HttpStatusCode.BadRequest), "a track that does not exist");
         }
 
         [Test]
         public void ADayLengthOfZeroOrAnOffsetOfZeroMeansLeaveItAsTheViewerSendsThemOnlyWhenAboveZero()
         {
-            m_state.Apply(UUID.Zero, -1, -1, Body(new OSDMap { ["day_length"] = OSD.FromInteger(30000), ["day_offset"] = OSD.FromInteger(100) }));
-            EnvironmentUpdate update = m_state.Apply(UUID.Zero, -1, -1, Body(new OSDMap { ["day_length"] = OSD.FromInteger(0), ["day_offset"] = OSD.FromInteger(-1) }));
+            m_state.ApplyTrusted(UUID.Zero, -1, -1, Body(new OSDMap { ["day_length"] = OSD.FromInteger(30000), ["day_offset"] = OSD.FromInteger(100) }));
+            EnvironmentUpdate update = m_state.ApplyTrusted(UUID.Zero, -1, -1, Body(new OSDMap { ["day_length"] = OSD.FromInteger(0), ["day_offset"] = OSD.FromInteger(-1) }));
             Assert.That(update.Ok, Is.True, update.Message);
             Assert.That(update.Environment["day_length"].AsInteger(), Is.EqualTo(30000));
             Assert.That(update.Environment["day_offset"].AsInteger(), Is.EqualTo(100));
@@ -233,7 +240,7 @@ namespace Halcyon.Region.Tests.CoreModules
         public void AnAssetThatIsADayCycleReplacesTheDayAndRemembersItsId()
         {
             UUID asset = AddAsset(SettingsAsset.ToAssetBytes(Day("From inventory")));
-            EnvironmentUpdate update = m_state.Apply(UUID.Zero, -1, -1, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(asset), ["day_name"] = OSD.FromString("The item's name") }));
+            EnvironmentUpdate update = m_state.ApplyTrusted(UUID.Zero, -1, -1, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(asset), ["day_name"] = OSD.FromString("The item's name") }));
 
             Assert.That(update.Ok, Is.True, update.Message);
             Assert.That(update.Environment["day_asset"].AsUUID(), Is.EqualTo(asset));
@@ -245,20 +252,20 @@ namespace Halcyon.Region.Tests.CoreModules
         public void AnAssetThatIsNotSettingsOrNotValidIsRefusedWhateverItIsCalled()
         {
             UUID texture = AddAsset(SettingsAsset.ToAssetBytes(Day()), (sbyte)AssetType.Texture);
-            Assert.That(m_state.Apply(UUID.Zero, -1, -1, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(texture) })).Status, Is.EqualTo(400), "a texture");
+            Assert.That(m_state.ApplyTrusted(UUID.Zero, -1, -1, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(texture) })).Status, Is.EqualTo(400), "a texture");
 
             UUID garbage = AddAsset(Encoding.UTF8.GetBytes("this is not llsd"));
-            Assert.That(m_state.Apply(UUID.Zero, -1, -1, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(garbage) })).Status, Is.EqualTo(400), "garbage stored as settings");
+            Assert.That(m_state.ApplyTrusted(UUID.Zero, -1, -1, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(garbage) })).Status, Is.EqualTo(400), "garbage stored as settings");
 
             UUID bomb = AddAsset(Encoding.UTF8.GetBytes(new string('[', 5000) + new string(']', 5000)));
-            Assert.That(m_state.Apply(UUID.Zero, -1, -1, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(bomb) })).Message, Does.Contain("nest"), "a nesting bomb stored as settings");
+            Assert.That(m_state.ApplyTrusted(UUID.Zero, -1, -1, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(bomb) })).Message, Does.Contain("nest"), "a nesting bomb stored as settings");
         }
 
         [Test]
         public void ASkyAssetWithNoTrackIsTheWholeSkyAndTheWaterStays()
         {
             UUID sky = AddAsset(DefaultEnvironments.AssetBytesOf(SettingsKind.Sky));
-            EnvironmentUpdate update = m_state.Apply(UUID.Zero, -1, -1, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(sky) }));
+            EnvironmentUpdate update = m_state.ApplyTrusted(UUID.Zero, -1, -1, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(sky) }));
 
             Assert.That(update.Ok, Is.True, update.Message);
             OSDMap day = (OSDMap)update.Environment["day_cycle"];
@@ -276,16 +283,16 @@ namespace Halcyon.Region.Tests.CoreModules
             UUID sky = AddAsset(DefaultEnvironments.AssetBytesOf(SettingsKind.Sky));
             UUID water = AddAsset(DefaultEnvironments.AssetBytesOf(SettingsKind.Water));
 
-            EnvironmentUpdate high = m_state.Apply(UUID.Zero, -1, 3, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(sky) }));
+            EnvironmentUpdate high = m_state.ApplyTrusted(UUID.Zero, -1, 3, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(sky) }));
             Assert.That(high.Ok, Is.True, high.Message);
             OSDArray tracks = (OSDArray)((OSDMap)high.Environment["day_cycle"])["tracks"];
             Assert.That(((OSDArray)tracks[3]).Count, Is.EqualTo(1));
             Assert.That(((OSDArray)tracks[1]).Count, Is.EqualTo(4), "the other tracks are as they were");
 
-            Assert.That(m_state.Apply(UUID.Zero, -1, 0, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(sky) })).Message, Does.Contain("water track"));
-            Assert.That(m_state.Apply(UUID.Zero, -1, 2, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(water) })).Message, Does.Contain("sky track"));
-            Assert.That(m_state.Apply(UUID.Zero, -1, 0, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(water) })).Ok, Is.True);
-            Assert.That(m_state.Apply(UUID.Zero, -1, 2, Body(new OSDMap { ["day_cycle"] = Day() })).Status, Is.EqualTo(400), "an inline day cycle is not one track");
+            Assert.That(m_state.ApplyTrusted(UUID.Zero, -1, 0, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(sky) })).Message, Does.Contain("water track"));
+            Assert.That(m_state.ApplyTrusted(UUID.Zero, -1, 2, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(water) })).Message, Does.Contain("sky track"));
+            Assert.That(m_state.ApplyTrusted(UUID.Zero, -1, 0, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(water) })).Ok, Is.True);
+            Assert.That(m_state.ApplyTrusted(UUID.Zero, -1, 2, Body(new OSDMap { ["day_cycle"] = Day() })).Status, Is.EqualTo(400), "an inline day cycle is not one track");
         }
 
         [Test]
@@ -296,13 +303,13 @@ namespace Halcyon.Region.Tests.CoreModules
             water["water_fog_color"] = new OSDArray { OSD.FromReal(0.1), OSD.FromReal(0.2), OSD.FromReal(0.3) };
             water["name"] = OSD.FromString("Region water");
             UUID regionWater = AddAsset(SettingsAsset.ToAssetBytes(water));
-            Assert.That(m_state.Apply(UUID.Zero, -1, 0, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(regionWater) })).Ok, Is.True);
-            Assert.That(m_state.Apply(UUID.Zero, -1, 3, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(AddAsset(DefaultEnvironments.AssetBytesOf(SettingsKind.Sky))) })).Ok, Is.True);
+            Assert.That(m_state.ApplyTrusted(UUID.Zero, -1, 0, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(regionWater) })).Ok, Is.True);
+            Assert.That(m_state.ApplyTrusted(UUID.Zero, -1, 3, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(AddAsset(DefaultEnvironments.AssetBytesOf(SettingsKind.Sky))) })).Ok, Is.True);
 
             // A parcel owner sets only a sky track.
             UUID parcel = UUID.Random();
             UUID sky = AddAsset(DefaultEnvironments.AssetBytesOf(SettingsKind.Sky));
-            EnvironmentUpdate update = m_state.Apply(parcel, 4, 2, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(sky) }));
+            EnvironmentUpdate update = m_state.ApplyTrusted(parcel, 4, 2, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(sky) }));
 
             Assert.That(update.Ok, Is.True, update.Message);
             OSDMap day = (OSDMap)update.Environment["day_cycle"];
@@ -358,7 +365,7 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(SettingsAsset.Check(assetBytes).Ok, Is.True);
             UUID asset = AddAsset(assetBytes);
 
-            EnvironmentUpdate update = m_state.Apply(UUID.Zero, -1, 1, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(asset) }));
+            EnvironmentUpdate update = m_state.ApplyTrusted(UUID.Zero, -1, 1, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(asset) }));
 
             Assert.That(update.Status, Is.EqualTo(400));
             Assert.That(update.Message, Does.Contain("larger than"));
@@ -370,7 +377,7 @@ namespace Halcyon.Region.Tests.CoreModules
         [Test]
         public void ADayCycleAssetWithATrackTakesOnlyThatTrackOfIt()
         {
-            m_state.Apply(UUID.Zero, -1, -1, Body(new OSDMap { ["day_cycle"] = Day("Mine") }));
+            m_state.ApplyTrusted(UUID.Zero, -1, -1, Body(new OSDMap { ["day_cycle"] = Day("Mine") }));
             OSDMap theirs = Day("Theirs");
             OSDMap oneSky = new OSDMap { ["type"] = OSD.FromString("daycycle"), ["name"] = OSD.FromString("Theirs") };
             oneSky["frames"] = new OSDMap { ["s"] = DefaultEnvironments.ClearDaySky(), ["w"] = DefaultEnvironments.CalmWater() };
@@ -383,20 +390,20 @@ namespace Halcyon.Region.Tests.CoreModules
             };
             UUID asset = AddAsset(SettingsAsset.ToAssetBytes(oneSky));
 
-            EnvironmentUpdate update = m_state.Apply(UUID.Zero, -1, 2, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(asset) }));
+            EnvironmentUpdate update = m_state.ApplyTrusted(UUID.Zero, -1, 2, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(asset) }));
             Assert.That(update.Ok, Is.True, update.Message);
             OSDArray tracks = (OSDArray)((OSDMap)update.Environment["day_cycle"])["tracks"];
             Assert.That(((OSDMap)((OSDArray)tracks[2])[0])["key_keyframe"].AsReal(), Is.EqualTo(0.5), "track 2 is theirs");
             Assert.That(((OSDArray)tracks[1]).Count, Is.EqualTo(4), "track 1 is still mine");
 
-            Assert.That(m_state.Apply(UUID.Zero, -1, 4, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(asset) })).Message, Does.Contain("nothing on that track"));
+            Assert.That(m_state.ApplyTrusted(UUID.Zero, -1, 4, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(asset) })).Message, Does.Contain("nothing on that track"));
             Assert.That(theirs["name"].AsString(), Is.EqualTo("Theirs"));
         }
 
         [Test]
         public void AResetGoesBackToTheDefaultAndTheVersionStillRises()
         {
-            m_state.Apply(UUID.Zero, -1, -1, Body(new OSDMap { ["day_cycle"] = Day(), ["day_length"] = OSD.FromInteger(30000) }));
+            m_state.ApplyTrusted(UUID.Zero, -1, -1, Body(new OSDMap { ["day_cycle"] = Day(), ["day_length"] = OSD.FromInteger(30000) }));
             EnvironmentUpdate reset = m_state.Reset(UUID.Zero, -1, -1);
 
             Assert.That(reset.Ok, Is.True);
@@ -411,7 +418,7 @@ namespace Halcyon.Region.Tests.CoreModules
         public void AParcelResetGoesBackToTheRegionButKeepsItsRowSoTheVersionRises()
         {
             UUID parcel = UUID.Random();
-            m_state.Apply(parcel, 3, -1, Body(new OSDMap { ["day_cycle"] = Day() }));
+            m_state.ApplyTrusted(parcel, 3, -1, Body(new OSDMap { ["day_cycle"] = Day() }));
             EnvironmentUpdate reset = m_state.Reset(parcel, 3, -1);
 
             Assert.That(reset.Environment.ContainsKey("day_cycle"), Is.False);
@@ -424,8 +431,8 @@ namespace Halcyon.Region.Tests.CoreModules
         public void WhatWasSetSurvivesARestartAndAParcelThatIsRemovedTakesItsRowWithIt()
         {
             UUID parcel = UUID.Random();
-            m_state.Apply(UUID.Zero, -1, -1, Body(new OSDMap { ["day_cycle"] = Day("Kept"), ["track_altitudes"] = new OSDArray { OSD.FromReal(100), OSD.FromReal(200), OSD.FromReal(300) } }));
-            m_state.Apply(parcel, 2, -1, Body(new OSDMap { ["day_cycle"] = Day("Parcel") }));
+            m_state.ApplyTrusted(UUID.Zero, -1, -1, Body(new OSDMap { ["day_cycle"] = Day("Kept"), ["track_altitudes"] = new OSDArray { OSD.FromReal(100), OSD.FromReal(200), OSD.FromReal(300) } }));
+            m_state.ApplyTrusted(parcel, 2, -1, Body(new OSDMap { ["day_cycle"] = Day("Parcel") }));
 
             EnvironmentState again = NewState();
             Assert.That(again.Load(), Is.True);
@@ -467,11 +474,111 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(((OSDMap)((OSDMap)first.Describe(UUID.Zero, -1)["day_cycle"])["frames"]).Count, Is.EqualTo(4));
 
             // The viewer changes it; the next start does not convert the legacy row over that.
-            first.Apply(UUID.Zero, -1, -1, Body(new OSDMap { ["day_cycle"] = Day("Chosen later") }));
+            first.ApplyTrusted(UUID.Zero, -1, -1, Body(new OSDMap { ["day_cycle"] = Day("Chosen later") }));
             EnvironmentState second = NewState();
             second.Load();
             second.ConvertLegacyOnce();
             Assert.That(second.Describe(UUID.Zero, -1)["day_names"].AsString(), Is.EqualTo("Chosen later"));
+        }
+
+        [Test]
+        public void AnAgentMayNotNameASettingsAssetItHasNoItemFor()
+        {
+            UUID stranger = AddAsset(SettingsAsset.ToAssetBytes(Day("Someone else's")));
+            UUID missing = UUID.Random();
+
+            EnvironmentUpdate refused = m_state.Apply(m_agent, UUID.Zero, -1, -1, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(stranger) }));
+            EnvironmentUpdate absent = m_state.Apply(m_agent, UUID.Zero, -1, -1, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(missing) }));
+
+            Assert.That(refused.Status, Is.EqualTo(400));
+            Assert.That(refused.Message, Is.EqualTo(absent.Message), "an asset the agent may not use answers as one that does not exist: no oracle for ids");
+            Assert.That(m_state.RegionVersion, Is.EqualTo(1), "nothing changed");
+            Assert.That(m_asked, Does.Contain((m_agent, stranger)));
+        }
+
+        [Test]
+        public void AnAgentMayNameAnAssetAnItemOfItsOwnNames()
+        {
+            UUID mine = AddAsset(SettingsAsset.ToAssetBytes(Day("Mine from inventory")));
+            m_agentMayUse.Add(mine);
+
+            EnvironmentUpdate update = m_state.Apply(m_agent, UUID.Zero, -1, -1, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(mine) }));
+
+            Assert.That(update.Ok, Is.True, update.Message);
+            Assert.That(((OSDMap)update.Environment["day_cycle"])["name"].AsString(), Is.EqualTo("Mine from inventory"));
+        }
+
+        [Test]
+        public void ADefaultAssetAndTheAssetTheEnvironmentAlreadyHoldsNeedNoItem()
+        {
+            m_assets[DefaultEnvironments.SkyAssetId] = new AssetBase { FullID = DefaultEnvironments.SkyAssetId, Type = (sbyte)AssetType.Settings, Data = DefaultEnvironments.AssetBytesOf(SettingsKind.Sky) };
+            Assert.That(m_state.Apply(m_agent, UUID.Zero, -1, -1, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(DefaultEnvironments.SkyAssetId) })).Ok, Is.True, "a library asset");
+
+            UUID held = AddAsset(SettingsAsset.ToAssetBytes(Day("Held by the region")));
+            Assert.That(m_state.ApplyTrusted(UUID.Zero, -1, -1, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(held) })).Ok, Is.True);
+            m_asked.Clear();
+
+            Assert.That(m_state.Apply(m_agent, UUID.Zero, -1, -1, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(held) })).Ok, Is.True, "the region's own day asset");
+            UUID parcel = UUID.Random();
+            Assert.That(m_state.Apply(m_agent, parcel, 3, -1, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(held) })).Ok, Is.True, "a parcel may take the region's day asset (anyone can read it)");
+            Assert.That(m_asked, Is.Empty, "neither needed an inventory look-up");
+        }
+
+        [Test]
+        public void ANoDayAssetRequestAndAnInlineDayCycleNeverAskAboutAnAsset()
+        {
+            Assert.That(m_state.Apply(m_agent, UUID.Zero, -1, -1, Body(new OSDMap { ["day_cycle"] = Day("Inline") })).Ok, Is.True);
+            Assert.That(m_state.Apply(m_agent, UUID.Zero, -1, -1, Body(new OSDMap { ["day_length"] = OSD.FromInteger(20000) })).Ok, Is.True);
+            Assert.That(m_asked, Is.Empty);
+        }
+
+        [Test]
+        public void AStateWithNoWayToAskRefusesEveryAssetThatIsNotADefault()
+        {
+            UUID asset = AddAsset(SettingsAsset.ToAssetBytes(Day("Any")));
+            EnvironmentState closed = new EnvironmentState(m_region, m_store, id => m_assets.TryGetValue(id, out AssetBase a) ? a : null);
+            closed.Load();
+
+            Assert.That(closed.Apply(m_agent, UUID.Zero, -1, -1, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(asset) })).Status, Is.EqualTo(400), "fail closed");
+            Assert.That(closed.Apply(UUID.Zero, UUID.Zero, -1, -1, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(asset) })).Status, Is.EqualTo(400), "and an agent id of zero is no agent");
+        }
+
+        [Test]
+        public void ARequestsOwnFlagsAreOnlyStoredForTheViewersDisplayAndNeverMakeAnAssetUsable()
+        {
+            UUID stranger = AddAsset(SettingsAsset.ToAssetBytes(Day("Not mine")));
+            EnvironmentUpdate update = m_state.Apply(m_agent, UUID.Zero, -1, -1, Body(new OSDMap { ["day_asset"] = OSD.FromUUID(stranger), ["flags"] = OSD.FromInteger(0) }));
+            Assert.That(update.Status, Is.EqualTo(400), "claiming to be a free, transferable item changes nothing");
+        }
+
+        [Test]
+        public void TheSwitchAloneDoesNotStopALegacyRowFromBeingConvertedAtTheNextStart()
+        {
+            // A read error at start left no row, the estate manager then toggled the switch (which makes a row with no day of its own), and the next start must still convert the Windlight row.
+            m_store.StoreRegionEnvironmentString(m_region, Fixture());
+            Assert.That(m_state.SetAllowParcelOverride(false), Is.True);
+            Assert.That(m_store.LoadRegionExtEnvironment(m_region).DayCycle, Is.Null);
+
+            EnvironmentState next = NewState();
+            Assert.That(next.Load(), Is.True);
+            next.ConvertLegacyOnce();
+
+            Assert.That(next.Describe(UUID.Zero, -1)["is_default"].AsBoolean(), Is.False, "converted");
+            Assert.That(next.AllowParcelOverride, Is.False, "and the switch kept");
+        }
+
+        [Test]
+        public void ARegionThatWasResetOrHadOnlyItsLengthSetIsNotConvertedOverTheResetAtTheNextStart()
+        {
+            m_store.StoreRegionEnvironmentString(m_region, Fixture());
+            Assert.That(m_state.Reset(UUID.Zero, -1, -1).Ok, Is.True);
+
+            EnvironmentState next = NewState();
+            next.Load();
+            next.ConvertLegacyOnce();
+
+            Assert.That(next.Describe(UUID.Zero, -1)["is_default"].AsBoolean(), Is.True, "a manager's reset is a decision, not a missing row");
+            Assert.That(m_store.LoadRegionExtEnvironment(m_region).DayCycle, Is.Null);
         }
 
         [Test]
@@ -503,7 +610,7 @@ namespace Halcyon.Region.Tests.CoreModules
         [Test]
         public void AStoreThatFailsFailsTheSetAndLeavesTheOldEnvironmentInForce()
         {
-            m_state.Apply(UUID.Zero, -1, -1, Body(new OSDMap { ["day_cycle"] = Day("Before") }));
+            m_state.ApplyTrusted(UUID.Zero, -1, -1, Body(new OSDMap { ["day_cycle"] = Day("Before") }));
             // A database that has not had region upgrade 2: nothing can be read from the new tables, and a write throws.
             IRegionDataStore broken = NSubstitute.Substitute.For<IRegionDataStore>();
             broken.LoadParcelExtEnvironments(Arg.Any<UUID>()).Returns(new List<StoredEnvironment>());
@@ -511,7 +618,7 @@ namespace Halcyon.Region.Tests.CoreModules
             EnvironmentState failing = new EnvironmentState(m_region, broken, id => null);
             Assert.That(failing.Load(), Is.True);
 
-            EnvironmentUpdate update = failing.Apply(UUID.Zero, -1, -1, Body(new OSDMap { ["day_cycle"] = Day("After") }));
+            EnvironmentUpdate update = failing.ApplyTrusted(UUID.Zero, -1, -1, Body(new OSDMap { ["day_cycle"] = Day("After") }));
             Assert.That(update.Status, Is.EqualTo((int)HttpStatusCode.InternalServerError));
             Assert.That(update.Message, Does.Not.Contain("Exception"));
             Assert.That(failing.Describe(UUID.Zero, -1)["day_names"].AsString(), Is.EqualTo("Halcyon Day"), "nothing was made visible that was not stored");
