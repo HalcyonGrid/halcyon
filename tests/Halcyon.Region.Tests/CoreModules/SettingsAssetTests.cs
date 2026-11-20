@@ -1,0 +1,328 @@
+using System;
+using System.Linq;
+using System.Text;
+using Halcyon.Region.CoreModules.World.LightShare;
+using LibreMetaverse;
+using LibreMetaverse.StructuredData;
+using NUnit.Framework;
+
+namespace Halcyon.Region.Tests.CoreModules
+{
+    /// <summary>
+    /// What a settings asset is held to before it is stored (handoff brief 16): the size, the nesting and the format are measured on the bytes before any parser runs, the
+    /// document must be a sky, a water or a day cycle with the keys a viewer reads, numbers are clamped as the viewers clamp them, and nothing that is not finite is let in.
+    /// </summary>
+    [TestFixture]
+    public class SettingsAssetTests
+    {
+        private static byte[] Notation(OSD value, bool header = true)
+        {
+            return Encoding.UTF8.GetBytes((header ? "<? llsd/notation ?>\n" : string.Empty) + OSDParser.SerializeLLSDNotation(value));
+        }
+
+        private static OSDMap Sky() { return DefaultEnvironments.ClearDaySky(); }
+
+        private static OSDMap Water() { return DefaultEnvironments.CalmWater(); }
+
+        [Test]
+        public void TheThreeDefaultsAreValidAndAreOfTheKindTheirIdSays()
+        {
+            foreach (SettingsKind kind in new[] { SettingsKind.Sky, SettingsKind.Water, SettingsKind.DayCycle })
+            {
+                SettingsCheck check = SettingsAsset.Check(DefaultEnvironments.AssetBytesOf(kind));
+                Assert.That(check.Error, Is.Null, kind.ToString());
+                Assert.That(check.Kind, Is.EqualTo(kind));
+                Assert.That(check.Name, Is.EqualTo(DefaultEnvironments.AssetNameOf(kind)));
+            }
+        }
+
+        [Test]
+        public void ADocumentIsAcceptedInNotationWithOrWithoutTheViewersHeaderAndInXml()
+        {
+            Assert.That(SettingsAsset.Check(Notation(Water())).Ok, Is.True, "the viewer's own: a header line and notation");
+            Assert.That(SettingsAsset.Check(Notation(Water(), header: false)).Ok, Is.True, "notation alone");
+            Assert.That(SettingsAsset.Check(Encoding.UTF8.GetBytes(OSDParser.SerializeLLSDXmlString(Water()))).Ok, Is.True, "XML");
+            Assert.That(SettingsAsset.Check(Encoding.UTF8.GetBytes("<? LLSD/XML ?>\n" + OSDParser.SerializeLLSDXmlString(Water()))).Ok, Is.True, "XML after the viewer's header");
+        }
+
+        [Test]
+        public void ACheckedDocumentIsChangedByAnotherCheckNoMore()
+        {
+            foreach (SettingsKind kind in new[] { SettingsKind.Sky, SettingsKind.Water, SettingsKind.DayCycle })
+            {
+                OSDMap once = SettingsAsset.Check(DefaultEnvironments.AssetBytesOf(kind)).Settings;
+                OSDMap twice = SettingsAsset.Check(Notation(once)).Settings;
+                Assert.That(OSDParser.SerializeLLSDNotation(twice), Is.EqualTo(OSDParser.SerializeLLSDNotation(once)), kind.ToString());
+            }
+        }
+
+        [Test]
+        public void BinaryEmptyAndNotUtf8AreRefused()
+        {
+            Assert.That(SettingsAsset.Check(Encoding.UTF8.GetBytes("<? LLSD/Binary ?>\n{}")).Error, Does.Contain("format"));
+            Assert.That(SettingsAsset.Check(new byte[0]).Ok, Is.False);
+            Assert.That(SettingsAsset.Check((byte[])null).Ok, Is.False);
+            Assert.That(SettingsAsset.Check(new byte[] { 0xff, 0xfe, 0xfd, 0x80 }).Error, Does.Contain("UTF-8"));
+            Assert.That(SettingsAsset.Check("   ").Ok, Is.False);
+        }
+
+        [Test]
+        public void ADocumentOverTheSizeLimitIsRefusedBeforeItIsParsed()
+        {
+            byte[] big = Encoding.UTF8.GetBytes("<? llsd/notation ?>\n{'name':'" + new string('x', SettingsAsset.MaxBytes) + "'}");
+            SettingsCheck check = SettingsAsset.Check(big);
+            Assert.That(check.Ok, Is.False);
+            Assert.That(check.Error, Does.Contain("larger than"));
+        }
+
+        [TestCase(100000)]
+        [TestCase(17)]
+        public void DeeplyNestedNotationIsRefusedWithoutBeingParsed(int depth)
+        {
+            // A parser that recurses would take the process's stack: the refusal comes from counting the brackets.
+            string hostile = new string('[', depth) + new string(']', depth);
+            SettingsCheck check = SettingsAsset.Check(Encoding.UTF8.GetBytes(hostile));
+            Assert.That(check.Ok, Is.False);
+            Assert.That(check.Error, Does.Contain("nest"));
+        }
+
+        [Test]
+        public void DeeplyNestedXmlIsRefusedWithoutBeingParsed()
+        {
+            string hostile = "<llsd>" + string.Concat(Enumerable.Repeat("<array>", 15000)) + string.Concat(Enumerable.Repeat("</array>", 15000)) + "</llsd>";
+            SettingsCheck check = SettingsAsset.Check(Encoding.UTF8.GetBytes(hostile));
+            Assert.That(check.Ok, Is.False);
+            Assert.That(check.Error, Does.Contain("nest"));
+        }
+
+        [Test]
+        public void BracketsInsideQuotedTextAndSizedStringsAreNotNesting()
+        {
+            OSDMap water = Water();
+            water["name"] = OSD.FromString(new string('[', 40) + " not nesting " + new string('{', 40));
+            SettingsCheck check = SettingsAsset.Check(Notation(water));
+            Assert.That(check.Ok, Is.True, check.Error);
+
+            // A sized string holds its length in bytes, brackets and quotes included.
+            string sized = "{'type':'water','name':s(11)\"[[[[ ' ]]]]\",'blur_multiplier':r0.04}";
+            Assert.That(LlsdGuard.TryRead(Encoding.UTF8.GetBytes(sized), 1024, out string body, out bool xml, out string error), Is.True, error);
+        }
+
+        [Test]
+        public void AnXmlDocumentTypeOrEntityIsRefused()
+        {
+            string xml = "<?xml version=\"1.0\"?><!DOCTYPE llsd [<!ENTITY a \"aaaa\">]><llsd><map><key>type</key><string>&a;</string></map></llsd>";
+            SettingsCheck check = SettingsAsset.Check(Encoding.UTF8.GetBytes(xml));
+            Assert.That(check.Ok, Is.False);
+            Assert.That(check.Error, Does.Contain("XML features"));
+        }
+
+        [Test]
+        public void GarbageAndUnbalancedTextAreRefusedWithAReasonThatNamesNothingOfIt()
+        {
+            foreach (string garbage in new[] { "{'type':'sky'", "]]", "[1,2,3]", "'just a string'", "{'type':'weather'}", "{}", "<llsd><map></llsd>", "\"unterminated" })
+            {
+                SettingsCheck check = SettingsAsset.Check(Encoding.UTF8.GetBytes(garbage));
+                Assert.That(check.Ok, Is.False, garbage);
+                Assert.That(check.Error, Does.Not.Contain("weather").And.Not.Contain("unterminated"), "the reason says nothing of the input");
+            }
+        }
+
+        [Test]
+        public void ARequiredKeyOfTheWrongTypeOrMissingRefusesTheDocument()
+        {
+            OSDMap noSunlight = Sky();
+            noSunlight.Remove("sunlight_color");
+            Assert.That(SettingsAsset.Check(Notation(noSunlight)).Error, Does.Contain("sunlight_color is missing"));
+
+            OSDMap wrongType = Sky();
+            wrongType["gamma"] = OSD.FromString("bright");
+            Assert.That(SettingsAsset.Check(Notation(wrongType)).Error, Does.Contain("gamma is not a number"));
+
+            OSDMap shortVector = Water();
+            shortVector["water_fog_color"] = new OSDArray { OSD.FromReal(0.1) };
+            Assert.That(SettingsAsset.Check(Notation(shortVector)).Error, Does.Contain("water_fog_color"));
+
+            OSDMap badId = Water();
+            badId["normal_map"] = OSD.FromString("not an id");
+            Assert.That(SettingsAsset.Check(Notation(badId)).Error, Does.Contain("normal_map"));
+
+            OSDMap zeroRotation = Sky();
+            zeroRotation["sun_rotation"] = new OSDArray { OSD.FromReal(0), OSD.FromReal(0), OSD.FromReal(0), OSD.FromReal(0) };
+            Assert.That(SettingsAsset.Check(Notation(zeroRotation)).Error, Does.Contain("sun_rotation"));
+        }
+
+        [Test]
+        public void ANumberThatIsNotFiniteRefusesTheDocument()
+        {
+            foreach (double bad in new[] { double.NaN, double.PositiveInfinity, double.NegativeInfinity })
+            {
+                OSDMap water = Water();
+                water["fresnel_scale"] = OSD.FromReal(bad);
+                Assert.That(SettingsAsset.Check((OSD)water).Error, Does.Contain("finite"), bad.ToString());
+            }
+        }
+
+        [Test]
+        public void ANumberOutsideItsRangeIsClampedAsTheViewersClampIt()
+        {
+            OSDMap water = Water();
+            water["blur_multiplier"] = OSD.FromReal(9);
+            water["water_fog_color"] = new OSDArray { OSD.FromReal(-2), OSD.FromReal(0.5), OSD.FromReal(7) };
+            OSDMap checkedWater = SettingsAsset.Check(Notation(water)).Settings;
+
+            Assert.That(checkedWater["blur_multiplier"].AsReal(), Is.EqualTo(0.5));
+            OSDArray fog = (OSDArray)checkedWater["water_fog_color"];
+            Assert.That(new[] { fog[0].AsReal(), fog[1].AsReal(), fog[2].AsReal() }, Is.EqualTo(new[] { 0.0, 0.5, 1.0 }));
+        }
+
+        [Test]
+        public void ARotationIsNormalisedAndAnIdGivenAsTextIsAnId()
+        {
+            OSDMap sky = Sky();
+            sky["sun_rotation"] = new OSDArray { OSD.FromReal(0), OSD.FromReal(0), OSD.FromReal(0), OSD.FromReal(4) };
+            sky["bloom_id"] = OSD.FromString(DefaultEnvironments.BloomTexture.ToString());
+            OSDMap checkedSky = SettingsAsset.Check(Notation(sky)).Settings;
+
+            Assert.That(((OSDArray)checkedSky["sun_rotation"])[3].AsReal(), Is.EqualTo(1.0).Within(1e-9));
+            Assert.That(checkedSky["bloom_id"].Type, Is.EqualTo(OSDType.UUID));
+        }
+
+        [Test]
+        public void TheAtmosphereKeysAnOlderViewersAssetLacksAreFilledIn()
+        {
+            OSDMap sky = Sky();
+            foreach (string key in new[] { "planet_radius", "sky_bottom_radius", "sky_top_radius", "sun_arc_radians", "rayleigh_config", "mie_config", "absorption_config" })
+                sky.Remove(key);
+
+            OSDMap filled = SettingsAsset.Check(Notation(sky)).Settings;
+            Assert.That(filled["planet_radius"].AsReal(), Is.EqualTo(6360));
+            Assert.That(((OSDArray)filled["mie_config"]).Count, Is.EqualTo(1));
+            Assert.That(((OSDArray)filled["absorption_config"]).Count, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void AKeyTheViewersDoNotKnowIsKeptOnlyWhenItIsSmall()
+        {
+            OSDMap sky = Sky();
+            sky["future_number"] = OSD.FromReal(1.5);
+            sky["future_map"] = new OSDMap { ["a"] = OSD.FromInteger(1) };
+            sky["hash"] = OSD.FromInteger(12345);
+            sky["future_text"] = OSD.FromString(new string('x', 1000));
+            OSDMap checkedSky = SettingsAsset.Check(Notation(sky)).Settings;
+
+            Assert.That(checkedSky.ContainsKey("future_number"), Is.True);
+            Assert.That(checkedSky.ContainsKey("future_map"), Is.False, "a map is dropped");
+            Assert.That(checkedSky.ContainsKey("hash"), Is.False, "the viewer computes its own");
+            Assert.That(checkedSky.ContainsKey("future_text"), Is.False, "a long text is dropped");
+        }
+
+        [Test]
+        public void ANameIsStrippedOfControlCharactersAndCutToItsLength()
+        {
+            OSDMap water = Water();
+            water["name"] = OSD.FromString("Line\u0007\nbreak " + new string('z', 200));
+            string name = SettingsAsset.Check(Notation(water)).Name;
+            Assert.That(name, Does.StartWith("Linebreak "));
+            Assert.That(name.Length, Is.LessThanOrEqualTo(SettingsAsset.MaxNameLength));
+        }
+
+        private static OSDMap TinyDay()
+        {
+            OSDMap sky = Sky();
+            OSDMap water = Water();
+            return new OSDMap
+            {
+                ["type"] = OSD.FromString("daycycle"),
+                ["name"] = OSD.FromString("Tiny"),
+                ["tracks"] = new OSDArray
+                {
+                    new OSDArray { new OSDMap { ["key_keyframe"] = OSD.FromReal(0), ["key_name"] = OSD.FromString("w") } },
+                    new OSDArray { new OSDMap { ["key_keyframe"] = OSD.FromReal(0), ["key_name"] = OSD.FromString("s") } },
+                },
+                ["frames"] = new OSDMap { ["s"] = sky, ["w"] = water },
+            };
+        }
+
+        [Test]
+        public void ADayCycleNeedsAWaterAndASkyKeyframeThatNameFramesOfTheRightKind()
+        {
+            Assert.That(SettingsAsset.Check(Notation(TinyDay())).Ok, Is.True);
+
+            OSDMap noWater = TinyDay();
+            ((OSDArray)noWater["tracks"])[0] = new OSDArray();
+            Assert.That(SettingsAsset.Check(Notation(noWater)).Error, Does.Contain("no water"));
+
+            OSDMap noSky = TinyDay();
+            ((OSDArray)noSky["tracks"])[1] = new OSDArray();
+            Assert.That(SettingsAsset.Check(Notation(noSky)).Error, Does.Contain("no sky"));
+
+            OSDMap dangling = TinyDay();
+            ((OSDMap)((OSDArray)((OSDArray)dangling["tracks"])[1])[0])["key_name"] = OSD.FromString("nowhere");
+            Assert.That(SettingsAsset.Check(Notation(dangling)).Error, Does.Contain("frame that is not there"));
+
+            OSDMap crossed = TinyDay();
+            ((OSDMap)((OSDArray)((OSDArray)crossed["tracks"])[1])[0])["key_name"] = OSD.FromString("w");
+            Assert.That(SettingsAsset.Check(Notation(crossed)).Error, Does.Contain("wrong kind of track"));
+
+            OSDMap noName = TinyDay();
+            ((OSDMap)((OSDArray)((OSDArray)noName["tracks"])[1])[0]).Remove("key_name");
+            Assert.That(SettingsAsset.Check(Notation(noName)).Error, Does.Contain("names no frame"));
+
+            OSDMap strangeFrame = TinyDay();
+            ((OSDMap)strangeFrame["frames"])["x"] = new OSDMap { ["type"] = OSD.FromString("weather") };
+            Assert.That(SettingsAsset.Check(Notation(strangeFrame)).Error, Does.Contain("neither a sky nor a water"));
+        }
+
+        [Test]
+        public void ADayCycleIsHeldToTheViewersTrackAndKeyframeLimits()
+        {
+            OSDMap tooMany = TinyDay();
+            OSDArray track = (OSDArray)((OSDArray)tooMany["tracks"])[1];
+            for (int i = 0; i < SettingsAsset.MaxKeyframesPerTrack; i++)
+                track.Add(new OSDMap { ["key_keyframe"] = OSD.FromReal(0.5), ["key_name"] = OSD.FromString("s") });
+            Assert.That(SettingsAsset.Check(Notation(tooMany)).Error, Does.Contain("at most " + SettingsAsset.MaxKeyframesPerTrack));
+
+            OSDMap extraTracks = TinyDay();
+            for (int i = 0; i < 6; i++)
+                ((OSDArray)extraTracks["tracks"]).Add(new OSDArray());
+            Assert.That(((OSDArray)SettingsAsset.Check(Notation(extraTracks)).Settings["tracks"]).Count, Is.EqualTo(SettingsAsset.MaxTracks), "tracks beyond the fifth are cut, as the viewers cut them");
+
+            OSDMap clamped = TinyDay();
+            ((OSDMap)((OSDArray)((OSDArray)clamped["tracks"])[1])[0])["key_keyframe"] = OSD.FromReal(7);
+            OSDMap result = SettingsAsset.Check(Notation(clamped)).Settings;
+            Assert.That(((OSDMap)((OSDArray)((OSDArray)result["tracks"])[1])[0])["key_keyframe"].AsReal(), Is.EqualTo(1.0));
+        }
+
+        [Test]
+        public void AKeyframeMayNameAnAssetInsteadOfAFrame()
+        {
+            OSDMap day = TinyDay();
+            UUID asset = UUID.Random();
+            ((OSDArray)((OSDArray)day["tracks"])[1]).Add(new OSDMap { ["key_keyframe"] = OSD.FromReal(0.5), ["key_id"] = OSD.FromUUID(asset) });
+            OSDMap result = SettingsAsset.Check(Notation(day)).Settings;
+            Assert.That(((OSDMap)((OSDArray)((OSDArray)result["tracks"])[1])[1])["key_id"].AsUUID(), Is.EqualTo(asset));
+        }
+
+        [Test]
+        public void TheDayLengthAndOffsetLimitsAreTheViewers()
+        {
+            Assert.That(SettingsAsset.DayLengthOk(14400), Is.True);
+            Assert.That(SettingsAsset.DayLengthOk(14399), Is.False);
+            Assert.That(SettingsAsset.DayLengthOk(604800), Is.True);
+            Assert.That(SettingsAsset.DayLengthOk(604801), Is.False);
+            Assert.That(SettingsAsset.DayOffsetOk(0), Is.True);
+            Assert.That(SettingsAsset.DayOffsetOk(86400), Is.True);
+            Assert.That(SettingsAsset.DayOffsetOk(86401), Is.False);
+            Assert.That(SettingsAsset.DayOffsetOk(-1), Is.False);
+        }
+
+        [Test]
+        public void TheStoredBytesAreTheViewersHeaderAndNotationAndParseBack()
+        {
+            byte[] bytes = SettingsAsset.ToAssetBytes(Water());
+            Assert.That(Encoding.UTF8.GetString(bytes), Does.StartWith("<? llsd/notation ?>\n{"));
+            Assert.That(SettingsAsset.Check(bytes).Ok, Is.True);
+        }
+    }
+}
