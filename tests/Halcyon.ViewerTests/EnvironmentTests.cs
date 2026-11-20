@@ -616,20 +616,20 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         [Test]
-        public async Task AnAgentHasAtMostFourOutstandingUploadersAndTheyGoWhenItLogsOut()
+        public async Task AnAgentHasAtMostThirtyTwoOutstandingUploadersAndTheyGoWhenItLogsOut()
         {
             string first, last;
-            string[] all = new string[5];
+            string[] all = new string[Halcyon.Framework.Communications.Capabilities.OneShotUploaders.DefaultMaxPendingPerAgent + 1];
             await using (Agent agent = await Agent.LogIn(m_plain))
             {
                 var made = await CreateSettingsItem(agent, m_plain, 1, "Many uploads");
                 for (int i = 0; i < all.Length; i++)
                     all[i] = await AskForUploader(agent, made.Item);
                 first = all[0];
-                last = all[4];
+                last = all[^1];
 
-                Assert.That(await SendTo(first, Notation(Shipped("calm-water.llsd"))), Is.EqualTo(HttpStatusCode.NotFound), "the fifth request took down the first uploader");
-                Assert.That(all.Distinct().Count(), Is.EqualTo(5), "each a URL of its own");
+                Assert.That(await SendTo(first, Notation(Shipped("calm-water.llsd"))), Is.EqualTo(HttpStatusCode.NotFound), "the request past the limit took down the first uploader");
+                Assert.That(all.Distinct().Count(), Is.EqualTo(all.Length), "each a URL of its own");
                 Assert.That(await SendTo(all[1], Notation(Shipped("calm-water.llsd"))), Is.EqualTo(HttpStatusCode.OK), "the others are still there");
                 Assert.That(await SendTo(all[1], Notation(Shipped("calm-water.llsd"))), Is.EqualTo(HttpStatusCode.NotFound), "and one use each");
             }
