@@ -337,8 +337,10 @@ two of angular deflection).
     kinematic target). Things lying between the points are not touched, and an object that
     overlaps the new place is pushed out by the engine, not thrown. The viewer is sent one terse
     update with the new position and no velocity and shows the move itself: informally observed in
-    Second Life (the owner, 2026-11-18, one run) as a slide of about 0.2 s with no effect on physical
-    objects in between, and an edited object teleporting; Halcyon sends no interpolation of its own.
+    Second Life (the owner, 2026-11-18 and 2026-11-19) as the object sliding, with no effect on physical
+    objects in between, and an edited object teleporting; the viewer's own smoothing explains the slide
+    (Firestorm 7.2.5, `LLDrawable::updateMoveDamped`, a 0.06 s time constant for an unselected object with
+    zero velocity, moves of up to 10 m); Halcyon sends no interpolation of its own.
     A pose that is not one is not placed: a rotation is normalised (zero length is the identity), a
     rotation or position with a NaN or an infinity is refused (the object keeps its pose, one debug
     line for the prim), and so is a position farther than 8192 m from the origin on any axis. A

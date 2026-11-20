@@ -335,12 +335,16 @@ Reading the toolkit's source to build them showed the following; none of it is a
   included. Assets already stored keep the CRLF they have: nothing converts on read, and the compiler and the notecard reader
   already ignore the carriage returns, so they still work. Software that reads these assets from the asset store must expect `\n`
   (`TextAssetLineEndingsTests`, `TextAssetSavePathTests`).
-- **`llList2ListStrided` with a negative stride reverses the list, and that is accepted** (owner, 2026-11-16). The LSL
-  wiki says a stride below 1 is taken as 1; Halcyon (as OpenSim before it) scans from the last element backwards, taking
-  every `|stride|`th, so `llList2ListStrided([1,2,3,4], 0, -1, -1)` is `[4,3,2,1]` where the wiki says `[1,2,3,4]`. A stride of
-  0 is taken as 1. Scripts that were written against this grid may depend on the reversal, so it stays; the cases `str-neg-*`
-  of the Second Life check request would measure Second Life's own answer, but the owner has decided it does not change
-  what Halcyon does (HalcyonGrid/halcyon#113, `docs/issue-triage.md`).
+- **`llList2ListStrided` with a negative stride reverses the list: a feature, kept on purpose** (owner, 2026-11-16, confirmed 2026-11-19 after the
+  Second Life measurement). In Second Life a negative stride is taken as its absolute value and the list is scanned forwards (Measured, 2026-11-19, Second Life
+  Server 2026-10-21.39669442371: `llList2ListStrided([1,2,3,4], 0, -1, -1)` is `[1,2,3,4]` and with -2 is `[1,3]`; the LSL wiki's "a stride below 1 is taken as 1"
+  is wrong). Halcyon (as OpenSim before it) scans from the last element backwards, taking every `|stride|`th, so the same calls give `[4,3,2,1]` and `[4,2]`. A stride
+  of 0 is taken as 1, as in Second Life. The reversal stays as a deliberate Halcyon feature: scripts written against this grid may depend on it. It is pinned by
+  `LslParityTests` (the `str-neg-*` cases record both answers; the Second Life answer is an `Explicit` test) (HalcyonGrid/halcyon#113, `docs/issue-triage.md`).
+- **Resizer limits differ from Second Life and are kept** (owner, 2026-11-19, after the measurement in `LslScaleReplayTests`). `llScaleByFactor` and `llGetMaxScaleFactor`:
+  Second Life refuses a factor that would stretch a linkset past its link-distance limit (a maximum factor of 12.55143 for the measured linkset; the wiki's 54 m rule does
+  not reproduce), where Halcyon allows factors up to 32; and Second Life's minimum prim size is 0.01 m (a minimum factor of 0.02 on that linkset) where Halcyon's is
+  `MIN_PART_SCALE` (0.001 m, a factor of 0.002). Both are accepted as Halcyon's behaviour; the fixture `Fixtures/lsl-scale.txt` records both answers.
 - **A prim's content items report their own everyone mask to the viewer.** The Xfer file of `RequestTaskInventory` (and so the
   contents list of every viewer) reported the everyone mask of every content item as 0, whatever it was, so a viewer showed
   "Anyone" unticked and, because a viewer sends the whole item back with every change, cleared the stored mask on the next

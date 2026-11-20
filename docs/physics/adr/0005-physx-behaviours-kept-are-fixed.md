@@ -52,8 +52,12 @@ contradicted what was seen (it pushed what lay in its way, and an edited object 
   overlaps the new place is pushed out by the engine's depenetration, as for a free physical object, not kicked.
 - What a viewer is sent is unchanged, and is one update with the new position: a single `ImprovedTerseObjectUpdate` for the root part (`SceneObjectGroup.UpdateGroupPosition` calls
   `ScheduleTerseUpdate`; no full update) with position, rotation, and **zero velocity and acceleration** for a prim that is not physical (`SceneObjectPart.GatherTerseUpdate`,
-  `LLClientView.CreateImprovedTerseBlock`); for a free physical object the same, with whatever velocity the body kept. That Second Life sends an update of this shape and that its viewer is what slides
-  it is **Recalled and unverified**: the repository's packet code shows only what Halcyon sends. Halcyon adds no interpolation, no velocity and no intermediate positions.
+  `LLClientView.CreateImprovedTerseBlock`); for a free physical object the same, with whatever velocity the body kept. **Observed again** (the owner, 2026-11-19, Firestorm 7.2.5, Second Life Server 2026-10-21.39669442371, region Great Controversy, informal): in Second Life repeated `llSetPos` shows the object
+  sliding, jumping away fast and slowing on arrival, and an object being edited jumps until the edit lock is released; Halcyon, watched the same way, looks identical. **Documented** (Firestorm 7.2.5,
+  `lldrawable.cpp` `updateMoveDamped`, `llviewerobject.cpp` `markMoved`): the slide is the viewer's own, an exponential smoothing with a 0.06 s time constant on a volume object that is not selected and has
+  zero velocity, for a move of up to 10 m; a selected or moving object is not smoothed. That Second Life's server sets the position at once is not yet measured (request 50 with its probe script). Halcyon
+  adds no interpolation, no velocity and no intermediate positions. The decision above (place at once, one terse update) is supported by this, not changed. A physical object that already has a velocity is
+  not smoothed by the viewer, so a physical `llSetPos` looks like a jump on both grids.
 - **Riding.** What carries an avatar on a prim is unchanged. A large physical platform is ridden through the character's ground velocity (check 19). A rising non-physical elevator lifts an avatar by
   contact, and a placed platform is at the same pose at the end of the step as a moved one was, so the avatar is lifted as before (tested: steps of 0.3 m and 1 m carry the avatar the whole 3 m). A
   single 3 m placement leaves it behind, and so did the swept move. A non-physical platform does not carry an avatar sideways, before or after.
