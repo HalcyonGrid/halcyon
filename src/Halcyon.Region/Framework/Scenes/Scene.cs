@@ -1566,6 +1566,7 @@ namespace Halcyon.Region.Framework.Scenes
         {
             m_eventManager.TriggerOnFrame();
             ObjectAnimations.OnFrame();
+            GltfMaterials.OnFrame();
         }
 
         /// <summary>

@@ -996,6 +996,7 @@ namespace Halcyon.Region.CoreModules.Agent.SceneView
                     {
                         if (attached.HasObjectAnimations())
                             attached.SendObjectAnimationsTo(m_presence.ControllingClient);
+                        SendOverridesOfPart(attached);
                     }
                     return;
                 }
@@ -1005,7 +1006,17 @@ namespace Halcyon.Region.CoreModules.Agent.SceneView
                 // An animated object's animations (handoff brief 15): a viewer that is sent the prim for the first time is told what runs on it.
                 if (part.HasObjectAnimations())
                     part.SendObjectAnimationsTo(m_presence.ControllingClient);
+
+                // A prim's PBR overrides (handoff brief 17 stage e): the viewer never asks for them and the object update does not carry them, so a viewer that is sent the prim for the
+                // first time is sent them now, after the update and outside the per-viewer budget (a message for each prim it is sent anyway), when the prim has any.
+                SendOverridesOfPart(part);
             }
+        }
+
+        private void SendOverridesOfPart(SceneObjectPart part)
+        {
+            if (GltfMaterialService.HasOverrides(part))
+                m_presence.Scene.GltfMaterials.SendOverridesTo(m_presence.ControllingClient, part);
         }
 
         public bool HasSentPart(uint localId)

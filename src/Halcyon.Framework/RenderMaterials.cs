@@ -428,6 +428,18 @@ namespace Halcyon.Framework
             Overrides = kept;
         }
 
+        /// <summary>True when the prim has any override stored (without copying them).</summary>
+        public bool HasOverrides
+        {
+            get
+            {
+                lock (Materials)
+                {
+                    return Overrides.Count > 0;
+                }
+            }
+        }
+
         /// <summary>The overrides, sorted by face, as copies: changing what is returned changes nothing here.</summary>
         public List<GltfOverride> GetOverrides()
         {

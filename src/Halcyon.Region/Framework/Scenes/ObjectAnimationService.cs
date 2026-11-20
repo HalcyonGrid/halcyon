@@ -52,23 +52,14 @@ namespace Halcyon.Region.Framework.Scenes
         // The prims with a list that is not empty, each with the group it is counted under; and, for each such group, how many of its prims are in the first.
         private readonly Dictionary<SceneObjectPart, SceneObjectGroup> m_running = new Dictionary<SceneObjectPart, SceneObjectGroup>();
         private readonly Dictionary<SceneObjectGroup, int> m_runningPrimsOfGroup = new Dictionary<SceneObjectGroup, int>();
-        private readonly HashSet<SceneObjectPart> m_dirty = new HashSet<SceneObjectPart>();
-
-        private sealed class ViewerQueue
-        {
-            public readonly Queue<SceneObjectPart> Order = new Queue<SceneObjectPart>();
-            public readonly HashSet<SceneObjectPart> Members = new HashSet<SceneObjectPart>();
-        }
-
-        private readonly object m_queueLock = new object();
-        private readonly Dictionary<UUID, ViewerQueue> m_queues = new Dictionary<UUID, ViewerQueue>();
-        private long m_lastFlush;
-        private long m_messagesSent;
+        // The marked prims, the viewers' queues and the budget: shared with the PBR override messages (PerViewerSendQueue).
+        private readonly PerViewerSendQueue m_queue;
 
         public ObjectAnimationService(Scene scene, AnimatedObjectSettings settings)
         {
             m_scene = scene;
             Settings = settings;
+            m_queue = new PerViewerSendQueue(scene, settings.UpdateIntervalMs, settings.MaxMessagesPerViewerPerInterval);
         }
 
         public AnimatedObjectSettings Settings { get; }
@@ -76,17 +67,13 @@ namespace Halcyon.Region.Framework.Scenes
         /// <summary>How many <c>ObjectAnimation</c> messages the region has sent, to all viewers (for tests and statistics).</summary>
         public long MessagesSent
         {
-            get { return Interlocked.Read(ref m_messagesSent); }
+            get { return m_queue.MessagesSent; }
         }
 
         /// <summary>How many prims are waiting to be told to a viewer, over all viewers (what the per-viewer budget has not yet sent).</summary>
         public int QueuedForViewers
         {
-            get
-            {
-                lock (m_queueLock)
-                    return m_queues.Values.Sum(q => q.Order.Count);
-            }
+            get { return m_queue.Queued; }
         }
 
         /// <summary>How many animated objects have an animation running now.</summary>
@@ -137,7 +124,7 @@ namespace Halcyon.Region.Framework.Scenes
                     return full ? ObjectAnimationResult.TooManyOnPrim : ObjectAnimationResult.AlreadyRunning;
 
                 Track(part, group);
-                m_dirty.Add(part);
+                m_queue.Mark(part);
                 return ObjectAnimationResult.Started;
             }
         }
@@ -155,7 +142,7 @@ namespace Halcyon.Region.Framework.Scenes
 
                 if (animations.Count == 0)
                     Untrack(part);
-                m_dirty.Add(part);
+                m_queue.Mark(part);
                 return ObjectAnimationResult.Stopped;
             }
         }
@@ -176,7 +163,7 @@ namespace Halcyon.Region.Framework.Scenes
                     {
                         Untrack(part);
                         if (tellViewers)
-                            m_dirty.Add(part);
+                            m_queue.Mark(part);
                     }
                 }
             }
@@ -216,7 +203,7 @@ namespace Halcyon.Region.Framework.Scenes
             {
                 animations.Clear();
                 Untrack(part);
-                m_dirty.Add(part);
+                m_queue.Mark(part);
                 return;
             }
 
@@ -276,12 +263,8 @@ namespace Halcyon.Region.Framework.Scenes
         /// </summary>
         public void OnFrame()
         {
-            long now = Environment.TickCount64;
-            if (now - m_lastFlush < Settings.UpdateIntervalMs)
-                return;
-
-            m_lastFlush = now;
-            Flush();
+            if (m_queue.IntervalHasPassed())
+                Flush();
         }
 
         /// <summary>
@@ -290,82 +273,14 @@ namespace Halcyon.Region.Framework.Scenes
         /// </summary>
         public void Flush()
         {
-            SceneObjectPart[] dirty;
             lock (m_lock)
             {
                 if (m_running.Count > 0)
                     SweepStale();
-                dirty = m_dirty.Where(p => p.ParentGroup != null && !p.ParentGroup.IsDeleted).ToArray();
-                m_dirty.Clear();
             }
 
-            lock (m_queueLock)
-            {
-                if (dirty.Length == 0 && m_queues.Count == 0)
-                    return;
-            }
-
-            List<ScenePresence> presences = m_scene.GetScenePresences();
-            List<KeyValuePair<ScenePresence, List<SceneObjectPart>>> toSend = new List<KeyValuePair<ScenePresence, List<SceneObjectPart>>>();
-            lock (m_queueLock)
-            {
-                // A viewer that is gone (or on its way out) takes its queue with it.
-                HashSet<UUID> present = new HashSet<UUID>();
-                foreach (ScenePresence presence in presences)
-                {
-                    if (!presence.IsDeleted && !presence.IsInTransit && presence.SceneView != null)
-                        present.Add(presence.UUID);
-                }
-                foreach (UUID gone in m_queues.Keys.Where(id => !present.Contains(id)).ToList())
-                    m_queues.Remove(gone);
-
-                int budget = Settings.MaxMessagesPerViewerPerInterval;
-                foreach (ScenePresence presence in presences)
-                {
-                    if (!present.Contains(presence.UUID))
-                        continue;
-
-                    m_queues.TryGetValue(presence.UUID, out ViewerQueue queue);
-                    foreach (SceneObjectPart part in dirty)
-                    {
-                        if (!presence.SceneView.HasSentPart(part.LocalId))
-                            continue;
-                        if (queue == null)
-                            m_queues[presence.UUID] = queue = new ViewerQueue();
-                        if (queue.Members.Add(part))
-                            queue.Order.Enqueue(part);
-                    }
-
-                    if (queue == null)
-                        continue;
-
-                    List<SceneObjectPart> batch = new List<SceneObjectPart>();
-                    while (batch.Count < budget && queue.Order.Count > 0)
-                    {
-                        SceneObjectPart part = queue.Order.Dequeue();
-                        queue.Members.Remove(part);
-                        // The prim may have gone, or the viewer lost it, while it waited; neither costs a message.
-                        if (part.ParentGroup == null || part.ParentGroup.IsDeleted || !presence.SceneView.HasSentPart(part.LocalId))
-                            continue;
-                        batch.Add(part);
-                    }
-
-                    if (queue.Order.Count == 0)
-                        m_queues.Remove(presence.UUID);
-                    if (batch.Count > 0)
-                        toSend.Add(new KeyValuePair<ScenePresence, List<SceneObjectPart>>(presence, batch));
-                }
-            }
-
-            foreach (KeyValuePair<ScenePresence, List<SceneObjectPart>> send in toSend)
-            {
-                foreach (SceneObjectPart part in send.Value)
-                {
-                    // Its list as it is now: what changed while it waited is what is sent.
-                    part.SendObjectAnimationsTo(send.Key.ControllingClient);
-                    Interlocked.Increment(ref m_messagesSent);
-                }
-            }
+            // Its list as it is now: what changed while it waited is what is sent.
+            m_queue.Flush((presence, part) => part.SendObjectAnimationsTo(presence.ControllingClient));
         }
 
         /// <summary>

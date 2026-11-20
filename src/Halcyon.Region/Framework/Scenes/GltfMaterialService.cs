@@ -38,11 +38,14 @@ namespace Halcyon.Region.Framework.Scenes
     {
         private readonly Scene m_scene;
         private readonly object m_lock = new object();
+        // The prims whose overrides changed, the viewers' queues and the budget: animated mesh's, shared (PerViewerSendQueue).
+        private readonly PerViewerSendQueue m_queue;
 
         public GltfMaterialService(Scene scene, PbrMaterialSettings settings)
         {
             m_scene = scene;
             Settings = settings;
+            m_queue = new PerViewerSendQueue(scene, settings.UpdateIntervalMs, settings.MaxMessagesPerViewerPerInterval);
         }
 
         public PbrMaterialSettings Settings { get; }
@@ -52,6 +55,56 @@ namespace Halcyon.Region.Framework.Scenes
         /// limits that only more faces can reach (14 materials, 7168 bytes of override message) are tested with a larger count.
         /// </summary>
         internal Func<SceneObjectPart, int> FaceCountOf { get; set; } = part => Math.Min(part.GetNumberOfSides(), GltfOverride.MaxFaces);
+
+        /// <summary>How many override messages the region has sent through the queue (not the first sends, not a refusal's echo), to all viewers.</summary>
+        public long MessagesSent
+        {
+            get { return m_queue.MessagesSent; }
+        }
+
+        /// <summary>How many prims are waiting to be told to a viewer, over all viewers (what the per-viewer budget has not yet sent).</summary>
+        public int QueuedForViewers
+        {
+            get { return m_queue.Queued; }
+        }
+
+        /// <summary>Called every frame by the region: sends what changed once <see cref="PbrMaterialSettings.UpdateIntervalMs"/> has passed since the last send.</summary>
+        public void OnFrame()
+        {
+            if (m_queue.IntervalHasPassed())
+                Flush();
+        }
+
+        /// <summary>
+        /// One interval's send, now whatever the interval: the prims whose overrides changed since the last one are queued for each viewer that has been sent them, and each viewer is sent
+        /// the prims at the head of its queue, no more than <see cref="PbrMaterialSettings.MaxMessagesPerViewerPerInterval"/> of them, each as it is when its turn comes.
+        /// </summary>
+        public void Flush()
+        {
+            m_queue.Flush((presence, part) => SendOverridesTo(presence.ControllingClient, part));
+        }
+
+        /// <summary>
+        /// Sends the viewer the prim's whole override set as one <c>GenericStreamingMessage</c> (method <see cref="OverrideMethod"/>): an empty set says the prim has none, which clears what
+        /// the viewer holds. The set is read from the prim's shape as it is now (the shape object is replaced by a copy when the extra parameters are set, so it is never kept), through
+        /// <see cref="GltfOverrideMessage.Encode"/>, which holds the observer's limits whatever is stored.
+        /// </summary>
+        public void SendOverridesTo(IClientAPI client, SceneObjectPart part)
+        {
+            RenderMaterials render = part.Shape.RenderMaterials;
+            List<GltfOverride> overrides = render == null ? new List<GltfOverride>() : render.GetOverrides();
+            client.SendGenericStreamingMessage(OverrideMethod, GltfOverrideMessage.Encode(part.LocalId, overrides, FaceCountOf(part)));
+        }
+
+        /// <summary>True when the prim has an override a viewer should be told of (what a viewer that is sent the prim for the first time is sent; a prim with none is sent nothing).</summary>
+        public static bool HasOverrides(SceneObjectPart part)
+        {
+            RenderMaterials render = part.Shape.RenderMaterials;
+            return render != null && render.HasOverrides;
+        }
+
+        /// <summary>The method number of the <c>GenericStreamingMessage</c> that carries a prim's PBR overrides (<c>llgenericstreamingmessage.h</c>, <c>METHOD_GLTF_MATERIAL_OVERRIDE</c>).</summary>
+        public const ushort OverrideMethod = 0x4175;
 
         /// <summary>The per-agent count of entries sent to <c>ModifyMaterialParams</c> in a minute.</summary>
         public AgentRateLimiter Limiter { get; } = new AgentRateLimiter();
@@ -116,7 +169,7 @@ namespace Halcyon.Region.Framework.Scenes
                 foreach (GltfOverride record in overrides.Where(o => faces.Contains((int)o.Face)))
                     render.SetOverride(record);
 
-                MarkChanged(part, materialsChanged);
+                MarkChanged(part, materialsChanged, overridesChanged);
                 return GltfChange.Applied;
             }
         }
@@ -183,7 +236,7 @@ namespace Halcyon.Region.Framework.Scenes
                 foreach (GltfOverride record in overrides.Where(o => faces.Contains((int)o.Face)))
                     render.SetOverride(record);
 
-                MarkChanged(part, false);
+                MarkChanged(part, false, true);
                 return GltfChange.Applied;
             }
         }
@@ -202,7 +255,8 @@ namespace Halcyon.Region.Framework.Scenes
                 return;
 
             part.SendFullUpdate(presence.ControllingClient, presence.GenerateClientFlags(part.UUID), PrimUpdateFlags.ExtraData);
-            // Stage 17e: the override message of the prim goes to this viewer here too (the prim as it is: its whole override set, or an empty one).
+            // And its override message: the prim as it is, its whole set or an empty one, which puts the viewer's predicted override right as the object update puts the rest.
+            SendOverridesTo(presence.ControllingClient, part);
         }
 
         /// <summary>Is <paramref name="side"/> a face of the prim: <c>-1</c> for every face, or below its face count? What a caller asks before it spends anything on the rest of an entry.</summary>
@@ -233,15 +287,17 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// The one place a change is marked: the object is saved with its next backup, and a change of a material goes to every viewer that has the prim as a full update with the extra data (the
-        /// <c>0x80</c> parameter is part of it). <b>Stage 17e marks the prim for the override message here</b> (<paramref name="materialsChanged"/> false and an override changed is the case that has
-        /// no object update to ride on).
+        /// The one place a change is marked: the object is saved with its next backup, a change of a material goes to every viewer that has the prim as a full update with the extra data (the
+        /// <c>0x80</c> parameter is part of it), and a change of an override marks the prim for the override message, which the object update cannot carry. That includes a material that was
+        /// replaced or removed and took its face's override with it: the viewer keeps a face's override across a new material id, so it has to be told the set is smaller.
         /// </summary>
-        private static void MarkChanged(SceneObjectPart part, bool materialsChanged)
+        private void MarkChanged(SceneObjectPart part, bool materialsChanged, bool overridesChanged)
         {
             part.ParentGroup.HasGroupChanged = true;
             if (materialsChanged)
                 part.ScheduleFullUpdate(PrimUpdateFlags.ExtraData);
+            if (overridesChanged)
+                m_queue.Mark(part);
         }
     }
 }
