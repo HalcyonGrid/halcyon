@@ -341,9 +341,24 @@ namespace Halcyon.Framework.Communications.Cache
         /// </summary>
         public bool HasItemWithAsset(UUID assetId, int assetType, Func<InventoryItemBase, bool> accept)
         {
+            ICheckedInventoryStorage storage;
             try
             {
-                ICheckedInventoryStorage storage = ProviderRegistry.Instance.Get<InventoryProviders>().GetCheckedProvider();
+                storage = ProviderRegistry.Instance.Get<InventoryProviders>().GetCheckedProvider();
+            }
+            catch (Exception e)
+            {
+                m_log.WarnFormat("[INVENTORY] Could not look for an item of asset {0} ({1})", assetId, e.GetType().Name);
+                return false;
+            }
+            return HasItemWithAsset(storage, assetId, assetType, accept);
+        }
+
+        /// <summary>The same against a given storage (what a test with its own storage calls).</summary>
+        public bool HasItemWithAsset(ICheckedInventoryStorage storage, UUID assetId, int assetType, Func<InventoryItemBase, bool> accept)
+        {
+            try
+            {
                 List<InventoryFolderBase> folders = storage.GetAllFolders(m_userProfile.ID);
                 foreach (bool own in new[] { true, false })
                 {
