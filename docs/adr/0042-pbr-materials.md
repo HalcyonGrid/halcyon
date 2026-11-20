@@ -361,6 +361,10 @@ asks: announce `PBRTerrainEnabled` (and `PBRTerrainTransformsEnabled`), accept m
 6. **Terrain PBR later** (point 8). *Recommended: later, its own brief, when you want it.*
 7. **`PBRMaterialSwatchEnabled` announced** (point 4). *Recommended: announce it; it is the viewer's own preview.*
 
+## Amendment 1 (2026-11-20): a material item's inventory type is 26, not 57
+
+The text above says in several places that a material item is "asset and inventory type 57" (the Context section on `create_new_item`, and Decision points 5 and 6). **The asset type is 57; the inventory type is 26.** The viewer's own type table (`indra/llinventory/llinventorytype.h` and `llinventorytype.cpp`: `IT_MATERIAL = 26`, mapped to `AT_MATERIAL`; settings are `IT_SETTINGS = 25` over `AT_SETTINGS` 56, as EEP stores them) says so, and the build of stage c (handoff brief 17c) follows it: a material item has asset type 57 and inventory type 26, and a request that names asset type 57 with any other inventory type (57, texture, unknown) is refused. Every other point of this record stands as written; the references to an "inventory type 57" above are to be read as inventory type 26. Found by the worker of stage c (Documented, read in the viewer source); recorded here by the coordinator as a factual correction, not a change of decision.
+
 ## Evidence
 
 - Firestorm `master` at `8d70b2aadf` (read 2026-11-20): `indra/llprimitive/llprimitive.h` and `llprimitive.cpp` (`LLRenderMaterialParams`, `LLNetworkData::isValid`),
