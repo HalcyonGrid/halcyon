@@ -32,6 +32,12 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(DefaultEnvironments.SkyAssetId.ToString(), Is.EqualTo("7b3a4999-6a36-5378-879c-a5bf2557841f"));
             Assert.That(DefaultEnvironments.WaterAssetId.ToString(), Is.EqualTo("bba468d9-d840-557b-825f-eba336ecb704"));
             Assert.That(DefaultEnvironments.DayCycleAssetId.ToString(), Is.EqualTo("513448de-c4fb-55a6-8207-0588766a03f2"));
+
+            // The inventory service names the same assets for a settings item made through AIS (it cannot see this project).
+            Assert.That(Halcyon.Framework.DefaultSettingsAssets.Sky, Is.EqualTo(DefaultEnvironments.SkyAssetId));
+            Assert.That(Halcyon.Framework.DefaultSettingsAssets.Water, Is.EqualTo(DefaultEnvironments.WaterAssetId));
+            Assert.That(Halcyon.Framework.DefaultSettingsAssets.DayCycle, Is.EqualTo(DefaultEnvironments.DayCycleAssetId));
+            Assert.That(Halcyon.Framework.DefaultSettingsAssets.ForSubType(3), Is.EqualTo(UUID.Zero));
         }
 
         [Test]

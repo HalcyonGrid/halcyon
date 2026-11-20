@@ -778,6 +778,63 @@ namespace Halcyon.InventoryServer.Tests
             Assert.That(Ais("DELETE", "item/" + link).Status, Is.EqualTo(410));
         }
 
+        private static OSDMap SettingsSpec(int subType, string name = "My settings", OSD type = null, OSD invType = null, UUID? forgedAsset = null)
+        {
+            // As LLViewerInventoryItem::asLLSD writes a new settings item: type 56, inv_type 25, the sub type in flags, the next owner's mask.
+            OSDMap spec = new OSDMap
+            {
+                ["name"] = OSD.FromString(name), ["desc"] = OSD.FromString("(No Description)"), ["type"] = type ?? OSD.FromInteger(56), ["inv_type"] = invType ?? OSD.FromInteger(25),
+                ["flags"] = OSD.FromInteger(subType), ["permissions"] = new OSDMap { ["next_owner_mask"] = OSD.FromInteger((int)PermissionMask.All) },
+            };
+            if (forgedAsset != null)
+                spec["asset_id"] = OSD.FromUUID(forgedAsset.Value);
+            return spec;
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        public void ASettingsItemIsCreatedThroughAisWithTheDefaultAssetOfItsKind(int subType)
+        {
+            int before = Map(Ais("GET", "category/" + m_objects.ID + "/children", query: "depth=0"))["version"].AsInteger();
+
+            AisResult result = Ais("POST", "category/" + m_objects.ID, new OSDMap { ["items"] = new OSDArray { SettingsSpec(subType, forgedAsset: UUID.Random()) } });
+
+            AssertOk(result);
+            UUID id = ((OSDArray)Map(result)["_created_items"])[0].AsUUID();
+            InventoryItemBase stored = m_store.Item(id);
+            Assert.That(stored.AssetType, Is.EqualTo(56));
+            Assert.That(stored.InvType, Is.EqualTo(25));
+            Assert.That(stored.Flags & 0xff, Is.EqualTo((uint)subType), "the sub type is in the flags");
+            Assert.That(stored.AssetID, Is.EqualTo(Halcyon.Framework.DefaultSettingsAssets.ForSubType(subType)), "the default of its kind, whatever asset the request named");
+            Assert.That(stored.Folder, Is.EqualTo(m_objects.ID));
+            Assert.That(stored.CreatorId, Is.EqualTo(m_agent.ToString()));
+            Assert.That(stored.Name, Is.EqualTo("My settings"));
+            Assert.That(stored.NextPermissions, Is.EqualTo((uint)PermissionMask.All));
+            Assert.That(((OSDMap)Embedded(Map(result))["items"]).ContainsKey(id.ToString()), Is.True, "the answer carries the new item");
+            Assert.That(((OSDMap)Map(result)["_updated_category_versions"])[m_objects.ID.ToString()].AsInteger(), Is.GreaterThan(before));
+        }
+
+        [Test]
+        public void ASettingsItemMayBeNamedByTypeNameAndAnUnknownSubTypeOrAnyOtherItemIsRefusedWithNothingCreated()
+        {
+            AssertOk(Ais("POST", "category/" + m_objects.ID, new OSDMap { ["items"] = new OSDArray { SettingsSpec(1, "By name", OSD.FromString("settings"), OSD.FromString("settings")) } }));
+
+            int count = m_store.ItemsIn(m_objects.ID).Count;
+            Assert.That(Ais("POST", "category/" + m_objects.ID, new OSDMap { ["items"] = new OSDArray { SettingsSpec(3) } }).Status, Is.EqualTo(400), "no sub type 3");
+            Assert.That(Ais("POST", "category/" + m_objects.ID, new OSDMap { ["items"] = new OSDArray { SettingsSpec(0, invType: OSD.FromInteger(7)) } }).Status, Is.EqualTo(400), "settings asset type, notecard inventory type");
+            Assert.That(Ais("POST", "category/" + m_objects.ID, new OSDMap { ["items"] = new OSDArray { SettingsSpec(0, type: OSD.FromInteger(7)) } }).Status, Is.EqualTo(400), "a notecard asset type is still not made through AIS");
+            Assert.That(Ais("POST", "category/" + m_objects.ID, new OSDMap { ["items"] = new OSDArray { SettingsSpec(0), SettingsSpec(9) } }).Status, Is.EqualTo(400), "one bad item and none is made");
+            Assert.That(m_store.ItemsIn(m_objects.ID).Count, Is.EqualTo(count));
+        }
+
+        [Test]
+        public void ASettingsItemCannotBeMadeInTheLibraryOrSomeoneElsesFolder()
+        {
+            Assert.That(Ais("POST", "category/" + m_objects.ID, new OSDMap { ["items"] = new OSDArray { SettingsSpec(0) } }, library: true).Status, Is.Not.EqualTo(200));
+            Assert.That(Ais("POST", "category/" + m_objects.ID, new OSDMap { ["items"] = new OSDArray { SettingsSpec(0) } }, agent: UUID.Random()).Status, Is.Not.EqualTo(200));
+        }
+
         [Test]
         public void ALinkWhoseTypeIsNotALinkIsRefusedAndNoItemsAreCreated()
         {

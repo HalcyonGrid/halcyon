@@ -20,9 +20,9 @@ namespace Halcyon.InventoryServer.Tests
     {
         private static readonly UUID TexturesFolder = new UUID("00000112-000f-0000-0000-000100bba001");
 
-        private const int PinnedRootVersion = 492650355;
+        private const int PinnedRootVersion = 445099963;
         private const int PinnedTexturesVersion = 579720710;
-        private const string PinnedVersions = "492650355,579720710,763259880,484749754,476603521,277874252,200811906,344793388,361149210,933045610,621146460,416681722,742956491,290694838,573017091,698416021,66254665,161154973,951898726,146828647";
+        private const string PinnedVersions = "445099963,579720710,763259880,484749754,476603521,277874252,200811906,344793388,361149210,933045610,621146460,416681722,742956491,290694838,199887715,573017091,698416021,66254665,161154973,951898726,146828647";
 
         private LibraryRootFolder m_library;
         private AisService m_ais;
@@ -107,7 +107,7 @@ namespace Halcyon.InventoryServer.Tests
                 Assert.That(((OSDArray)answer["categories"]).Count, Is.EqualTo(folder.RequestListOfFolderImpls().Count), folder.Name);
                 items += ((OSDArray)answer["items"]).Count;
             }
-            Assert.That(items, Is.EqualTo(129), "the shipped library's items");
+            Assert.That(items, Is.EqualTo(132), "the shipped library's items");
         }
 
         [Test]
@@ -180,8 +180,8 @@ namespace Halcyon.InventoryServer.Tests
                 foreach (KeyValuePair<string, OSD> child in (OSDMap)embedded["categories"])
                     pending.Push((OSDMap)child.Value);
             }
-            Assert.That(items, Is.EqualTo(129));
-            Assert.That(folders, Is.EqualTo(20), "the library root and its 19 folders");
+            Assert.That(items, Is.EqualTo(132));
+            Assert.That(folders, Is.EqualTo(21), "the library root and its 20 folders");
         }
 
         private AisResult InventoryCapability(string method, params string[] path)
@@ -209,7 +209,7 @@ namespace Halcyon.InventoryServer.Tests
                 Assert.That(((OSDMap)answer.Body)["agent_id"].AsUUID(), Is.EqualTo(m_library.Owner), folder.Name);
                 items += ((OSDMap)embedded["items"]).Count;
             }
-            Assert.That(items, Is.EqualTo(129));
+            Assert.That(items, Is.EqualTo(132));
             Assert.That(((OSDMap)((OSDMap)((OSDMap)InventoryCapability("GET", "category", TexturesFolder.ToString(), "children").Body)["_embedded"])["items"]).Count, Is.EqualTo(58));
         }
 
@@ -233,7 +233,7 @@ namespace Halcyon.InventoryServer.Tests
             // A change of hash function (string.GetHashCode differs per process) or of the file layout changes these, and every viewer
             // then refetches the whole library: such a change must be meant, so these are pinned (the shipped files, library named "Library").
             Dictionary<UUID, int> versions = Versions(m_library);
-            Assert.That(versions.Count, Is.EqualTo(20));
+            Assert.That(versions.Count, Is.EqualTo(21));
             Assert.That(versions[m_library.ID], Is.EqualTo(PinnedRootVersion), "the library root");
             Assert.That(versions[TexturesFolder], Is.EqualTo(PinnedTexturesVersion), "the textures folder");
             Assert.That(string.Join(",", versions.Values), Is.EqualTo(PinnedVersions));

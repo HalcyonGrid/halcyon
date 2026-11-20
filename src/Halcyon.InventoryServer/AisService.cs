@@ -855,16 +855,66 @@ namespace Halcyon.InventoryServer
         }
 
         /// <summary>
-        /// <c>POST /category/{parent}</c>: creates folders (the service assigns their IDs; the folder rules decide) and links.
-        /// Items other than links are not created through AIS by any target viewer, and are refused.
+        /// A new settings item (a sky, water or day cycle, brief 16) from a viewer's item LLSD: asset type 56, inventory type 25, the sub type in the low byte of the flags (0 sky, 1 water, 2 day
+        /// cycle). Whatever asset the request names, the item is given the default asset of its kind, as the UDP <c>CreateInventoryItem</c> gives it; the settings are uploaded afterwards through the
+        /// settings capability. Any other kind of item is not created through AIS and is refused.
+        /// </summary>
+        private static InventoryItemBase NewSettingsItem(UUID agentId, UUID folderId, OSDMap spec)
+        {
+            OSD value;
+            int type = spec.TryGetValue("type", out value) ? (value.Type == OSDType.String && value.AsString() == "settings" ? (int)AssetType.Settings : AisLlsd.AssetTypeOf(value)) : -1;
+            int invType = spec.TryGetValue("inv_type", out value) ? (value.Type == OSDType.String && value.AsString() == "settings" ? (int)InventoryType.Settings : AisLlsd.InventoryTypeOf(value)) : -1;
+            if (type != (int)AssetType.Settings || invType != (int)InventoryType.Settings)
+                throw new MalformedRequest("Only settings items are created through AIS here; viewers create the others over UDP.");
+
+            uint flags = spec.TryGetValue("flags", out value) ? AisLlsd.UInt(value) : 0;
+            UUID asset = DefaultSettingsAssets.ForSubType((int)(flags & 0xff));
+            if (asset == UUID.Zero)
+                throw new MalformedRequest("A settings item is a sky (0), a water (1) or a day cycle (2).");
+
+            uint nextOwner = (uint)(PermissionMask.All | PermissionMask.Export);
+            if (spec.TryGetValue("permissions", out value) && value is OSDMap permissions && permissions.TryGetValue("next_owner_mask", out OSD mask))
+                nextOwner = AisLlsd.UInt(mask) & (uint)(PermissionMask.All | PermissionMask.Export);
+
+            uint all = (uint)(PermissionMask.All | PermissionMask.Export);
+            return new InventoryItemBase(UUID.Random(), agentId)
+            {
+                CreatorId = agentId.ToString(),
+                AssetID = asset,
+                AssetType = (int)AssetType.Settings,
+                InvType = (int)InventoryType.Settings,
+                Name = AisLlsd.Cut(spec.TryGetValue("name", out value) ? value.AsString() : "New Settings", AisLlsd.MaxNameLength),
+                Description = AisLlsd.Cut(spec.TryGetValue("desc", out value) ? value.AsString() : String.Empty, AisLlsd.MaxDescriptionLength),
+                Folder = folderId,
+                BasePermissions = all,
+                CurrentPermissions = all,
+                GroupPermissions = 0,
+                EveryOnePermissions = 0,
+                NextPermissions = nextOwner,
+                CreationDate = Util.UnixTimeSinceEpoch(),
+                Flags = flags & 0xff,
+            };
+        }
+
+        /// <summary>
+        /// <c>POST /category/{parent}</c>: creates folders (the service assigns their IDs; the folder rules decide), links and settings items.
+        /// Other items are not created through AIS by any target viewer, and are refused.
         /// </summary>
         private AisResult Create(AisRequest request, InventoryFolderBase parent)
         {
             OSDMap body = BodyMap(request);
             OSDArray categories = ArrayOf(body, "categories");
             OSDArray links = ArrayOf(body, "links");
-            if (ArrayOf(body, "items").Count > 0)
-                return AisResult.Error(400, "Items are not created through AIS here; viewers create them over UDP.");
+
+            // Every item is checked before anything is written: one that is not a settings item refuses the request whole.
+            List<InventoryItemBase> newItems = new List<InventoryItemBase>();
+            foreach (OSD spec in ArrayOf(body, "items"))
+            {
+                OSDMap map = spec as OSDMap;
+                if (map == null)
+                    throw new MalformedRequest("An item must be an LLSD map.");
+                newItems.Add(NewSettingsItem(request.AgentId, parent.ID, map));
+            }
 
             return Write(request, () =>
             {
@@ -894,6 +944,14 @@ namespace Halcyon.InventoryServer
                 }
 
                 CreateLinks(request, parent, links, parent.Type == (short)FolderType.CurrentOutfit, createdLinks, removed, versions);
+                List<InventoryItemBase> createdItems = new List<InventoryItemBase>();
+                foreach (InventoryItemBase item in newItems)
+                {
+                    IReadOnlyDictionary<UUID, int> raised = m_storage.CreateItem(request.AgentId, item);
+                    Expect(raised, "Creating the settings item " + item.ID, parent.ID);
+                    Merge(versions, raised);
+                    createdItems.Add(item);
+                }
 
                 FolderTree tree = InventoryTree(request.AgentId);
                 OSDMap embeddedCategories = new OSDMap();
@@ -908,9 +966,12 @@ namespace Halcyon.InventoryServer
                     embeddedLinks[link.ID.ToString()] = LinkWithTarget(tree, link);
 
                 OSDMap result = AisLlsd.Category(tree.Folders.TryGetValue(parent.ID, out InventoryFolderBase parentNow) ? parentNow : parent);
-                result["_embedded"] = new OSDMap { ["categories"] = embeddedCategories, ["links"] = embeddedLinks, ["items"] = new OSDMap() };
+                OSDMap embeddedItems = new OSDMap();
+                foreach (InventoryItemBase item in createdItems)
+                    embeddedItems[item.ID.ToString()] = AisLlsd.Item(item);
+                result["_embedded"] = new OSDMap { ["categories"] = embeddedCategories, ["links"] = embeddedLinks, ["items"] = embeddedItems };
                 result["_created_categories"] = AisLlsd.Ids(createdFolders.Select(f => f.ID));
-                result["_created_items"] = AisLlsd.Ids(createdLinks.Select(l => l.ID));
+                result["_created_items"] = AisLlsd.Ids(createdLinks.Select(l => l.ID).Concat(createdItems.Select(i => i.ID)));
                 result["_updated_category_versions"] = AisLlsd.Versions(versions);
                 if (removed.Count > 0)
                     result["_category_items_removed"] = AisLlsd.Ids(removed);
