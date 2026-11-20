@@ -30,9 +30,13 @@ namespace Halcyon.Testing
             throw new System.NotImplementedException();
         }
 
+        /// <summary>The events functions posted to their object, in order (a <c>dataserver</c> answer, for one).</summary>
+        public System.Collections.Generic.List<(uint LocalId, EventParams Event)> PostedObjectEvents { get; } = new System.Collections.Generic.List<(uint, EventParams)>();
+
         public bool PostObjectEvent(uint localID, EventParams parms)
         {
-            throw new System.NotImplementedException();
+            PostedObjectEvents.Add((localID, parms));
+            return true;
         }
 
         public DetectParams GetDetectParams(UUID item, int number)
