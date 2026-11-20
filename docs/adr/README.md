@@ -57,6 +57,7 @@ written rationale; those records say plainly what is evidence and what is infere
 | 0039 | [Halcyon names its own code](0039-halcyon-names-its-own-code.md) | Accepted (brief 46; stage A done 2026-11-17) | 2026-11-17 |
 | 0040 | [Standalone mode is removed; the simulator runs only as a grid region](0040-standalone-mode-is-removed.md) | Implemented (the owner's decision of 2026-11-13, issue #35; brief 47, 2026-11-17) | 2026-11-13 |
 | 0041 | [Comparing a real viewer's traffic on Second Life and on Halcyon: capture at the viewer, reduce to a secret-free signature, compare by scenario](0041-observing-viewer-region-traffic.md) | Accepted | 2026-11-19 |
+| 0042 | [PBR (glTF) materials: face references in the extra parameters, overrides in the render materials record, every material document checked and rewritten](0042-pbr-materials.md) | Proposed (awaiting the owner's acceptance) | 2026-11-20 |
 
 Records from 0008 onward document the 2026 modernization.
 
