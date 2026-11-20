@@ -228,10 +228,17 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             target[key] = Math.Abs(length - 1) < 1e-6 ? Array(q) : Array(q.Select(x => x / length).ToArray());
         }
 
-        /// <summary>A control character or one of the bidirectional embedding, override and isolate characters (U+202A to U+202E, U+2066 to U+2069): none of them belongs in a name a resident reads.</summary>
+        /// <summary>
+        /// A control character, one of the bidirectional embedding, override and isolate characters (U+202A to U+202E, U+2066 to U+2069), a direction mark (U+200E, U+200F, the Arabic letter mark U+061C) or a
+        /// zero-width character (U+200B to U+200D, the word joiner U+2060, the byte order mark U+FEFF): none of them shows, and none belongs in a name a resident reads (a name that differs only by one would
+        /// look the same as another). A zero-width joiner inside an emoji sequence goes too: the name shows its parts.
+        /// </summary>
         public static bool IsHiddenControl(char c)
         {
-            return char.IsControl(c) || (c >= '\u202A' && c <= '\u202E') || (c >= '\u2066' && c <= '\u2069');
+            return char.IsControl(c)
+                || (c >= '\u202A' && c <= '\u202E') || (c >= '\u2066' && c <= '\u2069')
+                || c == '\u200E' || c == '\u200F' || c == '\u061C'
+                || (c >= '\u200B' && c <= '\u200D') || c == '\u2060' || c == '\uFEFF';
         }
 
         /// <summary>

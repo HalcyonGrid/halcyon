@@ -346,6 +346,23 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(SettingsAsset.Check(Notation(sky)).Settings["name"].AsString(), Is.EqualTo("Sunset now"));
         }
 
+        [TestCase('\u200E')]
+        [TestCase('\u200F')]
+        [TestCase('\u061C')]
+        [TestCase('\u200B')]
+        [TestCase('\u200C')]
+        [TestCase('\u200D')]
+        [TestCase('\u2060')]
+        [TestCase('\uFEFF')]
+        public void AnInvisibleMarkOrZeroWidthCharacterIsRemovedFromAName(char invisible)
+        {
+            Assert.That(SettingsAsset.IsHiddenControl(invisible), Is.True);
+            Assert.That(SettingsAsset.CleanText("Sun" + invisible + "set" + invisible, SettingsAsset.MaxNameLength), Is.EqualTo("Sunset"));
+            OSDMap sky = Sky();
+            sky["name"] = OSD.FromString("Sun" + invisible + "set");
+            Assert.That(SettingsAsset.Check(Notation(sky)).Settings["name"].AsString(), Is.EqualTo("Sunset"));
+        }
+
         [Test]
         public void ADayNameFromARequestIsCleanedTheSameWay()
         {
@@ -356,6 +373,14 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [TestCase("night\u202Eevil")]
+        [TestCase("night\u200Eevil")]
+        [TestCase("night\u200Fevil")]
+        [TestCase("night\u061Cevil")]
+        [TestCase("night\u200Bevil")]
+        [TestCase("night\u200Cevil")]
+        [TestCase("night\u200Devil")]
+        [TestCase("night\u2060evil")]
+        [TestCase("night\uFEFFevil")]
         [TestCase("night\u2066x")]
         [TestCase("night\u2069")]
         [TestCase("night\tx")]
