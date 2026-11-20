@@ -306,14 +306,14 @@ namespace Halcyon.Scripting.Tests
         }
 
         [Test]
-        public void ARequestHasTheDelayTheWikiGives()
+        public void ARequestKeepsHalcyonsHundredMillisecondDelay()
         {
             WithDirectory();
 
             api.llRequestDisplayName(UUID.Random().ToString());
 
             LastAnswer(out _, out int delay);
-            Assert.That(delay, Is.EqualTo(0), "the wiki: forced delay 0.0 seconds");
+            Assert.That(delay, Is.EqualTo(100), "Halcyon's choice: the wiki says 0.0 s, but a loop over random ids is one database read each, so the old 0.1 s stays");
         }
 
         [Test]
@@ -403,12 +403,12 @@ namespace Halcyon.Scripting.Tests
         }
 
         [Test]
-        public void TheUserNameRequestHasTheDelayTheWikiGives()
+        public void TheUserNameRequestKeepsHalcyonsHundredMillisecondDelay()
         {
             api.llRequestUsername(UUID.Random().ToString());
 
             LastAnswer(out _, out int delay);
-            Assert.That(delay, Is.EqualTo(0), "the wiki: forced delay 0.0 seconds");
+            Assert.That(delay, Is.EqualTo(100), "Halcyon's choice: the wiki says 0.0 s, but a loop over random ids is one database read each, so the old 0.1 s stays");
         }
 
         #endregion

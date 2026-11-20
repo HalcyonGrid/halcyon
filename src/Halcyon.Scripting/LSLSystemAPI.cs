@@ -15067,9 +15067,9 @@ namespace Halcyon.Scripting
         // Documented (the LSL wiki, 2026-11-20): a forced delay of 0.0 seconds for all four; the get functions answer an empty string for a key that is not an avatar in or known to the region; the
         // user name of an avatar whose last name is "Resident" is the first name alone ("joe", not "joe.resident"). The display name of an account with none is its legacy name, as the
         // GetDisplayNames capability gives it (DisplayNameRules.LegacyName: also without "Resident").
-
+        /// <summary>The forced delay of the two name requests, in milliseconds. The wiki gives 0.0 seconds; Halcyon keeps 0.1 s as a bound on lookups of random ids (docs/display-names.md).</summary>
         /// <summary>The forced delay of the four name functions, in milliseconds: the wiki gives 0.0 seconds.</summary>
-        private const int NameFunctionDelay = 0;
+        private const int NameFunctionDelay = 100;
 
         public string llGetDisplayName(string id)
         {
