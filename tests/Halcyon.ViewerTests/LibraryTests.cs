@@ -6,7 +6,9 @@ using System.Net;
 using System.Net.Http;
 using System.Threading.Tasks;
 using LibreMetaverse;
+using LibreMetaverse.Packets;
 using LibreMetaverse.StructuredData;
+using MySqlConnector;
 using NUnit.Framework;
 
 namespace Halcyon.IntegrationTests.Viewer
@@ -28,7 +30,11 @@ namespace Halcyon.IntegrationTests.Viewer
         public const int ShippedFolders = 19;
 
         private static readonly UUID LibraryRoot = new UUID("00000112-000f-0000-0000-000100bba000");
-        private static readonly UUID LibraryOwner = new UUID("11111111-1111-0000-0000-000100bba000");
+        /// <summary>Second Life's library owner (Firestorm's ALEXANDRIA_LINDEN_ID): the owner Halcyon's library has since ADR inventory/0005.</summary>
+        private static readonly UUID LibraryOwner = new UUID("ba2a564a-f0f1-4b82-9c61-b7520bfcd09f");
+
+        /// <summary>The id the library had before: it must not appear on anything the library serves.</summary>
+        private static readonly UUID LegacyLibraryOwner = new UUID("11111111-1111-0000-0000-000100bba000");
         private static readonly UUID TexturesFolder = new UUID("00000112-000f-0000-0000-000100bba001");
 
         private static ViewerWorld World { get { return ViewerWorld.Current; } }
@@ -254,6 +260,166 @@ namespace Halcyon.IntegrationTests.Viewer
                 Assert.That(skeleton.Count, Is.EqualTo(ShippedFolders + 1));
                 Assert.That(skeleton.Select(f => new UUID((string)f["folder_id"])), Does.Contain(LibraryRoot));
                 Assert.That(skeleton.All(f => Convert.ToInt32(f["version"]) > 1), Is.True, "every folder's version is a hash of what it holds");
+            }
+        }
+
+        // ---- the library's owner is Second Life's (ADR inventory/0005) ----
+
+        private static void AssertLibraryOwned(IEnumerable<OSDMap> folders, IEnumerable<OSDMap> items, string path)
+        {
+            Assert.That(folders.Select(f => f["agent_id"].AsUUID()), Has.All.EqualTo(LibraryOwner), path + ": every folder's owner");
+            foreach (OSDMap item in items)
+            {
+                OSDMap permissions = (OSDMap)item["permissions"];
+                Assert.That(permissions["owner_id"].AsUUID(), Is.EqualTo(LibraryOwner), path + ": the owner of " + item["name"].AsString());
+                Assert.That(permissions["creator_id"].AsUUID(), Is.EqualTo(LibraryOwner), path + ": the creator of " + item["name"].AsString());
+            }
+        }
+
+        private static string ArrayListText(object value)
+        {
+            return string.Join(" ", ((ArrayList)value).Cast<Hashtable>().SelectMany(h => h.Values.Cast<object>().Select(v => Convert.ToString(v))));
+        }
+
+        [Test]
+        public async Task TheLoginResponseNamesSecondLifesLibraryOwnerAndNoFolderOrItemKeepsTheOldOneOnAnyPath()
+        {
+            ViewerAccount account = await World.CreateAccount();
+            await using (ViewerSession viewer = await ViewerSession.LogIn(World, account))
+            {
+                ArrayList libOwner = (ArrayList)viewer.LoginResponse["inventory-lib-owner"];
+                Assert.That(new UUID((string)((Hashtable)libOwner[0])["agent_id"]), Is.EqualTo(new UUID("ba2a564a-f0f1-4b82-9c61-b7520bfcd09f")));
+
+                // The library capability.
+                var (folders, items) = await ByAis(viewer);
+                Assert.That(items.Count, Is.EqualTo(ShippedItems));
+                AssertLibraryOwned(folders.Values, items.Values, "LibraryAPIv3");
+
+                // The agent's own capability, which answers the library for a viewer that asks it.
+                Uri inventory = await viewer.Capability("InventoryAPIv3");
+                LlsdResponse recursive = await ViewerSession.GetLlsd(new Uri(inventory + "/category/" + LibraryRoot + "/children?depth=50"));
+                Assert.That(recursive.Status, Is.EqualTo(HttpStatusCode.OK), recursive.Raw);
+                Dictionary<UUID, OSDMap> byInventory = new Dictionary<UUID, OSDMap>();
+                Dictionary<UUID, OSDMap> byInventoryItems = new Dictionary<UUID, OSDMap>();
+                Collect((OSDMap)recursive.Body, byInventory, byInventoryItems);
+                Assert.That(byInventoryItems.Count, Is.EqualTo(ShippedItems));
+                AssertLibraryOwned(byInventory.Values, byInventoryItems.Values, "InventoryAPIv3");
+
+                // The legacy fetch, asked with the owner the login gave.
+                Dictionary<UUID, OSDMap> fetched = await ByFetch(viewer, folders.Keys);
+                foreach (OSDMap item in fetched.Values)
+                {
+                    Assert.That(((OSDMap)item["permissions"])["owner_id"].AsUUID(), Is.EqualTo(LibraryOwner), "FetchLibDescendents2: " + item["name"].AsString());
+                    Assert.That(((OSDMap)item["permissions"])["creator_id"].AsUUID(), Is.EqualTo(LibraryOwner));
+                }
+
+                // Nothing carries the old id anywhere in what a viewer reads.
+                Assert.That(ArrayListText(viewer.LoginResponse["inventory-lib-owner"]) + ArrayListText(viewer.LoginResponse["inventory-skel-lib"]), Does.Not.Contain(LegacyLibraryOwner.ToString()));
+                Assert.That(recursive.Raw, Does.Not.Contain(LegacyLibraryOwner.ToString()));
+            }
+        }
+
+        /// <summary>The library item's masks and the agent's stored copy of it, by the UDP copy a viewer sends for a drag out of the library.</summary>
+        [Test]
+        public async Task ALibraryItemCopiedToTheAgentIsTheAgentsKeepsTheLibrarysCreatorAndHoldsNoMoreRightsThanTheItem()
+        {
+            UUID itemId = new UUID("00000000-0000-2222-4444-100000001000");
+            ViewerAccount account = await World.CreateAccount();
+            await using (ViewerSession viewer = await ViewerSession.LogIn(World, account))
+            {
+                Uri inventory = await viewer.Capability("InventoryAPIv3");
+                LlsdResponse source = await ViewerSession.GetLlsd(new Uri(inventory + "/item/" + itemId));
+                Assert.That(source.Status, Is.EqualTo(HttpStatusCode.OK), source.Raw);
+                uint sourceBase = (uint)((OSDMap)((OSDMap)source.Body)["permissions"])["base_mask"].AsInteger();
+
+                string folder;
+                using (MySqlConnection connection = new MySqlConnection(HalcyonDatabase.CoreConnectionString))
+                {
+                    connection.Open();
+                    using (MySqlCommand command = new MySqlCommand("SELECT folderID FROM inventoryfolders WHERE agentID = @a AND type = 6", connection))
+                    {
+                        command.Parameters.AddWithValue("@a", account.Id.ToString());
+                        folder = Convert.ToString(command.ExecuteScalar());
+                    }
+                }
+
+                viewer.Client.Network.SendPacket(new CopyInventoryItemPacket
+                {
+                    AgentData = new CopyInventoryItemPacket.AgentDataBlock { AgentID = viewer.Client.Self.AgentID, SessionID = viewer.Client.Self.SessionID },
+                    InventoryData = new[]
+                    {
+                        new CopyInventoryItemPacket.InventoryDataBlock
+                        {
+                            CallbackID = 0, OldAgentID = LibraryOwner, OldItemID = itemId, NewFolderID = new UUID(folder), NewName = Utils.StringToBytes("library copy"),
+                        },
+                    },
+                });
+
+                (string Owner, string Creator, uint[] Masks)? copy = null;
+                DateTime deadline = DateTime.UtcNow + TimeSpan.FromSeconds(20);
+                while (copy == null)
+                {
+                    Assert.That(DateTime.UtcNow, Is.LessThan(deadline), "Waited for the copy of the library item.\n" + World.Logs());
+                    using (MySqlConnection connection = new MySqlConnection(HalcyonDatabase.CoreConnectionString))
+                    {
+                        connection.Open();
+                        using (MySqlCommand command = new MySqlCommand(
+                            "SELECT avatarID, creatorID, inventoryBasePermissions, inventoryCurrentPermissions, inventoryNextPermissions, inventoryEveryOnePermissions, inventoryGroupPermissions " +
+                            "FROM inventoryitems WHERE avatarID = @a AND inventoryName = 'library copy'", connection))
+                        {
+                            command.Parameters.AddWithValue("@a", account.Id.ToString());
+                            using (MySqlDataReader reader = command.ExecuteReader())
+                            {
+                                if (reader.Read())
+                                    copy = (Convert.ToString(reader.GetValue(0)), Convert.ToString(reader.GetValue(1)), Enumerable.Range(2, 5).Select(i => Convert.ToUInt32(reader.GetValue(i))).ToArray());
+                            }
+                        }
+                    }
+                    if (copy == null)
+                        await Task.Delay(100);
+                }
+
+                Assert.That(copy.Value.Owner, Is.EqualTo(account.Id.ToString()), "the copy is the agent's");
+                Assert.That(copy.Value.Creator, Is.EqualTo(LibraryOwner.ToString()), "the library's creator is kept");
+                foreach (uint mask in copy.Value.Masks)
+                    Assert.That(mask & ~sourceBase, Is.EqualTo(0u), "no right the library item's own base does not hold");
+                uint modifyCopyTransfer = (uint)(PermissionMask.Copy | PermissionMask.Modify | PermissionMask.Transfer);
+                Assert.That(copy.Value.Masks[1] & modifyCopyTransfer, Is.EqualTo(modifyCopyTransfer), "a library texture is a full-rights item to its next owner");
+            }
+        }
+
+        /// <summary>What a viewer asks for a creator or owner it does not know: the name service answers the library's owner, and the id an older copy still names.</summary>
+        [Test]
+        public async Task ANameRequestForTheLibraryOwnerAndForTheLegacyIdIsAnsweredWithTheLibrarysName()
+        {
+            ViewerAccount account = await World.CreateAccount();
+            await using (ViewerSession viewer = await ViewerSession.LogIn(World, account))
+            {
+                System.Collections.Concurrent.ConcurrentDictionary<UUID, string> names = new System.Collections.Concurrent.ConcurrentDictionary<UUID, string>();
+                viewer.Client.Network.RegisterCallback(PacketType.UUIDNameReply, (s, e) =>
+                {
+                    foreach (UUIDNameReplyPacket.UUIDNameBlockBlock block in ((UUIDNameReplyPacket)e.Packet).UUIDNameBlock)
+                        names[block.ID] = Utils.BytesToString(block.FirstName) + " " + Utils.BytesToString(block.LastName);
+                });
+
+                viewer.Client.Network.SendPacket(new UUIDNameRequestPacket
+                {
+                    UUIDNameBlock = new[]
+                    {
+                        new UUIDNameRequestPacket.UUIDNameBlockBlock { ID = LibraryOwner },
+                        new UUIDNameRequestPacket.UUIDNameBlockBlock { ID = LegacyLibraryOwner },
+                    },
+                });
+
+                DateTime deadline = DateTime.UtcNow + TimeSpan.FromSeconds(20);
+                while (names.Count < 2)
+                {
+                    Assert.That(DateTime.UtcNow, Is.LessThan(deadline), "Waited for the name replies.\n" + World.Logs());
+                    await Task.Delay(100);
+                }
+
+                Assert.That(names[LibraryOwner], Is.EqualTo("Mr Halcyon"));
+                Assert.That(names[LegacyLibraryOwner], Is.EqualTo("Mr Halcyon"));
             }
         }
 

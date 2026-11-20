@@ -171,7 +171,7 @@ namespace Halcyon.IntegrationTests.Viewer
             {
                 // What a viewer does for a library item: the library's owner is not the agent. Its asset ID is in the library file.
                 UUID libraryAsset = new UUID("00000000-0000-2222-3333-100000001000");
-                SendCopy(viewer, new UUID("11111111-1111-0000-0000-000100bba000"), s_libraryItem, FolderOf(account), "library copy");
+                SendCopy(viewer, new UUID("ba2a564a-f0f1-4b82-9c61-b7520bfcd09f"), s_libraryItem, FolderOf(account), "library copy");
                 await WaitFor(() => CountOf(account, libraryAsset) == 1, "the copy of the library item");
             }
         }
