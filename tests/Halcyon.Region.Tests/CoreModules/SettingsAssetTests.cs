@@ -305,6 +305,86 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(SettingsAsset.Check(Notation(okWithAnExtraTrack)).Ok, Is.True, "the higher tracks may be empty");
         }
 
+        private static void AssertValidText(string text)
+        {
+            // A lone surrogate does not survive UTF-8 (or a utf8mb4 column): a strict encoder refuses it.
+            Assert.That(() => new UTF8Encoding(false, true).GetBytes(text), Throws.Nothing, "a lone surrogate in " + text.Length + " characters");
+        }
+
+        [Test]
+        public void ANameIsCutOnATextElementBoundaryNeverInsideASurrogatePair()
+        {
+            // 62 letters, then an emoji (two UTF-16 characters) that would straddle the 63rd.
+            OSDMap sky = Sky();
+            sky["name"] = OSD.FromString(new string('x', 62) + "\U0001F600\U0001F600");
+
+            string name = SettingsAsset.Check(Notation(sky)).Settings["name"].AsString();
+
+            AssertValidText(name);
+            Assert.That(name.Length, Is.LessThanOrEqualTo(SettingsAsset.MaxNameLength));
+            Assert.That(name, Is.EqualTo(new string('x', 62)), "the emoji that does not fit whole is left out");
+        }
+
+        [Test]
+        public void ANameKeepsAWholeEmojiThatFitsAndACombiningMarkStaysWithItsLetter()
+        {
+            OSDMap sky = Sky();
+            sky["name"] = OSD.FromString(new string('x', 59) + "\U0001F600" + "e\u0301e\u0301");
+
+            string name = SettingsAsset.Check(Notation(sky)).Settings["name"].AsString();
+
+            AssertValidText(name);
+            Assert.That(name, Is.EqualTo(new string('x', 59) + "\U0001F600" + "e\u0301"), "63 characters: the next element, e and its accent, is two more and does not fit whole");
+        }
+
+        [Test]
+        public void ANameLosesControlAndDirectionOverrideCharacters()
+        {
+            OSDMap sky = Sky();
+            sky["name"] = OSD.FromString("Sun\u202Eset\u2066 \u2069\u0007now\u202A\u202B\u202C\u202D");
+
+            Assert.That(SettingsAsset.Check(Notation(sky)).Settings["name"].AsString(), Is.EqualTo("Sunset now"));
+        }
+
+        [Test]
+        public void ADayNameFromARequestIsCleanedTheSameWay()
+        {
+            Assert.That(SettingsAsset.CleanText("  A\u202Eday\u0000 \u2067" + new string('y', 80), SettingsAsset.MaxNameLength), Is.EqualTo("Aday " + new string('y', 58)));
+            string straddle = SettingsAsset.CleanText(new string('x', 62) + "\U0001F600", SettingsAsset.MaxNameLength);
+            AssertValidText(straddle);
+            Assert.That(straddle.Length, Is.EqualTo(62));
+        }
+
+        [TestCase("night\u202Eevil")]
+        [TestCase("night\u2066x")]
+        [TestCase("night\u2069")]
+        [TestCase("night\tx")]
+        [TestCase("night\u0085x")]
+        public void AFrameNameWithAControlOrDirectionOverrideCharacterIsRefused(string frameName)
+        {
+            OSDMap day = TinyDay();
+            OSDMap frames = (OSDMap)day["frames"];
+            frames[frameName] = Sky();
+            ((OSDArray)((OSDArray)day["tracks"])[1]).Add(new OSDMap { ["key_keyframe"] = OSD.FromReal(0.5), ["key_name"] = OSD.FromString(frameName) });
+
+            SettingsCheck check = SettingsAsset.Check(Notation(day));
+
+            Assert.That(check.Ok, Is.False);
+            Assert.That(check.Error, Does.Contain("frame"));
+            Assert.That(check.Error, Does.Not.Contain("evil"), "the refusal does not echo the name");
+        }
+
+        [Test]
+        public void FrameNamesWithOrdinaryTextAndNonLatinLettersAreFine()
+        {
+            OSDMap day = TinyDay();
+            OSDMap frames = (OSDMap)day["frames"];
+            frames["sunset \u65e5\u672c / Ra\u00ed"] = Sky();
+            ((OSDArray)((OSDArray)day["tracks"])[1]).Add(new OSDMap { ["key_keyframe"] = OSD.FromReal(0.5), ["key_name"] = OSD.FromString("sunset \u65e5\u672c / Ra\u00ed") });
+
+            Assert.That(SettingsAsset.Check(Notation(day)).Ok, Is.True);
+        }
+
         [Test]
         public void ADayCycleIsHeldToTheViewersTrackAndKeyframeLimits()
         {

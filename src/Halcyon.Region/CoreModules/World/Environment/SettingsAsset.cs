@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using LibreMetaverse;
@@ -227,18 +228,42 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             target[key] = Math.Abs(length - 1) < 1e-6 ? Array(q) : Array(q.Select(x => x / length).ToArray());
         }
 
-        private static string Text(string value, int max)
+        /// <summary>A control character or one of the bidirectional embedding, override and isolate characters (U+202A to U+202E, U+2066 to U+2069): none of them belongs in a name a resident reads.</summary>
+        public static bool IsHiddenControl(char c)
         {
-            StringBuilder clean = new StringBuilder();
+            return char.IsControl(c) || (c >= '\u202A' && c <= '\u202E') || (c >= '\u2066' && c <= '\u2069');
+        }
+
+        /// <summary>
+        /// A name a resident wrote, made safe to store and show: control and direction-override characters removed, trimmed, and cut to at most <paramref name="max"/> UTF-16 characters on a text-element
+        /// boundary (a surrogate pair or a letter with its accents is kept whole or left out whole), so no lone surrogate is ever stored.
+        /// </summary>
+        public static string CleanText(string value, int max)
+        {
+            StringBuilder stripped = new StringBuilder();
             foreach (char c in value ?? string.Empty)
             {
-                if (!char.IsControl(c))
-                    clean.Append(c);
-                if (clean.Length >= max)
-                    break;
+                if (!IsHiddenControl(c))
+                    stripped.Append(c);
             }
-            return clean.ToString().Trim();
+
+            string text = stripped.ToString().Trim();
+            if (text.Length <= max)
+                return text;
+
+            StringBuilder cut = new StringBuilder();
+            TextElementEnumerator elements = StringInfo.GetTextElementEnumerator(text);
+            while (elements.MoveNext())
+            {
+                string element = elements.GetTextElement();
+                if (cut.Length + element.Length > max)
+                    break;
+                cut.Append(element);
+            }
+            return cut.ToString().Trim();
         }
+
+        private static string Text(string value, int max) { return CleanText(value, max); }
 
         private static void Name(OSDMap source, OSDMap target, string fallback)
         {
@@ -444,6 +469,8 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             {
                 if (pair.Key.Length == 0 || pair.Key.Length > MaxFrameNameLength)
                     throw Bad("a frame has a name that is empty or too long");
+                if (pair.Key.Any(IsHiddenControl))
+                    throw Bad("a frame has a name with control or text-direction characters");
                 OSDMap frame = pair.Value as OSDMap;
                 if (frame == null)
                     throw Bad("a frame is not a map");

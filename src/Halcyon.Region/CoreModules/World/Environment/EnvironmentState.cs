@@ -332,8 +332,8 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             dayText = SettingsAsset.ToStoredText(whole.Settings);
             bool wholeDay = trackNo == -1 && check.Kind == SettingsKind.DayCycle;
             next.DayAssetId = wholeDay ? assetId : UUID.Zero;
-            string name = env.TryGetValue("day_name", out OSD named) && named.Type == OSDType.String ? named.AsString().Trim() : string.Empty;
-            next.DayName = name.Length > 0 ? new string(name.Where(c => !char.IsControl(c)).Take(SettingsAsset.MaxNameLength).ToArray()) : (wholeDay ? check.Name : whole.Name);
+            string name = env.TryGetValue("day_name", out OSD named) && named.Type == OSDType.String ? SettingsAsset.CleanText(named.AsString(), SettingsAsset.MaxNameLength) : string.Empty;
+            next.DayName = name.Length > 0 ? name : (wholeDay ? check.Name : whole.Name);
             return null;
         }
 
