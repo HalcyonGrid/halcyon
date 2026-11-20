@@ -111,5 +111,9 @@ Aperture. The legacy `regionenvironment` table is read once, to make a region's 
 
 ## What is not done yet
 
-`llGetEnvironment`, `llSetAgentEnvironment` and `llReplaceAgentEnvironment` (brief 16 item 5), the estate "Allow parcel environment" checkbox, environments in region archives and the real-viewer checks
-in [viewer-validation.md](viewer-validation.md) are for the second session of brief 16.
+Brief 16's second session: `llGetEnvironment`, `llSetAgentEnvironment` and `llReplaceAgentEnvironment` (item 5, with their Second Life check); the estate's "Allow parcel environment" checkbox (the
+switch exists, `region_environment.allow_parcel_override`, true until it is wired to the estate tools, which also announce the region flag, bit 9); library items for the three defaults (a library change
+has to be in every process's library files); the legacy `EnvironmentSettings` capability answering from the extended environment (today it answers from the legacy row, which a legacy viewer's save and the
+first start keep in step with the extended one in one direction only: legacy to extended); environments in region archives; the estate-manager (not god) path of the permission tests in the harness;
+and the real-viewer checks in [viewer-validation.md](viewer-validation.md). What Second Life's simulator does with a sky or water asset applied with no `trackno` is **Recalled**, not Documented:
+Halcyon takes a sky as the whole sky (the ground-level track, the three above it emptied) and a water as the water track.
