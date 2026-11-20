@@ -35,6 +35,7 @@ using LibreMetaverse.StructuredData;
 using Halcyon.Framework;
 using Halcyon.Framework.Console;
 using Halcyon.Framework.Servers.HttpServer;
+using Halcyon.Region.CoreModules.Avatar.DisplayNames;
 using Halcyon.Region.Framework.Interfaces;
 using Halcyon.Region.Framework.Scenes;
 
@@ -50,6 +51,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
         private Scene m_scene;
         protected IGroupsModule m_groupService;
+        private readonly AgentRateLimiter m_limiter = new AgentRateLimiter();
 
         public void Initialize(IConfigSource source)
         {
@@ -93,7 +95,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
         {
             UUID capID = UUID.Random();
             GroupMemberDataHandler handler = 
-                new GroupMemberDataHandler("/CAPS/" + capID + "/", "GroupMemberData", agentID, m_scene);
+                new GroupMemberDataHandler("/CAPS/" + capID + "/", "GroupMemberData", agentID, m_scene, m_limiter);
             caps.RegisterHandler("GroupMemberData", handler);
         }
 
@@ -107,12 +109,18 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
         private readonly UUID m_agentID;
         private readonly Scene m_scene;
+        private readonly AgentRateLimiter m_limiter;
 
-        public GroupMemberDataHandler(string path, string name, UUID agentID, Scene scene)
+        /// <summary>The most member list requests one agent may make in a minute, and the most bytes of one: a request is a group id and four numbers.</summary>
+        internal const int RequestsPerMinute = 30;
+        internal const int MaxRequestBytes = 4 * 1024;
+
+        public GroupMemberDataHandler(string path, string name, UUID agentID, Scene scene, AgentRateLimiter limiter = null)
             : base("POST", path, name, agentID.ToString())
         {
             m_agentID = agentID;
             m_scene = scene;
+            m_limiter = limiter ?? new AgentRateLimiter();
         }
 
         private bool IsMyFriend(UUID otherUser, List<FriendListItem> friends)
@@ -156,6 +164,19 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
         public override byte[] Handle(string path, Stream request, OSHttpRequest httpRequest, OSHttpResponse httpResponse)
         {
+            if (!m_limiter.TryTake(m_agentID, RequestsPerMinute))
+            {
+                httpResponse.StatusCode = 429;
+                return new byte[0];
+            }
+
+            // A request is a group id and four numbers: more is not a viewer's, and is not read.
+            if (!BinaryStreamHandler.TryReadBounded(request, httpRequest.ContentLength, MaxRequestBytes, out byte[] requestBytes))
+            {
+                httpResponse.StatusCode = 413;
+                return new byte[0];
+            }
+
             IGroupsModule groupService = m_scene.RequestModuleInterface<IGroupsModule>();
             ScenePresence SP = m_scene.GetScenePresence(this.m_agentID);
             IClientAPI client = (SP == null) ? null : SP.ControllingClient;
@@ -166,8 +187,14 @@ namespace Halcyon.Region.CoreModules.Capabilities
                 // Get *this* user's friends list (should be fast).
                 List<FriendListItem> friends = m_scene.CommsManager.UserService.GetUserFriendList(this.m_agentID);
 
-                OSDMap rm = (OSDMap) OSDParser.DeserializeLLSDXml(request);
+                OSDMap rm = (OSDMap) OSDParser.DeserializeLLSDXml(requestBytes);
                 UUID groupID = rm["group_id"].AsUUID();
+
+                // The viewer's paging (LLGroupMgr::groupMembersRequestCoro): absent means all, which is bounded too.
+                int pageSize = rm.ContainsKey("page_size") ? rm["page_size"].AsInteger() : 0;
+                int pageStart = rm.ContainsKey("page_start") ? rm["page_start"].AsInteger() : 0;
+                int sortColumn = rm.ContainsKey("sort_column") ? rm["sort_column"].AsInteger() : 0;
+                bool sortDescending = rm.ContainsKey("sort_descending") && rm["sort_descending"].AsBoolean();
 
                 OSDMap defaults = new OSDMap();
                 defaults["default_powers"] = (ulong)Constants.DefaultEveryonePowers;
@@ -175,7 +202,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
                 OSDMap members = new OSDMap();
                 List<string> titleList = new List<string>();
                 int count = 0;
-                foreach (GroupMembersData gmd in groupService.GroupMembersRequest(null, m_scene, m_agentID, groupID))
+                foreach (GroupMembersData gmd in GroupMemberPaging.Page(groupService.GroupMembersRequest(null, m_scene, m_agentID, groupID), pageSize, pageStart, sortColumn, sortDescending))
                 {
                     OSDMap member = new OSDMap();
                     member["donated_square_meters"] = gmd.Contribution;

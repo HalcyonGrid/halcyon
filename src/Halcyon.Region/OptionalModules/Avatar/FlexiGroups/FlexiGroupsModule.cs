@@ -192,6 +192,15 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
 
             scene.EventManager.OnNewClient += OnNewClient;
             scene.EventManager.OnIncomingInstantMessage += OnGridInstantMessage;
+            if (!m_bansChecked)
+            {
+                m_bansChecked = true;
+                m_bansAvailable = m_groupData.GroupBansAvailable();
+                if (!m_bansAvailable)
+                    m_log.Warn("[GROUPS]: There is no group ban list (core upgrade 18 has not been run, or the groups provider has none), so GroupAPIv1 is not offered and no group bans anybody: run hc-database --upgrade --type core, then restart the region.");
+            }
+
+            scene.EventManager.OnRegisterCaps += (agentId, caps) => RegisterInvitationCaps(scene, agentId, caps);
             scene.EventManager.OnCompleteMovementToRegion += OnCompleteMovementToRegion;
 
             // The InstantMessageModule itself doesn't do this, 
@@ -584,93 +593,13 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
                     // Unknown invitation, or the group database is away: the second says so to the resident.
                     AlertIfUnavailable(remoteClient);
                 }
-                else if (m_debugEnabled)
+                else
                 {
-                    m_log.DebugFormat("[GROUPS]: Invite is for Agent {0} to Group {1}.", inviteInfo.AgentID, inviteInfo.GroupID);
-                }
+                    if (m_debugEnabled)
+                        m_log.DebugFormat("[GROUPS]: Invite is for Agent {0} to Group {1}.", inviteInfo.AgentID, inviteInfo.GroupID);
 
-                UUID fromAgentID = new UUID(im.fromAgentID);
-                if ((inviteInfo != null) && inviteInfo.Expired)
-                {
-                    // Past its life (decision 11 of brief 38): it makes no member, it is removed, and the one who answers is told why.
-                    if (fromAgentID == inviteInfo.AgentID)
-                    {
-                        m_groupData.RemoveAgentToGroupInvite(GetClientGroupRequestID(remoteClient), inviteID);
-                        if (im.dialog == (byte)InstantMessageDialog.GroupInvitationAccept && remoteClient != null)
-                            remoteClient.SendAgentAlertMessage(InvitationExpired, false);
-                    }
-                }
-                else if ((inviteInfo != null) && (fromAgentID == inviteInfo.AgentID))
-                {
-                    // Accept
-                    if (im.dialog == (byte)InstantMessageDialog.GroupInvitationAccept)
-                    {
-                        if (m_debugEnabled) m_log.DebugFormat("[GROUPS]: Received an accept invite notice.");
-
-                        // The invitation names a role (RoleID; Zero is Everyone). Checked again now, because the group may have changed since it was sent.
-                        GroupRequestID inviteRequest = GetClientGroupRequestID(remoteClient);
-                        UUID joinRole = inviteInfo.RoleID;
-                        string joinNote = String.Empty;
-                        if (joinRole != UUID.Zero)
-                        {
-                            GroupRecord inviteGroup = m_groupData.GetGroupRecord(inviteRequest, inviteInfo.GroupID, null);
-                            if (inviteGroup == null || !m_groupData.GetGroupRoles(inviteRequest, inviteInfo.GroupID).Exists(r => r.RoleID == joinRole))
-                            {
-                                // The role was deleted (that also deletes its invitations: this is the one that raced it) or the group is gone.
-                                m_groupData.RemoveAgentToGroupInvite(inviteRequest, inviteID);
-                                if (remoteClient != null)
-                                    remoteClient.SendAgentAlertMessage(InvitationNoLongerValid, false);
-                                return;
-                            }
-
-                            if (joinRole == inviteGroup.OwnerRoleID)
-                            {
-                                // The invitation does not record who sent it, so that they are still an owner cannot be checked: the invitee joins as a member and
-                                // an owner gives them the Owners role.
-                                joinRole = UUID.Zero;
-                                joinNote = " The Owners role has to be given to you by an owner.";
-                            }
-                        }
-
-                        // The invitation was checked above (it is the invitee's, it is not past its life, its role is there): the join itself still stops at the number of groups.
-                        if (!m_groupData.AddAgentToGroup(inviteRequest, inviteInfo.AgentID, inviteInfo.GroupID, joinRole, true))
-                        {
-                            if (!AlertIfUnavailable(remoteClient) && remoteClient != null)
-                                remoteClient.SendAgentAlertMessage(JoinFailed, false);
-                            return;
-                        }
-
-                        GridInstantMessage msg = new GridInstantMessage();
-                        msg.imSessionID = UUID.Zero.Guid;
-                        msg.fromAgentID = UUID.Zero.Guid;
-                        msg.toAgentID = inviteInfo.AgentID.Guid;
-                        msg.timestamp = (uint)Util.UnixTimeSinceEpoch();
-                        msg.fromAgentName = "Groups";
-                        msg.message = "You have been added to the group." + joinNote;
-                        msg.dialog = (byte)LibreMetaverse.InstantMessageDialog.MessageBox;
-                        msg.fromGroup = false;
-                        msg.offline = (byte)0;  // don't bother storing this one to fetch on login if user offline
-                        msg.ParentEstateID = 0;
-                        msg.Position = Vector3.Zero;
-                        msg.RegionID = UUID.Zero.Guid;
-                        msg.binaryBucket = new byte[0];
-
-                        OutgoingInstantMessage(msg, inviteInfo.AgentID);
-
-                        UpdateAllClientsWithGroupInfo(inviteInfo.AgentID);
-
-                        // TODO: If the inviter is still online, they need an agent dataupdate 
-                        // and maybe group membership updates for the invitee
-
-                        m_groupData.RemoveAgentToGroupInvite(GetClientGroupRequestID(remoteClient), inviteID);
-                    }
-
-                    // Reject
-                    if (im.dialog == (byte)InstantMessageDialog.GroupInvitationDecline)
-                    {
-                        if (m_debugEnabled) m_log.DebugFormat("[GROUPS]: Received a reject invite notice.");
-                        m_groupData.RemoveAgentToGroupInvite(GetClientGroupRequestID(remoteClient), inviteID);
-                    }
+                    // The client's own agent answers, whatever the message says it is from; an invitation sent to somebody else is not answered at all.
+                    AnswerInvitation(remoteClient, inviteInfo, im.dialog == (byte)InstantMessageDialog.GroupInvitationAccept);
                 }
             }
 
@@ -1696,6 +1625,190 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
         {
             m_groupData.TakeConnectionFailure();
         }
+
+        /// <summary>What answering an invitation came to.</summary>
+        internal enum InvitationResult
+        {
+            /// <summary>Accepted (the agent is a member now) or declined (the invitation is gone).</summary>
+            Done,
+            /// <summary>Nothing happened: the invitation was not the agent's, had expired, named a role that is gone, or the agent could not join (the agent was told why, as the UDP path always did).</summary>
+            Refused,
+        }
+
+        /// <summary>
+        /// Answers an invitation: the one place it is done, for the instant message a viewer sends (<c>GroupInvitationAccept</c>, <c>GroupInvitationDecline</c>) and for the capabilities
+        /// <c>AcceptGroupInvite</c> and <c>DeclineGroupInvite</c>, so that every path applies the same rules. The invitation must have been sent to the client's own agent (the id on the invitation,
+        /// never one the message or request carries), must not be past its life, and the role it names must still be there; the join itself still stops at the number of groups an agent may be in.
+        /// An invitation that is refused for a reason of its own (expired, role gone) is removed, so it is answered no more than once whatever the outcome. The resident is told why in an alert.
+        /// </summary>
+        internal InvitationResult AnswerInvitation(IClientAPI remoteClient, GroupInviteInfo inviteInfo, bool accept)
+        {
+            UUID inviteID = inviteInfo.InviteID;
+            GroupRequestID inviteRequest = GetClientGroupRequestID(remoteClient);
+
+            if (inviteInfo.AgentID != remoteClient.AgentId)
+                return InvitationResult.Refused;   // somebody else's invitation: not read, not removed, not told of
+
+            if (inviteInfo.Expired)
+            {
+                // Past its life (decision 11 of brief 38): it makes no member, it is removed, and the one who answers is told why.
+                m_groupData.RemoveAgentToGroupInvite(inviteRequest, inviteID);
+                if (accept)
+                    remoteClient.SendAgentAlertMessage(InvitationExpired, false);
+                return InvitationResult.Refused;
+            }
+
+            if (!accept)
+            {
+                if (m_debugEnabled) m_log.DebugFormat("[GROUPS]: Received a reject invite notice.");
+                m_groupData.RemoveAgentToGroupInvite(inviteRequest, inviteID);
+                return InvitationResult.Done;
+            }
+
+            if (m_debugEnabled) m_log.DebugFormat("[GROUPS]: Received an accept invite notice.");
+
+            // The invitation names a role (RoleID; Zero is Everyone). Checked again now, because the group may have changed since it was sent.
+            UUID joinRole = inviteInfo.RoleID;
+            string joinNote = String.Empty;
+            if (joinRole != UUID.Zero)
+            {
+                GroupRecord inviteGroup = m_groupData.GetGroupRecord(inviteRequest, inviteInfo.GroupID, null);
+                if (inviteGroup == null || !m_groupData.GetGroupRoles(inviteRequest, inviteInfo.GroupID).Exists(r => r.RoleID == joinRole))
+                {
+                    // The role was deleted (that also deletes its invitations: this is the one that raced it) or the group is gone.
+                    m_groupData.RemoveAgentToGroupInvite(inviteRequest, inviteID);
+                    remoteClient.SendAgentAlertMessage(InvitationNoLongerValid, false);
+                    return InvitationResult.Refused;
+                }
+
+                if (joinRole == inviteGroup.OwnerRoleID)
+                {
+                    // The invitation does not record who sent it, so that they are still an owner cannot be checked: the invitee joins as a member and
+                    // an owner gives them the Owners role.
+                    joinRole = UUID.Zero;
+                    joinNote = " The Owners role has to be given to you by an owner.";
+                }
+            }
+
+            // A ban made after the invitation was sent holds against it: the invitation goes and the invitee is told it is no longer good (the provider refuses the join too, whatever is asked of it).
+            if (m_groupData.IsAgentBanned(inviteInfo.GroupID, inviteInfo.AgentID))
+            {
+                m_groupData.RemoveAgentToGroupInvite(inviteRequest, inviteID);
+                remoteClient.SendAgentAlertMessage(InvitationNoLongerValid, false);
+                return InvitationResult.Refused;
+            }
+
+            // The invitation was checked above (it is the invitee's, it is not past its life, its role is there): the join itself still stops at the number of groups.
+            if (!m_groupData.AddAgentToGroup(inviteRequest, inviteInfo.AgentID, inviteInfo.GroupID, joinRole, true))
+            {
+                if (!AlertIfUnavailable(remoteClient))
+                    remoteClient.SendAgentAlertMessage(JoinFailed, false);
+                return InvitationResult.Refused;
+            }
+
+            GridInstantMessage msg = new GridInstantMessage();
+            msg.imSessionID = UUID.Zero.Guid;
+            msg.fromAgentID = UUID.Zero.Guid;
+            msg.toAgentID = inviteInfo.AgentID.Guid;
+            msg.timestamp = (uint)Util.UnixTimeSinceEpoch();
+            msg.fromAgentName = "Groups";
+            msg.message = "You have been added to the group." + joinNote;
+            msg.dialog = (byte)LibreMetaverse.InstantMessageDialog.MessageBox;
+            msg.fromGroup = false;
+            msg.offline = (byte)0;  // don't bother storing this one to fetch on login if user offline
+            msg.ParentEstateID = 0;
+            msg.Position = Vector3.Zero;
+            msg.RegionID = UUID.Zero.Guid;
+            msg.binaryBucket = new byte[0];
+
+            OutgoingInstantMessage(msg, inviteInfo.AgentID);
+
+            UpdateAllClientsWithGroupInfo(inviteInfo.AgentID);
+
+            // TODO: If the inviter is still online, they need an agent dataupdate
+            // and maybe group membership updates for the invitee
+
+            m_groupData.RemoveAgentToGroupInvite(inviteRequest, inviteID);
+            return InvitationResult.Done;
+        }
+
+        /// <summary>
+        /// <c>AcceptGroupInvite</c> and <c>DeclineGroupInvite</c> (docs/invitations.md): finds the invitation sent to this agent for this group and answers it as the instant message does. The
+        /// request names a group and nothing else, so the invitation can only be the caller's own.
+        /// </summary>
+        internal GroupInvitationCaps.Answer AnswerInvitationByCapability(Scene scene, UUID agentId, UUID groupId, bool accept)
+        {
+            ScenePresence presence = scene.GetScenePresence(agentId);
+            if (presence == null || presence.IsChildAgent)
+                return GroupInvitationCaps.Answer.Unavailable;   // the agent left, or is not in this region yet: the viewer asks again
+
+            IClientAPI client = presence.ControllingClient;
+            BeginAction();
+            GroupInviteInfo inviteInfo = m_groupData.GetAgentInviteToGroup(GetClientGroupRequestID(client), agentId, groupId);
+            if (inviteInfo == null)
+                return AlertIfUnavailable(client) ? GroupInvitationCaps.Answer.Unavailable : GroupInvitationCaps.Answer.NoInvitation;
+
+            return AnswerInvitation(client, inviteInfo, accept) == InvitationResult.Done ? GroupInvitationCaps.Answer.Done : GroupInvitationCaps.Answer.NoInvitation;
+        }
+
+        private void RegisterInvitationCaps(Scene scene, UUID agentId, Halcyon.Framework.Communications.Capabilities.Caps caps)
+        {
+            GroupInvitationCaps handler = new GroupInvitationCaps(agentId, m_capLimiter, 60, (agent, group, accept) => AnswerInvitationByCapability(scene, agent, group, accept));
+            caps.RegisterHandler("AcceptGroupInvite", new Halcyon.Framework.Servers.HttpServer.RestStreamHandler("POST", caps.CapsBase + "/" + UUID.Random(), handler.Accept) { MaxRequestBytes = GroupInvitationCaps.MaxRequestBytes });
+            caps.RegisterHandler("DeclineGroupInvite", new Halcyon.Framework.Servers.HttpServer.RestStreamHandler("POST", caps.CapsBase + "/" + UUID.Random(), handler.Decline) { MaxRequestBytes = GroupInvitationCaps.MaxRequestBytes });
+
+            if (m_bansAvailable)
+            {
+                // GroupAPIv1: the group's ban list. The same URL takes a GET for the list and a POST for a change (llgroupmgr.cpp).
+                GroupBanCaps bans = new GroupBanCaps(agentId, BanOperations(scene), m_banLimiter, 30);
+                Halcyon.Framework.Servers.HttpServer.RestStreamHandler post = new Halcyon.Framework.Servers.HttpServer.RestStreamHandler("POST", caps.CapsBase + "/" + UUID.Random(), bans.HandlePost) { MaxRequestBytes = GroupBanCaps.MaxRequestBytes };
+                caps.RegisterHandler("GroupAPIv1", post);
+                caps.RegisterAdditionalVerb("GroupAPIv1", new Halcyon.Framework.Servers.HttpServer.RestStreamHandler("GET", post.Path, bans.HandleGet));
+            }
+        }
+
+        /// <summary>GP_GROUP_BAN_ACCESS (roles_constants.h: <c>0x1 &lt;&lt; 51</c>): the power the viewer's "Banned Residents" tab needs.</summary>
+        internal const ulong BanPower = 1UL << 51;
+
+        private bool m_bansAvailable;
+        private bool m_bansChecked;
+        private readonly Halcyon.Region.CoreModules.Avatar.DisplayNames.AgentRateLimiter m_banLimiter = new Halcyon.Region.CoreModules.Avatar.DisplayNames.AgentRateLimiter();
+
+        private GroupBanCaps.Operations BanOperations(Scene scene)
+        {
+            return new GroupBanCaps.Operations
+            {
+                MayManage = (agent, group) => MayManageBans(scene, agent, group),
+                List = group => m_groupData.GetGroupBans(group),
+                Add = (group, target, by) => m_groupData.AddGroupBan(group, target, by, GroupBanCaps.MaxBansPerGroup),
+                Remove = (group, target) => m_groupData.RemoveGroupBan(group, target),
+                CannotBeBanned = (group, target) => m_groupData.GetGroupMembers(new GroupRequestID(), group, true).Exists(m => m.AgentID == target),
+            };
+        }
+
+        /// <summary>
+        /// Whether the agent may read and change the group's ban list: a member whose roles hold the ban power (the Owners role holds every power), or a god; and the group must exist. The one answer
+        /// for "not a member", "no such group" and "no such power" is false.
+        /// </summary>
+        internal bool MayManageBans(Scene scene, UUID agentId, UUID groupId)
+        {
+            ScenePresence presence = scene.GetScenePresence(agentId);
+            if (presence == null)
+                return false;
+
+            GroupRequestID request = GetClientGroupRequestID(presence.ControllingClient);
+            BeginAction();
+            if (m_groupData.GetGroupRecord(request, groupId, null) == null)
+                return false;
+
+            if (scene.Permissions.IsGod(agentId))
+                return true;
+
+            GroupMembershipData membership = m_groupData.GetAgentGroupMembership(request, agentId, groupId);
+            return membership != null && (membership.GroupPowers & BanPower) != 0;
+        }
+
+        private readonly Halcyon.Region.CoreModules.Avatar.DisplayNames.AgentRateLimiter m_capLimiter = new Halcyon.Region.CoreModules.Avatar.DisplayNames.AgentRateLimiter();
 
         /// <summary>
         /// When the action that just failed did so because the group database could not be reached, tells the resident so and

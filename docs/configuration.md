@@ -595,6 +595,16 @@ The `AgentProfile` and `UploadAgentProfileImage` capabilities ([profiles.md](pro
 | `WritesPerMinute` | `30` | Profile changes one agent may make in a minute (1 to 600), then `429`. |
 | `ImageUploadsPerHour` | `20` | Picture uploads (tickets for one) one agent may ask for in an hour (1 to 600), then `429`: every picture is an asset kept for ever. |
 
+## [Friends]
+
+Friendship offers and the `AcceptFriendship` and `DeclineFriendship` capabilities ([invitations.md](invitations.md)). Absent, every key has its default. The offers are kept in the core database (`[Startup] core_connection_string`, core upgrade 17).
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `OfferTtlDays` | `30` | How long a friendship offer stays good (1 to 365 days). After that an accept or a decline finds no offer. Chosen, not measured. |
+| `MaxOffersPerAgent` | `200` | The most offers one account may have waiting, and the most one recipient may hold (1 to 1000); the oldest goes when a new one arrives. |
+| `RequestsPerMinute` | `60` | Calls one agent may make to `AcceptFriendship` and `DeclineFriendship` in a minute (1 to 600), then `429`. |
+
 ## [AvatarFactory]
 
 | Key | Default | What it does |

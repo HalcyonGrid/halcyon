@@ -81,6 +81,22 @@ trailing bytes the sender added are dropped. Private notes are bounded by the ne
 (1000 notes an agent; a new note past it is `409`), and a note about an id that is no account is `404`. Display names are stored in NFC and refuse the blank-looking fillers (U+3164 and its kin) and stacks of more than
 three combining marks.
 
+## Invitations, offline messages and group bans: run core upgrades 17 and 18 (handoff brief 20 session B)
+
+A region now offers `AcceptFriendship`, `DeclineFriendship`, `AcceptGroupInvite`, `DeclineGroupInvite`, `ReadOfflineMsgs` (with the built-in offline message service only) and `GroupAPIv1`
+([invitations.md](invitations.md), [offline-messages/viewer-capability.md](offline-messages/viewer-capability.md), [groups.md](groups.md#the-ban-list)). **What you must do: run `hc-database --upgrade --type core` first.** It adds two
+tables to the core database, `friend_offers` (upgrade 17) and `group_bans` (upgrade 18); it changes no existing table, column or row, the website toolkit does not know them, and it is safe to run twice.
+
+**A region whose database lacks upgrade 17 logs one error when it loads and refuses friendship offers and their answers** (a friendship is now made only by answering an offer on record, so nothing can be checked without
+the table), and a resident is told offers are temporarily unavailable; **a region without upgrade 18 does not offer `GroupAPIv1`** and bans nobody. Nothing else about the region changes.
+
+**A behaviour change you may be asked about.** Until now the UDP `AcceptFriendship` made two accounts friends for whatever account it named, whether or not an offer had been made, so any logged-in resident could befriend any
+account. It now needs an offer made to the accepting account, answered once, within `[Friends] OfferTtlDays` (30), and a decline of an offer that was never made tells nobody. **Offers made before the upgrade have no record and
+cannot be accepted**: the offering account offers again. New settings: `[Friends]` (`OfferTtlDays` 30, `MaxOffersPerAgent` 200, `RequestsPerMinute` 60: [configuration.md](configuration.md#friends)).
+
+Two limits changed for a large group: **`GroupMemberData` answers a page of at most 1000, and with no page size a group of more than 5000 members is cut at 5000** (the viewer's default is no page size; groups that large
+needed one answer with a user-service call for every online member before). A ban stops an account joining a group (it does not remove a member); `GroupAPIv1` is the capability behind the viewer's Banned Residents tab.
+
 ## Upload URLs are unguessable, used once and expire
 
 The URL a viewer is given to send an upload to (a notecard or script save, a settings save, a new file, a baked texture) used to be the agent's capability path followed by a four-digit

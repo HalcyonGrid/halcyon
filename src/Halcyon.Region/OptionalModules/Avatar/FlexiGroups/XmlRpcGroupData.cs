@@ -350,6 +350,19 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
             return inviteInfo;
         }
 
+        public GroupInviteInfo GetAgentInviteToGroup(GroupRequestID requestID, UUID agentID, UUID groupID)
+        {
+            // The remote service's protocol finds an invitation only by its id, so the capabilities that name the group (AcceptGroupInvite, DeclineGroupInvite) answer "no invitation" here.
+            return null;
+        }
+
+        // The remote service's protocol has no ban list: nobody is banned and GroupAPIv1 is not offered with this provider.
+        public bool GroupBansAvailable() { return false; }
+        public bool IsAgentBanned(UUID groupID, UUID agentID) { return false; }
+        public List<GroupBanEntry> GetGroupBans(UUID groupID) { return new List<GroupBanEntry>(); }
+        public GroupBanResult AddGroupBan(UUID groupID, UUID agentID, UUID bannedBy, int maxBans) { return GroupBanResult.Unavailable; }
+        public bool RemoveGroupBan(UUID groupID, UUID agentID) { return false; }
+
         public void RemoveAgentToGroupInvite(GroupRequestID requestID, UUID inviteID)
         {
             Hashtable param = new Hashtable();

@@ -125,3 +125,7 @@ the process's name (a working name), whether it should also serve the legacy XML
 ## Note, 2026-11-18 (name final)
 
 The owner declared the name final: `Halcyon.OfflineMessages`, its image and its `[OfflineMessages]` settings section are no longer working names. The lines above that call it a working name are left as written.
+
+## Note, 2026-11-20 (`ReadOfflineMsgs` built)
+
+The capability `ReadOfflineMsgs` that the evidence above calls not built is built (handoff brief 20 session B): see [0002](0002-readofflinemsgs-answers-the-claim-and-deletes-after-the-write.md) and [viewer-capability.md](../viewer-capability.md). Nothing in the decisions above changed.

@@ -456,6 +456,31 @@ Added after the review of session A (the harness covers the rules; these are wha
 
 - [ ] **A script's names.** Rez a prim with a script that says `llGetDisplayName(llGetOwner())` and `llGetUsername(llGetOwner())` on touch, and `llRequestDisplayName` of a key of an avatar who is not in the region (a `dataserver` handler says the answer): after a display name change in the dialog it says the new name at once (the `llRequestDisplayName` one within 30 seconds if the change was made in another region), and the user name is lower case with a dot (`first.last`, the first name alone for the last name Resident).
 
+### Brief 20 session B: friendship and group invitations, offline messages, group bans
+
+The harness (`FriendshipCapabilityTests`, `GroupInvitationCapabilityTests`, `ReadOfflineMessagesCapabilityTests`, `GroupBanCapabilityTests`) is a LibreMetaverse client that calls the capabilities as a viewer does; it cannot
+show a toast, a dialog or a tab. These are the owner's checks, with Firestorm's OpenSim build (and Cool VL Viewer if there is time), three accounts, one of them able to log out and in ([invitations.md](invitations.md),
+[offline-messages/viewer-capability.md](offline-messages/viewer-capability.md), [groups.md](groups.md#the-ban-list)). Whether Firestorm uses the capability is its debug setting `FSUseReadOfflineMsgsCap` (Advanced > Show Debug
+Settings), on by default; with the setting off it sends the old request.
+
+- [ ] **A friendship offer to an absent friend.** A offers B friendship, then B is logged out (or logs in later). B logs in: the offer toast shows with A's name and message. Accept: the friends list shows A (online status
+      visible both ways), a calling card is in the Calling Cards folder, and A sees "B accepted your offer of friendship". Decline instead: A sees "B declined", and a new offer from A is possible.
+- [ ] **A friendship offer to a present friend.** The same with B logged in: the toast, accept and decline work (this is the UDP path, now checked against the offer record).
+- [ ] **An offer cannot be made twice into two friendships, and an old one is gone.** Accept an offer, have A offer again, accept again: still one friend, no error. Offers older than 30 days are gone (not testable by hand: skip).
+- [ ] **A group invitation to an absent member.** A (a group officer) invites B while B is logged out. B logs in: the invitation toast shows with the group's name; Join: the group appears in B's group list and B's
+      profile; the viewer asks for its data again and the group's roles tab shows B. Decline instead: nothing is added, and the invitation does not return at the next login.
+- [ ] **A group invitation to a present member**, the same by the instant message path.
+- [ ] **A stale invitation.** An invitation left unanswered past `InviteTtlDays` (set it to 1 in a test grid, wait a day, or edit `TMStamp` in `osgroupinvite`) says "This invitation has expired." and adds nothing.
+- [ ] **Offline messages arrive once.** A sends B three instant messages while B is out. B logs in: all three show, in order, once. Log out and in again: they do not return.
+- [ ] **Offline messages: the capability is used.** With the region's log at Debug, B's login shows no "Retrieving stored messages for B" line (that line is the old request's; the capability's reads are silent
+      unless something fails); with `FSUseReadOfflineMsgsCap` off, the line is there and the messages still arrive.
+- [ ] **A group notice and an inventory offer sent while away** arrive at login the way they always did (the notice in the group's notice list and as an IM, the inventory offer as an offer with Accept and Decline).
+- [ ] **The Banned Residents tab.** A (the group's owner) opens the group's Roles tab > Banned Residents: the list loads (empty). Ban B by name (the add button): B appears with today's date. B cannot be invited
+      ("That resident is banned from the group."), and an invitation B had before the ban cannot be accepted. Unban: B can be invited and join. The account asking is never offered as bannable, and a group owner cannot be banned.
+- [ ] **A member without the ban power** sees no Banned Residents tab content (or an empty list) and cannot ban; give a role the "Ban members" ability and the tab works for that member.
+- [ ] **A large group's member list.** In a group with more than 50 members the Members tab lists them (Firestorm's option "UseGroupMemberPagination" off: one answer, up to 5000). With the option **on**, **record** what the tab
+      shows: Halcyon answers the first page only (a known difference: the check request asks Second Life what it does).
+
 ### Brief 31: TLS in front of the grid (ADR 0030)
 
 Automated: `TlsViewerTests` (the pinned Caddy in `tls internal` mode in the layout of ADR 0030 decision 9, two host names and a route per region process; a headless viewer logs in over

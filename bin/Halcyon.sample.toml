@@ -795,6 +795,14 @@
 #    WritesPerMinute = 30
 #    ImageUploadsPerHour = 20
 
+# Friendship offers: the AcceptFriendship and DeclineFriendship capabilities and the record of an offer that a friendship needs (docs/invitations.md,
+#  docs/configuration.md). A section of its own; every key is optional and the values shown are the defaults. The offers are kept in the core
+#  database ([Startup] core_connection_string, core upgrade 17).
+#[Friends]
+#    OfferTtlDays = 30
+#    MaxOffersPerAgent = 200
+#    RequestsPerMinute = 60
+
 [ChatLogModule]
     # Enable or disable the serverside chat logging module as a whole. Unless a
     #  backend is set this doesn't do much.

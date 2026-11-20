@@ -43,6 +43,8 @@ using Halcyon.Region.Framework.Scenes;
 using Halcyon.Data.SimpleDB;
 using System.Text;
 using System.Data;
+using Halcyon.Region.CoreModules.Avatar.DisplayNames;
+using Caps = Halcyon.Framework.Communications.Capabilities.Caps;
 
 
 namespace Halcyon.Region.CoreModules.Avatar.Friends
@@ -117,6 +119,12 @@ namespace Halcyon.Region.CoreModules.Avatar.Friends
 
         private IGridServices m_gridServices = null;
 
+        // The friendship offers that wait for an answer (core upgrade 17, docs/invitations.md): a friendship needs one on record, made to the agent who answers it.
+        private FriendSettings m_settings = FriendSettings.FromConfig(null);
+        private FriendOfferStore m_offers;
+        private bool m_offersReady;
+        private readonly AgentRateLimiter m_capLimiter = new AgentRateLimiter();
+
         //private C5.HashSet<UUID> _newLogins = new C5.HashSet<UUID>();
 
         #region IRegionModule Members
@@ -133,6 +141,8 @@ namespace Halcyon.Region.CoreModules.Avatar.Friends
             {
                 if (m_scenes.Count == 0)
                 {
+                    ConfigureOffers(config);
+
                     scene.CommsManager.HttpServer.AddXmlRPCHandler("presence_update_bulk", processPresenceUpdateBulk);
                     scene.CommsManager.HttpServer.AddXmlRPCHandler("terminate_friend", processTerminateFriend);
 
@@ -149,7 +159,8 @@ namespace Halcyon.Region.CoreModules.Avatar.Friends
             }
             
             scene.RegisterModuleInterface<IFriendsModule>(this);
-            
+
+            scene.EventManager.OnRegisterCaps += (agentId, caps) => RegisterOfferCaps(scene, agentId, caps);
             scene.EventManager.OnNewClient += OnNewClient;
             scene.EventManager.OnIncomingInstantMessage += OnGridInstantMessage;
             scene.EventManager.OnAvatarEnteringNewParcel += AvatarEnteringParcel;
@@ -510,7 +521,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Friends
                     toUserClient.Scene, fromUserId, name, toUserClient.AgentId,
                     (byte)InstantMessageDialog.FriendshipOffered, offerMessage, false, Vector3.Zero); 
             
-                FriendshipOffered(msg);
+                FriendshipOffered(msg, null);
             }
             else
             {
@@ -534,7 +545,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Friends
                 {
                     ScenePresence initiator = GetAnyPresenceFromAgentID(client.AgentId);
                     im.fromAgentName = initiator != null ? initiator.Name : "(unknown)";
-                    FriendshipOffered(im);
+                    FriendshipOffered(im, client);
                 }
             }
             else if (im.dialog == (byte)InstantMessageDialog.FriendshipAccepted) // 39
@@ -553,7 +564,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Friends
         /// 
         /// <param name="im"></param>    
         /// <param name="client"></param>
-        private void FriendshipOffered(GridInstantMessage im)
+        private void FriendshipOffered(GridInstantMessage im, IClientAPI sender)
         {
             // this is triggered by the initiating agent:
             // A local agent offers friendship to some possibly remote friend.
@@ -566,8 +577,11 @@ namespace Halcyon.Region.CoreModules.Avatar.Friends
             // For interoperability, we have to clear that
             if (Util.isUUID(im.message)) im.message = String.Empty;
 
-            // be sneeky and use the initiator-UUID as transactionID. This means we can be stateless.
-            // we have to look up the agent name on friendship-approval, though.
+            // The offer is put on record before it is sent (core upgrade 17): a friendship is made only by answering an offer that was made to the one who answers, once.
+            if (!TryRecordOffer(im, sender))
+                return;
+
+            // The initiator's id is still the transaction id the viewer answers with: it names the offer (the pair is the key), and the answer is checked against the record.
             im.imSessionID = im.fromAgentID;
 
             if (m_TransferModule != null)
@@ -697,6 +711,67 @@ namespace Halcyon.Region.CoreModules.Avatar.Friends
             m_log.DebugFormat("[FRIEND]: Got approve friendship from {0} {1}, agentID {2}, tid {3}",
                               client.Name, client.AgentId, agentID, friendID);
 
+            // The answer is the client's own, whatever the packet says: the agent id of the packet is not read.
+            UUID folder = callingCardFolders != null && callingCardFolders.Count > 0 ? callingCardFolders[0] : FindCallingCardFolder(client.AgentId);
+            if (AcceptOffer(client, friendID, folder) == FriendshipCaps.Answer.NoOffer)
+                m_log.WarnFormat("[FRIEND]: {0} accepted a friendship offer from {1} that is not on record (never made to them, already answered or expired): ignored", client.AgentId, friendID);
+        }
+
+        /// <summary>
+        /// Accepts the offer <paramref name="friendID"/> made to the client's agent: the one place a friendship is made, for the UDP message and for <c>AcceptFriendship</c>. The offer is answered
+        /// (taken from the record) before anything is written, so an offer makes at most one friendship.
+        /// </summary>
+        private FriendshipCaps.Answer AcceptOffer(IClientAPI client, UUID friendID, UUID callingCardFolder)
+        {
+            FriendshipCaps.Answer taken = TakeOffer(client, friendID);
+            if (taken != FriendshipCaps.Answer.Done)
+                return taken;
+
+            if (IsFriend(client.AgentId, friendID))
+                return FriendshipCaps.Answer.Done;   // an offer from someone who is already a friend: the offer is used up and there is nothing to make
+
+            CompleteAcceptance(client, friendID, callingCardFolder);
+            return FriendshipCaps.Answer.Done;
+        }
+
+        private FriendshipCaps.Answer TakeOffer(IClientAPI client, UUID friendID)
+        {
+            if (!m_offersReady)
+            {
+                client.SendAlertMessage("Friendship offers are temporarily unavailable. Please try again later.");
+                return FriendshipCaps.Answer.Unavailable;
+            }
+
+            try
+            {
+                return m_offers.TryTake(client.AgentId, friendID, m_settings.OfferTtlSeconds) ? FriendshipCaps.Answer.Done : FriendshipCaps.Answer.NoOffer;
+            }
+            catch (Exception e)
+            {
+                m_log.ErrorFormat("[FRIEND]: Answering a friendship offer for {0} failed ({1})", client.AgentId, e.GetType().Name);
+                client.SendAlertMessage("Friendship offers are temporarily unavailable. Please try again later.");
+                return FriendshipCaps.Answer.Unavailable;
+            }
+        }
+
+        private bool IsFriend(UUID agentId, UUID otherId)
+        {
+            List<FriendListItem> friends = m_initialScene.CommsManager.GetUserFriendList(agentId);
+            return friends != null && friends.Exists(f => f.Friend == otherId);
+        }
+
+        private UUID FindCallingCardFolder(UUID agentId)
+        {
+            CachedUserInfo profile = m_initialScene.CommsManager.UserService.GetUserDetails(agentId);
+            InventoryFolderBase folder = profile == null ? null : profile.FindFolderForType((int)InventoryType.CallingCard);
+            return folder == null ? UUID.Zero : folder.ID;
+        }
+
+        /// <summary>What an accepted offer does: the friendship is stored for both, each is told, and the calling cards are made.</summary>
+        private void CompleteAcceptance(IClientAPI client, UUID friendID, UUID callingCardFolder)
+        {
+            UUID agentID = client.AgentId;
+
             // store the new friend persistently for both avatars
             m_initialScene.StoreAddFriendship(friendID, agentID, (uint) FriendRights.CanSeeOnline);
 
@@ -715,7 +790,8 @@ namespace Halcyon.Region.CoreModules.Avatar.Friends
                 m_log.Debug("[FRIEND]: Local agent detected.");
 
                 // create calling card
-                CreateCallingCard(client, friendID, callingCardFolders[0], friendPresence.Name);
+                if (callingCardFolder != UUID.Zero)
+                    CreateCallingCard(client, friendID, callingCardFolder, friendPresence.Name);
 
                 // local message means OnGridInstantMessage won't be triggered, so do the work here.
                 friendPresence.ControllingClient.SendInstantMessage(
@@ -733,8 +809,8 @@ namespace Halcyon.Region.CoreModules.Avatar.Friends
                 string name = m_initialScene.CommsManager.UserService.Key2Name(friendID,false);
 
                 // create calling card
-                if (!String.IsNullOrEmpty(name))
-                    CreateCallingCard(client, friendID, callingCardFolders[0], name);
+                if (!String.IsNullOrEmpty(name) && callingCardFolder != UUID.Zero)
+                    CreateCallingCard(client, friendID, callingCardFolder, name);
 
                 // Compose (remote) response to friend.
                 GridInstantMessage msg = new GridInstantMessage(client.Scene, agentID, client.Name, friendID,
@@ -759,10 +835,24 @@ namespace Halcyon.Region.CoreModules.Avatar.Friends
             m_log.DebugFormat("[FRIEND]: Got deny friendship from {0} {1}, agentID {2}, tid {3}",
                               client.Name, client.AgentId, agentID, friendID);
 
+            if (DeclineOffer(client, friendID) == FriendshipCaps.Answer.NoOffer)
+                m_log.WarnFormat("[FRIEND]: {0} declined a friendship offer from {1} that is not on record (never made to them, already answered or expired): ignored", client.AgentId, friendID);
+        }
+
+        /// <summary>
+        /// Declines the offer <paramref name="friendID"/> made to the client's agent, for the UDP message and for <c>DeclineFriendship</c>: the offer is ended and the one who made it is told.
+        /// No offer on record, no message: nobody can be sent "declined" for an offer that was never made.
+        /// </summary>
+        private FriendshipCaps.Answer DeclineOffer(IClientAPI client, UUID friendID)
+        {
+            FriendshipCaps.Answer taken = TakeOffer(client, friendID);
+            if (taken != FriendshipCaps.Answer.Done)
+                return taken;
+
             // Compose response to other agent.
-            GridInstantMessage msg = new GridInstantMessage(client.Scene, agentID, client.Name, friendID,
+            GridInstantMessage msg = new GridInstantMessage(client.Scene, client.AgentId, client.Name, friendID,
                                                             (byte)InstantMessageDialog.FriendshipDeclined,
-                                                            agentID.ToString(), false, Vector3.Zero);
+                                                            client.AgentId.ToString(), false, Vector3.Zero);
             // send decline to initiator
             if (m_TransferModule != null)
             {
@@ -772,7 +862,88 @@ namespace Halcyon.Region.CoreModules.Avatar.Friends
                     }
                 );
             }
+
+            return FriendshipCaps.Answer.Done;
         }
+
+        #region The offer record and the capabilities (docs/invitations.md)
+
+        private void ConfigureOffers(IConfigSource config)
+        {
+            m_settings = FriendSettings.FromConfig(config);
+
+            string connection = config.Configs["Startup"]?.GetString("core_connection_string", String.Empty);
+            if (String.IsNullOrEmpty(connection))
+            {
+                m_log.Error("[FRIEND]: [Startup] core_connection_string is not set, so friendship offers cannot be recorded and none is sent or answered in this region.");
+                return;
+            }
+
+            FriendOfferStore store = new FriendOfferStore(new ConnectionFactory("MySQL", connection));
+            try
+            {
+                if (!store.TableExists())
+                {
+                    m_log.Error("[FRIEND]: The core database has no friend_offers table (core upgrade 17), so friendship offers are refused in this region: run hc-database --upgrade --type core, then restart the region.");
+                    return;
+                }
+
+                int purged = store.DeleteExpired(m_settings.OfferTtlSeconds, 500);
+                if (purged > 0)
+                    m_log.InfoFormat("[FRIEND]: {0} expired friendship offer(s) removed", purged);
+            }
+            catch (Exception e)
+            {
+                // A database that cannot be asked now is not taken for one without the table: offers are tried, and a failure is a failure of that offer.
+                m_log.WarnFormat("[FRIEND]: The core database could not be asked about the friend_offers table ({0}); offers are tried anyway.", e.GetType().Name);
+            }
+
+            m_offers = store;
+            m_offersReady = true;
+        }
+
+        /// <summary>Writes the offer down before it is sent. False, with the sender told, when it could not be: an offer that is not on record cannot be answered, so it is not made.</summary>
+        private bool TryRecordOffer(GridInstantMessage im, IClientAPI sender)
+        {
+            if (m_offersReady)
+            {
+                try
+                {
+                    m_offers.Record(new UUID(im.fromAgentID), new UUID(im.toAgentID), m_settings.OfferTtlSeconds, m_settings.MaxOffersPerAgent);
+                    return true;
+                }
+                catch (Exception e)
+                {
+                    m_log.ErrorFormat("[FRIEND]: Recording a friendship offer from {0} failed ({1})", im.fromAgentID, e.GetType().Name);
+                }
+            }
+
+            if (sender != null)
+                sender.SendAlertMessage("Friendship offers are temporarily unavailable. Please try again later.");
+            return false;
+        }
+
+        private void RegisterOfferCaps(Scene scene, UUID agentId, Caps caps)
+        {
+            FriendshipCaps handler = new FriendshipCaps(agentId, m_settings, m_capLimiter, m_settings.RequestsPerMinute,
+                (invitee, from) => AnswerByCapability(scene, invitee, from, true),
+                (invitee, from) => AnswerByCapability(scene, invitee, from, false));
+
+            caps.RegisterHandler("AcceptFriendship", new RestStreamHandler("POST", caps.CapsBase + "/" + UUID.Random(), handler.Accept) { MaxRequestBytes = FriendshipCaps.MaxRequestBytes });
+            caps.RegisterHandler("DeclineFriendship", new RestStreamHandler("DELETE", caps.CapsBase + "/" + UUID.Random(), handler.Decline) { MaxRequestBytes = FriendshipCaps.MaxRequestBytes });
+        }
+
+        private FriendshipCaps.Answer AnswerByCapability(Scene scene, UUID invitee, UUID from, bool accept)
+        {
+            ScenePresence presence = scene.GetScenePresence(invitee);
+            if (presence == null)
+                return FriendshipCaps.Answer.Unavailable;   // the agent left between the request and now
+
+            IClientAPI client = presence.ControllingClient;
+            return accept ? AcceptOffer(client, from, FindCallingCardFolder(invitee)) : DeclineOffer(client, from);
+        }
+
+        #endregion
 
         private void OnTerminateFriendship(IClientAPI client, UUID agentID, UUID exfriendID)
         {

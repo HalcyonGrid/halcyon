@@ -38,6 +38,9 @@ using Halcyon.Configuration;
 using LibreMetaverse;
 using Halcyon.Framework;
 using Halcyon.Framework.Client;
+using Halcyon.Region.CoreModules.Avatar.DisplayNames;
+using LibreMetaverse.StructuredData;
+using Caps = Halcyon.Framework.Communications.Capabilities.Caps;
 using Halcyon.Region.Framework.Interfaces;
 using Halcyon.Region.Framework.Scenes;
 
@@ -65,7 +68,12 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
         // The most claims one login makes, a bound on a mailbox that never empties (200 messages at 100 a claim is two).
         private const int MaxClaimsPerPass = 20;
 
+        /// <summary>The most claims one <c>ReadOfflineMsgs</c> makes (a claim is up to 100 messages and a mailbox holds 200 by default): the answer is bounded, and what is left is delivered the UDP way.</summary>
+        internal const int MaxClaimsPerRead = 5;
+
         private Kind m_kind = Kind.Off;
+        private readonly AgentRateLimiter m_readLimiter = new AgentRateLimiter();
+        private readonly List<(Scene Scene, EventManager.RegisterCapsEvent Handler)> m_capsHooks = new List<(Scene, EventManager.RegisterCapsEvent)>();
         private bool enabled = true;
         private readonly List<Scene> m_SceneList = new List<Scene>();
         private OfflineMessageServiceClient m_service;
@@ -123,7 +131,24 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
 
                 scene.EventManager.OnNewClient += OnNewClient;
                 scene.EventManager.OnMakeRootAgent += OnMakeRootAgent;
+
+                // ReadOfflineMsgs is the built-in service's: a grid on the website toolkit's page (OfflineMessageURL) or the IM bridge answers the old request, which the viewer falls back to when
+                // a region does not offer the capability.
+                if (OffersReadOfflineMessages)
+                {
+                    EventManager.RegisterCapsEvent hook = (agentId, caps) => RegisterReadCap(agentId, caps);
+                    scene.EventManager.OnRegisterCaps += hook;
+                    m_capsHooks.Add((scene, hook));
+                }
             }
+        }
+
+        /// <summary>Whether <c>ReadOfflineMsgs</c> is offered: only with the built-in offline message service. With the website toolkit's page, the IM bridge or no offline store it is not.</summary>
+        internal bool OffersReadOfflineMessages { get { return m_kind == Kind.Service; } }
+
+        private void RegisterReadCap(UUID agentId, Caps caps)
+        {
+            caps.RegisterHandler("ReadOfflineMsgs", new ReadOfflineMessagesHandler(caps.CapsBase + "/" + UUID.Random(), agentId, this, m_readLimiter));
         }
 
         /// <summary>
@@ -245,6 +270,10 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
                     s.EventManager.OnNewClient -= OnNewClient;
                     s.EventManager.OnMakeRootAgent -= OnMakeRootAgent;
                 }
+
+                foreach ((Scene scene, EventManager.RegisterCapsEvent hook) in m_capsHooks)
+                    scene.EventManager.OnRegisterCaps -= hook;
+                m_capsHooks.Clear();
             }
 
             m_service?.Dispose();
@@ -411,7 +440,7 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
 
         // ---- tracking what is running (for an orderly stop and for tests) ----
 
-        private void Track(Task task)
+        internal void Track(Task task)
         {
             m_running[task] = 0;
             task.ContinueWith(t =>
@@ -745,6 +774,194 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
             }
         }
 
+        // ---- ReadOfflineMsgs (handoff brief 20 session B item 4, docs/offline-messages/viewer-capability.md) ----
+
+        /// <summary>
+        /// The claim half of <c>ReadOfflineMsgs</c>: claims the agent's messages from the built-in service (up to <see cref="MaxClaimsPerRead"/> times, until a claim comes back empty), puts the ones the
+        /// answer can carry into it, hands the others to the scene as the UDP path does and acknowledges those at once, and leaves the rest of the acknowledgement to <see cref="FinishReadAsync"/>, which runs
+        /// once the answer has been written: <b>a message is deleted at the service only when it was delivered</b>. What fails to read is released, what the service should never have handed out (another agent's, a
+        /// dialog off its list) is deleted without being shown to anyone, and a claim that is lost after something was gathered still answers with what was gathered. The agent must be a root agent here (nothing is
+        /// leased to an agent who is not), and only one read for an agent is in flight at a time, the guard the UDP request uses too.
+        /// </summary>
+        internal async Task<OfflineRead> ReadAsync(UUID agent)
+        {
+            OfflineRead read = new OfflineRead { Agent = agent };
+            Scene scene = m_kind == Kind.Service ? FindScene(agent) : null;
+            IClientAPI client = scene == null ? null : FindClient(agent);
+            if (client == null)
+            {
+                read.Status = 503;   // the viewer asks the old way, which waits for the agent to arrive
+                return read;
+            }
+
+            if (!m_retrieving.TryAdd(agent, client))
+            {
+                read.Status = 429;
+                return read;
+            }
+
+            read.Client = client;
+            read.HoldsGuard = true;
+            OSDArray messages = new OSDArray();
+            try
+            {
+                bool lastWasEmpty = false;
+                for (int round = 0; round < MaxClaimsPerRead; round++)
+                {
+                    if (round > 0 && FindScene(agent) == null)
+                        break;   // the agent went away: nothing more is leased to nobody
+
+                    ClaimAnswer claim;
+                    try
+                    {
+                        using (CancellationTokenSource timeout = new CancellationTokenSource(ClaimTimeout))
+                            claim = await m_service.ClaimAsync(agent, timeout.Token).ConfigureAwait(false);
+                    }
+                    catch (Exception e)
+                    {
+                        m_log.WarnFormat("{0} Claiming offline messages for {1} failed: {2}", Tag, agent, Describe(e));
+                        claim = null;
+                    }
+
+                    if (claim == null || claim.IsBad)
+                    {
+                        if (claim != null)
+                            m_log.WarnFormat("{0} The reply to the claim for {1} was not what the service's contract says ({2}) and was dropped", Tag, agent, claim.BadReplyType);
+                        // The rows may be leased (an attempt was counted): they come back when the lease lapses. What was gathered before is still delivered.
+                        if (read.Claims.Count == 0)
+                            read.Status = 503;
+                        lastWasEmpty = true;
+                        break;
+                    }
+
+                    if (claim.Messages.Count == 0)
+                    {
+                        lastWasEmpty = true;
+                        break;
+                    }
+
+                    ReadClaim readClaim = new ReadClaim { ClaimId = claim.ClaimId };
+                    List<long> deliveredNow = new List<long>();
+                    foreach (ClaimedIm message in claim.Messages)
+                    {
+                        if (message.Im == null)
+                        {
+                            readClaim.Failed.Add(message.Id);   // cannot be read: released, and the service spends it
+                            continue;
+                        }
+
+                        // What the service hands over is checked again here, as the UDP path does: nothing for another agent and nothing it would never have stored is shown to anyone; it is
+                        // deleted (it would be claimed at every login otherwise), by its id and never its text.
+                        if (!IsStoredByTheService(message.Im) || new UUID(message.Im.toAgentID) != agent)
+                        {
+                            m_log.WarnFormat("{0} A claimed offline message for {1} was rejected and is deleted, id {2} dialog {3}: it is not one the service stores or is not for this agent", Tag, agent, message.Id, message.Im.dialog);
+                            deliveredNow.Add(message.Id);
+                            continue;
+                        }
+
+                        if (OfflineMessageLlsd.IsCarried(message.Im))
+                        {
+                            messages.Add(OfflineMessageLlsd.ToLlsd(message.Im));
+                            readClaim.Carried.Add(message.Id);
+                            continue;
+                        }
+
+                        Scene here = FindScene(agent);
+                        bool? handedOver = here == null ? null : HandOver(here, message);
+                        if (handedOver == true)
+                            deliveredNow.Add(message.Id);
+                        else
+                            readClaim.Failed.Add(message.Id);
+                    }
+
+                    read.Claims.Add(readClaim);
+
+                    if (deliveredNow.Count > 0)
+                    {
+                        try
+                        {
+                            using (CancellationTokenSource timeout = new CancellationTokenSource(ClaimTimeout))
+                                await m_service.AckAsync(agent, claim.ClaimId, deliveredNow, Array.Empty<long>(), timeout.Token).ConfigureAwait(false);
+                        }
+                        catch (Exception e)
+                        {
+                            // The rows keep their lease and come back at the next login: the honest repeat.
+                            m_log.WarnFormat("{0} Acknowledging {1} offline message(s) for {2} failed: {3}; they are delivered again at the next login", Tag, deliveredNow.Count, agent, Describe(e));
+                        }
+                    }
+
+                    if (round == MaxClaimsPerRead - 1)
+                        read.Truncated = true;   // the bound was reached with a claim that was not empty: there may be more
+                }
+
+                if (lastWasEmpty)
+                    read.Truncated = false;
+
+                read.Body["messages"] = messages;
+            }
+            catch (Exception e)
+            {
+                // Nothing can be told to the viewer: what was claimed is released, and the viewer asks the old way.
+                m_log.ErrorFormat("{0} Reading offline messages for {1} failed: {2}", Tag, agent, e.GetType().Name);
+                read.Status = 503;
+                read.Body = new OSDMap();
+                foreach (ReadClaim claim in read.Claims)
+                {
+                    claim.Failed.AddRange(claim.Carried);
+                    claim.Carried.Clear();
+                }
+            }
+
+            return read;
+        }
+
+        /// <summary>
+        /// The acknowledgement half, once the answer has been written (<paramref name="written"/> true) or could not be (false): what the answer carried is delivered in the first case and released in the
+        /// second, what failed is released either way, each under its own claim id. A message the viewer may have read is never released, and one it never got is never deleted. Runs once: a second call
+        /// does nothing. When the read stopped at its bound with more waiting and the answer went out, the rest is delivered the UDP way.
+        /// </summary>
+        internal async Task FinishReadAsync(OfflineRead read, bool written)
+        {
+            lock (read)
+            {
+                if (read.Finished)
+                    return;
+                read.Finished = true;
+            }
+
+            try
+            {
+                foreach (ReadClaim claim in read.Claims)
+                {
+                    List<long> delivered = written ? claim.Carried : new List<long>();
+                    List<long> failed = new List<long>(claim.Failed);
+                    if (!written)
+                        failed.AddRange(claim.Carried);
+                    if (delivered.Count == 0 && failed.Count == 0)
+                        continue;
+
+                    try
+                    {
+                        using (CancellationTokenSource timeout = new CancellationTokenSource(ClaimTimeout))
+                            await m_service.AckAsync(read.Agent, claim.ClaimId, delivered, failed, timeout.Token).ConfigureAwait(false);
+                    }
+                    catch (Exception e)
+                    {
+                        // What was carried keeps its lease and comes back at the next login (it may be shown twice, never lost); what was released lapses by itself.
+                        m_log.WarnFormat("{0} Acknowledging {1} and releasing {2} offline message(s) for {3} failed: {4}; their leases lapse by themselves", Tag, delivered.Count, failed.Count, read.Agent, Describe(e));
+                    }
+                }
+            }
+            finally
+            {
+                if (read.HoldsGuard)
+                    m_retrieving.TryRemove(new KeyValuePair<UUID, IClientAPI>(read.Agent, read.Client));
+            }
+
+            if (written && read.Truncated && FindScene(read.Agent) != null)
+                RetrieveInstantMessages(read.Client);   // the rest, the UDP way (a viewer that falls back asks for it too)
+        }
+
         // ---- when a message cannot be delivered ----
 
         private static bool IsDialog(GridInstantMessage im, InstantMessageDialog dialog)
@@ -885,5 +1102,27 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
                     "User is not logged in. " + result,
                     false, new Vector3()));
         }
+    }
+
+    /// <summary>One claim of a <c>ReadOfflineMsgs</c>: the messages whose fate depends on whether the answer was written (<see cref="Carried"/>) and the ones to release whatever happens.</summary>
+    internal sealed class ReadClaim
+    {
+        public string ClaimId;
+        public readonly List<long> Carried = new List<long>();
+        public readonly List<long> Failed = new List<long>();
+    }
+
+    /// <summary>What a <c>ReadOfflineMsgs</c> has done so far: the answer to send, the claims to finish, and whether the read stopped at its bound with more waiting.</summary>
+    internal sealed class OfflineRead
+    {
+        /// <summary>200 with <see cref="Body"/>; 429 when a read for the agent is already in flight; 503 when nothing can be offered now (the agent is not a root agent here, the service did not answer).</summary>
+        public int Status = 200;
+        public OSDMap Body = new OSDMap();
+        public bool Truncated;
+        internal UUID Agent;
+        internal IClientAPI Client;
+        internal bool HoldsGuard;
+        internal bool Finished;
+        internal readonly List<ReadClaim> Claims = new List<ReadClaim>();
     }
 }
