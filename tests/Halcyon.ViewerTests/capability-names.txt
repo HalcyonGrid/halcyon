@@ -6,7 +6,10 @@ CopyInventoryFromNotecard
 CreateTaskInventoryItem
 DeclineFriendship
 DeclineGroupInvite
+DispatchRegionInfo
 EnvironmentSettings
+EstateAccess
+EstateChangeInfo
 EventQueueGet
 ExtEnvironment
 FetchInventory2
