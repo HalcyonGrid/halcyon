@@ -97,6 +97,27 @@ namespace Halcyon.Region.Tests.Groups
         }
 
         [Test]
+        public void ASortTheViewerAsksForOrdersTheWholeListAndTheOwnersLeadOnlyWhereNothingIsSorted()
+        {
+            // The viewer that asks for a sort and a page gets that page of the sorted list (the owners are wherever the sort puts them: every page arrives); with no sort the owners lead,
+            // and with no page size the owners lead whatever the sort, because that answer is cut.
+            List<GroupMembersData> members = Group(300);
+            for (int i = 0; i < members.Count; i++)
+            {
+                GroupMembersData m = members[i];
+                m.Contribution = m.IsOwner ? 0 : 1 + (int)(m.AgentID.Guid.ToByteArray()[0] % 50);
+                members[i] = m;
+            }
+
+            List<GroupMembersData> sorted = GroupMemberPaging.Page(members, 300, 0, 2, true);
+            Assert.That(sorted.Select(m => m.Contribution), Is.Ordered.Descending, "a page of the sorted list: by what they donated, the most first");
+            Assert.That(sorted.Take(2).Any(m => m.IsOwner), Is.False, "the owners donated nothing: they are not first");
+
+            List<GroupMembersData> unpaged = GroupMemberPaging.Page(members, 0, 0, 2, true);
+            Assert.That(unpaged.Take(2).All(m => m.IsOwner), Is.True, "an answer that is cut keeps the owners inside the cut, whatever the sort");
+        }
+
+        [Test]
         public void ANoPageSizeRequestIsCutAtTheBoundWithTheOwnersAndOfficersInsideItAndLeavesNoCursor()
         {
             List<GroupMembersData> members = Group(12000);

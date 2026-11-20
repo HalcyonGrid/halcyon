@@ -41,10 +41,12 @@ namespace Halcyon.Region.CoreModules.Capabilities
             if (members == null || members.Count == 0)
                 return new List<GroupMembersData>();
 
-            // The owners come first, then the members who hold a power beyond the Everyone role's, then the rest, whatever the sort: a cut (a page, or the bound on an unpaged answer) never hides the
-            // people who matter, and the viewer's eject and role screens find them in the first page. Inside a tier the viewer's sort applies, and the account id is the last key in every order: the same
-            // members in the same order whatever order the rows came in.
-            IOrderedEnumerable<GroupMembersData> ordered = members.OrderBy(Tier);
+            // The owners come first, then the members who hold a power beyond the Everyone role's, then the rest: a cut never hides the people who matter, and the viewer's eject and role screens find
+            // them in the first page. That is the order when nothing is sorted (no column, or the name column, which the region cannot sort) and for an answer that is cut (no page size), where the
+            // sort applies inside each tier. A viewer that asks for a sort and a page gets that page of the sorted list: its pages arrive in turn (the cursor), so nobody is hidden. The account id is the
+            // last key in every order: the same members in the same order whatever order the rows came in.
+            bool sorted = pageSize > 0 && sortColumn >= 2 && sortColumn <= 4;
+            IOrderedEnumerable<GroupMembersData> ordered = sorted ? members.OrderBy(m => 0) : members.OrderBy(Tier);
             switch (sortColumn)
             {
                 case 2:
@@ -61,7 +63,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
                     break;
             }
 
-            IEnumerable<GroupMembersData> sorted = ordered.ThenBy(m => m.AgentID.Guid);
+            IEnumerable<GroupMembersData> inOrder = ordered.ThenBy(m => m.AgentID.Guid);
 
             int take;
             int skip;
@@ -76,7 +78,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
                 skip = 0;
             }
 
-            return sorted.Skip(skip).Take(take).ToList();
+            return inOrder.Skip(skip).Take(take).ToList();
         }
     }
 }
