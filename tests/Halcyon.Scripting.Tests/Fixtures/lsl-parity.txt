@@ -1,66 +1,72 @@
 # Replayed by LslParityTests. One case per line: the case as the Second Life harness reads it (suite parity),
-# a tab, the expected answer as harness tokens joined by |, a tab, the level of that answer.
+# a tab, the answer Second Life gave as harness tokens joined by |, a tab, the level of that answer, and for a case on which
+# Halcyon differs a fourth column: the answer Halcyon gives today.
 # Tokens: s: string (percent-encoded), i: integer, f: float; a list argument sits between [ and ].
 # Levels: Measured (run in Second Life), Documented (the wiki or C99), Recalled (an issue's report), Known.
-# Source: sl-checks/requests/24-parity/gen.py in the handoff folder; nothing here is Measured yet (register row
-# 'Hex float casts (#64), llList2ListStrided on short lists (#113)').
-cast-001|(float)|s:42	f:42.0	Known
-cast-002|(float)|s:1.5	f:1.5	Known
-cast-003|(float)|s:0x1p20	f:1048576.0	Recalled
-cast-004|(float)|s:0x1.5p5	f:42.0	Documented
-cast-005|(float)|s:0X1P-2	f:0.25	Documented
-cast-006|(float)|s:-0x1p3	f:-8.0	Documented
-cast-007|(float)|s:%2B0x1p3	f:8.0	Documented
-cast-008|(float)|s:0x1.8	f:1.5	Documented
-cast-009|(float)|s:0x10	f:16.0	Documented
-cast-010|(float)|s:0x.8p1	f:1.0	Documented
-cast-011|(float)|s:0x	f:0.0	Documented
-cast-012|(float)|s:0xg	f:0.0	Documented
-cast-013|(float)|s:0x1p	f:1.0	Documented
-cast-014|(float)|s:%200x1p4	f:16.0	Documented
-cast-015|(float)|s:0x1p4z	f:16.0	Documented
-cast-016|(float)|s:0x1P%2B4	f:16.0	Documented
-cast-017|(float)|s:0x1.0000000000000000001p0	f:1.0	Documented
-cast-018|(float)|s:0x1p200	f:Infinity	Documented
-cast-020|(float)|s:1e3	f:1000.0	Known
-cast-021|(float)|s:.5	f:0.5	Known
-cast-022|(float)|s:5.	f:5.0	Known
-cast-023|(float)|s:-.5e1	f:-5.0	Known
-cast-024|(float)|s:abc	f:0.0	Known
-cast-025|(float)|s:0	f:0.0	Known
-cast-026|(float)|s:0.5x	f:0.5	Known
-str-0-0|llList2ListStrided|i:0|i:-1|i:0|[|]		Known
-str-0-1|llList2ListStrided|i:0|i:-1|i:1|[|]		Known
-str-0-2|llList2ListStrided|i:0|i:-1|i:2|[|]		Known
-str-0-3|llList2ListStrided|i:0|i:-1|i:3|[|]		Known
-str-0-4|llList2ListStrided|i:0|i:-1|i:4|[|]		Known
-str-1-0|llList2ListStrided|i:0|i:-1|i:0|[|i:1|]	i:1	Recalled
-str-1-1|llList2ListStrided|i:0|i:-1|i:1|[|i:1|]	i:1	Recalled
-str-1-2|llList2ListStrided|i:0|i:-1|i:2|[|i:1|]	i:1	Recalled
-str-1-3|llList2ListStrided|i:0|i:-1|i:3|[|i:1|]	i:1	Recalled
-str-1-4|llList2ListStrided|i:0|i:-1|i:4|[|i:1|]	i:1	Recalled
-str-2-0|llList2ListStrided|i:0|i:-1|i:0|[|i:1|i:2|]	i:1|i:2	Known
-str-2-1|llList2ListStrided|i:0|i:-1|i:1|[|i:1|i:2|]	i:1|i:2	Known
-str-2-2|llList2ListStrided|i:0|i:-1|i:2|[|i:1|i:2|]	i:1	Known
-str-2-3|llList2ListStrided|i:0|i:-1|i:3|[|i:1|i:2|]	i:1	Known
-str-2-4|llList2ListStrided|i:0|i:-1|i:4|[|i:1|i:2|]	i:1	Known
-str-3-0|llList2ListStrided|i:0|i:-1|i:0|[|i:1|i:2|i:3|]	i:1|i:2|i:3	Known
-str-3-1|llList2ListStrided|i:0|i:-1|i:1|[|i:1|i:2|i:3|]	i:1|i:2|i:3	Known
-str-3-2|llList2ListStrided|i:0|i:-1|i:2|[|i:1|i:2|i:3|]	i:1|i:3	Known
-str-3-3|llList2ListStrided|i:0|i:-1|i:3|[|i:1|i:2|i:3|]	i:1	Known
-str-3-4|llList2ListStrided|i:0|i:-1|i:4|[|i:1|i:2|i:3|]	i:1	Known
-str-4-0|llList2ListStrided|i:0|i:-1|i:0|[|i:1|i:2|i:3|i:4|]	i:1|i:2|i:3|i:4	Known
-str-4-1|llList2ListStrided|i:0|i:-1|i:1|[|i:1|i:2|i:3|i:4|]	i:1|i:2|i:3|i:4	Known
-str-4-2|llList2ListStrided|i:0|i:-1|i:2|[|i:1|i:2|i:3|i:4|]	i:1|i:3	Known
-str-4-3|llList2ListStrided|i:0|i:-1|i:3|[|i:1|i:2|i:3|i:4|]	i:1|i:4	Known
-str-4-4|llList2ListStrided|i:0|i:-1|i:4|[|i:1|i:2|i:3|i:4|]	i:1	Known
-str-eq-01|llList2ListStrided|i:1|i:1|i:1|[|i:1|i:2|i:3|]	i:2	Documented
-str-eq-02|llList2ListStrided|i:1|i:1|i:2|[|i:1|i:2|i:3|]		Documented
-str-eq-03|llList2ListStrided|i:2|i:2|i:2|[|i:1|i:2|i:3|]	i:3	Documented
-str-eq-04|llList2ListStrided|i:0|i:0|i:3|[|i:1|i:2|i:3|]	i:1	Documented
-str-eq-05|llList2ListStrided|i:-1|i:-1|i:1|[|i:1|i:2|i:3|]	i:3	Documented
-str-eq-06|llList2ListStrided|i:0|i:0|i:1|[|i:1|]	i:1	Documented
-str-eq-07|llList2ListStrided|i:0|i:0|i:5|[|i:1|]	i:1	Documented
-str-eq-08|llList2ListStrided|i:3|i:3|i:3|[|i:1|i:2|i:3|i:4|]	i:4	Documented
-str-eq-09|llList2ListStrided|i:0|i:0|i:1|[|]		Documented
-str-eq-10|llList2ListStrided|i:5|i:5|i:1|[|i:1|i:2|i:3|]		Documented
+# Source: harness suite parity 1, Second Life Server 2026-10-21.39669442371 (Main channel not recorded), region Great
+# Controversy, Firestorm 7.2.5, 2026-11-19; every case here is Measured. 62 cases asked and answered, self-test passed.
+# A line with a fourth column is a known difference: LslParityTests pins Halcyon's answer (green) and has an Explicit test
+# that expects Second Life's. The decision on each is the owner's (align, keep, look further); when it is taken the fourth
+# column goes (Halcyon aligned) or the line moves to a record that keeps the difference.
+cast-001|(float)|s:42	f:42.0	Measured
+cast-002|(float)|s:1.5	f:1.5	Measured
+cast-003|(float)|s:0x1p20	f:1048576.0	Measured
+cast-004|(float)|s:0x1.5p5	f:42.0	Measured
+cast-005|(float)|s:0X1P-2	f:0.25	Measured
+cast-006|(float)|s:-0x1p3	f:-8.0	Measured
+cast-007|(float)|s:%2B0x1p3	f:8.0	Measured
+cast-008|(float)|s:0x1.8	f:1.5	Measured
+cast-009|(float)|s:0x10	f:16.0	Measured
+cast-010|(float)|s:0x.8p1	f:1.0	Measured
+cast-011|(float)|s:0x	f:0.0	Measured
+cast-012|(float)|s:0xg	f:0.0	Measured
+cast-013|(float)|s:0x1p	f:1.0	Measured
+cast-014|(float)|s:%200x1p4	f:16.0	Measured
+cast-015|(float)|s:0x1p4z	f:16.0	Measured
+cast-016|(float)|s:0x1P%2B4	f:16.0	Measured
+cast-017|(float)|s:0x1.0000000000000000001p0	f:1.0	Measured
+cast-018|(float)|s:0x1p200	f:Infinity	Measured
+cast-020|(float)|s:1e3	f:1000.0	Measured
+cast-021|(float)|s:.5	f:0.5	Measured
+cast-022|(float)|s:5.	f:5.0	Measured
+cast-023|(float)|s:-.5e1	f:-5.0	Measured
+cast-024|(float)|s:abc	f:0.0	Measured
+cast-025|(float)|s:0	f:0.0	Measured
+cast-026|(float)|s:0.5x	f:0.5	Measured
+str-0-0|llList2ListStrided|i:0|i:-1|i:0|[|]		Measured
+str-0-1|llList2ListStrided|i:0|i:-1|i:1|[|]		Measured
+str-0-2|llList2ListStrided|i:0|i:-1|i:2|[|]		Measured
+str-0-3|llList2ListStrided|i:0|i:-1|i:3|[|]		Measured
+str-0-4|llList2ListStrided|i:0|i:-1|i:4|[|]		Measured
+str-1-0|llList2ListStrided|i:0|i:-1|i:0|[|i:1|]	i:1	Measured
+str-1-1|llList2ListStrided|i:0|i:-1|i:1|[|i:1|]	i:1	Measured
+str-1-2|llList2ListStrided|i:0|i:-1|i:2|[|i:1|]	i:1	Measured
+str-1-3|llList2ListStrided|i:0|i:-1|i:3|[|i:1|]	i:1	Measured
+str-1-4|llList2ListStrided|i:0|i:-1|i:4|[|i:1|]	i:1	Measured
+str-2-0|llList2ListStrided|i:0|i:-1|i:0|[|i:1|i:2|]	i:1|i:2	Measured
+str-2-1|llList2ListStrided|i:0|i:-1|i:1|[|i:1|i:2|]	i:1|i:2	Measured
+str-2-2|llList2ListStrided|i:0|i:-1|i:2|[|i:1|i:2|]	i:1	Measured
+str-2-3|llList2ListStrided|i:0|i:-1|i:3|[|i:1|i:2|]	i:1	Measured
+str-2-4|llList2ListStrided|i:0|i:-1|i:4|[|i:1|i:2|]	i:1	Measured
+str-3-0|llList2ListStrided|i:0|i:-1|i:0|[|i:1|i:2|i:3|]	i:1|i:2|i:3	Measured
+str-3-1|llList2ListStrided|i:0|i:-1|i:1|[|i:1|i:2|i:3|]	i:1|i:2|i:3	Measured
+str-3-2|llList2ListStrided|i:0|i:-1|i:2|[|i:1|i:2|i:3|]	i:1|i:3	Measured
+str-3-3|llList2ListStrided|i:0|i:-1|i:3|[|i:1|i:2|i:3|]	i:1	Measured
+str-3-4|llList2ListStrided|i:0|i:-1|i:4|[|i:1|i:2|i:3|]	i:1	Measured
+str-4-0|llList2ListStrided|i:0|i:-1|i:0|[|i:1|i:2|i:3|i:4|]	i:1|i:2|i:3|i:4	Measured
+str-4-1|llList2ListStrided|i:0|i:-1|i:1|[|i:1|i:2|i:3|i:4|]	i:1|i:2|i:3|i:4	Measured
+str-4-2|llList2ListStrided|i:0|i:-1|i:2|[|i:1|i:2|i:3|i:4|]	i:1|i:3	Measured
+str-4-3|llList2ListStrided|i:0|i:-1|i:3|[|i:1|i:2|i:3|i:4|]	i:1|i:4	Measured
+str-4-4|llList2ListStrided|i:0|i:-1|i:4|[|i:1|i:2|i:3|i:4|]	i:1	Measured
+str-eq-01|llList2ListStrided|i:1|i:1|i:1|[|i:1|i:2|i:3|]	i:2	Measured
+str-eq-02|llList2ListStrided|i:1|i:1|i:2|[|i:1|i:2|i:3|]		Measured
+str-eq-03|llList2ListStrided|i:2|i:2|i:2|[|i:1|i:2|i:3|]	i:3	Measured
+str-eq-04|llList2ListStrided|i:0|i:0|i:3|[|i:1|i:2|i:3|]	i:1	Measured
+str-eq-05|llList2ListStrided|i:-1|i:-1|i:1|[|i:1|i:2|i:3|]	i:3	Measured
+str-eq-06|llList2ListStrided|i:0|i:0|i:1|[|i:1|]	i:1	Measured
+str-eq-07|llList2ListStrided|i:0|i:0|i:5|[|i:1|]	i:1	Measured
+str-eq-08|llList2ListStrided|i:3|i:3|i:3|[|i:1|i:2|i:3|i:4|]	i:4	Measured
+str-eq-09|llList2ListStrided|i:0|i:0|i:1|[|]		Measured
+str-eq-10|llList2ListStrided|i:5|i:5|i:1|[|i:1|i:2|i:3|]		Measured
+str-neg-01|llList2ListStrided|i:0|i:-1|i:-1|[|i:1|i:2|i:3|i:4|]	i:1|i:2|i:3|i:4	Measured	i:4|i:3|i:2|i:1
+str-neg-02|llList2ListStrided|i:0|i:-1|i:-2|[|i:1|i:2|i:3|i:4|]	i:1|i:3	Measured	i:4|i:2

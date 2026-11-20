@@ -1,0 +1,26 @@
+# Replayed by LslProfileReplayTests. One case per line: the case as the Second Life harness reads it (suite profile), a tab,
+# the answer Second Life gave reduced to the rule, a tab, the level, a tab, Second Life's raw numbers (Mono's bytes, not
+# Phlox's: never compared), and for a case on which Halcyon differs two more columns: the answer Halcyon gives today and why.
+# The cases are order-dependent (the profiling state lives in the harness script): they run in this order, once.
+# What each answer means, as i:1 (yes) or i:0 (no):
+#   prof-before         the peak is zero before anything was profiled
+#   prof-seq-50, -200   profiling on: the peak is above zero | the allocation raised it | it did not rise after PROFILE_NONE |
+#                       it is still above zero after PROFILE_NONE
+#   prof-after-none     the peak read later is the one the sequence left (kept after PROFILE_NONE)
+#   prof-restart        profiling on again: the new peak is NOT below the old one (0: the old peak was cleared, the peak
+#                       restarted at the script's use at that moment)
+#   prof-after-restart  the peak read later is kept: not zero, not below the one the restart read (Second Life's is equal to it
+#                       to the byte; Phlox's own bookkeeping between the read and the stop makes its a little above)
+#   prof-flag-N         llScriptProfiler(N) (N other than 0 and 1): the peak grew when the script allocated (1: it profiles)
+# Source: harness suite profile 1, Second Life Server 2026-10-21.39669442371 (channel not recorded), region Great Controversy,
+# Firestorm 7.2.5, 2026-11-19. 9 cases asked and answered, self-test passed; every answer is Measured. Mono's byte counts are
+# not Phlox's, so the rule is what is compared.
+prof-before|llGetSPMaxMemory	i:1	Measured	0
+prof-seq-50|sequence|i:50	i:1|i:1|i:1|i:1	Measured	1 1 1 1 19186 20390 20390
+prof-after-none|llGetSPMaxMemory	i:1	Measured	20390
+prof-restart|restart	i:0	Measured	0 19106
+prof-after-restart|llGetSPMaxMemory	i:1	Measured	19106
+prof-flag-2|flag|i:2	i:0	Measured	0 19106 19106
+prof-flag-3|flag|i:3	i:0	Measured	0 19186 19186	i:1	Second Life: only PROFILE_SCRIPT_MEMORY itself (1) starts profiling, 3 does not; Halcyon tests the memory bit, so any odd value starts it
+prof-flag-neg|flag|i:-1	i:0	Measured	0 19186 19186	i:1	Second Life: only PROFILE_SCRIPT_MEMORY itself (1) starts profiling, -1 does not; Halcyon tests the memory bit, so any odd value starts it
+prof-seq-200|sequence|i:200	i:1|i:1|i:1|i:1	Measured	1 1 1 1 19186 23160 23160
