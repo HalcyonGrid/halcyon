@@ -2151,12 +2151,14 @@ namespace Halcyon.Region.Framework.Scenes
                         if (userInfo != null)
                         {
                             InventoryItemBase item = userInfo.FindItem(itemID);
+                            bool fromLibrary = false;
 
                             // Try library
                             // XXX clumsy, possibly should be one call
                             if (null == item)
                             {
                                 item = CommsManager.LibraryRoot.FindItem(itemID);
+                                fromLibrary = item != null;
                             }
 
                             if (item != null)
@@ -2168,7 +2170,7 @@ namespace Halcyon.Region.Framework.Scenes
                                     return;
                                 }
 
-                                part.ParentGroup.AddInventoryItem(remoteClient, primLocalID, item, copyID);
+                                part.ParentGroup.AddInventoryItem(remoteClient, primLocalID, item, copyID, fromLibrary);
                                 m_log.InfoFormat(
                                     "[PRIM INVENTORY]: Update with item {0} requested of prim {1} for {2}",
                                     item.Name, primLocalID, remoteClient.Name);
@@ -2265,7 +2267,7 @@ namespace Halcyon.Region.Framework.Scenes
                             if (!Permissions.CanEditObjectInventory(part.ParentGroup.UUID, remoteClient.AgentId))
                                 return;
 
-                            part.ParentGroup.AddInventoryItem(remoteClient, localID, item, copyID);
+                            part.ParentGroup.AddInventoryItem(remoteClient, localID, item, copyID, fromLibrary);
                             part.Inventory.CreateScriptInstance(copyID, 0, ScriptStartFlags.None, DefaultScriptEngine, 0, null);
 
                             part.GetProperties(remoteClient);

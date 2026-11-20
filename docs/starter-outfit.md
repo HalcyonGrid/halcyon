@@ -136,6 +136,10 @@ a texture after a grid has loaded the outfit, raise `[outfit] revision`**: the a
 (`tests/Halcyon.Framework.Tests/Fixtures/library-and-asset-set-ids.txt`) needs the new asset lines (`HALCYON_UPDATE_LIBRARY_IDS=1 mise exec -- dotnet test tests/Halcyon.Framework.Tests --filter LibraryAndAssetSetIdsTests`).
 Accounts already dressed keep the items (and the asset ids) they were given.
 
+**The library owner change (ADR inventory/0005) changed the bytes of the six wearable `.dat` files without a revision bump**: their text names the library's new owner id as creator and owner, under the same asset ids. As above, an asset
+store never replaces an asset it holds, so a grid that already loaded the outfit keeps the old text (the old id inside) and a fresh grid gets the new. This is harmless (nothing parses a wearable's text for an owner) and needs no action; a
+bump would only have given the same wearables new asset ids.
+
 The default asset sets are stored by the first region to start against an asset store, and a marker file (`AssetSets.xml.loaded`, in `HALCYON_DATA_DIR` when that is set) names the sets stored, one per line. A start stores
 the sets in `AssetSets.xml` that the marker does not name, so **a grid that has run before loads this set by itself at its first region start** (the marker an older version wrote is empty: every set is tried once and the
 assets already held are kept, never replaced or deleted); a set that could not be stored in full is tried again at the next start. A new grid, and the Compose grids, start with an empty store and need nothing.

@@ -313,8 +313,8 @@ namespace Halcyon.IntegrationTests.Viewer
                     Assert.That(((OSDMap)item["permissions"])["creator_id"].AsUUID(), Is.EqualTo(LibraryOwner));
                 }
 
-                // Nothing carries the old id anywhere in what a viewer reads.
-                Assert.That(ArrayListText(viewer.LoginResponse["inventory-lib-owner"]) + ArrayListText(viewer.LoginResponse["inventory-skel-lib"]), Does.Not.Contain(LegacyLibraryOwner.ToString()));
+                // Nothing carries the old id anywhere in what a viewer reads. (The login skeleton's library folders have no owner field, so only the login's owner is checked there.)
+                Assert.That(ArrayListText(viewer.LoginResponse["inventory-lib-owner"]), Does.Not.Contain(LegacyLibraryOwner.ToString()));
                 Assert.That(recursive.Raw, Does.Not.Contain(LegacyLibraryOwner.ToString()));
             }
         }

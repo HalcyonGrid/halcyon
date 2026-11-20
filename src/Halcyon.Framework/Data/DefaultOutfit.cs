@@ -274,7 +274,7 @@ namespace Halcyon.Data
                     CurrentPermissions = source.CurrentPermissions & source.BasePermissions & Allowed,
                     GroupPermissions = 0,
                     EveryOnePermissions = 0,
-                    NextPermissions = source.NextPermissions & Allowed,
+                    NextPermissions = source.NextPermissions & source.BasePermissions & Allowed,
                 };
                 storage.CreateItem(copy);
                 progress.Copied++;
