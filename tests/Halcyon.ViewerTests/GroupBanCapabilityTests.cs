@@ -81,6 +81,12 @@ namespace Halcyon.IntegrationTests.Viewer
             return resident;
         }
 
+        /// <summary>The id of an account that exists: a ban of an id that is no account is a 404.</summary>
+        private static async Task<UUID> Account(string who)
+        {
+            return (await World.CreateAccount(who, "Groups" + Guid.NewGuid().ToString("N").Substring(0, 6))).Id;
+        }
+
         private static void StoreInvitation(UUID group, UUID agent)
         {
             Sql("INSERT INTO osgroupinvite (InviteID, GroupID, RoleID, AgentID) VALUES (@i, @g, '00000000-0000-0000-0000-000000000000', @a)", ("@i", UUID.Random().ToString()), ("@g", group.ToString()), ("@a", agent.ToString()));
@@ -102,7 +108,7 @@ namespace Halcyon.IntegrationTests.Viewer
         {
             await using Resident alice = await GroupTestKit.NewResident("Alice", false);
             UUID group = await CreateGroup(alice);
-            UUID target = UUID.Random();
+            UUID target = await Account("Target");   // a ban is of an account that exists
 
             OSDMap after = List(await Post(alice, group, 1, target));
             Assert.That(after.Keys, Is.EqualTo(new[] { target.ToString() }));
@@ -228,7 +234,7 @@ namespace Halcyon.IntegrationTests.Viewer
             for (int i = 0; i < 499; i++)
                 Sql("INSERT INTO group_bans (group_id, agent_id, banned_at, banned_by) VALUES (@g, @a, UNIX_TIMESTAMP(), @b)", ("@g", group.ToString()), ("@a", UUID.Random().ToString()), ("@b", alice.Id.ToString()));
 
-            OSDMap list = List(await Post(alice, group, 1, UUID.Random(), UUID.Random(), UUID.Random()));
+            OSDMap list = List(await Post(alice, group, 1, await Account("One"), await Account("Two"), await Account("Three")));
             Assert.That(list.Count, Is.EqualTo(500), "one fitted and the answer is the list as it is");
             Assert.That(Bans(group), Is.EqualTo(500));
         }

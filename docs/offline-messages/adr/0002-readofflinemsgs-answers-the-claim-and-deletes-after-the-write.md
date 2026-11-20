@@ -17,8 +17,12 @@ message the answer carried counts as delivered.
 1. **The capability is the region's second reader of the claim and acknowledge protocol.** It claims through `OfflineMessageModule`'s service client and acknowledges through it; it reads no table and adds no second client. It is offered **only in the module's `service` mode**: with `OfflineMessageURL` (the website toolkit's page) or the IM bridge (which cannot be combined with the service) it is not offered, and the
    viewer sends the old `RetrieveInstantMessages`, which those answer. "Not offered" is the answer that harms nothing and needs no case for each way a grid can be configured.
 2. **A message is deleted only after the answer that carried it was written.** The HTTP server tells a handler whether its answer went out (`OSHttpResponse.Completed`, called once from the write's completion); the
-   carried messages are acknowledged `delivered` then, and `failed` (released, to be claimed again) if it did not. An answer that cannot be written loses nothing. "Written" is the last byte handed to the connection:
-   a viewer that dies after receiving and before showing loses the messages, which the UDP path also does.
+   carried messages are acknowledged `delivered` then, and `failed` (released, to be claimed again) if it did not. An answer that the server could not write is given back and loses nothing. **The honest limit:**
+   "written" is the last byte handed to the network stack, not that the viewer read it, so a message whose answer was handed over and then lost with the connection (the viewer's request timed out
+   at the same moment, the connection dropped, the viewer died before showing it) can be lost; the UDP path has the same property. The window is small and bounded: the claims of one read share a budget
+   (`[Messaging] OfflineMessageReadBudgetSeconds`, 8 s, 2 to 30) well under the viewer's own 30 s request timeout, an answer that would come later than that is given back unsent, and the viewer
+   never acknowledges, so it has no way to ask for a message again: its fallback to the UDP request (after a failed request only) finds nothing that was already deleted. Which statuses the viewer
+   retries is in [viewer-capability.md](../viewer-capability.md).
 3. **The answer carries only the messages that need no module**: an ordinary message, a message from an object, a friendship offer and its decline, a group invitation. The rest (a group notice, a friendship acceptance, the
    inventory offers and their answers) are handed to the scene exactly as the UDP path hands them, because a module does work when each arrives (a calling card, the notice's pending item, a transfer) and a copy of that
    work in the capability would drift. They are acknowledged as the UDP path acknowledges them, after the scene took them.
