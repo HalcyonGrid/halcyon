@@ -114,11 +114,16 @@ namespace Halcyon.IntegrationTests.Viewer
             Assert.That(ReadPasswordColumns(account), Is.EqualTo(before), "an Argon2id login writes nothing");
 
             // The operator's view of the migration: this account is counted among those with Argon2id.
+            // The console's answer goes to the user server's output, which holds every answer given since the world started (earlier fixtures may have asked too),
+            // so this test counts the answers there are before it asks and waits for one more: reading "the last answer" after waiting for "any answer" read an
+            // earlier one (or none) before this one was printed. The console command reads the database directly (it does not use the 5-second cache of
+            // GET /v1/users/password-stats), so the account made above is in the count at once and nothing needs to wait for a cache window.
+            Regex answer = new Regex(@"(\d+) accounts: (\d+) with Argon2id, (\d+) with only the legacy hash");
+            int answered = answer.Matches(World.UserServer.Output()).Count;
             World.UserServer.WriteLine("show password-stats");
-            await WaitFor(() => Regex.Matches(World.UserServer.Output(), @"(\d+) accounts: (\d+) with Argon2id, (\d+) with only the legacy hash").Count > 0
-                && Regex.Matches(World.UserServer.Output(), @"accounts: (\d+) with Argon2id").Count > 0, "show password-stats to answer");
-            MatchCollection answers = Regex.Matches(World.UserServer.Output(), @"accounts: (\d+) with Argon2id");
-            Assert.That(int.Parse(answers[answers.Count - 1].Groups[1].Value), Is.GreaterThanOrEqualTo(1), World.UserServer.OutputTail());
+            await WaitFor(() => answer.Matches(World.UserServer.Output()).Count > answered, "show password-stats to answer");
+            MatchCollection answers = answer.Matches(World.UserServer.Output());
+            Assert.That(int.Parse(answers[answered].Groups[2].Value), Is.GreaterThanOrEqualTo(1), World.UserServer.OutputTail());
         }
 
         private static string[] ReadPasswordColumns(ViewerAccount account)

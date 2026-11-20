@@ -36,11 +36,16 @@ namespace Halcyon.IntegrationTests.Viewer
             return script.Replace(start, start + "\n        llSay(0, \"ready\");");
         }
 
-        /// <summary>The avatars the viewer has been told of other than its own: the bots, here.</summary>
+        /// <summary>
+        /// The partner the script makes, as the viewer is told of it: the avatars named "Pair ..." (the script's FIRST name) in the sim. Not every avatar but the viewer's own: the region is shared by the
+        /// whole assembly's fixtures, and an avatar an earlier fixture left behind (the bots of <c>BotOutfitFromPrimTests</c> are not removed when their owner leaves, and a viewer that has logged out
+        /// is told of for a moment more) is no partner. Counting those failed these tests in a full run (an earlier fixture's two bots made "no partner yet" false at once, and "the partner to leave"
+        /// time out after the partner had gone) and passed them alone.
+        /// </summary>
         private static Avatar[] Others(GodRezObjectTests.Visitor visitor)
         {
             Simulator sim = visitor.Viewer.Client.Network.CurrentSim;
-            return sim.ObjectsAvatars.Values.Where(a => a.ID != visitor.Viewer.Client.Self.AgentID).ToArray();
+            return sim.ObjectsAvatars.Values.Where(a => a.ID != visitor.Viewer.Client.Self.AgentID && a.FirstName == "Pair").ToArray();
         }
 
         private static float Distance(GodRezObjectTests.Visitor visitor, Avatar other)
