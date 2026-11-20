@@ -46,6 +46,15 @@ namespace Halcyon.Region.CoreModules.Avatar.DisplayNames
         /// <summary>Counts one request of <paramref name="agent"/>; false when it is the <paramref name="limit"/>+1th or later in the window (it is not counted then).</summary>
         public bool TryTake(UUID agent, int limit)
         {
+            return TryTake(agent, limit, 1);
+        }
+
+        /// <summary>
+        /// Counts <paramref name="count"/> requests of <paramref name="agent"/> at once (a capability that is charged per entry of a request): all of them or none. False, and nothing counted, when they
+        /// would take the agent past <paramref name="limit"/> in the window.
+        /// </summary>
+        public bool TryTake(UUID agent, int limit, int count)
+        {
             long now = m_time.GetTimestamp();
             long window = (long)(m_window.TotalSeconds * m_time.TimestampFrequency);
 
@@ -66,13 +75,13 @@ namespace Halcyon.Region.CoreModules.Avatar.DisplayNames
                 if (!m_windows.TryGetValue(agent, out (long Start, int Count) entry) || now - entry.Start >= window)
                     entry = (now, 0);
 
-                if (entry.Count >= limit)
+                if (entry.Count + (long)count > limit)
                 {
                     m_windows[agent] = entry;
                     return false;
                 }
 
-                m_windows[agent] = (entry.Start, entry.Count + 1);
+                m_windows[agent] = (entry.Start, entry.Count + count);
                 return true;
             }
         }

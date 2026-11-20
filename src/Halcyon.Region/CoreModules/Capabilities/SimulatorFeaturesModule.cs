@@ -212,6 +212,9 @@ namespace Halcyon.Region.CoreModules.Capabilities
                 // Bakes on Mesh (handoff brief 15): the viewer, told so, bakes eleven slots and sends all of them in AgentSetAppearance and the
                 // cached texture requests; the region stores them with the appearance and hands them to every observer (docs/bakes-on-mesh.md).
                 m_features["BakesOnMeshEnabled"] = true;
+                // PBR materials (handoff brief 17 stage d, ADR 0042 point 4): the viewer's own swatch preview of a material. The material editor and the PBR tab are offered by the UpdateMaterial*
+                // capabilities (llmaterialeditor.cpp, capabilitiesAvailable), not by this; GLTFEnabled is the glTF scene switch and the terrain keys are another feature: neither is announced.
+                m_features["PBRMaterialSwatchEnabled"] = true;
                 // Animated mesh (handoff brief 15 session 2): the two limits Firestorm reads from this map (llagentbenefits.cpp and llviewerobject.cpp); announced only while the region does it.
                 if (m_animatedObjects.Enabled)
                 {

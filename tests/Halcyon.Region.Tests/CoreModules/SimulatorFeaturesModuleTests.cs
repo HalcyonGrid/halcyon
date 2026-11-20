@@ -40,7 +40,11 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(shapes.Keys.OrderBy(k => k), Is.EqualTo(new[] { "convex", "none", "prim" }));
 
             // Features of other briefs, and of Second Life only: absent, not false, so a viewer cannot mistake them for an answer.
-            foreach (string key in new[] { "GLTFEnabled", "PBRTerrainEnabled", "PBRMaterialSwatchEnabled",
+            // PBR materials (brief 17 stage d, ADR 0042 point 4): the viewer's own swatch preview of a material. The editor and the PBR tab are gated on the two UpdateMaterial* capabilities (llmaterialeditor.cpp,
+            // capabilitiesAvailable), not on this; GLTFEnabled is the viewer's glTF scene switch (llviewermenu.cpp, enable_gltf) and stays unannounced, as do the terrain keys.
+            Assert.That(features["PBRMaterialSwatchEnabled"].AsBoolean(), Is.True);
+
+            foreach (string key in new[] { "GLTFEnabled", "PBRTerrainEnabled",
                 "PBRTerrainTransformsEnabled", "MaxTextureResolution", "LuaScriptsEnabled", "VoiceServerType", "god_names", "HostName" })
                 Assert.That(features.ContainsKey(key), Is.False, key + " is announced but Halcyon does not provide it.");
         }

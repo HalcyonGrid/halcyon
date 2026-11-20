@@ -4,8 +4,8 @@ Second Life added physically based materials in 2023 and 2024: a face of an obje
 textures, their factors, alpha mode, double-sidedness, texture transforms), and can carry a per-face **override** of any of those values. Firestorm's OpenSim build draws them and offers the material
 editor and the PBR tab of the build tool when the region offers the material capabilities ([ADR 0042](adr/0042-pbr-materials.md), handoff brief 17, built in stages).
 
-This page is the feature's page: each stage adds its section. **Stage a (what a face stores), stage b (the material document, the asset store's check, the blank material, archives) and stage c (material items and the two inventory capabilities) are built**: the
-sections below. Applying a material to a face (`ModifyMaterialParams`), the override messages and the LSL functions are the stages that follow: **from stage c Firestorm shows its material editor and the PBR tab, and a material can be made and saved, but it cannot yet be applied to a face.** Every claim about a viewer carries a level: **Documented** (read in Firestorm `master`, the OpenSim build's source, with the
+This page is the feature's page: each stage adds its section. **Stage a (what a face stores), stage b (the material document, the asset store's check, the blank material, archives), stage c (material items and the two inventory capabilities) and stage d (applying a material to a face: `ModifyMaterialParams`) are built**: the
+sections below. The override messages and the LSL functions are the stages that follow: **from stage c Firestorm shows its material editor and the PBR tab, and from stage d a material can be applied to a face, removed, and given an override, so the editor and the PBR tab work end to end; what is not there yet is the message that shows an override to the other viewers (stage e).** Every claim about a viewer carries a level: **Documented** (read in Firestorm `master`, the OpenSim build's source, with the
 file and function), **Recalled** (not read) or **Measured** (run). Nothing here is Measured in Second Life.
 
 ## What is stored
@@ -232,11 +232,111 @@ Texture ids inside the document are **not** checked against any inventory (as no
 any grid service (the inventory service is not touched: the region writes the item as it does for settings; scaling: no change).
 
 **What a viewer sees now.** `UpdateMaterialAgentInventory` and `UpdateMaterialTaskInventory` are offered, so Firestorm's material editor opens and its PBR tab shows
-(`LLMaterialEditor::capabilitiesAvailable`). **Applying a material to a face needs `ModifyMaterialParams`, which is stage 17d: until then a face cannot be given a material** (the viewer logs the failure and refreshes
-its panel).
+(`LLMaterialEditor::capabilitiesAvailable`). **Applying a material to a face is `ModifyMaterialParams`, the next section** (stage d): a region that has stage c and not d offers an editor that saves and a build tool that cannot apply
+(the viewer logs the failure and refreshes its panel), so the two are taken together.
 
 **What a stage that reads a material to use it must do.** A stored asset of type 57 from before stage b, or one written outside a region, was never checked: any path that reads a material **to use it** reads it
-through the asset store and the checker (`TryReadAsset`), as the archive gatherer does. Saving never reads one.
+through the asset store and the checker (`TryReadAsset`), as the archive gatherer does. Saving never reads one. Applying a material is that stage: the next section.
+
+## Applying a material: who may, and which assets
+
+**The protocol, as the viewer speaks it.** **Documented** (`llgltfmateriallist.cpp`: `queueApply`, `queueModify`, `queueUpdate`, `flushUpdatesOnce`, `modifyMaterialCoro`, `is_valid_update`; `llcorehttputil.cpp`,
+`requestPostWithLLSD`): the viewer posts an **LLSD XML array** (`LLSDSerialize::toXML`) of at most **255** maps to the capability `ModifyMaterialParams`, each `{ object_id: uuid, side: integer, asset_id?: uuid, gltf_json?: string }`;
+`object_id` is the prim's own id (a child prim of a linkset is asked by its own id). With `asset_id` it applies a material (the null id removes it) and `gltf_json` is the face's override to go with it (`""` is none: an apply
+always sends the key); without `asset_id` it sets the face's whole override (`""` clears it). The answer is read as `{ success: boolean, message?: string }`; any other HTTP status is a failure the viewer only logs
+(and it refreshes its panel). **The viewer never sends the `0x80` parameter**, so this request is the only way a client changes a face's material. The viewer's own `side` is a face index; `-1` is allowed by its validity check.
+LibreMetaverse 3.3.0's `ObjectManager.ApplyMaterialAsync` and `SetMaterialOverrideAsync` post the same body (**Measured**: `PbrMaterialTests` drive the capability through them).
+
+**The capability.** `ModifyMaterialParams` (`ModifyMaterialParamsModule`, listed in `RegionModuleCatalog`; `capability-names.txt` gains it on purpose): **`POST` only, a body of at most 3 MiB** (more is `413`, unread: 255 entries
+of the largest override, 8 KiB of JSON with every character escaped in LLSD XML, fit with room). The body is read through `LlsdGuard` (the one guard for LLSD from a viewer: XML only, no document type or entity, a nesting and
+node limit, no text over 16 KiB) and must be an array: anything else is `400 { success: false, message }`. More entries than `MaxUpdatesPerRequest` (255) is `400` and nothing is applied. The agent must be standing in the region
+(a root agent: a capability that outlives its avatar, or a neighbour's child agent, is `403`). Entries are counted against the agent's minute (`UpdatesPerAgentPerMinute`, `AgentRateLimiter`, **per entry, all or none**): over it is
+`429` for the whole request and nothing is applied, and the count is left as it was.
+
+**Each entry is checked and applied on its own, in order**, and a refusal of one does not stop the rest:
+
+| Step | Refused with |
+| --- | --- |
+| an entry that is not a map, with no `object_id` of type uuid or no `side` of type integer, an `asset_id` that is not a uuid, a `gltf_json` that is not a string, or neither `asset_id` nor `gltf_json` | "That change is not valid." |
+| the prim is found by id (`Scene.GetSceneObjectPart`) in a live object | "The object cannot be found." |
+| the agent may edit the object: `Permissions.CanEditObject(group, agent, Modify)`, **the texture edit's own rule** (`SceneGraph.UpdatePrimTexture`) | "You may not modify that object." |
+| `side` is `-1` or a face of the prim (`SceneObjectPart.GetNumberOfSides`, at most 45) | "That face does not exist." |
+| `asset_id` may be named (below) | "That material cannot be used." |
+| `gltf_json` passes `GltfMaterialDocument.TryReadOverride` (the checker of stage b: at most 8 KiB, the glTF subset, normalised) | "That override cannot be applied: " and the checker's fixed reason |
+| the invariants of the apply path (below) | "That face has no material.", "The object cannot hold that." |
+
+The answer is `{ success: true }` when every entry was applied, else `{ success: false, message }` with **the first refusal's fixed phrase**; **no phrase carries any of the request** (an id, a document), and a refusal does not say whether
+an asset exists. **The viewer that asked is sent each prim of a refused entry as it is** (`SendAsItIs`: a full update with its extra data to that viewer alone), which puts the face it predicted back; no one else is sent anything for
+a refused entry, and nothing is sent for a prim the viewer was never sent (a refusal is not a way to ask for objects out of view). An applied entry sends nothing of its own: the scene's update loop tells every viewer that has the
+prim. Debug log lines carry ids only.
+
+**Who may.** `CanEditObject` with the modify right, so exactly the people who may change a prim's texture: the owner of an object that gives modify, a friend who was given the edit right, a god where the grid has them, and the wearer
+of an attachment (not a friend of the wearer). Tested against the real permissions module, `GltfMaterialPermissionTests`.
+
+**Which assets: the rule** (`MaterialAssetUse`, Halcyon's own, ADR 0042 point 5; Second Life's server rule is **Recalled**). An asset id alone is not a right: an entry may apply
+
+1. the **null id** (remove the material) or the **blank material**;
+2. an asset a **face of the same linkset** already has (re-applying, copying a face to a face);
+3. an asset a **material item in the contents of any prim of the linkset** names (asset type 57 and inventory type 26: the path the viewer takes for a material that is not free, `LLSelectMgr::selectionSetGLTFMaterial` and
+   `LLToolDragAndDrop::handleDropMaterialProtections` put the item into the object first, so the object's permissions carry the item's restrictions to its next owner);
+4. an asset a **material item of the agent's own inventory** names that the agent owns with **copy, modify and transfer in its current permissions** (the case the viewer applies without putting the item in the object), or a material item of the
+   **library** (owned by the library owner, ADR inventory/0005: the viewer's own `from_library` rule, whatever its permissions). An agent item with copy and transfer but not modify, or with no transfer, is refused: it has to go into the object first.
+
+**and** the asset must then be **stored, of type 57, and pass `GltfMaterialDocument.TryReadAsset`**: it is read through the asset store, **once for each distinct id in a request** and never kept past it (AGENTS.md rule 7), so a material stored before
+stage b's check, or written outside a region, is never applied (its holder's own viewer can still open it). A stored asset that is not a material, a missing asset, a document that fails the checker and an id no rule names are **the same refusal**.
+The rules that cost nothing (the null id, the blank material, the linkset's faces and contents) are asked first, and the agent's inventory and the library are read only when they do not settle it, **once** for each id in a request.
+The blank material is stored only once the default asset sets have been loaded (a running grid has done it): a grid that has not has no blank material to apply, and the request is refused as for any asset that is not stored.
+
+**The race.** The viewer sends the item it moves into an object (a UDP `UpdateTaskInventory`) and the capability request independently, and does not wait for the item (its own comment: "TODO: check to see if adding the item was successful"). When no rule
+holds and the asset **is** a stored, checked material (so there is something the item may be naming), the request **waits for the contents rule, polling the linkset's contents every 50 ms, once for the request and for at most two seconds in all** (a clock
+started by the first entry that waits, so two entries that wait cost one wait), and then refuses. An id that is not a stored material is refused at once and costs no wait. The request thread blocks for the wait (the per-agent limit bounds how often
+that can be asked); no cleaner way was found without holding the answer open across threads for a capability that answers once.
+
+## The apply path (`GltfMaterialService`)
+
+`Scene.GltfMaterials` is the one place a face's material and override change, and the one 17f's LSL functions will call; **it holds the invariants and nothing about who may ask** (permission and the asset rule are the caller's: a viewer and a script are held
+to different ones). `SetMaterial(part, side, asset, override)` applies a material (the null id removes it) and **replaces** the face's override with the one given (none for null or empty); `SetOverride(part, side, override)` replaces the face's whole override
+(none clears it). `side` is one face or `-1` for every face. The invariants, each checked **on copies before anything is written, so a change is all its faces or none**:
+
+| Invariant | Refused as | Why |
+| --- | --- | --- |
+| `side` is `-1` or below the prim's face count (at most 45) | `BadFace` | the viewers index their arrays by face |
+| an override is only on a face that has a material | `NoMaterialOnFace` (`SetOverride`; under `-1` it sets the faces that have one and is refused when none does; clearing an override is allowed on any face) | the viewer sends an override only for such a face |
+| the override passes `GltfOverride.Normalise` (finite numbers, a face below 45) | `BadOverride` | the observer's limits |
+| the prim's overrides fit one message: `GltfOverrideMessage.Fits(set, faceCount)` | `OverrideTooLarge` | the viewer's 7168 byte buffer |
+| at most 14 materials, and the extra parameters within 255 bytes with the prim's other parameters (`PrimitiveBaseShape.GltfMaterialEntriesFit`) | `TooManyMaterials` | the viewer's `pack` and the one `Variable 1` block |
+
+A real prim has at most nine faces (a mesh eight), so the last two limits are not reachable with real prims (nine of the longest override are under 7168 bytes, nine materials with every other parameter on fit 255 bytes); they are held all the same and
+tested with a test seam that raises the face count. **A change that changes nothing** (the same material and override again, removing what is not there) is applied and marks nothing and tells no one. A change **marks the group changed** (it is stored with
+the next backup) and a changed material **schedules a full update with the extra data** (`ExtraData`) to every viewer that has the prim; an override-only change schedules none (the override is not in the object update: it is stage 17e's message).
+**The single call site where stage 17e marks the prim for the override message is `GltfMaterialService.MarkChanged`** (it is told whether the material changed; the case that needs the message is an override that changed on its own), and
+`SendAsItIs` is where the override message goes to the asker of a refused entry. The legacy texture, colour and Blinn-Phong material of a face are never touched (a viewer that does not draw PBR keeps showing them).
+`ObjectExtraParams` of type `0x80` from a client still changes nothing.
+
+## Limits, and where they are set
+
+`[PbrMaterials]` in `Halcyon.toml` ([configuration.md](configuration.md#pbrmaterials); `PbrMaterialSettings`, read by the region): there is **no `Enabled` key** (ADR 0042 option F: PBR is not switched off).
+
+| Key | Default | What it bounds | Read by |
+| --- | --- | --- | --- |
+| `MaxUpdatesPerRequest` | `255` | entries in one `ModifyMaterialParams` request (1 to 255); more is `400`, nothing applied | stage d |
+| `UpdatesPerAgentPerMinute` | `2000` | entries one agent may send in a minute, counted per entry (1 to 1000000); over it `429`, nothing applied | stage d |
+| `UpdateIntervalMs` | `250` | the shortest time between two override messages for one prim (10 to 10000) | stage 17e |
+| `MaxMessagesPerViewerPerInterval` | `32` | override messages one viewer is sent in one interval (1 to 1000) | stage 17e |
+
+The other limits are not settings: a body of 3 MiB, 14 materials and 255 bytes of extra parameters, 7168 bytes of override message, a document of 8 KiB read and 2048 written, two seconds of wait for an item that is arriving.
+`SimulatorFeatures` announces **`PBRMaterialSwatchEnabled: true`** (the viewer's own preview swatch of a material; **Documented**, `llviewerregion.cpp`, `setSimulatorFeatures`); `GLTFEnabled` is the viewer's glTF scene switch and not PBR materials
+(`enable_gltf`), so it stays unannounced, as do the terrain keys; the material editor and the PBR tab are offered by the two `UpdateMaterial*` capabilities (`LLMaterialEditor::capabilitiesAvailable`), not by a feature key.
+
+## Security
+
+- **Who may change a face** is a texture edit's rule, tested against the real permissions module (the owner, a stranger, a friend with and without the edit right, an attachment's wearer and someone else, a god, an object that is no-modify to its owner).
+- **A material is not a right by its id.** The rule above closes the cheap path (naming an id seen in someone else's object) and keeps the item-in-contents chain honest, so a no-transfer or no-modify material only reaches an object through the item, whose permissions the object then
+  carries. It does not make a material's contents secret: every observer fetches the asset by id and a viewer can always "save as" a copy of what it can see, as with textures. That residual is accepted and stated (ADR 0042).
+- **A hostile document cannot reach an observer**: a stored asset is read and checked again when a face would name it, and an override is parsed into `GltfOverride` and re-encoded by the region.
+- **Floods**: a request is bounded in bytes, entries, and (per agent) entries a minute, and a refused request or entry costs the log a line at Debug; the wait for an arriving item is two seconds for a request at most.
+- **A refusal leaks nothing**: the answer is one fixed phrase that echoes nothing, the same for every reason an asset is refused, and the re-send of the prim is to the asker alone and only for a prim it was sent.
+- **Logs** carry ids and exception types, never a document, an override or an asset's bytes.
 
 ## Archives
 
@@ -286,3 +386,17 @@ is told, a wrong inventory type is refused; LibreMetaverse's `CreateMaterialAsyn
 `RequestUpdateMaterialAgentInventoryAsync` replaces an existing item's asset; a material in a cube is saved by its owner through `RequestUpdateMaterialTaskInventoryAsync` and not by a visitor; a hostile upload is an
 `error` and the item is unchanged; the uploader takes one post and refuses more than 16 KiB with `413`; an item that is not a material or has no modify gets no uploader), and `CapabilityCanaryTests` with the two
 new names in `capability-names.txt`.
+
+Stage d: `PbrMaterialSettingsTests` (region: the defaults, the operator's values, the bounds), `MaterialAssetUseTests` (region, with lambdas for what the rule asks: each rule allows what it should and nothing else, the permissions of an agent item and the library's owner, the asset must be a
+stored material and is read once for each distinct id in a request and again in the next, the inventory is not asked when an earlier rule holds, an item that arrives 500 ms after the request is accepted, one that never arrives is refused within about
+two seconds, two entries that wait cost one wait, an id that is not stored costs no wait), `MaterialAssetWiringTests` (region: the same rule on the real asset store, the agent's inventory over a stubbed storage and the library: an asset that is not stored,
+is another type, or was stored before the check and fails it is refused, one stored without the check that passes it is applied, the blank material needs the store to have it, a no-modify and a no-transfer agent item and another resident's item are refused, a
+library material item is allowed and a library texture is not, a storage failure is no), `GltfMaterialServiceTests` (region: one face and every face, the invariants and that each leaves the prim as it was, all faces or none, an override replaced whole, a material
+removed with its override, nothing marked for a change that changes nothing, a changed material marked and sent and an override only marked, `PrimitiveBaseShape.GltfMaterialEntriesFit` against what the writer writes for every combination of parameters, a
+client's `0x80` still changes nothing, the re-send to the asker only and only for a prim it was sent), `ModifyMaterialParamsTests` (region, with a permission lambda: the request's shapes, each entry on its own and one phrase for the answer that echoes nothing,
+255 entries applied and 256 refused whole with `400`, the entry limit as a setting, the rate limit counted per entry with `429` and nothing applied, per agent, a body that is not an array or has a document type or is notation is `400`, a root agent only, the
+same message for every reason an asset is refused, the wait for an arriving item through the capability, a hostile override refuses its entry whole, the capability is `POST` only with 3 MiB), `GltfMaterialPermissionTests` (region, the **real** permissions module: owner,
+no-modify owner, stranger, friend with and without the edit right and from another owner, an attachment's wearer and someone else, a god and a lower level), `SimulatorFeaturesModuleTests` and `SimulatorFeaturesTests` (`PBRMaterialSwatchEnabled` announced, `GLTFEnabled`
+and the terrain keys not), `RegionModuleCatalogTests` (the module is listed), `CapabilityCanaryTests` (`ModifyMaterialParams` in `capability-names.txt`), and `PbrMaterialTests` (viewer harness: LibreMetaverse's `ApplyMaterialAsync` and
+`SetMaterialOverrideAsync`; a second viewer reads face 0's material in the object update's extra parameters; the override is stored with the object, read back from the object the region serialises when it is taken into inventory; a stranger's request on the owner's cube is refused and the stranger's viewer is sent the cube
+as it is while a bystander is sent nothing; a copy-only material is refused from the inventory and accepted once it is in the cube's contents; a stranger naming the owner's material on the stranger's own cube is refused; the material is still on face 0 after the owner logs out and in).

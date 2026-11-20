@@ -226,6 +226,9 @@ namespace Halcyon.Region.Framework.Scenes
 
         /// <summary>The animations running on the region's animated mesh objects, their limits and the messages that tell viewers (handoff brief 15).</summary>
         public ObjectAnimationService ObjectAnimations { get; private set; }
+
+        /// <summary>The one way to change a face's PBR material and override, and the limits on it (handoff brief 17 stage d).</summary>
+        public GltfMaterialService GltfMaterials { get; private set; }
         protected IRegionSerializerModule m_serializer;
         private IInterregionCommsOut m_interregionCommsOut;
         public IInterregionCommsOut InterregionComms
@@ -390,6 +393,7 @@ namespace Halcyon.Region.Framework.Scenes
         {
             m_config = config;
             ObjectAnimations = new ObjectAnimationService(this, AnimatedObjectSettings.FromConfig(config));
+            GltfMaterials = new GltfMaterialService(this, PbrMaterialSettings.FromConfig(config));
 
             Random random = new Random();
             m_lastAllocatedLocalId = (int)((uint)(random.NextDouble() * (double)(uint.MaxValue/2))+(uint)(uint.MaxValue/4));
@@ -828,6 +832,7 @@ namespace Halcyon.Region.Framework.Scenes
             m_permissions = new ScenePermissions(this);
             CommsManager = commsManager;
             ObjectAnimations = new ObjectAnimationService(this, new AnimatedObjectSettings());
+            GltfMaterials = new GltfMaterialService(this, new PbrMaterialSettings());
 
             _surroundingRegions = new SurroundingRegionManager(this, "key");
             m_sceneGridService = gridSvc;
