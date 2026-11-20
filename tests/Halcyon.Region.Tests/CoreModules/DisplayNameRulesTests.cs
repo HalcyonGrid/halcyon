@@ -194,6 +194,23 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(DisplayNameRules.UserName(first, last), Is.EqualTo(user));
         }
 
+        // The user name llGetUsername and llRequestUsername answer: lower case, first.last, and the first name alone for the last name "Resident" (the wiki: "joe", not "joe.resident").
+        [TestCase("Ada", "Lovelace", "ada.lovelace", Description = "normal")]
+        [TestCase("aDa", "LOVELACE", "ada.lovelace", Description = "mixed case")]
+        [TestCase("Joe", "Resident", "joe", Description = "the placeholder last name is dropped")]
+        [TestCase("Joe", "RESIDENT", "joe", Description = "whatever its case")]
+        [TestCase("Joe", "Residents", "joe.residents", Description = "only the exact placeholder")]
+        [TestCase("Resident", "Smith", "resident.smith", Description = "Resident as a first name is a name")]
+        [TestCase("Ada2", "Love42lace", "ada2.love42lace", Description = "digits")]
+        [TestCase("Zoë", "Müller", "zoë.müller", Description = "non-ASCII letters an old account may have")]
+        [TestCase("O'Neil", "van-Dyke", "o'neil.van-dyke", Description = "punctuation an old account may have")]
+        [TestCase("Ada", "", "ada", Description = "no last name")]
+        [TestCase("Ada", null, "ada", Description = "a null last name")]
+        public void TheUserNameIsLowerCaseAndDottedWithTheResidentLastNameLeftOut(string first, string last, string user)
+        {
+            Assert.That(DisplayNameRules.UserName(first, last), Is.EqualTo(user));
+        }
+
         [Test]
         public void TheLegacyNameOrTheUserNameIsNoDisplayName()
         {

@@ -34,6 +34,7 @@ namespace Halcyon.Region.CoreModules.Avatar.DisplayNames
         private IConfigSource m_config;
         private DisplayNameSettings m_settings;
         private DisplayNameStore m_store;
+        private DisplayNameDirectory m_directory;
         private Scene m_scene;
         private readonly AgentRateLimiter m_lookups = new AgentRateLimiter();
         private readonly AgentRateLimiter m_changes = new AgentRateLimiter();
@@ -77,12 +78,17 @@ namespace Halcyon.Region.CoreModules.Avatar.DisplayNames
             }
 
             m_store = store;
+            // The region's scripts ask this for display names (llGetDisplayName and llRequestDisplayName), so a script and the capability answer from the same record.
+            m_directory = new DisplayNameDirectory(store.Get);
+            scene.RegisterModuleInterface(m_directory);
             scene.EventManager.OnRegisterCaps += OnRegisterCaps;
         }
 
         public void RemoveRegion(Scene scene)
         {
             scene.EventManager.OnRegisterCaps -= OnRegisterCaps;
+            if (m_directory != null)
+                scene.UnregisterModuleInterface(m_directory);
             m_scene = null;
         }
 
@@ -90,7 +96,7 @@ namespace Halcyon.Region.CoreModules.Avatar.DisplayNames
 
         private void OnRegisterCaps(UUID agentId, Caps caps)
         {
-            DisplayNameCaps handler = new DisplayNameCaps(m_scene, m_settings, m_store, agentId, m_lookups, m_changes);
+            DisplayNameCaps handler = new DisplayNameCaps(m_scene, m_settings, m_store, agentId, m_lookups, m_changes, m_directory);
             caps.RegisterHandler("GetDisplayNames", new RestStreamHandler("GET", caps.CapsBase + "/" + UUID.Random(), handler.GetDisplayNames));
             caps.RegisterHandler("SetDisplayName", new RestStreamHandler("POST", caps.CapsBase + "/" + UUID.Random(), handler.SetDisplayName) { MaxRequestBytes = MaxSetBytes });
         }
@@ -104,8 +110,9 @@ namespace Halcyon.Region.CoreModules.Avatar.DisplayNames
             private readonly UUID m_agentId;
             private readonly AgentRateLimiter m_lookupLimiter;
             private readonly AgentRateLimiter m_changeLimiter;
+            private readonly DisplayNameDirectory m_directory;
 
-            public DisplayNameCaps(Scene scene, DisplayNameSettings settings, DisplayNameStore store, UUID agentId, AgentRateLimiter lookups, AgentRateLimiter changes)
+            public DisplayNameCaps(Scene scene, DisplayNameSettings settings, DisplayNameStore store, UUID agentId, AgentRateLimiter lookups, AgentRateLimiter changes, DisplayNameDirectory directory = null)
             {
                 m_scene = scene;
                 m_settings = settings;
@@ -113,6 +120,7 @@ namespace Halcyon.Region.CoreModules.Avatar.DisplayNames
                 m_agentId = agentId;
                 m_lookupLimiter = lookups;
                 m_changeLimiter = changes;
+                m_directory = directory;
             }
 
             #region GetDisplayNames
@@ -307,6 +315,8 @@ namespace Halcyon.Region.CoreModules.Avatar.DisplayNames
                         return Failure(409, "Conflict", "SetDisplayNameFailedGeneric", null);
                 }
 
+                // The scripts of this region see the new name at once; another region's scripts within DisplayNameDirectory.Seconds.
+                m_directory?.Forget(m_agentId);
                 AgentNames after = m_store.Get(m_agentId) ?? current;
                 return Success(after, before);
             }

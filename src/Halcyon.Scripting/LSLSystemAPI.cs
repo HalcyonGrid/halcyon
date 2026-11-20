@@ -29,6 +29,7 @@ using Halcyon.Framework.Communications.Cache;
 using Halcyon.Framework.Geom;
 using Halcyon.Framework.Servers;
 using Halcyon.Region.CoreModules;
+using Halcyon.Region.CoreModules.Avatar.DisplayNames;
 using Halcyon.Region.CoreModules.World.Land;
 using Halcyon.Region.CoreModules.World.Terrain;
 using Halcyon.Region.Framework.Interfaces;
@@ -15062,54 +15063,106 @@ namespace Halcyon.Scripting
             }
         }
 
+        // llGetDisplayName, llRequestDisplayName, llGetUsername and llRequestUsername (docs/display-names.md): the display name as Second Life answers it and the user name in its lower case dotted form.
+        // Documented (the LSL wiki, 2026-11-20): a forced delay of 0.0 seconds for all four; the get functions answer an empty string for a key that is not an avatar in or known to the region; the
+        // user name of an avatar whose last name is "Resident" is the first name alone ("joe", not "joe.resident"). The display name of an account with none is its legacy name, as the
+        // GetDisplayNames capability gives it (DisplayNameRules.LegacyName: also without "Resident").
+
+        /// <summary>The forced delay of the four name functions, in milliseconds: the wiki gives 0.0 seconds.</summary>
+        private const int NameFunctionDelay = 0;
+
         public string llGetDisplayName(string id)
         {
-            return ReturnUserFirstLastIfOnSim(id);
+            ScenePresence presence = PresenceOf(id);
+            if (presence == null)
+                return String.Empty;
+
+            string legacy = DisplayNameRules.LegacyName(presence.Firstname, presence.Lastname);
+
+            // The region's lookup is kept for a short time and bounded (DisplayNameDirectory), so a script that asks often is not a database read each time; none when the region has no display names.
+            DisplayNameDirectory directory = World.RequestModuleInterface<DisplayNameDirectory>();
+            if (directory == null)
+                return legacy;
+
+            try
+            {
+                AgentNames names = directory.Get(presence.UUID);
+                return names == null ? legacy : names.EffectiveDisplayName;
+            }
+            catch (Exception e)
+            {
+                // The type only (a hot path must not flood the log, and a name is not worth logging): the script still gets the name the viewer would show without display names.
+                m_log.DebugFormat("[LSL]: llGetDisplayName could not read the display name ({0})", e.GetType().Name);
+                return legacy;
+            }
         }
 
-        private string ReturnUserFirstLastIfOnSim(string id)
+        /// <summary>The presence of an avatar in the region (a root or a child agent) by the key a script gave; null for anything that is not one, a bad key included.</summary>
+        private ScenePresence PresenceOf(string id)
         {
-            UUID presenceId;
+            if (UUID.TryParse(id, out UUID presenceId) && presenceId != UUID.Zero)
+                return World.GetScenePresence(presenceId);
 
-            if (UUID.TryParse(id, out presenceId))
-            {
-                ScenePresence presence = World.GetScenePresence(presenceId);
-                if (presence != null)
-                    return presence.Name;
-            }
-
-            return String.Empty;
+            return null;
         }
 
         public string llGetUsername(string id)
         {
-            return ReturnUserFirstLastIfOnSim(id);
+            ScenePresence presence = PresenceOf(id);
+            return presence == null ? String.Empty : DisplayNameRules.UserName(presence.Firstname, presence.Lastname);
         }
 
         public void llRequestDisplayName(string id)
         {
-            llRequestUsername(id);
+            RequestName(id, names => names.EffectiveDisplayName);
         }
 
         public void llRequestUsername(string id)
         {
-            const int DELAY = 100;
+            RequestName(id, names => DisplayNameRules.UserName(names.First, names.Last));
+        }
 
-            UUID uuid = (UUID)id;
+        /// <summary>
+        /// The dataserver answer of llRequestDisplayName and llRequestUsername: the account's name for any avatar id on the grid, an empty string for a key that is not one, an id that is no
+        /// account and an account that cannot be read. The script is always let go exactly once and answered exactly once, so that no key makes the call hang or throws into the engine.
+        /// (The wiki says no event is raised when the id is not an avatar; Halcyon answers empty so a script waiting for it is not left hanging: asked of the owner, docs/display-names.md.)
+        /// </summary>
+        private void RequestName(string id, Func<AgentNames, string> pick)
+        {
             UUID rq = UUID.Random();
 
-            m_ScriptEngine.SysReturn(m_itemID, rq.ToString(), DELAY);
-
-            UserProfileData userProfile = World.CommsManager.UserService.GetUserProfile(uuid);
+            m_ScriptEngine.SysReturn(m_itemID, rq.ToString(), NameFunctionDelay);
 
             string reply = String.Empty;
-
-            if (userProfile != null)
-                reply = userProfile.Name;
+            try
+            {
+                if (UUID.TryParse(id, out UUID uuid) && uuid != UUID.Zero)
+                {
+                    AgentNames names = LookUpAccount(uuid);
+                    if (names != null)
+                        reply = pick(names) ?? String.Empty;
+                }
+            }
+            catch (Exception e)
+            {
+                m_log.DebugFormat("[LSL]: A name request could not be answered ({0})", e.GetType().Name);
+                reply = String.Empty;
+            }
 
             m_ScriptEngine.PostObjectEvent(m_localID,
                     new EventParams("dataserver", new Object[] { rq.ToString(), reply },
                     new DetectParams[0]));
+        }
+
+        /// <summary>An account's names from the region's lookup, or, when the region has no display names, the user service's profile (the legacy name only). Null when there is no such account.</summary>
+        private AgentNames LookUpAccount(UUID id)
+        {
+            DisplayNameDirectory directory = World.RequestModuleInterface<DisplayNameDirectory>();
+            if (directory != null)
+                return directory.Get(id);
+
+            UserProfileData profile = World.CommsManager.UserService.GetUserProfile(id);
+            return profile == null ? null : new AgentNames { Id = id, First = profile.FirstName, Last = profile.SurName };
         }
 
         // Gender is VisualParams[31]. 0 for female, 255 for male. >128 is male. 127 or 128 may be "both"
