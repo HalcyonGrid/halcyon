@@ -272,6 +272,21 @@ namespace Halcyon.Framework.Tests
         }
 
         [Test]
+        public void TheNextOwnersRightsOfTheCopyAreNeverBeyondTheBaseRightsOfTheLibraryItem()
+        {
+            // A library file that lists a next-owner mask the item's base does not hold (ADR inventory/0005 point 7).
+            List<Spec> specs = Complete();
+            uint copyTransfer = (uint)(PermissionMask.Copy | PermissionMask.Transfer);
+            specs[4].Extra = Perms(copyTransfer, copyTransfer, (uint)PermissionMask.All, 0, 0);
+
+            Assert.That(Apply(WriteLibrary(specs)).Outcome, Is.EqualTo(DefaultOutfitOutcome.Applied));
+
+            InventoryItemBase shirt = In(FolderType.Clothing).Single(i => i.Flags == 4);
+            Assert.That(shirt.BasePermissions, Is.EqualTo(copyTransfer));
+            Assert.That(shirt.NextPermissions, Is.EqualTo(copyTransfer), "next is clipped to the library item's base");
+        }
+
+        [Test]
         public void ASecondApplyToTheSameAccountAddsNothing()
         {
             DefaultOutfit outfit = WriteLibrary(Complete());
