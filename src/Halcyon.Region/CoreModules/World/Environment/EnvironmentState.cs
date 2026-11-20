@@ -49,6 +49,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
         private readonly UUID m_regionId;
         private readonly IRegionDataStore m_store;
         private readonly Func<UUID, AssetBase> m_readAsset;
+        private readonly Func<UUID, UUID, bool> m_mayUseAsset;
         private Entry m_region;
         private readonly Dictionary<UUID, Entry> m_parcels = new Dictionary<UUID, Entry>();
 
@@ -56,11 +57,13 @@ namespace Halcyon.Region.CoreModules.World.LightShare
         private static readonly OSDMap DefaultDay = DefaultEnvironments.DefaultDayCycle();
         private static readonly string DefaultDayText = SettingsAsset.ToStoredText(DefaultDay);
 
-        public EnvironmentState(UUID regionId, IRegionDataStore store, Func<UUID, AssetBase> readAsset)
+        /// <param name="mayUseAsset">Whether an agent (first id) may name an asset (second id) when setting an environment, for an asset that is not a default and not already the environment's own; see <see cref="SettingsAssetUse"/>. Null refuses every such asset.</param>
+        public EnvironmentState(UUID regionId, IRegionDataStore store, Func<UUID, AssetBase> readAsset, Func<UUID, UUID, bool> mayUseAsset = null)
         {
             m_regionId = regionId;
             m_store = store;
             m_readAsset = readAsset;
+            m_mayUseAsset = mayUseAsset;
         }
 
         /// <summary>Loads what the database holds. False when the tables could not be read (an operator has not run the upgrade): the state is then empty and every write will fail the same way.</summary>
@@ -219,10 +222,22 @@ namespace Halcyon.Region.CoreModules.World.LightShare
         }
 
         /// <summary>
-        /// Applies the body of a <c>PUT</c>: <c>{ environment: { day_length, day_offset, track_altitudes, day_cycle | day_asset (+ day_name), flags } }</c>.
-        /// <paramref name="trackNo"/> is -1 for none. Nothing changes unless everything in the request is acceptable.
+        /// Applies the body of a <c>PUT</c> an agent made: <c>{ environment: { day_length, day_offset, track_altitudes, day_cycle | day_asset (+ day_name), flags } }</c>. A settings asset it names
+        /// must be one the agent may use (<see cref="SettingsAssetUse"/>), or a default, or the asset the environment already has. <paramref name="trackNo"/> is -1 for none. Nothing changes unless
+        /// everything in the request is acceptable.
         /// </summary>
-        public EnvironmentUpdate Apply(UUID parcelId, int parcelLocalId, int trackNo, string requestBody)
+        public EnvironmentUpdate Apply(UUID agentId, UUID parcelId, int parcelLocalId, int trackNo, string requestBody)
+        {
+            return ApplyCore(agentId, false, parcelId, parcelLocalId, trackNo, requestBody);
+        }
+
+        /// <summary>The same for a request the operator made (an archive load): any settings asset in the asset store may be named, as the archive's own assets are loaded the same way.</summary>
+        public EnvironmentUpdate ApplyTrusted(UUID parcelId, int parcelLocalId, int trackNo, string requestBody)
+        {
+            return ApplyCore(UUID.Zero, true, parcelId, parcelLocalId, trackNo, requestBody);
+        }
+
+        private EnvironmentUpdate ApplyCore(UUID agentId, bool trusted, UUID parcelId, int parcelLocalId, int trackNo, string requestBody)
         {
             if (!LlsdGuard.TryParse(requestBody, SettingsAsset.MaxRequestBytes, out OSD parsed, out string guardError))
                 return EnvironmentUpdate.Fail(HttpStatusCode.BadRequest, guardError);
@@ -232,6 +247,12 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                 return EnvironmentUpdate.Fail(HttpStatusCode.BadRequest, "The request holds no environment.");
             if (trackNo < -1 || trackNo > SettingsAsset.MaxTracks - 1)
                 return EnvironmentUpdate.Fail(HttpStatusCode.BadRequest, "That track does not exist.");
+
+            // Whether the named asset may be used is decided before the lock: it can read the agent's inventory, which must not hold up readers of the environment.
+            bool assetAllowed = true;
+            if (!trusted && !(env.TryGetValue("day_cycle", out OSD inlineDay) && inlineDay.Type != OSDType.Unknown)
+                && env.TryGetValue("day_asset", out OSD named) && named.Type != OSDType.Unknown)
+                assetAllowed = MayUse(agentId, parcelId, named.AsUUID());
 
             bool region = parcelId == UUID.Zero;
             lock (m_lock)
@@ -255,7 +276,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                 }
                 else if (env.TryGetValue("day_asset", out OSD assetValue) && assetValue.Type != OSDType.Unknown)
                 {
-                    EnvironmentUpdate failure = ApplyAsset(parcelId, trackNo, env, assetValue, next, out dayText);
+                    EnvironmentUpdate failure = ApplyAsset(parcelId, trackNo, env, assetValue, assetAllowed, next, out dayText);
                     if (failure != null)
                         return failure;
                 }
@@ -303,16 +324,39 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                 next.Altitudes = values;
             }
 
+            // The flags the viewer sends (its item's no-modify and no-transfer bits) are stored and echoed for the viewer's display only: no decision here reads them, and which assets may be used is
+            // decided from the agent's inventory (MayUse), never from what the request says about itself.
             if (env.TryGetValue("flags", out OSD flags) && flags.Type != OSDType.Unknown)
                 next.Flags = (uint)flags.AsInteger() & 0xffff;
             return null;
         }
 
-        private EnvironmentUpdate ApplyAsset(UUID parcelId, int trackNo, OSDMap env, OSD assetValue, StoredEnvironment next, out string dayText)
+        /// <summary>
+        /// Halcyon's rule for the asset a set names (docs/environment.md): one of the shipped defaults, or the asset the region's (or the target parcel's) environment already holds, or an asset an
+        /// item in the agent's own inventory names that the agent may use (<see cref="SettingsAssetUse"/>). Second Life's rule is not verified.
+        /// </summary>
+        private bool MayUse(UUID agentId, UUID parcelId, UUID assetId)
+        {
+            if (assetId == UUID.Zero)
+                return true;   // refused as not found, as any other missing asset
+            if (DefaultEnvironments.IsDefaultAsset(assetId))
+                return true;
+            lock (m_lock)
+            {
+                if (m_region != null && m_region.Row.DayAssetId == assetId)
+                    return true;
+                if (parcelId != UUID.Zero && m_parcels.TryGetValue(parcelId, out Entry parcel) && parcel.Row.DayAssetId == assetId)
+                    return true;
+            }
+            return m_mayUseAsset != null && agentId != UUID.Zero && m_mayUseAsset(agentId, assetId);
+        }
+
+        private EnvironmentUpdate ApplyAsset(UUID parcelId, int trackNo, OSDMap env, OSD assetValue, bool assetAllowed, StoredEnvironment next, out string dayText)
         {
             dayText = null;
             UUID assetId = assetValue.AsUUID();
-            AssetBase asset = assetId == UUID.Zero ? null : m_readAsset(assetId);
+            // A refusal for an asset the agent may not use says what a missing asset says: it does not tell the agent whether the id exists.
+            AssetBase asset = assetId == UUID.Zero || !assetAllowed ? null : m_readAsset(assetId);
             if (asset == null || asset.Type != (sbyte)AssetType.Settings)
                 return EnvironmentUpdate.Fail(HttpStatusCode.BadRequest, "That settings asset cannot be found.");
 
@@ -545,14 +589,15 @@ namespace Halcyon.Region.CoreModules.World.LightShare
         }
 
         /// <summary>
-        /// The first time a region starts with a legacy Windlight row and no extended one: converts it once. The extended row's existence is what makes it once.
+        /// The first time a region starts with a legacy Windlight row and no extended one: converts it once. What makes it once is a row that holds a day cycle or a change (the switch's own row does not count).
         /// </summary>
         public void ConvertLegacyOnce()
         {
             string legacy;
             lock (m_lock)
             {
-                if (m_region != null)
+                // A row the estate switch made (no day cycle of its own, never changed: version 1) is no decision about the environment and does not stop the conversion; any change a viewer made raises the version.
+                if (m_region != null && !(m_region.Row.DayCycle == null && m_region.Row.Version <= 1))
                     return;
             }
             try

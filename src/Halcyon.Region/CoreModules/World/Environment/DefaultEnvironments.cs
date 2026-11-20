@@ -42,6 +42,12 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             }
         }
 
+        /// <summary>True for the id of one of the three shipped defaults (library assets any agent may use).</summary>
+        public static bool IsDefaultAsset(UUID id)
+        {
+            return id == SkyAssetId || id == WaterAssetId || id == DayCycleAssetId;
+        }
+
         public static string AssetNameOf(SettingsKind kind)
         {
             switch (kind)

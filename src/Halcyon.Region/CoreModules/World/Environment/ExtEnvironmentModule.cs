@@ -55,7 +55,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                 return;
 
             m_scene = scene;
-            m_state = new EnvironmentState(scene.RegionInfo.RegionID, scene.StorageManager.DataStore, ReadAsset);
+            m_state = new EnvironmentState(scene.RegionInfo.RegionID, scene.StorageManager.DataStore, ReadAsset, MayUseAsset);
             if (m_state.Load())
                 m_state.ConvertLegacyOnce();
             scene.RegisterModuleInterface<IExtEnvironment>(this);
@@ -139,7 +139,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             if (m_state == null)
                 return false;
 
-            EnvironmentUpdate update = m_state.Apply(UUID.Zero, -1, -1, llsdXml);
+            EnvironmentUpdate update = m_state.ApplyTrusted(UUID.Zero, -1, -1, llsdXml);
             if (!update.Ok)
             {
                 m_log.WarnFormat("[ENVIRONMENT]: The environment of an archive was not applied to {0}: {1}", m_scene?.RegionInfo.RegionName, update.Message);
@@ -173,6 +173,12 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                 m_log.WarnFormat("[ENVIRONMENT]: Settings asset {0} could not be read ({1})", id, e.GetType().Name);
                 return null;
             }
+        }
+
+        private bool MayUseAsset(UUID agentId, UUID assetId)
+        {
+            Scene scene = m_scene;
+            return scene != null && scene.AgentMayUseSettingsAsset(agentId, assetId);
         }
 
         private void OnLandObjectRemoved(UUID globalId)
@@ -344,7 +350,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                 if (!MayChange(parcel))
                     return Denied(parcel);
 
-                return Finish(m_state.Apply(parcelId, localId, trackNo, body), parcel);
+                return Finish(m_state.Apply(m_agentId, parcelId, localId, trackNo, body), parcel);
             }
             catch (Exception e)
             {

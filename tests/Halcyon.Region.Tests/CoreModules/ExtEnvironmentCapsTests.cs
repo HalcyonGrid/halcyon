@@ -112,6 +112,19 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
+        public void ASettingsAssetIsUsedOnlyByAnAgentWhoseInventoryNamesItNotByAnyoneWhoKnowsItsId()
+        {
+            AssetBase asset = new AssetBase { FullID = UUID.Random(), Type = (sbyte)AssetType.Settings, Data = SettingsAsset.ToAssetBytes(DefaultEnvironments.DefaultDayCycle()) };
+            m_state = new EnvironmentState(m_regionId, new Halcyon.Data.Null.NullDataStore(), id => id == asset.FullID ? asset : null, (agent, id) => agent == m_manager && id == asset.FullID);
+            Assert.That(m_state.Load(), Is.True);
+            string body = OSDParser.SerializeLLSDXmlString(new OSDMap { ["environment"] = new OSDMap { ["day_asset"] = OSD.FromUUID(asset.FullID) } });
+
+            Assert.That(Status(For(m_estateOwner).Set(new NameValueCollection(), body)), Is.EqualTo(HttpStatusCode.BadRequest), "the estate owner may change the region but has no item for that asset");
+            Assert.That(m_state.RegionVersion, Is.EqualTo(1));
+            Assert.That(Status(For(m_manager).Set(new NameValueCollection(), body)), Is.EqualTo(HttpStatusCode.OK), "the manager has one");
+        }
+
+        [Test]
         public void AParcelOwnerWhoIsNotAGodChangesAndResetsTheirParcel()
         {
             CapsAnswer set = For(m_owner).Set(Parcel, Body("My parcel"));

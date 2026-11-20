@@ -336,6 +336,40 @@ namespace Halcyon.Framework.Communications.Cache
         }
 
         /// <summary>
+        /// True when an item of the user's of the given asset type names the asset and <paramref name="accept"/> takes it. There is no storage query by asset id, so this reads folders: those of the
+        /// asset's own folder type first (where a viewer saves such an item), the rest only when none of those has it. A storage failure is a no (the caller refuses rather than guesses).
+        /// </summary>
+        public bool HasItemWithAsset(UUID assetId, int assetType, Func<InventoryItemBase, bool> accept)
+        {
+            try
+            {
+                ICheckedInventoryStorage storage = ProviderRegistry.Instance.Get<InventoryProviders>().GetCheckedProvider();
+                List<InventoryFolderBase> folders = storage.GetAllFolders(m_userProfile.ID);
+                foreach (bool own in new[] { true, false })
+                {
+                    List<UUID> ids = new List<UUID>();
+                    foreach (InventoryFolderBase folder in folders)
+                    {
+                        if ((folder.Type == assetType) == own)
+                            ids.Add(folder.ID);
+                    }
+                    if (ids.Count == 0)
+                        continue;
+                    foreach (InventoryItemBase item in storage.GetItemsInFolders(m_userProfile.ID, ids))
+                    {
+                        if (item.AssetType == assetType && item.AssetID == assetId && accept(item))
+                            return true;
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                m_log.WarnFormat("[INVENTORY] Could not look for an item of asset {0} ({1})", assetId, e.GetType().Name);
+            }
+            return false;
+        }
+
+        /// <summary>
         /// Fetch inventory for this user.
         /// </summary>
         /// This has to be executed as a separate step once user information is retreived.  

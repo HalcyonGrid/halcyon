@@ -37,6 +37,13 @@ namespace Halcyon.Region.Framework.Scenes
             return true;
         }
 
+        /// <summary>May the agent name this settings asset when setting an environment: does an item in the agent's own inventory name it, and may the agent use that item (<see cref="SettingsAssetUse"/>)?</summary>
+        public bool AgentMayUseSettingsAsset(UUID agentId, UUID assetId)
+        {
+            CachedUserInfo userInfo = CommsManager.UserService.GetUserDetails(agentId);
+            return userInfo != null && userInfo.HasItemWithAsset(assetId, (int)AssetType.Settings, item => SettingsAssetUse.ItemMayBeUsed(item, agentId));
+        }
+
         /// <summary>The settings item in an object that the agent may change: the object and the item exist, the item is a settings item, and the agent may edit the object's contents and modify the item.</summary>
         public bool TryFindTaskSettingsToSave(IClientAPI client, UUID primId, UUID itemId, out SceneObjectPart part, out TaskInventoryItem item)
         {
