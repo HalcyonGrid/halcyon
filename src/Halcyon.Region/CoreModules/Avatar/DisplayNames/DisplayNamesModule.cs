@@ -229,8 +229,9 @@ namespace Halcyon.Region.CoreModules.Avatar.DisplayNames
 
             /// <summary>
             /// <c>GET {cap}/?page_size=100&amp;names=text</c> (<c>LLFloaterAvatarPicker::find</c>, <c>findByNameCoro</c>, <c>processResponse</c>): <c>{ agents: [ the records GetDisplayNames gives ] }</c>, the accounts whose legacy
-            /// name or display name starts with the text (<see cref="AvatarPickerSearch"/>). A search for one character finds nothing, a text of more than 64 characters or with a control character is <c>400</c>
-            /// (the viewer shows its error text for a 400), an agent may search 20 times a minute, then <c>429</c>. Only what <c>GetDisplayNames</c> already gives anyone is in the answer.
+            /// name or display name starts with the text (<see cref="AvatarPickerSearch"/>). A text with fewer than two letters or digits finds nothing (after it is cleaned as the legacy search cleans it), a text of more
+            /// than 64 characters or with a control character is <c>400</c> (the viewer shows its error text for a 400), an agent may search 20 times a minute, then <c>429</c>, and so is a search made while the
+            /// process's four display-name queries are all running. Only what <c>GetDisplayNames</c> already gives anyone is in the answer.
             /// </summary>
             public string PickerSearch(string request, string path, string param, OSHttpRequest httpRequest, OSHttpResponse httpResponse)
             {
@@ -244,6 +245,13 @@ namespace Halcyon.Region.CoreModules.Avatar.DisplayNames
 
                     int.TryParse(httpRequest.QueryString["page_size"], out int pageSize);
                     AvatarPickerSearch.Result result = m_picker.Find(httpRequest.QueryString["names"], pageSize);
+                    if (result.Status == 429)
+                    {
+                        // The display-name queries are all busy (a process-wide cap): try again in a moment.
+                        httpResponse.StatusCode = 429;
+                        httpResponse.AddHeader("Retry-After", "2");
+                        return Error("Too many searches at the moment");
+                    }
                     if (result.Status != 200)
                     {
                         httpResponse.StatusCode = result.Status;

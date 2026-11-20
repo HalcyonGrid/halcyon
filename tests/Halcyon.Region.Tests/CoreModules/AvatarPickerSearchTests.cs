@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using Halcyon.Region.CoreModules.Avatar.DisplayNames;
 using LibreMetaverse;
 using NUnit.Framework;
@@ -36,7 +37,7 @@ namespace Halcyon.Region.Tests.CoreModules
             return names;
         }
 
-        private AvatarPickerSearch Search()
+        private AvatarPickerSearch Search(SemaphoreSlim gate = null)
         {
             return new AvatarPickerSearch(
                 legacy: query =>
@@ -56,7 +57,8 @@ namespace Halcyon.Region.Tests.CoreModules
                 {
                     m_lookups++;
                     return ids.Where(m_accounts.ContainsKey).ToDictionary(id => id, id => m_accounts[id]);
-                });
+                },
+                displayNameGate: gate);
         }
 
         [Test]
@@ -126,15 +128,127 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
-        public void ADisplayNameWithWildcardCharactersIsAPrefixNotAPattern()
+        public void TheDisplayNameHalfIsSearchedWithTheSameCleanedTextAsTheLegacyHalfSoAWildcardNeverReachesTheStore()
         {
             Account("Pat", "Jones", "100% pat");
 
-            Search().Find("%", 100);
             Search().Find("a_b", 100);
+            Search().Find("Jo%hn  Sm!th", 100);
 
-            // The query as the store receives it is the text the resident typed: the store escapes it for LIKE (tested against MySQL in the harness).
-            Assert.That(m_displayQueries, Is.EqualTo(new[] { "a_b" }), "'%' alone is too short; the text is passed on as typed");
+            // The text both halves get is the one the user service's search keeps: ASCII letters and digits and one space between the names. The store still escapes LIKE characters, as a second guard.
+            Assert.That(m_legacyQueries, Is.EqualTo(new[] { "ab", "John Smth" }));
+            Assert.That(m_displayQueries, Is.EqualTo(m_legacyQueries), "one text for both halves");
+        }
+
+        [TestCase("!!")]
+        [TestCase("%%")]
+        [TestCase("__")]
+        [TestCase("éé")]
+        [TestCase("a!")]
+        [TestCase("%a")]
+        [TestCase("..")]
+        [TestCase("- -")]
+        [TestCase(" a ")]
+        public void ATextWithFewerThanTwoCharactersTheLegacySideKeepsIsRefusedWithAnEmptyAnswerAndNoStoreIsAsked(string text)
+        {
+            Account("Al", "Smith", "Aaa");
+
+            AvatarPickerSearch.Result result = Search().Find(text, 100);
+
+            Assert.That(result.Status, Is.EqualTo(200), "an empty answer, not an error");
+            Assert.That(result.Agents, Is.Empty);
+            Assert.That(m_legacyQueries, Is.Empty);
+            Assert.That(m_displayQueries, Is.Empty);
+            Assert.That(m_lookups, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void ANormalNameAndTwoCharactersAreSearchedAndAFirstAndLastNameWithOneLetterEachToo()
+        {
+            AgentNames smith = Account("Al", "Smith");
+
+            Assert.That(Search().Find("Al", 100).Agents.Select(a => a.Id), Is.EqualTo(new[] { smith.Id }));
+            Assert.That(Search().Find("a s", 100).Agents.Select(a => a.Id), Is.EqualTo(new[] { smith.Id }), "two characters, one on each side of the space: a narrow search");
+            Assert.That(Search().Find("Al Smith", 100).Agents.Select(a => a.Id), Is.EqualTo(new[] { smith.Id }));
+        }
+
+        [Test]
+        public void TheDisplayNameHalfIsNotAskedWhenTheLegacyHalfAlreadyFillsThePage()
+        {
+            for (int i = 0; i < 150; i++)
+                Account("Alex", "Walker" + i);
+
+            Assert.That(Search().Find("Alex", 100).Agents, Has.Count.EqualTo(100));
+            Assert.That(m_displayQueries, Is.Empty, "the legacy half had 100: the scan of display_names is not made");
+
+            Assert.That(Search().Find("Alex", 25).Agents, Has.Count.EqualTo(25));
+            Assert.That(m_displayQueries, Is.Empty, "or 25, when that is the page");
+
+            Account("Zed", "Nobody", "Alexandra");
+            Search().Find("Alexa", 100);
+            Assert.That(m_displayQueries, Has.Count.EqualTo(1), "fewer than a page: the display names are asked");
+        }
+
+        [Test]
+        public void ConcurrentDisplayNameQueriesAreCappedAndTheOneOverTheCapIsRefusedWithoutWaiting()
+        {
+            Account("Alexandra", "Walker", "Alexa");
+            using (SemaphoreSlim gate = new SemaphoreSlim(2, 2))
+            {
+                AvatarPickerSearch search = Search(gate);
+                gate.Wait();
+                gate.Wait();   // both places are taken by searches in flight
+
+                System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
+                AvatarPickerSearch.Result busy = search.Find("Alexa", 100);
+
+                Assert.That(busy.Status, Is.EqualTo(429), "busy: a flood cannot queue up on the shared database");
+                Assert.That(busy.Agents, Is.Empty);
+                Assert.That(clock.ElapsedMilliseconds, Is.LessThan(1000), "no wait");
+                Assert.That(m_displayQueries, Is.Empty, "nothing reached the store");
+
+                gate.Release();
+                Assert.That(search.Find("Alexa", 100).Status, Is.EqualTo(200), "a place came free");
+                Assert.That(gate.CurrentCount, Is.EqualTo(1), "and was given back");
+            }
+        }
+
+        [Test]
+        public void AFailingDisplayNameStoreGivesItsPlaceBackAndALegacyFilledSearchNeverNeedsOne()
+        {
+            using (SemaphoreSlim gate = new SemaphoreSlim(1, 1))
+            {
+                AvatarPickerSearch broken = new AvatarPickerSearch(q => new List<UUID>(), (p, l) => throw new InvalidOperationException("db"), ids => new Dictionary<UUID, AgentNames>(), gate);
+
+                Assert.That(() => broken.Find("Alexa", 100), Throws.InvalidOperationException);
+                Assert.That(gate.CurrentCount, Is.EqualTo(1), "the place is given back when the store throws");
+
+                for (int i = 0; i < 100; i++)
+                    Account("Alex", "Walker" + i);
+                gate.Wait();   // none free
+                Assert.That(Search(gate).Find("Alex", 100).Status, Is.EqualTo(200), "the legacy half filled the page: the display half, and so the gate, is not used");
+            }
+        }
+
+        [TestCase("!!")]
+        [TestCase("%%")]
+        [TestCase("__")]
+        [TestCase("éé")]
+        [TestCase("")]
+        [TestCase("   ")]
+        public void TheUdpPathsRegionPluginAsksTheUserServerNothingForATextWithNothingToSearchFor(string text)
+        {
+            // The message's path (Scene.ProcessAvatarPickerRequest, the people search): the plugin has no communications manager here, so a text that got as far as the call would throw.
+            Halcyon.Region.Communications.OGS1.OGS1UserDataPlugin plugin = new Halcyon.Region.Communications.OGS1.OGS1UserDataPlugin(null, null);
+
+            Assert.That(plugin.GeneratePickerResults(UUID.Zero, text), Is.Empty);
+        }
+
+        [Test]
+        public void TheProcessWideGateHoldsFourPlaces()
+        {
+            Assert.That(AvatarPickerSearch.MaxConcurrentDisplayNameQueries, Is.EqualTo(4));
+            Assert.That(AvatarPickerSearch.ProcessGate.CurrentCount, Is.EqualTo(4), "none is held between searches");
         }
 
         [Test]

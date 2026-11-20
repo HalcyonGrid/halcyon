@@ -3,6 +3,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
+using Halcyon.Data;
 using LibreMetaverse;
 
 namespace Halcyon.Region.CoreModules.Avatar.DisplayNames
@@ -12,6 +14,9 @@ namespace Halcyon.Region.CoreModules.Avatar.DisplayNames
     /// name (<b>the user service's own search, the one the <c>AvatarPickerRequest</c> message uses</b>, so the two ways agree) and by their display name (a prefix match on the stored names), each account once,
     /// at most <see cref="MaxResults"/>. The answer is the records <c>GetDisplayNames</c> gives, which hold only what is public: the names and dates the viewers already show.
     /// The three stores are delegates, so the rules are tested without a database.
+    /// <b>The text is cleaned first</b> (<see cref="PickerNameText"/>: ASCII letters and digits and the space between the names, which is all the legacy search keeps) and both halves get the cleaned text; a text with
+    /// fewer than <see cref="MinQueryLength"/> such characters finds nothing. <b>The display-name half is a scan</b> (the column is not indexed): it is made only when the legacy half did not fill the page, and
+    /// at most <see cref="MaxConcurrentDisplayNameQueries"/> of them run at once in the whole process, the one over the cap being refused (<c>429</c>) without waiting.
     /// </summary>
     public sealed class AvatarPickerSearch
     {
@@ -21,12 +26,21 @@ namespace Halcyon.Region.CoreModules.Avatar.DisplayNames
         /// <summary>The longest text searched for (a name is at most 31 characters in the viewer; a legacy name pair is shorter than this).</summary>
         public const int MaxQueryLength = 64;
 
-        /// <summary>A search for less finds nothing: one character would list a slice of the grid's accounts.</summary>
-        public const int MinQueryLength = 2;
+        /// <summary>A search for fewer letters and digits than this (after the text is cleaned) finds nothing: one character would list a slice of the grid's accounts.</summary>
+        public const int MinQueryLength = PickerNameText.MinCharacters;
+
+        /// <summary>
+        /// How many display-name queries (a <c>LIKE</c> on a column with no index) the whole process runs at once. The per-agent limiter is per region instance, so an agent in many regions as a child agent has
+        /// a budget in each: this bounds what a flood can do to the one MySQL the regions share.
+        /// </summary>
+        public const int MaxConcurrentDisplayNameQueries = 4;
+
+        /// <summary>The process-wide places for display-name queries: every region's module in the process takes from this one.</summary>
+        public static readonly SemaphoreSlim ProcessGate = new SemaphoreSlim(MaxConcurrentDisplayNameQueries, MaxConcurrentDisplayNameQueries);
 
         public sealed class Result
         {
-            /// <summary>200, or 400 for a text that is too long or has a control character.</summary>
+            /// <summary>200; 400 for a text that is too long or has a control character; 429 when the display-name queries are all busy.</summary>
             public int Status;
             public List<AgentNames> Agents = new List<AgentNames>();
         }
@@ -34,12 +48,15 @@ namespace Halcyon.Region.CoreModules.Avatar.DisplayNames
         private readonly Func<string, IReadOnlyList<UUID>> m_legacy;
         private readonly Func<string, int, IReadOnlyList<UUID>> m_byDisplayName;
         private readonly Func<IReadOnlyCollection<UUID>, Dictionary<UUID, AgentNames>> m_lookup;
+        private readonly SemaphoreSlim m_gate;
 
-        public AvatarPickerSearch(Func<string, IReadOnlyList<UUID>> legacy, Func<string, int, IReadOnlyList<UUID>> byDisplayName, Func<IReadOnlyCollection<UUID>, Dictionary<UUID, AgentNames>> lookup)
+        public AvatarPickerSearch(Func<string, IReadOnlyList<UUID>> legacy, Func<string, int, IReadOnlyList<UUID>> byDisplayName, Func<IReadOnlyCollection<UUID>, Dictionary<UUID, AgentNames>> lookup,
+                                  SemaphoreSlim displayNameGate = null)
         {
             m_legacy = legacy;
             m_byDisplayName = byDisplayName;
             m_lookup = lookup;
+            m_gate = displayNameGate ?? ProcessGate;
         }
 
         /// <summary>
@@ -55,20 +72,30 @@ namespace Halcyon.Region.CoreModules.Avatar.DisplayNames
             if (names.Length > MaxQueryLength || names.Any(char.IsControl))
                 return new Result { Status = 400 };
 
-            string query = string.Join(" ", names.Replace('.', ' ').Split(' ', StringSplitOptions.RemoveEmptyEntries));
-            if (query.Length < MinQueryLength)
+            // What the legacy search keeps, and nothing else, goes to both halves: "!!", "%%" or "__" is nothing to search for (the legacy side would have made the pattern '%' of it).
+            string query = PickerNameText.Clean(names.Replace('.', ' '));
+            if (PickerNameText.Characters(query) < MinQueryLength)
                 return result;
 
             int limit = pageSize < 1 || pageSize > MaxResults ? MaxResults : pageSize;
 
             List<UUID> ids = new List<UUID>();
             HashSet<UUID> seen = new HashSet<UUID>();
-            foreach (UUID id in m_legacy(query).Concat(m_byDisplayName(query, MaxResults)))
+            Add(m_legacy(query), ids, seen, limit);
+
+            // The display names are a scan: only when the legacy half left room, and never more than a few at once in the process.
+            if (ids.Count < limit)
             {
-                if (id != UUID.Zero && seen.Add(id))
-                    ids.Add(id);
-                if (ids.Count >= limit)
-                    break;
+                if (!m_gate.Wait(0))
+                    return new Result { Status = 429 };
+                try
+                {
+                    Add(m_byDisplayName(query, MaxResults), ids, seen, limit);
+                }
+                finally
+                {
+                    m_gate.Release();
+                }
             }
 
             if (ids.Count == 0)
@@ -80,6 +107,19 @@ namespace Halcyon.Region.CoreModules.Avatar.DisplayNames
                 if (found.TryGetValue(id, out AgentNames agent))
                     result.Agents.Add(agent);
             return result;
+        }
+
+        private static void Add(IEnumerable<UUID> candidates, List<UUID> ids, HashSet<UUID> seen, int limit)
+        {
+            if (candidates == null)
+                return;
+            foreach (UUID id in candidates)
+            {
+                if (ids.Count >= limit)
+                    break;
+                if (id != UUID.Zero && seen.Add(id))
+                    ids.Add(id);
+            }
         }
     }
 }

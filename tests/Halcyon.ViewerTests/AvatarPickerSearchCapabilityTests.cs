@@ -83,7 +83,32 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         [Test]
-        public async Task ADisplayNamePrefixFindsTheAccountAndAWildcardIsACharacter()
+        public async Task ATextWithNothingToSearchForFindsNothingByTheCapabilityAndByTheUdpMessage()
+        {
+            // The legacy side keeps ASCII letters and digits only, so these used to become LIKE '%' and list the first hundred accounts.
+            string unique = "Empty" + Letters(6);
+            await World.CreateAccount(unique, "Walker");
+            ViewerAccount asker = await World.CreateAccount();
+            await using (ViewerSession viewer = await ViewerSession.LogIn(World, asker))
+            {
+                foreach (string text in new[] { "!!", "%%", "__", "éé", "a!", "..", "- -" })
+                    Assert.That(Agents(await Search(viewer, text)), Is.Empty, "the capability, for " + text);
+
+                foreach (string text in new[] { "!!", "%%", "__", "éé" })
+                {
+                    Dictionary<UUID, string> udp = null;
+                    EventHandler<AvatarPickerReplyEventArgs> handler = (s, e) => udp = e.Avatars;
+                    viewer.Client.Avatars.AvatarPickerReply += handler;
+                    viewer.Client.Avatars.RequestAvatarNameSearch(text, UUID.Random());
+                    await LoginTests.WaitFor(() => udp != null, "the UDP picker's reply for " + text);
+                    viewer.Client.Avatars.AvatarPickerReply -= handler;
+                    Assert.That(udp, Is.Empty, "the UDP message, for " + text);
+                }
+            }
+        }
+
+        [Test]
+        public async Task ADisplayNamePrefixFindsTheAccountAndAWildcardIsNotAPattern()
         {
             string tag = Letters(6);
             ViewerAccount target = await World.CreateAccount();
@@ -98,9 +123,9 @@ namespace Halcyon.IntegrationTests.Viewer
                 Assert.That(row["is_display_name_default"].AsBoolean(), Is.False);
                 Assert.That(row["legacy_first_name"].AsString(), Is.EqualTo(target.First));
 
-                // "Z%" is the text Z followed by a percent sign, not "everything that starts with Z".
+                // "Z%" is a single letter once cleaned (nothing to search for), and "Ze_ra" is "Zera" (a prefix of no name here), not "Z, any letters, ra".
                 Assert.That(Agents(await Search(viewer, "Z%")), Is.Empty);
-                Assert.That(Agents(await Search(viewer, "Ze_ra")), Is.Empty, "an underscore is an underscore, not any character");
+                Assert.That(Agents(await Search(viewer, "Ze_ra")), Is.Empty, "an underscore is not any character");
                 Assert.That(Agents(await Search(viewer, "Zebra " + tag)).Select(a => a["id"].AsUUID()), Is.EquivalentTo(new[] { other.Id }));
             }
         }
