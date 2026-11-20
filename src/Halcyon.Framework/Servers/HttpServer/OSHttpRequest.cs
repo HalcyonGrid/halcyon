@@ -79,7 +79,7 @@ namespace Halcyon.Framework.Servers.HttpServer
             get { return (Request.ContentEncoding); }
         }
 
-        public long ContentLength
+        public virtual long ContentLength
         {
             get { return (Request.ContentLength64); }
         }

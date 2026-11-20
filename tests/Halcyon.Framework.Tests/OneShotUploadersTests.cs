@@ -111,6 +111,18 @@ namespace Halcyon.Framework.Tests
         }
 
         [Test]
+        public void AnUploaderRegisteredWithABoundCarriesItAndOneWithoutDoesNot()
+        {
+            string bounded = m_uploaders.Register(m_server, UUID.Random(), data => "ok", 512 * 1024);
+            string unbounded = m_uploaders.Register(m_server, UUID.Random(), data => "ok");
+
+            Assert.That(m_server.TryFindStreamHandler("POST", bounded, out IRequestHandler boundedHandler), Is.True);
+            Assert.That(m_server.TryFindStreamHandler("POST", unbounded, out IRequestHandler unboundedHandler), Is.True);
+            Assert.That(((BinaryStreamHandler)boundedHandler).MaxRequestBytes, Is.EqualTo(512 * 1024), "deleting the initialiser would leave it unbounded");
+            Assert.That(((BinaryStreamHandler)unboundedHandler).MaxRequestBytes, Is.EqualTo(0), "the default reads whatever arrives, as every uploader always has");
+        }
+
+        [Test]
         public void ARegisteredPathReachesItsAcceptorOnceWithTheBytesPosted()
         {
             List<byte[]> got = new List<byte[]>();
