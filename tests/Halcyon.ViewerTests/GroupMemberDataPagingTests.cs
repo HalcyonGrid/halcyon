@@ -87,8 +87,26 @@ namespace Halcyon.IntegrationTests.Viewer
             Assert.That(new[] { first.Length, second.Length, third.Length }, Is.EqualTo(new[] { 4, 2, 0 }));
             Assert.That(first.Concat(second).Concat(third).OrderBy(i => i, StringComparer.Ordinal), Is.EqualTo(all), "every member once, none twice");
 
-            Assert.That(MemberIds(await Ask(alice, group, pageSize: 4, pageStart: 4)), Is.EqualTo(second), "a page is the same page on every request");
+            Assert.That(MemberIds(await Ask(alice, group, pageSize: 4, pageStart: 4)), Is.EqualTo(second), "a request that differs from the last one in its page_start is that page, whatever came before");
             Assert.That(MemberIds(await Ask(alice, group, pageSize: 4, pageStart: 800)), Is.Empty, "past the end is empty, not an error");
+        }
+
+        [Test]
+        public async Task ARepeatOfTheSameRequestIsTheNextPageSoAViewerThatRepeatsItselfSeesTheWholeGroupWithTheOwnerFirst()
+        {
+            // Firestorm with UseGroupMemberPagination on repeats its request with the same page_start while the page was full and brought a new member.
+            await using Resident alice = await GroupTestKit.NewResident("Alice", false);
+            UUID group = await GroupWithMembers(alice, 6);   // seven members with the founder, who is the owner
+
+            string[] first = MemberIds(await Ask(alice, group, pageSize: 3, pageStart: 0));
+            string[] second = MemberIds(await Ask(alice, group, pageSize: 3, pageStart: 0));
+            string[] third = MemberIds(await Ask(alice, group, pageSize: 3, pageStart: 0));
+            string[] fourth = MemberIds(await Ask(alice, group, pageSize: 3, pageStart: 0));
+
+            Assert.That(new[] { first.Length, second.Length, third.Length }, Is.EqualTo(new[] { 3, 3, 1 }), "the same request, the next page each time, and the short page is the end");
+            Assert.That(first.Concat(second).Concat(third).Distinct().Count(), Is.EqualTo(7), "every member once");
+            Assert.That(first, Does.Contain(alice.Id.ToString()), "the owner is in the first page");
+            Assert.That(fourth, Is.EqualTo(first), "after the end the next opening starts at the top again");
         }
 
         [Test]

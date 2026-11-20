@@ -1661,7 +1661,12 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
             if (!accept)
             {
                 if (m_debugEnabled) m_log.DebugFormat("[GROUPS]: Received a reject invite notice.");
-                m_groupData.RemoveAgentToGroupInvite(inviteRequest, inviteID);
+                if (!m_groupData.TakeAgentToGroupInvite(inviteRequest, inviteID))
+                {
+                    AlertIfUnavailable(remoteClient);
+                    return InvitationResult.Refused;   // answered by somebody else a moment ago, or gone
+                }
+
                 return InvitationResult.Done;
             }
 
@@ -1698,9 +1703,29 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
                 return InvitationResult.Refused;
             }
 
-            // The invitation was checked above (it is the invitee's, it is not past its life, its role is there): the join itself still stops at the number of groups.
-            if (!m_groupData.AddAgentToGroup(inviteRequest, inviteInfo.AgentID, inviteInfo.GroupID, joinRole, true))
+            // The invitation is taken first, by a conditional delete that only one answer can win, so that two answers made at the same moment cannot both add the member and both say so; when the join
+            // then fails it is put back (its life starts again), as an invitation that could not be honoured always stayed.
+            if (!m_groupData.TakeAgentToGroupInvite(inviteRequest, inviteID))
             {
+                AlertIfUnavailable(remoteClient);
+                return InvitationResult.Refused;
+            }
+
+            bool joined;
+            try
+            {
+                // The invitation was checked above (it is the invitee's, it is not past its life, its role is there): the join itself still stops at the number of groups.
+                joined = m_groupData.AddAgentToGroup(inviteRequest, inviteInfo.AgentID, inviteInfo.GroupID, joinRole, true);
+            }
+            catch (Exception)
+            {
+                m_groupData.RestoreAgentToGroupInvite(inviteInfo);
+                throw;
+            }
+
+            if (!joined)
+            {
+                m_groupData.RestoreAgentToGroupInvite(inviteInfo);
                 if (!AlertIfUnavailable(remoteClient))
                     remoteClient.SendAgentAlertMessage(JoinFailed, false);
                 return InvitationResult.Refused;

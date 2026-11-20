@@ -142,6 +142,42 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         [Test]
+        public async Task ABannedAccountCannotJoinAnOpenEnrollmentGroupAndAnAccountThatIsNotBannedCan()
+        {
+            // JoinGroupRequest is the UDP message of "Join" in the group's profile: the provider refuses a banned account whatever the path (review of brief 20 session B, item 8).
+            await using Resident alice = await GroupTestKit.NewResident("Alice", false);
+            await using Resident dave = await Quiet("Dave");
+            await using Resident erin = await GroupTestKit.NewResident("Erin", false);
+            UUID group = await CreateGroup(alice, openEnrollment: true);
+            Assert.That(List(await Post(alice, group, 1, dave.Id)).ContainsKey(dave.Id.ToString()), Is.True);
+
+            dave.Client.Groups.RequestJoinGroup(group);
+            await Task.Delay(TimeSpan.FromSeconds(4));
+            Assert.That(Count("SELECT COUNT(*) FROM osgroupmembership WHERE GroupID = @g AND AgentID = @a", group, dave.Id), Is.EqualTo(0), "the banned account is not a member after asking to join an open group");
+
+            erin.Client.Groups.RequestJoinGroup(group);
+            await Eventually(() => Count("SELECT COUNT(*) FROM osgroupmembership WHERE GroupID = @g AND AgentID = @a", group, erin.Id) == 1, "an account that is not banned joining the open group", done: joined => joined);
+
+            Assert.That(List(await Post(alice, group, 2, dave.Id)).Count, Is.EqualTo(0));
+            dave.Client.Groups.RequestJoinGroup(group);
+            await Eventually(() => Count("SELECT COUNT(*) FROM osgroupmembership WHERE GroupID = @g AND AgentID = @a", group, dave.Id) == 1, "the account joining once its ban was lifted", done: joined => joined);
+        }
+
+        [Test]
+        public async Task ABanOfAnIdThatIsNoAccountIsA404AndWritesNothing()
+        {
+            await using Resident alice = await GroupTestKit.NewResident("Alice", false);
+            await using Resident carol = await GroupTestKit.NewResident("Carol", false);
+            UUID group = await CreateGroup(alice);
+
+            LlsdResponse refused = await Post(alice, group, 1, carol.Id, UUID.Random());
+
+            Assert.That(refused.Status, Is.EqualTo(HttpStatusCode.NotFound), refused.Raw);
+            Assert.That(List(await Get(alice, group)).Count, Is.EqualTo(0), "not even the id that is an account was banned");
+            Assert.That(List(await Post(alice, group, 1, carol.Id)).ContainsKey(carol.Id.ToString()), Is.True, "and a request of real accounts still works");
+        }
+
+        [Test]
         public async Task ABanDoesNotRemoveAMemberAndOwnersAndOneselfAreNotBanned()
         {
             await using Resident alice = await GroupTestKit.NewResident("Alice", false);

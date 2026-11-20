@@ -81,6 +81,19 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
         bool RemoveGroupBan(UUID groupID, UUID agentID);
         void RemoveAgentToGroupInvite(GroupRequestID requestID, UUID inviteID);
 
+        /// <summary>
+        /// Removes the invitation and says whether <b>this call</b> removed it (one conditional delete: of any number of answers made at the same moment exactly one gets true), so that an invitation is
+        /// answered once however many requests race for it. A provider that cannot delete conditionally (the remote XML-RPC service) answers true without removing it and leaves the removal to
+        /// <see cref="RemoveAgentToGroupInvite"/>, as before.
+        /// </summary>
+        bool TakeAgentToGroupInvite(GroupRequestID requestID, UUID inviteID);
+
+        /// <summary>
+        /// Puts an invitation that <see cref="TakeAgentToGroupInvite"/> took back, with its life starting again, when what accepting it should have done failed. Does nothing when the agent holds an
+        /// invitation to that group by now (a newer one wins).
+        /// </summary>
+        void RestoreAgentToGroupInvite(GroupInviteInfo invite);
+
 
         bool AddAgentToGroupRole(GroupRequestID requestID, UUID inviterID, UUID AgentID, UUID GroupID, UUID RoleID, bool bypassChecks);
         bool RemoveAgentFromGroupRole(GroupRequestID requestID, UUID AgentID, UUID GroupID, UUID RoleID);

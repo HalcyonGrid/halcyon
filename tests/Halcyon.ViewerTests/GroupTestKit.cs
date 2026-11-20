@@ -96,14 +96,14 @@ namespace Halcyon.IntegrationTests.Viewer
             }
         }
 
-        public static async Task<UUID> CreateGroup(Resident founder, string name = null)
+        public static async Task<UUID> CreateGroup(Resident founder, string name = null, bool openEnrollment = false)
         {
             Group group = new Group
             {
                 Name = name ?? "Test group " + Guid.NewGuid().ToString("N").Substring(0, 12),
                 Charter = "A group made by a viewer test",
                 ShowInList = true,
-                OpenEnrollment = false,
+                OpenEnrollment = openEnrollment,
                 AllowPublish = false,
                 MaturePublish = false,
                 MembershipFee = 0,

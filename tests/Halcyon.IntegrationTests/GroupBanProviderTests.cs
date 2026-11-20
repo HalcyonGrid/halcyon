@@ -133,6 +133,28 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
+        public void TenBansForFivePlacesWithTheCountAndTheInsertPulledApartStillFillFiveBecauseOfTheLock()
+        {
+            // The window between the count and the insert is made 150 ms wide: without the named lock on the group every attempt counts before any inserts and all ten are added.
+            m_provider.BetweenBanCountAndInsert = () => Thread.Sleep(150);
+            using (ManualResetEventSlim go = new ManualResetEventSlim())
+            {
+                Task<GroupBanResult>[] attempts = Enumerable.Range(0, 10).Select(i => Task.Factory.StartNew(() =>
+                {
+                    go.Wait();
+                    return m_provider.AddGroupBan(m_group, UUID.Random(), m_by, 5);
+                }, TaskCreationOptions.LongRunning)).ToArray();
+
+                go.Set();
+                Task.WaitAll(attempts);
+
+                Assert.That(attempts.Count(a => a.Result == GroupBanResult.Added), Is.EqualTo(5), "exactly the places there were");
+                Assert.That(attempts.Count(a => a.Result == GroupBanResult.ListFull), Is.EqualTo(5));
+                Assert.That(m_provider.GetGroupBans(m_group), Has.Count.EqualTo(5));
+            }
+        }
+
+        [Test]
         public void ABannedAccountIsNotAddedToTheGroupByAnyPathThatAddsMembers()
         {
             UUID banned = UUID.Random(), fine = UUID.Random();
