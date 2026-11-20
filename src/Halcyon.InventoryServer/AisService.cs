@@ -35,6 +35,7 @@ using LibreMetaverse.StructuredData;
 using Halcyon.Data;
 using Halcyon.Data.MySQL;
 using Halcyon.Framework;
+using Halcyon.Framework.Communications.Cache;
 
 namespace Halcyon.InventoryServer
 {
@@ -1214,6 +1215,7 @@ namespace Halcyon.InventoryServer
                 if ((item.CurrentPermissions & (uint)PermissionMask.Copy) == 0)
                     continue;
 
+                LibraryCopyMasks masks = LibraryRootFolder.CopyMasksOf(item);
                 InventoryItemBase mine = new InventoryItemBase(UUID.Random(), agentId)
                 {
                     CreatorId = item.CreatorId,
@@ -1224,12 +1226,12 @@ namespace Halcyon.InventoryServer
                     Description = item.Description,
                     Folder = copy.ID,
                     Flags = item.Flags,
-                    // A library item is owned by the library: the copy has the permissions of its next owner.
-                    BasePermissions = item.NextPermissions,
-                    CurrentPermissions = item.NextPermissions,
-                    EveryOnePermissions = item.EveryOnePermissions & item.NextPermissions,
-                    NextPermissions = item.NextPermissions,
-                    GroupPermissions = item.GroupPermissions,
+                    // A library item is owned by the library: the copy has the permissions of its next owner, and never a right the item's own base does not hold.
+                    BasePermissions = masks.Base,
+                    CurrentPermissions = masks.Current,
+                    EveryOnePermissions = masks.Everyone,
+                    NextPermissions = masks.Next,
+                    GroupPermissions = masks.Group,
                     CreationDate = Util.UnixTimeSinceEpoch(),
                 };
                 IReadOnlyDictionary<UUID, int> itemRaised = m_storage.CreateItem(agentId, mine);

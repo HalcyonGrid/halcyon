@@ -1122,10 +1122,12 @@ namespace Halcyon.Region.Framework.Scenes
             }
             else
             {
-                // A library item is owned by the library: the copy is made with the permissions of its next owner.
+                // A library item is owned by the library: the copy is the agent's, with the permissions of the item's next owner and never a right the item's
+                // own base does not hold (ADR inventory/0005 point 7); the creator is kept.
+                LibraryCopyMasks masks = LibraryRootFolder.CopyMasksOf(item);
                 CreateNewInventoryItem(
                     remoteClient, newFolderID, newName, item.Flags, callbackID, item.AssetID, (AssetType)item.AssetType, item.Description, (sbyte)item.InvType,
-                    item.NextPermissions, item.NextPermissions, item.EveryOnePermissions & item.NextPermissions, item.NextPermissions, item.GroupPermissions, Util.UnixTimeSinceEpoch(), item.CreatorId.ToString());
+                    masks.Base, masks.Current, masks.Everyone, masks.Next, masks.Group, Util.UnixTimeSinceEpoch(), item.CreatorId.ToString());
             }
         }
 
