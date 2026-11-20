@@ -1605,6 +1605,11 @@ namespace Halcyon.Region.Framework.Scenes
         /// <param name="part"></param>
         public void AddPart(SceneObjectPart part)
         {
+            // Only the root's extended mesh flag means anything (animated mesh): a child that arrives carrying one (a damaged or hand-made archive, a
+            // stored row from before this rule) does not keep it, so it is neither sent to viewers nor kept.
+            if (part.Shape != null && part.Shape.ExtendedMeshFlags != 0)
+                part.Shape.ExtendedMeshFlags = 0;
+
             part.SetParentAndUpdatePhysics(this);
             int count = m_childParts.AddPart(part);
 
