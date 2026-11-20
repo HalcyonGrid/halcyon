@@ -34,6 +34,14 @@ database upgrade and no setting.** What an operator may notice: the blank materi
 new set is; a region archive now carries the materials of the faces it saves with the textures they name, and a load skips a material asset that fails the check with one warning by id; a UDP "New Material" is refused
 until stage 17c. **Material assets already in the asset server are not rewritten or removed.** Nothing shows to a resident yet: the capabilities that make and apply materials come in the stages that follow.
 
+## PBR materials, material items: nothing to run (handoff brief 17, stage c)
+
+A region now offers `UpdateMaterialAgentInventory` and `UpdateMaterialTaskInventory`, so Firestorm's material editor and the PBR tab of its build tool appear, and a material can be made, saved and kept in
+inventory or in an object ([pbr-materials.md](pbr-materials.md#material-items-and-saving)). **There is no database upgrade and no setting.** What an operator may notice: a saved material is stored as **Halcyon's own
+rewrite of the document** under a new asset id (never the bytes the viewer sent), and a "New Material" in the inventory (a UDP `CreateInventoryItem` of asset type 57 and inventory type 26) now makes an item that names the blank
+material, as a new settings item names its default (it was refused by stage b). **A material cannot yet be applied to a face**: that needs `ModifyMaterialParams`, the next stage, so a grid that tests with a viewer
+between the two sees an editor that saves but a build tool that cannot apply. Nothing in any grid service changes.
+
 ## Bakes on Mesh: nothing to run, every viewer bakes once (handoff brief 15)
 
 A region now announces `BakesOnMeshEnabled`, so Firestorm's OpenSim build, Cool VL Viewer and Kokua bake eleven textures instead of six and let residents wear a Universal wearable and a mesh body made for Bakes on Mesh
