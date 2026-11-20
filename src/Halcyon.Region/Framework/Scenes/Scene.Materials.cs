@@ -14,6 +14,50 @@ namespace Halcyon.Region.Framework.Scenes
         /// <summary>The inventory type of a material item: <c>IT_MATERIAL</c> is 26 in the viewers (llinventorytype.h); its asset type is 57 (<c>AT_MATERIAL</c>).</summary>
         public const int MaterialInventoryType = 26;
 
+        /// <summary>
+        /// The rule for which material assets <paramref name="agentId"/> may name, for one request (<see cref="MaterialAssetUse"/>), wired to the agent's inventory, the library and the asset store. Each
+        /// distinct asset is read through the store once per rule; nothing is kept past it.
+        /// </summary>
+        public MaterialAssetUse NewMaterialAssetUse(UUID agentId, int graceMilliseconds = MaterialAssetUse.GraceMilliseconds)
+        {
+            return new MaterialAssetUse(id => AgentInventoryNamesMaterial(agentId, id), id => LibraryNamesMaterial(CommsManager.LibraryRoot, id), IsStoredMaterial, graceMilliseconds);
+        }
+
+        /// <summary>Does a material item of the agent's own inventory that the agent may use (<see cref="MaterialAssetUse.AgentItemMayBeUsed"/>) name this asset? A storage failure is no.</summary>
+        private bool AgentInventoryNamesMaterial(UUID agentId, UUID assetId)
+        {
+            CachedUserInfo userInfo = CommsManager.UserService.GetUserDetails(agentId);
+            return userInfo != null && userInfo.HasItemWithAsset(assetId, (int)AssetType.Material, item => MaterialAssetUse.AgentItemMayBeUsed(item, agentId));
+        }
+
+        /// <summary>Does a material item of the library, in this folder or any below it, name this asset?</summary>
+        private static bool LibraryNamesMaterial(InventoryFolderImpl folder, UUID assetId)
+        {
+            if (folder == null)
+                return false;
+            foreach (InventoryItemBase item in folder.RequestListOfItems())
+            {
+                if (item.AssetID == assetId && MaterialAssetUse.LibraryItemMayBeUsed(item))
+                    return true;
+            }
+            foreach (InventoryFolderImpl child in folder.RequestListOfFolderImpls())
+            {
+                if (LibraryNamesMaterial(child, assetId))
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Is the asset stored, of type 57, and does it pass <see cref="GltfMaterialDocument.TryReadAsset"/>? Read through the asset store each time it is asked (rule 7: no cache): an asset stored before the
+        /// store checked, or written outside a region, was never looked at, so every path that reads a material to use it reads it this way.
+        /// </summary>
+        private bool IsStoredMaterial(UUID assetId)
+        {
+            AssetBase asset = CommsManager.AssetCache.GetAsset(assetId, AssetRequestInfo.InternalRequest());
+            return asset != null && asset.Type == (sbyte)AssetType.Material && asset.Data != null && GltfMaterialDocument.TryReadAsset(asset.Data, out _, out _);
+        }
+
         /// <summary>The material item (asset type 57, inventory type 26) in the agent's inventory that the agent may change, or false. The viewer is told why when there is a reason it can act on.</summary>
         public bool TryFindAgentMaterialToSave(IClientAPI client, UUID itemId, out InventoryItemBase item)
         {

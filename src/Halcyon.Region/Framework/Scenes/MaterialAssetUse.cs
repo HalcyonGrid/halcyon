@@ -1,0 +1,161 @@
+// Copyright (c) InWorldz Halcyon Developers. All rights reserved. Licensed under the BSD 3-clause licence in the repository's LICENSE file.
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Threading;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications.Cache;
+using Halcyon.Framework.Materials;
+using LibreMetaverse;
+
+namespace Halcyon.Region.Framework.Scenes
+{
+    /// <summary>
+    /// Which material assets an agent may name when it asks for a face's material (ADR 0042 point 5, docs/pbr-materials.md "Applying a material: who may, and which assets"). The decision is Halcyon's own
+    /// rule: an asset id alone is a right nobody holds, so a request may apply
+    /// <list type="number">
+    /// <item>the null id (remove the material) or the blank material;</item>
+    /// <item>an asset some face of the <b>same linkset</b> already has;</item>
+    /// <item>an asset a <b>material item in the contents of any prim of the linkset</b> names (the path the viewer takes for a material that is not free: <c>LLSelectMgr::selectionSetGLTFMaterial</c> puts the item in the
+    /// object first);</item>
+    /// <item>an asset a <b>material item of the agent's own inventory</b> names that the agent owns with copy, modify and transfer in its current permissions (the case the viewer applies without putting the item
+    /// in the object), or a material item of the <b>library</b>;</item>
+    /// </list>
+    /// and the asset must then be <b>stored, of type 57, and pass the checker</b> (<see cref="GltfMaterialDocument.TryReadAsset"/>): a stored asset from before the store checked, or one written outside a region, was
+    /// never looked at. Anything else is refused, and a refusal never says whether an id exists.
+    /// <para>
+    /// <b>One instance is one request.</b> It reads each distinct asset through the asset store once, and each agent-inventory question once, whatever the number of entries that name them; nothing is kept past the
+    /// request (rule 7: no cache of assets). <b>The race:</b> the viewer sends the item it moves into an object (a UDP <c>UpdateTaskInventory</c>) and the capability request independently, so the item may not have
+    /// arrived. When no rule holds, the asset is a stored material (so there is something the item may be naming), the request waits for the contents rule, polling the linkset's contents, up to
+    /// <see cref="GraceMilliseconds"/> <b>in all</b> for the request, and then refuses: two entries that wait share the one wait.
+    /// </para>
+    /// </summary>
+    public sealed class MaterialAssetUse
+    {
+        /// <summary>The longest a request waits, in all, for the item the viewer put in the object to arrive (ADR 0042 point 5).</summary>
+        public const int GraceMilliseconds = 2000;
+
+        /// <summary>How often the contents are looked at while waiting.</summary>
+        public const int PollMilliseconds = 50;
+
+        private readonly Func<UUID, bool> m_agentInventoryNames;
+        private readonly Func<UUID, bool> m_libraryNames;
+        private readonly Func<UUID, bool> m_isStoredMaterial;
+        private readonly int m_graceMs;
+        private readonly int m_pollMs;
+        private readonly Dictionary<UUID, bool> m_stored = new Dictionary<UUID, bool>();
+        private readonly Dictionary<UUID, bool> m_ownRights = new Dictionary<UUID, bool>();
+        private Stopwatch m_waitClock;
+
+        /// <param name="agentInventoryNames">Does a material item of the agent's own inventory name this asset, and may the agent use it (<see cref="AgentItemMayBeUsed"/>)?</param>
+        /// <param name="libraryNames">Does a material item of the library name this asset (<see cref="LibraryItemMayBeUsed"/>)?</param>
+        /// <param name="isStoredMaterial">Is the asset stored, of type 57, and does it pass the checker? Asked once for each distinct id.</param>
+        public MaterialAssetUse(Func<UUID, bool> agentInventoryNames, Func<UUID, bool> libraryNames, Func<UUID, bool> isStoredMaterial, int graceMilliseconds = GraceMilliseconds, int pollMilliseconds = PollMilliseconds)
+        {
+            m_agentInventoryNames = agentInventoryNames;
+            m_libraryNames = libraryNames;
+            m_isStoredMaterial = isStoredMaterial;
+            m_graceMs = graceMilliseconds;
+            m_pollMs = Math.Max(1, pollMilliseconds);
+        }
+
+        /// <summary>
+        /// May an item of the agent's own inventory let it name its asset (rule 4): the agent's, a material item (asset type 57, inventory type 26), and the agent holds copy, modify and transfer in its current
+        /// permissions. An item that lacks one has to go into the object first (rule 3), which is the viewer's own protection.
+        /// </summary>
+        public static bool AgentItemMayBeUsed(InventoryItemBase item, UUID agentId)
+        {
+            const uint needed = (uint)(PermissionMask.Copy | PermissionMask.Modify | PermissionMask.Transfer);
+            return item != null && item.Owner == agentId && IsMaterialItem(item) && (item.CurrentPermissions & needed) == needed;
+        }
+
+        /// <summary>May an item of the library let any agent name its asset (rule 4): a material item whose owner is the library's (ADR inventory/0005). Its permissions play no part: the library is the grid's own.</summary>
+        public static bool LibraryItemMayBeUsed(InventoryItemBase item)
+        {
+            return item != null && LibraryRootFolder.IsLibraryOwner(item.Owner) && IsMaterialItem(item);
+        }
+
+        private static bool IsMaterialItem(InventoryItemBase item)
+        {
+            return item.AssetType == (int)AssetType.Material && item.InvType == Scene.MaterialInventoryType;
+        }
+
+        /// <summary>May the agent name this asset on a face of the group's prims? Asked once for each entry of a request.</summary>
+        public bool MayName(SceneObjectGroup group, UUID assetId)
+        {
+            if (assetId == UUID.Zero)
+                return true;   // removing a material needs no asset
+
+            // The rules that cost nothing are asked first; the agent's inventory and the library are read only when they do not settle it.
+            bool named = assetId == GltfMaterialDocument.BlankAssetId || FaceNames(group, assetId) || ContentsName(group, assetId) || OwnRights(assetId);
+            if (named)
+                return IsStoredMaterial(assetId);
+
+            // No rule holds. An item the viewer is still putting into the object may be about to give the third; there is something for it to be naming only if the asset is a stored material,
+            // so an id that is nothing is refused without a wait.
+            return IsStoredMaterial(assetId) && ContentsArrive(group, assetId);
+        }
+
+        private bool IsStoredMaterial(UUID assetId)
+        {
+            if (!m_stored.TryGetValue(assetId, out bool stored))
+                m_stored[assetId] = stored = m_isStoredMaterial(assetId);
+            return stored;
+        }
+
+        private bool OwnRights(UUID assetId)
+        {
+            if (!m_ownRights.TryGetValue(assetId, out bool held))
+                m_ownRights[assetId] = held = m_agentInventoryNames(assetId) || m_libraryNames(assetId);
+            return held;
+        }
+
+        private static bool FaceNames(SceneObjectGroup group, UUID assetId)
+        {
+            foreach (SceneObjectPart part in group.GetParts())
+            {
+                foreach (GltfFaceMaterial face in part.Shape.GltfMaterials)
+                {
+                    if (face.Asset == assetId)
+                        return true;
+                }
+            }
+            return false;
+        }
+
+        private static bool ContentsName(SceneObjectGroup group, UUID assetId)
+        {
+            foreach (SceneObjectPart part in group.GetParts())
+            {
+                lock (part.TaskInventory)
+                {
+                    foreach (TaskInventoryItem item in part.TaskInventory.Values)
+                    {
+                        if (item.AssetID == assetId && item.Type == (int)AssetType.Material && item.InvType == Scene.MaterialInventoryType)
+                            return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        /// <summary>Waits for the contents rule to come true: one clock for the whole request, started by its first wait, so the time spent is at most the grace however many entries wait.</summary>
+        private bool ContentsArrive(SceneObjectGroup group, UUID assetId)
+        {
+            if (m_waitClock == null)
+                m_waitClock = Stopwatch.StartNew();
+
+            while (true)
+            {
+                if (ContentsName(group, assetId))
+                    return true;
+
+                long left = m_graceMs - m_waitClock.ElapsedMilliseconds;
+                if (left <= 0)
+                    return false;
+                Thread.Sleep((int)Math.Min(m_pollMs, left));
+            }
+        }
+    }
+}

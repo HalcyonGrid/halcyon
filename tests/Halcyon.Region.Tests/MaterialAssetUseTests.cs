@@ -1,0 +1,330 @@
+using System;
+using System.Diagnostics;
+using System.Linq;
+using System.Threading.Tasks;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications.Cache;
+using Halcyon.Framework.Materials;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Testing;
+using LibreMetaverse;
+using NUnit.Framework;
+
+namespace Halcyon.Region.Tests
+{
+    /// <summary>
+    /// Which material assets an agent may name (handoff brief 17 stage d, ADR 0042 point 5): each rule allows what it should and nothing else, the asset must be a stored, checked material, an id is read
+    /// once a request, and the race of the item that is still arriving in the object is waited out once, for two seconds at most, in all. The rule is Halcyon's own, written with lambdas for the
+    /// things it asks (the inventory, the library, the asset store); the same rule wired to the real ones is tested in <see cref="MaterialAssetWiringTests"/>.
+    /// </summary>
+    [TestFixture]
+    public class MaterialAssetUseTests
+    {
+        private const int MaterialInvType = 26;
+        private const uint Full = (uint)(PermissionMask.Copy | PermissionMask.Modify | PermissionMask.Transfer);
+
+        private Scene m_scene;
+        private readonly UUID m_agent = UUID.Random();
+        private readonly UUID m_other = UUID.Random();
+
+        [SetUp]
+        public void SetUp()
+        {
+            m_scene = SceneHelper.CreateFullScene(9371, 1000, 1000);
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            SceneHelper.TearDownScene(m_scene);
+        }
+
+        private SceneObjectGroup Rez(int children = 0)
+        {
+            SceneObjectPart root = new SceneObjectPart(m_agent, PrimitiveBaseShape.CreateBox(), new Vector3(10, 10, 10), Quaternion.Identity, Vector3.Zero, false) { Name = "root" };
+            SceneObjectGroup group = new SceneObjectGroup(root);
+            for (int i = 0; i < children; i++)
+                group.AddPart(new SceneObjectPart(m_agent, PrimitiveBaseShape.CreateBox(), new Vector3(11, 10, 10), Quaternion.Identity, Vector3.Zero, false) { Name = "child" + i });
+            m_scene.AddNewSceneObject(group, false);
+            return group;
+        }
+
+        private static TaskInventoryItem Item(UUID asset, int type = (int)AssetType.Material, int invType = MaterialInvType)
+        {
+            return new TaskInventoryItem { ItemID = UUID.Random(), Name = "item", Type = type, InvType = invType, AssetID = asset, BasePermissions = (uint)PermissionMask.All, CurrentPermissions = (uint)PermissionMask.All };
+        }
+
+        private static InventoryItemBase AgentItem(UUID owner, uint current, int assetType = (int)AssetType.Material, int invType = MaterialInvType)
+        {
+            return new InventoryItemBase(UUID.Random(), owner) { AssetType = assetType, InvType = invType, AssetID = UUID.Random(), CurrentPermissions = current, CreatorId = owner.ToString() };
+        }
+
+        /// <summary>A rule whose three questions all answer no, unless told otherwise.</summary>
+        private static MaterialAssetUse Rule(Func<UUID, bool> agent = null, Func<UUID, bool> library = null, Func<UUID, bool> stored = null, int grace = 0)
+        {
+            return new MaterialAssetUse(agent ?? (_ => false), library ?? (_ => false), stored ?? (_ => true), grace);
+        }
+
+        // ---- rule 1: the null id and the blank material
+
+        [Test]
+        public void TheNullIdRemovesAMaterialAndNeedsNoAssetAndNoRight()
+        {
+            bool read = false;
+            MaterialAssetUse rule = Rule(stored: _ => { read = true; return false; });
+
+            Assert.That(rule.MayName(Rez(), UUID.Zero), Is.True);
+            Assert.That(read, Is.False, "there is no asset to read");
+        }
+
+        [Test]
+        public void TheBlankMaterialMayBeNamedByAnyoneOnAnyObjectWhenItIsStored()
+        {
+            Assert.That(Rule().MayName(Rez(), GltfMaterialDocument.BlankAssetId), Is.True);
+        }
+
+        [Test]
+        public void TheBlankMaterialIsStillRefusedWhenTheStoreDoesNotHoldIt()
+        {
+            Assert.That(Rule(stored: _ => false).MayName(Rez(), GltfMaterialDocument.BlankAssetId), Is.False, "a grid that has not loaded its default assets has no blank material to apply");
+        }
+
+        // ---- rule 2: a face of the same linkset
+
+        [Test]
+        public void AnAssetAFaceOfTheSameLinksetAlreadyHasMayBeNamed()
+        {
+            SceneObjectGroup group = Rez(children: 2);
+            UUID asset = UUID.Random();
+            group.GetParts().First(p => p != group.RootPart).Shape.SetGltfMaterial(3, asset);
+
+            Assert.That(Rule().MayName(group, asset), Is.True, "on a child prim: copying a face to a face");
+        }
+
+        [Test]
+        public void AnAssetOnlyAFaceOfAnotherLinksetHasIsRefused()
+        {
+            SceneObjectGroup mine = Rez();
+            SceneObjectGroup theirs = Rez();
+            UUID asset = UUID.Random();
+            theirs.RootPart.Shape.SetGltfMaterial(0, asset);
+
+            Assert.That(Rule().MayName(mine, asset), Is.False, "an id seen in another object is not a right");
+            Assert.That(Rule().MayName(theirs, asset), Is.True);
+        }
+
+        // ---- rule 3: a material item in the contents of a prim of the linkset
+
+        [Test]
+        public void AnAssetAMaterialItemInAnyPrimOfTheLinksetNamesMayBeNamed()
+        {
+            SceneObjectGroup group = Rez(children: 2);
+            UUID asset = UUID.Random();
+            group.GetParts().First(p => p != group.RootPart).Inventory.AddInventoryItem(Item(asset), false, false);
+
+            Assert.That(Rule().MayName(group, asset), Is.True);
+        }
+
+        [Test]
+        public void AnItemInAnotherObjectsContentsGivesNoRight()
+        {
+            SceneObjectGroup mine = Rez();
+            SceneObjectGroup theirs = Rez();
+            UUID asset = UUID.Random();
+            theirs.RootPart.Inventory.AddInventoryItem(Item(asset), false, false);
+
+            Assert.That(Rule().MayName(mine, asset), Is.False);
+        }
+
+        [TestCase((int)AssetType.Texture, (int)InventoryType.Texture, TestName = "ATextureItemInTheContentsGivesNoRight")]
+        [TestCase((int)AssetType.Material, 57, TestName = "AnItemOfAssetType57ButInventoryType57IsNotAMaterialItem")]
+        [TestCase((int)AssetType.Notecard, (int)InventoryType.Notecard, TestName = "ANotecardItemWhoseAssetIdIsTheSameGivesNoRight")]
+        public void OnlyAMaterialItemInTheContentsCounts(int assetType, int invType)
+        {
+            SceneObjectGroup group = Rez();
+            UUID asset = UUID.Random();
+            group.RootPart.Inventory.AddInventoryItem(Item(asset, assetType, invType), false, false);
+
+            Assert.That(Rule().MayName(group, asset), Is.False);
+        }
+
+        // ---- rule 4: the agent's own inventory, and the library
+
+        [Test]
+        public void AnItemOfTheAgentsOwnWithCopyModifyAndTransferLetsItsAssetBeNamed()
+        {
+            UUID asset = UUID.Random();
+
+            Assert.That(Rule(agent: id => id == asset).MayName(Rez(), asset), Is.True);
+            Assert.That(Rule(agent: id => false).MayName(Rez(), asset), Is.False);
+        }
+
+        [Test]
+        public void ALibraryItemLetsItsAssetBeNamed()
+        {
+            UUID asset = UUID.Random();
+
+            Assert.That(Rule(library: id => id == asset).MayName(Rez(), asset), Is.True);
+        }
+
+        [Test]
+        public void TheInventoryIsNotAskedWhenAnEarlierRuleHolds()
+        {
+            SceneObjectGroup group = Rez();
+            UUID asset = UUID.Random();
+            group.RootPart.Shape.SetGltfMaterial(1, asset);
+            int asked = 0;
+
+            Assert.That(Rule(agent: _ => { asked++; return false; }, library: _ => { asked++; return false; }).MayName(group, asset), Is.True);
+            Assert.That(asked, Is.EqualTo(0), "a storage read only when the cheap rules do not settle it");
+        }
+
+        [Test]
+        public void ThePermissionsOfAnAgentItemAreCopyModifyAndTransferAllThree()
+        {
+            Assert.That(MaterialAssetUse.AgentItemMayBeUsed(AgentItem(m_agent, Full), m_agent), Is.True);
+            Assert.That(MaterialAssetUse.AgentItemMayBeUsed(AgentItem(m_agent, (uint)PermissionMask.All), m_agent), Is.True, "with the move right too");
+            Assert.That(MaterialAssetUse.AgentItemMayBeUsed(AgentItem(m_agent, (uint)(PermissionMask.Copy | PermissionMask.Transfer)), m_agent), Is.False, "no modify: it must go into the object first");
+            Assert.That(MaterialAssetUse.AgentItemMayBeUsed(AgentItem(m_agent, (uint)(PermissionMask.Copy | PermissionMask.Modify)), m_agent), Is.False, "no transfer");
+            Assert.That(MaterialAssetUse.AgentItemMayBeUsed(AgentItem(m_agent, (uint)(PermissionMask.Modify | PermissionMask.Transfer)), m_agent), Is.False, "no copy");
+            Assert.That(MaterialAssetUse.AgentItemMayBeUsed(AgentItem(m_agent, 0), m_agent), Is.False);
+        }
+
+        [Test]
+        public void AnAgentItemMustBeTheAgentsOwnAndAMaterialItem()
+        {
+            Assert.That(MaterialAssetUse.AgentItemMayBeUsed(AgentItem(m_other, Full), m_agent), Is.False, "another resident's item");
+            Assert.That(MaterialAssetUse.AgentItemMayBeUsed(null, m_agent), Is.False);
+            Assert.That(MaterialAssetUse.AgentItemMayBeUsed(AgentItem(m_agent, Full, (int)AssetType.Texture, (int)InventoryType.Texture), m_agent), Is.False);
+            Assert.That(MaterialAssetUse.AgentItemMayBeUsed(AgentItem(m_agent, Full, (int)AssetType.Material, 57), m_agent), Is.False, "inventory type 57 is not a material item");
+            Assert.That(MaterialAssetUse.AgentItemMayBeUsed(AgentItem(m_agent, Full, (int)AssetType.Settings, (int)InventoryType.Settings), m_agent), Is.False);
+        }
+
+        [Test]
+        public void ALibraryItemIsOneOwnedByTheLibraryOwnerThatIsAMaterialItemWhateverItsPermissions()
+        {
+            Assert.That(MaterialAssetUse.LibraryItemMayBeUsed(AgentItem(LibraryRootFolder.OwnerId, 0)), Is.True, "the library owner's: no permissions needed (the viewer's own from_library rule)");
+            Assert.That(MaterialAssetUse.LibraryItemMayBeUsed(AgentItem(LibraryRootFolder.LegacyOwnerId, Full)), Is.True, "stored rows may still carry the old library owner (ADR inventory/0005)");
+            Assert.That(MaterialAssetUse.LibraryItemMayBeUsed(AgentItem(m_other, Full)), Is.False, "an item of someone else's is not the library");
+            Assert.That(MaterialAssetUse.LibraryItemMayBeUsed(AgentItem(LibraryRootFolder.OwnerId, Full, (int)AssetType.Texture, (int)InventoryType.Texture)), Is.False);
+            Assert.That(MaterialAssetUse.LibraryItemMayBeUsed(AgentItem(LibraryRootFolder.OwnerId, Full, (int)AssetType.Material, 57)), Is.False);
+            Assert.That(MaterialAssetUse.LibraryItemMayBeUsed(null), Is.False);
+        }
+
+        // ---- the asset must be a stored, checked material
+
+        [Test]
+        public void AnAssetThatIsNotAStoredCheckedMaterialIsRefusedWhateverRuleAllowsIt()
+        {
+            SceneObjectGroup group = Rez();
+            UUID asset = UUID.Random();
+            group.RootPart.Shape.SetGltfMaterial(0, asset);
+
+            Assert.That(Rule(stored: _ => false).MayName(group, asset), Is.False, "a face names it, but it is not a stored material (an older face, a store that lost it, another type, a document that fails the checker)");
+        }
+
+        [Test]
+        public void AnAssetThatIsNotStoredIsRefusedAtOnceAndDoesNotCostAWait()
+        {
+            MaterialAssetUse rule = new MaterialAssetUse(_ => false, _ => false, _ => false, graceMilliseconds: 1500);
+            Stopwatch clock = Stopwatch.StartNew();
+
+            Assert.That(rule.MayName(Rez(), UUID.Random()), Is.False);
+            Assert.That(clock.ElapsedMilliseconds, Is.LessThan(500), "nothing the item could be naming: no wait for it");
+        }
+
+        [Test]
+        public void EachDistinctIdIsReadOnceNoMatterHowManyEntriesNameIt()
+        {
+            SceneObjectGroup group = Rez();
+            UUID one = UUID.Random(), two = UUID.Random();
+            group.RootPart.Shape.SetGltfMaterial(0, one);
+            group.RootPart.Shape.SetGltfMaterial(1, two);
+            int reads = 0;
+            MaterialAssetUse rule = Rule(stored: _ => { reads++; return true; });
+
+            for (int i = 0; i < 5; i++)
+                Assert.That(rule.MayName(group, one), Is.True);
+            Assert.That(reads, Is.EqualTo(1));
+            Assert.That(rule.MayName(group, two), Is.True);
+            Assert.That(rule.MayName(group, two), Is.True);
+            Assert.That(reads, Is.EqualTo(2), "one read for each distinct id");
+
+            Assert.That(Rule(stored: _ => { reads++; return true; }).MayName(group, one), Is.True);
+            Assert.That(reads, Is.EqualTo(3), "and a second request reads again: nothing is cached past a request (rule 7)");
+        }
+
+        [Test]
+        public void TheInventoryIsAskedOnceForAnIdWhateverTheNumberOfEntries()
+        {
+            UUID asset = UUID.Random();
+            int asked = 0;
+            MaterialAssetUse rule = Rule(agent: _ => { asked++; return true; });
+            SceneObjectGroup group = Rez();
+
+            for (int i = 0; i < 4; i++)
+                Assert.That(rule.MayName(group, asset), Is.True);
+
+            Assert.That(asked, Is.EqualTo(1));
+        }
+
+        // ---- the race: the item the viewer moved into the object may not have arrived
+
+        [Test]
+        public async Task AnItemThatArrivesInTheContentsHalfASecondAfterTheRequestIsAccepted()
+        {
+            SceneObjectGroup group = Rez();
+            UUID asset = UUID.Random();
+            Task arrival = Task.Run(async () => { await Task.Delay(500); group.RootPart.Inventory.AddInventoryItem(Item(asset), false, false); });
+            MaterialAssetUse rule = new MaterialAssetUse(_ => false, _ => false, _ => true);
+            Stopwatch clock = Stopwatch.StartNew();
+
+            bool allowed = rule.MayName(group, asset);
+
+            Assert.That(allowed, Is.True);
+            Assert.That(clock.ElapsedMilliseconds, Is.InRange(400, 1500), "it waited for the item and no longer");
+            await arrival;
+        }
+
+        [Test]
+        public void AnItemThatNeverArrivesIsRefusedWithinAboutTwoSeconds()
+        {
+            MaterialAssetUse rule = new MaterialAssetUse(_ => false, _ => false, _ => true);
+            Stopwatch clock = Stopwatch.StartNew();
+
+            Assert.That(rule.MayName(Rez(), UUID.Random()), Is.False);
+
+            Assert.That(clock.ElapsedMilliseconds, Is.InRange(1800, 3000));
+        }
+
+        [Test]
+        public void TwoEntriesThatWaitCostOneWait()
+        {
+            SceneObjectGroup group = Rez();
+            MaterialAssetUse rule = new MaterialAssetUse(_ => false, _ => false, _ => true);
+            Stopwatch clock = Stopwatch.StartNew();
+
+            Assert.That(rule.MayName(group, UUID.Random()), Is.False);
+            Assert.That(rule.MayName(group, UUID.Random()), Is.False);
+            Assert.That(rule.MayName(group, UUID.Random()), Is.False);
+
+            Assert.That(clock.ElapsedMilliseconds, Is.InRange(1800, 3000), "two seconds in all for the request, not two for each entry");
+        }
+
+        [Test]
+        public void ARuleThatHoldsNeverWaits()
+        {
+            SceneObjectGroup group = Rez();
+            UUID asset = UUID.Random();
+            group.RootPart.Shape.SetGltfMaterial(0, asset);
+            MaterialAssetUse rule = new MaterialAssetUse(_ => false, _ => false, _ => true);
+            Stopwatch clock = Stopwatch.StartNew();
+
+            Assert.That(rule.MayName(group, asset), Is.True);
+            Assert.That(rule.MayName(group, GltfMaterialDocument.BlankAssetId), Is.True);
+            Assert.That(rule.MayName(group, UUID.Zero), Is.True);
+
+            Assert.That(clock.ElapsedMilliseconds, Is.LessThan(300));
+        }
+    }
+}

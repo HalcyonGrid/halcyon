@@ -396,6 +396,33 @@ namespace Halcyon.Framework
             return true;
         }
 
+        /// <summary>
+        /// Would <paramref name="count"/> material entries, with the shape's other extra parameters as they are, still fit the 255 bytes of the extra parameters field whole? (The writer would otherwise cut them.)
+        /// What a change that adds materials asks first, so it refuses instead of storing entries that are never sent.
+        /// </summary>
+        public bool GltfMaterialEntriesFit(int count)
+        {
+            if (count <= 0)
+                return true;
+            if (count > MaxGltfMaterialEntries)
+                return false;
+
+            // The other parameters as ExtraParamsToBytes counts them: the count byte, and for each a type (2), a size (4) and its data.
+            uint length = 1;
+            if (FlexiEntry)
+                length += 2 + 4 + 16;
+            if (LightEntry)
+                length += 2 + 4 + 16;
+            if (SculptEntry)
+                length += 2 + 4 + 17;
+            if (ProjectionEntry)
+                length += 2 + 4 + 28;
+            if (ExtendedMeshFlags != 0)
+                length += 2 + 4 + ExtendedMeshParamSize;
+
+            return length + 2 + 4 + 1 + (uint)(GltfMaterialEntrySize * count) <= MaxExtraParamsBytes;
+        }
+
         /// <summary>Removes every face's material.</summary>
         public void ClearGltfMaterials()
         {
