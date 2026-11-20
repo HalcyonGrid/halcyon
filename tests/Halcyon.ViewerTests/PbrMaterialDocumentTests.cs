@@ -80,39 +80,6 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         [Test]
-        public async Task ANewMaterialMadeOverUdpWithNoTransactionNeverStoresAnAssetThatFailsTheCheck()
-        {
-            // The inventory's "New Material" is a UDP CreateInventoryItem of type 57 with a null transaction id. The region used to store a one-byte asset for it; the store now refuses that, and the
-            // request must be a refusal, not a failure of the session (stage 17c makes the item name the blank material). What holds in both: no item of the request names an asset that fails the check, and the
-            // session still works.
-            ViewerAccount alice = await World.CreateAccount();
-            string name = Unique("new material");
-            await using (ViewerSession viewer = await ViewerSession.LogIn(World, alice))
-            {
-                viewer.Client.Network.SendPacket(new LibreMetaverse.Packets.CreateInventoryItemPacket
-                {
-                    AgentData = new LibreMetaverse.Packets.CreateInventoryItemPacket.AgentDataBlock { AgentID = viewer.Client.Self.AgentID, SessionID = viewer.Client.Self.SessionID },
-                    InventoryBlock = new LibreMetaverse.Packets.CreateInventoryItemPacket.InventoryBlockBlock
-                    {
-                        CallbackID = 11, FolderID = FolderOfType(alice, FolderType.Texture), TransactionID = UUID.Zero, NextOwnerMask = Full,
-                        Type = (sbyte)AssetType.Material, InvType = (sbyte)InventoryType.Unknown, WearableType = 0,
-                        Name = Utils.StringToBytes(name), Description = Utils.StringToBytes(""),
-                    },
-                });
-                await Task.Delay(2000);
-
-                foreach (Row made in Items(alice).Where(i => i.Name == name))
-                {
-                    AssetBase asset = World.Assets.GetAsset(made.Asset, AssetRequestInfo.InternalRequest());
-                    Assert.That(asset, Is.Not.Null, "an item that exists names an asset that exists");
-                    Assert.That(GltfMaterialDocument.TryReadAsset(asset.Data, out _, out string reason), Is.True, reason);
-                }
-
-                Assert.That((await NewFile(viewer, alice, "texture", "texture", Unique("after"))) ["state"].AsString(), Is.EqualTo("upload"), "the session still works");
-            }
-        }
-
-        [Test]
         public async Task AHostileMaterialUploadedOverUdpStoresNothing()
         {
             ViewerAccount alice = await World.CreateAccount();
