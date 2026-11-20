@@ -1077,19 +1077,49 @@ namespace Halcyon.Region.CoreModules.World.Estate
             ChangeEstateInfo(remoteClient, invoice, parms1, parms2);
         }
 
-        /// <summary>The one logic of the estate tools' "change estate info", for the <c>estatechangeinfo</c> message and the <c>EstateChangeInfo</c> capability (docs/estate-capabilities.md).</summary>
-        public void ChangeEstateInfo(IClientAPI remoteClient, UUID invoice, UInt32 parms1, UInt32 parms2)
+        /// <summary>The sun parameter of "use the global time" (the estate tools send 0 when the sun is not fixed).</summary>
+        private const uint SunParameterGlobalTime = 0;
+
+        /// <summary>The smallest sun parameter of a fixed sun: the sun's position plus six hours (<see cref="GetEstateSunParameter"/>), in 1/1024 hours.</summary>
+        public const uint MinFixedSunParameter = 0x1800;
+
+        /// <summary>The largest sun parameter of a fixed sun: a day (24 hours) after <see cref="MinFixedSunParameter"/>.</summary>
+        public const uint MaxFixedSunParameter = 0x1800 + 24 * 1024;
+
+        /// <summary>
+        /// The one logic of the estate tools' "change estate info", for the <c>estatechangeinfo</c> message and the <c>EstateChangeInfo</c> capability (docs/estate-capabilities.md).
+        /// <paramref name="parms2"/> is the sun as the viewer encodes it: 0 for the global time, else the position plus six hours in 1/1024 hours (0x1800 to 0x7800); <b>any other value is ignored</b> (the sun keeps
+        /// its setting), where it used to underflow to millions of hours. The "Allow parcel environment" bit of <paramref name="parms1"/> is switched first; when it cannot be (<see cref="IExtEnvironment.SetAllowParcelEnvironment"/>
+        /// says so) one warning is written and, with <paramref name="refuseWhenEnvironmentCannotBeSet"/>, nothing is applied and false is returned; the message, which has no way to answer, applies the rest.
+        /// </summary>
+        public bool ChangeEstateInfo(IClientAPI remoteClient, UUID invoice, UInt32 parms1, UInt32 parms2, bool refuseWhenEnvironmentCannotBeSet = false)
         {
-            if (parms2 == 0)
+            // "Allow parcel environment" (region flag bit 9, REGION_FLAGS_ALLOW_ENVIRONMENT_OVERRIDE): kept with the region's environment, not in the estate's settings. Asked only when it would change.
+            IExtEnvironment environment = m_scene.RequestModuleInterface<IExtEnvironment>();
+            bool environmentSet = true;
+            if (environment != null)
+            {
+                bool allow = (parms1 & (uint)Constants.RegionFlagsAllowEnvironmentOverride) != 0;
+                if (environment.AllowParcelEnvironment != allow && !environment.SetAllowParcelEnvironment(allow))
+                {
+                    environmentSet = false;
+                    m_log.WarnFormat("[ESTATE]: The parcel environment switch could not be changed in {0} (no environment state, or it could not be stored)", m_scene.RegionInfo.RegionName);
+                    if (refuseWhenEnvironmentCannotBeSet)
+                        return false;
+                }
+            }
+
+            if (parms2 == SunParameterGlobalTime)
             {
                 m_scene.RegionInfo.EstateSettings.UseGlobalTime = true;
                 m_scene.RegionInfo.EstateSettings.SunPosition = 0.0;
             }
-            else
+            else if (parms2 >= MinFixedSunParameter && parms2 <= MaxFixedSunParameter)
             {
                 m_scene.RegionInfo.EstateSettings.UseGlobalTime = false;
-                m_scene.RegionInfo.EstateSettings.SunPosition = (double)(parms2 - 0x1800)/1024.0;
+                m_scene.RegionInfo.EstateSettings.SunPosition = (double)(parms2 - MinFixedSunParameter)/1024.0;
             }
+            // else: not a sun the estate tools can send (they never send less than six hours or more than thirty): the sun keeps its setting.
 
             if ((parms1 & 0x00000010) != 0)
                 m_scene.RegionInfo.EstateSettings.FixedSun = true;
@@ -1131,15 +1161,13 @@ namespace Halcyon.Region.CoreModules.World.Estate
             else
                 m_scene.RegionInfo.EstateSettings.DenyMinors = false;
 
-            // "Allow parcel environment" (region flag bit 9, REGION_FLAGS_ALLOW_ENVIRONMENT_OVERRIDE): kept with the region's environment, not in the estate's settings.
-            m_scene.RequestModuleInterface<IExtEnvironment>()?.SetAllowParcelEnvironment((parms1 & (uint)Constants.RegionFlagsAllowEnvironmentOverride) != 0);
-
             SaveEstateDataAndUpdateRegions((uint)EstateSettings.EstateSaveOptions.EstateSaveSettingsOnly);
 
             TriggerEstateToolsSunUpdate();
 
             if (remoteClient != null)
                 sendDetailedEstateData(remoteClient, invoice);
+            return environmentSet;
         }
 
         private enum SimWideDeletesFlags

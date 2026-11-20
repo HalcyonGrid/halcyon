@@ -129,7 +129,60 @@ namespace Halcyon.Region.Tests.CoreModules
 
             OSDMap body = (OSDMap)m_rig.Caps(m_rig.Manager).Access().Body;
 
-            Assert.That(((OSDArray)body["AllowedAgents"]).Count, Is.EqualTo(EstateCapsModule.EstateCaps.MaxListEntries));
+            Assert.That(((OSDArray)body["AllowedAgents"]).Count, Is.LessThanOrEqualTo(EstateCapsModule.EstateCaps.MaxListEntries));
+            Assert.That(((OSDArray)body["AllowedAgents"]).Count, Is.GreaterThan(5000), "the bound was 5000 and is now 20000 or what fits in the size bound, whichever is less");
+        }
+
+        [Test]
+        public void TheAnswerIsKeptUnderTheSizeBoundWhateverTheListsHold()
+        {
+            EstateSettings estate = m_rig.Scene.RegionInfo.EstateSettings;
+            for (int i = 0; i < 20050; i++)
+            {
+                estate.AddAccess(UUID.Random());
+                estate.AddGroup(UUID.Random());
+                estate.AddBan(new EstateBan { BannedUserID = UUID.Random(), EstateID = estate.EstateID });
+            }
+
+            using (RegionLogCapture log = new RegionLogCapture(log4net.Core.Level.Info))
+            {
+                OSD body = m_rig.Caps(m_rig.Manager).Access().Body;
+                int size = System.Text.Encoding.UTF8.GetByteCount(OSDParser.SerializeLLSDXmlString(body));
+
+                Assert.That(size, Is.LessThan(EstateCapsModule.EstateCaps.MaxAnswerBytes), "the answer, as the viewer receives it");
+                Assert.That(size, Is.GreaterThan(EstateCapsModule.EstateCaps.MaxAnswerBytes / 2), "and not cut far short of the bound");
+                foreach (string list in new[] { "AllowedAgents", "AllowedGroups", "BannedAgents" })
+                    Assert.That(((OSDArray)((OSDMap)body)[list]).Count, Is.LessThanOrEqualTo(EstateCapsModule.EstateCaps.MaxListEntries));
+
+                string[] cut = log.Messages.Where(m => m.Contains("EstateAccess") && m.Contains("cut")).ToArray();
+                Assert.That(cut, Has.Length.EqualTo(1), "one Info line for the request that was cut");
+                Assert.That(cut[0], Does.Contain("20050"), "with the counts");
+                Assert.That(cut[0], Does.Not.Match("[0-9a-f]{8}-[0-9a-f]{4}-"), "and no id or name");
+            }
+        }
+
+        [Test]
+        public void ARequestThatIsNotCutWritesNoLine()
+        {
+            m_rig.Scene.RegionInfo.EstateSettings.AddAccess(UUID.Random());
+
+            using (RegionLogCapture log = new RegionLogCapture(log4net.Core.Level.Info))
+            {
+                m_rig.Caps(m_rig.Manager).Access();
+
+                Assert.That(log.Messages.Where(m => m.Contains("EstateAccess")), Is.Empty);
+            }
+        }
+
+        [Test]
+        public void ANullAndAZeroIdBanEntryAreSkippedAsTheMessageSkipsThem()
+        {
+            UUID real = UUID.Random();
+            m_rig.Scene.RegionInfo.EstateSettings.EstateBans = new[] { null, new EstateBan { BannedUserID = UUID.Zero }, new EstateBan { BannedUserID = real } };
+
+            OSDArray banned = (OSDArray)((OSDMap)m_rig.Caps(m_rig.Manager).Access().Body)["BannedAgents"];
+
+            Assert.That(banned.Select(b => ((OSDMap)b)["id"].AsUUID()), Is.EqualTo(new[] { real }));
         }
 
         [Test]
@@ -251,6 +304,148 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(m_rig.Estate.GetEstateFlags(), Is.EqualTo(before), "a refused request is applied in part by nothing");
         }
 
+        // The viewer's own encoding of the estate's sun (LLEstateInfoModel::getSunHour, sendEstateInfo): 0 is "use the global time" (a viewer that does not fix the sun sends it, and Firestorm never fixes it);
+        // otherwise the hour is the sun's position plus six, so 6 to 30, which is what the server sent it (GetEstateSunParameter).
+        [TestCase(0.0, 200)]
+        [TestCase(6.0, 200)]
+        [TestCase(9.5, 200)]
+        [TestCase(30.0, 200)]
+        [TestCase(0.5, 400)]
+        [TestCase(3.0, 400)]
+        [TestCase(5.99, 400)]
+        [TestCase(30.01, 400)]
+        [TestCase(-0.5, 400)]
+        public void OnlyTheSunHourTheViewerEncodesIsAcceptedZeroOrSixToThirty(double hour, int status)
+        {
+            m_rig.Scene.RegionInfo.EstateSettings.AllowVoice = false;
+
+            EstateCapsModule.EstateCaps.Reply reply = m_rig.Caps(m_rig.Manager).ChangeInfo(Map(("sun_hour", OSD.FromReal(hour)), ("allow_voice_chat", OSD.FromBoolean(true))));
+
+            Assert.That(reply.Status, Is.EqualTo(status));
+            if (status != 200)
+            {
+                Assert.That(m_rig.Scene.RegionInfo.EstateSettings.AllowVoice, Is.False, "a refused request applies nothing");
+                Assert.That(m_rig.Scene.RegionInfo.EstateSettings.SunPosition, Is.InRange(0.0, 24.0));
+            }
+        }
+
+        [Test]
+        public void TheSunPositionOfAnAcceptedHourIsTheHourMinusSixAndNeverOutsideTheDay()
+        {
+            m_rig.Caps(m_rig.Manager).ChangeInfo(Map(("sun_hour", OSD.FromReal(6.0))));
+            Assert.That(m_rig.Scene.RegionInfo.EstateSettings.SunPosition, Is.EqualTo(0.0).Within(0.001));
+            Assert.That(m_rig.Scene.RegionInfo.EstateSettings.UseGlobalTime, Is.False);
+
+            m_rig.Caps(m_rig.Manager).ChangeInfo(Map(("sun_hour", OSD.FromReal(30.0))));
+            Assert.That(m_rig.Scene.RegionInfo.EstateSettings.SunPosition, Is.EqualTo(24.0).Within(0.001));
+        }
+
+        [TestCase(1u)]
+        [TestCase(1000u)]
+        [TestCase(0x17FFu)]
+        [TestCase(0x7801u)]
+        [TestCase(uint.MaxValue)]
+        public void TheMessageKeepsTheSunAsItWasForAParameterTheViewerCouldNotHaveSentWhereItUsedToUnderflowToMillionsOfHours(uint parameter)
+        {
+            m_rig.Estate.ChangeEstateInfo(null, UUID.Random(), 0, 12 * 1024);   // a sun of 6 hours
+            EstateSettings estate = m_rig.Scene.RegionInfo.EstateSettings;
+            double before = estate.SunPosition;
+            Assert.That(before, Is.EqualTo(6.0).Within(0.001));
+
+            m_rig.Estate.ChangeEstateInfo(null, UUID.Random(), 0x10000000, parameter);
+
+            Assert.That(estate.SunPosition, Is.EqualTo(before).Within(0.001), "ignored: kept");
+            Assert.That(estate.UseGlobalTime, Is.False, "and not turned into the global time either");
+            Assert.That(estate.AllowVoice, Is.True, "the flags of the same message are still applied");
+            Assert.That(m_rig.Estate.GetEstateSunParameter(), Is.EqualTo(12u * 1024));
+        }
+
+        [Test]
+        public void TheMessageStillTakesTheEdgesOfTheRangeAndZeroForTheGlobalTime()
+        {
+            EstateSettings estate = m_rig.Scene.RegionInfo.EstateSettings;
+
+            m_rig.Estate.ChangeEstateInfo(null, UUID.Random(), 0, 0x1800);
+            Assert.That(estate.SunPosition, Is.EqualTo(0.0).Within(0.001));
+            Assert.That(estate.UseGlobalTime, Is.False);
+
+            m_rig.Estate.ChangeEstateInfo(null, UUID.Random(), 0, 0x7800);
+            Assert.That(estate.SunPosition, Is.EqualTo(24.0).Within(0.001));
+
+            m_rig.Estate.ChangeEstateInfo(null, UUID.Random(), 0, 0);
+            Assert.That(estate.UseGlobalTime, Is.True);
+        }
+
+        // ---- "Allow parcel environment" that could not be switched
+
+        private sealed class EnvironmentThatCannotBeSwitched : IExtEnvironment
+        {
+            public int Calls;
+            public bool Allowed;
+            public int ParcelEnvironmentVersion(UUID parcelId) { return -1; }
+            public bool AllowParcelEnvironment { get { return Allowed; } }
+            public bool SetAllowParcelEnvironment(bool allow) { Calls++; return false; }   // no EEP state, or the store refused
+            public string RegionEnvironmentAsLegacy() { return null; }
+            public EnvironmentReadStatus ReadEnvironment(Vector3 position, IReadOnlyList<int> rules, double epochSeconds, out List<object> values, out int badRule) { values = new List<object>(); badRule = 0; return EnvironmentReadStatus.NoParcel; }
+            public string ExportRegionEnvironment() { return null; }
+            public bool ImportRegionEnvironment(string llsdXml) { return false; }
+            public void ReplaceRegionFromWindlight(string legacyLlsd) { }
+        }
+
+        private EnvironmentThatCannotBeSwitched Unswitchable(bool allowed)
+        {
+            m_rig.Scene.UnregisterModuleInterface<IExtEnvironment>(m_rig.Environment);
+            EnvironmentThatCannotBeSwitched environment = new EnvironmentThatCannotBeSwitched { Allowed = allowed };
+            m_rig.Scene.RegisterModuleInterface<IExtEnvironment>(environment);
+            return environment;
+        }
+
+        [Test]
+        public void AParcelEnvironmentSwitchThatCannotBeMadeIsAnErrorAndNothingOfTheRequestIsApplied()
+        {
+            EnvironmentThatCannotBeSwitched environment = Unswitchable(allowed: false);
+            m_rig.Scene.RegionInfo.EstateSettings.AllowVoice = false;
+            uint before = m_rig.Estate.GetEstateFlags();
+
+            using (RegionLogCapture log = new RegionLogCapture(log4net.Core.Level.Warn))
+            {
+                EstateCapsModule.EstateCaps.Reply reply = m_rig.Caps(m_rig.Manager).ChangeInfo(Map(("override_environment", OSD.FromBoolean(true)), ("allow_voice_chat", OSD.FromBoolean(true)), ("sun_hour", OSD.FromReal(9.5))));
+
+                Assert.That(reply.Status, Is.EqualTo(500), "not success:true");
+                Assert.That(reply.Body.ToString(), Does.Not.Contain("success"));
+                Assert.That(environment.Calls, Is.EqualTo(1));
+                Assert.That(m_rig.Scene.RegionInfo.EstateSettings.AllowVoice, Is.False, "the environment is switched first: nothing else was applied");
+                Assert.That(m_rig.Estate.GetEstateFlags(), Is.EqualTo(before));
+                Assert.That(log.Messages.Count(m => m.Contains("environment")), Is.EqualTo(1), "one warning, with no name or id in it");
+            }
+        }
+
+        [Test]
+        public void ARequestThatLeavesTheParcelEnvironmentAsItIsDoesNotNeedTheSwitchAndSucceeds()
+        {
+            EnvironmentThatCannotBeSwitched environment = Unswitchable(allowed: false);
+
+            Assert.That(m_rig.Caps(m_rig.Manager).ChangeInfo(Map(("override_environment", OSD.FromBoolean(false)), ("allow_voice_chat", OSD.FromBoolean(true)))).Status, Is.EqualTo(200));
+            Assert.That(m_rig.Caps(m_rig.Manager).ChangeInfo(Map(("allow_voice_chat", OSD.FromBoolean(false)))).Status, Is.EqualTo(200), "left out: kept");
+            Assert.That(environment.Calls, Is.EqualTo(0), "the switch is not asked for what is already so");
+        }
+
+        [Test]
+        public void TheMessageCannotAnswerAnErrorSoItAppliesTheRestAndWarnsOnce()
+        {
+            Unswitchable(allowed: false);
+            m_rig.Scene.RegionInfo.EstateSettings.AllowVoice = false;
+
+            using (RegionLogCapture log = new RegionLogCapture(log4net.Core.Level.Warn))
+            {
+                m_rig.Estate.ChangeEstateInfo(null, UUID.Random(), Bit9 | 0x10000000, 0);
+
+                Assert.That(m_rig.Scene.RegionInfo.EstateSettings.AllowVoice, Is.True, "the message has no way to say no: the other flags are applied");
+                Assert.That(m_rig.Estate.GetEstateFlags() & Bit9, Is.EqualTo(0u), "and the flags the estate tools are sent say what is so: the environment switch is not set");
+                Assert.That(log.Messages.Count(m => m.Contains("environment")), Is.EqualTo(1));
+            }
+        }
+
         [Test]
         public void TheEstateNameIsNotChangedAsTheMessageDoesNotChangeIt()
         {
@@ -317,6 +512,21 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(settings.RestrictPushing, Is.True);
             Assert.That(settings.AllowLandJoinDivide, Is.False);
             Assert.That(settings.BlockShowInSearch, Is.True, "block_parcel_search: the field the old message does not carry");
+        }
+
+        [Test]
+        public void TheSearchSwitchIsSavedToTheDatabaseAtOnceBecauseTheSearchReadsItThere()
+        {
+            // The parcel searches (AvatarSearchModule) read regionsettings.block_show_in_search at each query, so the capability's change must be saved, not held in memory.
+            bool savedWithTheSwitchSet = false;
+            RegionSettings settings = m_rig.Scene.RegionInfo.RegionSettings;
+            settings.OnSave += saved => savedWithTheSwitchSet = saved.BlockShowInSearch;
+
+            m_rig.Caps(m_rig.Manager).RegionInfo(Map(("block_parcel_search", OSD.FromBoolean(true))));
+            Assert.That(savedWithTheSwitchSet, Is.True, "saved with the switch set");
+
+            m_rig.Caps(m_rig.Manager).RegionInfo(Map(("block_parcel_search", OSD.FromBoolean(false))));
+            Assert.That(savedWithTheSwitchSet, Is.False, "and saved again when it is unset");
         }
 
         [Test]
