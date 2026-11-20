@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Text;
+using Halcyon.Framework;
 using Halcyon.Region.CoreModules.World.LightShare;
 using LibreMetaverse.StructuredData;
 using NUnit.Framework;

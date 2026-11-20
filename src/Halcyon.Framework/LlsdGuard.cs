@@ -5,10 +5,11 @@ using System.Collections.Generic;
 using System.Text;
 using LibreMetaverse.StructuredData;
 
-namespace Halcyon.Region.CoreModules.World.LightShare
+namespace Halcyon.Framework
 {
     /// <summary>
-    /// What a request that carries LLSD from a viewer is held to before any parser reads it (handoff brief 16): its size, its text format and how deeply it nests are measured on the
+    /// The one guard for LLSD that comes from a viewer or a file (handoff brief 16 for the settings assets of EEP, brief 17 stage b for material assets; it lives in the framework so that the
+    /// asset store's checks can use it, and there is no second copy). What a request that carries LLSD from a viewer is held to before any parser reads it: its size, its text format and how deeply it nests are measured on the
     /// bytes themselves, as defence in depth: the LLSD library's notation and XML parsers each stop at a nesting depth of their own and throw ("Maximum nesting depth exceeded"), so a few kilobytes of
     /// "[[[[[[" is an exception there, not a crash; counting first keeps the limit Halcyon's own (16, the most any settings document needs), costs no parse of a document that is refused, and does not depend on the library keeping that guard. Only LLSD notation
     /// and LLSD XML are accepted (the viewer writes notation, with its header line; binary is refused), and an XML document type declaration or an entity is refused so no parser
@@ -26,7 +27,10 @@ namespace Halcyon.Region.CoreModules.World.LightShare
         /// (<see cref="SettingsAsset.MaxBytes"/>, 512 KiB) still bounds what is read and parsed first; this bounds the tree a terse document (two bytes a value in notation) could build from it:
         /// at most 152000 nodes, a few MiB, not a quarter of a million.
         /// </summary>
-        public const int MaxNodes = 2 * (SettingsAsset.MaxFrames * MaxFrameNodes + MaxStructureNodes);
+        public const int MaxNodes = 2 * (MaxDayFrames * MaxFrameNodes + MaxStructureNodes);
+
+        /// <summary>The most frames a day cycle may hold (the settings asset check's <c>SettingsAsset.MaxFrames</c> takes its value from here, so the node limit and the check cannot drift apart).</summary>
+        public const int MaxDayFrames = 300;
 
         /// <summary>The nodes of the largest sky frame a viewer makes (232 measured), with room for a few keys it does not know.</summary>
         public const int MaxFrameNodes = 250;
@@ -282,6 +286,12 @@ namespace Halcyon.Region.CoreModules.World.LightShare
         /// <summary>Parses what <see cref="TryRead(byte[], int, out string, out bool, out string)"/> accepted. Any failure of the parser is "not valid LLSD".</summary>
         public static bool TryParse(string body, bool isXml, out OSD parsed, out string error)
         {
+            return TryParse(body, isXml, MaxStringLength, out parsed, out error);
+        }
+
+        /// <summary>The same with a limit of its own for the length of any one text (a material asset holds its glTF document as one string of up to 8 KiB; a settings document holds nothing near <see cref="MaxStringLength"/>).</summary>
+        public static bool TryParse(string body, bool isXml, int maxStringLength, out OSD parsed, out string error)
+        {
             parsed = null;
             error = null;
             try
@@ -294,7 +304,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                 return false;
             }
 
-            if (parsed == null || !WithinLimits(parsed, 0, new int[1], out error))
+            if (parsed == null || !WithinLimits(parsed, 0, new int[1], maxStringLength, out error))
             {
                 parsed = null;
                 error = error ?? "The settings are not valid LLSD.";
@@ -308,6 +318,13 @@ namespace Halcyon.Region.CoreModules.World.LightShare
         {
             parsed = null;
             return TryRead(data, maxBytes, out string body, out bool isXml, out error) && TryParse(body, isXml, out parsed, out error);
+        }
+
+        /// <summary>The same with a limit of its own for the length of any one text.</summary>
+        public static bool TryParse(byte[] data, int maxBytes, int maxStringLength, out OSD parsed, out string error)
+        {
+            parsed = null;
+            return TryRead(data, maxBytes, out string body, out bool isXml, out error) && TryParse(body, isXml, maxStringLength, out parsed, out error);
         }
 
         /// <summary>The same for the text of a request body.</summary>
@@ -334,7 +351,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             return count;
         }
 
-        private static bool WithinLimits(OSD value, int depth, int[] nodes, out string error)
+        private static bool WithinLimits(OSD value, int depth, int[] nodes, int maxStringLength, out string error)
         {
             error = null;
             if (++nodes[0] > MaxNodes)
@@ -353,7 +370,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                 case OSDType.Map:
                     foreach (KeyValuePair<string, OSD> pair in (IDictionary<string, OSD>)(OSDMap)value)
                     {
-                        if (pair.Key.Length > MaxStringLength || !WithinLimits(pair.Value, depth + 1, nodes, out error))
+                        if (pair.Key.Length > MaxStringLength || !WithinLimits(pair.Value, depth + 1, nodes, maxStringLength, out error))
                         {
                             error = error ?? "The settings are not valid LLSD.";
                             return false;
@@ -363,12 +380,12 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                 case OSDType.Array:
                     foreach (OSD item in (OSDArray)value)
                     {
-                        if (!WithinLimits(item, depth + 1, nodes, out error))
+                        if (!WithinLimits(item, depth + 1, nodes, maxStringLength, out error))
                             return false;
                     }
                     break;
                 case OSDType.String:
-                    if (value.AsString().Length > MaxStringLength)
+                    if (value.AsString().Length > maxStringLength)
                     {
                         error = "The settings hold a text that is too long.";
                         return false;
