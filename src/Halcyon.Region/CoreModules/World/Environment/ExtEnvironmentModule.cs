@@ -142,13 +142,14 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             if (m_state == null)
                 return false;
 
-            EnvironmentUpdate update = m_state.ApplyTrusted(UUID.Zero, -1, -1, llsdXml);
+            EnvironmentUpdate update = m_state.ApplyArchiveEntry(llsdXml);
             if (!update.Ok)
             {
                 m_log.WarnFormat("[ENVIRONMENT]: The environment of an archive was not applied to {0}: {1}", m_scene?.RegionInfo.RegionName, update.Message);
                 return false;
             }
-            RegionChanged();
+            if (update.Changed)
+                RegionChanged();
             return true;
         }
 

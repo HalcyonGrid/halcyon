@@ -237,6 +237,55 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             return ApplyCore(UUID.Zero, true, parcelId, parcelLocalId, trackNo, requestBody);
         }
 
+        /// <summary>
+        /// A region archive's environment entry (the shape a read answers with). An entry that says <c>is_default</c> is a region that had no day cycle of its own, so it is not made an explicit one here: a
+        /// region that has one of its own is reset to the default day first, and only the numbers the entry carries (length, offset, altitudes, flags) are applied, and only when they differ from what the
+        /// region then has. Anything else is applied as <see cref="ApplyTrusted"/> does. Nothing stored, nothing changed, when the entry is the default and so is the region.
+        /// </summary>
+        public EnvironmentUpdate ApplyArchiveEntry(string requestBody)
+        {
+            if (!LlsdGuard.TryParse(requestBody, SettingsAsset.MaxRequestBytes, out OSD parsed, out _))
+                return ApplyTrusted(UUID.Zero, -1, -1, requestBody);   // the same refusal, with its message
+            OSDMap env = (parsed as OSDMap)?["environment"] as OSDMap;
+            if (env == null || !env.TryGetValue("is_default", out OSD isDefault) || !isDefault.AsBoolean())
+                return ApplyTrusted(UUID.Zero, -1, -1, requestBody);
+
+            bool changed = false;
+            lock (m_lock)
+            {
+                if (m_region != null && m_region.Row.DayCycle != null)
+                {
+                    EnvironmentUpdate reset = Reset(UUID.Zero, -1, -1);
+                    if (!reset.Ok)
+                        return reset;
+                    changed = true;
+                }
+            }
+
+            foreach (string key in new[] { "day_cycle", "day_asset", "day_names", "day_name" })
+                env.Remove(key);
+            OSDMap carried = new OSDMap();
+            lock (m_lock)
+            {
+                StoredEnvironment now = Current(UUID.Zero);
+                if (env.TryGetValue("day_length", out OSD length) && length.AsInteger() > 0 && length.AsInteger() != now.DayLength)
+                    carried["day_length"] = length;
+                if (env.TryGetValue("day_offset", out OSD offset) && offset.AsInteger() > 0 && offset.AsInteger() != now.DayOffset)
+                    carried["day_offset"] = offset;
+                if (env.TryGetValue("track_altitudes", out OSD alts) && alts is OSDArray list && !(list.Count == 3 && Enumerable.Range(0, 3).All(i => list[i].AsReal() == now.Altitudes[i])))
+                    carried["track_altitudes"] = alts;
+                if (env.TryGetValue("flags", out OSD flags) && flags.Type != OSDType.Unknown && ((uint)flags.AsInteger() & 0xffff) != now.Flags)
+                    carried["flags"] = flags;
+            }
+
+            if (carried.Count == 0)
+                return new EnvironmentUpdate { Changed = changed, Environment = Describe(UUID.Zero, -1) };
+
+            EnvironmentUpdate applied = ApplyTrusted(UUID.Zero, -1, -1, OSDParser.SerializeLLSDXmlString(new OSDMap { ["environment"] = carried }));
+            applied.Changed |= changed;
+            return applied;
+        }
+
         private EnvironmentUpdate ApplyCore(UUID agentId, bool trusted, UUID parcelId, int parcelLocalId, int trackNo, string requestBody)
         {
             if (!LlsdGuard.TryParse(requestBody, SettingsAsset.MaxRequestBytes, out OSD parsed, out string guardError))

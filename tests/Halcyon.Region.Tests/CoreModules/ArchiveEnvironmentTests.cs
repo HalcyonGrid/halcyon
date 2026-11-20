@@ -38,7 +38,8 @@ namespace Halcyon.Region.Tests.CoreModules
             public uint GetRegionFlags() { return 0; }
             public bool IsManager(UUID avatarID) { return false; }
             public void sendRegionHandshakeToAll() { }
-            public void sendRegionInfoPacketToAll() { }
+            public int RegionInfos;
+            public void sendRegionInfoPacketToAll() { RegionInfos++; }
             public EstateResult EstateBanUser(UUID user, bool isBanned) { return EstateResult.Success; }
             public EstateResult EstateAllowUser(UUID user, bool isAllowed) { return EstateResult.Success; }
             public EstateResult EstateAllowGroup(UUID group, bool isAllowed) { return EstateResult.Success; }
@@ -48,6 +49,7 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         private readonly IConfigSource m_config = CreateConfig();
+        private QuietEstateModule m_estate;
         private Scene m_scene;
         private ArchiverModule m_archiver;
         private IExtEnvironment m_environment;
@@ -70,7 +72,8 @@ namespace Halcyon.Region.Tests.CoreModules
             terrain.Initialize(m_config);
             terrain.AddRegion(m_scene);
             new SerializerModule().Initialize(m_scene, m_config);
-            m_scene.RegisterModuleInterface<IEstateModule>(new QuietEstateModule());
+            m_estate = new QuietEstateModule();
+            m_scene.RegisterModuleInterface<IEstateModule>(m_estate);
             ExtEnvironmentModule environment = new ExtEnvironmentModule();
             environment.Initialize(m_config);
             environment.AddRegion(m_scene);
@@ -204,6 +207,96 @@ namespace Halcyon.Region.Tests.CoreModules
 
             Assert.That(Current()["env_version"].AsInteger(), Is.EqualTo(version));
             Assert.That(((OSDMap)Current()["day_cycle"])["name"].AsString(), Is.EqualTo("Good"));
+        }
+
+        /// <summary>A copy of an archive with its environment entries replaced by <paramref name="environments"/> (in that order, written after everything else); the other entries as they were.</summary>
+        private void WithEnvironments(string from, string to, params byte[][] environments)
+        {
+            using (Stream input = new GZipStream(File.OpenRead(PathOf(from)), CompressionMode.Decompress))
+            using (Stream output = new GZipStream(new FileStream(PathOf(to), FileMode.Create), CompressionMode.Compress))
+            {
+                TarArchiveReader reader = new TarArchiveReader(input);
+                TarArchiveWriter writer = new TarArchiveWriter(output);
+                byte[] data;
+                while ((data = reader.ReadEntry(out string path, out TarArchiveReader.TarEntryType type)) != null)
+                {
+                    if (!path.StartsWith("environment/") && type == TarArchiveReader.TarEntryType.TYPE_NORMAL_FILE)
+                        writer.WriteFile(path, data);
+                }
+                for (int i = 0; i < environments.Length; i++)
+                    writer.WriteFile("environment/entry" + i + ".xml", environments[i]);
+                writer.Close();
+            }
+        }
+
+        private static byte[] Utf8(string text) { return System.Text.Encoding.UTF8.GetBytes(text); }
+
+        [Test]
+        public async Task AnEnvironmentEntryThatStartsWithAByteOrderMarkIsLoaded()
+        {
+            await m_archiver.SaveArchiveAsync(PathOf("new.oar"), false, null, false, CancellationToken.None);
+            byte[] withBom = new byte[] { 0xEF, 0xBB, 0xBF }.Concat(Utf8(Body("From an editor"))).ToArray();
+            WithEnvironments("new.oar", "bom.oar", withBom);
+
+            Load("bom.oar");
+
+            Assert.That(((OSDMap)Current()["day_cycle"])["name"].AsString(), Is.EqualTo("From an editor"), "a BOM is not part of the document");
+        }
+
+        [Test]
+        public async Task OnlyTheFirstOfSeveralEnvironmentEntriesIsAppliedAndTheRegionIsToldOnce()
+        {
+            await m_archiver.SaveArchiveAsync(PathOf("new.oar"), false, null, false, CancellationToken.None);
+            WithEnvironments("new.oar", "many.oar", Utf8(Body("First")), Utf8(Body("Second")), Utf8(Body("Third")));
+            int before = m_estate.RegionInfos;
+
+            Load("many.oar");
+
+            Assert.That(((OSDMap)Current()["day_cycle"])["name"].AsString(), Is.EqualTo("First"), "not the last");
+            Assert.That(m_estate.RegionInfos - before, Is.EqualTo(1), "one broadcast, not one for each entry");
+        }
+
+        [Test]
+        public async Task AnEntryThatIsTheDefaultEnvironmentIsNotStoredAsAnExplicitOneInARegionThatHasNone()
+        {
+            await m_archiver.SaveArchiveAsync(PathOf("default.oar"), false, null, false, CancellationToken.None);
+            Assert.That(Current()["is_default"].AsBoolean(), Is.True);
+            int version = Current()["env_version"].AsInteger();
+            int before = m_estate.RegionInfos;
+
+            Load("default.oar");
+
+            Assert.That(Current()["is_default"].AsBoolean(), Is.True, "still no day cycle of its own");
+            Assert.That(Current()["env_version"].AsInteger(), Is.EqualTo(version), "nothing was stored");
+            Assert.That(m_estate.RegionInfos, Is.EqualTo(before), "and nobody was told of a change that is none");
+        }
+
+        [Test]
+        public async Task AnEntryThatIsTheDefaultEnvironmentResetsARegionThatHadItsOwn()
+        {
+            await m_archiver.SaveArchiveAsync(PathOf("default.oar"), false, null, false, CancellationToken.None);
+            Assert.That(m_environment.ImportRegionEnvironment(Body("Mine", 28800)), Is.True);
+
+            Load("default.oar");
+
+            OSDMap back = Current();
+            Assert.That(back["is_default"].AsBoolean(), Is.True, "the archive's region had the default");
+            Assert.That(back["day_length"].AsInteger(), Is.EqualTo(14400));
+        }
+
+        [Test]
+        public async Task AnEntryWithTheDefaultDayButItsOwnDayLengthKeepsTheLengthAndStoresNoDayCycle()
+        {
+            await m_archiver.SaveArchiveAsync(PathOf("default.oar"), false, null, false, CancellationToken.None);
+            OSDMap env = Current();
+            env["day_length"] = OSD.FromInteger(30000);   // what a region with only its length set exports: is_default is still true
+            WithEnvironments("default.oar", "length.oar", Utf8(OSDParser.SerializeLLSDXmlString(new OSDMap { ["environment"] = env })));
+
+            Load("length.oar");
+
+            OSDMap back = Current();
+            Assert.That(back["day_length"].AsInteger(), Is.EqualTo(30000));
+            Assert.That(back["is_default"].AsBoolean(), Is.True, "the default day was not made explicit");
         }
 
         [Test]

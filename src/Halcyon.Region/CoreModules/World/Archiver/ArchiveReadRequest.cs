@@ -1132,11 +1132,11 @@ namespace Halcyon.Region.CoreModules.World.Archiver
 
                 // The region's environment, checked as a viewer's request is; one that is not acceptable is left out (logged by the module) and does not fail the load.
                 IExtEnvironment environment = m_scene.RequestModuleInterface<IExtEnvironment>();
-                foreach (byte[] text in environments)
-                {
-                    if (environment != null && environment.ImportRegionEnvironment(System.Text.Encoding.UTF8.GetString(text)))
-                        m_log.InfoFormat("[ARCHIVER]: Region environment loaded.");
-                }
+                // Only the first entry is applied (an archive this build writes has one); each applied entry tells every agent, so the rest are left out and said so.
+                if (environments.Count > 1)
+                    m_log.WarnFormat("[ARCHIVER]: The archive has {0} environment entries; only the first is loaded.", environments.Count);
+                if (environments.Count > 0 && environment != null && environment.ImportRegionEnvironment(EnvironmentText(environments[0])))
+                    m_log.InfoFormat("[ARCHIVER]: Region environment loaded.");
             }
             catch (Exception e)
             {
@@ -1336,6 +1336,13 @@ namespace Halcyon.Region.CoreModules.World.Archiver
         /// <returns>
         /// true if settings were loaded successfully, false otherwise
         /// </returns>
+        /// <summary>An environment entry as text: UTF-8, without the byte order mark an editor may have put in front of it.</summary>
+        private static string EnvironmentText(byte[] data)
+        {
+            int skip = data.Length >= 3 && data[0] == 0xEF && data[1] == 0xBB && data[2] == 0xBF ? 3 : 0;
+            return System.Text.Encoding.UTF8.GetString(data, skip, data.Length - skip);
+        }
+
         private bool LoadRegionSettings(string settingsPath, byte[] data)
         {
             RegionSettings loadedRegionSettings;
