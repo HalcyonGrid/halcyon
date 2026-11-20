@@ -17866,6 +17866,41 @@ namespace Halcyon.Scripting
             return (int)manager.SaveBotOutfitAs(botUUID, newOutfitName, m_host.OwnerID, out reason);
         }
 
+        /// <summary>
+        /// llGetEnvironment(position, rules): the sky and water values the rules ask for, in order, at the position (x and y both -1 is the region, else the parcel there; z picks the sky track) and now
+        /// (handoff brief 16 item 5). An unknown rule is an error on the debug channel and an empty list; a position with no parcel is an empty list. Read-only; any script may call it.
+        /// </summary>
+        public LSL_List llGetEnvironment(LSL_Vector pos, LSL_List args)
+        {
+            IExtEnvironment environment = World.RequestModuleInterface<IExtEnvironment>();
+            if (environment == null)
+                return new LSL_List();
+
+            List<int> rules = new List<int>();
+            for (int i = 0; i < args.Length; i++)
+            {
+                object item = args.Data[i];
+                if (!(item is int))
+                {
+                    ScriptShoutError("llGetEnvironment: a rule is not an integer");
+                    return new LSL_List();
+                }
+                rules.Add(Convert.ToInt32(item));
+            }
+
+            double now = (DateTime.UtcNow - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds;
+            switch (environment.ReadEnvironment(pos, rules, now, out List<object> values, out int bad))
+            {
+                case EnvironmentReadStatus.UnknownRule:
+                    ScriptShoutError("llGetEnvironment: unknown rule " + bad);
+                    return new LSL_List();
+                case EnvironmentReadStatus.NoParcel:
+                    return new LSL_List();
+                default:
+                    return new LSL_List(values.ToArray());
+            }
+        }
+
         public void botOutfitSaveAs(string botID, string newOutfitName)
         {
             const int delay = 1000;

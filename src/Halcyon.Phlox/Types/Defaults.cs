@@ -3781,6 +3781,13 @@ namespace Halcyon.Phlox.Types
                 ParamNames = new string[] {"botID", "newOutfitName"},
                 TableIndex = 538
             }},
+            {"llGetEnvironment", new FunctionSig {
+                FunctionName =  "llGetEnvironment",
+                ReturnType = VarType.List,
+                ParamTypes = new VarType[] {VarType.Vector, VarType.List},
+                ParamNames = new string[] {"pos", "params"},
+                TableIndex = 539
+            }},
      };
 	}
 }

@@ -854,6 +854,30 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         // llScriptProfiler
         public const int PROFILE_NONE = 0;
         public const int PROFILE_SCRIPT_MEMORY = 1;
+
+        // llGetEnvironment: the rules (the Second Life LSL wiki's values)
+        public const int SKY_AMBIENT = 0;
+        public const int SKY_TEXTURE_DEFAULTS = 1;
+        public const int SKY_CLOUDS = 2;
+        public const int SKY_DOME = 4;
+        public const int SKY_GAMMA = 5;
+        public const int SKY_GLOW = 6;
+        public const int SKY_LIGHT = 8;
+        public const int SKY_MOON = 9;
+        public const int SKY_PLANET = 10;
+        public const int SKY_REFRACTION = 11;
+        public const int SKY_STAR_BRIGHTNESS = 13;
+        public const int SKY_SUN = 14;
+        public const int SKY_TRACKS = 15;
+        public const int SKY_REFLECTION_PROBE_AMBIANCE = 24;
+        public const int WATER_BLUR_MULTIPLIER = 100;
+        public const int WATER_FOG = 101;
+        public const int WATER_FRESNEL = 102;
+        public const int WATER_TEXTURE_DEFAULTS = 103;
+        public const int WATER_NORMAL_SCALE = 104;
+        public const int WATER_REFRACTION = 105;
+        public const int WATER_WAVE_DIRECTION = 106;
+        public const int ENVIRONMENT_DAYINFO = 200;
     }
 }
 

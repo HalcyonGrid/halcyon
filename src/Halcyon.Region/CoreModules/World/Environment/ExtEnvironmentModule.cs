@@ -1,6 +1,7 @@
 // Copyright (c) InWorldz Halcyon Developers. All rights reserved. Licensed under the BSD 3-clause licence in the repository's LICENSE file.
 
 using System;
+using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.Net;
 using System.Reflection;
@@ -106,6 +107,26 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             foreach (ILandObject parcel in m_scene.LandChannel.AllParcels())
                 ParcelChanged(parcel);
             return true;
+        }
+
+        public EnvironmentReadStatus ReadEnvironment(Vector3 position, IReadOnlyList<int> rules, double epochSeconds, out List<object> values, out int badRule)
+        {
+            values = new List<object>();
+            badRule = 0;
+            if (m_state == null || m_scene == null)
+                return EnvironmentReadStatus.NoParcel;
+
+            UUID parcelId = UUID.Zero;
+            if (!(position.X == -1 && position.Y == -1))
+            {
+                ILandObject parcel = m_scene.LandChannel.GetLandObject(position.X, position.Y);
+                if (parcel == null)
+                    return EnvironmentReadStatus.NoParcel;
+                parcelId = parcel.landData.GlobalID;
+            }
+
+            m_state.Resolve(parcelId, out OSDMap day, out int length, out int offset, out double[] altitudes);
+            return EnvironmentValues.TryRead(day, length, offset, altitudes, position.Z, epochSeconds, rules, out values, out badRule) ? EnvironmentReadStatus.Ok : EnvironmentReadStatus.UnknownRule;
         }
 
         public string RegionEnvironmentAsLegacy()

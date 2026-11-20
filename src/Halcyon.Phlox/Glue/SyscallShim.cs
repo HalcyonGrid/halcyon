@@ -601,6 +601,7 @@ namespace Halcyon.Phlox.Glue
 				Shim_botOutfitAdd,          //536
 				Shim_botOutfitRemove,       //537
 				Shim_botOutfitSaveAs,       //538
+				Shim_llGetEnvironment,      //539
         };
 
         public void SetScriptEventFlags()
@@ -5722,6 +5723,16 @@ namespace Halcyon.Phlox.Glue
             int p0 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
 
             self._systemAPI.llScriptProfiler(p0);
+        }
+
+        static private void Shim_llGetEnvironment(SyscallShim self)
+        {
+            LSLList p1 = ConvToLSLList(self._interpreter.ScriptState.Operands.Pop());
+            Vector3 p0 = ConvToVector(self._interpreter.ScriptState.Operands.Pop());
+
+            LSLList ret = self._systemAPI.llGetEnvironment(p0, p1);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
         }
 
         static private void Shim_llGetSPMaxMemory(SyscallShim self)

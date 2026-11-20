@@ -441,6 +441,29 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             }
         }
 
+        /// <summary>
+        /// The day cycle in force for the region (<paramref name="parcelId"/> zero) or a parcel, with the day length and offset and the region's track altitudes: a parcel's own where the region
+        /// allows parcel environments and it has one, else the region's, else the default day.
+        /// </summary>
+        public void Resolve(UUID parcelId, out OSDMap day, out int dayLength, out int dayOffset, out double[] altitudes)
+        {
+            lock (m_lock)
+            {
+                StoredEnvironment regionRow = m_region?.Row;
+                altitudes = regionRow == null ? new double[] { 1000, 2000, 3000 } : (double[])regionRow.Altitudes.Clone();
+                if (parcelId != UUID.Zero && AllowLocked && m_parcels.TryGetValue(parcelId, out Entry parcel) && parcel.Day != null)
+                {
+                    day = parcel.Day;
+                    dayLength = parcel.Row.DayLength;
+                    dayOffset = parcel.Row.DayOffset;
+                    return;
+                }
+                day = m_region?.Day ?? DefaultDay;
+                dayLength = regionRow?.DayLength ?? 14400;
+                dayOffset = regionRow?.DayOffset ?? 57600;
+            }
+        }
+
         /// <summary>The region's own day cycle as a legacy viewer is answered, or null when it has none (nothing was ever set, or only the parcel switch was).</summary>
         public string RegionAsLegacy()
         {

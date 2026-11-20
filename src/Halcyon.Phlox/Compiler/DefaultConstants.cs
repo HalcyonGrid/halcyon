@@ -863,6 +863,30 @@ namespace Halcyon.Phlox.Compiler
             { "PROFILE_NONE",           new ConstantSymbol("PROFILE_NONE",          SymbolTable.INT, "0") },
             { "PROFILE_SCRIPT_MEMORY",  new ConstantSymbol("PROFILE_SCRIPT_MEMORY", SymbolTable.INT, "1") },
 
+            // llGetEnvironment: the rules (the Second Life LSL wiki's values)
+            { "SKY_AMBIENT", new ConstantSymbol("SKY_AMBIENT", SymbolTable.INT, "0") },
+            { "SKY_TEXTURE_DEFAULTS", new ConstantSymbol("SKY_TEXTURE_DEFAULTS", SymbolTable.INT, "1") },
+            { "SKY_CLOUDS", new ConstantSymbol("SKY_CLOUDS", SymbolTable.INT, "2") },
+            { "SKY_DOME", new ConstantSymbol("SKY_DOME", SymbolTable.INT, "4") },
+            { "SKY_GAMMA", new ConstantSymbol("SKY_GAMMA", SymbolTable.INT, "5") },
+            { "SKY_GLOW", new ConstantSymbol("SKY_GLOW", SymbolTable.INT, "6") },
+            { "SKY_LIGHT", new ConstantSymbol("SKY_LIGHT", SymbolTable.INT, "8") },
+            { "SKY_MOON", new ConstantSymbol("SKY_MOON", SymbolTable.INT, "9") },
+            { "SKY_PLANET", new ConstantSymbol("SKY_PLANET", SymbolTable.INT, "10") },
+            { "SKY_REFRACTION", new ConstantSymbol("SKY_REFRACTION", SymbolTable.INT, "11") },
+            { "SKY_STAR_BRIGHTNESS", new ConstantSymbol("SKY_STAR_BRIGHTNESS", SymbolTable.INT, "13") },
+            { "SKY_SUN", new ConstantSymbol("SKY_SUN", SymbolTable.INT, "14") },
+            { "SKY_TRACKS", new ConstantSymbol("SKY_TRACKS", SymbolTable.INT, "15") },
+            { "SKY_REFLECTION_PROBE_AMBIANCE", new ConstantSymbol("SKY_REFLECTION_PROBE_AMBIANCE", SymbolTable.INT, "24") },
+            { "WATER_BLUR_MULTIPLIER", new ConstantSymbol("WATER_BLUR_MULTIPLIER", SymbolTable.INT, "100") },
+            { "WATER_FOG", new ConstantSymbol("WATER_FOG", SymbolTable.INT, "101") },
+            { "WATER_FRESNEL", new ConstantSymbol("WATER_FRESNEL", SymbolTable.INT, "102") },
+            { "WATER_TEXTURE_DEFAULTS", new ConstantSymbol("WATER_TEXTURE_DEFAULTS", SymbolTable.INT, "103") },
+            { "WATER_NORMAL_SCALE", new ConstantSymbol("WATER_NORMAL_SCALE", SymbolTable.INT, "104") },
+            { "WATER_REFRACTION", new ConstantSymbol("WATER_REFRACTION", SymbolTable.INT, "105") },
+            { "WATER_WAVE_DIRECTION", new ConstantSymbol("WATER_WAVE_DIRECTION", SymbolTable.INT, "106") },
+            { "ENVIRONMENT_DAYINFO", new ConstantSymbol("ENVIRONMENT_DAYINFO", SymbolTable.INT, "200") },
+
         };
     }
 }

@@ -29,7 +29,25 @@ namespace Halcyon.Region.Framework.Interfaces
         /// </summary>
         string RegionEnvironmentAsLegacy();
 
+        /// <summary>
+        /// What <c>llGetEnvironment</c> lists for a position (<c>x</c> and <c>y</c> both -1 is the region; otherwise the parcel there, its own environment where the region allows one, else the region's;
+        /// <c>z</c> picks the sky track) at the moment <paramref name="epochSeconds"/>. <see cref="EnvironmentReadStatus.UnknownRule"/> with the rule in <paramref name="badRule"/>, or
+        /// <see cref="EnvironmentReadStatus.NoParcel"/> when there is no parcel there.
+        /// </summary>
+        EnvironmentReadStatus ReadEnvironment(Vector3 position, System.Collections.Generic.IReadOnlyList<int> rules, double epochSeconds, out System.Collections.Generic.List<object> values, out int badRule);
+
         /// <summary>A legacy viewer saved Windlight settings: the region's extended environment becomes their conversion, and the agents are told.</summary>
         void ReplaceRegionFromWindlight(string legacyLlsd);
+    }
+}
+
+namespace Halcyon.Region.Framework.Interfaces
+{
+    /// <summary>The outcome of <see cref="IExtEnvironment.ReadEnvironment"/>.</summary>
+    public enum EnvironmentReadStatus
+    {
+        Ok,
+        UnknownRule,
+        NoParcel,
     }
 }
