@@ -126,9 +126,11 @@ namespace Halcyon.Region.Framework.Scenes
         /// </summary>
         public void ClearGroup(SceneObjectGroup group, bool tellViewers)
         {
+            // (The group's parts are read before this class's lock is taken: the group has locks of its own.)
+            IReadOnlyCollection<SceneObjectPart> parts = group.GetParts();
             lock (m_lock)
             {
-                foreach (SceneObjectPart part in group.GetParts())
+                foreach (SceneObjectPart part in parts)
                 {
                     PartObjectAnimations animations = part.ObjectAnimationsOrNull;
                     if (animations != null && animations.Clear())

@@ -827,6 +827,7 @@ namespace Halcyon.Region.Framework.Scenes
             m_eventManager = new EventManager();
             m_permissions = new ScenePermissions(this);
             CommsManager = commsManager;
+            ObjectAnimations = new ObjectAnimationService(this, new AnimatedObjectSettings());
 
             _surroundingRegions = new SurroundingRegionManager(this, "key");
             m_sceneGridService = gridSvc;
