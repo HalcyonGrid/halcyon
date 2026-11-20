@@ -210,7 +210,8 @@ namespace Halcyon.SeedBuilder.Tests
             Assert.That(TerrainModel.BuildMaxX - TerrainModel.BuildMinX, Is.GreaterThanOrEqualTo(64));
             Assert.That(TerrainModel.BuildMaxY - TerrainModel.BuildMinY, Is.GreaterThanOrEqualTo(64));
 
-            foreach (SceneObjectGroup group in A.Objects)
+            // The crossing bridge's plank is 56 m long: the square reach below would put its far end in the area; its own test checks its exact box against the area.
+            foreach (SceneObjectGroup group in A.Objects.Where(o => o.RootPart.Name != "Crossing bridge A"))
             {
                 foreach (SceneObjectPart part in group.GetParts())
                 {

@@ -49,6 +49,7 @@ namespace Halcyon.SeedBuilder
 
             WelcomeSign(b);
             BorderPath(b, 'A', firstCentreX: 136f, count: 8, markerX: 248f, markerText: "Region A\nThe border is 8 m east: walk on into Region B.\nThe path crosses it over a trench.", markerRed: 255, markerGreen: 90, markerBlue: 90);
+            CrossingBridge.Build(b, 'A');
             Chair(b);
             HelloBox(b, 136f, 122f);
             GiverBox(b);
@@ -68,6 +69,7 @@ namespace Halcyon.SeedBuilder
             RegionBuilder b = new RegionBuilder(RegionBName, content);
 
             BorderPath(b, 'B', firstCentreX: 8f, count: 6, markerX: 8f, markerText: "Region B\nYou crossed the border: Region A is back to the west.\nThe trench was under the path.", markerRed: 110, markerGreen: 150, markerBlue: 255);
+            CrossingBridge.Build(b, 'B');
             LandingSign(b);
             Teleporter(b, "Teleporter to Region A", "teleport-to-a", 32f, 122f, "Touch: the map opens at Region A.", 255, 190, 120);
             HelloBox(b, 40f, 122f);

@@ -387,7 +387,10 @@ two of angular deflection).
 
 29. **Region edges and crossings.** Walk, drive and roll a ball across every region edge, and
     stand within a metre of each. The terrain now runs 2 m past every edge, as PhysX's terrain
-    mesh did; nothing should fall through there.
+    mesh did; nothing should fall through there. On the test world the border path and the
+    crossing bridge (two identical planks, one in each region, the one in B invisible) both cross
+    the border over a 5 m deep trench: walk, run and fly each from both sides and watch for a dip
+    or a fall at the border.
 30. **Terrain edits.** Raise, lower and smooth terrain under resting objects and avatars, and
     load a RAW terrain. Objects resting on changed terrain should wake and settle on the new
     surface. Check open issue #89 (bumps after loading a raw terrain).

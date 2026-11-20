@@ -166,7 +166,7 @@ namespace Halcyon.SeedBuilder.Tests
             foreach (BuiltRegion region in s_world)
             {
                 double shift = region.Column * SeamX;
-                foreach (SceneObjectGroup group in region.Objects.Where(o => !o.RootPart.Name.StartsWith("Border path ", StringComparison.Ordinal)))
+                foreach (SceneObjectGroup group in region.Objects.Where(o => !o.RootPart.Name.StartsWith("Border path ", StringComparison.Ordinal) && (!o.RootPart.Name.StartsWith("Crossing bridge ", StringComparison.Ordinal) || o.RootPart.Name == "Crossing bridge sign")))
                 {
                     foreach (SceneObjectPart part in group.GetParts())
                     {
