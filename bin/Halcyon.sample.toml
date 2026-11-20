@@ -757,20 +757,10 @@
     # Default is "SecondLife"
     #SitTargetCompatibilityMode="SecondLife"
 
-[AnimatedObjects]
-    # Animated mesh (docs/animated-mesh.md). Every key is optional; these are the defaults.
-    # Off: no AnimatedObjects in SimulatorFeatures, no mark, no object animations.
-    #Enabled = true
-    # The triangle budget of one animated object (announced to viewers).
-    #MaxTriangles = 100000
-    # How many animated objects an avatar may wear and run (announced to viewers).
-    #MaxAgentAttachments = 2
-    # How many animated objects may have an animation running at once in the region.
-    #MaxRunningObjects = 100
-    # How many animations may run on one prim.
-    #MaxAnimationsPerPrim = 16
-    # The shortest time between two ObjectAnimation messages for one prim, in milliseconds.
-    #UpdateIntervalMs = 250
+    # Animated mesh limits are announced here to viewers (SimulatorFeatures: AnimatedObjects) and held to by the
+    #  region. They have a section of their own, [AnimatedObjects], every key optional (docs/configuration.md,
+    #  docs/animated-mesh.md): Enabled = true, MaxTriangles = 100000, MaxAgentAttachments = 2, MaxRunningObjects = 100,
+    #  MaxAnimationsPerPrim = 16, UpdateIntervalMs = 250.
 
 [ChatLogModule]
     # Enable or disable the serverside chat logging module as a whole. Unless a
