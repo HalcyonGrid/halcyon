@@ -564,6 +564,10 @@ namespace Halcyon.Framework
 
         public void SetWearable(AvatarWearable wearable)
         {
+            // Sent by a Bakes on Mesh viewer on every outfit change; not kept (AvatarWearable.UNIVERSAL), and not worth a warning each time.
+            if (wearable.WearableType == AvatarWearable.UNIVERSAL)
+                return;
+
             if ((wearable.WearableType < 0) || (wearable.WearableType >= AvatarWearable.MAX_WEARABLES))
             {
                 m_log.WarnFormat("[AVATAR APPEARANCE]: AvatarWearable type {0} is out of range", wearable.WearableType);

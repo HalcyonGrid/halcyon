@@ -118,5 +118,36 @@ namespace Halcyon.Framework.Tests
             Assert.That(unpacked.Texture.FaceTextures.Length, Is.EqualTo(45));
             Assert.That(unpacked.Owner, Is.EqualTo(appearance.Owner));
         }
+
+        [Test]
+        public void ABakesOnMeshViewersUniversalWearableIsAcceptedAndNotKept()
+        {
+            AvatarAppearance appearance = new AvatarAppearance(UUID.Random());
+            UUID item = UUID.Random();
+
+            appearance.SetWearables(new System.Collections.Generic.List<AvatarWearable>(appearance.GetWearables())
+            {
+                new AvatarWearable(AvatarWearable.UNIVERSAL, item, UUID.Random()),
+            });
+
+            Assert.That(appearance.GetWearableForItem(item), Is.Null, "the wearable the viewer puts on from its Current Outfit folder is not part of the stored appearance");
+            Assert.That(appearance.GetWearables().Select(w => w.WearableType), Is.All.LessThan(AvatarWearable.MAX_WEARABLES));
+            Assert.That(appearance.GetWearableOfType(AvatarWearable.BODY).ItemID, Is.Not.EqualTo(UUID.Zero), "and the rest of the outfit is untouched");
+        }
+
+        [Test]
+        public void AllElevenBakesCrossToTheNextRegionInTheAgentDataMessage()
+        {
+            UUID[] ids;
+            AvatarAppearance appearance = new AvatarAppearance(UUID.Random());
+            appearance.SetTextureEntries(AllElevenBaked(out ids));
+            AgentData sent = new AgentData { AgentID = appearance.Owner, Appearance = appearance };
+
+            AgentData received = new AgentData();
+            received.Unpack(sent.Pack());
+
+            for (int i = 0; i < ids.Length; i++)
+                Assert.That(received.Appearance.Texture.FaceTextures[AvatarAppearance.BAKE_INDICES[i]]?.TextureID, Is.EqualTo(ids[i]), "slot " + AvatarAppearance.BAKE_INDICES[i]);
+        }
     }
 }
