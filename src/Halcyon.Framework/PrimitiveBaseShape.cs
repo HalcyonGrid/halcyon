@@ -27,6 +27,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Drawing;
 using System.IO;
 using System.Reflection;
@@ -313,6 +314,30 @@ namespace Halcyon.Framework
         /// Do not change this value directly - always do it through an IMoapModule.
         /// Lock before manipulating.
         public PrimMedia Media { get; set; }
+
+        /// <summary>The extra parameter type of the extended mesh parameter (the viewer's <c>PARAMS_EXTENDED_MESH</c>), whose one field marks a linkset as animated mesh.</summary>
+        public const ushort ExtendedMeshParamType = 0x70;
+
+        /// <summary>The one flag the extended mesh parameter defines (the viewer's <c>ANIMATED_MESH_ENABLED_FLAG</c>); every other bit is dropped when read.</summary>
+        public const uint AnimatedMeshEnabledFlag = 1;
+
+        /// <summary>The size of the extended mesh parameter's data: one little-endian 32-bit flag word.</summary>
+        public const int ExtendedMeshParamSize = 4;
+
+        /// <summary>
+        /// The extended mesh parameter's flag word (handoff brief 15, animated mesh). Zero, the default, is "no parameter": it is not in the extra parameters sent
+        /// to viewers and not in the object XML, so an object that is not animated is stored and sent exactly as before. Only the root prim's value means anything.
+        /// Persisted in the extra parameters bytes (the region database and the Thoosa snapshot) and as <c>ExtendedMeshFlags</c> in object XML.
+        /// </summary>
+        [DefaultValue(0u)]
+        public uint ExtendedMeshFlags { get; set; }
+
+        /// <summary>True when the extended mesh parameter marks this prim (when it is a root) as an animated object.</summary>
+        [XmlIgnore]
+        public bool AnimatedMeshEnabled
+        {
+            get { return (ExtendedMeshFlags & AnimatedMeshEnabledFlag) != 0; }
+        }
 
         #endregion
 
@@ -644,6 +669,13 @@ namespace Halcyon.Framework
                 TotalBytesLength += 2 + 4;// type
             }
 
+            if (ExtendedMeshFlags != 0)
+            {
+                ExtraParamsNum++;
+                TotalBytesLength += ExtendedMeshParamSize;// data
+                TotalBytesLength += 2 + 4;// type
+            }
+
             byte[] returnbytes = new byte[TotalBytesLength];
 
             // uint paramlength = ExtraParamsNum;
@@ -710,7 +742,22 @@ namespace Halcyon.Framework
                 i += ProjectionData.Length;
             }
 
-            if (!FlexiEntry && !LightEntry && !SculptEntry && !ProjectionEntry)
+            if (ExtendedMeshFlags != 0)
+            {
+                // type (2 bytes), size (4), then the flag word, all little-endian
+                returnbytes[i++] = (byte)(ExtendedMeshParamType % 256);
+                returnbytes[i++] = (byte)((ExtendedMeshParamType >> 8) % 256);
+                returnbytes[i++] = (byte)ExtendedMeshParamSize;
+                returnbytes[i++] = 0;
+                returnbytes[i++] = 0;
+                returnbytes[i++] = 0;
+                returnbytes[i++] = (byte)(ExtendedMeshFlags & 0xFF);
+                returnbytes[i++] = (byte)((ExtendedMeshFlags >> 8) & 0xFF);
+                returnbytes[i++] = (byte)((ExtendedMeshFlags >> 16) & 0xFF);
+                returnbytes[i++] = (byte)((ExtendedMeshFlags >> 24) & 0xFF);
+            }
+
+            if (!FlexiEntry && !LightEntry && !SculptEntry && !ProjectionEntry && ExtendedMeshFlags == 0)
             {
                 byte[] returnbyte = new byte[1];
                 returnbyte[0] = 0;
@@ -763,7 +810,23 @@ namespace Halcyon.Framework
                     }
                     ReadProjectionData(data, 0);
                     break;
+
+                case ExtendedMeshParamType:
+                    // A viewer's "not animated" is the parameter in use with its flags at zero; either way no flag is left.
+                    if (!inUse || data == null || data.Length != ExtendedMeshParamSize)
+                    {
+                        ExtendedMeshFlags = 0;
+                        return;
+                    }
+                    ReadExtendedMeshData(data, 0);
+                    break;
             }
+        }
+
+        /// <summary>Reads the extended mesh parameter's flag word (little-endian), keeping only the flags that are defined.</summary>
+        public void ReadExtendedMeshData(byte[] data, int pos)
+        {
+            ExtendedMeshFlags = Utils.BytesToUInt(data, pos) & AnimatedMeshEnabledFlag;
         }
 
         public void ReadInExtraParamsBytes(byte[] data)
@@ -780,6 +843,7 @@ namespace Halcyon.Framework
             bool lGotLight = false;
             bool lGotSculpt = false;
             bool lGotFilter = false;
+            bool lGotExtendedMesh = false;
 
             int i = 0;
             byte extraParamCount = 0;
@@ -790,10 +854,13 @@ namespace Halcyon.Framework
 
             for (int k = 0; k < extraParamCount; k++)
             {
+                if (i + 6 > data.Length)
+                    break;
+
                 ushort epType = Utils.BytesToUInt16(data, i);
 
                 i += 2;
-                // uint paramLength = Helpers.BytesToUIntBig(data, i);
+                uint paramLength = Utils.BytesToUInt(data, i);
 
                 i += 4;
                 switch (epType)
@@ -820,6 +887,23 @@ namespace Halcyon.Framework
                         i += 28;
                         lGotFilter = true;
                         break;
+
+                    case ExtendedMeshParamType:
+                        if (paramLength == ExtendedMeshParamSize && i + ExtendedMeshParamSize <= data.Length)
+                        {
+                            ReadExtendedMeshData(data, i);
+                            lGotExtendedMesh = true;
+                        }
+                        i += ExtendedMeshParamSize;
+                        break;
+
+                    default:
+                        // A parameter this class does not keep: skip it by its own size, so the ones after it are still read.
+                        if (paramLength > (uint)(data.Length - i))
+                            k = extraParamCount;
+                        else
+                            i += (int)paramLength;
+                        break;
                 }
             }
 
@@ -831,6 +915,8 @@ namespace Halcyon.Framework
                 SculptEntry = false;
             if (!lGotFilter)
                 ProjectionEntry = false;
+            if (!lGotExtendedMesh)
+                ExtendedMeshFlags = 0;
         }
 
         public void ReadSculptData(byte[] data, int pos)

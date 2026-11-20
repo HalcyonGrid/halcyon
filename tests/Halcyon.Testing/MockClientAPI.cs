@@ -657,6 +657,16 @@ namespace Halcyon.Testing
             
         }
 
+        /// <summary>Every ObjectAnimation this client was sent: the prim and the whole list of animation ids.</summary>
+        public readonly System.Collections.Generic.List<(LibreMetaverse.UUID ObjectId, LibreMetaverse.UUID[] Animations, int[] Sequences)> ObjectAnimationsSent
+            = new System.Collections.Generic.List<(LibreMetaverse.UUID, LibreMetaverse.UUID[], int[])>();
+
+        public void SendObjectAnimation(LibreMetaverse.UUID objectId, LibreMetaverse.UUID[] animIDs, int[] seqs)
+        {
+            lock (ObjectAnimationsSent)
+                ObjectAnimationsSent.Add((objectId, animIDs, seqs));
+        }
+
         public void SendRegionHandshake(RegionInfo regionInfo, RegionHandshakeArgs args)
         {
             

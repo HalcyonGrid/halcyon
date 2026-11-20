@@ -1890,6 +1890,63 @@ namespace Halcyon.Region.Framework.Scenes
             ;
         }
 
+        #region Object animations (animated mesh)
+
+        private PartObjectAnimations m_objectAnimations;
+
+        internal PartObjectAnimations ObjectAnimationsOrNull
+        {
+            get { return m_objectAnimations; }
+        }
+
+        internal PartObjectAnimations GetOrCreateObjectAnimations()
+        {
+            PartObjectAnimations animations = m_objectAnimations;
+            if (animations == null)
+            {
+                animations = new PartObjectAnimations();
+                animations = Interlocked.CompareExchange(ref m_objectAnimations, animations, null) ?? animations;
+            }
+            return animations;
+        }
+
+        /// <summary>
+        /// The animations running on this prim now, in the order they started: none unless its linkset is an animated mesh object in a region that does animated mesh (the viewer
+        /// ignores a prim's list otherwise, and a linkset whose root stops being animated has none).
+        /// </summary>
+        public PartObjectAnimations.Running[] GetObjectAnimations()
+        {
+            PartObjectAnimations animations = m_objectAnimations;
+            if (animations == null || m_parentGroup == null)
+                return new PartObjectAnimations.Running[0];
+
+            Scene scene = m_parentGroup.Scene;
+            bool animated = scene != null ? scene.ObjectAnimations.IsAnimated(this) : (m_parentGroup.RootPart != null && m_parentGroup.RootPart.Shape.AnimatedMeshEnabled);
+            return animated ? animations.Snapshot() : new PartObjectAnimations.Running[0];
+        }
+
+        /// <summary>True when this prim has an animation running that a viewer should be told of.</summary>
+        public bool HasObjectAnimations()
+        {
+            return m_objectAnimations != null && m_objectAnimations.Count > 0 && GetObjectAnimations().Length > 0;
+        }
+
+        /// <summary>Sends the viewer this prim's whole list of running animations (an empty list tells it none run).</summary>
+        public void SendObjectAnimationsTo(IClientAPI client)
+        {
+            PartObjectAnimations.Running[] running = GetObjectAnimations();
+            UUID[] ids = new UUID[running.Length];
+            int[] sequences = new int[running.Length];
+            for (int i = 0; i < running.Length; i++)
+            {
+                ids[i] = running[i].AnimationId;
+                sequences[i] = running[i].Sequence;
+            }
+            client.SendObjectAnimation(UUID, ids, sequences);
+        }
+
+        #endregion
+
         // Note that enabled=false is not the same as removing a sit target.
         public void SetSitTarget(bool isActive, Vector3 pos, Quaternion rot, bool preserveSitter)
         {
@@ -2254,6 +2311,7 @@ namespace Halcyon.Region.Framework.Scenes
         {
             SceneObjectPart dupe = (SceneObjectPart)MemberwiseClone();
             dupe.m_parentGroup = null;
+            dupe.m_objectAnimations = null;     // a copy starts with no animations running
             dupe.m_undo = new UndoStack<UndoState>(5);
             dupe.m_redo = new UndoStack<UndoState>(5);
             dupe.m_shape = m_shape.Copy();
@@ -4466,7 +4524,14 @@ namespace Halcyon.Region.Framework.Scenes
                     return;
                 }
             }
+            bool wasAnimated = m_shape.AnimatedMeshEnabled;
             m_shape = tempShape.Copy();
+
+            if (wasAnimated && !m_shape.AnimatedMeshEnabled && m_parentGroup != null && m_parentGroup.Scene != null)
+            {
+                // No longer an animated object: whatever ran on it stops, and the viewers are told.
+                m_parentGroup.Scene.ObjectAnimations.ClearGroup(m_parentGroup, true);
+            }
 
             if (type == 0x30)
             {

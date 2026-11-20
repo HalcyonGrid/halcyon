@@ -126,6 +126,11 @@ namespace Halcyon.Region.Framework.Interfaces
         void SendKillObjects(SceneObjectGroup grp, List<uint> localIds);
 
         /// <summary>
+        /// True when the part has been sent to this agent's viewer (and not killed since): the viewer knows the prim by its local id, so a message about the prim, such as its animations, means something to it.
+        /// </summary>
+        bool HasSentPart(uint localId);
+
+        /// <summary>
         /// Tell *ALL* agents about this agent
         /// </summary>
         void SendInitialFullUpdateToAllClients();

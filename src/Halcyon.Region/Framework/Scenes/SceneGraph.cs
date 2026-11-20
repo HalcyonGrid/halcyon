@@ -1969,9 +1969,44 @@ namespace Halcyon.Region.Framework.Scenes
             {
                 if (m_parentScene.Permissions.CanEditObject(group.UUID, agentID, (uint)PermissionMask.Modify))
                 {
+                    if (type == PrimitiveBaseShape.ExtendedMeshParamType && !AcceptAnimatedMeshParam(agentID, group, primLocalID, inUse, data))
+                        return;
+
                     group.UpdateExtraParam(primLocalID, type, inUse, data);
                 }
             }
+        }
+
+        /// <summary>
+        /// The extended mesh parameter (animated mesh) comes from the client and turns on work for every viewer that sees the object, so more is asked of it than of the other extra
+        /// parameters: it is four bytes, it is for the root prim, and an object that would be newly animated is checked against the region's limits (<see cref="AnimatedObjectRules"/>).
+        /// A request that is refused changes nothing and the viewer is sent the object as it is, which puts its checkbox back.
+        /// </summary>
+        private bool AcceptAnimatedMeshParam(UUID agentID, SceneObjectGroup group, uint primLocalID, bool inUse, byte[] data)
+        {
+            SceneObjectPart part = group.GetChildPart(primLocalID);
+            if (part == null)
+                return false;
+
+            // Anything that is not the parameter's own shape is read as "not animated": a malformed one cannot switch anything on.
+            bool wants = inUse && data != null && data.Length == PrimitiveBaseShape.ExtendedMeshParamSize
+                && (Utils.BytesToUInt(data, 0) & PrimitiveBaseShape.AnimatedMeshEnabledFlag) != 0;
+
+            if (!wants || part.Shape.AnimatedMeshEnabled)
+            {
+                // Turning it off, or leaving it on, needs no check; a child prim's stray parameter is dropped, never kept.
+                if (group.RootPart != part && wants)
+                    return false;
+                return true;
+            }
+
+            AnimatedMeshRefusal refusal = AnimatedObjectRules.CheckEnable(m_parentScene, group, part, m_parentScene.ObjectAnimations.Settings);
+            if (refusal == AnimatedMeshRefusal.None)
+                return true;
+
+            m_log.InfoFormat("[ANIMATED MESH]: {0} refused for object {1}: {2}", agentID, group.UUID, refusal);
+            part.ScheduleFullUpdate(PrimUpdateFlags.ExtraData);
+            return false;
         }
 
         /// <summary>

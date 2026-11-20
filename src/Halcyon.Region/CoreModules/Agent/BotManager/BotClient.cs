@@ -937,6 +937,10 @@ namespace Halcyon.Region.CoreModules.Agent.BotManager
         {
         }
 
+        public void SendObjectAnimation(LibreMetaverse.UUID objectId, LibreMetaverse.UUID[] animIDs, int[] seqs)
+        {
+        }
+
         public void SendRegionHandshake(RegionInfo regionInfo, RegionHandshakeArgs args)
         {
         }

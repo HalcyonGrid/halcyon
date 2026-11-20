@@ -992,11 +992,26 @@ namespace Halcyon.Region.CoreModules.Agent.SceneView
                         return;
 
                     part.ParentGroup.SendFullUpdateToClient(m_presence.ControllingClient, PrimUpdateFlags.FullUpdate);
+                    foreach (SceneObjectPart attached in part.ParentGroup.GetParts())
+                    {
+                        if (attached.HasObjectAnimations())
+                            attached.SendObjectAnimationsTo(m_presence.ControllingClient);
+                    }
                     return;
                 }
 
                 part.SendFullUpdate(m_presence.ControllingClient, m_presence.GenerateClientFlags(part.UUID), PrimUpdateFlags.FullUpdate);
+
+                // An animated object's animations (handoff brief 15): a viewer that is sent the prim for the first time is told what runs on it.
+                if (part.HasObjectAnimations())
+                    part.SendObjectAnimationsTo(m_presence.ControllingClient);
             }
+        }
+
+        public bool HasSentPart(uint localId)
+        {
+            lock (m_updateTimes)
+                return m_updateTimes.ContainsKey(localId);
         }
 
         /// <summary>

@@ -3164,6 +3164,26 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             OutPacket(ani, ThrottleOutPacketType.Task);
         }
 
+        /// <summary>
+        /// The animations running on one prim of an animated mesh object (handoff brief 15 session 2). The message carries the prim's whole list; the viewer joins the lists of
+        /// the prims of the linkset. Reliable: it is a state, not a stream, and a lost one would leave the viewer wrong until the next change.
+        /// </summary>
+        public void SendObjectAnimation(UUID objectId, UUID[] animIDs, int[] seqs)
+        {
+            ObjectAnimationPacket pack = (ObjectAnimationPacket)PacketPool.Instance.GetPacket(PacketType.ObjectAnimation);
+            pack.Sender = new ObjectAnimationPacket.SenderBlock();
+            pack.Sender.ID = objectId;
+            pack.AnimationList = new ObjectAnimationPacket.AnimationListBlock[animIDs.Length];
+            for (int i = 0; i < animIDs.Length; i++)
+            {
+                pack.AnimationList[i] = new ObjectAnimationPacket.AnimationListBlock();
+                pack.AnimationList[i].AnimID = animIDs[i];
+                pack.AnimationList[i].AnimSequenceID = seqs[i];
+            }
+            pack.Header.Reliable = true;
+            OutPacket(pack, ThrottleOutPacketType.Task);
+        }
+
         #endregion
 
         #region Avatar Packet/data sending Methods

@@ -960,6 +960,11 @@ namespace Halcyon.Framework
         void SendNonPermanentKillObjects(ulong regionHandle, uint[] localIDs);
 
         void SendAnimations(UUID[] animID, int[] seqs, UUID sourceAgentId, UUID[] objectIDs);
+
+        /// <summary>
+        /// Tells the viewer which animations run on one prim of an animated mesh object (the <c>ObjectAnimation</c> message): the prim's whole list, so an empty one says none run.
+        /// </summary>
+        void SendObjectAnimation(UUID objectId, UUID[] animIDs, int[] seqs);
         void SendRegionHandshake(RegionInfo regionInfo, RegionHandshakeArgs args);
 
         void SendChatMessage(string message, byte type, Vector3 fromPos, string fromName, UUID fromAgentID, UUID ownerID,
