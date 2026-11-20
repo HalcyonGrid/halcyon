@@ -77,13 +77,13 @@ a measurement. **What the viewer shows therefore is the list** (names, owners, p
 cheap per-region read of the scripts' memory from the scheduler's own bookkeeping, not an HTTP-thread request per script.
 
 - **`AttachmentResources`** lists the capability's agent's attachments (a root agent in this region; otherwise an empty list) grouped by attachment point, with the viewer's own name for the point as `location` (a HUD
-  point has no name in the viewer's table, so it is listed without one and the panel shows it blank). At most 255 attachments, names cleaned of what XML cannot carry (`XmlSafeText`) and cut at 255 characters. 30 requests a minute.
+  point has no name in the viewer's table, so it is listed without one and the panel shows it blank). At most 255 attachments, names cleaned of what XML cannot carry (`XmlSafeText`) and cut at 255 characters. 30 requests a minute (one budget for this and the three steps of `LandResources`).
 - **`LandResources`**: `POST { parcel_id }` is answered with the two URLs, which are this capability's own URL with `/summary/{parcel}` and `/details/{parcel}` (verbs of the same registration, removed with it; the parcel
   id is the parcel's global id, or the "fake" id a viewer is given for a place it was told about by location, which names this region and a point). **The permission is the one the `ParcelObjectOwnersRequest` message uses**
   (`CanEditParcel` with the land-options power: the parcel's owner, a member of its group with the power, a manager, a god), **checked again at each `GET`**, so a URL passed on is of no use to another agent. A parcel that
   is not in this region is `404`, one the agent may not list is `403`. The summary is an empty map (`200`, so that "Refresh" is enabled); the details are the parcel's scripted objects (the set its land impact is counted from, at
   most 2000) with `id`, `name`, `owner_id`, `is_group_owned`, `location` and an empty `resources`, and the parcel's `id`, `local_id`, `name`, `owner_id` and `is_group_owned`. No `owner_name`: the viewer looks the
-  owners up itself, as it does for a server that does not send it. A body of more than 1 KiB is `413`; 30 requests a minute in all, shared by the three steps.
+  owners up itself, as it does for a server that does not send it. A body of more than 1 KiB is `413`; 30 requests a minute in all, shared by the three steps and by `AttachmentResources`.
 
 ### `RegionObjects`: not applicable
 
