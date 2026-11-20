@@ -1258,6 +1258,20 @@ CREATE TABLE `notecard_embedded` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 --
+-- Table structure for table `display_names` (core upgrade 16, handoff brief 20 item 1)
+--
+-- The display name an account set, one row per account that ever changed it; the `users` row is not changed. See database/upgrades/core/0016.
+--
+
+CREATE TABLE `display_names` (
+  `agent_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `display_name` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL DEFAULT '',
+  `changed_at` int unsigned NOT NULL DEFAULT 0,
+  `next_change_at` int unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`agent_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
+
+--
 -- Table structure for table `schema_version`
 --
 -- The upgrade scripts in database/upgrades/<series>/ that this database has had, one row each, in the order
@@ -1287,6 +1301,7 @@ INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('c
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 13, 'grid-settings', UTC_TIMESTAMP());
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 14, 'notecard-embedded-items', UTC_TIMESTAMP());
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 15, 'remove-console-scopes', UTC_TIMESTAMP());
+INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 16, 'display-names', UTC_TIMESTAMP());
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
 /*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;

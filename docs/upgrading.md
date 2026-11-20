@@ -40,6 +40,18 @@ mesh whose vertex count the region does not know yet (an old stored object; it i
 large linkset with a script in every prim, all animating at once, is shown over a few intervals (255 prims take two seconds), not all at once; raise the setting to shorten that, lower it to spend less. A refused mark is logged at
 Debug, not Info.
 
+## Display names: run core upgrade 16, one new settings section (handoff brief 20)
+
+Residents can now set a display name ([display-names.md](display-names.md)): a region offers `GetDisplayNames` and `SetDisplayName`, and viewers draw the display name beside the account's name.
+**What you must do: run `hc-database --upgrade --type core` first.** The upgrade adds one table, `display_names`, to the core database; it changes no existing table, column or row, the website toolkit does not
+know the table, and it is safe to run twice. **A region whose database lacks core upgrade 16 answers `500` to the two capabilities** and logs it; nothing else about the region changes. The legacy first and last
+name remain what chat, instant messages, notices, logs and scripts carry (`llGetDisplayName` still answers the legacy name).
+
+What an operator will notice: the new `[DisplayNames]` section (`Enabled`, `ChangeIntervalDays` (7), `MaxLength` (31), `CacheSeconds` (600), `MaxIdsPerLookup` (100), `LookupsPerMinute` (120),
+`ChangeRequestsPerMinute` (6): [configuration.md](configuration.md#displaynames)); `Enabled = false` offers neither capability, and viewers show legacy names only. A name change is told to the viewers in the region at once and
+to the rest when the name they hold expires (at most `CacheSeconds`). **There is no web page, console command or admin route to moderate a name yet**: reset or block with SQL on `display_names` (the two statements
+are in [display-names.md](display-names.md#moderation)).
+
 ## Upload URLs are unguessable, used once and expire
 
 The URL a viewer is given to send an upload to (a notecard or script save, a settings save, a new file, a baked texture) used to be the agent's capability path followed by a four-digit

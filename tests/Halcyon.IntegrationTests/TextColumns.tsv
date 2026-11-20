@@ -11,6 +11,7 @@
 #        Core upgrade 12 (brief 41) adds the VIEW im_friend_presence: four columns that are the grid's own (two user ids and the two name words, utf8mb3 identifiers on purpose), listed as id.
 #        Core upgrade 13 (brief 35) adds gridsettings the same way: a setting's name and its text (the login level and the message of the day: an operator's text, not a resident's).
 #        Core upgrade 14 (brief 48) adds notecard_checked and notecard_embedded the same way: ids, and the embedded item's name and description (the saved item's text, written utf8mb4 from the start).
+#        Core upgrade 16 (brief 20) adds display_names the same way: the account's id and the display name a resident set (written utf8mb4 from the start; the viewer's limit is 31 characters).
 #        Region upgrade 2 (brief 16) adds region_environment and parcel_environment the same way: the ids, and a day cycle's name and its LLSD (the names of its frames are a resident's text, written utf8mb4 from the start).
 # toolkit: yes when the column is also in SchemaContract.tsv (the website toolkit reads or writes it).
 # users.username, users.lastname and regions.regionName are identifiers on purpose: the login lookup and the unique key depend on their collation.
@@ -120,6 +121,8 @@ core	classifieds	parceluuid	id	no
 core	classifieds	posglobal	id	no
 core	classifieds	simname	id	no
 core	classifieds	snapshotuuid	id	no
+core	display_names	agent_id	id-mb4	no
+core	display_names	display_name	id-mb4	no
 core	economy_totals	user_id	id	yes
 core	economy_transaction	destAvatarID	id	yes
 core	economy_transaction	sourceAvatarID	id	yes

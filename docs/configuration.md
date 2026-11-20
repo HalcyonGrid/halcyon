@@ -565,6 +565,20 @@ Animated mesh ([animated-mesh.md](animated-mesh.md)): the limits the region anno
 | `UpdateIntervalMs` | `250` | The shortest time between two `ObjectAnimation` messages for one prim (10 to 10000); changes inside it are merged. |
 | `MaxMessagesPerViewerPerInterval` | `32` | The most `ObjectAnimation` messages one viewer is sent in one interval (1 to 1000). A linkset of many prims that all change waits its turn over the following intervals, in order, rather than being sent at once or dropped. |
 
+## [DisplayNames]
+
+Display names ([display-names.md](display-names.md)): the rules a grid holds a resident's name change to. Absent, every key has its default. The names are stored in the core database (`[Startup] core_connection_string`, core upgrade 16).
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `Enabled` | `true` | Display names at all. `false` offers neither `GetDisplayNames` nor `SetDisplayName`, which is how a viewer learns the grid has none: every name is the legacy name and the name-change dialog says it could not set one. |
+| `ChangeIntervalDays` | `7` | Days a resident waits between two changes of display name (0 to 364; 0 is no wait). Second Life's is 7 (Recalled). A reset to the legacy name never waits. |
+| `MaxLength` | `31` | The most characters in a display name (1 to 31: the viewer refuses a longer one before it asks). |
+| `CacheSeconds` | `600` | How long a viewer may keep a name it was told (60 to 86400), sent as `Cache-Control: max-age`. A viewer in another region learns of a change when it expires, so this is the longest a name is out of date there. |
+| `MaxIdsPerLookup` | `100` | The most distinct agent ids one `GetDisplayNames` request may ask about (1 to 200); more is refused whole with `400`. The viewer sends about 90 at most. |
+| `LookupsPerMinute` | `120` | `GetDisplayNames` requests one agent may make in a minute (1 to 6000), then `429`. |
+| `ChangeRequestsPerMinute` | `6` | `SetDisplayName` requests one agent may make in a minute (1 to 600), good or bad, then `429`. |
+
 ## [AvatarFactory]
 
 | Key | Default | What it does |

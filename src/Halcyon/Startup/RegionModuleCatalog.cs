@@ -83,6 +83,7 @@ namespace Halcyon
             new RegionModuleEntry("ExtEnvironmentModule", typeof(Halcyon.Region.CoreModules.World.LightShare.ExtEnvironmentModule)),
             new RegionModuleEntry("SettingsCapsModule", typeof(Halcyon.Region.CoreModules.Capabilities.SettingsCapsModule)),
             new RegionModuleEntry("MoapModule", typeof(Halcyon.Region.CoreModules.World.Media.Moap.MoapModule)),
+            new RegionModuleEntry("DisplayNamesModule", typeof(Halcyon.Region.CoreModules.Avatar.DisplayNames.DisplayNamesModule)),
             new RegionModuleEntry("Halcyon.Region.CoreModules.Capabilities.TaskInventoryCapsModule", typeof(Halcyon.Region.CoreModules.Capabilities.TaskInventoryCapsModule)),
             new RegionModuleEntry("TerrainModule", typeof(Halcyon.Region.CoreModules.World.Terrain.TerrainModule)),
             new RegionModuleEntry("WorldMapModule", typeof(Halcyon.Region.CoreModules.World.WorldMap.WorldMapModule)),

@@ -52,7 +52,7 @@ namespace Halcyon.IntegrationTests
             string[] tablesAfter = Query("SELECT table_name FROM information_schema.tables WHERE table_schema = '" + schema + "' ORDER BY 1").ToArray();
             Assert.That(tablesAfter.Except(tablesBefore), Is.EquivalentTo(new[]
             {
-                "adminapi_account_scopes", "adminapi_pending_revocations", "adminapi_role_template_scopes", "adminapi_role_templates", "gridsettings", "notecard_checked", "notecard_embedded", "offlinesenderrate", "region_definitions", "schema_version",
+                "adminapi_account_scopes", "adminapi_pending_revocations", "adminapi_role_template_scopes", "adminapi_role_templates", "display_names", "gridsettings", "notecard_checked", "notecard_embedded", "offlinesenderrate", "region_definitions", "schema_version",
             }));
             Assert.That(tablesBefore.Except(tablesAfter), Is.Empty);
 

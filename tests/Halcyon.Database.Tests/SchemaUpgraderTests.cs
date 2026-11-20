@@ -242,6 +242,28 @@ namespace Halcyon.Database.Tests
         }
 
         [Test]
+        public void TheSixteenthCoreUpgradeAddsTheDisplayNamesTableAndChangesNothingElse()
+        {
+            // Handoff brief 20 item 1 (docs/display-names.md): the display name an account set, beside the users row, which is not changed.
+            UpgradeScript sixteenth = SchemaUpgrader.Scripts(SchemaKind.Core).Single(s => s.Version == 16);
+            string text = sixteenth.Read();
+            string[] statements = SqlScript.Split(text).ToArray();
+
+            Assert.That(sixteenth.Name, Is.EqualTo("display-names"));
+            Assert.That(statements, Has.Length.EqualTo(1));
+            Assert.That(statements[0], Does.StartWith("CREATE TABLE IF NOT EXISTS `display_names`").And.Contain("DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci"), "safe twice, utf8mb4 from the start");
+            Assert.That(statements[0], Does.Contain("PRIMARY KEY (`agent_id`)"), "one row per account");
+            Assert.That(statements[0], Does.Contain("`display_name` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci"), "the text a resident writes, written out");
+            Assert.That(text, Does.Not.Contain("DROP").And.Not.Contain("DELETE").And.Not.Contain("TRUNCATE").And.Not.Contain("UPDATE `").And.Not.Contain("INSERT INTO").And.Not.Contain("ALTER"), "no row is written and nothing existing is changed");
+            Assert.That(text, Does.Not.Contain("\r"), "LF line endings");
+
+            string dump = Schemas.Read(SchemaKind.Core);
+            Assert.That(dump, Does.Contain("CREATE TABLE `display_names`"), "in the base dump too");
+            Assert.That(dump, Does.Not.Contain("INSERT INTO `display_names`"), "and with no rows");
+            Assert.That(dump, Does.Contain("VALUES ('core', 16, 'display-names'"), "the dump records the upgrade, so a new database is not upgraded again");
+        }
+
+        [Test]
         public void TheCoreDumpAlreadyIncludesEveryCoreUpgrade()
         {
             // A database made from the dump must not be "upgraded" again, and one made before must be: the dump
@@ -389,9 +411,10 @@ namespace Halcyon.Database.Tests
                 // the six of region_definitions (core 8: the region's id and owner, its name, its two addresses and its outside address)
                 // the two of im_links (core 9: the avatar's id and the handle of its phone account)
                 // the two of gridsettings (core 13: a setting's name and its text)
-                // and the nine of the notecard record (core 14: ids, and an embedded item's name and description);
+                // the nine of the notecard record (core 14: ids, and an embedded item's name and description)
+                // and the two of display_names (core 16: the account's id and the display name it set);
                 // in the region dump the nine of the extended environments (region upgrade 2: ids, and a day cycle's name and LLSD).
-                int idColumnsWrittenMb4 = schema == "core" ? 1 + 8 + 6 + 2 + 2 + 9 : 4 + 5;
+                int idColumnsWrittenMb4 = schema == "core" ? 1 + 8 + 6 + 2 + 2 + 9 + 2 : 4 + 5;
 
                 Assert.That(converted, Is.EqualTo(AuditedTextColumns(schema).Values.Sum(c => c.Length) + idColumnsWrittenMb4), schema + " dump");
             }

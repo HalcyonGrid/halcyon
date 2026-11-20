@@ -56,7 +56,7 @@ estates, regions, servers, page content, OAR clean-up).
 
 ## The features, and who provides each
 
-54 features. Counts: **19 Complete in Halcyon, 18 Partial, 12 Toolkit only, 5 Absent.**
+54 features. Counts: **20 Complete in Halcyon, 17 Partial, 12 Toolkit only, 5 Absent.**
 "Today" names the module or file, the setting, or the table. Evidence is by reading unless it says otherwise.
 
 ### Accounts and identity
@@ -68,7 +68,7 @@ estates, regions, servers, page content, OAR clean-up).
 | 3 | Passwords: storage, login check, operator reset | Complete | `UserProfileManager.AuthenticatePassword`, `reset user password`; ADR 0021 |
 | 4 | Password reset by the resident | Toolkit only | `ResetPass.aspx` and `ConfirmReset.aspx` (an emailed link) |
 | 5 | Block, unblock and delete an account | Partial | The admin API blocks, unblocks and soft-deletes an account and revokes its tokens (`POST /v1/users/{id}/block`, `unblock`, `DELETE`; the same two markers the toolkit writes, [admin-api.md](admin-api.md#accounts-through-the-api)); no web page. Halcyon refuses a blocked account at login (`PasswordVerifier.IsBlocked`) |
-| 6 | Avatar names and display names | Partial | First and last names complete; `GetDisplayNames`/`SetDisplayName` not offered (brief 20) |
+| 6 | Avatar names and display names | Complete | First and last names; display names ([display-names.md](display-names.md), brief 20): `GetDisplayNames` and `SetDisplayName` over the core table `display_names` (core upgrade 16), a wait of `ChangeIntervalDays` (7) between changes, reset, an operator's block by SQL (no admin route yet), `[DisplayNames] Enabled = false` for a grid without. Legacy names remain what chat, IMs and LSL carry |
 | 7 | Starting avatar, home and start region, default group | Partial | Halcyon: a default appearance (`AvatarAppearance`), start region X and Y given at creation, home fixed at (128, 128, 100). Toolkit: copies a chosen avatar's items from a library account into the new inventory and sets the welcome region, home region and a default group (`Register.aspx`) |
 | 8 | Login, sessions, login level | Complete | `LoginService`, `UserLoginService`; `login level`, `login enable/disable`, `logoff-user`. Per-account throttling is brief 30 |
 | 9 | Terms of service | Partial | The grid pages process serves a terms page (a file, else a placeholder that says it is one) and `get_grid_info` carries `tos` ([grid-pages.md](grid-pages.md), brief 39); the toolkit's `TOS.aspx` still works. No acceptance is recorded anywhere, and no login waits for one |
@@ -176,7 +176,6 @@ with a missing URL, the row says "not tried in a viewer". The minimum is the bas
 | 2 | The login screen's register link has nothing behind it; residents cannot sign up | One form served by the grid services process: name, password and an invite code the operator issued, or an approval queue; no email; the account service creates the account; rate limited | M | grid services process, brief 11, row 7, brief 30 (throttle), shared store (counters) |
 | 4 | A forgotten password cannot be recovered by the resident; the operator resets it (`reset user password`) | Operator reset stays; a one-time token page when the instant-message bridge can deliver the token (pointer below) | S after the bridge | the bridge, brief 11 |
 | 5 | An operator blocks an account by editing `users` | `block` and `unblock` in the API and `halcyon-admin`, which also write the token not-valid-before marker and log the agent off (ADR 0020 point 1) | S, inside brief 11 | admin API |
-| 6 | Names are first and last only; a viewer's display-name requests get no answer | Brief 20's display-name items | M (briefed) | none new |
 | 7 | A new resident has a default appearance, an empty-ish inventory and no group; home is fixed | `[NewAccounts]` settings applied by the account service to every creation path: start region and home region by name, a default group by name, and a starter folder of the library account whose items are copied (through the inventory rules) and optionally worn | M | brief 11 (account service), row 14 |
 | 9 | No terms page and no acceptance | A page from the grid pages module (row 45), linked from `[GridInfo]`; for self-registration a checked box and a stored acceptance time | S | grid services process |
 | 11 | An offer, an acceptance or a decline sent to an offline agent is lost; the sender is told nothing | Stored and replayed by row 13's service, with the friendship dialogs in its allow-list **done 2026-11-17 (brief 37)** | in row 13 | row 13 |

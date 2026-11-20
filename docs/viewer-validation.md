@@ -419,6 +419,23 @@ The harness (`AnimatedMeshTests`) sends the packet the Animated Mesh checkbox se
 - [ ] **A big animated linkset.** A pet of many prims (tens, each with a script that starts an animation at once): the second viewer shows every part moving within a few seconds (the region sends 32 messages a
       viewer every 250 ms by default, `[AnimatedObjects] MaxMessagesPerViewerPerInterval`), and its frame rate holds.
 
+### Brief 20 session A: display names
+
+The harness (`DisplayNameTests`) is a LibreMetaverse client that asks the capabilities as a viewer does and reads the event queue; it cannot show a dialog or draw a name tag. These are the owner's checks, with
+Firestorm's OpenSim build (and Cool VL Viewer if there is time), two accounts in one region ([display-names.md](display-names.md)).
+
+- [ ] **Display names: the dialog.** Avatar > Preferences (or the profile's menu) > Set Display Name opens the dialog. Type a new name twice and save: a notice says the name is set (and that it takes a while to
+      spread); the profile and your name tag show the new name with your user name in brackets within a few seconds.
+- [ ] **The other viewer is told.** The second account, in the same region, sees "Old Name (user.name) is now known as New Name" and the name tag and the people list change without a relog.
+- [ ] **The wait.** Open the dialog again at once: the fields are disabled and it says when the next change is allowed (about 7 days on). Reset (the dialog's reset button) works at once and shows the legacy name; the
+      dialog is still locked afterwards.
+- [ ] **Refusals.** Try a name with only punctuation (`!!!`): the viewer says it must contain letters. Paste a name with a right-to-left override or a zero-width space (a character-map tool): the viewer says it contains invalid
+      characters. A name of 32 characters is refused by the dialog itself.
+- [ ] **Blocked.** Block the account in the database ([display-names.md](display-names.md#moderation)): opening the dialog from the profile says the name cannot be changed, not that it must wait.
+- [ ] **A grid without them.** In a region with `[DisplayNames] Enabled = false`, the dialog's save says the name could not be set and every name shows as the legacy name.
+- [ ] **Another region.** The second account in a neighbouring region sees the new name after at most ten minutes (`CacheSeconds`), without any notice.
+- [ ] **Chat and instant messages keep the legacy name.** The name in local chat, in an IM window title and in a group notice is still the legacy name (the viewer may draw the display name over it).
+
 ### Brief 31: TLS in front of the grid (ADR 0030)
 
 Automated: `TlsViewerTests` (the pinned Caddy in `tls internal` mode in the layout of ADR 0030 decision 9, two host names and a route per region process; a headless viewer logs in over
