@@ -30,7 +30,8 @@ namespace Halcyon.IntegrationTests
 
         public static IEnumerable<TestCaseData> TextColumns()
         {
-            foreach (TextColumn column in TextColumnFile.Text())
+            // The columns of a person's text, and since core upgrade 19 (brief 62) the columns of the names a person reads: account and region names are utf8mb4 too.
+            foreach (TextColumn column in TextColumnFile.Text().Concat(TextColumnFile.Names()))
                 yield return new TestCaseData(column.Schema, column.Table, column.Column).SetName("Emoji_" + column.Schema + "_" + column.Table + "_" + column.Column);
         }
 

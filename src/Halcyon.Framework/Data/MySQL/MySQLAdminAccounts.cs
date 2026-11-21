@@ -106,7 +106,7 @@ namespace Halcyon.Data.MySQL
             if (name != null)
             {
                 string[] words = name.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
-                if (words.Length == 0 || words.Length > 2 || words.Any(IdentifierText.CannotMatchAnIdentifier))
+                if (words.Length == 0 || words.Length > 2 || words.Any(IdentifierText.HasUnpairedSurrogate))
                     return Array.Empty<AccountRow>();
 
                 parms["?first"] = Prefix(words[0]);

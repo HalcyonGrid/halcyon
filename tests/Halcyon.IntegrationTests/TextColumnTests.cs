@@ -127,15 +127,31 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
-        public void AccountAndRegionNamesAreIdentifiers()
+        public void AccountAndRegionNamesAreFourByteNamesSinceCoreUpgrade19()
         {
-            // The login lookup, the unique key on (username, lastname) and the throttle's trimmed-spaces rule depend on the collation.
+            // Brief 62: the account's first and last name and the region names are utf8mb4 with the unicode 520 collation, like the rest of a person's text. The login lookup, the unique key
+            // on (username, lastname) and the trailing-spaces rule go on working: that collation ignores case and trailing spaces, as the old one did.
             Dictionary<string, TextColumn> rows = TextColumnFile.Load().ToDictionary(c => c.ToString(), StringComparer.OrdinalIgnoreCase);
+            Dictionary<string, Actual> real = ActualColumns().ToDictionary(c => c.ToString(), StringComparer.OrdinalIgnoreCase);
 
-            Assert.That(rows["core.users.username"].Class, Is.EqualTo("id"));
-            Assert.That(rows["core.users.lastname"].Class, Is.EqualTo("id"));
-            Assert.That(rows["core.regions.regionName"].Class, Is.EqualTo("id"));
+            Assert.That(rows["core.users.username"].Class, Is.EqualTo("name-mb4"));
+            Assert.That(rows["core.users.lastname"].Class, Is.EqualTo("name-mb4"));
+            Assert.That(rows["core.regions.regionName"].Class, Is.EqualTo("name-mb4"));
             Assert.That(rows["core.users.customType"].Class, Is.EqualTo("id"));
+            Assert.That(rows["core.users.email"].Class, Is.EqualTo("id"), "an email address is ASCII and stays an identifier");
+
+            Assert.That(TextColumnFile.Names().Select(c => c.ToString()), Is.EquivalentTo(new[]
+            {
+                "core.users.username", "core.users.lastname", "core.regions.regionName",
+                "core.classifieds.simname", "core.events.simname", "core.userpicks.simname",
+                "core.im_account_state.username", "core.im_account_state.lastname", "core.im_friend_presence.username", "core.im_friend_presence.lastname",
+            }));
+
+            List<string> wrong = TextColumnFile.Names()
+                .Where(c => !real.ContainsKey(c.ToString()) || real[c.ToString()].CharacterSet != "utf8mb4" || real[c.ToString()].Collation != "utf8mb4_unicode_520_ci")
+                .Select(c => c + " is " + (real.ContainsKey(c.ToString()) ? real[c.ToString()].CharacterSet + "/" + real[c.ToString()].Collation : "missing"))
+                .ToList();
+            Assert.That(wrong, Is.Empty, "a name column that is not utf8mb4/utf8mb4_unicode_520_ci");
         }
 
         [Test]
@@ -196,8 +212,8 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void ALoginNameWithAnAccentResolvesTheAccountStoredWithoutIt()
         {
-            // users.username keeps utf8mb3_general_ci (V2, V3 of the brief): 'Eve' and 'Eve with an acute accent' are one account,
-            // trailing spaces do not count, and an emoji in a name is not stored (three-byte, owner question 1).
+            // users.username is utf8mb4_unicode_520_ci (core upgrade 19; it was utf8mb3_general_ci): 'Eve' and 'Eve with an acute accent' are one account and
+            // trailing spaces do not count, as before.
             string last = "Accent" + Guid.NewGuid().ToString("N").Substring(0, 8);
             string id = Guid.NewGuid().ToString();
             Sql("INSERT INTO users (UUID, username, lastname, passwordHash, passwordSalt, created, lastLogin) VALUES ('" + id + "', 'Eve', '" + last + "', 'h', '', 1, 1)");

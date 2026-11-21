@@ -1,9 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using log4net.Appender;
-using log4net.Core;
-using log4net.Repository.Hierarchy;
 using MySqlConnector;
 using NUnit.Framework;
 using Halcyon.Data;
@@ -14,52 +11,24 @@ using Halcyon.Framework;
 namespace Halcyon.IntegrationTests
 {
     /// <summary>
-    /// Review of brief 42, finding 2: account and region names are still three-byte utf8 columns, and a session that says utf8mb4
-    /// compared with a string that holds an emoji is refused by the server (error 1267), which the data layer logged with a
-    /// stack trace on every attempt. Such a name cannot be stored, so a lookup for one answers "not found" without a query.
+    /// Review of brief 42, finding 2: account and region names were three-byte utf8 columns, and a session that says utf8mb4 compared with a string that holds an emoji was refused by
+    /// the server (error 1267), which the data layer logged with a stack trace on every attempt, so a lookup for one answered "not found" without a query. Core upgrade 19 (brief 62)
+    /// made the name columns utf8mb4 (the corpus of names is in <see cref="UnicodeNamesTests"/>); the helper stays for the columns that are still three-byte identifiers, the email address.
     /// </summary>
     [TestFixture]
     public class NonBmpLookupTests
     {
         private const string Grin = "\U0001F600";
 
-        private sealed class LogCapture : IDisposable
-        {
-            private readonly Hierarchy m_repository;
-            private readonly MemoryAppender m_appender = new MemoryAppender();
-            private readonly Level m_previous;
-
-            public LogCapture()
-            {
-                m_repository = (Hierarchy)log4net.LogManager.GetRepository(typeof(MySQLUserData).Assembly);
-                m_previous = m_repository.Root.Level;
-                m_appender.ActivateOptions();
-                m_repository.Root.AddAppender(m_appender);
-                m_repository.Root.Level = Level.All;
-                m_repository.Configured = true;
-            }
-
-            public List<LoggingEvent> Errors { get { return m_appender.GetEvents().Where(e => e.Level >= Level.Error).ToList(); } }
-
-            public void Dispose()
-            {
-                m_repository.Root.RemoveAppender(m_appender);
-                m_repository.Root.Level = m_previous;
-            }
-        }
-
         [Test]
-        public void TheServerRefusesAFourByteStringAgainstAThreeByteIdentifierColumnWhichIsWhyTheLookupsAskFirst()
+        public void TheServerTakesAFourByteStringAgainstTheNameColumnsSinceCoreUpgrade19()
         {
-            // The premise, at the ISimpleDB level: error 1267, for = and for LIKE; a string that fits three bytes is fine.
+            // Account names and region names are utf8mb4 now (core upgrade 19, brief 62): the session's utf8mb4 string is compared with them as with any resident text, where it was
+            // error 1267 (illegal mix of collations) against the three-byte columns, for = and for LIKE.
             using (ISimpleDB db = new ConnectionFactory("MySQL", HalcyonDatabase.CoreConnectionString).GetConnection())
             {
-                MySqlException equals = Assert.Throws<MySqlException>(() =>
-                    db.QueryWithResults("SELECT UUID FROM users WHERE username = ?n", new Dictionary<string, object> { { "?n", "a" + Grin + "b" } }));
-                Assert.That(equals.Number, Is.EqualTo(1267));
-                MySqlException like = Assert.Throws<MySqlException>(() =>
-                    db.QueryWithResults("SELECT regionName FROM regions WHERE regionName LIKE ?n", new Dictionary<string, object> { { "?n", Grin + "%" } }));
-                Assert.That(like.Number, Is.EqualTo(1267));
+                Assert.That(db.QueryWithResults("SELECT UUID FROM users WHERE username = ?n", new Dictionary<string, object> { { "?n", "a" + Grin + "b" } }), Is.Empty);
+                Assert.That(db.QueryWithResults("SELECT regionName FROM regions WHERE regionName LIKE ?n", new Dictionary<string, object> { { "?n", Grin + "%" } }), Is.Empty);
                 Assert.That(db.QueryWithResults("SELECT UUID FROM users WHERE username = ?n", new Dictionary<string, object> { { "?n", "café" } }), Is.Empty);
             }
         }
@@ -84,20 +53,6 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
-        public void AnAccountLookupWithAnEmojiIsNotFoundAndLogsNoError()
-        {
-            MySQLUserData users = new MySQLUserData();
-            users.Initialize(HalcyonDatabase.CoreConnectionString);
-
-            using (LogCapture log = new LogCapture())
-            {
-                Assert.That(users.GetUserByName("a" + Grin + "b", "Doe"), Is.Null);
-                Assert.That(users.GetUserByName("Jane", Grin), Is.Null);
-                Assert.That(log.Errors, Is.Empty, "no stack trace for a name that cannot exist");
-            }
-        }
-
-        [Test]
         public void AnAccountLookupWithAnAccentStillFindsTheAccount()
         {
             MySQLUserData users = new MySQLUserData();
@@ -119,22 +74,6 @@ namespace Halcyon.IntegrationTests
 
             Assert.That(found, Is.Not.Null);
             Assert.That(found.ID, Is.EqualTo(profile.ID));
-        }
-
-        [Test]
-        public void ARegionSearchWithAnEmojiFindsNothingAndLogsNoError()
-        {
-            MySQLGridData grid = new MySQLGridData();
-            grid.Initialize(HalcyonDatabase.CoreConnectionString);
-
-            using (LogCapture log = new LogCapture())
-            {
-                List<RegionProfileData> found = grid.GetRegionsByName(Grin + "abc", 10);
-                Assert.That(found, Is.Not.Null, "an empty list, as before the connection said utf8mb4");
-                Assert.That(found, Is.Empty);
-                Assert.That(grid.GetProfileByString("abc" + Grin), Is.Null);
-                Assert.That(log.Errors, Is.Empty);
-            }
         }
     }
 }

@@ -308,6 +308,31 @@ namespace Halcyon.Database.Tests
         }
 
         [Test]
+        public void TheNineteenthCoreUpgradeMovesTheNameColumnsToUtf8mb4AndTouchesNoOtherTable()
+        {
+            // Handoff brief 62 part A (docs/unicode.md): the account's first and last name, the grid server's region name and the three region-name copies, utf8mb4 with the unicode 520 collation.
+            UpgradeScript nineteenth = SchemaUpgrader.Scripts(SchemaKind.Core).Single(s => s.Version == 19);
+            string text = nineteenth.Read();
+
+            Assert.That(nineteenth.Name, Is.EqualTo("utf8mb4-names"));
+            foreach (string table in new[] { "users", "regions", "classifieds", "events", "userpicks" })
+                Assert.That(text, Does.Contain("CONCAT('ALTER TABLE `" + table + "` ', @halcyon_cols)"), table);
+            Assert.That(text, Does.Contain("column_name IN ('username', 'lastname')"));
+            Assert.That(text, Does.Contain("column_name IN ('regionName')"));
+            Assert.That(text, Does.Contain("CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci"), "both written out");
+            Assert.That(Regex.Matches(text, "ALTER TABLE `").Count, Is.EqualTo(10), "five tables, each with its missing-column fallback");
+            Assert.That(text, Does.Not.Contain("DROP ").And.Not.Contain("DELETE").And.Not.Contain("TRUNCATE").And.Not.Contain("INSERT INTO").And.Not.Contain("UPDATE `"), "no row is read or written");
+            Assert.That(text, Does.Contain("halcyon_upgrade_supports_only_MySQL_not_MariaDB"), "the guard of core upgrade 5");
+            Assert.That(text, Does.Not.Contain("\r"), "LF line endings");
+
+            string dump = Schemas.Read(SchemaKind.Core);
+            Assert.That(dump, Does.Contain("`username` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL"), "in the base dump too");
+            Assert.That(dump, Does.Contain("`regionName` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci DEFAULT NULL"));
+            Assert.That(dump, Does.Contain("UNIQUE KEY `usernames` (`username`,`lastname`)"), "the unique key stays");
+            Assert.That(dump, Does.Contain("VALUES ('core', 19, 'utf8mb4-names'"), "the dump records the upgrade, so a new database is not upgraded again");
+        }
+
+        [Test]
         public void TheCoreDumpAlreadyIncludesEveryCoreUpgrade()
         {
             // A database made from the dump must not be "upgraded" again, and one made before must be: the dump
@@ -458,9 +483,10 @@ namespace Halcyon.Database.Tests
                 // the nine of the notecard record (core 14: ids, and an embedded item's name and description)
                 // the two of display_names (core 16: the account's id and the display name it set)
                 // the two of friend_offers (core 17: the two accounts of an offer)
-                // and the three of group_bans (core 18: the group, the banned account and who banned it);
+                // the three of group_bans (core 18: the group, the banned account and who banned it)
+                // and the six name columns of core 19 (brief 62: the account's first and last name, the grid server's region name, and the region name of a classified, an event and a pick);
                 // in the region dump the nine of the extended environments (region upgrade 2: ids, and a day cycle's name and LLSD).
-                int idColumnsWrittenMb4 = schema == "core" ? 1 + 8 + 6 + 2 + 2 + 9 + 2 + 2 + 3 : 4 + 5;
+                int idColumnsWrittenMb4 = schema == "core" ? 1 + 8 + 6 + 2 + 2 + 9 + 2 + 2 + 3 + 6 : 4 + 5;
 
                 Assert.That(converted, Is.EqualTo(AuditedTextColumns(schema).Values.Sum(c => c.Length) + idColumnsWrittenMb4), schema + " dump");
             }

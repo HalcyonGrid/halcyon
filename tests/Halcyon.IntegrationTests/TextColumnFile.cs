@@ -21,6 +21,9 @@ namespace Halcyon.IntegrationTests
         /// <summary>An identifier in a column the offline message service added (core upgrade 6): utf8mb4 with the unicode 520 collation from the start.</summary>
         public bool IsFourByteIdentifier { get { return Class == "id-mb4"; } }
 
+        /// <summary>A name a person reads that is also looked up and kept unique like an identifier (core upgrade 19, brief 62): utf8mb4 with the unicode 520 collation.</summary>
+        public bool IsName { get { return Class == "name-mb4"; } }
+
         public override string ToString()
         {
             return Schema + "." + Table + "." + Column;
@@ -46,6 +49,12 @@ namespace Halcyon.IntegrationTests
                 .Select(l => l.Split('\t'))
                 .Select(f => new TextColumn { Schema = f[0], Table = f[1], Column = f[2], Class = f[3], Toolkit = f[4] == "yes" })
                 .ToList();
+        }
+
+        /// <summary>The name columns (account names, region names): utf8mb4 since core upgrade 19.</summary>
+        public static IEnumerable<TextColumn> Names()
+        {
+            return Load().Where(c => c.IsName);
         }
 
         public static IEnumerable<TextColumn> Text(string schema = null)
