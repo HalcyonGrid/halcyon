@@ -157,6 +157,17 @@ image has diagnostics off, `DOTNET_EnableDiagnostics=0`, so that nothing in a co
 the port: the Compose test grid (`mise run grid:down`), another developer grid, or a process from `grid:host` that was
 not stopped.
 
+## Unit tests that listen
+
+`mise run test` runs the test projects as parallel processes, so a unit test that binds a port it chose itself (9000, 9201 ...)
+collides with another project's test that chose the same one, and fails now and then with "Address already in use". Test
+scenes therefore take **a free port per scene**: `SceneHelper.CreateScene` and `CreateFullScene` ignore their `httpPort`
+argument and start the scene's HTTP server on a port from `TestPorts.Free()` (the operating system's, tried again if another
+process wins the bind). A test that needs the number reads it back from the server,
+`((BaseHttpServer)scene.CommsManager.HttpServer).Port`. A test that starts a listener of its own does the same with
+`TestPorts.Free()`; it never names a number. Only a test of a documented port (a configuration default or a launch line) may
+name one, and it must not bind it.
+
 ## Docker Desktop, macOS and Windows
 
 Host networking is native on Linux with Docker Engine. **Docker Desktop** runs containers in a virtual machine, and its

@@ -50,13 +50,15 @@ namespace Halcyon.Region.Tests
     {
         private Scene mockScene;
         private SurroundingRegionManager srm;
+        private ushort m_port;
 
         private Dictionary<NeighborStateChangeType, int> stateChangeCounts = new Dictionary<NeighborStateChangeType, int>();
 
         [SetUp]
         public void Setup()
         {
-            mockScene = Halcyon.Testing.SceneHelper.CreateScene(9000, 1000, 1000);
+            mockScene = Halcyon.Testing.SceneHelper.CreateScene(0, 1000, 1000);
+            m_port = (ushort)((Halcyon.Framework.Servers.HttpServer.BaseHttpServer)mockScene.CommsManager.HttpServer).Port; // a free port
             srm = mockScene.SurroundingRegions;
             srm.OnNeighborStateChange += srm_OnNeighborStateChange;
         }
@@ -143,14 +145,14 @@ namespace Halcyon.Region.Tests
             {
                 ExternalHostName = "localhost",
                 InternalEndPoint = new System.Net.IPEndPoint(new System.Net.IPAddress(2130706433), 9001),
-                HttpPort = 9000,
+                HttpPort = m_port,
                 OutsideIP = "127.0.0.1",
                 RegionID = UUID.Random(),
                 RegionLocX = 1100,
                 RegionLocY = 1000,
             };
 
-            WebRequest req = HttpWebRequest.Create("http://127.0.0.1:9000/region2/regionup");
+            WebRequest req = HttpWebRequest.Create("http://127.0.0.1:" + m_port + "/region2/regionup");
             req.Headers["authorization"] = Util.GenerateHttpAuthorization("key");
             req.Timeout = 10000;
             req.Method = "POST";
@@ -183,14 +185,14 @@ namespace Halcyon.Region.Tests
             {
                 ExternalHostName = "localhost",
                 InternalEndPoint = new System.Net.IPEndPoint(new System.Net.IPAddress(2130706433), 9001),
-                HttpPort = 9000,
+                HttpPort = m_port,
                 OutsideIP = "127.0.0.1",
                 RegionID = UUID.Random(),
                 RegionLocX = 1100,
                 RegionLocY = 1000,
             };
 
-            WebRequest req = HttpWebRequest.Create("http://127.0.0.1:9000/region2/regionup");
+            WebRequest req = HttpWebRequest.Create("http://127.0.0.1:" + m_port + "/region2/regionup");
             req.Headers["authorization"] = Util.GenerateHttpAuthorization("key");
             req.Timeout = 10000;
             req.Method = "POST";
@@ -213,7 +215,7 @@ namespace Halcyon.Region.Tests
 
             response.Dispose();
 
-            req = HttpWebRequest.Create("http://127.0.0.1:9000/region2/regiondown");
+            req = HttpWebRequest.Create("http://127.0.0.1:" + m_port + "/region2/regiondown");
             req.Headers["authorization"] = Util.GenerateHttpAuthorization("key");
             req.Timeout = 10000;
             req.Method = "POST";
@@ -245,14 +247,14 @@ namespace Halcyon.Region.Tests
             {
                 ExternalHostName = "localhost",
                 InternalEndPoint = new System.Net.IPEndPoint(new System.Net.IPAddress(2130706433), 9001),
-                HttpPort = 9000,
+                HttpPort = m_port,
                 OutsideIP = "127.0.0.1",
                 RegionID = UUID.Random(),
                 RegionLocX = 1100,
                 RegionLocY = 1000,
             };
 
-            WebRequest req = HttpWebRequest.Create("http://127.0.0.1:9000/region2/regionup");
+            WebRequest req = HttpWebRequest.Create("http://127.0.0.1:" + m_port + "/region2/regionup");
             req.Headers["authorization"] = Util.GenerateHttpAuthorization("key");
             req.Timeout = 10000;
             req.Method = "POST";
@@ -272,7 +274,7 @@ namespace Halcyon.Region.Tests
 
             Thread.Sleep(1000);
 
-            req = HttpWebRequest.Create("http://127.0.0.1:9000/region2/heartbeat");
+            req = HttpWebRequest.Create("http://127.0.0.1:" + m_port + "/region2/heartbeat");
             req.Headers["authorization"] = Util.GenerateHttpAuthorization("key");
             req.Timeout = 10000;
             req.Method = "POST";
@@ -306,14 +308,14 @@ namespace Halcyon.Region.Tests
             {
                 ExternalHostName = "localhost",
                 InternalEndPoint = new System.Net.IPEndPoint(new System.Net.IPAddress(2130706433), 9001),
-                HttpPort = 9000,
+                HttpPort = m_port,
                 OutsideIP = "127.0.0.1",
                 RegionID = UUID.Random(),
                 RegionLocX = 1100,
                 RegionLocY = 1000,
             };
 
-            WebRequest req = HttpWebRequest.Create("http://127.0.0.1:9000/region2/regionup");
+            WebRequest req = HttpWebRequest.Create("http://127.0.0.1:" + m_port + "/region2/regionup");
             req.Headers["authorization"] = Util.GenerateHttpAuthorization("BADPASSWORD");
             req.Timeout = 10000;
             req.Method = "POST";
@@ -340,18 +342,18 @@ namespace Halcyon.Region.Tests
             //   N N N
             
             //top row
-            SendCreateRegionMessage(999, 999, 9000, 9001);
-            SendCreateRegionMessage(1000, 999, 9000, 9001);
-            SendCreateRegionMessage(1001, 999, 9000, 9001);
+            SendCreateRegionMessage(999, 999, m_port, 9001);
+            SendCreateRegionMessage(1000, 999, m_port, 9001);
+            SendCreateRegionMessage(1001, 999, m_port, 9001);
 
             //middle row
-            SendCreateRegionMessage(999, 1000, 9000, 9001);
-            SendCreateRegionMessage(1001, 1000, 9000, 9001);
+            SendCreateRegionMessage(999, 1000, m_port, 9001);
+            SendCreateRegionMessage(1001, 1000, m_port, 9001);
             
             //bottom row
-            SendCreateRegionMessage(999, 1001, 9000, 9001);
-            SendCreateRegionMessage(1000, 1001, 9000, 9001);
-            SendCreateRegionMessage(1001, 1001, 9000, 9001);
+            SendCreateRegionMessage(999, 1001, m_port, 9001);
+            SendCreateRegionMessage(1000, 1001, m_port, 9001);
+            SendCreateRegionMessage(1001, 1001, m_port, 9001);
 
             Assert.NotNull(srm.GetKnownNeighborAt(999, 999));
             Assert.NotNull(srm.GetKnownNeighborAt(1000, 999));
@@ -378,41 +380,41 @@ namespace Halcyon.Region.Tests
             // X X X X X
 
             //top row
-            SendCreateRegionMessage(998, 998, 9000, 9001);
-            SendCreateRegionMessage(999, 998, 9000, 9001);
-            SendCreateRegionMessage(1000, 998, 9000, 9001);
-            SendCreateRegionMessage(1001, 998, 9000, 9001);
-            SendCreateRegionMessage(1002, 998, 9000, 9001);
+            SendCreateRegionMessage(998, 998, m_port, 9001);
+            SendCreateRegionMessage(999, 998, m_port, 9001);
+            SendCreateRegionMessage(1000, 998, m_port, 9001);
+            SendCreateRegionMessage(1001, 998, m_port, 9001);
+            SendCreateRegionMessage(1002, 998, m_port, 9001);
 
             //second row
-            SendCreateRegionMessage(998, 999, 9000, 9001);
-            SendCreateRegionMessage(999, 999, 9000, 9001);
-            SendCreateRegionMessage(1000, 999, 9000, 9001);
-            SendCreateRegionMessage(1001, 999, 9000, 9001);
-            SendCreateRegionMessage(1002, 999, 9000, 9001);
+            SendCreateRegionMessage(998, 999, m_port, 9001);
+            SendCreateRegionMessage(999, 999, m_port, 9001);
+            SendCreateRegionMessage(1000, 999, m_port, 9001);
+            SendCreateRegionMessage(1001, 999, m_port, 9001);
+            SendCreateRegionMessage(1002, 999, m_port, 9001);
 
             //middle row
-            SendCreateRegionMessage(998, 1000, 9000, 9001);
-            SendCreateRegionMessage(999, 1000, 9000, 9001);
-            SendCreateRegionMessage(1001, 1000, 9000, 9001);
-            SendCreateRegionMessage(1002, 1000, 9000, 9001);
+            SendCreateRegionMessage(998, 1000, m_port, 9001);
+            SendCreateRegionMessage(999, 1000, m_port, 9001);
+            SendCreateRegionMessage(1001, 1000, m_port, 9001);
+            SendCreateRegionMessage(1002, 1000, m_port, 9001);
 
             //an extra to try to trip up the limiter
-            SendCreateRegionMessage(1003, 1000, 9000, 9001);
+            SendCreateRegionMessage(1003, 1000, m_port, 9001);
 
             //second to last row
-            SendCreateRegionMessage(998, 1001, 9000, 9001);
-            SendCreateRegionMessage(999, 1001, 9000, 9001);
-            SendCreateRegionMessage(1000, 1001, 9000, 9001);
-            SendCreateRegionMessage(1001, 1001, 9000, 9001);
-            SendCreateRegionMessage(1002, 1001, 9000, 9001);
+            SendCreateRegionMessage(998, 1001, m_port, 9001);
+            SendCreateRegionMessage(999, 1001, m_port, 9001);
+            SendCreateRegionMessage(1000, 1001, m_port, 9001);
+            SendCreateRegionMessage(1001, 1001, m_port, 9001);
+            SendCreateRegionMessage(1002, 1001, m_port, 9001);
 
             //last row
-            SendCreateRegionMessage(998, 1002, 9000, 9001);
-            SendCreateRegionMessage(999, 1002, 9000, 9001);
-            SendCreateRegionMessage(1000, 1002, 9000, 9001);
-            SendCreateRegionMessage(1001, 1002, 9000, 9001);
-            SendCreateRegionMessage(1002, 1002, 9000, 9001);
+            SendCreateRegionMessage(998, 1002, m_port, 9001);
+            SendCreateRegionMessage(999, 1002, m_port, 9001);
+            SendCreateRegionMessage(1000, 1002, m_port, 9001);
+            SendCreateRegionMessage(1001, 1002, m_port, 9001);
+            SendCreateRegionMessage(1002, 1002, m_port, 9001);
 
 
 

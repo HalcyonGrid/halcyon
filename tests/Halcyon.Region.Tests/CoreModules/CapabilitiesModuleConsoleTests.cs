@@ -38,16 +38,12 @@ namespace Halcyon.Region.Tests.CoreModules
         [SetUp]
         public void SetUp()
         {
-            TcpListener listener = new TcpListener(IPAddress.Loopback, 0);
-            listener.Start();
-            ushort port = (ushort)((IPEndPoint)listener.LocalEndpoint).Port;
-            listener.Stop();
-            m_port = port;
-            m_scene = SceneHelper.CreateScene(port, 1000, 1000);
+            m_scene = SceneHelper.CreateScene(0, 1000, 1000);
 
             // The capabilities register their handlers with the main HTTP server.
             m_previousServer = Halcyon.Framework.Servers.MainServer.Instance;
             Halcyon.Framework.Servers.HttpServer.BaseHttpServer server = (Halcyon.Framework.Servers.HttpServer.BaseHttpServer)m_scene.CommsManager.HttpServer;
+            m_port = (ushort)server.Port; // the scene's server took a free port
             Halcyon.Framework.Servers.MainServer.AddHttpServer(server);
             Halcyon.Framework.Servers.MainServer.Instance = server;
             m_previousConsole = MainConsole.Instance;
