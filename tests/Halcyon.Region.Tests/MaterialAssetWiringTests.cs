@@ -204,6 +204,24 @@ namespace Halcyon.Region.Tests
             Assert.That(Rule().MayName(m_group, asset), Is.False);
         }
 
+        // ---- a viewer's own UDP packets give it no item that names an asset (brief 17 review, finding 1)
+
+        [Test]
+        public void AnItemForgedByAUdpLinkInventoryItemOfTypeMaterialGivesTheAgentNoRightToNameTheAsset()
+        {
+            UUID asset = StoreMaterial();   // another resident's no-transfer material, say: its id is in every object update that shows it
+            m_storage.CreateItem(Arg.Any<InventoryItemBase>()).Returns(call => { m_items.Add(call.Arg<InventoryItemBase>()); return new Dictionary<UUID, int>(); });
+            MockClientAPI client = new MockClientAPI { AgentId = m_agent, Scene = m_scene };
+            m_scene.SceneContents.AddScenePresence(new ScenePresence(m_scene, 256f, client) { UUID = m_agent, LocalId = 901, IsChildAgent = false });
+            MethodInfo handler = typeof(Scene).GetMethod("HandleLinkInventoryItem", BindingFlags.NonPublic | BindingFlags.Instance);
+            client.OnLinkInventoryItem += (LinkInventoryItem)Delegate.CreateDelegate(typeof(LinkInventoryItem), m_scene, handler);
+
+            client.RaiseLinkInventoryItem(m_folder.ID, "forged", "", MaterialInvType, (sbyte)AssetType.Material, asset);
+
+            Assert.That(m_items.Any(i => i.AssetType == (int)AssetType.Material), Is.False, "no item of type material was made");
+            Assert.That(Rule().MayName(m_group, asset), Is.False, "and so nothing lets the agent name an asset it does not hold");
+        }
+
         // ---- the library
 
         [Test]
