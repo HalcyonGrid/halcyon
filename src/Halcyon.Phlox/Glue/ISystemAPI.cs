@@ -582,5 +582,10 @@ namespace Halcyon.Phlox.Glue
         int llListFindStrided(LSLList src, LSLList test, int start_index, int end_index, int stride);
         int llListFindListNext(LSLList src, LSLList test, int instance);
         LSLList llListSortStrided(LSLList src, int stride, int stride_index, int ascending);
+        string llComputeHash(string message, string algorithm);
+        string llHMAC(string private_key, string msg, string algorithm);
+        string llSHA256String(string src);
+        Vector3 llsRGB2Linear(Vector3 srgb);
+        Vector3 llLinear2sRGB(Vector3 color);
     }
 }

@@ -620,6 +620,11 @@ namespace Halcyon.Phlox.Glue
 				Shim_llListFindStrided,         //555
 				Shim_llListFindListNext,        //556
 				Shim_llListSortStrided,         //557
+				Shim_llComputeHash,             //558
+				Shim_llHMAC,                    //559
+				Shim_llSHA256String,            //560
+				Shim_llsRGB2Linear,             //561
+				Shim_llLinear2sRGB,             //562
         };
 
         public void SetScriptEventFlags()
@@ -5914,6 +5919,54 @@ namespace Halcyon.Phlox.Glue
             LSLList p0 = ConvToLSLList(self._interpreter.ScriptState.Operands.Pop());
 
             LSLList ret = self._systemAPI.llListSortStrided(p0, p1, p2, p3);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llComputeHash(SyscallShim self)
+        {
+            string p1 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            string ret = self._systemAPI.llComputeHash(p0, p1);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llHMAC(SyscallShim self)
+        {
+            string p2 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            string p1 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            string ret = self._systemAPI.llHMAC(p0, p1, p2);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llSHA256String(SyscallShim self)
+        {
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            string ret = self._systemAPI.llSHA256String(p0);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llsRGB2Linear(SyscallShim self)
+        {
+            Vector3 p0 = ConvToVector(self._interpreter.ScriptState.Operands.Pop());
+
+            Vector3 ret = self._systemAPI.llsRGB2Linear(p0);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llLinear2sRGB(SyscallShim self)
+        {
+            Vector3 p0 = ConvToVector(self._interpreter.ScriptState.Operands.Pop());
+
+            Vector3 ret = self._systemAPI.llLinear2sRGB(p0);
 
             self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
         }

@@ -3914,6 +3914,41 @@ namespace Halcyon.Phlox.Types
                 ParamNames = new string[] {"src", "stride", "stride_index", "ascending"},
                 TableIndex = 557
             }},
+            {"llComputeHash", new FunctionSig {
+                FunctionName =  "llComputeHash",
+                ReturnType = VarType.String,
+                ParamTypes = new VarType[] {VarType.String, VarType.String},
+                ParamNames = new string[] {"message", "algorithm"},
+                TableIndex = 558
+            }},
+            {"llHMAC", new FunctionSig {
+                FunctionName =  "llHMAC",
+                ReturnType = VarType.String,
+                ParamTypes = new VarType[] {VarType.String, VarType.String, VarType.String},
+                ParamNames = new string[] {"private_key", "msg", "algorithm"},
+                TableIndex = 559
+            }},
+            {"llSHA256String", new FunctionSig {
+                FunctionName =  "llSHA256String",
+                ReturnType = VarType.String,
+                ParamTypes = new VarType[] {VarType.String},
+                ParamNames = new string[] {"src"},
+                TableIndex = 560
+            }},
+            {"llsRGB2Linear", new FunctionSig {
+                FunctionName =  "llsRGB2Linear",
+                ReturnType = VarType.Vector,
+                ParamTypes = new VarType[] {VarType.Vector},
+                ParamNames = new string[] {"srgb"},
+                TableIndex = 561
+            }},
+            {"llLinear2sRGB", new FunctionSig {
+                FunctionName =  "llLinear2sRGB",
+                ReturnType = VarType.Vector,
+                ParamTypes = new VarType[] {VarType.Vector},
+                ParamNames = new string[] {"color"},
+                TableIndex = 562
+            }},
      };
 	}
 }
