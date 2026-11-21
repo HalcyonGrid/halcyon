@@ -49,6 +49,13 @@ A region now sends each prim's PBR **override** to the viewers that have the pri
 database upgrade, no new setting (the two keys above were already defined), no new process and nothing in any grid service**, and no stored byte changes. A base colour or roughness set on a face in the PBR tab now shows to the
 other viewers, and after a relog or for a viewer that arrives later, as the owner saw it. A viewer that does not draw PBR sends and receives nothing different.
 
+## PBR materials, LSL: nothing to run (handoff brief 17, stage f)
+
+Scripts can now set and read a face's PBR material and override ([pbr-materials.md](pbr-materials.md#what-a-script-sees)): five new functions (`llSetRenderMaterial`, `llSetLinkRenderMaterial`, `llGetRenderMaterial`, `llSetLinkGLTFOverrides`,
+`llIsLinkGLTFMaterial`, table numbers 543 to 547), the rules `PRIM_RENDER_MATERIAL` and `PRIM_GLTF_NORMAL`, `_EMISSIVE`, `_METALLIC_ROUGHNESS` and `_BASE_COLOR` in the prim-parameter functions, and their constants. **There is no database upgrade, no setting, no new
+process and nothing in any grid service**, and no existing function or number changes: a script compiled before this release runs as it did. A script names a material by the **name of a material item in its own prim** (or by a key the object already holds, or the blank
+material); a key it has no right to is a debug-channel error and changes nothing. A rollback to an earlier release leaves a script that uses them failing to compile (the functions are unknown there).
+
 ## PBR materials, applying a material: one optional section, nothing else to run (handoff brief 17, stage d)
 
 A region now offers **`ModifyMaterialParams`**, so a material can be applied to a face, removed, and given an override from Firestorm's PBR tab ([pbr-materials.md](pbr-materials.md#applying-a-material-who-may-and-which-assets)), and the

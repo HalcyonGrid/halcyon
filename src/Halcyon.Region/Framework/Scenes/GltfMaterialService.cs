@@ -115,6 +115,36 @@ namespace Halcyon.Region.Framework.Scenes
         /// </summary>
         public GltfChange SetMaterial(SceneObjectPart part, int side, UUID assetId, GltfOverride gltfOverride)
         {
+            return SetMaterialCore(part, side, assetId, (face, current) => gltfOverride);
+        }
+
+        /// <summary>
+        /// Applies <paramref name="assetId"/> to <paramref name="side"/> (every face for <c>-1</c>, the null id removes the material) as <see cref="SetMaterial"/> does, but each face's override is
+        /// not the same one: it becomes what that face's own override has of its texture transforms (offset, scale and rotation of each of the four textures) and nothing else, which is what a script's
+        /// <c>llSetRenderMaterial</c> does (the wiki: it clears the rest of the face's override). Removing a material takes the whole override with it.
+        /// All the faces or none, with every invariant of <see cref="SetMaterial"/>.
+        /// </summary>
+        public GltfChange SetMaterialKeepingTransforms(SceneObjectPart part, int side, UUID assetId)
+        {
+            return SetMaterialCore(part, side, assetId, (face, current) => TransformsOnly(current));
+        }
+
+        private static GltfOverride TransformsOnly(GltfOverride current)
+        {
+            if (current == null)
+                return null;
+            return new GltfOverride
+            {
+                BaseColorTransform = current.BaseColorTransform == null ? null : current.BaseColorTransform.Copy(),
+                NormalTransform = current.NormalTransform == null ? null : current.NormalTransform.Copy(),
+                MetallicRoughnessTransform = current.MetallicRoughnessTransform == null ? null : current.MetallicRoughnessTransform.Copy(),
+                EmissiveTransform = current.EmissiveTransform == null ? null : current.EmissiveTransform.Copy(),
+            };
+        }
+
+        /// <param name="overrideFor">The override a face gets, given the face and the override it holds now (null when it has none): called under the service's lock and never given a record to keep.</param>
+        private GltfChange SetMaterialCore(SceneObjectPart part, int side, UUID assetId, Func<int, GltfOverride, GltfOverride> overrideFor)
+        {
             if (!IsLive(part))
                 return GltfChange.ObjectGone;
             int faceCount = FaceCountOf(part);
@@ -139,12 +169,16 @@ namespace Halcyon.Region.Framework.Scenes
                     return GltfChange.TooManyMaterials;
 
                 List<GltfOverride> overrides = render.GetOverrides();
+                List<GltfOverride> held = overrides.ToList();
                 overrides.RemoveAll(o => faces.Contains((int)o.Face));
-                if (assetId != UUID.Zero && gltfOverride != null)
+                if (assetId != UUID.Zero)
                 {
                     foreach (int face in faces)
                     {
-                        GltfOverride copy = gltfOverride.Copy();
+                        GltfOverride given = overrideFor(face, held.FirstOrDefault(o => o.Face == (uint)face));
+                        if (given == null)
+                            continue;
+                        GltfOverride copy = given.Copy();
                         copy.Face = (uint)face;
                         if (!copy.Normalise())
                             return GltfChange.BadOverride;
@@ -234,6 +268,76 @@ namespace Halcyon.Region.Framework.Scenes
                 foreach (int face in faces)
                     render.RemoveOverride((uint)face);
                 foreach (GltfOverride record in overrides.Where(o => faces.Contains((int)o.Face)))
+                    render.SetOverride(record);
+
+                MarkChanged(part, false, true);
+                return GltfChange.Applied;
+            }
+        }
+
+        /// <summary>
+        /// Changes part of the override of <paramref name="side"/> (every face for <c>-1</c>): <paramref name="change"/> is called once for each face with a copy of that face's own override (an empty one
+        /// when it has none) and edits it, so a script that sets one texture's values leaves the others as that face had them. What is left passes <see cref="GltfOverride.Normalise"/> and replaces the face's
+        /// override (none when nothing is left in it). An override is for a face that has a material: a face without one is refused when the change leaves something on it, except under <c>-1</c>,
+        /// which changes the faces that have one (and is refused when it leaves something on none of them); a change that leaves nothing is a clear and is allowed on any face. All the faces or none, with
+        /// every invariant of <see cref="SetOverride"/>; <paramref name="change"/> is called under the service's lock and must not call back into it.
+        /// </summary>
+        public GltfChange ChangeOverride(SceneObjectPart part, int side, Action<GltfOverride> change)
+        {
+            if (!IsLive(part))
+                return GltfChange.ObjectGone;
+            int faceCount = FaceCountOf(part);
+            if (!TryFaces(side, faceCount, out List<int> faces))
+                return GltfChange.BadFace;
+
+            lock (m_lock)
+            {
+                PrimitiveBaseShape shape = part.Shape;
+                RenderMaterials render = shape.RenderMaterials ?? (shape.RenderMaterials = new RenderMaterials());
+                HashSet<int> withMaterial = new HashSet<int>(shape.GltfMaterials.Select(m => (int)m.Face));
+                List<GltfOverride> held = render.GetOverrides();
+
+                // Each face's new override, on copies: nothing is written until every face has been through the change and the checks.
+                Dictionary<int, GltfOverride> changed = new Dictionary<int, GltfOverride>();
+                bool wanted = false;
+                bool placed = false;
+                foreach (int face in faces)
+                {
+                    GltfOverride copy = held.FirstOrDefault(o => o.Face == (uint)face)?.Copy() ?? new GltfOverride();
+                    change(copy);
+                    copy.Face = (uint)face;
+                    if (!copy.Normalise())
+                        return GltfChange.BadOverride;
+                    if (copy.IsEmpty)
+                    {
+                        changed[face] = null;
+                        continue;
+                    }
+                    wanted = true;
+                    if (withMaterial.Contains(face))
+                    {
+                        changed[face] = copy;
+                        placed = true;
+                    }
+                    else if (side != -1)
+                        return GltfChange.NoMaterialOnFace;
+                }
+                if (wanted && !placed)
+                    return GltfChange.NoMaterialOnFace;
+
+                List<GltfOverride> overrides = held.ToList();
+                overrides.RemoveAll(o => changed.ContainsKey((int)o.Face));
+                overrides.AddRange(changed.Values.Where(o => o != null));
+                overrides.Sort((a, b) => a.Face.CompareTo(b.Face));
+                if (!GltfOverrideMessage.Fits(overrides, faceCount))
+                    return GltfChange.OverrideTooLarge;
+
+                if (held.SequenceEqual(overrides))
+                    return GltfChange.Applied;
+
+                foreach (int face in changed.Keys)
+                    render.RemoveOverride((uint)face);
+                foreach (GltfOverride record in overrides.Where(o => changed.ContainsKey((int)o.Face)))
                     render.SetOverride(record);
 
                 MarkChanged(part, false, true);

@@ -605,6 +605,11 @@ namespace Halcyon.Phlox.Glue
 				Shim_llStartObjectAnimation,    //540
 				Shim_llStopObjectAnimation,     //541
 				Shim_llGetObjectAnimationNames, //542
+				Shim_llSetRenderMaterial,       //543
+				Shim_llSetLinkRenderMaterial,   //544
+				Shim_llGetRenderMaterial,       //545
+				Shim_llSetLinkGLTFOverrides,    //546
+				Shim_llIsLinkGLTFMaterial,      //547
         };
 
         public void SetScriptEventFlags()
@@ -5745,6 +5750,51 @@ namespace Halcyon.Phlox.Glue
         static private void Shim_llGetObjectAnimationNames(SyscallShim self)
         {
             LSLList ret = self._systemAPI.llGetObjectAnimationNames();
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llSetRenderMaterial(SyscallShim self)
+        {
+            int p1 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            self._systemAPI.llSetRenderMaterial(p0, p1);
+        }
+
+        static private void Shim_llSetLinkRenderMaterial(SyscallShim self)
+        {
+            int p2 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            string p1 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            int p0 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+
+            self._systemAPI.llSetLinkRenderMaterial(p0, p1, p2);
+        }
+
+        static private void Shim_llGetRenderMaterial(SyscallShim self)
+        {
+            int p0 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+
+            string ret = self._systemAPI.llGetRenderMaterial(p0);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llSetLinkGLTFOverrides(SyscallShim self)
+        {
+            LSLList p2 = ConvToLSLList(self._interpreter.ScriptState.Operands.Pop());
+            int p1 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            int p0 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+
+            self._systemAPI.llSetLinkGLTFOverrides(p0, p1, p2);
+        }
+
+        static private void Shim_llIsLinkGLTFMaterial(SyscallShim self)
+        {
+            int p1 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            int p0 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+
+            int ret = self._systemAPI.llIsLinkGLTFMaterial(p0, p1);
 
             self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
         }

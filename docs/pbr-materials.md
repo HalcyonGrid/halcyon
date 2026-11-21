@@ -4,8 +4,8 @@ Second Life added physically based materials in 2023 and 2024: a face of an obje
 textures, their factors, alpha mode, double-sidedness, texture transforms), and can carry a per-face **override** of any of those values. Firestorm's OpenSim build draws them and offers the material
 editor and the PBR tab of the build tool when the region offers the material capabilities ([ADR 0042](adr/0042-pbr-materials.md), handoff brief 17, built in stages).
 
-This page is the feature's page: each stage adds its section. **Stage a (what a face stores), stage b (the material document, the asset store's check, the blank material, archives), stage c (material items and the two inventory capabilities), stage d (applying a material to a face: `ModifyMaterialParams`) and stage e (the override messages to the other viewers) are built**: the
-sections below. The LSL functions are the stage that follows: **from stage c Firestorm shows its material editor and the PBR tab, from stage d a material can be applied to a face, removed, and given an override, and from stage e every viewer that has the prim is told the override, so the editor and the PBR tab work end to end for everyone in view.** Every claim about a viewer carries a level: **Documented** (read in Firestorm `master`, the OpenSim build's source, with the
+This page is the feature's page: each stage adds its section. **Stage a (what a face stores), stage b (the material document, the asset store's check, the blank material, archives), stage c (material items and the two inventory capabilities), stage d (applying a material to a face: `ModifyMaterialParams`) stage e (the override messages to the other viewers) and stage f (LSL: the render material functions and the `PRIM_GLTF_*` rules) are built**: the
+sections below. **From stage c Firestorm shows its material editor and the PBR tab, from stage d a material can be applied to a face, removed, and given an override, and from stage e every viewer that has the prim is told the override, so the editor and the PBR tab work end to end for everyone in view, and from stage f a script does all of it too ([What a script sees](#what-a-script-sees)).** Every claim about a viewer carries a level: **Documented** (read in Firestorm `master`, the OpenSim build's source, with the
 file and function), **Recalled** (not read) or **Measured** (run). Nothing here is Measured in Second Life.
 
 ## What is stored
@@ -349,6 +349,63 @@ override. So the region sends **each prim's whole override set** after a change 
   is sent and asserts all four, for the sets the service accepts and for a hostile stored set planted past the reader (faces 60, an alpha mode of 9 and of -4, a number that is not a number, two records for a face, forty-five faces of every field at its
   longest), so a later change to the encoder cannot slip past.
 
+## What a script sees
+
+Stage f ([ADR 0042](adr/0042-pbr-materials.md) point 7, in scope by the owner's general approval of 2026-11-20 of Second Life functions Halcyon can cleanly support): scripts set and read a face's material and override through the **same apply path** a
+viewer's request takes (`Scene.GltfMaterials`), so the invariants, the storage, the marking, the coalescing and the messages to the viewers are the ones above. The code is `LSLSystemAPI.PbrMaterials.cs` (the five functions and the five rules), the rules'
+two cases in `LSLSystemAPI.cs` (`SetPrimParams`, `GetPrimParams`), and the rule for which material a script may name in `MaterialAssetUse.MayNameHeld`. **No LSL claim here is Measured**: the sources are the keyword file
+(`keywords_lsl_default.xml` in the viewer's tree) and the LSL wiki page of each name (`PRIM_RENDER_MATERIAL`, `PRIM_GLTF_NORMAL`, `PRIM_GLTF_EMISSIVE`, `PRIM_GLTF_METALLIC_ROUGHNESS`, `PRIM_GLTF_BASE_COLOR`, `llSetRenderMaterial`, `llSetLinkRenderMaterial`,
+`llGetRenderMaterial`, `llSetLinkGLTFOverrides`, `llIsLinkGLTFMaterial`; read 2026-11-20), both **Documented**, and the request `17-gltf` (suite `gltf`, 201 cases) asks Second Life about everything marked "asked" below.
+
+**The functions and rules** (table numbers 543 to 547, the next free after 542; the constants are the keyword file's: `PRIM_GLTF_NORMAL` 45, `PRIM_GLTF_EMISSIVE` 46, `PRIM_GLTF_METALLIC_ROUGHNESS` 47, `PRIM_GLTF_BASE_COLOR` 48,
+`PRIM_RENDER_MATERIAL` 49, `PRIM_GLTF_ALPHA_MODE_OPAQUE`/`BLEND`/`MASK` 0 to 2, `OVERRIDE_GLTF_BASE_COLOR_FACTOR` 1, `_BASE_ALPHA` 2, `_BASE_ALPHA_MODE` 3, `_BASE_ALPHA_MASK` 4, `_BASE_DOUBLE_SIDED` 5, `_METALLIC_FACTOR` 6, `_ROUGHNESS_FACTOR` 7,
+`_EMISSIVE_FACTOR` 8, and `INVENTORY_MATERIAL` 57):
+
+| Name | What | Level |
+| --- | --- | --- |
+| `llSetRenderMaterial(string material, integer face)`, `llSetLinkRenderMaterial(integer link, string material, integer face)` | apply a material to a face (`ALL_SIDES` is -1) of this prim or the linked prim(s); a new material keeps each face's texture transforms and clears the rest of its override; `NULL_KEY` removes the material and with it the face's override; a face that does not exist fails silently | **Documented** (the wiki and the keyword file); the delay is 0.2 s |
+| `llGetRenderMaterial(integer face)` | the face's material: the **name** of the material item of this prim that holds it, else its key, **`NULL_KEY` when the owner lacks full permissions on the object** (the permission read is the object's owner mask, as `llGetTexture`'s), `NULL_KEY` for a face with no material and for a face that does not exist; `ALL_SIDES` is face 0 | **Documented**; no delay |
+| `llSetLinkGLTFOverrides(integer link, integer face, list params)` | sets or clears individual overrides: the eight `OVERRIDE_GLTF_*` codes, each followed by its value (a vector for the two colours, a float for alpha, cutoff, metallic and roughness, an integer for the alpha mode and double-sided), `""` clearing one | **Documented**; no delay |
+| `llIsLinkGLTFMaterial(integer link, integer face)` | TRUE when the face has a PBR material; `ALL_SIDES` TRUE only when every face has; FALSE for a link that does not exist, for `LINK_SET`, `LINK_ALL_OTHERS` and `LINK_ALL_CHILDREN`, and for a face that does not exist | **Documented**; no delay |
+| `PRIM_RENDER_MATERIAL, integer face, string material` | the material, in `llSetPrimitiveParams`, `llSetLinkPrimitiveParams(Fast)`, `llGetPrimitiveParams` (returns `[string material]` for each face) and `llGetLinkPrimitiveParams` | **Documented** |
+| `PRIM_GLTF_NORMAL`, `PRIM_GLTF_EMISSIVE`, `PRIM_GLTF_METALLIC_ROUGHNESS`, `PRIM_GLTF_BASE_COLOR` | the override of one texture slot: `face, texture, repeats, offsets, rotation`, then NORMAL nothing, EMISSIVE `tint`, METALLIC_ROUGHNESS `metallic_factor, roughness_factor`, BASE_COLOR `tint, alpha, alpha_mode, alpha_cutoff, double_sided`; the get returns the same values after the face | **Documented** |
+
+`llIsLinkGLTFMaterial` and `INVENTORY_MATERIAL` are not on the brief's list: they are the family's own (the keyword file lists both, they need nothing the apply path does not have, and a script that lists its material items needs the constant), added under the owner's general approval.
+Every other function that mentions a material (`llGetInventoryType` and the others of the inventory) works on a material item without a change: an item's asset type is 57, which is what `INVENTORY_MATERIAL` names.
+
+**Which material a script may name** (the security gate; `MaterialAssetUse.MayNameHeld`, the script's half of the viewer's rule above): the **name of a material item** (asset type 57, inventory type 26) **in the prim the script is in**, or a **key** only when **the linkset already holds it**
+(a face of the linkset has it, or a material item in the contents of any prim of it names it) **or it is the blank material**, or the null key (removal). Nothing else: any other key, the name of an item that is not a material (an item of that name that
+is not a material is **skipped**, as `llStartObjectAnimation` skips one that is not an animation, so a later material of that name is used), the empty string and a name that is in no item are an error on the debug channel and change nothing. The asset is then
+**read through the asset store and checked** (`GltfMaterialDocument.TryReadAsset`, as the viewer's path does: a material stored before stage b's check is never applied), **once for each call and never kept** (rule 7).
+
+*Why.* The wiki's pages say a script names a material by an item of its own prim or by a UUID, and that a UUID brings no new permission consequences for the object; the keyword file says the same in fewer words. Neither says **which** UUIDs
+Second Life accepts. Halcyon's rule is the narrow reading, the same one animated mesh takes ("Never a key", [animated-mesh.md](animated-mesh.md#what-halcyon-does)): a script that is handed a key it has no right to cannot apply it, and **cannot make the region read it**:
+`MayNameHeld` asks the cheap questions (the null id, the blank material, the faces, the contents) before it reads the asset store, so an id nothing names is refused without an asset read, and a script has none of an agent's other rights (**no agent inventory, no library, no wait
+for an item to arrive**: a script's item is in its object already). A material a script names reaches an object only through the owner's own contents or through what the object already holds, which is the object's permission model for the item. **Whether Second Life accepts
+more keys is what the check asks** ("a key you are not holding", case `prm-key-foreign`, and its siblings); where it does, aligning is one line in `MayNameHeld` and a decision for the owner, since it also widens what a script can make the region fetch.
+
+**What a `PRIM_GLTF_*` rule does.** Each slot is a value of its type, or `""`, which **clears that one override** (the wiki says an empty string clears an override). A rule **replaces its own slots** (the texture, its three transform values, and its own factors)
+and leaves every other value of the face's override as it was, which is why the apply path gained `GltfMaterialService.ChangeOverride`: the capability's replace-the-whole-override is not a rule of a script, and under `ALL_SIDES` each face's own other values are kept and all
+the faces change or none does. A texture is **the name of a texture item of this prim** or **any key** (an override's texture is the viewer's own path: a texture id carries no right, and the apply path stores no more than the id, as it does for the capability); **`NULL_KEY`
+is an override to no image** (the viewer's `GLTF_OVERRIDE_NULL_UUID`, kept by `GltfOverride`) and `""` is no override, Halcyon's reading, since the wiki says only what `""` does (**asked**); a name that is neither an item nor a key is an error. **Values beyond the wiki's ranges** are
+**clamped** (repeats to -10000..10000, offsets to -1..1; the factors, the alpha, the cutoff and the colours to 0..1 and the alpha mode to 0..2 by `GltfOverride.Normalise`, as for a viewer): whether Second Life clamps or refuses is **asked**. A number that is not finite is refused. A
+**base colour override is one value** (`BaseColor`: red, green, blue, alpha): the wiki says the colour factor and the alpha are **coupled** (an override of one gives the other an override too, with the defaults `<1,1,1>` and 1.0), which is
+how it is stored; so `PRIM_GLTF_BASE_COLOR` with one of the two `""` gives it its default, and `llSetLinkGLTFOverrides` with only one of them **given as `""`** clears **both** (the wiki does not say; **asked**). A rule on a face that has **no material** is an error and
+changes nothing (the apply path's invariant: an override is for a face that has a material); under `ALL_SIDES` the faces that have one change, and the call is an error when none does. Whether Second Life keeps an override on a face with no material is **asked**.
+
+**What a get returns.** A value that is not overridden is the glTF default (repeats `<1,1,0>`, offsets zero, rotation 0, tint `<1,1,1>` for the base colour and zero for the emissive, alpha 1, opaque, cutoff 0.5, not double-sided, metallic and roughness 1), a texture that is not
+overridden, or is overridden to no image, is `NULL_KEY`, and a texture is its item's name or its key as `llGetTexture` gives them (the key only when the owner has full permissions on the object, else `NULL_KEY`). The wiki does not say what a get returns for a value that is not
+overridden (**asked**); Halcyon's reading means a script cannot tell "overridden to the default" from "not overridden" with a get. A face that does not exist adds nothing to the list; `ALL_SIDES` adds each face's values in turn.
+
+**Errors.** Every refusal is a debug-channel error from the function or rule (`ScriptShoutError`) with a **fixed phrase that never echoes a name, a key or a number**: the material cannot be used (it must be a material in this prim's inventory or a key this object already holds);
+the texture is not a texture in this prim's inventory or a key; the parameters are too few or of the wrong type (a rule that is too short or has a value of the wrong type **ends the call**, as the other rules' shortage does; an `llSetLinkGLTFOverrides` list with an unknown code, a missing
+value or a value of the wrong type is **refused whole**, nothing applied); the face has no material to override; a value cannot be kept; the object cannot hold that (the apply path's message-size and material-count invariants). A call that targets several prims says each distinct
+refusal once. A face that does not exist and a prim that is gone fail silently.
+
+**Cost and flooding.** A script's rate is bounded as a viewer's is: a change marks its prim, and each observer is told **at most one message per prim per interval and 32 messages per interval** whatever the script does (`ALoopOfTwoHundredChangesFromAScriptIsOneMessageToAnObserverWithTheLastState`); a change that changes nothing marks
+nothing. The two setters sleep 0.2 s. A material set by name or key reads its asset from the store once per call, so a script that sets one in a loop through `llSetLinkPrimitiveParamsFast` (no delay) reads the store as fast as the script engine runs it; the store is local disk or
+WHIP and the script's own time budget bounds it, as for any other asset read a script triggers. The null key reads nothing, and a key nothing names is refused before any read. **Energy is not charged** (Halcyon has none).
+
 ## Limits, and where they are set
 
 `[PbrMaterials]` in `Halcyon.toml` ([configuration.md](configuration.md#pbrmaterials); `PbrMaterialSettings`, read by the region): there is **no `Enabled` key** (ADR 0042 option F: PBR is not switched off).
@@ -382,7 +439,7 @@ The other limits are not settings: a body of 3 MiB, 14 materials and 255 bytes o
 - **A message lost in the network is resent by the reliable channel, not by the region**; a viewer that misses one (it was out of view when the prim changed) is told the whole set the next time the prim is sent to it, which is when it sees the prim again.
 - **A prim that goes out of a viewer's view and comes back is told again on the first send** even if nothing changed (a message for each prim it is sent anyway).
 - **Only the prim is addressed, never a link set**: each prim of a linkset is its own message; a 255-prim linkset is up to 255 messages over several intervals.
-- **No LSL yet** (17f), **no terrain PBR**, no `ModifyRegion`.
+- **No terrain PBR**, no `ModifyRegion`. **No other LSL function of the family** than the ones in "What a script sees": the keyword file lists no more.
 - **Real-viewer checks are the owner's** ([viewer-validation.md](viewer-validation.md), "Brief 17: PBR materials"): the harness reads the message and LibreMetaverse parses it as a viewer does, but nothing in the harness draws.
 
 ## Owner decisions
@@ -390,7 +447,7 @@ The other limits are not settings: a body of 3 MiB, 14 materials and 255 bytes o
 The open questions of [ADR 0042](adr/0042-pbr-materials.md) and where they stand (the owner accepted the ADR as written on 2026-11-20; nothing below was changed by building):
 
 1. **The asset rule (point 5)**: built as written (stage d).
-2. **A script naming a material by key only when the object already holds it (point 7)**: stage 17f.
+2. **A script naming a material by key only when the object already holds it (point 7)**: built as written (stage f, `MaterialAssetUse.MayNameHeld`); whether Second Life accepts more keys is asked by the check `17-gltf` (the case `prm-key-foreign` and its siblings), and aligning is one line there.
 3. **A new material item gets the blank material (point 6)**: built as written (stage c).
 4. **No switch to turn PBR off**: none; there is no `Enabled` key, and the cost for a viewer that does not use PBR is nil (it is sent no override messages for objects that have none).
 5. **The document limits (8 KiB read, 2048 written)**: built as written (stage b). Raise only if a real viewer's document is measured above 8 KiB.
@@ -398,6 +455,10 @@ The open questions of [ADR 0042](adr/0042-pbr-materials.md) and where they stand
 7. **`PBRMaterialSwatchEnabled` announced**: announced (stage d).
 
 Built in stage e and worth the owner's eye (neither changes an ADR decision): **an override that a replaced or removed material takes with it is sent** (the viewer would otherwise keep it, above), and **the first send is sent as the object update is queued, so it may arrive before the object** (the viewer keeps it: see "Telling the viewers").
+
+Built in stage f and worth the owner's eye (none changes an ADR decision; each is a reading of what the wiki leaves open, and the check `17-gltf` asks Second Life about it): **a script's get returns the glTF default for a value that is not overridden** (a texture as `NULL_KEY`); **`NULL_KEY`
+is an override to no image and `""` no override**; **a value beyond a range is clamped, not refused**; **an override on a face with no material is an error**; **clearing the colour factor or the alpha alone clears both** (they are stored as one value); **a script's key is accepted only
+when the object holds it** (above). Two functions and a constant beyond the brief's list were added under the 2026-11-20 general approval: `llIsLinkGLTFMaterial` and `INVENTORY_MATERIAL`.
 
 ## Archives
 
@@ -471,3 +532,10 @@ interval of its change and a child unlinked while it waits cost nothing and leav
 four limits, for sets the service accepts, for a stored hostile set past the reader and for a prim with fewer faces than the set names), the existing `AnimatedObjectServiceTests` unchanged against the shared queue, and `PbrOverrideTests` (viewer harness: the owner's override
 on face 0 reaches a viewer in view as a packet of method 0x4175 with the cube's local id, face 0 and the colour, LibreMetaverse's `GLTFMaterialOverrideReceived` parses it, a viewer that logs in afterwards is sent it (and has it on the cube's face once the cube arrives, whichever came first on the wire), the owner who logs out
 and in is sent it and has it on the cube's face, clearing it sends an empty `te` and a later arrival nothing, and 1000 changes by the owner's viewer, sent as four requests of 250 entries, cost a viewer no more messages than there are intervals in the time they took, ending with the last state).
+
+Stage f: `GltfMaterialFunctionTests` (scripting: the functions and rules through the compiler, the VM, the shim and `LSLSystemAPI` against a region: the signatures and the constants in both tables, each rule and function at a normal value, at its range ends and beyond them, with `""` and
+`NULL_KEY`, on one face and on `ALL_SIDES`, on a link, a face that does not exist, the material by the name of an item, by a key in the prim's contents, by a key the linkset holds through another prim's contents or a face, by the blank material, by `NULL_KEY`, by a key
+nothing holds, by the name of a texture, by an item whose asset is not stored or not a valid material, with a notecard of the same name before it; what a new material clears and keeps; the gets, their defaults, `ALL_SIDES` and the key hidden when the owner lacks full permissions;
+the delays; a rule that is too short or of the wrong type; the whole-or-nothing list; the message-size and material-count invariants for a script; and, with an observer, one message for 200 changes and none for a change that changes nothing), `GltfMaterialServiceTests`
+(region: `ChangeOverride` and `SetMaterialKeepingTransforms`), `MaterialAssetUseTests` (region: `MayNameHeld` names the null id, the blank material and what the linkset holds, never the agent's inventory or the library, and never reads an asset nothing names), the Phlox
+`FunctionTables` (the shim map, the signatures) and golden corpus (unchanged), and `LslSyntaxDocumentTests` and the harness's `LslSyntaxTests` (the new names are in the script editor's syntax file).

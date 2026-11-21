@@ -23,6 +23,15 @@ namespace Halcyon.Region.Framework.Scenes
             return new MaterialAssetUse(id => AgentInventoryNamesMaterial(agentId, id), id => LibraryNamesMaterial(CommsManager.LibraryRoot, id), IsStoredMaterial, graceMilliseconds);
         }
 
+        /// <summary>
+        /// The rule for which materials a <b>script</b> may name, for one call (<see cref="MaterialAssetUse.MayNameHeld"/>): wired to the asset store only, since a script has no inventory of its own to
+        /// take a material from. Each distinct asset is read through the store at most once per rule; nothing is kept past it.
+        /// </summary>
+        public MaterialAssetUse NewScriptMaterialAssetUse()
+        {
+            return new MaterialAssetUse(id => false, id => false, IsStoredMaterial, 0);
+        }
+
         /// <summary>Does a material item of the agent's own inventory that the agent may use (<see cref="MaterialAssetUse.AgentItemMayBeUsed"/>) name this asset? A storage failure is no.</summary>
         private bool AgentInventoryNamesMaterial(UUID agentId, UUID assetId)
         {

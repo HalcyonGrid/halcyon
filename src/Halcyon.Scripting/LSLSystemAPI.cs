@@ -55,7 +55,7 @@ namespace Halcyon.Scripting
 {
     using Util = Halcyon.Framework.Util;
 
-    public class LSLSystemAPI : Halcyon.Phlox.Glue.ISystemAPI
+    public partial class LSLSystemAPI : Halcyon.Phlox.Glue.ISystemAPI
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
@@ -10534,8 +10534,18 @@ namespace Halcyon.Scripting
                             }
                         }
                         break;
+                    case (int)ScriptBaseClass.PRIM_RENDER_MATERIAL:
+                    case (int)ScriptBaseClass.PRIM_GLTF_NORMAL:
+                    case (int)ScriptBaseClass.PRIM_GLTF_EMISSIVE:
+                    case (int)ScriptBaseClass.PRIM_GLTF_METALLIC_ROUGHNESS:
+                    case (int)ScriptBaseClass.PRIM_GLTF_BASE_COLOR:
+                        // Brief 17 stage f: the PBR rules, in LSLSystemAPI.PbrMaterials.cs. A malformed rule ends the call, as a short rule does.
+                        if (!SetGltfPrimParam(code, rules, ref idx, links))
+                            return;
+                        break;
+
                     case (int)ScriptBaseClass.PRIM_SIT_TARGET:
-                        // [ PRIM_SIT_TARGET, integer active, vector offset, rotation rot ] 
+                        // [ PRIM_SIT_TARGET, integer active, vector offset, rotation rot ]
                         if (remain < 3)
                             return;
                         bool isActive = rules.GetLSLIntegerItem(idx++) != 0;
@@ -11824,6 +11834,18 @@ namespace Halcyon.Scripting
                                 }
                             }
                         }
+                        break;
+
+                    case (int)ScriptBaseClass.PRIM_RENDER_MATERIAL:
+                    case (int)ScriptBaseClass.PRIM_GLTF_NORMAL:
+                    case (int)ScriptBaseClass.PRIM_GLTF_EMISSIVE:
+                    case (int)ScriptBaseClass.PRIM_GLTF_METALLIC_ROUGHNESS:
+                    case (int)ScriptBaseClass.PRIM_GLTF_BASE_COLOR:
+                        // Brief 17 stage f: the PBR rules, in LSLSystemAPI.PbrMaterials.cs.
+                        if (remain < 1)
+                            return new LSL_List(res);
+                        face = (int)rules.GetLSLIntegerItem(idx++);
+                        GetGltfPrimParam(code, face, parts, res);
                         break;
 
                     case (int)ScriptBaseClass.PRIM_SIT_TARGET:

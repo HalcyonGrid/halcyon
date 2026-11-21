@@ -311,6 +311,61 @@ namespace Halcyon.Region.Tests
             Assert.That(clock.ElapsedMilliseconds, Is.InRange(1800, 3000), "two seconds in all for the request, not two for each entry");
         }
 
+        // ---- stage 17f: the script's rule (rules 1 to 3 only: the null id, the blank material, what the linkset holds; never the agent's inventory, the library or a wait)
+
+        [Test]
+        public void ThePartOfTheRuleAScriptGetsNamesTheNullIdTheBlankMaterialAndWhatTheLinksetHoldsAndNothingElse()
+        {
+            SceneObjectGroup group = Rez(children: 1);
+            SceneObjectPart child = group.GetParts().First(p => p != group.RootPart);
+            UUID onAFace = UUID.Random();
+            UUID inContents = UUID.Random();
+            UUID agentsOwn = UUID.Random();
+            child.Shape.SetGltfMaterial(2, onAFace);
+            group.RootPart.Inventory.AddInventoryItem(Item(inContents), false, false);
+            MaterialAssetUse rule = Rule(agent: id => id == agentsOwn, library: id => id == agentsOwn);
+
+            Assert.That(rule.MayNameHeld(group, UUID.Zero), Is.True);
+            Assert.That(rule.MayNameHeld(group, GltfMaterialDocument.BlankAssetId), Is.True);
+            Assert.That(rule.MayNameHeld(group, onAFace), Is.True, "a face of the linkset, on a child");
+            Assert.That(rule.MayNameHeld(group, inContents), Is.True, "a material item in the contents of a prim of the linkset");
+            Assert.That(rule.MayNameHeld(group, agentsOwn), Is.False, "the agent's own inventory and the library are not a script's to name");
+            Assert.That(rule.MayNameHeld(group, UUID.Random()), Is.False);
+        }
+
+        [Test]
+        public void TheScriptsRuleNeverReadsAnAssetItHasNoRightToNorWaitsForOne()
+        {
+            SceneObjectGroup group = Rez();
+            UUID held = UUID.Random();
+            UUID notHeld = UUID.Random();
+            group.RootPart.Shape.SetGltfMaterial(0, held);
+            System.Collections.Generic.List<UUID> read = new System.Collections.Generic.List<UUID>();
+            MaterialAssetUse rule = new MaterialAssetUse(_ => false, _ => false, id => { read.Add(id); return true; });
+            Stopwatch clock = Stopwatch.StartNew();
+
+            Assert.That(rule.MayNameHeld(group, notHeld), Is.False);
+            Assert.That(rule.MayNameHeld(group, held), Is.True);
+            Assert.That(rule.MayNameHeld(group, held), Is.True);
+
+            Assert.That(read, Is.EqualTo(new[] { held }), "an asset nothing names is never read from the store (a script could otherwise make the region fetch any id), and one that is named is read once");
+            Assert.That(clock.ElapsedMilliseconds, Is.LessThan(300), "no wait for an item that may be arriving: a script's item is in its object already");
+        }
+
+        [Test]
+        public void TheScriptsRuleStillRefusesAHeldAssetThatIsNotAStoredCheckedMaterialAndTheNullIdReadsNothing()
+        {
+            SceneObjectGroup group = Rez();
+            UUID held = UUID.Random();
+            group.RootPart.Shape.SetGltfMaterial(0, held);
+            bool readForNull = false;
+
+            Assert.That(Rule(stored: _ => false).MayNameHeld(group, held), Is.False);
+            Assert.That(Rule(stored: _ => false).MayNameHeld(group, GltfMaterialDocument.BlankAssetId), Is.False);
+            Assert.That(Rule(stored: _ => { readForNull = true; return false; }).MayNameHeld(group, UUID.Zero), Is.True);
+            Assert.That(readForNull, Is.False);
+        }
+
         [Test]
         public void ARuleThatHoldsNeverWaits()
         {

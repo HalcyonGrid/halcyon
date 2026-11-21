@@ -210,6 +210,7 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int INVENTORY_BODYPART = 13;
         public const int INVENTORY_ANIMATION = 20;
         public const int INVENTORY_GESTURE = 21;
+        public const int INVENTORY_MATERIAL = 57;
 
         public const int ATTACH_CHEST = 1;
         public const int ATTACH_HEAD = 2;
@@ -368,6 +369,23 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int PRIM_ALLOW_UNSIT = 39;
         public const int PRIM_SCRIPTED_SIT_ONLY = 40;
         public const int PRIM_SIT_TARGET = 41;
+
+        public const int PRIM_GLTF_NORMAL = 45;
+        public const int PRIM_GLTF_EMISSIVE = 46;
+        public const int PRIM_GLTF_METALLIC_ROUGHNESS = 47;
+        public const int PRIM_GLTF_BASE_COLOR = 48;
+        public const int PRIM_RENDER_MATERIAL = 49;
+        public const int PRIM_GLTF_ALPHA_MODE_OPAQUE = 0;
+        public const int PRIM_GLTF_ALPHA_MODE_BLEND = 1;
+        public const int PRIM_GLTF_ALPHA_MODE_MASK = 2;
+        public const int OVERRIDE_GLTF_BASE_COLOR_FACTOR = 1;
+        public const int OVERRIDE_GLTF_BASE_ALPHA = 2;
+        public const int OVERRIDE_GLTF_BASE_ALPHA_MODE = 3;
+        public const int OVERRIDE_GLTF_BASE_ALPHA_MASK = 4;
+        public const int OVERRIDE_GLTF_BASE_DOUBLE_SIDED = 5;
+        public const int OVERRIDE_GLTF_METALLIC_FACTOR = 6;
+        public const int OVERRIDE_GLTF_ROUGHNESS_FACTOR = 7;
+        public const int OVERRIDE_GLTF_EMISSIVE_FACTOR = 8;
 
         // large out of normal range value unlikely to conflict with future LL values
         /// \xrefitem lslconst "IW_PRIM_ALPHA" ""

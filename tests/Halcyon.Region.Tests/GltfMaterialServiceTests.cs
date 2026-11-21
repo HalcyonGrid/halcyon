@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Halcyon.Framework;
 using Halcyon.Framework.Materials;
@@ -461,6 +462,189 @@ namespace Halcyon.Region.Tests
             Assert.That(m_service.SetMaterial(group.RootPart, -1, Asset(1), Heavy()), Is.EqualTo(GltfChange.OverrideTooLarge), "twelve faces of the longest override are over 7168 bytes: refused whole");
             Assert.That(group.RootPart.Shape.GltfMaterials, Is.Empty);
             Assert.That(group.RootPart.Shape.RenderMaterials.GetOverrides(), Is.Empty);
+        }
+
+        // ---- stage 17f: the two changes a script makes that a viewer's request cannot say (read each face's own override, change part of it)
+
+        private static GltfOverride WithTransformAndMetal()
+        {
+            return new GltfOverride
+            {
+                Metallic = 0.25f, BaseColor = new[] { 0.5f, 0.5f, 0.5f, 0.5f }, BaseColorTexture = Guid.NewGuid(),
+                BaseColorTransform = new GltfTextureTransform { Offset = new[] { 0.5f, 0.25f }, Scale = new[] { 2f, 3f }, Rotation = 1f },
+                NormalTransform = new GltfTextureTransform { Scale = new[] { 4f, 5f } },
+            };
+        }
+
+        [Test]
+        public void ChangeOverrideChangesPartOfEachFacesOwnOverrideAndKeepsTheRest()
+        {
+            SceneObjectGroup group = Rez();
+            m_service.SetMaterial(group.RootPart, 0, Asset(1), new GltfOverride { Metallic = 0.25f });
+            m_service.SetMaterial(group.RootPart, 1, Asset(1), new GltfOverride { Roughness = 0.75f });
+
+            Assert.That(m_service.ChangeOverride(group.RootPart, -1, o => o.Emissive = new[] { 1f, 0f, 0f }), Is.EqualTo(GltfChange.Applied));
+
+            RenderMaterials render = group.RootPart.Shape.RenderMaterials;
+            Assert.That(render.GetOverride(0).Metallic, Is.EqualTo(0.25f), "face 0 kept its own value");
+            Assert.That(render.GetOverride(0).Roughness, Is.Null);
+            Assert.That(render.GetOverride(1).Roughness, Is.EqualTo(0.75f), "face 1 kept its own value");
+            Assert.That(render.GetOverride(1).Metallic, Is.Null);
+            Assert.That(render.GetOverride(0).Emissive, Is.EqualTo(new[] { 1f, 0f, 0f }));
+            Assert.That(render.GetOverride(1).Emissive, Is.EqualTo(new[] { 1f, 0f, 0f }));
+            Assert.That(render.GetOverride(2), Is.Null, "a face with no material takes none under -1");
+        }
+
+        [Test]
+        public void ChangeOverrideHandsTheCallerACopyAndNothingIsStoredWhenTheCallerThrows()
+        {
+            SceneObjectGroup group = Rez();
+            m_service.SetMaterial(group.RootPart, 0, Asset(1), Metal(0.25f));
+            GltfOverride stored = group.RootPart.Shape.RenderMaterials.GetOverride(0);
+
+            m_service.ChangeOverride(group.RootPart, 0, o => o.Metallic = 0.9f);
+
+            Assert.That(group.RootPart.Shape.RenderMaterials.GetOverride(0).Metallic, Is.EqualTo(0.9f));
+            Assert.That(stored.Metallic, Is.EqualTo(0.25f), "the record that was stored is not edited in place");
+            Assert.That(() => m_service.ChangeOverride(group.RootPart, 0, o => throw new InvalidOperationException()), Throws.InvalidOperationException);
+            Assert.That(group.RootPart.Shape.RenderMaterials.GetOverride(0).Metallic, Is.EqualTo(0.9f));
+        }
+
+        [Test]
+        public void ChangeOverrideOnAFaceWithNoMaterialIsRefusedAndClearingIsNot()
+        {
+            SceneObjectGroup group = Rez();
+            m_service.SetMaterial(group.RootPart, 0, Asset(1), null);
+            group.HasGroupChanged = false;
+
+            Assert.That(m_service.ChangeOverride(group.RootPart, 3, o => o.Metallic = 0.5f), Is.EqualTo(GltfChange.NoMaterialOnFace));
+            Assert.That(m_service.ChangeOverride(group.RootPart, -1, o => o.Metallic = 0.5f), Is.EqualTo(GltfChange.Applied), "face 0 has one");
+            Assert.That(group.RootPart.Shape.RenderMaterials.GetOverrides().Select(o => o.Face), Is.EqualTo(new uint[] { 0 }));
+
+            Assert.That(m_service.ChangeOverride(group.RootPart, 3, o => { }), Is.EqualTo(GltfChange.Applied), "a change that leaves nothing is a clear: any face");
+            Assert.That(m_service.ChangeOverride(group.RootPart, 0, o => o.Metallic = null), Is.EqualTo(GltfChange.Applied));
+            Assert.That(group.RootPart.Shape.RenderMaterials.GetOverrides(), Is.Empty, "an override that is left with nothing in it is dropped");
+        }
+
+        [Test]
+        public void ChangeOverrideRefusesWhenNoFaceHasAMaterialUnderMinusOne()
+        {
+            SceneObjectGroup group = Rez();
+
+            Assert.That(m_service.ChangeOverride(group.RootPart, -1, o => o.Metallic = 0.5f), Is.EqualTo(GltfChange.NoMaterialOnFace));
+            Assert.That(m_service.ChangeOverride(group.RootPart, 6, o => o.Metallic = 0.5f), Is.EqualTo(GltfChange.BadFace));
+            Assert.That(m_service.ChangeOverride(group.RootPart, -2, o => o.Metallic = 0.5f), Is.EqualTo(GltfChange.BadFace));
+            Assert.That(group.RootPart.Shape.RenderMaterials.GetOverrides(), Is.Empty);
+        }
+
+        [Test]
+        public void ChangeOverrideNormalisesAndRefusesWhatCannotBeKeptAndChangesNoFace()
+        {
+            SceneObjectGroup group = Rez();
+            m_service.SetMaterial(group.RootPart, -1, Asset(1), null);
+            group.HasGroupChanged = false;
+
+            Assert.That(m_service.ChangeOverride(group.RootPart, -1, o => o.Roughness = float.NaN), Is.EqualTo(GltfChange.BadOverride));
+            Assert.That(group.RootPart.Shape.RenderMaterials.GetOverrides(), Is.Empty);
+            Assert.That(group.HasGroupChanged, Is.False);
+
+            Assert.That(m_service.ChangeOverride(group.RootPart, 0, o => o.Roughness = 7f), Is.EqualTo(GltfChange.Applied));
+            Assert.That(group.RootPart.Shape.RenderMaterials.GetOverride(0).Roughness, Is.EqualTo(1f), "clamped as every override is");
+        }
+
+        [Test]
+        public void ChangeOverrideThatWouldBreakTheMessageLimitOnTheLastFaceChangesNoFace()
+        {
+            m_service.FaceCountOf = part => 12;
+            SceneObjectGroup group = Rez();
+            // The first nine faces already hold a long override; the change makes all twelve long, which is over 7168 bytes.
+            for (int face = 0; face < 12; face++)
+                m_service.SetMaterial(group.RootPart, face, Asset(face + 1), null);
+            for (int face = 0; face < 8; face++)
+                Assert.That(m_service.SetOverride(group.RootPart, face, Heavy()), Is.EqualTo(GltfChange.Applied));
+            List<GltfOverride> before = group.RootPart.Shape.RenderMaterials.GetOverrides();
+            group.HasGroupChanged = false;
+
+            Assert.That(m_service.ChangeOverride(group.RootPart, -1, o => { GltfOverride heavy = Heavy(); o.BaseColorTexture = heavy.BaseColorTexture; o.NormalTexture = heavy.NormalTexture; o.MetallicRoughnessTexture = heavy.MetallicRoughnessTexture;
+                o.EmissiveTexture = heavy.EmissiveTexture; o.BaseColor = heavy.BaseColor; o.Emissive = heavy.Emissive; o.Metallic = heavy.Metallic; o.Roughness = heavy.Roughness; o.AlphaMode = heavy.AlphaMode;
+                o.AlphaCutoff = heavy.AlphaCutoff; o.DoubleSided = heavy.DoubleSided; o.BaseColorTransform = heavy.BaseColorTransform; o.NormalTransform = heavy.NormalTransform;
+                o.MetallicRoughnessTransform = heavy.MetallicRoughnessTransform; o.EmissiveTransform = heavy.EmissiveTransform; }), Is.EqualTo(GltfChange.OverrideTooLarge));
+
+            Assert.That(group.RootPart.Shape.RenderMaterials.GetOverrides(), Is.EqualTo(before), "none of the twelve faces changed");
+            Assert.That(group.HasGroupChanged, Is.False);
+        }
+
+        [Test]
+        public void ChangeOverrideThatChangesNothingMarksNothing()
+        {
+            SceneObjectGroup group = Rez();
+            m_service.SetMaterial(group.RootPart, 0, Asset(1), Metal(0.25f));
+            group.HasGroupChanged = false;
+
+            Assert.That(m_service.ChangeOverride(group.RootPart, 0, o => o.Metallic = 0.25f), Is.EqualTo(GltfChange.Applied));
+
+            Assert.That(group.HasGroupChanged, Is.False);
+        }
+
+        [Test]
+        public void ChangeOverrideOnAPrimThatIsGoneIsRefused()
+        {
+            SceneObjectGroup group = Rez();
+            m_scene.DeleteSceneObject(group, true);
+
+            Assert.That(m_service.ChangeOverride(group.RootPart, 0, o => o.Metallic = 0.5f), Is.EqualTo(GltfChange.ObjectGone));
+        }
+
+        [Test]
+        public void ANewMaterialKeepingTransformsKeepsEachFacesTransformsAndDropsEverythingElse()
+        {
+            SceneObjectGroup group = Rez();
+            m_service.SetMaterial(group.RootPart, 0, Asset(1), WithTransformAndMetal());
+            m_service.SetMaterial(group.RootPart, 1, Asset(1), new GltfOverride { BaseColorTransform = new GltfTextureTransform { Rotation = 2f }, Roughness = 0.5f });
+
+            Assert.That(m_service.SetMaterialKeepingTransforms(group.RootPart, -1, Asset(2)), Is.EqualTo(GltfChange.Applied));
+
+            Assert.That(Faces(group.RootPart), Is.EqualTo("0:2,1:2,2:2,3:2,4:2,5:2"));
+            GltfOverride face0 = group.RootPart.Shape.RenderMaterials.GetOverride(0);
+            Assert.That(face0.BaseColorTransform.Rotation, Is.EqualTo(1f));
+            Assert.That(face0.BaseColorTransform.Scale, Is.EqualTo(new[] { 2f, 3f }));
+            Assert.That(face0.BaseColorTransform.Offset, Is.EqualTo(new[] { 0.5f, 0.25f }));
+            Assert.That(face0.NormalTransform.Scale, Is.EqualTo(new[] { 4f, 5f }), "every texture's transform stays");
+            Assert.That(face0.Metallic, Is.Null, "the factors go");
+            Assert.That(face0.BaseColor, Is.Null);
+            Assert.That(face0.BaseColorTexture, Is.Null, "the override textures go");
+            GltfOverride face1 = group.RootPart.Shape.RenderMaterials.GetOverride(1);
+            Assert.That(face1.BaseColorTransform.Rotation, Is.EqualTo(2f), "each face keeps its own");
+            Assert.That(face1.Roughness, Is.Null);
+            Assert.That(group.RootPart.Shape.RenderMaterials.GetOverride(2), Is.Null, "a face that had no override has none");
+        }
+
+        [Test]
+        public void ANewMaterialKeepingTransformsIsAllFacesOrNoneAndRemovalDropsEveryOverride()
+        {
+            SceneObjectGroup group = Rez();
+            m_service.SetMaterial(group.RootPart, 0, Asset(1), WithTransformAndMetal());
+            group.HasGroupChanged = false;
+
+            Assert.That(m_service.SetMaterialKeepingTransforms(group.RootPart, 6, Asset(2)), Is.EqualTo(GltfChange.BadFace));
+            Assert.That(Faces(group.RootPart), Is.EqualTo("0:1"));
+            Assert.That(group.HasGroupChanged, Is.False);
+
+            Assert.That(m_service.SetMaterialKeepingTransforms(group.RootPart, 0, UUID.Zero), Is.EqualTo(GltfChange.Applied));
+            Assert.That(group.RootPart.Shape.GltfMaterials, Is.Empty);
+            Assert.That(group.RootPart.Shape.RenderMaterials.GetOverrides(), Is.Empty, "no material, no override, transforms included");
+        }
+
+        [Test]
+        public void ANewMaterialKeepingTransformsThatIsTheSameChangesNothingButTheFactors()
+        {
+            SceneObjectGroup group = Rez();
+            m_service.SetMaterial(group.RootPart, 0, Asset(1), new GltfOverride { BaseColorTransform = new GltfTextureTransform { Rotation = 2f } });
+            group.HasGroupChanged = false;
+
+            Assert.That(m_service.SetMaterialKeepingTransforms(group.RootPart, 0, Asset(1)), Is.EqualTo(GltfChange.Applied));
+
+            Assert.That(group.HasGroupChanged, Is.False, "the same material and only transforms: as it was");
         }
 
         // ---- the client's extra parameter still changes nothing

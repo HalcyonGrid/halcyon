@@ -567,5 +567,10 @@ namespace Halcyon.Phlox.Glue
         void llStartObjectAnimation(string anim);
         void llStopObjectAnimation(string anim);
         LSLList llGetObjectAnimationNames();
+        void llSetRenderMaterial(string material, int face);
+        void llSetLinkRenderMaterial(int link, string material, int face);
+        string llGetRenderMaterial(int face);
+        void llSetLinkGLTFOverrides(int link, int face, LSLList parameters);
+        int llIsLinkGLTFMaterial(int link, int face);
     }
 }

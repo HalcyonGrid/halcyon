@@ -97,6 +97,19 @@ namespace Halcyon.Region.Framework.Scenes
             return IsStoredMaterial(assetId) && ContentsArrive(group, assetId);
         }
 
+        /// <summary>
+        /// The rule a <b>script</b> is held to (ADR 0042 point 7, stage 17f): rules 1 to 3 only. The null id, the blank material, an asset a face of the linkset has, or a material item in the contents of a prim
+        /// of the linkset names; never the agent's own inventory or the library (a script is not an agent at a viewer), and <b>never a wait</b> (a script's item is in its object already). The asset is read from
+        /// the store, and only when one of those rules has already named it: an asset nothing names is refused without being read, so a script cannot make the region fetch any id it likes.
+        /// </summary>
+        public bool MayNameHeld(SceneObjectGroup group, UUID assetId)
+        {
+            if (assetId == UUID.Zero)
+                return true;
+
+            return (assetId == GltfMaterialDocument.BlankAssetId || FaceNames(group, assetId) || ContentsName(group, assetId)) && IsStoredMaterial(assetId);
+        }
+
         private bool IsStoredMaterial(UUID assetId)
         {
             if (!m_stored.TryGetValue(assetId, out bool stored))
