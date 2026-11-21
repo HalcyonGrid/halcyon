@@ -628,6 +628,15 @@ namespace Halcyon.Phlox.Glue
 				Shim_llGetInventoryDesc,        //563
 				Shim_llGetObjectLinkKey,        //564
 				Shim_llName2Key,                //565
+				Shim_llGetDayLength,            //566
+				Shim_llGetDayOffset,            //567
+				Shim_llGetRegionDayLength,      //568
+				Shim_llGetRegionDayOffset,      //569
+				Shim_llGetRegionTimeOfDay,      //570
+				Shim_llGetSunRotation,          //571
+				Shim_llGetRegionSunRotation,    //572
+				Shim_llGetMoonRotation,         //573
+				Shim_llGetRegionMoonRotation,   //574
         };
 
         public void SetScriptEventFlags()
@@ -5998,6 +6007,78 @@ namespace Halcyon.Phlox.Glue
             string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
 
             string ret = self._systemAPI.llName2Key(p0);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llGetDayLength(SyscallShim self)
+        {
+
+            int ret = self._systemAPI.llGetDayLength();
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llGetDayOffset(SyscallShim self)
+        {
+
+            int ret = self._systemAPI.llGetDayOffset();
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llGetRegionDayLength(SyscallShim self)
+        {
+
+            int ret = self._systemAPI.llGetRegionDayLength();
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llGetRegionDayOffset(SyscallShim self)
+        {
+
+            int ret = self._systemAPI.llGetRegionDayOffset();
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llGetRegionTimeOfDay(SyscallShim self)
+        {
+
+            float ret = self._systemAPI.llGetRegionTimeOfDay();
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llGetSunRotation(SyscallShim self)
+        {
+
+            Quaternion ret = self._systemAPI.llGetSunRotation();
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llGetRegionSunRotation(SyscallShim self)
+        {
+
+            Quaternion ret = self._systemAPI.llGetRegionSunRotation();
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llGetMoonRotation(SyscallShim self)
+        {
+
+            Quaternion ret = self._systemAPI.llGetMoonRotation();
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llGetRegionMoonRotation(SyscallShim self)
+        {
+
+            Quaternion ret = self._systemAPI.llGetRegionMoonRotation();
 
             self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
         }

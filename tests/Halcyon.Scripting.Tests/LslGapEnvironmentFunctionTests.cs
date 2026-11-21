@@ -1,0 +1,204 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.Specialized;
+using Halcyon.Framework;
+using Halcyon.Phlox.Types;
+using Halcyon.Region.CoreModules.World.LightShare;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using LibreMetaverse;
+using LibreMetaverse.StructuredData;
+using NSubstitute;
+using NUnit.Framework;
+
+namespace Halcyon.Scripting.Tests
+{
+    /// <summary>
+    /// <c>llGetDayLength</c>, <c>llGetDayOffset</c>, <c>llGetRegionDayLength</c>, <c>llGetRegionDayOffset</c>, <c>llGetRegionTimeOfDay</c>, <c>llGetSunRotation</c>, <c>llGetRegionSunRotation</c>,
+    /// <c>llGetMoonRotation</c> and <c>llGetRegionMoonRotation</c> (the LSL gap check, docs/lsl-coverage.md): the day cycle of the region and of the parcel the script is over, through the real
+    /// compiler and VM, against the real extended environment module. The model is <c>llGetEnvironment</c>, which reads the same day.
+    /// </summary>
+    [TestFixture]
+    public class LslGapEnvironmentFunctionTests : LslGapFixture
+    {
+        private ExtEnvironmentModule module;
+        private ILandObject parcel;
+        private readonly UUID parcelOwner = UUID.Random();
+
+        [SetUp]
+        public void SetUpEnvironment()
+        {
+            var land = new LandData { GlobalID = UUID.Random(), OwnerID = parcelOwner, LocalID = 3 };
+            parcel = Substitute.For<ILandObject>();
+            parcel.landData.Returns(land);
+            ILandChannel channel = Substitute.For<ILandChannel>();
+            channel.GetLandObject(Arg.Any<float>(), Arg.Any<float>()).Returns((ILandObject)null);
+            channel.GetLandObject(128f, 128f).Returns(parcel);
+            channel.GetLandObject(3).Returns(parcel);
+            channel.AllParcels().Returns(new List<ILandObject> { parcel });
+            World.LandChannel = channel;
+
+            module = new ExtEnvironmentModule();
+            module.Initialize(new Halcyon.Configuration.ConfigSource());
+            module.AddRegion(World);
+        }
+
+        private SceneObjectPart HostAt(float x, float y, float z)
+        {
+            SceneObjectPart host = Host();
+            host.GroupPosition = new Vector3(x, y, z);
+            return host;
+        }
+
+        /// <summary>The parcel gets a day of its own: a length, an offset and the default day cycle.</summary>
+        private void GiveTheParcelADay(int length, int offset)
+        {
+            var environment = new OSDMap { ["day_length"] = length, ["day_offset"] = offset, ["day_cycle"] = DefaultEnvironments.DefaultDayCycle() };
+            string body = OSDParser.SerializeLLSDXmlString(new OSDMap { ["environment"] = environment });
+            EnvironmentState state = (EnvironmentState)typeof(ExtEnvironmentModule).GetField("m_state", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(module);
+            ExtEnvironmentCaps caps = new ExtEnvironmentCaps(World, state, module, parcelOwner);
+            Assert.That(caps.Set(new NameValueCollection { ["parcelid"] = "3" }, body).Status, Is.EqualTo(200));
+        }
+
+        private object[] Results(SceneObjectPart host, string source)
+        {
+            return Run(host, source).ScriptState.Globals;
+        }
+
+        private static double Angle(Quaternion a, Quaternion b)
+        {
+            double dot = Math.Abs(a.X * b.X + a.Y * b.Y + a.Z * b.Z + a.W * b.W) / (Math.Sqrt(a.X * a.X + a.Y * a.Y + a.Z * a.Z + a.W * a.W) * Math.Sqrt(b.X * b.X + b.Y * b.Y + b.Z * b.Z + b.W * b.W));
+            return 2 * Math.Acos(Math.Min(1.0, dot));
+        }
+
+        // ---- signatures
+
+        [Test]
+        public void TheCallsCompileWithTheirSignaturesAndRunWithNoDelay()
+        {
+            Assert.That(Compiles("default { state_entry() { integer a = llGetDayLength(); integer b = llGetDayOffset(); integer c = llGetRegionDayLength(); integer d = llGetRegionDayOffset(); float e = llGetRegionTimeOfDay(); rotation f = llGetSunRotation(); rotation g = llGetRegionSunRotation(); rotation h = llGetMoonRotation(); rotation i = llGetRegionMoonRotation(); } }"), Is.True);
+            Assert.That(Compiles("default { state_entry() { float a = llGetDayLength(); string b = llGetRegionDayOffset(); } }"), Is.False, "the day functions return integers");
+            Assert.That(Compiles("default { state_entry() { integer e = llGetRegionTimeOfDay(); } }"), Is.False, "the time of day is a float");
+            Assert.That(Compiles("default { state_entry() { vector f = llGetSunRotation(); } }"), Is.False, "the sun rotation is a rotation");
+            Assert.That(Compiles("default { state_entry() { llGetDayLength(1); } }"), Is.False, "no arguments");
+
+            Run(HostAt(128, 128, 30), "default { state_entry() { llGetDayLength(); llGetDayOffset(); llGetRegionDayLength(); llGetRegionDayOffset(); llGetRegionTimeOfDay(); llGetSunRotation(); llGetRegionSunRotation(); llGetMoonRotation(); llGetRegionMoonRotation(); } }");
+            Assert.That(Delays, Is.Empty, "the wiki lists no forced delay");
+            Assert.That(Say.Debug, Is.Empty);
+        }
+
+        // ---- the region's day
+
+        [Test]
+        public void TheRegionsDayLengthAndOffsetAreTheOnesLlGetEnvironmentReads()
+        {
+            object[] g = Results(HostAt(128, 128, 30), "integer a; integer b; list c; default { state_entry() { a = llGetRegionDayLength(); b = llGetRegionDayOffset(); c = llGetEnvironment(<-1, -1, 0>, [ENVIRONMENT_DAYINFO]); } }");
+            Assert.That(g[0], Is.EqualTo(14400), "the default day is four hours");
+            Assert.That(g[1], Is.EqualTo(57600));
+            Assert.That(((LSLList)g[2]).Data[0], Is.EqualTo(g[0]));
+            Assert.That(((LSLList)g[2]).Data[1], Is.EqualTo(g[1]));
+        }
+
+        [Test]
+        public void TheRegionsTimeOfDayIsSecondsIntoTheDayAndFollowsLlGetEnvironment()
+        {
+            object[] g = Results(HostAt(128, 128, 30), "float a; list c; default { state_entry() { a = llGetRegionTimeOfDay(); c = llGetEnvironment(<-1, -1, 0>, [ENVIRONMENT_DAYINFO]); } }");
+            float t = (float)g[0];
+            float info = (float)((LSLList)g[1]).Data[2];
+            Assert.That(t, Is.InRange(0f, 14400f));
+            double apart = Math.Abs(t - info);
+            Assert.That(Math.Min(apart, 14400 - apart), Is.LessThan(5.0), "the two reads are moments apart");
+        }
+
+        [Test]
+        public void TheRegionsDayDoesNotDependOnWhereTheScriptIs()
+        {
+            object[] g = Results(HostAt(300, 300, 30), "integer a; integer b; float c; default { state_entry() { a = llGetRegionDayLength(); b = llGetRegionDayOffset(); c = llGetRegionTimeOfDay(); } }");
+            Assert.That(g[0], Is.EqualTo(14400));
+            Assert.That(g[1], Is.EqualTo(57600));
+            Assert.That((float)g[2], Is.InRange(0f, 14400f));
+        }
+
+        // ---- the parcel's day
+
+        [Test]
+        public void AParcelWithNoDayOfItsOwnHasTheRegionsDay()
+        {
+            object[] g = Results(HostAt(128, 128, 30), "integer a; integer b; default { state_entry() { a = llGetDayLength(); b = llGetDayOffset(); } }");
+            Assert.That(g[0], Is.EqualTo(14400));
+            Assert.That(g[1], Is.EqualTo(57600));
+        }
+
+        [Test]
+        public void AParcelWithADayOfItsOwnHasItsLengthAndOffsetWhileTheRegionKeepsItsOwn()
+        {
+            GiveTheParcelADay(20000, 7200);
+            object[] g = Results(HostAt(128, 128, 30), "integer a; integer b; integer c; integer d; default { state_entry() { a = llGetDayLength(); b = llGetDayOffset(); c = llGetRegionDayLength(); d = llGetRegionDayOffset(); } }");
+            Assert.That(g[0], Is.EqualTo(20000));
+            Assert.That(g[1], Is.EqualTo(7200));
+            Assert.That(g[2], Is.EqualTo(14400));
+            Assert.That(g[3], Is.EqualTo(57600));
+        }
+
+        [Test]
+        public void AScriptOverNoParcelGetsZeroForTheParcelsDayAndNoError()
+        {
+            object[] g = Results(HostAt(300, 300, 30), "integer a; integer b; default { state_entry() { a = llGetDayLength(); b = llGetDayOffset(); } }");
+            Assert.That(g[0], Is.EqualTo(0));
+            Assert.That(g[1], Is.EqualTo(0));
+            Assert.That(Say.Debug, Is.Empty);
+        }
+
+        // ---- sun and moon rotations
+
+        [Test]
+        public void TheRegionsSunAndMoonRotationsAreThoseOfTheRegionsSky()
+        {
+            object[] g = Results(HostAt(128, 128, 30), "rotation a; rotation b; list c; list d; default { state_entry() { a = llGetRegionSunRotation(); b = llGetRegionMoonRotation(); c = llGetEnvironment(<-1, -1, 30>, [SKY_SUN]); d = llGetEnvironment(<-1, -1, 30>, [SKY_MOON]); } }");
+            Assert.That(Angle((Quaternion)g[0], (Quaternion)((LSLList)g[2]).Data[0]), Is.LessThan(0.01));
+            Assert.That(Angle((Quaternion)g[1], (Quaternion)((LSLList)g[3]).Data[0]), Is.LessThan(0.01));
+            Assert.That(Say.Debug, Is.Empty);
+        }
+
+        [Test]
+        public void AParcelWithNoEnvironmentOfItsOwnHasTheRegionsSunAndMoon()
+        {
+            object[] g = Results(HostAt(128, 128, 30), "rotation a; rotation b; rotation c; rotation d; default { state_entry() { a = llGetSunRotation(); b = llGetRegionSunRotation(); c = llGetMoonRotation(); d = llGetRegionMoonRotation(); } }");
+            Assert.That(Angle((Quaternion)g[0], (Quaternion)g[1]), Is.LessThan(0.01));
+            Assert.That(Angle((Quaternion)g[2], (Quaternion)g[3]), Is.LessThan(0.01));
+        }
+
+        [Test]
+        public void AParcelsSunAndMoonAreThoseOfItsOwnDayAndTheRegionsAreNot()
+        {
+            GiveTheParcelADay(14400, 7200);   // half a day away from the region's (57600 is a whole number of days)
+            object[] g = Results(HostAt(128, 128, 30), "rotation a; rotation b; list c; rotation d; rotation e; list f; default { state_entry() { a = llGetSunRotation(); b = llGetRegionSunRotation(); c = llGetEnvironment(<128, 128, 30>, [SKY_SUN]); d = llGetMoonRotation(); e = llGetRegionMoonRotation(); f = llGetEnvironment(<128, 128, 30>, [SKY_MOON]); } }");
+            Assert.That(Angle((Quaternion)g[0], (Quaternion)((LSLList)g[2]).Data[0]), Is.LessThan(0.01), "the parcel's sun is what llGetEnvironment reads at the parcel");
+            Assert.That(Angle((Quaternion)g[3], (Quaternion)((LSLList)g[5]).Data[0]), Is.LessThan(0.01));
+            Assert.That(Angle((Quaternion)g[0], (Quaternion)g[1]), Is.GreaterThan(1.0), "half a day apart, the sun is on the other side of the sky");
+            Assert.That(Angle((Quaternion)g[3], (Quaternion)g[4]), Is.GreaterThan(1.0));
+        }
+
+        [Test]
+        public void AScriptOverNoParcelGetsTheZeroRotationForTheParcelsSunAndMoon()
+        {
+            object[] g = Results(HostAt(300, 300, 30), "rotation a; rotation b; default { state_entry() { a = llGetSunRotation(); b = llGetMoonRotation(); } }");
+            Assert.That((Quaternion)g[0], Is.EqualTo(Quaternion.Identity));
+            Assert.That((Quaternion)g[1], Is.EqualTo(Quaternion.Identity));
+            Assert.That(Say.Debug, Is.Empty);
+        }
+
+        [Test]
+        public void ARegionWithNoEnvironmentModuleGivesZeroAndTheZeroRotationAndNoError()
+        {
+            World.UnregisterModuleInterface<IExtEnvironment>(module);
+            object[] g = Results(HostAt(128, 128, 30), "integer a; integer b; float c; rotation d; rotation e; default { state_entry() { a = llGetRegionDayLength(); b = llGetDayOffset(); c = llGetRegionTimeOfDay(); d = llGetSunRotation(); e = llGetRegionMoonRotation(); } }");
+            Assert.That(g[0], Is.EqualTo(0));
+            Assert.That(g[1], Is.EqualTo(0));
+            Assert.That(g[2], Is.EqualTo(0f));
+            Assert.That((Quaternion)g[3], Is.EqualTo(Quaternion.Identity));
+            Assert.That((Quaternion)g[4], Is.EqualTo(Quaternion.Identity));
+            Assert.That(Say.Debug, Is.Empty);
+        }
+    }
+}

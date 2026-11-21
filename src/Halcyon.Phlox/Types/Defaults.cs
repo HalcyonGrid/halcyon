@@ -3970,6 +3970,69 @@ namespace Halcyon.Phlox.Types
                 ParamNames = new string[] {"name"},
                 TableIndex = 565
             }},
+            {"llGetDayLength", new FunctionSig {
+                FunctionName =  "llGetDayLength",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {},
+                ParamNames = new string[] {},
+                TableIndex = 566
+            }},
+            {"llGetDayOffset", new FunctionSig {
+                FunctionName =  "llGetDayOffset",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {},
+                ParamNames = new string[] {},
+                TableIndex = 567
+            }},
+            {"llGetRegionDayLength", new FunctionSig {
+                FunctionName =  "llGetRegionDayLength",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {},
+                ParamNames = new string[] {},
+                TableIndex = 568
+            }},
+            {"llGetRegionDayOffset", new FunctionSig {
+                FunctionName =  "llGetRegionDayOffset",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {},
+                ParamNames = new string[] {},
+                TableIndex = 569
+            }},
+            {"llGetRegionTimeOfDay", new FunctionSig {
+                FunctionName =  "llGetRegionTimeOfDay",
+                ReturnType = VarType.Float,
+                ParamTypes = new VarType[] {},
+                ParamNames = new string[] {},
+                TableIndex = 570
+            }},
+            {"llGetSunRotation", new FunctionSig {
+                FunctionName =  "llGetSunRotation",
+                ReturnType = VarType.Rotation,
+                ParamTypes = new VarType[] {},
+                ParamNames = new string[] {},
+                TableIndex = 571
+            }},
+            {"llGetRegionSunRotation", new FunctionSig {
+                FunctionName =  "llGetRegionSunRotation",
+                ReturnType = VarType.Rotation,
+                ParamTypes = new VarType[] {},
+                ParamNames = new string[] {},
+                TableIndex = 572
+            }},
+            {"llGetMoonRotation", new FunctionSig {
+                FunctionName =  "llGetMoonRotation",
+                ReturnType = VarType.Rotation,
+                ParamTypes = new VarType[] {},
+                ParamNames = new string[] {},
+                TableIndex = 573
+            }},
+            {"llGetRegionMoonRotation", new FunctionSig {
+                FunctionName =  "llGetRegionMoonRotation",
+                ReturnType = VarType.Rotation,
+                ParamTypes = new VarType[] {},
+                ParamNames = new string[] {},
+                TableIndex = 574
+            }},
      };
 	}
 }

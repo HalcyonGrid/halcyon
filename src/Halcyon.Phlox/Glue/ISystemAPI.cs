@@ -590,5 +590,14 @@ namespace Halcyon.Phlox.Glue
         string llGetInventoryDesc(string item);
         string llGetObjectLinkKey(string object_id, int link);
         string llName2Key(string name);
+        int llGetDayLength();
+        int llGetDayOffset();
+        int llGetRegionDayLength();
+        int llGetRegionDayOffset();
+        float llGetRegionTimeOfDay();
+        Quaternion llGetSunRotation();
+        Quaternion llGetRegionSunRotation();
+        Quaternion llGetMoonRotation();
+        Quaternion llGetRegionMoonRotation();
     }
 }
