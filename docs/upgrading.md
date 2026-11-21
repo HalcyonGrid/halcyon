@@ -43,7 +43,11 @@ What an operator and a resident will notice:
   land-environment power, an estate manager, or a god, and only a god while the estate's "Allow parcel environment" is off. A parcel must have an environment of its own (a viewer set one once) first.
 - **A script's changes are a layer on the day cycle**, shown to every viewer through the usual `ExtEnvironment` read and read back by `llGetEnvironment`; they survive a region restart; **a change a person makes
   from the viewer to that region or parcel removes them**; they are not in a region archive. The empty list takes them off.
-- **A looping script is held back**: ten calls at once and two a second for a script, forty and ten a second for the region (`ENV_THROTTLE`), and the agents are told once a second at most. These are Halcyon's own numbers.
+- **A looping script is held back**: ten calls at once and two a second for a script, **twenty and four a second for all the scripts of one owner**, forty and ten a second for the region (`ENV_THROTTLE`), and the agents are told once a second at most. These are Halcyon's own numbers.
+  A script that was refused for permission is answered `ENV_NO_PERMISSIONS` again without being asked again for a second, and a group lookup for an owner with no agent in the region is remembered for 15 seconds, so a refused loop is not a stream of groups-service calls; **a permission granted or a membership gained is seen by a script within 15 seconds**.
+- **A region archive load removes the region's script overrides** whatever the entry says (a region on the default day with only a script's layer on it included); parcels are not in an archive and keep theirs.
+- **`llGetEnvironment`'s `SKY_DOME` reads back the offset and radius a script set** (the fixed 0.96 and 15000 only when the sky holds none).
+- **A script deeded to the group that owns a parcel acts as the group**, with no check of the deeder's group power 46 ([environment.md](environment.md#llsetenvironment)); this is the permissions module's rule for parcel owners and is not changed here.
 - **`llReplaceAgentEnvironment` is not available** (experiences). New constants: `SKY_CLOUD_TEXTURE`, `SKY_MOON_TEXTURE`, `SKY_SUN_TEXTURE`, `SKY_BLUE`, `SKY_HAZE`, `WATER_NORMAL_TEXTURE` and the `ENV_*` returns.
   A script compiled before keeps working (the function table only grew).
 - **A rollback** to a release without it leaves the column, which the older release never reads; the overrides are then simply not applied.

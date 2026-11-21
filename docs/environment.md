@@ -328,7 +328,7 @@ delay** (the wiki lists none and the keyword file says sleep 0; energy 10 is not
 2. **A change that changes nothing** stores nothing, raises no version and tells nobody (a script that repeats itself costs a comparison).
 3. **The agents are told once an interval** (`EnvironmentBroadcastGate`, `ExtEnvironmentModule.ScriptBroadcastIntervalMs`: 1 s per scope): the first change after a quiet spell at once, then at most one `RegionInfo` for the region, or `ParcelProperties` (the new
    version) for the parcel's agents, however many changes there were (a test: a thousand calls in a second are one telling at the start and one at the end of the second; five hundred calls from five hundred scripts are
-   the region's burst of 40 and two tellings). A person's change through the capability is still told at once.
+   the region's burst of 40 and two tellings). A person's change through the capability is still told at once. The frame loop asks the gate every frame; a frame with nothing marked takes no lock and makes no list (`EnvironmentBroadcastGate.TakeDue`).
 
 A throttled script can go on after the bucket refills. The rows written are bounded by the throttle: at most the region's burst and ten an interval.
 
