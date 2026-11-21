@@ -735,6 +735,53 @@ namespace Halcyon.Region.Tests
             Assert.That(m_service.TryTakeInventoryRead(b), Is.True);
         }
 
+        // ---- the shape's lock (brief 17 review, finding 6): an apply must not be lost to a concurrent extra-parameter edit
+
+        [Test]
+        public void AnOverrideSetWhileAViewersExtraParametersAreEditedIsNeverLost()
+        {
+            // UpdateExtraParam copies the shape, changes the copy and assigns it; the service changes the shape in place. Without one lock an apply that lands between the copy and the assignment is reported applied
+            // and then lost. One thread edits the light parameter (what a viewer's ObjectExtraParams does); the other sets face 0's override to a rising value and publishes each value after the set returned. After
+            // each edit the first thread reads what the face holds: it must be at least what had been published before the read, or an applied value was lost.
+            const int Iterations = 2000;
+            SceneObjectGroup group = Rez();
+            SceneObjectPart part = group.RootPart;
+            Assert.That(m_service.SetMaterial(part, 0, Asset(1), null), Is.EqualTo(GltfChange.Applied));
+            int published = 0;
+            int lost = 0;
+            System.Threading.Barrier start = new System.Threading.Barrier(2);
+
+            System.Threading.Tasks.Task setter = System.Threading.Tasks.Task.Run(() =>
+            {
+                start.SignalAndWait();
+                for (int i = 1; i <= Iterations; i++)
+                {
+                    GltfChange change = m_service.SetOverride(part, 0, Metal(i / 4000f));
+                    if (change != GltfChange.Applied)
+                        throw new InvalidOperationException("the set was " + change);
+                    System.Threading.Volatile.Write(ref published, i);
+                }
+            });
+            System.Threading.Tasks.Task editor = System.Threading.Tasks.Task.Run(() =>
+            {
+                start.SignalAndWait();
+                for (int i = 0; i < Iterations; i++)
+                {
+                    part.UpdateExtraParam(0x20, false, null);   // the light parameter, off
+                    int seen = System.Threading.Volatile.Read(ref published);
+                    float held;
+                    lock (m_service.ShapeLock)
+                        held = part.Shape.RenderMaterials.GetOverrides().FirstOrDefault(o => o.Face == 0)?.Metallic ?? 0f;   // none yet before the first set
+                    if (held < seen / 4000f - 1e-6f)
+                        System.Threading.Interlocked.Increment(ref lost);
+                }
+            });
+            System.Threading.Tasks.Task.WaitAll(setter, editor);
+
+            Assert.That(lost, Is.EqualTo(0), "an applied override was lost to a concurrent extra-parameter edit " + lost + " times of " + Iterations);
+            Assert.That(part.Shape.RenderMaterials.GetOverrides().Single(o => o.Face == 0).Metallic, Is.EqualTo(Iterations / 4000f).Within(1e-6f), "the face holds the last value set");
+        }
+
         // ---- the wait gate (brief 17 review, finding 2): a request that waits for an arriving item holds an HTTP thread, so one request of an agent waits at a time and four of the region
 
         [Test]

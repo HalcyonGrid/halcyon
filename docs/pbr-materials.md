@@ -301,7 +301,7 @@ way was found without holding the answer open across threads for a capability th
 
 ## The apply path (`GltfMaterialService`)
 
-`Scene.GltfMaterials` is the one place a face's material and override change, and the one 17f's LSL functions will call; **it holds the invariants and nothing about who may ask** (permission and the asset rule are the caller's: a viewer and a script are held
+`Scene.GltfMaterials` is the one place a face's material and override change, and the one the LSL functions call (`llSetRenderMaterial` and the others of "What a script sees"); **it holds the invariants and nothing about who may ask** (permission and the asset rule are the caller's: a viewer and a script are held
 to different ones). `SetMaterial(part, side, asset, override)` applies a material (the null id removes it) and **replaces** the face's override with the one given (none for null or empty); `SetOverride(part, side, override)` replaces the face's whole override
 (none clears it). `side` is one face or `-1` for every face. The invariants, each checked **on copies before anything is written, so a change is all its faces or none**:
 
@@ -319,6 +319,10 @@ the next backup) and a changed material **schedules a full update with the extra
 **`GltfMaterialService.MarkChanged` is the single call site that marks the prim for that message** (it is told whether the material and whether an override changed), and
 `SendAsItIs` is where the object update and the override message go to the asker of a refused entry. The legacy texture, colour and Blinn-Phong material of a face are never touched (a viewer that does not draw PBR keeps showing them).
 `ObjectExtraParams` of type `0x80` from a client still changes nothing.
+
+**One lock for the shape.** The service changes a prim's shape in place under one lock (`GltfMaterialService.ShapeLock`), and `SceneObjectPart.UpdateExtraParam` (a viewer's `ObjectExtraParams` for the light, flexi, sculpt or projection parameter), which copies the shape,
+changes the copy and assigns it, holds **the same lock from the copy to the assignment** (nothing is called out of the region under it): without it a change that landed between the copy and the assignment was reported applied and then lost, because the copy carried the old materials
+and overrides (`AnOverrideSetWhileAViewersExtraParametersAreEditedIsNeverLost`, `GltfMaterialServiceTests`; it failed in five runs of five before the fix, about 80 to 1900 lost applies in 2000, and passes five of five after). Nothing else takes it.
 
 ## Telling the viewers
 

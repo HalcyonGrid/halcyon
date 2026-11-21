@@ -31,7 +31,7 @@ namespace Halcyon.Region.Framework.Scenes
 
     /// <summary>
     /// The region's one way to change a face's PBR material and override (handoff brief 17 stage d, ADR 0042 point 5, docs/pbr-materials.md "Applying a material: who may, and which assets"): the
-    /// <c>ModifyMaterialParams</c> capability calls it, and stage 17f's LSL functions will. It holds the invariants and nothing about who may ask: permission and the asset rule are the caller's
+    /// <c>ModifyMaterialParams</c> capability calls it, and so do the LSL functions of stage 17f. It holds the invariants and nothing about who may ask: permission and the asset rule are the caller's
     /// (<see cref="MaterialAssetUse"/>), because a viewer and a script are held to different ones.
     /// </summary>
     public sealed class GltfMaterialService
@@ -49,6 +49,12 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         public PbrMaterialSettings Settings { get; }
+
+        /// <summary>
+        /// The one lock for a prim's shape: this service changes <c>part.Shape</c> in place under it, and <see cref="SceneObjectPart.UpdateExtraParam"/> (which copies the shape, changes the copy and assigns it)
+        /// holds it from the copy to the assignment, so an apply is never lost to a concurrent extra-parameter edit. Nothing else takes it, and nothing calls out of the region while it is held.
+        /// </summary>
+        internal object ShapeLock { get { return m_lock; } }
 
         /// <summary>
         /// How many faces a prim has, for the checks: its own count (<see cref="SceneObjectPart.GetNumberOfSides"/>), never more than 45. A seam for tests only: a real prim has at most nine faces, so the
