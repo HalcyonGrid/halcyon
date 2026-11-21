@@ -160,4 +160,4 @@ Expected: the `iw*`, `bot*` and `hal*` families are Halcyon's own, and `IW_*`, `
 
 ## Check request
 
-`63-lsl-gap` (the handoff folder's `sl-checks/requests/`): a procedure with one script that asks Second Life what the wiki does not say: the unit of `llOrd`'s index, whether `llReplaceSubString`'s pattern is plain text, the form of `md5_sha1` and the case of the hex, an unsupported algorithm, whether the colour curves clamp, `llList2ListSlice`'s short-stride and exclusion corners, `llListFindListNext` with an empty test, the day functions and the sun and moon rotation against `llGetEnvironment`, and the directions' relation to the rotations.
+`63-lsl-gap`: a procedure with one script that asks Second Life what the wiki does not say: the unit of `llOrd`'s index, whether `llReplaceSubString`'s pattern is plain text, the form of `md5_sha1` and the case of the hex, an unsupported algorithm, whether the colour curves clamp, `llList2ListSlice`'s short-stride and exclusion corners, `llListFindListNext` with an empty test, the day functions and the sun and moon rotation against `llGetEnvironment`, and the directions' relation to the rotations.
