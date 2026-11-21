@@ -348,6 +348,33 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
+        public void OneOwnersManyScriptsCannotTakeTheRegionsBucketFromAnotherOwner()
+        {
+            UUID secondManager = UUID.Random();
+            m_profiles.Set(secondManager, 0);
+            m_scene.RegionInfo.EstateSettings.AddEstateManager(secondManager);
+
+            // Five scripts of one manager, each a fresh item id and under its own burst of ten, loop with no time passing.
+            UUID[] scripts = Enumerable.Range(0, 5).Select(_ => UUID.Random()).ToArray();
+            int taken = 0;
+            for (int i = 0; i < 100; i++)
+            {
+                if (Set(m_manager, scripts[i % 5], Region, EnvironmentRule.SKY_GAMMA, 1f + (i % 19)) == EnvironmentStatus.Ok)
+                    taken++;
+            }
+
+            Assert.That(taken, Is.EqualTo(20), "the owner's burst, not the region's 40");
+            Assert.That(Set(secondManager, UUID.Random(), Region, EnvironmentRule.SKY_GAMMA, 3f), Is.EqualTo(EnvironmentStatus.Ok), "the estate's other manager is not starved");
+            int second = 0;
+            for (int i = 0; i < 100; i++)
+            {
+                if (Set(secondManager, UUID.Random(), Region, EnvironmentRule.SKY_GAMMA, 4f + (i % 15)) == EnvironmentStatus.Ok)
+                    second++;
+            }
+            Assert.That(second, Is.GreaterThanOrEqualTo(10), "what is left of the region's 40 after the first owner's 20 is the second owner's");
+        }
+
+        [Test]
         public void AThousandCallsInASecondTellTheAgentsOnceAndTouchTheStoreForTheBurstOnly()
         {
             m_estate.ClearReceivedCalls();
@@ -369,10 +396,17 @@ namespace Halcyon.Region.Tests.CoreModules
         public void ManyScriptsTogetherAreHeldToTheRegionsBucketAndTheAgentsAreToldOncePerInterval()
         {
             m_estate.ClearReceivedCalls();
+            // Fifty managers, so that no owner's own bucket (20) is what limits it: the region's is.
+            UUID[] managers = Enumerable.Range(0, 50).Select(_ => UUID.Random()).ToArray();
+            foreach (UUID manager in managers)
+            {
+                m_profiles.Set(manager, 0);
+                m_scene.RegionInfo.EstateSettings.AddEstateManager(manager);
+            }
             int ok = 0;
             for (int i = 0; i < 500; i++)
             {
-                if (Set(m_manager, UUID.Random(), Region, EnvironmentRule.SKY_GAMMA, 1f + (i % 19)) == EnvironmentStatus.Ok)
+                if (Set(managers[i % managers.Length], UUID.Random(), Region, EnvironmentRule.SKY_GAMMA, 1f + (i % 19)) == EnvironmentStatus.Ok)
                     ok++;
                 m_module.FlushBroadcasts();
             }

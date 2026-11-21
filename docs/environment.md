@@ -293,8 +293,11 @@ delay** (the wiki lists none and the keyword file says sleep 0; energy 10 is not
 
 **Flood rules.** A script that loops `llSetEnvironment` could write a row and tell every agent at the speed it runs; three limits stop it (all Halcyon's own numbers, not Second Life's, not configurable until someone asks):
 
-1. **The throttle** (`ENV_THROTTLE`, **Documented** as a return value, its size not): a token bucket **per script** (10 calls at once, then two a second) and one **for the region** (40 at once, then ten a second), taken
-   after the permission check and before the rules are read. A refused call takes nothing from either.
+1. **The throttle** (`ENV_THROTTLE`, **Documented** as a return value, its size not): a token bucket **per script** (10 calls at once, then two a second), one **per owner** (20 at once, then four a second; the owner
+   is the avatar the scripts belong to, or the group they are deeded to, so every script of one owner shares it, and a fresh copy of a script, which is a fresh item id, does not get a fresh share) and one **for the region**
+   (40 at once, then ten a second), taken after the permission check and before the rules are read. The owner's is asked first: **a refused call takes nothing from any of the three**, so an owner who has used its
+   share costs the region's bucket and every other owner nothing (a parcel owner running five scripts used to be able to hold the shared bucket at zero for the estate's own scripts). The three limits stay Halcyon's own
+   numbers and the state of the owners' buckets is forgotten as the scripts' is, once they are full again.
 2. **A change that changes nothing** stores nothing, raises no version and tells nobody (a script that repeats itself costs a comparison).
 3. **The agents are told once an interval** (`EnvironmentBroadcastGate`, `ExtEnvironmentModule.ScriptBroadcastIntervalMs`: 1 s per scope): the first change after a quiet spell at once, then at most one `RegionInfo` for the region, or `ParcelProperties` (the new
    version) for the parcel's agents, however many changes there were (a test: a thousand calls in a second are one telling at the start and one at the end of the second; five hundred calls from five hundred scripts are

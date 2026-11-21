@@ -203,7 +203,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                 return EnvironmentStatus.NoPermissions;
             }
 
-            if (!throttle.TryAcquire(scriptId))
+            if (!throttle.TryAcquire(ownerId, scriptId))
             {
                 reason = "too many calls: wait and try again";
                 return EnvironmentStatus.Throttle;
