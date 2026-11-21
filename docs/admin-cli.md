@@ -106,7 +106,7 @@ it needs. Ids are the dashed UUIDs the API gives (`user list` shows them); a val
 | `token list [--user ID]` | `GET /v1/tokens` | `tokens:admin` |
 | `token revoke TOKEN_ID` | `DELETE /v1/tokens/{id}` | `tokens:admin` |
 | `token revoke-all --user ID` | `POST /v1/tokens/revoke-all` | `tokens:admin` |
-| `user create --first F --last L [--email E] [--start-region-x X --start-region-y Y]` | `POST /v1/users` | `users:write` |
+| `user create --first F [--last L] [--email E] [--start-region-x X --start-region-y Y]` | `POST /v1/users` | `users:write` |
 | `user list [--name N] [--email E] [--limit N] [--offset N]` | `GET /v1/users` | `users:read` |
 | `user show ID` | `GET /v1/users/{id}` | `users:read` |
 | `user password-stats` | `GET /v1/users/password-stats` | `users:read` |

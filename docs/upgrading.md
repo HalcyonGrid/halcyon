@@ -198,6 +198,23 @@ A region now announces `LSLSyntaxId` in its simulator features and offers `LSLSy
 editor then colours, completes and describes what Halcyon compiles (the Halcyon-only `iw*`, `bot*` and `hal*` functions and constants are known, and a Second Life function Halcyon lacks is not) instead of using Second Life's
 list; a function shows its signature and no description. The file is generated from the compiler's tables, so it follows Halcyon's releases by itself: a viewer fetches it once for each new version.
 
+## Unicode everywhere: run core upgrade 19 (handoff brief 62, part A)
+
+Halcyon takes, stores, shows and returns any Unicode text wherever a person communicates, [unicode.md](unicode.md) is the audit. What an operator does and notices:
+
+1. **Run core upgrade 19** (`hc-database --upgrade --type core`, with the grid stopped and a backup taken: MySQL copies `users` and `regions`, reads continue and writes wait). It moves `users.username`, `users.lastname`, `regions.regionName` and the `simname` of `classifieds`,
+   `events` and `userpicks` from `utf8mb3_general_ci` to `utf8mb4_unicode_520_ci` ([database.md](database.md)). No value changes. **Convert first, then start the new software, and run no older region afterwards** (the rule of core upgrade 5: an old process
+   against a converted name column reads an emoji as `?`). Two accounts that differ only in what the new collation ignores (and have the same last name) would collide: the ALTER stops with `Duplicate entry` and leaves `users` as it was; make the names differ and run it again.
+2. **The collation of an account name is the rest of resident text's.** Case, trailing spaces and accents are still ignored (`Jose` and `Jos` with an accent are one name, as before); canonically equal spellings are now one too (a decomposed login finds the account stored composed), and some more characters
+   are equal (the sharp s and `ss`, kana of either type, full-width forms: [database.md](database.md#character-sets)).
+3. **The rules for a new account name do not change in this release:** 2 to 32 ASCII letters or digits. The columns can hold more; which characters an account name may use, and the check that keeps one from posing as another (look-alike letters from other scripts), is the next part of the brief and is not built.
+4. **Single-name accounts.** `POST /v1/users`, `halcyon-admin user create` and the console's `create user` take a first name alone: the account is stored with the last name `Resident`, which viewers, display names and the LSL name functions show as the first name alone. A last name that is `Resident` in other letters (`resident`, `RESIDENT`) is refused.
+5. **Region archives (OAR) written before this release** have `?` where an object's name had a non-ASCII character (the tar writer wrote ASCII): that text was lost when the archive was written and cannot be recovered; archives written now keep it, and an archive is read as UTF-8 as it always was.
+6. **Scripts.** `llSubStringIndex` and `iwSubStringIndex` search by code unit (a zero-width character in the text or the pattern is no longer skipped, and a composed letter is no longer its decomposed spelling); `llToUpper` and `llToLower` give the same answer in every culture (an `I` is an `i` under a Turkish locale
+   now as everywhere); a name, a description or a chat line cut at its limit is cut between characters. What Second Life does with a non-ASCII character in these functions is not claimed here: [unicode.md](unicode.md#lsl) says what is Documented, what is Recalled and what the check request asks.
+7. **Viewers.** The object, inventory item and folder names a viewer sends over UDP are read as text when they are UTF-8 (a prim renamed with an accent or an emoji in Firestorm used to be named by a hex dump of the field). The avatar picker finds a display name that begins with a non-ASCII letter by that letter.
+8. **Terminals and logs.** The console and the tools read and write UTF-8 whatever the locale says; the log files are written as UTF-8 (`<encoding value="utf-8" />` on the file appender of the simulator, the grid servers and Aperture: a log4net configuration you wrote yourself should say it too).
+
 ## Upload URLs are unguessable, used once and expire
 
 The URL a viewer is given to send an upload to (a notecard or script save, a settings save, a new file, a baked texture) used to be the agent's capability path followed by a four-digit

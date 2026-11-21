@@ -100,7 +100,7 @@ library inventory), not build output; `database/` holds the MySQL schema dumps.
 5. **Stored formats are contracts.** Object XML, Thoosa protobuf, the MySQL
    schema and the XML-RPC messages between simulator and grid servers are read
    by existing grids. Changing them is a migration, not a refactor. Text columns are `utf8mb4` with
-   `utf8mb4_unicode_520_ci`, written out; an `ALTER` of one restates both; `TextColumnTests` fails otherwise.
+   `utf8mb4_unicode_520_ci`, written out; an `ALTER` of one restates both; `TextColumnTests` fails otherwise. So are the names a person reads (an account's first and last name, region names: class `name-mb4`, core upgrade 19), and text is cut between characters (`Halcyon.Framework.TextLimits`: a UTF-16 cut can split an emoji's surrogate pair), never with a bare `Substring` at a limit ([docs/unicode.md](docs/unicode.md)).
 6. **LSL behaviour is a contract.** Scripts in existing grids depend on the
    exact results of `ll*`, `os*`, `iw*` and `bot*` functions, including quirks.
    Change behaviour in `LSLSystemAPI.cs` only on purpose, with a test.
