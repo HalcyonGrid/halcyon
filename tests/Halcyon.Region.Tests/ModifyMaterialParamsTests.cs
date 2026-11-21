@@ -622,19 +622,61 @@ namespace Halcyon.Region.Tests
             Assert.That(parts.All(p => p.Shape.GltfMaterials.Count == 0), Is.True, "256 entries: nothing is applied, not even the first 255");
         }
 
+        // Changed on purpose (brief 17 review, finding 5): this was "...ATooLongRequestIsNotCountedAgainstTheAgent". Every request now costs at least one entry, taken before the body is read, so a request over the
+        // entry limit is counted as one, not as nothing.
         [Test]
-        public void TheEntryLimitIsTheOperatorsAndATooLongRequestIsNotCountedAgainstTheAgent()
+        public void TheEntryLimitIsTheOperatorsAndATooLongRequestIsCountedAsOne()
         {
-            Make(config => { config.AddConfig("PbrMaterials").Set("MaxUpdatesPerRequest", 3); });
+            Make(config => { { IConfig pbr = config.AddConfig("PbrMaterials"); pbr.Set("MaxUpdatesPerRequest", 3); pbr.Set("UpdatesPerAgentPerMinute", 5); } });
             SceneObjectGroup group = Rez(m_owner);
             UUID asset = Held(group);
 
             (int over, _) = Post(m_owner, Entry(group.UUID, 0, asset, ""), Entry(group.UUID, 1, asset, ""), Entry(group.UUID, 2, asset, ""), Entry(group.UUID, 3, asset, ""));
             (int fits, OSDMap answer) = Post(m_owner, Entry(group.UUID, 0, asset, ""), Entry(group.UUID, 1, asset, ""), Entry(group.UUID, 2, asset, ""));
+            (int one, _) = Post(m_owner, Entry(group.UUID, 4, asset, ""));
+            (int full, _) = Post(m_owner, Entry(group.UUID, 5, asset, ""));
 
             Assert.That(over, Is.EqualTo(400));
-            Assert.That(fits, Is.EqualTo(200));
+            Assert.That(fits, Is.EqualTo(200), "the long request cost one, not four: one and three are four of five");
             Assert.That(answer["success"].AsBoolean(), Is.True);
+            Assert.That(one, Is.EqualTo(200), "five of five");
+            Assert.That(full, Is.EqualTo(429));
+        }
+
+        [Test]
+        public void EveryRequestCostsAtLeastOneEntryAnEmptyOneIncluded()
+        {
+            Make(config => { config.AddConfig("PbrMaterials").Set("UpdatesPerAgentPerMinute", 3); });
+            SceneObjectGroup group = Rez(m_owner);
+
+            for (int i = 0; i < 3; i++)
+                Assert.That(Post(m_owner, "<?xml version=\"1.0\" encoding=\"UTF-8\"?><llsd><array></array></llsd>").Status, Is.EqualTo(200), "an empty array is a request: " + i);
+
+            Assert.That(Post(m_owner, Entry(group.UUID, 0, UUID.Zero, "")).Status, Is.EqualTo(429), "three empty requests used the three");
+        }
+
+        [Test]
+        public void ARequestTheGuardRefusesIsCountedAsOne()
+        {
+            Make(config => { config.AddConfig("PbrMaterials").Set("UpdatesPerAgentPerMinute", 2); });
+            SceneObjectGroup group = Rez(m_owner);
+
+            Assert.That(Post(m_owner, "this is not llsd").Status, Is.EqualTo(400));
+            Assert.That(Post(m_owner, Entry(group.UUID, 0, UUID.Zero, "")).Status, Is.EqualTo(200), "one used, one left");
+            Assert.That(Post(m_owner, Entry(group.UUID, 0, UUID.Zero, "")).Status, Is.EqualTo(429));
+        }
+
+        [Test]
+        public void AnAgentOverItsLimitIsRefusedWith429BeforeTheBodyIsRead()
+        {
+            Make(config => { config.AddConfig("PbrMaterials").Set("UpdatesPerAgentPerMinute", 1); });
+            Rez(m_owner);
+            Post(m_owner, "<?xml version=\"1.0\" encoding=\"UTF-8\"?><llsd><array></array></llsd>");
+
+            (int status, OSDMap answer) = Post(m_owner, "this is not llsd, and is never parsed");
+
+            Assert.That(status, Is.EqualTo(429), "the limit is asked first: a body that would be a 400 is not looked at");
+            Assert.That(answer["success"].AsBoolean(), Is.False);
         }
 
         [Test]
@@ -651,12 +693,13 @@ namespace Halcyon.Region.Tests
             foreach (SceneObjectPart part in group.GetParts())
                 part.Shape.ClearGltfMaterials();
             (int second, OSDMap over) = Post(m_owner, Enumerable.Range(0, 6).Select(i => Entry(group.UUID, i, asset, "")).ToArray());
-            Assert.That(second, Is.EqualTo(429), "six more is twelve of ten");
+            Assert.That(second, Is.EqualTo(429), "six more is twelve of ten");   // (its first entry is taken before the body is read, so it costs one)
             Assert.That(over["success"].AsBoolean(), Is.False);
             Assert.That(group.RootPart.Shape.GltfMaterials, Is.Empty, "nothing applied");
 
-            (int third, OSDMap fits) = Post(m_owner, Enumerable.Range(0, 4).Select(i => Entry(group.UUID, i, asset, "")).ToArray());
-            Assert.That(third, Is.EqualTo(200), "the refused request was not counted: four make exactly ten");
+            // Changed with finding 5: the refused request cost its one entry (taken before its body was read; the rest was refused whole), so the window holds seven and three more make exactly ten.
+            (int third, OSDMap fits) = Post(m_owner, Enumerable.Range(0, 3).Select(i => Entry(group.UUID, i, asset, "")).ToArray());
+            Assert.That(third, Is.EqualTo(200), "the refused request cost one, the rest of it was refused whole: three make exactly ten");
             Assert.That(fits["success"].AsBoolean(), Is.True);
 
             (int fourth, _) = Post(m_owner, Entry(group.UUID, 5, asset, ""));

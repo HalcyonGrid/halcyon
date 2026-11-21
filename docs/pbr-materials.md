@@ -251,8 +251,9 @@ LibreMetaverse 3.3.0's `ObjectManager.ApplyMaterialAsync` and `SetMaterialOverri
 **The capability.** `ModifyMaterialParams` (`ModifyMaterialParamsModule`, listed in `RegionModuleCatalog`; `capability-names.txt` gains it on purpose): **`POST` only, a body of at most 3 MiB** (more is `413`, unread: 255 entries
 of the largest override, 8 KiB of JSON with every character escaped in LLSD XML, fit with room). The body is read through `LlsdGuard` (the one guard for LLSD from a viewer: XML only, no document type or entity, a nesting and
 node limit, no text over 16 KiB) and must be an array: anything else is `400 { success: false, message }`. More entries than `MaxUpdatesPerRequest` (255) is `400` and nothing is applied. The agent must be standing in the region
-(a root agent: a capability that outlives its avatar, or a neighbour's child agent, is `403`). Entries are counted against the agent's minute (`UpdatesPerAgentPerMinute`, `AgentRateLimiter`, **per entry, all or none**): over it is
-`429` for the whole request and nothing is applied, and the count is left as it was.
+(a root agent: a capability that outlives its avatar, or a neighbour's child agent, is `403`). Entries are counted against the agent's minute (`UpdatesPerAgentPerMinute`, `AgentRateLimiter`, **per entry, and every request at least one**): **one entry is taken before the body is read** (an agent over its limit is `429` before anything is parsed, so no one
+makes the region parse 3 MiB bodies without limit), the rest (`entries - 1`) after the body has been read and measured, all or none; over it is `429` for the whole request and nothing is applied, and the request keeps its one. A request the guard refuses, an empty array,
+and one of more than 255 entries have each cost one.
 
 **Each entry is checked and applied on its own, in order**, and a refusal of one does not stop the rest:
 
@@ -419,7 +420,7 @@ WHIP and the script's own time budget bounds it, as for any other asset read a s
 | Key | Default | What it bounds | Read by |
 | --- | --- | --- | --- |
 | `MaxUpdatesPerRequest` | `255` | entries in one `ModifyMaterialParams` request (1 to 255); more is `400`, nothing applied | stage d |
-| `UpdatesPerAgentPerMinute` | `2000` | entries one agent may send in a minute, counted per entry (1 to 1000000); over it `429`, nothing applied | stage d |
+| `UpdatesPerAgentPerMinute` | `2000` | entries one agent may send in a minute, counted per entry and every request at least one (1 to 1000000); over it `429`, nothing applied | stage d |
 | `UpdateIntervalMs` | `250` | the shortest time between two override messages for one prim (10 to 10000) | stage e |
 | `MaxMessagesPerViewerPerInterval` | `32` | override messages one viewer is sent in one interval (1 to 1000); the rest wait their turn | stage e |
 
@@ -526,7 +527,7 @@ is another type, or was stored before the check and fails it is refused, the inv
 library material item is allowed and a library texture is not, a storage failure is no), `GltfMaterialServiceTests` (region: one face and every face, the invariants and that each leaves the prim as it was, all faces or none, an override replaced whole, a material
 removed with its override, nothing marked for a change that changes nothing, a changed material marked and sent and an override only marked, `PrimitiveBaseShape.GltfMaterialEntriesFit` against what the writer writes for every combination of parameters, a
 client's `0x80` still changes nothing, the re-send to the asker only and only for a prim it was sent), `ModifyMaterialParamsTests` (region, with a permission lambda: the request's shapes, each entry on its own and one phrase for the answer that echoes nothing,
-255 entries applied and 256 refused whole with `400`, the entry limit as a setting, the rate limit counted per entry with `429` and nothing applied, per agent, a body that is not an array or has a document type or is notation is `400`, a root agent only, the
+255 entries applied and 256 refused whole with `400`, the entry limit as a setting, the rate limit counted per entry (every request at least one, taken before the body is read, an empty array and a refused request included) with `429` and nothing applied, per agent, a body that is not an array or has a document type or is notation is `400`, a root agent only, the
 same message for every reason an asset is refused, the wait for an arriving item through the capability, a hostile override refuses its entry whole, the capability is `POST` only with 3 MiB), `GltfMaterialPermissionTests` (region, the **real** permissions module: owner,
 no-modify owner, stranger, friend with and without the edit right and from another owner, an attachment's wearer and someone else, a god and a lower level), `SimulatorFeaturesModuleTests` and `SimulatorFeaturesTests` (`PBRMaterialSwatchEnabled` announced, `GLTFEnabled`
 and the terrain keys not), `RegionModuleCatalogTests` (the module is listed), `CapabilityCanaryTests` (`ModifyMaterialParams` in `capability-names.txt`), and `PbrMaterialTests` (viewer harness: LibreMetaverse's `ApplyMaterialAsync` and
