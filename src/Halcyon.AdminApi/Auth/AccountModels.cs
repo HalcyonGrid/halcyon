@@ -9,7 +9,7 @@ namespace Halcyon.AdminApi.Auth
     /// default, 1000 and 1000, when left out). There is no god level and no scope here: an account is made with neither (ADR 0036; access is <c>/v1/users/{id}/scopes</c>).
     /// <see cref="ToString"/> leaves the password out, so logging a request leaks nothing.
     /// </summary>
-    public sealed record CreateAccountRequest(string FirstName, string LastName, string Password, string Email, uint? StartRegionX, uint? StartRegionY)
+    public sealed record CreateAccountRequest(string FirstName, string LastName, string Password, string Email, uint? StartRegionX, uint? StartRegionY, bool? AllowReservedName = null)
     {
         public override string ToString()
         {

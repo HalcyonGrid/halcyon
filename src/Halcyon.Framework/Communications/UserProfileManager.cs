@@ -36,6 +36,7 @@ using LibreMetaverse;
 using LibreMetaverse.StructuredData;
 using Halcyon.Data;
 using Halcyon.Framework.Communications.Cache;
+using Halcyon.Framework.Names;
 
 namespace Halcyon.Framework.Communications
 {
@@ -440,6 +441,10 @@ namespace Halcyon.Framework.Communications
 
         public UserProfileData GetUserProfile(string firstName, string lastName, bool forceRefresh)
         {
+            // A name is stored composed (NFC); a viewer or a client may send it decomposed. The database's collation treats the two as one, but the caches below are keyed by the text, so ask with the composed
+            // spelling. Only that: a look-alike is never mapped to an account (the login lookup is by collation, never by skeleton).
+            firstName = AccountRules.NormalizeName(firstName) ?? firstName;
+            lastName = AccountRules.NormalizeName(lastName) ?? lastName;
             string name = firstName.Trim() + " " + lastName.Trim();
             UUID uuid = UUID.Zero;
 
@@ -1315,13 +1320,61 @@ namespace Halcyon.Framework.Communications
         /// <returns>The UUID of the created user profile (also when only its inventory could not be created).  On failure, returns UUID.Zero</returns>
         public UUID AddUser(string firstName, string lastName, string password, string email, uint regX, uint regY, UUID uuid, out bool inventoryCreated)
         {
+            return AddUser(firstName, lastName, password, email, regX, regY, uuid, false, out inventoryCreated, out _);
+        }
+
+        /// <summary>
+        /// The look-alike policy of the account names (handoff brief 62, part B), set by the process that makes accounts (the user server). Null: no check and no skeleton recorded (a test, a tool). Every way of making
+        /// an account arrives in <see cref="AddUser(string, string, string, string, uint, uint, UUID, bool, out bool, out NameVerdict)"/>, so the check is made there and the claim is the account's from the moment it is made.
+        /// </summary>
+        public NameGuard Names { get; set; }
+
+        /// <summary>
+        /// Adds a user: <paramref name="refusal"/> is why a name was refused when <see cref="UUID.Zero"/> comes back for a name the look-alike policy (<see cref="Names"/>) refused (a look-alike of an account's user name, or a
+        /// reserved pattern unless <paramref name="allowReservedName"/>, which the caller may only pass when it holds the override). The skeleton is recorded in the same step as the check, so two look-alikes made at once cannot both
+        /// be made; it is released again when the account could not be stored.
+        /// </summary>
+        public UUID AddUser(string firstName, string lastName, string password, string email, uint regX, uint regY, UUID uuid, bool allowReservedName, out bool inventoryCreated, out NameVerdict refusal)
+        {
             inventoryCreated = false;
+            refusal = NameVerdict.Allowed;
             UserProfileData userProf = GetUserProfile(firstName, lastName);
             if (userProf != null)
             {
                 m_log.Error("[USERSTORAGE]: Not creating user. User already exists ");
                 return UUID.Zero;
             }
+
+            NameGuard names = Names;
+            bool claimed = false;
+            if (names != null)
+            {
+                NameVerdict verdict = names.Admit(NameSet.Account, AccountRules.CanonicalUserName(firstName, lastName), uuid.ToString(), allowReservedName);
+                if (names.Refuses(verdict))
+                {
+                    refusal = verdict;
+                    return UUID.Zero;
+                }
+
+                claimed = names.Mode != ConfusablesMode.Off;
+            }
+
+            try
+            {
+                return CreateAccount(firstName, lastName, password, email, regX, regY, uuid, out inventoryCreated, names, claimed);
+            }
+            catch
+            {
+                if (claimed)
+                    names.Release(NameSet.Account, uuid.ToString());
+                throw;
+            }
+        }
+
+        private UUID CreateAccount(string firstName, string lastName, string password, string email, uint regX, uint regY, UUID uuid, out bool inventoryCreated, NameGuard names, bool claimed)
+        {
+            inventoryCreated = false;
+            UserProfileData userProf;
 
             UserProfileData user = new UserProfileData();
             user.HomeLocation = new Vector3(128, 128, 100);
@@ -1346,6 +1399,9 @@ namespace Halcyon.Framework.Communications
             userProf = GetUserProfile(uuid);
             if (userProf == null)
             {
+                // The row was not stored: the name is not taken, so its skeleton is not either.
+                if (claimed)
+                    names.Release(NameSet.Account, uuid.ToString());
                 return UUID.Zero;
             }
             else

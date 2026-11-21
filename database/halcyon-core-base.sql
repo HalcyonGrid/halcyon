@@ -1301,6 +1301,47 @@ CREATE TABLE `group_bans` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 --
+-- Table structure for table `name_skeletons` (core upgrade 20, handoff brief 62 part B)
+--
+-- The skeleton keys of the account names (name_set 1) and the group names (name_set 2): the uniqueness of look-alike names. See database/upgrades/core/0020.
+--
+
+CREATE TABLE `name_skeletons` (
+  `name_set` tinyint unsigned NOT NULL,
+  `skeleton_hash` char(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `owner_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `recorded` int unsigned NOT NULL,
+  PRIMARY KEY (`name_set`, `skeleton_hash`),
+  KEY `owner` (`name_set`, `owner_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
+
+--
+-- Table structure for table `reserved_name_patterns` (core upgrade 20, handoff brief 62 part B)
+--
+-- The operator's list of reserved name patterns, seeded with the defaults. See database/upgrades/core/0020.
+--
+
+CREATE TABLE `reserved_name_patterns` (
+  `id` int unsigned NOT NULL AUTO_INCREMENT,
+  `pattern` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `created` int unsigned NOT NULL,
+  `created_by` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `pattern` (`pattern`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
+
+INSERT INTO `reserved_name_patterns` (`pattern`, `created`) VALUES
+  ('*halcyon*', UNIX_TIMESTAMP()),
+  ('*linden*', UNIX_TIMESTAMP()),
+  ('admin', UNIX_TIMESTAMP()),
+  ('administrator', UNIX_TIMESTAMP()),
+  ('staff', UNIX_TIMESTAMP()),
+  ('operator', UNIX_TIMESTAMP()),
+  ('moderator', UNIX_TIMESTAMP()),
+  ('system', UNIX_TIMESTAMP()),
+  ('support', UNIX_TIMESTAMP());
+
+--
 -- Table structure for table `schema_version`
 --
 -- The upgrade scripts in database/upgrades/<series>/ that this database has had, one row each, in the order
@@ -1334,6 +1375,7 @@ INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('c
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 17, 'friend-offers', UTC_TIMESTAMP());
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 18, 'group-bans', UTC_TIMESTAMP());
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 19, 'utf8mb4-names', UTC_TIMESTAMP());
+INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 20, 'name-skeletons', UTC_TIMESTAMP());
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
 /*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;

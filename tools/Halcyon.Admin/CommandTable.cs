@@ -106,7 +106,7 @@ namespace Halcyon.Admin
                 fields.Add(Body("id", ParamType.Guid, "The definition's id. Leave it out for a new, empty region; give the id a region already has (a toolkit grid's, or one this grid ran) to keep its stored objects, parcels and terrain."));
             fields.AddRange(new[]
             {
-                Body("name", ParamType.String, "The region's name, 2 to 32 characters.", create),
+                Body("name", ParamType.String, "The region's name, 2 to 32 characters (code points; any script, no control or invisible character). It must not look like another region's name or match a reserved pattern.", create),
                 Body("locationX", ParamType.Integer, "Grid X of the region, 0 to 1048575.", create, min: 0, max: 1048575),
                 Body("locationY", ParamType.Integer, "Grid Y of the region, 0 to 1048575.", create, min: 0, max: 1048575),
                 Body("internalAddress", ParamType.String, "The address the region's UDP socket binds (default 0.0.0.0)."),
@@ -123,6 +123,7 @@ namespace Halcyon.Admin
                 Body("access", ParamType.Integer, "The region's maturity access, 0 or 1.", min: 0, max: 1),
                 Body("outsideIp", ParamType.String, "An IPv4 address or a DNS name the region resolves each time it registers with the grid server, or empty."),
                 Body("enabled", ParamType.Boolean, "Whether a region process starts the region. false keeps it offline across a restart."),
+                Body("allowReservedName", ParamType.Switch, "Use the name although it matches a reserved name pattern (names reserved-list). Needs the names:override scope and is audited on its own; it never lets a look-alike of another region's name through.", flag: "allow-reserved-name"),
             });
             return fields.ToArray();
         }
@@ -210,12 +211,13 @@ namespace Halcyon.Admin
                 Summary = "Creates an account with its starting inventory. It holds no scope: give it access with access apply.",
                 Params = new[]
                 {
-                    Body("firstName", ParamType.String, "First name, 2 to 32 ASCII letters or digits.", required: true, arg: "NAME", flag: "first"),
-                    Body("lastName", ParamType.String, "Last name, 2 to 32 ASCII letters or digits. Left out, the account is a single-name account: its last name is Resident, which viewers hide.", arg: "NAME", flag: "last"),
+                    Body("firstName", ParamType.String, "First name, 1 to 32 characters: letters, marks and digits of any script (no space, no dot, no colon). Today's viewers can only type ASCII at login: see docs/unicode.md.", required: true, arg: "NAME", flag: "first"),
+                    Body("lastName", ParamType.String, "Last name, 1 to 32 characters of the same kind (no space, no colon; a dot is allowed). Left out, the account is a single-name account: its last name is Resident, which viewers hide.", arg: "NAME", flag: "last"),
                     Password("The password (8 to 128 characters) is asked for twice at the terminal without echo, or read from --password-env or --password-file.", confirm: true),
                     Body("email", ParamType.String, "An email address (optional)."),
                     Body("startRegionX", ParamType.Integer, "Grid X of the region the account starts in (default 1000).", min: 0, max: 1048575),
                     Body("startRegionY", ParamType.Integer, "Grid Y of the region the account starts in (default 1000).", min: 0, max: 1048575),
+                    Body("allowReservedName", ParamType.Switch, "Make the account although its name matches a reserved name pattern (names reserved-list). Needs the names:override scope and is audited on its own; it never lets a look-alike of an existing name through.", flag: "allow-reserved-name"),
                 },
                 Examples = new[] { "halcyon-admin user create --first Jane --last Doe --email jane@example.org --password-env JANE_PASSWORD" },
             },
@@ -846,6 +848,50 @@ namespace Halcyon.Admin
                 View = ViewSpec.Record("estateId", "managers", "added", "removed", "revocation"),
                 Summary = "Replaces an estate's list of managers (0 to 100 accounts; give no --manager for none). Refused (estate_region_running) while any region of the estate is registered with the grid. The tokens of every manager added or removed are revoked.",
                 Params = new[] { EstateId(), Body("managers", ParamType.StringList, "A manager's account id (repeat the option). A single empty value, --manager \"\", is the empty list.", required: true, flag: "manager", arg: "USER_ID") },
+            },
+
+            // Look-alike names (handoff brief 62, part B): the user server serves them.
+            new CommandSpec
+            {
+                Group = "names", Verb = "reserved-list", Method = "GET", Route = "/v1/names/reserved", Needs = "names:read",
+                View = ViewSpec.Rows("patterns", "id", "pattern", "created", "createdBy"),
+                Summary = "Lists the reserved name patterns (at most 200; plain text with * for any run of characters). A name that matches one is refused as an account, group, region or estate name unless the creator holds the override (point --url at the user server).",
+            },
+            new CommandSpec
+            {
+                Group = "names", Verb = "reserved-add", Method = "POST", Route = "/v1/names/reserved", Needs = "names:write",
+                View = ViewSpec.Record("id", "pattern", "created", "createdBy"),
+                Summary = "Adds a reserved name pattern: plain text with * for any run of characters, not a regular expression. It is matched against the case folded, skeletonised name with its combining marks removed. Every process sees it within five seconds. Names that exist are not changed.",
+                Params = new[] { Body("pattern", ParamType.String, "The pattern, 1 to 64 characters, for example *halcyon* or admin.", required: true, arg: "PATTERN") },
+                Examples = new[] { "halcyon-admin names reserved-add \"*moderator*\"" },
+            },
+            new CommandSpec
+            {
+                Group = "names", Verb = "reserved-remove", Method = "DELETE", Route = "/v1/names/reserved/{id}", Needs = "names:write",
+                View = ViewSpec.Record("id", "removed"),
+                Summary = "Removes a reserved name pattern by its id (reserved-list shows them). Every process sees it within five seconds. Names that exist are not changed.",
+                Params = new[] { new ParamSpec { Name = "id", In = ParamIn.Path, Type = ParamType.Integer, Required = true, Arg = "PATTERN_ID", Min = 1, Max = int.MaxValue, Help = "The pattern's id (reserved-list shows them)." } },
+            },
+            new CommandSpec
+            {
+                Group = "names", Verb = "conflicts", Method = "GET", Route = "/v1/names/conflicts", Needs = "names:read",
+                View = ViewSpec.Rows("conflicts", "id", "name", "kind", "otherIds"),
+                Summary = "Reports the names that exist already and conflict: a name that looks like another of its set (lookalike, with the other ids) or matches a reserved pattern (reserved). One page of at most 200 names of the set; run it again with --cursor until it stops saying More. A report: nothing is changed. A page that says some names are unrecorded needs names backfill first.",
+                Params = new[] { Query("set", ParamType.String, "accounts, groups, regions or estates.", required: true, arg: "SET"), Query("cursor", ParamType.String, "Where the last page ended (its More line gives it)."), Limit() },
+            },
+            new CommandSpec
+            {
+                Group = "names", Verb = "backfill", Method = "POST", Route = "/v1/names/backfill", Needs = "names:write",
+                View = ViewSpec.Record("set", "scanned", "written", "next"),
+                Summary = "Records the look-alike keys of one page of the accounts or groups that exist (at most 200). Run it again with --cursor until next is empty. Bounded and safe to repeat; the first holder of a key keeps it, and an existing conflict is never changed, only reported (names conflicts). The user server does the first full pass itself at start-up.",
+                Params = new[] { Query("set", ParamType.String, "accounts or groups.", required: true, arg: "SET"), Query("cursor", ParamType.String, "Where the last page ended (the answer's next)."), Limit() },
+            },
+            new CommandSpec
+            {
+                Group = "names", Verb = "lookalikes", Method = "GET", Route = "/v1/names/lookalikes", Needs = "names:read",
+                View = ViewSpec.Rows("matches", "accountId", "displayName"),
+                Summary = "Finds the display names that look like a name (the same confusable skeleton): one page of at most 200 display names, run it again with --cursor until it stops saying More. A read; display names are not held to the look-alike rule, so this is how an operator finds who is posing as a name. Resetting a display name is still done in the database.",
+                Params = new[] { Query("name", ParamType.String, "The name to look for, for example an account's user name or a staff member's display name.", required: true, arg: "NAME"), Query("cursor", ParamType.String, "Where the last page ended (its More line gives it)."), Limit() },
             },
 
             // The grid's settings: shared by every copy of the service, so none of these sets one copy's memory (ADR 0037, AGENTS.md rule 13).

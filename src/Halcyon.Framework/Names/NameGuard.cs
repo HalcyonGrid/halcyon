@@ -98,6 +98,12 @@ namespace Halcyon.Framework.Names
             get { return m_settings.Mode; }
         }
 
+        /// <summary>Whether the grid's own name (<c>[GridInfo] gridname</c>) is reserved too: it is a pattern of the configuration, never a stored row.</summary>
+        public bool GridNameReserved
+        {
+            get { return m_settings.GridName.Replace("*", string.Empty, StringComparison.Ordinal).Trim().Length > 0; }
+        }
+
         /// <summary>Whether a verdict is to be answered with a refusal: only in <see cref="ConfusablesMode.Refuse"/>, and only for a name that is not <see cref="NameVerdict.Allowed"/>.</summary>
         public bool Refuses(NameVerdict verdict)
         {
@@ -105,9 +111,9 @@ namespace Halcyon.Framework.Names
         }
 
         /// <summary>Whether the name matches a reserved pattern (the stored list, or the grid's name). Off: never. A list never read and unreadable throws, so a failed read is never taken for "nothing is reserved".</summary>
-        public bool IsReserved(string name)
+        public bool IsReserved(string name, bool evenWhenOff = false)
         {
-            return m_settings.Mode != ConfusablesMode.Off && Patterns().Matches(name);
+            return (evenWhenOff || m_settings.Mode != ConfusablesMode.Off) && Patterns().Matches(name);
         }
 
         private static bool IsSkeletonSet(NameSet set)

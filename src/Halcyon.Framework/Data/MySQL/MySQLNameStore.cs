@@ -154,6 +154,18 @@ namespace Halcyon.Data.MySQL
             }
         }
 
+        /// <summary>Whether any key of the set is recorded at all (false: the backfill has never run for it).</summary>
+        public virtual bool HasKeys(NameSet set)
+        {
+            if (!IsSkeletonSet(set))
+                throw new ArgumentOutOfRangeException(nameof(set));
+
+            using (ISimpleDB conn = m_connections.GetConnection())
+            {
+                return conn.QueryWithResults("SELECT 1 AS one FROM name_skeletons WHERE name_set = ?set LIMIT 1", new Dictionary<string, object> { { "?set", (int)set } }).Count > 0;
+            }
+        }
+
         /// <summary>The owners that hold any of the keys in the set (for the conflict report: an existing name whose key another owner holds is a conflict).</summary>
         public virtual IReadOnlyList<string> OwnersOf(NameSet set, IReadOnlyList<string> keys)
         {

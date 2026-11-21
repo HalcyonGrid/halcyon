@@ -32,6 +32,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using Halcyon.Configuration;
+using Halcyon.Framework.Names;
 using log4net;
 using Halcyon.Data.SimpleDB;
 
@@ -83,6 +84,10 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
 
                     NativeGroupDataProvider native = new NativeGroupDataProvider(new ConnectionFactory(dbType, connStr));
                     native.VerifyConnection(setting, connStr);
+                    // The look-alike policy of the group names ([NamePolicy] Confusables), on the same database as the groups.
+                    NamePolicySettings policy = NamePolicySettings.From(config);
+                    native.Names = new NameGuard(new Halcyon.Data.MySQL.MySQLNameStore(connStr), policy);
+                    log.InfoFormat("[GROUPS]: Look-alike group names: [NamePolicy] Confusables is {0}", policy.Mode.ToString().ToLowerInvariant());
                     return native;
 
             }

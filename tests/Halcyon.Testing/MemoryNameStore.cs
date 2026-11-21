@@ -91,6 +91,15 @@ namespace Halcyon.Testing
             }
         }
 
+        public override bool HasKeys(NameSet set)
+        {
+            lock (m_lock)
+            {
+                Touch();
+                return m_keys.Keys.Any(k => k.Item1 == set);
+            }
+        }
+
         public override IReadOnlyList<string> OwnersOf(NameSet set, IReadOnlyList<string> keys)
         {
             lock (m_lock)

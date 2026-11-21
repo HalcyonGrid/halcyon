@@ -113,6 +113,14 @@ namespace Halcyon.AdminApi.Auth
 
         // Account routes (handoff brief 11 stage 1).
         public const string NameTaken = "name_taken";
+
+        /// <summary>The name looks like another of its set or matches a reserved pattern (handoff brief 62, part B): one code and one message for both, that names neither the rule, the pattern nor the name that matched.</summary>
+        public const string NameUnavailable = "name_unavailable";
+
+        // The names routes (handoff brief 62, part B).
+        public const string PatternExists = "pattern_exists";
+        public const string PatternListFull = "pattern_list_full";
+        public const string PatternNotFound = "pattern_not_found";
         public const string PasswordRequired = "password_required";
 
         // Region definition routes (handoff brief 11 stage 2). name_taken is shared with the account routes.

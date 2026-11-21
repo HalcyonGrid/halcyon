@@ -333,6 +333,30 @@ namespace Halcyon.Database.Tests
         }
 
         [Test]
+        public void TheTwentiethCoreUpgradeAddsTheLookalikeNameTablesAndSeedsTheReservedPatternsAndTouchesNoExistingTable()
+        {
+            // Handoff brief 62 part B (docs/unicode.md, "Look-alike names"): two new tables, written utf8mb4 with the unicode 520 collation; nothing existing changes (the toolkit's schema canaries guard users).
+            UpgradeScript twentieth = SchemaUpgrader.Scripts(SchemaKind.Core).Single(s => s.Version == 20);
+            string text = twentieth.Read();
+
+            Assert.That(twentieth.Name, Is.EqualTo("name-skeletons"));
+            Assert.That(text, Does.Contain("CREATE TABLE IF NOT EXISTS `name_skeletons`").And.Contain("CREATE TABLE IF NOT EXISTS `reserved_name_patterns`"));
+            Assert.That(text, Does.Contain("PRIMARY KEY (`name_set`, `skeleton_hash`)"), "the race backstop of the uniqueness check");
+            Assert.That(text, Does.Contain("UNIQUE KEY `pattern` (`pattern`)"));
+            Assert.That(Regex.Matches(text, "CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci").Count, Is.EqualTo(4), "the four character columns, both written out");
+            Assert.That(text, Does.Not.Contain("ALTER TABLE").And.Not.Contain("DROP ").And.Not.Contain("TRUNCATE").And.Not.Contain("UPDATE `").And.Not.Contain("DELETE"), "no existing table or row is changed");
+            foreach (string pattern in new[] { "'*halcyon*'", "'*linden*'", "'admin'", "'administrator'", "'staff'", "'operator'", "'moderator'", "'system'", "'support'" })
+                Assert.That(text, Does.Contain(pattern), "the default pattern " + pattern);
+            Assert.That(text, Does.Contain("INSERT IGNORE INTO `reserved_name_patterns`"), "safe to run twice");
+            Assert.That(text, Does.Not.Contain("\r"), "LF line endings");
+
+            string dump = Schemas.Read(SchemaKind.Core);
+            Assert.That(dump, Does.Contain("CREATE TABLE `name_skeletons`").And.Contain("CREATE TABLE `reserved_name_patterns`"));
+            Assert.That(dump, Does.Contain("INSERT INTO `reserved_name_patterns`"), "a new database has the default list too");
+            Assert.That(dump, Does.Contain("VALUES ('core', 20, 'name-skeletons'"), "the dump records the upgrade, so a new database is not upgraded again");
+        }
+
+        [Test]
         public void TheCoreDumpAlreadyIncludesEveryCoreUpgrade()
         {
             // A database made from the dump must not be "upgraded" again, and one made before must be: the dump
@@ -484,9 +508,10 @@ namespace Halcyon.Database.Tests
                 // the two of display_names (core 16: the account's id and the display name it set)
                 // the two of friend_offers (core 17: the two accounts of an offer)
                 // the three of group_bans (core 18: the group, the banned account and who banned it)
-                // and the six name columns of core 19 (brief 62: the account's first and last name, the grid server's region name, and the region name of a classified, an event and a pick);
+                // and the six name columns of core 19 (brief 62: the account's first and last name, the grid server's region name, and the region name of a classified, an event and a pick)
+                // and the four of core 20 (brief 62 part B: the skeleton key and its owner, a reserved pattern and who added it);
                 // in the region dump the nine of the extended environments (region upgrade 2: ids, and a day cycle's name and LLSD).
-                int idColumnsWrittenMb4 = schema == "core" ? 1 + 8 + 6 + 2 + 2 + 9 + 2 + 2 + 3 + 6 : 4 + 5;
+                int idColumnsWrittenMb4 = schema == "core" ? 1 + 8 + 6 + 2 + 2 + 9 + 2 + 2 + 3 + 6 + 4 : 4 + 5;
 
                 Assert.That(converted, Is.EqualTo(AuditedTextColumns(schema).Values.Sum(c => c.Length) + idColumnsWrittenMb4), schema + " dump");
             }

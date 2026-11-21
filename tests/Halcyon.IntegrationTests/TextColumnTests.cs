@@ -115,6 +115,8 @@ namespace Halcyon.IntegrationTests
                 "core.display_names.agent_id", "core.display_names.display_name",
                 "core.friend_offers.to_agent_id", "core.friend_offers.from_agent_id",
                 "core.group_bans.group_id", "core.group_bans.agent_id", "core.group_bans.banned_by",
+                // Core upgrade 20 (brief 62 part B): the look-alike name tables.
+                "core.name_skeletons.skeleton_hash", "core.name_skeletons.owner_id", "core.reserved_name_patterns.pattern", "core.reserved_name_patterns.created_by",
                 // Region upgrade 2 (brief 16): the extended environments, ids and a day cycle's name and LLSD.
                 "rdb.region_environment.region_id", "rdb.region_environment.day_asset_id", "rdb.region_environment.day_name", "rdb.region_environment.day_cycle",
                 "rdb.parcel_environment.parcel_id", "rdb.parcel_environment.region_id", "rdb.parcel_environment.day_asset_id", "rdb.parcel_environment.day_name", "rdb.parcel_environment.day_cycle",

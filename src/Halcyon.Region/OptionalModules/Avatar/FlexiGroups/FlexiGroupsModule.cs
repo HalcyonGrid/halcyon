@@ -1127,7 +1127,8 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
 
             GroupRequestID grID = GetClientGroupRequestID(remoteClient);
 
-            name = GroupText.Name(name);   // the name that is stored is the one that is looked for
+            // The name that is stored is the one that is looked for: one line, nothing invisible (GroupText), and composed (NFC), so the same name typed decomposed is the same name.
+            name = GroupText.Name(name).Normalize(System.Text.NormalizationForm.FormC);
             BeginAction();
             if (m_groupData.GetGroupRecord(grID, UUID.Zero, name) != null)
             {
@@ -1149,6 +1150,13 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
             }
 
             UUID groupID = m_groupData.CreateGroup(grID, name, charter, showInList, insigniaID, membershipFee, openEnrollment, allowPublish, maturePublish, remoteClient.AgentId);
+            if (groupID == UUID.Zero && (m_groupData as NativeGroupDataProvider)?.TakeNameRefusal() == true)
+            {
+                // A look-alike of another group's name, or a reserved one (handoff brief 62, part B): one answer that says neither which rule nor which group. Nothing was charged.
+                remoteClient.SendCreateGroupReply(UUID.Zero, false, "That group name cannot be used.");
+                return UUID.Zero;
+            }
+
             if (groupID == UUID.Zero)
             {
                 AlertIfUnavailable(remoteClient);

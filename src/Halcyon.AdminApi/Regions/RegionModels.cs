@@ -50,7 +50,8 @@ namespace Halcyon.AdminApi.Regions
         int? Product,
         int? Access,
         string OutsideIp,
-        bool? Enabled) : IRegionFields;
+        bool? Enabled,
+        bool? AllowReservedName = null) : IRegionFields;
 
     /// <summary>The body of <c>PUT /v1/regions/{id}</c>: the fields to change; those left out keep their value. The id cannot change.</summary>
     public sealed record UpdateRegionRequest(
@@ -70,7 +71,8 @@ namespace Halcyon.AdminApi.Regions
         int? Product,
         int? Access,
         string OutsideIp,
-        bool? Enabled) : IRegionFields;
+        bool? Enabled,
+        bool? AllowReservedName = null) : IRegionFields;
 
     /// <summary>The body of <c>POST /v1/regions/{id}/tokens</c> (optional): when the token ends, as a time or as a number of days from now, 1 to 3650 (not both; none of them: when revoked).</summary>
     public sealed record CreateRegionTokenRequest(DateTimeOffset? ExpiresAt, int? ExpiresInDays);

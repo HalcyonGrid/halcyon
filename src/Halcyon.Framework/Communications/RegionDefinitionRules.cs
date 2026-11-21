@@ -79,6 +79,29 @@ namespace Halcyon.Framework.Communications
             return codePoints >= MinNameLength && codePoints <= MaxNameLength;
         }
 
+        /// <summary>
+        /// The name composed to NFC, which is how a region's name is stored and compared (handoff brief 62, part B item 2: a trusted name is normalised): the same text in its composed and its decomposed spelling is one name.
+        /// A name with an unpaired surrogate, or too long to be a name, is returned as it is (and <see cref="IsValidName"/> refuses it).
+        /// </summary>
+        public static string NormalizeName(string name)
+        {
+            if (name == null || name.Length > 2 * MaxNameLength * 4)
+                return name;
+
+            for (int i = 0; i < name.Length; i++)
+            {
+                if (char.IsSurrogate(name[i]))
+                {
+                    if (char.IsHighSurrogate(name[i]) && i + 1 < name.Length && char.IsLowSurrogate(name[i + 1]))
+                        i++;
+                    else
+                        return name;
+                }
+            }
+
+            return name.Normalize(NormalizationForm.FormC);
+        }
+
         /// <summary>The Unicode non-characters: U+FDD0 to U+FDEF, and the last two code points of every plane (U+FFFE and U+FFFF, U+1FFFE and U+1FFFF, up to U+10FFFF).</summary>
         private static bool IsNonCharacter(int value)
         {

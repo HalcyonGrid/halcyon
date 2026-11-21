@@ -269,10 +269,20 @@ namespace Halcyon.Grid.UserServer
 
             if (null == m_userDataBaseService.GetUserProfile(firstName, lastName))
             {
-                if (setUuid == UUID.Zero)
-                    m_userDataBaseService.AddUser(firstName, lastName, password, email, regX, regY);
-                else
-                    m_userDataBaseService.AddUser(firstName, lastName, password, email, regX, regY, setUuid);
+                // A new account is held to the account name rule (handoff brief 62, part B): NFC, Unicode letters, marks and digits, no whitespace, no dot in a first name. A name that already exists is left alone
+                // (the branches below), as is any account that was made before the rule.
+                firstName = AccountRules.NormalizeName(firstName);
+                lastName = AccountRules.NormalizeName(lastName);
+                if (!AccountRules.IsValidFirstName(firstName) || !AccountRules.IsValidName(lastName))
+                {
+                    m_log.Error("[USERS]: The first and last name must each be 1 to " + AccountRules.MaxNameLength + " letters, marks and digits of any script, the first with no dot and neither with a space; the account was not created");
+                    return;
+                }
+
+                // The local console is the operator's own terminal: a name that matches a reserved pattern may be made here (the override the admin API gives to names:override), a look-alike of an account's name may not.
+                UUID made = m_userDataBaseService.AddUser(firstName, lastName, password, email, regX, regY, setUuid == UUID.Zero ? UUID.Random() : setUuid, true, out _, out Halcyon.Framework.Names.NameVerdict refusal);
+                if (made == UUID.Zero && refusal != Halcyon.Framework.Names.NameVerdict.Allowed)
+                    m_log.Error("[USERS]: That name looks like another account's name; the account was not created");
             }
             else if (existingIsFine)
             {
