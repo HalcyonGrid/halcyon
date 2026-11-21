@@ -106,6 +106,51 @@ namespace Halcyon.Region.Framework.Scenes
         /// <summary>The method number of the <c>GenericStreamingMessage</c> that carries a prim's PBR overrides (<c>llgenericstreamingmessage.h</c>, <c>METHOD_GLTF_MATERIAL_OVERRIDE</c>).</summary>
         public const ushort OverrideMethod = 0x4175;
 
+        /// <summary>At most this many requests of one agent wait for an arriving item at a time (a constant, not a setting).</summary>
+        public const int MaxWaitingRequestsPerAgent = 1;
+
+        /// <summary>At most this many requests of the region wait for an arriving item at a time (a constant, not a setting).</summary>
+        public const int MaxWaitingRequestsPerRegion = 4;
+
+        private readonly object m_waitLock = new object();
+        private readonly Dictionary<UUID, int> m_waiting = new Dictionary<UUID, int>();
+        private int m_waitingInRegion;
+
+        /// <summary>
+        /// The gate on the wait for an arriving item (<see cref="MaterialAssetUse"/>): the wait sleeps on an HTTP thread, which also serves every other capability and the health endpoints, so a request waits only if
+        /// the agent has none waiting (<see cref="MaxWaitingRequestsPerAgent"/>) and the region has fewer than <see cref="MaxWaitingRequestsPerRegion"/>. True when it may; it must then <see cref="LeaveWait"/>.
+        /// A request that is refused is refused as if the item never came.
+        /// </summary>
+        public bool TryEnterWait(UUID agentId)
+        {
+            lock (m_waitLock)
+            {
+                m_waiting.TryGetValue(agentId, out int own);
+                if (own >= MaxWaitingRequestsPerAgent || m_waitingInRegion >= MaxWaitingRequestsPerRegion)
+                    return false;
+
+                m_waiting[agentId] = own + 1;
+                m_waitingInRegion++;
+                return true;
+            }
+        }
+
+        /// <summary>Leaves a wait <see cref="TryEnterWait"/> allowed. Leaving a wait that was not entered changes nothing.</summary>
+        public void LeaveWait(UUID agentId)
+        {
+            lock (m_waitLock)
+            {
+                if (!m_waiting.TryGetValue(agentId, out int own))
+                    return;
+
+                if (own <= 1)
+                    m_waiting.Remove(agentId);
+                else
+                    m_waiting[agentId] = own - 1;
+                m_waitingInRegion--;
+            }
+        }
+
         /// <summary>The per-agent count of entries sent to <c>ModifyMaterialParams</c> in a minute.</summary>
         public AgentRateLimiter Limiter { get; } = new AgentRateLimiter();
 

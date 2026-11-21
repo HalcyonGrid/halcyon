@@ -724,6 +724,46 @@ namespace Halcyon.Region.Tests
 
             Assert.That(asker.PrimitivesSent, Is.Empty);
         }
+
+        // ---- the wait gate (brief 17 review, finding 2): a request that waits for an arriving item holds an HTTP thread, so one request of an agent waits at a time and four of the region
+
+        [Test]
+        public void AnAgentWaitsOnceAtATimeAndAnotherAgentStillMay()
+        {
+            UUID a = UUID.Random(), b = UUID.Random();
+
+            Assert.That(m_service.TryEnterWait(a), Is.True);
+            Assert.That(m_service.TryEnterWait(a), Is.False, "a second request of the same agent that would wait is refused");
+            Assert.That(m_service.TryEnterWait(b), Is.True, "another agent's still waits");
+
+            m_service.LeaveWait(a);
+            Assert.That(m_service.TryEnterWait(a), Is.True, "and the agent waits again once its wait is left");
+        }
+
+        [Test]
+        public void AtMostFourRequestsOfTheRegionWaitAtOnceAndALeftWaitFreesASlot()
+        {
+            UUID[] agents = Enumerable.Range(0, 5).Select(_ => UUID.Random()).ToArray();
+
+            Assert.That(agents.Take(4).Select(m_service.TryEnterWait), Is.All.True);
+            Assert.That(m_service.TryEnterWait(agents[4]), Is.False, "a fifth agent's is refused at once");
+
+            m_service.LeaveWait(agents[0]);
+            Assert.That(m_service.TryEnterWait(agents[4]), Is.True);
+            Assert.That(m_service.TryEnterWait(agents[0]), Is.False, "the four are full again");
+        }
+
+        [Test]
+        public void LeavingAWaitThatWasNeverEnteredFreesNothing()
+        {
+            UUID[] agents = Enumerable.Range(0, 4).Select(_ => UUID.Random()).ToArray();
+            foreach (UUID agent in agents)
+                m_service.TryEnterWait(agent);
+
+            m_service.LeaveWait(UUID.Random());
+
+            Assert.That(m_service.TryEnterWait(UUID.Random()), Is.False, "the region still has four waiting");
+        }
     }
 
     /// <summary>The one test-only view of how many material entries a shape's extra parameters carry when written.</summary>

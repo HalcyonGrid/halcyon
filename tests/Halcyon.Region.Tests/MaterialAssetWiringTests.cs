@@ -37,6 +37,7 @@ namespace Halcyon.Region.Tests
         [SetUp]
         public void SetUp()
         {
+            m_items.Clear();
             m_scene = SceneHelper.CreateFullScene(9373, 1000, 1000);
             m_storage = Substitute.For<IInventoryStorage>();
             m_swap = new InventoryProvidersSwap(new InventoryProviders(m_storage));
@@ -218,7 +219,7 @@ namespace Halcyon.Region.Tests
 
             client.RaiseLinkInventoryItem(m_folder.ID, "forged", "", MaterialInvType, (sbyte)AssetType.Material, asset);
 
-            Assert.That(m_items.Any(i => i.AssetType == (int)AssetType.Material), Is.False, "no item of type material was made");
+            Assert.That(m_items.Any(i => i.AssetID == asset), Is.False, "no item naming the asset was made");
             Assert.That(Rule().MayName(m_group, asset), Is.False, "and so nothing lets the agent name an asset it does not hold");
         }
 

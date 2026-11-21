@@ -289,8 +289,10 @@ The blank material is stored only once the default asset sets have been loaded (
 
 **The race.** The viewer sends the item it moves into an object (a UDP `UpdateTaskInventory`) and the capability request independently, and does not wait for the item (its own comment: "TODO: check to see if adding the item was successful"). When no rule
 holds and the asset **is** a stored, checked material (so there is something the item may be naming), the request **waits for the contents rule, polling the linkset's contents every 50 ms, once for the request and for at most two seconds in all** (a clock
-started by the first entry that waits, so two entries that wait cost one wait), and then refuses. An id that is not a stored material is refused at once and costs no wait. The request thread blocks for the wait (the per-agent limit bounds how often
-that can be asked); no cleaner way was found without holding the answer open across threads for a capability that answers once.
+started by the first entry that waits, so two entries that wait cost one wait), and then refuses. An id that is not a stored material is refused at once and costs no wait. The request thread blocks for the wait, and it is a thread of the region's HTTP server, which also serves every other capability and the health endpoints, so **the wait is gated: at most one request of an
+agent waits at a time and at most four requests of the region wait at once** (constants, `MaxWaitingRequestsPerAgent` and `MaxWaitingRequestsPerRegion` in `GltfMaterialService`, not settings). A request that would wait and cannot enter is refused at once, as if
+the item had never come ("That material cannot be used."), and the gate is left however the wait ends (the item arrived, the time ran out, an exception). Without the gate one agent's 2000 one-entry requests a minute could hold more threads than the server has. No cleaner
+way was found without holding the answer open across threads for a capability that answers once.
 
 ## The apply path (`GltfMaterialService`)
 
@@ -417,7 +419,7 @@ WHIP and the script's own time budget bounds it, as for any other asset read a s
 | `UpdateIntervalMs` | `250` | the shortest time between two override messages for one prim (10 to 10000) | stage e |
 | `MaxMessagesPerViewerPerInterval` | `32` | override messages one viewer is sent in one interval (1 to 1000); the rest wait their turn | stage e |
 
-The other limits are not settings: a body of 3 MiB, 14 materials and 255 bytes of extra parameters, 7168 bytes of override message, a document of 8 KiB read and 2048 written, two seconds of wait for an item that is arriving.
+The other limits are not settings: a body of 3 MiB, 14 materials and 255 bytes of extra parameters, 7168 bytes of override message, a document of 8 KiB read and 2048 written, two seconds of wait for an item that is arriving (one waiting request for each agent and four for the region).
 `SimulatorFeatures` announces **`PBRMaterialSwatchEnabled: true`** (the viewer's own preview swatch of a material; **Documented**, `llviewerregion.cpp`, `setSimulatorFeatures`); `GLTFEnabled` is the viewer's glTF scene switch and not PBR materials
 (`enable_gltf`), so it stays unannounced, as do the terrain keys; the material editor and the PBR tab are offered by the two `UpdateMaterial*` capabilities (`LLMaterialEditor::capabilitiesAvailable`), not by a feature key.
 
@@ -431,7 +433,7 @@ The other limits are not settings: a body of 3 MiB, 14 materials and 255 bytes o
   type, asset id and masks come from the stored item), `UpdateInventoryItem` (type, asset and base masks are kept as stored), `MoveInventoryItem`, `UpdateTaskInventory` (a new item is copied from the sender's own inventory), `RezObject`, `RezScript`, `MoveTaskInventory`, the inventory
   folder messages (no asset id), and the inventory service's AIS requests (settings items and links 24 and 25 only). A viewer cannot send a `BulkUpdateInventory`: it is only sent to a viewer. See [security.md](security.md#a-viewers-link-request-makes-links-and-nothing-else).
 - **A hostile document cannot reach an observer**: a stored asset is read and checked again when a face would name it, and an override is parsed into `GltfOverride` and re-encoded by the region.
-- **Floods**: a request is bounded in bytes, entries, and (per agent) entries a minute, and a refused request or entry costs the log a line at Debug; the wait for an arriving item is two seconds for a request at most. **What observers receive is coalesced**:
+- **Floods**: a request is bounded in bytes, entries, and (per agent) entries a minute, and a refused request or entry costs the log a line at Debug; the wait for an arriving item is two seconds for a request at most, one waiting request for an agent and four for the region (a request that cannot wait is refused at once). **What observers receive is coalesced**:
   at most one message per prim per interval and 32 per viewer per interval whatever the rate of change, a script's rate included (17f), a queue is never longer than the prims its viewer has been sent, and a deleted prim or a gone viewer leaves nothing behind.
 - **Observers**: an override is sent only to viewers that have been sent the prim, so a viewer is not told about, and cannot probe, objects out of its view; every message is at most 7168 bytes with faces below 45, so no stored or sent set can overflow a viewer.
 - **A refusal leaks nothing**: the answer is one fixed phrase that echoes nothing, the same for every reason an asset is refused, and the re-send of the prim is to the asker alone and only for a prim it was sent.
@@ -515,7 +517,7 @@ new names in `capability-names.txt`.
 
 Stage d: `PbrMaterialSettingsTests` (region: the defaults, the operator's values, the bounds), `MaterialAssetUseTests` (region, with lambdas for what the rule asks: each rule allows what it should and nothing else, the permissions of an agent item and the library's owner, the asset must be a
 stored material and is read once for each distinct id in a request and again in the next, the inventory is not asked when an earlier rule holds, an item that arrives 500 ms after the request is accepted, one that never arrives is refused within about
-two seconds, two entries that wait cost one wait, an id that is not stored costs no wait), `MaterialAssetWiringTests` (region: the same rule on the real asset store, the agent's inventory over a stubbed storage and the library: an asset that is not stored,
+two seconds, two entries that wait cost one wait, an id that is not stored costs no wait, the wait gate: refused at once when the gate says no, left when the item arrives, when the time runs out and when the wait is cut short by an exception), `MaterialAssetWiringTests` (region: the same rule on the real asset store, the agent's inventory over a stubbed storage and the library: an asset that is not stored,
 is another type, or was stored before the check and fails it is refused, one stored without the check that passes it is applied, the blank material needs the store to have it, a no-modify and a no-transfer agent item and another resident's item are refused, a
 library material item is allowed and a library texture is not, a storage failure is no), `GltfMaterialServiceTests` (region: one face and every face, the invariants and that each leaves the prim as it was, all faces or none, an override replaced whole, a material
 removed with its override, nothing marked for a change that changes nothing, a changed material marked and sent and an override only marked, `PrimitiveBaseShape.GltfMaterialEntriesFit` against what the writer writes for every combination of parameters, a

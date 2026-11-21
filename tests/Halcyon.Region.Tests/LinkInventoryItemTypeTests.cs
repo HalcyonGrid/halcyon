@@ -32,7 +32,7 @@ namespace Halcyon.Region.Tests
         public void SetUp()
         {
             m_created.Clear();
-            m_scene = SceneHelper.CreateFullScene(9374, 1000, 1000);
+            m_scene = SceneHelper.CreateFullScene(9377, 1000, 1000);
             m_storage = Substitute.For<IInventoryStorage>();
             m_storage.CreateItem(Arg.Any<InventoryItemBase>()).Returns(call => { m_created.Add(call.Arg<InventoryItemBase>()); return new Dictionary<UUID, int>(); });
             InventoryFolderBase root = new InventoryFolderBase(UUID.Random(), "My Inventory", m_agent, (short)FolderType.Root, UUID.Zero, 1);

@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Halcyon.Framework;
 using Halcyon.Framework.Communications.Cache;
@@ -309,6 +310,84 @@ namespace Halcyon.Region.Tests
             Assert.That(rule.MayName(group, UUID.Random()), Is.False);
 
             Assert.That(clock.ElapsedMilliseconds, Is.InRange(1800, 3000), "two seconds in all for the request, not two for each entry");
+        }
+
+        // ---- the wait gate (brief 17 review, finding 2): the wait holds the HTTP thread, so a request waits only when the gate lets it, and leaves the gate however the wait ends
+
+        /// <summary>A rule with a wait gate whose enter and leave are counted; an asset nothing names (so a request that waits) is stored.</summary>
+        private static MaterialAssetUse Gated(Func<bool> enter, Action leave, int grace = 1500)
+        {
+            return new MaterialAssetUse(_ => false, _ => false, _ => true, graceMilliseconds: grace, enterWait: enter, leaveWait: leave);
+        }
+
+        [Test]
+        public void ARequestThatTheGateRefusesIsRefusedAtOnceAndDoesNotWait()
+        {
+            int entered = 0, left = 0;
+            MaterialAssetUse rule = Gated(() => { entered++; return false; }, () => left++);
+            Stopwatch clock = Stopwatch.StartNew();
+
+            Assert.That(rule.MayName(Rez(), UUID.Random()), Is.False);
+            Assert.That(rule.MayName(Rez(), UUID.Random()), Is.False);
+
+            Assert.That(clock.ElapsedMilliseconds, Is.LessThan(300), "refused as if the item never came, not after the grace");
+            Assert.That(left, Is.EqualTo(0), "a wait that was never entered is never left");
+        }
+
+        [Test]
+        public void ARequestThatHoldsTheGateLeavesItWhenTheItemArrives()
+        {
+            SceneObjectGroup group = Rez();
+            UUID asset = UUID.Random();
+            int entered = 0, left = 0;
+            Task arrival = Task.Run(async () => { await Task.Delay(300); group.RootPart.Inventory.AddInventoryItem(Item(asset), false, false); });
+
+            Assert.That(Gated(() => { entered++; return true; }, () => left++).MayName(group, asset), Is.True);
+
+            Assert.That((entered, left), Is.EqualTo((1, 1)));
+            arrival.Wait();
+        }
+
+        [Test]
+        public void ARequestThatHoldsTheGateLeavesItWhenTheTimeRunsOut()
+        {
+            int entered = 0, left = 0;
+
+            Assert.That(Gated(() => { entered++; return true; }, () => left++, grace: 300).MayName(Rez(), UUID.Random()), Is.False);
+
+            Assert.That((entered, left), Is.EqualTo((1, 1)));
+        }
+
+        [Test]
+        public void ARequestThatHoldsTheGateLeavesItWhenTheWaitIsCutShortByAnException()
+        {
+            int entered = 0, left = 0;
+            SceneObjectGroup group = Rez();
+            MaterialAssetUse rule = Gated(() => { entered++; return true; }, () => left++, grace: 5000);
+            Exception thrown = null;
+            Thread waiter = new Thread(() =>
+            {
+                try { rule.MayName(group, UUID.Random()); }
+                catch (Exception e) { thrown = e; }
+            });
+            waiter.Start();
+            Assert.That(SpinWait.SpinUntil(() => Volatile.Read(ref entered) > 0, 5000), Is.True, "the request began to wait");
+
+            waiter.Interrupt();   // a sleeping thread that is interrupted throws from the sleep, in the middle of the wait
+            waiter.Join();
+
+            Assert.That(thrown, Is.InstanceOf<ThreadInterruptedException>());
+            Assert.That((entered, left), Is.EqualTo((1, 1)), "left in a finally");
+        }
+
+        [Test]
+        public void ARuleWithNoGateWaitsAsItAlwaysDid()
+        {
+            Stopwatch clock = Stopwatch.StartNew();
+
+            Assert.That(new MaterialAssetUse(_ => false, _ => false, _ => true, graceMilliseconds: 300).MayName(Rez(), UUID.Random()), Is.False);
+
+            Assert.That(clock.ElapsedMilliseconds, Is.GreaterThanOrEqualTo(250));
         }
 
         // ---- stage 17f: the script's rule (rules 1 to 3 only: the null id, the blank material, what the linkset holds; never the agent's inventory, the library or a wait)

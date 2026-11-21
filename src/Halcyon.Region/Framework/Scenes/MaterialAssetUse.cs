@@ -44,6 +44,8 @@ namespace Halcyon.Region.Framework.Scenes
         private readonly Func<UUID, bool> m_isStoredMaterial;
         private readonly int m_graceMs;
         private readonly int m_pollMs;
+        private readonly Func<bool> m_enterWait;
+        private readonly Action m_leaveWait;
         private readonly Dictionary<UUID, bool> m_stored = new Dictionary<UUID, bool>();
         private readonly Dictionary<UUID, bool> m_ownRights = new Dictionary<UUID, bool>();
         private Stopwatch m_waitClock;
@@ -51,13 +53,18 @@ namespace Halcyon.Region.Framework.Scenes
         /// <param name="agentInventoryNames">Does a material item of the agent's own inventory name this asset, and may the agent use it (<see cref="AgentItemMayBeUsed"/>)?</param>
         /// <param name="libraryNames">Does a material item of the library name this asset (<see cref="LibraryItemMayBeUsed"/>)?</param>
         /// <param name="isStoredMaterial">Is the asset stored, of type 57, and does it pass the checker? Asked once for each distinct id.</param>
-        public MaterialAssetUse(Func<UUID, bool> agentInventoryNames, Func<UUID, bool> libraryNames, Func<UUID, bool> isStoredMaterial, int graceMilliseconds = GraceMilliseconds, int pollMilliseconds = PollMilliseconds)
+        /// <param name="enterWait">Asked before each wait for an arriving item (the wait holds a thread of the HTTP server): false refuses the request at once, as if the item never came. Null: always.</param>
+        /// <param name="leaveWait">Called when a wait that was entered ends, however it ends.</param>
+        public MaterialAssetUse(Func<UUID, bool> agentInventoryNames, Func<UUID, bool> libraryNames, Func<UUID, bool> isStoredMaterial, int graceMilliseconds = GraceMilliseconds, int pollMilliseconds = PollMilliseconds,
+            Func<bool> enterWait = null, Action leaveWait = null)
         {
             m_agentInventoryNames = agentInventoryNames;
             m_libraryNames = libraryNames;
             m_isStoredMaterial = isStoredMaterial;
             m_graceMs = graceMilliseconds;
             m_pollMs = Math.Max(1, pollMilliseconds);
+            m_enterWait = enterWait;
+            m_leaveWait = leaveWait;
         }
 
         /// <summary>
@@ -153,21 +160,38 @@ namespace Halcyon.Region.Framework.Scenes
             return false;
         }
 
-        /// <summary>Waits for the contents rule to come true: one clock for the whole request, started by its first wait, so the time spent is at most the grace however many entries wait.</summary>
+        /// <summary>
+        /// Waits for the contents rule to come true: one clock for the whole request, started by its first wait, so the time spent is at most the grace however many entries wait. Each wait goes through the gate
+        /// (<see cref="GltfMaterialService.TryEnterWait"/>), which is left in a finally.
+        /// </summary>
         private bool ContentsArrive(SceneObjectGroup group, UUID assetId)
         {
             if (m_waitClock == null)
                 m_waitClock = Stopwatch.StartNew();
 
-            while (true)
-            {
-                if (ContentsName(group, assetId))
-                    return true;
+            if (ContentsName(group, assetId))
+                return true;
+            if (m_graceMs - m_waitClock.ElapsedMilliseconds <= 0)
+                return false;
+            if (m_enterWait != null && !m_enterWait())
+                return false;
 
-                long left = m_graceMs - m_waitClock.ElapsedMilliseconds;
-                if (left <= 0)
-                    return false;
-                Thread.Sleep((int)Math.Min(m_pollMs, left));
+            try
+            {
+                while (true)
+                {
+                    if (ContentsName(group, assetId))
+                        return true;
+
+                    long left = m_graceMs - m_waitClock.ElapsedMilliseconds;
+                    if (left <= 0)
+                        return false;
+                    Thread.Sleep((int)Math.Min(m_pollMs, left));
+                }
+            }
+            finally
+            {
+                m_leaveWait?.Invoke();
             }
         }
     }

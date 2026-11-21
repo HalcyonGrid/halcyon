@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
 using System.Threading.Tasks;
 using Halcyon.Configuration;
 using Halcyon.Framework;
@@ -528,6 +529,29 @@ namespace Halcyon.Region.Tests
             Assert.That(answer["success"].AsBoolean(), Is.False);
             Assert.That(clock.ElapsedMilliseconds, Is.InRange(1800, 3200), "two seconds in all");
             Assert.That(group.RootPart.Shape.GltfMaterials, Is.Empty);
+        }
+
+        [Test]
+        public void WhileOneRequestOfAnAgentWaitsASecondOfItsThatWouldWaitIsRefusedAtOnceAndAnotherAgentsStillWaits()
+        {
+            SceneObjectGroup mine = Rez(m_owner);
+            SceneObjectGroup strangers = Rez(m_stranger);
+            UUID asset = StoreMaterial();
+            Task<(int Status, OSDMap Answer)> first = Task.Run(() => Post(m_owner, Entry(mine.UUID, 0, asset, "")));
+            Thread.Sleep(300);   // it is waiting for an item that never comes
+
+            Stopwatch clock = Stopwatch.StartNew();
+            (int status, OSDMap refused) = Post(m_owner, Entry(mine.UUID, 1, asset, ""));
+            long refusedAfter = clock.ElapsedMilliseconds;
+            Task<(int Status, OSDMap Answer)> other = Task.Run(() => Post(m_stranger, Entry(strangers.UUID, 0, asset, "")));
+            Thread.Sleep(300);
+
+            Assert.That(refused["success"].AsBoolean(), Is.False);
+            Assert.That(refused["message"].AsString(), Is.EqualTo("That material cannot be used."), "as if the item never came");
+            Assert.That(refusedAfter, Is.LessThan(100), "refused at once, not after the grace");
+            Assert.That(other.IsCompleted, Is.False, "another agent's request is still waiting for its item");
+            Assert.That(first.Wait(5000) && other.Wait(5000), Is.True);
+            Assert.That(m_scene.GltfMaterials.TryEnterWait(m_owner), Is.True, "and both left the gate: the agent may wait again");
         }
 
         // ==== the document

@@ -20,7 +20,8 @@ namespace Halcyon.Region.Framework.Scenes
         /// </summary>
         public MaterialAssetUse NewMaterialAssetUse(UUID agentId, int graceMilliseconds = MaterialAssetUse.GraceMilliseconds)
         {
-            return new MaterialAssetUse(id => AgentInventoryNamesMaterial(agentId, id), id => LibraryNamesMaterial(CommsManager.LibraryRoot, id), IsStoredMaterial, graceMilliseconds);
+            return new MaterialAssetUse(id => AgentInventoryNamesMaterial(agentId, id), id => LibraryNamesMaterial(CommsManager.LibraryRoot, id), IsStoredMaterial, graceMilliseconds,
+                enterWait: () => GltfMaterials.TryEnterWait(agentId), leaveWait: () => GltfMaterials.LeaveWait(agentId));
         }
 
         /// <summary>
