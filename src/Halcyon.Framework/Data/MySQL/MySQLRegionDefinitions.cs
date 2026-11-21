@@ -104,6 +104,26 @@ namespace Halcyon.Data.MySQL
             }
         }
 
+        /// <summary>Whether a definition other than <paramref name="excluding"/> has this name under the column's collation (case, accents, width, canonical equivalence): the exact duplicate the unique key refuses as <c>name_taken</c>.</summary>
+        public bool NameExists(string name, Guid? excluding)
+        {
+            if (Halcyon.Data.MySQL.IdentifierText.HasUnpairedSurrogate(name))
+                return false;
+
+            Dictionary<string, object> parms = new Dictionary<string, object> { ["?name"] = name };
+            string other = String.Empty;
+            if (excluding != null)
+            {
+                parms["?self"] = Text(excluding.Value);
+                other = " AND id <> ?self";
+            }
+
+            using (ISimpleDB conn = m_connections.GetConnection())
+            {
+                return conn.QueryWithResults("SELECT id FROM region_definitions WHERE name = ?name" + other + " LIMIT 1", parms).Count > 0;
+            }
+        }
+
         /// <summary>Definitions whose name begins with <paramref name="namePrefix"/> (or all), <paramref name="take"/> from <paramref name="skip"/>, by name.</summary>
         public IReadOnlyList<RegionDefinition> Search(string namePrefix, int skip, int take)
         {

@@ -78,7 +78,15 @@ namespace Halcyon.Framework.Communications
                 }
             }
 
-            return name.Normalize(NormalizationForm.FormC);
+            try
+            {
+                return name.Normalize(NormalizationForm.FormC);
+            }
+            catch (ArgumentException)
+            {
+                // A non-character (U+FFFE, U+FFFF, U+FDD0 to U+FDEF) cannot be normalised: the name is left as it is and IsValidName refuses it.
+                return name;
+            }
         }
 
         /// <summary>A first name: <see cref="IsValidName"/> and no <c>.</c> (the user name <c>first.last</c> is split at its first dot).</summary>

@@ -121,7 +121,7 @@ namespace Halcyon.AdminApi.Regions
 
             PrincipalDocument caller = context.Principal();
             Guid id = body.Id ?? Guid.NewGuid();
-            JsonHttpResult<ApiError> unavailable = await NameRefusal(names, caller, "region.create", id, body.Name, body.AllowReservedName);
+            JsonHttpResult<ApiError> unavailable = await NameRefusal(definitions, names, caller, "region.create", id, body.Name, body.AllowReservedName);
             if (unavailable != null)
                 return unavailable;
 
@@ -160,7 +160,7 @@ namespace Halcyon.AdminApi.Regions
             PrincipalDocument caller = context.Principal();
             if (body.Name != null)
             {
-                JsonHttpResult<ApiError> unavailable = await NameRefusal(names, caller, "region.update", regionId, body.Name, body.AllowReservedName);
+                JsonHttpResult<ApiError> unavailable = await NameRefusal(definitions, names, caller, "region.update", regionId, body.Name, body.AllowReservedName);
                 if (unavailable != null)
                     return unavailable;
             }
@@ -184,7 +184,7 @@ namespace Halcyon.AdminApi.Regions
         /// The look-alike policy of a region's name (handoff brief 62, part B): null when the name may be used, the one refusal otherwise (it names neither the rule, the pattern nor the other region). A name that matches
         /// a reserved pattern is let through when the request asks for the override <b>and</b> the caller holds <c>names:override</c> (its own audit line); asking for it without the scope is refused whatever the name.
         /// </summary>
-        private static async Task<JsonHttpResult<ApiError>> NameRefusal(NameGuard names, PrincipalDocument caller, string op, Guid id, string name, bool? allowReserved)
+        private static async Task<JsonHttpResult<ApiError>> NameRefusal(MySQLRegionDefinitions definitions, NameGuard names, PrincipalDocument caller, string op, Guid id, string name, bool? allowReserved)
         {
             if (allowReserved == true && !caller.HasScope(Scopes.NamesOverride))
             {
@@ -196,6 +196,11 @@ namespace Halcyon.AdminApi.Regions
                 return null;
 
             NameVerdict verdict = await Task.Run(() => names.CheckSet(NameSet.Region, name, id.ToString("D")));
+
+            // A name that is the same as a definition's under the column's collation keeps the answer the API always gave (name_taken, from the write below): the look-alike policy is for what the key cannot see.
+            if (verdict == NameVerdict.Lookalike && await Task.Run(() => definitions.NameExists(name, id)))
+                return null;
+
             if (verdict == NameVerdict.Reserved && allowReserved == true)
             {
                 verdict = await Task.Run(() => names.CheckSet(NameSet.Region, name, id.ToString("D"), true));

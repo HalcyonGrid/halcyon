@@ -99,7 +99,15 @@ namespace Halcyon.Framework.Communications
                 }
             }
 
-            return name.Normalize(NormalizationForm.FormC);
+            try
+            {
+                return name.Normalize(NormalizationForm.FormC);
+            }
+            catch (ArgumentException)
+            {
+                // A non-character (U+FFFE, U+FFFF, U+FDD0 to U+FDEF) cannot be normalised: the name is left as it is and IsValidName refuses it.
+                return name;
+            }
         }
 
         /// <summary>The Unicode non-characters: U+FDD0 to U+FDEF, and the last two code points of every plane (U+FFFE and U+FFFF, U+1FFFE and U+1FFFF, up to U+10FFFF).</summary>

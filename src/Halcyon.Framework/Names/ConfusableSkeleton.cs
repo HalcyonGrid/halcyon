@@ -77,7 +77,7 @@ namespace Halcyon.Framework.Names
                 }
             }
 
-            return mapped.ToString().ToLowerInvariant().Normalize(NormalizationForm.FormD);
+            return Decomposed(mapped.ToString().ToLowerInvariant());
         }
 
         /// <summary>
@@ -145,7 +145,22 @@ namespace Halcyon.Framework.Names
                 text = clean.ToString();
             }
 
-            return text.Normalize(NormalizationForm.FormD);
+            try
+            {
+                return text.Normalize(NormalizationForm.FormD);
+            }
+            catch (ArgumentException)
+            {
+                // A non-character (U+FFFE, U+FFFF, U+FDD0 to U+FDEF) cannot be normalised: it is the replacement character, as an unpaired surrogate is.
+                StringBuilder clean = new StringBuilder(text.Length);
+                foreach (Rune rune in text.EnumerateRunes())
+                {
+                    int v = rune.Value;
+                    clean.Append(((v >= 0xFDD0 && v <= 0xFDEF) || (v & 0xFFFE) == 0xFFFE) ? "\uFFFD" : rune.ToString());
+                }
+
+                return clean.ToString().Normalize(NormalizationForm.FormD);
+            }
         }
 
         private static int IndexOfSource(int value)

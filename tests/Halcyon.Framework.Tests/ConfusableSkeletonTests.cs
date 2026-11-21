@@ -182,6 +182,20 @@ namespace Halcyon.Framework.Tests
         }
 
         [Test]
+        public void ANonCharacterNeverMakesAnException()
+        {
+            // string.Normalize refuses some code points (U+FFFF in a composition, for one): the skeleton takes the replacement character then, and keeps the character when the normaliser accepts it.
+            foreach (int nonCharacter in new[] { 0xFFFF, 0xFFFE, 0xFDD0, 0xFDEF, 0x1FFFF, 0x10FFFE })
+            {
+                string skeleton = null;
+                Assert.DoesNotThrow(() => skeleton = ConfusableSkeleton.Of("ab" + U(nonCharacter)), nonCharacter.ToString("X"));
+                Assert.That(skeleton, Does.StartWith("ab").And.Length.AtLeast(3));
+                Assert.DoesNotThrow(() => ConfusableSkeleton.OfFolded("AB" + U(nonCharacter)));
+                Assert.DoesNotThrow(() => ConfusableSkeleton.ForPatterns("AB" + U(nonCharacter)));
+            }
+        }
+
+        [Test]
         public void ATextOverTheBoundIsRefusedNotWorked()
         {
             Assert.That(ConfusableSkeleton.Of(new string('a', ConfusableSkeleton.MaxInputLength)), Has.Length.EqualTo(ConfusableSkeleton.MaxInputLength));

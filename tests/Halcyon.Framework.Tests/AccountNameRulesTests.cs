@@ -124,6 +124,22 @@ namespace Halcyon.Framework.Tests
         }
 
         [Test]
+        public void ANameWithANonCharacterIsNotNormalisedOrThrownAtItIsJustInvalid()
+        {
+            // string.Normalize throws on U+FFFE, U+FFFF and U+FDD0 to U+FDEF: a request with one must be a refusal, never a 500.
+            foreach (int nonCharacter in new[] { 0xFFFF, 0xFFFE, 0xFDD0, 0x1FFFF })
+            {
+                string name = "Jane" + U(nonCharacter);
+                Assert.That(AccountRules.NormalizeName(name), Is.EqualTo(name), "left as it is");
+                Assert.That(AccountRules.IsValidName(name), Is.False);
+                Assert.That(Halcyon.Framework.Communications.RegionDefinitionRules.NormalizeName("Bad" + U(nonCharacter) + "Name"), Is.EqualTo("Bad" + U(nonCharacter) + "Name"));
+                Assert.That(Halcyon.Framework.Communications.RegionDefinitionRules.IsValidName("Bad" + U(nonCharacter) + "Name"), Is.False);
+            }
+
+            Assert.That(Halcyon.Framework.Communications.RegionDefinitionRules.NormalizeName("Cafe\u0301 Isle"), Is.EqualTo("Caf\u00E9 Isle"), "a region name is composed");
+        }
+
+        [Test]
         public void TheLookAlikeUnicodeSpellingsAreValidNamesSoTheSkeletonMustTellThemApart()
         {
             // Rules decide what may be a name; look-alikes are the skeleton's business (NamePolicyTests).
