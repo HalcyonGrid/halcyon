@@ -1491,19 +1491,12 @@ namespace Halcyon.Framework
         public static byte[] StringToBytes256(string str)
         {
             if (String.IsNullOrEmpty(str)) { return Utils.EmptyBytes; }
-            if (str.Length > 254) str = str.Remove(254);
-            if (!str.EndsWith("\0")) { str += "\0"; }
-            
-            // Because this is UTF-8 encoding and not ASCII, it's possible we
-            // might have gotten an oversized array even after the string trim
-            byte[] data = UTF8.GetBytes(str);
-            if (data.Length > 256)
-            {
-                Array.Resize<byte>(ref data, 256);
-                data[255] = 0;
-            }
+            // The limit is in UTF-8 bytes and the cut falls between characters, never inside one (brief 62): a string
+            // that is too long ends at the last whole character that fits, and one null ends it.
+            str = TextLimits.TruncateUtf8(str, 254);
+            if (!str.EndsWith('\0')) { str += "\0"; }
 
-            return data;
+            return UTF8.GetBytes(str);
         }
 
         /// <summary>
@@ -1533,19 +1526,11 @@ namespace Halcyon.Framework
         public static byte[] StringToBytes1024(string str)
         {
             if (String.IsNullOrEmpty(str)) { return Utils.EmptyBytes; }
-            if (str.Length > 1023) str = str.Remove(1023);
-            if (!str.EndsWith("\0")) { str += "\0"; }
+            // As StringToBytes256: whole characters, at most 1023 bytes of them and one null.
+            str = TextLimits.TruncateUtf8(str, 1023);
+            if (!str.EndsWith('\0')) { str += "\0"; }
 
-            // Because this is UTF-8 encoding and not ASCII, it's possible we
-            // might have gotten an oversized array even after the string trim
-            byte[] data = UTF8.GetBytes(str);
-            if (data.Length > 1024)
-            {
-                Array.Resize<byte>(ref data, 1024);
-                data[1023] = 0;
-            }
-
-            return data;
+            return UTF8.GetBytes(str);
         }
 
         #region FireAndForget Threading Pattern

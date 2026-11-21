@@ -288,7 +288,7 @@ namespace Halcyon.Region.CoreModules.Agent.BotManager
             msg.fromAgentName = Name;
             // Cap the message length at 1024.
             if (message != null && message.Length > 1024)
-                msg.message = message.Substring(0, 1024);
+                msg.message = TextLimits.TruncateUtf16(message, 1024);
             else
                 msg.message = message;
             msg.dialog = (byte)InstantMessageDialog.MessageFromAgent;

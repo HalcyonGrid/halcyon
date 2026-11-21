@@ -41,6 +41,9 @@ namespace Halcyon.Framework.Serialization
 
         protected static ASCIIEncoding m_asciiEncoding = new ASCIIEncoding();
 
+        /// <summary>The names and the text of entries: UTF-8, so that a name with an accent, a script or an emoji in it is not written as question marks (brief 62).</summary>
+        protected static readonly UTF8Encoding m_utf8Encoding = new UTF8Encoding(false);
+
         /// <summary>
         /// Binary writer for the underlying stream
         /// </summary>
@@ -71,7 +74,7 @@ namespace Halcyon.Framework.Serialization
         /// <param name="data"></param>
         public void WriteFile(string filePath, string data)
         {
-            WriteFile(filePath, m_asciiEncoding.GetBytes(data));
+            WriteFile(filePath, m_utf8Encoding.GetBytes(data));
         }
 
         /// <summary>
@@ -81,8 +84,9 @@ namespace Halcyon.Framework.Serialization
         /// <param name="data"></param>
         public void WriteFile(string filePath, byte[] data)
         {
-            if (filePath.Length > 100)
-                WriteEntry("././@LongLink", m_asciiEncoding.GetBytes(filePath), 'L');
+            // The name field holds 100 bytes: a longer name, counted in UTF-8 bytes and not in characters, goes in a GNU long-name entry first.
+            if (m_utf8Encoding.GetByteCount(filePath) > 100)
+                WriteEntry("././@LongLink", m_utf8Encoding.GetBytes(filePath), 'L');
 
             char fileType;
 
@@ -150,7 +154,8 @@ namespace Halcyon.Framework.Serialization
             byte[] header = new byte[512];
 
             // file path field (100)
-            byte[] nameBytes = m_asciiEncoding.GetBytes(filePath);
+            // (cut between characters when it does not fit: the long-name entry has the whole of it)
+            byte[] nameBytes = m_utf8Encoding.GetBytes(TextLimits.TruncateUtf8(filePath, 100));
             int nameSize = (nameBytes.Length >= 100) ? 100 : nameBytes.Length;
             Array.Copy(nameBytes, header, nameSize);
 

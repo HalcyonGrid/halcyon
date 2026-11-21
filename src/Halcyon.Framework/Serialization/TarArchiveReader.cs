@@ -64,6 +64,9 @@ namespace Halcyon.Framework.Serialization
 
         protected static ASCIIEncoding m_asciiEncoding = new ASCIIEncoding();
 
+        /// <summary>The names and the text of entries: UTF-8, so that a name with an accent, a script or an emoji in it is not written as question marks (brief 62).</summary>
+        protected static readonly UTF8Encoding m_utf8Encoding = new UTF8Encoding(false);
+
         /// <summary>
         /// Binary reader for the underlying stream
         /// </summary>
@@ -133,13 +136,13 @@ namespace Halcyon.Framework.Serialization
                 int longNameLength = ConvertOctalBytesToDecimal(header, 124, 11);
                 if (longNameLength < 0 || longNameLength > 4096)
                     throw new TarLimitExceededException();
-                tarHeader.FilePath = m_asciiEncoding.GetString(ReadData(longNameLength));
+                tarHeader.FilePath = m_utf8Encoding.GetString(ReadData(longNameLength)).TrimEnd('\0');
                 //m_log.DebugFormat("[TAR ARCHIVE READER]: Got long file name {0}", tarHeader.FilePath);
                 header = m_br.ReadBytes(512);
             }
             else
             {
-                tarHeader.FilePath = m_asciiEncoding.GetString(header, 0, 100);
+                tarHeader.FilePath = m_utf8Encoding.GetString(header, 0, 100);
                 tarHeader.FilePath = tarHeader.FilePath.Trim(m_nullCharArray);
                 //m_log.DebugFormat("[TAR ARCHIVE READER]: Got short file name {0}", tarHeader.FilePath);
             }
