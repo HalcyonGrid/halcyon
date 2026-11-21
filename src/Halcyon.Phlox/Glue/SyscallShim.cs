@@ -611,6 +611,32 @@ namespace Halcyon.Phlox.Glue
 				Shim_llSetLinkGLTFOverrides,    //546
 				Shim_llIsLinkGLTFMaterial,      //547
 				Shim_llSetEnvironment,          //548
+				Shim_llOrd,                     //549
+				Shim_llChar,                    //550
+				Shim_llReplaceSubString,        //551
+				Shim_llHash,                    //552
+				Shim_llXorBase64,               //553
+				Shim_llList2ListSlice,          //554
+				Shim_llListFindStrided,         //555
+				Shim_llListFindListNext,        //556
+				Shim_llListSortStrided,         //557
+				Shim_llComputeHash,             //558
+				Shim_llHMAC,                    //559
+				Shim_llSHA256String,            //560
+				Shim_llsRGB2Linear,             //561
+				Shim_llLinear2sRGB,             //562
+				Shim_llGetInventoryDesc,        //563
+				Shim_llGetObjectLinkKey,        //564
+				Shim_llName2Key,                //565
+				Shim_llGetDayLength,            //566
+				Shim_llGetDayOffset,            //567
+				Shim_llGetRegionDayLength,      //568
+				Shim_llGetRegionDayOffset,      //569
+				Shim_llGetRegionTimeOfDay,      //570
+				Shim_llGetSunRotation,          //571
+				Shim_llGetRegionSunRotation,    //572
+				Shim_llGetMoonRotation,         //573
+				Shim_llGetRegionMoonRotation,   //574
         };
 
         public void SetScriptEventFlags()
@@ -5806,6 +5832,253 @@ namespace Halcyon.Phlox.Glue
             Vector3 p0 = ConvToVector(self._interpreter.ScriptState.Operands.Pop());
 
             int ret = self._systemAPI.llSetEnvironment(p0, p1);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llOrd(SyscallShim self)
+        {
+            int p1 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            int ret = self._systemAPI.llOrd(p0, p1);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llChar(SyscallShim self)
+        {
+            int p0 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+
+            string ret = self._systemAPI.llChar(p0);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llReplaceSubString(SyscallShim self)
+        {
+            int p3 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            string p2 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            string p1 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            string ret = self._systemAPI.llReplaceSubString(p0, p1, p2, p3);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llHash(SyscallShim self)
+        {
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            int ret = self._systemAPI.llHash(p0);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llXorBase64(SyscallShim self)
+        {
+            string p1 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            string ret = self._systemAPI.llXorBase64(p0, p1);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llList2ListSlice(SyscallShim self)
+        {
+            int p4 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            int p3 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            int p2 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            int p1 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            LSLList p0 = ConvToLSLList(self._interpreter.ScriptState.Operands.Pop());
+
+            LSLList ret = self._systemAPI.llList2ListSlice(p0, p1, p2, p3, p4);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llListFindStrided(SyscallShim self)
+        {
+            int p4 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            int p3 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            int p2 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            LSLList p1 = ConvToLSLList(self._interpreter.ScriptState.Operands.Pop());
+            LSLList p0 = ConvToLSLList(self._interpreter.ScriptState.Operands.Pop());
+
+            int ret = self._systemAPI.llListFindStrided(p0, p1, p2, p3, p4);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llListFindListNext(SyscallShim self)
+        {
+            int p2 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            LSLList p1 = ConvToLSLList(self._interpreter.ScriptState.Operands.Pop());
+            LSLList p0 = ConvToLSLList(self._interpreter.ScriptState.Operands.Pop());
+
+            int ret = self._systemAPI.llListFindListNext(p0, p1, p2);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llListSortStrided(SyscallShim self)
+        {
+            int p3 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            int p2 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            int p1 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            LSLList p0 = ConvToLSLList(self._interpreter.ScriptState.Operands.Pop());
+
+            LSLList ret = self._systemAPI.llListSortStrided(p0, p1, p2, p3);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llComputeHash(SyscallShim self)
+        {
+            string p1 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            string ret = self._systemAPI.llComputeHash(p0, p1);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llHMAC(SyscallShim self)
+        {
+            string p2 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            string p1 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            string ret = self._systemAPI.llHMAC(p0, p1, p2);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llSHA256String(SyscallShim self)
+        {
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            string ret = self._systemAPI.llSHA256String(p0);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llsRGB2Linear(SyscallShim self)
+        {
+            Vector3 p0 = ConvToVector(self._interpreter.ScriptState.Operands.Pop());
+
+            Vector3 ret = self._systemAPI.llsRGB2Linear(p0);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llLinear2sRGB(SyscallShim self)
+        {
+            Vector3 p0 = ConvToVector(self._interpreter.ScriptState.Operands.Pop());
+
+            Vector3 ret = self._systemAPI.llLinear2sRGB(p0);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llGetInventoryDesc(SyscallShim self)
+        {
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            string ret = self._systemAPI.llGetInventoryDesc(p0);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llGetObjectLinkKey(SyscallShim self)
+        {
+            int p1 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            string ret = self._systemAPI.llGetObjectLinkKey(p0, p1);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llName2Key(SyscallShim self)
+        {
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            string ret = self._systemAPI.llName2Key(p0);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llGetDayLength(SyscallShim self)
+        {
+
+            int ret = self._systemAPI.llGetDayLength();
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llGetDayOffset(SyscallShim self)
+        {
+
+            int ret = self._systemAPI.llGetDayOffset();
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llGetRegionDayLength(SyscallShim self)
+        {
+
+            int ret = self._systemAPI.llGetRegionDayLength();
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llGetRegionDayOffset(SyscallShim self)
+        {
+
+            int ret = self._systemAPI.llGetRegionDayOffset();
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llGetRegionTimeOfDay(SyscallShim self)
+        {
+
+            float ret = self._systemAPI.llGetRegionTimeOfDay();
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llGetSunRotation(SyscallShim self)
+        {
+
+            Quaternion ret = self._systemAPI.llGetSunRotation();
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llGetRegionSunRotation(SyscallShim self)
+        {
+
+            Quaternion ret = self._systemAPI.llGetRegionSunRotation();
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llGetMoonRotation(SyscallShim self)
+        {
+
+            Quaternion ret = self._systemAPI.llGetMoonRotation();
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llGetRegionMoonRotation(SyscallShim self)
+        {
+
+            Quaternion ret = self._systemAPI.llGetRegionMoonRotation();
 
             self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
         }

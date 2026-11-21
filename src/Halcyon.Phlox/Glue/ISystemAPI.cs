@@ -573,5 +573,31 @@ namespace Halcyon.Phlox.Glue
         void llSetLinkGLTFOverrides(int link, int face, LSLList parameters);
         int llIsLinkGLTFMaterial(int link, int face);
         int llSetEnvironment(Vector3 position, LSLList parameters);
+        int llOrd(string val, int index);
+        string llChar(int val);
+        string llReplaceSubString(string src, string pattern, string replacement_pattern, int count);
+        int llHash(string val);
+        string llXorBase64(string str1, string str2);
+        LSLList llList2ListSlice(LSLList src, int start_index, int end_index, int stride, int slice_index);
+        int llListFindStrided(LSLList src, LSLList test, int start_index, int end_index, int stride);
+        int llListFindListNext(LSLList src, LSLList test, int instance);
+        LSLList llListSortStrided(LSLList src, int stride, int stride_index, int ascending);
+        string llComputeHash(string message, string algorithm);
+        string llHMAC(string private_key, string msg, string algorithm);
+        string llSHA256String(string src);
+        Vector3 llsRGB2Linear(Vector3 srgb);
+        Vector3 llLinear2sRGB(Vector3 color);
+        string llGetInventoryDesc(string item);
+        string llGetObjectLinkKey(string object_id, int link);
+        string llName2Key(string name);
+        int llGetDayLength();
+        int llGetDayOffset();
+        int llGetRegionDayLength();
+        int llGetRegionDayOffset();
+        float llGetRegionTimeOfDay();
+        Quaternion llGetSunRotation();
+        Quaternion llGetRegionSunRotation();
+        Quaternion llGetMoonRotation();
+        Quaternion llGetRegionMoonRotation();
     }
 }

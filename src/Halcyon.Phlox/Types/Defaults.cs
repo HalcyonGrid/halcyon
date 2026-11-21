@@ -3851,6 +3851,188 @@ namespace Halcyon.Phlox.Types
                 ParamNames = new string[] {"position", "params"},
                 TableIndex = 548
             }},
+            {"llOrd", new FunctionSig {
+                FunctionName =  "llOrd",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {VarType.String, VarType.Integer},
+                ParamNames = new string[] {"val", "index"},
+                TableIndex = 549
+            }},
+            {"llChar", new FunctionSig {
+                FunctionName =  "llChar",
+                ReturnType = VarType.String,
+                ParamTypes = new VarType[] {VarType.Integer},
+                ParamNames = new string[] {"val"},
+                TableIndex = 550
+            }},
+            {"llReplaceSubString", new FunctionSig {
+                FunctionName =  "llReplaceSubString",
+                ReturnType = VarType.String,
+                ParamTypes = new VarType[] {VarType.String, VarType.String, VarType.String, VarType.Integer},
+                ParamNames = new string[] {"src", "pattern", "replacement_pattern", "count"},
+                TableIndex = 551
+            }},
+            {"llHash", new FunctionSig {
+                FunctionName =  "llHash",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {VarType.String},
+                ParamNames = new string[] {"val"},
+                TableIndex = 552
+            }},
+            {"llXorBase64", new FunctionSig {
+                FunctionName =  "llXorBase64",
+                ReturnType = VarType.String,
+                ParamTypes = new VarType[] {VarType.String, VarType.String},
+                ParamNames = new string[] {"str1", "str2"},
+                TableIndex = 553
+            }},
+            {"llList2ListSlice", new FunctionSig {
+                FunctionName =  "llList2ListSlice",
+                ReturnType = VarType.List,
+                ParamTypes = new VarType[] {VarType.List, VarType.Integer, VarType.Integer, VarType.Integer, VarType.Integer},
+                ParamNames = new string[] {"src", "start_index", "end_index", "stride", "slice_index"},
+                TableIndex = 554
+            }},
+            {"llListFindStrided", new FunctionSig {
+                FunctionName =  "llListFindStrided",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {VarType.List, VarType.List, VarType.Integer, VarType.Integer, VarType.Integer},
+                ParamNames = new string[] {"src", "test", "start_index", "end_index", "stride"},
+                TableIndex = 555
+            }},
+            {"llListFindListNext", new FunctionSig {
+                FunctionName =  "llListFindListNext",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {VarType.List, VarType.List, VarType.Integer},
+                ParamNames = new string[] {"src", "test", "instance"},
+                TableIndex = 556
+            }},
+            {"llListSortStrided", new FunctionSig {
+                FunctionName =  "llListSortStrided",
+                ReturnType = VarType.List,
+                ParamTypes = new VarType[] {VarType.List, VarType.Integer, VarType.Integer, VarType.Integer},
+                ParamNames = new string[] {"src", "stride", "stride_index", "ascending"},
+                TableIndex = 557
+            }},
+            {"llComputeHash", new FunctionSig {
+                FunctionName =  "llComputeHash",
+                ReturnType = VarType.String,
+                ParamTypes = new VarType[] {VarType.String, VarType.String},
+                ParamNames = new string[] {"message", "algorithm"},
+                TableIndex = 558
+            }},
+            {"llHMAC", new FunctionSig {
+                FunctionName =  "llHMAC",
+                ReturnType = VarType.String,
+                ParamTypes = new VarType[] {VarType.String, VarType.String, VarType.String},
+                ParamNames = new string[] {"private_key", "msg", "algorithm"},
+                TableIndex = 559
+            }},
+            {"llSHA256String", new FunctionSig {
+                FunctionName =  "llSHA256String",
+                ReturnType = VarType.String,
+                ParamTypes = new VarType[] {VarType.String},
+                ParamNames = new string[] {"src"},
+                TableIndex = 560
+            }},
+            {"llsRGB2Linear", new FunctionSig {
+                FunctionName =  "llsRGB2Linear",
+                ReturnType = VarType.Vector,
+                ParamTypes = new VarType[] {VarType.Vector},
+                ParamNames = new string[] {"srgb"},
+                TableIndex = 561
+            }},
+            {"llLinear2sRGB", new FunctionSig {
+                FunctionName =  "llLinear2sRGB",
+                ReturnType = VarType.Vector,
+                ParamTypes = new VarType[] {VarType.Vector},
+                ParamNames = new string[] {"color"},
+                TableIndex = 562
+            }},
+            {"llGetInventoryDesc", new FunctionSig {
+                FunctionName =  "llGetInventoryDesc",
+                ReturnType = VarType.String,
+                ParamTypes = new VarType[] {VarType.String},
+                ParamNames = new string[] {"item"},
+                TableIndex = 563
+            }},
+            {"llGetObjectLinkKey", new FunctionSig {
+                FunctionName =  "llGetObjectLinkKey",
+                ReturnType = VarType.Key,
+                ParamTypes = new VarType[] {VarType.Key, VarType.Integer},
+                ParamNames = new string[] {"object_id", "link"},
+                TableIndex = 564
+            }},
+            {"llName2Key", new FunctionSig {
+                FunctionName =  "llName2Key",
+                ReturnType = VarType.Key,
+                ParamTypes = new VarType[] {VarType.String},
+                ParamNames = new string[] {"name"},
+                TableIndex = 565
+            }},
+            {"llGetDayLength", new FunctionSig {
+                FunctionName =  "llGetDayLength",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {},
+                ParamNames = new string[] {},
+                TableIndex = 566
+            }},
+            {"llGetDayOffset", new FunctionSig {
+                FunctionName =  "llGetDayOffset",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {},
+                ParamNames = new string[] {},
+                TableIndex = 567
+            }},
+            {"llGetRegionDayLength", new FunctionSig {
+                FunctionName =  "llGetRegionDayLength",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {},
+                ParamNames = new string[] {},
+                TableIndex = 568
+            }},
+            {"llGetRegionDayOffset", new FunctionSig {
+                FunctionName =  "llGetRegionDayOffset",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {},
+                ParamNames = new string[] {},
+                TableIndex = 569
+            }},
+            {"llGetRegionTimeOfDay", new FunctionSig {
+                FunctionName =  "llGetRegionTimeOfDay",
+                ReturnType = VarType.Float,
+                ParamTypes = new VarType[] {},
+                ParamNames = new string[] {},
+                TableIndex = 570
+            }},
+            {"llGetSunRotation", new FunctionSig {
+                FunctionName =  "llGetSunRotation",
+                ReturnType = VarType.Rotation,
+                ParamTypes = new VarType[] {},
+                ParamNames = new string[] {},
+                TableIndex = 571
+            }},
+            {"llGetRegionSunRotation", new FunctionSig {
+                FunctionName =  "llGetRegionSunRotation",
+                ReturnType = VarType.Rotation,
+                ParamTypes = new VarType[] {},
+                ParamNames = new string[] {},
+                TableIndex = 572
+            }},
+            {"llGetMoonRotation", new FunctionSig {
+                FunctionName =  "llGetMoonRotation",
+                ReturnType = VarType.Rotation,
+                ParamTypes = new VarType[] {},
+                ParamNames = new string[] {},
+                TableIndex = 573
+            }},
+            {"llGetRegionMoonRotation", new FunctionSig {
+                FunctionName =  "llGetRegionMoonRotation",
+                ReturnType = VarType.Rotation,
+                ParamTypes = new VarType[] {},
+                ParamNames = new string[] {},
+                TableIndex = 574
+            }},
      };
 	}
 }

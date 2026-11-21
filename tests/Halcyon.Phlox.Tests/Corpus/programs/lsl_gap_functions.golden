@@ -1,0 +1,167 @@
+== diagnostics
+== assembly
+.globals 6
+.statedef default
+linit.g 0
+sinit.g 1
+iinit.g 2
+finit.g 3
+vinit.g 4
+rinit.g 5
+halt
+.evt default/state_entry: args=0, locals=1
+sconst "abc"
+iconst 1
+syscall llOrd()
+gstore 2
+iconst 97
+syscall llChar()
+gstore 1
+sconst "a-b-c"
+sconst "-"
+sconst "+"
+iconst 0
+syscall llReplaceSubString()
+gstore 1
+sconst "hash me"
+syscall llHash()
+gstore 2
+sconst "SGVsbG8="
+sconst "S0VZ"
+syscall llXorBase64()
+gstore 1
+iconst 0
+iconst 1
+iconst 2
+iconst 3
+iconst 4
+iconst 5
+iconst 6
+buildlist 7
+iconst 0
+iconst -1
+iconst 3
+iconst 1
+syscall llList2ListSlice()
+gstore 0
+sconst "a"
+iconst 0
+sconst "b"
+iconst 1
+buildlist 4
+sconst "b"
+buildlist 1
+iconst 0
+iconst -1
+iconst 2
+syscall llListFindStrided()
+gstore 2
+iconst 1
+iconst 2
+iconst 1
+iconst 2
+buildlist 4
+iconst 1
+iconst 2
+buildlist 2
+iconst 1
+syscall llListFindListNext()
+gstore 2
+sconst "b"
+iconst 2
+sconst "a"
+iconst 1
+buildlist 4
+iconst 2
+iconst 1
+iconst 1
+syscall llListSortStrided()
+gstore 0
+sconst "message"
+sconst "sha256"
+syscall llComputeHash()
+gstore 1
+sconst "key"
+sconst "message"
+sconst "sha1"
+syscall llHMAC()
+gstore 1
+sconst "message"
+syscall llSHA256String()
+gstore 1
+vconst <0.5,0.5,0.5>
+syscall llsRGB2Linear()
+gstore 4
+vconst <0.5,0.5,0.5>
+syscall llLinear2sRGB()
+gstore 4
+sconst "notecard"
+syscall llGetInventoryDesc()
+gstore 1
+syscall llGetKey()
+iconst 1
+syscall llGetObjectLinkKey()
+store 0
+sconst "Someone Resident"
+syscall llName2Key()
+store 0
+syscall llGetDayLength()
+gstore 2
+syscall llGetDayOffset()
+gstore 2
+syscall llGetRegionDayLength()
+gstore 2
+syscall llGetRegionDayOffset()
+gstore 2
+syscall llGetRegionTimeOfDay()
+gstore 3
+syscall llGetSunRotation()
+gstore 5
+syscall llGetRegionSunRotation()
+gstore 5
+syscall llGetMoonRotation()
+gstore 5
+syscall llGetRegionMoonRotation()
+gstore 5
+ret
+== script
+version 1
+globals 6
+const 0 string "abc"
+const 1 string "a-b-c"
+const 2 string "-"
+const 3 string "+"
+const 4 string "hash me"
+const 5 string "SGVsbG8="
+const 6 string "S0VZ"
+const 7 string "a"
+const 8 string "b"
+const 9 string "message"
+const 10 string "sha256"
+const 11 string "key"
+const 12 string "sha1"
+const 13 vector 0.5(3f000000) 0.5(3f000000) 0.5(3f000000)
+const 14 string "notecard"
+const 15 string "Someone Resident"
+event state=0 name=state_entry type=29 args=0 locals=1 address=31
+bytecode 597
+  7900000000780000000174000000027500000003760000000477000000055f0b
+  0000000009000000015e00000225070000000209000000615e00000226070000
+  00010b000000010b000000020b0000000309000000005e000002270700000001
+  0b000000045e0000022807000000020b000000050b000000065e000002290700
+  0000010900000000090000000109000000020900000003090000000409000000
+  0509000000066800000007090000000009ffffffff090000000309000000015e
+  0000022a07000000000b0000000709000000000b000000080900000001680000
+  00040b000000086800000001090000000009ffffffff09000000025e0000022b
+  0700000002090000000109000000020900000001090000000268000000040900
+  0000010900000002680000000209000000015e0000022c07000000020b000000
+  0809000000020b00000007090000000168000000040900000002090000000109
+  000000015e0000022d07000000000b000000090b0000000a5e0000022e070000
+  00010b0000000b0b000000090b0000000c5e0000022f07000000010b00000009
+  5e0000023007000000010c0000000d5e0000023107000000040c0000000d5e00
+  00023207000000040b0000000e5e0000023307000000015e0000007909000000
+  015e0000023403000000000b0000000f5e0000023503000000005e0000023607
+  000000025e0000023707000000025e0000023807000000025e00000239070000
+  00025e0000023a07000000035e0000023b07000000055e0000023c0700000005
+  5e0000023d07000000055e0000023e07000000055d
+protobuf 781 sha256 f52bcc339d4c8f0d0014ac9849d9270d4dfb09df929a2f4ab928ab47fa24dcfe

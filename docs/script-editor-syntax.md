@@ -31,7 +31,7 @@ makes the file.
 
 | | |
 | --- | --- |
-| Source | `Defaults.SystemMethods` (543 functions: name, return type, argument names and types), `DefaultConstants.Constants` (name, type, value) and `SupportedEventList` (36 events: name and argument types), in `src/Halcyon.Phlox`. **The file is made from them every time, nothing is copied by hand**, so a function added to the tables is in the file the next build. |
+| Source | `Defaults.SystemMethods` (575 functions: name, return type, argument names and types), `DefaultConstants.Constants` (name, type, value) and `SupportedEventList` (36 events: name and argument types), in `src/Halcyon.Phlox`. **The file is made from them every time, nothing is copied by hand**, so a function added to the tables is in the file the next build. |
 | Aliases | Every `iwName` also as `halName` and every `IW_NAME` as `HAL_NAME` (the compiler accepts both and makes the same bytecode); the alias's tooltip says "Another name for iwName: the same function." |
 | Event arguments | The event table has types only; the names (`num_detected`, `tnum`, ...) are in `LslSyntaxDocument.EventArgumentNames`. **A new event needs its names there**: `LslSyntaxDocumentTests` fails until it has them (an unnamed event is still offered, with `arg1`, `arg2`...). |
 | Tooltips | **Name and signature only for functions and constants**: Halcyon has no description text of its own for them and **none is copied from Second Life's pages** (the repository takes no text from there). The control words and the types have a line each, written for Halcyon. |
