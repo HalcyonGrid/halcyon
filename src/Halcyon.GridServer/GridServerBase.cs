@@ -87,6 +87,14 @@ namespace Halcyon.Grid.GridServer
             if (!String.IsNullOrWhiteSpace(m_config.DatabaseConnect))
                 m_config.Registration = new Halcyon.Data.MySQL.RegistrationSetting(new Halcyon.Data.MySQL.MySQLGridSettings(m_config.DatabaseConnect), m_config.AllowRegionRegistration, TimeSpan.Zero);
 
+            // The look-alike policy for a region that registers (handoff brief 62, part B): a name that looks like another region's, or matches a reserved pattern, is logged and kept, never refused.
+            // [NamePolicy] from the environment, as [AdminApi] is: HALCYON__NAMEPOLICY__CONFUSABLES.
+            if (!String.IsNullOrWhiteSpace(m_config.DatabaseConnect))
+            {
+                Halcyon.Framework.Names.NameGuard.Shared = new Halcyon.Framework.Names.NameGuard(new Halcyon.Data.MySQL.MySQLNameStore(m_config.DatabaseConnect),
+                    Halcyon.Framework.Names.NamePolicySettings.From(new Halcyon.Configuration.EnvironmentConfigSource()));
+            }
+
             m_log.Info("[GRID]: Starting HTTP process");
             m_httpServer = new BaseHttpServer(m_config.HttpPort, null);
             HealthHttpHandler.Register(m_httpServer, Health);

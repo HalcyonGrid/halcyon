@@ -210,9 +210,11 @@ namespace Halcyon.AdminApi.Tests
 
             (string Method, string Path, object Body, string Reason)[] refused =
             {
-                ("POST", "/v1/users", new { firstName = "A", lastName = "Valid", password = secret }, "a one-letter first name"),
+                ("POST", "/v1/users", new { firstName = "Jane:Doe", lastName = "Valid", password = secret }, "a colon in a name"),
+                ("POST", "/v1/users", new { firstName = "Jane\u200Dx", lastName = "Valid", password = secret }, "an invisible joiner in a name"),
+                ("POST", "/v1/users", new { firstName = "Jane", lastName = "Doe", password = secret, allowReservedName = "yes" }, "a switch that is not a boolean"),
                 ("POST", "/v1/users", new { firstName = "Has Space", lastName = "Valid", password = secret }, "a space in a name"),
-                ("POST", "/v1/users", new { firstName = "Jane", lastName = "Do.e", password = secret }, "a dot in a name"),
+                ("POST", "/v1/users", new { firstName = "Ja.ne", lastName = "Doe", password = secret }, "a dot in a first name"),
                 ("POST", "/v1/users", new { firstName = "Jane", lastName = "Doe", password = "short" }, "a short password"),
                 ("POST", "/v1/users", new { firstName = "Jane", lastName = "Doe", password = secret, email = "not-an-address" }, "an email with no at sign"),
                 ("POST", "/v1/users", new { firstName = "Jane", lastName = "Doe", password = secret, startRegionX = 2000000u }, "a start region out of range"),
@@ -322,19 +324,21 @@ namespace Halcyon.AdminApi.Tests
 
         // ---- the rules, as functions ----
 
+        // The account name rule is tested whole in AccountNameRulesTests (Halcyon.Framework.Tests); this pins that the route's rule is that one, not the old ASCII one.
         [TestCase("Jane", true)]
         [TestCase("J4ne", true)]
         [TestCase("42", true)]
-        [TestCase("J", false)]
+        [TestCase("J", true)]
+        [TestCase("\u738B", true)]
+        [TestCase("J\u00E1ne", true)]
+        [TestCase("Jane_Doe", true)]
         [TestCase("", false)]
         [TestCase(null, false)]
         [TestCase("Jane Doe", false)]
-        [TestCase("Jane.Doe", false)]
-        [TestCase("Jane_Doe", false)]
-        [TestCase("Jáne", false)]
+        [TestCase("Jane:Doe", false)]
         [TestCase("Jane\n", false)]
         [TestCase("\U0001F600\U0001F600", false)]
-        public void ANameIsTwoToThirtyTwoAsciiLettersOrDigits(string name, bool valid)
+        public void ANameIsOneToThirtyTwoLettersMarksOrDigitsOfAnyScript(string name, bool valid)
         {
             Assert.That(AccountRules.IsValidName(name), Is.EqualTo(valid));
         }

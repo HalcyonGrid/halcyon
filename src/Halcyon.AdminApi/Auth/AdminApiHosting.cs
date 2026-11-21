@@ -8,6 +8,7 @@ using LibreMetaverse;
 using Microsoft.AspNetCore.Routing;
 using Halcyon.Data.MySQL;
 using Halcyon.Framework.Communications;
+using Halcyon.Framework.Names;
 using MySqlConnector;
 
 namespace Halcyon.AdminApi.Auth
@@ -131,9 +132,15 @@ namespace Halcyon.AdminApi.Auth
                 if (logoff != null)
                     Grid.LogoffRoutes.Map(group, logoff);
             };
+            // The look-alike policy of the names (handoff brief 62, part B): the user layer's own guard when the process gave it one, the default (refuse) otherwise.
+            MySQLNameStore nameStore = new MySQLNameStore(coreConnection);
+            NameGuard guard = users?.Names ?? new NameGuard(nameStore, new NamePolicySettings());
+
             List<AdminApiRouteGroup> groups = AccessRoutes.Groups(accounts, new MySQLAdminAccess(coreConnection), accountRoutes)
-                .Concat(new[] { Regions.RegionRoutes.Group(new MySQLRegionDefinitions(coreConnection)) })
+                .Concat(new[] { Regions.RegionRoutes.Group(new MySQLRegionDefinitions(coreConnection), guard) })
                 .ToList();
+            if (users != null)
+                groups.Add(Names.NameRoutes.Group(nameStore, guard));
 
             // The estates (ADR 0037, brief 43 stage 3): where the accounts are, because an owner or a manager must be one.
             if (users != null)

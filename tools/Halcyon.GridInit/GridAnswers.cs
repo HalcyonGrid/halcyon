@@ -314,12 +314,14 @@ namespace Halcyon.GridInit
             if (set.Has("admin-name"))
             {
                 string[] parts = set.Value("admin-name").Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
-                if (parts.Length != 2 || !AccountRules.IsValidName(parts[0]) || !AccountRules.IsValidName(parts[1]))
-                    problems.Add("--admin-name must be \"First Last\", each 2 to 32 ASCII letters and digits.");
+                string first = parts.Length == 2 ? AccountRules.NormalizeName(parts[0]) : null;
+                string last = parts.Length == 2 ? AccountRules.NormalizeName(parts[1]) : null;
+                if (parts.Length != 2 || !AccountRules.IsValidFirstName(first) || !AccountRules.IsValidName(last))
+                    problems.Add("--admin-name must be \"First Last\", each 1 to 32 letters, marks and digits of any script (the first with no dot).");
                 else
                 {
-                    a.AdminFirstName = parts[0];
-                    a.AdminLastName = parts[1];
+                    a.AdminFirstName = first;
+                    a.AdminLastName = last;
                 }
             }
             else

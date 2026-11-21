@@ -28,6 +28,7 @@
     <Project Path="tools/Halcyon.DevGrid/Halcyon.DevGrid.csproj" />
     <Project Path="tools/Halcyon.SeedBuilder/Halcyon.SeedBuilder.csproj" />
     <Project Path="tools/Halcyon.StarterOutfit/Halcyon.StarterOutfit.csproj" />
+    <Project Path="tools/Halcyon.UnicodeData/Halcyon.UnicodeData.csproj" />
     <Project Path="tools/Halcyon.Phlox.CompilerRunner/Halcyon.Phlox.CompilerRunner.csproj" />
     <Project Path="tools/Chattel.SpeedTests/SpeedTests.csproj" />
   </Folder>
@@ -58,6 +59,7 @@
     <Project Path="tests/Halcyon.Scripting.Tests/Halcyon.Scripting.Tests.csproj" />
     <Project Path="tests/Halcyon.SeedBuilder.Tests/Halcyon.SeedBuilder.Tests.csproj" />
     <Project Path="tests/Halcyon.StarterOutfit.Tests/Halcyon.StarterOutfit.Tests.csproj" />
+    <Project Path="tests/Halcyon.UnicodeData.Tests/Halcyon.UnicodeData.Tests.csproj" />
     <Project Path="tests/Halcyon.ServiceHost.TestService/Halcyon.ServiceHost.TestService.csproj" />
     <Project Path="tests/Halcyon.ServiceHost.Tests/Halcyon.ServiceHost.Tests.csproj" />
     <Project Path="tests/Halcyon.SharedStore.Tests/Halcyon.SharedStore.Tests.csproj" />

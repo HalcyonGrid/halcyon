@@ -26,7 +26,7 @@ namespace Halcyon.GridInit.Tests
         [TestCase("admin-name", null, "--admin-name is required")]
         [TestCase("whip-host", null, "--whip-host is required")]
         [TestCase("admin-name", "OnlyOne", "--admin-name must be")]
-        [TestCase("admin-name", "A B", "--admin-name must be")]
+        [TestCase("admin-name", "A:B C", "--admin-name must be")]
         [TestCase("schema", "bad name", "--schema must be")]
         [TestCase("schema", "halcyon_rdb", "must differ")]
         [TestCase("limited-user", "x'; DROP USER 'root", "--limited-user must be")]

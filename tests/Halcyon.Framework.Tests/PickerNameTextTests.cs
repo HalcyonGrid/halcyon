@@ -5,8 +5,9 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// The text a name search is made from (brief 20 session C review): the characters the legacy search keeps are ASCII letters and digits and the space between a first and a last name, and a text with
-    /// none of them finds nothing, where it used to build <c>LIKE '%'</c> and list the first hundred accounts.
+    /// The text a name search is made from (brief 20 session C review): the characters the legacy search keeps are the letters, marks and digits of any script (account names are Unicode since brief 62, part B),
+    /// the apostrophe and the hyphen-minus an account name may hold, and the space between a first and a last name; a text with none of them finds nothing, where it used to build <c>LIKE '%'</c> and list
+    /// the first hundred accounts.
     /// </summary>
     [TestFixture]
     public class PickerNameTextTests
@@ -17,8 +18,14 @@ namespace Halcyon.Framework.Tests
         [TestCase("!!", "")]
         [TestCase("%%", "")]
         [TestCase("__", "")]
-        [TestCase("éé", "")]
-        [TestCase("Éric", "ric")]
+        [TestCase("\u00E9\u00E9", "\u00E9\u00E9", TestName = "accented letters are kept: account names are Unicode")]
+        [TestCase("\u00C9ric", "\u00C9ric")]
+        [TestCase("\u738B\u4F1F", "\u738B\u4F1F")]
+        [TestCase("\u0418\u0432\u0430\u043D \u041E\u043B\u044C\u0433\u0430", "\u0418\u0432\u0430\u043D \u041E\u043B\u044C\u0433\u0430")]
+        [TestCase("Mary-Jane", "Mary-Jane")]
+        [TestCase("O'Brien", "O'Brien")]
+        [TestCase("\U0001D400\U0001D401", "\U0001D400\U0001D401")]
+        [TestCase("\U0001F600 x", "x", TestName = "an emoji is no part of an account name")]
         [TestCase("a\tb", "ab")]
         [TestCase("a1", "a1")]
         [TestCase("", "")]
@@ -73,7 +80,6 @@ namespace Halcyon.Framework.Tests
         [TestCase("!!")]
         [TestCase("%%")]
         [TestCase("__")]
-        [TestCase("éé")]
         [TestCase("   ")]
         [TestCase("")]
         [TestCase(null)]

@@ -6,12 +6,12 @@ using System.Text;
 namespace Halcyon.Data
 {
     /// <summary>
-    /// The text a search by account name is made from (the <c>AvatarPickerRequest</c> message and the <c>AvatarPickerSearch</c> capability, <c>docs/display-names.md</c>). The user service's search keeps ASCII letters and
-    /// digits and the one space between a first and a last name and drops everything else, so that is what a search is made of, and <b>a text that has none of them finds nothing</b>: it used to become the pattern
+    /// The text a search by account name is made from (the <c>AvatarPickerRequest</c> message and the <c>AvatarPickerSearch</c> capability, <c>docs/display-names.md</c>). The user service's search keeps the letters, marks and digits of any
+    /// script (and the apostrophe and hyphen-minus an account name may hold) and the one space between a first and a last name and drops everything else, so that is what a search is made of, and <b>a text that has none of them finds nothing</b>: it used to become the pattern
     /// <c>LIKE '%'</c> and list the first hundred accounts. The region, the user server's data layer and the capability all use these functions, so they cannot disagree.
     ///
     /// <para><b>The display-name half is searched with the text as typed</b> (<see cref="Typed"/>, handoff brief 62): a display name is any Unicode text, so the user's text is not cut down to ASCII for it
-    /// (a text beginning with an accented letter finds a display name that begins with it). Only the legacy half, whose account names are ASCII, is cleaned to ASCII.</para>
+    /// (a text beginning with an accented letter finds a display name that begins with it). The legacy half is cleaned to what an account name may hold (account names are Unicode since brief 62, part B).</para>
     /// </summary>
     public static class PickerNameText
     {
@@ -19,8 +19,9 @@ namespace Halcyon.Data
         public const int MinCharacters = 2;
 
         /// <summary>
-        /// The text with every character that is not an ASCII letter, an ASCII digit or a space removed, each run of spaces one space and no space at either end. Removed characters do not separate words
-        /// ("jo-hn" is "john"), as the user service's own search has always done.
+        /// The text with every character that cannot be in an account name removed: what is kept is the letters, marks and digits of any script (account names are Unicode since handoff brief 62, part B), the
+        /// apostrophe and the hyphen-minus ("O'Brien", "Mary-Jane"), and the space between a first and a last name; each run of spaces is one space and there is none at either end. The underscore is dropped
+        /// as well (it is the <c>LIKE</c> wildcard) and so is every other character. Removed characters do not separate words ("jo!hn" is "john"), as the user service's own search has always done.
         /// </summary>
         public static string Clean(string text)
         {
@@ -29,21 +30,27 @@ namespace Halcyon.Data
 
             StringBuilder cleaned = new StringBuilder(text.Length);
             bool space = false;
-            foreach (char c in text)
+            foreach (Rune rune in text.EnumerateRunes())
             {
-                if (c == ' ')
+                if (rune.Value == ' ')
                 {
                     space = cleaned.Length > 0;
                 }
-                else if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))
+                else if (Rune.IsLetterOrDigit(rune) || rune.Value == '\'' || rune.Value == '-' || IsMark(rune))
                 {
                     if (space)
                         cleaned.Append(' ');
                     space = false;
-                    cleaned.Append(c);
+                    cleaned.Append(rune.ToString());
                 }
             }
             return cleaned.ToString();
+        }
+
+        private static bool IsMark(Rune rune)
+        {
+            UnicodeCategory category = Rune.GetUnicodeCategory(rune);
+            return category == UnicodeCategory.NonSpacingMark || category == UnicodeCategory.SpacingCombiningMark || category == UnicodeCategory.EnclosingMark;
         }
 
         /// <summary>

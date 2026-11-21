@@ -65,7 +65,11 @@ namespace Halcyon.Admin
             Rows(output, view.Columns, rows);
 
             if (root != null && root.TryGetPropertyValue("next", out JsonNode next) && next != null)
-                output.WriteLine("More: run the command again with --offset " + Cell(next) + ".");
+            {
+                // A list pages by an offset (a number) or, for the names tools, by a cursor (the id the last page ended at, a string).
+                bool cursor = next is JsonValue value && value.TryGetValue(out string _);
+                output.WriteLine("More: run the command again with " + (cursor ? "--cursor " : "--offset ") + Cell(next) + ".");
+            }
         }
 
         private static void Record(TextWriter output, string[] fields, JsonObject record)

@@ -34,6 +34,7 @@ using LibreMetaverse;
 using log4net;
 using System.Reflection;
 using Halcyon.Framework;
+using Halcyon.Framework.Names;
 using Halcyon.Data.SimpleDB;
 
 namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
@@ -60,6 +61,24 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
         // what it always returned.
         [ThreadStatic]
         private static bool s_connectionFailed;
+
+        // Whether the last CreateGroup on this thread was refused by the look-alike policy (the same thread-bound way the connection failure is told).
+        [ThreadStatic]
+        private static bool s_nameRefused;
+
+        /// <summary>
+        /// The look-alike policy of group names (handoff brief 62, part B item 4): a group's name is unique by skeleton among the groups and is not a reserved pattern. Set by the factory from <c>[NamePolicy]</c>; null (a
+        /// test, or the XML-RPC provider, whose service owns its groups) checks nothing.
+        /// </summary>
+        public NameGuard Names { get; set; }
+
+        /// <summary>Whether <see cref="CreateGroup"/> on this thread refused the name since the last time this was asked: the one answer for every look-alike or reserved name, which says nothing of which.</summary>
+        public bool TakeNameRefusal()
+        {
+            bool refused = s_nameRefused;
+            s_nameRefused = false;
+            return refused;
+        }
 
         /// <summary>Whether a data call on this thread failed to reach the database since the last time this was asked.</summary>
         public bool TakeConnectionFailure()
@@ -201,6 +220,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
         {
             name = GroupText.Name(name);
             charter = GroupText.Body(charter);
+            s_nameRefused = false;
             using (ISimpleDB db = GetConnection())
             {
                 if (db == null)
@@ -208,6 +228,33 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
 
                 UUID groupID = UUID.Random();
                 UUID ownerRoleID = UUID.Random();
+
+                // The name's skeleton is checked and recorded in one step before the group is made (a race between two look-alikes is settled by the table's primary key), and released if the group is not made.
+                NameGuard names = Names;
+                bool claimed = false;
+                if (names != null)
+                {
+                    NameVerdict verdict;
+                    try
+                    {
+                        verdict = names.Admit(NameSet.Group, name, groupID.ToString());
+                    }
+                    catch (Exception e)
+                    {
+                        // The name tables cannot be read (core upgrade 20 has not been run, or the database is away): no group is made rather than one the policy could not check.
+                        m_log.ErrorFormat("[GROUPS]: The look-alike check of a group name failed ({0}); the group was not created. Run hc-database --upgrade --type core, or set [NamePolicy] Confusables = off", e.GetType().Name);
+                        s_connectionFailed = true;
+                        return UUID.Zero;
+                    }
+
+                    if (names.Refuses(verdict))
+                    {
+                        s_nameRefused = true;
+                        return UUID.Zero;
+                    }
+
+                    claimed = names.Mode != ConfusablesMode.Off;
+                }
                 
                 GroupPowers ownerPowers = Constants.OWNER_GROUP_POWERS;
 
@@ -245,6 +292,8 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
                     db.QueryNoResults("DELETE FROM osgroupmembership WHERE GroupID = ?groupID", undo);
                     db.QueryNoResults("DELETE FROM osrole WHERE GroupID = ?groupID", undo);
                     db.QueryNoResults("DELETE FROM osgroup WHERE GroupID = ?groupID", undo);
+                    if (claimed)
+                        names.Release(NameSet.Group, groupID.ToString());
                     return UUID.Zero;
                 }
                 this.SetAgentGroupSelectedRole(db, founderID, groupID, ownerRoleID);

@@ -17,6 +17,7 @@
   <!-- The in-memory inventory store the inventory service's tests use, for the default outfit's tests (brief 49). -->
   <ItemGroup>
     <Compile Include="../Halcyon.Testing/UnicodeCorpus.cs" Link="Shared/UnicodeCorpus.cs" />
+    <Compile Include="../Halcyon.Testing/MemoryNameStore.cs" Link="Shared/MemoryNameStore.cs" />
     <Compile Include="../Halcyon.InventoryServer.Tests/MemoryInventoryStorage.cs" Link="Shared/MemoryInventoryStorage.cs" />
   </ItemGroup>
 

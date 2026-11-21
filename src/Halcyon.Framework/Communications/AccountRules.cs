@@ -1,5 +1,8 @@
 using System;
+using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
+using Halcyon.Framework.Names;
 
 namespace Halcyon.Framework.Communications
 {
@@ -8,14 +11,16 @@ namespace Halcyon.Framework.Communications
     /// route and its tests agree. The console's <c>create user</c> command takes what it is given, as it always has; accounts that exist already
     /// (the website toolkit's, the old console's) are never checked against these rules, only new ones.
     ///
-    /// <para>Names are ASCII letters and digits, 2 to 32 characters each: the viewer joins them with a space or a dot, so neither can hold one, and
-    /// the columns are three-byte utf8 (<see cref="Halcyon.Data.MySQL.IdentifierText"/>), so nothing outside the Basic Multilingual Plane can be stored.
-    /// An email is optional, printable ASCII, one <c>@</c> with a dotted domain, at most 250 characters (the column's width). A password is 8 to 128
+    /// <para>Names are Unicode (handoff brief 62, part B item 0), restricted only by what the <b>server</b> needs, not by what today's viewers can type (Firestorm's login field accepts ASCII only): NFC, 1 to 32
+    /// <b>code points</b> each (the column counts characters), from the UTS 39 identifier profile (<see cref="NameCharacters.IsAllowedInAccountName"/>: the letters, marks and digits of the living scripts, the
+    /// apostrophe, the hyphen-minus and a few more; no whitespace of any kind, no control, format or invisible character, no symbol or emoji), the server's own format rules (no whitespace, which the legacy
+    /// name "First Last" is split at; no <c>.</c> in a first name, which the user name <c>first.last</c> is split at; no colon) and at least one character that is not a mark. There is <b>no mixed-script
+    /// rule</b>: a name that looks like another is the skeleton's business (<see cref="NameGuard"/>), not a restriction on scripts. An email is optional, printable ASCII, one <c>@</c> with a dotted domain, at most 250 characters (the column's width). A password is 8 to 128
     /// characters with no control character. None of these values is ever put in an error message.</para>
     /// </summary>
     public static class AccountRules
     {
-        public const int MinNameLength = 2;
+        public const int MinNameLength = 1;
         public const int MaxNameLength = 32;
         public const int MaxEmailLength = 250;
         public const int MinPasswordLength = 8;
@@ -26,8 +31,6 @@ namespace Halcyon.Framework.Communications
 
         /// <summary>The start region the console's <c>create user</c> offers by default.</summary>
         public const uint DefaultStartRegion = 1000;
-
-        private static readonly Regex s_name = new Regex("^[A-Za-z0-9]{" + MinNameLength + "," + MaxNameLength + "}\\z", RegexOptions.CultureInvariant);
 
         // One @, a local part of 1 to 64 and a domain with a dot, in printable ASCII with no space.
         private static readonly Regex s_email = new Regex("^[\\x21-\\x7E]{1,64}@[\\x21-\\x7E]{1,248}\\z", RegexOptions.CultureInvariant);
@@ -45,19 +48,97 @@ namespace Halcyon.Framework.Communications
         }
 
         /// <summary>
-        /// Whether a last name is the placeholder in other letters ("resident", "RESIDENT"): not exactly <see cref="SingleNameLastName"/> but equal to it when case is ignored. Such an account would
-        /// be shown as "first resident" beside a single-name "first" that is stored as "first Resident", so a new account with one is refused. (Part B of the brief compares by confusable
-        /// skeleton as well, which also stops a name made with a look-alike letter from another script.)
+        /// Whether a last name is the placeholder in other letters ("resident", "RESIDENT", "Rеsident" with a Cyrillic е): not exactly <see cref="SingleNameLastName"/> but looking like it
+        /// (<see cref="ConfusableSkeleton.AreAlike"/>). Such an account would be shown as "first resident" beside a single-name "first" that is stored as "first Resident", so a new account with one is
+        /// refused. A text too long to be a name is not one: it is refused by <see cref="IsValidName"/>.
         /// </summary>
         public static bool IsResidentLookalike(string last)
         {
-            return last != null && !string.Equals(last, SingleNameLastName, StringComparison.Ordinal) && string.Equals(last, SingleNameLastName, StringComparison.OrdinalIgnoreCase);
+            return last != null && last.Length <= MaxNameLength * 2 && !string.Equals(last, SingleNameLastName, StringComparison.Ordinal)
+                && ConfusableSkeleton.AreAlike(last, SingleNameLastName);
         }
 
-        /// <summary>A first or last name: ASCII letters and digits, 2 to 32.</summary>
+        /// <summary>
+        /// The name composed to NFC, which is how a name is stored and looked up (a viewer or a client may send the decomposed spelling); null when the text is null or holds an unpaired surrogate. A
+        /// name is validated after this, never before: <see cref="IsValidName"/> only accepts a name that is NFC already.
+        /// </summary>
+        public static string NormalizeName(string name)
+        {
+            if (name == null || name.Length > MaxNameLength * 8)
+                return name == null ? null : name;
+
+            for (int i = 0; i < name.Length; i++)
+            {
+                if (char.IsSurrogate(name[i]))
+                {
+                    if (char.IsHighSurrogate(name[i]) && i + 1 < name.Length && char.IsLowSurrogate(name[i + 1]))
+                        i++;
+                    else
+                        return null;
+                }
+            }
+
+            try
+            {
+                return name.Normalize(NormalizationForm.FormC);
+            }
+            catch (ArgumentException)
+            {
+                // A non-character (U+FFFE, U+FFFF, U+FDD0 to U+FDEF) cannot be normalised: the name is left as it is and IsValidName refuses it.
+                return name;
+            }
+        }
+
+        /// <summary>A first name: <see cref="IsValidName"/> and no <c>.</c> (the user name <c>first.last</c> is split at its first dot).</summary>
+        public static bool IsValidFirstName(string name)
+        {
+            return IsValidName(name) && name.IndexOf('.', StringComparison.Ordinal) < 0;
+        }
+
+        /// <summary>
+        /// A first or last name (handoff brief 62, part B item 0): see the class remarks. <b>An NFC text</b> of 1 to 32 code points, each of them in the identifier profile, none whitespace or a colon,
+        /// and at least one that is not a combining mark. Not a first name: <see cref="IsValidFirstName"/> also bars the dot.
+        /// </summary>
         public static bool IsValidName(string name)
         {
-            return name != null && s_name.IsMatch(name);
+            if (string.IsNullOrEmpty(name) || name.Length > MaxNameLength * 2)
+                return false;
+
+            int codePoints = 0;
+            bool hasBase = false;
+            for (int i = 0; i < name.Length;)
+            {
+                // An unpaired surrogate is not a character.
+                if (Rune.DecodeFromUtf16(name.AsSpan(i), out Rune rune, out int consumed) != System.Buffers.OperationStatus.Done)
+                    return false;
+                i += consumed;
+                codePoints++;
+
+                if (!NameCharacters.IsAllowedInAccountName(rune) || Rune.IsWhiteSpace(rune) || rune.Value == ':')
+                    return false;
+
+                switch (Rune.GetUnicodeCategory(rune))
+                {
+                    case UnicodeCategory.NonSpacingMark:
+                    case UnicodeCategory.SpacingCombiningMark:
+                    case UnicodeCategory.EnclosingMark:
+                        break;
+                    default:
+                        hasBase = true;
+                        break;
+                }
+            }
+
+            return codePoints >= MinNameLength && codePoints <= MaxNameLength && hasBase && name.IsNormalized(NormalizationForm.FormC);
+        }
+
+        /// <summary>
+        /// The account's user name as the viewer shows and the server splits it: <c>first.last</c>, or just <c>first</c> for a single-name account (the placeholder <see cref="SingleNameLastName"/>, exactly,
+        /// or none). It is what a name is compared with for uniqueness and for the reserved patterns (<see cref="NameGuard"/>).
+        /// </summary>
+        public static string CanonicalUserName(string first, string last)
+        {
+            return string.IsNullOrEmpty(last) || string.Equals(last, SingleNameLastName, StringComparison.Ordinal) ? first : first + "." + last;
         }
 
         /// <summary>An email address, or empty (an account may have none). Not a check that it can receive mail.</summary>

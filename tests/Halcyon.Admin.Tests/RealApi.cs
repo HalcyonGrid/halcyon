@@ -143,6 +143,7 @@ namespace Halcyon.Admin.Tests
                 () => true, enabled => { }));
             groups.Add(RegionRoutes.Group(new MySQLRegionDefinitions(Unreachable)));
             groups.Add(Halcyon.AdminApi.Estates.EstateRoutes.Group(new Halcyon.AdminApi.Estates.EstateControl()));
+            groups.Add(Halcyon.AdminApi.Names.NameRoutes.Group(new Halcyon.Data.MySQL.MySQLNameStore(Unreachable), new Halcyon.Framework.Names.NameGuard(new Halcyon.Data.MySQL.MySQLNameStore(Unreachable), new Halcyon.Framework.Names.NamePolicySettings())));
             groups.Add(ImRoutes.Group(new ImStore(Unreachable)));
 
             // The process's log and its level (brief 43 stage 4): described, not read, so no console appender is needed.

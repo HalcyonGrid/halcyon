@@ -175,6 +175,29 @@ namespace Halcyon.Grid.UserServer
             }
         }
 
+        /// <summary>
+        /// Records the skeleton keys of the accounts and the groups that exist, once, when none is recorded yet (core upgrade 20 has just been run): bounded pages, in the background, safe to repeat. An existing
+        /// conflict is not changed, only reported by <c>halcyon-admin names conflicts</c>. A database that has not had the upgrade is said so once, and the account names are then refused until it is run (or
+        /// <c>[NamePolicy] Confusables</c> is <c>off</c>).
+        /// </summary>
+        private static void BackfillNameSkeletons(Halcyon.Data.MySQL.MySQLNameStore store, Halcyon.Framework.Names.NameGuard guard)
+        {
+            try
+            {
+                Halcyon.Framework.Names.NameAudit audit = new Halcyon.Framework.Names.NameAudit(store, guard);
+                foreach (Halcyon.Framework.Names.NameSet set in new[] { Halcyon.Framework.Names.NameSet.Account, Halcyon.Framework.Names.NameSet.Group })
+                {
+                    (int scanned, int written) = audit.BackfillWhenEmpty(set);
+                    if (scanned > 0)
+                        m_log.InfoFormat("[NAMES]: Recorded the look-alike keys of the existing {0} names: {1} names, {2} keys. Run halcyon-admin names conflicts to see any that look alike.", set.ToString().ToLowerInvariant(), scanned, written);
+                }
+            }
+            catch (Exception e)
+            {
+                m_log.ErrorFormat("[NAMES]: The look-alike keys of the existing names could not be recorded ({0}). Run hc-database --upgrade --type core (core upgrade 20), then restart or run halcyon-admin names backfill; until then new account names cannot be checked", e.GetType().Name);
+            }
+        }
+
         protected override void StartupSpecific()
         {
             // [Metrics] from the environment only, as [AdminApi]: these servers read no Halcyon.toml.
@@ -382,6 +405,15 @@ namespace Halcyon.Grid.UserServer
                 m_userDataBaseService.DefaultOutfit = Halcyon.Data.DefaultOutfit.FromLibraryFiles(Cfg.LibraryXmlfile, Cfg.LibraryName, defaultOutfit);
                 m_log.InfoFormat("[STARTUP]: New accounts are dressed with the library folder \"{0}\" ([Library] default_outfit)", defaultOutfit);
             }
+
+            // The look-alike policy of the account names (handoff brief 62, part B): [NamePolicy] Confusables = off, warn or refuse (the default), the skeletons kept in core upgrade 20's table. Every account made from
+            // here on is checked and recorded by UserProfileManager.AddUser; the accounts and groups there are get their skeletons recorded once, in the background, when none is recorded yet.
+            Halcyon.Framework.Names.NamePolicySettings namePolicy = Halcyon.Framework.Names.NamePolicySettings.From(m_configuration);
+            Halcyon.Data.MySQL.MySQLNameStore nameStore = new Halcyon.Data.MySQL.MySQLNameStore(Cfg.DatabaseConnect);
+            m_userDataBaseService.Names = new Halcyon.Framework.Names.NameGuard(nameStore, namePolicy);
+            m_log.InfoFormat("[STARTUP]: Look-alike names: [NamePolicy] Confusables is {0}", namePolicy.Mode.ToString().ToLowerInvariant());
+            if (namePolicy.Mode != Halcyon.Framework.Names.ConfusablesMode.Off)
+                System.Threading.Tasks.Task.Run(() => BackfillNameSkeletons(nameStore, m_userDataBaseService.Names));
 
             // Where the migration to Argon2id stands (ADR 0021), for an operator reading the log at debug level.
             if (m_log.IsDebugEnabled)

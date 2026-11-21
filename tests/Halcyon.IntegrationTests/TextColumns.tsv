@@ -19,6 +19,7 @@
 # name-mb4 = a name a person reads, still looked up and kept unique as an identifier: utf8mb4 / utf8mb4_unicode_520_ci since core upgrade 19 (brief 62, docs/unicode.md): the account name (users.username,
 #        lastname, and the two views that read them), the grid server's region name (regions.regionName) and the region name a classified, an event and a pick were made at. They are not among the 39 text columns;
 #        the login lookup and the unique key on (username, lastname) now use the unicode 520 collation, which treats trailing spaces and case as before and folds accents more widely.
+#        Core upgrade 20 (brief 62 part B) adds name_skeletons and reserved_name_patterns the same way: the skeleton key's hash and its owner's id, and an operator's reserved name pattern and the id of who added it (written utf8mb4 from the start).
 # A new character column (a later brief that adds a table or a column) adds its row here in the same commit; TextColumnTests names the one that is missing.
 core	adminapi_account_scopes	grantedBy	id-mb4	no
 core	adminapi_account_scopes	scope	id-mb4	no
@@ -195,6 +196,8 @@ core	migrations	name	id	no
 core	mutelist	AgentID	id	no
 core	mutelist	MuteID	id	no
 core	mutelist	MuteName	text	no
+core	name_skeletons	owner_id	id-mb4	no
+core	name_skeletons	skeleton_hash	id-mb4	no
 core	newestinvitem	inventoryid	id	no
 core	notecard_checked	notecard_asset	id-mb4	no
 core	notecard_checked	saver_id	id-mb4	no
@@ -287,6 +290,8 @@ core	regions	ScopeID	id	yes
 core	regions	serverIP	id	yes
 core	regions	serverURI	id	yes
 core	regions	uuid	id	yes
+core	reserved_name_patterns	created_by	id-mb4	no
+core	reserved_name_patterns	pattern	id-mb4	no
 core	schema_version	name	id	no
 core	schema_version	series	id	no
 core	telehubs	Name	text	no

@@ -77,6 +77,15 @@ namespace Halcyon.Security
         /// <summary>Putting a region in an estate and setting an estate's owner and managers (ADR 0037, brief 43 stage 3).</summary>
         public const string EstatesWrite = "estates:write";
 
+        /// <summary>Looking at the reserved name patterns, the report of existing names that look alike or match one, and the display names that look like a given name (handoff brief 62, part B). Not in the <c>observer</c> template: the list of patterns is not public.</summary>
+        public const string NamesRead = "names:read";
+
+        /// <summary>Editing the reserved name patterns and recording the skeletons of the names that exist (the backfill) (handoff brief 62, part B).</summary>
+        public const string NamesWrite = "names:write";
+
+        /// <summary>Making an account or a region whose name matches a reserved pattern, by asking for it explicitly: a scope of its own, and its own audit line (handoff brief 62, part B). It never lets a look-alike of an existing name through.</summary>
+        public const string NamesOverride = "names:override";
+
         /// <summary>What a region process uses to read its own definition (ADR 0020). Never from a login, never granted to an account, never in a service token made here.</summary>
         public const string RegionSelf = "region:self";
 
@@ -114,14 +123,14 @@ namespace Halcyon.Security
         public static readonly IReadOnlyList<string> All = new[]
         {
             AuthLogin, RegionsRead, RegionsWrite, UsersRead, UsersWrite, TokensAdmin, AccessRead, AccessWrite, ImRead, ImWrite,
-            AnnounceWrite, ProcessControl, DiagnosticsRead, DiagnosticsWrite, JobsRead, RegionsControl, SessionsWrite, ModerationWrite, GridWrite, ContentRead, ContentWrite, EstatesRead, EstatesWrite, RegionSelf,
+            AnnounceWrite, ProcessControl, DiagnosticsRead, DiagnosticsWrite, JobsRead, RegionsControl, SessionsWrite, ModerationWrite, GridWrite, ContentRead, ContentWrite, EstatesRead, EstatesWrite, NamesRead, NamesWrite, NamesOverride, RegionSelf,
         };
 
         /// <summary>The scopes a service token may be given (by someone who holds each of them): <c>auth:login</c> and <c>region:self</c> are not among them.</summary>
         public static readonly IReadOnlyList<string> Grantable = new[]
         {
             RegionsRead, RegionsWrite, UsersRead, UsersWrite, TokensAdmin, AccessRead, AccessWrite, ImRead, ImWrite,
-            AnnounceWrite, ProcessControl, DiagnosticsRead, DiagnosticsWrite, JobsRead, RegionsControl, SessionsWrite, ModerationWrite, GridWrite, ContentRead, ContentWrite, EstatesRead, EstatesWrite,
+            AnnounceWrite, ProcessControl, DiagnosticsRead, DiagnosticsWrite, JobsRead, RegionsControl, SessionsWrite, ModerationWrite, GridWrite, ContentRead, ContentWrite, EstatesRead, EstatesWrite, NamesRead, NamesWrite, NamesOverride,
         };
 
         /// <summary>The scopes an account may hold: the service-token scopes and <c>auth:login</c>. Never <c>region:self</c>.</summary>

@@ -59,6 +59,7 @@ written rationale; those records say plainly what is evidence and what is infere
 | 0041 | [Comparing a real viewer's traffic on Second Life and on Halcyon: capture at the viewer, reduce to a secret-free signature, compare by scenario](0041-observing-viewer-region-traffic.md) | Accepted | 2026-11-19 |
 | 0042 | [PBR (glTF) materials: face references in the extra parameters, overrides in the render materials record, every material document checked and rewritten](0042-pbr-materials.md) | Accepted | 2026-11-20 |
 | 0043 | [Terrain PBR: a region's four materials stored beside its legacy textures, told to the viewers that can draw them, their overrides served through ModifyRegion](0043-terrain-pbr.md) | Proposed (awaiting the owner) | 2026-11-20 |
+| 0044 | [Names that are unique are unique by confusable skeleton, each within its own set](0044-names-are-unique-by-confusable-skeleton.md) | Proposed (the policy is the owner's; the mechanism awaits acceptance) | 2026-11-20 |
 
 Records from 0008 onward document the 2026 modernization.
 

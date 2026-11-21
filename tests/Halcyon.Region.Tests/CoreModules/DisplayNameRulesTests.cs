@@ -33,6 +33,26 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(name, Is.EqualTo(expected));
         }
 
+        // Display names get NO new restriction (handoff brief 62 part B, the owner's answers to questions 2 and 3, 2026-11-20): many people decorate them with characters from other scripts, so mixed scripts, a
+        // look-alike of an account's user name and a match with a reserved name pattern are all accepted. Only what was built before still refuses (invisible and blank-looking characters, stacked marks).
+        // These are characterisation tests: they pass on the code as it was, and pin that the look-alike policy was NOT applied to display names.
+        [TestCase("\u1D0D\u026A\u1D0B\u1D07", Description = "small capitals")]
+        [TestCase("Bob\u0430lice", Description = "Latin and Cyrillic in one word")]
+        [TestCase("\u0412ob", Description = "a Cyrillic Ve that looks like the B of Bob")]
+        [TestCase("B0b", Description = "a digit zero for the letter o: a look-alike of the account Bob")]
+        [TestCase("BilI", Description = "a capital i for the l of Bill")]
+        [TestCase("\U0001D401\U0001D42E\U0001D42B\U0001D42B", Description = "mathematical bold letters")]
+        [TestCase("\uFF28\uFF41\uFF4C\uFF43\uFF59\uFF4F\uFF4E", Description = "fullwidth letters that spell Halcyon")]
+        [TestCase("Halcyon Support", Description = "a reserved pattern's words")]
+        [TestCase("Admin", Description = "an exact reserved pattern")]
+        [TestCase("Linden Lab Staff", Description = "reserved words")]
+        [TestCase("Mary\u2010Jane", Description = "the Unicode hyphen beside an account Mary-Jane")]
+        public void ADecoratedOrLookAlikeDisplayNameIsAccepted(string requested)
+        {
+            Assert.That(Check(requested, out string name), Is.EqualTo(DisplayNameRules.Verdict.Ok));
+            Assert.That(name, Is.EqualTo(requested));
+        }
+
         [TestCase(null)]
         [TestCase("")]
         [TestCase("   ")]
@@ -188,6 +208,14 @@ namespace Halcyon.Region.Tests.CoreModules
         [TestCase("Ada", "resident", "Ada", "ada")]
         [TestCase("Ada", "", "Ada", "ada")]
         [TestCase("MIXED", "Case", "MIXED Case", "mixed.case")]
+        // Account names are Unicode (brief 62, part B): the names are made from the first and last name as they are stored, and the placeholder is hidden whatever the first name's script.
+        [TestCase("Иван", "Петров", "Иван Петров", "иван.петров")]
+        [TestCase("Иван", "Resident", "Иван", "иван")]
+        [TestCase("田中", "太郎", "田中 太郎", "田中.太郎")]
+        [TestCase("محمد", "Resident", "محمد", "محمد")]
+        [TestCase("José", "García", "José García", "josé.garcía")]
+        [TestCase("Bob", "Иван", "Bob Иван", "bob.иван", Description = "a mixed-script pair")]
+        [TestCase("Ὀδυσσεύς", "Ἀθηνᾶ", "Ὀδυσσεύς Ἀθηνᾶ", "ὀδυσσεύς.ἀθηνᾶ")]
         public void TheLegacyNameAndTheUserNameAreMadeAsTheViewerMakesThem(string first, string last, string legacy, string user)
         {
             Assert.That(DisplayNameRules.LegacyName(first, last), Is.EqualTo(legacy));

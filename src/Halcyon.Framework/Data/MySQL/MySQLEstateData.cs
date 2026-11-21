@@ -210,6 +210,8 @@ namespace Halcyon.Data.MySQL
                         cmd.ExecuteNonQuery();
                     }
 
+                    // An estate is named after its region the first time the region starts: a look-alike of another estate's name, or a reserved name, is logged and kept, never refused (handoff brief 62, part B).
+                    Halcyon.Framework.Names.NameGuard.Shared?.WarnAboutSet(Halcyon.Framework.Names.NameSet.Estate, es.EstateName, es.EstateID.ToString());
                     return es;
                 }
             }

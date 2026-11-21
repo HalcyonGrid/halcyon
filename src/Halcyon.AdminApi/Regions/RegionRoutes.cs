@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Routing;
 using Halcyon.Data.MySQL;
 using Halcyon.Framework.Communications;
+using Halcyon.Framework.Names;
 
 namespace Halcyon.AdminApi.Regions
 {
@@ -41,7 +42,10 @@ namespace Halcyon.AdminApi.Regions
 
         private static readonly log4net.ILog m_log = log4net.LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
 
-        public static AdminApiRouteGroup Group(MySQLRegionDefinitions definitions)
+        /// <param name="definitions">The region definitions in the core database.</param>
+        /// <param name="names">The look-alike policy (handoff brief 62, part B): a region's name is unique by skeleton among the regions and is not a reserved pattern unless the caller asks for the override and holds
+        /// <c>names:override</c>. Null: no check (a test double).</param>
+        public static AdminApiRouteGroup Group(MySQLRegionDefinitions definitions, NameGuard names = null)
         {
             if (definitions == null)
                 throw new ArgumentNullException(nameof(definitions));
@@ -50,7 +54,7 @@ namespace Halcyon.AdminApi.Regions
             {
                 group.WithTags(Tag);
 
-                group.MapPost("", (CreateRegionRequest body, HttpContext context) => Create(definitions, body, context))
+                group.MapPost("", (CreateRegionRequest body, HttpContext context) => Create(definitions, names, body, context))
                     .RequireScope(Scopes.RegionsWrite)
                     .WithName("createRegion")
                     .WithSummary("Creates a region definition: name (2 to 32 characters), locationX, locationY, internalPort (UDP) and externalHost are required; id (the region's UUID, to keep an existing region's), internalAddress, httpPort (the process's http_listener_port, default internalPort), ownerId, the prim limits, product, access, outsideIp (an IPv4 address or a DNS name the region resolves each time it registers with the grid server; empty for none) and enabled are optional. 409 when the name, the location or the external host and port are taken.")
@@ -77,7 +81,7 @@ namespace Halcyon.AdminApi.Regions
                     .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status404NotFound,
                         StatusCodes.Status503ServiceUnavailable);
 
-                group.MapPut("/{id}", (string id, UpdateRegionRequest body, HttpContext context) => Update(definitions, id, body, context))
+                group.MapPut("/{id}", (string id, UpdateRegionRequest body, HttpContext context) => Update(definitions, names, id, body, context))
                     .RequireScope(Scopes.RegionsWrite)
                     .WithName("updateRegion")
                     .WithSummary("Changes the fields given (the others keep their value; the id cannot change). Set enabled to false to keep a region offline across a restart. A running region keeps what it loaded. 409 when the name, the location or the external host and port are taken.")
@@ -102,10 +106,11 @@ namespace Halcyon.AdminApi.Regions
 
         // ---- create, update, delete ----
 
-        private static async Task<Results<Created<RegionView>, JsonHttpResult<ApiError>>> Create(MySQLRegionDefinitions definitions, CreateRegionRequest body, HttpContext context)
+        private static async Task<Results<Created<RegionView>, JsonHttpResult<ApiError>>> Create(MySQLRegionDefinitions definitions, NameGuard names, CreateRegionRequest body, HttpContext context)
         {
             if (body == null)
                 return Invalid("Give name, locationX, locationY, internalPort and externalHost (and, if wanted, the other fields).");
+            body = body with { Name = RegionDefinitionRules.NormalizeName(body.Name) };
             string problem = Check(body, creating: true);
             if (problem == null && body.Id == Guid.Empty)
                 problem = "id must not be the nil UUID.";
@@ -116,6 +121,10 @@ namespace Halcyon.AdminApi.Regions
 
             PrincipalDocument caller = context.Principal();
             Guid id = body.Id ?? Guid.NewGuid();
+            JsonHttpResult<ApiError> unavailable = await NameRefusal(definitions, names, caller, "region.create", id, body.Name, body.AllowReservedName);
+            if (unavailable != null)
+                return unavailable;
+
             RegionDefinition region = new RegionDefinition(
                 id, body.Name, body.LocationX.Value, body.LocationY.Value, body.InternalAddress ?? RegionDefinitionRules.DefaultInternalAddress, body.InternalPort.Value, body.ExternalHost,
                 body.HttpPort ?? body.InternalPort.Value, body.AllowAlternatePorts ?? false, body.OwnerId.Value, body.NonphysicalPrimMax ?? 0, body.PhysicalPrimMax ?? 0,
@@ -132,12 +141,13 @@ namespace Halcyon.AdminApi.Regions
             return TypedResults.Created("/" + AdminApiServer.Version + "/regions/" + id.ToString("D"), RegionView.Of(written.Region));
         }
 
-        private static async Task<Results<Ok<RegionView>, JsonHttpResult<ApiError>>> Update(MySQLRegionDefinitions definitions, string id, UpdateRegionRequest body, HttpContext context)
+        private static async Task<Results<Ok<RegionView>, JsonHttpResult<ApiError>>> Update(MySQLRegionDefinitions definitions, NameGuard names, string id, UpdateRegionRequest body, HttpContext context)
         {
             if (!TryId(id, out Guid regionId))
                 return BadId();
             if (body == null)
                 return Invalid("Give the fields to change.");
+            body = body with { Name = RegionDefinitionRules.NormalizeName(body.Name) };
             string problem = Check(body, creating: false);
             if (problem != null)
                 return Invalid(problem);
@@ -148,6 +158,13 @@ namespace Halcyon.AdminApi.Regions
                 body.OwnerId, body.NonphysicalPrimMax, body.PhysicalPrimMax, body.ClampPrimSize, body.ObjectCapacity, body.Product, body.Access, body.OutsideIp, body.Enabled);
 
             PrincipalDocument caller = context.Principal();
+            if (body.Name != null)
+            {
+                JsonHttpResult<ApiError> unavailable = await NameRefusal(definitions, names, caller, "region.update", regionId, body.Name, body.AllowReservedName);
+                if (unavailable != null)
+                    return unavailable;
+            }
+
             RegionWrite written = await Task.Run(() => definitions.Update(regionId, patch));
             switch (written.Outcome)
             {
@@ -161,6 +178,43 @@ namespace Halcyon.AdminApi.Regions
                     Audit(caller, "region.update", regionId, "refused: " + Reason(written.Outcome));
                     return Taken(written.Outcome);
             }
+        }
+
+        /// <summary>
+        /// The look-alike policy of a region's name (handoff brief 62, part B): null when the name may be used, the one refusal otherwise (it names neither the rule, the pattern nor the other region). A name that matches
+        /// a reserved pattern is let through when the request asks for the override <b>and</b> the caller holds <c>names:override</c> (its own audit line); asking for it without the scope is refused whatever the name.
+        /// </summary>
+        private static async Task<JsonHttpResult<ApiError>> NameRefusal(MySQLRegionDefinitions definitions, NameGuard names, PrincipalDocument caller, string op, Guid id, string name, bool? allowReserved)
+        {
+            if (allowReserved == true && !caller.HasScope(Scopes.NamesOverride))
+            {
+                m_log.Info(AccessRoutes.AuditLine(caller, op, id, Scopes.NamesOverride, null, "refused: the override of a reserved name needs a scope the caller lacks"));
+                return AuthRoutes.Error(StatusCodes.Status403Forbidden, ApiError.Forbidden, "allowReservedName needs the " + Scopes.NamesOverride + " scope, so nothing was changed.");
+            }
+
+            if (names == null || name == null)
+                return null;
+
+            NameVerdict verdict = await Task.Run(() => names.CheckSet(NameSet.Region, name, id.ToString("D")));
+
+            // A name that is the same as a definition's under the column's collation keeps the answer the API always gave (name_taken, from the write below): the look-alike policy is for what the key cannot see.
+            if (verdict == NameVerdict.Lookalike && await Task.Run(() => definitions.NameExists(name, id)))
+                return null;
+
+            if (verdict == NameVerdict.Reserved && allowReserved == true)
+            {
+                verdict = await Task.Run(() => names.CheckSet(NameSet.Region, name, id.ToString("D"), true));
+                if (!names.Refuses(verdict))
+                    Audit(caller, op + ".override-reserved-name", id, "name matches a reserved pattern; allowed with " + Scopes.NamesOverride);
+            }
+
+            if (names.Refuses(verdict))
+            {
+                Audit(caller, op, id, "refused: name unavailable");
+                return AuthRoutes.Error(StatusCodes.Status409Conflict, ApiErrors.NameUnavailable, "That name cannot be used.");
+            }
+
+            return null;
         }
 
         private static async Task<Results<Ok<RegionDeleteResult>, JsonHttpResult<ApiError>>> Delete(MySQLRegionDefinitions definitions, string id, HttpContext context)
@@ -350,7 +404,7 @@ namespace Halcyon.AdminApi.Regions
             }
 
             if (f.Name != null && !RegionDefinitionRules.IsValidName(f.Name))
-                return "name must be " + RegionDefinitionRules.MinNameLength + " to " + RegionDefinitionRules.MaxNameLength + " characters with no control character, none outside the Basic Multilingual Plane and no space at either end.";
+                return "name must be " + RegionDefinitionRules.MinNameLength + " to " + RegionDefinitionRules.MaxNameLength + " characters (code points) with no control or invisible character and no space at either end.";
             if ((f.LocationX != null && !RegionDefinitionRules.IsValidCoordinate(f.LocationX.Value)) || (f.LocationY != null && !RegionDefinitionRules.IsValidCoordinate(f.LocationY.Value)))
                 return "locationX and locationY must be 0 to " + RegionDefinitionRules.MaxCoordinate + ".";
             if (f.InternalAddress != null && !RegionDefinitionRules.IsValidAddress(f.InternalAddress))
