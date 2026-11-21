@@ -307,6 +307,22 @@ default { state_entry() {
         }
 
         [Test]
+        public void AnAttachmentWornByAStrangerIsRefusedAndOneWornByTheParcelOwnerMayChangeTheParcelButNotTheRegion()
+        {
+            SceneObjectPart wornByStranger = Host(stranger);
+            wornByStranger.Shape.State = 1;
+            Assert.That(Run(wornByStranger, "integer g; default { state_entry() { g = llSetEnvironment(<-1, -1, 0>, [SKY_GAMMA, 7.5]); } }").ScriptState.Globals[0], Is.EqualTo(-9));
+
+            GiveTheParcelADay();
+            SceneObjectPart wornByOwner = Host(parcelOwner);
+            wornByOwner.Shape.State = 1;
+            Interpreter interpreter = Run(wornByOwner, "integer gParcel; integer gRegion; default { state_entry() { gParcel = llSetEnvironment(<128, 128, 20>, [SKY_GAMMA, 7.5]); gRegion = llSetEnvironment(<-1, -1, 0>, [SKY_GAMMA, 7.5]); } }");
+
+            Assert.That(interpreter.ScriptState.Globals[0], Is.EqualTo(1));
+            Assert.That(interpreter.ScriptState.Globals[1], Is.EqualTo(-9), "the wearer owns a parcel, not the region");
+        }
+
+        [Test]
         public void AParcelWithTheSwitchOffIsRefusedToItsOwnersScript()
         {
             GiveTheParcelADay();

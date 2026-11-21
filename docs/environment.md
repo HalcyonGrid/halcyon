@@ -308,7 +308,10 @@ the capability ask included: any resident's script could set the region's enviro
 configuration that never set the key had it `false`.
 
 An **attachment** acts for its wearer, who is its owner. The function takes **no `PERMISSION_*`** (the wiki lists none), and an experience is not involved. The check is the first thing after the position is found, before
-anything is parsed, throttled or written: a script that may not change this costs the region only the check. `ENV_NO_PERMISSIONS` is a return value and **nothing is said on the debug channel**, so a loop of
+anything is parsed, throttled or written: a script that may not change this costs the region only the check. **The order of the checks is: where, who, throttle, rules (including the limit of 512 items), store, tell.** The
+list is **never copied** on its way in (the region reads the script's own list), so a very long list (the VM holds a list to 128 KiB, about sixteen thousand numbers) costs a script that may not change the environment
+nothing but the call, and the 512-item limit is **not** checked before the permission: a stranger passing a huge list is told `ENV_NO_PERMISSIONS`, as with any list, and **the length of a list is no oracle**; a refusal
+at "who" takes nothing from any bucket and parses nothing (a test passes three hundred hostile lists and counts the texture names looked up: none). `ENV_NO_PERMISSIONS` is a return value and **nothing is said on the debug channel**, so a loop of
 refused calls is no chat flood.
 
 **Errors, delay.** `ENV_INVALID_RULE` and `ENV_VALIDATION_FAIL` are also a **fixed phrase on the debug channel** (`llSetEnvironment: ...`) that **never echoes a rule, a number or a name** (a test passes a secret text and

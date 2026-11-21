@@ -209,6 +209,83 @@ namespace Halcyon.Region.Tests.CoreModules
         // ---- a parcel
 
         [Test]
+        public void AScriptOfParcelAsOwnerPassingParcelBsCoordinatesIsRefusedAndBsOwnerIsNot()
+        {
+            UUID ownerB = UUID.Random();
+            LandData landB = new LandData { GlobalID = UUID.Random(), OwnerID = ownerB, LocalID = 4 };
+            ILandObject parcelB = Substitute.For<ILandObject>();
+            parcelB.landData.Returns(landB);
+            m_scene.LandChannel.GetLandObject(200f, 200f).Returns(parcelB);
+            Vector3 onB = new Vector3(200, 200, 0);
+            GiveTheParcelADay();   // parcel A, owned by m_owner, has an environment of its own
+
+            Assert.That(Set(m_owner, m_scriptA, OnParcel, EnvironmentRule.SKY_GAMMA, 7f), Is.EqualTo(EnvironmentStatus.Ok), "its own parcel");
+            Assert.That(Set(m_owner, m_scriptA, onB, EnvironmentRule.SKY_GAMMA, 7f), Is.EqualTo(EnvironmentStatus.NoPermissions), "another resident's parcel, by position");
+            Assert.That(Set(ownerB, m_scriptB, onB, EnvironmentRule.SKY_GAMMA, 7f), Is.EqualTo(EnvironmentStatus.NoEnvironment), "B's owner is permitted (B has no environment of its own yet)");
+            Assert.That(Set(ownerB, m_scriptB, OnParcel, EnvironmentRule.SKY_GAMMA, 7f), Is.EqualTo(EnvironmentStatus.NoPermissions), "and A is not B's owner's");
+        }
+
+        [Test]
+        public void AStrangersHugeHostileListIsRefusedForPermissionWithNothingParsedAndNothingConsumedFromAnyBucket()
+        {
+            // The order of the checks as a whole: where, who, throttle, rules, store, tell. A script that may not change the environment is refused at "who": its list is never looked at.
+            List<object> hostile = new List<object>();
+            for (int i = 0; i < 20_000; i++)
+            {
+                hostile.Add(EnvironmentRule.SKY_CLOUD_TEXTURE);
+                hostile.Add("a-name-" + i);
+            }
+            int resolved = 0;
+            string reason = null;
+            int refused = 0;
+            for (int i = 0; i < 300; i++)
+            {
+                int status = m_module.SetEnvironment(m_stranger, UUID.Random(), Region, hostile, name => { resolved++; return null; }, out reason);
+                if (status == EnvironmentStatus.NoPermissions)
+                    refused++;
+            }
+
+            Assert.That(refused, Is.EqualTo(300), "-9 every time, not -5 for the length of the list");
+            Assert.That(resolved, Is.EqualTo(0), "nothing was parsed: no texture name was looked up");
+            Assert.That(reason, Does.Not.Contain("rule"), "and the answer does not say the list was wrong");
+
+            // Nothing was consumed from the region's bucket or the owner's: the owner who is allowed has its whole burst (20) and the region has its (40) left.
+            int ok = 0;
+            for (int i = 0; i < 25; i++)
+            {
+                if (Set(m_manager, UUID.Random(), Region, EnvironmentRule.SKY_GAMMA, 1f + i % 19) == EnvironmentStatus.Ok)
+                    ok++;
+            }
+            Assert.That(ok, Is.EqualTo(20), "a manager's own burst, untouched by three hundred refused calls");
+
+            // And the stranger's own buckets: promoted a moment later it has its full burst (a script's, 10, and the owner's, 20), not what its refused calls would have left.
+            m_profiles.Set(m_stranger, 0);
+            m_scene.RegionInfo.EstateSettings.AddEstateManager(m_stranger);
+            UUID script = UUID.Random();
+            int strangerOk = 0;
+            for (int i = 0; i < 12; i++)
+            {
+                if (Set(m_stranger, script, Region, EnvironmentRule.SKY_GAMMA, 1f + i) == EnvironmentStatus.Ok)
+                    strangerOk++;
+            }
+            Assert.That(strangerOk, Is.EqualTo(10), "the script burst of 10: the region has 20 of its 40 left, the owner all of its 20");
+        }
+
+        [Test]
+        public void AListOverTheLimitIsAnInvalidRuleOnlyOnceTheOwnerMayChangeIt()
+        {
+            List<object> tooLong = new List<object>();
+            for (int i = 0; i < 300; i++)
+            {
+                tooLong.Add(EnvironmentRule.SKY_GAMMA);
+                tooLong.Add(1f);
+            }
+
+            Assert.That(m_module.SetEnvironment(m_manager, m_scriptA, Region, tooLong, s => null, out _), Is.EqualTo(EnvironmentStatus.InvalidRule), "more than 512 items, for an owner who may");
+            Assert.That(m_module.SetEnvironment(m_stranger, m_scriptB, Region, tooLong, s => null, out _), Is.EqualTo(EnvironmentStatus.NoPermissions), "the same list from one who may not");
+        }
+
+        [Test]
         public void AParcelThatHasNoEnvironmentOfItsOwnIsNoEnvironment()
         {
             Assert.That(Set(m_owner, m_scriptA, OnParcel, EnvironmentRule.SKY_GAMMA, 7f), Is.EqualTo(EnvironmentStatus.NoEnvironment));

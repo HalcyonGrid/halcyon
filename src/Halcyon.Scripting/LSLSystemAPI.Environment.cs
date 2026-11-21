@@ -28,9 +28,10 @@ namespace Halcyon.Scripting
             if (environment == null)
                 return EnvironmentStatus.NoEnvironment;
 
-            List<object> rules = new List<object>(parameters.Length);
-            for (int i = 0; i < parameters.Length; i++)
-                rules.Add(parameters.Data[i]);
+            // The list is handed on as it is, never copied here: a script's list can be as long as the VM's memory allows, and a copy made before the region has asked where, who and whether the
+            // script is throttled would be a cost any script could impose for nothing (a stranger's too). The 512-item limit is therefore the rules' own, after those three checks (ScriptEnvironmentRules.Parse),
+            // as it was: a list that is too long is the same answer as any other until the permission has passed, so its length tells a script that may not change the environment nothing.
+            IReadOnlyList<object> rules = parameters.Data;
 
             int status;
             string reason;
