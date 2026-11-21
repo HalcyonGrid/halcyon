@@ -227,9 +227,10 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                         break;
                     }
                     case EnvironmentRule.SKY_DOME:
-                        // The viewers' fixed dome (an offset of 0.96 and a radius of 15000 in the Windlight sky they keep): Recalled, not read from the settings.
-                        values.Add(0.96f);
-                        values.Add(15000f);
+                        // What a sky stores (dome_offset and dome_radius: what llSetEnvironment's SKY_DOME sets, so a set reads back); a sky that holds none answers the viewers' fixed dome
+                        // (an offset of 0.96 and a radius of 15000 in the Windlight sky they keep): Recalled, not read from the settings.
+                        values.Add(F(Real(sky, "dome_offset", 0.96)));
+                        values.Add(F(Real(sky, "dome_radius", 15000)));
                         values.Add(F(Real(sky, "max_y", 1500)));
                         break;
                     case EnvironmentRule.SKY_GAMMA:

@@ -102,7 +102,7 @@ namespace Halcyon.Region.CoreModules.World.Permissions
         #region Bypass Permissions / Debug Permissions Stuff
 
         // Bypasses the permissions engine
-        private bool m_bypassPermissions = true;
+        private bool m_bypassPermissions = false;
         private bool m_bypassPermissionsValue = true;
         private bool m_propagatePermissions = false;
         private bool m_debugPermissions = false;
@@ -129,11 +129,12 @@ namespace Halcyon.Region.CoreModules.World.Permissions
             }
 
             m_allowGridGods = myConfig.GetBoolean("allow_grid_gods", false);
-            m_bypassPermissions = !myConfig.GetBoolean("serverside_object_permissions", false);
+            // The default is to enforce: a configuration that never sets the key must not leave every resident's script able to change the region environment (docs/security.md).
+            m_bypassPermissions = !myConfig.GetBoolean("serverside_object_permissions", true);
             m_propagatePermissions = myConfig.GetBoolean("propagate_permissions", true);
 
             if (m_bypassPermissions)
-                m_log.Info("[PERMISSIONS]: serviceside_object_permissions = false in ini file so disabling all region service permission checks");
+                m_log.Warn("[PERMISSIONS]: serverside_object_permissions is false: every server-side permission check is off, including who may change the region environment, estate settings, parcels and inventory");
             else
                 m_log.Debug("[PERMISSIONS]: Enabling all region service permission checks");
 
@@ -358,10 +359,9 @@ namespace Halcyon.Region.CoreModules.World.Permissions
             ulong? cachedPowers;
             if (TryFindCachedGroupPowers(groupID, userID, out cachedPowers))
             {
-                if (cachedPowers.HasValue)
-                {
-                    return cachedPowers.Value;
-                }
+                // A cached null is the negative entry (the groups service said this user is not in the group): honoured for as long as a positive one, so that a loop of calls for a user with no
+                // presence here does not become a stream of groups-service lookups. It answers what a lookup that finds no membership answers: 0.
+                return cachedPowers ?? 0;
             }
 
             IGroupsModule groupsModule = m_scene.RequestModuleInterface<IGroupsModule>();
@@ -370,7 +370,10 @@ namespace Halcyon.Region.CoreModules.World.Permissions
 
             GroupMembershipData[] groupMembership = groupsModule.GetMembershipData(userID);
             if (groupMembership == null)
+            {
+                CacheGroupPower(ref groupID, ref userID, null);   // no answer fails closed, and is not asked again for as long as a "not a member" is not
                 return 0;
+            }
 
             //Make sure they are in the group
             foreach(var grp in groupMembership)

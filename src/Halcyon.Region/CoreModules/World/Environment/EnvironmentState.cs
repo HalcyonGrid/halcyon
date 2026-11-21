@@ -46,19 +46,26 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             public OSDMap Overrides;      // what scripts set with llSetEnvironment (checked), or null
             public OSDMap Effective;      // the day with the overrides layered on it (a region's: the default day when it has none of its own), or null when there are no overrides
             public string EffectiveText;  // Effective as stored text, for the hash a viewer compares
+            public int DayHash;           // the hash a viewer compares, of Row.DayCycle: worked out when the entry is made (a change), never again by a read
+            public int EffectiveHash;     // the same for EffectiveText
         }
 
+        // Two locks (docs/environment.md "llSetEnvironment", review). m_lock guards the published state (m_region, m_parcels and the entries in them, which are never changed once published): a reader holds it
+        // for a few lookups and never across a store write, a parse or a hash. m_writeLock serialises the changes: a change reads the state it starts from, prepares the new row and entry (the parse, the layering, the
+        // serialising and the hash all happen here), writes the store and only then publishes under m_lock, with a check that what it started from is still what is published (Load, a restart's path, is the only
+        // other thing that replaces it) and refusing, with nothing published, if it is not. The thread that holds m_writeLock is the only one that changes the state, so it reads it without m_lock.
         private readonly object m_lock = new object();
+        private readonly object m_writeLock = new object();
         private readonly UUID m_regionId;
         private readonly IRegionDataStore m_store;
         private readonly Func<UUID, AssetBase> m_readAsset;
         private readonly Func<UUID, UUID, bool> m_mayUseAsset;
-        private Entry m_region;
-        private readonly Dictionary<UUID, Entry> m_parcels = new Dictionary<UUID, Entry>();
+        private volatile Entry m_region;
+        private volatile Dictionary<UUID, Entry> m_parcels = new Dictionary<UUID, Entry>();
 
         /// <summary>The default day cycle, parsed once: a region with none of its own answers with it.</summary>
         private static readonly OSDMap DefaultDay = DefaultEnvironments.DefaultDayCycle();
-        private static readonly string DefaultDayText = SettingsAsset.ToStoredText(DefaultDay);
+        private static readonly int DefaultDayHash = Hash(SettingsAsset.ToStoredText(DefaultDay));
 
         /// <param name="mayUseAsset">Whether an agent (first id) may name an asset (second id) when setting an environment, for an asset that is not a default and not already the environment's own; see <see cref="SettingsAssetUse"/>. Null refuses every such asset.</param>
         public EnvironmentState(UUID regionId, IRegionDataStore store, Func<UUID, AssetBase> readAsset, Func<UUID, UUID, bool> mayUseAsset = null)
@@ -76,12 +83,15 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             {
                 StoredEnvironment region = m_store.LoadRegionExtEnvironment(m_regionId);
                 List<StoredEnvironment> parcels = m_store.LoadParcelExtEnvironments(m_regionId);
+                // The entries are made before the lock is taken, and the parcels' table is replaced, not cleared: a change that is being written meanwhile sees that what it started from is gone.
+                Entry loadedRegion = region == null ? null : Wrap(region, null);
+                Dictionary<UUID, Entry> loadedParcels = new Dictionary<UUID, Entry>();
+                foreach (StoredEnvironment parcel in parcels)
+                    loadedParcels[parcel.ParcelId] = Wrap(parcel, null);
                 lock (m_lock)
                 {
-                    m_region = region == null ? null : Wrap(region);
-                    m_parcels.Clear();
-                    foreach (StoredEnvironment parcel in parcels)
-                        m_parcels[parcel.ParcelId] = Wrap(parcel);
+                    m_region = loadedRegion;
+                    m_parcels = loadedParcels;
                 }
                 return true;
             }
@@ -92,19 +102,30 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             }
         }
 
-        private static Entry Wrap(StoredEnvironment row)
+        /// <summary>
+        /// The entry for a row: its day cycle parsed and checked (unless <paramref name="previous"/>, the entry the row was made from, holds the same text: then its parsed day is the one, for the change did not touch
+        /// the day), the overrides layered on it, and the two hashes. All the work of a change that is not the store's, done before anything is published and never under the readers' lock.
+        /// </summary>
+        private static Entry Wrap(StoredEnvironment row, Entry previous)
         {
             OSDMap day = null;
             if (row.DayCycle != null)
             {
-                // What the database holds was checked when it was stored; a row that no longer is (edited by hand) is read as having no day cycle of its own.
-                SettingsCheck check = SettingsAsset.Check(row.DayCycle);
-                if (check.Ok && check.Kind == SettingsKind.DayCycle)
-                    day = check.Settings;
+                if (previous?.Day != null && previous.Row.DayCycle != null && string.Equals(previous.Row.DayCycle, row.DayCycle, StringComparison.Ordinal))
+                {
+                    day = previous.Day;
+                }
                 else
-                    row.DayCycle = null;
+                {
+                    // What the database holds was checked when it was stored; a row that no longer is (edited by hand) is read as having no day cycle of its own.
+                    SettingsCheck check = SettingsAsset.Check(row.DayCycle);
+                    if (check.Ok && check.Kind == SettingsKind.DayCycle)
+                        day = check.Settings;
+                    else
+                        row.DayCycle = null;
+                }
             }
-            Entry entry = new Entry { Row = row, Day = day };
+            Entry entry = new Entry { Row = row, Day = day, DayHash = row.DayCycle == null ? 0 : Hash(row.DayCycle) };
 
             // What scripts set is layered on the day it is shown with. A row whose overrides are not what a change writes (edited by hand) is read as having none; a parcel with no day of its own has none to layer on.
             if (row.ScriptOverrides != null)
@@ -120,6 +141,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                     entry.Overrides = overrides;
                     entry.Effective = ScriptEnvironmentRules.Apply(day ?? DefaultDay, overrides);
                     entry.EffectiveText = SettingsAsset.ToStoredText(entry.Effective);
+                    entry.EffectiveHash = Hash(entry.EffectiveText);
                 }
             }
             return entry;
@@ -137,7 +159,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
         /// </summary>
         public bool SetAllowParcelOverride(bool allow)
         {
-            lock (m_lock)
+            lock (m_writeLock)
             {
                 if (m_region != null && m_region.Row.AllowParcelOverride == allow)
                     return true;
@@ -192,7 +214,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             if (change == null || change.Status != EnvironmentStatus.Ok || slot == 0 || slot > 4)
                 return EnvironmentUpdate.Fail(HttpStatusCode.BadRequest, "That change is not valid.");
 
-            lock (m_lock)
+            lock (m_writeLock)
             {
                 Entry entry = EntryOf(parcelId);
                 if (parcelId != UUID.Zero && (entry == null || entry.Day == null))
@@ -207,7 +229,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             if (slot == 0 || slot > 4)
                 return EnvironmentUpdate.Fail(HttpStatusCode.BadRequest, "That track does not exist.");
 
-            lock (m_lock)
+            lock (m_writeLock)
             {
                 Entry entry = EntryOf(parcelId);
                 if (entry == null || entry.Overrides == null)
@@ -221,7 +243,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             return parcelId == UUID.Zero ? m_region : (m_parcels.TryGetValue(parcelId, out Entry e) ? e : null);
         }
 
-        /// <summary>Stores the row with the new overrides through the path every change takes, unless they are what the row already holds. Called with the lock held.</summary>
+        /// <summary>Stores the row with the new overrides through the path every change takes, unless they are what the row already holds. Called with the write lock held.</summary>
         private EnvironmentUpdate CommitOverrides(UUID parcelId, int parcelLocalId, Entry entry, OSDMap next)
         {
             bool region = parcelId == UUID.Zero;
@@ -261,11 +283,11 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             Entry entry = region ? m_region : ((AllowLocked || asChanged) && m_parcels.TryGetValue(parcelId, out Entry p) ? p : null);
             StoredEnvironment row = entry == null ? DefaultRow(region ? UUID.Zero : parcelId) : entry.Row;
             OSDMap day = entry == null ? null : entry.Day;
-            string dayText = row.DayCycle;
+            int hash = entry == null ? 0 : entry.DayHash;   // never worked out here: it was, once, when the entry was made
             if (day == null && region)
             {
                 day = DefaultDay;
-                dayText = DefaultDayText;
+                hash = DefaultDayHash;
             }
 
             // What scripts set is part of what a viewer is shown (an archive is written without it): the layered day, its hash, and not the asset it was applied from.
@@ -274,7 +296,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             if (layered)
             {
                 day = entry.Effective;
-                dayText = entry.EffectiveText;
+                hash = entry.EffectiveHash;
             }
 
             OSDMap env = new OSDMap
@@ -294,7 +316,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             if (day != null)
             {
                 env["day_cycle"] = day;
-                env["day_hash"] = OSD.FromInteger(Hash(dayText));
+                env["day_hash"] = OSD.FromInteger(hash);
                 env["day_names"] = OSD.FromString(baseName);
                 UUID asset = row.DayCycle == null && region ? DefaultEnvironments.DayCycleAssetId : row.DayAssetId;
                 if (asset != UUID.Zero && !layered)
@@ -366,9 +388,10 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                 return ApplyTrusted(UUID.Zero, -1, -1, requestBody);
 
             bool changed = false;
-            lock (m_lock)
+            lock (m_writeLock)
             {
-                if (m_region != null && m_region.Row.DayCycle != null)
+                // A load replaces the region's environment: its own day cycle goes, and so does what scripts layered on it, on the default day as on any other (a region with only overrides has no day cycle of its own).
+                if (m_region != null && (m_region.Row.DayCycle != null || m_region.Overrides != null))
                 {
                     EnvironmentUpdate reset = Reset(UUID.Zero, -1, -1);
                     if (!reset.Ok)
@@ -380,7 +403,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             foreach (string key in new[] { "day_cycle", "day_asset", "day_names", "day_name" })
                 env.Remove(key);
             OSDMap carried = new OSDMap();
-            lock (m_lock)
+            lock (m_writeLock)
             {
                 StoredEnvironment now = Current(UUID.Zero);
                 if (env.TryGetValue("day_length", out OSD length) && length.AsInteger() > 0 && length.AsInteger() != now.DayLength)
@@ -419,7 +442,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                 assetAllowed = MayUse(agentId, parcelId, named.AsUUID());
 
             bool region = parcelId == UUID.Zero;
-            lock (m_lock)
+            lock (m_writeLock)
             {
                 StoredEnvironment next = Current(parcelId);
                 string dayText = null;   // the new day cycle, when this request changes it
@@ -635,7 +658,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                 return EnvironmentUpdate.Fail(HttpStatusCode.BadRequest, "A track cannot be reset on its own.");
 
             bool region = parcelId == UUID.Zero;
-            lock (m_lock)
+            lock (m_writeLock)
             {
                 StoredEnvironment current = Current(parcelId);
                 StoredEnvironment next = DefaultRow(parcelId);
@@ -692,7 +715,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                 return false;
             }
 
-            lock (m_lock)
+            lock (m_writeLock)
             {
                 StoredEnvironment next = Current(UUID.Zero);
                 next.DayCycle = SettingsAsset.ToStoredText(converted.DayCycle);
@@ -712,9 +735,13 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             return true;
         }
 
-        /// <summary>Writes a row and, once it is written, makes it visible. Null on success; otherwise the answer to give (the old row stays).</summary>
+        /// <summary>
+        /// Writes a row and, once it is written, makes it visible. Null on success; otherwise the answer to give (the old row stays). Called with the write lock held and <b>without</b> the readers' lock:
+        /// readers go on while the database is written. If what the change was made from is no longer what is published (the state was loaded again meanwhile), the change is refused with 409 and nothing is published.
+        /// </summary>
         private EnvironmentUpdate Store(StoredEnvironment next, bool region)
         {
+            Entry before = region ? m_region : (m_parcels.TryGetValue(next.ParcelId, out Entry start) ? start : null);
             try
             {
                 if (region)
@@ -728,22 +755,40 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                 return EnvironmentUpdate.Fail(HttpStatusCode.InternalServerError, "The region could not store the environment.");
             }
 
-            Entry entry = Wrap(next);
-            if (region)
-                m_region = entry;
-            else
-                m_parcels[next.ParcelId] = entry;
+            // The stored row is made visible: its entry is built here, outside the readers' lock, and published under it only if what the change was made from is still what is published.
+            Entry entry = Wrap(next, before);
+            lock (m_lock)
+            {
+                Entry published = region ? m_region : (m_parcels.TryGetValue(next.ParcelId, out Entry p) ? p : null);
+                if (!ReferenceEquals(published, before))
+                {
+                    m_log.WarnFormat("[ENVIRONMENT]: The environment of region {0} was replaced while a change was being stored; the change is not shown (the next one is made from what is there now)", m_regionId);
+                    return EnvironmentUpdate.Fail(HttpStatusCode.Conflict, "The environment changed while the change was being stored: try again.");
+                }
+                if (region)
+                    m_region = entry;
+                else
+                    m_parcels[next.ParcelId] = entry;
+            }
             return null;
         }
 
         /// <summary>The parcel is gone: its row goes with it.</summary>
         public void ParcelRemoved(UUID parcelId)
         {
-            lock (m_lock)
+            lock (m_writeLock)
             {
-                if (!m_parcels.Remove(parcelId))
-                    return;
+                lock (m_lock)
+                {
+                    if (!m_parcels.Remove(parcelId))
+                        return;
+                }
+                RemoveStoredParcel(parcelId);
             }
+        }
+
+        private void RemoveStoredParcel(UUID parcelId)
+        {
             try
             {
                 m_store.RemoveParcelExtEnvironment(parcelId);

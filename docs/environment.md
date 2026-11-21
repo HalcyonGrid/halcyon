@@ -199,7 +199,8 @@ altitudes up; an empty track gives way to the one below). It lists, for each rul
 `WATER_NORMAL_SCALE`, `WATER_REFRACTION`, `WATER_WAVE_DIRECTION` and `ENVIRONMENT_DAYINFO`, with the wiki's numbers. The frame is the interpolation of the track's two keys either side of the moment (numbers and
 vectors linearly, rotations by normalised linear interpolation); the moment is the clock plus the day offset, in a day of the day length (**Recalled**, as is which track an altitude picks). **Approximated**
 (the viewers compute them from the atmosphere model or fixed constants, not from the settings): `SKY_LIGHT`'s fade colour and total ambient (the sun's colour and the ambient), the sun's and the moon's own ambient and
-diffuse colours (the ambient; the sun's colour, the moon's brightness), `SKY_DOME`'s offset and radius (0.96 and 15000), and a glow's size and focus (its first and third numbers). An unknown rule (a rule only
+diffuse colours (the ambient; the sun's colour, the moon's brightness), `SKY_DOME`'s offset and radius (**what the sky stores when it has them, which is what `llSetEnvironment` set** (`dome_offset` 0 to 1 and `dome_radius` 1000 to 2000, so a set reads back); **otherwise the fixed 0.96 and 15000**, which is
+outside the range a script can set), and a glow's size and focus (its first and third numbers). An unknown rule (a rule only
 `llSetEnvironment` takes) is an error on the debug channel and an empty list; a position with no parcel is an empty list. A failure on the region side (the region going away, a land lookup that throws) is an empty list and a debug line with the exception's type only, never a script fault. No script permission and no delay.
 
 ### llSetEnvironment
@@ -224,10 +225,17 @@ the override and the others keep it.
   every change takes: checked, stored, only then visible, the **version raised**, so a viewer that is told asks again. They survive a region restart. They are read back through the same checks (a row edited by hand
   that is not what a change writes is read as having none). A change that leaves the overrides as they were stores nothing, raises no version and tells nobody. Stored overrides are bounded by what a change can
   write: five slots of the 36 sky keys and the water's 12, a few kilobytes (a test builds the largest and holds it under 20 KiB; the day cycle's own limit is 512 KiB).
+- **The database write is not under the readers' lock.** `EnvironmentState` has two locks: one for what is published (readers: the frame loop's `ParcelVersion`, `llGetEnvironment`, the capability's read, held for a few lookups and
+  never across a database write, a parse or a hash) and one that serialises the changes (a script's, a viewer's, a reset, a load). A change reads the state it starts from, **prepares the new row and its
+  entry (the parse and check of the day, the layering, the serialising and the hash) and writes the store, all with no reader waiting**, and only then publishes under the readers' lock, **with a check that what it was
+  made from is still what is published** (loading the state again from the database, which a running region does not do, is the one thing that replaces it): if not, the change is refused with a 409 and nothing is
+  shown. A slow database therefore slows the scripts and people that change the environment, one at a time, and no reader. The day a scope shows, its layered day and its hash are made when it changes and handed out as they are by
+  every read. A change is still visible only after it is stored, and changes still take a version each (a script's set racing a person's edit loses neither, and the person's edit, if it is the later, clears the layer).
 - **A person's change removes them** (**Halcyon's choice**): a viewer's set or reset of that scope through the capability, and a legacy viewer's save, replace what a script layered (the layered day is what the person
   saw and edited, so saving it must not leave a second copy of those values underneath). The estate's parcel switch keeps them. An environment a viewer sets **locally** overrides any a script set (**Documented**:
   the wiki's caveat), which is the viewer's own business.
-- **Archives hold the day, not the layer.** `ExportRegionEnvironment` writes the day cycle the region keeps; a load applies it as a viewer's change (which removes the overrides). Parcels are not in an archive at all.
+- **Archives hold the day, not the layer.** `ExportRegionEnvironment` writes the day cycle the region keeps; a load applies it as a viewer's change (which removes the region's overrides). **A load removes the region's script overrides in every case**: an entry with a day cycle of its own, one that says "default" with numbers,
+  and one that says "default" with none, on a region that kept the default day with only a script's layer on it as on any other. Parcels are not in an archive at all, so **a load leaves every parcel's environment and every parcel's overrides as they were**.
 - **A parcel needs an environment of its own first** (**Documented**: "a parcel's environment must have been set at least once before it can be changed with this function"; `ENV_NO_ENVIRONMENT`). A parcel with none, a
   position with no parcel and a region that has gone away answer `ENV_NO_ENVIRONMENT`. A region always has one (the default day). What exactly Second Life answers -3 for is asked.
 
@@ -280,11 +288,30 @@ a region's or a parcel's environment**):
 | Scope | Allowed |
 | --- | --- |
 | the region (`<-1,-1,z>`) | an estate manager, the estate owner, a god |
-| a parcel | a god always; anyone else only **while the region allows parcel environments**: the parcel's owner, a member of the owning group with the land-environment power (group power 46; **Documented**: "and has an active agent in the sim", which the permissions module's group check needs), an estate manager. A script **deeded to the group** that owns the parcel acts as the group (the owner is the group) |
+| a parcel | a god always; anyone else only **while the region allows parcel environments**: the parcel's owner, a member of the owning group with the land-environment power (group power 46), an estate manager. A script **deeded to the group** that owns the parcel acts as the group (the owner is the group; see below) |
 | the switch off | a god only; the owner and an estate manager are refused |
 
+**A member of the owning group needs no active agent in the region.** (The wiki says the owner "has an active agent in the sim"; Halcyon does not require it.) With the owner in the region the viewer's own group powers are used; with the
+owner **logged out, elsewhere, or a group** the permissions module asks the groups service who the owner is a member of and with which powers. A group-owned parcel's check for an owner that is **not a member** therefore **fails
+closed**: `ENV_NO_PERMISSIONS`. A groups service that gives no answer is a refusal too. The answer, member or not, is **cached for 15 seconds** for each group and owner (a "not a member" as well as a member's powers), so a
+loop of calls costs the groups service one lookup per 15 seconds and not one per call; and a script that was refused is answered `ENV_NO_PERMISSIONS` again, without the rule being worked out again, until a second has passed
+since the check that refused it (`ExtEnvironmentModule.PermissionRecheckMs`; for each owner, script and parcel or region). Both are Halcyon's own numbers: **a power granted or a membership gained is seen by a script
+after at most 15 seconds**, and an estate manager made in a second after a refusal by the next second.
+
+**A group-deeded script acts as the group.** A script whose owner **is** the group that owns the parcel passes the rule with **no check of group power 46**: the group is the parcel owner. Whoever deeded the object to the
+group is the only gate, so **a member who may deed objects to the group can set the parcel's environment without having the "change environment" power** (power 46). This is the permissions module's rule for every
+parcel-owner action and `llSetEnvironment` does not change it. Whether Second Life draws the same line is a question in the check request `16-llsetenvironment`. A group that does not want this does not let such members
+deed objects (or runs no script in group-deeded objects).
+
+**With `serverside_object_permissions = false` anyone may change the environment: by the operator's choice.** That setting turns the permissions module's every check into "yes" for every user, the two this function and
+the capability ask included: any resident's script could set the region's environment (the region logs one warning at start). **The default is `true`** ([configuration.md](configuration.md)); until this release a
+configuration that never set the key had it `false`.
+
 An **attachment** acts for its wearer, who is its owner. The function takes **no `PERMISSION_*`** (the wiki lists none), and an experience is not involved. The check is the first thing after the position is found, before
-anything is parsed, throttled or written: a script that may not change this costs the region only the check. `ENV_NO_PERMISSIONS` is a return value and **nothing is said on the debug channel**, so a loop of
+anything is parsed, throttled or written: a script that may not change this costs the region only the check. **The order of the checks is: where, who, throttle, rules (including the limit of 512 items), store, tell.** The
+list is **never copied** on its way in (the region reads the script's own list), so a very long list (the VM holds a list to 128 KiB, about sixteen thousand numbers) costs a script that may not change the environment
+nothing but the call, and the 512-item limit is **not** checked before the permission: a stranger passing a huge list is told `ENV_NO_PERMISSIONS`, as with any list, and **the length of a list is no oracle**; a refusal
+at "who" takes nothing from any bucket and parses nothing (a test passes three hundred hostile lists and counts the texture names looked up: none). `ENV_NO_PERMISSIONS` is a return value and **nothing is said on the debug channel**, so a loop of
 refused calls is no chat flood.
 
 **Errors, delay.** `ENV_INVALID_RULE` and `ENV_VALIDATION_FAIL` are also a **fixed phrase on the debug channel** (`llSetEnvironment: ...`) that **never echoes a rule, a number or a name** (a test passes a secret text and
@@ -293,12 +320,15 @@ delay** (the wiki lists none and the keyword file says sleep 0; energy 10 is not
 
 **Flood rules.** A script that loops `llSetEnvironment` could write a row and tell every agent at the speed it runs; three limits stop it (all Halcyon's own numbers, not Second Life's, not configurable until someone asks):
 
-1. **The throttle** (`ENV_THROTTLE`, **Documented** as a return value, its size not): a token bucket **per script** (10 calls at once, then two a second) and one **for the region** (40 at once, then ten a second), taken
-   after the permission check and before the rules are read. A refused call takes nothing from either.
+1. **The throttle** (`ENV_THROTTLE`, **Documented** as a return value, its size not): a token bucket **per script** (10 calls at once, then two a second), one **per owner** (20 at once, then four a second; the owner
+   is the avatar the scripts belong to, or the group they are deeded to, so every script of one owner shares it, and a fresh copy of a script, which is a fresh item id, does not get a fresh share) and one **for the region**
+   (40 at once, then ten a second), taken after the permission check and before the rules are read. The owner's is asked first: **a refused call takes nothing from any of the three**, so an owner who has used its
+   share costs the region's bucket and every other owner nothing (a parcel owner running five scripts used to be able to hold the shared bucket at zero for the estate's own scripts). The three limits stay Halcyon's own
+   numbers and the state of the owners' buckets is forgotten as the scripts' is, once they are full again.
 2. **A change that changes nothing** stores nothing, raises no version and tells nobody (a script that repeats itself costs a comparison).
 3. **The agents are told once an interval** (`EnvironmentBroadcastGate`, `ExtEnvironmentModule.ScriptBroadcastIntervalMs`: 1 s per scope): the first change after a quiet spell at once, then at most one `RegionInfo` for the region, or `ParcelProperties` (the new
    version) for the parcel's agents, however many changes there were (a test: a thousand calls in a second are one telling at the start and one at the end of the second; five hundred calls from five hundred scripts are
-   the region's burst of 40 and two tellings). A person's change through the capability is still told at once.
+   the region's burst of 40 and two tellings). A person's change through the capability is still told at once. The frame loop asks the gate every frame; a frame with nothing marked takes no lock and makes no list (`EnvironmentBroadcastGate.TakeDue`).
 
 A throttled script can go on after the bucket refills. The rows written are bounded by the throttle: at most the region's burst and ten an interval.
 

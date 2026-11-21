@@ -147,6 +147,18 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
+        public void SkyDomeReadsBackWhatWasSetAndTheFixedApproximationWhenNothingWas()
+        {
+            Assert.That(m_module.ReadEnvironment(Region, new[] { EnvironmentRule.SKY_DOME }, 0, out List<object> before, out _), Is.EqualTo(EnvironmentReadStatus.Ok));
+            Assert.That(before.Take(2), Is.EqualTo(new object[] { 0.96f, 15000f }), "nothing set: the viewers' fixed dome");
+
+            Assert.That(Set(m_manager, m_scriptA, Region, EnvironmentRule.SKY_DOME, 0.25f, 1500f, 5000f), Is.EqualTo(EnvironmentStatus.Ok));
+
+            Assert.That(m_module.ReadEnvironment(Region, new[] { EnvironmentRule.SKY_DOME }, 0, out List<object> after, out _), Is.EqualTo(EnvironmentReadStatus.Ok));
+            Assert.That(after, Is.EqualTo(new object[] { 0.25f, 1500f, 5000f }), "offset, radius and maximum altitude as set; the radius is inside the range llSetEnvironment takes (1000 to 2000)");
+        }
+
+        [Test]
         public void AnEmptyListAtZMinusOneTakesEveryOverrideOffTheRegion()
         {
             double before = Gamma(Region);
@@ -195,6 +207,83 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         // ---- a parcel
+
+        [Test]
+        public void AScriptOfParcelAsOwnerPassingParcelBsCoordinatesIsRefusedAndBsOwnerIsNot()
+        {
+            UUID ownerB = UUID.Random();
+            LandData landB = new LandData { GlobalID = UUID.Random(), OwnerID = ownerB, LocalID = 4 };
+            ILandObject parcelB = Substitute.For<ILandObject>();
+            parcelB.landData.Returns(landB);
+            m_scene.LandChannel.GetLandObject(200f, 200f).Returns(parcelB);
+            Vector3 onB = new Vector3(200, 200, 0);
+            GiveTheParcelADay();   // parcel A, owned by m_owner, has an environment of its own
+
+            Assert.That(Set(m_owner, m_scriptA, OnParcel, EnvironmentRule.SKY_GAMMA, 7f), Is.EqualTo(EnvironmentStatus.Ok), "its own parcel");
+            Assert.That(Set(m_owner, m_scriptA, onB, EnvironmentRule.SKY_GAMMA, 7f), Is.EqualTo(EnvironmentStatus.NoPermissions), "another resident's parcel, by position");
+            Assert.That(Set(ownerB, m_scriptB, onB, EnvironmentRule.SKY_GAMMA, 7f), Is.EqualTo(EnvironmentStatus.NoEnvironment), "B's owner is permitted (B has no environment of its own yet)");
+            Assert.That(Set(ownerB, m_scriptB, OnParcel, EnvironmentRule.SKY_GAMMA, 7f), Is.EqualTo(EnvironmentStatus.NoPermissions), "and A is not B's owner's");
+        }
+
+        [Test]
+        public void AStrangersHugeHostileListIsRefusedForPermissionWithNothingParsedAndNothingConsumedFromAnyBucket()
+        {
+            // The order of the checks as a whole: where, who, throttle, rules, store, tell. A script that may not change the environment is refused at "who": its list is never looked at.
+            List<object> hostile = new List<object>();
+            for (int i = 0; i < 20_000; i++)
+            {
+                hostile.Add(EnvironmentRule.SKY_CLOUD_TEXTURE);
+                hostile.Add("a-name-" + i);
+            }
+            int resolved = 0;
+            string reason = null;
+            int refused = 0;
+            for (int i = 0; i < 300; i++)
+            {
+                int status = m_module.SetEnvironment(m_stranger, UUID.Random(), Region, hostile, name => { resolved++; return null; }, out reason);
+                if (status == EnvironmentStatus.NoPermissions)
+                    refused++;
+            }
+
+            Assert.That(refused, Is.EqualTo(300), "-9 every time, not -5 for the length of the list");
+            Assert.That(resolved, Is.EqualTo(0), "nothing was parsed: no texture name was looked up");
+            Assert.That(reason, Does.Not.Contain("rule"), "and the answer does not say the list was wrong");
+
+            // Nothing was consumed from the region's bucket or the owner's: the owner who is allowed has its whole burst (20) and the region has its (40) left.
+            int ok = 0;
+            for (int i = 0; i < 25; i++)
+            {
+                if (Set(m_manager, UUID.Random(), Region, EnvironmentRule.SKY_GAMMA, 1f + i % 19) == EnvironmentStatus.Ok)
+                    ok++;
+            }
+            Assert.That(ok, Is.EqualTo(20), "a manager's own burst, untouched by three hundred refused calls");
+
+            // And the stranger's own buckets: promoted a moment later it has its full burst (a script's, 10, and the owner's, 20), not what its refused calls would have left.
+            m_profiles.Set(m_stranger, 0);
+            m_scene.RegionInfo.EstateSettings.AddEstateManager(m_stranger);
+            UUID script = UUID.Random();
+            int strangerOk = 0;
+            for (int i = 0; i < 12; i++)
+            {
+                if (Set(m_stranger, script, Region, EnvironmentRule.SKY_GAMMA, 1f + i) == EnvironmentStatus.Ok)
+                    strangerOk++;
+            }
+            Assert.That(strangerOk, Is.EqualTo(10), "the script burst of 10: the region has 20 of its 40 left, the owner all of its 20");
+        }
+
+        [Test]
+        public void AListOverTheLimitIsAnInvalidRuleOnlyOnceTheOwnerMayChangeIt()
+        {
+            List<object> tooLong = new List<object>();
+            for (int i = 0; i < 300; i++)
+            {
+                tooLong.Add(EnvironmentRule.SKY_GAMMA);
+                tooLong.Add(1f);
+            }
+
+            Assert.That(m_module.SetEnvironment(m_manager, m_scriptA, Region, tooLong, s => null, out _), Is.EqualTo(EnvironmentStatus.InvalidRule), "more than 512 items, for an owner who may");
+            Assert.That(m_module.SetEnvironment(m_stranger, m_scriptB, Region, tooLong, s => null, out _), Is.EqualTo(EnvironmentStatus.NoPermissions), "the same list from one who may not");
+        }
 
         [Test]
         public void AParcelThatHasNoEnvironmentOfItsOwnIsNoEnvironment()
@@ -253,6 +342,69 @@ namespace Halcyon.Region.Tests.CoreModules
 
             Assert.That(Set(neighbour, m_scriptA, OnParcel, EnvironmentRule.SKY_GAMMA, 7f), Is.EqualTo(EnvironmentStatus.NoPermissions));
             Assert.That(Set(withPower, m_scriptA, OnParcel, EnvironmentRule.SKY_GAMMA, 7f), Is.EqualTo(EnvironmentStatus.Ok));
+        }
+
+        [Test]
+        public void AScriptThatWasRefusedForPermissionIsAnsweredAgainWithoutBeingAskedForASecond()
+        {
+            UUID promoted = UUID.Random();
+            m_profiles.Set(promoted, 0);
+            Assert.That(Set(promoted, m_scriptA, Region, EnvironmentRule.SKY_GAMMA, 7f), Is.EqualTo(EnvironmentStatus.NoPermissions));
+            m_scene.RegionInfo.EstateSettings.AddEstateManager(promoted);
+
+            Assert.That(Set(promoted, m_scriptA, Region, EnvironmentRule.SKY_GAMMA, 7f), Is.EqualTo(EnvironmentStatus.NoPermissions), "the refusal of a moment ago stands: not asked again");
+            Assert.That(Set(promoted, m_scriptB, Region, EnvironmentRule.SKY_GAMMA, 7f), Is.EqualTo(EnvironmentStatus.Ok), "another script is its own question");
+
+            m_now += 999;
+            Assert.That(Set(promoted, m_scriptA, Region, EnvironmentRule.SKY_GAMMA, 7f), Is.EqualTo(EnvironmentStatus.NoPermissions), "still inside the second");
+            m_now += 1001;
+            Assert.That(Set(promoted, m_scriptA, Region, EnvironmentRule.SKY_GAMMA, 7f), Is.EqualTo(EnvironmentStatus.Ok), "a second after the last call the permission is asked again");
+        }
+
+        [Test]
+        public void ARefusalForOneParcelDoesNotAnswerTheSameScriptsCallForAnother()
+        {
+            GiveTheParcelADay();
+            Assert.That(Set(m_owner, m_scriptA, Region, EnvironmentRule.SKY_GAMMA, 7f), Is.EqualTo(EnvironmentStatus.NoPermissions), "the owner may not change the region");
+
+            Assert.That(Set(m_owner, m_scriptA, OnParcel, EnvironmentRule.SKY_GAMMA, 7f), Is.EqualTo(EnvironmentStatus.Ok), "but may change the parcel, in the same second");
+        }
+
+        [Test]
+        public void AStrangersScriptLoopingOnGroupLandMakesAtMostOneGroupsLookup()
+        {
+            GiveTheParcelADay();
+            m_land.GroupID = m_group;
+            m_land.IsGroupOwned = true;
+            m_land.OwnerID = m_group;
+            m_groups.ClearReceivedCalls();
+
+            for (int i = 0; i < 500; i++)
+            {
+                Assert.That(Set(m_stranger, m_scriptA, OnParcel, EnvironmentRule.SKY_GAMMA, 7f), Is.EqualTo(EnvironmentStatus.NoPermissions));
+                m_now += 3;
+            }
+            // Many fresh scripts of the same stranger (a fresh item id each, so no per-script memory helps): the negative cache does.
+            for (int i = 0; i < 500; i++)
+                Assert.That(Set(m_stranger, UUID.Random(), OnParcel, EnvironmentRule.SKY_GAMMA, 7f), Is.EqualTo(EnvironmentStatus.NoPermissions));
+
+            Assert.That(m_groups.ReceivedCalls().Count(c => c.GetMethodInfo().Name == nameof(IGroupsModule.GetMembershipData)), Is.LessThanOrEqualTo(2));
+        }
+
+        [Test]
+        public void AnAbsentOwnerWhoIsAMemberWithThePowerChangesGroupLandAndOneWhoIsNotIsRefused()
+        {
+            GiveTheParcelADay();
+            m_land.GroupID = m_group;
+            m_land.IsGroupOwned = true;
+            m_land.OwnerID = m_group;
+            UUID member = UUID.Random();
+            m_groups.GetMembershipData(member).Returns(new[] { new GroupMembershipData { GroupID = m_group, GroupPowers = ExtEnvironmentModule.LandEnvironmentPower } });
+
+            Assert.That(m_scene.GetScenePresence(member), Is.Null);
+            Assert.That(Set(member, m_scriptA, OnParcel, EnvironmentRule.SKY_GAMMA, 7f), Is.EqualTo(EnvironmentStatus.Ok));
+            Assert.That(Set(m_stranger, m_scriptB, OnParcel, EnvironmentRule.SKY_GAMMA, 8f), Is.EqualTo(EnvironmentStatus.NoPermissions));
+            Assert.That(Gamma(OnParcel), Is.EqualTo(7));
         }
 
         [Test]
@@ -348,6 +500,33 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
+        public void OneOwnersManyScriptsCannotTakeTheRegionsBucketFromAnotherOwner()
+        {
+            UUID secondManager = UUID.Random();
+            m_profiles.Set(secondManager, 0);
+            m_scene.RegionInfo.EstateSettings.AddEstateManager(secondManager);
+
+            // Five scripts of one manager, each a fresh item id and under its own burst of ten, loop with no time passing.
+            UUID[] scripts = Enumerable.Range(0, 5).Select(_ => UUID.Random()).ToArray();
+            int taken = 0;
+            for (int i = 0; i < 100; i++)
+            {
+                if (Set(m_manager, scripts[i % 5], Region, EnvironmentRule.SKY_GAMMA, 1f + (i % 19)) == EnvironmentStatus.Ok)
+                    taken++;
+            }
+
+            Assert.That(taken, Is.EqualTo(20), "the owner's burst, not the region's 40");
+            Assert.That(Set(secondManager, UUID.Random(), Region, EnvironmentRule.SKY_GAMMA, 3f), Is.EqualTo(EnvironmentStatus.Ok), "the estate's other manager is not starved");
+            int second = 0;
+            for (int i = 0; i < 100; i++)
+            {
+                if (Set(secondManager, UUID.Random(), Region, EnvironmentRule.SKY_GAMMA, 4f + (i % 15)) == EnvironmentStatus.Ok)
+                    second++;
+            }
+            Assert.That(second, Is.GreaterThanOrEqualTo(10), "what is left of the region's 40 after the first owner's 20 is the second owner's");
+        }
+
+        [Test]
         public void AThousandCallsInASecondTellTheAgentsOnceAndTouchTheStoreForTheBurstOnly()
         {
             m_estate.ClearReceivedCalls();
@@ -369,10 +548,17 @@ namespace Halcyon.Region.Tests.CoreModules
         public void ManyScriptsTogetherAreHeldToTheRegionsBucketAndTheAgentsAreToldOncePerInterval()
         {
             m_estate.ClearReceivedCalls();
+            // Fifty managers, so that no owner's own bucket (20) is what limits it: the region's is.
+            UUID[] managers = Enumerable.Range(0, 50).Select(_ => UUID.Random()).ToArray();
+            foreach (UUID manager in managers)
+            {
+                m_profiles.Set(manager, 0);
+                m_scene.RegionInfo.EstateSettings.AddEstateManager(manager);
+            }
             int ok = 0;
             for (int i = 0; i < 500; i++)
             {
-                if (Set(m_manager, UUID.Random(), Region, EnvironmentRule.SKY_GAMMA, 1f + (i % 19)) == EnvironmentStatus.Ok)
+                if (Set(managers[i % managers.Length], UUID.Random(), Region, EnvironmentRule.SKY_GAMMA, 1f + (i % 19)) == EnvironmentStatus.Ok)
                     ok++;
                 m_module.FlushBroadcasts();
             }

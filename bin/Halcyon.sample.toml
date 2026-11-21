@@ -163,10 +163,11 @@
     #permissionmodules = "DefaultPermissionsModule"
 
     # If set to false, then, in theory, the server never carries out permission
-    #  checks (allowing anybody to copy any item, etc.  This may not yet be
+    #  checks (allowing anybody to copy any item, change the region environment,
+    #  and so on; the region warns once at start).  This may not yet be
     #  implemented uniformally.
     # If set to true, then all permissions checks are carried out.
-    # Default is false
+    # Default is true
     serverside_object_permissions = true
 
     # Do you wish to have users that can bypass the permissions system?

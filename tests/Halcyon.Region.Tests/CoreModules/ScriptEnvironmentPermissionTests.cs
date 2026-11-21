@@ -1,3 +1,4 @@
+using System.Linq;
 using Halcyon.Configuration;
 using Halcyon.Framework;
 using Halcyon.Region.CoreModules.World.LightShare;
@@ -163,6 +164,63 @@ namespace Halcyon.Region.Tests.CoreModules
             m_groups.GetMembershipData(m_stranger).Returns(new[] { new GroupMembershipData { GroupID = m_group, GroupPowers = ExtEnvironmentModule.LandEnvironmentPower } });
 
             Assert.That(May(m_stranger, m_parcel), Is.False);
+        }
+
+        // ---- the groups lookup is bounded
+
+        private int Lookups(UUID agent)
+        {
+            return m_groups.ReceivedCalls().Count(c => c.GetMethodInfo().Name == nameof(IGroupsModule.GetMembershipData) && (UUID)c.GetArguments()[0] == agent);
+        }
+
+        [Test]
+        public void AStrangerWithNoPresenceOnGroupLandCostsOneGroupsLookupNoMatterHowOftenItAsks()
+        {
+            // The owner is logged out (no ScenePresence) and the target parcel is group-owned: the answer comes from the groups service, once, and the refusal is remembered (a negative cache entry).
+            GroupOwns(m_owner, ExtEnvironmentModule.LandEnvironmentPower);   // a member: someone else, so that the parcel is a group parcel
+            for (int i = 0; i < 200; i++)
+                Assert.That(May(m_stranger, m_parcel), Is.False);
+
+            Assert.That(Lookups(m_stranger), Is.LessThanOrEqualTo(1), "a script looping with no sleep must not become a stream of groups-service lookups");
+        }
+
+        [Test]
+        public void AnOwnerThatIsAnotherGroupAlsoCostsOneLookup()
+        {
+            GroupOwns(m_owner, ExtEnvironmentModule.LandEnvironmentPower);
+            UUID otherGroup = UUID.Random();   // a script deeded to a group that does not own the parcel
+            for (int i = 0; i < 200; i++)
+                Assert.That(May(otherGroup, m_parcel), Is.False);
+
+            Assert.That(Lookups(otherGroup), Is.LessThanOrEqualTo(1));
+        }
+
+        [Test]
+        public void AMemberWhoIsLoggedOutMayChangeTheParcelThroughTheLookupAndANonMemberMayNot()
+        {
+            // docs/environment.md: no active agent is needed; the groups service says who is a member. Fails closed for a non-member.
+            UUID memberWithPower = UUID.Random(), memberWithout = UUID.Random(), nonMember = UUID.Random();
+            GroupOwns(memberWithPower, ExtEnvironmentModule.LandEnvironmentPower);
+            m_groups.GetMembershipData(memberWithout).Returns(new[] { new GroupMembershipData { GroupID = m_group, GroupPowers = 0 } });
+            m_groups.GetMembershipData(nonMember).Returns(new GroupMembershipData[0]);
+
+            Assert.That(m_scene.GetScenePresence(memberWithPower), Is.Null, "no agent in the region");
+            Assert.That(May(memberWithPower, m_parcel), Is.True);
+            Assert.That(May(memberWithout, m_parcel), Is.False);
+            Assert.That(May(nonMember, m_parcel), Is.False, "fails closed");
+        }
+
+        [Test]
+        public void AScriptOwnedByTheOwnerOfParcelAMayNotChangeParcelB()
+        {
+            LandData landB = new LandData { GlobalID = UUID.Random(), OwnerID = UUID.Random() };
+            ILandObject parcelB = Substitute.For<ILandObject>();
+            parcelB.landData.Returns(landB);
+
+            Assert.That(May(m_owner, m_parcel), Is.True, "its own parcel");
+            Assert.That(May(m_owner, parcelB), Is.False, "another resident's parcel");
+            Assert.That(May(landB.OwnerID, parcelB), Is.True);
+            Assert.That(May(landB.OwnerID, m_parcel), Is.False);
         }
 
         // ---- the switch
