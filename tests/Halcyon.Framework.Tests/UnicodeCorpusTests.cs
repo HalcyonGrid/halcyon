@@ -63,6 +63,20 @@ namespace Halcyon.Framework.Tests
             Assert.That(Util.FieldToString(field), Is.EqualTo(text), name);
         }
 
+        [TestCaseSource(typeof(UnicodeCorpus), nameof(UnicodeCorpus.Rows))]
+        public void ANotecardWhoseLineEndingsAreMendedKeepsItsTextAndItsLengthIsInBytes(string name, string text)
+        {
+            // The notecard's "Text length" is the length of the text in UTF-8 bytes (a viewer writes it so): mending the line breaks rewrites it, and the text between is bytes it never decodes.
+            string crlf = text + "\r\n" + text;
+            string lf = text + "\n" + text;
+            string notecard = "Linden text version 2\n{\nLLEmbeddedItems version 1\n{\ncount 0\n}\nText length " + Encoding.UTF8.GetByteCount(crlf) + "\n" + crlf + "}\n";
+
+            byte[] mended = TextAssetLineEndings.Normalise((sbyte)LibreMetaverse.AssetType.Notecard, Encoding.UTF8.GetBytes(notecard));
+
+            string back = Encoding.UTF8.GetString(mended);
+            Assert.That(back, Is.EqualTo("Linden text version 2\n{\nLLEmbeddedItems version 1\n{\ncount 0\n}\nText length " + Encoding.UTF8.GetByteCount(lf) + "\n" + lf + "}\n"), name);
+        }
+
         [Test]
         public void AFieldOfBytesThatIsNotUtf8OrHoldsControlCharactersIsStillADump()
         {
