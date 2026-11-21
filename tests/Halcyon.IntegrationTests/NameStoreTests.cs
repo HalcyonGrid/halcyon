@@ -304,11 +304,13 @@ namespace Halcyon.IntegrationTests
             Assert.That(orphans.First(o => o.OwnerId == gone).Hash, Is.EqualTo(goneHash));
             Assert.That(m_store.OrphanKeysAfter(NameSet.Account, null, 500).Select(o => o.OwnerId), Does.Not.Contain(gone), "the other set's keys are its own");
 
-            Assert.That(m_store.ReleaseOrphan(NameSet.Group, liveHash), Is.False, "a key of a group that exists is never freed");
-            Assert.That(m_store.ReleaseOrphan(NameSet.Group, MySQLNameStore.HashOf("no such key")), Is.False);
-            Assert.That(m_store.ReleaseOrphan(NameSet.Group, goneHash), Is.True);
+            Assert.That(m_store.ReleaseOrphan(NameSet.Group, liveHash.Substring(0, 32)), Is.False, "a key of a group that exists is never freed");
+            Assert.That(m_store.ReleaseOrphan(NameSet.Group, MySQLNameStore.HashOf("no such key").Substring(0, 32)), Is.False);
+            Assert.That(m_store.ReleaseOrphan(NameSet.Group, goneHash.Substring(0, 31)), Is.False, "a shorter prefix is not an id");
+            Assert.That(m_store.ReleaseOrphan(NameSet.Group, "%"), Is.False, "nothing that is not hexadecimal reaches the LIKE");
+            Assert.That(m_store.ReleaseOrphan(NameSet.Group, goneHash.Substring(0, 32)), Is.True, "named by the first 32 characters of its hash");
             Assert.That(Scalar("SELECT COUNT(*) FROM name_skeletons WHERE owner_id IN ('" + gone + "', '" + live + "')"), Is.EqualTo("1"), "only the orphan was deleted");
-            Assert.That(m_store.ReleaseOrphan(NameSet.Group, goneHash), Is.False, "a second time there is none");
+            Assert.That(m_store.ReleaseOrphan(NameSet.Group, goneHash.Substring(0, 32)), Is.False, "a second time there is none");
         }
 
         [Test]

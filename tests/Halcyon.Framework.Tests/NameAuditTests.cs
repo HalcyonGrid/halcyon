@@ -369,12 +369,17 @@ namespace Halcyon.Framework.Tests
             OrphanPage page = audit.Orphans(NameSet.Account, null, 200);
             Assert.That(page.Items.Select(o => (o.Hash, o.OwnerId)), Is.EqualTo(new[] { (oldHash, Id(50)) }));
 
-            Assert.That(audit.ReleaseOrphan(NameSet.Account, MySQLNameStore.HashOf(ConfusableSkeleton.Of("Alice.Jones"))), Is.False, "a key of an account that exists is never freed by this");
-            Assert.That(audit.ReleaseOrphan(NameSet.Account, MySQLNameStore.HashOf("creation-in-flight")), Is.False, "nor one that is too young to be an orphan");
-            Assert.That(audit.ReleaseOrphan(NameSet.Account, oldHash), Is.True);
+            string keyId = NameAudit.KeyId(page.Items[0]);
+            Assert.That(keyId, Is.EqualTo(oldHash.Substring(0, 32)), "the id in the API is the first 32 characters of the hash: the whole hash is token-shaped and a URL may not carry one");
+
+            Assert.That(audit.ReleaseOrphan(NameSet.Account, MySQLNameStore.HashOf(ConfusableSkeleton.Of("Alice.Jones")).Substring(0, 32)), Is.False, "a key of an account that exists is never freed by this");
+            Assert.That(audit.ReleaseOrphan(NameSet.Account, MySQLNameStore.HashOf("creation-in-flight").Substring(0, 32)), Is.False, "nor one that is too young to be an orphan");
+            Assert.That(audit.ReleaseOrphan(NameSet.Account, keyId.Substring(0, 31)), Is.False, "an id is the whole 32 characters, not a shorter prefix that could name two keys");
+            Assert.That(audit.ReleaseOrphan(NameSet.Account, keyId.ToUpperInvariant()), Is.False, "lower-case hexadecimal, nothing else");
+            Assert.That(audit.ReleaseOrphan(NameSet.Account, keyId), Is.True);
             Assert.That(store.OwnerOfKey(NameSet.Account, "orphan-old"), Is.Null, "freed: the name is free again");
             Assert.That(store.OwnerOfKey(NameSet.Account, ConfusableSkeleton.Of("Alice.Jones")), Is.EqualTo(Id(1)));
-            Assert.That(audit.ReleaseOrphan(NameSet.Account, oldHash), Is.False, "a second time there is none");
+            Assert.That(audit.ReleaseOrphan(NameSet.Account, keyId), Is.False, "a second time there is none");
         }
 
         [Test]
@@ -394,10 +399,12 @@ namespace Halcyon.Framework.Tests
                 Assert.That(page.Items.Count, Is.LessThanOrEqualTo(2));
                 seen.AddRange(page.Items.Select(o => o.Hash));
                 after = page.Next;
+                Assert.That(after == null || after.Length == 32, Is.True, "the cursor is a 32-character key id, never the whole hash");
             }
             while (after != null);
 
             Assert.That(seen, Has.Count.EqualTo(5));
+            Assert.That(seen.Distinct().Count(), Is.EqualTo(5), "no key is on two pages");
             Assert.That(seen, Is.Ordered.Using<string>(StringComparer.Ordinal));
             Assert.That(audit.Orphans(NameSet.Account, null, 200).Items, Has.Count.EqualTo(1));
             Assert.That(audit.Orphans(NameSet.Group, null, 100000).Items, Has.Count.LessThanOrEqualTo(NameAudit.PageLimit));

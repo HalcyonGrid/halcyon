@@ -895,19 +895,19 @@ namespace Halcyon.Admin
             new CommandSpec
             {
                 Group = "names", Verb = "orphans", Method = "GET", Route = "/v1/names/orphans", Needs = "names:read",
-                View = ViewSpec.Rows("orphans", "hash", "ownerId", "recorded"),
+                View = ViewSpec.Rows("orphans", "key", "ownerId", "recorded"),
                 Summary = "Lists the look-alike keys whose owner no longer exists (a crash between recording a key and storing the account or group, or an account the website toolkit deleted): such a key makes a name look like one nobody has. One page of at most 200, run it again with --cursor until it stops saying More. Only keys older than ten minutes. names release frees one.",
                 Params = new[] { Query("set", ParamType.String, "accounts or groups.", required: true, arg: "SET"), Query("cursor", ParamType.String, "Where the last page ended (its More line gives it)."), Limit() },
             },
             new CommandSpec
             {
-                Group = "names", Verb = "release", Method = "DELETE", Route = "/v1/names/orphans/{set}/{hash}", Needs = "names:write",
-                View = ViewSpec.Record("set", "hash", "released"),
-                Summary = "Frees one orphan look-alike key by its hash (names orphans lists them), so the name it blocked can be used again. Only an orphan is deleted: a key of an account or group that exists is refused (key_not_found). The audit line names the set, never the key. No name is changed.",
+                Group = "names", Verb = "release", Method = "DELETE", Route = "/v1/names/orphans/{set}/{key}", Needs = "names:write",
+                View = ViewSpec.Record("set", "key", "released"),
+                Summary = "Frees one orphan look-alike key by its key id (names orphans lists them), so the name it blocked can be used again. Only an orphan is deleted: a key of an account or group that exists is refused (key_not_found). The audit line names the set, never the key. No name is changed.",
                 Params = new[]
                 {
                     new ParamSpec { Name = "set", In = ParamIn.Path, Type = ParamType.String, Required = true, Arg = "SET", Help = "accounts or groups." },
-                    new ParamSpec { Name = "hash", In = ParamIn.Path, Type = ParamType.String, Required = true, Arg = "HASH", Help = "The key's hash: the 64 hexadecimal characters names orphans shows." },
+                    new ParamSpec { Name = "key", In = ParamIn.Path, Type = ParamType.String, Required = true, Arg = "KEY", Help = "The key's id: the 32 hexadecimal characters names orphans shows." },
                 },
             },
             new CommandSpec

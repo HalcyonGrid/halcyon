@@ -158,18 +158,28 @@ namespace Halcyon.Framework.Names
             return new SetStatus(set, m_store.CountNames(set), m_store.CountWithoutKey(set), m_store.CountOrphanKeys(set));
         }
 
-        /// <summary>One page of the keys whose owner no longer exists (old enough not to be a creation under way), after a hash. A read.</summary>
+        /// <summary>
+        /// One page of the keys whose owner no longer exists (old enough not to be a creation under way), after a key id (null: the start). A read. The cursor is the key id of the last key (32 characters of its hash:
+        /// the whole hash is token-shaped, and a URL may not carry one).
+        /// </summary>
         public OrphanPage Orphans(NameSet set, string after, int limit)
         {
             limit = Clamp(limit);
-            IReadOnlyList<OrphanKey> keys = m_store.OrphanKeysAfter(set, after, limit);
-            return new OrphanPage(keys, keys.Count == limit ? keys[keys.Count - 1].Hash : null);
+            // Every hash that begins with the id is before "id" + "g" ('g' is after every hexadecimal digit), so the page starts after the last key shown and never repeats it.
+            IReadOnlyList<OrphanKey> keys = m_store.OrphanKeysAfter(set, after == null ? null : after + "g", limit);
+            return new OrphanPage(keys, keys.Count == limit ? KeyId(keys[keys.Count - 1]) : null);
         }
 
-        /// <summary>Frees one orphan key by its hash. Only an orphan: a key of a name that exists is never freed by this. False when there is no such orphan.</summary>
-        public bool ReleaseOrphan(NameSet set, string hash)
+        /// <summary>The id of an orphan key in the API: the first <see cref="MySQLNameStore.KeyIdLength"/> characters of its hash.</summary>
+        public static string KeyId(OrphanKey key)
         {
-            return m_store.ReleaseOrphan(set, hash);
+            return key.Hash.Substring(0, Math.Min(MySQLNameStore.KeyIdLength, key.Hash.Length));
+        }
+
+        /// <summary>Frees one orphan key by its key id. Only an orphan: a key of a name that exists is never freed by this. False when there is no such orphan.</summary>
+        public bool ReleaseOrphan(NameSet set, string keyId)
+        {
+            return m_store.ReleaseOrphan(set, keyId);
         }
 
         /// <summary>One page of the existing names that conflict: within the set (a name another owner's keys already cover) and with a reserved pattern. A name may be both and then appears twice.</summary>

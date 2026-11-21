@@ -39,14 +39,14 @@ namespace Halcyon.AdminApi.Names
     /// <summary>The look-alike policy (<c>off</c>, <c>warn</c> or <c>refuse</c>) and how the keys of the accounts and the groups stand: counts over the whole sets.</summary>
     public sealed record NameStatusModel(string Policy, IReadOnlyList<NameSetStatusModel> Sets);
 
-    /// <summary>A key whose owner no longer exists: <see cref="Hash"/> is what <c>names release</c> takes.</summary>
-    public sealed record OrphanKeyModel(string Hash, string OwnerId, DateTimeOffset Recorded);
+    /// <summary>A key whose owner no longer exists: <see cref="Key"/> (the first 32 characters of its hash) is what <c>names release</c> takes.</summary>
+    public sealed record OrphanKeyModel(string Key, string OwnerId, DateTimeOffset Recorded);
 
     /// <summary>One page of the orphan keys of a set.</summary>
     public sealed record OrphanPageModel(string Set, IReadOnlyList<OrphanKeyModel> Orphans, string Next);
 
     /// <summary>The answer to freeing one orphan key.</summary>
-    public sealed record OrphanReleasedModel(string Set, string Hash, bool Released);
+    public sealed record OrphanReleasedModel(string Set, string Key, bool Released);
 
     /// <summary>One page of the backfill.</summary>
     public sealed record BackfillPageModel(string Set, int Scanned, int Written, string Next);
@@ -184,12 +184,12 @@ namespace Halcyon.AdminApi.Names
 
                 group.MapGet("/orphans", (string set, string cursor, int? limit, HttpContext context, AdminOperations ops) =>
                     {
-                        if (!TrySet(set, out NameSet nameSet) || (nameSet != NameSet.Account && nameSet != NameSet.Group) || !ValidHash(cursor, true) || limit < 1 || limit > NameAudit.PageLimit)
+                        if (!TrySet(set, out NameSet nameSet) || (nameSet != NameSet.Account && nameSet != NameSet.Group) || !ValidKey(cursor, true) || limit < 1 || limit > NameAudit.PageLimit)
                             return Task.FromResult<IResult>(OperationErrors.BadRequest("set is accounts or groups; cursor is the one an earlier page gave; limit is 1 to " + NameAudit.PageLimit + "."));
                         return ops.ReadAsync(context, () =>
                         {
                             OrphanPage page = audit.Orphans(nameSet, cursor, limit ?? NameAudit.PageLimit);
-                            return Task.FromResult<IResult>(TypedResults.Ok(new OrphanPageModel(set.ToLowerInvariant(), page.Items.Select(o => new OrphanKeyModel(o.Hash, o.OwnerId, DateTimeOffset.FromUnixTimeSeconds(o.RecordedUnix))).ToList(), page.Next)));
+                            return Task.FromResult<IResult>(TypedResults.Ok(new OrphanPageModel(set.ToLowerInvariant(), page.Items.Select(o => new OrphanKeyModel(NameAudit.KeyId(o), o.OwnerId, DateTimeOffset.FromUnixTimeSeconds(o.RecordedUnix))).ToList(), page.Next)));
                         });
                     })
                     .RequireScope(Scopes.NamesRead)
@@ -198,19 +198,19 @@ namespace Halcyon.AdminApi.Names
                     .Produces<OrphanPageModel>(StatusCodes.Status200OK)
                     .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status429TooManyRequests, StatusCodes.Status503ServiceUnavailable);
 
-                group.MapDelete("/orphans/{set}/{hash}", (string set, string hash, HttpContext context, AdminOperations ops) =>
+                group.MapDelete("/orphans/{set}/{key}", (string set, string key, HttpContext context, AdminOperations ops) =>
                     {
-                        if (!TrySet(set, out NameSet nameSet) || (nameSet != NameSet.Account && nameSet != NameSet.Group) || !ValidHash(hash, false))
-                            return Task.FromResult<IResult>(OperationErrors.BadRequest("set is accounts or groups; hash is the 64 hexadecimal characters names orphans shows."));
-                        string lower = hash.ToLowerInvariant();
+                        if (!TrySet(set, out NameSet nameSet) || (nameSet != NameSet.Account && nameSet != NameSet.Group) || !ValidKey(key, false))
+                            return Task.FromResult<IResult>(OperationErrors.BadRequest("set is accounts or groups; key is the 32 hexadecimal characters names orphans shows."));
+                        string lower = key.ToLowerInvariant();
                         return ops.RunAsync(context, new OperationSpec("names.orphans.release", set.ToLowerInvariant() + "-key", RateClass.Write, Idempotent: false), null, () =>
                             Task.FromResult(audit.ReleaseOrphan(nameSet, lower)
                                 ? OperationOutcome.Ok(new OrphanReleasedModel(set.ToLowerInvariant(), lower, true))
-                                : OperationOutcome.Refused(StatusCodes.Status404NotFound, ApiErrors.KeyNotFound, "There is no orphan key with that hash (a key whose owner exists is never freed here).")));
+                                : OperationOutcome.Refused(StatusCodes.Status404NotFound, ApiErrors.KeyNotFound, "There is no orphan key with that id (a key whose owner exists is never freed here).")));
                     })
                     .RequireScope(Scopes.NamesWrite)
                     .WithName("releaseOrphanNameKey")
-                    .WithSummary("Frees one orphan key by its hash (names orphans lists them), so the name it blocked can be used again. Only an orphan is deleted: a key of an account or group that exists is never freed by this (404 key_not_found). The audit line names the set, never the key. No name is changed.")
+                    .WithSummary("Frees one orphan key by its key id (names orphans lists them: the first 32 characters of the key's hash), so the name it blocked can be used again. Only an orphan is deleted: a key of an account or group that exists is never freed by this (404 key_not_found). The audit line names the set, never the key. No name is changed.")
                     .Produces<OrphanReleasedModel>(StatusCodes.Status200OK)
                     .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status404NotFound, StatusCodes.Status429TooManyRequests, StatusCodes.Status503ServiceUnavailable);
 
@@ -244,13 +244,13 @@ namespace Halcyon.AdminApi.Names
             }
         }
 
-        // An orphan key's hash is 64 hexadecimal characters (the cursor of an earlier page is one, or absent).
-        private static bool ValidHash(string text, bool optional)
+        // An orphan key's id is 32 hexadecimal characters (the cursor of an earlier page is one, or absent). Never the whole 64-character hash: that is token-shaped, and the API refuses a token-shaped value in a URL.
+        private static bool ValidKey(string text, bool optional)
         {
             if (text == null)
                 return optional;
 
-            return text.Length == 64 && text.All(c => (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'));
+            return text.Length == MySQLNameStore.KeyIdLength && text.All(c => (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'));
         }
 
         // A cursor is an id the API itself returned: a UUID or an estate's number. Anything else is refused before it reaches a query.

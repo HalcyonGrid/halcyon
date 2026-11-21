@@ -194,6 +194,12 @@ namespace Halcyon.Data.MySQL
 
         // ---- names that hold no key, and keys that hold no name ----
 
+        /// <summary>
+        /// How many leading characters of a key's hash name it in the API (the key id): 32 hexadecimal characters, 128 bits, which no two keys share. <b>Not the whole hash</b>: 64 characters of hex look like an admin API
+        /// token, and the API refuses (and revokes) a token-shaped value in a URL.
+        /// </summary>
+        public const int KeyIdLength = 32;
+
         /// <summary>How old a key must be (seconds) before it can be an orphan: a creation that is under way has claimed its key and has not stored its account yet, and that is no orphan.</summary>
         public const int OrphanGraceSeconds = 600;
 
@@ -295,16 +301,20 @@ namespace Halcyon.Data.MySQL
         }
 
         /// <summary>
-        /// Frees one orphan key. <b>Only an orphan is deleted</b>: the statement carries the whole test (the owner is gone, the key is older than <see cref="OrphanGraceSeconds"/>), so a key that belongs to an account or a
-        /// group that exists is never removed by this, whatever hash it is given. False when there is no such orphan.
+        /// Frees one orphan key, named by its key id (the first <see cref="KeyIdLength"/> characters of its hash: lower-case hexadecimal, nothing else is accepted). <b>Only an orphan is deleted</b>: the statement carries
+        /// the whole test (the owner is gone, the key is older than <see cref="OrphanGraceSeconds"/>), so a key that belongs to an account or a group that exists is never removed by this, whatever id it is given. False
+        /// when there is no such orphan.
         /// </summary>
-        public virtual bool ReleaseOrphan(NameSet set, string hash)
+        public virtual bool ReleaseOrphan(NameSet set, string keyId)
         {
             OwnerTable(set);
+            if (keyId == null || keyId.Length < KeyIdLength || keyId.Length > 64 || !keyId.All(c => (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')))
+                return false;
+
             using (ISimpleDB conn = m_connections.GetConnection())
             {
-                return conn.QueryNoResults("DELETE s FROM name_skeletons s WHERE s.name_set = ?set AND s.skeleton_hash = ?hash AND s.recorded < UNIX_TIMESTAMP() - ?grace AND " + NoOwner(set),
-                    new Dictionary<string, object> { { "?set", (int)set }, { "?hash", hash ?? string.Empty }, { "?grace", OrphanGraceSeconds } }) > 0;
+                return conn.QueryNoResults("DELETE s FROM name_skeletons s WHERE s.name_set = ?set AND s.skeleton_hash LIKE ?key AND s.recorded < UNIX_TIMESTAMP() - ?grace AND " + NoOwner(set),
+                    new Dictionary<string, object> { { "?set", (int)set }, { "?key", keyId + "%" }, { "?grace", OrphanGraceSeconds } }) > 0;
             }
         }
 

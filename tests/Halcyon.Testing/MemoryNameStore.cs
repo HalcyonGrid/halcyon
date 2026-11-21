@@ -222,17 +222,22 @@ namespace Halcyon.Testing
             }
         }
 
-        public override bool ReleaseOrphan(NameSet set, string hash)
+        public override bool ReleaseOrphan(NameSet set, string keyId)
         {
             lock (m_lock)
             {
                 Touch();
-                (NameSet, string) key = (set, hash);
-                if (!Orphans(set).Any(k => k.Key.Equals(key)))
+                if (keyId == null || keyId.Length < KeyIdLength || keyId.Length > 64 || !keyId.All(c => (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')))
                     return false;
-                m_keys.Remove(key);
-                m_recorded.Remove(key);
-                return true;
+
+                List<(NameSet, string)> found = Orphans(set).Where(k => k.Key.Item2.StartsWith(keyId, StringComparison.Ordinal)).Select(k => k.Key).ToList();
+                foreach ((NameSet, string) key in found)
+                {
+                    m_keys.Remove(key);
+                    m_recorded.Remove(key);
+                }
+
+                return found.Count > 0;
             }
         }
 

@@ -155,6 +155,8 @@ it needs. Ids are the dashed UUIDs the API gives (`user list` shows them); a val
 | `names reserved-list`, `names reserved-add PATTERN`, `names reserved-remove PATTERN_ID` | `GET`, `POST /v1/names/reserved`, `DELETE /v1/names/reserved/{id}` (the user server) | `names:read`, `names:write` |
 | `names conflicts --set accounts\|groups\|regions\|estates [--cursor C] [--limit N]`, `names backfill --set accounts\|groups [--cursor C]` | `GET /v1/names/conflicts`, `POST /v1/names/backfill` (the user server) | `names:read`, `names:write` |
 | `names lookalikes --name NAME [--cursor C] [--limit N]` | `GET /v1/names/lookalikes` (the user server) | `names:read` |
+| `names status` | `GET /v1/names/status` (the user server): counts over the whole sets of the names that hold no key of their own and of the keys that have no owner, and the policy | `names:read` |
+| `names orphans --set accounts\|groups [--cursor C] [--limit N]`, `names release SET KEY` | `GET /v1/names/orphans`, `DELETE /v1/names/orphans/{set}/{key}` (the user server): the keys whose owner is gone, and freeing one (only an orphan is ever deleted) | `names:read`, `names:write` |
 | `grid login`, `grid set-login [--min-level N] [--text T]` | `GET`, `PUT /v1/grid/login` (the user server) | `diagnostics:read`, `grid:write` |
 | `grid default-regions`, `grid set-default-regions --location L ...` | `GET`, `PUT /v1/grid/default-regions` (the user server) | `diagnostics:read`, `grid:write` |
 | `grid default-logins`, `grid set-default-logins --location L ...` | `GET`, `PUT /v1/grid/default-logins` (the user server) | `diagnostics:read`, `grid:write` |
