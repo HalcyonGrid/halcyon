@@ -199,7 +199,8 @@ altitudes up; an empty track gives way to the one below). It lists, for each rul
 `WATER_NORMAL_SCALE`, `WATER_REFRACTION`, `WATER_WAVE_DIRECTION` and `ENVIRONMENT_DAYINFO`, with the wiki's numbers. The frame is the interpolation of the track's two keys either side of the moment (numbers and
 vectors linearly, rotations by normalised linear interpolation); the moment is the clock plus the day offset, in a day of the day length (**Recalled**, as is which track an altitude picks). **Approximated**
 (the viewers compute them from the atmosphere model or fixed constants, not from the settings): `SKY_LIGHT`'s fade colour and total ambient (the sun's colour and the ambient), the sun's and the moon's own ambient and
-diffuse colours (the ambient; the sun's colour, the moon's brightness), `SKY_DOME`'s offset and radius (0.96 and 15000), and a glow's size and focus (its first and third numbers). An unknown rule (a rule only
+diffuse colours (the ambient; the sun's colour, the moon's brightness), `SKY_DOME`'s offset and radius (**what the sky stores when it has them, which is what `llSetEnvironment` set** (`dome_offset` 0 to 1 and `dome_radius` 1000 to 2000, so a set reads back); **otherwise the fixed 0.96 and 15000**, which is
+outside the range a script can set), and a glow's size and focus (its first and third numbers). An unknown rule (a rule only
 `llSetEnvironment` takes) is an error on the debug channel and an empty list; a position with no parcel is an empty list. A failure on the region side (the region going away, a land lookup that throws) is an empty list and a debug line with the exception's type only, never a script fault. No script permission and no delay.
 
 ### llSetEnvironment

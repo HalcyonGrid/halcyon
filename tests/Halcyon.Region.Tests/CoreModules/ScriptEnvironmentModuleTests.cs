@@ -147,6 +147,18 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
+        public void SkyDomeReadsBackWhatWasSetAndTheFixedApproximationWhenNothingWas()
+        {
+            Assert.That(m_module.ReadEnvironment(Region, new[] { EnvironmentRule.SKY_DOME }, 0, out List<object> before, out _), Is.EqualTo(EnvironmentReadStatus.Ok));
+            Assert.That(before.Take(2), Is.EqualTo(new object[] { 0.96f, 15000f }), "nothing set: the viewers' fixed dome");
+
+            Assert.That(Set(m_manager, m_scriptA, Region, EnvironmentRule.SKY_DOME, 0.25f, 1500f, 5000f), Is.EqualTo(EnvironmentStatus.Ok));
+
+            Assert.That(m_module.ReadEnvironment(Region, new[] { EnvironmentRule.SKY_DOME }, 0, out List<object> after, out _), Is.EqualTo(EnvironmentReadStatus.Ok));
+            Assert.That(after, Is.EqualTo(new object[] { 0.25f, 1500f, 5000f }), "offset, radius and maximum altitude as set; the radius is inside the range llSetEnvironment takes (1000 to 2000)");
+        }
+
+        [Test]
         public void AnEmptyListAtZMinusOneTakesEveryOverrideOffTheRegion()
         {
             double before = Gamma(Region);
