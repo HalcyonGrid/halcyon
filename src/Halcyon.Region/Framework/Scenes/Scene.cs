@@ -87,6 +87,9 @@ namespace Halcyon.Region.Framework.Scenes
 
         protected int m_regionStartTime = Util.UnixTimeSinceEpoch();
 
+        /// <summary>When this region was started, in seconds since the Unix epoch (what <c>region_start_time</c> reports): <c>llGetRegionTimeOfDay</c> measures the region's uptime from it.</summary>
+        public int RegionStartTime { get { return m_regionStartTime; } }
+
         public static Vector3 DEFAULT_CHILD_AGENT_POS = new Vector3(128, 128, 70);
 
         // For returning users' where the preferred region is down

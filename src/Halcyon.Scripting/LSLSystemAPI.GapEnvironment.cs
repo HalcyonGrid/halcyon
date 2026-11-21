@@ -37,10 +37,19 @@ namespace Halcyon.Scripting
             return DayInfo(true, 1, 0);
         }
 
+        /// <summary>
+        /// The seconds since the region's environmental midnight or the region's uptime, whichever is smaller; the uptime when the region's sun is fixed (Documented: the viewer's keyword file; the
+        /// wiki's page for it was not read, and the check request asks). The fixed-sun marker is the one the region has, <c>RegionSettings.FixedSun</c> (what the sun module and the estate tools use):
+        /// the environment itself marks nothing, so a day cycle of one keyframe is not taken for a fixed sun (Halcyon's reading).
+        /// </summary>
         public float llGetRegionTimeOfDay()
         {
             List<object> day = ReadEnvironmentRule(true, EnvironmentRule.ENVIRONMENT_DAYINFO);
-            return day != null && day.Count > 2 && day[2] is float seconds ? seconds : 0f;
+            if (day == null || day.Count <= 2 || !(day[2] is float seconds))
+                return 0f;
+
+            float uptime = (float)Math.Max(0.0, EpochSeconds() - World.RegionStartTime);
+            return World.RegionInfo.RegionSettings.FixedSun ? uptime : Math.Min(seconds, uptime);
         }
 
         public LSL_Rotation llGetSunRotation()
@@ -61,6 +70,12 @@ namespace Halcyon.Scripting
         public LSL_Rotation llGetRegionMoonRotation()
         {
             return SkyRotation(true, EnvironmentRule.SKY_MOON);
+        }
+
+        /// <summary>Now, in seconds since the epoch, by the API's clock (<see cref="UtcNow"/>, which a test sets).</summary>
+        private double EpochSeconds()
+        {
+            return (UtcNow() - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds;
         }
 
         private int DayInfo(bool region, int index, int none)
@@ -87,7 +102,7 @@ namespace Halcyon.Scripting
 
             LSL_Vector position = m_host.AbsolutePosition;
             LSL_Vector at = region ? new LSL_Vector(-1f, -1f, position.Z) : position;
-            double now = (DateTime.UtcNow - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds;
+            double now = EpochSeconds();
             try
             {
                 EnvironmentReadStatus status = environment.ReadEnvironment(at, new[] { rule }, now, out List<object> values, out int bad);

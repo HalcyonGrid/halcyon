@@ -99,9 +99,44 @@ namespace Halcyon.Scripting.Tests
             Assert.That(((LSLList)g[2]).Data[1], Is.EqualTo(g[1]));
         }
 
+        /// <summary>Says when the region started (epoch seconds), so that the region's uptime is a number the test chooses.</summary>
+        private void TheRegionStartedAt(long epochSeconds)
+        {
+            typeof(Scene).GetField("m_regionStartTime", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(World, (int)epochSeconds);
+        }
+
+        /// <summary>The time of day with a fake clock: the region has been up <paramref name="uptime"/> seconds and the day (four hours, offset a whole number of days) is <paramref name="into"/> seconds in.</summary>
+        private float TimeOfDay(int uptime, int into, bool fixedSun)
+        {
+            const int day = 14400;
+            long now = 1_700_000_000L - 1_700_000_000L % day + 5 * day + into;   // a moment that is `into` seconds into a day (the offset is 4 days)
+            TheRegionStartedAt(now - uptime);
+            World.RegionInfo.RegionSettings.FixedSun = fixedSun;
+            LSLSystemAPI api = ApiFor(HostAt(128, 128, 30));
+            DateTime clock = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(now);
+            api.UtcNow = () => clock;
+            return api.llGetRegionTimeOfDay();
+        }
+
+        [Test]
+        public void TheRegionsTimeOfDayIsTheSmallerOfTheSecondsIntoTheDayAndTheRegionsUptime()
+        {
+            Assert.That(TimeOfDay(600, 10800, false), Is.EqualTo(600f).Within(1f), "up ten minutes, three hours into the day: the uptime");
+            Assert.That(TimeOfDay(36000, 3600, false), Is.EqualTo(3600f).Within(1f), "up ten hours, an hour into the day: the day's seconds");
+            Assert.That(TimeOfDay(14400, 14399, false), Is.EqualTo(14399f).Within(1f), "up a day and not yet into the next: the smaller of two close numbers");
+        }
+
+        [Test]
+        public void ARegionWithAFixedSunGetsItsUptime()
+        {
+            Assert.That(TimeOfDay(20000, 3600, true), Is.EqualTo(20000f).Within(1f), "up longer than the day is long: the uptime, not the smaller number");
+            Assert.That(TimeOfDay(600, 10800, true), Is.EqualTo(600f).Within(1f));
+        }
+
         [Test]
         public void TheRegionsTimeOfDayIsSecondsIntoTheDayAndFollowsLlGetEnvironment()
         {
+            TheRegionStartedAt(1_000_000_000);   // up for years: the day's seconds are the smaller
             object[] g = Results(HostAt(128, 128, 30), "float a; list c; default { state_entry() { a = llGetRegionTimeOfDay(); c = llGetEnvironment(<-1, -1, 0>, [ENVIRONMENT_DAYINFO]); } }");
             float t = (float)g[0];
             float info = (float)((LSLList)g[1]).Data[2];
