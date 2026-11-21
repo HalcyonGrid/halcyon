@@ -14,7 +14,7 @@ namespace Halcyon.Framework.Communications
     /// <para>Names are Unicode (handoff brief 62, part B item 0), restricted only by what the <b>server</b> needs, not by what today's viewers can type (Firestorm's login field accepts ASCII only): NFC, 1 to 32
     /// <b>code points</b> each (the column counts characters), from the UTS 39 identifier profile (<see cref="NameCharacters.IsAllowedInAccountName"/>: the letters, marks and digits of the living scripts, the
     /// apostrophe, the hyphen-minus and a few more; no whitespace of any kind, no control, format or invisible character, no symbol or emoji), the server's own format rules (no whitespace, which the legacy
-    /// name "First Last" is split at; no <c>.</c> in a first name, which the user name <c>first.last</c> is split at; no colon) and at least one character that is not a mark. There is <b>no mixed-script
+    /// name "First Last" is split at; no <c>.</c> in a first name, which the user name <c>first.last</c> is split at; no colon, no character whose confusable skeleton is a full stop, white space or a separator) and at least one letter or decimal digit (a name of marks or of punctuation alone shows as nothing a person could say). There is <b>no mixed-script
     /// rule</b>: a name that looks like another is the skeleton's business (<see cref="NameGuard"/>), not a restriction on scripts. An email is optional, printable ASCII, one <c>@</c> with a dotted domain, at most 250 characters (the column's width). A password is 8 to 128
     /// characters with no control character. None of these values is ever put in an error message.</para>
     /// </summary>
@@ -97,7 +97,8 @@ namespace Halcyon.Framework.Communications
 
         /// <summary>
         /// A first or last name (handoff brief 62, part B item 0): see the class remarks. <b>An NFC text</b> of 1 to 32 code points, each of them in the identifier profile, none whitespace or a colon,
-        /// and at least one that is not a combining mark. Not a first name: <see cref="IsValidFirstName"/> also bars the dot.
+        /// and at least one letter or decimal digit (a letter category L or a digit Nd: a combining mark and punctuation do not count), and none that is not a full stop but is one to the skeleton
+        /// (<see cref="NameCharacters.LooksLikeASeparator"/>). Not a first name: <see cref="IsValidFirstName"/> also bars the dot.
         /// </summary>
         public static bool IsValidName(string name)
         {
@@ -105,7 +106,7 @@ namespace Halcyon.Framework.Communications
                 return false;
 
             int codePoints = 0;
-            bool hasBase = false;
+            bool hasLetterOrDigit = false;
             for (int i = 0; i < name.Length;)
             {
                 // An unpaired surrogate is not a character.
@@ -114,22 +115,24 @@ namespace Halcyon.Framework.Communications
                 i += consumed;
                 codePoints++;
 
-                if (!NameCharacters.IsAllowedInAccountName(rune) || Rune.IsWhiteSpace(rune) || rune.Value == ':')
+                // The user name is first.last: a character that is not the dot but whose skeleton is one (the Arabic-Indic digit zero) is refused, so "Joe" + it + "Smith" cannot pass for "Joe.Smith".
+                if (!NameCharacters.IsAllowedInAccountName(rune) || Rune.IsWhiteSpace(rune) || rune.Value == ':' || NameCharacters.LooksLikeASeparator(rune))
                     return false;
 
                 switch (Rune.GetUnicodeCategory(rune))
                 {
-                    case UnicodeCategory.NonSpacingMark:
-                    case UnicodeCategory.SpacingCombiningMark:
-                    case UnicodeCategory.EnclosingMark:
-                        break;
-                    default:
-                        hasBase = true;
+                    case UnicodeCategory.UppercaseLetter:
+                    case UnicodeCategory.LowercaseLetter:
+                    case UnicodeCategory.TitlecaseLetter:
+                    case UnicodeCategory.ModifierLetter:
+                    case UnicodeCategory.OtherLetter:
+                    case UnicodeCategory.DecimalDigitNumber:
+                        hasLetterOrDigit = true;
                         break;
                 }
             }
 
-            return codePoints >= MinNameLength && codePoints <= MaxNameLength && hasBase && name.IsNormalized(NormalizationForm.FormC);
+            return codePoints >= MinNameLength && codePoints <= MaxNameLength && hasLetterOrDigit && name.IsNormalized(NormalizationForm.FormC);
         }
 
         /// <summary>

@@ -68,6 +68,17 @@ namespace Halcyon.Framework.Names
             return false;
         }
 
+        /// <summary>The prototype confusables.txt replaces the character with (one step, as the skeleton does), or null when it has none.</summary>
+        public static string PrototypeOf(Rune rune)
+        {
+            int index = IndexOfSource(rune.Value);
+            if (index < 0)
+                return null;
+
+            ReadOnlySpan<int> offsets = UnicodeNameData.ConfusableOffsets;
+            return UnicodeNameData.ConfusableTargets.Substring(offsets[index], offsets[index + 1] - offsets[index]);
+        }
+
         private static string Skeleton(string text, bool foldFirst)
         {
             if (string.IsNullOrEmpty(text))

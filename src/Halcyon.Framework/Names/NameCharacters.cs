@@ -24,6 +24,29 @@ namespace Halcyon.Framework.Names
             return InRanges(UnicodeNameData.DefaultIgnorableRanges, rune.Value);
         }
 
+        /// <summary>
+        /// Whether the character is not the full stop but is replaced, in the confusable skeleton, by something that is or holds a full stop, white space or a separator (the Arabic-Indic digit zero is "."). The user name
+        /// of an account is <c>first.last</c>, so such a character in a name would let "Joe" + it + "Smith" pass for "Joe.Smith": an account name may not hold one. The full stop itself is the server's own rule
+        /// (a first name has none), not this one.
+        /// </summary>
+        public static bool LooksLikeASeparator(Rune rune)
+        {
+            if (rune.Value == '.')
+                return false;
+
+            string prototype = ConfusableSkeleton.PrototypeOf(rune);
+            if (prototype == null)
+                return false;
+
+            foreach (Rune r in prototype.EnumerateRunes())
+            {
+                if (r.Value == '.' || Rune.IsWhiteSpace(r) || Rune.GetUnicodeCategory(r) == System.Globalization.UnicodeCategory.SpaceSeparator)
+                    return true;
+            }
+
+            return false;
+        }
+
         /// <summary>Binary search in ranges stored as first, last, first, last, ... in increasing order.</summary>
         private static bool InRanges(ReadOnlySpan<int> ranges, int value)
         {
