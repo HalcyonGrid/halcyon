@@ -53,6 +53,37 @@ namespace Halcyon.Testing
             new Entry("mixed-everything", "A\u00E9\u0393\u0416\u05D0\u0E01\u4E2D\U0001F600\U0001D400 end"),
         };
 
+        /// <summary>
+        /// Text no path is expected to keep as it is, so it is not in <see cref="All"/> (where every entry must round-trip): an embedded NUL and the two kinds of lone surrogate. A path that
+        /// takes text must not throw on them and must not write anything that is not valid UTF-8 (a lone surrogate becomes U+FFFD, a NUL ends a field).
+        /// </summary>
+        public static readonly IReadOnlyList<Entry> Hostile = new List<Entry>
+        {
+            new Entry("embedded-nul", "ab\0cd"),
+            new Entry("lone-high-surrogate", "x\uD83Dy"),
+            new Entry("lone-low-surrogate", "x\uDE00y"),
+            new Entry("lone-surrogate-at-the-end", "café \uD83D"),
+        };
+
+        /// <summary>
+        /// Bytes a hostile peer sends where a field says it is UTF-8 and it is not (a viewer's string field, a tar entry's name, a base64 body): a truncated four-byte sequence, an overlong
+        /// encoding, a lone continuation byte, bytes that are never UTF-8, and a surrogate encoded as three bytes. For the byte-level paths; <see cref="Hostile"/> is the same idea for strings.
+        /// </summary>
+        public static readonly IReadOnlyList<(string Name, byte[] Bytes)> InvalidUtf8 = new List<(string, byte[])>
+        {
+            ("truncated-four-byte", new byte[] { 0x61, 0xF0, 0x9F, 0x98 }),
+            ("overlong-nul", new byte[] { 0x61, 0xC0, 0x80, 0x62 }),
+            ("lone-continuation", new byte[] { 0x61, 0x80, 0x62 }),
+            ("never-utf8", new byte[] { 0xFF, 0xFE, 0x61 }),
+            ("encoded-surrogate", new byte[] { 0x61, 0xED, 0xA0, 0x80, 0x62 }),
+        };
+
+        /// <summary>The lengths, in ASCII bytes, at which a field's limit is: 254 and 255 (a 256-byte string field with its null) and 1022 and 1023 (a 1024-byte one).</summary>
+        public static readonly int[] BoundaryLengths = { 254, 255, 1022, 1023 };
+
+        /// <summary>One plain ASCII string of each <see cref="BoundaryLengths"/>.</summary>
+        public static IEnumerable<Entry> Boundaries => BoundaryLengths.Select(n => new Entry("ascii-" + n, new string('a', n)));
+
         public static IEnumerable<Entry> NfcStable => All.Where(e => e.IsNfc);
 
         /// <summary>NUnit-friendly rows: the entry's name, then its text.</summary>
