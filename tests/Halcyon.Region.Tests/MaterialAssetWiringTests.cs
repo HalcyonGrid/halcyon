@@ -205,6 +205,55 @@ namespace Halcyon.Region.Tests
             Assert.That(Rule().MayName(m_group, asset), Is.False);
         }
 
+        // ---- the inventory is read once a request, and an agent reads it thirty times a minute (brief 17 review, finding 3)
+
+        [Test]
+        public void TheRealInventoryMethodReturnsTheAssetIdsOfTheUsableMaterialItemsAndNotANoTransferOneOrATexture()
+        {
+            UUID usable = UUID.Random(), noTransfer = UUID.Random(), texture = UUID.Random(), others = UUID.Random(), inMaterialFolder = UUID.Random();
+            AgentItem(usable, m_agent, Full);
+            AgentItem(noTransfer, m_agent, (uint)(PermissionMask.Copy | PermissionMask.Modify));
+            AgentItem(others, m_other, Full);
+            m_items.Add(new InventoryItemBase(UUID.Random(), m_agent) { Name = "a texture", AssetType = (int)AssetType.Texture, InvType = (int)InventoryType.Texture, AssetID = texture, CurrentPermissions = Full, Folder = m_folder.ID });
+            InventoryFolderBase materials = new InventoryFolderBase(UUID.Random(), "Materials", m_agent, (short)AssetType.Material, UUID.Random(), 1);
+            m_storage.GetAllFolders(m_agent).Returns(new List<InventoryFolderBase> { m_folder, materials });
+            m_storage.GetItemsInFolders(Arg.Is<IEnumerable<UUID>>(ids => ids.Contains(materials.ID))).Returns(call =>
+                new List<InventoryItemBase> { new InventoryItemBase(UUID.Random(), m_agent) { Name = "in the folder", AssetType = (int)AssetType.Material, InvType = MaterialInvType, AssetID = inMaterialFolder, CurrentPermissions = Full, Folder = materials.ID } });
+            m_storage.GetItemsInFolders(Arg.Is<IEnumerable<UUID>>(ids => !ids.Contains(materials.ID))).Returns(call => m_items.ToList());
+
+            ICheckedInventoryStorage checkedStorage = ProviderRegistry.Instance.Get<InventoryProviders>().GetCheckedProvider();
+            HashSet<UUID> found = m_scene.CommsManager.UserService.GetUserDetails(m_agent).AssetIdsOfItems(checkedStorage, (int)AssetType.Material, item => MaterialAssetUse.AgentItemMayBeUsed(item, m_agent));
+
+            Assert.That(found, Is.EquivalentTo(new[] { usable, inMaterialFolder }), "the items of the agent's own with copy, modify and transfer, in the material folder and out of it");
+        }
+
+        [Test]
+        public void ARequestReadsTheInventoryOnceForAnyNumberOfIdsAndTheThirtyFirstRequestOfAnAgentInAMinuteDoesNotReadItAtAll()
+        {
+            UUID own = StoreMaterial();
+            AgentItem(own, m_agent, Full);
+            UUID otherOwn = StoreMaterial();
+            TestCommunicationsManager comms = (TestCommunicationsManager)m_scene.CommsManager;
+            comms.Profiles.Set(m_other, 0);
+            comms.Profiles.SetFriendRights(m_other, UUID.Random(), 0);
+            m_items.Add(new InventoryItemBase(UUID.Random(), m_other) { Name = "mine", AssetType = (int)AssetType.Material, InvType = MaterialInvType, AssetID = otherOwn, CurrentPermissions = Full, Folder = m_folder.ID });
+            m_storage.GetAllFolders(m_other).Returns(new List<InventoryFolderBase> { m_folder });
+
+            MaterialAssetUse first = Rule();
+            Assert.That(first.MayName(m_group, own), Is.True);
+            for (int i = 0; i < 10; i++)
+                Assert.That(first.MayName(m_group, StoreMaterial()), Is.False);
+            m_storage.Received(1).GetAllFolders(m_agent);   // one read for the eleven ids
+
+            for (int request = 2; request <= 30; request++)
+                Assert.That(Rule().MayName(m_group, own), Is.True, "request " + request);
+            Assert.That(Rule().MayName(m_group, own), Is.False, "the 31st in the minute: rule 4 does not hold, the asset is not named");
+            m_storage.Received(30).GetAllFolders(m_agent);
+
+            MaterialAssetUse another = m_scene.NewMaterialAssetUse(m_other, 0);
+            Assert.That(another.MayName(m_group, otherOwn), Is.True, "another agent's request is not counted against the first");
+        }
+
         // ---- a viewer's own UDP packets give it no item that names an asset (brief 17 review, finding 1)
 
         [Test]

@@ -25,7 +25,7 @@ namespace Halcyon.Region.Framework.Scenes
     /// and the asset must then be <b>stored, of type 57, and pass the checker</b> (<see cref="GltfMaterialDocument.TryReadAsset"/>): a stored asset from before the store checked, or one written outside a region, was
     /// never looked at. Anything else is refused, and a refusal never says whether an id exists.
     /// <para>
-    /// <b>One instance is one request.</b> It reads each distinct asset through the asset store once, and each agent-inventory question once, whatever the number of entries that name them; nothing is kept past the
+    /// <b>One instance is one request.</b> It reads each distinct asset through the asset store once, and the agent's inventory and the library once each (into sets of asset ids: a database read, at most 30 an agent a minute), whatever the number of entries; nothing is kept past the
     /// request (rule 7: no cache of assets). <b>The race:</b> the viewer sends the item it moves into an object (a UDP <c>UpdateTaskInventory</c>) and the capability request independently, so the item may not have
     /// arrived. When no rule holds, the asset is a stored material (so there is something the item may be naming), the request waits for the contents rule, polling the linkset's contents, up to
     /// <see cref="GraceMilliseconds"/> <b>in all</b> for the request, and then refuses: two entries that wait share the one wait.
@@ -39,27 +39,30 @@ namespace Halcyon.Region.Framework.Scenes
         /// <summary>How often the contents are looked at while waiting.</summary>
         public const int PollMilliseconds = 50;
 
-        private readonly Func<UUID, bool> m_agentInventoryNames;
-        private readonly Func<UUID, bool> m_libraryNames;
+        private readonly Func<ISet<UUID>> m_agentMaterialAssets;
+        private readonly Func<ISet<UUID>> m_libraryMaterialAssets;
+        private readonly Func<bool> m_mayReadInventory;
         private readonly Func<UUID, bool> m_isStoredMaterial;
         private readonly int m_graceMs;
         private readonly int m_pollMs;
         private readonly Func<bool> m_enterWait;
         private readonly Action m_leaveWait;
         private readonly Dictionary<UUID, bool> m_stored = new Dictionary<UUID, bool>();
-        private readonly Dictionary<UUID, bool> m_ownRights = new Dictionary<UUID, bool>();
+        private ISet<UUID> m_agentAssets, m_libraryAssets;
         private Stopwatch m_waitClock;
 
-        /// <param name="agentInventoryNames">Does a material item of the agent's own inventory name this asset, and may the agent use it (<see cref="AgentItemMayBeUsed"/>)?</param>
-        /// <param name="libraryNames">Does a material item of the library name this asset (<see cref="LibraryItemMayBeUsed"/>)?</param>
+        /// <param name="agentMaterialAssets">The asset ids of the material items of the agent's own inventory that the agent may use (<see cref="AgentItemMayBeUsed"/>). Asked at most once for the request, and only when an id is a stored material that no cheaper rule names.</param>
+        /// <param name="libraryMaterialAssets">The asset ids of the material items of the library (<see cref="LibraryItemMayBeUsed"/>). Asked at most once for the request, at the same time.</param>
         /// <param name="isStoredMaterial">Is the asset stored, of type 57, and does it pass the checker? Asked once for each distinct id.</param>
         /// <param name="enterWait">Asked before each wait for an arriving item (the wait holds a thread of the HTTP server): false refuses the request at once, as if the item never came. Null: always.</param>
         /// <param name="leaveWait">Called when a wait that was entered ends, however it ends.</param>
-        public MaterialAssetUse(Func<UUID, bool> agentInventoryNames, Func<UUID, bool> libraryNames, Func<UUID, bool> isStoredMaterial, int graceMilliseconds = GraceMilliseconds, int pollMilliseconds = PollMilliseconds,
-            Func<bool> enterWait = null, Action leaveWait = null)
+        /// <param name="mayReadInventory">Asked once, before the agent's inventory and the library are first read for the request (the read is a database read): false and rule 4 does not hold for the request. Null: always.</param>
+        public MaterialAssetUse(Func<ISet<UUID>> agentMaterialAssets, Func<ISet<UUID>> libraryMaterialAssets, Func<UUID, bool> isStoredMaterial, int graceMilliseconds = GraceMilliseconds, int pollMilliseconds = PollMilliseconds,
+            Func<bool> enterWait = null, Action leaveWait = null, Func<bool> mayReadInventory = null)
         {
-            m_agentInventoryNames = agentInventoryNames;
-            m_libraryNames = libraryNames;
+            m_agentMaterialAssets = agentMaterialAssets;
+            m_libraryMaterialAssets = libraryMaterialAssets;
+            m_mayReadInventory = mayReadInventory;
             m_isStoredMaterial = isStoredMaterial;
             m_graceMs = graceMilliseconds;
             m_pollMs = Math.Max(1, pollMilliseconds);
@@ -94,14 +97,20 @@ namespace Halcyon.Region.Framework.Scenes
             if (assetId == UUID.Zero)
                 return true;   // removing a material needs no asset
 
-            // The rules that cost nothing are asked first; the agent's inventory and the library are read only when they do not settle it.
-            bool named = assetId == GltfMaterialDocument.BlankAssetId || FaceNames(group, assetId) || ContentsName(group, assetId) || OwnRights(assetId);
-            if (named)
+            // The rules that cost nothing are asked first; the asset store, the agent's inventory and the library are read only when they do not settle it.
+            if (assetId == GltfMaterialDocument.BlankAssetId || FaceNames(group, assetId) || ContentsName(group, assetId))
                 return IsStoredMaterial(assetId);
 
-            // No rule holds. An item the viewer is still putting into the object may be about to give the third; there is something for it to be naming only if the asset is a stored material,
-            // so an id that is nothing is refused without a wait.
-            return IsStoredMaterial(assetId) && ContentsArrive(group, assetId);
+            // Nothing cheap names it. Whatever else could name it, it must be a stored material: an id that is not costs one asset read and never an inventory read.
+            if (!IsStoredMaterial(assetId))
+                return false;
+
+            // The agent's own item or the library (rule 4), from the sets read once for the request.
+            if (OwnRights(assetId))
+                return true;
+
+            // No rule holds. An item the viewer is still putting into the object may be about to give the third; there is something for it to be naming because the asset is a stored material.
+            return ContentsArrive(group, assetId);
         }
 
         /// <summary>
@@ -124,11 +133,25 @@ namespace Halcyon.Region.Framework.Scenes
             return stored;
         }
 
+        /// <summary>
+        /// Rule 4, from two sets read at most once for the request: the asset ids of the agent's usable material items and of the library's. The read is a database read, so the gate
+        /// (<c>mayReadInventory</c>) is asked once first; refused, the sets stay empty and rule 4 does not hold for the request.
+        /// </summary>
         private bool OwnRights(UUID assetId)
         {
-            if (!m_ownRights.TryGetValue(assetId, out bool held))
-                m_ownRights[assetId] = held = m_agentInventoryNames(assetId) || m_libraryNames(assetId);
-            return held;
+            if (m_agentAssets == null)
+            {
+                if (m_mayReadInventory == null || m_mayReadInventory())
+                {
+                    m_agentAssets = m_agentMaterialAssets();
+                    m_libraryAssets = m_libraryMaterialAssets();
+                }
+                else
+                {
+                    m_agentAssets = m_libraryAssets = new HashSet<UUID>();
+                }
+            }
+            return m_agentAssets.Contains(assetId) || m_libraryAssets.Contains(assetId);
         }
 
         private static bool FaceNames(SceneObjectGroup group, UUID assetId)

@@ -725,6 +725,16 @@ namespace Halcyon.Region.Tests
             Assert.That(asker.PrimitivesSent, Is.Empty);
         }
 
+        [Test]
+        public void AnAgentMayReadItsInventoryForARequestThirtyTimesAMinuteAndAnotherAgentStillMay()
+        {
+            UUID a = UUID.Random(), b = UUID.Random();
+
+            Assert.That(Enumerable.Range(0, 30).Select(_ => m_service.TryTakeInventoryRead(a)), Is.All.True);
+            Assert.That(m_service.TryTakeInventoryRead(a), Is.False, "the 31st in the minute");
+            Assert.That(m_service.TryTakeInventoryRead(b), Is.True);
+        }
+
         // ---- the wait gate (brief 17 review, finding 2): a request that waits for an arriving item holds an HTTP thread, so one request of an agent waits at a time and four of the region
 
         [Test]

@@ -354,6 +354,57 @@ namespace Halcyon.Framework.Communications.Cache
             return HasItemWithAsset(storage, assetId, assetType, accept);
         }
 
+        /// <summary>
+        /// The asset ids of the user's items of the given asset type that <paramref name="accept"/> takes, in one read of the inventory (the folders of the asset's own folder type first, then the rest, as
+        /// <see cref="HasItemWithAsset(UUID, int, Func{InventoryItemBase, bool})"/> reads them, but all of them: a caller that asks about many ids reads once). A storage failure is an empty set (the caller refuses rather than guesses).
+        /// </summary>
+        public HashSet<UUID> AssetIdsOfItems(int assetType, Func<InventoryItemBase, bool> accept)
+        {
+            ICheckedInventoryStorage storage;
+            try
+            {
+                storage = ProviderRegistry.Instance.Get<InventoryProviders>().GetCheckedProvider();
+            }
+            catch (Exception e)
+            {
+                m_log.WarnFormat("[INVENTORY] Could not read the items of asset type {0} ({1})", assetType, e.GetType().Name);
+                return new HashSet<UUID>();
+            }
+            return AssetIdsOfItems(storage, assetType, accept);
+        }
+
+        /// <summary>The same against a given storage (what a test with its own storage calls).</summary>
+        public HashSet<UUID> AssetIdsOfItems(ICheckedInventoryStorage storage, int assetType, Func<InventoryItemBase, bool> accept)
+        {
+            HashSet<UUID> assets = new HashSet<UUID>();
+            try
+            {
+                List<InventoryFolderBase> folders = storage.GetAllFolders(m_userProfile.ID);
+                foreach (bool own in new[] { true, false })
+                {
+                    List<UUID> ids = new List<UUID>();
+                    foreach (InventoryFolderBase folder in folders)
+                    {
+                        if ((folder.Type == assetType) == own)
+                            ids.Add(folder.ID);
+                    }
+                    if (ids.Count == 0)
+                        continue;
+                    foreach (InventoryItemBase item in storage.GetItemsInFolders(m_userProfile.ID, ids))
+                    {
+                        if (item.AssetType == assetType && accept(item))
+                            assets.Add(item.AssetID);
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                m_log.WarnFormat("[INVENTORY] Could not read the items of asset type {0} ({1})", assetType, e.GetType().Name);
+                return new HashSet<UUID>();
+            }
+            return assets;
+        }
+
         /// <summary>The same against a given storage (what a test with its own storage calls).</summary>
         public bool HasItemWithAsset(ICheckedInventoryStorage storage, UUID assetId, int assetType, Func<InventoryItemBase, bool> accept)
         {

@@ -154,6 +154,20 @@ namespace Halcyon.Region.Framework.Scenes
         /// <summary>The per-agent count of entries sent to <c>ModifyMaterialParams</c> in a minute.</summary>
         public AgentRateLimiter Limiter { get; } = new AgentRateLimiter();
 
+        /// <summary>How many times in a minute a request of one agent may read the agent's inventory to look for a material item (a constant, not a setting).</summary>
+        public const int InventoryReadsPerAgentPerMinute = 30;
+
+        private readonly AgentRateLimiter m_inventoryReads = new AgentRateLimiter();
+
+        /// <summary>
+        /// Counts one read of the agent's inventory (and the library) for the rule that lets an agent name a material item of its own (<see cref="MaterialAssetUse"/>): the read is a database read of every folder and, when
+        /// the asset is not in a material folder, of every item, so a request may make it once and an agent <see cref="InventoryReadsPerAgentPerMinute"/> times a minute. False over that: rule 4 does not hold for the request.
+        /// </summary>
+        public bool TryTakeInventoryRead(UUID agentId)
+        {
+            return m_inventoryReads.TryTake(agentId, InventoryReadsPerAgentPerMinute);
+        }
+
         /// <summary>
         /// Applies <paramref name="assetId"/> to <paramref name="side"/> of the prim (every face for <c>-1</c>), or removes the material with the null id, and <b>replaces</b> the face's override with
         /// <paramref name="gltfOverride"/> (none when it is null or empty; the face of the record is set here). All the faces or none.
