@@ -46,10 +46,26 @@ namespace Halcyon.Framework.Names
             return string.Equals(first, second, StringComparison.Ordinal) ? new[] { first } : new[] { first, second };
         }
 
-        /// <summary>Whether the two names look alike: they share a key (case does not matter).</summary>
+        /// <summary>
+        /// Whether the two names look alike: <b>exactly when the sets of their keys (<see cref="Keys"/>) intersect</b>, in whichever position the shared key stands in each (the unfolded key of one may be the folded key
+        /// of the other: "Il" and "iI" share "il"). It is symmetric, and it is the rule the <c>name_skeletons</c> table applies (the keys of a name are recorded and a new name is refused when another owner holds one of its
+        /// keys), so accounts, groups, regions, estates, the display-name search and the Resident check are all as strict as one another.
+        /// </summary>
         public static bool AreAlike(string a, string b)
         {
-            return string.Equals(Of(a), Of(b), StringComparison.Ordinal) || string.Equals(OfFolded(a), OfFolded(b), StringComparison.Ordinal);
+            return AreAlike(Keys(a), Keys(b));
+        }
+
+        /// <summary>The same test over keys already taken (<see cref="Keys"/>), for a caller that compares one name with many.</summary>
+        public static bool AreAlike(string[] keysOfA, string[] keysOfB)
+        {
+            foreach (string key in keysOfA)
+            {
+                if (Array.IndexOf(keysOfB, key) >= 0)
+                    return true;
+            }
+
+            return false;
         }
 
         private static string Skeleton(string text, bool foldFirst)

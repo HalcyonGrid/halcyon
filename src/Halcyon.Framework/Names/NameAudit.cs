@@ -177,7 +177,8 @@ namespace Halcyon.Framework.Names
 
             limit = Clamp(limit);
             IReadOnlyList<NamedId> rows = m_store.DisplayNamesAfter(after, limit);
-            List<NamedId> matches = rows.Where(r => Fits(r.Name) && ConfusableSkeleton.AreAlike(name, r.Name)).ToList();
+            string[] keys = ConfusableSkeleton.Keys(name);
+            List<NamedId> matches = rows.Where(r => Fits(r.Name) && ConfusableSkeleton.AreAlike(keys, ConfusableSkeleton.Keys(r.Name))).ToList();
             return new LookalikePage(matches, rows.Count, rows.Count == limit ? rows[rows.Count - 1].Id : null);
         }
     }

@@ -232,12 +232,14 @@ namespace Halcyon.Framework.Names
             if (!allowReserved && IsReserved(name))
                 return NameVerdict.Reserved;
 
+            // The candidate's keys are taken once, not once for each of up to 20,000 names.
+            string[] keys = ConfusableSkeleton.Keys(name);
             foreach (NamedId other in existing ?? Enumerable.Empty<NamedId>())
             {
                 if (other.Name == null || (selfId != null && string.Equals(other.Id, selfId, StringComparison.OrdinalIgnoreCase)))
                     continue;
                 // A stored name longer than a name may be (a row written by hand) cannot be a clash with a name that was checked and cut.
-                if (Fits(other.Name) && ConfusableSkeleton.AreAlike(name, other.Name))
+                if (Fits(other.Name) && ConfusableSkeleton.AreAlike(keys, ConfusableSkeleton.Keys(other.Name)))
                     return NameVerdict.Lookalike;
             }
 

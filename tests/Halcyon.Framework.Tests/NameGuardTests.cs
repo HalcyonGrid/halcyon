@@ -114,6 +114,21 @@ namespace Halcyon.Framework.Tests
             Assert.That(guard.CheckSet(NameSet.Region, "Sunset Is1e", Id()), Is.EqualTo(NameVerdict.Lookalike));
         }
 
+        // The table (accounts, groups) and the comparison in memory (regions, estates) were not the same rule: a pair whose keys meet at different positions ("Il" and "iI") was refused by one and allowed by the other.
+        [Test]
+        public void EverySetIsAsStrictAsTheTableAboutAPairWhoseKeysMeetAtDifferentPositions()
+        {
+            MemoryNameStore store = new MemoryNameStore();
+            NameGuard guard = Guard(store);
+            store.Regions.Add(new NamedId(Id(), "Il"));
+            store.Estates.Add(new NamedId("1", "Il"));
+
+            Assert.That(guard.Admit(NameSet.Account, "Il", Id()), Is.EqualTo(NameVerdict.Allowed));
+            Assert.That(guard.Admit(NameSet.Account, "iI", Id()), Is.EqualTo(NameVerdict.Lookalike), "the table");
+            Assert.That(guard.CheckSet(NameSet.Region, "iI", Id()), Is.EqualTo(NameVerdict.Lookalike), "regions");
+            Assert.That(guard.CheckSet(NameSet.Estate, "iI", Id()), Is.EqualTo(NameVerdict.Lookalike), "estates");
+        }
+
         [Test]
         public void ANameRenamedAwayIsFreeAgainWhenItsClaimIsReleased()
         {
