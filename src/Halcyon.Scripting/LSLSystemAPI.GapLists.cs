@@ -15,9 +15,6 @@ namespace Halcyon.Scripting
     /// </summary>
     public partial class LSLSystemAPI
     {
-        /// <summary>The most records <c>llListSortStrided</c> sorts: its sort is quadratic, as the wiki says Second Life's is, and a list's length is a script's to choose.</summary>
-        internal const int ListSortStridedMaxRecords = 10000;
-
         public LSL_List llList2ListSlice(LSL_List src, int start_index, int end_index, int stride, int slice_index)
         {
             int length = src.Length;
@@ -136,46 +133,78 @@ namespace Halcyon.Scripting
             long key = stride_index < 0 ? (long)stride_index + stride : stride_index;
             if (key < 0 || key >= stride)
                 return new LSL_List();
-            if (length / stride > ListSortStridedMaxRecords)
+            int keyColumn = (int)key;
+            int records = length / stride;
+            bool up = ascending != 0;   // a boolean, as llListSort reads it: any non-zero is ascending
+
+            // The wiki's sort never swaps keys of different types, so each key keeps the type of its place, and the entries of one type are sorted among the places of that type: the same shape as
+            // llListSort's. The old exchange sort (quadratic, and no list limit was safe against it) did exactly that; this does it for each type at once, in O(n log n), and keeps records with equal
+            // keys in their order (the exchange sort did not). Rotations, and any key that is not a string, integer, float or vector, are never out of order: they stay where they are.
+            List<int>[] places = new List<int>[KeyKinds];
+            for (int r = 0; r < records; r++)
             {
-                ScriptShoutError("llListSortStrided: the list is too long to sort");
-                return src;
+                int kind = KeyKindOf(src.Data[r * stride + keyColumn]);
+                if (kind >= 0)
+                    (places[kind] ??= new List<int>()).Add(r);
             }
 
             object[] sorted = (object[])src.Data.Clone();
-            bool up = ascending == 1;
-            // The wiki's sort is a selection sort that never swaps entries of different types, so that each type ends up in its own run: the same shape as llListSort's.
-            for (int i = 0; i < length - stride; i += stride)
+            for (int kind = 0; kind < KeyKinds; kind++)
             {
-                for (int j = i + stride; j < length; j += stride)
+                List<int> slots = places[kind];
+                if (slots == null || slots.Count < 2)
+                    continue;
+                object[] keys = new object[slots.Count];
+                for (int i = 0; i < keys.Length; i++)
+                    keys[i] = src.Data[slots[i] * stride + keyColumn];
+                int[] order = new int[keys.Length];
+                for (int i = 0; i < order.Length; i++)
+                    order[i] = i;
+
+                // The record number breaks a tie, so that the order is total and equal keys stay in order, ascending or descending.
+                int kindOfThese = kind;
+                Array.Sort(order, (a, b) =>
                 {
-                    if (CompareSortKeys(sorted[i + (int)key], sorted[j + (int)key], up) > 0)
-                    {
-                        for (int k = 0; k < stride; k++)
-                        {
-                            object t = sorted[i + k];
-                            sorted[i + k] = sorted[j + k];
-                            sorted[j + k] = t;
-                        }
-                    }
-                }
+                    int c = CompareKeys(kindOfThese, keys[a], keys[b]);
+                    return c != 0 ? (up ? c : -c) : a.CompareTo(b);
+                });
+
+                for (int i = 0; i < order.Length; i++)
+                    Array.Copy(src.Data, slots[order[i]] * stride, sorted, slots[i] * stride, stride);
             }
             return new LSL_List(sorted);
         }
 
-        /// <summary>Strings by code unit (ordinal), numbers as numbers (no overflow), vectors by magnitude; rotations and entries of different types are never out of order.</summary>
-        private static int CompareSortKeys(object left, object right, bool ascending)
+        private const int KeyKinds = 4;
+
+        /// <summary>0 string, 1 integer, 2 float, 3 vector; -1 for what is never out of order (a rotation, or anything else).</summary>
+        private static int KeyKindOf(object key)
         {
-            int result = 0;
-            if (left is string ls && right is string rs)
-                result = Math.Sign(string.CompareOrdinal(ls, rs));
-            else if (left is int li && right is int ri)
-                result = li.CompareTo(ri);
-            else if (left is float lf && right is float rf)
-                result = lf.CompareTo(rf);
-            else if (left is LSL_Vector lv && right is LSL_Vector rv)
-                result = Vector3.Mag(lv).CompareTo(Vector3.Mag(rv));
-            return ascending ? result : -result;
+            if (key is string)
+                return 0;
+            if (key is int)
+                return 1;
+            if (key is float)
+                return 2;
+            if (key is LSL_Vector)
+                return 3;
+            return -1;
+        }
+
+        /// <summary>Strings by code unit (ordinal), numbers as numbers (no overflow), vectors by magnitude; the two keys are of the kind given.</summary>
+        private static int CompareKeys(int kind, object left, object right)
+        {
+            switch (kind)
+            {
+                case 0:
+                    return Math.Sign(string.CompareOrdinal((string)left, (string)right));
+                case 1:
+                    return ((int)left).CompareTo((int)right);
+                case 2:
+                    return ((float)left).CompareTo((float)right);
+                default:
+                    return Vector3.Mag((LSL_Vector)left).CompareTo(Vector3.Mag((LSL_Vector)right));
+            }
         }
     }
 }

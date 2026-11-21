@@ -64,6 +64,16 @@ namespace Halcyon.Scripting
             if (string.IsNullOrEmpty(wanted))
                 return UUID.Zero.ToString();
 
+            // Account names are stored composed (NFC): a script's decomposed spelling of the same name finds it (docs/unicode.md). Case is ignored by the comparison, accents are not.
+            try
+            {
+                wanted = wanted.Normalize(System.Text.NormalizationForm.FormC);
+            }
+            catch (ArgumentException)
+            {
+                return UUID.Zero.ToString();   // a lone surrogate is no one's name
+            }
+
             // An avatar that is in the region (a root agent): by "First Last", by "first.last" and by the user name, which is the first name alone for "Resident" (the forms the LSL name functions use).
             foreach (ScenePresence presence in World.GetAvatars())
             {

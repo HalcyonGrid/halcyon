@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using LibreMetaverse;
 using NUnit.Framework;
@@ -43,6 +44,30 @@ namespace Halcyon.Scripting.Tests
         {
             Assert.That(Results("string a; default { state_entry() { a = llComputeHash(\"abc\", \"" + algorithm + "\"); } }")[0], Is.EqualTo(expected));
             Assert.That(Say.Debug, Is.Empty);
+        }
+
+        // SHA-224 is written here (it is not in .NET), so it is held to vectors at the block boundaries of its padding (a message of 55 bytes fits one block with its length; 56 needs a second; 64 is a block;
+        // 119 and 120, 127 and 128 are the same edges in the second block) and to long inputs. The message of n bytes is the letters a to z repeating: byte i is 97 + i % 26. The expected digests are
+        // literals computed with python3 -I: hashlib.sha224(bytes(97 + i % 26 for i in range(n))).hexdigest().
+        [TestCase(0, "d14a028c2a3a2bc9476102bb288234c415a2b01f828ea62ac5b3e42f")]
+        [TestCase(1, "abd37534c7d9a2efb9465de931cd7055ffdb8879563ae98078d6d6d5")]
+        [TestCase(55, "d8bc3e3c8ab46479dc7f07ae49ed03437f2ecbd68b6e108775630955")]
+        [TestCase(56, "23b7a31d360cab9330ff5e5ceff32b7969aa0344e4ce6a395ecd818e")]
+        [TestCase(63, "79d7cc0d4cf565768f8a9142b6ea0a6580f6e3bbe16b4a077fb3cc7c")]
+        [TestCase(64, "7c38c34076c3663c3641ebb2c0344882c30a90dfb66d1adfa4e91c7b")]
+        [TestCase(65, "24a8fc14cd9a86cbce9544526fa99fefb65b7d80e88756978c4c4e07")]
+        [TestCase(119, "247a58de1e26e439664fe9f09242bf1c70062dcdd7bbdc2e785d3e78")]
+        [TestCase(120, "e823adf1d9a492810a4e5762f3afcd2f0ffbb4a40cd0ea40f122984b")]
+        [TestCase(127, "f273ba1aa27a716c08424eaaf53ed3b8d27db13d1159edd581b47d95")]
+        [TestCase(128, "37d733adbb34177e3493d9e7353882de746df73ddef00d68f646990c")]
+        [TestCase(1000, "df5e539be56d25211942cad7cfad891996fbf363670a9de5ad6bae53")]
+        [TestCase(100000, "2bc44f06e0e5b1eefc268cd6193f9f8b5795482207274c585c00b5c3")]
+        public void Sha224MatchesTheReferenceAtPaddingBoundariesAndForLongInputs(int length, string expected)
+        {
+            byte[] message = Enumerable.Range(0, length).Select(i => (byte)(97 + i % 26)).ToArray();
+            Assert.That(Convert.ToHexString(LslDigests.Compute("sha224", message)).ToLowerInvariant(), Is.EqualTo(expected));
+            if (length <= 128)
+                Assert.That(ApiFor(Host()).llComputeHash(System.Text.Encoding.ASCII.GetString(message), "sha224"), Is.EqualTo(expected), "and through llComputeHash");
         }
 
         [Test]

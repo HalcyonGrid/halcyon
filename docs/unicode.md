@@ -108,6 +108,7 @@ What Halcyon does today, and what is known of Second Life. Levels: **Halcyon** i
 | `llBase64ToString`, `llUnescapeURL` | UTF-8 in; bytes that are not UTF-8 become `?` (base64) or are left escaped (URL) | Recalled for the `?` | no |
 | JSON functions | any string in and out, written raw (not `\uXXXX`) | the output form is not known | no; round trip tested |
 | `llListSort` of strings | by code unit (`String.CompareOrdinal`) | Recalled | no; tested |
+| `llName2Key` | the wanted name is composed to NFC before the ignore-case ordinal comparison (account names are stored NFC), so a script's decomposed `É` finds the composed one; accents still differ; a lone surrogate finds no one | not known | new function (the LSL gap check); tested |
 | `llSetObjectName`, `llSetObjectDesc` | 63 and 127 UTF-16 units; never cuts a pair | Recalled: **63 and 127 bytes of UTF-8** | **yes**: the cut no longer leaves half of a pair; the unit (characters, not bytes) is the open question |
 | `llSay` and the other chat functions | 1023 UTF-16 units; never cuts a pair; to a viewer, at most 1023 bytes cut between characters | Recalled: 1023 bytes | **yes**, as above |
 

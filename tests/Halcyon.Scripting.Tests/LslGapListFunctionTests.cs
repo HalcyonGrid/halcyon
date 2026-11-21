@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using Halcyon.Phlox.Types;
 using Halcyon.Region.Framework.Scenes;
@@ -272,12 +273,16 @@ namespace Halcyon.Scripting.Tests
         }
 
         [Test]
-        public void LlListSortStridedAscendsOnlyForExactlyOne()
+        public void LlListSortStridedAscendsForAnyNonZeroAndDescendsOnlyForZeroLikeLlListSort()
         {
-            object[] g = Results("list a; list b; list c; default { state_entry() { list l = [3, 1, 2]; a = llListSortStrided(l, 1, 0, 1); b = llListSortStrided(l, 1, 0, 2); c = llListSortStrided(l, 1, 0, -1); } }");
+            // Changed on purpose (it was "ascends only for exactly 1"): the keyword file says the flag is a boolean, and llListSort treats every non-zero as ascending and only 0 as descending.
+            object[] g = Results("list a; list b; list c; list d; list e; list f; default { state_entry() { list l = [3, 1, 2]; a = llListSortStrided(l, 1, 0, 1); b = llListSortStrided(l, 1, 0, 2); c = llListSortStrided(l, 1, 0, -1); d = llListSortStrided(l, 1, 0, 0); e = llListSort(l, 1, 2); f = llListSort(l, 1, 0); } }");
             Assert.That(Ints(g[0]), Is.EqualTo(new object[] { 1, 2, 3 }));
-            Assert.That(Ints(g[1]), Is.EqualTo(new object[] { 3, 2, 1 }));
-            Assert.That(Ints(g[2]), Is.EqualTo(new object[] { 3, 2, 1 }));
+            Assert.That(Ints(g[1]), Is.EqualTo(new object[] { 1, 2, 3 }), "2 is TRUE");
+            Assert.That(Ints(g[2]), Is.EqualTo(new object[] { 1, 2, 3 }), "-1 is TRUE");
+            Assert.That(Ints(g[3]), Is.EqualTo(new object[] { 3, 2, 1 }));
+            Assert.That(Ints(g[4]), Is.EqualTo(Ints(g[1])), "llListSort agrees");
+            Assert.That(Ints(g[5]), Is.EqualTo(Ints(g[3])));
         }
 
         [Test]
@@ -336,20 +341,147 @@ namespace Halcyon.Scripting.Tests
         }
 
         [Test]
-        public void LlListSortStridedRefusesAListTooLongForItsQuadraticSortAndSaysSoOnTheDebugChannel()
+        public void LlListSortStridedSortsAListLongerThanTheOldCapAndFinishesQuickly()
         {
-            // The VM's own memory limit keeps a script from building a list this long, so the function is called directly: the bound is a second line of defence.
+            // Directly, as the VM's own memory limit keeps a script from building a list this long. 30000 stride-1 records were refused (returned unsorted) by the old 10000 cap.
             LSLSystemAPI api = ApiFor(Host());
-            object[] items = Enumerable.Range(0, LSLSystemAPI.ListSortStridedMaxRecords + 1).Select(i => (object)(-i)).ToArray();
+            var random = new System.Random(7);
+            object[] items = Enumerable.Range(0, 30000).Select(i => (object)i).OrderBy(i => random.Next()).ToArray();
             var list = new LSLList(items);
+            api.llListSortStrided(new LSLList(items.Take(100).ToArray()), 1, 0, 1);   // the first call pays for the JIT
 
-            Assert.That(api.llListSortStrided(list, 1, 0, 1), Is.SameAs(list), "the list is handed back as it was");
-            Assert.That(Say.Debug, Is.EqualTo(new[] { "llListSortStrided: the list is too long to sort" }));
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            LSLList sorted = api.llListSortStrided(list, 1, 0, 1);
+            clock.Stop();
 
-            Say.Debug.Clear();
-            object[] belowTheLimit = Enumerable.Range(0, 1000).Select(i => (object)(-i)).ToArray();
-            Assert.That(api.llListSortStrided(new LSLList(belowTheLimit), 1, 0, 1).Data[0], Is.EqualTo(-999));
-            Assert.That(Say.Debug, Is.Empty);
+            Assert.That(sorted.Data, Is.EqualTo(Enumerable.Range(0, 30000).Select(i => (object)i).ToArray()));
+            Assert.That(clock.ElapsedMilliseconds, Is.LessThan(100), "an O(n log n) sort of 30000 records");
+            Assert.That(Say.Debug, Is.Empty, "no refusal on the debug channel");
+
+            object[] records = Enumerable.Range(0, 10000).SelectMany(i => new object[] { i * 7919 % 10007, i }).ToArray();
+            clock.Restart();
+            LSLList strided = api.llListSortStrided(new LSLList(records), 2, 0, 0);
+            clock.Stop();
+            Assert.That(strided.Length, Is.EqualTo(20000));
+            Assert.That(clock.ElapsedMilliseconds, Is.LessThan(250), "10000 records of two entries, descending");
+        }
+
+        [Test]
+        public void LlListSortStridedKeepsRecordsWithEqualKeysInTheirOrderAscendingAndDescending()
+        {
+            // Changed with the O(n log n) sort: the old exchange sort did not keep equal keys in order ([2a, 2b, 1] came back as [1, 2b, 2a]); a stable sort does.
+            LSLSystemAPI api = ApiFor(Host());
+            var list = new LSLList(new object[] { 2, "a", 2, "b", 1, "c", 2, "d", 1, "e" });
+            Assert.That(api.llListSortStrided(list, 2, 0, 1).Data, Is.EqualTo(new object[] { 1, "c", 1, "e", 2, "a", 2, "b", 2, "d" }));
+            Assert.That(api.llListSortStrided(list, 2, 0, 0).Data, Is.EqualTo(new object[] { 2, "a", 2, "b", 2, "d", 1, "c", 1, "e" }));
+        }
+
+        /// <summary>The sort before this change, kept as the reference: an exchange sort that never swaps keys of different types.</summary>
+        private static object[] ReferenceSort(object[] source, int stride, int key, bool ascending)
+        {
+            object[] sorted = (object[])source.Clone();
+            for (int i = 0; i < sorted.Length - stride; i += stride)
+            {
+                for (int j = i + stride; j < sorted.Length; j += stride)
+                {
+                    if (ReferenceCompare(sorted[i + key], sorted[j + key], ascending) > 0)
+                    {
+                        for (int k = 0; k < stride; k++)
+                            (sorted[i + k], sorted[j + k]) = (sorted[j + k], sorted[i + k]);
+                    }
+                }
+            }
+            return sorted;
+        }
+
+        private static int ReferenceCompare(object left, object right, bool ascending)
+        {
+            int result = 0;
+            if (left is string ls && right is string rs)
+                result = System.Math.Sign(string.CompareOrdinal(ls, rs));
+            else if (left is int li && right is int ri)
+                result = li.CompareTo(ri);
+            else if (left is float lf && right is float rf)
+                result = lf.CompareTo(rf);
+            else if (left is Vector3 lv && right is Vector3 rv)
+                result = Vector3.Mag(lv).CompareTo(Vector3.Mag(rv));
+            return ascending ? result : -result;
+        }
+
+        private static object KeyOfKind(int kind, int n)
+        {
+            switch (kind)
+            {
+                case 0: return "k" + n.ToString("D4");
+                case 1: return n - 50;
+                case 2: return (n - 50) * 0.25f;
+                case 3: return new Vector3(n + 1, 0, 0);
+                default: return new Quaternion(0, 0, 0, 1);   // never moves
+            }
+        }
+
+        [Test]
+        public void LlListSortStridedGivesTheOldResultOnRandomListsWithDistinctKeysOfMixedTypes()
+        {
+            LSLSystemAPI api = ApiFor(Host());
+            var random = new System.Random(20261121);
+            for (int round = 0; round < 400; round++)
+            {
+                int stride = random.Next(1, 5);
+                int records = random.Next(0, 40);
+                int key = random.Next(0, stride);
+                bool ascending = random.Next(2) == 1;
+                var numbers = Enumerable.Range(0, records).OrderBy(i => random.Next()).ToArray();   // a distinct number for each record, so no two keys of one type tie
+                var items = new List<object>();
+                for (int r = 0; r < records; r++)
+                {
+                    for (int c = 0; c < stride; c++)
+                        items.Add(c == key ? KeyOfKind(random.Next(5), numbers[r]) : (object)random.Next(1000));
+                }
+                object[] source = items.ToArray();
+                object[] expected = ReferenceSort(source, stride, key, ascending);
+                object[] actual = api.llListSortStrided(new LSLList(source), stride, key, ascending ? 1 : 0).Data;
+                Assert.That(actual, Is.EqualTo(expected), "round " + round + " stride " + stride + " key " + key + " ascending " + ascending);
+            }
+        }
+
+        [Test]
+        public void LlListSortStridedWithTiedKeysOrdersTheKeysAsTheOldOneDidAndKeepsEveryRecord()
+        {
+            LSLSystemAPI api = ApiFor(Host());
+            var random = new System.Random(99);
+            for (int round = 0; round < 400; round++)
+            {
+                int stride = random.Next(1, 4);
+                int records = random.Next(1, 40);
+                bool ascending = random.Next(2) == 1;
+                var items = new List<object>();
+                for (int r = 0; r < records; r++)
+                {
+                    items.Add(KeyOfKind(random.Next(4), random.Next(6)));   // few values, so many ties
+                    for (int c = 1; c < stride; c++)
+                        items.Add(r * 10 + c);   // the record's number, so a record can be told
+                }
+                object[] source = items.ToArray();
+                object[] expected = ReferenceSort(source, stride, 0, ascending);
+                object[] actual = api.llListSortStrided(new LSLList(source), stride, 0, ascending ? 1 : 0).Data;
+
+                // The same keys in the same places (the old sort's order among equal keys was an accident: the records themselves are checked below).
+                Assert.That(Enumerable.Range(0, records).Select(r => actual[r * stride]), Is.EqualTo(Enumerable.Range(0, records).Select(r => expected[r * stride])), "round " + round);
+                // Every record is still whole and present once.
+                var whole = Enumerable.Range(0, records).Select(r => string.Join("|", actual.Skip(r * stride).Take(stride).Select(o => o.ToString()))).OrderBy(x => x, System.StringComparer.Ordinal);
+                var before = Enumerable.Range(0, records).Select(r => string.Join("|", source.Skip(r * stride).Take(stride).Select(o => o.ToString()))).OrderBy(x => x, System.StringComparer.Ordinal);
+                Assert.That(whole, Is.EqualTo(before), "round " + round);
+                // Stable: among equal keys of one type, the records keep their original order (their numbers, from the second column, rise).
+                if (stride > 1)
+                {
+                    for (int r = 1; r < records; r++)
+                    {
+                        if (actual[(r - 1) * stride].GetType() == actual[r * stride].GetType() && actual[(r - 1) * stride].Equals(actual[r * stride]))
+                            Assert.That((int)actual[(r - 1) * stride + 1], Is.LessThan((int)actual[r * stride + 1]), "round " + round + " record " + r);
+                    }
+                }
+            }
         }
     }
 }
