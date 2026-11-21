@@ -82,7 +82,14 @@ namespace Halcyon.ImBridge.Tests
         {
             m_stream = new ComponentStream(Options(change), m_handler);
             m_run = Task.Run(() => m_stream.RunAsync(m_stop.Token));
-            return m_server.NextAuthenticated(Patience);
+            FakeConnection connection = m_server.NextAuthenticated(Patience);
+
+            // The server is authenticated when it has written <handshake/>; the stream is when it has read it, a moment later (a thread pool that is busy makes the moment long). A test that sends
+            // straight after Start would otherwise be sending on a stream that is not yet connected and be told false.
+            DateTime deadline = DateTime.UtcNow + Patience;
+            while (!m_stream.IsConnected && DateTime.UtcNow < deadline)
+                Thread.Sleep(1);
+            return connection;
         }
 
         private async Task<XElement> NextStanza(string what)
