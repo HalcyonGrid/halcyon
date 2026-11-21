@@ -572,6 +572,59 @@ namespace Halcyon.Region.Tests
             Assert.That(arriving.GenericStreamingMessagesSent.Select(Text), Is.EqualTo(new[] { "{'id':i" + Id(part) + ",'te':[i0,i1],'od':[{'mf':r0.5},{'rf':r0.25}]}" }));
         }
 
+        // ---- a worn attachment, and prims linked and unlinked (brief 17 review, finding 8: paths no test reached)
+
+        [Test]
+        public void AViewerSentAWornAttachmentForTheFirstTimeIsToldEachPrimsSetWithItsOwnLocalId()
+        {
+            SceneObjectPart[] parts = Linkset(3);
+            for (int i = 0; i < parts.Length; i++)
+                Assert.That(m_service.SetOverride(parts[i], 0, Metal(0.25f * (i + 1))), Is.EqualTo(GltfChange.Applied));
+            m_service.Flush();
+            SceneObjectPart root = parts[0].ParentGroup.RootPart;
+            root.Shape.State = (byte)AttachmentPoint.Chest;   // worn: the root's state is the attachment point
+            Assert.That(root.ParentGroup.IsAttachment, Is.True, "the premise");
+
+            MockClientAPI arriving = Arriving(root);   // only the root is sent: the attachment branch of SendPartUpdate sends the whole object
+
+            Assert.That(Told(arriving), Is.EquivalentTo(parts.Select(p => Id(p))), "each prim of the attachment is told, the child prims included");
+            for (int i = 0; i < parts.Length; i++)
+                Assert.That(TextsFor(arriving, parts[i]), Is.EqualTo(new[] { "{'id':i" + Id(parts[i]) + ",'te':[i0],'od':[{'mf':r" + (0.25f * (i + 1)).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "}]}" }), "its own set");
+        }
+
+        [Test]
+        public void TwoPrimsWithOverridesLinkedIntoOneObjectAndThenUnlinkedAreEachToldToAViewerWithTheirOwnLocalIdAndSet()
+        {
+            SceneObjectPart a = WithMaterial();
+            SceneObjectPart b = WithMaterial();
+            SceneObjectGroup groupB = b.ParentGroup;
+            m_service.SetOverride(a, 0, Metal(0.25f));
+            m_service.SetOverride(b, 0, Metal(0.5f));
+            MockClientAPI viewer = Observer(a, b);
+
+            a.ParentGroup.LinkOtherGroupPrimsToThisGroup(groupB);
+            Assert.That(b.ParentGroup, Is.SameAs(a.ParentGroup), "the premise: one object");
+            viewer.GenericStreamingMessagesSent.Clear();
+            m_service.SetOverride(a, 0, Metal(0.3f));
+            m_service.SetOverride(b, 0, Metal(0.6f));
+            m_service.Flush();
+
+            Assert.That(TextsFor(viewer, a), Is.EqualTo(new[] { "{'id':i" + Id(a) + ",'te':[i0],'od':[{'mf':r0.3}]}" }), "linked: the root's own set");
+            Assert.That(TextsFor(viewer, b), Is.EqualTo(new[] { "{'id':i" + Id(b) + ",'te':[i0],'od':[{'mf':r0.6}]}" }), "linked: the child's own set, under its own id");
+            Assert.That(Id(a), Is.Not.EqualTo(Id(b)));
+
+            a.ParentGroup.DelinkFromGroup(b, true, true);
+            Assert.That(b.ParentGroup, Is.Not.SameAs(a.ParentGroup), "the premise: two objects again");
+            viewer.GenericStreamingMessagesSent.Clear();
+            m_service.SetOverride(a, 0, Metal(0.35f));
+            m_service.SetOverride(b, 0, Metal(0.65f));
+            m_service.Flush();
+
+            Assert.That(TextsFor(viewer, a), Is.EqualTo(new[] { "{'id':i" + Id(a) + ",'te':[i0],'od':[{'mf':r0.35}]}" }), "unlinked: the same prim, its own set");
+            Assert.That(TextsFor(viewer, b), Is.EqualTo(new[] { "{'id':i" + Id(b) + ",'te':[i0],'od':[{'mf':r0.65}]}" }), "unlinked: and the other under its own id");
+            Assert.That(m_service.QueuedForViewers, Is.EqualTo(0));
+        }
+
         // ---- a prim that goes, a viewer that goes
 
         [Test]
