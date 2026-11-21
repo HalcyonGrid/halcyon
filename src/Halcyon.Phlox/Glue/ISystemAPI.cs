@@ -578,5 +578,9 @@ namespace Halcyon.Phlox.Glue
         string llReplaceSubString(string src, string pattern, string replacement_pattern, int count);
         int llHash(string val);
         string llXorBase64(string str1, string str2);
+        LSLList llList2ListSlice(LSLList src, int start_index, int end_index, int stride, int slice_index);
+        int llListFindStrided(LSLList src, LSLList test, int start_index, int end_index, int stride);
+        int llListFindListNext(LSLList src, LSLList test, int instance);
+        LSLList llListSortStrided(LSLList src, int stride, int stride_index, int ascending);
     }
 }

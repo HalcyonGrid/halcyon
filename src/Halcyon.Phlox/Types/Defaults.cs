@@ -3886,6 +3886,34 @@ namespace Halcyon.Phlox.Types
                 ParamNames = new string[] {"str1", "str2"},
                 TableIndex = 553
             }},
+            {"llList2ListSlice", new FunctionSig {
+                FunctionName =  "llList2ListSlice",
+                ReturnType = VarType.List,
+                ParamTypes = new VarType[] {VarType.List, VarType.Integer, VarType.Integer, VarType.Integer, VarType.Integer},
+                ParamNames = new string[] {"src", "start_index", "end_index", "stride", "slice_index"},
+                TableIndex = 554
+            }},
+            {"llListFindStrided", new FunctionSig {
+                FunctionName =  "llListFindStrided",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {VarType.List, VarType.List, VarType.Integer, VarType.Integer, VarType.Integer},
+                ParamNames = new string[] {"src", "test", "start_index", "end_index", "stride"},
+                TableIndex = 555
+            }},
+            {"llListFindListNext", new FunctionSig {
+                FunctionName =  "llListFindListNext",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {VarType.List, VarType.List, VarType.Integer},
+                ParamNames = new string[] {"src", "test", "instance"},
+                TableIndex = 556
+            }},
+            {"llListSortStrided", new FunctionSig {
+                FunctionName =  "llListSortStrided",
+                ReturnType = VarType.List,
+                ParamTypes = new VarType[] {VarType.List, VarType.Integer, VarType.Integer, VarType.Integer},
+                ParamNames = new string[] {"src", "stride", "stride_index", "ascending"},
+                TableIndex = 557
+            }},
      };
 	}
 }

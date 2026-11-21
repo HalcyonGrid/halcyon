@@ -119,6 +119,19 @@ namespace Halcyon.Scripting.Tests
             return interpreter;
         }
 
+        /// <summary>An API bound to a script that does nothing, for calling a function directly with an argument no script could build.</summary>
+        protected LSLSystemAPI ApiFor(SceneObjectPart host)
+        {
+            CompiledScript script = new MCompilerFrontend(new Errors()).Compile("default { state_entry() { } }");
+            var api = new LSLSystemAPI(Engine, host, host.LocalId, UUID.Random());
+            var shim = new SyscallShim(call => { });
+            shim.SystemAPI = api;
+            var interpreter = new Interpreter(script, shim);
+            shim.Interpreter = interpreter;
+            api.Script = interpreter;
+            return api;
+        }
+
         protected Interpreter Run(string source)
         {
             return Run(Host(), source);
