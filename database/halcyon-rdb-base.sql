@@ -348,7 +348,8 @@ CREATE TABLE `terrain` (
 --
 -- Table structure for tables `region_environment` and `parcel_environment` (region upgrade 2, handoff brief 16)
 --
--- Extended (EEP) environments set through the ExtEnvironment capability. See database/upgrades/rdb/0002.
+-- Extended (EEP) environments set through the ExtEnvironment capability. See database/upgrades/rdb/0002. script_overrides is region upgrade 3: what scripts set
+-- with llSetEnvironment, layered on the day cycle (database/upgrades/rdb/0003).
 --
 
 CREATE TABLE `region_environment` (
@@ -366,6 +367,7 @@ CREATE TABLE `region_environment` (
   `allow_parcel_override` tinyint(1) NOT NULL DEFAULT 1,
   `source` tinyint unsigned NOT NULL DEFAULT 1,
   `updated` int unsigned NOT NULL DEFAULT 0,
+  `script_overrides` mediumtext CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NULL,
   PRIMARY KEY (`region_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
@@ -380,6 +382,7 @@ CREATE TABLE `parcel_environment` (
   `day_offset` int NOT NULL DEFAULT 57600,
   `flags` int unsigned NOT NULL DEFAULT 0,
   `updated` int unsigned NOT NULL DEFAULT 0,
+  `script_overrides` mediumtext CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NULL,
   PRIMARY KEY (`parcel_id`),
   KEY `parcel_environment_region` (`region_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
@@ -402,6 +405,7 @@ CREATE TABLE IF NOT EXISTS `schema_version` (
 
 INSERT IGNORE INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('rdb', 1, 'utf8mb4-resident-text', UTC_TIMESTAMP());
 INSERT IGNORE INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('rdb', 2, 'extended-environment', UTC_TIMESTAMP());
+INSERT IGNORE INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('rdb', 3, 'script-environment-overrides', UTC_TIMESTAMP());
 
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 

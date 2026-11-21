@@ -232,10 +232,10 @@ namespace Halcyon.Region.Tests.CoreModules
         [Test]
         public void AScriptDeededToTheGroupThatOwnsTheParcelMayChangeIt()
         {
+            GiveTheParcelADay();   // while its owner is a person: the group then takes the land
             m_land.GroupID = m_group;
             m_land.IsGroupOwned = true;
             m_land.OwnerID = m_group;
-            GiveTheParcelADay();
 
             Assert.That(Set(m_group, m_scriptA, OnParcel, EnvironmentRule.SKY_GAMMA, 7f), Is.EqualTo(EnvironmentStatus.Ok));
         }
@@ -243,25 +243,16 @@ namespace Halcyon.Region.Tests.CoreModules
         [Test]
         public void AMemberOfTheOwningGroupMayChangeItOnlyWithPowerFortySix()
         {
+            GiveTheParcelADay();   // while its owner is a person: the group then takes the land
             m_land.GroupID = m_group;
             m_land.IsGroupOwned = true;
             m_land.OwnerID = m_group;
-            // The parcel gets its day from a viewer: its owner now is the group, so a god does it.
-            GiveTheParcelADayAs(m_god);
+            UUID neighbour = UUID.Random(), withPower = UUID.Random();   // the permissions module caches a member's powers, so one agent for each case
+            m_groups.GetMembershipData(neighbour).Returns(new[] { new GroupMembershipData { GroupID = m_group, GroupPowers = 1UL << 45 } });
+            m_groups.GetMembershipData(withPower).Returns(new[] { new GroupMembershipData { GroupID = m_group, GroupPowers = ExtEnvironmentModule.LandEnvironmentPower } });
 
-            m_groups.GetMembershipData(m_stranger).Returns(new[] { new GroupMembershipData { GroupID = m_group, GroupPowers = 1UL << 45 } });
-            Assert.That(Set(m_stranger, m_scriptA, OnParcel, EnvironmentRule.SKY_GAMMA, 7f), Is.EqualTo(EnvironmentStatus.NoPermissions));
-
-            m_groups.GetMembershipData(m_stranger).Returns(new[] { new GroupMembershipData { GroupID = m_group, GroupPowers = ExtEnvironmentModule.LandEnvironmentPower } });
-            Assert.That(Set(m_stranger, m_scriptA, OnParcel, EnvironmentRule.SKY_GAMMA, 7f), Is.EqualTo(EnvironmentStatus.Ok));
-        }
-
-        private void GiveTheParcelADayAs(UUID agent)
-        {
-            OSDMap day = DefaultEnvironments.DefaultDayCycle();
-            string body = OSDParser.SerializeLLSDXmlString(new OSDMap { ["environment"] = new OSDMap { ["day_cycle"] = day } });
-            ExtEnvironmentCaps caps = new ExtEnvironmentCaps(m_scene, StateOf(m_module), m_module, agent);
-            Assert.That(caps.Set(new System.Collections.Specialized.NameValueCollection { ["parcelid"] = "3" }, body).Status, Is.EqualTo(200));
+            Assert.That(Set(neighbour, m_scriptA, OnParcel, EnvironmentRule.SKY_GAMMA, 7f), Is.EqualTo(EnvironmentStatus.NoPermissions));
+            Assert.That(Set(withPower, m_scriptA, OnParcel, EnvironmentRule.SKY_GAMMA, 7f), Is.EqualTo(EnvironmentStatus.Ok));
         }
 
         [Test]

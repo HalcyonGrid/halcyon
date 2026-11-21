@@ -74,6 +74,31 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
+        public void WhatScriptsSetRoundTripsInTheRegionsRowAndInAParcelsAndNullStaysNull()
+        {
+            // Region upgrade 3: the layer llSetEnvironment puts on the day cycle, stored beside it.
+            const string Overrides = "{'sky':{'all':{'gamma':r7}},'water':{'blur_multiplier':r0.25}}";
+            StoredEnvironment region = Sample(UUID.Random(), UUID.Zero);
+            StoredEnvironment parcel = Sample(region.RegionId, UUID.Random());
+            region.ScriptOverrides = Overrides;
+            parcel.ScriptOverrides = Overrides;
+            StoredEnvironment plain = Sample(UUID.Random(), UUID.Zero);
+
+            m_store.StoreRegionExtEnvironment(region);
+            m_store.StoreParcelExtEnvironment(parcel);
+            m_store.StoreRegionExtEnvironment(plain);
+
+            Assert.That(m_store.LoadRegionExtEnvironment(region.RegionId).ScriptOverrides, Is.EqualTo(Overrides));
+            Assert.That(m_store.LoadParcelExtEnvironments(region.RegionId).Single().ScriptOverrides, Is.EqualTo(Overrides));
+            Assert.That(m_store.LoadRegionExtEnvironment(plain.RegionId).ScriptOverrides, Is.Null, "a row nothing was set on has none");
+
+            region.ScriptOverrides = null;   // a person's change, or an empty list, removes them
+            m_store.StoreRegionExtEnvironment(region);
+            Assert.That(m_store.LoadRegionExtEnvironment(region.RegionId).ScriptOverrides, Is.Null);
+            Assert.That(m_store.LoadRegionExtEnvironment(region.RegionId).DayCycle, Is.EqualTo(region.DayCycle), "the day cycle is not what the layer is");
+        }
+
+        [Test]
         public void AStoreReplacesTheRowAndARowWithNoDayCycleIsKept()
         {
             StoredEnvironment e = Sample(UUID.Random(), UUID.Zero);

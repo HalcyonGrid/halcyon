@@ -126,14 +126,15 @@ namespace Halcyon.Region.Tests.CoreModules
         [Test]
         public void AMemberOfTheOwningGroupMayChangeItOnlyWithTheLandEnvironmentPower()
         {
-            GroupOwns(m_stranger, ExtEnvironmentModule.LandEnvironmentPower);
-            Assert.That(May(m_stranger, m_parcel), Is.True, "power 46 in the group that owns the parcel");
+            // One agent for each case: the permissions module caches a member's powers for a while.
+            UUID withPower = UUID.Random(), neighbour = UUID.Random(), none = UUID.Random();
+            GroupOwns(withPower, ExtEnvironmentModule.LandEnvironmentPower);
+            GroupOwns(neighbour, (1UL << 45) | (1UL << 47));
+            GroupOwns(none, 0);
 
-            GroupOwns(m_stranger, (1UL << 45) | (1UL << 47));
-            Assert.That(May(m_stranger, m_parcel), Is.False, "a neighbouring power is not the land-environment power");
-
-            GroupOwns(m_stranger, 0);
-            Assert.That(May(m_stranger, m_parcel), Is.False, "a member with no power");
+            Assert.That(May(withPower, m_parcel), Is.True, "power 46 in the group that owns the parcel");
+            Assert.That(May(neighbour, m_parcel), Is.False, "a neighbouring power is not the land-environment power");
+            Assert.That(May(none, m_parcel), Is.False, "a member with no power");
         }
 
         [Test]

@@ -496,7 +496,7 @@ namespace Halcyon.Region.Tests.CoreModules
 
             OSDMap day = ScriptEnvironmentRules.Apply(original, Overrides(-1, Parse(EnvironmentRule.SKY_GLOW, 12f, 3f)));
 
-            Assert.That(Nums(SkyFrameOfTrack(day, 1)["glow"]), Is.EqualTo(new[] { 12.0, 0.75, 3 }));
+            Assert.That(Nums(SkyFrameOfTrack(day, 1)["glow"]), Is.EqualTo(new[] { 12.0, 0.75, 3, 1 }), "the size and the focus are the script's, the other numbers (the default glow has four) the frame's");
         }
 
         [Test]
