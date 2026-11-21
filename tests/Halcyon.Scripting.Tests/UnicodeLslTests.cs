@@ -170,21 +170,21 @@ namespace Halcyon.Scripting.Tests
             // include, head and tail were culture-sensitive: a zero-width character is nothing to ICU (every string "starts with", "ends with" and "includes" it) and a precomposed letter equals its decomposed spelling
             foreach (int matchType in new[] { -2, 0, 1 })
             {
-                Assert.That(api.iwMatchString("abc", "​", matchType), Is.EqualTo(0), "match type " + matchType + ": a zero-width space is not in 'abc'");
+                Assert.That(api.iwMatchString("abc", "\u200B", matchType), Is.EqualTo(0), "match type " + matchType + ": a zero-width space is not in 'abc'");
                 Assert.That(api.iwMatchString("é", "é", matchType), Is.EqualTo(0), "match type " + matchType + ": the composed spelling is not the decomposed one");
             }
 
-            Assert.That(api.iwMatchString("a​bc", "bc", 1), Is.EqualTo(1));
-            Assert.That(api.iwMatchString("a​bc", "a​b", 0), Is.EqualTo(1));
-            Assert.That(api.iwMatchString("a​bc", "a​b", -2), Is.EqualTo(1));
-            Assert.That(api.iwMatchString("a​bc", "abc", -2), Is.EqualTo(0), "the search does not skip the zero-width space");
+            Assert.That(api.iwMatchString("a\u200Bbc", "bc", 1), Is.EqualTo(1));
+            Assert.That(api.iwMatchString("a\u200Bbc", "a\u200Bb", 0), Is.EqualTo(1));
+            Assert.That(api.iwMatchString("a\u200Bbc", "a\u200Bb", -2), Is.EqualTo(1));
+            Assert.That(api.iwMatchString("a\u200Bbc", "abc", -2), Is.EqualTo(0), "the search does not skip the zero-width space");
         }
 
         [Test]
         public void IwParseString2ListSplitsAtTheDelimiterAsTypedNotAsTheServersCultureReadsIt()
         {
             LSL_List none = new LSL_List();
-            LSL_List split = api.iwParseString2List("abc", new LSL_List(new object[] { "​" }), none, none);
+            LSL_List split = api.iwParseString2List("abc", new LSL_List(new object[] { "\u200B" }), none, none);
             Assert.That(Enumerable.Range(0, split.Length).Select(i => split.GetLSLStringItem(i)).ToArray(), Is.EqualTo(new[] { "abc" }), "a zero-width space is not in 'abc'");
 
             split = api.iwParseString2List("aéb", new LSL_List(new object[] { "é" }), none, none);

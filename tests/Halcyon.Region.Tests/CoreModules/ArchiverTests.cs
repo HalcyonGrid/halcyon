@@ -252,7 +252,7 @@ namespace Halcyon.Region.Tests.CoreModules
             SceneObjectGroup group = new SceneObjectGroup(part);
             m_scene.AddNewSceneObject(group, false);
             string xml = SceneObjectSerializer.ToXml2Format(group, false);
-            string hostilePath = ArchiveConstants.OBJECTS_PATH.Insert(4, "​") + ObjectFileName(part);
+            string hostilePath = ArchiveConstants.OBJECTS_PATH.Insert(4, "\u200B") + ObjectFileName(part);
             tar.WriteFile(hostilePath, xml);
             tar.Close();
 

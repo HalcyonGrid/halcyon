@@ -356,6 +356,87 @@ namespace Halcyon.IntegrationTests
             Assert.That(Query("SELECT CAST(LENGTH(inventoryName) AS CHAR) FROM " + schema + ".inventoryitems"), Is.EqualTo(new[] { "90" }));
         }
 
+        private string[] SeriesUpTo(int core)
+        {
+            return Enumerable.Range(1, core).Select(n => "core " + n).ToArray();
+        }
+
+        [Test]
+        public void TwoAccountsThatDifferOnlyByASharpSMakeCoreUpgrade19FailNamingTheKeyAndASecondRunFinishes()
+        {
+            // utf8mb3_general_ci tells "Strasse" and "Strasse with a sharp s" apart, utf8mb4_unicode_520_ci does not: the unique key usernames then has two equal rows.
+            string schema = "tool_u19_dup_users";
+            LoadFrozen(SchemaKind.Core, schema);
+            ExecuteLoose("INSERT INTO users (UUID, username, lastname, passwordHash, passwordSalt, created, lastLogin) VALUES " +
+                "('44444444-4444-4444-4444-444444444441', 'Strasse', 'Walker', 'h', '', 1, 1), ('44444444-4444-4444-4444-444444444442', 'Straße', 'Walker', 'h', '', 1, 1)", schema);
+
+            var result = RunTool(UpgradeArguments("core", schema));
+
+            Assert.That(result.ExitCode, Is.Not.EqualTo(0), result.Output);
+            Assert.That(result.Output, Does.Contain("Upgrade core 19 failed").And.Contain("Duplicate entry"));
+            Assert.That(result.Output, Does.Contain("users.usernames").And.Contain("UPDATE users SET username").And.Contain("Run the upgrade again"), "the tool names the key and says what to do");
+            Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM " + schema + ".schema_version ORDER BY version"), Is.EqualTo(SeriesUpTo(18)), "core 19 is not recorded");
+            Assert.That(Query("SELECT character_set_name FROM information_schema.columns WHERE table_schema = '" + schema + "' AND table_name = 'users' AND column_name = 'username'"),
+                Is.EqualTo(new[] { "utf8mb3" }), "the failed ALTER left the table as it was");
+            Assert.That(Query("SELECT character_set_name FROM information_schema.columns WHERE table_schema = '" + schema + "' AND table_name = 'classifieds' AND column_name = 'simname'"),
+                Is.EqualTo(new[] { "utf8mb4" }), "the tables before it are already converted");
+
+            // The documented query finds the pair, one is renamed, and the second run finishes.
+            Assert.That(Query("SELECT CAST(COUNT(*) AS CHAR) FROM " + schema + ".users a WHERE EXISTS (SELECT 1 FROM " + schema + ".users b WHERE b.UUID <> a.UUID " +
+                "AND CONVERT(b.username USING utf8mb4) COLLATE utf8mb4_unicode_520_ci = CONVERT(a.username USING utf8mb4) COLLATE utf8mb4_unicode_520_ci " +
+                "AND CONVERT(b.lastname USING utf8mb4) COLLATE utf8mb4_unicode_520_ci = CONVERT(a.lastname USING utf8mb4) COLLATE utf8mb4_unicode_520_ci)"), Is.EqualTo(new[] { "2" }));
+            Execute("UPDATE users SET username = 'Strasse2' WHERE UUID = '44444444-4444-4444-4444-444444444442'", schema);
+            var second = RunTool(UpgradeArguments("core", schema));
+            Assert.That(second.ExitCode, Is.EqualTo(0), second.Output);
+            AssertAllTextIsUtf8mb4(schema, "core");
+            Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM " + schema + ".schema_version ORDER BY version"), Is.EqualTo(SeriesUpTo(19)));
+        }
+
+        [Test]
+        public void TwoRegionsThatDifferOnlyByASharpSUnderAHandMadeUniqueKeyMakeCoreUpgrade19FailNamingTheKey()
+        {
+            // A stock database has no unique key over regions.regionName; one an operator added has the same trouble as the accounts.
+            string schema = "tool_u19_dup_regions";
+            LoadFrozen(SchemaKind.Core, schema);
+            Execute("ALTER TABLE regions ADD UNIQUE KEY regionName_unique (regionName)", schema);
+            ExecuteLoose("INSERT INTO regions (uuid, regionHandle, regionName) VALUES ('55555555-5555-5555-5555-555555555551', 1, 'Strasse'), ('55555555-5555-5555-5555-555555555552', 2, 'Straße')", schema);
+
+            var result = RunTool(UpgradeArguments("core", schema));
+
+            Assert.That(result.ExitCode, Is.Not.EqualTo(0), result.Output);
+            Assert.That(result.Output, Does.Contain("Upgrade core 19 failed").And.Contain("Duplicate entry"));
+            Assert.That(result.Output, Does.Contain("regions.regionName_unique").And.Contain("UPDATE regions SET regionName").And.Contain("Run the upgrade again"));
+            Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM " + schema + ".schema_version ORDER BY version"), Is.EqualTo(SeriesUpTo(18)));
+
+            Execute("UPDATE regions SET regionName = 'Strasse 2' WHERE uuid = '55555555-5555-5555-5555-555555555552'", schema);
+            var second = RunTool(UpgradeArguments("core", schema));
+            Assert.That(second.ExitCode, Is.EqualTo(0), second.Output);
+            AssertAllTextIsUtf8mb4(schema, "core");
+        }
+
+        [Test]
+        public void CoreUpgrade19ReEncodesNamesInColumnsThatWereLatin1AndKeepsTheCharacters()
+        {
+            // A database that descends from the website toolkit's own schema: the name columns are latin1, an accented letter one byte (E9). The upgrade restates the character set, so MySQL re-encodes: the same characters, other bytes.
+            string schema = "tool_u19_latin1";
+            LoadFrozen(SchemaKind.Core, schema);
+            Execute("ALTER TABLE users MODIFY COLUMN username varchar(32) CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL, MODIFY COLUMN lastname varchar(32) CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL", schema);
+            Execute("ALTER TABLE regions MODIFY COLUMN regionName varchar(32) CHARACTER SET latin1 COLLATE latin1_swedish_ci DEFAULT NULL", schema);
+            Execute("ALTER TABLE userpicks MODIFY COLUMN simname varchar(255) CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL", schema);
+            ExecuteLoose("INSERT INTO users (UUID, username, lastname, passwordHash, passwordSalt, created, lastLogin) VALUES ('66666666-6666-6666-6666-666666666661', 'José', 'Müller', 'h', '', 1, 1)", schema);
+            ExecuteLoose("INSERT INTO regions (uuid, regionHandle, regionName) VALUES ('66666666-6666-6666-6666-666666666662', 1, 'Zürich')", schema);
+            Assert.That(Query("SELECT HEX(username) FROM " + schema + ".users"), Is.EqualTo(new[] { "4A6F73E9" }), "the premise: one byte for the accent");
+
+            var result = RunTool(UpgradeArguments("core", schema));
+
+            Assert.That(result.ExitCode, Is.EqualTo(0), result.Output);
+            AssertAllTextIsUtf8mb4(schema, "core");
+            Assert.That(Query("SELECT HEX(username) FROM " + schema + ".users"), Is.EqualTo(new[] { "4A6F73C3A9" }), "the accent is two bytes of UTF-8 now");
+            Assert.That(Query("SELECT HEX(lastname) FROM " + schema + ".users"), Is.EqualTo(new[] { "4DC3BC6C6C6572" }));
+            Assert.That(Query("SELECT HEX(regionName) FROM " + schema + ".regions"), Is.EqualTo(new[] { "5AC3BC72696368" }));
+            Assert.That(Query("SELECT UUID FROM " + schema + ".users WHERE username = 'José' AND lastname = 'Müller'"), Is.EqualTo(new[] { "66666666-6666-6666-6666-666666666661" }), "the account is found by its name as a viewer sends it");
+        }
+
         [Test]
         public void ABareModifyOfAConvertedColumnPutsItBackToThreeBytesWhichIsWhyAnAlterMustRestateTheCharacterSet()
         {

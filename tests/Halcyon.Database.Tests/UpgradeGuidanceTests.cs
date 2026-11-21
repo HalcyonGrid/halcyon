@@ -79,12 +79,36 @@ namespace Halcyon.Database.Tests
             Assert.That(hint, Does.Not.Contain("botattachments"));
         }
 
-        [TestCase("users.usernames")]
+        [Test]
+        public void ADuplicateAccountNameTellsTheOperatorHowToFindTheAccountsAndToRenameOne()
+        {
+            // Core upgrade 19 moved users.username and lastname to utf8mb4_unicode_520_ci; a latin1 database can hold two accounts it now treats as one (the unique key usernames).
+            string hint = DuplicateHint("users.usernames");
+
+            Assert.That(hint, Does.Contain("equal under the new collation").And.Contain("users.usernames"));
+            Assert.That(hint, Does.Contain("SELECT").And.Contain("utf8mb4_unicode_520_ci").And.Contain("FROM users"));
+            Assert.That(hint, Does.Contain("UPDATE users SET username").And.Contain("WHERE UUID"), "a rename names the account by its id");
+            Assert.That(hint, Does.Contain("before running the upgrade again").And.Contain("Run the upgrade again"));
+            Assert.That(hint, Does.Not.Contain("osgroup").And.Not.Contain("botappearance"));
+        }
+
+        [Test]
+        public void ADuplicateRegionNameTellsTheOperatorHowToFindTheRowsAndNamesTheKey()
+        {
+            string hint = DuplicateHint("regions.regionName_unique");
+
+            Assert.That(hint, Does.Contain("regions.regionName_unique"), "the key is named");
+            Assert.That(hint, Does.Contain("SELECT").And.Contain("utf8mb4_unicode_520_ci").And.Contain("FROM regions").And.Contain("HAVING COUNT(*) > 1"));
+            Assert.That(hint, Does.Contain("UPDATE regions SET regionName").And.Contain("WHERE uuid"));
+            Assert.That(hint, Does.Contain("Run the upgrade again"));
+        }
+
+        [TestCase("regions.PRIMARY")]
         [TestCase("offlines.PRIMARY")]
         [TestCase("botappearance.IDX_OTHER")]
         public void ADuplicateEntryOfAnotherKeyGetsNoCollationAdvice(string key)
         {
-            // Later scripts (other briefs) have their own duplicates; this advice is for the two keys over converted columns.
+            // Later scripts (other briefs) have their own duplicates, and a region's id is not a converted column; this advice is for the unique keys over converted columns.
             Assert.That(DuplicateHint(key), Is.Empty);
         }
 

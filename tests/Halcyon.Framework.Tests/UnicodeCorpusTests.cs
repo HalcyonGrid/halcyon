@@ -278,12 +278,12 @@ namespace Halcyon.Framework.Tests
             // A culture-sensitive EndsWith("/") ignores the zero-width character.
             MemoryStream stream = new MemoryStream();
             TarArchiveWriter writer = new TarArchiveWriter(stream);
-            writer.WriteFile("objects/x/​", new byte[] { 1 });
+            writer.WriteFile("objects/x/\u200B", new byte[] { 1 });
             writer.Close();
 
             TarArchiveReader reader = new TarArchiveReader(new MemoryStream(stream.ToArray()));
             byte[] data = reader.ReadEntry(out string path, out TarArchiveReader.TarEntryType type);
-            Assert.That(path, Is.EqualTo("objects/x/​"));
+            Assert.That(path, Is.EqualTo("objects/x/\u200B"));
             Assert.That(type, Is.EqualTo(TarArchiveReader.TarEntryType.TYPE_NORMAL_FILE));
             Assert.That(data, Is.EqualTo(new byte[] { 1 }));
         }

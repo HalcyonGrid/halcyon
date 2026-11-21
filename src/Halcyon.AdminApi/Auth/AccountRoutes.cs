@@ -59,7 +59,7 @@ namespace Halcyon.AdminApi.Auth
             group.MapPost("", (CreateAccountRequest body, HttpContext context) => Create(users, accounts, body, context))
                 .RequireScope(Scopes.UsersWrite)
                 .WithName("createAccount")
-                .WithSummary("Creates an account (a first name of 2 to 32 letters or digits and an optional last name of the same kind, left out for a single-name account whose last name is Resident, a password of 8 to 128 characters, an optional email and start region) with its starting inventory, exactly as the console's create user does. It holds no scope. 409 name_taken when the name is in use.")
+                .WithSummary("Creates an account (a first name of 2 to 32 letters or digits and an optional last name of the same kind: when it is left out or empty the account is a single-name account and its last name is Resident, a password of 8 to 128 characters, an optional email and start region) with its starting inventory, exactly as the console's create user does. It holds no scope. 409 name_taken when the name is in use.")
                 .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status409Conflict,
                     StatusCodes.Status503ServiceUnavailable);
 
