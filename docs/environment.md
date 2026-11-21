@@ -224,6 +224,12 @@ the override and the others keep it.
   every change takes: checked, stored, only then visible, the **version raised**, so a viewer that is told asks again. They survive a region restart. They are read back through the same checks (a row edited by hand
   that is not what a change writes is read as having none). A change that leaves the overrides as they were stores nothing, raises no version and tells nobody. Stored overrides are bounded by what a change can
   write: five slots of the 36 sky keys and the water's 12, a few kilobytes (a test builds the largest and holds it under 20 KiB; the day cycle's own limit is 512 KiB).
+- **The database write is not under the readers' lock.** `EnvironmentState` has two locks: one for what is published (readers: the frame loop's `ParcelVersion`, `llGetEnvironment`, the capability's read, held for a few lookups and
+  never across a database write, a parse or a hash) and one that serialises the changes (a script's, a viewer's, a reset, a load). A change reads the state it starts from, **prepares the new row and its
+  entry (the parse and check of the day, the layering, the serialising and the hash) and writes the store, all with no reader waiting**, and only then publishes under the readers' lock, **with a check that what it was
+  made from is still what is published** (loading the state again from the database, which a running region does not do, is the one thing that replaces it): if not, the change is refused with a 409 and nothing is
+  shown. A slow database therefore slows the scripts and people that change the environment, one at a time, and no reader. The day a scope shows, its layered day and its hash are made when it changes and handed out as they are by
+  every read. A change is still visible only after it is stored, and changes still take a version each (a script's set racing a person's edit loses neither, and the person's edit, if it is the later, clears the layer).
 - **A person's change removes them** (**Halcyon's choice**): a viewer's set or reset of that scope through the capability, and a legacy viewer's save, replace what a script layered (the layered day is what the person
   saw and edited, so saving it must not leave a second copy of those values underneath). The estate's parcel switch keeps them. An environment a viewer sets **locally** overrides any a script set (**Documented**:
   the wiki's caveat), which is the viewer's own business.
