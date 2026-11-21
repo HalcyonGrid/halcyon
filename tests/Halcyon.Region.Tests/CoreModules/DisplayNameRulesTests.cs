@@ -188,6 +188,14 @@ namespace Halcyon.Region.Tests.CoreModules
         [TestCase("Ada", "resident", "Ada", "ada")]
         [TestCase("Ada", "", "Ada", "ada")]
         [TestCase("MIXED", "Case", "MIXED Case", "mixed.case")]
+        // Account names are Unicode (brief 62, part B): the names are made from the first and last name as they are stored, and the placeholder is hidden whatever the first name's script.
+        [TestCase("Иван", "Петров", "Иван Петров", "иван.петров")]
+        [TestCase("Иван", "Resident", "Иван", "иван")]
+        [TestCase("田中", "太郎", "田中 太郎", "田中.太郎")]
+        [TestCase("محمد", "Resident", "محمد", "محمد")]
+        [TestCase("José", "García", "José García", "josé.garcía")]
+        [TestCase("Bob", "Иван", "Bob Иван", "bob.иван", Description = "a mixed-script pair")]
+        [TestCase("Ὀδυσσεύς", "Ἀθηνᾶ", "Ὀδυσσεύς Ἀθηνᾶ", "ὀδυσσεύς.ἀθηνᾶ")]
         public void TheLegacyNameAndTheUserNameAreMadeAsTheViewerMakesThem(string first, string last, string legacy, string user)
         {
             Assert.That(DisplayNameRules.LegacyName(first, last), Is.EqualTo(legacy));
