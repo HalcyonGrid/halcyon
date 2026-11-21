@@ -1109,7 +1109,15 @@ namespace Halcyon.Physics
                 _rotation = newWorldRotation;
             }
 
-            _scene.QueueCommand(new Commands.UnlinkFromParentCmd(this, _parentPrim, newWorldPosition, newWorldRotation));
+            // A prim that is being linked is a child already as far as the caller can tell (see UpdateOffsetPosition): its parent is the root it was asked to be linked to, until the link
+            // is done, and the unlink waits behind the link like every command for the prim. (Reading only _parentPrim, which the link sets when it runs on the simulation thread, threw
+            // for an unlink made a moment after the link.)
+            LinkRequest request = Volatile.Read(ref _pendingLink);
+            JoltPrim parent = request != null ? request.Parent : _parentPrim;
+            if (parent == null)
+                return;   // not a child of anything: nothing to undo
+
+            _scene.QueueCommand(new Commands.UnlinkFromParentCmd(this, parent, newWorldPosition, newWorldRotation));
         }
 
         public LibreMetaverse.Vector3 GetLockedAngularMotion()
