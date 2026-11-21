@@ -454,6 +454,21 @@ every user: **anyone may change the environment, the estate settings, parcels an
 default was `false`, so a hand-written configuration that left the key out had no permissions at all (`bin/Halcyon.sample.toml` has always set it `true`, and the Compose grid and `grid init` use it). See
 [upgrading.md](upgrading.md#security-serverside_object_permissions-now-defaults-to-true-review-of-llsetenvironment).
 
+## A user who is not in a group is not a member of it
+
+Fixed: the permissions module's "is this user in the group?" question used to be answered **yes** for any user the region had no presence for (no avatar in the region: the offline owner of a script, a user
+known only by id), whether or not the groups service had that user in the group. It asked the groups service, and when the answer was "not a member", "no answer" or "no groups module" it reported a member with no
+powers, and every check that asks only for membership passed. So a **non-member could act as a group member through anything that runs as an owner who is not in the region**, which is a script owned by an avatar
+who is offline or elsewhere: on an object whose group mask allows it, **modify** it, **copy** it (duplicate) and **edit its task inventory** (add, change or remove items and scripts), read and use a **notecard in its
+task inventory**, and have the group's share of its permission flags; and on land, a **parcel set to a group** answered the group-member test for the script's owner (llSetPos-style moves onto the land and the
+parcel permission test with no power asked). A group member's powers were never granted this way (a check that asks for a power was not affected: no power is held at 0). A second copy of the flaw was in the parcel's
+scripted-return rule: for a script deeded to a group on group-owned land, `PERMISSION_RETURN_OBJECTS` was accepted from **any granter with no presence in the region**, because the check looked at the group's list of
+roles (the Owners role is always in it), not at who is in the Owners role. Both now ask the groups service about that user and fail closed: not in the group, no answer, or no groups module is "not a member", and the "no
+group" id is a group nobody is in. A user the region does have is answered from the viewer's own group list as before, and a member who has not made the group active is handled as before. **Every earlier release has
+the flaw.** It needed a group-shared object (a group set on the object and a group mask that allows the action) or group-set land, and a script run as an owner the region had no avatar for; it gave no power a
+group role grants (return, eject, land edit). An operator who suspects abuse looks for objects whose group is set and whose content changed while the owner of the changing script was not in the group; the region keeps
+no record of that.
+
 ## What this does not do
 
 No server-side secret (pepper); no change to the viewer protocol; no change to the web-login key (`WebLoginKey`); no throttling of the

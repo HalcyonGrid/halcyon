@@ -341,6 +341,10 @@ namespace Halcyon.Region.CoreModules.World.Permissions
         // returns null if the user isn't in the group at all (or other error)
         protected ulong? GetGroupPowersOrNull(IClientAPI client, UUID userID, UUID groupID)
         {
+            // "No group" is not a group anyone is in (a viewer with no active group answers its empty active group for the zero id).
+            if (groupID == UUID.Zero)
+                return null;
+
             // First use the client group powers if there's an agent.
             if (client == null)
             {
@@ -360,19 +364,20 @@ namespace Halcyon.Region.CoreModules.World.Permissions
             if (TryFindCachedGroupPowers(groupID, userID, out cachedPowers))
             {
                 // A cached null is the negative entry (the groups service said this user is not in the group): honoured for as long as a positive one, so that a loop of calls for a user with no
-                // presence here does not become a stream of groups-service lookups. It answers what a lookup that finds no membership answers: 0.
-                return cachedPowers ?? 0;
+                // presence here does not become a stream of groups-service lookups. It answers what a lookup that finds no membership answers: null, not a member. Never 0: 0 is a member with
+                // no powers, and HasGroupPower reads any value as "a member".
+                return cachedPowers;
             }
 
             IGroupsModule groupsModule = m_scene.RequestModuleInterface<IGroupsModule>();
             if (groupsModule == null)
-                return 0;
+                return null;    // no groups module, no group membership: fails closed
 
             GroupMembershipData[] groupMembership = groupsModule.GetMembershipData(userID);
             if (groupMembership == null)
             {
                 CacheGroupPower(ref groupID, ref userID, null);   // no answer fails closed, and is not asked again for as long as a "not a member" is not
-                return 0;
+                return null;
             }
 
             //Make sure they are in the group
@@ -387,7 +392,7 @@ namespace Halcyon.Region.CoreModules.World.Permissions
 
             //negative cache
             CacheGroupPower(ref groupID, ref userID, null);
-            return 0;
+            return null;
         }
         // This variant should only be used when comparing against a specific group ability (see HasGroupPower below).
         protected ulong GetGroupPowers(IClientAPI client, UUID userID, UUID groupID)

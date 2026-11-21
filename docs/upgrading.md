@@ -19,6 +19,14 @@ release notes name each item). Items are newest first within their release. This
    It applies the numbered scripts the database has not had, records each one, and is safe to repeat ([database.md](database.md#upgrading-a-database) has the list).
 3. **Read the items below** for the release you are going to, then start the grid servers and the regions.
 
+## Security: a user with no presence who is not in a group is no longer a member
+
+**Nothing to do.** The permissions module treated a user the region had no avatar for (the offline owner of a script) as a member of **every** group for the checks that only ask "is a member": group-shared objects (modify,
+copy, task inventory, notecards), parcels set to a group and the group-owner test for scripted returns ([security.md](security.md#a-user-who-is-not-in-a-group-is-not-a-member-of-it); every earlier release has it).
+Now the groups service is asked and the answer fails closed. What you may notice: a script owned by someone who is **not in the group** can no longer modify, copy or edit the inventory of a group-shared object, and
+one owned by a real member still can; a script deeded to a group returns objects with `PERMISSION_RETURN_OBJECTS` only when the granter is in the Owners role. The groups service is asked once per user and group for 15
+seconds, as before; a region with no groups module has no group members at all for these checks. No setting, table or stored data changes.
+
 ## Security: `serverside_object_permissions` now defaults to true (review of llSetEnvironment)
 
 **A configuration that never set `[Startup] serverside_object_permissions` now enforces permissions.** Until this release the default was `false`, which makes the permissions module answer yes to every
