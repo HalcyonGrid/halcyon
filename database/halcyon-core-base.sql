@@ -1318,7 +1318,7 @@ CREATE TABLE `name_skeletons` (
 --
 -- Table structure for table `reserved_name_patterns` (core upgrade 20, handoff brief 62 part B)
 --
--- The operator's list of reserved name patterns, seeded with the defaults. See database/upgrades/core/0020.
+-- The operator's list of reserved name patterns, seeded with the defaults. See database/upgrades/core/0020 and 0021 (the patterns that end in .*).
 --
 
 CREATE TABLE `reserved_name_patterns` (
@@ -1339,7 +1339,14 @@ INSERT INTO `reserved_name_patterns` (`pattern`, `created`) VALUES
   ('operator', UNIX_TIMESTAMP()),
   ('moderator', UNIX_TIMESTAMP()),
   ('system', UNIX_TIMESTAMP()),
-  ('support', UNIX_TIMESTAMP());
+  ('support', UNIX_TIMESTAMP()),
+  ('admin.*', UNIX_TIMESTAMP()),
+  ('administrator.*', UNIX_TIMESTAMP()),
+  ('staff.*', UNIX_TIMESTAMP()),
+  ('operator.*', UNIX_TIMESTAMP()),
+  ('moderator.*', UNIX_TIMESTAMP()),
+  ('system.*', UNIX_TIMESTAMP()),
+  ('support.*', UNIX_TIMESTAMP());
 
 --
 -- Table structure for table `schema_version`
@@ -1376,6 +1383,7 @@ INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('c
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 18, 'group-bans', UTC_TIMESTAMP());
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 19, 'utf8mb4-names', UTC_TIMESTAMP());
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 20, 'name-skeletons', UTC_TIMESTAMP());
+INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 21, 'reserved-first-name-patterns', UTC_TIMESTAMP());
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
 /*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;
