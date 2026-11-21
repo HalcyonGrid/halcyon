@@ -79,11 +79,14 @@ namespace Halcyon.IntegrationTests.Viewer
             public uint RegionFlags;     // from the latest RegionHandshake or RegionInfo
             public string EstateInfoFlags, EstateInfoSun;   // from the latest estateupdateinfo
 
-            public static async Task<Agent> LogIn(ViewerAccount account)
+            /// <param name="quiet">Stops the client library's appearance manager, which sends an appearance of its own (and asks the region for a baked-texture uploader to do it) a few seconds after a login: a test that counts one agent's uploaders must be the only one asking for them.</param>
+            public static async Task<Agent> LogIn(ViewerAccount account, bool quiet = false)
             {
                 Agent agent = new Agent();
                 agent.Viewer = await ViewerSession.LogIn(World, account, Start, client =>
                 {
+                    if (quiet)
+                        client.Appearance.Dispose();
                     client.Network.RegisterCallback(PacketType.RegionInfo, (s, e) =>
                     {
                         agent.RegionFlags = ((RegionInfoPacket)e.Packet).RegionInfo.RegionFlags;
@@ -620,7 +623,9 @@ namespace Halcyon.IntegrationTests.Viewer
         {
             string first, last;
             string[] all = new string[Halcyon.Framework.Communications.Capabilities.OneShotUploaders.DefaultMaxPendingPerAgent + 1];
-            await using (Agent agent = await Agent.LogIn(m_plain))
+            // The limit is on everything the agent has pending, whoever asked: the library's own baked-texture upload, a few seconds after a login, was asked for between two of the 33
+            // and took the second uploader down as well (the test failed now and then in a long run, when the login took long enough for the two to meet).
+            await using (Agent agent = await Agent.LogIn(m_plain, quiet: true))
             {
                 var made = await CreateSettingsItem(agent, m_plain, 1, "Many uploads");
                 for (int i = 0; i < all.Length; i++)
@@ -630,7 +635,8 @@ namespace Halcyon.IntegrationTests.Viewer
 
                 Assert.That(await SendTo(first, Notation(Shipped("calm-water.llsd"))), Is.EqualTo(HttpStatusCode.NotFound), "the request past the limit took down the first uploader");
                 Assert.That(all.Distinct().Count(), Is.EqualTo(all.Length), "each a URL of its own");
-                Assert.That(await SendTo(all[1], Notation(Shipped("calm-water.llsd"))), Is.EqualTo(HttpStatusCode.OK), "the others are still there");
+                HttpStatusCode second = await SendTo(all[1], Notation(Shipped("calm-water.llsd")));
+                Assert.That(second, Is.EqualTo(HttpStatusCode.OK), "the others are still there: the second of " + all.Length + " answered " + second);
                 Assert.That(await SendTo(all[1], Notation(Shipped("calm-water.llsd"))), Is.EqualTo(HttpStatusCode.NotFound), "and one use each");
             }
 
