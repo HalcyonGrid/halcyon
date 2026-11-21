@@ -357,6 +357,31 @@ namespace Halcyon.Database.Tests
         }
 
         [Test]
+        public void TheTwentyFirstCoreUpgradeSeedsTheStaffWordsFollowedByAnyLastNameAndChangesNoTableNorRow()
+        {
+            // Review of brief 62 part B: the whole-name seeds stop the single name "Admin" but not "Admin Smith", whose canonical name is admin.smith. Data only: INSERT IGNORE, and 0020 is not edited.
+            UpgradeScript script = SchemaUpgrader.Scripts(SchemaKind.Core).Single(s => s.Version == 21);
+            string text = script.Read();
+
+            Assert.That(script.Name, Is.EqualTo("reserved-first-name-patterns"));
+            foreach (string pattern in new[] { "'admin.*'", "'administrator.*'", "'staff.*'", "'operator.*'", "'moderator.*'", "'system.*'", "'support.*'" })
+                Assert.That(text, Does.Contain(pattern), "the seeded pattern " + pattern);
+            Assert.That(text, Does.Contain("INSERT IGNORE INTO `reserved_name_patterns`"), "safe to run twice");
+            Assert.That(text, Does.Not.Contain("CREATE ").And.Not.Contain("ALTER TABLE").And.Not.Contain("DROP ").And.Not.Contain("TRUNCATE").And.Not.Contain("UPDATE `").And.Not.Contain("DELETE"), "no table or existing row is changed");
+            Assert.That(text, Does.Not.Contain("\r"), "LF line endings");
+
+            string twentieth = SchemaUpgrader.Scripts(SchemaKind.Core).Single(s => s.Version == 20).Read();
+            Assert.That(twentieth, Does.Not.Contain(".*'"), "the applied script 20 is not where they are seeded");
+            foreach (string whole in new[] { "'admin'", "'administrator'", "'staff'", "'operator'", "'moderator'", "'system'", "'support'" })
+                Assert.That(twentieth, Does.Contain(whole), "the whole-name seeds stay");
+
+            string dump = Schemas.Read(SchemaKind.Core);
+            foreach (string pattern in new[] { "('admin.*',", "('administrator.*',", "('staff.*',", "('operator.*',", "('moderator.*',", "('system.*',", "('support.*'," })
+                Assert.That(dump, Does.Contain(pattern), "a new database has " + pattern);
+            Assert.That(dump, Does.Contain("VALUES ('core', 21, 'reserved-first-name-patterns'"), "the dump records the upgrade, so a new database is not upgraded again");
+        }
+
+        [Test]
         public void TheCoreDumpAlreadyIncludesEveryCoreUpgrade()
         {
             // A database made from the dump must not be "upgraded" again, and one made before must be: the dump

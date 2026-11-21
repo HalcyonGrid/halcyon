@@ -121,7 +121,7 @@ namespace Halcyon.AdminApi.Regions
 
             PrincipalDocument caller = context.Principal();
             Guid id = body.Id ?? Guid.NewGuid();
-            JsonHttpResult<ApiError> unavailable = await NameRefusal(definitions, names, caller, "region.create", id, body.Name, body.AllowReservedName);
+            (JsonHttpResult<ApiError> unavailable, bool overridden) = await NameRefusal(definitions, names, caller, "region.create", id, body.Name, body.AllowReservedName);
             if (unavailable != null)
                 return unavailable;
 
@@ -138,6 +138,9 @@ namespace Halcyon.AdminApi.Regions
             }
 
             Audit(caller, "region.create", id, "created");
+            // The override is written when it happened: after the region exists, never for a request that passed the name check and then failed on a location or a port.
+            if (overridden)
+                Audit(caller, "region.create.override-reserved-name", id, "created although its name matches a reserved pattern; allowed with " + Scopes.NamesOverride);
             return TypedResults.Created("/" + AdminApiServer.Version + "/regions/" + id.ToString("D"), RegionView.Of(written.Region));
         }
 
@@ -158,11 +161,13 @@ namespace Halcyon.AdminApi.Regions
                 body.OwnerId, body.NonphysicalPrimMax, body.PhysicalPrimMax, body.ClampPrimSize, body.ObjectCapacity, body.Product, body.Access, body.OutsideIp, body.Enabled);
 
             PrincipalDocument caller = context.Principal();
+            bool overridden = false;
             if (body.Name != null)
             {
-                JsonHttpResult<ApiError> unavailable = await NameRefusal(definitions, names, caller, "region.update", regionId, body.Name, body.AllowReservedName);
+                (JsonHttpResult<ApiError> unavailable, bool used) = await NameRefusal(definitions, names, caller, "region.update", regionId, body.Name, body.AllowReservedName);
                 if (unavailable != null)
                     return unavailable;
+                overridden = used;
             }
 
             RegionWrite written = await Task.Run(() => definitions.Update(regionId, patch));
@@ -170,6 +175,8 @@ namespace Halcyon.AdminApi.Regions
             {
                 case RegionOutcome.Done:
                     Audit(caller, "region.update", regionId, "updated");
+                    if (overridden)
+                        Audit(caller, "region.update.override-reserved-name", regionId, "updated to a name that matches a reserved pattern; allowed with " + Scopes.NamesOverride);
                     return TypedResults.Ok(RegionView.Of(written.Region));
                 case RegionOutcome.NotFound:
                     Audit(caller, "region.update", regionId, "refused: not found");
@@ -181,40 +188,41 @@ namespace Halcyon.AdminApi.Regions
         }
 
         /// <summary>
-        /// The look-alike policy of a region's name (handoff brief 62, part B): null when the name may be used, the one refusal otherwise (it names neither the rule, the pattern nor the other region). A name that matches
-        /// a reserved pattern is let through when the request asks for the override <b>and</b> the caller holds <c>names:override</c> (its own audit line); asking for it without the scope is refused whatever the name.
+        /// The look-alike policy of a region's name (handoff brief 62, part B): no refusal when the name may be used, the one refusal otherwise (it names neither the rule, the pattern nor the other region). A name that
+        /// matches a reserved pattern is let through when the request asks for the override <b>and</b> the caller holds <c>names:override</c>; asking for it without the scope is refused whatever the name. <c>Overridden</c>
+        /// says the override was used: <b>the caller writes its audit line when the write succeeded</b>, so the log never says a reserved name was let through for a request whose write then failed.
         /// </summary>
-        private static async Task<JsonHttpResult<ApiError>> NameRefusal(MySQLRegionDefinitions definitions, NameGuard names, PrincipalDocument caller, string op, Guid id, string name, bool? allowReserved)
+        private static async Task<(JsonHttpResult<ApiError> Refusal, bool Overridden)> NameRefusal(MySQLRegionDefinitions definitions, NameGuard names, PrincipalDocument caller, string op, Guid id, string name, bool? allowReserved)
         {
             if (allowReserved == true && !caller.HasScope(Scopes.NamesOverride))
             {
                 m_log.Info(AccessRoutes.AuditLine(caller, op, id, Scopes.NamesOverride, null, "refused: the override of a reserved name needs a scope the caller lacks"));
-                return AuthRoutes.Error(StatusCodes.Status403Forbidden, ApiError.Forbidden, "allowReservedName needs the " + Scopes.NamesOverride + " scope, so nothing was changed.");
+                return (AuthRoutes.Error(StatusCodes.Status403Forbidden, ApiError.Forbidden, "allowReservedName needs the " + Scopes.NamesOverride + " scope, so nothing was changed."), false);
             }
 
             if (names == null || name == null)
-                return null;
+                return (null, false);
 
             NameVerdict verdict = await Task.Run(() => names.CheckSet(NameSet.Region, name, id.ToString("D")));
-
-            // A name that is the same as a definition's under the column's collation keeps the answer the API always gave (name_taken, from the write below): the look-alike policy is for what the key cannot see.
-            if (verdict == NameVerdict.Lookalike && await Task.Run(() => definitions.NameExists(name, id)))
-                return null;
-
+            bool overridden = false;
             if (verdict == NameVerdict.Reserved && allowReserved == true)
             {
+                overridden = true;
                 verdict = await Task.Run(() => names.CheckSet(NameSet.Region, name, id.ToString("D"), true));
-                if (!names.Refuses(verdict))
-                    Audit(caller, op + ".override-reserved-name", id, "name matches a reserved pattern; allowed with " + Scopes.NamesOverride);
             }
+
+            // A name that is the same as a definition's under the column's collation keeps the answer the API always gave (name_taken, from the write): the look-alike policy is for what the key cannot see.
+            // That holds with the override too: a reserved name that is taken is taken, not unavailable.
+            if (verdict == NameVerdict.Lookalike && await Task.Run(() => definitions.NameExists(name, id)))
+                return (null, false);
 
             if (names.Refuses(verdict))
             {
                 Audit(caller, op, id, "refused: name unavailable");
-                return AuthRoutes.Error(StatusCodes.Status409Conflict, ApiErrors.NameUnavailable, "That name cannot be used.");
+                return (AuthRoutes.Error(StatusCodes.Status409Conflict, ApiErrors.NameUnavailable, "That name cannot be used."), false);
             }
 
-            return null;
+            return (null, overridden);
         }
 
         private static async Task<Results<Ok<RegionDeleteResult>, JsonHttpResult<ApiError>>> Delete(MySQLRegionDefinitions definitions, string id, HttpContext context)

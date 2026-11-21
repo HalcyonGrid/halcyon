@@ -21,7 +21,7 @@ namespace Halcyon.Framework.Tests
         // The legitimate corpus: no emoji (the identifier profile excludes them), every script the brief names, and a name that mixes scripts.
         public static readonly string[] Legitimate =
         {
-            "Иван", "Ольга", "Ανδρέας", "田中", "山田", "太郎", "ひろし", "ヒロシ", "김민수", "이서연", "王", "李娜", "محمد", "فاطمة", "דוד", "र\u093Eह\u0941ल", "สมชาย", "José", "Müller", "Zoë",
+            "Иван", "Ольга", "Ανδρέας", "田中", "山田", "太郎", "ひろし", "ヒロシ", "김민수", "이서연", "王", "李娜", "محمد", "فاطمة", "דוד", "र\u093Eह\u0941ल", "สมชาย", "Jose", "José", "Müller", "Zoë",
             "Mary-Jane", "O'Brien", "Jane_Doe", "Maria·Jose", "ИванSmith", "Smith田中", "MixedИван", "A", "42", "J4ne",
         };
 
@@ -102,6 +102,75 @@ namespace Halcyon.Framework.Tests
         public void AnUnderscoreAndTheRestTheServerDoesNotNeedToBarAreAllowed()
         {
             Assert.That(AccountRules.IsValidFirstName("Jane_Doe"), Is.True, "today's viewer splits its login field on an underscore: that is its limit, not the server's");
+        }
+
+        // Valid by the profile, yet nothing a person reads as a name: each part needs a letter or a decimal digit.
+        [TestCase("-")]
+        [TestCase("'")]
+        [TestCase("_")]
+        [TestCase("-'_")]
+        [TestCase(".")]
+        [TestCase("..")]
+        [TestCase("\u00B7")]
+        public void APartOfPunctuationAloneIsNotAName(string name)
+        {
+            Assert.That(AccountRules.IsValidName(name), Is.False, name);
+            Assert.That(AccountRules.IsValidFirstName(name), Is.False, name);
+        }
+
+        [TestCase("a-")]
+        [TestCase("-a")]
+        [TestCase("a.")]
+        [TestCase(".a")]
+        [TestCase("7_")]
+        [TestCase("O'")]
+        [TestCase("Maria\u00B7Jose")]
+        public void PunctuationAroundALetterOrADigitIsStillAName(string name)
+        {
+            Assert.That(AccountRules.IsValidName(name), Is.True, name);
+        }
+
+        [Test]
+        public void ANameOfADecimalDigitAloneIsAName()
+        {
+            Assert.That(AccountRules.IsValidName("7"), Is.True);
+            Assert.That(AccountRules.IsValidName(U(0x0967)), Is.True, "a Devanagari digit");
+        }
+
+        // The user name is first.last: a character that is not the dot but whose skeleton is one cannot be allowed in a name, or "Joe" + that + "Smith" would be taken for the user name "Joe.Smith".
+        [TestCase(0x0660, "ARABIC-INDIC DIGIT ZERO")]
+        [TestCase(0x06F0, "EXTENDED ARABIC-INDIC DIGIT ZERO")]
+        public void ACharacterWhoseSkeletonIsTheDotIsRefusedSoTheUserNameCannotBeSpoofed(int codePoint, string what)
+        {
+            string c = U(codePoint);
+            Assert.That(AccountRules.IsValidName("Joe" + c + "Smith"), Is.False, what + " inside a name");
+            Assert.That(AccountRules.IsValidName(c + "7"), Is.False, what + " at the start");
+            Assert.That(AccountRules.IsValidName(c), Is.False, what + " alone");
+            Assert.That(AccountRules.IsValidFirstName("Joe" + c + "Smith"), Is.False);
+            Assert.That(Halcyon.Framework.Names.ConfusableSkeleton.Of("Joe" + c + "Smith"), Is.EqualTo(Halcyon.Framework.Names.ConfusableSkeleton.Of("Joe.Smith")), "the premise: to the skeleton that character is the dot");
+        }
+
+        [Test]
+        public void TheDotItselfStaysAllowedInALastNameAndNoCharacterWhoseSkeletonIsAWhitespaceOrASeparatorIsAllowedAnywhere()
+        {
+            Assert.That(AccountRules.IsValidName("Smith.Jones"), Is.True, "a dot inside a last name");
+            // The whole identifier profile, character by character: none but the dot has a skeleton that is, or holds, the dot or white space or a separator.
+            int flagged = 0;
+            for (int cp = 0; cp <= 0x10FFFF; cp++)
+            {
+                if (cp >= 0xD800 && cp <= 0xDFFF)
+                    continue;
+                string c = U(cp);
+                if (cp == '.' || !AccountRules.IsValidName("a" + c + "b") || !System.Text.Rune.TryCreate(cp, out _))
+                    continue;
+                foreach (char k in Halcyon.Framework.Names.ConfusableSkeleton.Of(c))
+                {
+                    if (k == '.' || char.IsWhiteSpace(k) || char.GetUnicodeCategory(k) == System.Globalization.UnicodeCategory.SpaceSeparator)
+                        flagged++;
+                }
+            }
+
+            Assert.That(flagged, Is.EqualTo(0), "every valid name character is clear of the dot, white space and separators");
         }
 
         [Test]

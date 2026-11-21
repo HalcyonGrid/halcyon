@@ -139,7 +139,7 @@ namespace Halcyon.IntegrationTests
 
             Assert.That(result.ExitCode, Is.Not.EqualTo(0), result.Output);
             Assert.That(result.Output, Does.Contain("Upgrade core 6 failed").And.Contain("offlines"));
-            Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM " + schema + ".schema_version ORDER BY version"), Is.EqualTo(new[] { "core 1", "core 2", "core 3", "core 4", "core 5", "core 7", "core 8", "core 9", "core 10", "core 11", "core 12", "core 13", "core 14", "core 15", "core 16", "core 17", "core 18", "core 19", "core 20" }),
+            Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM " + schema + ".schema_version ORDER BY version"), Is.EqualTo(new[] { "core 1", "core 2", "core 3", "core 4", "core 5", "core 7", "core 8", "core 9", "core 10", "core 11", "core 12", "core 13", "core 14", "core 15", "core 16", "core 17", "core 18", "core 19", "core 20", "core 21" }),
                 "6 failed and is not recorded; 7 to 20, which a fresh database already had, are");
         }
     }

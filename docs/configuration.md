@@ -698,6 +698,8 @@ The look-alike policy of names that are unique (handoff brief 62 part B, [unicod
 | --- | --- | --- |
 | `Confusables` | `refuse` | `off`: no check and nothing recorded (and no read of the name tables). `warn`: a name that looks like another of its set or matches a reserved pattern is **allowed**, one line says which set and which id, and the skeleton is recorded where it can be. `refuse`: such a name is refused (accounts and regions: `409 name_unavailable`; a group: "That group name cannot be used."), with one neutral message that names neither the rule, the pattern nor the other name. Anything else is read as `refuse` with one warning. A region definition read at start-up, a region registering with the grid server and an estate made when its region first starts only ever warn. Needs core upgrade 20 (the tables): without it, account and group creation fail until it is run or this is `off`. The grid's own name (`[GridInfo] gridname`) is always one of the reserved patterns. |
 
+**`[GridInfo] gridname` is reserved as the pattern `*gridname*`** (read from this section by the same processes), so a short grid name refuses every name that contains it: a grid called "Ark" refuses Clark and Parker. Each process logs one Warn line at start-up when the grid name is shorter than 5 characters (and `Confusables` is not `off`); [unicode.md](unicode.md#the-reserved-name-patterns) says more.
+
 ## [GridInfo]
 
 Published to viewers by the `get_grid_info` request. Every key in the section is sent, so any extra key you add (`login`, `welcome`, `economy`, `about`, `register`, `help`, `password`, ...) becomes part of the grid info.
@@ -706,7 +708,7 @@ Published to viewers by the `get_grid_info` request. Every key in the section is
 
 | Key | Default | What it does |
 | --- | --- | --- |
-| `gridname` | `Halcyon` | The grid's long name. |
+| `gridname` | `Halcyon` | The grid's long name. It is also reserved as the name pattern `*gridname*` ([NamePolicy](#namepolicy)): a name shorter than 5 characters logs a warning at start-up, because it refuses every name that contains it. |
 | `gridnick` | `Halcyon` | Its short name. |
 | `gridmanagement` | `Halcyon` | The grid management name. |
 | `platform` | `1` when the software is Halcyon, otherwise none | The platform identifier. |

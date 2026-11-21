@@ -34,3 +34,10 @@ invisible and direction characters); the ASCII names already allowed "B0b" besid
 - **A skeleton column on `users`**: changes a table the toolkit's canaries guard.
 - **Relying on the unique key alone**: it refuses nothing the collation does not already fold, and an existing conflict cannot be recorded in a unique key.
 - **A dependency** (an ICU spoof checker binding): a native dependency; the generated data is small and searched in place.
+
+## Notes after the review of part B (factual; the status and the decisions above are unchanged)
+
+- Decision 1 reads "at least one non-mark". As built, each part needs **at least one letter or decimal digit** (a part of punctuation alone is refused), and a character whose confusable skeleton is a full stop, white space or a separator (the Arabic-Indic digit zero) is refused, so the user name `first.last` cannot be spoofed ([unicode.md](../unicode.md#the-account-name-rule)).
+- Decision 2 says a name has two keys; two names are look-alikes **when the sets of their keys intersect**, at whatever position, which is also what the table applies (an earlier in-memory comparison for regions and estates compared the keys position by position).
+- Decision 4: patterns are matched against the user name `first.last`, so the seeds of core upgrade 20 stop the single name "Admin" and not "Admin Smith"; **core upgrade 21** seeds the same words followed by `.*`. `*linden*` and a short `[GridInfo] gridname` refuse real names by design (a warning at start-up for a grid name under 5 characters).
+- Decision 6: the backfill is **resumed at every start** for the names that hold no key of their own (it first ran only while no key of the set existed), and an operator can see the unrecorded and the keys that have no owner (`names status`, `names orphans`) and free one (`names release`).

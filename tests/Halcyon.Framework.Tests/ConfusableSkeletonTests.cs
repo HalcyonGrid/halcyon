@@ -159,6 +159,52 @@ namespace Halcyon.Framework.Tests
             Assert.That(ConfusableSkeleton.AreAlike("Admin", "ADMIN"), Is.True, "the small m is rn, the capital M is M: only the folded key joins them");
         }
 
+        // Pairs a brute force found that the name_skeletons store refuses (the keys of one name meet the keys of the other at different positions: the unfolded key of one is the folded key of the other)
+        // while the old same-position comparison allowed them.
+        [TestCase("Il", "iI")]
+        [TestCase("iI", "Il")]
+        [TestCase("Ill", "iIl")]
+        [TestCase("Mi", "rni")]
+        public void TwoNamesWhoseKeysMeetAtDifferentPositionsLookAlike(string a, string b)
+        {
+            Assert.That(ConfusableSkeleton.Keys(a).Intersect(ConfusableSkeleton.Keys(b), StringComparer.Ordinal), Is.Not.Empty, "the premise: the store would refuse the pair");
+            Assert.That(ConfusableSkeleton.AreAlike(a, b), Is.True);
+            Assert.That(ConfusableSkeleton.AreAlike(b, a), Is.True, "and the other way round");
+        }
+
+        // The rule the store and the in-memory comparison share: two names look alike exactly when their key sets intersect, whichever position the shared key has in each.
+        [Test]
+        public void AreAlikeIsExactlyTheIntersectionOfTheKeySetsOverASmallAlphabet()
+        {
+            string[] alphabet = { "I", "l", "i", "L", "m", "n", "r", "M", "1", "O", "0", "o", "Н", "н", "." };
+            System.Collections.Generic.List<string> names = new System.Collections.Generic.List<string>();
+            foreach (string x in alphabet)
+            {
+                names.Add(x);
+                foreach (string y in alphabet)
+                    names.Add(x + y);
+            }
+
+            string[][] keys = names.Select(ConfusableSkeleton.Keys).ToArray();
+            int alike = 0;
+            int onlyAtDifferentPositions = 0;
+            for (int i = 0; i < names.Count; i++)
+            {
+                for (int j = 0; j < names.Count; j++)
+                {
+                    bool expected = keys[i].Intersect(keys[j], StringComparer.Ordinal).Any();
+                    Assert.That(ConfusableSkeleton.AreAlike(names[i], names[j]), Is.EqualTo(expected), names[i] + " and " + names[j]);
+                    if (expected)
+                        alike++;
+                    if (expected && ConfusableSkeleton.Of(names[i]) != ConfusableSkeleton.Of(names[j]) && ConfusableSkeleton.OfFolded(names[i]) != ConfusableSkeleton.OfFolded(names[j]))
+                        onlyAtDifferentPositions++;
+                }
+            }
+
+            Assert.That(alike, Is.GreaterThan(names.Count), "the alphabet finds look-alikes");
+            Assert.That(onlyAtDifferentPositions, Is.GreaterThan(0), "and some of them are the pairs the old comparison missed");
+        }
+
         [Test]
         public void ThePatternKeyAlsoDropsCombiningMarks()
         {

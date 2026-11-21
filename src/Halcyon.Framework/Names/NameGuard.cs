@@ -49,7 +49,36 @@ namespace Halcyon.Framework.Names
             }
 
             string gridName = source?.Configs["GridInfo"]?.GetString("gridname", string.Empty)?.Trim() ?? string.Empty;
+            WarnAboutAShortGridName(gridName, mode);
             return new NamePolicySettings { Mode = mode, GridName = gridName };
+        }
+
+        /// <summary>A grid name shorter than this is warned about: it is reserved as <c>*name*</c>, so it refuses every name that contains it.</summary>
+        public const int ShortGridNameLength = 5;
+
+        private static int s_shortGridNameWarned;
+
+        /// <summary>
+        /// The grid's name is reserved as the pattern <c>*&lt;name&gt;*</c>, so a short one refuses every name that contains it (the grid name "Ark" refuses Clark and Parker). One warning, once in the process, when the
+        /// name (without any star) is shorter than <see cref="ShortGridNameLength"/> characters and the policy is not off. Returns whether it warned. The name itself is not in the line.
+        /// </summary>
+        internal static bool WarnAboutAShortGridName(string gridName, ConfusablesMode mode)
+        {
+            string name = (gridName ?? string.Empty).Replace("*", string.Empty, StringComparison.Ordinal).Trim();
+            if (mode == ConfusablesMode.Off || name.Length == 0 || TextLimits.CodePointCount(name) >= ShortGridNameLength)
+                return false;
+            if (System.Threading.Interlocked.Exchange(ref s_shortGridNameWarned, 1) != 0)
+                return false;
+
+            log4net.LogManager.GetLogger(typeof(NamePolicySettings)).WarnFormat("[NAMES]: [GridInfo] gridname is only {0} characters long. The grid's name is reserved as *name*, so every name, group, region and estate that contains it is refused (a three-letter grid name refuses every name with those letters inside it); " +
+                "use a name of at least {1} characters, or accept that", TextLimits.CodePointCount(name), ShortGridNameLength);
+            return true;
+        }
+
+        /// <summary>For a test: lets the once-only warning be seen again.</summary>
+        internal static void ResetShortGridNameWarning()
+        {
+            System.Threading.Interlocked.Exchange(ref s_shortGridNameWarned, 0);
         }
     }
 
@@ -232,12 +261,14 @@ namespace Halcyon.Framework.Names
             if (!allowReserved && IsReserved(name))
                 return NameVerdict.Reserved;
 
+            // The candidate's keys are taken once, not once for each of up to 20,000 names.
+            string[] keys = ConfusableSkeleton.Keys(name);
             foreach (NamedId other in existing ?? Enumerable.Empty<NamedId>())
             {
                 if (other.Name == null || (selfId != null && string.Equals(other.Id, selfId, StringComparison.OrdinalIgnoreCase)))
                     continue;
                 // A stored name longer than a name may be (a row written by hand) cannot be a clash with a name that was checked and cut.
-                if (Fits(other.Name) && ConfusableSkeleton.AreAlike(name, other.Name))
+                if (Fits(other.Name) && ConfusableSkeleton.AreAlike(keys, ConfusableSkeleton.Keys(other.Name)))
                     return NameVerdict.Lookalike;
             }
 

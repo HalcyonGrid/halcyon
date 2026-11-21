@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using Halcyon.Data.MySQL;
 using Halcyon.Framework.Communications;
 
@@ -12,8 +13,14 @@ namespace Halcyon.Framework.Names
     /// <summary>An existing name that conflicts: <see cref="Kind"/> is <c>lookalike</c> (another owner of the set holds one of its keys: <see cref="OtherIds"/>) or <c>reserved</c> (it matches a pattern).</summary>
     public sealed record NameConflict(string Id, string Name, string Kind, IReadOnlyList<string> OtherIds);
 
-    /// <summary>One page of the conflict report. <see cref="Unrecorded"/> counts the names of the page that have no key recorded at all: the table is not filled yet (run the backfill).</summary>
-    public sealed record ConflictPage(IReadOnlyList<NameConflict> Items, int Scanned, int Unrecorded, string Next);
+    /// <summary>
+    /// One page of the conflict report. <see cref="Unrecorded"/> counts the names of the page that have no key recorded at all: the table is not filled yet (run the backfill).
+    /// <see cref="UnrecordedTotal"/> is one count over the <b>whole set</b>, asked on the first page only (null on a later page, and for a set with no table of keys): how many names hold no key of their own.
+    /// </summary>
+    public sealed record ConflictPage(IReadOnlyList<NameConflict> Items, int Scanned, int Unrecorded, string Next, int? UnrecordedTotal = null);
+
+    /// <summary>One page of the keys whose owner no longer exists (the hash as stored, the owner's id, when it was recorded) and where the next page starts (null: the last).</summary>
+    public sealed record OrphanPage(IReadOnlyList<OrphanKey> Items, string Next);
 
     /// <summary>One page of the search for display names that look like a name.</summary>
     public sealed record LookalikePage(IReadOnlyList<NamedId> Matches, int Scanned, string Next);
@@ -29,13 +36,21 @@ namespace Halcyon.Framework.Names
         /// <summary>The most names one call looks at.</summary>
         public const int PageLimit = 200;
 
+        /// <summary>How long the start-up backfill waits between two pages, so that it does not hammer the database the grid is starting on.</summary>
+        public static readonly TimeSpan StartupPagePause = TimeSpan.FromMilliseconds(250);
+
+        private static readonly log4net.ILog m_log = log4net.LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
+
         private readonly MySQLNameStore m_store;
         private readonly NameGuard m_guard;
+        private readonly Action<TimeSpan> m_pause;
 
-        public NameAudit(MySQLNameStore store, NameGuard guard)
+        /// <param name="pause">How the start-up backfill waits between pages: by default it sleeps the thread (it runs on a background thread); a test passes a recorder.</param>
+        public NameAudit(MySQLNameStore store, NameGuard guard, Action<TimeSpan> pause = null)
         {
             m_store = store ?? throw new ArgumentNullException(nameof(store));
             m_guard = guard ?? throw new ArgumentNullException(nameof(guard));
+            m_pause = pause ?? Thread.Sleep;
         }
 
         private static int Clamp(int limit)
@@ -78,30 +93,93 @@ namespace Halcyon.Framework.Names
         /// <summary>The most pages the start-up backfill reads (200 names each: 20 million names), so a loop that never ends cannot hold the process.</summary>
         public const int MaxStartupPages = 100000;
 
+        /// <summary>What <see cref="ResumeBackfill"/> did: how many names the set has, how many held no key when it began, how many it looked at and wrote keys for, and how many still hold none of their own.</summary>
+        public sealed record ResumeResult(int Names, int Missing, int Scanned, int Written, int StillMissing);
+
+        /// <summary>The state of a set's keys: how many names it has, how many hold no key of their own and how many keys have no owner.</summary>
+        public sealed record SetStatus(NameSet Set, int Names, int Unrecorded, int OrphanKeys);
+
         /// <summary>
-        /// What the user server does once at start-up (handoff brief 62, part B item 6): when no key of the set is recorded at all (a database that has just had core upgrade 20), records the keys of every account or group
-        /// there is, page by page. A set that has keys is left alone, so a restart does not scan the table: <c>halcyon-admin names backfill</c> records the accounts the website toolkit made since. Returns how many names
-        /// were scanned and how many keys written.
+        /// What the user server does at start-up, in the background (handoff brief 62, part B item 6 and its review): <b>records the keys of every account or group that has no key of its own</b>, page by page, with
+        /// a pause between pages, so a database that has just had core upgrade 20, a run that stopped halfway, an account the website toolkit made since and a grid that ran in <c>warn</c> and moved to <c>refuse</c> are all
+        /// completed by a restart. It reads only the names that hold no key (an indexed probe for each), so a complete set costs one count. Logs, at Info, how many names have no key when it starts and how it ended. A name
+        /// whose every key another name already holds (a look-alike made beside another) stays without one: that is a conflict, which <c>names conflicts</c> reports and nothing here changes.
         /// </summary>
-        public (int Scanned, int Written) BackfillWhenEmpty(NameSet set)
+        public ResumeResult ResumeBackfill(NameSet set, CancellationToken cancel = default)
         {
-            if (m_store.HasKeys(set))
-                return (0, 0);
+            string noun = set.ToString().ToLowerInvariant();
+            int names = m_store.CountNames(set);
+            int missing = m_store.CountWithoutKey(set);
+            m_log.InfoFormat("[NAMES]: {0} of {1} {2} names have no key", missing, names, noun);
+            if (missing == 0)
+                return new ResumeResult(names, 0, 0, 0, 0);
 
             int scanned = 0;
             int written = 0;
             string after = null;
-            for (int pages = 0; pages < MaxStartupPages; pages++)
+            for (int pages = 0; pages < MaxStartupPages && !cancel.IsCancellationRequested; pages++)
             {
-                BackfillPage page = Backfill(set, after, PageLimit);
-                scanned += page.Scanned;
-                written += page.Written;
-                after = page.Next;
-                if (after == null)
+                IReadOnlyList<NamedId> rows = MissingPage(set, after, PageLimit);
+                scanned += rows.Count;
+                written += m_store.Seed(set, rows.Where(r => Fits(r.Name)).Select(r => new KeyValuePair<string, string[]>(r.Id, ConfusableSkeleton.Keys(r.Name))).ToList());
+                if (rows.Count < PageLimit)
                     break;
+
+                after = rows[rows.Count - 1].Id;
+                m_pause(StartupPagePause);
             }
 
-            return (scanned, written);
+            int still = m_store.CountWithoutKey(set);
+            m_log.InfoFormat("[NAMES]: Recorded {0} look-alike keys for {1} existing {2} names; {3} of {4} still hold no key of their own (every key of each belongs to another name, or the name is too long to take a skeleton of: halcyon-admin names conflicts lists them)",
+                written, scanned, noun, still, names);
+            return new ResumeResult(names, missing, scanned, written, still);
+        }
+
+        // The names of the set that hold no key, after a cursor, with the name the set compares (an account's user name).
+        private IReadOnlyList<NamedId> MissingPage(NameSet set, string after, int limit)
+        {
+            switch (set)
+            {
+                case NameSet.Account:
+                    return m_store.AccountsWithoutKeyAfter(after, limit).Select(a => new NamedId(a.Id, AccountRules.CanonicalUserName(a.FirstName, a.LastName))).ToList();
+                case NameSet.Group:
+                    return m_store.GroupsWithoutKeyAfter(after, limit);
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(set), "Accounts and groups are paged from the table; regions and estates are compared whole.");
+            }
+        }
+
+        /// <summary>How the set's keys stand: counts over the whole set, never a page. Accounts and groups only.</summary>
+        public SetStatus Status(NameSet set)
+        {
+            if (set != NameSet.Account && set != NameSet.Group)
+                throw new ArgumentOutOfRangeException(nameof(set), "Accounts and groups have the table of keys.");
+
+            return new SetStatus(set, m_store.CountNames(set), m_store.CountWithoutKey(set), m_store.CountOrphanKeys(set));
+        }
+
+        /// <summary>
+        /// One page of the keys whose owner no longer exists (old enough not to be a creation under way), after a key id (null: the start). A read. The cursor is the key id of the last key (32 characters of its hash:
+        /// the whole hash is token-shaped, and a URL may not carry one).
+        /// </summary>
+        public OrphanPage Orphans(NameSet set, string after, int limit)
+        {
+            limit = Clamp(limit);
+            // Every hash that begins with the id is before "id" + "g" ('g' is after every hexadecimal digit), so the page starts after the last key shown and never repeats it.
+            IReadOnlyList<OrphanKey> keys = m_store.OrphanKeysAfter(set, after == null ? null : after + "g", limit);
+            return new OrphanPage(keys, keys.Count == limit ? KeyId(keys[keys.Count - 1]) : null);
+        }
+
+        /// <summary>The id of an orphan key in the API: the first <see cref="MySQLNameStore.KeyIdLength"/> characters of its hash.</summary>
+        public static string KeyId(OrphanKey key)
+        {
+            return key.Hash.Substring(0, Math.Min(MySQLNameStore.KeyIdLength, key.Hash.Length));
+        }
+
+        /// <summary>Frees one orphan key by its key id. Only an orphan: a key of a name that exists is never freed by this. False when there is no such orphan.</summary>
+        public bool ReleaseOrphan(NameSet set, string keyId)
+        {
+            return m_store.ReleaseOrphan(set, keyId);
         }
 
         /// <summary>One page of the existing names that conflict: within the set (a name another owner's keys already cover) and with a reserved pattern. A name may be both and then appears twice.</summary>
@@ -131,7 +209,7 @@ namespace Halcyon.Framework.Names
                     items.Add(new NameConflict(row.Id, row.Name, "reserved", Array.Empty<string>()));
             }
 
-            return new ConflictPage(items, rows.Count, unrecorded, rows.Count == limit ? rows[rows.Count - 1].Id : null);
+            return new ConflictPage(items, rows.Count, unrecorded, rows.Count == limit ? rows[rows.Count - 1].Id : null, after == null ? m_store.CountWithoutKey(set) : null);
         }
 
         // A region or an estate set is few names: compare them whole, once per call (at most MySQLNameStore.MaxSetNames), and return the page of ids after the cursor.
@@ -177,7 +255,8 @@ namespace Halcyon.Framework.Names
 
             limit = Clamp(limit);
             IReadOnlyList<NamedId> rows = m_store.DisplayNamesAfter(after, limit);
-            List<NamedId> matches = rows.Where(r => Fits(r.Name) && ConfusableSkeleton.AreAlike(name, r.Name)).ToList();
+            string[] keys = ConfusableSkeleton.Keys(name);
+            List<NamedId> matches = rows.Where(r => Fits(r.Name) && ConfusableSkeleton.AreAlike(keys, ConfusableSkeleton.Keys(r.Name))).ToList();
             return new LookalikePage(matches, rows.Count, rows.Count == limit ? rows[rows.Count - 1].Id : null);
         }
     }

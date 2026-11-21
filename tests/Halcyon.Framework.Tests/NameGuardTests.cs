@@ -33,7 +33,8 @@ namespace Halcyon.Framework.Tests
     [TestFixture]
     public class NameGuardTests
     {
-        private static readonly string[] DefaultPatterns = { "*halcyon*", "*linden*", "admin", "administrator", "staff", "operator", "moderator", "system", "support" };
+        private static readonly string[] DefaultPatterns = { "*halcyon*", "*linden*", "admin", "administrator", "staff", "operator", "moderator", "system", "support",
+            "admin.*", "administrator.*", "staff.*", "operator.*", "moderator.*", "system.*", "support.*" };
 
         private static NameGuard Guard(MemoryNameStore store, ConfusablesMode mode = ConfusablesMode.Refuse, string gridName = "", FakeTimeProvider clock = null)
         {
@@ -112,6 +113,21 @@ namespace Halcyon.Framework.Tests
 
             Assert.That(guard.CheckSet(NameSet.Region, "Sunset Isle", id), Is.EqualTo(NameVerdict.Allowed), "a region renamed to its own name, or registered under its definition's");
             Assert.That(guard.CheckSet(NameSet.Region, "Sunset Is1e", Id()), Is.EqualTo(NameVerdict.Lookalike));
+        }
+
+        // The table (accounts, groups) and the comparison in memory (regions, estates) were not the same rule: a pair whose keys meet at different positions ("Il" and "iI") was refused by one and allowed by the other.
+        [Test]
+        public void EverySetIsAsStrictAsTheTableAboutAPairWhoseKeysMeetAtDifferentPositions()
+        {
+            MemoryNameStore store = new MemoryNameStore();
+            NameGuard guard = Guard(store);
+            store.Regions.Add(new NamedId(Id(), "Il"));
+            store.Estates.Add(new NamedId("1", "Il"));
+
+            Assert.That(guard.Admit(NameSet.Account, "Il", Id()), Is.EqualTo(NameVerdict.Allowed));
+            Assert.That(guard.Admit(NameSet.Account, "iI", Id()), Is.EqualTo(NameVerdict.Lookalike), "the table");
+            Assert.That(guard.CheckSet(NameSet.Region, "iI", Id()), Is.EqualTo(NameVerdict.Lookalike), "regions");
+            Assert.That(guard.CheckSet(NameSet.Estate, "iI", Id()), Is.EqualTo(NameVerdict.Lookalike), "estates");
         }
 
         [Test]
@@ -205,6 +221,36 @@ namespace Halcyon.Framework.Tests
             store.SeedPatterns(DefaultPatterns);
 
             Assert.That(Guard(store).Admit(NameSet.Account, name, Id()), Is.EqualTo(expected));
+        }
+
+        // Review of brief 62 part B: the whole-name words stop the single name "Admin"; the same words followed by .* (core upgrade 21) stop the first name "Admin" with any last name.
+        [TestCase("Admin", "Smith", NameVerdict.Reserved)]
+        [TestCase("Аdmin", "Smith", NameVerdict.Reserved)]
+        [TestCase("ADMIN", "Smith", NameVerdict.Reserved)]
+        [TestCase("Admin", "Resident", NameVerdict.Reserved)]
+        [TestCase("Administrator", "Jones", NameVerdict.Reserved)]
+        [TestCase("Staff", "Member", NameVerdict.Reserved)]
+        [TestCase("Support", "Team", NameVerdict.Reserved)]
+        [TestCase("Admiral", "Smith", NameVerdict.Allowed)]
+        [TestCase("Adminton", "Smith", NameVerdict.Allowed)]
+        [TestCase("Staffan", "Smith", NameVerdict.Allowed)]
+        [TestCase("Alice", "Admin", NameVerdict.Allowed)]
+        public void AFirstNameThatIsAStaffWordIsReservedWhateverTheLastName(string first, string last, NameVerdict expected)
+        {
+            MemoryNameStore store = new MemoryNameStore();
+            store.SeedPatterns(DefaultPatterns);
+
+            Assert.That(Guard(store).Admit(NameSet.Account, AccountRules.CanonicalUserName(first, last), Id()), Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void WithoutTheSecondSeedsTheFirstNameImpersonationGetsThrough()
+        {
+            // The premise of core upgrade 21, kept as a test of the matcher: the whole-name seeds alone do not stop "Admin Smith".
+            MemoryNameStore store = new MemoryNameStore();
+            store.SeedPatterns(DefaultPatterns.Where(p => !p.EndsWith(".*", StringComparison.Ordinal)).ToArray());
+
+            Assert.That(Guard(store).Admit(NameSet.Account, AccountRules.CanonicalUserName("Admin", "Smith"), Id()), Is.EqualTo(NameVerdict.Allowed));
         }
 
         [Test]
@@ -373,6 +419,39 @@ namespace Halcyon.Framework.Tests
         private static string MySQLNameStoreHash(string key)
         {
             return Halcyon.Data.MySQL.MySQLNameStore.HashOf(key);
+        }
+
+        [Test]
+        public void AGridNameShorterThanFiveCharactersIsWarnedAboutOnceBecauseItRefusesEveryNameThatContainsIt()
+        {
+            using (Halcyon.Framework.Tests.Health.LogCapture log = new Halcyon.Framework.Tests.Health.LogCapture(log4net.Core.Level.Warn))
+            {
+                NamePolicySettings.ResetShortGridNameWarning();
+                log.Clear();
+
+                Assert.That(NamePolicySettings.WarnAboutAShortGridName("Ark", ConfusablesMode.Refuse), Is.True);
+                Assert.That(NamePolicySettings.WarnAboutAShortGridName("Ark", ConfusablesMode.Refuse), Is.False, "once");
+                Assert.That(log.Events.Select(e => e.RenderedMessage).Where(m => m.Contains("gridname", StringComparison.Ordinal)).ToList(), Has.Count.EqualTo(1));
+                Assert.That(log.Events[0].RenderedMessage, Does.Not.Contain("\"Ark\"").And.Not.Contain(" Ark "), "the name itself is not in the line");
+
+                NamePolicySettings.ResetShortGridNameWarning();
+                log.Clear();
+                Assert.That(NamePolicySettings.WarnAboutAShortGridName("Halcyon", ConfusablesMode.Refuse), Is.False, "five or more is fine");
+                Assert.That(NamePolicySettings.WarnAboutAShortGridName("*Ark*", ConfusablesMode.Refuse), Is.True, "the stars are not part of the name");
+                NamePolicySettings.ResetShortGridNameWarning();
+                Assert.That(NamePolicySettings.WarnAboutAShortGridName("", ConfusablesMode.Refuse), Is.False, "no grid name reserves nothing");
+                Assert.That(NamePolicySettings.WarnAboutAShortGridName("Ark", ConfusablesMode.Off), Is.False, "off checks nothing");
+                NamePolicySettings.ResetShortGridNameWarning();
+            }
+        }
+
+        [Test]
+        public void AShortGridNameDoesRefuseEveryNameThatContainsItWhichIsWhatTheWarningIsAbout()
+        {
+            NameGuard guard = Guard(new MemoryNameStore(), gridName: "Ark");
+
+            Assert.That(guard.Admit(NameSet.Account, AccountRules.CanonicalUserName("Clark", "Kent"), Id()), Is.EqualTo(NameVerdict.Reserved));
+            Assert.That(guard.Admit(NameSet.Account, AccountRules.CanonicalUserName("Parker", "Lee"), Id()), Is.EqualTo(NameVerdict.Reserved));
         }
 
         [Test]

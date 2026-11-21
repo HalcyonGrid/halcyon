@@ -64,6 +64,12 @@ namespace Halcyon.Admin
             JsonArray rows = root?[view.List] as JsonArray;
             Rows(output, view.Columns, rows);
 
+            foreach (string field in view.Footer)
+            {
+                if (root != null && root.TryGetPropertyValue(field, out JsonNode value) && value != null)
+                    output.WriteLine(field + ": " + Cell(value));
+            }
+
             if (root != null && root.TryGetPropertyValue("next", out JsonNode next) && next != null)
             {
                 // A list pages by an offset (a number) or, for the names tools, by a cursor (the id the last page ended at, a string).

@@ -490,6 +490,255 @@ namespace Halcyon.IntegrationTests
             Assert.That((await Call(HttpMethod.Post, "/v1/names/backfill?set=regions", both)).Status, Is.EqualTo(HttpStatusCode.BadRequest), "regions are compared in memory: there is nothing to back-fill");
         }
 
+        // ---- region names: the look-alike policy, the override and its audit line ----
+
+        private readonly List<Guid> m_regions = new List<Guid>();
+        private static int s_regionCounter = new Random().Next(600000, 900000);
+
+        [TearDown]
+        public void RemoveTheRegionsATestMade()
+        {
+            foreach (Guid id in m_regions)
+                Sql("DELETE FROM region_definitions WHERE id = @id", ("@id", id.ToString("D")));
+            m_regions.Clear();
+        }
+
+        /// <summary>A region body that collides with nothing another test made: its own location, ports and host.</summary>
+        private static Dictionary<string, object> RegionBody(string name, uint? x = null)
+        {
+            int n = System.Threading.Interlocked.Increment(ref s_regionCounter);
+            return new Dictionary<string, object>
+            {
+                ["name"] = name,
+                ["locationX"] = x ?? (uint)n,
+                ["locationY"] = (uint)(n % 1000 + 5000),
+                ["internalPort"] = 20000 + n % 40000,
+                ["externalHost"] = "lk" + n + ".example.org",
+                ["httpPort"] = 20000 + (n * 7) % 40000,
+                ["ownerId"] = Guid.Parse("11111111-2222-3333-4444-555555555555"),
+            };
+        }
+
+        private async Task<(HttpStatusCode Status, JsonElement Body)> CreateRegion(string token, Dictionary<string, object> body, bool? allowReserved = null)
+        {
+            if (allowReserved != null)
+                body["allowReservedName"] = allowReserved.Value;
+            (HttpStatusCode status, JsonElement answer) = await Call(HttpMethod.Post, "/v1/regions", token, body);
+            if (status == HttpStatusCode.Created)
+                m_regions.Add(answer.GetProperty("id").GetGuid());
+            return (status, answer);
+        }
+
+        private static int RegionsNamed(string name)
+        {
+            return int.Parse(Rows("SELECT COUNT(*) AS n FROM region_definitions WHERE name = @n", ("@n", name)).Single()["n"], System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        [Test]
+        public async Task ARegionNameThatMatchesAReservedPatternIsRefusedNeutrallyAndTheOverrideNeedsItsOwnScope()
+        {
+            string plain = await Token(AdminScopes.RegionsWrite);
+            string trusted = await Token(AdminScopes.RegionsWrite, AdminScopes.NamesOverride);
+            string reserved = "Halcyon " + Letters() + " Bay";
+
+            (HttpStatusCode refused, JsonElement body) = await CreateRegion(plain, RegionBody(reserved));
+            Assert.That(refused, Is.EqualTo(HttpStatusCode.Conflict), body.GetRawText());
+            AssertNeutral(body);
+            Assert.That(RegionsNamed(reserved), Is.EqualTo(0));
+
+            (HttpStatusCode withoutScope, JsonElement forbidden) = await CreateRegion(plain, RegionBody(reserved), allowReserved: true);
+            Assert.That(withoutScope, Is.EqualTo(HttpStatusCode.Forbidden), "asking for the override without names:override is refused: " + forbidden.GetRawText());
+            (HttpStatusCode ordinary, _) = await CreateRegion(plain, RegionBody("Plain " + Letters() + " Bay"), allowReserved: true);
+            Assert.That(ordinary, Is.EqualTo(HttpStatusCode.Forbidden), "whatever the name: the answer says nothing about whether it matched");
+            Assert.That(RegionsNamed(reserved), Is.EqualTo(0), "nothing was written");
+
+            (HttpStatusCode made, JsonElement created) = await CreateRegion(trusted, RegionBody(reserved), allowReserved: true);
+            Assert.That(made, Is.EqualTo(HttpStatusCode.Created), created.GetRawText());
+            Assert.That(m_log.Text(), Does.Contain("region.create.override-reserved-name").And.Contain(created.GetProperty("id").GetString()), "its own audit line, naming the region by id");
+            Assert.That(m_log.Text(), Does.Not.Contain(reserved), "never the name");
+        }
+
+        [Test]
+        public async Task TheOverrideAuditLineIsWrittenOnlyWhenTheRegionWasCreated()
+        {
+            string trusted = await Token(AdminScopes.RegionsWrite, AdminScopes.NamesOverride);
+            string reserved = "Halcyon " + Letters() + " Bay";
+            Dictionary<string, object> first = RegionBody("Plain " + Letters() + " Bay");
+            (HttpStatusCode firstMade, JsonElement firstBody) = await CreateRegion(trusted, first);
+            Assert.That(firstMade, Is.EqualTo(HttpStatusCode.Created), firstBody.GetRawText());
+
+            // The override passes the name policy, and then the write fails: the location is taken. The line must not say a reserved name was let through.
+            Dictionary<string, object> clash = RegionBody(reserved, x: (uint)first["locationX"]);
+            clash["locationY"] = first["locationY"];
+            Guid wanted = Guid.NewGuid();
+            clash["id"] = wanted;
+            (HttpStatusCode status, JsonElement body) = await CreateRegion(trusted, clash, allowReserved: true);
+
+            Assert.That(status, Is.EqualTo(HttpStatusCode.Conflict), body.GetRawText());
+            Assert.That(body.GetProperty("error").GetString(), Is.EqualTo("location_taken"));
+            Assert.That(m_log.Text().Split('\n').Where(l => l.Contains("override-reserved-name", StringComparison.Ordinal) && l.Contains(wanted.ToString("D"), StringComparison.Ordinal)), Is.Empty,
+                "the override line is written when the region is created, not when the request was merely allowed through the name check");
+            Assert.That(RegionsNamed(reserved), Is.EqualTo(0));
+        }
+
+        [Test]
+        public async Task AReservedRegionNameThatIsTakenIsNameTakenEvenWithTheOverrideAndARenameWritesItsOverrideLineWhenItHappened()
+        {
+            string trusted = await Token(AdminScopes.RegionsWrite, AdminScopes.NamesOverride);
+            string reserved = "Halcyon " + Letters() + " Bay";
+            (HttpStatusCode firstStatus, JsonElement first) = await CreateRegion(trusted, RegionBody(reserved), allowReserved: true);
+            Assert.That(firstStatus, Is.EqualTo(HttpStatusCode.Created), first.GetRawText());
+
+            (HttpStatusCode again, JsonElement taken) = await CreateRegion(trusted, RegionBody(reserved), allowReserved: true);
+            Assert.That(again, Is.EqualTo(HttpStatusCode.Conflict));
+            Assert.That(taken.GetProperty("error").GetString(), Is.EqualTo("name_taken"), "taken is taken, with the override or without: " + taken.GetRawText());
+
+            (HttpStatusCode plainStatus, JsonElement plain) = await CreateRegion(trusted, RegionBody("Plain " + Letters() + " Bay"));
+            Assert.That(plainStatus, Is.EqualTo(HttpStatusCode.Created), plain.GetRawText());
+            string plainId = plain.GetProperty("id").GetString();
+            string renamed = "Halcyon " + Letters() + " Cove";
+            (HttpStatusCode rename, JsonElement renameBody) = await Call(HttpMethod.Put, "/v1/regions/" + plainId, trusted, new { name = renamed, allowReservedName = true });
+            Assert.That(rename, Is.EqualTo(HttpStatusCode.OK), renameBody.GetRawText());
+            Assert.That(m_log.Text().Split('\n').Count(l => l.Contains("region.update.override-reserved-name", StringComparison.Ordinal) && l.Contains(plainId, StringComparison.Ordinal)), Is.EqualTo(1), "written once, after the rename happened");
+        }
+
+        [Test]
+        public async Task ARegionNameThatLooksLikeAnotherRegionsIsRefusedAndTheSameNameKeepsNameTaken()
+        {
+            string writer = await Token(AdminScopes.RegionsWrite);
+            string suffix = Letters();
+            (HttpStatusCode firstStatus, JsonElement first) = await CreateRegion(writer, RegionBody("Marlow" + suffix));
+            Assert.That(firstStatus, Is.EqualTo(HttpStatusCode.Created), first.GetRawText());
+
+            (HttpStatusCode lookalike, JsonElement refused) = await CreateRegion(writer, RegionBody("Mar1ow" + suffix));
+            Assert.That(lookalike, Is.EqualTo(HttpStatusCode.Conflict), refused.GetRawText());
+            AssertNeutral(refused);
+            Assert.That(RegionsNamed("Mar1ow" + suffix), Is.EqualTo(0));
+
+            // The same name, and the same name in other letters (the column's collation), keep the answer the API always gave: the policy is for what the key cannot see.
+            (HttpStatusCode same, JsonElement taken) = await CreateRegion(writer, RegionBody("Marlow" + suffix));
+            Assert.That(same, Is.EqualTo(HttpStatusCode.Conflict));
+            Assert.That(taken.GetProperty("error").GetString(), Is.EqualTo("name_taken"), "an exact duplicate is name_taken, not name_unavailable: " + taken.GetRawText());
+            (HttpStatusCode upper, JsonElement takenUpper) = await CreateRegion(writer, RegionBody("MARLOW" + suffix.ToUpperInvariant()));
+            Assert.That(upper, Is.EqualTo(HttpStatusCode.Conflict));
+            Assert.That(takenUpper.GetProperty("error").GetString(), Is.EqualTo("name_taken"), "other letters of the same name: " + takenUpper.GetRawText());
+
+            // Renaming a region to a look-alike of another is refused; to its own name, or to a name of its own, is not.
+            (HttpStatusCode otherStatus, JsonElement other) = await CreateRegion(writer, RegionBody("Quay" + suffix));
+            Assert.That(otherStatus, Is.EqualTo(HttpStatusCode.Created), other.GetRawText());
+            string otherId = other.GetProperty("id").GetString();
+            (HttpStatusCode rename, JsonElement renameBody) = await Call(HttpMethod.Put, "/v1/regions/" + otherId, writer, new { name = "Mar1ow" + suffix });
+            Assert.That(rename, Is.EqualTo(HttpStatusCode.Conflict), renameBody.GetRawText());
+            AssertNeutral(renameBody);
+            (HttpStatusCode keep, JsonElement keepBody) = await Call(HttpMethod.Put, "/v1/regions/" + otherId, writer, new { name = "Quay" + suffix });
+            Assert.That(keep, Is.EqualTo(HttpStatusCode.OK), "a region renamed to its own name is no clash: " + keepBody.GetRawText());
+            (HttpStatusCode forbidden, _) = await Call(HttpMethod.Put, "/v1/regions/" + otherId, writer, new { name = "Halcyon " + suffix, allowReservedName = true });
+            Assert.That(forbidden, Is.EqualTo(HttpStatusCode.Forbidden), "the override on a rename needs the scope too");
+        }
+
+        // ---- status, orphans and release ----
+
+        [Test]
+        public async Task TheStatusCountsTheWholeSetsAndTheConflictReportGivesTheTotalOnItsFirstPageOnly()
+        {
+            string reader = await Token(AdminScopes.NamesRead);
+            Guid toolkit = OperatorTooling.WebsiteAccountTests.RegisterLikeTheWebsite("Unrec" + Letters(), "Account", Password, "ur-" + Letters() + "@example.org").Guid;   // made with no key
+
+            (HttpStatusCode status, JsonElement body) = await Call(HttpMethod.Get, "/v1/names/status", reader);
+
+            Assert.That(status, Is.EqualTo(HttpStatusCode.OK), body.GetRawText());
+            Assert.That(body.GetProperty("policy").GetString(), Is.EqualTo("refuse"));
+            JsonElement[] sets = body.GetProperty("sets").EnumerateArray().ToArray();
+            Assert.That(sets.Select(s => s.GetProperty("set").GetString()), Is.EqualTo(new[] { "accounts", "groups" }));
+            JsonElement accounts = sets[0];
+            Assert.That(accounts.GetProperty("unrecorded").GetInt32(), Is.GreaterThanOrEqualTo(1), "the account the toolkit made holds no key");
+            Assert.That(accounts.GetProperty("names").GetInt32(), Is.GreaterThanOrEqualTo(accounts.GetProperty("unrecorded").GetInt32()));
+            Assert.That(accounts.TryGetProperty("orphanKeys", out _), Is.True);
+            Assert.That(body.GetRawText(), Does.Not.Contain(toolkit.ToString("D")), "counts only: no name and no id");
+
+            (HttpStatusCode first, JsonElement page) = await Call(HttpMethod.Get, "/v1/names/conflicts?set=accounts&limit=1", reader);
+            Assert.That(first, Is.EqualTo(HttpStatusCode.OK), page.GetRawText());
+            Assert.That(page.GetProperty("unrecordedTotal").GetInt32(), Is.GreaterThanOrEqualTo(1), "one count over the whole set");
+            string next = page.GetProperty("next").GetString();
+            (_, JsonElement second) = await Call(HttpMethod.Get, "/v1/names/conflicts?set=accounts&limit=1&cursor=" + next, reader);
+            Assert.That(second.GetProperty("unrecordedTotal").ValueKind, Is.EqualTo(JsonValueKind.Null), "a later page does not ask for it again");
+            (_, JsonElement regions) = await Call(HttpMethod.Get, "/v1/names/conflicts?set=regions&limit=1", reader);
+            Assert.That(regions.GetProperty("unrecordedTotal").ValueKind, Is.EqualTo(JsonValueKind.Null), "regions have no table of keys");
+        }
+
+        [Test]
+        public async Task AnOrphanKeyIsListedAndFreedAndOnlyAnOrphanCanBe()
+        {
+            string reader = await Token(AdminScopes.NamesRead);
+            string writer = await Token(AdminScopes.NamesRead, AdminScopes.NamesWrite);
+            string gone = Guid.NewGuid().ToString("D");
+            string hash = MySQLNameStore.HashOf("orphan-api-" + gone);
+            string key = hash.Substring(0, 32);
+            Sql("INSERT INTO name_skeletons (name_set, skeleton_hash, owner_id, recorded) VALUES (1, @h, @o, UNIX_TIMESTAMP() - 3600)", ("@h", hash), ("@o", gone));
+            Guid liveAccount = OperatorTooling.WebsiteAccountTests.RegisterLikeTheWebsite("Live" + Letters(), "Owner", Password, "lv-" + Letters() + "@example.org").Guid;
+            string liveHash = MySQLNameStore.HashOf("live-api-" + gone);
+            string liveKey = liveHash.Substring(0, 32);
+            Sql("INSERT INTO name_skeletons (name_set, skeleton_hash, owner_id, recorded) VALUES (1, @h, @o, UNIX_TIMESTAMP() - 3600)", ("@h", liveHash), ("@o", liveAccount.ToString("D")));
+
+            try
+            {
+                string cursor = null;
+                bool listed = false;
+                bool liveListed = false;
+                for (int pages = 0; pages < 1000; pages++)
+                {
+                    (HttpStatusCode status, JsonElement page) = await Call(HttpMethod.Get, "/v1/names/orphans?set=accounts&limit=200" + (cursor == null ? "" : "&cursor=" + cursor), reader);
+                    Assert.That(status, Is.EqualTo(HttpStatusCode.OK), page.GetRawText());
+                    listed |= page.GetProperty("orphans").EnumerateArray().Any(o => o.GetProperty("key").GetString() == key && o.GetProperty("ownerId").GetString() == gone);
+                    liveListed |= page.GetProperty("orphans").EnumerateArray().Any(o => o.GetProperty("key").GetString() == liveKey);
+                    if (page.GetProperty("next").ValueKind == JsonValueKind.Null)
+                        break;
+                    cursor = page.GetProperty("next").GetString();
+                }
+
+                Assert.That(listed, Is.True, "the key whose account is gone");
+                Assert.That(liveListed, Is.False, "the key of an account that exists is not an orphan");
+
+                (HttpStatusCode readerDelete, JsonElement readerBody) = await Call(HttpMethod.Delete, "/v1/names/orphans/accounts/" + key, reader);
+                Assert.That(readerDelete, Is.EqualTo(HttpStatusCode.Forbidden), "names:read cannot free a key: " + readerBody.GetRawText());
+                (HttpStatusCode live, JsonElement refused) = await Call(HttpMethod.Delete, "/v1/names/orphans/accounts/" + liveKey, writer);
+                Assert.That(live, Is.EqualTo(HttpStatusCode.NotFound), refused.GetRawText());
+                Assert.That(refused.GetProperty("error").GetString(), Is.EqualTo("key_not_found"));
+                Assert.That(Rows("SELECT COUNT(*) AS n FROM name_skeletons WHERE skeleton_hash = @h", ("@h", liveHash)).Single()["n"], Is.EqualTo("1"), "the key of an account that exists was not freed");
+
+                (HttpStatusCode freed, JsonElement released) = await Call(HttpMethod.Delete, "/v1/names/orphans/accounts/" + key.ToUpperInvariant(), writer);
+                Assert.That(freed, Is.EqualTo(HttpStatusCode.OK), released.GetRawText());
+                Assert.That(released.GetProperty("released").GetBoolean(), Is.True);
+                Assert.That(Rows("SELECT COUNT(*) AS n FROM name_skeletons WHERE skeleton_hash = @h", ("@h", hash)).Single()["n"], Is.EqualTo("0"));
+                Assert.That((await Call(HttpMethod.Delete, "/v1/names/orphans/accounts/" + key, writer)).Status, Is.EqualTo(HttpStatusCode.NotFound), "a second time there is none");
+                Assert.That(m_log.Text(), Does.Contain("names.orphans.release").And.Not.Contain(key), "audited by the operation, never the key");
+                (HttpStatusCode whole, JsonElement wholeBody) = await Call(HttpMethod.Delete, "/v1/names/orphans/accounts/" + hash, writer);
+                Assert.That(whole, Is.EqualTo(HttpStatusCode.BadRequest), "the whole 64-character hash is token-shaped, and a URL may not carry one: " + wholeBody.GetRawText());
+            }
+            finally
+            {
+                Sql("DELETE FROM name_skeletons WHERE skeleton_hash IN (@a, @b)", ("@a", hash), ("@b", liveHash));
+            }
+        }
+
+        [Test]
+        public async Task ABadSetOrHashOfTheOrphanRoutesIsRefusedBeforeAnythingIsReadAndTheyNeedTheirScopes()
+        {
+            string writer = await Token(AdminScopes.NamesRead, AdminScopes.NamesWrite);
+            string none = await Token(AdminScopes.UsersRead);
+            string key = new string('a', 32);
+
+            foreach (string path in new[] { "/v1/names/orphans", "/v1/names/orphans?set=regions", "/v1/names/orphans?set=accounts&cursor=zz", "/v1/names/orphans?set=accounts&limit=0", "/v1/names/orphans?set=accounts&limit=201" })
+                Assert.That((await Call(HttpMethod.Get, path, writer)).Status, Is.EqualTo(HttpStatusCode.BadRequest), path);
+            foreach (string path in new[] { "/v1/names/orphans/regions/" + key, "/v1/names/orphans/accounts/short", "/v1/names/orphans/accounts/" + new string('z', 32), "/v1/names/orphans/accounts/" + key + "0" })
+                Assert.That((await Call(HttpMethod.Delete, path, writer)).Status, Is.EqualTo(HttpStatusCode.BadRequest), path);
+
+            Assert.That((await Call(HttpMethod.Get, "/v1/names/status", none)).Status, Is.EqualTo(HttpStatusCode.Forbidden));
+            Assert.That((await Call(HttpMethod.Get, "/v1/names/orphans?set=accounts", none)).Status, Is.EqualTo(HttpStatusCode.Forbidden));
+            Assert.That((await Call(HttpMethod.Delete, "/v1/names/orphans/accounts/" + key, none)).Status, Is.EqualTo(HttpStatusCode.Forbidden));
+            Assert.That((await Call(HttpMethod.Get, "/v1/names/status", null)).Status, Is.EqualTo(HttpStatusCode.Unauthorized));
+        }
+
         [Test]
         public async Task TheDisplayNamesThatLookLikeANameAreFoundAndDecoratedOnesAreNot()
         {

@@ -17,7 +17,8 @@
 --   reserved_name_patterns the operator's list of reserved name patterns: plain text with `*` for any run of characters (not a regular expression), matched against the case folded, skeletonised
 --     name with its combining marks removed; read and edited through `halcyon-admin names reserved-list`, `reserved-add` and `reserved-remove` and the /v1/names/reserved routes. At most 200 rows (the server enforces it).
 --       id, pattern (at most 64 characters; the unique key ignores case and trailing spaces), created (seconds since the epoch), created_by (the operator's account id, or the nil id for a seeded row).
---     Seeded with the grid-neutral defaults below (INSERT IGNORE: running the script twice adds nothing, and a row an operator removed is not put back by anything but this script's first run).
+--     Seeded with the grid-neutral defaults below (INSERT IGNORE: running the script twice adds nothing that is there already; the upgrade tool runs a script once, so a row an operator removed
+--     stays removed, unless somebody runs this script by hand a second time, which puts back every seeded row that is missing).
 --     The grid's own name is reserved too, but from the configuration ([GridInfo] gridname), not from a row.
 --
 -- No existing row is read or changed. Safe to run twice (CREATE TABLE IF NOT EXISTS, INSERT IGNORE).

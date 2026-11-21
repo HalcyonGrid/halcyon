@@ -293,7 +293,18 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
                     db.QueryNoResults("DELETE FROM osrole WHERE GroupID = ?groupID", undo);
                     db.QueryNoResults("DELETE FROM osgroup WHERE GroupID = ?groupID", undo);
                     if (claimed)
-                        names.Release(NameSet.Group, groupID.ToString());
+                    {
+                        try
+                        {
+                            names.Release(NameSet.Group, groupID.ToString());
+                        }
+                        catch (Exception e)
+                        {
+                            // The creation failed already and answers so; the key stays (halcyon-admin names orphans lists it and names release frees it).
+                            m_log.WarnFormat("[GROUPS]: The look-alike key of the group {0} that was not made could not be released ({1}); halcyon-admin names orphans lists it and names release frees it", groupID, e.GetType().Name);
+                        }
+                    }
+
                     return UUID.Zero;
                 }
                 this.SetAgentGroupSelectedRole(db, founderID, groupID, ownerRoleID);

@@ -222,6 +222,174 @@ namespace Halcyon.IntegrationTests
             Assert.That(groups.Select(g => g.Name), Is.EqualTo(new[] { "Group Ж2", "Group Ж3" }));
         }
 
+        // ---- names that hold no key (the resumed backfill), keys that hold no name (orphans), and a deadlock ----
+
+        private static string GroupId(int n)
+        {
+            return "ffffffff-1111-0000-0000-" + n.ToString("D12");
+        }
+
+        private static void InsertGroup(string id, string name)
+        {
+            Sql("INSERT INTO osgroup (GroupID, Name, Charter, InsigniaID, FounderID, MembershipFee, OpenEnrollment, ShowInList, AllowPublish, MaturePublish, OwnerRoleID) VALUES ('" + id + "', '" + name + "', '', '', '', 0, '0', 0, 0, 0, '')");
+        }
+
+        [Test]
+        public void ANameThatHoldsNoKeyOfItsOwnIsCountedAndPagedAndOneThatHoldsOneIsNot()
+        {
+            // The statements join osgroup.GroupID (three-byte utf8) with name_skeletons.owner_id (utf8mb4): a mixed-collation comparison that must work.
+            int before = m_store.CountWithoutKey(NameSet.Group);
+            for (int i = 1; i <= 3; i++)
+                InsertGroup(GroupId(i), "Resume Group " + i);
+            m_owners.AddRange(Enumerable.Range(1, 3).Select(GroupId));
+
+            Assert.That(m_store.CountWithoutKey(NameSet.Group), Is.EqualTo(before + 3));
+            Assert.That(m_store.GroupsWithoutKeyAfter("ffffffff-1110", 500).Where(g => g.Id.StartsWith("ffffffff-1111", StringComparison.Ordinal)).Select(g => g.Id), Is.EqualTo(Enumerable.Range(1, 3).Select(GroupId)));
+
+            Assert.That(m_store.Seed(NameSet.Group, new[] { new KeyValuePair<string, string[]>(GroupId(2), new[] { Key(), Key() }) }), Is.EqualTo(2));
+
+            Assert.That(m_store.CountWithoutKey(NameSet.Group), Is.EqualTo(before + 2));
+            Assert.That(m_store.GroupsWithoutKeyAfter("ffffffff-1110", 500).Where(g => g.Id.StartsWith("ffffffff-1111", StringComparison.Ordinal)).Select(g => g.Id), Is.EqualTo(new[] { GroupId(1), GroupId(3) }), "the one with a key is not read again");
+            Assert.That(m_store.CountNames(NameSet.Group), Is.GreaterThanOrEqualTo(3));
+        }
+
+        [Test]
+        public void AnAccountThatHoldsNoKeyOfItsOwnIsCountedAndPaged()
+        {
+            string suffix = Guid.NewGuid().ToString("N").Substring(0, 8);
+            Halcyon.IntegrationTests.OperatorTooling.WebsiteAccountTests.RegisterLikeTheWebsite("Resume", "Ж" + suffix, "a long enough password", "resume-" + suffix + "@example.org");
+            int before = m_store.CountWithoutKey(NameSet.Account);
+
+            AccountNameRow found = null;
+            string after = null;
+            for (int pages = 0; pages < 1000 && found == null; pages++)
+            {
+                IReadOnlyList<AccountNameRow> page = m_store.AccountsWithoutKeyAfter(after, MySQLNameStore.MaxBatch);
+                found = page.FirstOrDefault(a => a.LastName == "Ж" + suffix);
+                if (page.Count < MySQLNameStore.MaxBatch)
+                    break;
+                after = page[page.Count - 1].Id;
+            }
+
+            Assert.That(found, Is.Not.Null, "an account with no key is in the pages of those that have none");
+            Assert.That(before, Is.GreaterThanOrEqualTo(1));
+            m_owners.Add(found.Id);
+            Assert.That(m_store.Seed(NameSet.Account, new[] { new KeyValuePair<string, string[]>(found.Id, new[] { Key() }) }), Is.EqualTo(1));
+            Assert.That(m_store.CountWithoutKey(NameSet.Account), Is.EqualTo(before - 1));
+            Assert.That(m_store.CountNames(NameSet.Account), Is.GreaterThanOrEqualTo(1));
+        }
+
+        private static void PutKey(NameSet set, string owner, long ageSeconds)
+        {
+            Sql("INSERT INTO name_skeletons (name_set, skeleton_hash, owner_id, recorded) VALUES (" + (int)set + ", '" + MySQLNameStore.HashOf(Key()) + "', '" + owner + "', UNIX_TIMESTAMP() - " + ageSeconds + ")");
+        }
+
+        [Test]
+        public void AKeyWhoseOwnerIsGoneIsAnOrphanOnceItIsOldAndOnlyAnOrphanIsFreed()
+        {
+            string gone = Owner(), young = Owner(), live = GroupId(9);
+            InsertGroup(live, "Orphan Test Live Group");
+            m_owners.Add(live);
+            int before = m_store.CountOrphanKeys(NameSet.Group);
+
+            PutKey(NameSet.Group, gone, 3600);                                      // the owner never existed: a crash between the claim and the insert, an hour ago
+            PutKey(NameSet.Group, young, 5);                                        // a creation that is under way
+            PutKey(NameSet.Group, live, 3600);                                      // a group that exists
+            string goneHash = Scalar("SELECT skeleton_hash FROM name_skeletons WHERE owner_id = '" + gone + "'");
+            string liveHash = Scalar("SELECT skeleton_hash FROM name_skeletons WHERE owner_id = '" + live + "'");
+
+            Assert.That(m_store.CountOrphanKeys(NameSet.Group), Is.EqualTo(before + 1), "the old one with no owner; not the young one, not the one of the group that exists");
+            IReadOnlyList<OrphanKey> orphans = m_store.OrphanKeysAfter(NameSet.Group, null, 500);
+            Assert.That(orphans.Select(o => o.OwnerId), Does.Contain(gone).And.Not.Contain(young).And.Not.Contain(live));
+            Assert.That(orphans.First(o => o.OwnerId == gone).Hash, Is.EqualTo(goneHash));
+            Assert.That(m_store.OrphanKeysAfter(NameSet.Account, null, 500).Select(o => o.OwnerId), Does.Not.Contain(gone), "the other set's keys are its own");
+
+            Assert.That(m_store.ReleaseOrphan(NameSet.Group, liveHash.Substring(0, 32)), Is.False, "a key of a group that exists is never freed");
+            Assert.That(m_store.ReleaseOrphan(NameSet.Group, MySQLNameStore.HashOf("no such key").Substring(0, 32)), Is.False);
+            Assert.That(m_store.ReleaseOrphan(NameSet.Group, goneHash.Substring(0, 31)), Is.False, "a shorter prefix is not an id");
+            Assert.That(m_store.ReleaseOrphan(NameSet.Group, "%"), Is.False, "nothing that is not hexadecimal reaches the LIKE");
+            Assert.That(m_store.ReleaseOrphan(NameSet.Group, goneHash.Substring(0, 32)), Is.True, "named by the first 32 characters of its hash");
+            Assert.That(Scalar("SELECT COUNT(*) FROM name_skeletons WHERE owner_id IN ('" + gone + "', '" + live + "')"), Is.EqualTo("1"), "only the orphan was deleted");
+            Assert.That(m_store.ReleaseOrphan(NameSet.Group, goneHash.Substring(0, 32)), Is.False, "a second time there is none");
+        }
+
+        [Test]
+        public void AnAccountKeyWhoseAccountWasDeletedIsAnOrphanToo()
+        {
+            string gone = Owner();
+            PutKey(NameSet.Account, gone, 3600);
+
+            Assert.That(m_store.OrphanKeysAfter(NameSet.Account, null, 500).Select(o => o.OwnerId), Does.Contain(gone));
+            Assert.That(m_store.ReleaseOrphan(NameSet.Account, Scalar("SELECT skeleton_hash FROM name_skeletons WHERE owner_id = '" + gone + "'")), Is.True);
+        }
+
+        // A deadlock between two multi-row inserts is MySQL's error 1213: the victim wrote nothing and is run once more. A trigger that signals the error is the deadlock, for the owner of the test only.
+        private static IDisposable DeadlockForTheFirst(int failures, string owner, out string counterTable)
+        {
+            string suffix = Guid.NewGuid().ToString("N").Substring(0, 8);
+            string table = "name_deadlock_attempts_" + suffix;
+            string trigger = "name_deadlock_" + suffix;
+            counterTable = table;
+            Sql("CREATE TABLE " + table + " (n INT) ENGINE=MyISAM");
+            Sql("CREATE TRIGGER " + trigger + " BEFORE INSERT ON name_skeletons FOR EACH ROW " +
+                "BEGIN IF NEW.owner_id = '" + owner + "' THEN INSERT INTO " + table + " VALUES (1); " +
+                "IF (SELECT COUNT(*) FROM " + table + ") <= " + failures + " THEN SIGNAL SQLSTATE '40001' SET MYSQL_ERRNO = 1213, MESSAGE_TEXT = 'Deadlock found when trying to get lock'; END IF; END IF; END");
+            return new Cleanup(() =>
+            {
+                Sql("DROP TRIGGER IF EXISTS " + trigger);
+                Sql("DROP TABLE IF EXISTS " + table);
+            });
+        }
+
+        private sealed class Cleanup : IDisposable
+        {
+            private readonly Action m_action;
+
+            public Cleanup(Action action)
+            {
+                m_action = action;
+            }
+
+            public void Dispose()
+            {
+                m_action();
+            }
+        }
+
+        // The data layer (MySQLSimpleDB) runs a statement outside a transaction again, after a wait of 3 to 6 seconds, when MySQL chose it as a deadlock's victim: this pins what the name store relies on.
+        [Test]
+        public void AClaimThatWasTheVictimOfADeadlockIsRunAgainByTheDataLayerAndSucceeds()
+        {
+            string owner = Owner();
+            using (DeadlockForTheFirst(1, owner, out string counter))
+            {
+                Assert.That(m_store.TryClaim(NameSet.Group, new[] { Key(), Key() }, owner), Is.True);
+                Assert.That(Scalar("SELECT COUNT(*) FROM " + counter), Is.EqualTo("3"), "the first statement failed on its first row, the retry inserted both");
+                Assert.That(Scalar("SELECT COUNT(*) FROM name_skeletons WHERE owner_id = '" + owner + "'"), Is.EqualTo("2"));
+            }
+        }
+
+        [Test]
+        public void ADuplicateIsTheAnswerNoAndNotAnError()
+        {
+            string key = Key();
+            Assert.That(m_store.TryClaim(NameSet.Group, new[] { key }, Owner()), Is.True);
+            Assert.That(m_store.TryClaim(NameSet.Group, new[] { key }, Owner()), Is.False);
+        }
+
+        [Test]
+        public async Task ManyClaimsOfOverlappingKeysInDifferentOrdersAtOnceNeverLeaveAHalfRecordedNameOrAnError()
+        {
+            string[] shared = Enumerable.Range(0, 4).Select(_ => Key()).ToArray();
+            string[] owners = Enumerable.Range(0, 16).Select(_ => Owner()).ToArray();
+
+            // Every task claims the same four keys, half of them given in the reverse order: statements that wrote them in the order given could lock against each other.
+            bool[] results = await Task.WhenAll(owners.Select((o, i) => Task.Run(() => m_store.TryClaim(NameSet.Group, i % 2 == 0 ? shared : shared.Reverse().ToArray(), o))));
+
+            Assert.That(results.Count(r => r), Is.EqualTo(1), "one owner holds the name; the rest are refused, all or none, and none raised");
+            Assert.That(Scalar("SELECT COUNT(*) FROM name_skeletons WHERE owner_id IN ('" + string.Join("', '", owners) + "')"), Is.EqualTo("4"));
+        }
+
         [Test]
         public void TheRegionAndEstateNamesAreReadForTheInMemoryComparison()
         {
