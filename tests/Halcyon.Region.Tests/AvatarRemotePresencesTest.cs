@@ -56,24 +56,34 @@ namespace Halcyon.Region.Tests
         private Scene neighbor2left2up;
         private Scene neighbor3left2up;
         private ScenePresence presence;
-        private const ushort REGION_PORT_BASE = 9021;
+
+        /// <summary>
+        /// The HTTP port of the home scene (0) or of a neighbour scene (1 to 8, in the order they are made in <see cref="Setup"/>). Each
+        /// scene's server takes a free port, so the tests ask the scene.
+        /// </summary>
+        private ushort Port(int scene)
+        {
+            Scene[] scenes = { mockScene, neighbor1left0up, neighbor2left0up, neighbor3left0up, neighbor2left1up,
+                neighbor0left2up, neighbor1left2up, neighbor2left2up, neighbor3left2up };
+            return (ushort)((Halcyon.Framework.Servers.HttpServer.BaseHttpServer)scenes[scene].CommsManager.HttpServer).Port;
+        }
 
         [SetUp]
         public void Setup()
         {
-            mockScene = SceneHelper.CreateScene(REGION_PORT_BASE, 1000, 1000);
+            mockScene = SceneHelper.CreateScene(0, 1000, 1000);
             mockScene.RegisterModuleInterface<IEventQueue>(new Halcyon.Testing.MockEventQueue());
 
-            neighbor1left0up = SceneHelper.CreateScene(REGION_PORT_BASE + 1, 999, 1000);
-            neighbor2left0up = SceneHelper.CreateScene(REGION_PORT_BASE + 2, 998, 1000);
-            neighbor3left0up = SceneHelper.CreateScene(REGION_PORT_BASE + 3, 997, 1000);
+            neighbor1left0up = SceneHelper.CreateScene(0, 999, 1000);
+            neighbor2left0up = SceneHelper.CreateScene(0, 998, 1000);
+            neighbor3left0up = SceneHelper.CreateScene(0, 997, 1000);
 
-            neighbor2left1up = SceneHelper.CreateScene(REGION_PORT_BASE + 4, 998, 1001);
+            neighbor2left1up = SceneHelper.CreateScene(0, 998, 1001);
 
-            neighbor0left2up = SceneHelper.CreateScene(REGION_PORT_BASE + 5, 1000, 1002);
-            neighbor1left2up = SceneHelper.CreateScene(REGION_PORT_BASE + 6, 999, 1002);
-            neighbor2left2up = SceneHelper.CreateScene(REGION_PORT_BASE + 7, 998, 1002);
-            neighbor3left2up = SceneHelper.CreateScene(REGION_PORT_BASE + 8, 997, 1002);
+            neighbor0left2up = SceneHelper.CreateScene(0, 1000, 1002);
+            neighbor1left2up = SceneHelper.CreateScene(0, 999, 1002);
+            neighbor2left2up = SceneHelper.CreateScene(0, 998, 1002);
+            neighbor3left2up = SceneHelper.CreateScene(0, 997, 1002);
 
             presence = new ScenePresence(mockScene, 256f, new MockClientAPI());
 
@@ -131,7 +141,7 @@ namespace Halcyon.Region.Tests
             mockScene.EventManager.TriggerOnMakeRootAgent(presence);
 
             //tell the mock scene that neighbor1left is up
-            SurroundingRegionManagerTests.SendCreateRegionMessage(999, 1000, REGION_PORT_BASE, REGION_PORT_BASE+1);
+            SurroundingRegionManagerTests.SendCreateRegionMessage(999, 1000, Port(0), Port(1));
 
             Thread.Sleep(1000); //sleeps are needed here because the calls are async
 
@@ -139,7 +149,7 @@ namespace Halcyon.Region.Tests
 
 
             //tell the mock scene that neighbor1 has left
-            SurroundingRegionManagerTests.SendRegionDownMessage(999, 1000, REGION_PORT_BASE, REGION_PORT_BASE+1);
+            SurroundingRegionManagerTests.SendRegionDownMessage(999, 1000, Port(0), Port(1));
 
             Thread.Sleep(500);
 
@@ -156,7 +166,7 @@ namespace Halcyon.Region.Tests
             mockScene.EventManager.TriggerOnMakeChildAgent(presence);
 
             //tell the mock scene that neighbor1left is up
-            SurroundingRegionManagerTests.SendCreateRegionMessage(999, 1000, REGION_PORT_BASE, REGION_PORT_BASE+1);
+            SurroundingRegionManagerTests.SendCreateRegionMessage(999, 1000, Port(0), Port(1));
 
             Thread.Sleep(500); //sleeps are needed here because the calls are async
 
@@ -169,7 +179,7 @@ namespace Halcyon.Region.Tests
             mockScene.EventManager.TriggerOnMakeRootAgent(presence);
 
             //tell the mock scene that neighbor1left is up
-            SurroundingRegionManagerTests.SendCreateRegionMessage(997, 1000, REGION_PORT_BASE, REGION_PORT_BASE+1);
+            SurroundingRegionManagerTests.SendCreateRegionMessage(997, 1000, Port(0), Port(1));
 
             Thread.Sleep(500); //sleeps are needed here because the calls are async
 
@@ -182,9 +192,9 @@ namespace Halcyon.Region.Tests
         public void TestDrawDistanceChangesRegionVisibility()
         {
             //tell the mock scene that all neighbors are up
-            SurroundingRegionManagerTests.SendCreateRegionMessage(999, 1000, REGION_PORT_BASE, REGION_PORT_BASE+1);
-            SurroundingRegionManagerTests.SendCreateRegionMessage(998, 1000, REGION_PORT_BASE, REGION_PORT_BASE+2);
-            SurroundingRegionManagerTests.SendCreateRegionMessage(997, 1000, REGION_PORT_BASE, REGION_PORT_BASE+3);
+            SurroundingRegionManagerTests.SendCreateRegionMessage(999, 1000, Port(0), Port(1));
+            SurroundingRegionManagerTests.SendCreateRegionMessage(998, 1000, Port(0), Port(2));
+            SurroundingRegionManagerTests.SendCreateRegionMessage(997, 1000, Port(0), Port(3));
 
             //make sure our presence has no connections to neighbors since we should be child
             var presences = presence.RemotePresences.GetRemotePresenceList();
@@ -233,9 +243,9 @@ namespace Halcyon.Region.Tests
             //tell the mock scene that all neighbors are up
 
             // Add some neighbors (2 of 3 should be visible at long draw distance)
-            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 1, HOME, REGION_PORT_BASE, REGION_PORT_BASE + 1);
-            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 2, HOME, REGION_PORT_BASE, REGION_PORT_BASE + 2);
-            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 3, HOME, REGION_PORT_BASE, REGION_PORT_BASE + 3);
+            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 1, HOME, Port(0), Port(1));
+            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 2, HOME, Port(0), Port(2));
+            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 3, HOME, Port(0), Port(3));
             Thread.Sleep(500);
 
             mockScene.EventManager.TriggerOnMakeRootAgent(presence);
@@ -263,14 +273,14 @@ namespace Halcyon.Region.Tests
             //tell the mock scene that all neighbors are up
 
             // Add some neighbors (2 of 3 should be visible at long draw distance)
-            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 1, HOME, REGION_PORT_BASE, REGION_PORT_BASE + 1);
-            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 2, HOME, REGION_PORT_BASE, REGION_PORT_BASE + 2);
-            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 3, HOME, REGION_PORT_BASE, REGION_PORT_BASE + 3);
+            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 1, HOME, Port(0), Port(1));
+            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 2, HOME, Port(0), Port(2));
+            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 3, HOME, Port(0), Port(3));
             // Now add 4 more unconnected distant regions (3 of 4 should be visible if connected)
-            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 0, HOME + 2, REGION_PORT_BASE, REGION_PORT_BASE + 5);
-            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 1, HOME + 2, REGION_PORT_BASE, REGION_PORT_BASE + 6);
-            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 2, HOME + 2, REGION_PORT_BASE, REGION_PORT_BASE + 7);
-            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 3, HOME + 2, REGION_PORT_BASE, REGION_PORT_BASE + 8);
+            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 0, HOME + 2, Port(0), Port(5));
+            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 1, HOME + 2, Port(0), Port(6));
+            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 2, HOME + 2, Port(0), Port(7));
+            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 3, HOME + 2, Port(0), Port(8));
             Thread.Sleep(500);
 
             mockScene.EventManager.TriggerOnMakeRootAgent(presence);
@@ -303,16 +313,16 @@ namespace Halcyon.Region.Tests
             //tell the mock scene that all neighbors are up
 
             // Add some neighbors (2 of 3 should be visible at long draw distance)
-            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 1, HOME, REGION_PORT_BASE, REGION_PORT_BASE + 1);
-            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 2, HOME, REGION_PORT_BASE, REGION_PORT_BASE + 2);
-            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 3, HOME, REGION_PORT_BASE, REGION_PORT_BASE + 3);
+            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 1, HOME, Port(0), Port(1));
+            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 2, HOME, Port(0), Port(2));
+            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 3, HOME, Port(0), Port(3));
             // Now add 4 more unconnected distant regions (3 of 4 should be visible if connected)
-            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 0, HOME + 2, REGION_PORT_BASE, REGION_PORT_BASE + 5);
-            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 1, HOME + 2, REGION_PORT_BASE, REGION_PORT_BASE + 6);
-            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 2, HOME + 2, REGION_PORT_BASE, REGION_PORT_BASE + 7);
-            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 3, HOME + 2, REGION_PORT_BASE, REGION_PORT_BASE + 8);
+            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 0, HOME + 2, Port(0), Port(5));
+            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 1, HOME + 2, Port(0), Port(6));
+            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 2, HOME + 2, Port(0), Port(7));
+            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 3, HOME + 2, Port(0), Port(8));
             // Now add the connector (visible)
-            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 2, HOME + 1, REGION_PORT_BASE, REGION_PORT_BASE + 4);
+            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 2, HOME + 1, Port(0), Port(4));
             Thread.Sleep(500);
 
             mockScene.EventManager.TriggerOnMakeRootAgent(presence);
@@ -347,16 +357,16 @@ namespace Halcyon.Region.Tests
             //tell the mock scene that all neighbors are up
 
             // Add some neighbors (2 of 3 should be visible at long draw distance)
-            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 1, HOME, REGION_PORT_BASE, REGION_PORT_BASE + 1);
-            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 2, HOME, REGION_PORT_BASE, REGION_PORT_BASE + 2);
-            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 3, HOME, REGION_PORT_BASE, REGION_PORT_BASE + 3);
+            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 1, HOME, Port(0), Port(1));
+            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 2, HOME, Port(0), Port(2));
+            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 3, HOME, Port(0), Port(3));
             // Now add 4 more unconnected distant regions (3 of 4 should be visible if connected)
-            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 0, HOME + 2, REGION_PORT_BASE, REGION_PORT_BASE + 5);
-            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 1, HOME + 2, REGION_PORT_BASE, REGION_PORT_BASE + 6);
-            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 2, HOME + 2, REGION_PORT_BASE, REGION_PORT_BASE + 7);
-            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 3, HOME + 2, REGION_PORT_BASE, REGION_PORT_BASE + 8);
+            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 0, HOME + 2, Port(0), Port(5));
+            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 1, HOME + 2, Port(0), Port(6));
+            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 2, HOME + 2, Port(0), Port(7));
+            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 3, HOME + 2, Port(0), Port(8));
             // Now add the connector (NOT visible)
-            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 3, HOME + 1, REGION_PORT_BASE, REGION_PORT_BASE + 4);
+            SurroundingRegionManagerTests.SendCreateRegionMessage(HOME - 3, HOME + 1, Port(0), Port(4));
             Thread.Sleep(500);
 
             mockScene.EventManager.TriggerOnMakeRootAgent(presence);

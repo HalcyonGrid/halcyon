@@ -31,7 +31,7 @@ namespace Halcyon.Region.Tests.CoreModules
         [SetUp]
         public void SetUp()
         {
-            m_scene = SceneHelper.CreateScene(9161, 1000, 1000);
+            m_scene = SceneHelper.CreateScene(0, 1000, 1000);
             BaseHttpServer server = (BaseHttpServer)m_scene.CommsManager.HttpServer;
             server.HostName = "127.0.0.1";
         }
@@ -96,7 +96,7 @@ namespace Halcyon.Region.Tests.CoreModules
             AssetCapsModule module = Module(String.Empty, Required);
             Caps caps = Login(module);
 
-            Assert.That(UploaderUrl(caps), Does.StartWith("http://127.0.0.1:9161/CAPS/UL/"));
+            Assert.That(UploaderUrl(caps), Does.StartWith("http://127.0.0.1:" + ((BaseHttpServer)m_scene.CommsManager.HttpServer).Port + "/CAPS/UL/"));
             Assert.That(caps.CapsHandlers["GetTexture"].ExternalHandlerURL, Does.StartWith("http://127.0.0.1:18000/CAPS/HTT/"));
         }
 

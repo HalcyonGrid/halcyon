@@ -42,10 +42,46 @@ namespace Halcyon.Testing
 {
     public class SceneHelper
     {
+        /// <summary>
+        /// Starts the scene's HTTP server on a port nothing else holds. The test projects run in parallel, so a port a test names is a
+        /// collision waiting for another project that names the same one ("Address already in use"): this takes a free port from
+        /// <see cref="TestPorts"/> and tries again with another when the bind loses a race. Read the port the server got from
+        /// <c>((BaseHttpServer)scene.CommsManager.HttpServer).Port</c>.
+        /// </summary>
+        private static BaseHttpServer StartHttpServer()
+        {
+            Exception last = null;
+            for (int attempt = 0; attempt < 20; attempt++)
+            {
+                //2130706433 = 127.0.0.1
+                BaseHttpServer server = new BaseHttpServer(TestPorts.Free(), new System.Net.IPAddress(2130706433));
+                try
+                {
+                    server.Start();
+                    return server;
+                }
+                catch (System.Net.HttpListenerException e)
+                {
+                    last = e; // in use, or lost to another process between choosing the port and binding it
+                    server.Stop();
+                }
+                catch (System.Net.Sockets.SocketException e)
+                {
+                    last = e;
+                    server.Stop();
+                }
+            }
+
+            throw new InvalidOperationException("The test scene's HTTP server could not bind a free port after 20 tries.", last);
+        }
+
+        /// <summary>
+        /// A minimal scene. <paramref name="httpPort"/> is ignored: the scene's HTTP server takes a free port, see
+        /// <see cref="StartHttpServer"/> (the parameter stays so that existing tests compile; do not read the port back from it).
+        /// </summary>
         public static Scene CreateScene(ushort httpPort, uint xloc, uint yloc)
         {
-            //2130706433 = 127.0.0.1
-            BaseHttpServer server = new BaseHttpServer(httpPort, new System.Net.IPAddress(2130706433));
+            BaseHttpServer server = StartHttpServer();
             var commsManager = new Halcyon.Framework.Communications.CommunicationsManager(new Halcyon.Framework.NetworkServersInfo(), server,
                     CreateLocalAssetStore(), new LibraryRootFolder(".", "Library"));
             var gridSvc = new SceneCommunicationService(commsManager);
@@ -59,17 +95,13 @@ namespace Halcyon.Testing
 
             restComms.Initialize_Unittest(scene);
 
-            server.Start();
-
-            
-
             return scene;
         }
 
         /// <summary>
         /// A complete scene (scene graph, permissions, terrain, estate and region settings) on the
         /// null region store, with a Jolt physics scene, so object, terrain and archive code can run.
-        /// Nothing is persisted. Pass the same ports/locations rules as <see cref="CreateScene"/>.
+        /// Nothing is persisted. <paramref name="httpPort"/> is ignored, as in <see cref="CreateScene"/>.
         /// </summary>
         public static Scene CreateFullScene(ushort httpPort, uint xloc, uint yloc)
         {
@@ -94,7 +126,7 @@ namespace Halcyon.Testing
             config.AddConfig("Network").Set("grid_send_key", "test");
             configure?.Invoke(config);
 
-            BaseHttpServer server = new BaseHttpServer(httpPort, new System.Net.IPAddress(2130706433));
+            BaseHttpServer server = StartHttpServer();
             var assetStore = CreateLocalAssetStore();
             // The mesher and others fetch the asset store from the registry, as the simulator registers it.
             Halcyon.Framework.ProviderRegistry.Instance.RegisterInterface<Halcyon.Framework.AssetStore>(assetStore);
@@ -115,7 +147,6 @@ namespace Halcyon.Testing
             Scene scene = new Scene(regionInfo, commsManager, gridSvc, storage,
                     new Halcyon.Region.Framework.ModuleLoader(config), false, false, config);
             restComms.Initialize_Unittest(scene);
-            server.Start();
 
             scene.LandChannel = new NoParcelsLandChannel();
             scene.LoadWorldMap();

@@ -36,13 +36,9 @@ namespace Halcyon.Region.Tests.CoreModules
         [SetUp]
         public void SetUp()
         {
-            TcpListener probe = new TcpListener(IPAddress.Loopback, 0);
-            probe.Start();
-            m_port = (uint)((IPEndPoint)probe.LocalEndpoint).Port;
-            probe.Stop();
-
-            m_scene = SceneHelper.CreateScene((ushort)m_port, 1000, 1000);
+            m_scene = SceneHelper.CreateScene(0, 1000, 1000);
             m_server = (BaseHttpServer)m_scene.CommsManager.HttpServer;
+            m_port = m_server.Port; // the scene's server took a free port
             m_server.HostName = "127.0.0.1";
             MainServer.AddHttpServer(m_server);
             MainServer.Instance = m_server;
