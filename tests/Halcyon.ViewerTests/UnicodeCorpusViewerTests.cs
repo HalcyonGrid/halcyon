@@ -188,7 +188,9 @@ namespace Halcyon.IntegrationTests.Viewer
 
             string script = "default\n{\n    state_entry()\n    {\n        llSay(0, \"ready\");\n" + body + "    }\n}\n";
             await GodRezObjectTests.InstallScript(m_speaker, script);
-            Assert.That(await Heard("lit:" + UnicodeCorpus.All[UnicodeCorpus.All.Count - 1].Name + ":" + UnicodeCorpus.All[UnicodeCorpus.All.Count - 1].Text), Is.True, "the script said its last line");
+            // The last line the script says is the url line of the last entry: wait for that, not for an earlier line (the others were said before it).
+            UnicodeCorpus.Entry last = UnicodeCorpus.All[UnicodeCorpus.All.Count - 1];
+            Assert.That(await Poll(() => m_speaker.HasHeard("url:" + last.Name + ":" + last.Text), 20), Is.True, "the script said its last line");
 
             List<string> missing = new List<string>();
             foreach (UnicodeCorpus.Entry entry in UnicodeCorpus.All)

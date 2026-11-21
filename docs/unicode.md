@@ -64,7 +64,7 @@ that no test drives says so.
 | Passwords | 8 to 128 UTF-16 units, no control character; hashed with Argon2id | not a name | fine (not changed here) | `PasswordVerifierTests` (existing) |
 
 **The headline.** 37 rows (36 paths and one that does not exist: there is no inventory archive code). **17 rows had something broken, now fixed: 11 distinct defects** (a viewer's UDP string fields read as a hex dump; OAR files written as ASCII; the LLUDP
-packers cutting inside a character and never adding the null; cuts that split a surrogate pair at ten sites; non-BMP region names and the account and region name columns; the avatar picker's ASCII cleaning; LSL searches and
+packers cutting inside a character and never adding the null; cuts that split a surrogate pair at twelve sites; non-BMP region names and the account and region name columns; the avatar picker's ASCII cleaning; LSL searches and
 case folding that depended on the server's culture; the Phlox lexer's error text; the region settings and inventory-item readers; the console's encoding; the log files' encoding). **8 rows hold a deliberate restriction** (account
 names are ASCII until part B; the identifier columns; the group sanitiser's refusals; the display-name refusals; `halcyon-admin` replacing format characters; the legacy half of the people search; XML 1.0's dropped control characters in the
 IM bridge; parcel URLs). The rest were already right and are held by a test, except **five rows that were read and not run** (parcel text, the capability inventory, the people search's other tabs, the grid pages, region definition files).
