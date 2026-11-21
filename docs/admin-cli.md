@@ -152,6 +152,9 @@ it needs. Ids are the dashed UUIDs the API gives (`user list` shows them); a val
 | `terrain load REGION_ID --file NAME [--confirm load] [--file-width N --file-height N --start-x N --start-y N]`, `terrain save REGION_ID --file NAME [--overwrite]` | `POST /v1/running-regions/{id}/terrain:load`, `:save` | `content:write` |
 | `estate list`, `estate show ESTATE_ID` | `GET /v1/estates`, `GET /v1/estates/{id}` (the user server) | `estates:read` |
 | `estate put-region ESTATE_ID REGION_ID`, `estate set-owner ESTATE_ID --owner-id UUID`, `estate set-managers ESTATE_ID [--manager UUID ...]` | `PUT /v1/estates/{id}/regions/{regionId}`, `/owner`, `/managers` (the user server) | `estates:write` |
+| `names reserved-list`, `names reserved-add PATTERN`, `names reserved-remove PATTERN_ID` | `GET`, `POST /v1/names/reserved`, `DELETE /v1/names/reserved/{id}` (the user server) | `names:read`, `names:write` |
+| `names conflicts --set accounts\|groups\|regions\|estates [--cursor C] [--limit N]`, `names backfill --set accounts\|groups [--cursor C]` | `GET /v1/names/conflicts`, `POST /v1/names/backfill` (the user server) | `names:read`, `names:write` |
+| `names lookalikes --name NAME [--cursor C] [--limit N]` | `GET /v1/names/lookalikes` (the user server) | `names:read` |
 | `grid login`, `grid set-login [--min-level N] [--text T]` | `GET`, `PUT /v1/grid/login` (the user server) | `diagnostics:read`, `grid:write` |
 | `grid default-regions`, `grid set-default-regions --location L ...` | `GET`, `PUT /v1/grid/default-regions` (the user server) | `diagnostics:read`, `grid:write` |
 | `grid default-logins`, `grid set-default-logins --location L ...` | `GET`, `PUT /v1/grid/default-logins` (the user server) | `diagnostics:read`, `grid:write` |

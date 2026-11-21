@@ -58,6 +58,7 @@ written rationale; those records say plainly what is evidence and what is infere
 | 0040 | [Standalone mode is removed; the simulator runs only as a grid region](0040-standalone-mode-is-removed.md) | Implemented (the owner's decision of 2026-11-13, issue #35; brief 47, 2026-11-17) | 2026-11-13 |
 | 0041 | [Comparing a real viewer's traffic on Second Life and on Halcyon: capture at the viewer, reduce to a secret-free signature, compare by scenario](0041-observing-viewer-region-traffic.md) | Accepted | 2026-11-19 |
 | 0042 | [PBR (glTF) materials: face references in the extra parameters, overrides in the render materials record, every material document checked and rewritten](0042-pbr-materials.md) | Accepted | 2026-11-20 |
+| 0043 | [Names that are unique are unique by confusable skeleton, each within its own set](0043-names-are-unique-by-confusable-skeleton.md) | Accepted |
 
 Records from 0008 onward document the 2026 modernization.
 

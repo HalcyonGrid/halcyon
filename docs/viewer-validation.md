@@ -583,6 +583,18 @@ The harness (`UnicodeCorpusViewerTests`) drives two LibreMetaverse viewers throu
 - [ ] **A saved region archive keeps its names.** The operator saves the region (`halcyon-admin archive save`) with the prim above in it and loads it into an empty region (`archive load`): the prim has its accented, CJK and emoji name again, and the archive's own entry name is not a row of question marks.
 - [ ] **What Firestorm will not type.** In the login screen's username field an accented letter or an emoji cannot be typed (the field accepts ASCII only): that is the viewer's limit. Everywhere else in the viewer (chat, names, notecards, the picker) it can.
 
+### Brief 62 part B: look-alike names
+
+The harness (`LookalikeNamesViewerTests`) logs two LibreMetaverse viewers in with a Cyrillic and a CJK name, reads their names back through chat, instant messages and a script (`llKey2Name`, `llGetUsername`), logs in with a decomposed spelling and is refused for a look-alike spelling, makes the console refuse a look-alike account and a viewer's create-group request refused with one message. It cannot type into **Firestorm's login field** (ASCII only) or read a name tag.
+**Firestorm's OpenSim build**, with a client or script that can send a non-ASCII name to `login_to_simulator` for the first item (the operator makes the accounts with `halcyon-admin user create`).
+
+- [ ] **A Cyrillic account name.** The operator makes an account with a Cyrillic first and last name. It logs in (not through Firestorm's own login field, which cannot type it) and its name shows in a name tag, the people list and chat as typed. Record how the login was done.
+- [ ] **The account name anchor.** With Preferences > User Interface > Name Tags > "Show usernames" on and display names on, a name tag reads "Display Name (username)" with the user name in lower case, `first.last`.
+- [ ] **A look-alike group is refused.** One avatar creates a group "Pirates plus random letters"; another tries "P1rates" (digit one) with the same letters and "Рirates" (a Cyrillic capital Er): each shows the alert "That group name cannot be used." and nothing is charged. A group called "Halcyon Helpers" is refused the same way.
+- [ ] **A look-alike account or region is refused by the operator tools.** `halcyon-admin user create --first B0b --last Smith` beside an existing "Bob Smith", and `halcyon-admin region create` with a name that looks like another region's, are each refused with "That name cannot be used.", and `--allow-reserved-name` for a reserved name needs `names:override`.
+- [ ] **Display names are free.** An avatar sets the display name "Bоb" (a Cyrillic "о") and "ᴍɪᴋᴇ": both are accepted; `halcyon-admin names lookalikes --name Bob` finds the first.
+- [ ] **A single-name account** (carried over from part A) still logs in with its first name and no last name, and a "Resident" look-alike last name is refused.
+
 ### Brief 31: TLS in front of the grid (ADR 0030)
 
 Automated: `TlsViewerTests` (the pinned Caddy in `tls internal` mode in the layout of ADR 0030 decision 9, two host names and a route per region process; a headless viewer logs in over

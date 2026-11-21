@@ -1,0 +1,36 @@
+# 0043. Names that are unique are unique by confusable skeleton, each within its own set
+
+- Status: Accepted (2026-11-20, the owner)
+- Date: 2026-11-20
+- Decided by: the owner (handoff brief 62, part B: the questions 2 to 6 and the account-name rule); the mechanism below is the worker's
+- Refines: 0035 (a resident's text is utf8mb4; the amendment made account and region names utf8mb4)
+
+## Context
+
+Halcyon takes Unicode wherever a person communicates, **account names included** (the owner: the server restricts only what it needs; today's viewers' ASCII login field is the viewer's limit). A Unicode name can pose as another by look-alike characters (a Cyrillic "а", a Unicode hyphen, a digit for a letter,
+invisible and direction characters); the ASCII names already allowed "B0b" beside "Bob". Display names are free by the owner's decision and are not unique.
+
+## Decision
+
+1. **Account names are Unicode, restricted by what the server needs**: NFC, 1 to 32 code points, from the UTS 39 identifier profile (generated from `IdentifierStatus.txt`), no whitespace (the legacy name is split on a space), no dot in a first name (the user name on its first dot), no colon, at least one non-mark. **No mixed-script rule.**
+2. **The confusable skeleton** (UTS 39 section 4) is generated as data by `tools/Halcyon.UnicodeData` from the Consortium's files, as text, with the Unicode version and dates in the generated file's header; no package, no native spoof checker. **A name has two keys** (case folded last and first), because the table is for any case.
+3. **Unique by skeleton within each set** (accounts by the user name `first.last`, groups, regions, estates), a set on its own; a **Halcyon-owned table** `name_skeletons` for accounts and groups (the website toolkit's schema canaries guard `users`; the key is the SHA-256 of a skeleton, the primary key the race backstop, the explicit check
+   `NameGuard.Check` the rule), regions and estates compared in memory. The policy is `[NamePolicy] Confusables = off | warn | refuse` (default refuse).
+4. **A reserved name pattern list** in the database (`reserved_name_patterns`, `*` the only wildcard, compared after case folding, skeletonising and stripping combining marks), edited through typed admin API routes and CLI commands; an override for an account or a region needs the scope `names:override` and its own audit line. The grid's own name is reserved from the configuration.
+5. **Login is matched by the collation after NFC, never by skeleton.** A look-alike must not reach someone's account.
+6. **Existing names are never changed**, only reported: a backfill records the keys of the names that exist (the first holder keeps a key), and a paged, bounded report lists the conflicts.
+
+## Consequences
+
+- A refusal is one code and one message for a look-alike and a reserved name, naming neither the rule nor the pattern nor the other name (no probing).
+- A region definition read at start-up, a region registering with the grid server and an estate named after its region only warn: refusing a region to start over its name would be worse than the look-alike.
+- The generated data is regenerated when Unicode releases a new version; the file's licence allows redistribution with the notice.
+- A database that has not had core upgrade 20 cannot create an account or a group while the policy is on.
+
+## Alternatives not taken
+
+- **ASCII account names** (the first recommendation): the owner rejected it.
+- **A mixed-script rule** for accounts: refused by the owner; many legitimate names mix scripts and the skeleton is the defence.
+- **A skeleton column on `users`**: changes a table the toolkit's canaries guard.
+- **Relying on the unique key alone**: it refuses nothing the collation does not already fold, and an existing conflict cannot be recorded in a unique key.
+- **A dependency** (an ICU spoof checker binding): a native dependency; the generated data is small and searched in place.

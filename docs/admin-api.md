@@ -250,7 +250,7 @@ The account routes ([routes](#routes)) are the Halcyon-side replacement for what
   (it is stored for when it is unblocked), so setting a password is never a way to unblock; the console's `reset user password` still does both.
 - **A soft delete** blocks the account for good (`NoPass`, no Argon2id hash, no salt), replaces the email with `deleted+<id>@deleted.invalid` (an address that cannot receive mail) and keeps every row and
   the name (so the name stays taken: `409 name_taken` on a new account). An operator can undo it on purpose, with a password and an unblock. (A profile save from a copy read before the delete does not write the old email back.)
-- **Names and emails are checked only for new accounts.** First and last names are 2 to 32 ASCII letters or digits; an email is optional, printable ASCII, one `@` and a dotted domain, at most
+- **Names and emails are checked only for new accounts.** First and last names are 1 to 32 characters of letters, marks and digits of any script (and not look-alikes of another account's user name: [Look-alike names](#look-alike-names)); an email is optional, printable ASCII, one `@` and a dotted domain, at most
   250 characters; two accounts may share an email. Accounts that exist already (the website's, the console's) are never checked against these rules. A start region is in regions, 0 to 1048575
   (default 1000, as the console).
 - **Nothing is echoed or logged.** A `400` names the field and what it must be, never the value. An audit line (`op user.create|user.password|user.block|user.unblock|user.delete target <id>

@@ -690,6 +690,14 @@ Groups, by the FlexiGroups module. **No setting is needed**: with no `[Groups]` 
 | `XmlRpcNoticesEnabled` | `true` | Group notices. |
 | `XmlRpcMessagingEnabled` | `true` | Group chat. |
 
+## [NamePolicy]
+
+The look-alike policy of names that are unique (handoff brief 62 part B, [unicode.md](unicode.md#look-alike-names)): accounts, groups, regions and estates are each unique **by confusable skeleton** within their own set, and a reserved name pattern (the operator's list: `halcyon-admin names reserved-list`) stops whole families of names. Read by the user server and the simulator from `Halcyon.toml`, and by the grid server from the environment (`HALCYON__NAMEPOLICY__CONFUSABLES`). Absent, the default applies.
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `Confusables` | `refuse` | `off`: no check and nothing recorded (and no read of the name tables). `warn`: a name that looks like another of its set or matches a reserved pattern is **allowed**, one line says which set and which id, and the skeleton is recorded where it can be. `refuse`: such a name is refused (accounts and regions: `409 name_unavailable`; a group: "That group name cannot be used."), with one neutral message that names neither the rule, the pattern nor the other name. Anything else is read as `refuse` with one warning. A region definition read at start-up, a region registering with the grid server and an estate made when its region first starts only ever warn. Needs core upgrade 20 (the tables): without it, account and group creation fail until it is run or this is `off`. The grid's own name (`[GridInfo] gridname`) is always one of the reserved patterns. |
+
 ## [GridInfo]
 
 Published to viewers by the `get_grid_info` request. Every key in the section is sent, so any extra key you add (`login`, `welcome`, `economy`, `about`, `register`, `help`, `password`, ...) becomes part of the grid info.

@@ -4,8 +4,8 @@ Halcyon accepts, stores, shows and returns **any Unicode text** wherever a perso
 right-to-left text, **unchanged, and never replaced by `?`**. Technical identifiers that are not names (URLs, capability paths, keys in configuration, UUIDs, hashes, an email address) may stay restricted, and the
 page says where each is. This page is the audit of every path a person's text takes (handoff brief 62, part A), what was broken and is fixed, and what is deliberate.
 
-This is **part A** of the brief: the audit, the round-trip corpus test and the plain fixes. The rule for which characters an *account name* may use, and the check that keeps one name from posing as another (look-alike
-letters from other scripts), is **part B and is not built**: until it is, an account's first and last name are still 2 to 32 ASCII letters or digits ([AccountRules](#account-names)).
+This is **part A** of handoff brief 62 (the audit, the round-trip corpus test and the plain fixes) and, from [Look-alike names](#look-alike-names), **part B**: the rule for which characters an account name may use, and the check that keeps one name
+from posing as another (look-alike letters from other scripts, a digit for a letter, a Unicode hyphen for a hyphen-minus). The audit table below is part A's; the rows part B changed say so.
 
 Every claim about Second Life or a viewer carries a level: **Documented** (read, with the file and function), **Recalled** (believed, not read) or **Measured** (run in Second Life). **Nothing here is Measured**: the
 check request `62-unicode-lsl` (a procedure with a script) is written for what the LSL section cannot Document.
@@ -29,7 +29,7 @@ that no test drives says so.
 | Local chat to a viewer (`SendChatMessage`, `Util.StringToBytes1024`) | UTF-8, at most 1023 bytes and a null | the packet's field is 1024 bytes | **fixed**: a long line was cut by *characters* and then by *bytes*, so the cut fell inside a three- or four-byte character and the viewer got half of one; and the null it meant to add was never added (`EndsWith("\0")` is culture-sensitive and true for every string under ICU). Now cut at the last whole character that fits, and always ended with one null | `UnicodeCorpusTests.ALongLluduStringIsCutBetweenCharactersNeverInsideOne` (10 of 16 red before), `ALongChatLineIsCutBetweenCharactersAndNeverInsideOne` |
 | Chat from a script (`llSay`, `llWhisper`, `llShout`, `llRegionSay`, a dialog's text, `llFormatString`) | any string | cut at 1023 UTF-16 units | **fixed**: the cut could leave half of a surrogate pair (an emoji), which is `?` or U+FFFD on the wire and refused by a database; now `TextLimits.TruncateUtf16`. (Second Life's limit is in bytes: [LSL](#lsl)) | `UnicodeLslTests.SaidTextCutAtTheChatLimit...` |
 | Instant messages (`ImprovedInstantMessage`, both ways) | UTF-8 | the packet's field | fine | `UnicodeCorpusViewerTests` (all 16 entries) |
-| Group chat, notices, names, charters, role titles (`FlexiGroups`, `GroupText`) | any text; `GroupText` **refuses** control, bidirectional embedding and override, direction-mark, zero-width (except a joiner inside an emoji sequence), private-use, unassigned and unpaired-surrogate characters rather than mending them; stored `utf8mb4` | the refusals, so nobody ends up with text they did not type, and a name cannot reorder what a viewer shows | fine, refusals deliberate (a group name is not held to the filler and mark rules: [display-names.md](display-names.md#known-limits)) | `GroupTests`, `GroupTextTests`, `ResidentTextThroughTheCodeTests` (existing) |
+| Group chat, notices, names, charters, role titles (`FlexiGroups`, `GroupText`) | any text (**part B: a group's name is also composed to NFC, unique by skeleton among groups and not a reserved pattern**); `GroupText` **refuses** control, bidirectional embedding and override, direction-mark, zero-width (except a joiner inside an emoji sequence), private-use, unassigned and unpaired-surrogate characters rather than mending them; stored `utf8mb4` | the refusals, so nobody ends up with text they did not type, and a name cannot reorder what a viewer shows | fine, refusals deliberate (a group name is not held to the filler and mark rules: [display-names.md](display-names.md#known-limits)) | `GroupTests`, `GroupTextTests`, `ResidentTextThroughTheCodeTests` (existing) |
 | Offline messages and their service | JSON as UTF-8 (`OfflineJson`); `offlines.offlineMessage` and `fromAgentName` are `utf8mb4`; the sender's name is cut at the column's width in code points, never inside a pair | the column | fine | `OfflineMessageTests`, `OfflineRulesTests`, `OfflineJsonTests`, `OfflineServiceTests` (existing) |
 | The IM bridge (XMPP) | XML 1.0 over a hand-written stream: UTF-8; a character XML cannot carry (a control character) is dropped from a body; a phone's part is cut on a character boundary at its byte limit | what XML 1.0 can hold, and a phone's message size | fine, the dropped characters deliberate | `BridgeMessengerTests`, `ComponentStreamTests`, `GridImXmlTests` (existing) |
 | Notecards (agent and task), embedded items | the asset's bytes are stored as the viewer sent them; `Text length` is the byte count of the text; mending line endings (`TextAssetLineEndings`) rewrites it as bytes and never decodes the text; an embedded item's name and description come from the stored item, never from the block | none | fine | `UnicodeCorpusTests.ANotecardWhoseLineEndingsAreMended...` (characterisation), `NotecardEmbeddedItemsTests` (existing) |
@@ -40,12 +40,12 @@ that no test drives says so.
 | Hover text (`llSetText`, the build tool) | `utf8mb4` | 254 characters | **fixed**: the cut could split a pair (`TruncateUtf16`) | `UnicodeCorpusTests.CuttingToALimitInUtf16Units...` |
 | Parcel names, descriptions | UTF-8 from the viewer (`Utils.BytesToString`); `land.name` and `description` are `utf8mb4` | none found | fine (read; the columns are held by `EmojiRoundTripTests`; no viewer test) | `EmojiRoundTripTests` |
 | Parcel music and media URLs | ASCII identifiers (`land.MusicURL`, `MediaURL`, three-byte) | a URL is not a name | deliberate | `TextColumns.tsv` |
-| Region names | any non-control, non-format character of any plane, 2 to 32 code points (`RegionDefinitionRules`); `regions.regionName` and the `simname` of classifieds, events and picks are `utf8mb4` | the column's width in characters; a control, format, private-use or unassigned character cannot be a name | **fixed**: non-BMP names were refused by the rule and could not be stored (three-byte columns); core upgrade 19 and `RegionDefinitionRules` now take them and count code points | `UnicodeCorpusTests` (region rules), `UnicodeNamesTests` (with `EmojiRoundTripTests` over the name columns and `TextColumnTests`: 34 red before upgrade 19), `RegionRoutesTests` |
-| Estate names | `estate_settings.EstateName` is `utf8mb4` | none | fine | `ResidentTextThroughTheCodeTests` (existing) |
+| Region names | **part B: NFC, and unique by confusable skeleton among regions, and not a reserved pattern ([Look-alike names](#look-alike-names))**; any non-control, non-format character of any plane, 2 to 32 code points (`RegionDefinitionRules`); `regions.regionName` and the `simname` of classifieds, events and picks are `utf8mb4` | the column's width in characters; a control, format, private-use or unassigned character cannot be a name | **fixed**: non-BMP names were refused by the rule and could not be stored (three-byte columns); core upgrade 19 and `RegionDefinitionRules` now take them and count code points | `UnicodeCorpusTests` (region rules), `UnicodeNamesTests` (with `EmojiRoundTripTests` over the name columns and `TextColumnTests`: 34 red before upgrade 19), `RegionRoutesTests` |
+| Estate names | `estate_settings.EstateName` is `utf8mb4`; **part B: an estate is named after its region the first time the region starts, and a look-alike of another estate's name is logged, never refused** | none | fine | `ResidentTextThroughTheCodeTests` (existing) |
 | Profile text (about, first-life, interests, notes), picks, classifieds, events | `utf8mb4` since core upgrade 5; read by UDP and by capability | the viewer's own limits | fine (the region name each was made at: **fixed**, core upgrade 19) | `AgentProfileTests`, `EmojiRoundTripTests` (existing) |
 | Display names | NFC; at most 31 code points; **refused, never mended**: control, bidirectional, zero-width, private-use, unassigned and unpaired characters, the Hangul fillers and similar, a stack of more than three marks, a name with no letter or digit | so nobody has a name they did not type, a name cannot be made of nothing or draw over its neighbours | fine, refusals deliberate ([display-names.md](display-names.md)) | `DisplayNameRulesTests`, `DisplayNameTests` (existing) |
-| The avatar picker (`AvatarPickerSearch`, `AvatarPickerRequest`) | the display-name half searches the text **as typed** (periods and runs of white space one space, composed to NFC); the legacy half the ASCII letters and digits of it, because account names are ASCII | a text with fewer than two letters or digits of any script finds nothing and asks no store (`!!`, `%%`, `__` and a pair of emoji are nothing); at most four display-name scans at once | **fixed**: both halves were cleaned to ASCII, so a display name beginning with an accented letter was searched by the text after it (`Éric` as `ric`) and a name in a script with no ASCII letter could not be found | `AvatarPickerSearchTests` (4 red against the old `Find`), `PickerNameTextTests` |
-| Search: people, places, land, events, groups | `LIKE` over `utf8mb4` columns (case, accent and width folded by the collation); people by the same legacy cleaning | the legacy half is ASCII until part B | fine, the ASCII half deliberate (read; places, land, events and groups are not driven with the corpus) | |
+| The avatar picker (`AvatarPickerSearch`, `AvatarPickerRequest`) | the display-name half searches the text **as typed** (periods and runs of white space one space, composed to NFC); the legacy half the letters, marks and digits of any script and the apostrophe and hyphen-minus of it (**part B**: account names are Unicode) | a text with fewer than two letters or digits of any script finds nothing and asks no store (`!!`, `%%`, `__` and a pair of emoji are nothing); at most four display-name scans at once | **fixed**: both halves were cleaned to ASCII, so a display name beginning with an accented letter was searched by the text after it (`Éric` as `ric`) and a name in a script with no ASCII letter could not be found | `AvatarPickerSearchTests` (4 red against the old `Find`), `PickerNameTextTests` |
+| Search: people, places, land, events, groups | `LIKE` over `utf8mb4` columns (case, accent and width folded by the collation); people by the same legacy cleaning | the legacy half keeps what an account name may hold (**part B**) | fine, the ASCII half deliberate (read; places, land, events and groups are not driven with the corpus) | |
 | The map and region search by name | `MySQLGridData.GetRegionsByName`, `GetProfileByString`: `LIKE` over `regions.regionName` | | **fixed**: they refused a text with an emoji before asking, because the column was three-byte; now only half of a pair, which is not a character | `UnicodeNamesTests.ARegionNamedWithAnyCorpusEntry...` |
 | LSL strings and the text functions | see [LSL](#lsl) | | fixed (culture, cuts) and characterised (units); asks Second Life | `UnicodeLslTests` (7 red before the LSL fixes and 2 before the lexer fix; 123 pass), `UnicodeCorpusViewerTests.AScriptSays...` |
 | The script editor and compile error text | the source is UTF-8 through `UpdateScriptTask`; a literal and a comment may hold any text; the `LSLSyntax` file is ASCII (names of functions) | LSL identifiers are ASCII | **fixed**: a character outside the BMP outside a string made the lexer's error the .NET exception text about a UTF-32 value (it passed half of a pair to `char.ConvertFromUtf32`); the message now names the character | `UnicodeLslTests.ACompileError...` (2 red before) |
@@ -60,7 +60,7 @@ that no test drives says so.
 | Inventory archives (a user's inventory saved to a file) | there is no such code in Halcyon | | not applicable | |
 | The grid pages | `text/html; charset=utf-8`, UTF-8 files | | fine (read) | `GridPagesCoreTests` (existing) |
 | Region definition files and settings | XML and TOML read as UTF-8 | | fine (read) | |
-| Account names (first, last) | `users.username`, `lastname` are `utf8mb4` since core upgrade 19; **the rule for a new name is still 2 to 32 ASCII letters or digits** | see [Account names](#account-names) | storage **fixed**; the rule **deliberate until part B** | `UnicodeNamesTests` |
+| Account names (first, last) | `users.username`, `lastname` are `utf8mb4` since core upgrade 19; **part B: a new name is NFC, 1 to 32 code points from the UTS 39 identifier profile, unique by skeleton** | see [Account names](#account-names) and [Look-alike names](#look-alike-names) | storage **fixed** (part A); the rule **built** (part B) | `UnicodeNamesTests`, `AccountNameRulesTests`, `LookalikeNamesApiTests`, `LookalikeNamesViewerTests` |
 | Passwords | 8 to 128 UTF-16 units, no control character; hashed with Argon2id | not a name | fine (not changed here) | `PasswordVerifierTests` (existing) |
 
 **The headline.** 37 rows (36 paths and one that does not exist: there is no inventory archive code). **17 rows had something broken, now fixed: 11 distinct defects** (a viewer's UDP string fields read as a hex dump; OAR files written as ASCII; the LLUDP
@@ -72,22 +72,24 @@ IM bridge; parcel URLs). The rest were already right and are held by a test, exc
 ## Account names
 
 The account's first and last name are the account's identity: **unique and immutable**. `users.username` and `users.lastname` are `utf8mb4` with `utf8mb4_unicode_520_ci` since core upgrade 19, so the database holds and
-finds any character in them (the unique key `usernames` is 256 bytes at four bytes a character, well inside the limit). **`AccountRules.IsValidName` is unchanged by part A: 2 to 32 ASCII letters or digits.** The owner
-has decided that the rule becomes the server's own needs only (no whitespace, no `.` in a first name, Unicode letters, marks and digits), with the look-alike check (part B) in place of an ASCII limit; that rule needs
-the confusable-skeleton data and is part B.
+finds any character in them (the unique key `usernames` is 256 bytes at four bytes a character, well inside the limit). **Part B (the rule):** `AccountRules.IsValidName` takes a name that is NFC, 1 to 32 code points, every character
+in the UTS 39 identifier profile, with the server's own format rules and nothing else ([the rule](#the-account-name-rule)); uniqueness is by skeleton ([Look-alike names](#look-alike-names)).
 
 **What today's viewers can type.** Firestorm's login panel (`panel_login.xml`, `username_combo`) and the stock one use the `ascii` prevalidator on the username field (`LLTextValidate`, `validateASCII`): **Documented**
 (read, 2026-11-20). A viewer cannot type a non-ASCII account name at login today. That is the viewer's limit, not the server's: the server's rule is not shaped by it ("the server can be more permissive than the
-client").
+client"). **How a resident or an operator logs in with such a name** (the protocol is not the limit): the field's prevalidator is **Documented** and a paste goes through it as well (**Recalled**, not read), so Firestorm and the stock viewer cannot be given the name
+there; a viewer or a login page whose field does not filter (a viewer made for a grid with Unicode names, a grid manager's saved entry, a script or tool that calls `login_to_simulator`) can. The login protocol itself carries any name:
+`login_to_simulator` is XML-RPC over UTF-8 (`XmlRpcWire`), the user server matches it by the column's collation, and the headless harness logs in with a Cyrillic first name and a CJK last name, with the decomposed spelling of a name
+stored composed, and is refused for a look-alike spelling (`LookalikeNamesViewerTests`). The viewer that has typed the name once (a saved login, a grid manager's entry) keeps it.
 
 **What the collation does** (`utf8mb4_unicode_520_ci`, the collation of all resident text since core upgrade 5). It ignores case, accents and trailing spaces, and treats canonically equal spellings (composed and decomposed) as one:
-`Jose` and `José` cannot both exist with the same last name, and a login that sends the decomposed spelling finds the account stored composed. That is stricter than the confusable-skeleton check will be, and acceptable. It also
-folds width and kana and a few more characters ([database.md](database.md#character-sets)).
+`Jose` and `José` cannot both exist with the same last name, and a login that sends the decomposed spelling finds the account stored composed. That is stricter than the confusable-skeleton check, and acceptable. It also
+folds width and kana and a few more characters ([database.md](database.md#character-sets)). **A login is matched by the collation, never by skeleton**: `UserProfileManager.GetUserProfile` composes the two names to NFC and the
+database compares them; a look-alike spelling (a Cyrillic "а" for "a", a digit for a letter) reaches no account, although it may have the password.
 
 **Single-name accounts.** `POST /v1/users`, `halcyon-admin user create` and the console's `create user` accept a first name alone, **and an absent or empty last name means `Resident`** (the owner's decision: it is stored as the last name `Resident`), which the viewer, `DisplayNameRules.LegacyName` and
-`UserName` and the LSL name functions already hide ("bob", not "bob Resident"). A last name that is `Resident` in other letters (`resident`, `RESIDENT`) is refused with a message that names neither; part B compares by
-skeleton as well, which will also stop a look-alike letter from another script (account names are ASCII until then, so those are already refused by the name rule). The console path is covered by the shared rule's tests, not by a test of
-its own.
+`UserName` and the LSL name functions already hide ("bob", not "bob Resident"). A last name that **looks like** `Resident` without being exactly `Resident` (`resident`, `RESIDENT`, a Cyrillic "е") is refused with a message that names neither (`AccountRules.IsResidentLookalike`: the skeleton). The canonical user name of an account,
+the string uniqueness and the reserved patterns are decided on, is `first.last`, or `first` for a single-name account.
 
 ## LSL
 
@@ -123,10 +125,126 @@ A culture-sensitive `StartsWith`, `EndsWith`, `IndexOf` or `Compare` with a stri
 
 What the analyzers do not see, and was left: sorting strings with the default comparer (`List<string>.Sort()`, `OrderBy(s => s)`) and `string.Equals(a, b, StringComparison.CurrentCulture)` written out. `Contains(string)` and `==` are ordinal already.
 
+## Look-alike names
+
+Handoff brief 62, part B. **Is it still a concern? Yes, for both kinds of name.** Even ASCII names allow look-alikes ("B0b" beside "Bob", "BilI" beside "Bill": the legacy name keeps capitals, and I and l are identical in a sans-serif
+face), and Unicode account names widen that (a Cyrillic "а" for a Latin "a", the Unicode hyphen for the hyphen-minus, fullwidth and mathematical letters, invisible and direction characters). **Impersonation is blocked by the confusable skeleton,
+not by limiting names to ASCII.** The layers, none replacing the others:
+
+1. **An unambiguous anchor always exists**: the account name, unique by skeleton and immutable. The server sends it (`username` in `GetDisplayNames`); which viewer setting shows it is in [display-names.md](display-names.md#the-account-name-anchor).
+2. **Normalise and refuse the invisible**: account names are NFC and refuse every invisible and direction character (the identifier profile); region and group names are composed to NFC and keep the rules they already had (`GroupText`, `RegionDefinitionRules`); display names keep the rules built for them.
+3. **The skeleton** (`ConfusableSkeleton`): two names whose skeletons are equal look alike.
+4. **Policy where a name is chosen** (`NameGuard`), set by `[NamePolicy] Confusables`.
+5. **Operator tools**: the reserved patterns, a report of the names that conflict, the backfill, and the search for display names that look like a name.
+
+### The generated data
+
+The data is **generated, not hand-written and not a dependency**: `tools/Halcyon.UnicodeData` reads three files the Unicode Consortium publishes, as text (nothing in them is run, nothing is downloaded at build time), and writes
+`src/Halcyon.Framework/Names/UnicodeNameData.g.cs` (committed; it holds sorted tables of numbers and one string of escapes, no invisible character, and a header that names the version and the files' dates):
+
+| File | Used for | This build |
+| --- | --- | --- |
+| `confusables.txt` (UTS 39, the "MA" table) | the prototype every confusable character is replaced by: 6712 entries | Unicode **18.0.0**, dated 2026-08-06 |
+| `IdentifierStatus.txt` (UTS 39) | the characters an account name may use (`Identifier_Status=Allowed`): 1650 ranges | Unicode 18.0.0, dated 2026-04-13 |
+| `DerivedCoreProperties.txt` (UCD) | `Default_Ignorable_Code_Point`, which the skeleton drops: 27 ranges | Unicode 18.0.0, dated 2026-08-07 |
+
+The three must be of one release (the generator refuses a mix) and the generator stops at a line it cannot read, with its number. **The files are copyright Unicode, Inc. and are published under the Unicode Terms of Use, which allow
+them to be copied and redistributed, with the copyright and permission notice, in data and software; the generated file carries the data and says so in its header.** To regenerate when Unicode releases a new version: download the three
+files of that release into an empty directory by hand (`https://www.unicode.org/Public/security/latest/` for the two UTS 39 files and `https://www.unicode.org/Public/UCD/latest/ucd/` for `DerivedCoreProperties.txt`), then
+`mise run unicode-data:build -- --confusables FILE --identifier-status FILE --derived-core-properties FILE`, and commit the result with the new version in the commit message. A test pins the version, the dates and the entry count of what
+is committed, so a regeneration is a deliberate change. No package was added: a native spoof-checker binding (ICU) was not wanted, and the data is small (about 200 KB of source, searched in place as static spans).
+
+### The skeleton
+
+`ConfusableSkeleton.Of(text)` is UTS 39 section 4: the text decomposed (NFD), the default-ignorable characters dropped (zero width and direction characters, variation selectors, the soft hyphen), every character that has a prototype replaced
+by it, decomposed again and case folded. **A name has two keys**, because the table is for any case and a name's case does not matter: the table maps the capital I to l (so "BilI" looks like "Bill") but the small m to "rn" and
+the Cyrillic small "н" to a small-capital h where the capital "Н" is H. Lowering last (`Of`) keeps the first; lowering first (`OfFolded`) joins the second ("Admin" is "adrnin" and "ADMIN" is "admln" until the text is lowered first).
+Two names look alike when they share either key (`AreAlike`). The table is applied once, as UTS 39 says (it is not closed: U+0376 is U+0438 and U+0438 is U+1D0E), so the keys are not idempotent, which does not matter for equality.
+Test vectors are entries of the file itself, then the pairs of the brief ("B0b"/"Bob", "BilI"/"Bill", "rn"/"m", a hyphen and its Unicode look-alikes, an apostrophe and U+2019 and U+02BC), the invisible characters, canonically equal
+spellings and 34 legitimate names in many scripts that must not look alike. **A name that is only marks, or that holds only invisible characters, has the empty skeleton and is refused by the account rule first.**
+
+### The account name rule
+
+`AccountRules.IsValidName` (a part) and `IsValidFirstName` (the first name): **NFC** (`NormalizeName` composes what a client sends; a name that is not NFC is not valid), **1 to 32 code points**, every character `Allowed` by the identifier profile, and the
+server's own format rules and only those: **no whitespace** in either part (the legacy name "First Last" is split on a space by `UserProfileManager`, `MySQLUserData.GetAgentByName`, `UserManager`'s search and the LSL name functions),
+**no `.` in the first name** (the user name `first.last` is split at its first dot), **no colon** (see below) and **at least one character that is not a combining mark** (a name of marks alone shows as nothing). There is **no mixed-script rule** (owner,
+question 6): Latin with Cyrillic in one word is a legitimate spelling, and the skeleton and the reserved patterns are the defence. The profile (Unicode 18.0.0, **Measured** by the generator against the files) keeps the letters, marks and digits of the
+living scripts, the apostrophe, the hyphen-minus, the full stop, the low line, the middle dot, U+2010 and U+2019; it refuses whitespace of every kind, controls, format and invisible characters (U+200B to U+200F, U+FEFF, bidi marks), symbols and emoji. "Mary-Jane" and "O'Brien" work;
+**"Mary‐Jane" with U+2010 and "O’Brien" with U+2019 are valid characters and are refused beside them by the skeleton** (confusables.txt maps U+2010, U+2011 and U+2212 to the hyphen-minus and U+2019 and U+02BC to the apostrophe), and a test pins that.
+
+Two differences from the brief's text, both found by measuring: **the colon is listed `Allowed` by `IdentifierStatus.txt`** (the file's range `0030..003A` is "DIGIT ZERO..COLON"; the brief expected it refused), and the server refuses it anyway as a format rule (`first:last` and `name:port` forms
+are common, and an account name must never read as one); and **only a few characters outside the Basic Multilingual Plane are `Allowed`** (66 ranges, mostly rare Han: U+20000 is not; U+2070E is), so a rare ideograph in a personal name that UTS 39 does not recommend is refused: that is the profile, which the owner chose, and a deliberate list of extra
+characters would be a later decision. Existing accounts are never re-checked.
+
+### The policy, set by set
+
+Names that are unique are **unique by skeleton, each within its own set**: a group may share a skeleton with a region, an estate with an account. Part A's audit found no other set a resident relies on as unique, and none was added.
+
+| Set | Where a name is chosen | How it is checked | Refusal |
+| --- | --- | --- | --- |
+| **Accounts** (the user name, `first.last` or `first`) | `POST /v1/users`, `halcyon-admin user create`, the local console's `create user` and `ensure user` | `NameGuard.Check` before the Argon2id hash is paid for, then `UserProfileManager.AddUser` claims the key in `name_skeletons` in one statement (the primary key settles a race) and releases it if the account could not be stored | `409 name_unavailable`, "That name cannot be used."; an exact duplicate keeps `409 name_taken` |
+| **Groups** | the viewer's create-group request (`FlexiGroupsModule.CreateGroup`; there is no group rename) | `NativeGroupDataProvider.CreateGroup` claims the key in the same table before the group is made and releases it if the group is not made | the viewer is told "That group name cannot be used."; the old exact check keeps "A group with the same name already exists." and nothing is charged for a refusal |
+| **Regions** | `POST /v1/regions` and `PUT /v1/regions/{id}` | compared in memory with the region definitions and the grid server's registered regions (at most 20,000 names) | `409 name_unavailable` |
+| **Estates** | no viewer or route chooses one: an estate is named after its region the first time the region starts | `NameGuard.WarnAboutSet` in `MySQLEstateStore` | **warn only** |
+
+**A region definition file read at start-up, and a region registering with the grid server, warn and keep the region running** (`GridDBService.AddUpdateRegion`, `NameGuard.Shared`): refusing to start a region over its name would be worse than the look-alike. The XML-RPC groups provider
+(a group service of someone else's) is not checked: its service owns its groups. The explicit check is `NameGuard.Check` (a read of `name_skeletons`); the unique key is the backstop for a race and never the only check, because it also refuses nothing that is not the same key.
+
+**What the key already refused:** the `usernames` unique key refuses a name equal under the collation (case, accents, width, kana, canonical equivalence), which includes the look-alikes that differ only that way; it never refuses a Cyrillic "а", a digit for a letter or a Unicode hyphen, which is what the skeleton adds.
+
+### The reserved name patterns
+
+An operator-editable list in the database (`reserved_name_patterns`, core upgrade 20), so every process sees the same list without a restart (each process keeps the list it read for five seconds). A pattern is plain text with `*` for any run of characters, **not a regular
+expression** (no backtracking, nothing for an operator to get wrong; matching is leftmost, linear in the name and the list). Both the pattern and the candidate are case folded, skeletonised (both keys) and then **stripped of combining marks**, a step wider
+than uniqueness on purpose: `confusables.txt` maps Ø to O plus U+0338, so without it `*halcyon*` would let "HALCYØN" and "Hälcyon" through. `*halcyon*` stops "Halcyon Help", "HALCYØN", "Hälcyon", "Ηalcyon" (Greek Eta) and "Ha1cyon"; `admin` stops "Admin" and "Аdmin" but not
+"Admiral". Applied to the canonical user name of an account (so `admin` stops the single-name "Admin", and `admin.*` would stop "Admin" with any last name), group, region and estate names; **not to display names** (owner, question 3). The default list, seeded by core upgrade 20:
+`*halcyon*`, `*linden*`, `admin`, `administrator`, `staff`, `operator`, `moderator`, `system`, `support`; **the grid's own name (`[GridInfo] gridname`) is reserved as `*<name>*` from the configuration, not as a row** (the upgrade cannot know it, and it is the same on every
+process that reads that setting; the list route says so with `gridNameReserved`). A pattern is at most 64 characters, the list at most 200; a lone `*` is refused (it would reserve every name). The list is not public and a refusal does not quote it.
+
+**The override.** `POST /v1/users` and `POST /v1/regions` take `"allowReservedName": true` (`--allow-reserved-name` in `halcyon-admin`), which makes the grid's real staff accounts and regions possible: it needs the scope `names:override` (a request that asks for it without the scope is refused with `403` whatever the name, so the answer says
+nothing about whether the name matched) and writes its own audit line (`user.create.override-reserved-name`, `region.create.override-reserved-name`, naming the account or region by id). It never lets a look-alike of an existing name through. **The local console's `create user` allows a reserved name**: it is the operator's own terminal (no
+scope exists there); a look-alike is still refused. Groups and estates have no operator route, so no override.
+
+### The setting
+
+`[NamePolicy] Confusables = off | warn | refuse` (default **refuse**; documented in [configuration.md](configuration.md#namepolicy)). It is read by the user server, the simulator (groups, and the warn-only estate path) and, from the environment (`HALCYON__NAMEPOLICY__CONFUSABLES`), the grid server (the warn-only
+registration path). `off` checks nothing and records nothing (and costs nothing: no read); `warn` allows the name, records what it can and logs a line that says which set and which id; `refuse` refuses. A value that is not one of the three is read as `refuse` with one warning: a typo does not turn the check off.
+
+### Operator tools
+
+Typed operations with a scope (ADR 0037), served by the user server: [admin-api.md](admin-api.md#look-alike-names) and [admin-cli.md](admin-cli.md#look-alike-names). `halcyon-admin names reserved-list`, `reserved-add`, `reserved-remove` (scope `names:read`, `names:write`); `names conflicts --set accounts|groups|regions|estates` (the existing
+names that look like another of their set or match a pattern; paged and bounded: at most 200 names a page and a cursor); `names backfill --set accounts|groups` (records the skeleton keys of the names that exist; the same bounded pages); `names lookalikes --name NAME` (the display names whose skeleton equals a name:
+a read, audited by its operation and never its text; display names are not restricted, so this is how an operator finds who is posing as a name). **Resetting a display name is still SQL**: brief 20 session A said a typed route is a follow-up, and it is not small (a running region caches display names and a viewer has to be told), so it
+is listed for the owner and not built.
+
+### Existing names (the migration)
+
+Existing names are never re-checked and never changed (stored data stays). Core upgrade 20 creates the tables and seeds the patterns. **The user server records the keys of the accounts and the groups that exist, once, in the background, at its first start with the new tables** (only when no key of the set is recorded yet: a restart does not rescan),
+and `halcyon-admin names backfill` records those the website toolkit made since (accounts the toolkit creates bypass the check). An existing conflict (two accounts or two groups whose skeletons are equal, or a name that matches a pattern) is reported, never changed: **the first holder of a key keeps it** (`INSERT IGNORE`), the other is what
+`names conflicts` lists, with the id of the holder. A regions or estates conflict has no recorded holder, so every member is listed with the others' ids. A page that says some names are `unrecorded` needs the backfill first.
+
+### Security and cost
+
+- **Bounded cost.** A skeleton is a few small strings for a name of at most 256 UTF-16 units (a longer text is refused, never worked on), the tables are static spans searched in place (13 comparisons a character, no allocation of the table; a test pins under 16 KB a call), a check is one indexed read and the pattern list from memory (one read per
+  five seconds per process), and a region or estate check compares at most 20,000 names in memory. Every scan an operator runs is one page of at most 200 names and a cursor, so at most 200 indexed lookups a call.
+- **No probing.** The refusal of a look-alike and of a reserved name is one code and one message; the existing exact check keeps its own (it is the old behaviour, and the avatar picker lists names anyway). The log names the set and the id, never a name or a pattern.
+- **Exposure.** A skeleton refusal tells the creator less than the exact check does, creation is operator-scoped, and the picker already lists names. A public self-registration route, if one is ever added, needs a rate limit (that is true for the exact check already).
+- **The key is a hash.** `name_skeletons` holds the SHA-256 of a skeleton, so no name is in it and its key is a fixed width.
+- **A database without the tables.** With the policy on, account and group creation fail (and say so in the log) until `hc-database --upgrade --type core` has been run, rather than create a name the policy could not check; set `[NamePolicy] Confusables = off` to go on without.
+
+### Decisions for the owner, and limits
+
+- **The colon** is refused as a server format rule though the profile allows it (above). **Rare ideographs outside the Basic Multilingual Plane** are refused because the profile does not recommend them.
+- **Names of marks alone** are refused. Stacked marks are not limited in an account name (display names limit them to three): the owner said restrict only by the server's needs.
+- **The grid's own name is reserved from the configuration, not seeded as a row**, so an operator cannot delete it by mistake and the upgrade does not have to know it.
+- **The local console may make a reserved name**; the admin API needs `names:override`.
+- **Orphaned group keys.** Groups are never deleted today (only a creation that failed is undone, and that releases the key). A deleted group would leave its key until the backfill is changed to prune: there is no such code path.
+- **A race between two creations of look-alike regions** is possible for the few milliseconds between the check and the insert (regions and estates are compared in memory and have no table of keys); it is operator-only and the report finds it.
+- **Resetting a display name** by a typed route is not built (above).
+
 ## For the owner
 
 - **The `halcyon-admin` text cleaner** replaces every control and format character by `?` except the zero-width joiner and non-joiner and the two direction marks (done on the owner's recommendation): an emoji family and an Arabic line with a number print as sent, and the bidirectional overrides, embeddings and isolates and the invisible fillers are still `?`.
 - **The object-name limit** (63 UTF-8 bytes, as Recalled for Second Life, or 63 characters as it is today) is not decided here; it waits for the check request.
 - **LSL units and limits**: when the check request is answered, whether `llStringLength` and the cut functions should count code points or bytes, whether the object name limit is in bytes, and what `llToUpper` does to non-ASCII are one-line changes in `LSLSystemAPI.cs`, each with its `UnicodeLslTests` row.
-- **Names that look like each other** (part B), and the account-name rule, are not built. The columns are ready.
-- **The people search's legacy half** is ASCII because account names are; part B widens it with them.
+- **The people search's legacy half** keeps what an account name may hold (part B), so a name in another script is found by the legacy half too.
