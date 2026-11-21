@@ -227,7 +227,8 @@ the override and the others keep it.
 - **A person's change removes them** (**Halcyon's choice**): a viewer's set or reset of that scope through the capability, and a legacy viewer's save, replace what a script layered (the layered day is what the person
   saw and edited, so saving it must not leave a second copy of those values underneath). The estate's parcel switch keeps them. An environment a viewer sets **locally** overrides any a script set (**Documented**:
   the wiki's caveat), which is the viewer's own business.
-- **Archives hold the day, not the layer.** `ExportRegionEnvironment` writes the day cycle the region keeps; a load applies it as a viewer's change (which removes the overrides). Parcels are not in an archive at all.
+- **Archives hold the day, not the layer.** `ExportRegionEnvironment` writes the day cycle the region keeps; a load applies it as a viewer's change (which removes the region's overrides). **A load removes the region's script overrides in every case**: an entry with a day cycle of its own, one that says "default" with numbers,
+  and one that says "default" with none, on a region that kept the default day with only a script's layer on it as on any other. Parcels are not in an archive at all, so **a load leaves every parcel's environment and every parcel's overrides as they were**.
 - **A parcel needs an environment of its own first** (**Documented**: "a parcel's environment must have been set at least once before it can be changed with this function"; `ENV_NO_ENVIRONMENT`). A parcel with none, a
   position with no parcel and a region that has gone away answer `ENV_NO_ENVIRONMENT`. A region always has one (the default day). What exactly Second Life answers -3 for is asked.
 

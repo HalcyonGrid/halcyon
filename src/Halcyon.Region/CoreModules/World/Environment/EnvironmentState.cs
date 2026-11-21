@@ -368,7 +368,8 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             bool changed = false;
             lock (m_lock)
             {
-                if (m_region != null && m_region.Row.DayCycle != null)
+                // A load replaces the region's environment: its own day cycle goes, and so does what scripts layered on it, on the default day as on any other (a region with only overrides has no day cycle of its own).
+                if (m_region != null && (m_region.Row.DayCycle != null || m_region.Overrides != null))
                 {
                     EnvironmentUpdate reset = Reset(UUID.Zero, -1, -1);
                     if (!reset.Ok)

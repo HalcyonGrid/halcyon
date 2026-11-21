@@ -354,6 +354,77 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(m_state.SlotAt(350), Is.EqualTo(4));
         }
 
+        // ---- an archive load
+
+        private static double GammaOf(EnvironmentState state, UUID scope)
+        {
+            return SkyFrames(state.Describe(scope, 3)).First()["gamma"].AsReal();
+        }
+
+        [Test]
+        public void ALoadedDefaultEnvironmentClearsTheOverridesOfARegionOnTheDefaultDay()
+        {
+            // The region has no day cycle of its own, only what a script layered; the archive says is_default (a region that had no day of its own) and carries no numbers.
+            m_state.ApplyScriptOverrides(UUID.Zero, -1, -1, Gamma(7f));
+            Assert.That(m_store.LoadRegionExtEnvironment(m_region).DayCycle, Is.Null);
+            string archive = Body(new OSDMap { ["is_default"] = OSD.FromBoolean(true) });
+
+            EnvironmentUpdate update = m_state.ApplyArchiveEntry(archive);
+
+            Assert.That(update.Ok, Is.True);
+            Assert.That(update.Changed, Is.True, "something was removed: the agents are told");
+            Assert.That(SkyFrames(m_state.Describe(UUID.Zero, -1)).Select(f => f["gamma"].AsReal()), Is.All.Not.EqualTo(7));
+            Assert.That(m_store.LoadRegionExtEnvironment(m_region).ScriptOverrides, Is.Null, "and the row no longer holds them");
+        }
+
+        [Test]
+        public void ALoadedDefaultEnvironmentWithNumbersAlsoClearsThem()
+        {
+            m_state.ApplyScriptOverrides(UUID.Zero, -1, -1, Gamma(7f));
+            string archive = Body(new OSDMap { ["is_default"] = OSD.FromBoolean(true), ["day_length"] = OSD.FromInteger(21600) });
+
+            Assert.That(m_state.ApplyArchiveEntry(archive).Ok, Is.True);
+
+            Assert.That(m_store.LoadRegionExtEnvironment(m_region).ScriptOverrides, Is.Null);
+            Assert.That(m_state.Describe(UUID.Zero, -1)["day_length"].AsInteger(), Is.EqualTo(21600));
+        }
+
+        [Test]
+        public void ALoadedEnvironmentWithADayCycleOfItsOwnClearsThemToo()
+        {
+            m_state.ApplyScriptOverrides(UUID.Zero, -1, -1, Gamma(7f));
+
+            Assert.That(m_state.ApplyArchiveEntry(Body(new OSDMap { ["day_cycle"] = Day("Archived") })).Ok, Is.True);
+
+            Assert.That(m_store.LoadRegionExtEnvironment(m_region).ScriptOverrides, Is.Null);
+            Assert.That(SkyFrames(m_state.Describe(UUID.Zero, -1)).Select(f => f["gamma"].AsReal()), Is.All.Not.EqualTo(7));
+        }
+
+        [Test]
+        public void ALoadedDefaultEnvironmentOfARegionWithNoOverridesChangesNothing()
+        {
+            int version = m_state.RegionVersion;
+
+            EnvironmentUpdate update = m_state.ApplyArchiveEntry(Body(new OSDMap { ["is_default"] = OSD.FromBoolean(true) }));
+
+            Assert.That(update.Ok, Is.True);
+            Assert.That(update.Changed, Is.False);
+            Assert.That(m_state.RegionVersion, Is.EqualTo(version));
+        }
+
+        [Test]
+        public void ALoadLeavesAParcelsOverridesAlone()
+        {
+            // An archive holds the region's environment only; parcels are not in it.
+            GiveTheParcelADay();
+            m_state.ApplyScriptOverrides(m_parcel, 3, -1, Gamma(7f));
+
+            Assert.That(m_state.ApplyArchiveEntry(Body(new OSDMap { ["is_default"] = OSD.FromBoolean(true) })).Ok, Is.True);
+
+            Assert.That(m_store.LoadParcelExtEnvironments(m_region).Single(p => p.ParcelId == m_parcel).ScriptOverrides, Is.Not.Null);
+            Assert.That(GammaOf(m_state, m_parcel), Is.EqualTo(7));
+        }
+
         [Test]
         public void AStoreThatFailsLeavesTheEnvironmentAsItWasAndTheAnswerSaysNothingOfWhy()
         {
