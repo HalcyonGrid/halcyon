@@ -180,23 +180,227 @@ namespace Halcyon.Framework.Tests
             Assert.That(audit.Conflicts(NameSet.Account, null, 200).Items, Has.Count.EqualTo(1));
         }
 
-        [Test]
-        public void TheStartUpBackfillFillsASetThatHasNoKeyAndLeavesOneThatHasAlone()
+        // ---- the start-up backfill resumes ----
+
+        private static (MemoryNameStore Store, NameAudit Audit, List<TimeSpan> Pauses) MakeWithPauses()
         {
-            (MemoryNameStore store, NameAudit audit) = Make();
+            MemoryNameStore store = new MemoryNameStore();
+            store.SeedPatterns(DefaultPatterns);
+            List<TimeSpan> pauses = new List<TimeSpan>();
+            return (store, new NameAudit(store, new NameGuard(store, new NamePolicySettings { Mode = ConfusablesMode.Refuse }), pauses.Add), pauses);
+        }
+
+        [Test]
+        public void TheStartUpBackfillFillsASetThatHasNoKeyAndLeavesTheOtherSetAlone()
+        {
+            (MemoryNameStore store, NameAudit audit, _) = MakeWithPauses();
             for (int i = 1; i <= 450; i++)
                 store.Accounts.Add(new AccountNameRow(Id(i), "First" + i, "Last" + i));
             store.Groups.Add(new NamedId(Id(1), "Some Group"));
 
-            (int scanned, int written) = audit.BackfillWhenEmpty(NameSet.Account);
+            NameAudit.ResumeResult result = audit.ResumeBackfill(NameSet.Account);
 
-            Assert.That(scanned, Is.EqualTo(450), "every account, in pages");
-            Assert.That(written, Is.EqualTo(store.KeyCount(NameSet.Account)));
+            Assert.That(result.Names, Is.EqualTo(450));
+            Assert.That(result.Missing, Is.EqualTo(450));
+            Assert.That(result.Scanned, Is.EqualTo(450), "every account, in pages");
+            Assert.That(result.Written, Is.EqualTo(store.KeyCount(NameSet.Account)));
+            Assert.That(result.StillMissing, Is.EqualTo(0));
             Assert.That(store.KeyCount(NameSet.Group), Is.EqualTo(0), "the other set is its own");
+        }
 
+        // The old behaviour (a set that has any key was never scanned again) left every account made between the upgrade and the background task, a half-finished run, and every account a grid made in warn
+        // mode without a key, for good, so that they never blocked their look-alikes. A restart now completes the set.
+        [Test]
+        public void ARestartCompletesASetThatWasOnlyPartlyRecorded()
+        {
+            (MemoryNameStore store, NameAudit audit, _) = MakeWithPauses();
+            for (int i = 1; i <= 450; i++)
+                store.Accounts.Add(new AccountNameRow(Id(i), "First" + i, "Last" + i));
+            audit.Backfill(NameSet.Account, null, 200);   // a crash after the first page: 200 of 450 are recorded
+            Assert.That(store.CountWithoutKey(NameSet.Account), Is.EqualTo(250));
             store.Accounts.Add(new AccountNameRow(Id(999), "Late", "Comer"));   // an account the toolkit made after the first run
-            Assert.That(audit.BackfillWhenEmpty(NameSet.Account), Is.EqualTo((0, 0)), "a set that has keys is not scanned again at every start: halcyon-admin names backfill does it");
-            Assert.That(store.OwnerOfKey(NameSet.Account, ConfusableSkeleton.Of("Late.Comer")), Is.Null);
+
+            NameAudit.ResumeResult result = audit.ResumeBackfill(NameSet.Account);
+
+            Assert.That(result.Missing, Is.EqualTo(251));
+            Assert.That(result.Scanned, Is.EqualTo(251), "only the accounts that had no key are read, not the whole table again");
+            Assert.That(store.CountWithoutKey(NameSet.Account), Is.EqualTo(0));
+            Assert.That(store.OwnerOfKey(NameSet.Account, ConfusableSkeleton.Of("Late.Comer")), Is.EqualTo(Id(999)), "the late account now blocks its look-alikes");
+            Assert.That(store.OwnerOfKey(NameSet.Account, ConfusableSkeleton.Of("First449.Last449")), Is.EqualTo(Id(449)));
+
+            Assert.That(audit.ResumeBackfill(NameSet.Account).Scanned, Is.EqualTo(0), "a complete set is not scanned: nothing to do, and the run again writes nothing");
+        }
+
+        [Test]
+        public void AGridThatRanInWarnAndMovedToRefuseHasItsUnrecordedAccountsRecorded()
+        {
+            (MemoryNameStore store, NameAudit audit, _) = MakeWithPauses();
+            store.Accounts.Add(new AccountNameRow(Id(1), "Alice", "Jones"));
+            store.Accounts.Add(new AccountNameRow(Id(2), "Bob", "Smith"));
+            audit.Backfill(NameSet.Account, null, 200);
+            store.Accounts.Add(new AccountNameRow(Id(3), "Carol", "King"));   // made in warn mode: allowed and not recorded when it looked like another; here simply not recorded
+            Assert.That(store.OwnerOfKey(NameSet.Account, ConfusableSkeleton.Of("Carol.King")), Is.Null);
+
+            audit.ResumeBackfill(NameSet.Account);
+
+            Assert.That(store.OwnerOfKey(NameSet.Account, ConfusableSkeleton.Of("Carol.King")), Is.EqualTo(Id(3)));
+        }
+
+        [Test]
+        public void TheResumeTakesAPausePerPageSoItDoesNotHammerTheDatabaseAndIsBoundedByPageCount()
+        {
+            (MemoryNameStore store, NameAudit audit, List<TimeSpan> pauses) = MakeWithPauses();
+            for (int i = 1; i <= 450; i++)
+                store.Accounts.Add(new AccountNameRow(Id(i), "First" + i, "Last" + i));
+
+            audit.ResumeBackfill(NameSet.Account);
+
+            Assert.That(pauses, Has.Count.EqualTo(2), "450 names are three pages of 200: a pause after each page that has a next one");
+            Assert.That(pauses.All(p => p >= NameAudit.StartupPagePause), Is.True);
+            Assert.That(NameAudit.StartupPagePause, Is.GreaterThan(TimeSpan.Zero));
+            Assert.That(audit.ResumeBackfill(NameSet.Account).Scanned, Is.EqualTo(0));
+            Assert.That(pauses, Has.Count.EqualTo(2), "nothing to do, nothing to wait for");
+        }
+
+        [Test]
+        public void TheResumeStopsWhenItIsCancelled()
+        {
+            (MemoryNameStore store, NameAudit audit, _) = MakeWithPauses();
+            for (int i = 1; i <= 450; i++)
+                store.Accounts.Add(new AccountNameRow(Id(i), "First" + i, "Last" + i));
+            using System.Threading.CancellationTokenSource cancel = new System.Threading.CancellationTokenSource();
+            cancel.Cancel();
+
+            NameAudit.ResumeResult result = audit.ResumeBackfill(NameSet.Account, cancel.Token);
+
+            Assert.That(result.Scanned, Is.EqualTo(0));
+            Assert.That(store.CountWithoutKey(NameSet.Account), Is.EqualTo(450));
+        }
+
+        [Test]
+        public void TheResumeSaysHowManyNamesHaveNoKeyAtItsStartAndHowItEnded()
+        {
+            using (Halcyon.Framework.Tests.Health.LogCapture log = new Halcyon.Framework.Tests.Health.LogCapture(log4net.Core.Level.Info))
+            {
+                (MemoryNameStore store, NameAudit audit, _) = MakeWithPauses();
+                for (int i = 1; i <= 5; i++)
+                    store.Accounts.Add(new AccountNameRow(Id(i), "First" + i, "Last" + i));
+                store.Accounts.Add(new AccountNameRow(Id(6), "Bob", "Smith"));
+                audit.Backfill(NameSet.Account, null, 200);
+                store.Accounts.Add(new AccountNameRow(Id(7), "B0b", "Smith"));   // a look-alike made beside Bob by the toolkit: every key of it is Bob's
+                store.Accounts.Add(new AccountNameRow(Id(8), "Dave", "Dee"));
+                log.Clear();
+
+                NameAudit.ResumeResult result = audit.ResumeBackfill(NameSet.Account);
+
+                List<string> lines = log.Events.Where(e => e.Level == log4net.Core.Level.Info).Select(e => e.RenderedMessage).ToList();
+                Assert.That(lines.Any(l => l.Contains("2 of 8 account names have no key", StringComparison.Ordinal)), Is.True, string.Join(" | ", lines));
+                Assert.That(lines.Any(l => l.Contains("recorded", StringComparison.OrdinalIgnoreCase) && l.Contains("1 ", StringComparison.Ordinal) && l.Contains("still", StringComparison.OrdinalIgnoreCase)), Is.True, string.Join(" | ", lines));
+                Assert.That(result.StillMissing, Is.EqualTo(1), "the look-alike's every key is Bob's, so it holds none of its own; that is a conflict the report lists, never a thing to change");
+                Assert.That(string.Join(" ", lines), Does.Not.Contain("Smith").And.Not.Contain("Dave"), "no name in the log");
+            }
+        }
+
+        [Test]
+        public void ANameTooLongToTakeASkeletonOfStaysUnrecordedAndTheResumeEndsAnyway()
+        {
+            (MemoryNameStore store, NameAudit audit, _) = MakeWithPauses();
+            store.Accounts.Add(new AccountNameRow(Id(1), new string('a', 300), "Long"));
+            store.Accounts.Add(new AccountNameRow(Id(2), "Fine", "Name"));
+
+            NameAudit.ResumeResult result = audit.ResumeBackfill(NameSet.Account);
+
+            Assert.That(result.StillMissing, Is.EqualTo(1));
+            Assert.That(store.OwnerOfKey(NameSet.Account, ConfusableSkeleton.Of("Fine.Name")), Is.EqualTo(Id(2)));
+        }
+
+        // ---- what an operator sees of the unrecorded ----
+
+        [Test]
+        public void TheStatusCountsTheWholeSetAndNotAPage()
+        {
+            (MemoryNameStore store, NameAudit audit, _) = MakeWithPauses();
+            for (int i = 1; i <= 450; i++)
+                store.Accounts.Add(new AccountNameRow(Id(i), "First" + i, "Last" + i));
+            audit.Backfill(NameSet.Account, null, 200);
+            store.Groups.Add(new NamedId(Id(1), "Some Group"));
+
+            NameAudit.SetStatus accounts = audit.Status(NameSet.Account);
+            NameAudit.SetStatus groups = audit.Status(NameSet.Group);
+
+            Assert.That((accounts.Names, accounts.Unrecorded), Is.EqualTo((450, 250)), "more than the 200 of a page");
+            Assert.That((groups.Names, groups.Unrecorded), Is.EqualTo((1, 1)));
+            Assert.That(accounts.OrphanKeys, Is.EqualTo(0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => audit.Status(NameSet.Region));
+        }
+
+        [Test]
+        public void TheConflictReportSaysHowManyNamesOfTheWholeSetHaveNoKeyOnItsFirstPage()
+        {
+            (MemoryNameStore store, NameAudit audit, _) = MakeWithPauses();
+            for (int i = 1; i <= 450; i++)
+                store.Accounts.Add(new AccountNameRow(Id(i), "First" + i, "Last" + i));
+            audit.Backfill(NameSet.Account, null, 200);
+
+            ConflictPage first = audit.Conflicts(NameSet.Account, null, 200);
+            ConflictPage second = audit.Conflicts(NameSet.Account, first.Next, 200);
+
+            Assert.That(first.UnrecordedTotal, Is.EqualTo(250));
+            Assert.That(second.UnrecordedTotal, Is.Null, "one count for the whole set is asked once, on the first page");
+            store.Regions.Add(new NamedId(Id(1), "Sunset Isle"));
+            Assert.That(audit.Conflicts(NameSet.Region, null, 200).UnrecordedTotal, Is.Null, "a set compared in memory has no table of keys");
+        }
+
+        // ---- keys whose owner is gone ----
+
+        [Test]
+        public void AKeyWhoseOwnerIsGoneIsAnOrphanOnlyOnceItIsOldEnoughAndOnlyAnOrphanCanBeFreed()
+        {
+            (MemoryNameStore store, NameAudit audit, _) = MakeWithPauses();
+            long now = 1_000_000;
+            store.UnixNow = () => now;
+            store.Accounts.Add(new AccountNameRow(Id(1), "Alice", "Jones"));
+            audit.Backfill(NameSet.Account, null, 200);                                  // Alice's key: the owner exists
+            store.PutKey(NameSet.Account, "orphan-old", Id(50), now - 3600);              // a crash between the claim and the insert, an hour ago
+            store.PutKey(NameSet.Account, "creation-in-flight", Id(51), now - 5);         // a creation under way: its account is not stored yet
+            string oldHash = MySQLNameStore.HashOf("orphan-old");
+
+            Assert.That(audit.Status(NameSet.Account).OrphanKeys, Is.EqualTo(1), "the one that is old enough and has no owner");
+            OrphanPage page = audit.Orphans(NameSet.Account, null, 200);
+            Assert.That(page.Items.Select(o => (o.Hash, o.OwnerId)), Is.EqualTo(new[] { (oldHash, Id(50)) }));
+
+            Assert.That(audit.ReleaseOrphan(NameSet.Account, MySQLNameStore.HashOf(ConfusableSkeleton.Of("Alice.Jones"))), Is.False, "a key of an account that exists is never freed by this");
+            Assert.That(audit.ReleaseOrphan(NameSet.Account, MySQLNameStore.HashOf("creation-in-flight")), Is.False, "nor one that is too young to be an orphan");
+            Assert.That(audit.ReleaseOrphan(NameSet.Account, oldHash), Is.True);
+            Assert.That(store.OwnerOfKey(NameSet.Account, "orphan-old"), Is.Null, "freed: the name is free again");
+            Assert.That(store.OwnerOfKey(NameSet.Account, ConfusableSkeleton.Of("Alice.Jones")), Is.EqualTo(Id(1)));
+            Assert.That(audit.ReleaseOrphan(NameSet.Account, oldHash), Is.False, "a second time there is none");
+        }
+
+        [Test]
+        public void TheOrphansArePagedAndBoundedAndEachSetHasItsOwn()
+        {
+            (MemoryNameStore store, NameAudit audit, _) = MakeWithPauses();
+            store.UnixNow = () => 1_000_000;
+            for (int i = 0; i < 5; i++)
+                store.PutKey(NameSet.Group, "g-orphan-" + i, Id(100 + i), 0);
+            store.PutKey(NameSet.Account, "a-orphan", Id(200), 0);
+
+            List<string> seen = new List<string>();
+            string after = null;
+            do
+            {
+                OrphanPage page = audit.Orphans(NameSet.Group, after, 2);
+                Assert.That(page.Items.Count, Is.LessThanOrEqualTo(2));
+                seen.AddRange(page.Items.Select(o => o.Hash));
+                after = page.Next;
+            }
+            while (after != null);
+
+            Assert.That(seen, Has.Count.EqualTo(5));
+            Assert.That(seen, Is.Ordered.Using<string>(StringComparer.Ordinal));
+            Assert.That(audit.Orphans(NameSet.Account, null, 200).Items, Has.Count.EqualTo(1));
+            Assert.That(audit.Orphans(NameSet.Group, null, 100000).Items, Has.Count.LessThanOrEqualTo(NameAudit.PageLimit));
         }
 
         // ---- the display names that look like a name ----

@@ -875,8 +875,8 @@ namespace Halcyon.Admin
             new CommandSpec
             {
                 Group = "names", Verb = "conflicts", Method = "GET", Route = "/v1/names/conflicts", Needs = "names:read",
-                View = ViewSpec.Rows("conflicts", "id", "name", "kind", "otherIds"),
-                Summary = "Reports the names that exist already and conflict: a name that looks like another of its set (lookalike, with the other ids) or matches a reserved pattern (reserved). One page of at most 200 names of the set; run it again with --cursor until it stops saying More. A report: nothing is changed. A page that says some names are unrecorded needs names backfill first.",
+                View = ViewSpec.RowsWithFooter("conflicts", new[] { "unrecordedTotal" }, "id", "name", "kind", "otherIds"),
+                Summary = "Reports the names that exist already and conflict: a name that looks like another of its set (lookalike, with the other ids) or matches a reserved pattern (reserved). One page of at most 200 names of the set; run it again with --cursor until it stops saying More. A report: nothing is changed. The first page ends with unrecordedTotal, how many names of the whole set hold no key of their own (names status says it too); names backfill records them. names:read shows the names and ids of accounts: by design, as users:read does.",
                 Params = new[] { Query("set", ParamType.String, "accounts, groups, regions or estates.", required: true, arg: "SET"), Query("cursor", ParamType.String, "Where the last page ended (its More line gives it)."), Limit() },
             },
             new CommandSpec
@@ -885,6 +885,30 @@ namespace Halcyon.Admin
                 View = ViewSpec.Record("set", "scanned", "written", "next"),
                 Summary = "Records the look-alike keys of one page of the accounts or groups that exist (at most 200). Run it again with --cursor until next is empty. Bounded and safe to repeat; the first holder of a key keeps it, and an existing conflict is never changed, only reported (names conflicts). The user server does the first full pass itself at start-up.",
                 Params = new[] { Query("set", ParamType.String, "accounts or groups.", required: true, arg: "SET"), Query("cursor", ParamType.String, "Where the last page ended (the answer's next)."), Limit() },
+            },
+            new CommandSpec
+            {
+                Group = "names", Verb = "status", Method = "GET", Route = "/v1/names/status", Needs = "names:read",
+                View = ViewSpec.Rows("sets", "set", "names", "unrecorded", "orphanKeys"),
+                Summary = "Shows how the look-alike keys of the accounts and the groups stand, counted over the whole sets: the names of each, how many hold no key of their own (the user server records the ones not recorded yet at every start; names backfill does it on demand; a name every key of which is another's stays here and is a conflict) and how many keys have no owner (names orphans). Counts only, no name (point --url at the user server).",
+            },
+            new CommandSpec
+            {
+                Group = "names", Verb = "orphans", Method = "GET", Route = "/v1/names/orphans", Needs = "names:read",
+                View = ViewSpec.Rows("orphans", "hash", "ownerId", "recorded"),
+                Summary = "Lists the look-alike keys whose owner no longer exists (a crash between recording a key and storing the account or group, or an account the website toolkit deleted): such a key makes a name look like one nobody has. One page of at most 200, run it again with --cursor until it stops saying More. Only keys older than ten minutes. names release frees one.",
+                Params = new[] { Query("set", ParamType.String, "accounts or groups.", required: true, arg: "SET"), Query("cursor", ParamType.String, "Where the last page ended (its More line gives it)."), Limit() },
+            },
+            new CommandSpec
+            {
+                Group = "names", Verb = "release", Method = "DELETE", Route = "/v1/names/orphans/{set}/{hash}", Needs = "names:write",
+                View = ViewSpec.Record("set", "hash", "released"),
+                Summary = "Frees one orphan look-alike key by its hash (names orphans lists them), so the name it blocked can be used again. Only an orphan is deleted: a key of an account or group that exists is refused (key_not_found). The audit line names the set, never the key. No name is changed.",
+                Params = new[]
+                {
+                    new ParamSpec { Name = "set", In = ParamIn.Path, Type = ParamType.String, Required = true, Arg = "SET", Help = "accounts or groups." },
+                    new ParamSpec { Name = "hash", In = ParamIn.Path, Type = ParamType.String, Required = true, Arg = "HASH", Help = "The key's hash: the 64 hexadecimal characters names orphans shows." },
+                },
             },
             new CommandSpec
             {

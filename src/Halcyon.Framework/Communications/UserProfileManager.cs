@@ -1349,7 +1349,19 @@ namespace Halcyon.Framework.Communications
             bool claimed = false;
             if (names != null)
             {
-                NameVerdict verdict = names.Admit(NameSet.Account, AccountRules.CanonicalUserName(firstName, lastName), uuid.ToString(), allowReservedName);
+                NameVerdict verdict;
+                try
+                {
+                    verdict = names.Admit(NameSet.Account, AccountRules.CanonicalUserName(firstName, lastName), uuid.ToString(), allowReservedName);
+                }
+                catch (Exception e)
+                {
+                    // The name tables cannot be used (core upgrade 20 has not been run, or the database is away): no account is made rather than one the policy could not check, and the caller sees the failure
+                    // every account that could not be stored gets. The hint is the group path's; the exception's type, never its message (it may quote a statement), and no name.
+                    m_log.ErrorFormat("[USERSTORAGE]: The look-alike check of a new account name failed ({0}); the account was not created. Run hc-database --upgrade --type core (core upgrade 20), or set [NamePolicy] Confusables = off", e.GetType().Name);
+                    return UUID.Zero;
+                }
+
                 if (names.Refuses(verdict))
                 {
                     refusal = verdict;
@@ -1365,9 +1377,26 @@ namespace Halcyon.Framework.Communications
             }
             catch
             {
+                // The release may fail too (the database is away): that must not replace the exception that made it necessary.
                 if (claimed)
-                    names.Release(NameSet.Account, uuid.ToString());
+                    ReleaseClaim(names, uuid);
                 throw;
+            }
+        }
+
+        /// <summary>
+        /// Forgets the skeleton keys a creation that did not finish had claimed. A failure to do it is logged (the type only) and never thrown: the key then reads as a look-alike of an account nobody has until an operator
+        /// frees it (<c>halcyon-admin names orphans</c>, <c>names release</c>), which is better than losing the failure that made the release necessary.
+        /// </summary>
+        private void ReleaseClaim(NameGuard names, UUID uuid)
+        {
+            try
+            {
+                names.Release(NameSet.Account, uuid.ToString());
+            }
+            catch (Exception e)
+            {
+                m_log.WarnFormat("[USERSTORAGE]: The look-alike key of the new account {0} could not be released ({1}); it stays and makes a look-alike of the name unavailable until halcyon-admin names orphans lists it and names release frees it", uuid, e.GetType().Name);
             }
         }
 
@@ -1401,7 +1430,7 @@ namespace Halcyon.Framework.Communications
             {
                 // The row was not stored: the name is not taken, so its skeleton is not either.
                 if (claimed)
-                    names.Release(NameSet.Account, uuid.ToString());
+                    ReleaseClaim(names, uuid);
                 return UUID.Zero;
             }
             else

@@ -118,9 +118,15 @@ namespace Halcyon.Admin
         /// <summary>The columns of a list, or the fields of a record, by API name (the test holds them to the answer's schema), in order.</summary>
         public string[] Columns { get; init; }
 
+        /// <summary>For a list: scalar properties of the answer printed after the rows as <c>name: value</c> when the answer has them (the whole-set count of a page of the conflict report). The test holds them to the answer's schema.</summary>
+        public string[] Footer { get; init; } = Array.Empty<string>();
+
         public static ViewSpec Record(params string[] fields) => new ViewSpec { Columns = fields };
 
         public static ViewSpec Rows(string list, params string[] columns) => new ViewSpec { List = list, Columns = columns };
+
+        /// <summary>The same rows, with scalar properties of the answer printed after them.</summary>
+        public static ViewSpec RowsWithFooter(string list, string[] footer, params string[] columns) => new ViewSpec { List = list, Columns = columns, Footer = footer };
 
         /// <summary>The fields of an issued token's details: shown beside the token, never the token.</summary>
         public static ViewSpec TokenDetails() => new ViewSpec { Path = "details", Columns = new[] { "tokenId", "kind", "label", "scopes", "issuedAt", "expiresAt" } };

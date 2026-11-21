@@ -27,8 +27,26 @@ namespace Halcyon.AdminApi.Names
     /// <summary>One existing name that conflicts: <see cref="Kind"/> is <c>lookalike</c> or <c>reserved</c>; <see cref="OtherIds"/> are the others of its set it looks like.</summary>
     public sealed record NameConflictModel(string Id, string Name, string Kind, IReadOnlyList<string> OtherIds);
 
-    /// <summary>One page of the conflict report. <see cref="Next"/> is the cursor of the next page, or null at the end; <see cref="Unrecorded"/> is how many names of this page have no skeleton recorded (run the backfill).</summary>
-    public sealed record ConflictPageModel(string Set, IReadOnlyList<NameConflictModel> Conflicts, int Scanned, int Unrecorded, string Next);
+    /// <summary>
+    /// One page of the conflict report. <see cref="Next"/> is the cursor of the next page, or null at the end; <see cref="Unrecorded"/> is how many names of this page have no skeleton recorded (run the backfill);
+    /// <see cref="UnrecordedTotal"/> is how many names of the whole set hold no key of their own (one count, given on the first page; null on a later page and for regions and estates).
+    /// </summary>
+    public sealed record ConflictPageModel(string Set, IReadOnlyList<NameConflictModel> Conflicts, int Scanned, int Unrecorded, string Next, int? UnrecordedTotal);
+
+    /// <summary>How the keys of one set stand: its names, how many hold no key of their own, and how many keys have no owner.</summary>
+    public sealed record NameSetStatusModel(string Set, int Names, int Unrecorded, int OrphanKeys);
+
+    /// <summary>The look-alike policy (<c>off</c>, <c>warn</c> or <c>refuse</c>) and how the keys of the accounts and the groups stand: counts over the whole sets.</summary>
+    public sealed record NameStatusModel(string Policy, IReadOnlyList<NameSetStatusModel> Sets);
+
+    /// <summary>A key whose owner no longer exists: <see cref="Hash"/> is what <c>names release</c> takes.</summary>
+    public sealed record OrphanKeyModel(string Hash, string OwnerId, DateTimeOffset Recorded);
+
+    /// <summary>One page of the orphan keys of a set.</summary>
+    public sealed record OrphanPageModel(string Set, IReadOnlyList<OrphanKeyModel> Orphans, string Next);
+
+    /// <summary>The answer to freeing one orphan key.</summary>
+    public sealed record OrphanReleasedModel(string Set, string Hash, bool Released);
 
     /// <summary>One page of the backfill.</summary>
     public sealed record BackfillPageModel(string Set, int Scanned, int Written, string Next);
@@ -121,12 +139,12 @@ namespace Halcyon.AdminApi.Names
                         return ops.ReadAsync(context, () =>
                         {
                             ConflictPage page = audit.Conflicts(nameSet, cursor, limit ?? NameAudit.PageLimit);
-                            return Task.FromResult<IResult>(TypedResults.Ok(new ConflictPageModel(set.ToLowerInvariant(), page.Items.Select(c => new NameConflictModel(c.Id, c.Name, c.Kind, c.OtherIds)).ToList(), page.Scanned, page.Unrecorded, page.Next)));
+                            return Task.FromResult<IResult>(TypedResults.Ok(new ConflictPageModel(set.ToLowerInvariant(), page.Items.Select(c => new NameConflictModel(c.Id, c.Name, c.Kind, c.OtherIds)).ToList(), page.Scanned, page.Unrecorded, page.Next, page.UnrecordedTotal)));
                         });
                     })
                     .RequireScope(Scopes.NamesRead)
                     .WithName("listNameConflicts")
-                    .WithSummary("The names that exist already and conflict (a page of at most 200 names of the set and the cursor of the next): a name another of its set already holds a skeleton key of (lookalike, with the other ids) or one that matches a reserved pattern (reserved). A report: nothing is changed. unrecorded counts the names of the page with no skeleton recorded: run the backfill first.")
+                    .WithSummary("The names that exist already and conflict (a page of at most 200 names of the set and the cursor of the next): a name another of its set already holds a skeleton key of (lookalike, with the other ids) or one that matches a reserved pattern (reserved). A report: nothing is changed. unrecorded counts the names of the page with no skeleton recorded and unrecordedTotal (first page only) the names of the whole set that hold no key of their own: run the backfill, or see names status. It lists account and group names and ids, so names:read shows what users:read shows of an account's name: by design, an operator who reads look-alikes sees those names.")
                     .Produces<ConflictPageModel>(StatusCodes.Status200OK)
                     .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status429TooManyRequests, StatusCodes.Status503ServiceUnavailable);
 
@@ -146,6 +164,56 @@ namespace Halcyon.AdminApi.Names
                     .Produces<BackfillPageModel>(StatusCodes.Status200OK)
                     .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status429TooManyRequests, StatusCodes.Status503ServiceUnavailable);
 
+                group.MapGet("/status", (HttpContext context, AdminOperations ops) =>
+                        ops.ReadAsync(context, () =>
+                        {
+                            List<NameSetStatusModel> sets = new List<NameSetStatusModel>();
+                            foreach ((string name, NameSet set) in new[] { ("accounts", NameSet.Account), ("groups", NameSet.Group) })
+                            {
+                                NameAudit.SetStatus status = audit.Status(set);
+                                sets.Add(new NameSetStatusModel(name, status.Names, status.Unrecorded, status.OrphanKeys));
+                            }
+
+                            return Task.FromResult<IResult>(TypedResults.Ok(new NameStatusModel(guard.Mode.ToString().ToLowerInvariant(), sets)));
+                        }))
+                    .RequireScope(Scopes.NamesRead)
+                    .WithName("getNameStatus")
+                    .WithSummary("How the look-alike keys of the accounts and the groups stand, counted over the whole sets (not a page): the policy, the names of each set, how many hold no key of their own (unrecorded: not recorded yet, or every key of the name is another's; the user server records the first kind at every start, and names backfill does it on demand) and how many keys have no owner (orphanKeys: names orphans lists them). Counts only: no name.")
+                    .Produces<NameStatusModel>(StatusCodes.Status200OK)
+                    .ProducesApiErrors(StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status429TooManyRequests, StatusCodes.Status503ServiceUnavailable);
+
+                group.MapGet("/orphans", (string set, string cursor, int? limit, HttpContext context, AdminOperations ops) =>
+                    {
+                        if (!TrySet(set, out NameSet nameSet) || (nameSet != NameSet.Account && nameSet != NameSet.Group) || !ValidHash(cursor, true) || limit < 1 || limit > NameAudit.PageLimit)
+                            return Task.FromResult<IResult>(OperationErrors.BadRequest("set is accounts or groups; cursor is the one an earlier page gave; limit is 1 to " + NameAudit.PageLimit + "."));
+                        return ops.ReadAsync(context, () =>
+                        {
+                            OrphanPage page = audit.Orphans(nameSet, cursor, limit ?? NameAudit.PageLimit);
+                            return Task.FromResult<IResult>(TypedResults.Ok(new OrphanPageModel(set.ToLowerInvariant(), page.Items.Select(o => new OrphanKeyModel(o.Hash, o.OwnerId, DateTimeOffset.FromUnixTimeSeconds(o.RecordedUnix))).ToList(), page.Next)));
+                        });
+                    })
+                    .RequireScope(Scopes.NamesRead)
+                    .WithName("listOrphanNameKeys")
+                    .WithSummary("The look-alike keys whose owner no longer exists, one page of at most 200 and the cursor of the next (a crash between recording a key and storing the account or group leaves one, and so does an account the website toolkit deleted): such a key reads as a look-alike of a name nobody has. Only keys older than ten minutes are listed (a creation under way is not an orphan). A read: names release frees one. It returns the owner's id, so names:read shows what users:read shows: by design.")
+                    .Produces<OrphanPageModel>(StatusCodes.Status200OK)
+                    .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status429TooManyRequests, StatusCodes.Status503ServiceUnavailable);
+
+                group.MapDelete("/orphans/{set}/{hash}", (string set, string hash, HttpContext context, AdminOperations ops) =>
+                    {
+                        if (!TrySet(set, out NameSet nameSet) || (nameSet != NameSet.Account && nameSet != NameSet.Group) || !ValidHash(hash, false))
+                            return Task.FromResult<IResult>(OperationErrors.BadRequest("set is accounts or groups; hash is the 64 hexadecimal characters names orphans shows."));
+                        string lower = hash.ToLowerInvariant();
+                        return ops.RunAsync(context, new OperationSpec("names.orphans.release", set.ToLowerInvariant() + "-key", RateClass.Write, Idempotent: false), null, () =>
+                            Task.FromResult(audit.ReleaseOrphan(nameSet, lower)
+                                ? OperationOutcome.Ok(new OrphanReleasedModel(set.ToLowerInvariant(), lower, true))
+                                : OperationOutcome.Refused(StatusCodes.Status404NotFound, ApiErrors.KeyNotFound, "There is no orphan key with that hash (a key whose owner exists is never freed here).")));
+                    })
+                    .RequireScope(Scopes.NamesWrite)
+                    .WithName("releaseOrphanNameKey")
+                    .WithSummary("Frees one orphan key by its hash (names orphans lists them), so the name it blocked can be used again. Only an orphan is deleted: a key of an account or group that exists is never freed by this (404 key_not_found). The audit line names the set, never the key. No name is changed.")
+                    .Produces<OrphanReleasedModel>(StatusCodes.Status200OK)
+                    .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status404NotFound, StatusCodes.Status429TooManyRequests, StatusCodes.Status503ServiceUnavailable);
+
                 group.MapGet("/lookalikes", (string name, string cursor, int? limit, HttpContext context, AdminOperations ops) =>
                     {
                         if (string.IsNullOrEmpty(name) || name.Length > ConfusableSkeleton.MaxInputLength || !ValidCursor(cursor) || limit < 1 || limit > NameAudit.PageLimit)
@@ -158,7 +226,7 @@ namespace Halcyon.AdminApi.Names
                     })
                     .RequireScope(Scopes.NamesRead)
                     .WithName("findLookalikeDisplayNames")
-                    .WithSummary("The display names that look like a name (the same skeleton, either key): one page of at most 200 display names after the cursor, and the cursor of the next (null at the end). A read, audited by its operation and never its text; it restricts no display name (display names are not held to the look-alike rule).")
+                    .WithSummary("The display names that look like a name (the same skeleton, either key): one page of at most 200 display names after the cursor, and the cursor of the next (null at the end). A read, audited by its operation and never its text; it restricts no display name (display names are not held to the look-alike rule). It returns display names with the account ids they belong to, so names:read shows what users:read shows of an account: by design, an operator who reads look-alikes sees those names.")
                     .Produces<LookalikePageModel>(StatusCodes.Status200OK)
                     .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status429TooManyRequests, StatusCodes.Status503ServiceUnavailable);
             });
@@ -174,6 +242,15 @@ namespace Halcyon.AdminApi.Names
                 case "estates": set = NameSet.Estate; return true;
                 default: set = NameSet.Account; return false;
             }
+        }
+
+        // An orphan key's hash is 64 hexadecimal characters (the cursor of an earlier page is one, or absent).
+        private static bool ValidHash(string text, bool optional)
+        {
+            if (text == null)
+                return optional;
+
+            return text.Length == 64 && text.All(c => (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'));
         }
 
         // A cursor is an id the API itself returned: a UUID or an estate's number. Anything else is refused before it reaches a query.

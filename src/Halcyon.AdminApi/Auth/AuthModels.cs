@@ -121,6 +121,7 @@ namespace Halcyon.AdminApi.Auth
         public const string PatternExists = "pattern_exists";
         public const string PatternListFull = "pattern_list_full";
         public const string PatternNotFound = "pattern_not_found";
+        public const string KeyNotFound = "key_not_found";
         public const string PasswordRequired = "password_required";
 
         // Region definition routes (handoff brief 11 stage 2). name_taken is shared with the account routes.

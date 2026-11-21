@@ -48,16 +48,22 @@ namespace Halcyon.Data.MySQL
             return set == NameSet.Account || set == NameSet.Group;
         }
 
-        private static Dictionary<string, object> KeyParameters(NameSet set, IReadOnlyList<string> keys, string ownerId, out string markers, bool values)
+        /// <summary>
+        /// The parameters and markers of a statement over the keys of one name. <b>The keys are sorted by their hash</b>: two statements that take several rows of the primary key lock them in the order
+        /// they are written, so two creations (or a creation and the backfill) that wrote the same rows in different orders could each hold a lock the other waits for (error 1213, a deadlock); one canonical order cannot.
+        /// A deadlock that happens all the same is run again by the data layer (<c>MySQLSimpleDB</c> runs a statement outside a transaction again, three times, after a wait), so there is no second retry here.
+        /// </summary>
+        internal static Dictionary<string, object> KeyParameters(NameSet set, IReadOnlyList<string> keys, string ownerId, out string markers, bool values)
         {
             Dictionary<string, object> parms = new Dictionary<string, object> { { "?set", (int)set } };
             if (ownerId != null)
                 parms["?owner"] = ownerId;
 
+            List<string> hashes = keys.Select(HashOf).Distinct(StringComparer.Ordinal).OrderBy(h => h, StringComparer.Ordinal).ToList();
             List<string> parts = new List<string>();
-            for (int i = 0; i < keys.Count; i++)
+            for (int i = 0; i < hashes.Count; i++)
             {
-                parms["?h" + i.ToString(CultureInfo.InvariantCulture)] = HashOf(keys[i]);
+                parms["?h" + i.ToString(CultureInfo.InvariantCulture)] = hashes[i];
                 parts.Add(values ? "(?set, ?h" + i.ToString(CultureInfo.InvariantCulture) + ", ?owner, UNIX_TIMESTAMP())" : "?h" + i.ToString(CultureInfo.InvariantCulture));
             }
 
@@ -131,22 +137,27 @@ namespace Halcyon.Data.MySQL
             if (owners.Count > MaxBatch)
                 throw new ArgumentException("At most " + MaxBatch + " owners are seeded at once.", nameof(owners));
 
-            Dictionary<string, object> parms = new Dictionary<string, object> { { "?set", (int)set } };
-            List<string> tuples = new List<string>();
-            int n = 0;
+            // One order of the primary key whatever the order of the owners (see KeyParameters); the sort is stable, so for a key two owners share, the first owner of the batch is still the first holder.
+            List<KeyValuePair<string, string>> rows = new List<KeyValuePair<string, string>>();
             foreach (KeyValuePair<string, string[]> owner in owners)
             {
                 foreach (string key in owner.Value)
-                {
-                    string i = n++.ToString(CultureInfo.InvariantCulture);
-                    parms["?h" + i] = HashOf(key);
-                    parms["?o" + i] = owner.Key;
-                    tuples.Add("(?set, ?h" + i + ", ?o" + i + ", UNIX_TIMESTAMP())");
-                }
+                    rows.Add(new KeyValuePair<string, string>(HashOf(key), owner.Key));
             }
 
-            if (tuples.Count == 0)
+            if (rows.Count == 0)
                 return 0;
+
+            Dictionary<string, object> parms = new Dictionary<string, object> { { "?set", (int)set } };
+            List<string> tuples = new List<string>();
+            int n = 0;
+            foreach (KeyValuePair<string, string> row in rows.OrderBy(r => r.Key, StringComparer.Ordinal))
+            {
+                string i = n++.ToString(CultureInfo.InvariantCulture);
+                parms["?h" + i] = row.Key;
+                parms["?o" + i] = row.Value;
+                tuples.Add("(?set, ?h" + i + ", ?o" + i + ", UNIX_TIMESTAMP())");
+            }
 
             using (ISimpleDB conn = m_connections.GetConnection())
             {
@@ -178,6 +189,122 @@ namespace Halcyon.Data.MySQL
             using (ISimpleDB conn = m_connections.GetConnection())
             {
                 return conn.QueryWithResults("SELECT DISTINCT owner_id FROM name_skeletons WHERE name_set = ?set AND skeleton_hash IN (" + markers + ")", parms).Select(r => r["owner_id"]).ToList();
+            }
+        }
+
+        // ---- names that hold no key, and keys that hold no name ----
+
+        /// <summary>How old a key must be (seconds) before it can be an orphan: a creation that is under way has claimed its key and has not stored its account yet, and that is no orphan.</summary>
+        public const int OrphanGraceSeconds = 600;
+
+        // The table that holds the owners of a set, and its id column. The id columns are the three-byte utf8 of the old schemas and name_skeletons.owner_id is utf8mb4: a comparison between them says which
+        // side is converted, so that the side that has the index is the one that is not (the probe is converted, never the column that is searched).
+        private static (string Table, string Id) OwnerTable(NameSet set)
+        {
+            switch (set)
+            {
+                case NameSet.Account: return ("users", "UUID");
+                case NameSet.Group: return ("osgroup", "GroupID");
+                default: throw new ArgumentOutOfRangeException(nameof(set));
+            }
+        }
+
+        private static string NoKeyOfItsOwn(NameSet set, string alias)
+        {
+            return "NOT EXISTS (SELECT 1 FROM name_skeletons s WHERE s.name_set = ?set AND s.owner_id = CONVERT(" + alias + "." + OwnerTable(set).Id + " USING utf8mb4) COLLATE utf8mb4_unicode_520_ci)";
+        }
+
+        private static string NoOwner(NameSet set)
+        {
+            (string table, string id) = OwnerTable(set);
+            return "NOT EXISTS (SELECT 1 FROM " + table + " o WHERE o." + id + " = CONVERT(s.owner_id USING utf8mb3))";
+        }
+
+        private static int Count(ISimpleDB conn, string sql, Dictionary<string, object> parms)
+        {
+            return int.Parse(conn.QueryWithResults(sql, parms)[0]["n"], CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>How many names the set has (accounts: the rows of <c>users</c>; groups: the rows of <c>osgroup</c>).</summary>
+        public virtual int CountNames(NameSet set)
+        {
+            (string table, _) = OwnerTable(set);
+            using (ISimpleDB conn = m_connections.GetConnection())
+            {
+                return Count(conn, "SELECT COUNT(*) AS n FROM " + table, new Dictionary<string, object>());
+            }
+        }
+
+        /// <summary>
+        /// How many names of the set have <b>no key of their own</b> recorded: not yet recorded (a crash halfway through the backfill, an account made by the website toolkit, a grid that ran in <c>warn</c>), or every
+        /// one of its keys is held by another name (a look-alike that was never recorded; the conflict report lists it). One count over the whole set, an indexed probe for each name.
+        /// </summary>
+        public virtual int CountWithoutKey(NameSet set)
+        {
+            (string table, _) = OwnerTable(set);
+            using (ISimpleDB conn = m_connections.GetConnection())
+            {
+                return Count(conn, "SELECT COUNT(*) AS n FROM " + table + " u WHERE " + NoKeyOfItsOwn(set, "u"), new Dictionary<string, object> { { "?set", (int)set } });
+            }
+        }
+
+        /// <summary>Accounts that hold no key of their own, in id order after <paramref name="afterId"/> (the resumed backfill reads these).</summary>
+        public virtual IReadOnlyList<AccountNameRow> AccountsWithoutKeyAfter(string afterId, int limit)
+        {
+            using (ISimpleDB conn = m_connections.GetConnection())
+            {
+                return conn.QueryWithResults("SELECT u.UUID, u.username, u.lastname FROM users u WHERE u.UUID > ?after AND " + NoKeyOfItsOwn(NameSet.Account, "u") + " ORDER BY u.UUID LIMIT " + Bounded(limit),
+                    new Dictionary<string, object> { { "?after", afterId ?? string.Empty }, { "?set", (int)NameSet.Account } }).Select(r => new AccountNameRow(r["UUID"], r["username"], r["lastname"])).ToList();
+            }
+        }
+
+        /// <summary>Groups that hold no key of their own, in id order after <paramref name="afterId"/>.</summary>
+        public virtual IReadOnlyList<NamedId> GroupsWithoutKeyAfter(string afterId, int limit)
+        {
+            using (ISimpleDB conn = m_connections.GetConnection())
+            {
+                return conn.QueryWithResults("SELECT u.GroupID, u.Name FROM osgroup u WHERE u.GroupID > ?after AND " + NoKeyOfItsOwn(NameSet.Group, "u") + " ORDER BY u.GroupID LIMIT " + Bounded(limit),
+                    new Dictionary<string, object> { { "?after", afterId ?? string.Empty }, { "?set", (int)NameSet.Group } }).Select(r => new NamedId(r["GroupID"], r["Name"])).ToList();
+            }
+        }
+
+        /// <summary>
+        /// Keys whose owner no longer exists (a crash between the claim and the insert of the account or group; an account the website toolkit deleted), at least <see cref="OrphanGraceSeconds"/> old, in the order of
+        /// their hash after <paramref name="afterHash"/>. Such a key reads as a look-alike of a name nobody has, for ever, until <see cref="ReleaseOrphan"/> frees it.
+        /// </summary>
+        public virtual IReadOnlyList<OrphanKey> OrphanKeysAfter(NameSet set, string afterHash, int limit)
+        {
+            OwnerTable(set);
+            using (ISimpleDB conn = m_connections.GetConnection())
+            {
+                return conn.QueryWithResults("SELECT s.skeleton_hash, s.owner_id, s.recorded FROM name_skeletons s WHERE s.name_set = ?set AND s.skeleton_hash > ?after AND s.recorded < UNIX_TIMESTAMP() - ?grace AND " + NoOwner(set)
+                    + " ORDER BY s.skeleton_hash LIMIT " + Bounded(limit), new Dictionary<string, object> { { "?set", (int)set }, { "?after", afterHash ?? string.Empty }, { "?grace", OrphanGraceSeconds } })
+                    .Select(r => new OrphanKey(r["skeleton_hash"], r["owner_id"], long.Parse(r["recorded"], CultureInfo.InvariantCulture))).ToList();
+            }
+        }
+
+        /// <summary>How many orphan keys the set has (see <see cref="OrphanKeysAfter"/>).</summary>
+        public virtual int CountOrphanKeys(NameSet set)
+        {
+            OwnerTable(set);
+            using (ISimpleDB conn = m_connections.GetConnection())
+            {
+                return Count(conn, "SELECT COUNT(*) AS n FROM name_skeletons s WHERE s.name_set = ?set AND s.recorded < UNIX_TIMESTAMP() - ?grace AND " + NoOwner(set),
+                    new Dictionary<string, object> { { "?set", (int)set }, { "?grace", OrphanGraceSeconds } });
+            }
+        }
+
+        /// <summary>
+        /// Frees one orphan key. <b>Only an orphan is deleted</b>: the statement carries the whole test (the owner is gone, the key is older than <see cref="OrphanGraceSeconds"/>), so a key that belongs to an account or a
+        /// group that exists is never removed by this, whatever hash it is given. False when there is no such orphan.
+        /// </summary>
+        public virtual bool ReleaseOrphan(NameSet set, string hash)
+        {
+            OwnerTable(set);
+            using (ISimpleDB conn = m_connections.GetConnection())
+            {
+                return conn.QueryNoResults("DELETE s FROM name_skeletons s WHERE s.name_set = ?set AND s.skeleton_hash = ?hash AND s.recorded < UNIX_TIMESTAMP() - ?grace AND " + NoOwner(set),
+                    new Dictionary<string, object> { { "?set", (int)set }, { "?hash", hash ?? string.Empty }, { "?grace", OrphanGraceSeconds } }) > 0;
             }
         }
 
@@ -295,6 +422,9 @@ namespace Halcyon.Data.MySQL
             return Math.Max(1, Math.Min(limit, MaxBatch));
         }
     }
+
+    /// <summary>A key whose owner no longer exists: the hash of the skeleton (as stored), the owner's id and when it was recorded (seconds since the epoch).</summary>
+    public sealed record OrphanKey(string Hash, string OwnerId, long RecordedUnix);
 
     /// <summary>An account's id with the first and the last name it is stored with.</summary>
     public sealed record AccountNameRow(string Id, string FirstName, string LastName);

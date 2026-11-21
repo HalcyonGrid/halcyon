@@ -172,6 +172,10 @@ namespace Halcyon.Admin.Tests
                     properties = Schema(schemas, nested).GetProperty("properties");
                 }
 
+                JsonElement answerProperties = properties;
+                foreach (string footer in command.View.Footer)
+                    Assert.That(answerProperties.TryGetProperty(footer, out _), Is.True, command.Name + " prints " + footer + " after its rows, which the answer does not have");
+
                 if (command.View.List != null)
                 {
                     Assert.That(properties.TryGetProperty(command.View.List, out JsonElement list), Is.True, command.Name + " lists " + command.View.List);

@@ -176,8 +176,9 @@ namespace Halcyon.Grid.UserServer
         }
 
         /// <summary>
-        /// Records the skeleton keys of the accounts and the groups that exist, once, when none is recorded yet (core upgrade 20 has just been run): bounded pages, in the background, safe to repeat. An existing
-        /// conflict is not changed, only reported by <c>halcyon-admin names conflicts</c>. A database that has not had the upgrade is said so once, and the account names are then refused until it is run (or
+        /// Records the skeleton keys of the accounts and the groups that hold none, at every start, in the background (<see cref="Halcyon.Framework.Names.NameAudit.ResumeBackfill"/>: bounded pages with a pause between
+        /// them, resumed where an earlier run, a toolkit-made account or a grid that ran in <c>warn</c> left names without a key). It logs how many names have no key and how it ended. An existing conflict is not changed,
+        /// only reported by <c>halcyon-admin names conflicts</c>. A database that has not had the upgrade is said so once, and the account names are then refused until it is run (or
         /// <c>[NamePolicy] Confusables</c> is <c>off</c>).
         /// </summary>
         private static void BackfillNameSkeletons(Halcyon.Data.MySQL.MySQLNameStore store, Halcyon.Framework.Names.NameGuard guard)
@@ -186,11 +187,7 @@ namespace Halcyon.Grid.UserServer
             {
                 Halcyon.Framework.Names.NameAudit audit = new Halcyon.Framework.Names.NameAudit(store, guard);
                 foreach (Halcyon.Framework.Names.NameSet set in new[] { Halcyon.Framework.Names.NameSet.Account, Halcyon.Framework.Names.NameSet.Group })
-                {
-                    (int scanned, int written) = audit.BackfillWhenEmpty(set);
-                    if (scanned > 0)
-                        m_log.InfoFormat("[NAMES]: Recorded the look-alike keys of the existing {0} names: {1} names, {2} keys. Run halcyon-admin names conflicts to see any that look alike.", set.ToString().ToLowerInvariant(), scanned, written);
-                }
+                    audit.ResumeBackfill(set);
             }
             catch (Exception e)
             {
@@ -407,7 +404,7 @@ namespace Halcyon.Grid.UserServer
             }
 
             // The look-alike policy of the account names (handoff brief 62, part B): [NamePolicy] Confusables = off, warn or refuse (the default), the skeletons kept in core upgrade 20's table. Every account made from
-            // here on is checked and recorded by UserProfileManager.AddUser; the accounts and groups there are get their skeletons recorded once, in the background, when none is recorded yet.
+            // here on is checked and recorded by UserProfileManager.AddUser; the accounts and groups that have no skeleton recorded get it recorded, in the background, at every start.
             Halcyon.Framework.Names.NamePolicySettings namePolicy = Halcyon.Framework.Names.NamePolicySettings.From(m_configuration);
             Halcyon.Data.MySQL.MySQLNameStore nameStore = new Halcyon.Data.MySQL.MySQLNameStore(Cfg.DatabaseConnect);
             m_userDataBaseService.Names = new Halcyon.Framework.Names.NameGuard(nameStore, namePolicy);
