@@ -1,0 +1,220 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Net;
+using System.Net.Sockets;
+using Halcyon.Configuration;
+using Halcyon.Framework;
+using Halcyon.Phlox.Types;
+using Halcyon.Region.Tests;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Scripting.Shared;
+using Halcyon.Testing;
+using LibreMetaverse;
+using NUnit.Framework;
+
+using LSL_List = Halcyon.Phlox.Types.LSLList;
+
+namespace Halcyon.Scripting.Tests
+{
+    /// <summary>
+    /// The round-trip corpus (handoff brief 62, <c>docs/unicode.md</c>) through the LSL functions that carry or compare text. What a function returns for a character outside the Basic Multilingual
+    /// Plane is the .NET string's, two UTF-16 units (<c>llStringLength</c>), and is a <b>characterisation</b> here, not a claim about Second Life: the check request <c>62-unicode-lsl</c> asks what
+    /// Second Life answers. What is asserted as right is what no reading of Second Life could change: text that goes in comes out, a comparison does not depend on the server's culture, and
+    /// a limit does not cut a character in half.
+    /// </summary>
+    [TestFixture]
+    public class UnicodeLslTests
+    {
+        private Scene world;
+        private MockScriptEngine engine;
+        private SceneObjectPart sop;
+        private LSLSystemAPI api;
+
+        private static ushort FreePort()
+        {
+            TcpListener listener = new TcpListener(IPAddress.Loopback, 0);
+            listener.Start();
+            try
+            {
+                return (ushort)((IPEndPoint)listener.LocalEndpoint).Port;
+            }
+            finally
+            {
+                listener.Stop();
+            }
+        }
+
+        [SetUp]
+        public void Setup()
+        {
+            var configSource = new ConfigSource();
+            configSource.AddConfig("Phlox");
+            world = SceneHelper.CreateFullScene(FreePort(), 1000, 1000);
+            engine = new MockScriptEngine(world, configSource);
+            sop = SceneUtil.RandomSOP("Root", 1);
+            new SceneObjectGroup(sop);
+            api = new LSLSystemAPI(engine, sop, 0, UUID.Zero);
+        }
+
+        [TearDown]
+        public void Teardown()
+        {
+            SceneHelper.TearDownScene(world);
+        }
+
+        [TestCaseSource(typeof(UnicodeCorpus), nameof(UnicodeCorpus.Rows))]
+        public void Base64OfTheTextAndBackIsTheText(string name, string text)
+        {
+            Assert.That(api.llBase64ToString(api.llStringToBase64(text)), Is.EqualTo(text), name);
+        }
+
+        [TestCaseSource(typeof(UnicodeCorpus), nameof(UnicodeCorpus.Rows))]
+        public void EscapingAUrlAndUnescapingItIsTheText(string name, string text)
+        {
+            string escaped = api.llEscapeURL(text);
+            Assert.That(escaped, Does.Match("^[A-Za-z0-9%._~-]*$"), name + ": nothing outside the unreserved characters is left");
+            Assert.That(api.llUnescapeURL(escaped), Is.EqualTo(text), name);
+        }
+
+        [Test]
+        public void AnEscapedEmojiIsTheFourBytesOfItsUtf8()
+        {
+            Assert.That(api.llEscapeURL("\U0001F600"), Is.EqualTo("%F0%9F%98%80"));
+            Assert.That(api.llUnescapeURL("%F0%9F%98%80"), Is.EqualTo("\U0001F600"));
+        }
+
+        [TestCaseSource(typeof(UnicodeCorpus), nameof(UnicodeCorpus.Rows))]
+        public void AJsonStringHoldsTheTextAndGivesItBack(string name, string text)
+        {
+            string json = api.llJsonSetValue("{}", new LSL_List(new object[] { "k" }), text);
+            Assert.That(api.llJsonGetValue(json, new LSL_List(new object[] { "k" })), Is.EqualTo(text), name);
+
+            string asList = api.llList2Json(Halcyon.Scripting.Shared.ScriptBase.ScriptBaseClass.JSON_ARRAY, new LSL_List(new object[] { text, "x" }));
+            Assert.That(api.llJson2List(asList).GetLSLStringItem(0), Is.EqualTo(text), name + " through a list");
+        }
+
+        [TestCaseSource(typeof(UnicodeCorpus), nameof(UnicodeCorpus.Rows))]
+        public void ASubstringIndexIsAnOrdinalSearchOfTheUtf16Units(string name, string text)
+        {
+            // The index is in the same units llStringLength counts, whatever the text holds, so llGetSubString with it gives the pattern back.
+            string haystack = "x" + text + "yz";
+            int at = api.llSubStringIndex(haystack, text);
+            Assert.That(at, Is.EqualTo(1), name);
+            Assert.That(api.llGetSubString(haystack, at, at + api.llStringLength(text) - 1), Is.EqualTo(text), name);
+            Assert.That(api.llSubStringIndex(haystack, "yz"), Is.EqualTo(haystack.Length - 2), name);
+        }
+
+        [Test]
+        public void ASubstringSearchDoesNotIgnoreZeroWidthCharactersOrEquateSpellings()
+        {
+            // A culture-sensitive search treats a zero-width character as nothing and a precomposed letter as its decomposed spelling: the index it finds is then not an index into the string.
+            Assert.That(api.llSubStringIndex("abc", "\u200B"), Is.EqualTo(-1), "a zero-width space is not in 'abc'");
+            Assert.That(api.llSubStringIndex("a\u200Bbc", "bc"), Is.EqualTo(2));
+            Assert.That(api.llSubStringIndex("Cafe\u0301 Caf\u00E9", "Caf\u00E9"), Is.EqualTo(6), "the composed spelling is not the decomposed one");
+            Assert.That(api.llSubStringIndex("\u00E9", "e\u0301"), Is.EqualTo(-1));
+        }
+
+        [Test]
+        public void TheCaseOfALetterDoesNotDependOnTheServersCulture()
+        {
+            CultureInfo before = CultureInfo.CurrentCulture;
+            try
+            {
+                CultureInfo.CurrentCulture = new CultureInfo("tr-TR");
+                Assert.That(api.llToLower("TITLE I"), Is.EqualTo("title i"), "an upper case I is an ASCII i in every culture");
+                Assert.That(api.llToUpper("title i"), Is.EqualTo("TITLE I"), "and an i is an I");
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = before;
+            }
+        }
+
+        [TestCaseSource(typeof(UnicodeCorpus), nameof(UnicodeCorpus.Rows))]
+        public void TheCaseFunctionsKeepTheLengthAndTheCharactersThatHaveNoCase(string name, string text)
+        {
+            // Characterisation (what Second Life does with non-ASCII letters is in the check request): a simple case mapping, so the length does not change and no character is lost.
+            Assert.That(api.llToUpper(text).Length, Is.EqualTo(text.Length), name);
+            Assert.That(api.llToLower(text).Length, Is.EqualTo(text.Length), name);
+            Assert.That(api.llToLower("\u4F60\u597D \U0001F600"), Is.EqualTo("\u4F60\u597D \U0001F600"), "text with no case is untouched");
+        }
+
+        [Test]
+        public void AnObjectNameCutAtItsLimitKeepsAnEmojiWholeOrDropsIt()
+        {
+            // 62 letters, then an emoji whose two halves straddle the limit of 63.
+            api.llSetObjectName(new string('a', 62) + "\U0001F600");
+
+            Assert.That(sop.Name, Is.EqualTo(new string('a', 62)));
+            Assert.That(sop.Name.All(c => !char.IsSurrogate(c)), Is.True, "no half of a pair");
+        }
+
+        [Test]
+        public void AnObjectDescriptionCutAtItsLimitKeepsAnEmojiWholeOrDropsIt()
+        {
+            api.llSetObjectDesc(new string('a', 126) + "\U0001F600");
+
+            Assert.That(sop.Description, Is.EqualTo(new string('a', 126)));
+        }
+
+        [TestCaseSource(typeof(UnicodeCorpus), nameof(UnicodeCorpus.Rows))]
+        public void AnObjectNameIsKeptAsItWasSentWhenItFits(string name, string text)
+        {
+            api.llSetObjectName(text);
+            Assert.That(sop.Name, Is.EqualTo(text), name);
+        }
+
+        [Test]
+        public void SaidTextCutAtTheChatLimitKeepsAnEmojiWholeOrDropsIt()
+        {
+            RecordingWorldComm comm = new RecordingWorldComm();
+            world.RegisterModuleInterface<Halcyon.Region.Framework.Interfaces.IWorldComm>(comm);
+
+            // 1022 letters, then an emoji whose two halves straddle the limit of 1023.
+            LSLSystemAPI.ChatFromObject(0, new string('a', 1022) + "\U0001F600", ChatTypeEnum.Say, world, sop, UUID.Zero);
+
+            string heard = comm.Heard;
+            Assert.That(heard, Is.Not.Null);
+            Assert.That(heard.All(c => !char.IsSurrogate(c)), Is.True, "no half of a pair");
+            Assert.That(heard, Is.EqualTo(new string('a', 1022)));
+        }
+
+        private sealed class RecordingWorldComm : Halcyon.Region.Framework.Interfaces.IWorldComm
+        {
+            public string Heard;
+
+            public void SetWorkArrivedDelegate(Halcyon.Region.Framework.Interfaces.WorkArrivedDelegate workArrived) { }
+            public int Listen(uint LocalID, UUID itemID, UUID hostID, int channel, string name, UUID id, string msg) { return 0; }
+            public void DeliverMessage(ChatTypeEnum type, int channel, string name, UUID id, string msg, UUID DestID) { Heard = msg; }
+            public bool HasMessages() { return false; }
+            public Halcyon.Region.Framework.Interfaces.IWorldCommListenerInfo GetNextMessage() { return null; }
+            public void ListenControl(UUID itemID, int handle, int active) { }
+            public void ListenRemove(UUID itemID, int handle) { }
+            public void DeleteListener(UUID itemID) { }
+            public object[] GetSerializationData(UUID itemID) { return null; }
+            public void CreateFromData(uint localID, UUID itemID, UUID hostID, object[] data) { }
+            public bool UUIDIsPrim(UUID id) { return false; }
+        }
+
+        [TestCaseSource(typeof(UnicodeCorpus), nameof(UnicodeCorpus.Rows))]
+        public void SortingAListOfTheCorpusIsByCodeUnitAndNeverThrows(string name, string text)
+        {
+            LSL_List list = new LSL_List(new object[] { text, "b", "A", "a", "\u00E9", "\U0001F600" });
+            LSL_List sorted = api.llListSort(list, 1, 1);
+
+            string[] expected = new[] { text, "b", "A", "a", "\u00E9", "\U0001F600" }.OrderBy(s => s, StringComparer.Ordinal).ToArray();
+            Assert.That(Enumerable.Range(0, sorted.Length).Select(i => sorted.GetLSLStringItem(i)).ToArray(), Is.EqualTo(expected), name);
+        }
+
+        [Test]
+        public void TheLengthOfAnEmojiIsTwoUtf16UnitsAsTheStringHoldsThem()
+        {
+            // Characterisation, not a claim about Second Life (the check request 62-unicode-lsl asks): the unit llStringLength, llGetSubString and llDeleteSubString share.
+            Assert.That(api.llStringLength("\U0001F600"), Is.EqualTo(2));
+            Assert.That(api.llStringLength("\u00E9"), Is.EqualTo(1));
+            Assert.That(api.llStringLength("e\u0301"), Is.EqualTo(2));
+        }
+    }
+}
