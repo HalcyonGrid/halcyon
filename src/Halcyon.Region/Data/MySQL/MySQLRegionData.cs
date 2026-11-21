@@ -1236,10 +1236,10 @@ namespace Halcyon.Data.MySQL
         #region Extended (EEP) environments: region_environment and parcel_environment (region upgrade 2, brief 16)
 
         private const string RegionEnvironmentColumns =
-            "region_id, env_version, day_cycle, day_asset_id, day_name, day_length, day_offset, track_alt1, track_alt2, track_alt3, flags, allow_parcel_override, source";
+            "region_id, env_version, day_cycle, day_asset_id, day_name, day_length, day_offset, track_alt1, track_alt2, track_alt3, flags, allow_parcel_override, source, script_overrides";
 
         private const string ParcelEnvironmentColumns =
-            "parcel_id, region_id, env_version, day_cycle, day_asset_id, day_name, day_length, day_offset, flags";
+            "parcel_id, region_id, env_version, day_cycle, day_asset_id, day_name, day_length, day_offset, flags, script_overrides";
 
         private static StoredEnvironment ReadRegionExtEnvironment(IDataReader reader)
         {
@@ -1257,6 +1257,7 @@ namespace Halcyon.Data.MySQL
                 Flags = Convert.ToUInt32(reader["flags"]),
                 AllowParcelOverride = Convert.ToInt32(reader["allow_parcel_override"]) != 0,
                 Source = Convert.ToByte(reader["source"]),
+                ScriptOverrides = reader["script_overrides"] is DBNull ? null : Convert.ToString(reader["script_overrides"]),
             };
         }
 
@@ -1273,6 +1274,7 @@ namespace Halcyon.Data.MySQL
                 DayLength = Convert.ToInt32(reader["day_length"]),
                 DayOffset = Convert.ToInt32(reader["day_offset"]),
                 Flags = Convert.ToUInt32(reader["flags"]),
+                ScriptOverrides = reader["script_overrides"] is DBNull ? null : Convert.ToString(reader["script_overrides"]),
             };
         }
 
@@ -1294,11 +1296,11 @@ namespace Halcyon.Data.MySQL
             using (MySqlCommand cmd = conn.CreateCommand())
             {
                 cmd.CommandText =
-                    "INSERT INTO region_environment (region_id, env_version, day_cycle, day_asset_id, day_name, day_length, day_offset, track_alt1, track_alt2, track_alt3, flags, allow_parcel_override, source, updated) " +
-                    "VALUES (?regionID, ?version, ?dayCycle, ?dayAsset, ?dayName, ?dayLength, ?dayOffset, ?alt1, ?alt2, ?alt3, ?flags, ?allow, ?source, UNIX_TIMESTAMP()) " +
+                    "INSERT INTO region_environment (region_id, env_version, day_cycle, day_asset_id, day_name, day_length, day_offset, track_alt1, track_alt2, track_alt3, flags, allow_parcel_override, source, script_overrides, updated) " +
+                    "VALUES (?regionID, ?version, ?dayCycle, ?dayAsset, ?dayName, ?dayLength, ?dayOffset, ?alt1, ?alt2, ?alt3, ?flags, ?allow, ?source, ?scriptOverrides, UNIX_TIMESTAMP()) " +
                     "ON DUPLICATE KEY UPDATE env_version = VALUES(env_version), day_cycle = VALUES(day_cycle), day_asset_id = VALUES(day_asset_id), day_name = VALUES(day_name), " +
                     "day_length = VALUES(day_length), day_offset = VALUES(day_offset), track_alt1 = VALUES(track_alt1), track_alt2 = VALUES(track_alt2), track_alt3 = VALUES(track_alt3), " +
-                    "flags = VALUES(flags), allow_parcel_override = VALUES(allow_parcel_override), source = VALUES(source), updated = VALUES(updated)";
+                    "flags = VALUES(flags), allow_parcel_override = VALUES(allow_parcel_override), source = VALUES(source), script_overrides = VALUES(script_overrides), updated = VALUES(updated)";
                 cmd.Parameters.AddValue("regionID", e.RegionId.ToString());
                 cmd.Parameters.AddValue("version", e.Version);
                 cmd.Parameters.AddValue("dayCycle", e.DayCycle);
@@ -1312,6 +1314,7 @@ namespace Halcyon.Data.MySQL
                 cmd.Parameters.AddValue("flags", e.Flags);
                 cmd.Parameters.AddValue("allow", e.AllowParcelOverride ? 1 : 0);
                 cmd.Parameters.AddValue("source", e.Source);
+                cmd.Parameters.AddValue("scriptOverrides", e.ScriptOverrides);
                 cmd.ExecuteNonQuery();
             }
         }
@@ -1339,10 +1342,10 @@ namespace Halcyon.Data.MySQL
             using (MySqlCommand cmd = conn.CreateCommand())
             {
                 cmd.CommandText =
-                    "INSERT INTO parcel_environment (parcel_id, region_id, env_version, day_cycle, day_asset_id, day_name, day_length, day_offset, flags, updated) " +
-                    "VALUES (?parcelID, ?regionID, ?version, ?dayCycle, ?dayAsset, ?dayName, ?dayLength, ?dayOffset, ?flags, UNIX_TIMESTAMP()) " +
+                    "INSERT INTO parcel_environment (parcel_id, region_id, env_version, day_cycle, day_asset_id, day_name, day_length, day_offset, flags, script_overrides, updated) " +
+                    "VALUES (?parcelID, ?regionID, ?version, ?dayCycle, ?dayAsset, ?dayName, ?dayLength, ?dayOffset, ?flags, ?scriptOverrides, UNIX_TIMESTAMP()) " +
                     "ON DUPLICATE KEY UPDATE region_id = VALUES(region_id), env_version = VALUES(env_version), day_cycle = VALUES(day_cycle), day_asset_id = VALUES(day_asset_id), " +
-                    "day_name = VALUES(day_name), day_length = VALUES(day_length), day_offset = VALUES(day_offset), flags = VALUES(flags), updated = VALUES(updated)";
+                    "day_name = VALUES(day_name), day_length = VALUES(day_length), day_offset = VALUES(day_offset), flags = VALUES(flags), script_overrides = VALUES(script_overrides), updated = VALUES(updated)";
                 cmd.Parameters.AddValue("parcelID", e.ParcelId.ToString());
                 cmd.Parameters.AddValue("regionID", e.RegionId.ToString());
                 cmd.Parameters.AddValue("version", e.Version);
@@ -1352,6 +1355,7 @@ namespace Halcyon.Data.MySQL
                 cmd.Parameters.AddValue("dayLength", e.DayLength);
                 cmd.Parameters.AddValue("dayOffset", e.DayOffset);
                 cmd.Parameters.AddValue("flags", e.Flags);
+                cmd.Parameters.AddValue("scriptOverrides", e.ScriptOverrides);
                 cmd.ExecuteNonQuery();
             }
         }

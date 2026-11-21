@@ -3844,6 +3844,13 @@ namespace Halcyon.Phlox.Types
                 ParamNames = new string[] {"link", "face"},
                 TableIndex = 547
             }},
+            {"llSetEnvironment", new FunctionSig {
+                FunctionName =  "llSetEnvironment",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {VarType.Vector, VarType.List},
+                ParamNames = new string[] {"position", "params"},
+                TableIndex = 548
+            }},
      };
 	}
 }

@@ -154,6 +154,10 @@ default
             {
                 throw new System.InvalidOperationException("the scene went away");
             }
+            public int SetEnvironment(UUID ownerId, UUID scriptId, Vector3 position, IReadOnlyList<object> rules, System.Func<string, UUID?> resolveTexture, out string reason)
+            {
+                throw new System.InvalidOperationException("the scene went away");
+            }
             public string ExportRegionEnvironment() { return null; }
             public bool ImportRegionEnvironment(string llsdXml) { return false; }
             public void ReplaceRegionFromWindlight(string legacyLlsd) { }

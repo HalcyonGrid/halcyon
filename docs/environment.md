@@ -113,7 +113,8 @@ and may name any settings asset in the asset store, as the archive's own assets 
 ## What Halcyon stores
 
 Region database upgrade 2 ([database.md](database.md)) adds `region_environment` and `parcel_environment`; settings assets are ordinary assets of type 56 in the asset store, served by
-Aperture. The legacy `regionenvironment` table is read once, to make a region's first EEP environment, and left as it was.
+Aperture. The legacy `regionenvironment` table is read once, to make a region's first EEP environment, and left as it was. Region database upgrade 3 adds `script_overrides` to both tables: what scripts set with
+`llSetEnvironment`, layered on the day cycle ([llSetEnvironment](#llsetenvironment)).
 
 ## The estate's "Allow parcel environment"
 
@@ -201,18 +202,127 @@ vectors linearly, rotations by normalised linear interpolation); the moment is t
 diffuse colours (the ambient; the sun's colour, the moon's brightness), `SKY_DOME`'s offset and radius (0.96 and 15000), and a glow's size and focus (its first and third numbers). An unknown rule (a rule only
 `llSetEnvironment` takes) is an error on the debug channel and an empty list; a position with no parcel is an empty list. A failure on the region side (the region going away, a land lookup that throws) is an empty list and a debug line with the exception's type only, never a script fault. No script permission and no delay.
 
-**Not done:** `llSetEnvironment` (a script changing a region's or parcel's environment: needs the settable rule set with its ranges, track-by-track overrides and a permission rule of its own) and
-`llReplaceAgentEnvironment` (its function is for experiences, which Halcyon does not have: it would only answer `ENV_NOT_EXPERIENCE`; a per-agent environment also needs a viewer message path that is not
-written). `llSetAgentEnvironment` is not a function the wiki lists. Their constants (`ENV_OK` and the others) are not defined.
+### llSetEnvironment
+
+**`integer llSetEnvironment(vector position, list params)`** (function table 548; the owner's general approval of 2026-11-20 to add Second Life's LSL functions that Halcyon can cleanly support). Levels: **Documented**
+is the Second Life LSL wiki's `llSetEnvironment` and `llGetEnvironment` pages (read 2026-11-21) and the viewer's keyword file (names, numbers, sleep and energy only); **Recalled** is not read; **Halcyon's choice**
+is a rule the wiki leaves open and Halcyon took the plain reading of. **None is Measured**: the check request `16-llsetenvironment` (suite `environment-set`, about 190 cases) asks Second Life for every row that is not
+Documented, and is written and waiting for the owner's visit. No text of the wiki is copied here.
+
+**What it does to the environment: a layer, not an edit.** A script's changes are kept as a small document of **overrides**, the sky and water keys scripts set, **layered on the day cycle when it is shown**; they never
+rewrite the day cycle the row holds (a person's work, checked and up to 512 KiB). Why a layer: the empty list must be able to take every earlier change off again ("passing an empty list removes any modifications
+from previous calls": **Documented**), which an edit of the keyframes could not without keeping the old day beside the new; a layer holds a few kilobytes of keys and numbers whatever the day is; and everything that
+reads the environment (a viewer's `ExtEnvironment` read, `llGetEnvironment`, the legacy capability) takes the one layered day, so a script and a viewer always see the same environment. A frame of a track that has an
+override plays it **at every keyframe** (the overridden keys are held at the script's value all day; the rest of the frame follows the day cycle); a frame that several tracks share is copied for the track that has
+the override and the others keep it.
+
+- **Slots.** `<-1,-1,z>` is the region and any other x and y is the parcel there (**Documented**). `z` below zero is the **all tracks** slot; from zero up it is the sky track at that altitude (1 on the ground, 2 to 4 from
+  the region's three altitudes up: **Recalled**, as for `llGetEnvironment`). A track's own override beats the all-tracks one (**Documented**). **Water rules are the water's** whatever the altitude
+  (**Halcyon's choice**: the wiki gives the water no track). Calls **accumulate**, key by key (**Halcyon's choice**, the plain reading of "previous calls"); the same key is replaced. An empty list removes the
+  overrides of the slot the position names: **`z` below zero removes every override of the scope, the water's too; an altitude removes that track's only** (**Halcyon's choice**, asked).
+- **Where they are stored.** The column `script_overrides` of `region_environment` and of `parcel_environment` (region database upgrade 3: LLSD notation, NULL for none), written by `EnvironmentState` through the path
+  every change takes: checked, stored, only then visible, the **version raised**, so a viewer that is told asks again. They survive a region restart. They are read back through the same checks (a row edited by hand
+  that is not what a change writes is read as having none). A change that leaves the overrides as they were stores nothing, raises no version and tells nobody. Stored overrides are bounded by what a change can
+  write: five slots of the 36 sky keys and the water's 12, a few kilobytes (a test builds the largest and holds it under 20 KiB; the day cycle's own limit is 512 KiB).
+- **A person's change removes them** (**Halcyon's choice**): a viewer's set or reset of that scope through the capability, and a legacy viewer's save, replace what a script layered (the layered day is what the person
+  saw and edited, so saving it must not leave a second copy of those values underneath). The estate's parcel switch keeps them. An environment a viewer sets **locally** overrides any a script set (**Documented**:
+  the wiki's caveat), which is the viewer's own business.
+- **Archives hold the day, not the layer.** `ExportRegionEnvironment` writes the day cycle the region keeps; a load applies it as a viewer's change (which removes the overrides). Parcels are not in an archive at all.
+- **A parcel needs an environment of its own first** (**Documented**: "a parcel's environment must have been set at least once before it can be changed with this function"; `ENV_NO_ENVIRONMENT`). A parcel with none, a
+  position with no parcel and a region that has gone away answer `ENV_NO_ENVIRONMENT`. A region always has one (the default day). What exactly Second Life answers -3 for is asked.
+
+**The rules a script may set** (**Documented**, the wiki's table; the keys are the settings keys a viewer reads, and the rule's values are laid out as the wiki gives them). Everything else is `ENV_INVALID_RULE`:
+
+| Rule | Values | Range the wiki gives (refused outside) | Stored as |
+| --- | --- | --- | --- |
+| `SKY_AMBIENT` | vector | none (clamped to 0 to 3 as a settings sky is) | `legacy_haze.ambient` |
+| `SKY_BLUE` | vector density, vector horizon | none (clamped) | `legacy_haze.blue_density`, `blue_horizon` |
+| `SKY_HAZE` | float density, horizon, density multiplier, distance multiplier | none (clamped) | `legacy_haze.haze_density`, `haze_horizon`, `density_multiplier`, `distance_multiplier` |
+| `SKY_CLOUDS` | colour, coverage, scale, variance, scroll, density, detail | colour 0 to 1, coverage 0 to 1, scale above 0 to 3, variance 0 to 1, scroll -50 to 50, density 0 to 1 (z to 3), detail 0 to 1 | `cloud_color`, `cloud_shadow`, `cloud_scale`, `cloud_variance`, `cloud_scroll_rate`, `cloud_pos_density1`, `cloud_pos_density2` |
+| `SKY_CLOUD_TEXTURE`, `SKY_MOON_TEXTURE`, `SKY_SUN_TEXTURE`, `WATER_NORMAL_TEXTURE` | string | a texture (below) | `cloud_id`, `moon_id`, `sun_id`, `normal_map` |
+| `SKY_DOME` | offset, radius, max altitude | 0 to 1, 1000 to 2000, 0 to 10000 | `dome_offset`, `dome_radius`, `max_y` |
+| `SKY_GAMMA` | float | 0 to 20 | `gamma` |
+| `SKY_GLOW` | size, focus | 0.2 to 40, -10 to 10 | `glow` (the frame's own middle number stays) |
+| `SKY_MOON` | rotation, scale, brightness | scale 0.25 to 20, brightness 0 to 1 | `moon_rotation`, `moon_scale`, `moon_brightness` |
+| `SKY_SUN` | rotation, scale, colour | scale 0.25 to 20, colour 0 to 1 | `sun_rotation`, `sun_scale`, `sunlight_color` |
+| `SKY_STAR_BRIGHTNESS` | float | 0 to 500 | `star_brightness` |
+| `SKY_PLANET` | planet, bottom, top radius | each 1000 to 32768 | `planet_radius`, `sky_bottom_radius`, `sky_top_radius` |
+| `SKY_REFRACTION` | moisture, droplet radius, ice | 0 to 1, 5 to 1000, 0 to 1 | `moisture_level`, `droplet_radius`, `ice_level` |
+| `SKY_REFLECTION_PROBE_AMBIANCE` | float | 0 to 10 (the wiki says it works only in test areas with a test viewer: Halcyon stores it) | `reflection_probe_ambiance` |
+| `WATER_BLUR_MULTIPLIER` | float | -0.5 to 0.5 | `blur_multiplier` |
+| `WATER_FOG` | colour, density, modulation | 0 to 1, -10 to 10, 0 to 20 | `water_fog_color`, `water_fog_density`, `underwater_fog_mod` |
+| `WATER_FRESNEL` | offset, scale | 0 to 1 each | `fresnel_offset`, `fresnel_scale` |
+| `WATER_NORMAL_SCALE` | vector | 0 to 10 each | `normal_scale` |
+| `WATER_REFRACTION` | scale above, scale below | 0 to 3 each | `scale_above`, `scale_below` |
+| `WATER_WAVE_DIRECTION` | vector, vector (x and y) | -20 to 20 each | `wave1_direction`, `wave2_direction` |
+
+**Read-only** (**Documented**: the wiki lists them for `llGetEnvironment` and not for the setter): `SKY_LIGHT`, `SKY_TRACKS`, `SKY_TEXTURE_DEFAULTS`, `WATER_TEXTURE_DEFAULTS`, `ENVIRONMENT_DAYINFO`: `ENV_INVALID_RULE`. (The
+keyword file and the wiki have no `DAYINFO_*` constants: `ENVIRONMENT_DAYINFO` is the one.) The new constants are `SKY_CLOUD_TEXTURE` 19, `SKY_MOON_TEXTURE` 20, `SKY_SUN_TEXTURE` 21, `SKY_BLUE` 22, `SKY_HAZE` 23,
+`WATER_NORMAL_TEXTURE` 107, `ENV_OK` 1, `ENV_NO_ENVIRONMENT` -3, `ENV_INVALID_RULE` -5, `ENV_VALIDATION_FAIL` -6, `ENV_THROTTLE` -8 and `ENV_NO_PERMISSIONS` -9; `llGetEnvironment` still answers none of the first five.
+
+**Values, and what is refused** (a script can set nothing a viewer could not: every checked value goes through `SettingsAsset`, which is also what `llGetEnvironment` and the viewers read):
+
+- A list is a rule number, then its values, rule after rule. **`ENV_INVALID_RULE`**: a rule that is not an integer, unknown or read-only, a missing value, a value of the wrong type (a vector for a float, a string for a
+  vector, an integer for a texture), a list of more than 512 items. An integer where a float is asked is accepted (**Halcyon's choice**). **`ENV_VALIDATION_FAIL`**: a number outside the range the wiki gives (a range
+  with a value inside it is a value stored: **refused, not clamped**, **Halcyon's choice**, asked; the wiki says only "unable to validate values passed"), a number that is not finite, a rotation of no length,
+  a texture that names nothing, a value `SettingsAsset` refuses, or a store that failed. A value the wiki gives **no range** for is clamped as a settings sky or water clamps it. A rotation is normalised.
+  **A list with one bad rule applies none of it** (**Halcyon's choice**, asked).
+- **A number is the decimal the script wrote**: 0.4 is stored as 0.4, not as the nearest float's 0.4000000059604645.
+- **`WATER_FOG`'s density** is accepted from -10 to 10 as the wiki says and stored as a settings water keeps it, **raised to 0.001** if lower (a settings water's density is 0.001 to 100 and `llGetEnvironment` reads the
+  stored number: the wiki's negative range suggests Second Life's number is an exponent; not decided, asked).
+- **A texture** is the name of a **texture item in the script's own prim** (looked up first, so an item named like a key does not make a key) or a key; a key carries no right (as `PRIM_TEXTURE`: the viewers fetch it
+  through Aperture like any texture). The null key is the default texture. A name that is neither is `ENV_VALIDATION_FAIL`. Other prims' items and non-texture items are not names.
+
+**Who may: the script's OWNER, by the rule the viewers hold a person to** (**Documented**: "the script owner must have permission to modify the environment on the parcel", "the script owner must be an estate manager to
+change the entire region"). It is the same code the `ExtEnvironment` capability uses (`EnvironmentPermission.MayChange`, the pure rule over the real permissions module: **a security gate, the one between a script and
+a region's or a parcel's environment**):
+
+| Scope | Allowed |
+| --- | --- |
+| the region (`<-1,-1,z>`) | an estate manager, the estate owner, a god |
+| a parcel | a god always; anyone else only **while the region allows parcel environments**: the parcel's owner, a member of the owning group with the land-environment power (group power 46; **Documented**: "and has an active agent in the sim", which the permissions module's group check needs), an estate manager. A script **deeded to the group** that owns the parcel acts as the group (the owner is the group) |
+| the switch off | a god only; the owner and an estate manager are refused |
+
+An **attachment** acts for its wearer, who is its owner. The function takes **no `PERMISSION_*`** (the wiki lists none), and an experience is not involved. The check is the first thing after the position is found, before
+anything is parsed, throttled or written: a script that may not change this costs the region only the check. `ENV_NO_PERMISSIONS` is a return value and **nothing is said on the debug channel**, so a loop of
+refused calls is no chat flood.
+
+**Errors, delay.** `ENV_INVALID_RULE` and `ENV_VALIDATION_FAIL` are also a **fixed phrase on the debug channel** (`llSetEnvironment: ...`) that **never echoes a rule, a number or a name** (a test passes a secret text and
+number and looks for them). `ENV_NO_ENVIRONMENT`, `ENV_NO_PERMISSIONS` and `ENV_THROTTLE` are return values only. A failure on the region side is `ENV_NO_ENVIRONMENT` and a debug line with the exception's type only. **No
+delay** (the wiki lists none and the keyword file says sleep 0; energy 10 is not charged: Halcyon has no energy).
+
+**Flood rules.** A script that loops `llSetEnvironment` could write a row and tell every agent at the speed it runs; three limits stop it (all Halcyon's own numbers, not Second Life's, not configurable until someone asks):
+
+1. **The throttle** (`ENV_THROTTLE`, **Documented** as a return value, its size not): a token bucket **per script** (10 calls at once, then two a second) and one **for the region** (40 at once, then ten a second), taken
+   after the permission check and before the rules are read. A refused call takes nothing from either.
+2. **A change that changes nothing** stores nothing, raises no version and tells nobody (a script that repeats itself costs a comparison).
+3. **The agents are told once an interval** (`EnvironmentBroadcastGate`, `ExtEnvironmentModule.ScriptBroadcastIntervalMs`: 1 s per scope): the first change after a quiet spell at once, then at most one `RegionInfo` for the region, or `ParcelProperties` (the new
+   version) for the parcel's agents, however many changes there were (a test: a thousand calls in a second are one telling at the start and one at the end of the second; five hundred calls from five hundred scripts are
+   the region's burst of 40 and two tellings). A person's change through the capability is still told at once.
+
+A throttled script can go on after the bucket refills. The rows written are bounded by the throttle: at most the region's burst and ten an interval.
+
+**`llReplaceAgentEnvironment` is not built.** It changes one agent's environment, for **experiences**, which Halcyon does not have (**Documented**: it needs a script running as part of an experience, the agent's experience
+permission and an experience-enabled parcel); without an experience every call would answer `ENV_NOT_EXPERIENCE`. A per-agent environment also needs a viewer message path that is not written. `ENV_NOT_EXPERIENCE` and
+the other experience constants are not defined. `llSetAgentEnvironment` is not a function the wiki lists.
+
+**Decisions that are Halcyon's until Second Life is asked** (each is a question in the request `16-llsetenvironment`): a value outside the wiki's range is refused, not clamped; a list with one bad rule applies none;
+an integer is accepted for a float; an empty list at `z` below zero removes the whole scope's overrides and at an altitude that track's; water rules ignore the altitude; calls accumulate; which `ENV_*` a parcel with no
+environment of its own gets; a person's change removes the overrides; the throttle's size; `WATER_FOG`'s density against a settings water's range.
 
 ## Known limits
 
 - `Set` and `Reset` check `MayChange` and then apply without a lock shared between the two, so a write in flight while an estate manager turns the parcel switch off can land once; it is hidden afterwards, like any
   parcel environment while the switch is off (negligible).
+- A script's override on a **sky track whose day cycle has no keyframes** (the default day's tracks 2 to 4, which the viewers fill from the ground-level track) changes nothing a viewer or `llGetEnvironment` sees: the
+  layer is on the frames a track plays, and an empty track plays none. `llGetEnvironment` at that altitude reads the track below, which has no override.
+- Region database **upgrade 3 must be run** (`hc-database --upgrade --type rdb`) before a region of this release starts: the stores read and write the new column, and a region on an older schema logs the same
+  error as for upgrade 2 and answers the capability with an error.
 - The UDP asset upload and archive asset loads can store arbitrary bytes as asset type 56 without validation; this predates EEP. The region validates a settings asset when it uses one (every path above), but another
   resident's viewer may parse a hostile settings item that was given to them. A follow-up, not done.
 
 ## What is not done yet
 
-`llSetEnvironment` and `llReplaceAgentEnvironment`, above. The real-viewer checks in [viewer-validation.md](viewer-validation.md). What Second Life's simulator does with a sky or water asset applied with no
+`llReplaceAgentEnvironment` (above: it is for experiences). The Second Life answers the check request `16-llsetenvironment` asks for (every row of `llSetEnvironment` that is not Documented). The real-viewer checks in
+[viewer-validation.md](viewer-validation.md), the one for `llSetEnvironment` included. What Second Life's simulator does with a sky or water asset applied with no
 `trackno` is **Recalled**, not Documented (the rule above). The legacy `waterFogDensity` is converted as the viewers copy it (the old default of 16 may be an exponent, not a density: not decided).

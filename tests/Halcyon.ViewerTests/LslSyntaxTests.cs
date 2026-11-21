@@ -38,8 +38,8 @@ namespace Halcyon.IntegrationTests.Viewer
                 Assert.That(syntax.Status, Is.EqualTo(HttpStatusCode.OK), syntax.Raw);
                 OSDMap file = (OSDMap)syntax.Body;
                 Assert.That(file["llsd-lsl-syntax-version"].AsInteger(), Is.EqualTo(2));
-                Assert.That(((OSDMap)file["functions"]).Keys, Is.SupersetOf(new[] { "llSay", "llGetEnvironment", "llStartObjectAnimation", "llSetRenderMaterial", "llSetLinkRenderMaterial", "llGetRenderMaterial", "llSetLinkGLTFOverrides", "llIsLinkGLTFMaterial", "iwGetLastOwner", "halGetLastOwner", "botCreateBot" }));
-                Assert.That(((OSDMap)file["constants"]).Keys, Is.SupersetOf(new[] { "PI", "TRUE", "NULL_KEY", "SKY_SUN", "PRIM_RENDER_MATERIAL", "PRIM_GLTF_BASE_COLOR", "OVERRIDE_GLTF_BASE_ALPHA", "INVENTORY_MATERIAL", "IW_MATCH_EQUAL", "HAL_MATCH_EQUAL" }));
+                Assert.That(((OSDMap)file["functions"]).Keys, Is.SupersetOf(new[] { "llSay", "llGetEnvironment", "llSetEnvironment", "llStartObjectAnimation", "llSetRenderMaterial", "llSetLinkRenderMaterial", "llGetRenderMaterial", "llSetLinkGLTFOverrides", "llIsLinkGLTFMaterial", "iwGetLastOwner", "halGetLastOwner", "botCreateBot" }));
+                Assert.That(((OSDMap)file["constants"]).Keys, Is.SupersetOf(new[] { "PI", "TRUE", "NULL_KEY", "SKY_SUN", "SKY_CLOUD_TEXTURE", "ENV_OK", "ENV_THROTTLE", "PRIM_RENDER_MATERIAL", "PRIM_GLTF_BASE_COLOR", "OVERRIDE_GLTF_BASE_ALPHA", "INVENTORY_MATERIAL", "IW_MATCH_EQUAL", "HAL_MATCH_EQUAL" }));
                 Assert.That(((OSDMap)file["events"]).Keys, Is.SupersetOf(new[] { "touch_start", "state_entry", "listen" }));
                 OSDMap say = (OSDMap)((OSDMap)file["functions"])["llSay"];
                 Assert.That(((OSDArray)say["arguments"]).Cast<OSDMap>().Select(a => a.Keys.Single()), Is.EqualTo(new[] { "channel", "msg" }));

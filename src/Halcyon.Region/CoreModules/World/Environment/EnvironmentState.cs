@@ -43,6 +43,9 @@ namespace Halcyon.Region.CoreModules.World.LightShare
         {
             public StoredEnvironment Row;
             public OSDMap Day;   // the parsed day cycle of Row, or null when it has none of its own
+            public OSDMap Overrides;      // what scripts set with llSetEnvironment (checked), or null
+            public OSDMap Effective;      // the day with the overrides layered on it (a region's: the default day when it has none of its own), or null when there are no overrides
+            public string EffectiveText;  // Effective as stored text, for the hash a viewer compares
         }
 
         private readonly object m_lock = new object();
@@ -101,7 +104,25 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                 else
                     row.DayCycle = null;
             }
-            return new Entry { Row = row, Day = day };
+            Entry entry = new Entry { Row = row, Day = day };
+
+            // What scripts set is layered on the day it is shown with. A row whose overrides are not what a change writes (edited by hand) is read as having none; a parcel with no day of its own has none to layer on.
+            if (row.ScriptOverrides != null)
+            {
+                bool region = row.ParcelId == UUID.Zero;
+                OSDMap overrides;
+                if (!ScriptEnvironmentRules.TryLoad(row.ScriptOverrides, out overrides) || ScriptEnvironmentRules.IsEmpty(overrides) || (day == null && !region))
+                {
+                    row.ScriptOverrides = null;
+                }
+                else
+                {
+                    entry.Overrides = overrides;
+                    entry.Effective = ScriptEnvironmentRules.Apply(day ?? DefaultDay, overrides);
+                    entry.EffectiveText = SettingsAsset.ToStoredText(entry.Effective);
+                }
+            }
+            return entry;
         }
 
         public bool HasRegionRow { get { lock (m_lock) return m_region != null; } }
@@ -139,16 +160,101 @@ namespace Halcyon.Region.CoreModules.World.LightShare
         /// <summary>The version of the region's environment.</summary>
         public int RegionVersion { get { lock (m_lock) return m_region == null ? 1 : m_region.Row.Version; } }
 
+        #region Script overrides (llSetEnvironment)
+
+        /// <summary>Has the region's or the parcel's environment a day cycle of its own, which <c>llSetEnvironment</c> may change (a region always has one: the default day).</summary>
+        public bool HasOwnEnvironment(UUID parcelId)
+        {
+            lock (m_lock)
+                return parcelId == UUID.Zero || (m_parcels.TryGetValue(parcelId, out Entry e) && e.Day != null);
+        }
+
+        /// <summary>The slot an altitude picks for <c>llSetEnvironment</c>: -1 (all tracks) below zero, else the sky track 1 to 4 by the region's altitudes.</summary>
+        public int SlotAt(double z)
+        {
+            if (z < 0)
+                return -1;
+            double[] altitudes;
+            lock (m_lock)
+                altitudes = m_region == null ? new double[] { 1000, 2000, 3000 } : m_region.Row.Altitudes;
+            int track = 1;
+            for (int i = 0; i < altitudes.Length && i < 3; i++)
+            {
+                if (z >= altitudes[i])
+                    track = i + 2;
+            }
+            return track;
+        }
+
+        /// <summary>Layers the checked change on the region's or the parcel's day at the slot, stores it and raises the version; nothing stored and <c>Changed</c> false when it leaves the overrides as they were.</summary>
+        public EnvironmentUpdate ApplyScriptOverrides(UUID parcelId, int parcelLocalId, int slot, ScriptEnvironmentChange change)
+        {
+            if (change == null || change.Status != EnvironmentStatus.Ok || slot == 0 || slot > 4)
+                return EnvironmentUpdate.Fail(HttpStatusCode.BadRequest, "That change is not valid.");
+
+            lock (m_lock)
+            {
+                Entry entry = EntryOf(parcelId);
+                if (parcelId != UUID.Zero && (entry == null || entry.Day == null))
+                    return EnvironmentUpdate.Fail(HttpStatusCode.NotFound, "That parcel has no environment of its own.");
+                return CommitOverrides(parcelId, parcelLocalId, entry, ScriptEnvironmentRules.Merge(entry?.Overrides ?? new OSDMap(), slot, change));
+            }
+        }
+
+        /// <summary>Removes the script overrides at a slot (a sky track; -1 removes every one, the water's too).</summary>
+        public EnvironmentUpdate ClearScriptOverrides(UUID parcelId, int parcelLocalId, int slot)
+        {
+            if (slot == 0 || slot > 4)
+                return EnvironmentUpdate.Fail(HttpStatusCode.BadRequest, "That track does not exist.");
+
+            lock (m_lock)
+            {
+                Entry entry = EntryOf(parcelId);
+                if (entry == null || entry.Overrides == null)
+                    return new EnvironmentUpdate { Changed = false, Environment = DescribeLocked(parcelId, parcelLocalId, true) };
+                return CommitOverrides(parcelId, parcelLocalId, entry, ScriptEnvironmentRules.Clear(entry.Overrides, slot));
+            }
+        }
+
+        private Entry EntryOf(UUID parcelId)
+        {
+            return parcelId == UUID.Zero ? m_region : (m_parcels.TryGetValue(parcelId, out Entry e) ? e : null);
+        }
+
+        /// <summary>Stores the row with the new overrides through the path every change takes, unless they are what the row already holds. Called with the lock held.</summary>
+        private EnvironmentUpdate CommitOverrides(UUID parcelId, int parcelLocalId, Entry entry, OSDMap next)
+        {
+            bool region = parcelId == UUID.Zero;
+            string text = ScriptEnvironmentRules.ToStoredText(next);
+            if (text == ScriptEnvironmentRules.ToStoredText(entry?.Overrides))
+                return new EnvironmentUpdate { Changed = false, Environment = DescribeLocked(parcelId, parcelLocalId, true) };
+            if (text != null && Encoding.UTF8.GetByteCount(text) > SettingsAsset.MaxBytes)
+                return EnvironmentUpdate.Fail(HttpStatusCode.BadRequest, "The change is too large.");
+
+            StoredEnvironment row = Current(parcelId);
+            row.ScriptOverrides = text;
+            row.Version = (m_region == null && region ? 1 : Current(parcelId).Version) + 1;
+            row.RegionId = m_regionId;
+            row.ParcelId = parcelId;
+
+            EnvironmentUpdate stored = Store(row, region);
+            if (stored != null)
+                return stored;
+            return new EnvironmentUpdate { Changed = true, Environment = DescribeLocked(parcelId, parcelLocalId, true) };
+        }
+
+        #endregion
+
         #region Reading
 
         /// <summary>The <c>environment</c> map of a read: a region's (<paramref name="parcelId"/> zero) or a parcel's, as the viewers' <c>EnvironmentInfo::extract</c> reads it.</summary>
-        public OSDMap Describe(UUID parcelId, int parcelLocalId)
+        public OSDMap Describe(UUID parcelId, int parcelLocalId, bool withScriptOverrides = true)
         {
             lock (m_lock)
-                return DescribeLocked(parcelId, parcelLocalId);
+                return DescribeLocked(parcelId, parcelLocalId, false, withScriptOverrides);
         }
 
-        private OSDMap DescribeLocked(UUID parcelId, int parcelLocalId, bool asChanged = false)
+        private OSDMap DescribeLocked(UUID parcelId, int parcelLocalId, bool asChanged = false, bool withScriptOverrides = true)
         {
             bool region = parcelId == UUID.Zero;
             // With the region's switch off a parcel's own environment is hidden, not deleted: switching it back on shows it again. A set or a reset answers with what it did (asChanged): only a god gets that far while the switch is off.
@@ -162,11 +268,20 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                 dayText = DefaultDayText;
             }
 
+            // What scripts set is part of what a viewer is shown (an archive is written without it): the layered day, its hash, and not the asset it was applied from.
+            bool layered = withScriptOverrides && entry != null && entry.Effective != null;
+            string baseName = string.IsNullOrEmpty(row.DayName) ? day?["name"].AsString() : row.DayName;
+            if (layered)
+            {
+                day = entry.Effective;
+                dayText = entry.EffectiveText;
+            }
+
             OSDMap env = new OSDMap
             {
                 ["region_id"] = OSD.FromUUID(m_regionId),
                 ["parcel_id"] = OSD.FromInteger(region ? -1 : parcelLocalId),
-                ["is_default"] = OSD.FromBoolean(entry == null || row.DayCycle == null),
+                ["is_default"] = OSD.FromBoolean(entry == null || (row.DayCycle == null && !layered)),
                 ["env_version"] = OSD.FromInteger(entry == null && !region ? UnsetVersion : row.Version),
                 ["day_length"] = OSD.FromInteger(row.DayLength),
                 ["day_offset"] = OSD.FromInteger(row.DayOffset),
@@ -180,9 +295,9 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             {
                 env["day_cycle"] = day;
                 env["day_hash"] = OSD.FromInteger(Hash(dayText));
-                env["day_names"] = OSD.FromString(string.IsNullOrEmpty(row.DayName) ? day["name"].AsString() : row.DayName);
+                env["day_names"] = OSD.FromString(baseName);
                 UUID asset = row.DayCycle == null && region ? DefaultEnvironments.DayCycleAssetId : row.DayAssetId;
-                if (asset != UUID.Zero)
+                if (asset != UUID.Zero && !layered)
                     env["day_asset"] = OSD.FromUUID(asset);
             }
             return env;
@@ -336,6 +451,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
 
                 if (dayText != null)
                     next.DayCycle = dayText;
+                next.ScriptOverrides = null;   // a person's change is the environment now: what scripts layered on the old one goes
                 next.Version = (m_region == null && region ? 1 : Current(parcelId).Version) + 1;
                 next.Source = StoredEnvironment.SourceViewer;
                 next.RegionId = m_regionId;
@@ -546,12 +662,12 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                 altitudes = regionRow == null ? new double[] { 1000, 2000, 3000 } : (double[])regionRow.Altitudes.Clone();
                 if (parcelId != UUID.Zero && AllowLocked && m_parcels.TryGetValue(parcelId, out Entry parcel) && parcel.Day != null)
                 {
-                    day = parcel.Day;
+                    day = parcel.Effective ?? parcel.Day;
                     dayLength = parcel.Row.DayLength;
                     dayOffset = parcel.Row.DayOffset;
                     return;
                 }
-                day = m_region?.Day ?? DefaultDay;
+                day = m_region?.Effective ?? m_region?.Day ?? DefaultDay;
                 dayLength = regionRow?.DayLength ?? 14400;
                 dayOffset = regionRow?.DayOffset ?? 57600;
             }
@@ -562,7 +678,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
         {
             OSDMap day;
             lock (m_lock)
-                day = m_region?.Day;
+                day = m_region?.Effective ?? m_region?.Day;
             return day == null ? null : WindlightConverter.ToLegacy(day, m_regionId);
         }
 
@@ -582,6 +698,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                 next.DayCycle = SettingsAsset.ToStoredText(converted.DayCycle);
                 next.DayAssetId = UUID.Zero;
                 next.DayName = converted.DayCycle["name"].AsString();
+                next.ScriptOverrides = null;
                 next.Version = (m_region == null ? 1 : next.Version) + 1;
                 next.Source = source;
                 next.RegionId = m_regionId;

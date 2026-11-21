@@ -33,6 +33,14 @@ namespace Halcyon.Region.CoreModules.World.LightShare
         public const int WATER_REFRACTION = 105;
         public const int WATER_WAVE_DIRECTION = 106;
         public const int ENVIRONMENT_DAYINFO = 200;
+
+        // The rules only llSetEnvironment takes (the wiki's values); llGetEnvironment answers none of them.
+        public const int SKY_CLOUD_TEXTURE = 19;
+        public const int SKY_MOON_TEXTURE = 20;
+        public const int SKY_SUN_TEXTURE = 21;
+        public const int SKY_BLUE = 22;
+        public const int SKY_HAZE = 23;
+        public const int WATER_NORMAL_TEXTURE = 107;
     }
 
     /// <summary>

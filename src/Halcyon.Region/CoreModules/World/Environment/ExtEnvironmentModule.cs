@@ -35,6 +35,15 @@ namespace Halcyon.Region.CoreModules.World.LightShare
         private Scene m_scene;
         private EnvironmentState m_state;
         private bool m_enabled = true;
+        private ScriptEnvironmentThrottle m_throttle;
+        private EnvironmentBroadcastGate m_gate;
+        private readonly Dictionary<UUID, ILandObject> m_parcelsToTell = new Dictionary<UUID, ILandObject>();
+
+        /// <summary>The shortest time between two tellings of the agents for one scope when scripts change an environment (docs/environment.md "llSetEnvironment"; Halcyon's number, not Second Life's).</summary>
+        public const int ScriptBroadcastIntervalMs = 1000;
+
+        /// <summary>The clock the script limits run on, in milliseconds (a test replaces it); read when the region is added.</summary>
+        public Func<long> Clock { get; set; } = () => System.Environment.TickCount64;
 
         #region INonSharedRegionModule
 
@@ -55,6 +64,9 @@ namespace Halcyon.Region.CoreModules.World.LightShare
                 return;
 
             m_scene = scene;
+            Func<long> clock = Clock;
+            m_throttle = new ScriptEnvironmentThrottle(clock);
+            m_gate = new EnvironmentBroadcastGate(clock, ScriptBroadcastIntervalMs);
             m_state = new EnvironmentState(scene.RegionInfo.RegionID, scene.StorageManager.DataStore, ReadAsset, MayUseAsset);
             if (m_state.Load())
                 m_state.ConvertLegacyOnce();
@@ -68,6 +80,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
 
             scene.EventManager.OnRegisterCaps += OnRegisterCaps;
             scene.EventManager.OnLandObjectRemoved += OnLandObjectRemoved;
+            scene.EventManager.OnFrame += FlushBroadcasts;
         }
 
         public void RemoveRegion(Scene scene)
@@ -77,6 +90,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
 
             scene.EventManager.OnRegisterCaps -= OnRegisterCaps;
             scene.EventManager.OnLandObjectRemoved -= OnLandObjectRemoved;
+            scene.EventManager.OnFrame -= FlushBroadcasts;
             m_scene = null;
         }
 
@@ -132,9 +146,119 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             return EnvironmentValues.TryRead(day, length, offset, altitudes, position.Z, epochSeconds, rules, out values, out badRule) ? EnvironmentReadStatus.Ok : EnvironmentReadStatus.UnknownRule;
         }
 
+        /// <summary>Tells the agents of the script changes that are due (once an interval for each scope); called every frame.</summary>
+        public void FlushBroadcasts()
+        {
+            EnvironmentBroadcastGate gate = m_gate;
+            if (gate == null)
+                return;
+            foreach (UUID scope in gate.TakeDue())
+            {
+                if (scope == UUID.Zero)
+                {
+                    RegionChanged();
+                    continue;
+                }
+
+                ILandObject parcel;
+                lock (m_parcelsToTell)
+                {
+                    if (!m_parcelsToTell.TryGetValue(scope, out parcel))
+                        continue;
+                    m_parcelsToTell.Remove(scope);
+                }
+                ParcelChanged(parcel);
+            }
+        }
+
+        public int SetEnvironment(UUID ownerId, UUID scriptId, Vector3 position, IReadOnlyList<object> rules, Func<string, UUID?> resolveTexture, out string reason)
+        {
+            reason = "the region has no environment to change";
+            // RemoveRegion nulls the fields from another thread: read them once.
+            Scene scene = m_scene;
+            EnvironmentState state = m_state;
+            ScriptEnvironmentThrottle throttle = m_throttle;
+            if (state == null || scene == null || throttle == null)
+                return EnvironmentStatus.NoEnvironment;
+
+            // Where: the region, or the parcel at the position.
+            ILandObject parcel = null;
+            UUID parcelId = UUID.Zero;
+            if (!(position.X == -1 && position.Y == -1))
+            {
+                parcel = scene.LandChannel.GetLandObject(position.X, position.Y);
+                if (parcel == null)
+                {
+                    reason = "there is no parcel at that position";
+                    return EnvironmentStatus.NoEnvironment;
+                }
+                parcelId = parcel.landData.GlobalID;
+            }
+
+            // Who: the script's owner, by the rule a person is held to in the viewer. Before anything is parsed or written, and before the region's throttle: a script that may not change this costs it nothing.
+            if (!EnvironmentPermission.MayChange(scene, state.AllowParcelOverride, ownerId, parcel))
+            {
+                reason = "the owner of this script may not change the environment there";
+                m_log.DebugFormat("[ENVIRONMENT]: {0} may not change the environment of {1} in {2} (a script)", ownerId, parcel == null ? "the region" : "a parcel", scene.RegionInfo.RegionName);
+                return EnvironmentStatus.NoPermissions;
+            }
+
+            if (!throttle.TryAcquire(scriptId))
+            {
+                reason = "too many calls: wait and try again";
+                return EnvironmentStatus.Throttle;
+            }
+
+            if (parcel != null && !state.HasOwnEnvironment(parcelId))
+            {
+                reason = "the parcel has no environment of its own to change";
+                return EnvironmentStatus.NoEnvironment;
+            }
+
+            int slot = state.SlotAt(position.Z);
+            int localId = parcel == null ? -1 : parcel.landData.LocalID;
+            EnvironmentUpdate update;
+            if (rules == null || rules.Count == 0)
+            {
+                update = state.ClearScriptOverrides(parcelId, localId, slot);
+            }
+            else
+            {
+                ScriptEnvironmentChange change = ScriptEnvironmentRules.Parse(rules, resolveTexture);
+                if (change.Status != EnvironmentStatus.Ok)
+                {
+                    reason = change.Status == EnvironmentStatus.InvalidRule
+                        ? "a rule is not one llSetEnvironment takes, or its values are missing or of the wrong type"
+                        : "a value is out of its range, or a texture names nothing";
+                    return change.Status;
+                }
+                update = state.ApplyScriptOverrides(parcelId, localId, slot, change);
+            }
+
+            if (!update.Ok)
+            {
+                reason = "the region could not apply the change";
+                return EnvironmentStatus.ValidationFail;
+            }
+
+            if (update.Changed)
+            {
+                m_log.DebugFormat("[ENVIRONMENT]: A script of {0} changed the environment of {1} in {2}", ownerId, parcel == null ? "the region" : "a parcel", scene.RegionInfo.RegionName);
+                if (parcel != null)
+                {
+                    lock (m_parcelsToTell)
+                        m_parcelsToTell[parcelId] = parcel;
+                }
+                m_gate.Mark(parcelId);
+            }
+            reason = null;
+            return EnvironmentStatus.Ok;
+        }
+
         public string ExportRegionEnvironment()
         {
-            return m_state == null ? null : OSDParser.SerializeLLSDXmlString(new OSDMap { ["environment"] = m_state.Describe(UUID.Zero, -1) });
+            // An archive holds the day the region keeps, not the layer scripts put on it (docs/environment.md "llSetEnvironment").
+            return m_state == null ? null : OSDParser.SerializeLLSDXmlString(new OSDMap { ["environment"] = m_state.Describe(UUID.Zero, -1, withScriptOverrides: false) });
         }
 
         public bool ImportRegionEnvironment(string llsdXml)
@@ -304,20 +428,10 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             return true;
         }
 
-        /// <summary>
-        /// May this agent change that environment? A region's: an estate manager (the estate owner, a god). A parcel's: a god always, as the viewers have it
-        /// (<c>LLEnvironment::canAgentUpdateParcelEnvironment</c>); anyone else only while the region allows parcel environments, and then the parcel's owner, a member of the
-        /// owning group with the land-environment power, or an estate manager.
-        /// </summary>
+        /// <summary>May this agent change that environment? The rule <c>llSetEnvironment</c> applies to a script's owner too (<see cref="EnvironmentPermission"/>).</summary>
         private bool MayChange(ILandObject parcel)
         {
-            if (parcel == null)
-                return m_scene.Permissions.CanIssueEstateCommand(m_agentId, false);
-            if (m_scene.Permissions.HasGodLevel(m_agentId, true))
-                return true;
-            if (!m_state.AllowParcelOverride)
-                return false;
-            return m_scene.Permissions.CanEditParcel(m_agentId, parcel, (GroupPowers)ExtEnvironmentModule.LandEnvironmentPower);
+            return EnvironmentPermission.MayChange(m_scene, m_state.AllowParcelOverride, m_agentId, parcel);
         }
 
         private CapsAnswer Denied(ILandObject parcel)

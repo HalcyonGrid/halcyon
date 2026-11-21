@@ -610,6 +610,7 @@ namespace Halcyon.Phlox.Glue
 				Shim_llGetRenderMaterial,       //545
 				Shim_llSetLinkGLTFOverrides,    //546
 				Shim_llIsLinkGLTFMaterial,      //547
+				Shim_llSetEnvironment,          //548
         };
 
         public void SetScriptEventFlags()
@@ -5795,6 +5796,16 @@ namespace Halcyon.Phlox.Glue
             int p0 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
 
             int ret = self._systemAPI.llIsLinkGLTFMaterial(p0, p1);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llSetEnvironment(SyscallShim self)
+        {
+            LSLList p1 = ConvToLSLList(self._interpreter.ScriptState.Operands.Pop());
+            Vector3 p0 = ConvToVector(self._interpreter.ScriptState.Operands.Pop());
+
+            int ret = self._systemAPI.llSetEnvironment(p0, p1);
 
             self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
         }

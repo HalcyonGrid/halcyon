@@ -120,6 +120,8 @@ namespace Halcyon.IntegrationTests
                 // Region upgrade 2 (brief 16): the extended environments, ids and a day cycle's name and LLSD.
                 "rdb.region_environment.region_id", "rdb.region_environment.day_asset_id", "rdb.region_environment.day_name", "rdb.region_environment.day_cycle",
                 "rdb.parcel_environment.parcel_id", "rdb.parcel_environment.region_id", "rdb.parcel_environment.day_asset_id", "rdb.parcel_environment.day_name", "rdb.parcel_environment.day_cycle",
+                // Region upgrade 3 (brief 16, llSetEnvironment): what scripts set, LLSD of keys and numbers and ids.
+                "rdb.region_environment.script_overrides", "rdb.parcel_environment.script_overrides",
             }));
             foreach (TextColumn column in mine)
             {
