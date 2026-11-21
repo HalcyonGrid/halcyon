@@ -19,6 +19,24 @@ release notes name each item). Items are newest first within their release. This
    It applies the numbered scripts the database has not had, records each one, and is safe to repeat ([database.md](database.md#upgrading-a-database) has the list).
 3. **Read the items below** for the release you are going to, then start the grid servers and the regions.
 
+## llSetEnvironment: run region database upgrade 3 (handoff brief 16)
+
+Scripts can now change the environment of a region or a parcel ([environment.md](environment.md#llsetenvironment); the owner's general approval of 2026-11-20 for Second Life's LSL functions that Halcyon can
+cleanly support). **Run `hc-database --upgrade --type rdb` on every region database before starting a region of this release**: region upgrade 3 adds one nullable column, `script_overrides`, to
+`region_environment` and to `parcel_environment` (no row is read, rewritten or removed; safe to run twice; a database made from the current dump has it already). A region started on a database that has not had it
+logs the error that says to run the upgrade and answers the `ExtEnvironment` capability with an error, as for upgrade 2.
+
+What an operator and a resident will notice:
+
+- **A script changes an environment as its owner could from the viewer, no more**: the region's by an estate manager, the estate owner or a god; a parcel's by its owner, a member of the owning group with the
+  land-environment power, an estate manager, or a god, and only a god while the estate's "Allow parcel environment" is off. A parcel must have an environment of its own (a viewer set one once) first.
+- **A script's changes are a layer on the day cycle**, shown to every viewer through the usual `ExtEnvironment` read and read back by `llGetEnvironment`; they survive a region restart; **a change a person makes
+  from the viewer to that region or parcel removes them**; they are not in a region archive. The empty list takes them off.
+- **A looping script is held back**: ten calls at once and two a second for a script, forty and ten a second for the region (`ENV_THROTTLE`), and the agents are told once a second at most. These are Halcyon's own numbers.
+- **`llReplaceAgentEnvironment` is not available** (experiences). New constants: `SKY_CLOUD_TEXTURE`, `SKY_MOON_TEXTURE`, `SKY_SUN_TEXTURE`, `SKY_BLUE`, `SKY_HAZE`, `WATER_NORMAL_TEXTURE` and the `ENV_*` returns.
+  A script compiled before keeps working (the function table only grew).
+- **A rollback** to a release without it leaves the column, which the older release never reads; the overrides are then simply not applied.
+
 ## Security fix: a viewer's UDP link request made items of any type: nothing to run (handoff brief 17, review)
 
 The region's UDP `LinkInventoryItem` handler used to take the message's asset type, inventory type and old item id as they came and make an item with full permissions, so a
@@ -276,7 +294,7 @@ A new settings item a viewer makes before the set is loaded names an asset that 
 - **The library has a new Settings folder** (the three defaults): every viewer fetches the library once more after the upgrade (the root's version changed). A grid that overrides `Libraries.xml` adds the `Settings Library`
   section to its own. A settings item can also be created through AISv3.
 - **Region archives written by this release carry the region's environment** (`environment/<region>.xml`); an older simulator ignores the entry, and an older archive loads here without one.
-- **`llGetEnvironment`** is available to scripts (function table entry 539; a script compiled before keeps working). `llSetEnvironment` and `llReplaceAgentEnvironment` are not.
+- **`llGetEnvironment`** is available to scripts (function table entry 539; a script compiled before keeps working). `llSetEnvironment` is available too (function table entry 548; see the section on it at the top of this page); `llReplaceAgentEnvironment` is not (it is for experiences).
 - A parcel's environment goes with the parcel when the region's land is reset; a subdivided parcel starts with none.
 - **Setting an environment from a settings asset needs an item of your own that names it** (or a shipped default, or the asset the region already holds); a settings day cycle whose keyframe has only a `key_id`
   and no `key_name` is refused, as the viewers never play one; names lose the direction marks and zero-width characters; a document is held to 152000 values ([environment.md](environment.md)).

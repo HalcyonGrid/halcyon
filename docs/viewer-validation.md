@@ -595,6 +595,30 @@ The harness (`LookalikeNamesViewerTests`) logs two LibreMetaverse viewers in wit
 - [ ] **Display names are free.** An avatar sets the display name "Bоb" (a Cyrillic "о") and "ᴍɪᴋᴇ": both are accepted; `halcyon-admin names lookalikes --name Bob` finds the first.
 - [ ] **A single-name account** (carried over from part A) still logs in with its first name and no last name, and a "Resident" look-alike last name is refused.
 
+### Brief 16: llSetEnvironment
+
+The harness (`ScriptEnvironmentTests`) runs a script that sets the environment as a god's and as a stranger's, and reads what a second viewer is sent (`RegionInfo`, then `ExtEnvironment`), what the same viewer is
+sent when a script loops, and what survives; it cannot draw. These are the owner's checks, in **Firestorm's OpenSim build**, as an estate manager (or the estate owner) on a region and the owner of a parcel in it that has
+an environment of its own ([environment.md](environment.md#llsetenvironment)). Use World > Environment > "Use shared environment" first, so that what you see is the region's and not a personal setting.
+
+- [ ] **A script changes the region's sky.** A cube with a script that calls `llSetEnvironment(<-1,-1,-1>, [SKY_GAMMA, 4.0, SKY_STAR_BRIGHTNESS, 400.0])` on touch (it returns `ENV_OK`, 1: say it). The sky changes in **both** viewers at once, without a relog;
+      the floater World > Environment > Region shows the new values, and `llOwnerSay(llList2CSV(llGetEnvironment(<-1,-1,0>, [SKY_GAMMA])))` says 4.0.
+- [ ] **The water too.** `llSetEnvironment(<-1,-1,-1>, [WATER_FOG, <0.1,0.4,0.3>, 3.0, 5.0, WATER_FRESNEL, 0.5, 0.5])`: the sea changes colour in both viewers.
+- [ ] **A parcel.** The same, with `<128,128,20>` (a point of your parcel): your parcel's sky changes, a neighbouring parcel's and the region's do not; walking across the boundary changes the sky back and forth.
+- [ ] **A texture by name.** Put a texture named "my-clouds" in the cube; `llSetEnvironment(<-1,-1,-1>, [SKY_CLOUD_TEXTURE, "my-clouds"])` shows the texture on the clouds in both viewers. A name that is not there returns -6 and prints a
+      line on the debug channel that does not repeat the name.
+- [ ] **The empty list.** `llSetEnvironment(<-1,-1,-1>, [])` puts the sky and water back as the region's day cycle has them, in both viewers.
+- [ ] **The day cycle is not rewritten.** After a script's change, open World > Environment > Region > the day cycle in the editor: it shows the sky **with** the script's values (it is what the region shows); close it **without saving**,
+      send the empty list, and open it again: the editor shows the original. Then change something in the editor and save it **while a script's change is in place**: the script's values stay in what you saved (you saw them),
+      and a later empty list changes nothing (a person's change removes the layer).
+- [ ] **Who may.** A second avatar who is not an estate manager touches a cube they own with the same script: the call returns -9 and nothing changes, and a parcel that is not theirs answers -9 too; with "Allow parcel environment"
+      off, the parcel owner's script gets -9 and the estate manager's does too.
+- [ ] **An attachment** with the script, worn by an estate manager, changes the region; worn by a stranger it returns -9.
+- [ ] **A loop.** A script that calls `llSetEnvironment` 100 times in a row with different values returns `ENV_OK` about ten times and `ENV_THROTTLE` (-8) for the rest, goes on without a script error, and the second viewer's sky
+      follows (it does not freeze); a second later it may call again.
+- [ ] **A restart.** Restart the region (or take it offline and online): the script's sky is still there in both viewers.
+- [ ] **A region archive.** Save an OAR while a script's change is in place and load it after sending the empty list: the archive's environment is the day cycle's, without the script's values.
+
 ### Brief 31: TLS in front of the grid (ADR 0030)
 
 Automated: `TlsViewerTests` (the pinned Caddy in `tls internal` mode in the layout of ADR 0030 decision 9, two host names and a route per region process; a headless viewer logs in over

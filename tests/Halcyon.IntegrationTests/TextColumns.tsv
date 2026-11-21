@@ -14,7 +14,7 @@
 #        Core upgrade 16 (brief 20) adds display_names the same way: the account's id and the display name a resident set (written utf8mb4 from the start; the viewer's limit is 31 characters).
 #        Core upgrade 17 (brief 20 session B) adds friend_offers the same way: the two account ids of a pending friendship offer (written utf8mb4 from the start; no resident text).
 #        Core upgrade 18 (brief 20 session B) adds group_bans the same way: the group, the banned account and the account that banned it (written utf8mb4 from the start; no resident text).
-#        Region upgrade 2 (brief 16) adds region_environment and parcel_environment the same way: the ids, and a day cycle's name and its LLSD (the names of its frames are a resident's text, written utf8mb4 from the start).
+#        Region upgrade 2 (brief 16) adds region_environment and parcel_environment the same way: the ids, and a day cycle's name and its LLSD (the names of its frames are a resident's text, written utf8mb4 from the start). Region upgrade 3 adds script_overrides (what llSetEnvironment sets: LLSD of keys and numbers and ids) to both, utf8mb4 from the start.
 # toolkit: yes when the column is also in SchemaContract.tsv (the website toolkit reads or writes it).
 # name-mb4 = a name a person reads, still looked up and kept unique as an identifier: utf8mb4 / utf8mb4_unicode_520_ci since core upgrade 19 (brief 62, docs/unicode.md): the account name (users.username,
 #        lastname, and the two views that read them), the grid server's region name (regions.regionName) and the region name a classified, an event and a pick were made at. They are not among the 39 text columns;
@@ -360,6 +360,7 @@ rdb	parcel_environment	day_cycle	id-mb4	no
 rdb	parcel_environment	day_name	id-mb4	no
 rdb	parcel_environment	parcel_id	id-mb4	no
 rdb	parcel_environment	region_id	id-mb4	no
+rdb	parcel_environment	script_overrides	id-mb4	no
 rdb	primitems	assetID	id	yes
 rdb	primitems	creatorID	id	yes
 rdb	primitems	description	text	yes
@@ -391,6 +392,7 @@ rdb	region_environment	day_asset_id	id-mb4	no
 rdb	region_environment	day_cycle	id-mb4	no
 rdb	region_environment	day_name	id-mb4	no
 rdb	region_environment	region_id	id-mb4	no
+rdb	region_environment	script_overrides	id-mb4	no
 rdb	regionsettings	covenant	id	yes
 rdb	regionsettings	regionUUID	id	yes
 rdb	regionsettings	terrain_texture_1	id	yes
