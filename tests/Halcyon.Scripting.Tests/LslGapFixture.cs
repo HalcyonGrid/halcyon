@@ -1,0 +1,151 @@
+using System.Collections.Generic;
+using System.Net;
+using System.Net.Sockets;
+using Halcyon.Configuration;
+using Halcyon.Framework;
+using Halcyon.Phlox.Glue;
+using Halcyon.Phlox.Serialization;
+using Halcyon.Phlox.Types;
+using Halcyon.Phlox.VM;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Region.Tests;
+using Halcyon.Testing;
+using LibreMetaverse;
+using NUnit.Framework;
+
+using MCompilerFrontend = Halcyon.Phlox.Glue.CompilerFrontend;
+
+namespace Halcyon.Scripting.Tests
+{
+    /// <summary>
+    /// The harness of the LSL gap check functions (docs/lsl-coverage.md): a region, a script engine, a prim to host a script, the real compiler, VM, shim and LSLSystemAPI, the debug channel's
+    /// text and the delays the script was made to sleep. A script keeps its results in globals, which the test reads back in declaration order.
+    /// </summary>
+    public abstract class LslGapFixture
+    {
+        protected Scene World;
+        protected MockScriptEngine Engine;
+        protected Chat Say;
+        protected readonly List<int> Delays = new List<int>();
+        protected readonly UUID Owner = UUID.Random();
+
+        protected sealed class Chat : IWorldComm
+        {
+            public readonly List<string> Debug = new List<string>();
+            public void SetWorkArrivedDelegate(Halcyon.Region.Framework.Interfaces.WorkArrivedDelegate workArrived) { }
+            public int Listen(uint LocalID, UUID itemID, UUID hostID, int channel, string name, UUID id, string msg) { return 0; }
+            public void DeliverMessage(ChatTypeEnum type, int channel, string name, UUID id, string msg, UUID DestID)
+            {
+                if (channel == int.MaxValue)
+                    Debug.Add(msg);
+            }
+            public bool HasMessages() { return false; }
+            public IWorldCommListenerInfo GetNextMessage() { return null; }
+            public void ListenControl(UUID itemID, int handle, int active) { }
+            public void ListenRemove(UUID itemID, int handle) { }
+            public void DeleteListener(UUID itemID) { }
+            public object[] GetSerializationData(UUID itemID) { return null; }
+            public void CreateFromData(uint localID, UUID itemID, UUID hostID, object[] data) { }
+            public bool UUIDIsPrim(UUID id) { return false; }
+        }
+
+        private sealed class Errors : ILSLListener
+        {
+            public readonly List<string> Messages = new List<string>();
+            public void Info(string message) { }
+            public void Error(string message) { Messages.Add(message); }
+            public bool HasErrors() { return Messages.Count > 0; }
+            public void CompilationFinished() { }
+        }
+
+        private static ushort FreePort()
+        {
+            TcpListener listener = new TcpListener(IPAddress.Loopback, 0);
+            listener.Start();
+            try
+            {
+                return (ushort)((IPEndPoint)listener.LocalEndpoint).Port;
+            }
+            finally
+            {
+                listener.Stop();
+            }
+        }
+
+        [SetUp]
+        public void SetUpWorld()
+        {
+            var configSource = new ConfigSource();
+            configSource.AddConfig("Phlox");
+            World = SceneHelper.CreateFullScene(FreePort(), 1000, 1000);
+            Say = new Chat();
+            World.RegisterModuleInterface<IWorldComm>(Say);
+            Engine = new MockScriptEngine(World, configSource);
+            Delays.Clear();
+        }
+
+        [TearDown]
+        public void TearDownWorld()
+        {
+            SceneHelper.TearDownScene(World);
+        }
+
+        protected SceneObjectPart Host(UUID? owner = null)
+        {
+            SceneObjectPart sop = SceneUtil.RandomSOP("Root", 1);
+            sop.OwnerID = owner ?? Owner;
+            new SceneObjectGroup(sop);
+            return sop;
+        }
+
+        /// <summary>Compiles the source (it must compile), runs its state_entry in the host and returns the interpreter, whose globals are the results.</summary>
+        protected Interpreter Run(SceneObjectPart host, string source, UUID? item = null)
+        {
+            var errors = new Errors();
+            CompiledScript script = new MCompilerFrontend(errors).Compile(source);
+            Assert.That(script, Is.Not.Null, string.Join("; ", errors.Messages));
+
+            var api = new LSLSystemAPI(Engine, host, host.LocalId, item ?? UUID.Random());
+            var shim = new SyscallShim(call => { });
+            shim.SystemAPI = api;
+            var interpreter = new Interpreter(script, shim);
+            shim.Interpreter = interpreter;
+            api.Script = interpreter;
+            Pump(interpreter);
+            EventInfo entry = interpreter.Script.FindEvent(interpreter.ScriptState.LSLState, (int)SupportedEventList.Events.STATE_ENTRY);
+            interpreter.ScriptState.DoEvent(entry, new PostedEvent { EventType = SupportedEventList.Events.STATE_ENTRY, Args = new object[0] }, new object[0]);
+            Pump(interpreter);
+            return interpreter;
+        }
+
+        protected Interpreter Run(string source)
+        {
+            return Run(Host(), source);
+        }
+
+        protected static bool Compiles(string source)
+        {
+            return new MCompilerFrontend(new Errors()).Compile(source) != null;
+        }
+
+        private void Pump(Interpreter interpreter)
+        {
+            int guard = 0;
+            while (true)
+            {
+                RuntimeState.Status state = interpreter.ScriptState.RunState;
+                if (state == RuntimeState.Status.Running)
+                    interpreter.Tick();
+                else if (state == RuntimeState.Status.Sleeping)
+                {
+                    Delays.Add((int)(interpreter.ScriptState.NextWakeup - Halcyon.Framework.Util.GetLongTickCount()));
+                    interpreter.ScriptState.RunState = RuntimeState.Status.Running;
+                }
+                else
+                    break;
+                Assert.That(++guard, Is.LessThan(5000000), "the script did not finish");
+            }
+        }
+    }
+}

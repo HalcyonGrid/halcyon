@@ -3851,6 +3851,41 @@ namespace Halcyon.Phlox.Types
                 ParamNames = new string[] {"position", "params"},
                 TableIndex = 548
             }},
+            {"llOrd", new FunctionSig {
+                FunctionName =  "llOrd",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {VarType.String, VarType.Integer},
+                ParamNames = new string[] {"val", "index"},
+                TableIndex = 549
+            }},
+            {"llChar", new FunctionSig {
+                FunctionName =  "llChar",
+                ReturnType = VarType.String,
+                ParamTypes = new VarType[] {VarType.Integer},
+                ParamNames = new string[] {"val"},
+                TableIndex = 550
+            }},
+            {"llReplaceSubString", new FunctionSig {
+                FunctionName =  "llReplaceSubString",
+                ReturnType = VarType.String,
+                ParamTypes = new VarType[] {VarType.String, VarType.String, VarType.String, VarType.Integer},
+                ParamNames = new string[] {"src", "pattern", "replacement_pattern", "count"},
+                TableIndex = 551
+            }},
+            {"llHash", new FunctionSig {
+                FunctionName =  "llHash",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {VarType.String},
+                ParamNames = new string[] {"val"},
+                TableIndex = 552
+            }},
+            {"llXorBase64", new FunctionSig {
+                FunctionName =  "llXorBase64",
+                ReturnType = VarType.String,
+                ParamTypes = new VarType[] {VarType.String, VarType.String},
+                ParamNames = new string[] {"str1", "str2"},
+                TableIndex = 553
+            }},
      };
 	}
 }

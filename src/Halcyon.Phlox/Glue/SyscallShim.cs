@@ -611,6 +611,11 @@ namespace Halcyon.Phlox.Glue
 				Shim_llSetLinkGLTFOverrides,    //546
 				Shim_llIsLinkGLTFMaterial,      //547
 				Shim_llSetEnvironment,          //548
+				Shim_llOrd,                     //549
+				Shim_llChar,                    //550
+				Shim_llReplaceSubString,        //551
+				Shim_llHash,                    //552
+				Shim_llXorBase64,               //553
         };
 
         public void SetScriptEventFlags()
@@ -5806,6 +5811,56 @@ namespace Halcyon.Phlox.Glue
             Vector3 p0 = ConvToVector(self._interpreter.ScriptState.Operands.Pop());
 
             int ret = self._systemAPI.llSetEnvironment(p0, p1);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llOrd(SyscallShim self)
+        {
+            int p1 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            int ret = self._systemAPI.llOrd(p0, p1);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llChar(SyscallShim self)
+        {
+            int p0 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+
+            string ret = self._systemAPI.llChar(p0);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llReplaceSubString(SyscallShim self)
+        {
+            int p3 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            string p2 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            string p1 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            string ret = self._systemAPI.llReplaceSubString(p0, p1, p2, p3);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llHash(SyscallShim self)
+        {
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            int ret = self._systemAPI.llHash(p0);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llXorBase64(SyscallShim self)
+        {
+            string p1 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            string ret = self._systemAPI.llXorBase64(p0, p1);
 
             self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
         }

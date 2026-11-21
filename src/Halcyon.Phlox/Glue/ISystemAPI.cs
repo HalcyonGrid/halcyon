@@ -573,5 +573,10 @@ namespace Halcyon.Phlox.Glue
         void llSetLinkGLTFOverrides(int link, int face, LSLList parameters);
         int llIsLinkGLTFMaterial(int link, int face);
         int llSetEnvironment(Vector3 position, LSLList parameters);
+        int llOrd(string val, int index);
+        string llChar(int val);
+        string llReplaceSubString(string src, string pattern, string replacement_pattern, int count);
+        int llHash(string val);
+        string llXorBase64(string str1, string str2);
     }
 }
