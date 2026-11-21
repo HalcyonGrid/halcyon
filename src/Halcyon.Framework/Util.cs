@@ -603,18 +603,9 @@ namespace Halcyon.Framework
             if (bytes.Length == 0) return String.Empty;
 
             StringBuilder output = new StringBuilder();
-            bool printable = true;
-
-            for (int i = 0; i < bytes.Length; ++i)
-            {
-                // Check if there are any unprintable characters in the array
-                if ((bytes[i] < 0x20 || bytes[i] > 0x7E) && bytes[i] != 0x09
-                    && bytes[i] != 0x0D && bytes[i] != 0x0A && bytes[i] != 0x00)
-                {
-                    printable = false;
-                    break;
-                }
-            }
+            // A field is text when its bytes are valid UTF-8 and hold no control character other than a tab, a line break and the null (brief 62: it was "no byte above 0x7E", which took every accent,
+            // every script and every emoji for binary and answered a hex dump: an object, an item or a folder with such a name was named by its bytes).
+            bool printable = IsTextField(bytes);
 
             if (printable)
             {
@@ -624,7 +615,7 @@ namespace Halcyon.Framework
                     output.Append(": ");
                 }
 
-                output.Append(CleanString(Util.UTF8.GetString(bytes, 0, bytes.Length - 1)));
+                output.Append(CleanString(Util.UTF8.GetString(bytes)));
             }
             else
             {
@@ -657,6 +648,29 @@ namespace Halcyon.Framework
             }
 
             return output.ToString();
+        }
+
+        private static readonly UTF8Encoding s_strictUtf8 = new UTF8Encoding(false, true);
+
+        private static bool IsTextField(byte[] bytes)
+        {
+            string text;
+            try
+            {
+                text = s_strictUtf8.GetString(bytes);
+            }
+            catch (ArgumentException)
+            {
+                return false;
+            }
+
+            foreach (char c in text)
+            {
+                if (char.IsControl(c) && c != '\t' && c != '\r' && c != '\n' && c != '\0')
+                    return false;
+            }
+
+            return true;
         }
 
         /// <summary>

@@ -46,11 +46,39 @@ namespace Halcyon.Framework.Tests
 
                 string back = WithoutTerminator(data);
                 Assert.That(back, Is.Not.Empty, name);
-                Assert.That(back, Does.Not.Contain("�"), name + ": a character was cut in half and came back as a replacement character");
+                Assert.That(back, Does.Not.Contain("\uFFFD"), name + ": a character was cut in half and came back as a replacement character");
                 Assert.That(longText.StartsWith(back, StringComparison.Ordinal), Is.True, name + ": the packed text is a prefix of the text");
                 // Nothing more than the one character that did not fit is lost.
                 Assert.That(Encoding.UTF8.GetByteCount(back), Is.GreaterThanOrEqualTo(limit - 1 - 4), name);
             }
+        }
+
+        [TestCaseSource(typeof(UnicodeCorpus), nameof(UnicodeCorpus.Rows))]
+        public void AStringFieldAViewerSendsIsReadAsTheTextItHolds(string name, string text)
+        {
+            // An object's name and description, an inventory item's and folder's, a script's, a generic message's parameters and a money transfer's description reach the region as a field of
+            // UTF-8 bytes and a null: Util.FieldToString used to take every byte above 0x7E for binary and answer a hex dump of the field.
+            byte[] field = Encoding.UTF8.GetBytes(text + "\0");
+
+            Assert.That(Util.FieldToString(field), Is.EqualTo(text), name);
+        }
+
+        [Test]
+        public void AFieldOfBytesThatIsNotUtf8OrHoldsControlCharactersIsStillADump()
+        {
+            Assert.That(Util.FieldToString(new byte[] { 0xFF, 0xFE, 0x01, 0x00 }), Does.StartWith("FF FE 01 00"), "bytes that are not text");
+            Assert.That(Util.FieldToString(new byte[] { 0x61, 0x01, 0x62, 0x00 }), Does.StartWith("61 01 62 00"), "a control character is not text");
+            Assert.That(Util.FieldToString(new byte[] { 0xC3, 0x28, 0x00 }), Does.StartWith("C3 28 00"), "a broken sequence is not text");
+            Assert.That(Util.FieldToString(Encoding.UTF8.GetBytes("a\tb\0")), Is.EqualTo("a\tb"));
+            Assert.That(Util.FieldToString(Encoding.UTF8.GetBytes("line\r\nbreak\0")), Is.EqualTo("line"), "the text ends at the first line break, as it always did");
+        }
+
+        [Test]
+        public void AFieldWithNoNullAtTheEndKeepsItsLastCharacter()
+        {
+            // The last byte was always dropped as the null: a field a client sent without one lost its last character, and one of a multi-byte character was cut inside it.
+            Assert.That(Util.FieldToString(Encoding.UTF8.GetBytes("Foo")), Is.EqualTo("Foo"));
+            Assert.That(Util.FieldToString(Encoding.UTF8.GetBytes("caf\u00E9")), Is.EqualTo("caf\u00E9"));
         }
 
         [TestCaseSource(typeof(UnicodeCorpus), nameof(UnicodeCorpus.Rows))]
@@ -82,7 +110,7 @@ namespace Halcyon.Framework.Tests
         public void ATarEntryWhoseNameIsExactlyAHundredBytesInUtf8IsReadBack()
         {
             // Of two-byte characters: a hundred bytes and fifty characters, which a count of characters alone takes for a short name.
-            string path = "o/" + new string('é', 49);
+            string path = "o/" + new string('\u00E9', 49);
             Assert.That(Encoding.UTF8.GetByteCount(path), Is.EqualTo(100));
 
             MemoryStream stream = new MemoryStream();
