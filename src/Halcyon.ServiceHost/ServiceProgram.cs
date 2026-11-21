@@ -42,6 +42,7 @@ namespace Halcyon.ServiceHost
         public static int Run<TSettings>(string[] args, ServiceDefinition<TSettings> definition, ServiceRunContext context) where TSettings : ServiceSettings
         {
             // The executable is its own container health probe; nothing else may run first (ADR 0028).
+            Halcyon.Framework.ConsoleText.UseUtf8();
             if (HealthCheckCommand.IsRequested(args))
                 return HealthCheckCommand.Run(args);
 

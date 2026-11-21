@@ -35,22 +35,22 @@ namespace Halcyon.Testing
 
         public static readonly IReadOnlyList<Entry> All = new List<Entry>
         {
-            new Entry("latin-composed", "Café Éric Ñandú Straße"),
-            new Entry("latin-decomposed", "Café Éric Nandú Strassë"),
-            new Entry("greek", "Γειά σου Κόσμε"),
-            new Entry("cyrillic", "Привет, мир ёж"),
-            new Entry("arabic-rtl-with-marks", "‏مرحبا بالعالم 123‎"),
-            new Entry("hebrew-rtl-with-marks", "‏שלום עולם‎"),
-            new Entry("devanagari", "नमस्ते दुनिया"),
-            new Entry("thai", "สวัสดีชาวโลก"),
-            new Entry("cjk", "你好，世界 こんにちは 안녕하세요"),
+            new Entry("latin-composed", "Caf\u00E9 \u00C9ric \u00D1and\u00FA Stra\u00DFe"),
+            new Entry("latin-decomposed", "Cafe\u0301 E\u0301ric Nandu\u0301 Strasse\u0308"),
+            new Entry("greek", "\u0393\u03B5\u03B9\u03AC \u03C3\u03BF\u03C5 \u039A\u03CC\u03C3\u03BC\u03B5"),
+            new Entry("cyrillic", "\u041F\u0440\u0438\u0432\u0435\u0442, \u043C\u0438\u0440 \u0451\u0436"),
+            new Entry("arabic-rtl-with-marks", "\u200F\u0645\u0631\u062D\u0628\u0627 \u0628\u0627\u0644\u0639\u0627\u0644\u0645 123\u200E"),
+            new Entry("hebrew-rtl-with-marks", "\u200F\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD\u200E"),
+            new Entry("devanagari", "\u0928\u092E\u0938\u094D\u0924\u0947 \u0926\u0941\u0928\u093F\u092F\u093E"),
+            new Entry("thai", "\u0E2A\u0E27\u0E31\u0E2A\u0E14\u0E35\u0E0A\u0E32\u0E27\u0E42\u0E25\u0E01"),
+            new Entry("cjk", "\u4F60\u597D\uFF0C\u4E16\u754C \u3053\u3093\u306B\u3061\u306F \uC548\uB155\uD558\uC138\uC694"),
             new Entry("emoji", "\U0001F600\U0001F41F\U0001F680 ok"),
-            new Entry("emoji-zwj", "\U0001F468‍\U0001F469‍\U0001F467‍\U0001F466 \U0001F1EF\U0001F1F5 \U0001F44D\U0001F3FD"),
+            new Entry("emoji-zwj", "\U0001F468\u200D\U0001F469\u200D\U0001F467\u200D\U0001F466 \U0001F1EF\U0001F1F5 \U0001F44D\U0001F3FD"),
             new Entry("non-bmp-math", "\U0001D400\U0001D401\U0001D402 \U0001D4B3 \U0001D7D8"),
             new Entry("non-bmp-historic", "\U00010348\U00010330\U0001033F\U00010342\U00010333 \U00010000"),
             new Entry("non-bmp-cjk-extension", "\U00020000\U00020001 \U0002A6D6"),
-            new Entry("combining-stack", "á̂̃̄̅ क्ष"),
-            new Entry("mixed-everything", "AéΓЖאก中\U0001F600\U0001D400 end"),
+            new Entry("combining-stack", "a\u0301\u0302\u0303\u0304\u0305 \u0915\u094D\u0937"),
+            new Entry("mixed-everything", "A\u00E9\u0393\u0416\u05D0\u0E01\u4E2D\U0001F600\U0001D400 end"),
         };
 
         public static IEnumerable<Entry> NfcStable => All.Where(e => e.IsNfc);
@@ -123,7 +123,7 @@ namespace Halcyon.Testing
 
         public static bool HasNoReplacementCharacter(string text)
         {
-            return !text.Contains('�') && !text.Contains('?');
+            return !text.Contains('\uFFFD') && !text.Contains('?');
         }
     }
 }
