@@ -36,6 +36,12 @@ namespace Halcyon.Region.Framework.Interfaces
 
         public uint Flags;
 
+        /// <summary>
+        /// What scripts set with <c>llSetEnvironment</c>, layered on the day cycle when it is shown (LLSD notation, <c>script_overrides</c> of database region upgrade 3); <c>null</c> when there is none.
+        /// A change a viewer makes to the day cycle removes it.
+        /// </summary>
+        public string ScriptOverrides;
+
         /// <summary>A region's only: may a parcel's owner give the parcel an environment of its own.</summary>
         public bool AllowParcelOverride = true;
 

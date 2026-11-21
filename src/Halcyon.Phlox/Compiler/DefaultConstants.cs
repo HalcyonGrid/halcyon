@@ -905,6 +905,20 @@ namespace Halcyon.Phlox.Compiler
             { "WATER_WAVE_DIRECTION", new ConstantSymbol("WATER_WAVE_DIRECTION", SymbolTable.INT, "106") },
             { "ENVIRONMENT_DAYINFO", new ConstantSymbol("ENVIRONMENT_DAYINFO", SymbolTable.INT, "200") },
 
+            // llSetEnvironment: the rules only it takes (the Second Life LSL wiki's values), and what it returns
+            { "SKY_CLOUD_TEXTURE", new ConstantSymbol("SKY_CLOUD_TEXTURE", SymbolTable.INT, "19") },
+            { "SKY_MOON_TEXTURE", new ConstantSymbol("SKY_MOON_TEXTURE", SymbolTable.INT, "20") },
+            { "SKY_SUN_TEXTURE", new ConstantSymbol("SKY_SUN_TEXTURE", SymbolTable.INT, "21") },
+            { "SKY_BLUE", new ConstantSymbol("SKY_BLUE", SymbolTable.INT, "22") },
+            { "SKY_HAZE", new ConstantSymbol("SKY_HAZE", SymbolTable.INT, "23") },
+            { "WATER_NORMAL_TEXTURE", new ConstantSymbol("WATER_NORMAL_TEXTURE", SymbolTable.INT, "107") },
+            { "ENV_OK", new ConstantSymbol("ENV_OK", SymbolTable.INT, "1") },
+            { "ENV_NO_ENVIRONMENT", new ConstantSymbol("ENV_NO_ENVIRONMENT", SymbolTable.INT, "-3") },
+            { "ENV_INVALID_RULE", new ConstantSymbol("ENV_INVALID_RULE", SymbolTable.INT, "-5") },
+            { "ENV_VALIDATION_FAIL", new ConstantSymbol("ENV_VALIDATION_FAIL", SymbolTable.INT, "-6") },
+            { "ENV_THROTTLE", new ConstantSymbol("ENV_THROTTLE", SymbolTable.INT, "-8") },
+            { "ENV_NO_PERMISSIONS", new ConstantSymbol("ENV_NO_PERMISSIONS", SymbolTable.INT, "-9") },
+
         };
     }
 }

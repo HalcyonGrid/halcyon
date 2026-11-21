@@ -387,6 +387,7 @@ namespace Halcyon.Region.Tests.CoreModules
             public bool SetAllowParcelEnvironment(bool allow) { Calls++; return false; }   // no EEP state, or the store refused
             public string RegionEnvironmentAsLegacy() { return null; }
             public EnvironmentReadStatus ReadEnvironment(Vector3 position, IReadOnlyList<int> rules, double epochSeconds, out List<object> values, out int badRule) { values = new List<object>(); badRule = 0; return EnvironmentReadStatus.NoParcel; }
+            public int SetEnvironment(UUID ownerId, UUID scriptId, Vector3 position, IReadOnlyList<object> rules, System.Func<string, UUID?> resolveTexture, out string reason) { reason = null; return -3; }
             public string ExportRegionEnvironment() { return null; }
             public bool ImportRegionEnvironment(string llsdXml) { return false; }
             public void ReplaceRegionFromWindlight(string legacyLlsd) { }

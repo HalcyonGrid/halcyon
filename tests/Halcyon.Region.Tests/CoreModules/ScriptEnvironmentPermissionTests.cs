@@ -1,0 +1,193 @@
+using Halcyon.Configuration;
+using Halcyon.Framework;
+using Halcyon.Region.CoreModules.World.LightShare;
+using Halcyon.Region.CoreModules.World.Permissions;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Testing;
+using LibreMetaverse;
+using NSubstitute;
+using NUnit.Framework;
+
+namespace Halcyon.Region.Tests.CoreModules
+{
+    /// <summary>
+    /// Who may change an environment, as <c>llSetEnvironment</c> asks it of the script's OWNER (docs/environment.md "llSetEnvironment"): the pure rule <see cref="EnvironmentPermission.MayChange"/> against the
+    /// real permissions module the simulator loads. It is the rule the <c>ExtEnvironment</c> capability applies to a person, so a script can do nothing its owner could not do from the viewer: a region by an
+    /// estate manager (the estate owner, a god); a parcel by its owner, a member of the owning group with the land-environment power (group power 46), an estate manager or a god, and, once an estate manager
+    /// has switched parcel environments off, by a god only.
+    /// </summary>
+    [TestFixture]
+    public class ScriptEnvironmentPermissionTests
+    {
+        private Scene m_scene;
+        private TestCommunicationsManager.TestProfiles m_profiles;
+        private ILandObject m_parcel;
+        private LandData m_land;
+        private IGroupsModule m_groups;
+
+        private readonly UUID m_owner = UUID.Random();
+        private readonly UUID m_stranger = UUID.Random();
+        private readonly UUID m_manager = UUID.Random();
+        private readonly UUID m_estateOwner = UUID.Random();
+        private readonly UUID m_god = UUID.Random();
+        private readonly UUID m_group = UUID.Random();
+
+        [SetUp]
+        public void SetUp()
+        {
+            m_scene = SceneHelper.CreateFullScene(9271, 1000, 1000, UUID.Random(), "Script Environment Permission Region");
+            m_profiles = ((TestCommunicationsManager)m_scene.CommsManager).Profiles;
+
+            ConfigSource startup = new ConfigSource();
+            IConfig config = startup.AddConfig("Startup");
+            config.Set("serverside_object_permissions", true);
+            config.Set("allow_grid_gods", true);
+            new PermissionsModule().Initialize(m_scene, startup);
+
+            m_profiles.Set(m_god, 200);
+            m_profiles.Set(m_manager, 0);
+            m_scene.RegionInfo.EstateSettings.AddEstateManager(m_manager);
+            m_scene.RegionInfo.EstateSettings.EstateOwner = m_estateOwner;
+
+            m_land = new LandData { GlobalID = UUID.Random(), OwnerID = m_owner };
+            m_parcel = Substitute.For<ILandObject>();
+            m_parcel.landData.Returns(m_land);
+
+            m_groups = Substitute.For<IGroupsModule>();
+            m_scene.RegisterModuleInterface<IGroupsModule>(m_groups);
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            SceneHelper.TearDownScene(m_scene);
+        }
+
+        private bool May(UUID user, ILandObject parcel, bool allowParcelOverride = true)
+        {
+            return EnvironmentPermission.MayChange(m_scene, allowParcelOverride, user, parcel);
+        }
+
+        /// <summary>The land is group-owned and <paramref name="agent"/> is in the group with these powers.</summary>
+        private void GroupOwns(UUID agent, ulong powers)
+        {
+            m_land.GroupID = m_group;
+            m_land.IsGroupOwned = true;
+            m_land.OwnerID = m_group;
+            m_groups.GetMembershipData(agent).Returns(new[] { new GroupMembershipData { GroupID = m_group, GroupPowers = powers } });
+        }
+
+        // ---- the region
+
+        [Test]
+        public void TheRegionsEnvironmentMayBeChangedByAnEstateManagerTheEstateOwnerAndAGod()
+        {
+            Assert.That(May(m_manager, null), Is.True, "a real estate manager who is not a god");
+            Assert.That(May(m_estateOwner, null), Is.True);
+            Assert.That(May(m_god, null), Is.True);
+        }
+
+        [Test]
+        public void TheRegionsEnvironmentMayNotBeChangedByAStrangerOrByTheOwnerOfAParcel()
+        {
+            Assert.That(May(m_stranger, null), Is.False);
+            Assert.That(May(m_owner, null), Is.False, "owning a parcel is not owning the region");
+        }
+
+        [Test]
+        public void TheSwitchForParcelEnvironmentsDoesNotTouchTheRegionsOwnRule()
+        {
+            Assert.That(May(m_manager, null, allowParcelOverride: false), Is.True);
+            Assert.That(May(m_stranger, null, allowParcelOverride: false), Is.False);
+        }
+
+        // ---- a parcel
+
+        [Test]
+        public void AParcelsEnvironmentMayBeChangedByItsOwner()
+        {
+            Assert.That(May(m_owner, m_parcel), Is.True);
+        }
+
+        [Test]
+        public void AParcelsEnvironmentMayNotBeChangedByAStranger()
+        {
+            Assert.That(May(m_stranger, m_parcel), Is.False);
+        }
+
+        [Test]
+        public void AParcelsEnvironmentMayBeChangedByAnEstateManagerWhoIsNotAGodAndByAGod()
+        {
+            Assert.That(May(m_manager, m_parcel), Is.True);
+            Assert.That(May(m_god, m_parcel), Is.True);
+        }
+
+        [Test]
+        public void AMemberOfTheOwningGroupMayChangeItOnlyWithTheLandEnvironmentPower()
+        {
+            GroupOwns(m_stranger, ExtEnvironmentModule.LandEnvironmentPower);
+            Assert.That(May(m_stranger, m_parcel), Is.True, "power 46 in the group that owns the parcel");
+
+            GroupOwns(m_stranger, (1UL << 45) | (1UL << 47));
+            Assert.That(May(m_stranger, m_parcel), Is.False, "a neighbouring power is not the land-environment power");
+
+            GroupOwns(m_stranger, 0);
+            Assert.That(May(m_stranger, m_parcel), Is.False, "a member with no power");
+        }
+
+        [Test]
+        public void AMemberOfAnotherGroupMayNot()
+        {
+            m_land.GroupID = m_group;
+            m_land.IsGroupOwned = true;
+            m_land.OwnerID = m_group;
+            m_groups.GetMembershipData(m_stranger).Returns(new[] { new GroupMembershipData { GroupID = UUID.Random(), GroupPowers = ulong.MaxValue } });
+
+            Assert.That(May(m_stranger, m_parcel), Is.False);
+        }
+
+        [Test]
+        public void AScriptDeededToTheGroupThatOwnsTheParcelMayChangeIt()
+        {
+            // The owner of a group-deeded object is the group itself.
+            GroupOwns(m_stranger, 0);
+            Assert.That(May(m_group, m_parcel), Is.True);
+        }
+
+        [Test]
+        public void ThePowerOfAGroupThatDoesNotOwnTheParcelCountsForNothing()
+        {
+            m_land.GroupID = m_group;   // the parcel is only tagged with the group, it is still the owner's
+            m_groups.GetMembershipData(m_stranger).Returns(new[] { new GroupMembershipData { GroupID = m_group, GroupPowers = ExtEnvironmentModule.LandEnvironmentPower } });
+
+            Assert.That(May(m_stranger, m_parcel), Is.False);
+        }
+
+        // ---- the switch
+
+        [Test]
+        public void WithParcelEnvironmentsSwitchedOffOnlyAGodMayChangeAParcel()
+        {
+            Assert.That(May(m_god, m_parcel, allowParcelOverride: false), Is.True, "the viewers' own rule: a god always");
+            Assert.That(May(m_owner, m_parcel, allowParcelOverride: false), Is.False);
+            Assert.That(May(m_manager, m_parcel, allowParcelOverride: false), Is.False, "an estate manager too, as the viewers have it");
+            Assert.That(May(m_stranger, m_parcel, allowParcelOverride: false), Is.False);
+        }
+
+        [Test]
+        public void AccountWithALowerGodLevelThanTheModuleRequiresIsNoGod()
+        {
+            m_profiles.Set(m_stranger, 100);
+            Assert.That(May(m_stranger, m_parcel, allowParcelOverride: false), Is.False);
+            Assert.That(May(m_stranger, null), Is.False);
+        }
+
+        [Test]
+        public void TheNullUserMayDoNothing()
+        {
+            Assert.That(May(UUID.Zero, m_parcel), Is.False);
+            Assert.That(May(UUID.Zero, null), Is.False);
+        }
+    }
+}

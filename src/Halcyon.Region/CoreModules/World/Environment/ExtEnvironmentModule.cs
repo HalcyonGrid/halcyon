@@ -36,6 +36,9 @@ namespace Halcyon.Region.CoreModules.World.LightShare
         private EnvironmentState m_state;
         private bool m_enabled = true;
 
+        /// <summary>The clock the script limits run on, in milliseconds (a test replaces it); read when the region is added.</summary>
+        public Func<long> Clock { get; set; } = () => System.Environment.TickCount64;
+
         #region INonSharedRegionModule
 
         public string Name { get { return "ExtEnvironmentModule"; } }
@@ -130,6 +133,17 @@ namespace Halcyon.Region.CoreModules.World.LightShare
 
             m_state.Resolve(parcelId, out OSDMap day, out int length, out int offset, out double[] altitudes);
             return EnvironmentValues.TryRead(day, length, offset, altitudes, position.Z, epochSeconds, rules, out values, out badRule) ? EnvironmentReadStatus.Ok : EnvironmentReadStatus.UnknownRule;
+        }
+
+        /// <summary>Tells the agents of the script changes that are due (once an interval for each scope); called every frame.</summary>
+        public void FlushBroadcasts()
+        {
+            throw new NotImplementedException();
+        }
+
+        public int SetEnvironment(UUID ownerId, UUID scriptId, Vector3 position, IReadOnlyList<object> rules, Func<string, UUID?> resolveTexture, out string reason)
+        {
+            throw new NotImplementedException();
         }
 
         public string ExportRegionEnvironment()

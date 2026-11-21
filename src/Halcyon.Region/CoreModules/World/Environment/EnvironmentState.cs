@@ -139,10 +139,26 @@ namespace Halcyon.Region.CoreModules.World.LightShare
         /// <summary>The version of the region's environment.</summary>
         public int RegionVersion { get { lock (m_lock) return m_region == null ? 1 : m_region.Row.Version; } }
 
+        #region Script overrides (llSetEnvironment)
+
+        /// <summary>Has the region's or the parcel's environment a day cycle of its own, which <c>llSetEnvironment</c> may change (a region always has one: the default day).</summary>
+        public bool HasOwnEnvironment(UUID parcelId) { throw new NotImplementedException(); }
+
+        /// <summary>The slot an altitude picks for <c>llSetEnvironment</c>: -1 (all tracks) below zero, else the sky track 1 to 4 by the region's altitudes.</summary>
+        public int SlotAt(double z) { throw new NotImplementedException(); }
+
+        /// <summary>Layers the checked change on the region's or the parcel's day at the slot, stores it and raises the version; nothing stored and <c>Changed</c> false when it leaves the overrides as they were.</summary>
+        public EnvironmentUpdate ApplyScriptOverrides(UUID parcelId, int parcelLocalId, int slot, ScriptEnvironmentChange change) { throw new NotImplementedException(); }
+
+        /// <summary>Removes the script overrides at a slot (a sky track; -1 removes every one, the water's too).</summary>
+        public EnvironmentUpdate ClearScriptOverrides(UUID parcelId, int parcelLocalId, int slot) { throw new NotImplementedException(); }
+
+        #endregion
+
         #region Reading
 
         /// <summary>The <c>environment</c> map of a read: a region's (<paramref name="parcelId"/> zero) or a parcel's, as the viewers' <c>EnvironmentInfo::extract</c> reads it.</summary>
-        public OSDMap Describe(UUID parcelId, int parcelLocalId)
+        public OSDMap Describe(UUID parcelId, int parcelLocalId, bool withScriptOverrides = true)
         {
             lock (m_lock)
                 return DescribeLocked(parcelId, parcelLocalId);

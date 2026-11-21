@@ -36,6 +36,13 @@ namespace Halcyon.Region.Framework.Interfaces
         /// </summary>
         EnvironmentReadStatus ReadEnvironment(Vector3 position, System.Collections.Generic.IReadOnlyList<int> rules, double epochSeconds, out System.Collections.Generic.List<object> values, out int badRule);
 
+        /// <summary>
+        /// <c>llSetEnvironment</c> (docs/environment.md "llSetEnvironment"): the script's owner <paramref name="ownerId"/> changes the environment of the region (<c>x</c> and <c>y</c> both -1) or the parcel at the position;
+        /// <c>z</c> picks a sky track, or all of them when it is below zero. Returns the wiki's <c>ENV_*</c> value; when it is not <c>ENV_OK</c>, <paramref name="reason"/> is a fixed phrase for the debug channel that
+        /// never echoes the rules. <paramref name="resolveTexture"/> turns the string of a texture rule into an id (null when it names nothing).
+        /// </summary>
+        int SetEnvironment(UUID ownerId, UUID scriptId, Vector3 position, System.Collections.Generic.IReadOnlyList<object> rules, System.Func<string, UUID?> resolveTexture, out string reason);
+
         /// <summary>The region's environment for a region archive: LLSD XML <c>{ environment: ... }</c>, the shape the capability answers with; null when there is nothing to write.</summary>
         string ExportRegionEnvironment();
 

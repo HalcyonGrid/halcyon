@@ -896,6 +896,20 @@ namespace Halcyon.Scripting.Shared.ScriptBase
         public const int WATER_REFRACTION = 105;
         public const int WATER_WAVE_DIRECTION = 106;
         public const int ENVIRONMENT_DAYINFO = 200;
+
+        // llSetEnvironment: the rules only it takes (the Second Life LSL wiki's values), and what it returns
+        public const int SKY_CLOUD_TEXTURE = 19;
+        public const int SKY_MOON_TEXTURE = 20;
+        public const int SKY_SUN_TEXTURE = 21;
+        public const int SKY_BLUE = 22;
+        public const int SKY_HAZE = 23;
+        public const int WATER_NORMAL_TEXTURE = 107;
+        public const int ENV_OK = 1;
+        public const int ENV_NO_ENVIRONMENT = -3;
+        public const int ENV_INVALID_RULE = -5;
+        public const int ENV_VALIDATION_FAIL = -6;
+        public const int ENV_THROTTLE = -8;
+        public const int ENV_NO_PERMISSIONS = -9;
     }
 }
 
