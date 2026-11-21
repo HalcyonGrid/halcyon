@@ -501,7 +501,7 @@ namespace Halcyon.Framework.Servers.HttpServer
                 int tickdiff = request.EndTime - request.StartTime;
 
                 // Dont log EQG messages.  They always run long due to the way the queue works
-                if ((tickdiff > 3000) && (request.Url.AbsolutePath.StartsWith("/CAPS/EQG") == false))
+                if ((tickdiff > 3000) && (request.Url.AbsolutePath.StartsWith("/CAPS/EQG", StringComparison.Ordinal) == false))
                 {
                     m_log.InfoFormat(
                         "[BASE HTTP SERVER]: Slow handling of {0} {1} {2} {3} {4} from {5} took {6}ms",
@@ -528,7 +528,7 @@ namespace Halcyon.Framework.Servers.HttpServer
                     string acceptEncodingKey = null;
                     foreach (string key in request.Headers.AllKeys)
                     {
-                        if (key.ToLower() == "accept-encoding")
+                        if (key.ToLowerInvariant() == "accept-encoding")
                         {
                             acceptEncodingKey = request.Headers[key];
                         }
@@ -703,7 +703,7 @@ namespace Halcyon.Framework.Servers.HttpServer
             {
                 foreach (string pattern in m_streamHandlers.Keys)
                 {
-                    if (handlerKey.StartsWith(pattern))
+                    if (handlerKey.StartsWith(pattern, StringComparison.Ordinal))
                     {
                         if (String.IsNullOrEmpty(bestMatch) || pattern.Length > bestMatch.Length)
                         {
@@ -737,7 +737,7 @@ namespace Halcyon.Framework.Servers.HttpServer
             {
                 foreach (string pattern in m_HTTPHandlers.Keys)
                 {
-                    if (handlerKey.StartsWith(pattern))
+                    if (handlerKey.StartsWith(pattern, StringComparison.Ordinal))
                     {
                         if (String.IsNullOrEmpty(bestMatch) || pattern.Length > bestMatch.Length)
                         {
@@ -843,7 +843,7 @@ namespace Halcyon.Framework.Servers.HttpServer
                     xmlRprcRequest.AddParam(request.Url); // Param[2]
 
                     string xff = "X-Forwarded-For";
-                    string xfflower = xff.ToLower();
+                    string xfflower = xff.ToLowerInvariant();
                     foreach (string s in request.Headers.AllKeys)
                     {
                         if (s != null && s.Equals(xfflower))
@@ -1049,7 +1049,7 @@ namespace Halcyon.Framework.Servers.HttpServer
             {
                 foreach (string pattern in m_llsdHandlers.Keys)
                 {
-                    if (searchquery.StartsWith(pattern) && searchquery.Length >= pattern.Length)
+                    if (searchquery.StartsWith(pattern, StringComparison.Ordinal) && searchquery.Length >= pattern.Length)
                         bestMatch = pattern;
                 }
             }
@@ -1099,7 +1099,7 @@ namespace Halcyon.Framework.Servers.HttpServer
             {
                 foreach (string pattern in m_HTTPHandlers.Keys)
                 {
-                    if (searchquery.StartsWith(pattern) && searchquery.Length >= pattern.Length)
+                    if (searchquery.StartsWith(pattern, StringComparison.Ordinal) && searchquery.Length >= pattern.Length)
                     {
                         bestMatch = pattern;
                     }
@@ -1156,7 +1156,7 @@ namespace Halcyon.Framework.Servers.HttpServer
             {
                 foreach (string pattern in m_llsdHandlers.Keys)
                 {
-                    if (searchquery.ToLower().StartsWith(pattern.ToLower()))
+                    if (searchquery.ToLowerInvariant().StartsWith(pattern.ToLowerInvariant(), StringComparison.Ordinal))
                     {
                         if (String.IsNullOrEmpty(bestMatch) || searchquery.Length > bestMatch.Length)
                         {
@@ -1366,7 +1366,7 @@ namespace Halcyon.Framework.Servers.HttpServer
             {
                 foreach (string pattern in m_HTTPHandlers.Keys)
                 {
-                    if (searchquery.ToLower().StartsWith(pattern.ToLower()))
+                    if (searchquery.ToLowerInvariant().StartsWith(pattern.ToLowerInvariant(), StringComparison.Ordinal))
                     {
                         if (String.IsNullOrEmpty(bestMatch) || searchquery.Length > bestMatch.Length)
                         {

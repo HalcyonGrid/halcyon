@@ -143,7 +143,7 @@ namespace Halcyon.Framework.Servers.HttpServer
         private static string getForwardedFor(OSHttpRequest httpRequest)
         {
             string xff = "X-Forwarded-For";
-            string xfflower = xff.ToLower();
+            string xfflower = xff.ToLowerInvariant();
 
             foreach (string s in httpRequest.Headers.AllKeys)
             {

@@ -4371,7 +4371,7 @@ namespace Halcyon.Region.Framework.Scenes
 
         public virtual void ExtraFromXmlString(string xmlstr)
         {
-            string id = xmlstr.Substring(xmlstr.IndexOf("<ExtraFromAssetID>"));
+            string id = xmlstr.Substring(xmlstr.IndexOf("<ExtraFromAssetID>", StringComparison.Ordinal));
             id = xmlstr.Replace("<ExtraFromAssetID>", String.Empty);
             id = id.Replace("</ExtraFromAssetID>", String.Empty);
 

@@ -71,7 +71,7 @@ namespace Halcyon.Framework.Console
         private static new ConsoleColor DeriveColor(string input)
         {
             // it is important to do Abs, hash values can be negative
-            return Colors[(Math.Abs(input.ToUpper().GetHashCode()) % Colors.Length)];
+            return Colors[(Math.Abs(input.ToUpperInvariant().GetHashCode()) % Colors.Length)];
         }
 
         public LocalConsole(string defaultPrompt) : base(defaultPrompt)
@@ -354,16 +354,16 @@ namespace Halcyon.Framework.Console
         {
             string[] words = Parser.Parse(m_commandLine.ToString());
 
-            bool trailingSpace = m_commandLine.ToString().EndsWith(" ");
+            bool trailingSpace = m_commandLine.ToString().EndsWith(" ", StringComparison.Ordinal);
 
             // Allow ? through while typing a URI
             //
-            if (words.Length > 0 && words[words.Length-1].StartsWith("http") && !trailingSpace)
+            if (words.Length > 0 && words[words.Length-1].StartsWith("http", StringComparison.Ordinal) && !trailingSpace)
                 return false;
 
             string[] opts = Commands.FindNextOption(words, trailingSpace);
 
-            if (opts[0].StartsWith("Command help:"))
+            if (opts[0].StartsWith("Command help:", StringComparison.Ordinal))
                 Output(opts[0]);
             else
                 Output(String.Format("Options: {0}", String.Join(" ", opts)));

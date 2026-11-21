@@ -243,7 +243,7 @@ namespace Halcyon.Data.MySQL
 
             foreach (string s in names)
             {
-                if (s.EndsWith(name))
+                if (s.EndsWith(name, StringComparison.Ordinal))
                 {
                     using (Stream resource = assem.GetManifestResourceStream(s))
                     {

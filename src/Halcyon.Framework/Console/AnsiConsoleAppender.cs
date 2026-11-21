@@ -134,7 +134,7 @@ namespace Halcyon.Framework.Console
                 }
                 else
                 {
-                    if (!loggingMessage.EndsWith("\n"))
+                    if (!loggingMessage.EndsWith("\n", StringComparison.Ordinal))
                         System.Console.WriteLine(loggingMessage);
                     else
                         System.Console.Write(loggingMessage);

@@ -79,9 +79,9 @@ namespace Halcyon.Framework.Console
         public int matchLength(string cmdWithParams)
         {
             // QUESTION: have a case insensitive flag?
-            cmdWithParams = cmdWithParams.ToLower().Trim();
-            string matchText = String.Join(" ",m_cmdText).ToLower().Trim();
-            if (cmdWithParams.StartsWith(matchText))
+            cmdWithParams = cmdWithParams.ToLowerInvariant().Trim();
+            string matchText = String.Join(" ",m_cmdText).ToLowerInvariant().Trim();
+            if (cmdWithParams.StartsWith(matchText, StringComparison.Ordinal))
             {
                 // QUESTION Instead return cmdText.Length; ?
                 return matchText.Length;
@@ -100,7 +100,7 @@ namespace Halcyon.Framework.Console
                 int currentParam = 1;
                 while (currentParam < m_cmdText.Length)
                 {
-                    if (cmdParams[skipParams].ToLower().Equals(m_cmdText[currentParam].ToLower()))
+                    if (cmdParams[skipParams].ToLowerInvariant().Equals(m_cmdText[currentParam].ToLowerInvariant()))
                     {
                         skipParams++;
                     }
@@ -132,8 +132,8 @@ namespace Halcyon.Framework.Console
         /// </summary>
         public bool IsHelpfull(string cmdWithParams)
         {
-            cmdWithParams = cmdWithParams.ToLower();
-            return cmdWithParams.Contains(String.Join(" ", m_cmdText).ToLower()) || m_helpText.ToLower().Contains(cmdWithParams);
+            cmdWithParams = cmdWithParams.ToLowerInvariant();
+            return cmdWithParams.Contains(String.Join(" ", m_cmdText).ToLowerInvariant()) || m_helpText.ToLowerInvariant().Contains(cmdWithParams);
         }
     }
 }

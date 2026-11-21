@@ -24,3 +24,11 @@ end_of_line = crlf
 end_of_line = unset
 trim_trailing_whitespace = unset
 charset = unset
+
+# Text that a person wrote is compared by code unit, never by the server's culture (handoff brief 62 review): under ICU a culture-sensitive
+# StartsWith, EndsWith, IndexOf or Compare skips zero-width characters, treats a composed letter as its decomposed spelling and finds a match whose
+# length is not the pattern's, and ToUpper/ToLower follow the culture (a Turkish I). Pass StringComparison.Ordinal (or OrdinalIgnoreCase, or Invariant
+# for a deliberate linguistic order), and ToUpperInvariant/ToLowerInvariant. An error in the code that ships; the tests are not held to it.
+[{src,tools}/**.cs]
+dotnet_diagnostic.CA1310.severity = error
+dotnet_diagnostic.CA1311.severity = error

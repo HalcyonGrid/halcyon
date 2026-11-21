@@ -106,7 +106,7 @@ namespace Halcyon.Framework.Communications.Services
                     while ((line = file.ReadLine()) != null)
                     {
                         line = line.Trim();
-                        if (!String.IsNullOrEmpty(line) && !line.StartsWith(";") && !line.StartsWith("//"))
+                        if (!String.IsNullOrEmpty(line) && !line.StartsWith(";", StringComparison.Ordinal) && !line.StartsWith("//", StringComparison.Ordinal))
                         {
                             theList.Add(line);
                             m_log.InfoFormat("[LOGINSERVICE] Added {0} {1}", desc, line);

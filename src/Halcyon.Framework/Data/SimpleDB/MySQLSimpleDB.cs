@@ -262,8 +262,8 @@ namespace Halcyon.Data.SimpleDB
 
                     if (e.InnerException != null)
                     {
-                        containsDeadlock = e.InnerException.Message.ToLower().Contains("deadlock");
-                        containsTimeout = e.InnerException.Message.ToLower().Contains("timeout");
+                        containsDeadlock = e.InnerException.Message.ToLowerInvariant().Contains("deadlock");
+                        containsTimeout = e.InnerException.Message.ToLowerInvariant().Contains("timeout");
                     }
 
                     if (ActiveTransaction != null && (e.Number == (int)RetryableErrors.ER_LOCK_DEADLOCK || containsDeadlock))
@@ -318,8 +318,8 @@ namespace Halcyon.Data.SimpleDB
 
                     if (e.InnerException != null)
                     {
-                        containsDeadlock = e.InnerException.Message.ToLower().Contains("deadlock");
-                        containsTimeout = e.InnerException.Message.ToLower().Contains("timeout");
+                        containsDeadlock = e.InnerException.Message.ToLowerInvariant().Contains("deadlock");
+                        containsTimeout = e.InnerException.Message.ToLowerInvariant().Contains("timeout");
                     }
 
                     if (ActiveTransaction != null && (e.Number == (int)RetryableErrors.ER_LOCK_DEADLOCK || containsDeadlock))

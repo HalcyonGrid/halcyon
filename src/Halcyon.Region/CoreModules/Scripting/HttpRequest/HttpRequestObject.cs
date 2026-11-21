@@ -124,17 +124,17 @@ namespace Halcyon.Region.CoreModules.Scripting.HttpRequest
         private void AddRequestRanges(string headerValue)
         {
             string temp = headerValue.Trim();
-            if (temp.IndexOf("bytes") != 0)
+            if (temp.IndexOf("bytes", StringComparison.Ordinal) != 0)
                 return;
             temp = temp.Remove(0, 5).Trim();
-            if (temp.IndexOf("=") != 0)
+            if (temp.IndexOf("=", StringComparison.Ordinal) != 0)
                 return;
             string remaining = temp.Remove(0, 1).Trim();
             int start, end;
             while (remaining.Length > 0)
             {
                 string chunk;
-                int pos = remaining.IndexOf(",");
+                int pos = remaining.IndexOf(",", StringComparison.Ordinal);
                 if (pos > 0)
                 {
                     // more than one range
@@ -148,7 +148,7 @@ namespace Halcyon.Region.CoreModules.Scripting.HttpRequest
                 }
 
                 // chunk has one range in it
-                pos = chunk.IndexOf("-");
+                pos = chunk.IndexOf("-", StringComparison.Ordinal);
                 if (pos == 0)
                 {
                     // no starting value
@@ -205,43 +205,43 @@ namespace Halcyon.Region.CoreModules.Scripting.HttpRequest
                 {
                     // There are some headers (like "user-agent") that cannot be set via the Headers member.
                     // See https://msdn.microsoft.com/en-us/library/system.net.httpwebrequest.headers%28v=vs.110%29.aspx
-                    if (entry.Key.ToLower().Equals("accept"))
+                    if (entry.Key.ToLowerInvariant().Equals("accept"))
                         Request.Accept = entry.Value;
                     else
-                    if (entry.Key.ToLower().Equals("content-length"))
+                    if (entry.Key.ToLowerInvariant().Equals("content-length"))
                         Request.ContentLength = Convert.ToInt64(entry.Value);
                     else
-                    if (entry.Key.ToLower().Equals("content-type"))
+                    if (entry.Key.ToLowerInvariant().Equals("content-type"))
                         Request.ContentType = entry.Value;
                     else
-                    if (entry.Key.ToLower().Equals("expect"))
+                    if (entry.Key.ToLowerInvariant().Equals("expect"))
                         Request.Expect = entry.Value;
                     else
-                    if (entry.Key.ToLower().Equals("host"))
+                    if (entry.Key.ToLowerInvariant().Equals("host"))
                         Request.Host = entry.Value;
                     else
-                    if (entry.Key.ToLower().Equals("date"))
+                    if (entry.Key.ToLowerInvariant().Equals("date"))
                         Request.Date = Convert.ToDateTime(entry.Value);
                     else
-                    if (entry.Key.ToLower().Equals("if-modified-since"))
+                    if (entry.Key.ToLowerInvariant().Equals("if-modified-since"))
                         Request.IfModifiedSince = Convert.ToDateTime(entry.Value);
                     else
-                    if (entry.Key.ToLower().Equals("range"))
+                    if (entry.Key.ToLowerInvariant().Equals("range"))
                         AddRequestRanges(entry.Value);
                     else
-                    if (entry.Key.ToLower().Equals("user-agent"))
+                    if (entry.Key.ToLowerInvariant().Equals("user-agent"))
                         Request.UserAgent = entry.Value;
                     else
-                    if (entry.Key.ToLower().Equals("transfer-encoding"))
+                    if (entry.Key.ToLowerInvariant().Equals("transfer-encoding"))
                     {
                         Request.SendChunked = true;
                         Request.TransferEncoding = entry.Value;
                     }
                     else
-                    if (entry.Key.ToLower().Equals("connection"))
+                    if (entry.Key.ToLowerInvariant().Equals("connection"))
                     {
-                        string tempValue = entry.Value.ToLower();
-                        int pos = tempValue.IndexOf("keep-alive");
+                        string tempValue = entry.Value.ToLowerInvariant();
+                        int pos = tempValue.IndexOf("keep-alive", StringComparison.Ordinal);
                         if (pos >= 0)
                         {
                             tempValue = tempValue.Remove(pos, 10).Trim();

@@ -25,6 +25,7 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+using System;
 using System.Reflection;
 using System.Text;
 using log4net;
@@ -91,7 +92,7 @@ namespace Halcyon.Framework.Communications.Osp
         /// </returns>
         public static UUID ResolveOspa(string ospa, CommunicationsManager commsManager)
         {                       
-            if (!ospa.StartsWith(OSPA_PREFIX))
+            if (!ospa.StartsWith(OSPA_PREFIX, StringComparison.Ordinal))
                 return UUID.Zero;
 
             m_log.DebugFormat("[OSP RESOLVER]: Resolving {0}", ospa);
@@ -101,7 +102,7 @@ namespace Halcyon.Framework.Communications.Osp
             
             foreach (string tuple in ospaTuples)
             {
-                int tupleSeparatorIndex = tuple.IndexOf(OSPA_PAIR_SEPARATOR);
+                int tupleSeparatorIndex = tuple.IndexOf(OSPA_PAIR_SEPARATOR, StringComparison.Ordinal);
 
                 if (tupleSeparatorIndex < 0)
                 {
@@ -140,7 +141,7 @@ namespace Halcyon.Framework.Communications.Osp
         /// </returns>
         protected static UUID ResolveOspaName(string name, CommunicationsManager commsManager)
         {
-            int nameSeparatorIndex = name.IndexOf(OSPA_NAME_VALUE_SEPARATOR);
+            int nameSeparatorIndex = name.IndexOf(OSPA_NAME_VALUE_SEPARATOR, StringComparison.Ordinal);
             
             if (nameSeparatorIndex < 0)
             {

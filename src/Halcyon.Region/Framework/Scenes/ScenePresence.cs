@@ -1005,7 +1005,7 @@ namespace Halcyon.Region.Framework.Scenes
 
             var simulatorFeaturesConfig = world.Config.Configs["SimulatorFeatures"];
             var sitTargetSystem = simulatorFeaturesConfig.GetString("SitTargetCompatibilityMode", "SecondLife");
-            switch (sitTargetSystem.Trim().Replace(" ", "").ToLower())
+            switch (sitTargetSystem.Trim().Replace(" ", "").ToLowerInvariant())
             {
                 case "legacy":
                 // experimentally determined "fudge factor" to make sit-target positions

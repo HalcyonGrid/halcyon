@@ -99,7 +99,7 @@ namespace Halcyon.ApplicationPlugins.GuestModule
                 m_limitViewerString = config.GetString("ViewerString", m_limitViewerString);
                 if (m_limitViewerString != null)
                 {
-                    m_limitViewerString = m_limitViewerString.ToLower();
+                    m_limitViewerString = m_limitViewerString.ToLowerInvariant();
                 }
             }
         }
@@ -169,7 +169,7 @@ namespace Halcyon.ApplicationPlugins.GuestModule
             if (!m_enabled) return true;
 
             if (lastName != "Guest") return true;
-            if (m_limitViewerString != null && clientVersion != null && !clientVersion.ToLower().Contains(m_limitViewerString)) return false; //only the demolay viewer
+            if (m_limitViewerString != null && clientVersion != null && !clientVersion.ToLowerInvariant().Contains(m_limitViewerString)) return false; //only the demolay viewer
             if (m_scene.RegionInfo.RegionName.Contains(m_guestRegionName)) return true; //only the guest region
             
             return false;

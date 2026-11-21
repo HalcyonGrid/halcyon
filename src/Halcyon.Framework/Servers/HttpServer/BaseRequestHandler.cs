@@ -104,7 +104,7 @@ namespace Halcyon.Framework.Servers.HttpServer
             if (String.IsNullOrEmpty(path))
                 return false;
             
-            return path.StartsWith(Path);
+            return path.StartsWith(Path, StringComparison.Ordinal);
         }
 
         protected string[] SplitParams(string path)

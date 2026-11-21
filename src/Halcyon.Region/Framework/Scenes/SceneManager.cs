@@ -285,9 +285,9 @@ namespace Halcyon.Region.Framework.Scenes
 
         public bool TrySetCurrentScene(string regionName)
         {
-            if ((String.Compare(regionName, "root") == 0) 
-                || (String.Compare(regionName, "..") == 0)
-                || (String.Compare(regionName, "/") == 0))
+            if ((String.Equals(regionName, "root", System.StringComparison.Ordinal)) 
+                || (String.Equals(regionName, "..", System.StringComparison.Ordinal))
+                || (String.Equals(regionName, "/", System.StringComparison.Ordinal)))
             {
                 m_currentScene = null;
                 return true;
@@ -296,7 +296,7 @@ namespace Halcyon.Region.Framework.Scenes
             {
                 foreach (Scene scene in m_localScenes)
                 {
-                    if (String.Compare(scene.RegionInfo.RegionName, regionName, true) == 0)
+                    if (String.Equals(scene.RegionInfo.RegionName, regionName, System.StringComparison.OrdinalIgnoreCase))
                     {
                         m_currentScene = scene;
                         return true;
@@ -327,7 +327,7 @@ namespace Halcyon.Region.Framework.Scenes
         {
             foreach (Scene mscene in m_localScenes)
             {
-                if (String.Compare(mscene.RegionInfo.RegionName, regionName, true) == 0)
+                if (String.Equals(mscene.RegionInfo.RegionName, regionName, System.StringComparison.OrdinalIgnoreCase))
                 {
                     scene = mscene;
                     return true;

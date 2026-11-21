@@ -419,7 +419,7 @@ namespace Halcyon.Framework.Servers
             {
                 // Any argument implies forced GC.
                 mode = GCCollectionMode.Forced;
-                switch (args[1].ToLower())
+                switch (args[1].ToLowerInvariant())
                 {
                     case "now":
                     case "*":

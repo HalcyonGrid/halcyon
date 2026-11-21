@@ -96,7 +96,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
                 if (!String.IsNullOrEmpty(m_MapImageServerURL))
                 {
                     m_MapImageServerURL = m_MapImageServerURL.Trim();
-                    if (!m_MapImageServerURL.EndsWith("/"))
+                    if (!m_MapImageServerURL.EndsWith("/", StringComparison.Ordinal))
                         m_MapImageServerURL = m_MapImageServerURL + "/";
                 }
 

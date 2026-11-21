@@ -165,6 +165,67 @@ namespace Halcyon.Scripting.Tests
         }
 
         [Test]
+        public void IwMatchStringComparesByCodeUnitNotByTheServersCulture()
+        {
+            // include, head and tail were culture-sensitive: a zero-width character is nothing to ICU (every string "starts with", "ends with" and "includes" it) and a precomposed letter equals its decomposed spelling
+            foreach (int matchType in new[] { -2, 0, 1 })
+            {
+                Assert.That(api.iwMatchString("abc", "​", matchType), Is.EqualTo(0), "match type " + matchType + ": a zero-width space is not in 'abc'");
+                Assert.That(api.iwMatchString("é", "é", matchType), Is.EqualTo(0), "match type " + matchType + ": the composed spelling is not the decomposed one");
+            }
+
+            Assert.That(api.iwMatchString("a​bc", "bc", 1), Is.EqualTo(1));
+            Assert.That(api.iwMatchString("a​bc", "a​b", 0), Is.EqualTo(1));
+            Assert.That(api.iwMatchString("a​bc", "a​b", -2), Is.EqualTo(1));
+            Assert.That(api.iwMatchString("a​bc", "abc", -2), Is.EqualTo(0), "the search does not skip the zero-width space");
+        }
+
+        [Test]
+        public void IwParseString2ListSplitsAtTheDelimiterAsTypedNotAsTheServersCultureReadsIt()
+        {
+            LSL_List none = new LSL_List();
+            LSL_List split = api.iwParseString2List("abc", new LSL_List(new object[] { "​" }), none, none);
+            Assert.That(Enumerable.Range(0, split.Length).Select(i => split.GetLSLStringItem(i)).ToArray(), Is.EqualTo(new[] { "abc" }), "a zero-width space is not in 'abc'");
+
+            split = api.iwParseString2List("aéb", new LSL_List(new object[] { "é" }), none, none);
+            Assert.That(Enumerable.Range(0, split.Length).Select(i => split.GetLSLStringItem(i)).ToArray(), Is.EqualTo(new[] { "aéb" }), "the decomposed spelling is not the composed one");
+        }
+
+        [Test]
+        public void IwParseString2ListCapitalizeAndItsOptionNamesDoNotDependOnTheServersCulture()
+        {
+            CultureInfo before = CultureInfo.CurrentCulture;
+            try
+            {
+                CultureInfo.CurrentCulture = new CultureInfo("tr-TR");
+                LSL_List none = new LSL_List();
+                LSL_List comma = new LSL_List(new object[] { "," });
+
+                // an option name in capitals: under tr-TR the I of CAPITALIZE became a dotless i and the option was ignored
+                LSL_List upper = api.iwParseString2List("title i,item", comma, none, new LSL_List(new object[] { "CAPITALIZE", 1 }));
+                Assert.That(Enumerable.Range(0, upper.Length).Select(i => upper.GetLSLStringItem(i)).ToArray(), Is.EqualTo(new[] { "TITLE I", "ITEM" }), "an i is an I");
+
+                LSL_List lower = api.iwParseString2List("TITLE I,ITEM", comma, none, new LSL_List(new object[] { "capitalize", 2 }));
+                Assert.That(Enumerable.Range(0, lower.Length).Select(i => lower.GetLSLStringItem(i)).ToArray(), Is.EqualTo(new[] { "title i", "item" }), "an I is an i");
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = before;
+            }
+        }
+
+        [Test]
+        public void AByteOrderMarkIsStrippedByItsCharactersNotByWhatTheServersCultureIgnores()
+        {
+            // The UTF-16 and UTF-32 marks read as Latin-1 text are U+00FF U+00FE (and NULs): a culture-sensitive StartsWith ignores the NULs, so a string that begins with just the two letters lost four characters instead of two
+            LSL_List key = new LSL_List(new object[] { "k" });
+            Assert.That(api.llJsonGetValue("ÿþ{\"k\":\"v\"}", key), Is.EqualTo("v"), "two characters, not four");
+            Assert.That(api.llJsonGetValue("þÿ{\"k\":\"v\"}", key), Is.EqualTo("v"));
+            Assert.That(api.llJsonGetValue("ï»¿{\"k\":\"v\"}", key), Is.EqualTo("v"));
+            Assert.That(api.llJsonGetValue("ÿþ\0\0{\"k\":\"v\"}", key), Is.EqualTo("v"), "the four-character mark is still four");
+        }
+
+        [Test]
         public void TheCaseOfALetterDoesNotDependOnTheServersCulture()
         {
             CultureInfo before = CultureInfo.CurrentCulture;

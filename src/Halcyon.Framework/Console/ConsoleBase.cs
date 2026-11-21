@@ -160,7 +160,7 @@ namespace Halcyon.Framework.Console
             WritePrefixLine(senderColor, sender);
             string text = Render(format, args);
             WriteConsoleLine(color, "{0}", ConsoleRedaction.ForTerminal(text));
-            LineWritten("[" + (sender ?? String.Empty).ToUpper() + "] " + text);
+            LineWritten("[" + (sender ?? String.Empty).ToUpperInvariant() + "] " + text);
         }
 
         protected virtual void WriteNewLine(ConsoleColor color, string format, params object[] args)
@@ -209,7 +209,7 @@ namespace Halcyon.Framework.Console
         {
             try
             {
-                sender = sender.ToUpper();
+                sender = sender.ToUpperInvariant();
 
                 System.Console.WriteLine("[" + sender + "] ");
 

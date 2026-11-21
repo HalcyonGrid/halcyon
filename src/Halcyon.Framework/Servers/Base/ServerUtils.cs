@@ -119,7 +119,7 @@ namespace Halcyon.Servers.Base
                 if (elems.Length > 1)
                     value = System.Web.HttpUtility.UrlDecode(elems[1]);
 
-                if (name.EndsWith("[]"))
+                if (name.EndsWith("[]", StringComparison.Ordinal))
                 {
                     string cleanName = name.Substring(0, name.Length - 2);
                     if (result.ContainsKey(cleanName))

@@ -1778,7 +1778,7 @@ namespace Halcyon.Framework
 
             public void ReadXml(string rawXml)
             {
-                if (rawXml.StartsWith("&lt;"))
+                if (rawXml.StartsWith("&lt;", StringComparison.Ordinal))
                 {
                     rawXml = rawXml.Replace("&lt;", "<").Replace("&gt;", ">");
                 }

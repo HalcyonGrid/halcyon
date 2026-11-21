@@ -5787,7 +5787,7 @@ namespace Halcyon.Scripting
         public int iwIsPlusUser(string id)
         {
             string accountType = iwGetAgentData(id, ScriptBaseClass.DATA_ACCOUNT_TYPE);
-            return m_host.ParentGroup.Scene.RegionInfo.IsPlusUser(accountType.ToLower()) ? 1 : 0;
+            return m_host.ParentGroup.Scene.RegionInfo.IsPlusUser(accountType.ToLowerInvariant()) ? 1 : 0;
         }
 
         public void llRequestAgentData(string id, int data)
@@ -7667,7 +7667,7 @@ namespace Halcyon.Scripting
                 if (int.TryParse(str, out i)) return i;
             }
 
-            if (str.StartsWith("<") && str.EndsWith(">"))
+            if (str.StartsWith("<", StringComparison.Ordinal) && str.EndsWith(">", StringComparison.Ordinal))
             {
                 c = Regex.Matches(str, ",").Count;
                 if (c == 2)
@@ -7704,10 +7704,10 @@ namespace Halcyon.Scripting
                 switch (doCapitalize)
                 {
                     case 1: //Upper Case
-                        str = str.ToUpper();
+                        str = str.ToUpperInvariant();
                         break;
                     case 2: //Lower Case
-                        str = str.ToLower();
+                        str = str.ToLowerInvariant();
                         break;
                     default: //Dummy Case
                         break;
@@ -7735,7 +7735,7 @@ namespace Halcyon.Scripting
                 for (int i = 0; i < argLen; i += 2)
                 {
                     if ((args.Data[i] is string) == false) continue;
-                    string argName = args.GetLSLStringItem(i).ToLower();
+                    string argName = args.GetLSLStringItem(i).ToLowerInvariant();
 
                     switch (argName)
                     {
@@ -7815,7 +7815,7 @@ namespace Halcyon.Scripting
                 string cdeli = String.Empty;
                 foreach (var delimiter in delimiters)
                 {
-                    int index = str.IndexOf(delimiter.ToString());
+                    int index = str.IndexOf(delimiter.ToString(), StringComparison.Ordinal);
                     bool found = index != -1;
                     if (found && !String.IsNullOrEmpty(delimiter.ToString()))
                     {
@@ -7949,7 +7949,7 @@ namespace Halcyon.Scripting
                 string cdeli = String.Empty;
                 foreach (var delimiter in delimiters)
                 {
-                    int index = str.IndexOf(delimiter.ToString());
+                    int index = str.IndexOf(delimiter.ToString(), StringComparison.Ordinal);
                     bool found = index != -1;
                     if (found && !String.IsNullOrEmpty(delimiter.ToString()))
                     {
@@ -9199,12 +9199,12 @@ namespace Halcyon.Scripting
         public string llSHA1String(string src)
         {
             
-            return Util.SHA1Hash(src).ToLower();
+            return Util.SHA1Hash(src).ToLowerInvariant();
         }
 
         public string iwSHA256String(string src)
         {
-            return LibreMetaverse.Utils.SHA256String(src).ToLower();
+            return LibreMetaverse.Utils.SHA256String(src).ToLowerInvariant();
         }
 
         private ObjectShapePacket.ObjectDataBlock SetPrimitiveBlockShapeParams(SceneObjectPart part, int holeshape, LSL_Vector cut, float hollow, LSL_Vector twist)
@@ -12665,7 +12665,7 @@ namespace Halcyon.Scripting
                     if (active[j])
                     {
                         // scan all of the markers
-                        if ((offset[j] = src.IndexOf(separray[j].ToString(), beginning)) == -1)
+                        if ((offset[j] = src.IndexOf(separray[j].ToString(), beginning, StringComparison.Ordinal)) == -1)
                         {
                             // not present at all
                             active[j] = false;
@@ -12693,7 +12693,7 @@ namespace Halcyon.Scripting
                         if (active[j])
                         {
                             // scan all of the markers
-                            if ((offset[j] = src.IndexOf(spcarray[j - seplen].ToString(), beginning)) == -1)
+                            if ((offset[j] = src.IndexOf(spcarray[j - seplen].ToString(), beginning, StringComparison.Ordinal)) == -1)
                             {
                                 // not present at all
                                 active[j] = false;
@@ -15549,11 +15549,11 @@ namespace Halcyon.Scripting
         {
             stripped = true;
 
-                 if (str.StartsWith("\xFF\xFE\x00\x00")) return str.Substring(4);
-            else if (str.StartsWith("\x00\x00\xFF\xFF")) return str.Substring(4);
-            else if (str.StartsWith("\xEF\xBB\xBF")) return str.Substring(3);
-            else if (str.StartsWith("\xFF\xFE")) return str.Substring(2);
-            else if (str.StartsWith("\xFE\xFF")) return str.Substring(2);
+                 if (str.StartsWith("\xFF\xFE\x00\x00", StringComparison.Ordinal)) return str.Substring(4);
+            else if (str.StartsWith("\x00\x00\xFF\xFF", StringComparison.Ordinal)) return str.Substring(4);
+            else if (str.StartsWith("\xEF\xBB\xBF", StringComparison.Ordinal)) return str.Substring(3);
+            else if (str.StartsWith("\xFF\xFE", StringComparison.Ordinal)) return str.Substring(2);
+            else if (str.StartsWith("\xFE\xFF", StringComparison.Ordinal)) return str.Substring(2);
 
             stripped = false;
             return str;
@@ -16211,13 +16211,13 @@ namespace Halcyon.Scripting
             switch (matchType)
             {
                 case -2: //IW_MATCH_INCLUDE
-                    return (str.IndexOf(pattern) != -1) ? 1 : 0;
+                    return (str.IndexOf(pattern, StringComparison.Ordinal) != -1) ? 1 : 0;
                 case -1: //IW_MATCH_EQUAL
                     return (str == pattern) ? 1 : 0;
                 case 0: //IW_MATCH_HEAD
-                    return str.StartsWith(pattern) ? 1 : 0;
+                    return str.StartsWith(pattern, StringComparison.Ordinal) ? 1 : 0;
                 case 1: //IW_MATCH_TAIL
-                    return str.EndsWith(pattern) ? 1 : 0;
+                    return str.EndsWith(pattern, StringComparison.Ordinal) ? 1 : 0;
                 case 2: //IW_MATCH_REGEX
                     Regex r = new Regex("^" + pattern + "$");
                     return (r.Match(str).Length != 0) ? 1 : 0;
@@ -16539,7 +16539,7 @@ namespace Halcyon.Scripting
             private static int ValidateBase16(string str)
             {
                 int i = 0;
-                if (str.StartsWith("0x")) i = 2;
+                if (str.StartsWith("0x", StringComparison.Ordinal)) i = 2;
                 int len = str.Length;
                 if (len % 2 == 1) return 0;
                 for (; i < len; i++)

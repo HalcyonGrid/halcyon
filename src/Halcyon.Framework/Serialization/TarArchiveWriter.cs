@@ -61,7 +61,7 @@ namespace Halcyon.Framework.Serialization
         public void WriteDir(string dirName)
         {
             // Directories are signalled by a final /
-            if (!dirName.EndsWith("/"))
+            if (!dirName.EndsWith("/", StringComparison.Ordinal))
                 dirName += "/";
 
             WriteFile(dirName, new byte[0]);
@@ -90,7 +90,7 @@ namespace Halcyon.Framework.Serialization
 
             char fileType;
 
-            if (filePath.EndsWith("/"))
+            if (filePath.EndsWith("/", StringComparison.Ordinal))
             {
                 fileType = '5';
             }

@@ -1469,7 +1469,7 @@ namespace Halcyon.Region.Framework.Scenes
                 string line;
                 while ((line = reader.ReadLine()) != null)
                 {
-                    if (line.StartsWith("type "))
+                    if (line.StartsWith("type ", StringComparison.Ordinal))
                     {
                         //extract type
                         type = Convert.ToUInt32(line.Substring(5));

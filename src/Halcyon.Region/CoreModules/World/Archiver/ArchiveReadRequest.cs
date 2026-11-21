@@ -413,7 +413,7 @@ namespace Halcyon.Region.CoreModules.World.Archiver
                     if (TarArchiveReader.TarEntryType.TYPE_DIRECTORY == entryType)
                         continue;
 
-                    if (filePath.StartsWith(ArchiveConstants.OBJECTS_PATH))
+                    if (filePath.StartsWith(ArchiveConstants.OBJECTS_PATH, StringComparison.Ordinal))
                     {
                         ScanObjectForAssetCreatorIDs(Encoding.UTF8.GetString(data));
                     }
@@ -565,7 +565,7 @@ namespace Halcyon.Region.CoreModules.World.Archiver
 
         private void ReplaceDescription(SceneObjectPart part, UUID prevCreatorID)
         {
-            if (String.IsNullOrWhiteSpace(part.Description) || part.Description.ToLower().Equals("(no description)"))
+            if (String.IsNullOrWhiteSpace(part.Description) || part.Description.ToLowerInvariant().Equals("(no description)"))
             {
                 part.Description = $"(Replaced: Prim created by {prevCreatorID})";
             }
@@ -1012,13 +1012,13 @@ namespace Halcyon.Region.CoreModules.World.Archiver
                     if (TarArchiveReader.TarEntryType.TYPE_DIRECTORY == entryType)
                         continue;
 
-                    if (filePath.StartsWith(ArchiveConstants.OBJECTS_PATH))
+                    if (filePath.StartsWith(ArchiveConstants.OBJECTS_PATH, StringComparison.Ordinal))
                     {
                         serializedSceneObjects.Add(Encoding.UTF8.GetString(data));
                         if ((serializedSceneObjects.Count % 1000) == 0)
                             m_log.InfoFormat("[ARCHIVER]: Region objects found in OAR: {0}", serializedSceneObjects.Count);
                     }
-                    else if (filePath.StartsWith(ArchiveConstants.ASSETS_PATH))
+                    else if (filePath.StartsWith(ArchiveConstants.ASSETS_PATH, StringComparison.Ordinal))
                     {
                         if (LoadAsset(filePath, data))
                             successfulAssetRestores++;
@@ -1028,16 +1028,16 @@ namespace Halcyon.Region.CoreModules.World.Archiver
                         if (((successfulAssetRestores + failedAssetRestores) % 1000) == 0)
                             m_log.InfoFormat("[ARCHIVER]: Assets {0} of {1} restored (so far)...", successfulAssetRestores, successfulAssetRestores + failedAssetRestores);
                     }
-                    else if (!m_merge && filePath.StartsWith(ArchiveConstants.TERRAINS_PATH))
+                    else if (!m_merge && filePath.StartsWith(ArchiveConstants.TERRAINS_PATH, StringComparison.Ordinal))
                     {
                         // Held until the point of no return, with the settings: a load cancelled while it reads leaves the region's terrain as it was.
                         terrains.Add(new KeyValuePair<string, byte[]>(filePath, data));
                     }
-                    else if (!m_merge && filePath.StartsWith(ArchiveConstants.SETTINGS_PATH))
+                    else if (!m_merge && filePath.StartsWith(ArchiveConstants.SETTINGS_PATH, StringComparison.Ordinal))
                     {
                         settings.Add(new KeyValuePair<string, byte[]>(filePath, data));
                     }
-                    else if (!m_merge && filePath.StartsWith(ArchiveConstants.ENVIRONMENT_PATH))
+                    else if (!m_merge && filePath.StartsWith(ArchiveConstants.ENVIRONMENT_PATH, StringComparison.Ordinal))
                     {
                         environments.Add(data);
                     }
@@ -1284,7 +1284,7 @@ namespace Halcyon.Region.CoreModules.World.Archiver
         {
             // Right now we're nastily obtaining the UUID from the filename
             string filename = assetPath.Remove(0, ArchiveConstants.ASSETS_PATH.Length);
-            int i = filename.LastIndexOf(ArchiveConstants.ASSET_EXTENSION_SEPARATOR);
+            int i = filename.LastIndexOf(ArchiveConstants.ASSET_EXTENSION_SEPARATOR, StringComparison.Ordinal);
 
             if (i == -1)
             {
