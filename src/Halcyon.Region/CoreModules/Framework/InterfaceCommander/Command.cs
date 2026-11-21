@@ -161,7 +161,7 @@ namespace Halcyon.Region.CoreModules.Framework.InterfaceCommander
                 {
                     Console.WriteLine("ERROR: Argument number " + (i + 1) +
                                 " (" + m_args[i].Name + ") must be a valid " +
-                                m_args[i].ArgumentType.ToLower() + ".");
+                                m_args[i].ArgumentType.ToLowerInvariant() + ".");
                     return;
                 }
                 cleanArgs[i] = m_args[i].ArgumentValue;

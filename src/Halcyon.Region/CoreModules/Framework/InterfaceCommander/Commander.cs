@@ -77,7 +77,7 @@ namespace Halcyon.Region.CoreModules.Framework.InterfaceCommander
         public Commander(string name)
         {
             m_name = name;
-            m_generatedApiClassName = m_name[0].ToString().ToUpper();
+            m_generatedApiClassName = m_name[0].ToString().ToUpperInvariant();
             
             if (m_name.Length > 1)
                 m_generatedApiClassName += m_name.Substring(1);
@@ -174,7 +174,7 @@ namespace Halcyon.Region.CoreModules.Framework.InterfaceCommander
         {
             command = command.Replace('-', '_');
             StringBuilder tmp = new StringBuilder(command);
-            tmp[0] = tmp[0].ToString().ToUpper().ToCharArray()[0];
+            tmp[0] = tmp[0].ToString().ToUpperInvariant().ToCharArray()[0];
 
             return tmp.ToString();
         }

@@ -809,7 +809,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
 
         public bool AddGenericPacketHandler(string MethodName, GenericMessage handler)
         {
-            MethodName = MethodName.ToLower().Trim();
+            MethodName = MethodName.ToLowerInvariant().Trim();
 
             bool result = false;
             lock (m_genericPacketHandlers)
@@ -2804,7 +2804,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         /// <returns></returns>
         protected AgentAlertMessagePacket BuildAgentAlertPacket(string message, bool modal)
         {
-            if (!modal && !message.StartsWith("ALERT: ") && !message.StartsWith("NOTIFY: ")
+            if (!modal && !message.StartsWith("ALERT: ", StringComparison.Ordinal) && !message.StartsWith("NOTIFY: ", StringComparison.Ordinal)
                 && message != "Home position set." && message != "You died and have been teleported to your home location")
             {
                 message = "/" + message;
@@ -4101,7 +4101,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         private static bool convertParamStringToBool(byte[] field)
         {
             string s = Utils.BytesToString(field);
-            if (s == "1" || s.ToLower() == "y" || s.ToLower() == "yes" || s.ToLower() == "t" || s.ToLower() == "true")
+            if (s == "1" || s.ToLowerInvariant() == "y" || s.ToLowerInvariant() == "yes" || s.ToLowerInvariant() == "t" || s.ToLowerInvariant() == "true")
             {
                 return true;
             }
@@ -5277,7 +5277,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
 
             handlerGenericMessage = null;
 
-            string method = Util.FieldToString(gmpack.MethodData.Method).ToLower().Trim();
+            string method = Util.FieldToString(gmpack.MethodData.Method).ToLowerInvariant().Trim();
 
             if (m_genericPacketHandlers.TryGetValue(method, out handlerGenericMessage))
             {
@@ -5386,7 +5386,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
                         {
                             if (nod.Attributes["name"] != null)
                             {
-                                string name = nod.Attributes["name"].Value.ToLower();
+                                string name = nod.Attributes["name"].Value.ToLowerInvariant();
                                 string id = nod.InnerText;
                                 s_defaultAnimations.Add(name, (UUID)id);
                             }

@@ -420,8 +420,8 @@ namespace Halcyon
             {
                 RegionInfo regionInfo = m_sceneManager.GetRegionInfo(presence.RegionHandle);
 
-                if (presence.Firstname.ToLower().Contains(cmdparams[2].ToLower()) &&
-                    presence.Lastname.ToLower().Contains(cmdparams[3].ToLower()))
+                if (presence.Firstname.ToLowerInvariant().Contains(cmdparams[2].ToLowerInvariant()) &&
+                    presence.Lastname.ToLowerInvariant().Contains(cmdparams[3].ToLowerInvariant()))
                 {
                     m_console.Notice(
                         String.Format(
@@ -463,8 +463,8 @@ namespace Halcyon
             {
                 RegionInfo regionInfo = m_sceneManager.GetRegionInfo(presence.RegionHandle);
 
-                if (presence.Firstname.ToLower().Contains(cmdparams[2].ToLower()) &&
-                    presence.Lastname.ToLower().Contains(cmdparams[3].ToLower()))
+                if (presence.Firstname.ToLowerInvariant().Contains(cmdparams[2].ToLowerInvariant()) &&
+                    presence.Lastname.ToLowerInvariant().Contains(cmdparams[3].ToLowerInvariant()))
                 {
                     m_console.Notice(
                         String.Format(
@@ -498,7 +498,7 @@ namespace Halcyon
 
         private void HandleCreateRegion(string module, string[] cmd)
         {
-            if (cmd.Length < 4 || !(cmd[3].EndsWith(".toml") || cmd[3].EndsWith(".xml")))
+            if (cmd.Length < 4 || !(cmd[3].EndsWith(".toml", StringComparison.Ordinal) || cmd[3].EndsWith(".xml", StringComparison.Ordinal)))
             {
                 m_console.Error("Usage: create region <region name> <region_file.toml>");
                 return;
@@ -507,7 +507,7 @@ namespace Halcyon
             string regionsDir = ConfigSource.Source.Configs["Startup"].GetString("regionload_regionsdir", "Regions").Trim();
             string regionFile = String.Format("{0}/{1}", regionsDir, cmd[3]);
             // Allow absolute and relative specifiers
-            if (cmd[3].StartsWith("/") || cmd[3].StartsWith("\\") || cmd[3].StartsWith(".."))
+            if (cmd[3].StartsWith("/", StringComparison.Ordinal) || cmd[3].StartsWith("\\", StringComparison.Ordinal) || cmd[3].StartsWith("..", StringComparison.Ordinal))
                 regionFile = cmd[3];
 
             IScene scene;
@@ -542,7 +542,7 @@ namespace Halcyon
 
             if (cmdparams.Length > 0)
             {
-                switch (cmdparams[0].ToLower())
+                switch (cmdparams[0].ToLowerInvariant())
                 {
                     case "set":
                         if (cmdparams.Length < 4)
@@ -609,7 +609,7 @@ namespace Halcyon
 
             if (cmdparams.Length > 0)
             {
-                switch (cmdparams[0].ToLower())
+                switch (cmdparams[0].ToLowerInvariant())
                 {
                     case "list":
                         foreach (IRegionModule irm in m_moduleLoader.GetLoadedSharedModules)
@@ -622,7 +622,7 @@ namespace Halcyon
                         {
                             foreach (IRegionModule rm in new ArrayList(m_moduleLoader.GetLoadedSharedModules))
                             {
-                                if (rm.Name.ToLower() == cmdparams[1].ToLower())
+                                if (rm.Name.ToLowerInvariant() == cmdparams[1].ToLowerInvariant())
                                 {
                                     m_console.Notice("Unloading module: " + rm.Name);
                                     m_moduleLoader.UnloadModule(rm);

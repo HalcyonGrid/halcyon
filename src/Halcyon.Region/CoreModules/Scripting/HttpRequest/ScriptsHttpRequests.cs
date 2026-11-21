@@ -264,7 +264,7 @@ namespace Halcyon.Region.CoreModules.Scripting.HttpRequest
         // Called only from HTTP_CUSTOM_HEADER.
         private bool ScriptCanChangeHeader(string key)
         {
-            string targetKey = key.ToLower();
+            string targetKey = key.ToLowerInvariant();
 
             // Content-type must be set via HTTP_MIMETYPE
             if (targetKey == "content-type")
@@ -273,7 +273,7 @@ namespace Halcyon.Region.CoreModules.Scripting.HttpRequest
             // These are reserved for internal use only.
             // if (targetKey == "user-agent")   // SL allows appending multi-line text on the end of the URL to achieve this.
             //    return false;                 // instead we'll just allow it normally.
-            if (targetKey.StartsWith("x-secondlife"))
+            if (targetKey.StartsWith("x-secondlife", StringComparison.Ordinal))
                 return false;
 
             return true;

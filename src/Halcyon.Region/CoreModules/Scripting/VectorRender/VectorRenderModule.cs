@@ -166,7 +166,7 @@ namespace Halcyon.Region.CoreModules.Scripting.VectorRender
             char[] nvpDelimiter = { ':' };
 
             extraParams = extraParams.Trim();
-            extraParams = extraParams.ToLower();
+            extraParams = extraParams.ToLowerInvariant();
 
             string[] nvps = extraParams.Split(paramDelimiter);
 
@@ -243,7 +243,7 @@ namespace Halcyon.Region.CoreModules.Scripting.VectorRender
                               }
                           }
                           // Allow a bitmap w/o the alpha component to be created
-                          else if (value.ToLower() == "false") {
+                          else if (value.ToLowerInvariant() == "false") {
                                alpha = 256;
                           }
                           break;
@@ -453,7 +453,7 @@ namespace Halcyon.Region.CoreModules.Scripting.VectorRender
             {
                 string nextLine = line.Trim();
                 //replace with switch, or even better, do some proper parsing
-                if (nextLine.StartsWith("MoveTo"))
+                if (nextLine.StartsWith("MoveTo", StringComparison.Ordinal))
                 {
                     float x = 0;
                     float y = 0;
@@ -461,7 +461,7 @@ namespace Halcyon.Region.CoreModules.Scripting.VectorRender
                     startPoint.X = (int) x;
                     startPoint.Y = (int) y;
                 }
-                else if (nextLine.StartsWith("LineTo"))
+                else if (nextLine.StartsWith("LineTo", StringComparison.Ordinal))
                 {
                     float x = 0;
                     float y = 0;
@@ -475,13 +475,13 @@ namespace Halcyon.Region.CoreModules.Scripting.VectorRender
                     startPoint.X = endPoint.X;
                     startPoint.Y = endPoint.Y;
                 }
-                else if (nextLine.StartsWith("Text"))
+                else if (nextLine.StartsWith("Text", StringComparison.Ordinal))
                 {
                     nextLine = nextLine.Remove(0, 4);
                     nextLine = nextLine.Trim();
                     DrawText(graph, nextLine, myFont, penColour, startPoint);
                 }
-                else if (nextLine.StartsWith("Image"))
+                else if (nextLine.StartsWith("Image", StringComparison.Ordinal))
                 {
                     float x = 0;
                     float y = 0;
@@ -503,7 +503,7 @@ namespace Halcyon.Region.CoreModules.Scripting.VectorRender
                     startPoint.X += endPoint.X;
                     startPoint.Y += endPoint.Y;
                 }
-                else if (nextLine.StartsWith("Rectangle"))
+                else if (nextLine.StartsWith("Rectangle", StringComparison.Ordinal))
                 {
                     float x = 0;
                     float y = 0;
@@ -517,7 +517,7 @@ namespace Halcyon.Region.CoreModules.Scripting.VectorRender
                     startPoint.X += endPoint.X;
                     startPoint.Y += endPoint.Y;
                 }
-                else if (nextLine.StartsWith("FillRectangle"))
+                else if (nextLine.StartsWith("FillRectangle", StringComparison.Ordinal))
                 {
                     float x = 0;
                     float y = 0;
@@ -531,7 +531,7 @@ namespace Halcyon.Region.CoreModules.Scripting.VectorRender
                     startPoint.X += endPoint.X;
                     startPoint.Y += endPoint.Y;
                 }
-                else if (nextLine.StartsWith("Ellipse"))
+                else if (nextLine.StartsWith("Ellipse", StringComparison.Ordinal))
                 {
                     float x = 0;
                     float y = 0;
@@ -547,7 +547,7 @@ namespace Halcyon.Region.CoreModules.Scripting.VectorRender
                     startPoint.X += endPoint.X;
                     startPoint.Y += endPoint.Y;
                 }
-                else if (nextLine.StartsWith("FontSize"))
+                else if (nextLine.StartsWith("FontSize", StringComparison.Ordinal))
                 {
                     nextLine = nextLine.Remove(0, 8);
                     nextLine = nextLine.Trim();
@@ -555,7 +555,7 @@ namespace Halcyon.Region.CoreModules.Scripting.VectorRender
                     // A new System.Drawing.Font was created here, which dropped any style
                     myFont.Bold = myFont.Italic = myFont.Underline = myFont.Strikeout = false;
                 }
-                else if (nextLine.StartsWith("FontProp"))
+                else if (nextLine.StartsWith("FontProp", StringComparison.Ordinal))
                 {
                     nextLine = nextLine.Remove(0, 8);
                     nextLine = nextLine.Trim();
@@ -583,20 +583,20 @@ namespace Halcyon.Region.CoreModules.Scripting.VectorRender
                         }
                     }
                 }
-                else if (nextLine.StartsWith("FontName"))
+                else if (nextLine.StartsWith("FontName", StringComparison.Ordinal))
                 {
                     nextLine = nextLine.Remove(0, 8);
                     myFont.Name = nextLine.Trim();
                     // A new System.Drawing.Font was created here, which dropped any style
                     myFont.Bold = myFont.Italic = myFont.Underline = myFont.Strikeout = false;
                 }
-                else if (nextLine.StartsWith("PenSize"))
+                else if (nextLine.StartsWith("PenSize", StringComparison.Ordinal))
                 {
                     nextLine = nextLine.Remove(0, 7);
                     nextLine = nextLine.Trim();
                     penWidth = Convert.ToSingle(nextLine, CultureInfo.InvariantCulture);
                 }
-                else if (nextLine.StartsWith("PenColour"))
+                else if (nextLine.StartsWith("PenColour", StringComparison.Ordinal))
                 {
                     nextLine = nextLine.Remove(0, 9);
                     nextLine = nextLine.Trim();

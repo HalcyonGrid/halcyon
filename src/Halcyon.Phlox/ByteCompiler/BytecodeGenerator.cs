@@ -229,16 +229,16 @@ namespace Halcyon.Phlox.ByteCompiler
         {
             try
             {
-                if (symbolText.StartsWith("0x") || symbolText.StartsWith("-0x"))
+                if (symbolText.StartsWith("0x", StringComparison.Ordinal) || symbolText.StartsWith("-0x", StringComparison.Ordinal))
                 {
                     string strippedText = symbolText;
-                    if (symbolText.StartsWith("-"))
+                    if (symbolText.StartsWith("-", StringComparison.Ordinal))
                     {
                         strippedText = symbolText.Substring(1);
                     }
 
                     int num = Int32.Parse(strippedText.Substring(2), System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture);
-                    if (symbolText.StartsWith("-"))
+                    if (symbolText.StartsWith("-", StringComparison.Ordinal))
                     {
                         return -num;
                     }

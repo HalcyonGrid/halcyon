@@ -137,11 +137,11 @@ namespace Halcyon.VivoxVoice
                 m_vivoxChannelDistanceModel = m_config.GetInt("vivox_channel_distance_model", CHAN_DIST_DEFAULT);
                 m_vivoxChannelRollOff = m_config.GetDouble("vivox_channel_roll_off", CHAN_ROLL_OFF_DEFAULT);
                 m_vivoxChannelMaximumRange = m_config.GetInt("vivox_channel_max_range", CHAN_MAX_RANGE_DEFAULT);
-                m_vivoxChannelMode = m_config.GetString("vivox_channel_mode", CHAN_MODE_DEFAULT).ToLower();
-                m_vivoxChannelType = m_config.GetString("vivox_channel_type", CHAN_TYPE_DEFAULT).ToLower();
+                m_vivoxChannelMode = m_config.GetString("vivox_channel_mode", CHAN_MODE_DEFAULT).ToLowerInvariant();
+                m_vivoxChannelType = m_config.GetString("vivox_channel_type", CHAN_TYPE_DEFAULT).ToLowerInvariant();
                 m_vivoxChannelClampingDistance = m_config.GetInt("vivox_channel_clamping_distance",
                                                                               CHAN_CLAMPING_DISTANCE_DEFAULT);
-                m_forcedChannelName = m_config.GetString("forced_channel_name", String.Empty).ToLower();
+                m_forcedChannelName = m_config.GetString("forced_channel_name", String.Empty).ToLowerInvariant();
 
                 m_dumpXml = m_config.GetBoolean("dump_xml", false);
 

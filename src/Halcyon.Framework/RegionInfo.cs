@@ -573,7 +573,7 @@ namespace Halcyon.Framework
         public bool IsPlusUser(string customType)
         {
             bool isPlusUser;
-            switch (customType.ToLower())
+            switch (customType.ToLowerInvariant())
             {
                 // test for lowercase strings
                 case "plus":

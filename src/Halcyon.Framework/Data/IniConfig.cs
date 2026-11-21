@@ -76,7 +76,7 @@ namespace Halcyon.Data
                         string currentKey =
                             match.Groups["Key"].Value as string;
                         if (currentKey != null &&
-                            currentKey.Trim().CompareTo(key) == 0)
+                            string.Equals(currentKey.Trim(), key, System.StringComparison.Ordinal))
                         {
                             string value =
                                 match.Groups["Value"].Value as string;

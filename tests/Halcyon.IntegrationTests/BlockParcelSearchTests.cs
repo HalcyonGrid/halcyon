@@ -36,19 +36,29 @@ namespace Halcyon.IntegrationTests
         private Scene m_scene;
         private AvatarSearchModule m_module;
         private RecordingClient m_client;
-        private readonly string m_tag = "Blk" + Guid.NewGuid().ToString("N").Substring(0, 8);
+        // The names sort by the collation and a search lists at most 100 parcels: a leading underscore sorts before every letter and digit, so what an earlier fixture left behind cannot push these out of the first 100.
+        private readonly string m_tag = "_Blk" + Guid.NewGuid().ToString("N").Substring(0, 8);
+        private long m_rdbHostRow;
         private readonly UUID m_openRegion = UUID.Random(), m_blockedRegion = UUID.Random(), m_noSettingsRegion = UUID.Random();
         private readonly UUID m_openParcel = UUID.Random(), m_blockedParcel = UUID.Random(), m_noSettingsParcel = UUID.Random();
         private const uint ShowDirectoryAndForSale = (uint)(ParcelFlags.ShowDirectory | ParcelFlags.ForSale);
 
-        private static void Exec(string connection, string sql)
+        private static long Exec(string connection, string sql)
         {
             using (MySqlConnection c = new MySqlConnection(connection))
             {
                 c.Open();
                 using (MySqlCommand command = new MySqlCommand(sql, c))
+                {
                     command.ExecuteNonQuery();
+                    return command.LastInsertedId;
+                }
             }
+        }
+
+        private string RegionIds
+        {
+            get { return "'" + m_openRegion + "', '" + m_blockedRegion + "', '" + m_noSettingsRegion + "'"; }
         }
 
         [SetUp]
@@ -60,8 +70,13 @@ namespace Halcyon.IntegrationTests
             foreach ((UUID parcel, UUID owner, string name) in new[] { (m_openParcel, m_openRegion, "Open"), (m_blockedParcel, m_blockedRegion, "Blocked"), (m_noSettingsParcel, m_noSettingsRegion, "NoSettings") })
                 Exec(region, "INSERT INTO land (UUID, RegionUUID, Name, Description, Area, SalePrice, LandFlags, Category) VALUES ('" + parcel + "', '" + owner + "', '" + m_tag + name + "', 'a place', 1024, 100, " + ShowDirectoryAndForSale + ", 0)");
 
-            Exec(HalcyonDatabase.CoreConnectionString, "DELETE FROM RdbHosts");
-            Exec(HalcyonDatabase.CoreConnectionString, "INSERT INTO RdbHosts (host_name) VALUES ('" + new MySqlConnectionStringBuilder(region).Server + "')");
+            // The search keeps a parcel only when its region is in the core `regions` table, unless that table is empty (then it filters nothing): whatever an earlier fixture left there, these three regions have to be in it.
+            long handle = 0x7000000000L + (Math.Abs(m_tag.GetHashCode()) % 1000000) * 256;
+            foreach (UUID id in new[] { m_openRegion, m_blockedRegion, m_noSettingsRegion })
+                Exec(HalcyonDatabase.CoreConnectionString, "INSERT INTO regions (uuid, regionHandle, regionName) VALUES ('" + id + "', " + (handle++) + ", '" + m_tag + id.ToString().Substring(0, 8) + "')");
+
+            // Only this fixture's own row of RdbHosts, and removed by its id.
+            m_rdbHostRow = Exec(HalcyonDatabase.CoreConnectionString, "INSERT INTO RdbHosts (host_name) VALUES ('" + new MySqlConnectionStringBuilder(region).Server + "')");
 
             ConfigSource config = new ConfigSource();
             IConfig startup = config.AddConfig("Startup");
@@ -82,8 +97,9 @@ namespace Halcyon.IntegrationTests
             SceneHelper.TearDownScene(m_scene);
             string region = HalcyonDatabase.RegionConnectionString;
             Exec(region, "DELETE FROM land WHERE Name LIKE '" + m_tag + "%'");
-            Exec(region, "DELETE FROM regionsettings WHERE regionUUID IN ('" + m_openRegion + "', '" + m_blockedRegion + "', '" + m_noSettingsRegion + "')");
-            Exec(HalcyonDatabase.CoreConnectionString, "DELETE FROM RdbHosts");
+            Exec(region, "DELETE FROM regionsettings WHERE regionUUID IN (" + RegionIds + ")");
+            Exec(HalcyonDatabase.CoreConnectionString, "DELETE FROM regions WHERE uuid IN (" + RegionIds + ")");
+            Exec(HalcyonDatabase.CoreConnectionString, "DELETE FROM RdbHosts WHERE id = " + m_rdbHostRow);
         }
 
         private List<string> PlacesFound()
@@ -97,7 +113,7 @@ namespace Halcyon.IntegrationTests
         {
             m_client.Land.Clear();
             m_module.DirLandQuery(m_client, UUID.Random(), (uint)(DirFindFlags.IncludePG | DirFindFlags.NameSort | DirFindFlags.SortAsc), 0, 0, 0, 0);
-            return m_client.Land.Where(p => p.name != null && p.name.StartsWith(m_tag)).Select(p => p.name.Substring(m_tag.Length)).OrderBy(n => n).ToList();
+            return m_client.Land.Where(p => p.name != null && p.name.StartsWith(m_tag, StringComparison.Ordinal)).Select(p => p.name.Substring(m_tag.Length)).OrderBy(n => n).ToList();
         }
 
         [Test]

@@ -1179,7 +1179,7 @@ namespace Halcyon.Region.CoreModules.Agent.BotManager
                         {
                             if (nod.Attributes["name"] != null)
                             {
-                                string name = nod.Attributes["name"].Value.ToLower();
+                                string name = nod.Attributes["name"].Value.ToLowerInvariant();
                                 string id = nod.InnerText;
                                 m_defaultAnimations.Add(name, (UUID)id);
                             }
@@ -1193,8 +1193,8 @@ namespace Halcyon.Region.CoreModules.Agent.BotManager
 
         public LibreMetaverse.UUID GetDefaultAnimation(string name)
         {
-            if (m_defaultAnimations.ContainsKey(name.ToLower()))
-                return m_defaultAnimations[name.ToLower()];
+            if (m_defaultAnimations.ContainsKey(name.ToLowerInvariant()))
+                return m_defaultAnimations[name.ToLowerInvariant()];
             return UUID.Zero;
         }
 

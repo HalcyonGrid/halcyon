@@ -1450,7 +1450,7 @@ namespace Halcyon.Region.Framework.Scenes
                     {
                         string name = presence.ControllingClient.Name;
 
-                        if (String.Compare(avatarName, name, true) == 0)
+                        if (String.Equals(avatarName, name, System.StringComparison.OrdinalIgnoreCase))
                         {
                             avatar = presence;
                             return true;

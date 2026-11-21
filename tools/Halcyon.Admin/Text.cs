@@ -8,10 +8,12 @@ namespace Halcyon.Admin
     internal static class Text
     {
         /// <summary>
-        /// <paramref name="text"/> with every control character (terminal escape sequences, line breaks, tabs), every format character (the bidirectional overrides that make
-        /// a line read other than it is), line and paragraph separator, private-use and unassigned code point and every unpaired surrogate replaced by a question mark, and
-        /// cut to <paramref name="max"/> characters (0 for no limit) with an ellipsis. The server's messages are written by Halcyon, but a client does not trust what a
-        /// network gives it to be printable.
+        /// <paramref name="text"/> with every control character (terminal escape sequences, line breaks, tabs), every format character (the bidirectional overrides, embeddings
+        /// and isolates that make a line read other than it is, and the invisible fillers), line and paragraph separator, private-use and unassigned code point and every
+        /// unpaired surrogate replaced by a question mark, and cut to <paramref name="max"/> characters (0 for no limit) with an ellipsis. The four harmless format characters
+        /// pass: the zero-width joiner (an emoji family, a script's conjuncts) and non-joiner (Persian and Indic words) and the left-to-right and right-to-left marks (an Arabic or
+        /// Hebrew line with a number in it); none of them hides text, and none reorders more than the mark's own neighbours. The server's messages are written by Halcyon, but a
+        /// client does not trust what a network gives it to be printable.
         /// </summary>
         public static string Clean(string text, int max = 0, bool keepLineBreaks = false)
         {
@@ -46,6 +48,14 @@ namespace Halcyon.Admin
                 // A carriage return is dropped, not kept: alone it moves the cursor back and lets what follows overwrite what a person already read (a CRLF is a newline).
                 if (keepLineBreaks && rune.Value == 13)
                     continue;
+
+                // ZWNJ, ZWJ, LRM and RLM: format characters that real text needs. The overrides, embeddings and isolates (U+202A to U+202E, U+2066 to U+2069) and every other
+                // invisible character are still replaced below.
+                if (rune.Value >= 0x200C && rune.Value <= 0x200F)
+                {
+                    clean.Append(rune.ToString());
+                    continue;
+                }
 
                 switch (Rune.GetUnicodeCategory(rune))
                 {

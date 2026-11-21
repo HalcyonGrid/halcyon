@@ -428,9 +428,9 @@ namespace Halcyon.Region.CoreModules.Scripting.LSLHttp
             // The request's path starts with the scheme's prefix; what follows the key (path info, a query) may say anything and is not looked at.
             bool is_ssl = uri.StartsWith(c_SecurePath, StringComparison.Ordinal);
 
-            int pos1 = uri.IndexOf("/");// /lslhttp
-            int pos2 = uri.IndexOf("/", pos1 + 1);// /lslhttp/
-            int pos3 = uri.IndexOf("/", pos2 + 1);// /lslhttp/<UUID>/
+            int pos1 = uri.IndexOf("/", StringComparison.Ordinal);// /lslhttp
+            int pos2 = uri.IndexOf("/", pos1 + 1, StringComparison.Ordinal);// /lslhttp/
+            int pos3 = uri.IndexOf("/", pos2 + 1, StringComparison.Ordinal);// /lslhttp/<UUID>/
             string uri_tmp = uri.Substring(0, pos3 + 1);
 
             if (!is_ssl)
@@ -461,9 +461,9 @@ namespace Halcyon.Region.CoreModules.Scripting.LSLHttp
                 //HTTP server code doesn't provide us with QueryStrings
                 string queryString = String.Empty;
 
-                int pos1 = uri.IndexOf("/");// /lslhttp
-                int pos2 = uri.IndexOf("/", pos1 + 1);// /lslhttp/
-                int pos3 = uri.IndexOf("/", pos2 + 1);// /lslhttp/<UUID>/
+                int pos1 = uri.IndexOf("/", StringComparison.Ordinal);// /lslhttp
+                int pos2 = uri.IndexOf("/", pos1 + 1, StringComparison.Ordinal);// /lslhttp/
+                int pos3 = uri.IndexOf("/", pos2 + 1, StringComparison.Ordinal);// /lslhttp/<UUID>/
                 string pathInfo = uri.Substring(pos3);
 
                 string url = URLFromURI(uri);
@@ -504,7 +504,7 @@ namespace Halcyon.Region.CoreModules.Scripting.LSLHttp
                 {
                     string key = (string)header.Key;
                     string value = (string)header.Value;
-                    requestData.headers.Add(key.ToLower(), value);
+                    requestData.headers.Add(key.ToLowerInvariant(), value);
                 }
 
                 foreach (DictionaryEntry de in request)

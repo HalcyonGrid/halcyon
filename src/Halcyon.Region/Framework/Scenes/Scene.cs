@@ -564,7 +564,7 @@ namespace Halcyon.Region.Framework.Scenes
                     while ((line = file.ReadLine()) != null)
                     {
                         line = line.Trim();
-                        if (!String.IsNullOrEmpty(line) && !line.StartsWith(";") && !line.StartsWith("//"))
+                        if (!String.IsNullOrEmpty(line) && !line.StartsWith(";", StringComparison.Ordinal) && !line.StartsWith("//", StringComparison.Ordinal))
                         {
                             theList.Add(line);
                         }
@@ -585,7 +585,7 @@ namespace Halcyon.Region.Framework.Scenes
                 string[] tokens = Parser.Parse(line);
                 if (tokens.Length < 2) continue;
 
-                string keyword = tokens[0].ToLower();
+                string keyword = tokens[0].ToLowerInvariant();
                 switch (keyword)
                 {
                     case "name":
@@ -870,7 +870,7 @@ namespace Halcyon.Region.Framework.Scenes
             string ret = String.Empty;
 
             // NOTE: All case values in must be lowercase for case-insensitive compare.
-            switch (name.ToLower())
+            switch (name.ToLowerInvariant())
             {
                 case "sim_channel":     // Get the region's channel string, for example "Halcyon Server" or "Second Life Server". Does not change across grids as this is about the simulator software.
                     ret = VersionInfo.SoftwareChannel;

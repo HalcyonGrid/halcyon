@@ -182,7 +182,7 @@ namespace Halcyon.Region.CoreModules.World.Terrain
         {
             foreach (KeyValuePair<string, ITerrainLoader> loader in m_loaders)
             {
-                if (filename.EndsWith(loader.Key))
+                if (filename.EndsWith(loader.Key, StringComparison.Ordinal))
                 {
                     lock (m_scene)
                     {
@@ -255,7 +255,7 @@ namespace Halcyon.Region.CoreModules.World.Terrain
             ITerrainLoader saver = null;
             foreach (KeyValuePair<string, ITerrainLoader> loader in m_loaders)
             {
-                if (filename.EndsWith(loader.Key))
+                if (filename.EndsWith(loader.Key, StringComparison.Ordinal))
                 {
                     saver = loader.Value;
                     break;
@@ -306,7 +306,7 @@ namespace Halcyon.Region.CoreModules.World.Terrain
         {
             foreach (KeyValuePair<string, ITerrainLoader> loader in m_loaders)
             {
-                if (@filename.EndsWith(loader.Key))
+                if (@filename.EndsWith(loader.Key, StringComparison.Ordinal))
                 {
                     lock (m_scene)
                     {
@@ -365,7 +365,7 @@ namespace Halcyon.Region.CoreModules.World.Terrain
             {
                 foreach (KeyValuePair<string, ITerrainLoader> loader in m_loaders)
                 {
-                    if (filename.EndsWith(loader.Key))
+                    if (filename.EndsWith(loader.Key, StringComparison.Ordinal))
                     {
                         loader.Value.SaveStream(stream, m_channel);
                         return;
@@ -464,7 +464,7 @@ namespace Halcyon.Region.CoreModules.World.Terrain
                 // this region is included in the tile request
                 foreach (KeyValuePair<string, ITerrainLoader> loader in m_loaders)
                 {
-                    if (filename.EndsWith(loader.Key))
+                    if (filename.EndsWith(loader.Key, StringComparison.Ordinal))
                     {
                         lock (m_scene)
                         {
@@ -823,7 +823,7 @@ namespace Halcyon.Region.CoreModules.World.Terrain
             if (direction == null)
                 return false;
 
-            if (direction.ToLower().StartsWith("y"))
+            if (direction.ToLowerInvariant().StartsWith("y", StringComparison.Ordinal))
             {
                 lock (m_scene)
                 {
@@ -840,7 +840,7 @@ namespace Halcyon.Region.CoreModules.World.Terrain
                     }
                 }
             }
-            else if (direction.ToLower().StartsWith("x"))
+            else if (direction.ToLowerInvariant().StartsWith("x", StringComparison.Ordinal))
             {
                 lock (m_scene)
                 {

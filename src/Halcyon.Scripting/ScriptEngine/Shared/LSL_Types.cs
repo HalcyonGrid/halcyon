@@ -1144,7 +1144,7 @@ namespace Halcyon.Scripting.Shared
             {
                 int IComparer.Compare(object x, object y)
                 {
-                    return string.Compare(x.ToString(), y.ToString());
+                    return string.CompareOrdinal(x.ToString(), y.ToString());
                 }
             }
 
@@ -1438,7 +1438,7 @@ namespace Halcyon.Scripting.Shared
             //Length,Normalize,PadLeft,PadRight,Remove,Replace,Split,StartsWith,Substring,ToCharArray,ToLowerInvariant
             //ToString,ToUpper,ToUpperInvariant,Trim,TrimEnd,TrimStart
             public bool Contains(string value) { return m_string.Contains(value); }
-            public int IndexOf(string value) { return m_string.IndexOf(value); }
+            public int IndexOf(string value) { return m_string.IndexOf(value, StringComparison.Ordinal); }
             public int Length { get { return m_string.Length; } }
 
 
@@ -1781,10 +1781,10 @@ namespace Halcyon.Scripting.Shared
                 if (String.IsNullOrEmpty(v))
                     v = "0.0";
                 else
-                    if (!v.Contains(".") && !v.ToLower().Contains("e"))
+                    if (!v.Contains(".") && !v.ToLowerInvariant().Contains("e"))
                         v = v + ".0";
                     else
-                        if (v.EndsWith("."))
+                        if (v.EndsWith(".", StringComparison.Ordinal))
                             v = v + "0";
                 this.value = double.Parse(v, System.Globalization.NumberStyles.Float, Culture.FormatProvider);
             }

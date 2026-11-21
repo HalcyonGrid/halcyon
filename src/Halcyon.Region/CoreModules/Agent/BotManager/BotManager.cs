@@ -606,13 +606,13 @@ namespace Halcyon.Region.CoreModules.Agent.BotManager
 
         public IBot GetBot(string first, string last)
         {
-            string testName = String.Format("{0} {1}", first, last).ToLower();
+            string testName = String.Format("{0} {1}", first, last).ToLowerInvariant();
             List<UUID> ownedBots = new List<UUID>();
             lock (m_bots)
             {
                 foreach (IBot bot in m_bots.Values)
                 {
-                    if (bot.Name.ToLower() == testName)
+                    if (bot.Name.ToLowerInvariant() == testName)
                         return bot;
                 }
             }

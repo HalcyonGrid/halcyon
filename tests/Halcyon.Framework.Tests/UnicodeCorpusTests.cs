@@ -25,11 +25,70 @@ namespace Halcyon.Framework.Tests
             return text.TrimEnd('\0');
         }
 
+        /// <summary>The bytes of a packed string must be valid UTF-8 and end with exactly one terminating null that is not part of the text; the text before it is returned.</summary>
+        private static string TextBeforeTheNull(byte[] data, string context)
+        {
+            Assert.That(data, Is.Not.Empty, context);
+            Assert.That(data[data.Length - 1], Is.EqualTo(0), context + ": ends with a terminating null");
+            return new UTF8Encoding(false, true).GetString(data, 0, data.Length - 1);
+        }
+
         [TestCaseSource(typeof(UnicodeCorpus), nameof(UnicodeCorpus.Rows))]
         public void ALluduStringKeepsEveryCorpusEntryAsItIs(string name, string text)
         {
-            Assert.That(WithoutTerminator(Util.StringToBytes256(text)), Is.EqualTo(text), name + " in 256");
-            Assert.That(WithoutTerminator(Util.StringToBytes1024(text)), Is.EqualTo(text), name + " in 1024");
+            Assert.That(TextBeforeTheNull(Util.StringToBytes256(text), name + " in 256"), Is.EqualTo(text), name + " in 256");
+            Assert.That(TextBeforeTheNull(Util.StringToBytes1024(text), name + " in 1024"), Is.EqualTo(text), name + " in 1024");
+        }
+
+        [Test]
+        public void ALluduStringOfHostileTextIsValidUtf8EndsWithANullAndNeverThrows()
+        {
+            foreach (UnicodeCorpus.Entry entry in UnicodeCorpus.Hostile)
+            {
+                foreach (byte[] data in new[] { Util.StringToBytes256(entry.Text), Util.StringToBytes1024(entry.Text) })
+                {
+                    string before = TextBeforeTheNull(data, entry.Name);
+                    // A lone surrogate is one replacement character and nothing else changes; an embedded NUL stays where it was (the field then ends at it for the reader).
+                    Assert.That(before, Is.EqualTo(entry.Text.Replace('\uD83D', '�').Replace('\uDE00', '�')), entry.Name);
+                }
+            }
+        }
+
+        [Test]
+        public void ALluduStringAtTheEdgeOfItsLimitIsCutByOneCharacterAndNeverMore()
+        {
+            // 256: at most 254 bytes of text and the null. 1024: at most 1023 and the null.
+            foreach (UnicodeCorpus.Entry entry in UnicodeCorpus.Boundaries)
+            {
+                byte[] in256 = Util.StringToBytes256(entry.Text);
+                Assert.That(TextBeforeTheNull(in256, entry.Name + " in 256"), Is.EqualTo(entry.Text.Substring(0, Math.Min(entry.Text.Length, 254))), entry.Name + " in 256");
+                Assert.That(in256.Length, Is.LessThanOrEqualTo(255), entry.Name);
+
+                byte[] in1024 = Util.StringToBytes1024(entry.Text);
+                Assert.That(TextBeforeTheNull(in1024, entry.Name + " in 1024"), Is.EqualTo(entry.Text.Substring(0, Math.Min(entry.Text.Length, 1023))), entry.Name + " in 1024");
+                Assert.That(in1024.Length, Is.LessThanOrEqualTo(1024), entry.Name);
+            }
+        }
+
+        [Test]
+        public void ALluduStringWhoseLastCharacterStraddlesTheLimitDropsItWholeAtTheBoundaries()
+        {
+            // 253 letters and an emoji (4 bytes) end at byte 257: it does not fit in the 254, and nothing of it is written. 1022 letters and a two-byte character end at 1024: not in the 1023.
+            string emoji = new string('a', 253) + "\U0001F600";
+            Assert.That(TextBeforeTheNull(Util.StringToBytes256(emoji), "256"), Is.EqualTo(new string('a', 253)));
+            string accent = new string('a', 1022) + "é";
+            Assert.That(TextBeforeTheNull(Util.StringToBytes1024(accent), "1024"), Is.EqualTo(new string('a', 1022)));
+        }
+
+        [Test]
+        public void AStringFieldOfInvalidUtf8IsADumpAndNeverText()
+        {
+            foreach ((string name, byte[] bytes) in UnicodeCorpus.InvalidUtf8)
+            {
+                string shown = Util.FieldToString(bytes);
+                Assert.That(shown, Does.Not.Contain("�"), name + ": no replacement character is invented");
+                Assert.That(shown, Does.StartWith(BitConverter.ToString(bytes, 0, 1)), name + ": the field is shown as its bytes");
+            }
         }
 
         [TestCaseSource(typeof(UnicodeCorpus), nameof(UnicodeCorpus.Rows))]
@@ -138,6 +197,95 @@ namespace Halcyon.Framework.Tests
             reader.ReadEntry(out string two, out TarArchiveReader.TarEntryType t2);
             Assert.That(one, Is.EqualTo(path));
             Assert.That(two, Is.EqualTo(path + "x"));
+        }
+
+        [Test]
+        public void ATarEntryNameThatIsNotUtf8IsReadWithReplacementCharactersAndTheDataIsIntact()
+        {
+            // A hostile or damaged archive: the name field holds bytes that are not UTF-8. Reading it throws nothing, invents no character but U+FFFD, and the entry's data and the next entry are read as they were.
+            foreach ((string name, byte[] hostile) in UnicodeCorpus.InvalidUtf8)
+            {
+                MemoryStream stream = new MemoryStream();
+                TarArchiveWriter writer = new TarArchiveWriter(stream);
+                writer.WriteFile("placeholder", new byte[] { 1, 2, 3 });
+                writer.WriteFile("after", new byte[] { 4 });
+                writer.Close();
+
+                byte[] bytes = stream.ToArray();
+                Array.Clear(bytes, 0, 100);
+                Array.Copy(hostile, bytes, hostile.Length);
+
+                TarArchiveReader reader = new TarArchiveReader(new MemoryStream(bytes));
+                byte[] data = reader.ReadEntry(out string path, out TarArchiveReader.TarEntryType type);
+                Assert.That(data, Is.EqualTo(new byte[] { 1, 2, 3 }), name);
+                Assert.That(type, Is.EqualTo(TarArchiveReader.TarEntryType.TYPE_NORMAL_FILE), name);
+                Assert.That(path, Is.EqualTo(Encoding.UTF8.GetString(hostile)), name + ": the name is the bytes read as UTF-8, with replacement characters");
+
+                reader.ReadEntry(out string next, out TarArchiveReader.TarEntryType nextType);
+                Assert.That(next, Is.EqualTo("after"), name);
+            }
+        }
+
+        [Test]
+        public void ATarEntryNameOverTheReadersLimitIsRefusedByTheWriterAndOneAtTheLimitIsReadBack()
+        {
+            // The reader takes a long name of up to 4096 bytes in UTF-8. The writer used to write a longer one anyway, and the archive could not be read (TarLimitExceededException); now it refuses it at once.
+            string atLimit = "objects/" + new string('a', TarArchiveReader.MaxEntryNameBytes - "objects/".Length);
+            Assert.That(Encoding.UTF8.GetByteCount(atLimit), Is.EqualTo(4096));
+
+            MemoryStream stream = new MemoryStream();
+            TarArchiveWriter writer = new TarArchiveWriter(stream);
+            writer.WriteFile(atLimit, new byte[] { 7 });
+            writer.Close();
+            TarArchiveReader reader = new TarArchiveReader(new MemoryStream(stream.ToArray()));
+            reader.ReadEntry(out string back, out TarArchiveReader.TarEntryType type);
+            Assert.That(back, Is.EqualTo(atLimit));
+
+            // Two bytes a character: 4097 bytes is 2048 characters and one more byte; the count is of bytes
+            string overInBytes = new string('é', 2048) + "a";
+            Assert.That(Encoding.UTF8.GetByteCount(overInBytes), Is.EqualTo(4097));
+            TarArchiveWriter refusing = new TarArchiveWriter(new MemoryStream());
+            ArgumentException refused = Assert.Throws<ArgumentException>(() => refusing.WriteFile(overInBytes, new byte[1]));
+            Assert.That(refused.Message, Does.Contain("4097").And.Contain("4096"), "the message says how long the name is and what the limit is");
+            Assert.Throws<ArgumentException>(() => refusing.WriteDir(new string('a', 4097)));
+
+            // Nothing was half written: a name that is refused leaves the archive as it was
+            MemoryStream clean = new MemoryStream();
+            TarArchiveWriter intact = new TarArchiveWriter(clean);
+            Assert.Throws<ArgumentException>(() => intact.WriteFile(overInBytes, new byte[1]));
+            Assert.That(clean.Length, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void AnArchiveWrittenBeforeNamesWereUtf8HasQuestionMarksAndIsReadAsItIs()
+        {
+            // The old writer wrote ASCII: every character outside it was a question mark, in the entry's name and in the object's XML. Those archives have lost the text and still load: the name is what is in the file.
+            MemoryStream stream = new MemoryStream();
+            TarArchiveWriter writer = new TarArchiveWriter(stream);
+            writer.WriteFile("objects/Caf?_1.0_.xml", Encoding.ASCII.GetBytes("<Name>Caf?</Name>"));
+            writer.Close();
+
+            TarArchiveReader reader = new TarArchiveReader(new MemoryStream(stream.ToArray()));
+            byte[] data = reader.ReadEntry(out string path, out TarArchiveReader.TarEntryType type);
+            Assert.That(path, Is.EqualTo("objects/Caf?_1.0_.xml"));
+            Assert.That(Encoding.UTF8.GetString(data), Is.EqualTo("<Name>Caf?</Name>"));
+            Assert.That(type, Is.EqualTo(TarArchiveReader.TarEntryType.TYPE_NORMAL_FILE));
+        }
+
+        [Test]
+        public void AFileWhoseNameEndsInAZeroWidthCharacterAfterASlashIsAFileNotADirectory()
+        {
+            // A culture-sensitive EndsWith("/") ignores the zero-width character.
+            MemoryStream stream = new MemoryStream();
+            TarArchiveWriter writer = new TarArchiveWriter(stream);
+            writer.WriteFile("objects/x/\u200B", new byte[] { 1 });
+            writer.Close();
+
+            TarArchiveReader reader = new TarArchiveReader(new MemoryStream(stream.ToArray()));
+            byte[] data = reader.ReadEntry(out string path, out TarArchiveReader.TarEntryType type);
+            Assert.That(path, Is.EqualTo("objects/x/\u200B"));
+            Assert.That(type, Is.EqualTo(TarArchiveReader.TarEntryType.TYPE_NORMAL_FILE));
+            Assert.That(data, Is.EqualTo(new byte[] { 1 }));
         }
 
         [TestCaseSource(typeof(UnicodeCorpus), nameof(UnicodeCorpus.Rows))]

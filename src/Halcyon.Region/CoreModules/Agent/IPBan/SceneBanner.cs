@@ -57,7 +57,7 @@ namespace Halcyon.Region.CoreModules.Agent.IPBan
 
                 foreach (string ban in bans)
                 {
-                    if (end.ToString().StartsWith(ban))
+                    if (end.ToString().StartsWith(ban, System.StringComparison.Ordinal))
                     {
                         client.Disconnect("Banned - network \"" + ban + "\" is not allowed to connect to this server.");
                         m_log.Warn("[IPBAN] Disconnected '" + end + "' due to '" + ban + "' ban.");

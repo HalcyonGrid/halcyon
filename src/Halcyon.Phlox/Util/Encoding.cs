@@ -99,10 +99,10 @@ namespace Halcyon.Phlox.Util
             if (v == String.Empty || v == null)
                 v = "0.0";
             else
-                if (!v.Contains(".") && !v.ToLower().Contains("e"))
+                if (!v.Contains(".") && !v.ToLowerInvariant().Contains("e"))
                     v = v + ".0";
                 else
-                    if (v.EndsWith("."))
+                    if (v.EndsWith(".", StringComparison.Ordinal))
                         v = v + "0";
             try
             {

@@ -81,7 +81,7 @@ namespace Halcyon.Framework
             // Get rid of eventual slashes at the end
             try
             {
-                if (uri.EndsWith("/"))
+                if (uri.EndsWith("/", StringComparison.Ordinal))
                     uri = uri.Substring(0, uri.Length - 1);
             }
             catch { }

@@ -64,6 +64,9 @@ namespace Halcyon.Framework.Serialization
 
         protected static ASCIIEncoding m_asciiEncoding = new ASCIIEncoding();
 
+        /// <summary>The longest entry name, in UTF-8 bytes, the reader takes (a GNU long-name entry): a longer one is <see cref="TarLimitExceededException"/>. The writer refuses a name over it, so no archive it writes is one the reader refuses.</summary>
+        public const int MaxEntryNameBytes = 4096;
+
         /// <summary>The names and the text of entries: UTF-8, so that a name with an accent, a script or an emoji in it is not written as question marks (brief 62).</summary>
         protected static readonly UTF8Encoding m_utf8Encoding = new UTF8Encoding(false);
 
@@ -134,7 +137,7 @@ namespace Halcyon.Framework.Serialization
             if (header[156] == (byte)'L')
             {
                 int longNameLength = ConvertOctalBytesToDecimal(header, 124, 11);
-                if (longNameLength < 0 || longNameLength > 4096)
+                if (longNameLength < 0 || longNameLength > MaxEntryNameBytes)
                     throw new TarLimitExceededException();
                 tarHeader.FilePath = m_utf8Encoding.GetString(ReadData(longNameLength)).TrimEnd('\0');
                 //m_log.DebugFormat("[TAR ARCHIVE READER]: Got long file name {0}", tarHeader.FilePath);

@@ -290,6 +290,30 @@ namespace Halcyon.Database
             "    UPDATE osgroup SET Name = 'a new name' WHERE GroupID = 'the group id' AND Name = 'the old name';\n" +
             "Run the upgrade again (docs/database.md, Character sets).";
 
+        private const string AccountDuplicateHint = DuplicateIntro +
+            "The key is users.usernames, the account's first and last name together: two accounts whose names differ only by what the collation ignores cannot both keep them (a database that was latin1, " +
+            "made by the website toolkit, can hold such a pair). Find them:\n" +
+            "    SELECT a.UUID, a.username, a.lastname FROM users a\n" +
+            "     WHERE EXISTS (SELECT 1 FROM users b WHERE b.UUID <> a.UUID\n" +
+            "                    AND CONVERT(b.username USING utf8mb4) COLLATE utf8mb4_unicode_520_ci = CONVERT(a.username USING utf8mb4) COLLATE utf8mb4_unicode_520_ci\n" +
+            "                    AND CONVERT(b.lastname USING utf8mb4) COLLATE utf8mb4_unicode_520_ci = CONVERT(a.lastname USING utf8mb4) COLLATE utf8mb4_unicode_520_ci)\n" +
+            "     ORDER BY a.username, a.lastname;\n" +
+            "Then give one account of each pair another name (an account is identified by its UUID everywhere, the name is only what the person logs in with: tell them), " +
+            "before running the upgrade again:\n" +
+            "    UPDATE users SET username = 'a new first name' WHERE UUID = 'the account id';\n" +
+            "Run the upgrade again: it finishes the tables that remain (docs/database.md, Character sets).";
+
+        private static string RegionDuplicateHint(string key)
+        {
+            return DuplicateIntro +
+                "The key is " + key + " on the grid server's copy of the regions: two region names are equal under the new collation (a stock database has no unique key over the name, so this is a hand-made one). Find them:\n" +
+                "    SELECT GROUP_CONCAT(uuid SEPARATOR ' | ') AS regions, GROUP_CONCAT(regionName SEPARATOR ' | ') AS names FROM regions\n" +
+                "     GROUP BY CONVERT(regionName USING utf8mb4) COLLATE utf8mb4_unicode_520_ci HAVING COUNT(*) > 1;\n" +
+                "Then rename one row of each pair (or delete the row of a region that no longer exists), before running the upgrade again:\n" +
+                "    UPDATE regions SET regionName = 'a new name' WHERE uuid = 'the region id';\n" +
+                "Run the upgrade again: it finishes the tables that remain (docs/database.md, Character sets).";
+        }
+
         private const string KeyTooLongHint =
             "\nA table has a legacy row format (COMPACT or REDUNDANT, from a database made by MySQL 5.5 or 5.6 and carried forward in place), whose keys are limited to 767 bytes; the " +
             "keys over the converted name columns need more. The table is unchanged and the upgrade is not recorded. Change the three tables' row format, then run the upgrade again:\n" +
@@ -324,12 +348,16 @@ namespace Halcyon.Database
 
             if (mysql.ErrorCode == MySqlErrorCode.DuplicateKeyEntry)
             {
-                // Only the two unique keys over converted columns; any other duplicate (a later script's) is not this advice.
+                // Only the unique keys over converted columns (core upgrades 5 and 19); any other duplicate (a later script's) is not this advice.
                 string key = Key(mysql);
                 if (string.Equals(key, "botappearance.PRIMARY", StringComparison.OrdinalIgnoreCase))
                     return OutfitDuplicateHint;
                 if (string.Equals(key, "osgroup.PRIMARY", StringComparison.OrdinalIgnoreCase))
                     return GroupDuplicateHint;
+                if (string.Equals(key, "users.usernames", StringComparison.OrdinalIgnoreCase))
+                    return AccountDuplicateHint;
+                if (key != null && key.StartsWith("regions.", StringComparison.OrdinalIgnoreCase) && !key.EndsWith(".PRIMARY", StringComparison.OrdinalIgnoreCase))
+                    return RegionDuplicateHint(key);
                 return string.Empty;
             }
 

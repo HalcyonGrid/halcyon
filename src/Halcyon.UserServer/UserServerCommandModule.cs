@@ -372,7 +372,7 @@ namespace Halcyon.Grid.UserServer
 
             if (cmdparams.Length > 0)
             {
-                if (cmdparams[0].ToLower() == "regions")
+                if (cmdparams[0].ToLowerInvariant() == "regions")
                 {
                     UserLoginService loginService;
                     if (m_core.TryGet<UserLoginService>(out loginService))
@@ -384,7 +384,7 @@ namespace Halcyon.Grid.UserServer
                             m_console.Notice(refused);
                     }
                 }
-                if (cmdparams[0].ToLower() == "logins")
+                if (cmdparams[0].ToLowerInvariant() == "logins")
                 {
                     UserLoginService loginService;
                     if (m_core.TryGet<UserLoginService>(out loginService))

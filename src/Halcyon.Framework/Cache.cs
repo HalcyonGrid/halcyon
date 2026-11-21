@@ -108,7 +108,7 @@ namespace Halcyon.Framework
 
         public virtual int CompareTo(CacheItemBase item)
         {
-            return uuid.CompareTo(item.uuid);
+            return string.CompareOrdinal(uuid, item.uuid);
         }
 
         public virtual bool IsLocked()

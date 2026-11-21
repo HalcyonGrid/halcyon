@@ -590,13 +590,13 @@ namespace Halcyon.Region.CoreModules.World.Media.Moap
                 string wlUrl = origWlUrl;
 
                 // Deal with a line-ending wildcard
-                if (wlUrl.EndsWith("*"))
+                if (wlUrl.EndsWith("*", StringComparison.Ordinal))
                     wlUrl = wlUrl.Remove(wlUrl.Length - 1);
 
                 //                m_log.DebugFormat("[MOAP]: Checking whitelist URL pattern {0}", origWlUrl);
 
                 // Handle a line starting wildcard slightly differently since this can only match the domain, not the path
-                if (wlUrl.StartsWith("*"))
+                if (wlUrl.StartsWith("*", StringComparison.Ordinal))
                 {
                     wlUrl = wlUrl.Substring(1);
 
@@ -610,7 +610,7 @@ namespace Halcyon.Region.CoreModules.World.Media.Moap
                 {
                     string urlToMatch = url.Authority + url.AbsolutePath;
 
-                    if (urlToMatch.StartsWith(wlUrl))
+                    if (urlToMatch.StartsWith(wlUrl, StringComparison.Ordinal))
                     {
                         //                        m_log.DebugFormat("[MOAP]: Whitelist URL {0} matches {1}", origWlUrl, rawUrl);
                         return true;

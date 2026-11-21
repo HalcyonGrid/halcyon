@@ -519,7 +519,7 @@ namespace Halcyon.Region.CoreModules
 
         public double GetSunParameter(string param)
         {
-            switch (param.ToLower())
+            switch (param.ToLowerInvariant())
             {
                 case "year_length":
                     return m_YearLengthDays;

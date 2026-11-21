@@ -614,7 +614,7 @@ namespace Halcyon.Phlox.Types
         {
             int IComparer.Compare(object x, object y)
             {
-                return string.Compare(x.ToString(), y.ToString());
+                return string.CompareOrdinal(x.ToString(), y.ToString());
             }
         }
 

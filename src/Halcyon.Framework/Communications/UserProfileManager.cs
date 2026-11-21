@@ -201,7 +201,7 @@ namespace Halcyon.Framework.Communications
         }
         private string DictName(string name)
         {
-            return name.Trim().ToUpper();
+            return name.Trim().ToUpperInvariant();
         }
 
         private UUID TryGetUUIDByName(string name, bool removeIfFound)
@@ -1529,7 +1529,7 @@ namespace Halcyon.Framework.Communications
         {
             UserProfileData profile = GetUserProfile(userID);
             string newKey = String.Empty;
-            if (!url.EndsWith("/"))
+            if (!url.EndsWith("/", StringComparison.Ordinal))
                 url = url + "/";
 
             if (profile != null)

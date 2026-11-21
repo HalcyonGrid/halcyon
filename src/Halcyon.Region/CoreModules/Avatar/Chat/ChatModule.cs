@@ -366,7 +366,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
             if (!UUID.TryParse(name, out targetID))
             {
                 targetID = UUID.Zero;
-                target = name.Trim().ToLower();
+                target = name.Trim().ToLowerInvariant();
                 if (String.IsNullOrEmpty(target))
                     return results;
             }
@@ -393,7 +393,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
                         else
                         {
                             // search by object name
-                            if (group.Name.ToLower().Contains(target))
+                            if (group.Name.ToLowerInvariant().Contains(target))
                             {
                                 results.Add(group);
                                 count++;
@@ -648,7 +648,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Chat
         private async Task HandleChatCommand(IClientAPI client, OSChatMessage c, string[] args)
         {
             SendClientChat(client, "{0}", string.Join(" ",args));
-            switch (args[0].ToLower())
+            switch (args[0].ToLowerInvariant())
             {
                 case "/!find":
                     FindObjects(client, args);

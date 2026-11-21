@@ -245,14 +245,14 @@ namespace Halcyon.Grid.GridServer.Modules
             bool requireValid = true;
 
             if (requirePublic &&
-                (theSim.serverHostName.StartsWith("172.16") || theSim.serverHostName.StartsWith("192.168") ||
-                 theSim.serverHostName.StartsWith("10.") || theSim.serverHostName.StartsWith("0.") ||
-                 theSim.serverHostName.StartsWith("255.")))
+                (theSim.serverHostName.StartsWith("172.16", StringComparison.Ordinal) || theSim.serverHostName.StartsWith("192.168", StringComparison.Ordinal) ||
+                 theSim.serverHostName.StartsWith("10.", StringComparison.Ordinal) || theSim.serverHostName.StartsWith("0.", StringComparison.Ordinal) ||
+                 theSim.serverHostName.StartsWith("255.", StringComparison.Ordinal)))
             {
                 return "ERROR! Servers must register with public addresses.";
             }
 
-            if (requireValid && (theSim.serverHostName.StartsWith("0.") || theSim.serverHostName.StartsWith("255.")))
+            if (requireValid && (theSim.serverHostName.StartsWith("0.", StringComparison.Ordinal) || theSim.serverHostName.StartsWith("255.", StringComparison.Ordinal)))
             {
                 return "ERROR! 0.*.*.* / 255.*.*.* Addresses are invalid, please check your server config and try again";
             }

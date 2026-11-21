@@ -61,7 +61,7 @@ namespace Halcyon.Framework.Serialization
         public void WriteDir(string dirName)
         {
             // Directories are signalled by a final /
-            if (!dirName.EndsWith("/"))
+            if (!dirName.EndsWith("/", StringComparison.Ordinal))
                 dirName += "/";
 
             WriteFile(dirName, new byte[0]);
@@ -85,12 +85,16 @@ namespace Halcyon.Framework.Serialization
         public void WriteFile(string filePath, byte[] data)
         {
             // The name field holds 100 bytes: a longer name, counted in UTF-8 bytes and not in characters, goes in a GNU long-name entry first.
-            if (m_utf8Encoding.GetByteCount(filePath) > 100)
+            // The reader takes at most TarArchiveReader.MaxEntryNameBytes of it, so a longer name is refused here and not written as an archive that cannot be read.
+            int nameBytes = m_utf8Encoding.GetByteCount(filePath);
+            if (nameBytes > TarArchiveReader.MaxEntryNameBytes)
+                throw new ArgumentException("An archive entry's name is " + nameBytes + " bytes in UTF-8; the most the archive format here carries is " + TarArchiveReader.MaxEntryNameBytes + ".", nameof(filePath));
+            if (nameBytes > 100)
                 WriteEntry("././@LongLink", m_utf8Encoding.GetBytes(filePath), 'L');
 
             char fileType;
 
-            if (filePath.EndsWith("/"))
+            if (filePath.EndsWith("/", StringComparison.Ordinal))
             {
                 fileType = '5';
             }

@@ -311,7 +311,7 @@ namespace Halcyon.Region.Communications.OGS1
             {
                 if (respData.Contains("returnString"))
                 {
-                    if (((string)respData["returnString"]).ToUpper() != "TRUE")
+                    if (((string)respData["returnString"]).ToUpperInvariant() != "TRUE")
                     {
                         m_log.Warn("[GRID]: Unable to update user profile, User Server Reported an issue");
                         return false;

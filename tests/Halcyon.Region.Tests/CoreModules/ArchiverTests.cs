@@ -239,6 +239,59 @@ namespace Halcyon.Region.Tests.CoreModules
             }
         }
 
+        [Test]
+        public void AnEntryWithAZeroWidthCharacterInsideTheObjectsFolderNameIsNotAnObject()
+        {
+            // A culture-sensitive StartsWith("objects/") ignores a zero-width character, so this entry would have been read as an object.
+            var archiveWriteStream = new MemoryStream();
+            var tar = new TarArchiveWriter(archiveWriteStream);
+            tar.WriteFile(ArchiveConstants.CONTROL_FILE_PATH, "<archive major_version=\"0\" minor_version=\"2\"/>");
+
+            string name = "hostileobject";
+            SceneObjectPart part = new SceneObjectPart(UUID.Zero, PrimitiveBaseShape.CreateCylinder(), new Vector3(90, 80, 70), Quaternion.Identity, Vector3.Zero, false) { Name = name };
+            SceneObjectGroup group = new SceneObjectGroup(part);
+            m_scene.AddNewSceneObject(group, false);
+            string xml = SceneObjectSerializer.ToXml2Format(group, false);
+            string hostilePath = ArchiveConstants.OBJECTS_PATH.Insert(4, "\u200B") + ObjectFileName(part);
+            tar.WriteFile(hostilePath, xml);
+            tar.Close();
+
+            m_scene.DeleteSceneObject(group, false);
+            Assert.That(m_scene.GetSceneObjectPart(name), Is.Null);
+
+            m_scene.EventManager.OnOarFileLoaded += SaveCompleted;
+            m_archiver.DearchiveRegion(new MemoryStream(archiveWriteStream.ToArray()), false, false, null);
+            Assert.That(m_done.Wait(20000), Is.True, "The load did not complete");
+
+            Assert.That(m_scene.GetSceneObjectPart(name), Is.Null, "an entry that is not in the objects folder is not an object");
+        }
+
+        [Test]
+        public void AnOarWrittenBeforeNamesWereUtf8WithQuestionMarksForTheTextItLostStillLoads()
+        {
+            // What the old writer made of an object named "Café": the text is gone and a question mark is in its place, in the entry's name and in the object's XML.
+            var archiveWriteStream = new MemoryStream();
+            var tar = new TarArchiveWriter(archiveWriteStream);
+            tar.WriteFile(ArchiveConstants.CONTROL_FILE_PATH, "<archive major_version=\"0\" minor_version=\"2\"/>");
+
+            string name = "Caf?";
+            SceneObjectPart part = new SceneObjectPart(UUID.Zero, PrimitiveBaseShape.CreateCylinder(), new Vector3(90, 80, 70), Quaternion.Identity, Vector3.Zero, false) { Name = name };
+            SceneObjectGroup group = new SceneObjectGroup(part);
+            m_scene.AddNewSceneObject(group, false);
+            tar.WriteFile(ArchiveConstants.OBJECTS_PATH + ObjectFileName(part), SceneObjectSerializer.ToXml2Format(group, false));
+            tar.Close();
+
+            m_scene.DeleteSceneObject(group, false);
+            Assert.That(m_scene.GetSceneObjectPart(name), Is.Null);
+
+            m_scene.EventManager.OnOarFileLoaded += SaveCompleted;
+            m_archiver.DearchiveRegion(new MemoryStream(archiveWriteStream.ToArray()), false, false, null);
+            Assert.That(m_done.Wait(20000), Is.True, "The load did not complete");
+            Assert.That(m_lastErrorMessage, Is.Null);
+
+            Assert.That(m_scene.GetSceneObjectPart(name), Is.Not.Null, "the object is loaded under the name the file has");
+        }
+
         /// <summary>
         /// Test loading a V0.2 region archive.
         /// </summary>

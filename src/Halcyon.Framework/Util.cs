@@ -1200,10 +1200,10 @@ namespace Halcyon.Framework
 
             if (passPosition != -1)
             {
-                passPosition = connectionString.IndexOf("=", passPosition);
+                passPosition = connectionString.IndexOf("=", passPosition, StringComparison.Ordinal);
                 if (passPosition < connectionString.Length)
                     passPosition += 1;
-                passEndPosition = connectionString.IndexOf(";", passPosition);
+                passEndPosition = connectionString.IndexOf(";", passPosition, StringComparison.Ordinal);
 
                 displayConnectionString = connectionString.Substring(0, passPosition);
                 displayConnectionString += "***";
@@ -2066,7 +2066,7 @@ namespace Halcyon.Framework
                 return LocationShortCode(regionName, positionInRegion);
             }
 
-            if (!LocationURLPrefix.EndsWith("/")) // Fix it without side effects.
+            if (!LocationURLPrefix.EndsWith("/", StringComparison.Ordinal)) // Fix it without side effects.
             {
                 separator = "/";
             }
@@ -2244,7 +2244,7 @@ namespace Halcyon.Framework
         {
             foreach (string headername in headers.AllKeys)
             {
-                if (headername.ToLower() == "authorization")
+                if (headername.ToLowerInvariant() == "authorization")
                 {
                     if ((string)headers[headername] == GenerateHttpAuthorization(expectedSendKey))
                     {
@@ -2270,7 +2270,7 @@ namespace Halcyon.Framework
         {
             foreach (string headername in headers.Keys)
             {
-                if (headername.ToLower() == "authorization")
+                if (headername.ToLowerInvariant() == "authorization")
                 {
                     if ((string)headers[headername] == GenerateHttpAuthorization(expectedSendKey))
                     {

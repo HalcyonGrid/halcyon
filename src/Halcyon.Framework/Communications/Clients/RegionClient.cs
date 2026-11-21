@@ -156,7 +156,7 @@ namespace Halcyon.Framework.Communications.Clients
                     m_log.InfoFormat("[REST COMMS]: exception on reply of DoCreateChildAgentCall {0}", e.Message);
 
                     // check for old style response
-                    if (response.ToLower().StartsWith("true"))
+                    if (response.ToLowerInvariant().StartsWith("true", StringComparison.Ordinal))
                         return true;
 
                     reason = "null reference exception";
@@ -266,7 +266,7 @@ namespace Halcyon.Framework.Communications.Clients
                     m_log.WarnFormat("[REST COMMS]: exception on reply of DoCreateChildAgentCall {0}", e.Message);
 
                     // check for old style response
-                    if (response.ToLower().StartsWith("true"))
+                    if (response.ToLowerInvariant().StartsWith("true", StringComparison.Ordinal))
                         return Tuple.Create(true, String.Empty);
 
                     return Tuple.Create(false, "exception on reply of DoCreateChildAgentCall");

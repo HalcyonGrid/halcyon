@@ -223,7 +223,7 @@ namespace Halcyon.Framework.Console
                 foreach (string key in m_modulesCommands.Keys)
                 {
                     // Allow topic help requests to succeed whether they are upper or lowercase.
-                    if (moduleName.ToLower() == key.ToLower())
+                    if (moduleName.ToLowerInvariant() == key.ToLowerInvariant())
                     {
                         List<CommandInfo> commands = m_modulesCommands[key];
                         var ourHelpText = commands.ConvertAll(c => string.Format("{0} - {1}", c.help_text, c.long_help));
@@ -376,7 +376,7 @@ namespace Halcyon.Framework.Console
                         found.Add(opt);
                         break;
                     }
-                    if (opt.StartsWith(s))
+                    if (opt.StartsWith(s, StringComparison.Ordinal))
                     {
                         found.Add(opt);
                     }
@@ -445,7 +445,7 @@ namespace Halcyon.Framework.Console
                         found.Add(opt);
                         break;
                     }
-                    if (opt.StartsWith(s))
+                    if (opt.StartsWith(s, StringComparison.Ordinal))
                     {
                         found.Add(opt);
                     }
