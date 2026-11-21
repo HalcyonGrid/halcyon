@@ -59,7 +59,7 @@ namespace Halcyon.AdminApi.Auth
             group.MapPost("", (CreateAccountRequest body, HttpContext context) => Create(users, accounts, body, context))
                 .RequireScope(Scopes.UsersWrite)
                 .WithName("createAccount")
-                .WithSummary("Creates an account (names of 2 to 32 letters or digits, a password of 8 to 128 characters, an optional email and start region) with its starting inventory, exactly as the console's create user does. It holds no scope. 409 name_taken when the name is in use.")
+                .WithSummary("Creates an account (a first name of 2 to 32 letters or digits and an optional last name of the same kind, left out for a single-name account whose last name is Resident, a password of 8 to 128 characters, an optional email and start region) with its starting inventory, exactly as the console's create user does. It holds no scope. 409 name_taken when the name is in use.")
                 .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status409Conflict,
                     StatusCodes.Status503ServiceUnavailable);
 
@@ -122,11 +122,15 @@ namespace Halcyon.AdminApi.Auth
         {
             // No value is repeated in an answer: only which field is wrong and what it must be.
             if (body == null)
-                return Invalid("Give firstName, lastName and password (and, if wanted, email, startRegionX and startRegionY).");
+                return Invalid("Give firstName and password (and, if wanted, lastName, email, startRegionX and startRegionY).");
             if (!AccountRules.IsValidName(body.FirstName))
                 return Invalid("firstName must be " + AccountRules.MinNameLength + " to " + AccountRules.MaxNameLength + " ASCII letters or digits.");
-            if (!AccountRules.IsValidName(body.LastName))
-                return Invalid("lastName must be " + AccountRules.MinNameLength + " to " + AccountRules.MaxNameLength + " ASCII letters or digits.");
+
+            // A first name alone is a single-name account: the last name is the placeholder Resident, which the viewers hide (brief 62). A last name that is the placeholder in other letters is refused,
+            // so "first resident" cannot pose as the single-name "first"; the refusal names neither.
+            string lastName = AccountRules.StoredLastName(body.LastName);
+            if (!AccountRules.IsValidName(lastName) || AccountRules.IsResidentLookalike(lastName))
+                return Invalid("lastName must be " + AccountRules.MinNameLength + " to " + AccountRules.MaxNameLength + " ASCII letters or digits, or left out for a single-name account.");
             if (!AccountRules.IsValidPassword(body.Password))
                 return Invalid("password must be " + AccountRules.MinPasswordLength + " to " + AccountRules.MaxPasswordLength + " characters with no control character.");
             if (!AccountRules.IsValidEmail(body.Email))
@@ -150,7 +154,7 @@ namespace Halcyon.AdminApi.Auth
             {
                 id = await Task.Run(() =>
                 {
-                    UUID made = users.AddUser(body.FirstName, body.LastName, body.Password, body.Email ?? String.Empty, regionX, regionY, UUID.Random(), out bool created);
+                    UUID made = users.AddUser(body.FirstName, lastName, body.Password, body.Email ?? String.Empty, regionX, regionY, UUID.Random(), out bool created);
                     inventoryCreated = created;
                     return made;
                 });
@@ -170,7 +174,7 @@ namespace Halcyon.AdminApi.Auth
             if (id == UUID.Zero)
             {
                 // AddUser refuses a name in use and also answers zero for a failed insert: which one it was is told by whether the name exists now.
-                bool taken = await Task.Run(() => users.GetUserProfile(body.FirstName, body.LastName) != null);
+                bool taken = await Task.Run(() => users.GetUserProfile(body.FirstName, lastName) != null);
                 Audit(caller, "user.create", null, taken ? "refused: name in use" : "failed");
                 return taken
                     ? AuthRoutes.Error(StatusCodes.Status409Conflict, ApiErrors.NameTaken, "An account with that name exists already.")

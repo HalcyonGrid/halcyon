@@ -328,8 +328,8 @@ namespace Halcyon.Data.MySQL
 
         public override UserProfileData GetUserByName(string user, string last)
         {
-            // Account names are three-byte utf8: no such account can exist, and asking the server is error 1267 (see IdentifierText).
-            if (IdentifierText.CannotMatchAnIdentifier(user) || IdentifierText.CannotMatchAnIdentifier(last))
+            // Account names are utf8mb4 (core upgrade 19): any character may match. Half of a surrogate pair is not a character, and no name holds it.
+            if (IdentifierText.HasUnpairedSurrogate(user) || IdentifierText.HasUnpairedSurrogate(last))
                 return null;
 
             try

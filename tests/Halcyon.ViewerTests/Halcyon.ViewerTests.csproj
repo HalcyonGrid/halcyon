@@ -17,6 +17,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="../Halcyon.Testing/UnicodeCorpus.cs" Link="Shared/UnicodeCorpus.cs" />
     <Compile Include="../Halcyon.IntegrationTests/ChildProcess.cs" Link="Shared/ChildProcess.cs" />
     <Compile Include="../Halcyon.IntegrationTests/OutputBuffer.cs" Link="Shared/OutputBuffer.cs" />
     <Compile Include="../Halcyon.IntegrationTests/SimulatorRunDirectory.cs" Link="Shared/SimulatorRunDirectory.cs" />

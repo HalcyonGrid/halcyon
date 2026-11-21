@@ -273,6 +273,40 @@ namespace Halcyon.IntegrationTests
         // ---- creating an account ----
 
         [Test]
+        public async Task AFirstNameAloneMakesASingleNameAccountWhoseLastNameIsResidentAndWhoLogsIn()
+        {
+            string writer = await Login(new[] { AdminScopes.UsersWrite });
+            string first = "Solo" + UniqueName();
+
+            (HttpStatusCode status, JsonElement body) = await Call(HttpMethod.Post, "/v1/users", writer, new { firstName = first, password = Password });
+
+            Assert.That(status, Is.EqualTo(HttpStatusCode.Created), body.GetRawText());
+            Assert.That(body.GetProperty("firstName").GetString(), Is.EqualTo(first));
+            Assert.That(body.GetProperty("lastName").GetString(), Is.EqualTo("Resident"));
+            Guid id = body.GetProperty("id").GetGuid();
+            Assert.That(Row(id)["lastname"], Is.EqualTo("Resident"));
+
+            (HttpStatusCode again, JsonElement refused) = await Call(HttpMethod.Post, "/v1/users", writer, new { firstName = first, lastName = "Resident", password = Password });
+            Assert.That(again, Is.EqualTo(HttpStatusCode.Conflict), "the single name is taken, whether it is asked for as a first name alone or with the last name Resident: " + refused.GetRawText());
+        }
+
+        [TestCase("resident")]
+        [TestCase("RESIDENT")]
+        [TestCase("rESIDENT")]
+        public async Task ALastNameThatIsResidentInOtherLettersIsRefusedAndNothingIsCreated(string last)
+        {
+            string writer = await Login(new[] { AdminScopes.UsersWrite });
+            string first = "Look" + UniqueName();
+
+            (HttpStatusCode status, JsonElement body) = await Call(HttpMethod.Post, "/v1/users", writer, new { firstName = first, lastName = last, password = Password });
+
+            Assert.That(status, Is.EqualTo(HttpStatusCode.BadRequest), body.GetRawText());
+            Assert.That(body.GetRawText(), Does.Not.Contain(first).And.Not.Contain("Resident"), "the refusal quotes neither the name nor the name it looks like");
+            Assert.That(Rows("SELECT UUID FROM users WHERE username = @f", ("@f", first)), Is.Empty);
+        }
+
+
+        [Test]
         public async Task AnAccountIsCreatedWithNoScopeAndNoGodLevelAndLogsInToTheViewersPathAndTheAdminApiOnceItMayAndNeverShowsASecret()
         {
             string writer = await Login(new[] { AdminScopes.UsersWrite });

@@ -110,7 +110,7 @@ public partial class LslLexer : Lexer {
 		/// <summary>A character no token can start with.</summary>
 		public override void NotifyListeners(LexerNoViableAltException e)
 		{
-			Errors.Report(TokenStartLine, TokenStartColumn, "no viable alternative at character " + Display(InputStream.LA(1)));
+			Errors.Report(TokenStartLine, TokenStartColumn, "no viable alternative at character " + Display(InputStream.LA(1), InputStream.LA(2)));
 		}
 
 		private struct Position
@@ -143,12 +143,17 @@ public partial class LslLexer : Lexer {
 		/// <summary>At the end of the token, the failing character is the next one in the input; before its last, it is that last one.</summary>
 		private void Fail(IToken token, Position at, string before, string after = "")
 		{
-			int c = at.Index > token.StopIndex ? InputStream.LA(1) : token.Text[token.Text.Length - 1];
-			Errors.Report(at.Line, at.Column, before + Display(c) + after);
+			bool next = at.Index > token.StopIndex;
+			int c = next ? InputStream.LA(1) : token.Text[token.Text.Length - 1];
+			Errors.Report(at.Line, at.Column, before + Display(c, next ? InputStream.LA(2) : IntStreamConstants.EOF) + after);
 		}
 
-		/// <summary>ANTLR 3's getCharErrorDisplay.</summary>
-		private static string Display(int c)
+		/// <summary>
+		/// ANTLR 3's getCharErrorDisplay. The input is a stream of UTF-16 units, so a character outside the Basic Multilingual Plane arrives as two (<paramref name="following"/> is the unit after
+		/// <paramref name="c"/>): shown whole when they are a pair, and as its escape when it is half of one. The half used to be passed to <c>char.ConvertFromUtf32</c>, which refuses a
+		/// surrogate, and the error the script's author saw was the exception's text.
+		/// </summary>
+		private static string Display(int c, int following)
 		{
 			switch (c)
 			{
@@ -156,7 +161,12 @@ public partial class LslLexer : Lexer {
 				case '\n': return "'\\n'";
 				case '\t': return "'\\t'";
 				case '\r': return "'\\r'";
-				default: return "'" + char.ConvertFromUtf32(c) + "'";
+				default:
+					if (c >= 0xD800 && c <= 0xDBFF && following >= 0xDC00 && following <= 0xDFFF)
+						return "'" + (char)c + (char)following + "'";
+					if (c >= 0xD800 && c <= 0xDFFF)
+						return "'\\u" + c.ToString("X4", System.Globalization.CultureInfo.InvariantCulture) + "'";
+					return "'" + char.ConvertFromUtf32(c) + "'";
 			}
 		}
 

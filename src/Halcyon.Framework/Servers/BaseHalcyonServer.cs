@@ -116,6 +116,7 @@ namespace Halcyon.Framework.Servers
 
         public BaseHalcyonServer()
         {
+            ConsoleText.UseUtf8();
             m_startuptime = DateTime.Now;
 
             m_startupFinished = Health.AddFlag("start-up finished", HealthCheckKind.Startup);

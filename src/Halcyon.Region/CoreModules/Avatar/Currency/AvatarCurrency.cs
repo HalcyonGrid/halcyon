@@ -963,7 +963,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Currency
             transDesc += " at " + e.parcel.regionName + " (" + pos.X + "," + pos.Y + "): " + parcel.Name;
             // limit the result to 255 for the db storage
             if (transDesc.Length > 255)
-                transDesc = transDesc.Substring(0, 255);
+                transDesc = TextLimits.TruncateUtf16(transDesc, 255);
 
             // requires 2 users: source and dest clients must both be users (not groups, not same)
             transID = doMoneyTransfer(sourceClientID, destClientID, transAmount, transType, transDesc);

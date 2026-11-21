@@ -8,6 +8,7 @@ namespace Halcyon.Database
     {
         public static int Main(string[] args)
         {
+            Halcyon.Framework.ConsoleText.UseUtf8();
             return Run(args, Console.Out, Console.Error);
         }
 

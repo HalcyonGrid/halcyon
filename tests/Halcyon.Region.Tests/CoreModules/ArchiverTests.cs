@@ -174,6 +174,72 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         /// <summary>
+        /// An archive keeps every character of an object's name and description (handoff brief 62): the tar entry is named by the object's name and the XML holds both texts, and both were written as
+        /// ASCII, so every accent, script and emoji came out as a question mark. The objects are saved, removed from the region and loaded back by their ids.
+        /// </summary>
+        [Test]
+        public void AnOarKeepsTheNonAsciiNamesAndDescriptionsOfObjects()
+        {
+            var parts = new System.Collections.Generic.List<(UnicodeCorpus.Entry Entry, SceneObjectPart Part)>();
+            int index = 0;
+            foreach (UnicodeCorpus.Entry entry in UnicodeCorpus.All)
+            {
+                SceneObjectPart part = AddPart(m_scene, entry.Text, UUID.Parse("00000000-0000-0000-0000-000000000015"), PrimitiveBaseShape.CreateSphere(),
+                    new Vector3(10 + index, 20, 30), Quaternion.Identity, Vector3.Zero);
+                part.Description = entry.Text + " description";
+                parts.Add((entry, part));
+                index++;
+            }
+
+            var archiveWriteStream = new MemoryStream();
+            m_scene.EventManager.OnOarFileSaved += SaveCompleted;
+            m_archiver.ArchiveRegion(archiveWriteStream, Guid.NewGuid());
+            Assert.That(m_done.Wait(20000), Is.True, "The save did not complete");
+            Assert.That(m_lastErrorMessage, Is.Null.Or.Empty);
+
+            // The entries are named by the object's name.
+            var tar = new TarArchiveReader(new MemoryStream(archiveWriteStream.ToArray()));
+            var entries = new System.Collections.Generic.List<string>();
+            var objectsOnly = new MemoryStream();
+            var rewritten = new TarArchiveWriter(objectsOnly);
+            byte[] data;
+            while ((data = tar.ReadEntry(out string filePath, out TarArchiveReader.TarEntryType type)) != null)
+            {
+                if (filePath.StartsWith(ArchiveConstants.OBJECTS_PATH, StringComparison.Ordinal))
+                {
+                    entries.Add(filePath.Substring(ArchiveConstants.OBJECTS_PATH.Length));
+                    rewritten.WriteFile(filePath, data);
+                }
+                else if (filePath == ArchiveConstants.CONTROL_FILE_PATH)
+                {
+                    rewritten.WriteFile(filePath, data);
+                }
+            }
+
+            rewritten.Close();
+
+            foreach ((UnicodeCorpus.Entry entry, SceneObjectPart part) in parts)
+                Assert.That(entries, Does.Contain(ObjectFileName(part)), entry.Name + ": the archive entry's name");
+
+            // Removed, then loaded back: the names and descriptions are what they were.
+            foreach ((UnicodeCorpus.Entry entry, SceneObjectPart part) in parts)
+                m_scene.DeleteSceneObject(part.ParentGroup, false);
+            m_done.Reset();
+            m_scene.EventManager.OnOarFileLoaded += SaveCompleted;
+            m_archiver.DearchiveRegion(new MemoryStream(objectsOnly.ToArray()), false, false, null);
+            Assert.That(m_done.Wait(20000), Is.True, "The load did not complete");
+            Assert.That(m_lastErrorMessage, Is.Null);
+
+            foreach ((UnicodeCorpus.Entry entry, SceneObjectPart original) in parts)
+            {
+                SceneObjectPart loaded = m_scene.GetSceneObjectPart(entry.Text);
+                Assert.That(loaded, Is.Not.Null, entry.Name + ": an object of that name is in the region again");
+                Assert.That(loaded.Name, Is.EqualTo(entry.Text), entry.Name + ": the name");
+                Assert.That(loaded.Description, Is.EqualTo(entry.Text + " description"), entry.Name + ": the description");
+            }
+        }
+
+        /// <summary>
         /// Test loading a V0.2 region archive.
         /// </summary>
         [Test]

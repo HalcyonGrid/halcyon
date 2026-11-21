@@ -258,7 +258,6 @@ namespace Halcyon.AdminApi.Tests
                     ("POST", "/v1/regions", Region(name: new string('n', 33)), "a name of 33 characters"),
                     ("POST", "/v1/regions", Region(name: " Leading"), "a space at the start of a name"),
                     ("POST", "/v1/regions", Region(name: "Tab\tName"), "a control character in a name"),
-                    ("POST", "/v1/regions", Region(name: "Emoji \U0001F600 Land"), "a character outside the BMP"),
                     ("POST", "/v1/regions", Region(x: 1048576), "a coordinate out of range"),
                     ("POST", "/v1/regions", Region(port: 0), "port 0"),
                     ("POST", "/v1/regions", Region(port: 65536), "port 65536"),
@@ -481,7 +480,8 @@ namespace Halcyon.AdminApi.Tests
         [TestCase("Trailing ", false)]
         [TestCase("Tab\there", false)]
         [TestCase("New\nline", false)]
-        [TestCase("Emoji \U0001F600", false)]
+        [TestCase("Emoji \U0001F600", true, TestName = "a character outside the BMP is a character (core upgrade 19, brief 62)")]
+        [TestCase("\U0001F600", false, TestName = "one emoji is one character: too short")]
         [TestCase("Bad\uFFFFName", false, TestName = "a non-character U+FFFF")]
         [TestCase("Bad\uFFFENName", false, TestName = "a non-character U+FFFE")]
         [TestCase("Bad\uFDD0Name", false, TestName = "a non-character U+FDD0")]

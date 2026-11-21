@@ -48,7 +48,7 @@ namespace Halcyon.Framework.Serialization.External
         /// <exception cref="System.Xml.XmlException"></exception>
         public static RegionSettings Deserialize(byte[] serializedSettings)
         {
-            return Deserialize(m_asciiEncoding.GetString(serializedSettings, 0, serializedSettings.Length));
+            return Deserialize(Encoding.UTF8.GetString(serializedSettings, 0, serializedSettings.Length));
         }
         
         /// <summary>

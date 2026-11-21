@@ -48,7 +48,7 @@ namespace Halcyon.Framework.Serialization.External
         /// <exception cref="System.Xml.XmlException"></exception>
         public static InventoryItemBase Deserialize(byte[] serialization)
         {
-            return Deserialize(Encoding.ASCII.GetString(serialization, 0, serialization.Length));
+            return Deserialize(Encoding.UTF8.GetString(serialization, 0, serialization.Length));
         }
         
         /// <summary>

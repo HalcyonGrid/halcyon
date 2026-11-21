@@ -1032,7 +1032,7 @@ namespace Halcyon.Scripting
         public static void ChatFromObject(int channelID, string text, ChatTypeEnum type, Scene world, SceneObjectPart part, UUID destID)
         {
             if (text.Length > 1023)
-                text = text.Substring(0, 1023);
+                text = TextLimits.TruncateUtf16(text, 1023);
 
             world.SimChat(text, type, channelID, part, destID);
 
@@ -1076,7 +1076,7 @@ namespace Halcyon.Scripting
             }
 
             if (text.Length > 1023)
-                text = text.Substring(0, 1023);
+                text = TextLimits.TruncateUtf16(text, 1023);
 
             
             IWorldComm wComm = m_ScriptEngine.World.RequestModuleInterface<IWorldComm>();
@@ -3059,12 +3059,12 @@ namespace Halcyon.Scripting
 
         public string llToUpper(string src)
         {
-            return src.ToUpper();
+            return src.ToUpperInvariant();
         }
 
         public string llToLower(string src)
         {
-            return src.ToLower();
+            return src.ToLowerInvariant();
         }
 
         public int llGiveMoney(string destination, int amount)
@@ -3994,7 +3994,7 @@ namespace Halcyon.Scripting
             msg.fromAgentName = m_host.Name;
             // Cap the message length at 1024.
             if (message != null && message.Length > 1024)
-                msg.message = message.Substring(0, 1024);
+                msg.message = TextLimits.TruncateUtf16(message, 1024);
             else
                 msg.message = message;
             msg.dialog = (byte)InstantMessageDialog.MessageFromObject;
@@ -5943,7 +5943,7 @@ namespace Halcyon.Scripting
             }
 
             if ((message != null) && (message.Length > 1024))
-                message = message.Substring(0, 1024);
+                message = TextLimits.TruncateUtf16(message, 1024);
 
             dm.SendTextBoxToUser(av, message, chat_channel, m_host.Name, m_host.UUID, m_host.OwnerID);
             ScriptSleep(1000);
@@ -6597,15 +6597,15 @@ namespace Halcyon.Scripting
 
         public int llSubStringIndex(string source, string pattern)
         {
-            return source.IndexOf(pattern);
+            return source.IndexOf(pattern, StringComparison.Ordinal);
         }
 
         public int iwSubStringIndex(string source, string pattern, int offset, int isCaseSensitive)
         {
             if (isCaseSensitive!=0)
-                return source.IndexOf(pattern, offset);
+                return source.IndexOf(pattern, offset, StringComparison.Ordinal);
 
-            return source.ToUpper().IndexOf(pattern.ToUpper(), offset);
+            return source.ToUpperInvariant().IndexOf(pattern.ToUpperInvariant(), offset, StringComparison.Ordinal);
         }
 
         public string llGetOwnerKey(string id)
@@ -7101,7 +7101,7 @@ namespace Halcyon.Scripting
             if (len <= maxlen)
                 return text;
 
-            return text.Substring(0, maxlen);
+            return TextLimits.TruncateUtf16(text, maxlen);
         }
 
         public void llSetObjectName(string name)
@@ -16167,7 +16167,7 @@ namespace Halcyon.Scripting
                 string val = values.GetLSLStringItem(i);
                 if (val.Length > 1024)
                 {
-                    val = val.Substring(0, 1023);
+                    val = TextLimits.TruncateUtf16(val, 1023);
                 }
 
                 if (str.Contains(pattern))

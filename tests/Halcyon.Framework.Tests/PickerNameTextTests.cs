@@ -38,6 +38,38 @@ namespace Halcyon.Framework.Tests
             Assert.That(PickerNameText.Characters(cleaned), Is.EqualTo(expected));
         }
 
+        // Brief 62: the display-name half of the picker searches the text as the user typed it (a display name is any Unicode text); the spaces are made regular, the periods the viewer
+        // uses for the space between names are spaces, and the text is composed, as display names are stored.
+        [TestCase("\u00C9ric", "\u00C9ric")]
+        [TestCase("  Jo%hn   Sm!th ", "Jo%hn Sm!th")]
+        [TestCase("first.last", "first last")]
+        [TestCase("Cafe\u0301", "Caf\u00E9")]
+        [TestCase("a\u00A0b\u3000c\td", "a b c d")]
+        [TestCase("\u4F60\u597D", "\u4F60\u597D")]
+        [TestCase("\U0001F600 x", "\U0001F600 x")]
+        [TestCase("", "")]
+        [TestCase(null, "")]
+        public void TypedKeepsEveryCharacterAndOnlyMakesTheSpacesAndTheCompositionRegular(string text, string expected)
+        {
+            Assert.That(PickerNameText.Typed(text), Is.EqualTo(expected));
+        }
+
+        [TestCase("ab", 2)]
+        [TestCase("a b", 2)]
+        [TestCase("\u00E9\u00E9", 2)]
+        [TestCase("\u4F60\u597D", 2)]
+        [TestCase("\u0E2A\u0E27\u0E31\u0E2A", 3, TestName = "Thai: a combining vowel mark is not a letter")]
+        [TestCase("!!", 0)]
+        [TestCase("\u2728\u2728", 0)]
+        [TestCase("\U0001F600\U0001F600", 0)]
+        [TestCase("\U0001D400\U0001D401", 2, TestName = "mathematical letters outside the BMP count once each")]
+        [TestCase("a1", 2)]
+        [TestCase("", 0)]
+        public void SearchableCharactersCountsTheLettersAndDigitsOfAnyScriptOnce(string typed, int expected)
+        {
+            Assert.That(PickerNameText.SearchableCharacters(typed), Is.EqualTo(expected));
+        }
+
         [TestCase("!!")]
         [TestCase("%%")]
         [TestCase("__")]

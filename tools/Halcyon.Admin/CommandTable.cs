@@ -211,7 +211,7 @@ namespace Halcyon.Admin
                 Params = new[]
                 {
                     Body("firstName", ParamType.String, "First name, 2 to 32 ASCII letters or digits.", required: true, arg: "NAME", flag: "first"),
-                    Body("lastName", ParamType.String, "Last name, 2 to 32 ASCII letters or digits.", required: true, arg: "NAME", flag: "last"),
+                    Body("lastName", ParamType.String, "Last name, 2 to 32 ASCII letters or digits. Left out, the account is a single-name account: its last name is Resident, which viewers hide.", arg: "NAME", flag: "last"),
                     Password("The password (8 to 128 characters) is asked for twice at the terminal without echo, or read from --password-env or --password-file.", confirm: true),
                     Body("email", ParamType.String, "An email address (optional)."),
                     Body("startRegionX", ParamType.Integer, "Grid X of the region the account starts in (default 1000).", min: 0, max: 1048575),

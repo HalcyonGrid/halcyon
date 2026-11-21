@@ -285,7 +285,7 @@ CREATE TABLE `classifieds` (
   `parceluuid` char(36) NOT NULL,
   `parentestate` int(11) NOT NULL,
   `snapshotuuid` char(36) NOT NULL,
-  `simname` varchar(255) NOT NULL,
+  `simname` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
   `posglobal` varchar(255) NOT NULL,
   `parcelname` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
   `classifiedflags` int(8) NOT NULL,
@@ -483,7 +483,7 @@ CREATE TABLE `events` (
   `duration` int(3) NOT NULL,
   `covercharge` int(1) NOT NULL,
   `coveramount` int(10) NOT NULL,
-  `simname` varchar(255) NOT NULL,
+  `simname` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
   `globalPos` varchar(255) NOT NULL,
   `eventflags` int(10) NOT NULL,
   `mature` enum('true','false') NOT NULL,
@@ -846,7 +846,7 @@ DROP TABLE IF EXISTS `regions`;
 CREATE TABLE `regions` (
   `uuid` varchar(36) NOT NULL,
   `regionHandle` bigint(20) unsigned NOT NULL,
-  `regionName` varchar(32) DEFAULT NULL,
+  `regionName` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci DEFAULT NULL,
   `regionRecvKey` varchar(128) DEFAULT NULL,
   `regionSendKey` varchar(128) DEFAULT NULL,
   `regionSecret` varchar(128) DEFAULT NULL,
@@ -973,7 +973,7 @@ CREATE TABLE `userpicks` (
   `snapshotuuid` varchar(36) NOT NULL,
   `user` varchar(255) NOT NULL,
   `originalname` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
-  `simname` varchar(255) NOT NULL,
+  `simname` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
   `posglobal` varchar(255) NOT NULL,
   `sortorder` int(2) NOT NULL,
   `enabled` enum('true','false') NOT NULL,
@@ -1005,8 +1005,8 @@ DROP TABLE IF EXISTS `users`;
 /*!40101 SET character_set_client = utf8 */;
 CREATE TABLE `users` (
   `UUID` varchar(36) NOT NULL DEFAULT '',
-  `username` varchar(32) NOT NULL,
-  `lastname` varchar(32) NOT NULL,
+  `username` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `lastname` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
   `passwordHash` varchar(32) NOT NULL,
   `passwordSalt` varchar(32) NOT NULL,
   `homeRegion` bigint(20) unsigned DEFAULT NULL,
@@ -1333,6 +1333,7 @@ INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('c
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 16, 'display-names', UTC_TIMESTAMP());
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 17, 'friend-offers', UTC_TIMESTAMP());
 INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 18, 'group-bans', UTC_TIMESTAMP());
+INSERT INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('core', 19, 'utf8mb4-names', UTC_TIMESTAMP());
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
 /*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;

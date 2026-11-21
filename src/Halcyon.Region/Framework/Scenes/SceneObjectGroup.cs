@@ -905,7 +905,7 @@ namespace Halcyon.Region.Framework.Scenes
                 string returnstr = m_rootPart.Text;
                 if (returnstr.Length > 255)
                 {
-                    returnstr = returnstr.Substring(0, 255);
+                    returnstr = TextLimits.TruncateUtf16(returnstr, 255);
                 }
                 return returnstr;
             }

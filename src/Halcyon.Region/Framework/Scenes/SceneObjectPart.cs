@@ -1310,7 +1310,7 @@ namespace Halcyon.Region.Framework.Scenes
             get
             {
                 if (m_text.Length > 255)
-                    return m_text.Substring(0, 254);
+                    return TextLimits.TruncateUtf16(m_text, 254);
                 return m_text;
             }
             set

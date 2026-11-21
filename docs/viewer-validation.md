@@ -566,6 +566,23 @@ The functions and rules are tested through the compiler and the VM (`GltfMateria
 - [ ] **A key you were not given.** `llSetRenderMaterial("<the key of a material that is in your inventory and not in the cube>", 0)` prints an error and changes nothing; the same key of a material that is in the cube's Contents
       works.
 
+### Brief 62 part A: Unicode text
+
+The harness (`UnicodeCorpusViewerTests`) drives two LibreMetaverse viewers through chat, instant messages, object and folder names and a script, and reads the text back; it cannot type with a real keyboard or draw a glyph. These are the owner's checks with
+**Firestorm's OpenSim build** (and Cool VL Viewer where it has the item), two avatars in one region, a font that has the characters (a Latin accent, Greek, Cyrillic, Arabic or Hebrew, a CJK character and an emoji). Record anything that differs ([unicode.md](unicode.md)).
+
+- [ ] **Chat and IM.** A says in local chat, and then sends B an IM, a line of each: "Café Éric", "Привет", "你好", an Arabic or Hebrew line, an emoji "😀🐟", a family emoji (several people joined) and a mathematical letter "𝐀𝐁𝐂". B sees each exactly as written, in the chat window and the
+      IM window, and in the chat log file. A line of about 600 CJK characters is cut at a whole character (no question mark or box at its end).
+- [ ] **A prim with a name and a description in other scripts.** Rez a cube, rename it "Café 你好 😀" and give it a description in Greek; close the edit floater, select it again, and relog: both are as typed, in the build tool, in the object's hover tip and in B's view.
+- [ ] **Inventory.** Rename an inventory item and make a new folder with an accent, a CJK character and an emoji in the name: each shows as typed after you close and reopen the inventory and after a relog. (They were shown as a row of hex digits before brief 62.)
+- [ ] **A notecard and a script.** Make a notecard with a line in Cyrillic, one in Hebrew and an emoji; save, close, reopen: it is unchanged. In a script put `llSay(0, "Café 你好 😀");` as a string and Save: it compiles and says it, to B as well. A stray emoji outside a string is a compile error that **names the emoji**, not a .NET message about UTF-32.
+- [ ] **The avatar picker finds an accented display name.** B sets a display name that begins with an accented letter ("Éric Zébre" plus a few random letters). A opens Add Friend (or Pay) and types "Éric": B is in the list with the display name and the user name. A name in a script with no Latin letter
+      (a CJK display name) is found by its characters. Typing "!!" or two emoji finds nothing. Record anything that differs.
+- [ ] **A single-name account.** The operator makes an account with a first name alone (`halcyon-admin user create --first Bob`). It logs in with "Bob" and no last name (Firestorm's username field, "Bob"): the name tag, the profile and the friends list show "Bob", never "Bob Resident"; `llGetUsername` says "bob".
+- [ ] **A region and an operator's terminal.** With a region whose name has an accent or an emoji in it (the operator makes one through `halcyon-admin region create`): the map shows it, a teleport by its name works, the region's log lines name it in UTF-8, and `halcyon-admin region list` prints it (an emoji family prints with question marks: see unicode.md).
+- [ ] **A saved region archive keeps its names.** The operator saves the region (`halcyon-admin archive save`) with the prim above in it and loads it into an empty region (`archive load`): the prim has its accented, CJK and emoji name again, and the archive's own entry name is not a row of question marks.
+- [ ] **What Firestorm will not type.** In the login screen's username field an accented letter or an emoji cannot be typed (the field accepts ASCII only): that is the viewer's limit. Everywhere else in the viewer (chat, names, notecards, the picker) it can.
+
 ### Brief 31: TLS in front of the grid (ADR 0030)
 
 Automated: `TlsViewerTests` (the pinned Caddy in `tls internal` mode in the layout of ADR 0030 decision 9, two host names and a route per region process; a headless viewer logs in over

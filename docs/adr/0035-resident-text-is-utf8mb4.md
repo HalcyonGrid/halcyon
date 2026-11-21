@@ -41,3 +41,14 @@ was cut at the first emoji. Found by the first run of the headless viewer tests 
 - Converting whole tables (`CONVERT TO`): copies tables that hold only identifiers and changes the toolkit-visible identifier columns.
 - Leaving the data three-byte and refusing emoji at the edge: every refusal point is a new workaround (brief 23's was the first), and the toolkit and viewer text would still be cut.
 - `utf8mb4` for the account and region names: changes the login lookup's collation and the unique key; the owner can revisit it.
+
+## Amendment (2026-11-20, the owner): account and region names are utf8mb4 too
+
+The owner revisited the last point above, as the record allowed: "Halcyon shouldn't be limited to ASCII anywhere humans communicate"; the account's first and last name are Unicode, restricted only by what the **server** needs and not by what
+today's viewers accept (Firestorm's login field uses an `ascii` prevalidator, which is the viewer's limit). Decision 1's exception no longer holds for the names a person reads: **core upgrade 19** (handoff brief 62, [unicode.md](../unicode.md))
+moves `users.username` and `users.lastname`, `regions.regionName` and the region name a classified, an event and a pick were made at (`simname`) to `utf8mb4` with `utf8mb4_unicode_520_ci`, written out, in the same per-column way. Why it is safe where
+it was thought not to be: the login lookup and the unique key (`usernames`, 256 bytes at four bytes a character) need case-insensitivity and the trailing-space rule, which that collation has (it is the collation of the rest of a resident's
+text, chosen above for those reasons); it also treats canonically equal spellings as one, so a decomposed login finds the account stored composed, and `Jose` and `José` cannot share a last name. The website toolkit's schema canaries list
+a column's type (`varchar(32)`), which does not change; the toolkit writes ASCII names into the wider-charset columns and goes on working. The columns are class `name-mb4` in `TextColumns.tsv`. `IdentifierText` now refuses a lookup only for
+half of a surrogate pair (not a character) in a name, and for any four-byte text in the columns that stayed three-byte (the email address). **Which characters a new account name may use, and the check that keeps one name from posing
+as another, are not part of this amendment**: the rule stays ASCII until the confusable-skeleton work (brief 62, part B) lands.

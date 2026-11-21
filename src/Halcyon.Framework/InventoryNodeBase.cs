@@ -54,7 +54,7 @@ namespace Halcyon.Framework
                 }
                 else
                 {
-                    m_name = value.Substring(0, 64);
+                    m_name = TextLimits.TruncateUtf16(value, 64);
                 }
                  
             }

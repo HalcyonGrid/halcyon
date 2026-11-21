@@ -73,16 +73,21 @@ namespace Halcyon.Region.CoreModules.Avatar.DisplayNames
             if (names.Length > MaxQueryLength || names.Any(char.IsControl))
                 return new Result { Status = 400 };
 
-            // What the legacy search keeps, and nothing else, goes to both halves: "!!", "%%" or "__" is nothing to search for (the legacy side would have made the pattern '%' of it).
-            string query = PickerNameText.Clean(names.Replace('.', ' '));
-            if (PickerNameText.Characters(query) < MinQueryLength)
+            // The display names are any Unicode text: that half is searched with the text as typed (only the spaces made regular), so a name that begins with a letter outside ASCII is found by it.
+            // The legacy half is the user service's search, which keeps ASCII letters and digits and nothing else: "!!", "%%" or "__" is nothing to search for there (it would have made the pattern '%' of it),
+            // and a text with fewer than two letters or digits of any script is nothing for either half.
+            string typed = PickerNameText.Typed(names);
+            if (PickerNameText.SearchableCharacters(typed) < MinQueryLength)
                 return result;
+
+            string legacy = PickerNameText.Clean(typed);
 
             int limit = pageSize < 1 || pageSize > MaxResults ? MaxResults : pageSize;
 
             List<UUID> ids = new List<UUID>();
             HashSet<UUID> seen = new HashSet<UUID>();
-            Add(m_legacy(query), ids, seen, limit);
+            if (PickerNameText.Characters(legacy) >= MinQueryLength)
+                Add(m_legacy(legacy), ids, seen, limit);
 
             // The display names are a scan: only when the legacy half left room, and never more than a few at once in the process.
             if (ids.Count < limit)
@@ -91,7 +96,7 @@ namespace Halcyon.Region.CoreModules.Avatar.DisplayNames
                     return new Result { Status = 429 };
                 try
                 {
-                    Add(m_byDisplayName(query, MaxResults), ids, seen, limit);
+                    Add(m_byDisplayName(typed, MaxResults), ids, seen, limit);
                 }
                 finally
                 {

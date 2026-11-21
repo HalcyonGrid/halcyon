@@ -32,6 +32,28 @@ namespace Halcyon.Framework.Communications
         // One @, a local part of 1 to 64 and a domain with a dot, in printable ASCII with no space.
         private static readonly Regex s_email = new Regex("^[\\x21-\\x7E]{1,64}@[\\x21-\\x7E]{1,248}\\z", RegexOptions.CultureInvariant);
 
+        /// <summary>
+        /// The last name an account with a first name alone is stored with: the placeholder every viewer, <c>DisplayNameRules.LegacyName</c> and the LSL name functions already hide, so the account is
+        /// shown by its first name ("bob"), as in Second Life (handoff brief 62, part A item 3a).
+        /// </summary>
+        public const string SingleNameLastName = "Resident";
+
+        /// <summary>The last name to store for the one given: the placeholder <see cref="SingleNameLastName"/> when there is none (a first name alone), the name itself otherwise.</summary>
+        public static string StoredLastName(string last)
+        {
+            return string.IsNullOrEmpty(last) ? SingleNameLastName : last;
+        }
+
+        /// <summary>
+        /// Whether a last name is the placeholder in other letters ("resident", "RESIDENT"): not exactly <see cref="SingleNameLastName"/> but equal to it when case is ignored. Such an account would
+        /// be shown as "first resident" beside a single-name "first" that is stored as "first Resident", so a new account with one is refused. (Part B of the brief compares by confusable
+        /// skeleton as well, which also stops a name made with a look-alike letter from another script.)
+        /// </summary>
+        public static bool IsResidentLookalike(string last)
+        {
+            return last != null && !string.Equals(last, SingleNameLastName, StringComparison.Ordinal) && string.Equals(last, SingleNameLastName, StringComparison.OrdinalIgnoreCase);
+        }
+
         /// <summary>A first or last name: ASCII letters and digits, 2 to 32.</summary>
         public static bool IsValidName(string name)
         {

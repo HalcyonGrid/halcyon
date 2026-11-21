@@ -339,6 +339,32 @@ namespace Halcyon.AdminApi.Tests
             Assert.That(AccountRules.IsValidName(name), Is.EqualTo(valid));
         }
 
+        // ---- single-name accounts (brief 62 part A item 3a): a first name alone is stored with the last name "Resident", which viewers and LSL hide ----
+
+        [TestCase(null, "Resident")]
+        [TestCase("", "Resident")]
+        [TestCase("Resident", "Resident")]
+        [TestCase("Doe", "Doe")]
+        [TestCase("Residents", "Residents")]
+        public void ANewAccountWithNoLastNameIsStoredWithTheLastNameResident(string given, string stored)
+        {
+            Assert.That(AccountRules.StoredLastName(given), Is.EqualTo(stored));
+        }
+
+        [TestCase("Resident", false)]
+        [TestCase("resident", true)]
+        [TestCase("RESIDENT", true)]
+        [TestCase("rESIDENT", true)]
+        [TestCase("Residents", false)]
+        [TestCase("Doe", false)]
+        [TestCase("", false)]
+        [TestCase(null, false)]
+        public void ALastNameThatIsResidentInOtherLettersIsALookalikeOfTheSingleNameAndRefused(string last, bool lookalike)
+        {
+            // "bob resident" would be shown as "bob resident" while "bob Resident", the single-name account, is shown as "bob": the two must not both exist (part B decides by skeleton as well).
+            Assert.That(AccountRules.IsResidentLookalike(last), Is.EqualTo(lookalike));
+        }
+
         [Test]
         public void ANameOfThirtyTwoIsValidAndOfThirtyThreeIsNot()
         {

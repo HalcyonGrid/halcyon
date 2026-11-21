@@ -99,7 +99,7 @@ namespace Halcyon.Grid.UserServer
             m_console = console;
             m_console.Commands.AddCommand("userserver", false, "create user",
                     "create user [<first> [<last> [<pass> [<x> <y> [<email> [<uuid>]]]]]]",
-                    "Create a new user account", RunCommand);
+                    "Create a new user account (with no last name, a single-name account: the last name is Resident, which viewers hide)", RunCommand);
 
             m_console.Commands.AddCommand("userserver", false, "ensure user",
                     "ensure user <first> <last> <pass> <x> <y> <email> [<uuid>]",
@@ -231,9 +231,18 @@ namespace Halcyon.Grid.UserServer
                 firstName = MainConsole.Instance.CmdPrompt("First name", "Default");
             else firstName = cmdparams[1];
 
+            // A first name alone is a single-name account: the last name is the placeholder Resident, which the viewers hide (brief 62). Asked for the last name, leaving it empty
+            // (the default) is that account.
             if (cmdparams.Length < 3)
-                lastName = MainConsole.Instance.CmdPrompt("Last name", "User");
+                lastName = MainConsole.Instance.CmdPrompt("Last name (empty: a single-name account, last name " + AccountRules.SingleNameLastName + ")", AccountRules.SingleNameLastName);
             else lastName = cmdparams[2];
+
+            lastName = AccountRules.StoredLastName(lastName);
+            if (AccountRules.IsResidentLookalike(lastName))
+            {
+                m_log.ErrorFormat("[USERS]: The last name {0} is the single-name placeholder in other letters; the account was not created", lastName);
+                return;
+            }
 
             if (cmdparams.Length < 4)
                 password = MainConsole.Instance.PasswdPrompt("Password");

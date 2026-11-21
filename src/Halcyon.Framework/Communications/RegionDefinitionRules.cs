@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace Halcyon.Framework.Communications
@@ -11,8 +12,8 @@ namespace Halcyon.Framework.Communications
     /// the routes, the storage and their tests agree. The values are the attributes of the region XML (<c>sim_name</c>, <c>internal_ip_port</c>, ...), so a
     /// definition that passes here is one <c>RegionInfo</c> reads. None of these values is ever put in an error message.
     ///
-    /// <para>A name is 2 to 32 characters (the width of the grid server's <c>regions.regionName</c>), all in the Basic Multilingual Plane (that table is three-byte utf8),
-    /// none of them a character a name cannot hold: control characters, line and paragraph separators, <b>format characters</b> (zero-width and bidirectional controls, which
+    /// <para>A name is 2 to 32 characters, counted as code points (the width of the grid server's <c>regions.regionName</c>, which is <c>utf8mb4</c> since core upgrade 19, so an emoji or any character
+    /// outside the Basic Multilingual Plane is one character and is stored; handoff brief 62), none of them a character a name cannot hold: control characters, line and paragraph separators, <b>format characters</b> (zero-width and bidirectional controls, which
     /// make two names look the same or reorder what a viewer shows), private-use and unassigned code points, and the Unicode non-characters (U+FFFE and U+FFFF end the XML
     /// writer: one such name would stop the whole port's region XML), with no white space at either end and <b>not starting with <c>$</c></b> (the configuration reader
     /// replaces a value that starts with it by the environment variable of that name, which would put a secret of the process in a region's name). Existing regions' names
@@ -43,18 +44,26 @@ namespace Halcyon.Framework.Communications
 
         private static readonly Regex s_addressText = new Regex("^[0-9A-Fa-f:.]{2," + MaxAddressLength + "}\\z", RegexOptions.CultureInvariant);
 
-        /// <summary>A region's name: see the class remarks. Letters, digits, spaces and punctuation of the Basic Multilingual Plane, 2 to 32 characters.</summary>
+        /// <summary>A region's name: see the class remarks. Letters, digits, spaces and punctuation of any plane, 2 to 32 characters (code points, as the column counts them).</summary>
         public static bool IsValidName(string name)
         {
-            if (name == null || name.Length < MinNameLength || name.Length > MaxNameLength || char.IsWhiteSpace(name[0]) || char.IsWhiteSpace(name[name.Length - 1]) || name[0] == '$')
+            if (name == null || name.Length < MinNameLength || name.Length > 2 * MaxNameLength || char.IsWhiteSpace(name[0]) || char.IsWhiteSpace(name[name.Length - 1]) || name[0] == '$')
                 return false;
 
-            foreach (char c in name)
+            int codePoints = 0;
+            for (int i = 0; i < name.Length; )
             {
-                if (IsNonCharacter(c))
+                // A lone surrogate is not a character: refuse it before any other rule sees it.
+                if (Rune.DecodeFromUtf16(name.AsSpan(i), out Rune rune, out int consumed) != System.Buffers.OperationStatus.Done)
                     return false;
 
-                switch (char.GetUnicodeCategory(c))
+                i += consumed;
+                codePoints++;
+
+                if (IsNonCharacter(rune.Value))
+                    return false;
+
+                switch (Rune.GetUnicodeCategory(rune))
                 {
                     case UnicodeCategory.Control:
                     case UnicodeCategory.Format:
@@ -67,13 +76,13 @@ namespace Halcyon.Framework.Communications
                 }
             }
 
-            return true;
+            return codePoints >= MinNameLength && codePoints <= MaxNameLength;
         }
 
-        /// <summary>The Unicode non-characters of the Basic Multilingual Plane: U+FDD0 to U+FDEF, U+FFFE and U+FFFF.</summary>
-        private static bool IsNonCharacter(char c)
+        /// <summary>The Unicode non-characters: U+FDD0 to U+FDEF, and the last two code points of every plane (U+FFFE and U+FFFF, U+1FFFE and U+1FFFF, up to U+10FFFF).</summary>
+        private static bool IsNonCharacter(int value)
         {
-            return (c >= '\uFDD0' && c <= '\uFDEF') || c == '\uFFFE' || c == '\uFFFF';
+            return (value >= 0xFDD0 && value <= 0xFDEF) || (value & 0xFFFE) == 0xFFFE;
         }
 
         public static bool IsValidCoordinate(uint value)

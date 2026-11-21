@@ -216,8 +216,8 @@ namespace Halcyon.Data.MySQL
         /// <returns>A list of sim profiles</returns>
         override public List<RegionProfileData> GetRegionsByName(string namePrefix, uint maxNum)
         {
-            // Region names are three-byte utf8: none can start with an emoji, and asking the server is error 1267 (see IdentifierText).
-            if (IdentifierText.CannotMatchAnIdentifier(namePrefix))
+            // Region names are utf8mb4 (core upgrade 19): any character may start one. Half of a surrogate pair is not a character.
+            if (IdentifierText.HasUnpairedSurrogate(namePrefix))
                 return new List<RegionProfileData>();
 
             try
@@ -313,8 +313,8 @@ namespace Halcyon.Data.MySQL
         /// <returns>The sim profile</returns>
         override public RegionProfileData GetProfileByString(string regionName)
         {
-            // Region names are three-byte utf8: none holds an emoji, and asking the server is error 1267 (see IdentifierText).
-            if (IdentifierText.CannotMatchAnIdentifier(regionName))
+            // Region names are utf8mb4 (core upgrade 19): any character may be in one. Half of a surrogate pair is not a character.
+            if (IdentifierText.HasUnpairedSurrogate(regionName))
                 return null;
 
             if (regionName.Length > 2)
