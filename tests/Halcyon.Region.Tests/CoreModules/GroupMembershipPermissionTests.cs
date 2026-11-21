@@ -1,5 +1,7 @@
 using Halcyon.Configuration;
 using Halcyon.Framework;
+using System.Collections.Generic;
+using Halcyon.Region.CoreModules.World.Land;
 using Halcyon.Region.CoreModules.World.Permissions;
 using Halcyon.Region.Framework.Interfaces;
 using Halcyon.Region.Framework.Scenes;
@@ -193,6 +195,52 @@ namespace Halcyon.Region.Tests.CoreModules
 
             Assert.That(m_module.Has(client, UUID.Random(), m_group, 0), Is.True);
             Assert.That(m_module.Has(client, UUID.Random(), m_group, PowerA), Is.False);
+        }
+
+        [Test]
+        public void TheNoGroupIsNeverAGroupThatAnyoneIsIn()
+        {
+            IClientAPI client = Substitute.For<IClientAPI>();
+            client.GetGroupPowersOrNull(UUID.Zero).Returns((ulong?)0UL);   // a viewer with no active group answers its (empty) active group for the zero id
+
+            Assert.That(m_module.Has(client, UUID.Random(), UUID.Zero, 0), Is.False);
+            Assert.That(m_module.InRole(UUID.Zero, UUID.Random(), 0), Is.False);
+        }
+
+        // ---- the group's Owners role, for an agent the region has no presence for
+
+        private LandObject GroupParcel()
+        {
+            return new LandObject(m_group, true, m_scene);
+        }
+
+        private void OwnersRole(UUID roleId, params UUID[] owners)
+        {
+            m_groups.GetGroupRecord(m_group).Returns(new GroupRecord { GroupID = m_group, OwnerRoleID = roleId });
+            m_groups.GroupRoleDataRequest(null, m_group).Returns(new List<GroupRolesData> { new GroupRolesData { RoleID = roleId } });
+            List<GroupRoleMembersData> members = new List<GroupRoleMembersData>();
+            foreach (UUID owner in owners)
+                members.Add(new GroupRoleMembersData { RoleID = roleId, MemberID = owner });
+            members.Add(new GroupRoleMembersData { RoleID = UUID.Random(), MemberID = UUID.Random() });
+            m_groups.GroupRoleMembersRequest(null, m_group).Returns(members);
+        }
+
+        [Test]
+        public void AnAgentWithNoPresenceWhoIsNotInTheOwnersRoleIsNotTheGroupsOwner()
+        {
+            UUID ownersRole = UUID.Random(), owner = UUID.Random(), stranger = UUID.Random();
+            OwnersRole(ownersRole, owner);
+
+            Assert.That(GroupParcel().IsAgentGroupOwner(owner, m_group), Is.True, "a real owner");
+            Assert.That(GroupParcel().IsAgentGroupOwner(stranger, m_group), Is.False, "the group has an Owners role: that does not make everyone one");
+        }
+
+        [Test]
+        public void AnAgentWithNoPresenceIsNotTheGroupsOwnerWhenThereIsNoGroupsModule()
+        {
+            m_scene.UnregisterModuleInterface<IGroupsModule>(m_groups);
+
+            Assert.That(GroupParcel().IsAgentGroupOwner(UUID.Random(), m_group), Is.False);
         }
 
         // ---- the object-level consequence
