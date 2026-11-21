@@ -625,6 +625,9 @@ namespace Halcyon.Phlox.Glue
 				Shim_llSHA256String,            //560
 				Shim_llsRGB2Linear,             //561
 				Shim_llLinear2sRGB,             //562
+				Shim_llGetInventoryDesc,        //563
+				Shim_llGetObjectLinkKey,        //564
+				Shim_llName2Key,                //565
         };
 
         public void SetScriptEventFlags()
@@ -5967,6 +5970,34 @@ namespace Halcyon.Phlox.Glue
             Vector3 p0 = ConvToVector(self._interpreter.ScriptState.Operands.Pop());
 
             Vector3 ret = self._systemAPI.llLinear2sRGB(p0);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llGetInventoryDesc(SyscallShim self)
+        {
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            string ret = self._systemAPI.llGetInventoryDesc(p0);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llGetObjectLinkKey(SyscallShim self)
+        {
+            int p1 = ConvToInt(self._interpreter.ScriptState.Operands.Pop());
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            string ret = self._systemAPI.llGetObjectLinkKey(p0, p1);
+
+            self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
+        }
+
+        static private void Shim_llName2Key(SyscallShim self)
+        {
+            string p0 = ConvToString(self._interpreter.ScriptState.Operands.Pop());
+
+            string ret = self._systemAPI.llName2Key(p0);
 
             self._interpreter.SafeOperandsPush(ConvToLSLType(ret));
         }

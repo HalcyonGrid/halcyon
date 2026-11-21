@@ -3949,6 +3949,27 @@ namespace Halcyon.Phlox.Types
                 ParamNames = new string[] {"color"},
                 TableIndex = 562
             }},
+            {"llGetInventoryDesc", new FunctionSig {
+                FunctionName =  "llGetInventoryDesc",
+                ReturnType = VarType.String,
+                ParamTypes = new VarType[] {VarType.String},
+                ParamNames = new string[] {"item"},
+                TableIndex = 563
+            }},
+            {"llGetObjectLinkKey", new FunctionSig {
+                FunctionName =  "llGetObjectLinkKey",
+                ReturnType = VarType.Key,
+                ParamTypes = new VarType[] {VarType.Key, VarType.Integer},
+                ParamNames = new string[] {"object_id", "link"},
+                TableIndex = 564
+            }},
+            {"llName2Key", new FunctionSig {
+                FunctionName =  "llName2Key",
+                ReturnType = VarType.Key,
+                ParamTypes = new VarType[] {VarType.String},
+                ParamNames = new string[] {"name"},
+                TableIndex = 565
+            }},
      };
 	}
 }

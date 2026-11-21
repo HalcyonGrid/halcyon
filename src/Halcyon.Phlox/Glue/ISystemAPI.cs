@@ -587,5 +587,8 @@ namespace Halcyon.Phlox.Glue
         string llSHA256String(string src);
         Vector3 llsRGB2Linear(Vector3 srgb);
         Vector3 llLinear2sRGB(Vector3 color);
+        string llGetInventoryDesc(string item);
+        string llGetObjectLinkKey(string object_id, int link);
+        string llName2Key(string name);
     }
 }
