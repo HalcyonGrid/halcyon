@@ -115,7 +115,7 @@ four overrides **7220 bytes**. The spike (the generator) is not committed; no co
 
 ### 1. What is stored, and where
 
-A new table in **region database upgrade 3** (`database/upgrades/rdb/0003-terrain-pbr-materials.sql`), `utf8mb4` with `utf8mb4_unicode_520_ci` written out from the start:
+A new table in **region database upgrade 4** (`database/upgrades/rdb/0004-terrain-pbr-materials.sql`: upgrade 3 is the script environment overrides of `llSetEnvironment`; the number is the next free one when the stage is built), `utf8mb4` with `utf8mb4_unicode_520_ci` written out from the start:
 
 ```
 region_terrain_materials
@@ -293,7 +293,7 @@ One brief, four steps in order, the whole about two sessions (a window buys abou
 
 | Step | Content | Size |
 | --- | --- | --- |
-| T1 | the rdb 3 upgrade and its checklist; `StoredTerrainMaterials` and the three store methods; the strict `GltfOverride` LLSD reader and writer with hostile tests | small |
+| T1 | the rdb 4 upgrade and its checklist; `StoredTerrainMaterials` and the three store methods; the strict `GltfOverride` LLSD reader and writer with hostile tests | small |
 | T2 | `Scene.TerrainMaterials` (the memory and the one writer); `MaterialAssetUse` for land; the `texturedetail` path (parse, classify, rule, limits, alert, the changed event); the per-viewer handshake; the seed's body, the `Caps` flag and the `SimulatorFeatures` trigger | large |
 | T3 | the `ModifyRegion` module (GET, POST, limits, the handshake after a change); the announcement; `capability-names.txt`; the harness tests | medium |
 | T4 | archives (write, gather, load); docs (`docs/pbr-materials.md` gets a "Terrain" section, `viewer-support.md`, `compatibility.md`, `upgrading.md`, `database.md`, `estate-capabilities.md`); `docs/viewer-validation.md`'s new block; the whole harness once | medium |
@@ -362,7 +362,7 @@ One brief, four steps in order, the whole about two sessions (a window buys abou
 
 ## Open questions for the owner, with a recommendation
 
-1. **A new table for the materials, not columns on `regionsettings`** (point 1). *Recommended: the table (rdb upgrade 3); the toolkit's table stays as it is.*
+1. **A new table for the materials, not columns on `regionsettings`** (point 1). *Recommended: the table (rdb upgrade 4); the toolkit's table stays as it is.*
 2. **Legacy viewers keep the legacy textures; PBR viewers are told the materials** (point 5), which costs the seed's body reading, a flag and one extra handshake, against **one set
    of ids for everyone** (Options B), simpler and probably Second Life's way. *Recommended: the two sets. Cool VL Viewer is a supported viewer and would lose its terrain otherwise. If you
    prefer B, 61b drops the seed and `SimulatorFeatures` work and the handshake carries the set to all.*
