@@ -649,7 +649,7 @@
     # This is the account Money goes to for fees.  Remember, economy requires that money circulates somewhere... even if it's an upload fee. blank = not used.
     # EconomyBaseAccount = 
 
-[NamePolicy]
+# [NamePolicy]
     # What a name that looks like another of its set, or matches a reserved name pattern, does (docs/unicode.md):
     # accounts, groups, regions and estates are each unique by confusable skeleton ("B0b" is "Bob", a Cyrillic "a" is "a").
     # "refuse" (the default), "warn" (allow it and log it) or "off" (no check). Needs core upgrade 20.

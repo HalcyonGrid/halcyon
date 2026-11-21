@@ -135,7 +135,7 @@ namespace Halcyon.Region.Tests.CoreModules
             Search().Find("a_b", 100);
             Search().Find("Jo%hn  Sm!th", 100);
 
-            // The legacy half gets what the user service's search keeps: ASCII letters and digits and one space between the names. The display half gets the text as typed, with only the spaces made
+            // The legacy half gets what the user service's search keeps: the letters, marks and digits an account name may hold and one space between the names. The display half gets the text as typed, with only the spaces made
             // regular (brief 62: a display name is any Unicode text, so the user's text is not cut down to ASCII for it). The store escapes LIKE characters itself, so none is a pattern.
             Assert.That(m_legacyQueries, Is.EqualTo(new[] { "ab", "John Smth" }));
             Assert.That(m_displayQueries, Is.EqualTo(new[] { "a_b", "Jo%hn Sm!th" }));
@@ -146,21 +146,21 @@ namespace Halcyon.Region.Tests.CoreModules
         {
             AgentNames eric = Account("Zed", "Zulu", "\u00c9ric Rouge");
             AgentNames han = Account("Yan", "Yankee", "\u4f60\u597d\u4e16\u754c");
-            AgentNames rick = Account("Rick", "Roll");
 
-            Assert.That(Search().Find("\u00c9ric", 100).Agents.Select(a => a.Id), Is.EqualTo(new[] { rick.Id, eric.Id }).Or.EqualTo(new[] { eric.Id, rick.Id }),
-                "the legacy half keeps ric (the account names are ASCII) and the display half the text as typed: the name beginning with the accented letter is found");
+            Assert.That(Search().Find("\u00c9ric", 100).Agents.Select(a => a.Id), Is.EqualTo(new[] { eric.Id }),
+                "the display half keeps the text as typed: the name beginning with the accented letter is found (and, since brief 62 part B, the legacy half keeps the accent too: an account named Rick is not what it looks for)");
             Assert.That(m_displayQueries, Does.Contain("\u00c9ric"));
+            Assert.That(m_legacyQueries, Does.Contain("\u00c9ric"), "account names are Unicode: the legacy half is asked with the letters as typed, not with the text after the accent");
             Assert.That(Search().Find("\u4f60\u597d", 100).Agents.Select(a => a.Id), Is.EqualTo(new[] { han.Id }), "a name in a script with no ASCII letter in it is found too");
         }
 
         [Test]
-        public void ATextOfTwoLettersOutsideAsciiSearchesTheDisplayNamesAndNotTheLegacySide()
+        public void ATextOfTwoLettersOutsideAsciiSearchesBothHalves()
         {
             AgentNames name = Account("Zed", "Zulu", "\u00e9\u00e9 Star");
 
             Assert.That(Search().Find("\u00e9\u00e9", 100).Agents.Select(a => a.Id), Is.EqualTo(new[] { name.Id }));
-            Assert.That(m_legacyQueries, Is.Empty, "nothing ASCII is left for the user service's search, which is not asked (it would list a slice of the grid)");
+            Assert.That(m_legacyQueries, Is.EqualTo(new[] { "\u00e9\u00e9" }), "an account name may hold these letters now (brief 62 part B), so the user service's search is asked with them");
         }
 
         [Test]
@@ -264,7 +264,6 @@ namespace Halcyon.Region.Tests.CoreModules
         [TestCase("!!")]
         [TestCase("%%")]
         [TestCase("__")]
-        [TestCase("éé")]
         [TestCase("")]
         [TestCase("   ")]
         public void TheUdpPathsRegionPluginAsksTheUserServerNothingForATextWithNothingToSearchFor(string text)
