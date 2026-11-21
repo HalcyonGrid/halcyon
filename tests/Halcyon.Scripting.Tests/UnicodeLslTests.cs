@@ -64,6 +64,54 @@ namespace Halcyon.Scripting.Tests
             SceneHelper.TearDownScene(world);
         }
 
+        private sealed class CompileErrors : Halcyon.Phlox.Types.ILSLListener
+        {
+            public readonly System.Collections.Generic.List<string> Messages = new System.Collections.Generic.List<string>();
+            public void Info(string message) { Messages.Add(message); }
+            public void Error(string message) { Messages.Add(message); }
+            public bool HasErrors() { return Messages.Count > 0; }
+            public void CompilationFinished() { }
+        }
+
+        private static CompileErrors Compile(string source, out bool compiled)
+        {
+            CompileErrors errors = new CompileErrors();
+            compiled = new Halcyon.Phlox.Glue.CompilerFrontend(errors).Compile(source) != null;
+            return errors;
+        }
+
+        [Test]
+        public void AScriptWithNonAsciiTextInALiteralAndACommentCompiles()
+        {
+            foreach (UnicodeCorpus.Entry entry in UnicodeCorpus.All)
+            {
+                CompileErrors errors = Compile("default { state_entry() { llSay(0, \"" + entry.Text + "\"); } } // " + entry.Text, out bool compiled);
+                Assert.That(compiled, Is.True, entry.Name + ": " + string.Join(" | ", errors.Messages));
+            }
+        }
+
+        [Test]
+        public void ACompileErrorNamesAnAccentedLetterOutsideAStringAsItIs()
+        {
+            CompileErrors errors = Compile("default { state_entry() { llSay(0, caf\u00e9); } }", out bool compiled);
+
+            Assert.That(compiled, Is.False);
+            Assert.That(string.Join(" | ", errors.Messages), Does.Contain("'\u00e9'"), "the message says which character");
+        }
+
+        [TestCase("default { state_entry() { integer \U0001F600 = 1; } }")]
+        [TestCase("default { state_entry() { llSay(0, \"x\" \U0001F600); } }")]
+        public void ACompileErrorNamesACharacterOutsideTheBasicPlaneAsItIsAndNotAsAnExceptionText(string source)
+        {
+            // The lexer sees UTF-16 units: the first half of the pair used to be turned into a character as if it were a whole one, and the error was the .NET exception's text about a UTF-32 value.
+            CompileErrors errors = Compile(source, out bool compiled);
+
+            Assert.That(compiled, Is.False);
+            string text = string.Join(" | ", errors.Messages);
+            Assert.That(text, Does.Not.Contain("UTF32").And.Not.Contain("utf32"), text);
+            Assert.That(text, Does.Contain("\U0001F600"), "the message names the emoji");
+        }
+
         [TestCaseSource(typeof(UnicodeCorpus), nameof(UnicodeCorpus.Rows))]
         public void Base64OfTheTextAndBackIsTheText(string name, string text)
         {
