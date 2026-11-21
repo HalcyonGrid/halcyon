@@ -359,10 +359,9 @@ namespace Halcyon.Region.CoreModules.World.Permissions
             ulong? cachedPowers;
             if (TryFindCachedGroupPowers(groupID, userID, out cachedPowers))
             {
-                if (cachedPowers.HasValue)
-                {
-                    return cachedPowers.Value;
-                }
+                // A cached null is the negative entry (the groups service said this user is not in the group): honoured for as long as a positive one, so that a loop of calls for a user with no
+                // presence here does not become a stream of groups-service lookups. It answers what a lookup that finds no membership answers: 0.
+                return cachedPowers ?? 0;
             }
 
             IGroupsModule groupsModule = m_scene.RequestModuleInterface<IGroupsModule>();
@@ -371,7 +370,10 @@ namespace Halcyon.Region.CoreModules.World.Permissions
 
             GroupMembershipData[] groupMembership = groupsModule.GetMembershipData(userID);
             if (groupMembership == null)
+            {
+                CacheGroupPower(ref groupID, ref userID, null);   // no answer fails closed, and is not asked again for as long as a "not a member" is not
                 return 0;
+            }
 
             //Make sure they are in the group
             foreach(var grp in groupMembership)

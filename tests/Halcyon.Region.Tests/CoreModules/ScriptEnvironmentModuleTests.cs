@@ -256,6 +256,69 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
+        public void AScriptThatWasRefusedForPermissionIsAnsweredAgainWithoutBeingAskedForASecond()
+        {
+            UUID promoted = UUID.Random();
+            m_profiles.Set(promoted, 0);
+            Assert.That(Set(promoted, m_scriptA, Region, EnvironmentRule.SKY_GAMMA, 7f), Is.EqualTo(EnvironmentStatus.NoPermissions));
+            m_scene.RegionInfo.EstateSettings.AddEstateManager(promoted);
+
+            Assert.That(Set(promoted, m_scriptA, Region, EnvironmentRule.SKY_GAMMA, 7f), Is.EqualTo(EnvironmentStatus.NoPermissions), "the refusal of a moment ago stands: not asked again");
+            Assert.That(Set(promoted, m_scriptB, Region, EnvironmentRule.SKY_GAMMA, 7f), Is.EqualTo(EnvironmentStatus.Ok), "another script is its own question");
+
+            m_now += 999;
+            Assert.That(Set(promoted, m_scriptA, Region, EnvironmentRule.SKY_GAMMA, 7f), Is.EqualTo(EnvironmentStatus.NoPermissions), "still inside the second");
+            m_now += 1001;
+            Assert.That(Set(promoted, m_scriptA, Region, EnvironmentRule.SKY_GAMMA, 7f), Is.EqualTo(EnvironmentStatus.Ok), "a second after the last call the permission is asked again");
+        }
+
+        [Test]
+        public void ARefusalForOneParcelDoesNotAnswerTheSameScriptsCallForAnother()
+        {
+            GiveTheParcelADay();
+            Assert.That(Set(m_owner, m_scriptA, Region, EnvironmentRule.SKY_GAMMA, 7f), Is.EqualTo(EnvironmentStatus.NoPermissions), "the owner may not change the region");
+
+            Assert.That(Set(m_owner, m_scriptA, OnParcel, EnvironmentRule.SKY_GAMMA, 7f), Is.EqualTo(EnvironmentStatus.Ok), "but may change the parcel, in the same second");
+        }
+
+        [Test]
+        public void AStrangersScriptLoopingOnGroupLandMakesAtMostOneGroupsLookup()
+        {
+            GiveTheParcelADay();
+            m_land.GroupID = m_group;
+            m_land.IsGroupOwned = true;
+            m_land.OwnerID = m_group;
+            m_groups.ClearReceivedCalls();
+
+            for (int i = 0; i < 500; i++)
+            {
+                Assert.That(Set(m_stranger, m_scriptA, OnParcel, EnvironmentRule.SKY_GAMMA, 7f), Is.EqualTo(EnvironmentStatus.NoPermissions));
+                m_now += 3;
+            }
+            // Many fresh scripts of the same stranger (a fresh item id each, so no per-script memory helps): the negative cache does.
+            for (int i = 0; i < 500; i++)
+                Assert.That(Set(m_stranger, UUID.Random(), OnParcel, EnvironmentRule.SKY_GAMMA, 7f), Is.EqualTo(EnvironmentStatus.NoPermissions));
+
+            Assert.That(m_groups.ReceivedCalls().Count(c => c.GetMethodInfo().Name == nameof(IGroupsModule.GetMembershipData)), Is.LessThanOrEqualTo(2));
+        }
+
+        [Test]
+        public void AnAbsentOwnerWhoIsAMemberWithThePowerChangesGroupLandAndOneWhoIsNotIsRefused()
+        {
+            GiveTheParcelADay();
+            m_land.GroupID = m_group;
+            m_land.IsGroupOwned = true;
+            m_land.OwnerID = m_group;
+            UUID member = UUID.Random();
+            m_groups.GetMembershipData(member).Returns(new[] { new GroupMembershipData { GroupID = m_group, GroupPowers = ExtEnvironmentModule.LandEnvironmentPower } });
+
+            Assert.That(m_scene.GetScenePresence(member), Is.Null);
+            Assert.That(Set(member, m_scriptA, OnParcel, EnvironmentRule.SKY_GAMMA, 7f), Is.EqualTo(EnvironmentStatus.Ok));
+            Assert.That(Set(m_stranger, m_scriptB, OnParcel, EnvironmentRule.SKY_GAMMA, 8f), Is.EqualTo(EnvironmentStatus.NoPermissions));
+            Assert.That(Gamma(OnParcel), Is.EqualTo(7));
+        }
+
+        [Test]
         public void WithParcelEnvironmentsSwitchedOffOnlyAGodsScriptMayChangeAParcel()
         {
             GiveTheParcelADay();

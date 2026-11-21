@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
+using System.Linq;
 using System.Net;
 using System.Reflection;
 using Halcyon.Configuration;
@@ -41,6 +42,15 @@ namespace Halcyon.Region.CoreModules.World.LightShare
 
         /// <summary>The shortest time between two tellings of the agents for one scope when scripts change an environment (docs/environment.md "llSetEnvironment"; Halcyon's number, not Second Life's).</summary>
         public const int ScriptBroadcastIntervalMs = 1000;
+
+        /// <summary>
+        /// A script (at one scope) that was refused for permission is answered <c>ENV_NO_PERMISSIONS</c> again, without the rule being worked out again, until this long has passed since the check that refused it
+        /// (docs/environment.md). The rule can reach the groups service: a refused loop costs one check a second, not one a call. A permission granted in that second is seen by the next check. Halcyon's number.
+        /// </summary>
+        public const int PermissionRecheckMs = 1000;
+
+        private const int RefusedPruneAbove = 256;
+        private readonly Dictionary<(UUID Owner, UUID Script, UUID Scope), long> m_refused = new Dictionary<(UUID Owner, UUID Script, UUID Scope), long>();
 
         /// <summary>The clock the script limits run on, in milliseconds (a test replaces it); read when the region is added.</summary>
         public Func<long> Clock { get; set; } = () => System.Environment.TickCount64;
@@ -196,8 +206,17 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             }
 
             // Who: the script's owner, by the rule a person is held to in the viewer. Before anything is parsed or written, and before the region's throttle: a script that may not change this costs it nothing.
+            long now = Clock();
+            (UUID, UUID, UUID) refusedKey = (ownerId, scriptId, parcelId);
+            if (RefusedRecently(refusedKey, now))
+            {
+                // Not asked again: the answer of a moment ago stands. No lookup, no log line.
+                reason = "the owner of this script may not change the environment there";
+                return EnvironmentStatus.NoPermissions;
+            }
             if (!EnvironmentPermission.MayChange(scene, state.AllowParcelOverride, ownerId, parcel))
             {
+                NoteRefused(refusedKey, now);
                 reason = "the owner of this script may not change the environment there";
                 m_log.DebugFormat("[ENVIRONMENT]: {0} may not change the environment of {1} in {2} (a script)", ownerId, parcel == null ? "the region" : "a parcel", scene.RegionInfo.RegionName);
                 return EnvironmentStatus.NoPermissions;
@@ -253,6 +272,26 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             }
             reason = null;
             return EnvironmentStatus.Ok;
+        }
+
+        /// <summary>Did a check refuse this script at this scope less than <see cref="PermissionRecheckMs"/> ago?</summary>
+        private bool RefusedRecently((UUID, UUID, UUID) key, long now)
+        {
+            lock (m_refused)
+                return m_refused.TryGetValue(key, out long last) && now >= last && now - last < PermissionRecheckMs;
+        }
+
+        private void NoteRefused((UUID, UUID, UUID) key, long now)
+        {
+            lock (m_refused)
+            {
+                if (m_refused.Count >= RefusedPruneAbove)
+                {
+                    foreach ((UUID Owner, UUID Script, UUID Scope) old in m_refused.Where(p => now < p.Value || now - p.Value >= PermissionRecheckMs).Select(p => p.Key).ToList())
+                        m_refused.Remove(old);
+                }
+                m_refused[key] = now;
+            }
         }
 
         public string ExportRegionEnvironment()

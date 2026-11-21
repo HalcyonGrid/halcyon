@@ -280,8 +280,24 @@ a region's or a parcel's environment**):
 | Scope | Allowed |
 | --- | --- |
 | the region (`<-1,-1,z>`) | an estate manager, the estate owner, a god |
-| a parcel | a god always; anyone else only **while the region allows parcel environments**: the parcel's owner, a member of the owning group with the land-environment power (group power 46; **Documented**: "and has an active agent in the sim", which the permissions module's group check needs), an estate manager. A script **deeded to the group** that owns the parcel acts as the group (the owner is the group) |
+| a parcel | a god always; anyone else only **while the region allows parcel environments**: the parcel's owner, a member of the owning group with the land-environment power (group power 46), an estate manager. A script **deeded to the group** that owns the parcel acts as the group (the owner is the group; see below) |
 | the switch off | a god only; the owner and an estate manager are refused |
+
+**A member of the owning group needs no active agent in the region.** (The wiki says the owner "has an active agent in the sim"; Halcyon does not require it.) With the owner in the region the viewer's own group powers are used; with the
+owner **logged out, elsewhere, or a group** the permissions module asks the groups service who the owner is a member of and with which powers. A group-owned parcel's check for an owner that is **not a member** therefore **fails
+closed**: `ENV_NO_PERMISSIONS`. A groups service that gives no answer is a refusal too. The answer, member or not, is **cached for 15 seconds** for each group and owner (a "not a member" as well as a member's powers), so a
+loop of calls costs the groups service one lookup per 15 seconds and not one per call; and a script that was refused is answered `ENV_NO_PERMISSIONS` again, without the rule being worked out again, until a second has passed
+since the check that refused it (`ExtEnvironmentModule.PermissionRecheckMs`; for each owner, script and parcel or region). Both are Halcyon's own numbers: **a power granted or a membership gained is seen by a script
+after at most 15 seconds**, and an estate manager made in a second after a refusal by the next second.
+
+**A group-deeded script acts as the group.** A script whose owner **is** the group that owns the parcel passes the rule with **no check of group power 46**: the group is the parcel owner. Whoever deeded the object to the
+group is the only gate, so **a member who may deed objects to the group can set the parcel's environment without having the "change environment" power** (power 46). This is the permissions module's rule for every
+parcel-owner action and `llSetEnvironment` does not change it. Whether Second Life draws the same line is a question in the check request `16-llsetenvironment`. A group that does not want this does not let such members
+deed objects (or runs no script in group-deeded objects).
+
+**With `serverside_object_permissions = false` anyone may change the environment: by the operator's choice.** That setting turns the permissions module's every check into "yes" for every user, the two this function and
+the capability ask included: any resident's script could set the region's environment (the region logs one warning at start). **The default is `true`** ([configuration.md](configuration.md)); until this release a
+configuration that never set the key had it `false`.
 
 An **attachment** acts for its wearer, who is its owner. The function takes **no `PERMISSION_*`** (the wiki lists none), and an experience is not involved. The check is the first thing after the position is found, before
 anything is parsed, throttled or written: a script that may not change this costs the region only the check. `ENV_NO_PERMISSIONS` is a return value and **nothing is said on the debug channel**, so a loop of
