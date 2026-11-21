@@ -553,6 +553,19 @@ The whole feature as the owner checks it, with **Firestorm's OpenSim build** and
 - [ ] **Edit a material in an object's Contents.** Open a material that is in the cube's Contents, change a value, Save: the face drawing it changes, in both viewers.
 - [ ] **Take it and rez it.** Take the cube into your inventory, rez it again: the materials and the overrides are on it, in both viewers.
 
+### Brief 17f: PBR from scripts
+
+The functions and rules are tested through the compiler and the VM (`GltfMaterialFunctionTests`); what a viewer draws is the owner's check, with **Firestorm's OpenSim build**, two avatars in one region, stages 17a to 17f on the grid
+([pbr-materials.md](pbr-materials.md#what-a-script-sees)). Record anything that differs.
+
+- [ ] **A script sets a base colour that both viewers see.** In a cube that has a material applied to a face (any saved material), put a script with
+      `llSetLinkGLTFOverrides(LINK_THIS, 0, [OVERRIDE_GLTF_BASE_COLOR_FACTOR, <1.0, 0.0, 0.0>]);` in `state_entry`. The face turns red in your view and, within a second, in the second viewer's. Change it again from the script
+      (a touch that picks another colour): both follow. Relog: the colour is still there.
+- [ ] **`llSetRenderMaterial` by the name of a material in the contents.** Put a saved material named `bark` in the cube's Contents with a script that calls `llSetRenderMaterial("bark", ALL_SIDES);` on touch: touching draws every
+      face with the material in both viewers. `llSetRenderMaterial(NULL_KEY, ALL_SIDES)` takes it off again. A name that is not in the contents, or the name of a texture, prints an error on the debug channel and changes nothing.
+- [ ] **A key you were not given.** `llSetRenderMaterial("<the key of a material that is in your inventory and not in the cube>", 0)` prints an error and changes nothing; the same key of a material that is in the cube's Contents
+      works.
+
 ### Brief 31: TLS in front of the grid (ADR 0030)
 
 Automated: `TlsViewerTests` (the pinned Caddy in `tls internal` mode in the layout of ADR 0030 decision 9, two host names and a route per region process; a headless viewer logs in over

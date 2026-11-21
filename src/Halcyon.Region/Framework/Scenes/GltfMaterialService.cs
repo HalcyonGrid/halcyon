@@ -121,7 +121,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// <summary>
         /// Applies <paramref name="assetId"/> to <paramref name="side"/> (every face for <c>-1</c>, the null id removes the material) as <see cref="SetMaterial"/> does, but each face's override is
         /// not the same one: it becomes what that face's own override has of its texture transforms (offset, scale and rotation of each of the four textures) and nothing else, which is what a script's
-        /// <c>llSetRenderMaterial</c> does ("clears most PRIM_GLTF_* properties on the face, except for repeats, offsets, and rotation"). Removing a material takes the whole override with it.
+        /// <c>llSetRenderMaterial</c> does (the wiki: it clears the rest of the face's override). Removing a material takes the whole override with it.
         /// All the faces or none, with every invariant of <see cref="SetMaterial"/>.
         /// </summary>
         public GltfChange SetMaterialKeepingTransforms(SceneObjectPart part, int side, UUID assetId)

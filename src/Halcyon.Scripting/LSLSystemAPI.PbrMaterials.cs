@@ -98,8 +98,7 @@ namespace Halcyon.Scripting
         // ---- a material
 
         /// <summary>
-        /// Applies the material a script names to the faces of the prims (the same apply path as a viewer's, keeping each face's texture transforms: "clears most PRIM_GLTF_* properties on the face, except
-        /// for repeats, offsets and rotation"). A face that does not exist fails silently; any other refusal is one error, a fixed phrase.
+        /// Applies the material a script names to the faces of the prims (the same apply path as a viewer's, keeping each face's texture transforms and clearing the rest of its override, as the wiki's page of the function describes). A face that does not exist fails silently; any other refusal is one error, a fixed phrase.
         /// </summary>
         private void SetRenderMaterial(string function, IEnumerable<object> links, string material, int face)
         {
@@ -150,8 +149,8 @@ namespace Halcyon.Scripting
         }
 
         /// <summary>
-        /// What a get tells a script about an asset: the name of the item of the prim that holds it, else its key when the owner has every permission on the object, else the null key (the wiki:
-        /// "NULL_KEY is returned when the owner does not have full permissions to the object and the Material is not in the prim's inventory").
+        /// What a get tells a script about an asset: the name of the item of the prim that holds it, else its key when the owner has every permission on the object, else the null key (the wiki's pages of the
+        /// get functions say a key is hidden from an owner who lacks full permissions on the object, unless the material is in the prim's inventory).
         /// </summary>
         private string NameOrKeyOf(SceneObjectPart part, UUID asset, int assetType)
         {
@@ -284,7 +283,7 @@ namespace Halcyon.Scripting
         }
 
         /// <summary>
-        /// Reads the values of a <c>PRIM_GLTF_*</c> rule. Each is its type or <c>""</c>, which clears it (the wiki: "To clear any override parameters, supply an empty string"); a texture is the name of a
+        /// Reads the values of a <c>PRIM_GLTF_*</c> rule. Each is its type or <c>""</c>, which clears it (the wiki: an empty string clears an override); a texture is the name of a
         /// texture item of the prim, or a key (the null key overrides to no image). The change replaces every value of the rule's own texture and leaves the rest of the face's override as it was.
         /// </summary>
         private bool TryReadTextureRule(int code, object[] values, out Action<GltfOverride> change, out string refusal)
@@ -334,8 +333,7 @@ namespace Halcyon.Scripting
         }
 
         /// <summary>
-        /// The base colour override from its two halves, which the apply path keeps as one value (the wiki: "OVERRIDE_GLTF_BASE_COLOR_FACTOR and OVERRIDE_GLTF_BASE_ALPHA parameters are coupled. If an override is
-        /// set for one parameter, then the other is automatically given an override. The default OVERRIDE_GLTF_BASE_COLOR_FACTOR is &lt;1,1,1&gt;, and the default OVERRIDE_GLTF_BASE_ALPHA is 1.0"): neither is none;
+        /// The base colour override from its two halves, which the apply path keeps as one value (the wiki calls them coupled: an override of one gives the other an override too, with the defaults &lt;1,1,1&gt; and 1.0): neither is none;
         /// either gives the other its default.
         /// </summary>
         private static float[] BaseColorOf(LSL_Vector? tint, float? alpha)
