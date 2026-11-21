@@ -194,6 +194,34 @@ namespace Halcyon.Framework.Names
             return verdict;
         }
 
+        /// <summary>
+        /// The check for a path that <b>never refuses</b> (handoff brief 62, part B item 4: a region definition read at start-up, an estate made the first time its region starts, a region registering with the grid
+        /// server): the verdict is logged as a warning (in <c>warn</c> and <c>refuse</c> mode; <c>off</c> checks nothing) and returned, and a failure to check is logged and is no verdict, because refusing a region to
+        /// start over its name would be worse than the look-alike. Never throws.
+        /// </summary>
+        public NameVerdict WarnAboutSet(NameSet set, string name, string selfId)
+        {
+            if (m_settings.Mode == ConfusablesMode.Off)
+                return NameVerdict.Allowed;
+
+            try
+            {
+                NameVerdict verdict = CheckAgainst(set, name, selfId, set == NameSet.Region ? m_store.RegionNames() : m_store.EstateNames());
+                if (verdict != NameVerdict.Allowed)
+                {
+                    m_log.WarnFormat("[NAMES]: The {0} {1} {2}; it is kept (a region is never refused its name at start-up). halcyon-admin names conflicts --set {0}s lists them.", set.ToString().ToLowerInvariant(), selfId,
+                        verdict == NameVerdict.Reserved ? "matches a reserved name pattern" : "looks like another name of the set");
+                }
+
+                return verdict;
+            }
+            catch (Exception e)
+            {
+                m_log.WarnFormat("[NAMES]: The {0} {1} could not be checked against the other names ({2}); it is kept", set.ToString().ToLowerInvariant(), selfId, e.GetType().Name);
+                return NameVerdict.Allowed;
+            }
+        }
+
         /// <summary>The comparison itself, over names the caller read: the verdict of <paramref name="name"/> against <paramref name="existing"/> (an entry with the id <paramref name="selfId"/> is the name's own).</summary>
         public NameVerdict CheckAgainst(NameSet set, string name, string selfId, IEnumerable<NamedId> existing, bool allowReserved = false)
         {

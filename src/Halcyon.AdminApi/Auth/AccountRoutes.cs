@@ -159,6 +159,13 @@ namespace Halcyon.AdminApi.Auth
             bool overridden = false;
             if (users.Names != null)
             {
+                // The name in use (whatever its case, accents and width: the column's collation) keeps the answer the API always gave, whatever the policy says of it.
+                if (await Task.Run(() => users.GetUserProfile(firstName, lastName) != null))
+                {
+                    Audit(caller, "user.create", null, "refused: name in use");
+                    return AuthRoutes.Error(StatusCodes.Status409Conflict, ApiErrors.NameTaken, "An account with that name exists already.");
+                }
+
                 NameVerdict verdict = await Task.Run(() => users.Names.Check(NameSet.Account, canonical));
                 if (verdict == NameVerdict.Reserved && body.AllowReservedName == true)
                 {

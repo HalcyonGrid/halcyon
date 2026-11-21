@@ -21,6 +21,9 @@ namespace Halcyon.AdminApi.Names
 
     public sealed record AddReservedRequest(string Pattern);
 
+    /// <summary>The answer to the removal of a pattern.</summary>
+    public sealed record ReservedRemovedModel(long Id, bool Removed);
+
     /// <summary>One existing name that conflicts: <see cref="Kind"/> is <c>lookalike</c> or <c>reserved</c>; <see cref="OtherIds"/> are the others of its set it looks like.</summary>
     public sealed record NameConflictModel(string Id, string Name, string Kind, IReadOnlyList<string> OtherIds);
 
@@ -102,12 +105,13 @@ namespace Halcyon.AdminApi.Names
                             return Task.FromResult<IResult>(OperationErrors.BadRequest("The id of a pattern is the whole number the list shows."));
                         return ops.RunAsync(context, new OperationSpec("names.reserved.remove", "reserved-name-" + patternId.ToString(CultureInfo.InvariantCulture), RateClass.Write, Idempotent: false), null, () =>
                             Task.FromResult(store.RemovePattern(patternId)
-                                ? OperationOutcome.Ok(new { id = patternId, removed = true })
+                                ? OperationOutcome.Ok(new ReservedRemovedModel(patternId, true))
                                 : OperationOutcome.Refused(StatusCodes.Status404NotFound, ApiErrors.PatternNotFound, "There is no pattern with that id.")));
                     })
                     .RequireScope(Scopes.NamesWrite)
                     .WithName("removeReservedName")
                     .WithSummary("Removes a reserved name pattern by its id. Every process sees it within five seconds. Names that exist already are not changed. 404 pattern_not_found.")
+                    .Produces<ReservedRemovedModel>(StatusCodes.Status200OK)
                     .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status404NotFound, StatusCodes.Status429TooManyRequests, StatusCodes.Status503ServiceUnavailable);
 
                 group.MapGet("/conflicts", (string set, string cursor, int? limit, HttpContext context, AdminOperations ops) =>

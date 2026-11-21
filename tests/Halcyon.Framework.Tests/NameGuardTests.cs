@@ -284,6 +284,26 @@ namespace Halcyon.Framework.Tests
             Assert.Throws<InvalidOperationException>(() => fresh.IsReserved("Cosmic Club"), "no list ever read: the check fails, it does not pass");
         }
 
+        // ---- the paths that only warn: a region registering with the grid server, an estate made the first time its region starts ----
+
+        [Test]
+        public void ANameThatOnlyWarnsReportsTheVerdictAndNeverThrowsWhateverTheModeOrTheDatabase()
+        {
+            MemoryNameStore store = new MemoryNameStore();
+            store.SeedPatterns(DefaultPatterns);
+            store.Regions.Add(new NamedId(Id(), "Sunset Isle"));
+            store.Estates.Add(new NamedId("1", "Sunset Isle"));
+
+            Assert.That(Guard(store).WarnAboutSet(NameSet.Region, "Sunset Is1e", Id()), Is.EqualTo(NameVerdict.Lookalike));
+            Assert.That(Guard(store).WarnAboutSet(NameSet.Estate, "Halcyon Estate", "2"), Is.EqualTo(NameVerdict.Reserved));
+            Assert.That(Guard(store).WarnAboutSet(NameSet.Region, "Quiet Bay", Id()), Is.EqualTo(NameVerdict.Allowed));
+            Assert.That(Guard(store, ConfusablesMode.Off).WarnAboutSet(NameSet.Region, "Sunset Is1e", Id()), Is.EqualTo(NameVerdict.Allowed), "off checks nothing");
+
+            store.Failing = true;
+            Assert.DoesNotThrow(() => Guard(store).WarnAboutSet(NameSet.Region, "Sunset Is1e", Id()), "a region must still start when the names cannot be read");
+            Assert.That(Guard(store).WarnAboutSet(NameSet.Region, "Sunset Is1e", Id()), Is.EqualTo(NameVerdict.Allowed), "unknown is not a refusal");
+        }
+
         // ---- the setting ----
 
         [Test]

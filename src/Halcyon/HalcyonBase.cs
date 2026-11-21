@@ -778,6 +778,13 @@ namespace Halcyon
                 Environment.Exit(1);
             }
 
+            // The look-alike policy for the paths that only warn (handoff brief 62, part B): an estate is named after its region the first time the region starts, and a look-alike is logged, never refused.
+            if (!String.IsNullOrWhiteSpace(m_configSettings.EstateConnectionString))
+            {
+                Halcyon.Framework.Names.NameGuard.Shared = new Halcyon.Framework.Names.NameGuard(new Halcyon.Data.MySQL.MySQLNameStore(m_configSettings.EstateConnectionString),
+                    Halcyon.Framework.Names.NamePolicySettings.From(m_config.Source));
+            }
+
             return
                 CreateStorageManager(m_configSettings.StorageConnectionString, m_configSettings.EstateConnectionString);
         }

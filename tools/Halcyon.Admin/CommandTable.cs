@@ -1020,6 +1020,7 @@ namespace Halcyon.Admin
             ("archive", "Archives in a region process's content folder: list, scan, load, save (a file name, never a path)"),
             ("terrain", "A running region's terrain: fill, elevate, lower, multiply, flip, rescale, bake, revert, load, save (a region process)"),
             ("estate", "Estates: list, show, put a region in an estate, set the owner and the managers (the user server)"),
+            ("names", "Look-alike names: the reserved name patterns, the report of names that conflict, the backfill of their skeletons, the display names that look like a name (the user server)"),
             ("grid", "The grid's settings, shared by every copy: login level and message, default regions and logins (user server), registration (grid server)"),
             ("job", "Jobs: what long operations run as: list, show, cancel"),
             ("events", "The stream of job changes"),
