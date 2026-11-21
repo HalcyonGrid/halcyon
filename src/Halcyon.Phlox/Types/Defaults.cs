@@ -3809,6 +3809,41 @@ namespace Halcyon.Phlox.Types
                 ParamNames = new string[] {},
                 TableIndex = 542
             }},
+            {"llSetRenderMaterial", new FunctionSig {
+                FunctionName =  "llSetRenderMaterial",
+                ReturnType = VarType.Void,
+                ParamTypes = new VarType[] {VarType.String, VarType.Integer},
+                ParamNames = new string[] {"material", "face"},
+                TableIndex = 543
+            }},
+            {"llSetLinkRenderMaterial", new FunctionSig {
+                FunctionName =  "llSetLinkRenderMaterial",
+                ReturnType = VarType.Void,
+                ParamTypes = new VarType[] {VarType.Integer, VarType.String, VarType.Integer},
+                ParamNames = new string[] {"link", "material", "face"},
+                TableIndex = 544
+            }},
+            {"llGetRenderMaterial", new FunctionSig {
+                FunctionName =  "llGetRenderMaterial",
+                ReturnType = VarType.String,
+                ParamTypes = new VarType[] {VarType.Integer},
+                ParamNames = new string[] {"face"},
+                TableIndex = 545
+            }},
+            {"llSetLinkGLTFOverrides", new FunctionSig {
+                FunctionName =  "llSetLinkGLTFOverrides",
+                ReturnType = VarType.Void,
+                ParamTypes = new VarType[] {VarType.Integer, VarType.Integer, VarType.List},
+                ParamNames = new string[] {"link", "face", "params"},
+                TableIndex = 546
+            }},
+            {"llIsLinkGLTFMaterial", new FunctionSig {
+                FunctionName =  "llIsLinkGLTFMaterial",
+                ReturnType = VarType.Integer,
+                ParamTypes = new VarType[] {VarType.Integer, VarType.Integer},
+                ParamNames = new string[] {"link", "face"},
+                TableIndex = 547
+            }},
      };
 	}
 }
