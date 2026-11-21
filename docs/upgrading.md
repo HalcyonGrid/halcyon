@@ -19,6 +19,17 @@ release notes name each item). Items are newest first within their release. This
    It applies the numbered scripts the database has not had, records each one, and is safe to repeat ([database.md](database.md#upgrading-a-database) has the list).
 3. **Read the items below** for the release you are going to, then start the grid servers and the regions.
 
+## LSL gap check: 26 new functions, nothing to run
+
+**Scripts can now call 26 Second Life functions Halcyon lacked** (function table entries 549 to 574; a script compiled before keeps working, and the table numbers of the old functions did not change):
+`llOrd`, `llChar`, `llReplaceSubString`, `llHash`, `llXorBase64`, `llList2ListSlice`, `llListFindStrided`, `llListFindListNext`, `llListSortStrided`, `llComputeHash`, `llHMAC`, `llSHA256String`, `llsRGB2Linear`,
+`llLinear2sRGB`, `llGetInventoryDesc`, `llGetObjectLinkKey`, `llName2Key`, `llGetDayLength`, `llGetDayOffset`, `llGetRegionDayLength`, `llGetRegionDayOffset`, `llGetRegionTimeOfDay`, `llGetSunRotation`,
+`llGetRegionSunRotation`, `llGetMoonRotation` and `llGetRegionMoonRotation`. None has a delay and no new constant was needed. **No table, column, setting, stored format or message changes**: nothing to run, and the website
+toolkit's canaries are untouched. The script editor's keyword file (`LSLSyntax`) lists them; viewers fetch it again because its id is the hash of the file.
+
+Things a script author or an operator may notice: strings are UTF-16 here, so `llOrd` indexes code units; `llReplaceSubString` takes its pattern as plain text; `llGetObjectLinkKey` and `llName2Key` need no permission,
+as on Second Life. [lsl-coverage.md](lsl-coverage.md) is the list of every Second Life function still missing, with the reason, and what a pass of the check decided.
+
 ## Security: `serverside_object_permissions` now defaults to true (review of llSetEnvironment)
 
 **A configuration that never set `[Startup] serverside_object_permissions` now enforces permissions.** Until this release the default was `false`, which makes the permissions module answer yes to every
