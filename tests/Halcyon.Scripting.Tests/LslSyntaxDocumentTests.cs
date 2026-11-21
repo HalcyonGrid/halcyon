@@ -89,6 +89,32 @@ namespace Halcyon.Scripting.Tests
             Assert.That(problems, Is.Empty);
         }
 
+        /// <summary>The functions the LSL gap check added (docs/lsl-coverage.md), by name, so that the editor's file is held to every one of them and not only to the table as a whole.</summary>
+        private static readonly string[] GapCheckFunctions =
+        {
+            "llOrd", "llChar", "llReplaceSubString", "llHash", "llXorBase64",
+            "llList2ListSlice", "llListFindStrided", "llListFindListNext", "llListSortStrided",
+            "llComputeHash", "llHMAC", "llSHA256String", "llsRGB2Linear", "llLinear2sRGB",
+            "llGetInventoryDesc", "llGetObjectLinkKey", "llName2Key",
+            "llGetDayLength", "llGetDayOffset", "llGetRegionDayLength", "llGetRegionDayOffset", "llGetRegionTimeOfDay",
+            "llGetSunRotation", "llGetRegionSunRotation", "llGetMoonRotation", "llGetRegionMoonRotation",
+        };
+
+        [Test]
+        public void EveryFunctionOfTheGapCheckIsInTheFileWithItsSignatureAndNoGodMark()
+        {
+            OSDMap functions = (OSDMap)Keywords()["functions"];
+            foreach (string name in GapCheckFunctions)
+            {
+                Assert.That(Defaults.SystemMethods.ContainsKey(name), Is.True, name + " is in the Phlox table");
+                Assert.That(functions.TryGetValue(name, out OSD found), Is.True, name + " is in the editor's file");
+                OSDMap entry = (OSDMap)found;
+                Assert.That(entry["return"].AsString(), Is.EqualTo(TypeName(Defaults.SystemMethods[name].ReturnType)).Or.EqualTo("void"), name);
+                Assert.That(ArgumentNames(entry), Is.EqualTo(Defaults.SystemMethods[name].ParamNames), name);
+                Assert.That(entry.ContainsKey("god-mode") && entry["god-mode"].AsBoolean(), Is.False, name + " is no god function");
+            }
+        }
+
         [Test]
         public void EveryHalcyonOnlyFunctionAndItsHalAliasIsInTheFile()
         {
