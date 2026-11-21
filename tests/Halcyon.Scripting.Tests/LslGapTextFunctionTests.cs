@@ -255,6 +255,22 @@ default { state_entry() { a = llChar(-1); b = llChar(0xD800); c = llChar(0xDFFF)
         }
 
         [Test]
+        public void LlXorBase64IgnoresAsciiWhitespaceInTheBase64BeforeWorkingOutThePadding()
+        {
+            // Base64 wrapped at 76 columns, or with a stray space, is still base64; the padding is worked out on what is left (the old code counted the raw length and refused these).
+            LSLSystemAPI api = ApiFor(Host());
+            Assert.That(api.llXorBase64("SGVs\nbG8", "S0VZ"), Is.EqualTo("AyA1Jyo="), "a newline inside, no padding");
+            Assert.That(api.llXorBase64("SGVs bG8=", "S0VZ"), Is.EqualTo("AyA1Jyo="), "a space inside");
+            Assert.That(api.llXorBase64("SGVs\r\nbG8=\r\n", "\tS0VZ "), Is.EqualTo("AyA1Jyo="), "CR LF, a tab, and whitespace at the ends of either");
+            Assert.That(api.llXorBase64("S G V s b G 8", "S0V Z"), Is.EqualTo("AyA1Jyo="));
+            Assert.That(Say.Debug, Is.Empty);
+
+            Assert.That(api.llXorBase64("SGVs bG8=", "S0VZ"), Is.EqualTo(string.Empty), "only space, tab, CR and LF are skipped: a no-break space is not base64");
+            Assert.That(api.llXorBase64("SGVsbG8=", " S0VZ"), Is.EqualTo(string.Empty));
+            Assert.That(Say.Debug, Is.EqualTo(new[] { "llXorBase64: not valid base64", "llXorBase64: not valid base64" }));
+        }
+
+        [Test]
         public void LlXorBase64WithAnEmptyFirstStringIsEmptyAndWithAnEmptySecondIsTheFirst()
         {
             object[] g = Results("string a; string b; default { state_entry() { a = llXorBase64(\"\", \"S0VZ\"); b = llXorBase64(\"SGVsbG8=\", \"\"); } }");

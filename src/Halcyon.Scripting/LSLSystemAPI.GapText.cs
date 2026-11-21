@@ -139,10 +139,12 @@ namespace Halcyon.Scripting
             return Convert.ToBase64String(a);
         }
 
-        /// <summary>Base64 as scripts write it: with or without its padding.</summary>
+        /// <summary>Base64 as scripts write it: with or without its padding, and with spaces, tabs and line breaks (ASCII whitespace only) anywhere in it, which are skipped before the padding is worked out.</summary>
         internal static bool TryDecodeBase64(string text, out byte[] bytes)
         {
             bytes = null;
+            if (text.AsSpan().IndexOfAny(" \t\r\n") >= 0)
+                text = string.Concat(text.Split(new[] { ' ', '\t', '\r', '\n' }));
             string padded = text;
             switch (text.Length % 4)
             {

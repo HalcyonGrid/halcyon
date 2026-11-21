@@ -254,6 +254,19 @@ namespace Halcyon.Scripting.Tests
         }
 
         [Test]
+        public void LlName2KeyTakesANameInDecomposedFormForTheStoredComposedOne()
+        {
+            // Account names are stored composed (NFC); a script may build the name decomposed (an E and a combining acute), and the same name is the same name.
+            UUID eric = Present("Éric", "Lee");
+            string decomposed = "Éric";
+            Assert.That(decomposed, Is.Not.EqualTo("Éric"));
+            Assert.That(Name2Key(decomposed + " Lee"), Is.EqualTo(eric.ToString()));
+            Assert.That(Name2Key(decomposed.ToLowerInvariant() + ".lee"), Is.EqualTo(eric.ToString()), "dotted, and in lower case");
+            Assert.That(Name2Key("Eric Lee"), Is.EqualTo(NullKey), "an accent is still a difference");
+            Assert.That(ApiFor(Host()).llName2Key("\uD800 Lee"), Is.EqualTo(NullKey), "a lone surrogate cannot be normalised and is no one's name: no exception");
+        }
+
+        [Test]
         public void LlName2KeyIsNotConfusedByATrailingOrLeadingSpace()
         {
             UUID ann = Present("Ann", "Lee");
