@@ -573,7 +573,7 @@ PBR (glTF) materials ([pbr-materials.md](pbr-materials.md#limits-and-where-they-
 | Key | Default | What it does |
 | --- | --- | --- |
 | `MaxUpdatesPerRequest` | `255` | The most entries one `ModifyMaterialParams` request may carry (1 to 255, the viewer's own batch size). A request with more is refused whole with `400`; nothing in it is applied. |
-| `UpdatesPerAgentPerMinute` | `2000` | The most entries one agent may send in a minute, counted per entry (1 to 1000000), then `429` for the whole request and nothing applied. |
+| `UpdatesPerAgentPerMinute` | `2000` | The most entries one agent may send in a minute, counted per entry and every request at least one (1 to 1000000), then `429` for the whole request and nothing applied. |
 | `UpdateIntervalMs` | `250` | The shortest time between two override messages for one prim (10 to 10000), read by the override messages (stage e); changes inside it are merged: a prim is told to a viewer at most once an interval. |
 | `MaxMessagesPerViewerPerInterval` | `32` | The most override messages one viewer is sent in one interval (1 to 1000); the prims over it wait their turn, in order, in the next intervals. The first message a viewer gets for a prim it is sent for the first time is not counted. |
 

@@ -108,6 +108,26 @@ namespace Halcyon.Framework.Tests
         }
 
         [Test]
+        public void ADefaultAssetSetThatHoldsAPassingMaterialStoresTheRewriteNotTheFile()
+        {
+            string target = Path.Combine(m_directory, "OddSet");
+            Directory.CreateDirectory(target);
+            string id = UUID.Random().ToString();
+            File.WriteAllText(Path.Combine(target, "OddSet.xml"),
+                "<Nini><Section Name=\"odd material\"><Key Name=\"assetID\" Value=\"" + id + "\"/><Key Name=\"name\" Value=\"odd\"/><Key Name=\"assetType\" Value=\"57\"/><Key Name=\"fileName\" Value=\"odd.llsd\"/></Section></Nini>");
+            byte[] file = System.Text.Encoding.UTF8.GetBytes("<? llsd/notation ?>\n{'version':'1.0','type':'GLTF 2.0','data':'{\"asset\":{\"version\":\"2.0\",\"generator\":\"a tool\"},\"materials\":[{\"name\":\"mine\",\"pbrMetallicRoughness\":{\"metallicFactor\":0.25}}]}'}");
+            Assert.That(GltfMaterialDocument.TryReadAsset(file, out GltfMaterialValues values, out string reason), Is.True, reason);
+            File.WriteAllBytes(Path.Combine(target, "odd.llsd"), file);
+            AssetStore store = new AssetStore(new ChattelConfiguration(Path.Combine(m_directory, "store")));
+
+            store.LoadDefaultAssets(ListOf("OddSet/OddSet.xml"));
+
+            AssetBase stored = store.GetAsset(new UUID(id), AssetRequestInfo.InternalRequest());
+            Assert.That(stored, Is.Not.Null);
+            Assert.That(stored.Data, Is.EqualTo(GltfMaterialDocument.ToAssetBytes(values)), "the same rule as every path: Halcyon's rewrite, not the operator's file");
+        }
+
+        [Test]
         public void ADefaultAssetSetThatHoldsAHostileMaterialIsNotStoredOnTheWayInEither()
         {
             // The operator's own file, but the rule is one rule (ADR 0042 point 3: every path that stores a type 57 asset goes through the check).

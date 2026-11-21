@@ -4510,6 +4510,9 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
+        // The shape swap's lock for a part that is not in a scene (there is no service to share it with).
+        private readonly object m_extraParamLock = new object();
+
         public void UpdateExtraParam(ushort type, bool inUse, byte[] data)
         {
             // A face's PBR material is never taken from a client (the viewer does not send it; handoff brief 17, ADR 0042 point 1): it changes nothing, so nothing is
@@ -4517,20 +4520,26 @@ namespace Halcyon.Region.Framework.Scenes
             if (type == PrimitiveBaseShape.RenderMaterialParamType)
                 return;
 
-            PrimitiveBaseShape tempShape = m_shape.Copy();
-
-            tempShape.ReadInUpdateExtraParam(type, inUse, data);
-            if (tempShape.SculptEntry)
+            // The shape is copied, the copy changed and the copy assigned; GltfMaterialService changes the shape in place under its own lock. One lock for both (from the copy to the assignment, nothing called out
+            // of the region under it), or a material or override applied between the copy and the assignment is reported applied and then lost (brief 17 review, finding 6).
+            bool wasAnimated;
+            lock (m_parentGroup?.Scene?.GltfMaterials?.ShapeLock ?? m_extraParamLock)
             {
-                if ((tempShape.SculptType == (byte)LibreMetaverse.SculptType.Mesh) && 
-                      (m_shape.SculptType != (byte)LibreMetaverse.SculptType.Mesh))
+                PrimitiveBaseShape tempShape = m_shape.Copy();
+
+                tempShape.ReadInUpdateExtraParam(type, inUse, data);
+                if (tempShape.SculptEntry)
                 {
-                    // Cannot change m_shape from non-mesh to mesh. Bypasses the mesh uploader.
-                    return;
+                    if ((tempShape.SculptType == (byte)LibreMetaverse.SculptType.Mesh) &&
+                          (m_shape.SculptType != (byte)LibreMetaverse.SculptType.Mesh))
+                    {
+                        // Cannot change m_shape from non-mesh to mesh. Bypasses the mesh uploader.
+                        return;
+                    }
                 }
+                wasAnimated = m_shape.AnimatedMeshEnabled;
+                m_shape = tempShape.Copy();
             }
-            bool wasAnimated = m_shape.AnimatedMeshEnabled;
-            m_shape = tempShape.Copy();
 
             // Only a mesh is an animated object (docs/animated-mesh.md): a root that stops being one, the build tool turning it into a plain shape, is not animated any more.
             if (wasAnimated && m_shape.AnimatedMeshEnabled && !(m_shape.SculptEntry && m_shape.SculptType == (byte)LibreMetaverse.SculptType.Mesh))

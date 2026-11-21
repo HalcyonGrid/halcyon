@@ -1052,5 +1052,42 @@ default { state_entry() {
             Assert.That(root.ParentGroup.HasGroupChanged, Is.True, "it is stored at the next backup");
             Assert.That(root.FullUpdateCounter, Is.GreaterThan(updates), "a full update with the extra data goes to the viewers that have the prim");
         }
+
+        // ---- the cost of a call (brief 17 review, finding 7): one read of the store for each distinct key a call names, not one for each rule
+
+        [Test]
+        public void OneCallWithTenRenderMaterialRulesNamingOneHeldKeyReadsTheStoreOnceAndTwoCallsReadItTwice()
+        {
+            SceneObjectPart root = Rez(out _);   // its contents hold the material item "bark": the key names an asset the linkset holds
+            string rules = string.Join(", ", Enumerable.Range(0, 10).Select(i => "PRIM_RENDER_MATERIAL, " + (i % 6) + ", \"" + bark + "\""));
+            long before = world.StoredMaterialReads;
+
+            Run(root, "default { state_entry() { llSetLinkPrimitiveParamsFast(LINK_THIS, [" + rules + "]); } }");
+
+            Assert.That(Faces(root), Is.EqualTo(string.Join(",", Enumerable.Range(0, 6).Select(f => f + ":" + bark))), "every rule was applied");
+            Assert.That(world.StoredMaterialReads - before, Is.EqualTo(1), "ten rules, one key: one read of the store for the call");
+
+            before = world.StoredMaterialReads;
+            Run(root, "default { state_entry() { llSetLinkPrimitiveParamsFast(LINK_THIS, [" + rules + "]); llSetLinkPrimitiveParamsFast(LINK_THIS, [" + rules + "]); } }");
+
+            Assert.That(world.StoredMaterialReads - before, Is.EqualTo(2), "nothing is kept across calls (rule 7): a second call reads again");
+        }
+
+        [Test]
+        public void EachDistinctKeyOfACallIsReadOnceAndTheLoopOfSingleCallsReadsOnceForEach()
+        {
+            SceneObjectPart root = Rez(out _);
+            long before = world.StoredMaterialReads;
+
+            Run(root, "default { state_entry() { llSetLinkPrimitiveParamsFast(LINK_THIS, [PRIM_RENDER_MATERIAL, 0, \"" + bark + "\", PRIM_RENDER_MATERIAL, 1, \"stone\", PRIM_RENDER_MATERIAL, 2, \"" + bark + "\", PRIM_RENDER_MATERIAL, 3, \"stone\"]); } }");
+
+            Assert.That(world.StoredMaterialReads - before, Is.EqualTo(2), "two distinct materials in one call: two reads");
+            Assert.That(Faces(root), Is.EqualTo("0:" + bark + ",1:" + stone + ",2:" + bark + ",3:" + stone));
+
+            before = world.StoredMaterialReads;
+            Run(root, "default { state_entry() { llSetRenderMaterial(\"bark\", 0); llSetRenderMaterial(\"bark\", 1); llSetLinkRenderMaterial(LINK_THIS, \"bark\", 2); } }");
+
+            Assert.That(world.StoredMaterialReads - before, Is.EqualTo(3), "three calls, three reads");
+        }
     }
 }

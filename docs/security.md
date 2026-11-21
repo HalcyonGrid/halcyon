@@ -431,6 +431,21 @@ writes its own line (`outcome started`) before it takes effect. A holder of `dia
 without leaving a line. Only the audit logger is exempt; its lines carry ids, never free text. An operator who ships logs elsewhere
 should keep those lines: they are the only record of who changed what.
 
+## A viewer's link request makes links and nothing else
+
+Fixed: the region's UDP `LinkInventoryItem` handler (the message a viewer sends to make a link when it cannot use the inventory service's link request) used to
+copy the message's asset type, inventory type and old item id into a new inventory item with **full permissions** (modify, copy, transfer, export), and the id it
+copied went into the item's asset id, not into a pointer to another item. So a modified viewer could make itself an item **of any type naming any asset id it knew**
+(a material, an environment settings asset, a texture, a sound, an animation, a notecard, a script, an object, a wearable) and hold it with full permissions, whatever
+the real item's owner had marked no-copy, no-modify or no-transfer, and the permission rules that look for "an item of mine that names this asset" (PBR materials,
+extended environments, rezzing, dropping an item into an object) then held for it. The limit was knowing the asset id: ids of textures, sounds, animations, materials
+and settings are shown to every viewer that sees the thing that uses them; an id of an object, notecard, script or wearable is known only to someone who had, or was
+shown, an item that names it. A stock viewer never did this: it sends only link types 24 and 25 (`link_inventory_array`), and the inventory service's link request
+(`AisService`) already refused every other type. The handler now refuses any type but 24 (`AT_LINK`) and 25 (`AT_LINK_FOLDER`) before it does anything else, with one
+Debug log line (the agent id and the type). **Items made before the fix are not found or removed**: a forged item is an ordinary item of that agent. An operator who
+suspects one finds it by an item whose asset type is not 24 or 25 but whose asset id is that of a thing the agent never made or was given; there is no automatic scan.
+The sweep of the other inventory messages that make or copy an item is in [pbr-materials.md](pbr-materials.md#security).
+
 ## What this does not do
 
 No server-side secret (pepper); no change to the viewer protocol; no change to the web-login key (`WebLoginKey`); no throttling of the

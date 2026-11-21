@@ -1623,6 +1623,15 @@ namespace Halcyon.Region.Framework.Scenes
 //                "[AGENT INVENTORY]: Received request from {0} to create inventory item link {1} in folder {2} pointing to {3}",
 //                remoteClient.Name, name, folderID, olditemID);
 
+            // This makes links and nothing else: a link names an inventory item or folder (OldItemID), never an asset. The packet's type and ids used to go
+            // straight into a new item with full permissions, so a viewer could make an item of any type naming any asset id it had seen, and so forge a
+            // right to something it does not hold (brief 17 review, finding 1). The viewer sends only these two types (link_inventory_array).
+            if (type != (sbyte)AssetType.Link && type != (sbyte)AssetType.LinkFolder)
+            {
+                m_log.DebugFormat("[AGENT INVENTORY]: Refused a link of type {0} from agent {1}", type, remoteClient.AgentId);
+                return;
+            }
+
             if (!Permissions.CanCreateUserInventory(invType, remoteClient.AgentId))
                 return;
 
@@ -1639,12 +1648,7 @@ namespace Halcyon.Region.Framework.Scenes
                     return;
                 }
 
-                AssetBase asset = new AssetBase();
-                asset.FullID = olditemID;
-                asset.Type = type;
-                asset.Name = name;
-                asset.Description = description;
-
+                // A link has no permissions of its own that mean anything (what it points at decides); it is given the full set, as the AIS path gives one.
                 uint baseMask = (uint)(PermissionMask.All | PermissionMask.Export);
                 uint currentMask = (uint)(PermissionMask.All | PermissionMask.Export);
                 uint groupMask = (uint)PermissionMask.None;

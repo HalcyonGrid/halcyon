@@ -102,6 +102,47 @@ namespace Halcyon.IntegrationTests.Viewer
             }
         }
 
+        /// <summary>The UDP <c>LinkInventoryItem</c> a viewer sends to make a link (<c>link_inventory_array</c>): a raw packet, as LibreMetaverse has no member that sends a type other than the ones it means to.</summary>
+        private static void SendLink(ViewerSession viewer, ViewerAccount account, string name, sbyte type, sbyte invType, UUID oldItem)
+        {
+            viewer.Client.Network.SendPacket(new LinkInventoryItemPacket
+            {
+                AgentData = new LinkInventoryItemPacket.AgentDataBlock { AgentID = viewer.Client.Self.AgentID, SessionID = viewer.Client.Self.SessionID },
+                InventoryBlock = new LinkInventoryItemPacket.InventoryBlockBlock
+                {
+                    CallbackID = 12, FolderID = FolderOfType(account, FolderType.Texture), TransactionID = UUID.Zero, OldItemID = oldItem,
+                    Type = type, InvType = invType, Name = Utils.StringToBytes(name), Description = Utils.StringToBytes("(No Description)"),
+                },
+            });
+        }
+
+        [Test]
+        public async Task AUdpLinkOfTypeMaterialNamingAnotherAssetMakesNoItemAndAnItemLinkStillIsMade()
+        {
+            // Brief 17 review, finding 1: the region once made an item of any type naming any asset id from this message, with full permissions.
+            ViewerAccount alice = await World.CreateAccount();
+            UUID foreign = UUID.Random();   // an asset id the sender has no right to (any id will do: the item is refused before anything looks at it)
+            UUID target = SeedMaterialItem(alice, Unique("link target"));
+            await using (ViewerSession viewer = await ViewerSession.LogIn(World, alice))
+            {
+                string forged = Unique("forged");
+                SendLink(viewer, alice, forged + " 57", (sbyte)AssetType.Material, MaterialInvType, GltfMaterialDocument.BlankAssetId);
+                SendLink(viewer, alice, forged + " 56", (sbyte)AssetType.Settings, 25, GltfMaterialDocument.BlankAssetId);
+                SendLink(viewer, alice, forged + " 7", (sbyte)AssetType.Notecard, (sbyte)InventoryType.Notecard, foreign);
+                SendLink(viewer, alice, forged + " 10", (sbyte)AssetType.LSLText, (sbyte)InventoryType.LSL, foreign);
+                SendLink(viewer, alice, forged + " 0", (sbyte)AssetType.Texture, (sbyte)InventoryType.Texture, foreign);
+                string link = Unique("a link");
+                SendLink(viewer, alice, link, (sbyte)AssetType.Link, MaterialInvType, target);
+                await Task.Delay(3000);
+
+                Assert.That(Items(alice).Where(i => i.Name.StartsWith(forged)), Is.Empty, "no item of any type but a link was made");
+                Row made = Items(alice).SingleOrDefault(i => i.Name == link);
+                Assert.That(made, Is.Not.Null, "an item link is made");
+                Assert.That(Scalar("SELECT assetType FROM inventoryitems WHERE inventoryID = @i", ("@i", made.Id.ToString())), Is.EqualTo((int)AssetType.Link));
+                Assert.That(made.Asset, Is.EqualTo(target), "a link names the item it points at");
+            }
+        }
+
         // ---- saving: the two capabilities, driven as LibreMetaverse and the viewer drive them
 
         private static readonly HttpClient s_http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };

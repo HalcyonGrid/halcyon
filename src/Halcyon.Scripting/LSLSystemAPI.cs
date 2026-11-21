@@ -9591,6 +9591,7 @@ namespace Halcyon.Scripting
             }
 
             int idx = 0;
+            MaterialAssetUse materialUse = null;   // one rule for the whole call: the PBR rules read each distinct material key once (LSLSystemAPI.PbrMaterials.cs)
             while (idx < rules.Length)
             {
                 int code = rules.GetLSLIntegerItem(idx++);
@@ -10540,7 +10541,7 @@ namespace Halcyon.Scripting
                     case (int)ScriptBaseClass.PRIM_GLTF_METALLIC_ROUGHNESS:
                     case (int)ScriptBaseClass.PRIM_GLTF_BASE_COLOR:
                         // Brief 17 stage f: the PBR rules, in LSLSystemAPI.PbrMaterials.cs. A malformed rule ends the call, as a short rule does.
-                        if (!SetGltfPrimParam(code, rules, ref idx, links))
+                        if (!SetGltfPrimParam(code, rules, ref idx, links, ref materialUse))
                             return;
                         break;
 

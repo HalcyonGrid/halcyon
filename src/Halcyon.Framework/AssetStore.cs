@@ -297,9 +297,9 @@ namespace Halcyon.Framework
                     asset.ID, asset.Type, reqInfo.Origin));
             }
 
-            // A material is stored only when it passes the one checker (handoff brief 17 stage b, ADR 0042 point 3), from every origin: every observer's viewer parses it. The asset is stored as it
-            // was given; the capabilities store the rewrite. The reason is a fixed phrase, never the document.
-            if (!IsMaterialStorageAllowed(asset, out string materialReason))
+            // A material is stored only when it passes the one checker (handoff brief 17 stage b, ADR 0042 point 3), from every origin: every observer's viewer parses it. What is stored is Halcyon's own
+            // serialisation of the checked values under the same id, never the bytes a client sent (brief 17 review, finding 4). The reason is a fixed phrase, never the document.
+            if (!TryCheckAndRewriteMaterial(asset, out string materialReason))
             {
                 throw new NotSupportedException(String.Format("Not allowing asset storage ID:{0} Type:{1} Source:{2}: {3}",
                     asset.ID, asset.Type, reqInfo.Origin, materialReason));
@@ -372,7 +372,7 @@ namespace Halcyon.Framework
                             throw new FileNotFoundException("its data file is missing");
 
                         // The operator's own files, but one rule for a material: it passes the check on every path (ADR 0042 point 3). A set that cannot be stored in full is retried at the next start.
-                        if (!IsMaterialStorageAllowed(asset, out string materialReason))
+                        if (!TryCheckAndRewriteMaterial(asset, out string materialReason))
                             throw new NotSupportedException(materialReason);
 
                         Store(asset);
@@ -521,6 +521,23 @@ namespace Halcyon.Framework
             }
 
             return true;
+        }
+
+        /// <summary>
+        /// <see cref="IsMaterialStorageAllowed"/>, and for an asset of type 57 that passes, the asset's data becomes <see cref="Halcyon.Framework.Materials.GltfMaterialDocument.ToAssetBytes"/> of the checked values (the same id):
+        /// the store keeps what Halcyon writes, so nothing over 2048 bytes of JSON, no name, sampler, unknown extension or extras reaches an observer's parser, whichever path stored the material.
+        /// </summary>
+        private static bool TryCheckAndRewriteMaterial(AssetBase asset, out string reason)
+        {
+            reason = null;
+            if (asset != null && asset.Type == (sbyte)AssetType.Material)
+            {
+                if (!Halcyon.Framework.Materials.GltfMaterialDocument.TryReadAsset(asset.Data, out Halcyon.Framework.Materials.GltfMaterialValues values, out reason))
+                    return false;
+                asset.Data = Halcyon.Framework.Materials.GltfMaterialDocument.ToAssetBytes(values);
+                return true;
+            }
+            return IsMaterialStorageAllowed(asset, out reason);
         }
 
         private static AssetBase ToAssetBase(StratusAsset stored)

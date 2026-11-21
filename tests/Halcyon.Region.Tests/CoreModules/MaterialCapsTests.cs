@@ -369,6 +369,21 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
+        public void AMaterialItemUpdatedThroughTheNotecardCapabilitysPathStoresTheRewriteToo()
+        {
+            // UpdateNotecardAgentInventory is the one capability a viewer can post a material item to without the material uploader: Scene.CapsUpdateInventoryItemAsset, whose asset goes through the store.
+            InventoryItemBase item = AgentItem(m_agent);
+            byte[] upload = GoodUpload();
+            Assert.That(GltfMaterialDocument.TryReadAsset(upload, out GltfMaterialValues values, out string reason), Is.True, reason);
+            Assert.That(GltfMaterialDocument.ToAssetBytes(values), Is.Not.EqualTo(upload), "the premise");
+
+            UpdateItemResponse response = m_scene.CapsUpdateInventoryItemAsset(m_client, item.ID, upload);
+
+            Assert.That(response.AssetId, Is.Not.EqualTo(UUID.Zero), "the update was accepted");
+            Assert.That(Stored(response.AssetId).Data, Is.EqualTo(GltfMaterialDocument.ToAssetBytes(values)), "stored as the rewrite, whichever path posted it");
+        }
+
+        [Test]
         public void AGoodMaterialForATaskItemIsStoredRewrittenAndTheObjectsItemNamesIt()
         {
             TaskInventoryItem item = TaskItem();

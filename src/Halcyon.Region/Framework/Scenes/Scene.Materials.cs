@@ -1,6 +1,7 @@
 // Copyright (c) InWorldz Halcyon Developers. All rights reserved. Licensed under the BSD 3-clause licence in the repository's LICENSE file.
 
 using System;
+using System.Collections.Generic;
 using Halcyon.Framework;
 using Halcyon.Framework.Communications.Cache;
 using Halcyon.Framework.Materials;
@@ -20,7 +21,8 @@ namespace Halcyon.Region.Framework.Scenes
         /// </summary>
         public MaterialAssetUse NewMaterialAssetUse(UUID agentId, int graceMilliseconds = MaterialAssetUse.GraceMilliseconds)
         {
-            return new MaterialAssetUse(id => AgentInventoryNamesMaterial(agentId, id), id => LibraryNamesMaterial(CommsManager.LibraryRoot, id), IsStoredMaterial, graceMilliseconds);
+            return new MaterialAssetUse(() => AgentMaterialAssets(agentId), () => LibraryMaterialAssets(CommsManager.LibraryRoot), IsStoredMaterial, graceMilliseconds,
+                enterWait: () => GltfMaterials.TryEnterWait(agentId), leaveWait: () => GltfMaterials.LeaveWait(agentId), mayReadInventory: () => GltfMaterials.TryTakeInventoryRead(agentId));
         }
 
         /// <summary>
@@ -29,33 +31,43 @@ namespace Halcyon.Region.Framework.Scenes
         /// </summary>
         public MaterialAssetUse NewScriptMaterialAssetUse()
         {
-            return new MaterialAssetUse(id => false, id => false, IsStoredMaterial, 0);
+            return new MaterialAssetUse(() => new HashSet<UUID>(), () => new HashSet<UUID>(), IsStoredMaterial, 0);
         }
 
-        /// <summary>Does a material item of the agent's own inventory that the agent may use (<see cref="MaterialAssetUse.AgentItemMayBeUsed"/>) name this asset? A storage failure is no.</summary>
-        private bool AgentInventoryNamesMaterial(UUID agentId, UUID assetId)
+        /// <summary>The asset ids of the material items of the agent's own inventory that the agent may use (<see cref="MaterialAssetUse.AgentItemMayBeUsed"/>): one read of the inventory. A storage failure is none.</summary>
+        private ISet<UUID> AgentMaterialAssets(UUID agentId)
         {
             CachedUserInfo userInfo = CommsManager.UserService.GetUserDetails(agentId);
-            return userInfo != null && userInfo.HasItemWithAsset(assetId, (int)AssetType.Material, item => MaterialAssetUse.AgentItemMayBeUsed(item, agentId));
+            return userInfo == null
+                ? new HashSet<UUID>()
+                : userInfo.AssetIdsOfItems((int)AssetType.Material, item => MaterialAssetUse.AgentItemMayBeUsed(item, agentId));
         }
 
-        /// <summary>Does a material item of the library, in this folder or any below it, name this asset?</summary>
-        private static bool LibraryNamesMaterial(InventoryFolderImpl folder, UUID assetId)
+        /// <summary>The asset ids of the material items of the library, in this folder and every folder below it: one walk.</summary>
+        private static ISet<UUID> LibraryMaterialAssets(InventoryFolderImpl root)
+        {
+            HashSet<UUID> assets = new HashSet<UUID>();
+            CollectLibraryMaterialAssets(root, assets);
+            return assets;
+        }
+
+        private static void CollectLibraryMaterialAssets(InventoryFolderImpl folder, HashSet<UUID> assets)
         {
             if (folder == null)
-                return false;
+                return;
             foreach (InventoryItemBase item in folder.RequestListOfItems())
             {
-                if (item.AssetID == assetId && MaterialAssetUse.LibraryItemMayBeUsed(item))
-                    return true;
+                if (MaterialAssetUse.LibraryItemMayBeUsed(item))
+                    assets.Add(item.AssetID);
             }
             foreach (InventoryFolderImpl child in folder.RequestListOfFolderImpls())
-            {
-                if (LibraryNamesMaterial(child, assetId))
-                    return true;
-            }
-            return false;
+                CollectLibraryMaterialAssets(child, assets);
         }
+
+        private long m_storedMaterialReads;
+
+        /// <summary>How many times a material asset has been read from the store to decide whether it may be used (<see cref="IsStoredMaterial"/>). A test seam: the count of reads a call makes.</summary>
+        internal long StoredMaterialReads { get { return System.Threading.Interlocked.Read(ref m_storedMaterialReads); } }
 
         /// <summary>
         /// Is the asset stored, of type 57, and does it pass <see cref="GltfMaterialDocument.TryReadAsset"/>? Read through the asset store each time it is asked (rule 7: no cache): an asset stored before the
@@ -63,6 +75,7 @@ namespace Halcyon.Region.Framework.Scenes
         /// </summary>
         private bool IsStoredMaterial(UUID assetId)
         {
+            System.Threading.Interlocked.Increment(ref m_storedMaterialReads);
             AssetBase asset = CommsManager.AssetCache.GetAsset(assetId, AssetRequestInfo.InternalRequest());
             return asset != null && asset.Type == (sbyte)AssetType.Material && asset.Data != null && GltfMaterialDocument.TryReadAsset(asset.Data, out _, out _);
         }

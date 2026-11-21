@@ -95,6 +95,15 @@ namespace Halcyon.Region.CoreModules.Capabilities
                         return Answer(false, "You may not modify that object.");
                     }
 
+                    // Every request costs at least one entry of the agent's limit, taken before the body is read: a request the guard or the entry limit refuses, or an empty array, has cost its one, and an agent over
+                    // its limit is refused (429) before anything is parsed, so no one makes the region parse bodies of up to 3 MiB without limit.
+                    if (!service.Limiter.TryTake(m_agentId, service.Settings.UpdatesPerAgentPerMinute, 1))
+                    {
+                        m_log.DebugFormat("[PBR MATERIALS]: Agent {0} is over its limit of material changes", m_agentId);
+                        httpResponse.StatusCode = 429;
+                        return Answer(false, "Too many requests.");
+                    }
+
                     // The guard measures the bytes before the parser reads them (no DOCTYPE or entity, nesting, node count, the longest text); a body that is not an array of entries is refused whole.
                     OSD parsed = null;
                     if (!LlsdGuard.TryRead(request, MaxRequestBytes, out string body, out bool isXml, out _) || !isXml || !LlsdGuard.TryParse(body, isXml, MaxTextLength, out parsed, out _) || !(parsed is OSDArray entries))
@@ -109,8 +118,8 @@ namespace Halcyon.Region.CoreModules.Capabilities
                         return Answer(false, "There are too many changes in one request.");
                     }
 
-                    // Counted per entry, all of them or none: a flood of refused entries is a flood all the same, and a refused request leaves the agent's count alone.
-                    if (!service.Limiter.TryTake(m_agentId, service.Settings.UpdatesPerAgentPerMinute, entries.Count))
+                    // The rest of the entries (the first was taken above), all of them or none: a flood of refused entries is a flood all the same, and a request whose rest does not fit changes nothing (it keeps its one).
+                    if (entries.Count > 1 && !service.Limiter.TryTake(m_agentId, service.Settings.UpdatesPerAgentPerMinute, entries.Count - 1))
                     {
                         m_log.DebugFormat("[PBR MATERIALS]: Agent {0} is over its limit of material changes", m_agentId);
                         httpResponse.StatusCode = 429;

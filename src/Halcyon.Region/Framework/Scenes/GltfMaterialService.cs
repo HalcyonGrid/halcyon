@@ -31,7 +31,7 @@ namespace Halcyon.Region.Framework.Scenes
 
     /// <summary>
     /// The region's one way to change a face's PBR material and override (handoff brief 17 stage d, ADR 0042 point 5, docs/pbr-materials.md "Applying a material: who may, and which assets"): the
-    /// <c>ModifyMaterialParams</c> capability calls it, and stage 17f's LSL functions will. It holds the invariants and nothing about who may ask: permission and the asset rule are the caller's
+    /// <c>ModifyMaterialParams</c> capability calls it, and so do the LSL functions of stage 17f. It holds the invariants and nothing about who may ask: permission and the asset rule are the caller's
     /// (<see cref="MaterialAssetUse"/>), because a viewer and a script are held to different ones.
     /// </summary>
     public sealed class GltfMaterialService
@@ -49,6 +49,12 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         public PbrMaterialSettings Settings { get; }
+
+        /// <summary>
+        /// The one lock for a prim's shape: this service changes <c>part.Shape</c> in place under it, and <see cref="SceneObjectPart.UpdateExtraParam"/> (which copies the shape, changes the copy and assigns it)
+        /// holds it from the copy to the assignment, so an apply is never lost to a concurrent extra-parameter edit. Nothing else takes it, and nothing calls out of the region while it is held.
+        /// </summary>
+        internal object ShapeLock { get { return m_lock; } }
 
         /// <summary>
         /// How many faces a prim has, for the checks: its own count (<see cref="SceneObjectPart.GetNumberOfSides"/>), never more than 45. A seam for tests only: a real prim has at most nine faces, so the
@@ -106,8 +112,67 @@ namespace Halcyon.Region.Framework.Scenes
         /// <summary>The method number of the <c>GenericStreamingMessage</c> that carries a prim's PBR overrides (<c>llgenericstreamingmessage.h</c>, <c>METHOD_GLTF_MATERIAL_OVERRIDE</c>).</summary>
         public const ushort OverrideMethod = 0x4175;
 
+        /// <summary>At most this many requests of one agent wait for an arriving item at a time (a constant, not a setting).</summary>
+        public const int MaxWaitingRequestsPerAgent = 1;
+
+        /// <summary>At most this many requests of the region wait for an arriving item at a time (a constant, not a setting).</summary>
+        public const int MaxWaitingRequestsPerRegion = 4;
+
+        private readonly object m_waitLock = new object();
+        private readonly Dictionary<UUID, int> m_waiting = new Dictionary<UUID, int>();
+        private int m_waitingInRegion;
+
+        /// <summary>
+        /// The gate on the wait for an arriving item (<see cref="MaterialAssetUse"/>): the wait sleeps on an HTTP thread, which also serves every other capability and the health endpoints, so a request waits only if
+        /// the agent has none waiting (<see cref="MaxWaitingRequestsPerAgent"/>) and the region has fewer than <see cref="MaxWaitingRequestsPerRegion"/>. True when it may; it must then <see cref="LeaveWait"/>.
+        /// A request that is refused is refused as if the item never came.
+        /// </summary>
+        public bool TryEnterWait(UUID agentId)
+        {
+            lock (m_waitLock)
+            {
+                m_waiting.TryGetValue(agentId, out int own);
+                if (own >= MaxWaitingRequestsPerAgent || m_waitingInRegion >= MaxWaitingRequestsPerRegion)
+                    return false;
+
+                m_waiting[agentId] = own + 1;
+                m_waitingInRegion++;
+                return true;
+            }
+        }
+
+        /// <summary>Leaves a wait <see cref="TryEnterWait"/> allowed. Leaving a wait that was not entered changes nothing.</summary>
+        public void LeaveWait(UUID agentId)
+        {
+            lock (m_waitLock)
+            {
+                if (!m_waiting.TryGetValue(agentId, out int own))
+                    return;
+
+                if (own <= 1)
+                    m_waiting.Remove(agentId);
+                else
+                    m_waiting[agentId] = own - 1;
+                m_waitingInRegion--;
+            }
+        }
+
         /// <summary>The per-agent count of entries sent to <c>ModifyMaterialParams</c> in a minute.</summary>
         public AgentRateLimiter Limiter { get; } = new AgentRateLimiter();
+
+        /// <summary>How many times in a minute a request of one agent may read the agent's inventory to look for a material item (a constant, not a setting).</summary>
+        public const int InventoryReadsPerAgentPerMinute = 30;
+
+        private readonly AgentRateLimiter m_inventoryReads = new AgentRateLimiter();
+
+        /// <summary>
+        /// Counts one read of the agent's inventory (and the library) for the rule that lets an agent name a material item of its own (<see cref="MaterialAssetUse"/>): the read is a database read of every folder and, when
+        /// the asset is not in a material folder, of every item, so a request may make it once and an agent <see cref="InventoryReadsPerAgentPerMinute"/> times a minute. False over that: rule 4 does not hold for the request.
+        /// </summary>
+        public bool TryTakeInventoryRead(UUID agentId)
+        {
+            return m_inventoryReads.TryTake(agentId, InventoryReadsPerAgentPerMinute);
+        }
 
         /// <summary>
         /// Applies <paramref name="assetId"/> to <paramref name="side"/> of the prim (every face for <c>-1</c>), or removes the material with the null id, and <b>replaces</b> the face's override with

@@ -65,22 +65,47 @@ namespace Halcyon.Framework.Tests
             }
         }
 
+        // Changed on purpose (brief 17 review, finding 4): this test used to assert that a passing material is stored as it was given. ADR 0042 point 3 says what is stored is Halcyon's own
+        // serialisation of the checked values, never the bytes a client sent, so the store rewrites a passing material, under the same id, from every origin.
         [Test]
-        public void AMaterialThatPassesTheCheckIsStoredAsGivenNotRewritten()
+        public void AMaterialThatPassesTheCheckIsStoredAsHalcyonsRewriteUnderTheSameId([Values] bool fromTheNetwork)
         {
             AssetStore store = NewStore();
             GltfMaterialValues values = new GltfMaterialValues { Metallic = 0.5f };
             values.TextureIds[0] = Guid.NewGuid();
-            // a passing asset that is not Halcyon's own bytes (the wrapper in notation): the store keeps what it was given
+            // a passing asset that is not Halcyon's own bytes (the wrapper in notation)
             byte[] given = Encoding.UTF8.GetBytes("<? llsd/notation ?>\n{'version':'1.0','type':'GLTF 2.0','data':'" + GltfMaterialDocument.ToJson(values).Replace("\\", "\\\\").Replace("'", "\\'") + "'}");
-            Assert.That(GltfMaterialDocument.TryReadAsset(given, out _, out _), Is.True, "the premise");
+            Assert.That(GltfMaterialDocument.TryReadAsset(given, out GltfMaterialValues checkedValues, out _), Is.True, "the premise");
+            byte[] rewrite = GltfMaterialDocument.ToAssetBytes(checkedValues);
+            Assert.That(rewrite, Is.Not.EqualTo(given), "the premise: what came is not Halcyon's own form");
+            AssetBase asset = Asset((sbyte)AssetType.Material, given);
+            UUID id = asset.FullID;
+
+            store.AddAsset(asset, fromTheNetwork ? AssetRequestInfo.GenericNetRequest() : AssetRequestInfo.InternalRequest());
+
+            AssetBase read = store.GetAsset(id, AssetRequestInfo.InternalRequest());
+            Assert.That(read, Is.Not.Null);
+            Assert.That(read.FullID, Is.EqualTo(id), "the same id");
+            Assert.That(read.Data, Is.EqualTo(rewrite), "Halcyon's rewrite of the checked values, never the bytes a client sent");
+            Assert.That(GltfMaterialDocument.TryReadAsset(read.Data, out _, out _), Is.True, "and the rewrite passes the check itself");
+        }
+
+        [Test]
+        public void BytesThatCarryMoreThanTheCheckedValuesStoreOnlyTheValues()
+        {
+            // names, a sampler, an unknown extension and extras: the checker drops them, and so must the store, or every observer's parser reads them
+            AssetStore store = NewStore();
+            string json = "{\"asset\":{\"version\":\"2.0\",\"generator\":\"x\"},\"extras\":{\"k\":\"" + new string('e', 1500) + "\"},\"samplers\":[{\"magFilter\":9729}],\"materials\":[{\"name\":\"mine\",\"extensions\":{\"KHR_unknown\":{\"a\":1}},\"pbrMetallicRoughness\":{\"metallicFactor\":0.25}}]}";
+            byte[] given = Encoding.UTF8.GetBytes("<? llsd/notation ?>\n{'version':'1.0','type':'GLTF 2.0','data':'" + json.Replace("\\", "\\\\").Replace("'", "\\'") + "'}");
+            Assert.That(GltfMaterialDocument.TryReadAsset(given, out _, out string reason), Is.True, reason);
             AssetBase asset = Asset((sbyte)AssetType.Material, given);
 
             store.AddAsset(asset, AssetRequestInfo.GenericNetRequest());
 
-            AssetBase read = store.GetAsset(asset.FullID, AssetRequestInfo.InternalRequest());
-            Assert.That(read, Is.Not.Null);
-            Assert.That(read.Data, Is.EqualTo(given));
+            byte[] stored = store.GetAsset(asset.FullID, AssetRequestInfo.InternalRequest()).Data;
+            Assert.That(stored.Length, Is.LessThan(given.Length), "the rewrite is smaller than what carried the extras");
+            string text = Encoding.UTF8.GetString(stored);
+            Assert.That(text, Does.Not.Contain("KHR_unknown").And.Not.Contain("samplers").And.Not.Contain("extras").And.Not.Contain("mine"));
         }
 
         [Test]

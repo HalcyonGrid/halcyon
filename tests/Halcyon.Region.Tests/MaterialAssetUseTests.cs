@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Halcyon.Framework;
 using Halcyon.Framework.Communications.Cache;
@@ -60,10 +62,14 @@ namespace Halcyon.Region.Tests
         }
 
         /// <summary>A rule whose three questions all answer no, unless told otherwise.</summary>
-        private static MaterialAssetUse Rule(Func<UUID, bool> agent = null, Func<UUID, bool> library = null, Func<UUID, bool> stored = null, int grace = 0)
+        private static MaterialAssetUse Rule(Func<ISet<UUID>> agent = null, Func<ISet<UUID>> library = null, Func<UUID, bool> stored = null, int grace = 0, Func<bool> mayReadInventory = null)
         {
-            return new MaterialAssetUse(agent ?? (_ => false), library ?? (_ => false), stored ?? (_ => true), grace);
+            return new MaterialAssetUse(agent ?? Nobody, library ?? Nobody, stored ?? (_ => true), grace, mayReadInventory: mayReadInventory);
         }
+
+        private static ISet<UUID> Nobody() { return new HashSet<UUID>(); }
+
+        private static ISet<UUID> Set(params UUID[] ids) { return new HashSet<UUID>(ids); }
 
         // ---- rule 1: the null id and the blank material
 
@@ -155,8 +161,8 @@ namespace Halcyon.Region.Tests
         {
             UUID asset = UUID.Random();
 
-            Assert.That(Rule(agent: id => id == asset).MayName(Rez(), asset), Is.True);
-            Assert.That(Rule(agent: id => false).MayName(Rez(), asset), Is.False);
+            Assert.That(Rule(agent: () => Set(asset)).MayName(Rez(), asset), Is.True);
+            Assert.That(Rule().MayName(Rez(), asset), Is.False);
         }
 
         [Test]
@@ -164,7 +170,7 @@ namespace Halcyon.Region.Tests
         {
             UUID asset = UUID.Random();
 
-            Assert.That(Rule(library: id => id == asset).MayName(Rez(), asset), Is.True);
+            Assert.That(Rule(library: () => Set(asset)).MayName(Rez(), asset), Is.True);
         }
 
         [Test]
@@ -175,7 +181,7 @@ namespace Halcyon.Region.Tests
             group.RootPart.Shape.SetGltfMaterial(1, asset);
             int asked = 0;
 
-            Assert.That(Rule(agent: _ => { asked++; return false; }, library: _ => { asked++; return false; }).MayName(group, asset), Is.True);
+            Assert.That(Rule(agent: () => { asked++; return Nobody(); }, library: () => { asked++; return Nobody(); }).MayName(group, asset), Is.True);
             Assert.That(asked, Is.EqualTo(0), "a storage read only when the cheap rules do not settle it");
         }
 
@@ -226,7 +232,7 @@ namespace Halcyon.Region.Tests
         [Test]
         public void AnAssetThatIsNotStoredIsRefusedAtOnceAndDoesNotCostAWait()
         {
-            MaterialAssetUse rule = new MaterialAssetUse(_ => false, _ => false, _ => false, graceMilliseconds: 1500);
+            MaterialAssetUse rule = new MaterialAssetUse(Nobody, Nobody, _ => false, graceMilliseconds: 1500);
             Stopwatch clock = Stopwatch.StartNew();
 
             Assert.That(rule.MayName(Rez(), UUID.Random()), Is.False);
@@ -259,7 +265,7 @@ namespace Halcyon.Region.Tests
         {
             UUID asset = UUID.Random();
             int asked = 0;
-            MaterialAssetUse rule = Rule(agent: _ => { asked++; return true; });
+            MaterialAssetUse rule = Rule(agent: () => { asked++; return Set(asset); });
             SceneObjectGroup group = Rez();
 
             for (int i = 0; i < 4; i++)
@@ -276,7 +282,7 @@ namespace Halcyon.Region.Tests
             SceneObjectGroup group = Rez();
             UUID asset = UUID.Random();
             Task arrival = Task.Run(async () => { await Task.Delay(500); group.RootPart.Inventory.AddInventoryItem(Item(asset), false, false); });
-            MaterialAssetUse rule = new MaterialAssetUse(_ => false, _ => false, _ => true);
+            MaterialAssetUse rule = new MaterialAssetUse(Nobody, Nobody, _ => true);
             Stopwatch clock = Stopwatch.StartNew();
 
             bool allowed = rule.MayName(group, asset);
@@ -289,7 +295,7 @@ namespace Halcyon.Region.Tests
         [Test]
         public void AnItemThatNeverArrivesIsRefusedWithinAboutTwoSeconds()
         {
-            MaterialAssetUse rule = new MaterialAssetUse(_ => false, _ => false, _ => true);
+            MaterialAssetUse rule = new MaterialAssetUse(Nobody, Nobody, _ => true);
             Stopwatch clock = Stopwatch.StartNew();
 
             Assert.That(rule.MayName(Rez(), UUID.Random()), Is.False);
@@ -301,7 +307,7 @@ namespace Halcyon.Region.Tests
         public void TwoEntriesThatWaitCostOneWait()
         {
             SceneObjectGroup group = Rez();
-            MaterialAssetUse rule = new MaterialAssetUse(_ => false, _ => false, _ => true);
+            MaterialAssetUse rule = new MaterialAssetUse(Nobody, Nobody, _ => true);
             Stopwatch clock = Stopwatch.StartNew();
 
             Assert.That(rule.MayName(group, UUID.Random()), Is.False);
@@ -309,6 +315,143 @@ namespace Halcyon.Region.Tests
             Assert.That(rule.MayName(group, UUID.Random()), Is.False);
 
             Assert.That(clock.ElapsedMilliseconds, Is.InRange(1800, 3000), "two seconds in all for the request, not two for each entry");
+        }
+
+        // ---- the inventory is read once a request, and only for an id that is a stored material (brief 17 review, finding 3)
+
+        [Test]
+        public void ARequestOf255DistinctUnnamedIdsReadsTheInventoryOnceAndTheLibraryOnce()
+        {
+            SceneObjectGroup group = Rez();
+            int agentReads = 0, libraryReads = 0;
+            MaterialAssetUse rule = Rule(agent: () => { agentReads++; return Nobody(); }, library: () => { libraryReads++; return Nobody(); });
+
+            for (int i = 0; i < 255; i++)
+                Assert.That(rule.MayName(group, UUID.Random()), Is.False);
+
+            Assert.That((agentReads, libraryReads), Is.EqualTo((1, 1)), "one read of the agent's inventory and one walk of the library, whatever the number of ids");
+        }
+
+        [Test]
+        public void AnIdThatIsNotAStoredMaterialCostsNoInventoryRead()
+        {
+            int reads = 0;
+            MaterialAssetUse rule = Rule(agent: () => { reads++; return Nobody(); }, library: () => { reads++; return Nobody(); }, stored: _ => false);
+
+            for (int i = 0; i < 20; i++)
+                Assert.That(rule.MayName(Rez(), UUID.Random()), Is.False);
+
+            Assert.That(reads, Is.EqualTo(0), "asked after the asset read: an id that is nothing costs one asset read and no inventory read");
+        }
+
+        [Test]
+        public void ARequestThatMayNotReadTheInventoryHasNoRuleFourAndEverythingElseStays()
+        {
+            SceneObjectGroup group = Rez();
+            UUID own = UUID.Random(), onAFace = UUID.Random();
+            group.RootPart.Shape.SetGltfMaterial(0, onAFace);
+            int agentReads = 0, asked = 0;
+            MaterialAssetUse rule = Rule(agent: () => { agentReads++; return Set(own); }, library: () => Set(own), mayReadInventory: () => { asked++; return false; });
+
+            Assert.That(rule.MayName(group, own), Is.False, "the agent's own item no longer lets it name the asset");
+            Assert.That(rule.MayName(group, UUID.Random()), Is.False);
+            Assert.That(rule.MayName(group, onAFace), Is.True, "a face of the linkset still does");
+            Assert.That(rule.MayName(group, UUID.Zero), Is.True);
+            Assert.That(rule.MayName(group, GltfMaterialDocument.BlankAssetId), Is.True);
+            Assert.That(agentReads, Is.EqualTo(0), "the inventory was not read");
+            Assert.That(asked, Is.EqualTo(1), "and the gate was asked once for the request");
+        }
+
+        [Test]
+        public void ARequestThatMayReadTheInventoryAsksTheGateOnceAndReadsOnce()
+        {
+            UUID own = UUID.Random();
+            int agentReads = 0, asked = 0;
+            MaterialAssetUse rule = Rule(agent: () => { agentReads++; return Set(own); }, mayReadInventory: () => { asked++; return true; });
+
+            Assert.That(rule.MayName(Rez(), own), Is.True);
+            Assert.That(rule.MayName(Rez(), UUID.Random()), Is.False);
+            Assert.That(rule.MayName(Rez(), own), Is.True);
+
+            Assert.That((asked, agentReads), Is.EqualTo((1, 1)));
+        }
+
+        // ---- the wait gate (brief 17 review, finding 2): the wait holds the HTTP thread, so a request waits only when the gate lets it, and leaves the gate however the wait ends
+
+        /// <summary>A rule with a wait gate whose enter and leave are counted; an asset nothing names (so a request that waits) is stored.</summary>
+        private static MaterialAssetUse Gated(Func<bool> enter, Action leave, int grace = 1500)
+        {
+            return new MaterialAssetUse(Nobody, Nobody, _ => true, graceMilliseconds: grace, enterWait: enter, leaveWait: leave);
+        }
+
+        [Test]
+        public void ARequestThatTheGateRefusesIsRefusedAtOnceAndDoesNotWait()
+        {
+            int entered = 0, left = 0;
+            MaterialAssetUse rule = Gated(() => { entered++; return false; }, () => left++);
+            Stopwatch clock = Stopwatch.StartNew();
+
+            Assert.That(rule.MayName(Rez(), UUID.Random()), Is.False);
+            Assert.That(rule.MayName(Rez(), UUID.Random()), Is.False);
+
+            Assert.That(clock.ElapsedMilliseconds, Is.LessThan(300), "refused as if the item never came, not after the grace");
+            Assert.That(left, Is.EqualTo(0), "a wait that was never entered is never left");
+        }
+
+        [Test]
+        public void ARequestThatHoldsTheGateLeavesItWhenTheItemArrives()
+        {
+            SceneObjectGroup group = Rez();
+            UUID asset = UUID.Random();
+            int entered = 0, left = 0;
+            Task arrival = Task.Run(async () => { await Task.Delay(300); group.RootPart.Inventory.AddInventoryItem(Item(asset), false, false); });
+
+            Assert.That(Gated(() => { entered++; return true; }, () => left++).MayName(group, asset), Is.True);
+
+            Assert.That((entered, left), Is.EqualTo((1, 1)));
+            arrival.Wait();
+        }
+
+        [Test]
+        public void ARequestThatHoldsTheGateLeavesItWhenTheTimeRunsOut()
+        {
+            int entered = 0, left = 0;
+
+            Assert.That(Gated(() => { entered++; return true; }, () => left++, grace: 300).MayName(Rez(), UUID.Random()), Is.False);
+
+            Assert.That((entered, left), Is.EqualTo((1, 1)));
+        }
+
+        [Test]
+        public void ARequestThatHoldsTheGateLeavesItWhenTheWaitIsCutShortByAnException()
+        {
+            int entered = 0, left = 0;
+            SceneObjectGroup group = Rez();
+            MaterialAssetUse rule = Gated(() => { entered++; return true; }, () => left++, grace: 5000);
+            Exception thrown = null;
+            Thread waiter = new Thread(() =>
+            {
+                try { rule.MayName(group, UUID.Random()); }
+                catch (Exception e) { thrown = e; }
+            });
+            waiter.Start();
+            Assert.That(SpinWait.SpinUntil(() => Volatile.Read(ref entered) > 0, 5000), Is.True, "the request began to wait");
+
+            waiter.Interrupt();   // a sleeping thread that is interrupted throws from the sleep, in the middle of the wait
+            waiter.Join();
+
+            Assert.That(thrown, Is.InstanceOf<ThreadInterruptedException>());
+            Assert.That((entered, left), Is.EqualTo((1, 1)), "left in a finally");
+        }
+
+        [Test]
+        public void ARuleWithNoGateWaitsAsItAlwaysDid()
+        {
+            Stopwatch clock = Stopwatch.StartNew();
+
+            Assert.That(new MaterialAssetUse(Nobody, Nobody, _ => true, graceMilliseconds: 300).MayName(Rez(), UUID.Random()), Is.False);
+
+            Assert.That(clock.ElapsedMilliseconds, Is.GreaterThanOrEqualTo(250));
         }
 
         // ---- stage 17f: the script's rule (rules 1 to 3 only: the null id, the blank material, what the linkset holds; never the agent's inventory, the library or a wait)
@@ -323,7 +466,7 @@ namespace Halcyon.Region.Tests
             UUID agentsOwn = UUID.Random();
             child.Shape.SetGltfMaterial(2, onAFace);
             group.RootPart.Inventory.AddInventoryItem(Item(inContents), false, false);
-            MaterialAssetUse rule = Rule(agent: id => id == agentsOwn, library: id => id == agentsOwn);
+            MaterialAssetUse rule = Rule(agent: () => Set(agentsOwn), library: () => Set(agentsOwn));
 
             Assert.That(rule.MayNameHeld(group, UUID.Zero), Is.True);
             Assert.That(rule.MayNameHeld(group, GltfMaterialDocument.BlankAssetId), Is.True);
@@ -341,7 +484,7 @@ namespace Halcyon.Region.Tests
             UUID notHeld = UUID.Random();
             group.RootPart.Shape.SetGltfMaterial(0, held);
             System.Collections.Generic.List<UUID> read = new System.Collections.Generic.List<UUID>();
-            MaterialAssetUse rule = new MaterialAssetUse(_ => false, _ => false, id => { read.Add(id); return true; });
+            MaterialAssetUse rule = new MaterialAssetUse(Nobody, Nobody, id => { read.Add(id); return true; });
             Stopwatch clock = Stopwatch.StartNew();
 
             Assert.That(rule.MayNameHeld(group, notHeld), Is.False);
@@ -372,7 +515,7 @@ namespace Halcyon.Region.Tests
             SceneObjectGroup group = Rez();
             UUID asset = UUID.Random();
             group.RootPart.Shape.SetGltfMaterial(0, asset);
-            MaterialAssetUse rule = new MaterialAssetUse(_ => false, _ => false, _ => true);
+            MaterialAssetUse rule = new MaterialAssetUse(Nobody, Nobody, _ => true);
             Stopwatch clock = Stopwatch.StartNew();
 
             Assert.That(rule.MayName(group, asset), Is.True);
