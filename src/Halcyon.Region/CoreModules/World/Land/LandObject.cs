@@ -1326,14 +1326,18 @@ namespace Halcyon.Region.CoreModules.World.Land
 
             // Otherwise, do it the hard way.
             IGroupsModule groupsModule = m_scene.RequestModuleInterface<IGroupsModule>();
+            if (groupsModule == null) return false;
 
             GroupRecord groupRec = groupsModule.GetGroupRecord(groupID);
             if (groupRec == null) return false;
 
-            List<GroupRolesData> agentRoles = groupsModule.GroupRoleDataRequest(null, groupID);
-            foreach (GroupRolesData role in agentRoles)
+            // The agent must be a member of the Owners role. (The group's role list is every role the group has, the Owners role always among them: it says nothing about this agent, and
+            // reading it as "the agent's roles" made every agent with no presence here an owner of every group.)
+            List<GroupRoleMembersData> roleMembers = groupsModule.GroupRoleMembersRequest(null, groupID);
+            if (roleMembers == null) return false;
+            foreach (GroupRoleMembersData member in roleMembers)
             {
-                if (role.RoleID == groupRec.OwnerRoleID)
+                if (member.MemberID == agentID && member.RoleID == groupRec.OwnerRoleID)
                     return true;
             }
             return false;
