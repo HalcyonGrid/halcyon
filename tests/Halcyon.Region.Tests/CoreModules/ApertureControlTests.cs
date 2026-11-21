@@ -223,21 +223,77 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(m_cluster[A].Get(cap).Limit, Is.EqualTo(20000));
         }
 
+        /// <summary>A clock that moves only when the test moves it, so that a backoff window cannot end while a loaded machine is still inside the test.</summary>
+        private sealed class HandClock : TimeProvider
+        {
+            private long m_now = 1000;
+            public override long TimestampFrequency { get { return 1000; }  }   // ticks are milliseconds
+            public override long GetTimestamp() { return Interlocked.Read(ref m_now); }
+            public void Advance(TimeSpan by) { Interlocked.Add(ref m_now, (long)by.TotalMilliseconds); }
+        }
+
+        private (ApertureControl Control, HandClock Clock) ControlOnAHandClock()
+        {
+            HandClock clock = new HandClock();
+            ApertureTiming timing = FastTiming();
+            timing.Clock = clock;
+            timing.InstanceBackoff = TimeSpan.FromSeconds(15);
+            return (new ApertureControl(FakeCluster.Token, timing, m_cluster), clock);
+        }
+
         [Test]
         public void ADeadInstanceIsNotAskedAgainForEveryAvatarWithinItsBackoff()
         {
-            UUID[] caps = Enumerable.Range(0, 30).Select(_ => UUID.Random()).ToArray();
-            foreach (UUID cap in caps)
-                Assert.That(m_control.Register(cap, new[] { UrlA, UrlB }), Is.True);
+            (ApertureControl control, _) = ControlOnAHandClock();
+            using (control)
+            {
+                UUID[] caps = Enumerable.Range(0, 30).Select(_ => UUID.Random()).ToArray();
+                foreach (UUID cap in caps)
+                    Assert.That(control.Register(cap, new[] { UrlA, UrlB }), Is.True);
 
-            m_cluster[B].Up = false;
-            int before = m_cluster[B].Attempts;
-            foreach (UUID cap in caps)
-                m_control.Pause(cap);
-            Idle();
+                // The first request to the dead instance fails and starts its backoff. (Requests already on their way when the first fails are each asked, which is why it is one request
+                // first: the rest then all start after the failure, whatever the thread pool is doing.)
+                m_cluster[B].Up = false;
+                control.Pause(caps[0]);
+                Assert.That(control.WaitUntilIdle(TimeSpan.FromSeconds(10)), Is.True, "the queued control calls did not finish");
+                int before = m_cluster[B].Attempts;
 
-            Assert.That(m_cluster[B].Attempts - before, Is.LessThanOrEqualTo(caps.Length / 2), "the dead instance was asked once per avatar");
-            Assert.That(caps.All(c => m_cluster[A].Get(c).Paused), Is.True);
+                foreach (UUID cap in caps.Skip(1))
+                    control.Pause(cap);
+                Assert.That(control.WaitUntilIdle(TimeSpan.FromSeconds(10)), Is.True, "the queued control calls did not finish");
+
+                Assert.That(m_cluster[B].Attempts - before, Is.EqualTo(0), "the dead instance was asked within its backoff");
+                Assert.That(caps.All(c => m_cluster[A].Get(c).Paused), Is.True, "the live instance was asked for every avatar");
+            }
+        }
+
+        [Test]
+        public void ADeadInstanceIsAskedAgainWhenItsBackoffHasPassed()
+        {
+            (ApertureControl control, HandClock clock) = ControlOnAHandClock();
+            using (control)
+            {
+                UUID cap = UUID.Random();
+                Assert.That(control.Register(cap, new[] { UrlA, UrlB }), Is.True);
+                m_cluster[B].Up = false;
+                control.Pause(cap);
+                Assert.That(control.WaitUntilIdle(TimeSpan.FromSeconds(10)), Is.True);
+
+                int before = m_cluster[B].Attempts;
+                control.Resume(cap);
+                Assert.That(control.WaitUntilIdle(TimeSpan.FromSeconds(10)), Is.True);
+                Assert.That(m_cluster[B].Attempts, Is.EqualTo(before), "still inside the backoff");
+
+                clock.Advance(TimeSpan.FromSeconds(14));
+                control.Pause(cap);
+                Assert.That(control.WaitUntilIdle(TimeSpan.FromSeconds(10)), Is.True);
+                Assert.That(m_cluster[B].Attempts, Is.EqualTo(before), "one second of it is left");
+
+                clock.Advance(TimeSpan.FromSeconds(2));
+                control.Resume(cap);
+                Assert.That(control.WaitUntilIdle(TimeSpan.FromSeconds(10)), Is.True);
+                Assert.That(m_cluster[B].Attempts, Is.EqualTo(before + 1), "the backoff has passed: the instance is asked again");
+            }
         }
 
         #endregion

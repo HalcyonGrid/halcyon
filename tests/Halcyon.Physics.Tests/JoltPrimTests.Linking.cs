@@ -128,6 +128,38 @@ namespace Halcyon.Physics.Tests
         }
 
         [Test]
+        public void AChildUnlinkedWhileItIsBeingLinkedIsUnlinkedWhenTheLinkIsDone()
+        {
+            JoltPrim root = AddDeadBox(new Vector3(120f, 120f, Ground + 2f), new Vector3(1f, 1f, 0.5f), JoltScene.AddPrimShapeFlags.FromSceneStartup);
+            JoltPrim child = AddDeadBox(new Vector3(124f, 120f, Ground + 2f), new Vector3(1f, 1f, 0.5f), JoltScene.AddPrimShapeFlags.FromSceneStartup);
+
+            // On the simulation thread, so that neither command can run before the second is asked for: a script that links and unlinks in one breath (this threw "parent was null"
+            // whenever the simulation thread had not yet run the link).
+            RunSync(scene =>
+            {
+                child.LinkToNewParent(root, new Vector3(4f, 0f, 0f), Quaternion.Identity);
+                child.DelinkFromParent(new Vector3(124f, 120f, Ground + 2f), Quaternion.Identity);
+            });
+            WaitUntilNotBeingLinked(child);
+            WaitFor(root, child);
+
+            Assert.That(child.IsBeingLinked, Is.False);
+            Assert.That(child.IsChild, Is.False, "the unlink ran after the link");
+            Assert.That(root.TotalComplexity, Is.EqualTo(1));
+            Assert.That(RayDown(124f, 120f)[0].CollisionActor, Is.SameAs(child), "the child is a body of its own where it was put");
+        }
+
+        [Test]
+        public void AnUnlinkOfAPrimThatIsNotAChildIsNothing()
+        {
+            JoltPrim lone = AddDeadBox(new Vector3(130f, 120f, Ground + 2f), new Vector3(1f, 1f, 0.5f), JoltScene.AddPrimShapeFlags.FromSceneStartup);
+
+            Assert.DoesNotThrow(() => lone.DelinkFromParent(new Vector3(130f, 120f, Ground + 2f), Quaternion.Identity));
+            WaitFor(lone);
+            Assert.That(lone.IsChild, Is.False);
+        }
+
+        [Test]
         public void ACommandSentToAChildAfterItsLinkIsStillApplied()
         {
             JoltPrim root = AddDeadBox(new Vector3(100f, 120f, Ground + 2f), new Vector3(1f, 1f, 0.5f), JoltScene.AddPrimShapeFlags.FromSceneStartup);

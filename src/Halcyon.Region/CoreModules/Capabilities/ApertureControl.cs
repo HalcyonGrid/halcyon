@@ -64,6 +64,9 @@ namespace Halcyon.Region.CoreModules.Capabilities
         /// </summary>
         public TimeSpan InstanceBackoff = TimeSpan.FromSeconds(15);
 
+        /// <summary>The clock the backoff and the log interval are read from; a test passes one it moves by hand, so that a window cannot end while a slow machine is still inside the test.</summary>
+        public TimeProvider Clock = TimeProvider.System;
+
         /// <summary>At most one failure per instance is logged in this time; the log line says how many were left out.</summary>
         public TimeSpan LogInterval = TimeSpan.FromSeconds(30);
 
@@ -534,7 +537,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
         private async Task<bool> SendAsync(string instance, string verb, string path, TimeSpan timeout, bool force)
         {
             Instance state = m_instances.GetOrAdd(instance, _ => new Instance());
-            if (!force && Stopwatch.GetTimestamp() < Volatile.Read(ref state.SkipUntil))
+            if (!force && m_timing.Clock.GetTimestamp() < Volatile.Read(ref state.SkipUntil))
                 return false;
 
             string failure;
@@ -589,8 +592,9 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
         private void Failed(string instance, Instance state, string verb, string failure)
         {
-            long now = Stopwatch.GetTimestamp();
-            Volatile.Write(ref state.SkipUntil, now + (long)(m_timing.InstanceBackoff.TotalSeconds * Stopwatch.Frequency));
+            long now = m_timing.Clock.GetTimestamp();
+            long ticksPerSecond = m_timing.Clock.TimestampFrequency;
+            Volatile.Write(ref state.SkipUntil, now + (long)(m_timing.InstanceBackoff.TotalSeconds * ticksPerSecond));
 
             int suppressed = 0;
             bool log;
@@ -602,7 +606,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
                 {
                     suppressed = state.Suppressed;
                     state.Suppressed = 0;
-                    state.NextLog = now + (long)(m_timing.LogInterval.TotalSeconds * Stopwatch.Frequency);
+                    state.NextLog = now + (long)(m_timing.LogInterval.TotalSeconds * ticksPerSecond);
                 }
                 else
                 {
