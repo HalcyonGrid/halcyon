@@ -102,7 +102,7 @@ namespace Halcyon.Region.CoreModules.World.Permissions
         #region Bypass Permissions / Debug Permissions Stuff
 
         // Bypasses the permissions engine
-        private bool m_bypassPermissions = true;
+        private bool m_bypassPermissions = false;
         private bool m_bypassPermissionsValue = true;
         private bool m_propagatePermissions = false;
         private bool m_debugPermissions = false;
@@ -129,11 +129,12 @@ namespace Halcyon.Region.CoreModules.World.Permissions
             }
 
             m_allowGridGods = myConfig.GetBoolean("allow_grid_gods", false);
-            m_bypassPermissions = !myConfig.GetBoolean("serverside_object_permissions", false);
+            // The default is to enforce: a configuration that never sets the key must not leave every resident's script able to change the region environment (docs/security.md).
+            m_bypassPermissions = !myConfig.GetBoolean("serverside_object_permissions", true);
             m_propagatePermissions = myConfig.GetBoolean("propagate_permissions", true);
 
             if (m_bypassPermissions)
-                m_log.Info("[PERMISSIONS]: serviceside_object_permissions = false in ini file so disabling all region service permission checks");
+                m_log.Warn("[PERMISSIONS]: serverside_object_permissions is false: every server-side permission check is off, including who may change the region environment, estate settings, parcels and inventory");
             else
                 m_log.Debug("[PERMISSIONS]: Enabling all region service permission checks");
 

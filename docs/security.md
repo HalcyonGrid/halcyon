@@ -446,6 +446,14 @@ Debug log line (the agent id and the type). **Items made before the fix are not 
 suspects one finds it by an item whose asset type is not 24 or 25 but whose asset id is that of a thing the agent never made or was given; there is no automatic scan.
 The sweep of the other inventory messages that make or copy an item is in [pbr-materials.md](pbr-materials.md#security).
 
+## The server-side permission checks are on unless you turn them off
+
+`[Startup] serverside_object_permissions` **defaults to `true`**. The permissions module is the one gate between a resident and the things only some residents may do: copy, modify and transfer an object, change a
+parcel, issue an estate command, and (for `llSetEnvironment` and the `ExtEnvironment` capability) change the region's or a parcel's environment. With the key `false` the module answers yes to every one of them for
+every user: **anyone may change the environment, the estate settings, parcels and inventory**. That is the operator's explicit choice and the region logs one warning at start; it is not a default. Before this release the
+default was `false`, so a hand-written configuration that left the key out had no permissions at all (`bin/Halcyon.sample.toml` has always set it `true`, and the Compose grid and `grid init` use it). See
+[upgrading.md](upgrading.md#security-serverside_object_permissions-now-defaults-to-true-review-of-llsetenvironment).
+
 ## What this does not do
 
 No server-side secret (pepper); no change to the viewer protocol; no change to the web-login key (`WebLoginKey`); no throttling of the

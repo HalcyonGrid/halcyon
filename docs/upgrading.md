@@ -19,6 +19,17 @@ release notes name each item). Items are newest first within their release. This
    It applies the numbered scripts the database has not had, records each one, and is safe to repeat ([database.md](database.md#upgrading-a-database) has the list).
 3. **Read the items below** for the release you are going to, then start the grid servers and the regions.
 
+## Security: `serverside_object_permissions` now defaults to true (review of llSetEnvironment)
+
+**A configuration that never set `[Startup] serverside_object_permissions` now enforces permissions.** Until this release the default was `false`, which makes the permissions module answer yes to every
+check: with it, on a region whose configuration did not set the key, any resident's script could set the region's environment with `llSetEnvironment`, and every estate and parcel permission test passed for everyone. The
+shipped `Halcyon.sample.toml` has always set it `true`, and the Compose test grid and the `halcyon-admin grid init` output use that file as the master configuration, so only a hand-written configuration without the key was exposed.
+
+- **Nothing to do if your configuration sets the key** (either way: `true` is as before, `false` stays your explicit choice).
+- **If it did not set the key**, the region now enforces permissions as the sample does. If you relied on the old default on purpose, set `serverside_object_permissions = false`; the region then logs one warning at
+  start: `serverside_object_permissions is false: every server-side permission check is off, including who may change the region environment, estate settings, parcels and inventory`.
+- The god functions (`[Phlox] AllowGodFunctions`) still refuse to start with the key `false`.
+
 ## llSetEnvironment: run region database upgrade 3 (handoff brief 16)
 
 Scripts can now change the environment of a region or a parcel ([environment.md](environment.md#llsetenvironment); the owner's general approval of 2026-11-20 for Second Life's LSL functions that Halcyon can

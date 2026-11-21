@@ -87,7 +87,7 @@ How the process starts and the settings that belong to no one module.
 | `enableflyslow` | `false` | Allow the slower flying speed some viewers can select. |
 | `enableprejump` | `false` | Allow the viewer's pre-jump animation. |
 | `DefaultScriptEngine` | `Phlox` | The name of the script engine the scene starts scripts with. Phlox is the only engine. |
-| `serverside_object_permissions` | `false` | Enforce permissions on the server (copy, modify, transfer). With `false` the server carries out no checks. |
+| `serverside_object_permissions` | `true` | Enforce permissions on the server (copy, modify, transfer, who may change the region or a parcel, the estate settings, inventory). **The default is `true`**: a configuration that never sets the key enforces them (before this release the default was `false`, see [upgrading](upgrading.md)). With `false` the server carries out no checks at all, by the operator's explicit choice, so that anyone may change the region environment, estate settings, parcels and inventory, and the region logs one warning at start. |
 | `propagate_permissions` | `true` | Propagate permission restrictions down through an object's contents. |
 | `allow_grid_gods` | `false` | Let grid gods bypass permission checks. |
 | `permissionmodules` | `DefaultPermissionsModule` | Which permissions module runs; the default is the only one. |

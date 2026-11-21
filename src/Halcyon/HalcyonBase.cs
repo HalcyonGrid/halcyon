@@ -493,7 +493,8 @@ namespace Halcyon
 
             // Check if a (any) permission module has been loaded.
             // This can be any permissions module, including the default PermissionsModule with m_bypassPermissions==true.
-            // To disable permissions, specify [Startup] permissionmodules=DefaultPermissionsModule in the .ini file, and 
+            // Permissions are enforced by default; to disable them (the operator's explicit choice, warned about at start),
+            // specify [Startup] permissionmodules=DefaultPermissionsModule in the .ini file, and
             // serverside_object_permissions=false, optionally propagate_permissions=false.
             if (!scene.Permissions.IsAvailable())
             {
