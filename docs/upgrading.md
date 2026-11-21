@@ -19,6 +19,14 @@ release notes name each item). Items are newest first within their release. This
    It applies the numbered scripts the database has not had, records each one, and is safe to repeat ([database.md](database.md#upgrading-a-database) has the list).
 3. **Read the items below** for the release you are going to, then start the grid servers and the regions.
 
+## Security fix: a viewer's UDP link request made items of any type: nothing to run (handoff brief 17, review)
+
+The region's UDP `LinkInventoryItem` handler used to take the message's asset type, inventory type and old item id as they came and make an item with full permissions, so a
+modified viewer could make itself a full-permission item of **any type naming any asset id it knew** (a material, a settings asset, a notecard, a script, an object, a texture).
+It now makes only links (asset types 24 and 25), as the inventory service's link request always did; a stock viewer sends nothing else, so no resident notices. **There is no
+database upgrade and no setting. This flaw is in every earlier release** (it is in the code the project started from), so a running grid may want the fix before the rest of this
+release; **items already forged are not removed** ([security.md](security.md#a-viewers-link-request-makes-links-and-nothing-else)).
+
 ## PBR materials, storage: nothing to run (handoff brief 17, stage a)
 
 A face can now keep a PBR (glTF) material and an override of its values ([pbr-materials.md](pbr-materials.md#what-is-stored), [ADR 0042](adr/0042-pbr-materials.md)). **There is no database upgrade, no setting and
