@@ -48,13 +48,15 @@ namespace Halcyon.Scripting
 
         public void llSetRenderMaterial(string material, int face)
         {
-            SetRenderMaterial("llSetRenderMaterial", new List<object> { m_host }, material, face);
+            MaterialAssetUse use = null;
+            SetRenderMaterial("llSetRenderMaterial", new List<object> { m_host }, material, face, ref use);
             ScriptSleep(RenderMaterialDelayMs);
         }
 
         public void llSetLinkRenderMaterial(int link, string material, int face)
         {
-            SetRenderMaterial("llSetLinkRenderMaterial", GetLinkParts(link, false), material, face);
+            MaterialAssetUse use = null;
+            SetRenderMaterial("llSetLinkRenderMaterial", GetLinkParts(link, false), material, face, ref use);
             ScriptSleep(RenderMaterialDelayMs);
         }
 
@@ -100,9 +102,9 @@ namespace Halcyon.Scripting
         /// <summary>
         /// Applies the material a script names to the faces of the prims (the same apply path as a viewer's, keeping each face's texture transforms and clearing the rest of its override, as the wiki's page of the function describes). A face that does not exist fails silently; any other refusal is one error, a fixed phrase.
         /// </summary>
-        private void SetRenderMaterial(string function, IEnumerable<object> links, string material, int face)
+        private void SetRenderMaterial(string function, IEnumerable<object> links, string material, int face, ref MaterialAssetUse use)
         {
-            if (!TryResolveMaterial(material, out UUID asset))
+            if (!TryResolveMaterial(material, out UUID asset, ref use))
             {
                 ShoutGltf(function, GltfMaterialRefused);
                 return;
@@ -118,7 +120,7 @@ namespace Halcyon.Scripting
         /// The asset a script's material string means, and whether the script may use it (<see cref="MaterialAssetUse.MayNameHeld"/>): the name of a material item in <b>the script's own prim's</b>
         /// contents (an item of that name that is not a material is skipped, as <c>llStartObjectAnimation</c> skips one that is not an animation), else a key, which the null key makes a removal.
         /// </summary>
-        private bool TryResolveMaterial(string material, out UUID asset)
+        private bool TryResolveMaterial(string material, out UUID asset, ref MaterialAssetUse use)
         {
             asset = UUID.Zero;
             if (m_host.ParentGroup == null || material == null)
@@ -128,7 +130,9 @@ namespace Halcyon.Scripting
             if (named == UUID.Zero && !UUID.TryParse(material, out named))
                 return false;
 
-            if (!World.NewScriptMaterialAssetUse().MayNameHeld(m_host.ParentGroup, named))
+            // One rule for the whole call (made by the first rule that names a material): each distinct key is read from the store once for the call, as for a viewer's request. Nothing is kept across calls (rule 7).
+            use = use ?? World.NewScriptMaterialAssetUse();
+            if (!use.MayNameHeld(m_host.ParentGroup, named))
                 return false;
             asset = named;
             return true;
@@ -246,7 +250,7 @@ namespace Halcyon.Scripting
         /// One <c>PRIM_RENDER_MATERIAL</c> or <c>PRIM_GLTF_*</c> rule of a set: reads its values (all of them, or the rule is an error and nothing is changed) and applies it to the faces of the targets. Returns
         /// false when the rule was malformed, which ends the call as the other rules' shortage does.
         /// </summary>
-        private bool SetGltfPrimParam(int code, LSL_List rules, ref int idx, IEnumerable<object> links)
+        private bool SetGltfPrimParam(int code, LSL_List rules, ref int idx, IEnumerable<object> links, ref MaterialAssetUse use)
         {
             string rule = GltfRuleName(code);
             int count = GltfRuleLength(code);
@@ -269,7 +273,7 @@ namespace Halcyon.Scripting
                     ShoutGltf(rule, GltfValuesInvalid);
                     return false;
                 }
-                SetRenderMaterial(rule, links, material, face);
+                SetRenderMaterial(rule, links, material, face, ref use);
                 return true;
             }
 

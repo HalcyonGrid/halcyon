@@ -414,8 +414,9 @@ value or a value of the wrong type is **refused whole**, nothing applied); the f
 refusal once. A face that does not exist and a prim that is gone fail silently.
 
 **Cost and flooding.** A script's rate is bounded as a viewer's is: a change marks its prim, and each observer is told **at most one message per prim per interval and 32 messages per interval** whatever the script does (`ALoopOfTwoHundredChangesFromAScriptIsOneMessageToAnObserverWithTheLastState`); a change that changes nothing marks
-nothing. The two setters sleep 0.2 s. A material set by name or key reads its asset from the store once per call, so a script that sets one in a loop through `llSetLinkPrimitiveParamsFast` (no delay) reads the store as fast as the script engine runs it; the store is local disk or
-WHIP and the script's own time budget bounds it, as for any other asset read a script triggers. The null key reads nothing, and a key nothing names is refused before any read. **Energy is not charged** (Halcyon has none).
+nothing. The two setters sleep 0.2 s. A material set by name or key reads its asset from the store **once for each distinct key in a call** (one `MaterialAssetUse` for each of `llSetPrimitiveParams`, `llSetLinkPrimitiveParams(Fast)`, `llSetRenderMaterial` and `llSetLinkRenderMaterial`, as a viewer's request reads each id once;
+ten `PRIM_RENDER_MATERIAL` rules naming one key are one read, two calls are two, and nothing is kept across calls: AGENTS.md rule 7). A script that makes the call in a loop through `llSetLinkPrimitiveParamsFast` (no delay) still reads the store once per call, as fast as the script engine
+runs it; the store is local disk or WHIP and the script's own time budget bounds it, as for any other asset read a script triggers (`GltfMaterialFunctionTests`: `OneCallWithTenRenderMaterialRulesNamingOneHeldKeyReadsTheStoreOnceAndTwoCallsReadItTwice`). The null key reads nothing, and a key nothing names is refused before any read. **Energy is not charged** (Halcyon has none).
 
 ## Limits, and where they are set
 

@@ -64,12 +64,18 @@ namespace Halcyon.Region.Framework.Scenes
                 CollectLibraryMaterialAssets(child, assets);
         }
 
+        private long m_storedMaterialReads;
+
+        /// <summary>How many times a material asset has been read from the store to decide whether it may be used (<see cref="IsStoredMaterial"/>). A test seam: the count of reads a call makes.</summary>
+        internal long StoredMaterialReads { get { return System.Threading.Interlocked.Read(ref m_storedMaterialReads); } }
+
         /// <summary>
         /// Is the asset stored, of type 57, and does it pass <see cref="GltfMaterialDocument.TryReadAsset"/>? Read through the asset store each time it is asked (rule 7: no cache): an asset stored before the
         /// store checked, or written outside a region, was never looked at, so every path that reads a material to use it reads it this way.
         /// </summary>
         private bool IsStoredMaterial(UUID assetId)
         {
+            System.Threading.Interlocked.Increment(ref m_storedMaterialReads);
             AssetBase asset = CommsManager.AssetCache.GetAsset(assetId, AssetRequestInfo.InternalRequest());
             return asset != null && asset.Type == (sbyte)AssetType.Material && asset.Data != null && GltfMaterialDocument.TryReadAsset(asset.Data, out _, out _);
         }
