@@ -250,6 +250,24 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
+        public async Task AnArchiveHoldingAPassingMaterialThatIsNotHalcyonsFormStoresItCanonical()
+        {
+            StoreTheAssets();
+            SceneObjectGroup group = PbrObject("pbr box");
+            await m_archiver.SaveArchiveAsync(PathOf("pbr.oar"), true, null, false, CancellationToken.None);
+            byte[] odd = System.Text.Encoding.UTF8.GetBytes("<? llsd/notation ?>\n{'version':'1.0','type':'GLTF 2.0','data':'{\"asset\":{\"version\":\"2.0\",\"generator\":\"a tool\"},\"materials\":[{\"name\":\"mine\",\"pbrMetallicRoughness\":{\"metallicFactor\":0.25}}]}'}");
+            Assert.That(GltfMaterialDocument.TryReadAsset(odd, out GltfMaterialValues values, out string reason), Is.True, reason);
+            WithAssets("pbr.oar", "odd.oar", (Entry(Material2, AssetType.Material), odd));
+            m_scene.DeleteSceneObject(group, false);
+
+            Load("odd.oar");
+
+            AssetBase stored = Store.GetAsset(Material2, AssetRequestInfo.InternalRequest());
+            Assert.That(stored, Is.Not.Null);
+            Assert.That(stored.Data, Is.EqualTo(GltfMaterialDocument.ToAssetBytes(values)), "an archive's material is stored as Halcyon's rewrite, under its own id");
+        }
+
+        [Test]
         public async Task AMaterialInAnObjectsContentsIsCarriedWithItsTextures()
         {
             StoreTheAssets();

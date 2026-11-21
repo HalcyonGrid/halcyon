@@ -98,24 +98,25 @@ namespace Halcyon.IntegrationTests.Viewer
             }
         }
 
+        // Changed on purpose (brief 17 review, finding 4): this was "...IsStoredAsSent". A passing material is stored as Halcyon's rewrite of the checked values, never the bytes the viewer sent.
         [Test]
-        public async Task AMaterialThatPassesTheCheckUploadedOverUdpIsStoredAsSent()
+        public async Task AMaterialThatPassesTheCheckUploadedOverUdpIsStoredAsHalcyonsRewrite()
         {
             ViewerAccount alice = await World.CreateAccount();
             await using (ViewerSession viewer = await ViewerSession.LogIn(World, alice))
             {
-                GltfMaterialValues values = new GltfMaterialValues { Metallic = 0.5f };
-                values.TextureIds[0] = Guid.NewGuid();
-                byte[] good = GltfMaterialDocument.ToAssetBytes(values);
+                byte[] sent = WrapperWith("{\"asset\":{\"version\":\"2.0\",\"generator\":\"a viewer\"},\"extras\":{\"k\":\"v\"},\"materials\":[{\"name\":\"mine\",\"pbrMetallicRoughness\":{\"metallicFactor\":0.5}}]}");
+                Assert.That(GltfMaterialDocument.TryReadAsset(sent, out GltfMaterialValues values, out string reason), Is.True, reason);
                 UUID transaction = UUID.Random();
                 UUID expected = UUID.Combine(transaction, viewer.Client.Self.SecureSessionID);
 
-                await viewer.Client.Assets.RequestUploadAsync(AssetType.Material, good, false, transaction);
+                await viewer.Client.Assets.RequestUploadAsync(AssetType.Material, sent, false, transaction);
 
                 AssetBase stored = World.Assets.GetAsset(expected, AssetRequestInfo.InternalRequest());
                 Assert.That(stored, Is.Not.Null);
                 Assert.That(stored.Type, Is.EqualTo((sbyte)AssetType.Material));
-                Assert.That(stored.Data, Is.EqualTo(good), "stored as it was sent: the capabilities of the next stage store the rewrite");
+                Assert.That(stored.Data, Is.EqualTo(GltfMaterialDocument.ToAssetBytes(values)), "Halcyon's rewrite, not the bytes that were sent");
+                Assert.That(stored.Data, Is.Not.EqualTo(sent));
             }
         }
     }
