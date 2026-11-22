@@ -987,6 +987,7 @@ namespace Halcyon.Region.CoreModules.World.Archiver
             List<KeyValuePair<string, byte[]>> terrains = new List<KeyValuePair<string, byte[]>>();
             List<KeyValuePair<string, byte[]>> settings = new List<KeyValuePair<string, byte[]>>();
             List<byte[]> environments = new List<byte[]>();
+            List<byte[]> terrainMaterialEntries = new List<byte[]>();
             string filePath = "NONE";
 
             if (allowedUUIDs != null)
@@ -1040,6 +1041,10 @@ namespace Halcyon.Region.CoreModules.World.Archiver
                     else if (!m_merge && filePath.StartsWith(ArchiveConstants.ENVIRONMENT_PATH, StringComparison.Ordinal))
                     {
                         environments.Add(data);
+                    }
+                    else if (!m_merge && filePath.StartsWith(ArchiveConstants.TERRAIN_MATERIALS_PATH, StringComparison.Ordinal))
+                    {
+                        terrainMaterialEntries.Add(data);
                     }
                 }
                 //m_log.Debug("[ARCHIVER]: Reached end of archive");
@@ -1129,6 +1134,9 @@ namespace Halcyon.Region.CoreModules.World.Archiver
                     LoadRegionSettings(setting.Key, setting.Value);
                     m_log.InfoFormat("[ARCHIVER]: Region settings loaded.");
                 }
+
+                // The region's terrain PBR materials, after its settings (an archive's settings replace the region's legacy textures: ADR 0043 point 9). A bad entry is logged and left out and does not fail the load.
+                LoadTerrainMaterials(terrainMaterialEntries, settings.Count > 0);
 
                 // The region's environment, checked as a viewer's request is; one that is not acceptable is left out (logged by the module) and does not fail the load.
                 IExtEnvironment environment = m_scene.RequestModuleInterface<IExtEnvironment>();
@@ -1342,6 +1350,88 @@ namespace Halcyon.Region.CoreModules.World.Archiver
         /// <returns>
         /// true if settings were loaded successfully, false otherwise
         /// </returns>
+        /// <summary>
+        /// The region's terrain PBR materials from the archive (handoff brief 61 stage T4, ADR 0043 point 9). Only the first entry is read (a warning names how many were left out), checked <b>whole</b>
+        /// (<see cref="TerrainMaterialArchive.TryRead"/>, then each of the four ids stored, of type 57 and passing the checker, and on a filtered load named by the whitelist), before anything is applied: a bad
+        /// entry is logged (a reason class, never its content) and left out, the region's terrain materials stay as they were and the load goes on. The agent's asset rule does not apply: an archive is the
+        /// operator's, as an environment is. A valid entry replaces the set and the overrides together and the agents are told. <b>An archive with no entry</b> whose settings replace the region's
+        /// (<paramref name="settingsReplaced"/>) clears the set and the overrides (a leftover set would hide the legacy textures it has just put back), at Info.
+        /// </summary>
+        private void LoadTerrainMaterials(List<byte[]> entries, bool settingsReplaced)
+        {
+            TerrainMaterialService terrain = m_scene.TerrainMaterials;
+            if (!terrain.Available)
+            {
+                if (entries.Count > 0)
+                    m_log.Warn("[ARCHIVER]: The archive has terrain materials, but this region's database has not had region upgrade 4: they are left out.");
+                return;
+            }
+
+            TerrainChange change;
+            if (entries.Count == 0)
+            {
+                if (!settingsReplaced)
+                    return;
+                change = terrain.Clear();
+                if (change == TerrainChange.Changed)
+                    m_log.InfoFormat("[ARCHIVER]: The archive has no terrain materials: the terrain materials of region {0} were cleared with its settings.", m_scene.RegionInfo.RegionName);
+            }
+            else
+            {
+                if (entries.Count > 1)
+                    m_log.WarnFormat("[ARCHIVER]: The archive has {0} terrain material entries; only the first is loaded.", entries.Count);
+
+                if (!TerrainMaterialArchive.TryRead(entries[0], out UUID[] materials, out List<Halcyon.Framework.Materials.GltfOverride> overrides, out string reason) || !TerrainAssetsAreAcceptable(materials, out reason))
+                {
+                    m_log.WarnFormat("[ARCHIVER]: The terrain materials of the archive were left out: {0}.", reason);
+                    return;
+                }
+
+                change = terrain.Replace(materials, overrides);
+                if (change == TerrainChange.Failed)
+                    m_log.Warn("[ARCHIVER]: The terrain materials of the archive could not be stored and were left out.");
+                else
+                    m_log.InfoFormat("[ARCHIVER]: Region terrain materials loaded.");
+            }
+
+            if (change == TerrainChange.Changed)
+                m_scene.RequestModuleInterface<IEstateModule>()?.sendRegionHandshakeToAll();
+        }
+
+        // Each of the four ids: stored, of type 57 and passing the checker (the archive's own assets are loaded before this), and named by the whitelist when the load is filtered. No set is nothing to check.
+        private bool TerrainAssetsAreAcceptable(UUID[] materials, out string reason)
+        {
+            reason = null;
+            if (materials == null)
+                return true;
+
+            TerrainAssetProbe probe = m_scene.NewTerrainAssetProbe();
+            foreach (UUID id in materials)
+            {
+                try
+                {
+                    if (!probe.IsStoredMaterial(id))
+                    {
+                        reason = "a material is not a stored, valid material";
+                        return false;
+                    }
+                }
+                catch (Exception e)
+                {
+                    reason = "a material could not be read (" + e.GetType().Name + ")";
+                    return false;
+                }
+
+                if (m_allowedUUIDs != null && !m_libAssets.ContainsKey(id)
+                    && !(m_assetCreators != null && m_assetCreators.TryGetValue(id, out UUID creator) && creator != UUID.Zero && !MustReplaceByCreator(creator)))
+                {
+                    reason = "a material is not from an allowed creator";
+                    return false;
+                }
+            }
+            return true;
+        }
+
         /// <summary>An environment entry as text: UTF-8, without the byte order mark an editor may have put in front of it.</summary>
         private static string EnvironmentText(byte[] data)
         {

@@ -75,6 +75,12 @@ namespace Halcyon.Framework.Serialization
         /// Path for the region's extended (EEP) environment: one LLSD XML file, the shape the ExtEnvironment capability answers with (brief 16). Archives made before it have none.
         /// </value>
         public const string ENVIRONMENT_PATH = "environment/";
+
+        /// <value>
+        /// Path for the region's terrain PBR materials: one LLSD XML file, <c>{ materials: [four uuids], overrides: [four maps] }</c>, written only when the region has a set or an override (brief 61, ADR 0043).
+        /// Archives made before it have none.
+        /// </value>
+        public const string TERRAIN_MATERIALS_PATH = "terrain-materials/";
         
         /// <value>
         /// Path for user profiles

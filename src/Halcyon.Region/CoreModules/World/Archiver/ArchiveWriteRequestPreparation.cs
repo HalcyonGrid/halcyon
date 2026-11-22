@@ -27,6 +27,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.IO;
 using System.IO.Compression;
 using System.Reflection;
@@ -304,6 +305,24 @@ namespace Halcyon.Region.CoreModules.World.Archiver
 
                 if (regionSettings.TerrainTexture4 != RegionSettings.DEFAULT_TERRAIN_TEXTURE_4)
                     assetUuids[regionSettings.TerrainTexture4] = 1;
+            }
+
+            // The terrain's PBR materials, the textures inside them and the textures each override names (brief 61, ADR 0043 point 9).
+            if (m_storeAssets)
+            {
+                UuidGatherer terrainGatherer = new UuidGatherer(m_scene.CommsManager.AssetCache);
+                UUID[] terrainMaterials = m_scene.TerrainMaterials.Ids();
+                if (terrainMaterials != null)
+                {
+                    foreach (UUID material in terrainMaterials)
+                        terrainGatherer.GatherAssetUuids(material, AssetType.Material, assetUuids);
+                }
+                foreach (Halcyon.Framework.Materials.GltfOverride terrainOverride in m_scene.TerrainMaterials.Overrides())
+                {
+                    foreach (Guid texture in new[] { terrainOverride.BaseColorTexture, terrainOverride.NormalTexture, terrainOverride.MetallicRoughnessTexture, terrainOverride.EmissiveTexture }
+                        .Where(t => t.HasValue && t.Value != Guid.Empty && t.Value != Halcyon.Framework.Materials.GltfOverride.OverrideToNoTexture).Select(t => t.Value))
+                        assetUuids[new UUID(texture)] = 1;
+                }
             }
 
             if (MustCheckCreatorIds)
