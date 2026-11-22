@@ -47,7 +47,7 @@ namespace Halcyon.Simulator.Tests
         [Test]
         public void RealKeysStartWithNothingSaid()
         {
-            bool ok = new ConfigurationLoader().CheckGridKeys(Source("grid_send_key = \"abc123\"\ngrid_recv_key = \"def456\"\n"));
+            bool ok = new ConfigurationLoader().CheckGridKeys(Source("grid_send_key = \"abcdef0123456789\"\ngrid_recv_key = \"fedcba9876543210\"\n"));
 
             Assert.That(ok, Is.True);
             Assert.That(_log.GetEvents().Where(e => e.Level >= Level.Warn), Is.Empty);

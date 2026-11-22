@@ -149,14 +149,14 @@ namespace Halcyon.Grid.GridServer.Modules
         /// <returns></returns>
         protected virtual void ValidateOverwriteKeys(RegionProfileData sim, RegionProfileData existingSim)
         {
-            if (!(existingSim.regionRecvKey == sim.regionRecvKey && existingSim.regionSendKey == sim.regionSendKey))
+            // Constant time, and the keys are never put in the message (the grid server logs it).
+            if (!(Util.FixedTimeEquals(existingSim.regionRecvKey, sim.regionRecvKey) & Util.FixedTimeEquals(existingSim.regionSendKey, sim.regionSendKey)))
             {
                 throw new LoginException(
                     String.Format(
                         "Authentication failed when trying to login existing region {0} at location {1} {2} currently occupied by {3}"
-                            + " with the region's send key {4} (expected {5}) and the region's receive key {6} (expected {7})",
-                            sim.regionName, sim.regionLocX, sim.regionLocY, existingSim.regionName,
-                            sim.regionSendKey, existingSim.regionSendKey, sim.regionRecvKey, existingSim.regionRecvKey),
+                            + ": the region's send key or its receive key is not the one it registered with",
+                            sim.regionName, sim.regionLocX, sim.regionLocY, existingSim.regionName),
                     "The keys required to login your region did not match the grid server keys.  Please check your grid send and receive keys.");
             }
         }
@@ -172,14 +172,13 @@ namespace Halcyon.Grid.GridServer.Modules
         /// <exception cref="LoginException">Thrown if region login failed</exception>
         protected virtual void ValidateNewRegionKeys(RegionProfileData sim)
         {
-            if (!(sim.regionRecvKey == m_config.SimSendKey && sim.regionSendKey == m_config.SimRecvKey))
+            if (!(Util.FixedTimeEquals(sim.regionRecvKey, m_config.SimSendKey) & Util.FixedTimeEquals(sim.regionSendKey, m_config.SimRecvKey)))
             {
                 throw new LoginException(
                     String.Format(
                         "Authentication failed when trying to login new region {0} at location {1} {2}"
-                            + " with the region's send key {3} (expected {4}) and the region's receive key {5} (expected {6})",
-                            sim.regionName, sim.regionLocX, sim.regionLocY,
-                            sim.regionSendKey, m_config.SimRecvKey, sim.regionRecvKey, m_config.SimSendKey),
+                            + ": the region's send key or its receive key is not the grid's sim pair",
+                            sim.regionName, sim.regionLocX, sim.regionLocY),
                     "The keys required to login your region did not match your existing region keys.  Please check your grid send and receive keys.");
             }
         }

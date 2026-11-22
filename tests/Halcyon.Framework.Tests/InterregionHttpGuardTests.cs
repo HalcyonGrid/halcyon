@@ -319,6 +319,190 @@ namespace Halcyon.Framework.Tests
             Assert.That(m_called, Is.EqualTo(1));
         }
 
+        // ---- LLSD content types (review of brief 64a: the route took any path and read the body unbounded, with no guard) -----------------
+
+        private static LibreMetaverse.StructuredData.OSD LlsdHandler(string path, LibreMetaverse.StructuredData.OSD request, IPEndPoint remote)
+        {
+            return new LibreMetaverse.StructuredData.OSDMap { { "handled", LibreMetaverse.StructuredData.OSD.FromString("llsd-yes") } };
+        }
+
+        [TestCase("application/llsd+xml")]
+        [TestCase("application/xml+llsd")]
+        [TestCase("application/llsd+json")]
+        public async Task AnLlsdContentTypeToAGuardedPathMeetsTheGuardFirst(string contentType)
+        {
+            m_server.AddHTTPHandler("/agent/", Record, Guard(1024));
+            m_server.Start();
+
+            // 40 MB declared, none sent: only an answer that does not wait for the body can come back.
+            (int status, _) = await Raw("POST /agent/x HTTP/1.1", null, "Content-Type: " + contentType + "\r\nContent-Length: 41943040\r\n");
+
+            Assert.That(status, Is.EqualTo(401));
+            Assert.That(m_called, Is.EqualTo(0));
+        }
+
+        [TestCase("application/llsd+xml")]
+        [TestCase("application/xml+llsd")]
+        [TestCase("application/llsd+json")]
+        public async Task AnLlsdContentTypeToAPathWithNoHandlerIsRefusedWithoutReadingTheBody(string contentType)
+        {
+            m_server.Start();
+
+            (int status, _) = await Raw("POST /zzz HTTP/1.1", null, "Content-Type: " + contentType + "\r\nContent-Length: 41943040\r\n");
+
+            Assert.That(status, Is.EqualTo(404).Or.EqualTo(413));
+        }
+
+        [Test]
+        public async Task AnLlsdHandlersBodyIsBoundedAndAnOverBoundBodyIs413Unread()
+        {
+            m_server.AddLLSDHandler("/MAP/llsd", LlsdHandler);
+            m_server.MaxLlsdRequestBytes = 4096;
+            m_server.Start();
+
+            (int status, _) = await Raw("POST /MAP/llsd HTTP/1.1", null, "Content-Type: application/llsd+xml\r\nContent-Length: 41943040\r\n");
+
+            Assert.That(status, Is.EqualTo(413));
+        }
+
+        [Test]
+        public async Task AnLlsdHandlerStillAnswersABodyWithinItsBound()
+        {
+            m_server.AddLLSDHandler("/MAP/llsd", LlsdHandler);
+            m_server.MaxLlsdRequestBytes = 4096;
+            m_server.Start();
+            string body = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><llsd><map><key>a</key><integer>1</integer></map></llsd>";
+
+            (int status, string answer) = await Raw("POST /MAP/llsd HTTP/1.1", body, "Content-Type: application/llsd+xml\r\nContent-Length: " + Encoding.UTF8.GetByteCount(body) + "\r\n");
+
+            Assert.That(status, Is.EqualTo(200));
+            Assert.That(answer, Does.Contain("llsd-yes"));
+        }
+
+        [Test]
+        public void TheBodyReadersHaveBoundsByDefault()
+        {
+            // A server nobody configured (the grid, user and messaging servers) still never reads a body without a bound.
+            Assert.That(m_server.MaxXmlRpcRequestBytes, Is.EqualTo(1024 * 1024));
+            Assert.That(m_server.MaxLlsdRequestBytes, Is.EqualTo(1024 * 1024));
+        }
+
+        [Test]
+        public async Task AnUnconfiguredServerRefusesAnOversizeXmlRpcBodyUnread()
+        {
+            m_server.AddXmlRPCHandler("counted", Count);
+            m_server.Start();
+
+            (int status, _) = await Raw("POST / HTTP/1.1", null, "Content-Type: text/xml\r\nContent-Length: 104857600\r\n");
+
+            Assert.That(status, Is.EqualTo(413));
+            Assert.That(m_called, Is.EqualTo(0));
+        }
+
+        [Test]
+        public async Task AnXmlRpcStreamHandlerNobodyBoundedStillRefusesAnOversizeBodyUnread()
+        {
+            // The grid, user and messaging servers register their methods at /xmlrpc/<method> with no bound of their own.
+            m_server.AddStreamHandler(new XmlRpcStreamHandler("POST", "/xmlrpc/unbounded", Count));
+            m_server.Start();
+
+            (int status, _) = await Raw("POST /xmlrpc/unbounded HTTP/1.1", null, "Content-Type: text/xml\r\nContent-Length: 104857600\r\n");
+
+            Assert.That(status, Is.EqualTo(413));
+            Assert.That(m_called, Is.EqualTo(0));
+        }
+
+        // ---- the debug-level body dump (review of brief 64a: it read and logged the body before the guard looked at the key) -------------
+
+        private const string BodyMarker = "BODY-MARKER-expect-user-grid-key-0123";
+
+        private static string BodyWithMarker(string method)
+        {
+            return XmlRpcWire.Serialize(new XmlRpcRequest(method, new ArrayList { new Hashtable { { "first", BodyMarker } } }));
+        }
+
+        [TestCase(3)]
+        [TestCase(5)]
+        [TestCase(6)]
+        public async Task TheDebugBodyDumpNeverLogsTheBodyOfAGuardedXmlRpcHandler(int level)
+        {
+            m_server.DebugLevel = level;
+            m_server.AddStreamHandler(new XmlRpcStreamHandler("POST", "/xmlrpc/guarded", Count)
+            {
+                Authorize = headers => Util.CheckHttpAuthorization(Key, headers),
+                MaxRequestBytes = 4096,
+            });
+            m_server.Start();
+            string body = BodyWithMarker("guarded");
+
+            using (Health.LogCapture log = new Health.LogCapture(log4net.Core.Level.All))
+            {
+                (int status, _) = await Raw("POST /xmlrpc/guarded HTTP/1.1", body, AuthHeader() + "Content-Type: text/xml\r\nContent-Length: " + Encoding.UTF8.GetByteCount(body) + "\r\n");
+
+                Assert.That(status, Is.EqualTo(200), "the handler is still called");
+                Assert.That(m_called, Is.EqualTo(1));
+                foreach (log4net.Core.LoggingEvent e in log.Events)
+                    Assert.That(e.RenderedMessage, Does.Not.Contain(BodyMarker));
+            }
+        }
+
+        [TestCase(5)]
+        [TestCase(6)]
+        public async Task TheDebugBodyDumpNeverLogsTheBodyOfAGuardedHttpHandler(int level)
+        {
+            m_server.DebugLevel = level;
+            m_server.AddHTTPHandler("/guarded/", Record, Guard(4096));
+            m_server.Start();
+            string body = "{\"expect\":\"" + BodyMarker + "\"}";
+
+            using (Health.LogCapture log = new Health.LogCapture(log4net.Core.Level.All))
+            {
+                (int status, _) = await Raw("POST /guarded/x HTTP/1.1", body, AuthHeader() + "Content-Type: application/json\r\nContent-Length: " + body.Length + "\r\n");
+
+                Assert.That(status, Is.EqualTo(200));
+                Assert.That(m_lastBody, Is.EqualTo(body));
+                foreach (log4net.Core.LoggingEvent e in log.Events)
+                    Assert.That(e.RenderedMessage, Does.Not.Contain(BodyMarker));
+            }
+        }
+
+        [Test]
+        public async Task AnUnguardedRequestAtDebugLevelFiveIsStillAnswered()
+        {
+            m_server.DebugLevel = 5;
+            m_server.AddStreamHandler(new XmlRpcStreamHandler("POST", "/xmlrpc/open", Count));
+            m_server.Start();
+            string body = Call("open");
+
+            (int status, _) = await Raw("POST /xmlrpc/open HTTP/1.1", body, "Content-Type: text/xml\r\nContent-Length: " + Encoding.UTF8.GetByteCount(body) + "\r\n");
+
+            Assert.That(status, Is.EqualTo(200));
+            Assert.That(m_called, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void TheBodyDumpTextOmitsAGuardedBodyAndKeepsAnUnguardedOne()
+        {
+            byte[] bytes = Encoding.UTF8.GetBytes("<x>" + BodyMarker + "</x>");
+
+            string guarded = BaseHttpServer.BodyDumpText(new MemoryStream(bytes), bytes.Length, true, 6);
+            string unguarded = BaseHttpServer.BodyDumpText(new MemoryStream(bytes), bytes.Length, false, 6);
+
+            Assert.That(guarded, Does.Not.Contain(BodyMarker));
+            Assert.That(guarded, Does.Contain("guarded handler"));
+            Assert.That(unguarded, Does.Contain(BodyMarker), "the same body, unguarded, is dumped: the guard flag is what decides");
+        }
+
+        [Test]
+        public void TheBodyDumpTextNeverReadsAnOversizeOrUnknownLengthBody()
+        {
+            MemoryStream big = new MemoryStream(new byte[1024 * 1024]);
+
+            Assert.That(BaseHttpServer.BodyDumpText(big, big.Length, false, 6), Does.Contain("not logged"));
+            Assert.That(big.Position, Is.EqualTo(0), "nothing was read");
+            Assert.That(BaseHttpServer.BodyDumpText(new MemoryStream(new byte[10]), -1, false, 6), Does.Contain("not logged"));
+        }
+
         // ---- XML-RPC requests with a DOCTYPE ---------------------------------------------------------------------------------------------
 
         // The brief's "whether XmlRpcWire.DeserializeRequest disables DTDs is unchecked": it does (XmlRpcCore's reader prohibits a DOCTYPE, so an entity bomb is an XmlException and a 404, never expanded).

@@ -2275,9 +2275,19 @@ namespace Halcyon.Framework
             if (given == null)
                 return false;
 
-            byte[] expected = Encoding.UTF8.GetBytes(GenerateHttpAuthorization(expectedSendKey));
-            byte[] actual = Encoding.UTF8.GetBytes(given);
-            return System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(expected, actual);
+            return FixedTimeEquals(GenerateHttpAuthorization(expectedSendKey), given);
+        }
+
+        /// <summary>
+        /// Whether two secrets (a grid key, a registration key) are equal, in time that does not depend on where they differ (<c>CryptographicOperations.FixedTimeEquals</c> over their UTF-8 bytes;
+        /// only the lengths can leak, as they do for any compare). A null is never equal to anything, not even another null: a secret nobody set matches nothing.
+        /// </summary>
+        public static bool FixedTimeEquals(string a, string b)
+        {
+            if (a == null || b == null)
+                return false;
+
+            return System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(a), Encoding.UTF8.GetBytes(b));
         }
 
 

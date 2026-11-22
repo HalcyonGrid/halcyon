@@ -46,7 +46,7 @@ and the capabilities would have been the same bug with another name, so the fix 
 An offer made before the upgrade has no row, so it cannot be accepted: the offering account offers again (that is the cost of the fix, and is in [upgrading.md](upgrading.md)).
 
 **Not changed, and worth knowing.** A friendship's calling cards are made for the accepter when they accept and for the offering account when "accepted" reaches them (`FriendsModule.OnGridInstantMessage`, which still
-trusts a grid instant message: the region's `grid_instant_message` handler is unauthenticated, ADR messaging/0001). That message makes a calling card and a presence update, never a friendship, so it cannot be used to make one.
+trusts a grid instant message: the region's `grid_instant_message` handler needs the grid key but trusts what a holder of it sends, ADR messaging/0001). That message makes a calling card and a presence update, never a friendship, so it cannot be used to make one.
 
 **A limit that stays, said plainly.** The recipient's cap (`MaxOffersPerAgent`, 200) drops the **oldest** offer when a new one arrives, so an attacker with 200 accounts, each making an offer, can push a victim's real, older offers out of the 200 places. The rate limit makes that slow (10 offers a minute for each account) but not impossible, and there is no cheap sound rule to tell a real offer from an attacker's: an offer from an existing friend is already worthless (accepting it changes nothing), but an attacker is not a friend, so "never evict a friend's offer" protects nothing that matters. The answer is the operator's: raise `MaxOffersPerAgent` (to 1000) where it is a concern, and block the accounts (`halcyon-admin`).
 

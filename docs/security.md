@@ -472,10 +472,21 @@ could also make a region buffer any amount of memory; a failing XML-RPC call ret
 
 Now: a process whose key is unset, empty or `null` **does not start** (`[Network] allow_insecure_grid_key = true` is the explicit, warned way to run an insecure throwaway grid); the send and the receive key are each
 checked; the key is compared in constant time (`CryptographicOperations.FixedTimeEquals`); **every interregion endpoint checks the key from the headers before it reads the body, and bounds the body** (table in
-[configuration.md](configuration.md#what-the-interregion-endpoints-of-a-region-take)); the five unauthenticated XML-RPC methods, and `expect_user`, need the key in the `Authorization` header and are reachable only at
+[configuration.md](configuration.md#what-the-interregion-endpoints-of-a-region-take)); the five XML-RPC methods that had no key, and `expect_user`, need the key in the `Authorization` header and are reachable only at
 `/xmlrpc/<method>`; and no remote caller is ever sent an exception's text or a stack trace (the log has it, with the caller's address). XML-RPC with a `DOCTYPE` was checked: it is refused as invalid XML before it is parsed.
 **What this does not do** (handoff brief 64 stages b and c): the key is still a bearer secret that works for every request, travels in clear text over plain HTTP unless a proxy or TLS is in front, and a holder of the
 real key can still do everything above. **Rotate the key if a region ran on the default**; if one did, treat what the key could do as done (look for objects rezzed by an owner who was not in the region).
+
+**Found in review of that fix, and fixed.** (1) A POST of **any path** with an LLSD content type (`application/llsd+xml`, `application/xml+llsd`, `application/llsd+json`) went to the LLSD route, which read the whole body
+with no bound and no key check (a 40 MB body to `/agent/x` was read, parsed and answered `200` after about 250 ms, where the same body as `text/html` got `401` at once). An LLSD content type now takes the LLSD route
+**only for a path an LLSD handler is registered for** (a region has one, `/MAP/MapItems/<handle>`); any other path is handled as if it had no LLSD type (a guarded `/agent/` answers `401` from the headers, an unknown path
+the XML-RPC entry's `404`), and the LLSD read is bounded (`BaseHttpServer.MaxLlsdRequestBytes`, 16 KiB on a region). (2) The grid, user and messaging servers read an XML-RPC body of any size, both as a method named
+in the body of a POST to `/` and at `/xmlrpc/<method>`; both now stop at 1 MiB (`BaseHttpServer.DefaultBodyBytes`) and answer `413` unread. (3) At debug level 5 and above the server read and logged a request's body
+before the guard looked at the key (an `expect_user` body carries a key); the dump now skips a guarded handler's body, reads at most 64 KiB, and no longer throws on a stream that cannot be read twice (debug level 5
+answered `500` to every request). (4) A grid key under 16 characters starts the process with a warning (never quoting the key). (5) A region key that begins with `$` is refused: the region expands no `$NAME` in its
+configuration, so it would have been sent as that text. (6) The XML-RPC call (`XmlRpcWire.Send`) never follows a redirect, so the key in its `Authorization` header cannot be carried to another host. (7) The grid
+server compared a region's registration keys with `==` (now constant time) and **wrote the received and the expected keys into its log** when a region failed to register; the line now names the region and no key.
+A start-up gate that exits on a failed key check cannot be driven from a test, so a source guard (`GridKeyStartupGateGuardTests`) holds each process's start-up to that call.
 
 ## A user who is not in a group is not a member of it
 

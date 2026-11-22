@@ -204,6 +204,8 @@ namespace Halcyon.Framework
             webRequest.Method = "POST";
             webRequest.ContentType = "text/xml";
             webRequest.AllowWriteStreamBuffering = true;
+            // Never follow a redirect: the call can carry the grid key in Authorization, and a redirect (from a compromised or misconfigured peer, or a proxy) could name another host.
+            webRequest.AllowAutoRedirect = false;
             if (authorization != null)
                 webRequest.Headers[HttpRequestHeader.Authorization] = authorization;
             if (timeout > 0)

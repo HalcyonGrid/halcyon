@@ -64,10 +64,11 @@ namespace Halcyon.Framework.Servers.HttpServer
         public Func<System.Collections.Specialized.NameValueCollection, bool> Authorize { get; set; }
 
         /// <summary>
-        /// The most bytes of body the handler reads; 0 (the default) reads whatever arrives, as every handler always has. A request that declares more, or sends more without declaring it,
+        /// The most bytes of body the handler reads, <see cref="BaseHttpServer.DefaultBodyBytes"/> (1 MiB) unless set: the grid, user and messaging servers' methods never take more, and a handler
+        /// with no bound let any caller make the process buffer any amount. 0 reads whatever arrives. A request that declares more, or sends more without declaring it,
         /// is answered <c>413</c> without being read to the end. Checked after <see cref="Authorize"/>.
         /// </summary>
-        public long MaxRequestBytes { get; set; }
+        public long MaxRequestBytes { get; set; } = BaseHttpServer.DefaultBodyBytes;
 
         public override byte[] Handle(string path, Stream request, OSHttpRequest httpRequest, OSHttpResponse httpResponse)
         {
