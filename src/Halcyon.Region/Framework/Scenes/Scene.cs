@@ -4862,19 +4862,51 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
+        /// <summary>How long the release call waits between two tries to resolve the departing region (the departing region waits 10 s for the call).</summary>
+        internal TimeSpan ReleaseRetryInterval { get; set; } = TimeSpan.FromMilliseconds(2500);
+
+        /// <summary>How long the release call keeps trying to resolve the departing region: inside the 10 s the departing region waits, with room for the call itself.</summary>
+        internal TimeSpan ReleaseRetryWindow { get; set; } = TimeSpan.FromSeconds(7);
+
         /// <summary>
         /// Tells the region the avatar came from that the viewer has contacted this one. The call goes to the address <b>this region</b> resolves for the departing region (the grid's record of
         /// it) and carries the grid key: the address the departing region wrote into its message (<paramref name="uri"/>) is never called (handoff brief 64 stage b, item 2: a forged
-        /// callback address was a way to make this region send its grid key anywhere). A departing region this one cannot resolve is not called, and the crossing is left to time out and roll back.
+        /// callback address was a way to make this region send its grid key to any host). <paramref name="remembered"/> is the record this region resolved for the departing region when the avatar
+        /// arrived (a known neighbour's, or the grid's answer); it is used first. A departing region that cannot be resolved now (the grid server does not answer) is tried again every
+        /// <see cref="ReleaseRetryInterval"/> for <see cref="ReleaseRetryWindow"/>, in the background, because the departing region rolls the crossing back if the call has not come in 10 s while the
+        /// viewer is already here (review of brief 64b, item 4). A region that cannot be resolved at all is never called.
         /// </summary>
-        public void SendReleaseAgent(ulong regionHandle, UUID id, string uri)
+        public void SendReleaseAgent(ulong regionHandle, UUID id, string uri, SimpleRegionInfo remembered = null)
         {
-            SimpleRegionInfo departing = ResolveRegisteredRegion(regionHandle);
-            string resolved = departing == null ? String.Empty : departing.InsecurePublicHTTPServerURI + "/agent/" + id + "/" + regionHandle + "/release/";
-            if (!String.IsNullOrEmpty(uri) && uri != resolved)
+            SimpleRegionInfo departing = remembered ?? ResolveRegisteredRegion(regionHandle);
+            if (!String.IsNullOrEmpty(uri) && uri != ReleaseAddress(departing, regionHandle, id))
                 m_log.WarnFormat("[SCENE]: The release address in the child agent update for {0} is not the one this region resolves for region {1}: the resolved one is used", id, regionHandle);
 
-            m_interregionCommsOut.SendReleaseAgent(regionHandle, id, resolved);
+            if (m_interregionCommsOut.SendReleaseAgent(regionHandle, id, ReleaseAddress(departing, regionHandle, id)) || departing != null)
+                return;
+
+            // Not a region of this process and not one the grid could be asked about just now: try again for a while without holding this thread.
+            m_log.WarnFormat("[SCENE]: The departing region {0} of {1} could not be resolved: trying again for {2} s", regionHandle, id, (int)ReleaseRetryWindow.TotalSeconds);
+            Util.FireAndForget(delegate (object o)
+            {
+                System.Diagnostics.Stopwatch waited = System.Diagnostics.Stopwatch.StartNew();
+                while (waited.Elapsed + ReleaseRetryInterval <= ReleaseRetryWindow)
+                {
+                    Thread.Sleep(ReleaseRetryInterval);
+                    SimpleRegionInfo found = ResolveRegisteredRegion(regionHandle);
+                    if (found != null)
+                    {
+                        m_interregionCommsOut.SendReleaseAgent(regionHandle, id, ReleaseAddress(found, regionHandle, id));
+                        return;
+                    }
+                }
+                m_log.WarnFormat("[SCENE]: The departing region {0} of {1} could not be resolved: the release call was not sent", regionHandle, id);
+            });
+        }
+
+        private static string ReleaseAddress(SimpleRegionInfo departing, ulong regionHandle, UUID id)
+        {
+            return departing == null ? String.Empty : departing.InsecurePublicHTTPServerURI + "/agent/" + id + "/" + regionHandle + "/release/";
         }
 
         /// <summary>

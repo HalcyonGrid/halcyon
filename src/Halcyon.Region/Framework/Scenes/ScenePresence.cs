@@ -287,6 +287,9 @@ namespace Halcyon.Region.Framework.Scenes
         object m_callbackLock = new object();
         string m_callbackURI;
         ulong m_rootRegionHandle;
+        /// <summary>The record this region resolved for the region the avatar came from, when the avatar arrived: what the release call is sent to (review of brief 64b, item 4).</summary>
+        volatile SimpleRegionInfo m_departingRegion;
+        internal SimpleRegionInfo DepartingRegion { get { return m_departingRegion; } }
         ulong m_callbackTime;
 
         private IScriptModule[] m_scriptEngines;
@@ -1668,7 +1671,7 @@ namespace Halcyon.Region.Framework.Scenes
             if (!String.IsNullOrEmpty(callbackURI))
             {
                 m_log.WarnFormat("[SCENE PRESENCE]: Releasing agent for {0} in URI {1}", this.Name, callbackURI);
-                Scene.SendReleaseAgent(m_rootRegionHandle, UUID, callbackURI);
+                Scene.SendReleaseAgent(m_rootRegionHandle, UUID, callbackURI, m_departingRegion);
             }
             if (ControllingClient.DebugCrossings && fromViewer && (m_callbackTime != 0))
             {
@@ -4438,6 +4441,34 @@ namespace Halcyon.Region.Framework.Scenes
             cAgent.ActiveGroupID = m_controllingClient.ActiveGroupId;
         }
 
+        /// <summary>
+        /// An update that expects a release call (it names a callback) names the region the avatar came from: this region resolves it now, while the grid server is there to ask, and keeps its own
+        /// record for the release. A region that is already a known neighbour costs nothing; any other is asked about in the background, so the update is not held up by the grid server.
+        /// </summary>
+        internal void ExpectRelease(ulong regionHandle, string callbackUri)
+        {
+            m_rootRegionHandle = regionHandle;
+            m_callbackURI = callbackUri;
+            m_callbackTime = Util.GetLongTickCount();
+            m_departingRegion = null;
+            if (IsBot || String.IsNullOrEmpty(callbackUri) || regionHandle == 0)
+                return;
+
+            SimpleRegionInfo known = m_scene.GetKnownRegion(regionHandle);
+            if (known != null)
+            {
+                m_departingRegion = known;
+                return;
+            }
+
+            Util.FireAndForget(delegate (object o)
+            {
+                SimpleRegionInfo resolved = m_scene.ResolveRegisteredRegion(regionHandle);
+                if (m_rootRegionHandle == regionHandle)
+                    m_departingRegion = resolved;
+            });
+        }
+
         public void CopyFrom(AgentData cAgent)
         {
             SceneObjectPart satOnPart = null;
@@ -4446,9 +4477,7 @@ namespace Halcyon.Region.Framework.Scenes
 
             AvatarMovesWithPart = !cAgent.AvatarAsAPrim;    // default (false) in protocol is legacy value (AvatarMovesWithPart==true).
 
-            m_rootRegionHandle = cAgent.RegionHandle;
-            m_callbackURI = cAgent.CallbackURI;
-            m_callbackTime = Util.GetLongTickCount();
+            ExpectRelease(cAgent.RegionHandle, cAgent.CallbackURI);
 
             lock(m_posInfo)
             {
