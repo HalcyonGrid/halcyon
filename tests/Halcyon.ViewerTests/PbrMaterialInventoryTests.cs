@@ -220,6 +220,8 @@ namespace Halcyon.IntegrationTests.Viewer
             UUID item = SeedMaterialItem(alice, Unique("existing material"));
             await using (ViewerSession viewer = await ViewerSession.LogIn(World, alice))
             {
+                // The client fetches the seed after the handshake: under load the capability was not there yet ("not currently available", seen with four shards at once).
+                await LoginTests.WaitFor(() => viewer.Client.Network.CurrentSim.Caps != null && viewer.Client.Network.CurrentSim.Caps.IsEventQueueRunning, "the event queue to run");
                 await viewer.Client.Inventory.RequestUpdateMaterialAgentInventoryAsync(AMaterial(0.5f, texture), item);
 
                 Row after = Items(alice).Single(i => i.Id == item);

@@ -168,6 +168,48 @@ process wins the bind). A test that needs the number reads it back from the serv
 `TestPorts.Free()`; it never names a number. Only a test of a documented port (a configuration default or a launch line) may
 name one, and it must not bind it.
 
+## The headless viewer tests, in shards
+
+`tests/Halcyon.ViewerTests` starts its own grid for the whole run (MySQL, WHIP, the grid servers, Aperture, the inventory and
+offline message copies, Valkey and a region) and a LibreMetaverse client logs in to it. It **does not use the developer grid
+or the Compose test grid and needs none of their ports**: every port it opens (the servers, the regions' HTTP and UDP, MySQL,
+WHIP, Valkey, the proxies) is free when the run picks it (`ChildProcess.FreeTcpPort`, `FreeUdpPort`, or a container's random
+mapped port), so the suite runs beside a developer grid that holds 8000 to 9001, beside another run, and beside a viewer. (The
+container tests and `grid:up` are the ones that need those ports.) Nothing in a run is shared with another run but the Docker
+daemon.
+
+| Command | What it does |
+| --- | --- |
+| `mise run test:integration` | the integration suites one after the other, this one as a single process; keeps the MySQL container for the next run (`HALCYON_TEST_REUSE_DB=1`) |
+| `dotnet test tests/Halcyon.ViewerTests` | the same suite by hand; the container is removed at the end unless you set `HALCYON_TEST_REUSE_DB=1` yourself (13 s saved per run, and the container stays until `mise run test:integration:stop`) |
+| `mise run test:viewer` | the same suite in shards: several `dotnet test --no-build` processes at once, each with its own MySQL and grid and a share of the fixtures |
+| `HALCYON_VIEWER_SHARDS=6 mise run test:viewer` | the shard count: default `min(4, cores / 8)`; `1` is one process and the whole assembly, which is today's serial run |
+| `HALCYON_TEST_TIMINGS=1 dotnet test ...` | at the end of the run, one line per fixture (tests, set-up and tear-down gap, test bodies) and the ten slowest tests, on the console and in `viewer-test-timings.txt` (`HALCYON_TEST_TIMINGS_FILE` names another file) |
+
+How the shards work, so that you can trust or distrust them: `eng/viewer_shards.py` lists the tests (`dotnet test --list-tests`),
+divides the fixtures by weight (`tests/Halcyon.ViewerTests/shard-weights.json`, seconds per fixture; **a fixture that is not in
+the file gets the median weight**, so a new fixture is never left out), starts the shards with one results directory each
+(`artifacts/viewer-tests/<time>/shard-N`: results, output and timing report), and then **fails when the tests that ran do not add
+up to the tests that were listed, fixture by fixture**, or when any shard failed. `TlsViewerTests` and `TlsLoadMeasurementTests`
+always share a shard (they start Caddy on the host network, one per host). `HALCYON_TEST_REUSE_DB` is ignored with more than one
+shard: several processes would race to create the one reused container. After a change that moves the time between fixtures,
+refresh the weights from a finished run with `python3 eng/viewer_shards.py --update-weights artifacts/viewer-tests/<time>`
+(or `--update-weights-after` on the run itself), and commit the file. The runner's own tests need no Docker: `mise run test:viewer:runner`.
+
+Things to know about shards. A shard is a whole world, about 3 GB of memory and about 20 processes, and a shard's own start (30
+to 50 s) and stop are paid by each of them, so the gain stops at a few shards; four loaded this machine's 32 cores. The tests that
+measure time (the walk and crossing fixtures, `NeighbourTests`) need CPU to spare, so keep the shard count at or under cores / 8.
+CI runs the suite serially (`test:integration`); its runners have two to four cores.
+
+The test MySQL container runs without durability: no binary log, the redo log flushed once a second, no doublewrite buffer and the
+data directory in memory (`HalcyonDatabase.cs`, shared by both integration suites). A test database is thrown away at the end of
+the run, and this made account creation 2.3 times faster and the database-heavy fixtures about a quarter quicker.
+
+Where the time goes (one serial run, 349 tests, a loaded 32-core machine): about 30 s for the world's start and 10 s for its
+stop, 10 to 20 s for each fixture that starts a region of its own (4 s per region), and the rest in the tests' bodies: an
+account creation is about 0.3 s, a login 0.75 s, and the waits that tests ask for (a quiet window of 6 s to show that nothing
+arrives, a border walk, a 200-item prim) are the long ones. `HALCYON_TEST_TIMINGS=1` shows which.
+
 ## Docker Desktop, macOS and Windows
 
 Host networking is native on Linux with Docker Engine. **Docker Desktop** runs containers in a virtual machine, and its

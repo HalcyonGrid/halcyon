@@ -275,3 +275,4 @@ mise.local.toml
 
 # Local working directory for running the servers from the editor
 /run/
+__pycache__/

@@ -85,10 +85,16 @@ namespace Halcyon.IntegrationTests
             s_reuse = reuse == "1" || String.Equals(reuse, "true", StringComparison.OrdinalIgnoreCase);
 
             // The schema dumps predate strict mode (zero dates, implicit defaults).
+            // The rest is for speed (brief 60): a test database is thrown away at the end of the run, so it never needs to survive a crash.
+            // No binary log, the redo log flushed once a second instead of at every commit, no doublewrite buffer, and the data directory
+            // in memory (tmpfs). Account creation went from 590 to 260 ms and the viewer suite's database-heavy fixtures ran about 23% faster.
+            // Nothing the tests assert on depends on durability. The flags are part of a reused container's identity
+            // (HALCYON_TEST_REUSE_DB): the first run after this change makes a new container.
             s_container = new MySqlBuilder("mysql:8.4")
                 .WithUsername("root")
                 .WithPassword("halcyon-test")
-                .WithCommand("--sql-mode=")
+                .WithCommand("--sql-mode=", "--skip-log-bin", "--innodb-flush-log-at-trx-commit=2", "--innodb-doublewrite=0")
+                .WithTmpfsMount("/var/lib/mysql")
                 .WithLabel("halcyon.integration-tests", "mysql")
                 .WithReuse(s_reuse)
                 .Build();
