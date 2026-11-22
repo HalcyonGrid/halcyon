@@ -36,6 +36,10 @@ WEIGHTS_FILE = os.path.join(ROOT, "tests", "Halcyon.ViewerTests", "shard-weights
 # admin address is one per host: two of them at once would collide.
 PINNED_TOGETHER = [("TlsViewerTests", "TlsLoadMeasurementTests")]
 
+# [Explicit] tests, by fixture class name: listed, but never run by a filter (TlsLoadMeasurementTests: a measurement of minutes). When one
+# is added, add it here: until then the totals check fails for its fixture with "N tests listed, N - 1 ran".
+EXPLICIT_TESTS = {"TlsLoadMeasurementTests": 1}
+
 TRX_NS = {"t": "http://microsoft.com/schemas/VisualStudio/TeamTest/2010"}
 TIMING_LINE = re.compile(r"^\s+(\S+)\s+(\d+)\s+(\d+\.\d)\s+(\d+\.\d)\s*$")
 
@@ -225,10 +229,22 @@ def run(args):
         fixtures = {f: count for f, count in fixtures.items() if short_name(f) in wanted}
     shards = min(shards, len(fixtures))
 
+    # An [Explicit] test is listed, but a filter that names only its class does not run it and the results do not have it: those tests
+    # are taken out of what is expected. (The listing does not say which tests are explicit; a new one shows as "listed, 0 ran".)
+    selectable = dict(fixtures)
+    explicit = {}
+    for fixture in fixtures:
+        count = min(EXPLICIT_TESTS.get(short_name(fixture), 0), fixtures[fixture])
+        if count:
+            selectable[fixture] -= count
+            explicit[fixture] = count
+
     groups = plan(fixtures, load_weights(), shards) if shards > 1 else [sorted(fixtures)]
     stamp = time.strftime("%Y%m%d-%H%M%S")
     results = args.results_dir or os.path.join(ROOT, "artifacts", "viewer-tests", stamp)
-    print("viewer tests: %d tests in %d fixtures, %d shard(s), results in %s" % (sum(fixtures.values()), len(fixtures), shards, results))
+    print("viewer tests: %d tests in %d fixtures, %d shard(s), results in %s" % (sum(selectable.values()), len(fixtures), shards, results))
+    if explicit:
+        print("explicit tests, not run: " + ", ".join("%s (%d)" % (short_name(f), n) for f, n in sorted(explicit.items())))
 
     environment = dict(os.environ)
     environment["HALCYON_TEST_TIMINGS"] = "1"
@@ -243,20 +259,20 @@ def run(args):
             folder = os.path.join(results, "shard-%d" % index)
             os.makedirs(folder, exist_ok=True)
             command = list(base)
-            if shards > 1 or args.only:
-                # What a shard runs: its fixtures. (--simulate-dropped is the test of the totals check: the shard is told one fixture less.)
-                run_group = [f for f in group if short_name(f) != args.simulate_dropped]
-                if not run_group:
-                    # An empty filter would select every test.
-                    print("shard %d: nothing to run, not started" % index)
-                    continue
-                command += ["--filter", build_filter(run_group)]
+            # What a shard runs: its fixtures, always by a filter, even for one shard. (--simulate-dropped is the test of the totals
+            # check: the shard is told one fixture less.)
+            run_group = [f for f in group if short_name(f) != args.simulate_dropped]
+            if not run_group:
+                # An empty filter would select every test.
+                print("shard %d: nothing to run, not started" % index)
+                continue
+            command += ["--filter", build_filter(run_group)]
             command += ["--logger", "trx;LogFileName=shard-%d.trx" % index, "--results-directory", folder]
             shard_environment = dict(environment)
             shard_environment["HALCYON_TEST_TIMINGS_FILE"] = os.path.join(folder, "timings.txt")
             log = open(os.path.join(folder, "output.log"), "w", encoding="utf-8")
             processes.append((index, group, folder, log, subprocess.Popen(command, cwd=ROOT, env=shard_environment, stdout=log, stderr=subprocess.STDOUT)))
-            print("shard %d: %d fixtures, %d tests, started" % (index, len(group), sum(fixtures[f] for f in group)))
+            print("shard %d: %d fixtures, %d tests, started" % (index, len(group), sum(selectable.get(f, 0) for f in group)))
 
         exits = {}
         pending = {index for index, *_ in processes}
@@ -288,9 +304,9 @@ def run(args):
         failed += ["shard %d: %s" % (index, name) for name in shard_failed]
         print("shard %d: %d tests, %d failed" % (index, total, len(shard_failed)))
 
-    problems += check_totals(fixtures, ran)
+    problems += check_totals(selectable, ran)
     print("")
-    print("all shards: %d tests listed, %d ran, %d failed, %d s wall" % (sum(fixtures.values()), sum(ran.values()), len(failed), wall))
+    print("all shards: %d tests listed, %d ran, %d failed, %d s wall" % (sum(selectable.values()), sum(ran.values()), len(failed), wall))
     for name in failed:
         print("FAILED " + name)
     for problem in problems:

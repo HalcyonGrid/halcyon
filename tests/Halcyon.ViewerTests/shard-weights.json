@@ -1,215 +1,211 @@
 {
  "seconds": {
   "AgentProfileTests": {
-   "body": 48.8,
+   "body": 25.8,
    "setup": 0.0
   },
   "AisTests": {
-   "body": 34.3,
+   "body": 13.9,
    "setup": 0.0
   },
   "AnimatedMeshTests": {
-   "body": 134.8,
+   "body": 118.3,
    "setup": 0.0
   },
   "AvatarPickerSearchCapabilityTests": {
-   "body": 18.1,
+   "body": 7.4,
    "setup": 0.0
   },
   "BakesOnMeshTests": {
-   "body": 45.9,
+   "body": 32.2,
    "setup": 0.0
   },
   "BigTaskInventoryTests": {
-   "body": 243.1,
+   "body": 213.9,
    "setup": 0.0
   },
   "BotOutfitFromPrimTests": {
-   "body": 84.4,
+   "body": 54.4,
    "setup": 0.0
   },
   "BotPartnerTests": {
-   "body": 75.3,
+   "body": 71.2,
    "setup": 0.0
   },
   "CapabilityCanaryTests": {
-   "body": 4.1,
+   "body": 1.7,
    "setup": 0.0
   },
   "CrossAgentInventoryCopyTests": {
-   "body": 6.6,
+   "body": 3.0,
    "setup": 0.0
   },
   "CrossingBridgeTests": {
-   "body": 111.5,
-   "setup": 11.9
+   "body": 103.5,
+   "setup": 9.9
   },
   "DefaultOutfitLoginTests": {
-   "body": 6.5,
+   "body": 2.1,
    "setup": 0.0
   },
   "DisplayNameTests": {
-   "body": 58.2,
+   "body": 34.3,
    "setup": 0.0
   },
   "EnvironmentTests": {
-   "body": 37.6,
-   "setup": 13.3
+   "body": 29.4,
+   "setup": 8.4
   },
   "EstateCapabilityTests": {
-   "body": 17.4,
-   "setup": 14.0
+   "body": 13.9,
+   "setup": 8.2
   },
   "FriendshipCapabilityTests": {
-   "body": 57.2,
+   "body": 31.9,
    "setup": 0.0
   },
   "GodRezObjectTests": {
-   "body": 62.5,
-   "setup": 18.3
+   "body": 61.1,
+   "setup": 13.8
   },
   "GroupBanCapabilityTests": {
-   "body": 40.9,
+   "body": 25.8,
    "setup": 0.0
   },
   "GroupInvitationCapabilityTests": {
-   "body": 35.4,
+   "body": 23.8,
    "setup": 0.0
   },
   "GroupMemberDataPagingTests": {
-   "body": 30.4,
+   "body": 21.0,
    "setup": 0.0
   },
   "GroupTests": {
-   "body": 64.7,
-   "setup": 3.5
+   "body": 55.9,
+   "setup": 3.8
   },
   "ImBridgeRoundTripTests": {
-   "body": 151.3,
-   "setup": 13.7
+   "body": 120.8,
+   "setup": 12.1
   },
   "InventoryAndAssetTests": {
-   "body": 3.0,
-   "setup": 2.0
-  },
-  "InventoryLoginTests": {
-   "body": 4.3,
+   "body": 2.2,
    "setup": 0.0
   },
+  "InventoryLoginTests": {
+   "body": 3.2,
+   "setup": 1.7
+  },
   "InventoryServiceTests": {
-   "body": 5.4,
+   "body": 3.7,
    "setup": 0.0
   },
   "LibraryTests": {
-   "body": 15.6,
+   "body": 11.4,
    "setup": 0.0
   },
   "LoginResponseParserRulesTests": {
-   "body": 2.7,
+   "body": 1.7,
    "setup": 0.0
   },
   "LoginTests": {
-   "body": 6.7,
+   "body": 4.5,
    "setup": 0.0
   },
   "LookalikeNamesViewerTests": {
-   "body": 4.6,
-   "setup": 8.5
+   "body": 4.0,
+   "setup": 7.7
   },
   "LslSyntaxTests": {
-   "body": 2.4,
-   "setup": 0.1
+   "body": 2.1,
+   "setup": 0.0
   },
   "NeighbourTests": {
-   "body": 14.3,
-   "setup": 7.1
+   "body": 13.7,
+   "setup": 7.6
   },
   "NotecardEmbeddedItemTests": {
-   "body": 15.4,
+   "body": 13.5,
    "setup": 0.0
   },
   "NotecardRecordTests": {
-   "body": 64.9,
+   "body": 54.8,
    "setup": 0.0
   },
   "NotecardTaskCapabilityTests": {
-   "body": 31.8,
+   "body": 31.9,
    "setup": 0.0
   },
   "NotecardTaskFixesTests": {
-   "body": 76.7,
+   "body": 80.6,
    "setup": 0.0
   },
   "OfflineMessageTests": {
-   "body": 40.1,
+   "body": 35.8,
    "setup": 0.0
   },
   "PbrMaterialDocumentTests": {
-   "body": 10.4,
+   "body": 8.1,
    "setup": 0.0
   },
   "PbrMaterialInventoryTests": {
-   "body": 34.4,
-   "setup": 0.0
+   "body": 31.1,
+   "setup": 0.2
   },
   "PbrMaterialTests": {
-   "body": 47.1,
-   "setup": 0.0
+   "body": 47.8,
+   "setup": 0.1
   },
   "PbrOverrideTests": {
-   "body": 32.9,
-   "setup": 0.0
+   "body": 33.2,
+   "setup": 0.2
   },
   "ReadOfflineMessagesCapabilityTests": {
-   "body": 23.5,
+   "body": 17.2,
    "setup": 0.0
   },
   "RegionTests": {
-   "body": 8.6,
+   "body": 4.8,
    "setup": 0.0
   },
   "ScriptEnvironmentTests": {
-   "body": 32.2,
-   "setup": 16.7
+   "body": 32.0,
+   "setup": 11.2
   },
   "SeededContentsTestBoxTests": {
-   "body": 13.4,
-   "setup": 5.3
+   "body": 12.8,
+   "setup": 5.8
   },
   "SimulatorFeaturesTests": {
-   "body": 1.2,
+   "body": 0.9,
    "setup": 0.0
   },
   "TaskInventoryTests": {
-   "body": 20.8,
+   "body": 21.3,
    "setup": 0.0
   },
   "TestGridDataTests": {
-   "body": 12.4,
-   "setup": 0.0
-  },
-  "TlsLoadMeasurementTests": {
-   "body": 0.0,
+   "body": 6.3,
    "setup": 0.0
   },
   "TlsViewerTests": {
-   "body": 4.5,
-   "setup": 8.6
+   "body": 4.3,
+   "setup": 9.5
   },
   "TransferPermissionsTests": {
-   "body": 50.6,
-   "setup": 0.3
+   "body": 45.6,
+   "setup": 0.5
   },
   "UnicodeCorpusViewerTests": {
-   "body": 14.1,
-   "setup": 8.5
+   "body": 14.4,
+   "setup": 7.7
   },
   "ViewerAssetTests": {
-   "body": 4.4,
-   "setup": 0.1
+   "body": 3.9,
+   "setup": 0.0
   },
   "WalkAnimationMeasurementTests": {
-   "body": 59.9,
+   "body": 58.5,
    "setup": 0.0
   }
  }
