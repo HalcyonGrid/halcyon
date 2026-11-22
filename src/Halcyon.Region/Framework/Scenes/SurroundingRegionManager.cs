@@ -127,6 +127,21 @@ namespace Halcyon.Region.Framework.Scenes
         private Dictionary<ulong, KnownNeighborRegion> _knownNeighbors = new Dictionary<ulong, KnownNeighborRegion>();
 
         /// <summary>
+        /// The regions the grid server has registered near this one, with the grid's own host and ports: a neighbour message is believed for its handle only, and never for a host
+        /// (handoff brief 64 stage b, item 4).
+        /// </summary>
+        private RegisteredRegions _registered;
+
+        /// <summary>
+        /// The grid's answer to "which regions are registered near this one". The default asks the grid server; a test sets its own.
+        /// </summary>
+        public RegisteredRegions Registered
+        {
+            get { return _registered; }
+            set { _registered = value; }
+        }
+
+        /// <summary>
         /// Timer used to manage up/down checks for regions
         /// </summary>
         private Timer _regionHeartbeatTimer;
@@ -169,6 +184,7 @@ namespace Halcyon.Region.Framework.Scenes
             _scene = myRegion;
             _gridSendKey = gridSendKey;
             _reconcileAfterSecs = (ulong)Util.RandomClass.Next(NEIGHBOR_RECONCILIATION_TIME_RANGE_SECS.Item1, NEIGHBOR_RECONCILIATION_TIME_RANGE_SECS.Item2);
+            _registered = new RegisteredRegions(AskTheGridForRegisteredRegions);
             _regionHeartbeatTimer = new Timer(async (object state) => await DoRegionHeartbeat(state), null, NEIGHBOR_PING_FREQUENCY_SECS * 1000, NEIGHBOR_PING_FREQUENCY_SECS * 1000);
 
             //register HTTP comms
@@ -181,7 +197,7 @@ namespace Halcyon.Region.Framework.Scenes
         {
             if (CheckAuthorization(httpRequest, httpResponse))
             {
-                return UnpackMessageAndCallHandler(request, httpRequest, httpResponse, this.HandleNeighborPing);
+                return UnpackMessageAndCallHandler(request, httpRequest, httpResponse, MessageType.Heartbeat);
             }
             else
             {
@@ -193,7 +209,7 @@ namespace Halcyon.Region.Framework.Scenes
         {
             if (CheckAuthorization(httpRequest, httpResponse))
             {
-                return UnpackMessageAndCallHandler(request, httpRequest, httpResponse, this.HandleNeighborUp);
+                return UnpackMessageAndCallHandler(request, httpRequest, httpResponse, MessageType.Up);
             }
             else
             {
@@ -205,7 +221,7 @@ namespace Halcyon.Region.Framework.Scenes
         {
             if (CheckAuthorization(httpRequest, httpResponse))
             {
-                return UnpackMessageAndCallHandler(request, httpRequest, httpResponse, this.HandleNeighborDown);
+                return UnpackMessageAndCallHandler(request, httpRequest, httpResponse, MessageType.Down);
             }
             else
             {
@@ -227,16 +243,16 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// Unpacks the message sent from a neighboring region and calls the given handler
+        /// Unpacks the message sent from a neighboring region and acts on it. Only the region handle is taken from the body: the region the message is about must be one the grid server
+        /// has registered (a heartbeat or an up message from a handle the grid does not know is refused with <c>403</c>), and what is kept and later called is the grid's record of it, never the
+        /// host and ports the body names (handoff brief 64 stage b, item 4).
         /// </summary>
-        /// <param name="request"></param>
-        /// <param name="httpResponse"></param>
-        /// <param name="handler"></param>
-        /// <returns></returns>
-        private string UnpackMessageAndCallHandler(Stream request, OSHttpRequest httpRequest, OSHttpResponse httpResponse, Action<SimpleRegionInfo> handler)
+        private string UnpackMessageAndCallHandler(Stream request, OSHttpRequest httpRequest, OSHttpResponse httpResponse, MessageType type)
         {
             try
             {
+                long arrivedAt = _registered.Now();
+
                 // A neighbour's region info is a few hundred bytes: the key has been checked, and no more than the control bound is read (handoff brief 64 stage a).
                 byte[] binaryLLSD;
                 if (!Halcyon.Region.CoreModules.ServiceConnectors.Interregion.InterregionBounds.TryRead(request, httpRequest, Halcyon.Region.CoreModules.ServiceConnectors.Interregion.InterregionBounds.ControlBytes, out binaryLLSD))
@@ -246,10 +262,33 @@ namespace Halcyon.Region.Framework.Scenes
                 }
 
                 OSDMap regionInfoPackage = (OSDMap)OSDParser.DeserializeLLSDBinary(binaryLLSD);
-                RegionInfo regionInfo = new RegionInfo();
-                regionInfo.UnpackRegionInfoData(regionInfoPackage);
+                RegionInfo claimed = new RegionInfo();
+                claimed.UnpackRegionInfoData(regionInfoPackage);
+                ulong handle = claimed.RegionHandle;
 
-                handler(regionInfo);
+                if (type == MessageType.Down)
+                {
+                    // A region going away is believed only for a neighbour this region already knows; for anything else there is nothing to forget.
+                    SimpleRegionInfo known = GetKnownNeighborByHandle(handle);
+                    if (known != null)
+                        HandleNeighborDown(known);
+                }
+                else
+                {
+                    // A heartbeat from a neighbour already known needs no lookup; everything else is answered from what the grid server says is registered now.
+                    SimpleRegionInfo registered = (type == MessageType.Heartbeat ? GetKnownNeighborByHandle(handle) : null) ?? _registered.Resolve(handle, arrivedAt);
+                    if (registered == null || handle == _scene.RegionInfo.RegionHandle)
+                    {
+                        _log.WarnFormat("[SURROUNDING REGIONS]: A {0} message from {1} about region {2} refused: the grid server has no such region registered near this one", type, httpRequest?.RemoteIPEndPoint, handle);
+                        httpResponse.StatusCode = 403;
+                        return "Unknown region";
+                    }
+
+                    if (type == MessageType.Up)
+                        HandleNeighborUp(registered);
+                    else
+                        HandleNeighborPing(registered);
+                }
 
                 httpResponse.StatusCode = 200;
                 return "OK";
@@ -261,6 +300,19 @@ namespace Halcyon.Region.Framework.Scenes
                 httpResponse.StatusCode = 500;
                 return "Error";
             }
+        }
+
+        /// <summary>One question to the grid server: the regions registered within the draw distance of this one, with the grid's own hosts and ports.</summary>
+        private List<SimpleRegionInfo> AskTheGridForRegisteredRegions()
+        {
+            var grid = _scene.CommsManager.GridService;
+            if (grid == null)
+                return new List<SimpleRegionInfo>();
+
+            Task<List<SimpleRegionInfo>> task = grid.RequestNeighbors2Async(_scene.RegionInfo.RegionLocX, _scene.RegionInfo.RegionLocY, MAX_DRAW_DISTANCE);
+            if (!task.Wait(NEIGHBOR_HANDLER_TIMEOUT))
+                throw new TimeoutException("The grid server did not answer in time.");
+            return task.Result;
         }
 
         /// <summary>

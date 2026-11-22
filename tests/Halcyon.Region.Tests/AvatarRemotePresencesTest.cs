@@ -73,6 +73,7 @@ namespace Halcyon.Region.Tests
         {
             mockScene = SceneHelper.CreateScene(0, 1000, 1000);
             mockScene.RegisterModuleInterface<IEventQueue>(new Halcyon.Testing.MockEventQueue());
+            mockScene.SurroundingRegions.Registered = SurroundingRegionManagerTests.TestGridView((int)((Halcyon.Framework.Servers.HttpServer.BaseHttpServer)mockScene.CommsManager.HttpServer).Port);
 
             neighbor1left0up = SceneHelper.CreateScene(0, 999, 1000);
             neighbor2left0up = SceneHelper.CreateScene(0, 998, 1000);
