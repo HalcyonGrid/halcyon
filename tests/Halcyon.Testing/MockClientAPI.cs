@@ -432,7 +432,7 @@ namespace Halcyon.Testing
         public event SetEstateFlagsRequest OnSetEstateFlagsRequest;
 
 
-        public event SetEstateTerrainDetailTexture OnSetEstateTerrainDetailTexture;
+        public event SetEstateTerrainDetailTextures OnSetEstateTerrainDetailTextures;
 
         public event SetEstateTerrainTextureHeights OnSetEstateTerrainTextureHeights;
 
@@ -677,9 +677,19 @@ namespace Halcyon.Testing
                 GenericStreamingMessagesSent.Add((method, data));
         }
 
+        /// <summary>The region handshakes sent to this client (the arguments of each), oldest first.</summary>
+        public List<RegionHandshakeArgs> RegionHandshakes { get; } = new List<RegionHandshakeArgs>();
+
         public void SendRegionHandshake(RegionInfo regionInfo, RegionHandshakeArgs args)
         {
+            lock (RegionHandshakes)
+                RegionHandshakes.Add(args);
+        }
 
+        /// <summary>The viewer's <c>texturedetail</c> estate message, as the client stack hands it on (handoff brief 61): the parsed entries, one event.</summary>
+        public void RaiseTerrainDetailTextures(IReadOnlyList<KeyValuePair<int, LibreMetaverse.UUID>> entries)
+        {
+            OnSetEstateTerrainDetailTextures?.Invoke(this, entries);
         }
 
         public void SendChatMessage(string message, byte type, LibreMetaverse.Vector3 fromPos, string fromName, LibreMetaverse.UUID fromAgentID, LibreMetaverse.UUID ownerID, byte source, byte audible)

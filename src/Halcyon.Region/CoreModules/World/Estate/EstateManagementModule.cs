@@ -27,12 +27,15 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Security;
 using log4net;
 using Halcyon.Configuration;
 using LibreMetaverse;
 using Halcyon.Framework;
+using Halcyon.Framework.Materials;
+using Halcyon.Region.CoreModules.Avatar.DisplayNames;
 using Halcyon.Region.CoreModules.World.Terrain;
 using Halcyon.Region.Framework.Interfaces;
 using Halcyon.Region.Framework.Scenes;
@@ -164,6 +167,142 @@ namespace Halcyon.Region.CoreModules.World.Estate
             m_scene.RegionInfo.RegionSettings.Save();
 
             sendRegionInfoPacketToAll();
+        }
+
+        /// <summary><c>texturedetail</c> messages one manager may send in a minute (the viewer sends one a Terrain tab commit; handoff brief 61, ADR 0043 point 3).</summary>
+        public const int TerrainChangesPerMinute = 10;
+
+        public const string TerrainTooManyAlert = "Too many terrain changes.";
+        public const string TerrainRefusedAlert = "The terrain materials could not be set.";
+        public const string TerrainClearedAlert = "The terrain materials were cleared.";
+
+        private readonly AgentRateLimiter m_terrainChanges = new AgentRateLimiter();
+
+        private enum TerrainIdKind { Texture, Material }
+
+        /// <summary>
+        /// The estate tools' <c>texturedetail</c> message, decided as one message (handoff brief 61 stage T2, ADR 0043 point 3), on the manager's own packet thread: the <c>textureheights</c> and
+        /// <c>texturecommit</c> that follow must see its result. The permission (the estate owner, a manager, a god: the test every estate message uses), then <b>one rate-limit unit before anything is
+        /// read</b>, then each id is classified (a material: the blank material or an id of the region's current set, no read; a texture: an id equal to a current legacy id, no read; otherwise read
+        /// <b>once</b> through the asset store, a material when stored with type 57), then:
+        /// <list type="bullet">
+        /// <item><b>all textures</b>: today's behaviour exactly, per entry; if an id differs from the stored legacy one the material set and its overrides are cleared and the manager is told;</item>
+        /// <item><b>all four materials</b>, every one passing the asset rule for land (<see cref="MaterialAssetUse.MayNameOnLand"/>): the set is stored (nothing is written for the set the region
+        /// already has; the overrides are kept);</item>
+        /// <item><b>anything else</b> (a mixture, fewer than four slots, a refused id, a read that failed: an outage must not turn four materials into four "textures" over the legacy slots): the
+        /// whole message is refused, nothing changes, and the manager is told with a fixed phrase that says nothing of whether an id exists.</item>
+        /// </list>
+        /// </summary>
+        public void HandleTerrainDetailTextures(IClientAPI remoteClient, IReadOnlyList<KeyValuePair<int, UUID>> entries)
+        {
+            if (remoteClient == null || entries == null || entries.Count == 0 || entries.Count > 4)
+                return;
+            if (!m_scene.Permissions.CanIssueEstateCommand(remoteClient.AgentId, false))
+                return;
+            if (!m_terrainChanges.TryTake(remoteClient.AgentId, TerrainChangesPerMinute))
+            {
+                remoteClient.SendAgentAlertMessage(TerrainTooManyAlert, false);
+                return;
+            }
+
+            if (entries.Any(e => e.Key < 0 || e.Key > 3 || e.Value == UUID.Zero))
+            {
+                remoteClient.SendAgentAlertMessage(TerrainRefusedAlert, false);
+                return;
+            }
+
+            TerrainMaterialService terrain = m_scene.TerrainMaterials;
+            if (!terrain.Available)
+            {
+                // No table: no materials, and nothing is classified or read: the message is as it was before the feature.
+                SetLegacyTerrainTextures(remoteClient, entries);
+                return;
+            }
+
+            TerrainAssetProbe probe = m_scene.NewTerrainAssetProbe();
+            UUID[] current = terrain.Ids();
+            TerrainIdKind[] kinds = new TerrainIdKind[entries.Count];
+            try
+            {
+                RegionSettings settings = m_scene.RegionInfo.RegionSettings;
+                UUID[] legacy = { settings.TerrainTexture1, settings.TerrainTexture2, settings.TerrainTexture3, settings.TerrainTexture4 };
+                for (int i = 0; i < entries.Count; i++)
+                {
+                    UUID id = entries[i].Value;
+                    if (id == GltfMaterialDocument.BlankAssetId || (current != null && Array.IndexOf(current, id) >= 0))
+                        kinds[i] = TerrainIdKind.Material;
+                    else if (Array.IndexOf(legacy, id) >= 0)
+                        kinds[i] = TerrainIdKind.Texture;
+                    else
+                        kinds[i] = probe.Read(id).IsMaterialType ? TerrainIdKind.Material : TerrainIdKind.Texture;
+                }
+            }
+            catch (Exception e)
+            {
+                // The read failed (as opposed to "not stored"): neither a material nor a texture. The type only, never the text.
+                m_log.WarnFormat("[TERRAIN MATERIALS]: A terrain texture message of {0} was refused: an asset could not be read ({1})", remoteClient.AgentId, e.GetType().Name);
+                remoteClient.SendAgentAlertMessage(TerrainRefusedAlert, false);
+                return;
+            }
+
+            if (kinds.All(k => k == TerrainIdKind.Texture))
+            {
+                SetLegacyTerrainTextures(remoteClient, entries);
+                return;
+            }
+
+            if (kinds.All(k => k == TerrainIdKind.Material) && entries.Count == 4 && entries.Select(e => e.Key).Distinct().Count() == 4)
+            {
+                UUID[] ids = new UUID[4];
+                foreach (KeyValuePair<int, UUID> entry in entries)
+                    ids[entry.Key] = entry.Value;
+
+                bool allowed;
+                try
+                {
+                    MaterialAssetUse use = m_scene.NewTerrainMaterialAssetUse(remoteClient.AgentId, probe);
+                    IReadOnlyCollection<UUID> held = current ?? new UUID[0];
+                    allowed = ids.All(id => use.MayNameOnLand(id, held));
+                }
+                catch (Exception e)
+                {
+                    m_log.WarnFormat("[TERRAIN MATERIALS]: A terrain material message of {0} was refused: {1}", remoteClient.AgentId, e.GetType().Name);
+                    allowed = false;
+                }
+
+                if (allowed && terrain.SetMaterials(ids) != TerrainChange.Failed)
+                    return;
+            }
+
+            remoteClient.SendAgentAlertMessage(TerrainRefusedAlert, false);
+        }
+
+        // The legacy path of today, per entry (one Save and one map tile taint each), then the new part: textures chosen over a material set clear it.
+        private void SetLegacyTerrainTextures(IClientAPI remoteClient, IReadOnlyList<KeyValuePair<int, UUID>> entries)
+        {
+            RegionSettings settings = m_scene.RegionInfo.RegionSettings;
+            bool differs = false;
+            foreach (KeyValuePair<int, UUID> entry in entries)
+            {
+                UUID stored = entry.Key == 0 ? settings.TerrainTexture1 : entry.Key == 1 ? settings.TerrainTexture2 : entry.Key == 2 ? settings.TerrainTexture3 : settings.TerrainTexture4;
+                if (stored != entry.Value)
+                    differs = true;
+                setEstateTerrainBaseTexture(remoteClient, entry.Key, entry.Value);
+            }
+
+            TerrainMaterialService terrain = m_scene.TerrainMaterials;
+            if (differs && terrain.Available)
+            {
+                switch (terrain.Clear())
+                {
+                    case TerrainChange.Changed:
+                        remoteClient.SendAgentAlertMessage(TerrainClearedAlert, false);
+                        break;
+                    case TerrainChange.Failed:
+                        remoteClient.SendAgentAlertMessage(TerrainRefusedAlert, false);
+                        break;
+                }
+            }
         }
 
         public void setEstateTerrainBaseTexture(IClientAPI remoteClient, int corner, UUID texture)
@@ -1059,10 +1198,12 @@ namespace Halcyon.Region.CoreModules.World.Estate
             args.terrainBase1 = UUID.Zero;
             args.terrainBase2 = UUID.Zero;
             args.terrainBase3 = UUID.Zero;
-            args.terrainDetail0 = m_scene.RegionInfo.RegionSettings.TerrainTexture1;
-            args.terrainDetail1 = m_scene.RegionInfo.RegionSettings.TerrainTexture2;
-            args.terrainDetail2 = m_scene.RegionInfo.RegionSettings.TerrainTexture3;
-            args.terrainDetail3 = m_scene.RegionInfo.RegionSettings.TerrainTexture4;
+            // One set of ids for every viewer (ADR 0043 point 5): the region's terrain materials when it has a set, its legacy textures when it has none. The legacy columns are never overwritten by a material.
+            UUID[] materials = m_scene.TerrainMaterials?.Ids();
+            args.terrainDetail0 = materials != null ? materials[0] : m_scene.RegionInfo.RegionSettings.TerrainTexture1;
+            args.terrainDetail1 = materials != null ? materials[1] : m_scene.RegionInfo.RegionSettings.TerrainTexture2;
+            args.terrainDetail2 = materials != null ? materials[2] : m_scene.RegionInfo.RegionSettings.TerrainTexture3;
+            args.terrainDetail3 = materials != null ? materials[3] : m_scene.RegionInfo.RegionSettings.TerrainTexture4;
 
             remoteClient.SendRegionHandshake(m_scene.RegionInfo,args);
         }
@@ -1300,7 +1441,7 @@ namespace Halcyon.Region.CoreModules.World.Estate
             client.OnDetailedEstateDataRequest += sendDetailedEstateData;
             client.OnSetEstateFlagsRequest += estateSetRegionInfoHandler;
 //            client.OnSetEstateTerrainBaseTexture += setEstateTerrainBaseTexture;
-            client.OnSetEstateTerrainDetailTexture += setEstateTerrainBaseTexture;
+            client.OnSetEstateTerrainDetailTextures += HandleTerrainDetailTextures;
             client.OnSetEstateTerrainTextureHeights += setEstateTerrainTextureHeights;
             client.OnCommitEstateTerrainTextureRequest += handleCommitEstateTerrainTextureRequest;
             client.OnSetRegionTerrainSettings += setRegionTerrainSettings;

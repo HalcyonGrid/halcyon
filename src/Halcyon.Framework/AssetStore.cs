@@ -247,6 +247,31 @@ namespace Halcyon.Framework
         }
 
         /// <summary>
+        /// Fetches an asset as <see cref="GetAsset(UUID, AssetRequestInfo)"/> does, but tells a read that <b>failed</b> from an asset that is not there: false when the asset servers could not
+        /// answer (<paramref name="asset"/> is then null), true when they did, with <paramref name="asset"/> null if the asset does not exist or may not be handed out. For a caller that must not
+        /// take "the store was away" for "no such asset" (the terrain's <c>texturedetail</c>, handoff brief 61, ADR 0043 point 3).
+        /// </summary>
+        public bool TryGetAsset(UUID assetID, AssetRequestInfo reqInfo, out AssetBase asset)
+        {
+            reqInfo.AssetId = assetID;
+
+            AssetBase fetched;
+            try
+            {
+                fetched = Fetch(assetID);
+            }
+            catch (Exception e)
+            {
+                m_log.WarnFormat("[ASSETS]: Error while retrieving asset {0}: {1}", assetID, e.GetType().Name);
+                asset = null;
+                return false;
+            }
+
+            asset = IsAssetRetrievalAllowed(fetched, reqInfo) ? fetched : null;
+            return true;
+        }
+
+        /// <summary>
         /// Fetches an asset without blocking the caller. The callback is always invoked exactly
         /// once, on a pool thread, with null if the asset does not exist or may not be handed out.
         /// </summary>

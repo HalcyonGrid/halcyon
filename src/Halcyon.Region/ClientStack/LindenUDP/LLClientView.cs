@@ -28,6 +28,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Reflection;
 using System.Text;
@@ -1288,7 +1289,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         public event RequestObjectPropertiesFamily OnObjectGroupRequest;
         public event DetailedEstateDataRequest OnDetailedEstateDataRequest;
         public event SetEstateFlagsRequest OnSetEstateFlagsRequest;
-        public event SetEstateTerrainDetailTexture OnSetEstateTerrainDetailTexture;
+        public event SetEstateTerrainDetailTextures OnSetEstateTerrainDetailTextures;
         public event SetEstateTerrainTextureHeights OnSetEstateTerrainTextureHeights;
         public event CommitEstateTerrainTextureRequest OnCommitEstateTerrainTextureRequest;
         public event SetRegionTerrainSettings OnSetRegionTerrainSettings;
@@ -11045,18 +11046,9 @@ namespace Halcyon.Region.ClientStack.LindenUDP
                 case "texturedetail":
                     if (((Scene)m_scene).Permissions.CanIssueEstateCommand(AgentId, false))
                     {
-                        foreach (EstateOwnerMessagePacket.ParamListBlock block in messagePacket.ParamList)
-                        {
-                            string s = Utils.BytesToString(block.Parameter);
-                            string[] splitField = s.Split(' ');
-                            if (splitField.Length == 2)
-                            {
-                                Int16 corner = Convert.ToInt16(splitField[0]);
-                                UUID textureUUID = new UUID(splitField[1]);
-
-                                OnSetEstateTerrainDetailTexture(this, corner, textureUUID);
-                            }
-                        }
+                        // One event with the whole message (handoff brief 61, ADR 0043 point 3): parsed without exceptions, a message of more than four entries refused before any is read.
+                        if (TerrainDetailMessage.TryParse(messagePacket.ParamList.Select(block => block.Parameter).ToList(), out List<KeyValuePair<int, UUID>> textures) && textures.Count > 0)
+                            OnSetEstateTerrainDetailTextures?.Invoke(this, textures);
                     }
 
                     return true;

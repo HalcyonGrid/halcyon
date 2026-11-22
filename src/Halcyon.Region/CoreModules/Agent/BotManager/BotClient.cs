@@ -738,7 +738,7 @@ namespace Halcyon.Region.CoreModules.Agent.BotManager
         public event SetEstateFlagsRequest OnSetEstateFlagsRequest;
 
 
-        public event SetEstateTerrainDetailTexture OnSetEstateTerrainDetailTexture;
+        public event SetEstateTerrainDetailTextures OnSetEstateTerrainDetailTextures;
 
         public event SetEstateTerrainTextureHeights OnSetEstateTerrainTextureHeights;
 

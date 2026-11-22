@@ -35,6 +35,7 @@ using LibreMetaverse.StructuredData;
 using Halcyon.Framework;
 using Halcyon.Framework.Communications.Services;
 using Halcyon.Framework.Servers.HttpServer;
+using Halcyon.Region.CoreModules.World.Estate;
 using Halcyon.Region.Framework.Interfaces;
 using Halcyon.Region.Framework.Scenes;
 
@@ -258,10 +259,38 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
         public void RegisterCaps(UUID agentID, Caps caps)
         {
+            // The first SimulatorFeatures request of this agent's capabilities proves the viewer holds every capability the seed gave it (it requests this one after ModifyRegion): a region with
+            // a terrain material set then sends that agent alone one more handshake, which the viewer follows with a GET of the overrides (handoff brief 61, ADR 0043 point 5).
+            int asked = 0;
+            GenericHTTPMethod method = request =>
+            {
+                if (System.Threading.Interlocked.Exchange(ref asked, 1) == 0)
+                    SendTerrainHandshake(agentID);
+                return HandleSimulatorFeaturesRequest(request);
+            };
             IRequestHandler reqHandler
-                = new RestHTTPHandler("GET", "/CAPS/" + UUID.Random(), HandleSimulatorFeaturesRequest);
+                = new RestHTTPHandler("GET", "/CAPS/" + UUID.Random(), method);
 
             caps.RegisterHandler("SimulatorFeatures", reqHandler);
+        }
+
+        private void SendTerrainHandshake(UUID agentID)
+        {
+            try
+            {
+                Scene scene = m_scene;
+                if (scene == null || !scene.TerrainMaterials.HasMaterials)
+                    return;
+
+                ScenePresence presence = scene.GetScenePresence(agentID);
+                EstateManagementModule estate = scene.RequestModuleInterface<IEstateModule>() as EstateManagementModule;
+                if (presence != null && !presence.IsDeleted && estate != null)
+                    estate.sendRegionHandshake(presence.ControllingClient);
+            }
+            catch (Exception e)
+            {
+                m_log.WarnFormat("[SimulatorFeatures]: The terrain handshake for {0} was not sent ({1})", agentID, e.GetType().Name);
+            }
         }
 
         public bool MeshEnabled { get { return m_MeshEnabled; } }
