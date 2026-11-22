@@ -35,6 +35,12 @@ default
             llSetStatus(STATUS_PHYSICS, TRUE);
             llSetVehicleType(VEHICLE_TYPE_SLED);
             llSetBuoyancy(1.0);
+            llSetStatus(STATUS_ROTATE_X | STATUS_ROTATE_Y | STATUS_ROTATE_Z, FALSE);
+            llSetVehicleFlags(VEHICLE_FLAG_HOVER_GLOBAL_HEIGHT);
+            vector here = llGetPos();
+            llSetVehicleFloatParam(VEHICLE_HOVER_HEIGHT, here.z);
+            llSetVehicleFloatParam(VEHICLE_HOVER_EFFICIENCY, 1.0);
+            llSetVehicleFloatParam(VEHICLE_HOVER_TIMESCALE, 0.3);
             llSetVehicleFloatParam(VEHICLE_LINEAR_MOTOR_TIMESCALE, 1.0);
             llSetVehicleFloatParam(VEHICLE_LINEAR_MOTOR_DECAY_TIMESCALE, 1000.0);
             llSetVehicleVectorParam(VEHICLE_ANGULAR_FRICTION_TIMESCALE, <0.1, 0.1, 0.1>);

@@ -465,7 +465,7 @@ namespace Halcyon.IntegrationTests.Viewer
                 .Replace("float LIFE = 20.0;", "float LIFE = " + life.ToString("0.0###", CultureInfo.InvariantCulture) + ";");
 
             LibreMetaverse.Primitive box = await GodRezObjectTests.RezBox(visitor.Viewer, visitor.Account);
-            Vector3 place = client.Self.SimPosition + new Vector3(0, 1.5f, 0.6f);
+            Vector3 place = client.Self.SimPosition + new Vector3(0, 1.5f, 5.0f);
             client.Objects.SetPosition(client.Network.CurrentSim, box.LocalID, place);
             await Task.Delay(500);
             await GodRezObjectTests.InstallScriptInto(visitor, box, text);
