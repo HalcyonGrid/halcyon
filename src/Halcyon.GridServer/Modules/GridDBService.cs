@@ -253,8 +253,16 @@ namespace Halcyon.Grid.GridServer.Modules
             return insertResponse;
         }
 
+        /// <summary>
+        /// Decides whether the region announced through the old REST route (<c>POST /sims/</c>, <c>POST /regions/</c>) is stored. It is stored only when the key the caller supplied is the grid's sim
+        /// receive key (<c>theSim.regionRecvKey</c>) and, where a reservation covers the point, the reservation's key is that key too. Before (handoff brief 64 follow-up) it stored a region with no
+        /// reservation when the supplied key was <i>not</i> the grid's, and for a reserved point never looked at the supplied key. Any failure to decide is a refusal.
+        /// </summary>
         public string CheckReservations(RegionProfileData theSim, XmlNode authkeynode)
         {
+            string supplied = authkeynode == null ? null : authkeynode.InnerText;
+            bool keyIsTheGrids = !String.IsNullOrEmpty(supplied) && Util.FixedTimeEquals(supplied, theSim.regionRecvKey);
+
             foreach (IGridDataPlugin plugin in _plugins)
             {
                 try
@@ -262,8 +270,8 @@ namespace Halcyon.Grid.GridServer.Modules
                     //Check reservations
                     ReservationData reserveData =
                         plugin.GetReservationAtPoint(theSim.regionLocX, theSim.regionLocY);
-                    if ((reserveData != null && Util.FixedTimeEquals(reserveData.gridRecvKey, theSim.regionRecvKey)) ||
-                        (reserveData == null && !Util.FixedTimeEquals(authkeynode.InnerText, theSim.regionRecvKey)))
+                    bool reservationAllows = reserveData == null || Util.FixedTimeEquals(reserveData.gridRecvKey, theSim.regionRecvKey);
+                    if (keyIsTheGrids && reservationAllows)
                     {
                         plugin.AddProfile(theSim);
                         m_log.Info("[grid]: New sim added to grid (" + theSim.regionName + ")");
@@ -272,16 +280,14 @@ namespace Halcyon.Grid.GridServer.Modules
                     }
                     else
                     {
-                        m_log.Warn("[grid]: " +
-                                   "Unable to update region (RestSetSimMethod): Incorrect reservation auth key.");
-                        // Wanted: " + reserveData.gridRecvKey + ", Got: " + theSim.regionRecvKey + ".");
+                        m_log.Warn("[grid]: Unable to update region (RestSetSimMethod): incorrect auth key or reservation key (region " + theSim.regionName + ").");
                         return "Unable to update region (RestSetSimMethod): Incorrect auth key.";
                     }
                 }
                 catch (Exception e)
                 {
-                    m_log.Warn("[GRID]: GetRegionPlugin Handle " + plugin.GetType().Name + " unable to add new sim: " +
-                                                  e.ToString());
+                    m_log.Warn("[GRID]: GetRegionPlugin Handle " + plugin.GetType().Name + " unable to add new sim: " + e.GetType().Name);
+                    return "Unable to update region (RestSetSimMethod): the region could not be stored.";
                 }
             }
             return "OK";
