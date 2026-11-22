@@ -61,6 +61,25 @@ The crossing's total (`halcyon.region.crossing.duration`, outcome `completed`) i
 `object` (the object's own crossing, which contains its avatars' waits). Outcomes: `completed`; `failed` (refused before anything changed: `precheck`); `rolled_back` (it began and went wrong: `presence`, `denied`, `unavailable`,
 `update_failed`, `queue`, `timeout`, `object_failed`, `error`); `returned_home` (an object returned after 100 failures). Teleports are not measured.
 
+## What the region checks on arrival (handoff brief 64 stage b)
+
+The neighbour that receives a crossing no longer believes everything the departing region sends (the reasoning is in [security.md](security.md#what-the-grid-key-can-still-do-and-what-a-region-now-checks-itself-handoff-brief-64-stage-b)).
+What that costs a crossing, measured on 2026-11-22 against the baseline below:
+
+- **The session check is not on a crossing's path.** A crossing updates a child agent the neighbour already holds, so there is no arrival to verify (the check is made when the child agent is created, at a login, a teleport
+  or when the avatar first comes near a region; a confirmed session is kept 10 s, so the child agents of one move cost one question). The question to the user server, measured with a real user server and a logged-in avatar on the
+  test grid (30 calls, loopback): **median 2.0 ms, 90th percentile 4.9 ms, largest 6.8 ms**; a wrong session is refused and so is a wrong key (`401`). It adds those milliseconds to a login, a teleport and the creation of a child
+  agent, once per avatar and 10 s, and never more than the 3 s bound.
+- **The phases of a crossing are the baseline's.** A run of the whole fixture (4 crossings each way per scenario) on a machine that was not quiet (the load was 1.9 to 10 during it, and another run of the fixture overlapped its first
+  minutes) gave medians of `child_update` 1.2 to 1.4 ms, `handoff` 0.5 to 0.6 ms, `finish` 0.1 ms, and in the region entered `receive` 0.0 to 1.0 ms, `viewer_arrival` 1.2 to 1.4 ms, `upgrade` 0.3 ms and `complete_movement` 0.4 ms:
+  the baseline's 1.1 to 1.4, 0.5 to 0.8, 0.1, 0, 1.2, 0.2 to 0.3 (`prepare` was 7 to 22 ms against 14 to 20, which is the machine's load: it is the source's stop of the avatar's traffic and physics, which stage b does not touch).
+  The guard held for the walk, run, jump, boosted fly and every vehicle scenario. **One crossing of `Flying` failed its limit once** (fly west, a speed change of 3.14 m/s against the limit 2.65; the baseline's largest was 1.54; the west
+  fly speed is the unexplained 30 m/s of "Known limits", item 2, and the run overlapped another); the same fixture passed when run again alone (4 crossings each way), so it is recorded as a flake of that known limit and not as a
+  change.
+- **What does add time is elsewhere.** A script-holding object or attachment is compiled again on the receiving region (the compiled bytes are no longer sent): the object arrives as before and its scripts start after the
+  compile, the first time the script runs in that region process. The vehicle scenarios, whose script holds the sled's motor, were clean at the baseline's limits. A crossing checks an object's owner against the user service,
+  which caches a profile for five minutes: the first crossing of an owner's object in a region costs one profile read, the rest none.
+
 ## The check
 
 `CrossingSmoothnessTests` (`tests/Halcyon.ViewerTests/`) is the check that tells how smooth a crossing is and fails when it gets worse. It is a measurement fixture on the two regions of the seed world (the same archives

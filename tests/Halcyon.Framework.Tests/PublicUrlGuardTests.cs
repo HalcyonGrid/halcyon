@@ -73,7 +73,7 @@ namespace Halcyon.Framework.Tests
             // listener's or the region's own address (RegionProfileData: its httpServerURI, and the legacy form a stored serverURI is compared with, which is never handed out), or (LSLSystemAPI) the XML-RPC channel a script opens, which the script's author chose.
             Dictionary<string, int> expected = new Dictionary<string, int>
             {
-                { "RegionClient.cs", 7 }, { "RegionProfileData.cs", 2 }, { "HGNetworkServersInfo.cs", 1 }, { "Util.cs", 1 }, { "RegionInfo.cs", 1 },
+                { "RegionClient.cs", 6 }, { "RegionProfileData.cs", 2 }, { "HGNetworkServersInfo.cs", 1 }, { "Util.cs", 1 }, { "RegionInfo.cs", 1 },
                 { "BaseHttpServer.cs", 2 }, { "GridClient.cs", 1 }, { "InterMessageUserServerModule.cs", 4 }, { "OGS1GridServices.cs", 1 },
                 { "FriendsModule.cs", 2 }, { "MessageTransferModule.cs", 1 }, { "WorldMapModule.cs", 1 }, { "LSLSystemAPI.cs", 1 },
             };
@@ -103,6 +103,7 @@ namespace Halcyon.Framework.Tests
             Assert.That(files, Is.EquivalentTo(new[]
             {
                 "AvatarRemotePresences.cs", "AvatarRemoteCommandModule.cs", "RegionClient.cs", "RegionInfo.cs", "SendAvatarState.cs", "SurroundingRegionManager.cs",
+                "Scene.cs",   // the release address, resolved by the receiving region (handoff brief 64 stage b)
             }), "a new reader of InsecurePublicHTTPServerURI must be a call from one Halcyon process to another; a viewer's address is PublicHTTPServerURI");
         }
 
