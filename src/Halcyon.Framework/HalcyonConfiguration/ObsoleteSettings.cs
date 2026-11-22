@@ -74,6 +74,7 @@ namespace Halcyon.Configuration
             ("Network", "http_listener_ssl_cert", null, HttpsListenerGone),
             ("Network", "http_listener_ssl_passwd", null, HttpsListenerGone),
             ("Network", "https_ssl_protocol", null, HttpsListenerGone),
+            ("Environment", "Enabled", null, "the legacy Windlight module it switched is removed (brief 19); the extended environment (EEP) is always on and is not switched by it"),
         };
 
         /// <summary>
