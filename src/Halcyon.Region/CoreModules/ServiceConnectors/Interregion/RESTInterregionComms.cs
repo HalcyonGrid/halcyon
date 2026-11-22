@@ -484,8 +484,21 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
             OSDMap resp = new OSDMap(2);
             string reason = String.Empty;
 
-            // This is the meaning of POST agent
-            bool result = m_localBackend.SendCreateChildAgent(regionhandle, aCircuit, authorize, out reason);
+            // What the circuit says about groups is the sender's word, and the receiving region reads the avatar's groups from the groups service itself (handoff brief 64 stage b, item 2).
+            aCircuit.GroupPowers = null;
+
+            // The session must be the one the user server minted: asked of the user server before anything is registered (a cached confirmation costs nothing). A child agent carries the same session.
+            bool result = false;
+            Scene scene = m_localBackend.GetScene(regionhandle);
+            if (scene != null && !scene.AuthenticateUser(aCircuit, out reason))
+            {
+                m_log.WarnFormat("[REST COMMS]: /agent/ arrival of {0} refused: the user server does not confirm the session", aCircuit.AgentID);
+            }
+            else
+            {
+                // This is the meaning of POST agent
+                result = m_localBackend.SendCreateChildAgent(regionhandle, aCircuit, authorize, out reason);
+            }
 
             resp["reason"] = OSD.FromString(reason);
             resp["success"] = OSD.FromBoolean(result);

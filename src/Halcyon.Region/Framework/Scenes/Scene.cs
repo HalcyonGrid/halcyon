@@ -4165,16 +4165,25 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
+        private ArrivalSessionCheck m_arrivalSessions;
+
+        /// <summary>
+        /// The check of an arriving avatar's session against the user server (handoff brief 64 stage b, item 1). The default asks the user server through the communications manager; a test sets its own.
+        /// </summary>
+        public ArrivalSessionCheck ArrivalSessions
+        {
+            get { return m_arrivalSessions ??= new ArrivalSessionCheck((agentId, sessionId) => CommsManager.UserService.VerifySession(agentId, sessionId)); }
+            set { m_arrivalSessions = value; }
+        }
+
+        /// <summary>
+        /// Whether the avatar of this circuit holds the session the user server minted for it: asked of the user server (a confirmed answer is kept for a few seconds), and false, with a fixed text
+        /// for the viewer, when it does not confirm or cannot be asked. Called for every arrival over the wire: the user server's <c>expect_user</c> and a REST <c>POST /agent/</c> (a teleport, a child agent).
+        /// An arrival from another region of this process is not asked about again.
+        /// </summary>
         public virtual bool AuthenticateUser(AgentCircuitData agent, out string reason)
         {
-            reason = String.Empty;
-
-            bool result = CommsManager.UserService.VerifySession(agent.AgentID, agent.SessionID);
-            m_log.Debug("[SCENE]: User authentication returned " + result);
-            if (!result)
-                reason = String.Format("Failed to authenticate user {0} {1}, access denied.", agent.FirstName, agent.LastName);
-
-            return result;
+            return ArrivalSessions.Verify(agent.AgentID, agent.SessionID, out reason);
         }
 
         // Returns false and minZ==non-zero if avatar is not allowed at this height, otherwise min height.
