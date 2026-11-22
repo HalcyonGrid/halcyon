@@ -31,7 +31,9 @@ object ([security.md](security.md#the-grid-key-is-the-grids-root-secret-and-ther
 - **If it stops with that line**, give every process of the grid the **same long random secret** (`openssl rand -hex 32`; `grid init` writes one): in a region `[Network] grid_send_key` and `grid_recv_key` (or
   `HALCYON__NETWORK__GRID_SEND_KEY` and `..._RECV_KEY`); in the three XML files `grid_send_key`, `grid_recv_key`, the `user_*`, `asset_*` and `sim_*` pairs you have, as `$HALCYON_GRID_KEY` or the value. The
   grid server's `sim_recv_key` must equal the regions' `grid_send_key`, and its `sim_send_key` the regions' `grid_recv_key`. A value that starts with `$` and names an environment variable that is not set is refused
-  too (it used to be used as the key, text anyone can read in the file).
+  too (it used to be used as the key, text anyone can read in the file). **In a region a key that begins with `$` is refused as well**: the region's `Halcyon.toml` and its `HALCYON__NETWORK__*` overlay expand no
+  `$NAME`, so `grid_send_key = "$HALCYON_GRID_KEY"` would have been sent as that literal text. Write the secret, or set it as `HALCYON__NETWORK__GRID_SEND_KEY` in the environment.
+- **A key shorter than 16 characters starts the process with one warning** (never quoting the key); it is not refused. `openssl rand -hex 32` makes 64.
 - **A deliberately insecure grid** (a throwaway on one machine) may set `[Network] allow_insecure_grid_key = true` in a region, or `allow_insecure_grid_key="true"` in a server's file: the literal `null` is then accepted
   and the process logs **one warning** at start. A key that is not set at all is refused even then. Prefer a real key.
 - **`bin/Halcyon.sample.toml` no longer sets the keys** (they are commented out with the instructions), and `[Network] user_send_key` and `user_recv_key` have no default (nothing checks them yet).
@@ -42,6 +44,8 @@ object ([security.md](security.md#the-grid-key-is-the-grids-root-secret-and-ther
   `grid_instant_message`, `presence_update_bulk`, `terminate_friend`, `land_data`, `check` and `expect_user` are reachable only at `/xmlrpc/<method>`, not as a method named in a POST to `/`.
 - **A body over its bound is `413`, unread**: 32 MiB for an agent, 64 MiB for an object in XML, 32 MiB for an object in protobuf, 16 KiB for a neighbour message and the Plus calls, 1 MiB for an XML-RPC call (the bounds
   and the measured sizes are in [configuration.md](configuration.md#what-the-interregion-endpoints-of-a-region-take); no sound sender is near them).
+- **The grid, user and messaging servers read at most 1 MiB** of an XML-RPC body (a body-dispatched call or one at `/xmlrpc/<method>`) or an LLSD body, and answer a larger one `413` unread; they had no bound. No sender of these servers' calls comes near it. A region's LLSD route is 16 KiB and is entered only at a path with an LLSD handler.
+- **The `Send` and `SendWithGridKey` XML-RPC calls never follow a redirect** (a `3xx` is a failed call), so the key in `Authorization` cannot be carried to another host. A grid key is no longer written to the grid server's log when a region fails to register (the received and expected keys used to be in the line).
 - **A fault no longer carries a stack trace or an exception's text**: the caller gets `Internal error` (XML-RPC) or `Error`; the log has the exception and the caller's address.
 
 ## Legacy viewer paths retired (handoff brief 19)

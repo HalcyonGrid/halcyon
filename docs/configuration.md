@@ -1064,10 +1064,13 @@ attachments of 40 prims each, 42 groups, 20 wearable layers and 253 visual param
 | `/plus/claim_parcel`, `/plus/abandon_parcel` | `POST` | 16 KiB | two ids |
 | XML-RPC `expect_user`, `grid_instant_message`, `presence_update_bulk`, `terminate_friend`, `land_data`, `check`, `gridwide_host_ban`, `logoff_user` | `POST` at `/xmlrpc/<method>` | 1 MiB | `expect_user` 16 KB; `grid_instant_message` 6.7 KB; `presence_update_bulk` for 500 friends 129 KB |
 | A POST to `/` that names its XML-RPC method in the body (`llRemoteData`, the concierge) | `POST` | 1 MiB | |
+| A POST with an LLSD content type (`application/llsd+xml`, `application/xml+llsd`, `application/llsd+json`) to a path an LLSD handler is registered for (`/MAP/MapItems/<handle>`, whose handler never reads the body) | `POST` | 16 KiB | a few bytes; any other path with an LLSD content type is answered as one without, by the HTTP handler's guard or the XML-RPC entry |
+
+A grid, user or messaging server, which has no interregion bounds of its own, reads at most 1 MiB for a body-dispatched XML-RPC call, an XML-RPC call at `/xmlrpc/<method>`, or an LLSD call (`BaseHttpServer.DefaultBodyBytes`); the biggest message those servers' own senders make is a few KiB (one avatar's or region's record).
 
 `expect_user`, `grid_instant_message`, `presence_update_bulk`, `terminate_friend`, `land_data`, `check` and `gridwide_host_ban` **had no key of their own** (`expect_user` had its key in its second parameter, which is still
 checked, in constant time) and are now reachable **only** at `/xmlrpc/<method>`, not as a method named in the body of a POST to `/`, which cannot be checked before the body is read. `logoff_user` is checked by the agent's
-secure session id or the region secret as before, and bounded. A call that makes a handler throw is answered with the fixed fault `Internal error` (XML-RPC) or `Error`; the exception goes to the log with the caller's
+secure session id or the region secret as before, and bounded; it is also reachable as a method named in the body of a POST to `/`, by design (it has its own check and takes no grid key, so the user server's call needs no header). A call that makes a handler throw is answered with the fixed fault `Internal error` (XML-RPC) or `Error`; the exception goes to the log with the caller's
 address, never to the caller. A bound is a ceiling for a sound sender and not a quota: raise one only with a measurement (`InterregionBounds` in `src/Halcyon.Region/CoreModules/ServiceConnectors/Interregion/`).
 
 ## The sample and the code
