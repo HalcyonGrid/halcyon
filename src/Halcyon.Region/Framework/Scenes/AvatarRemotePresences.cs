@@ -81,6 +81,24 @@ namespace Halcyon.Region.Framework.Scenes
         private SemaphoreSlim _operationSemaphore = new SemaphoreSlim(1, 1);
 
 
+        /// <summary>
+        /// The most remote presences taken from one update: a viewer's draw distance is at most 512 m, which is 24 regions around the one it is in, and 32 leaves room for the region it came
+        /// from. The rest of a longer list is not read (review of brief 64b, item 3).
+        /// </summary>
+        public const int MaxRemotePresences = 32;
+
+        /// <summary>The most regions one update may make the region ask the grid server about one by one (the ones it does not already know as neighbours).</summary>
+        public const int MaxGridLookups = 12;
+
+        /// <summary>The time one update may spend on those questions: a grid server that does not answer costs 3 s a question.</summary>
+        public static readonly TimeSpan DefaultGridLookupBudget = TimeSpan.FromSeconds(5);
+
+        /// <summary>The budget in force (the default; a test shortens it).</summary>
+        internal TimeSpan GridLookupBudget { get; set; } = DefaultGridLookupBudget;
+
+        /// <summary>The question limit in force (<see cref="MaxGridLookups"/>; a test raises it to measure the cut on its own).</summary>
+        internal int GridLookupLimit { get; set; } = MaxGridLookups;
+
         public AvatarRemotePresences(Scene currentRegion, ScenePresence sp)
         {
             _scene = currentRegion;
@@ -101,22 +119,53 @@ namespace Halcyon.Region.Framework.Scenes
         {
             if (_sp.IsBot) return;
 
+            // The list is the sender's word: it is deduplicated by handle, cut to MaxRemotePresences, and the regions the grid has to be asked about (those this region does not already know as
+            // neighbours) are limited in number and in time, so that a message full of invented handles costs the grid server a bounded number of questions and this thread a bounded time.
+            HashSet<ulong> considered = new HashSet<ulong>();
+            int gridLookups = 0;
+            System.Diagnostics.Stopwatch lookupTime = System.Diagnostics.Stopwatch.StartNew();
             foreach (var pres in currentPresences)
             {
+                if (pres?.RegionInfo == null)
+                    continue;
+
+                ulong handle = pres.RegionInfo.RegionHandle;
+
                 //don't include our handle in the remote presences. this may be coming
                 //from a neighbor region which had us as a remote pres
-                if (pres.RegionInfo.RegionHandle != _scene.RegionInfo.RegionHandle)
+                if (handle == _scene.RegionInfo.RegionHandle || !considered.Add(handle))
+                    continue;
+
+                if (considered.Count > MaxRemotePresences)
                 {
-                    // The presences come from another region's message: the region they name is believed for its handle only, and must be one the grid registered; the host and ports kept (and later sent
-                    // the grid key and the avatar's data) are the grid's, never the message's (handoff brief 64 stage b, item 2).
-                    SimpleRegionInfo registered = _scene.ResolveRegisteredRegion(pres.RegionInfo.RegionHandle);
-                    if (registered == null)
+                    _log.WarnFormat("[REMOTE PRESENCES]: The remote presences of {0} are cut to the first {1} regions", _sp.UUID, MaxRemotePresences);
+                    break;
+                }
+
+                // The presences come from another region's message: the region they name is believed for its handle only, and must be one the grid registered; the host and ports kept (and later sent
+                // the grid key and the avatar's data) are the grid's, never the message's (handoff brief 64 stage b, item 2).
+                SimpleRegionInfo registered = _scene.GetKnownRegion(handle);
+                if (registered == null)
+                {
+                    if (gridLookups >= GridLookupLimit || lookupTime.Elapsed > GridLookupBudget)
                     {
-                        _log.WarnFormat("[REMOTE PRESENCES]: A remote presence of {0} on region {1} is dropped: the grid server has no such region", _sp.UUID, pres.RegionInfo.RegionHandle);
+                        _log.WarnFormat("[REMOTE PRESENCES]: A remote presence of {0} on region {1} is dropped: this update has used its questions to the grid server", _sp.UUID, handle);
                         continue;
                     }
 
-                    _remotePresences[pres.RegionInfo.RegionHandle] =
+                    gridLookups++;
+                    registered = _scene.ResolveRegisteredRegion(handle);
+                }
+
+                if (registered == null)
+                {
+                    _log.WarnFormat("[REMOTE PRESENCES]: A remote presence of {0} on region {1} is dropped: the grid server has no such region", _sp.UUID, handle);
+                    continue;
+                }
+
+                lock (_remotePresences)
+                {
+                    _remotePresences[handle] =
                         new AvatarRemotePresence
                         {
                             PresenceInfo = new RemotePresenceInfo { CapsPath = pres.CapsPath, RegionInfo = registered },

@@ -183,6 +183,111 @@ namespace Halcyon.Region.Tests
             Assert.That(_scene.GetSceneObjectPart(group.UUID).SerializedScriptByteCode, Is.Null, "the script is loaded from its asset and compiled here, never run from the sender's bytes");
         }
 
+        // ---- an attachment is never created by /object2/ (review of brief 64b, item 1) -------------------------------------------------
+
+        private ScenePresence Present(UUID agent)
+        {
+            ScenePresence presence = new ScenePresence(_scene, 256f, new MockClientAPI { AgentId = agent, Scene = _scene }) { UUID = agent, LocalId = 4242, IsChildAgent = false };
+            _scene.SceneContents.AddScenePresence(presence);
+            return presence;
+        }
+
+        [Test]
+        public async Task AnAttachmentPostedToObject2IsRefusedAndNothingIsRecordedOrAttached()
+        {
+            UUID victim = UUID.Random();
+            _comm.Profiles.Set(victim, 0);
+            ScenePresence presence = Present(victim);
+            SceneObjectGroup group = NewObject(victim);
+            group.RootPart.Shape.State = (byte)AttachmentPoint.Chest;   // the root part's attachment point is what makes it an attachment
+            group.SetFromItemID(UUID.Random());
+            Assert.That(group.IsAttachment, Is.True);
+
+            int status = await Create(group);
+
+            Assert.That(status, Is.EqualTo(400));
+            Assert.That(_comms.PendingCrossings.Count, Is.EqualTo(0), "a refused create leaves no record for a later delete to match");
+            Assert.That(_scene.GetSceneObjectPart(group.UUID), Is.Null);
+            Assert.That(presence.GetAttachments(), Is.Empty);
+        }
+
+        [Test]
+        public void TheSceneRefusesAnIncomingAttachmentOnItsOwnSoTheInProcessPathIsCoveredToo()
+        {
+            UUID victim = UUID.Random();
+            _comm.Profiles.Set(victim, 0);
+            Present(victim);
+            SceneObjectGroup group = NewObject(victim);
+            group.RootPart.Shape.State = (byte)AttachmentPoint.Chest;
+
+            Assert.That(_scene.IncomingCreateObject(group, new List<UUID>()), Is.False);
+            Assert.That(_scene.GetSceneObjectPart(group.UUID), Is.Null);
+        }
+
+        // ---- owners the grid does not know are remembered for a moment (review of brief 64b, item 8) ------------------------------------
+
+        [Test]
+        public void AnOwnerTheGridDoesNotKnowIsLookedUpOnceAndNotOncePerObject()
+        {
+            UUID stranger = UUID.Random();
+            int before = _comm.ProfileCalls;
+
+            for (int i = 0; i < 25; i++)
+            {
+                Assert.That(_scene.AuthorizeUserObject(NewObject(stranger), null, out _), Is.False);
+            }
+
+            Assert.That(_comm.ProfileCalls - before, Is.EqualTo(1), "a refused owner costs the user service (up to three tries each) once, not once per object");
+        }
+
+        [Test]
+        public void AnUnknownOwnerIsLookedUpAgainWhenTheRememberedAnswerHasExpired()
+        {
+            UUID owner = UUID.Random();
+            long now = 1_000_000;
+            _scene.IncomingOwnerClock = () => now;
+            Assert.That(_scene.AuthorizeUserObject(NewObject(owner), null, out _), Is.False);
+
+            _comm.Profiles.Set(owner, 0);   // the account is made, or the user server is back
+            Assert.That(_scene.AuthorizeUserObject(NewObject(owner), null, out _), Is.False, "still remembered as unknown for the interval");
+
+            now += (long)Scene.UnknownOwnerLifetime.TotalMilliseconds + 1;
+            Assert.That(_scene.AuthorizeUserObject(NewObject(owner), null, out _), Is.True, "and known once it has expired");
+        }
+
+        [Test]
+        public void TheRememberedUnknownOwnersAreBounded()
+        {
+            for (int i = 0; i < Scene.UnknownOwnerCapacity * 2; i++)
+                _scene.AuthorizeUserObject(NewObject(UUID.Random()), null, out _);
+
+            Assert.That(_scene.UnknownOwnerCount, Is.LessThanOrEqualTo(Scene.UnknownOwnerCapacity));
+        }
+
+        [Test]
+        public void AKnownOwnerIsNeverRememberedAsUnknown()
+        {
+            UUID owner = UUID.Random();
+            _comm.Profiles.Set(owner, 0);
+
+            Assert.That(_scene.AuthorizeUserObject(NewObject(owner), null, out _), Is.True);
+            Assert.That(_scene.AuthorizeUserObject(NewObject(owner), null, out _), Is.True);
+            Assert.That(_scene.UnknownOwnerCount, Is.EqualTo(0));
+        }
+
+        [Test]
+        public async Task ACreateWhenTheStoreIsFullOfCreatesUnderWayIsTurnedAwayBusyAndNothingIsRezzed()
+        {
+            UUID owner = UUID.Random();
+            _comm.Profiles.Set(owner, 0);
+            for (int i = 0; i < Halcyon.Region.CoreModules.ServiceConnectors.Interregion.PendingCrossingStore.Capacity; i++)
+                _comms.PendingCrossings.BeginCreate(_scene.RegionInfo.RegionHandle, 900_000 + i, UUID.Random());   // creates under way, none completed
+            SceneObjectGroup group = NewObject(owner);
+
+            Assert.That(await Create(group), Is.EqualTo(503));
+            Assert.That(_scene.GetSceneObjectPart(group.UUID), Is.Null);
+        }
+
         [Test]
         public void TheRulesDropBytecodeFromEveryPart()
         {

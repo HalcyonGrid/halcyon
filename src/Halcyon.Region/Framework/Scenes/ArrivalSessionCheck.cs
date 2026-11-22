@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Threading;
 using LibreMetaverse;
 using log4net;
 
@@ -28,6 +29,15 @@ namespace Halcyon.Region.Framework.Scenes
 
         /// <summary>The most confirmed sessions kept at once.</summary>
         public const int Capacity = 1024;
+
+        /// <summary>
+        /// The most questions to the user server in flight at once. Each holds a thread for up to 3 s when the user server is slow, and a question about a session it does not know costs the user server
+        /// a profile reload as well, so a flood of invented (avatar, session) pairs would otherwise tie up the region's threads and the user server. A question that finds all the slots taken is refused
+        /// at once (the arrival is refused with <see cref="RefusedReason"/>); 16 at the measured 2 ms is some 8,000 checks a second, far over a region's arrivals (review of brief 64b, item 5).
+        /// </summary>
+        public const int MaxConcurrentQuestions = 16;
+
+        private readonly SemaphoreSlim _slots = new SemaphoreSlim(MaxConcurrentQuestions, MaxConcurrentQuestions);
 
         private readonly Func<UUID, UUID, bool> _verify;
         private readonly Func<long> _nowMs;
@@ -68,6 +78,13 @@ namespace Halcyon.Region.Framework.Scenes
                     return true;
             }
 
+            if (!_slots.Wait(0))
+            {
+                m_log.WarnFormat("[SESSION CHECK]: {0} questions to the user server are already in flight: the arrival is refused", MaxConcurrentQuestions);
+                reason = RefusedReason;
+                return false;
+            }
+
             bool confirmed;
             long asked = System.Diagnostics.Stopwatch.GetTimestamp();
             try
@@ -81,6 +98,10 @@ namespace Halcyon.Region.Framework.Scenes
                 m_log.WarnFormat("[SESSION CHECK]: The user server could not confirm the session of an arriving avatar ({0}): the arrival is refused", e.GetType().Name);
                 reason = RefusedReason;
                 return false;
+            }
+            finally
+            {
+                _slots.Release();
             }
 
             if (!confirmed)

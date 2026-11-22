@@ -3131,6 +3131,13 @@ namespace Halcyon.Region.Framework.Scenes
                 return false;
             }
 
+            if (newObject.IsAttachment)
+            {
+                // An attachment arrives with its avatar (ScenePresence.CompleteMovement checks it against the avatar); a create of one from another region is never legitimate.
+                m_log.WarnFormat("[SCENE]: Denied adding scene object {0} in {1}: it is an attachment", sog.UUID.ToString(), RegionInfo.RegionName);
+                return false;
+            }
+
             string reason = "error";
             // Check this *before* calling TriggerIncomingAvatarsOnGroup
             if (!this.AuthorizeUserObject(newObject, avatars, out reason))
@@ -4165,13 +4172,6 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
-        /// <summary>
-        /// The seam for the one check on an incoming attachment that is not made yet (handoff brief 64 stage b, item 2): that its inventory item is one the avatar owns and wears (the item the
-        /// object says it came from, in the avatar's inventory, validated as at login). Null (the default) is the no-op: the structural checks of <see cref="RemoteObjectRules"/> and the owner
-        /// check are all that is made. When set, it is asked about every attachment a child agent update carries and a false refuses it.
-        /// </summary>
-        public Func<ScenePresence, SceneObjectGroup, bool> IncomingAttachmentValidator { get; set; }
-
         private ArrivalSessionCheck m_arrivalSessions;
 
         /// <summary>
@@ -4445,6 +4445,12 @@ namespace Halcyon.Region.Framework.Scenes
             if (sog.GroupID == owner)
                 return true;    // deeded to a group: the owner is the group
 
+            if (OwnerWasUnknownRecently(owner))
+            {
+                reason = "the object's owner " + owner + " is not an account the grid knows";
+                return false;
+            }
+
             try
             {
                 if (CommsManager.UserService.GetUserProfile(owner) != null)
@@ -4457,8 +4463,68 @@ namespace Halcyon.Region.Framework.Scenes
                 return false;
             }
 
+            RememberUnknownOwner(owner);
             reason = "the object's owner " + owner + " is not an account the grid knows";
             return false;
+        }
+
+        /// <summary>How long an owner the user service did not produce is remembered as unknown (see <see cref="OwnerOfIncomingObjectIsKnown"/>).</summary>
+        public static readonly TimeSpan UnknownOwnerLifetime = TimeSpan.FromSeconds(60);
+
+        /// <summary>The most unknown owners remembered at once.</summary>
+        public const int UnknownOwnerCapacity = 1024;
+
+        private readonly Dictionary<UUID, long> m_unknownOwners = new Dictionary<UUID, long>();
+
+        /// <summary>The clock the unknown owners age by (milliseconds); a test sets its own.</summary>
+        internal Func<long> IncomingOwnerClock { get; set; } = () => Environment.TickCount64;
+
+        /// <summary>The number of unknown owners remembered now.</summary>
+        internal int UnknownOwnerCount
+        {
+            get { lock (m_unknownOwners) { return m_unknownOwners.Count; } }
+        }
+
+        private bool OwnerWasUnknownRecently(UUID owner)
+        {
+            lock (m_unknownOwners)
+            {
+                if (!m_unknownOwners.TryGetValue(owner, out long until))
+                    return false;
+                if (until > IncomingOwnerClock())
+                    return true;
+                m_unknownOwners.Remove(owner);
+                return false;
+            }
+        }
+
+        private void RememberUnknownOwner(UUID owner)
+        {
+            lock (m_unknownOwners)
+            {
+                long now = IncomingOwnerClock();
+                if (m_unknownOwners.Count >= UnknownOwnerCapacity && !m_unknownOwners.ContainsKey(owner))
+                {
+                    List<UUID> expired = new List<UUID>();
+                    UUID soonest = UUID.Zero;
+                    long soonestAt = long.MaxValue;
+                    foreach (KeyValuePair<UUID, long> pair in m_unknownOwners)
+                    {
+                        if (pair.Value <= now)
+                            expired.Add(pair.Key);
+                        else if (pair.Value < soonestAt)
+                        {
+                            soonestAt = pair.Value;
+                            soonest = pair.Key;
+                        }
+                    }
+                    foreach (UUID key in expired)
+                        m_unknownOwners.Remove(key);
+                    if (m_unknownOwners.Count >= UnknownOwnerCapacity)
+                        m_unknownOwners.Remove(soonest);
+                }
+                m_unknownOwners[owner] = now + (long)UnknownOwnerLifetime.TotalMilliseconds;
+            }
         }
 
         // If it helps for higher performance beyond logins, pass null for firstName, lastName and clientversion.
@@ -4835,13 +4901,19 @@ namespace Halcyon.Region.Framework.Scenes
             return m_transitController.HandleReleaseAgent(id);
         }
 
+        /// <summary>The region if it is one this region already knows as a neighbour (no question to the grid server), else null.</summary>
+        public SimpleRegionInfo GetKnownRegion(ulong regionHandle)
+        {
+            return SurroundingRegions?.GetKnownNeighborByHandle(regionHandle);
+        }
+
         /// <summary>
         /// The grid server's record of a region this one is allowed to call: a neighbour this region knows (from the grid, or from a message about a region the grid registered), else what the grid
         /// says about the handle. Null when the grid has no such region (or cannot be asked). Never what a caller's message says about the region (handoff brief 64 stage b, items 2 and 4).
         /// </summary>
         public SimpleRegionInfo ResolveRegisteredRegion(ulong regionHandle)
         {
-            SimpleRegionInfo known = SurroundingRegions?.GetKnownNeighborByHandle(regionHandle);
+            SimpleRegionInfo known = GetKnownRegion(regionHandle);
             if (known != null)
                 return known;
 
@@ -4856,19 +4928,51 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
+        /// <summary>How long the release call waits between two tries to resolve the departing region (the departing region waits 10 s for the call).</summary>
+        internal TimeSpan ReleaseRetryInterval { get; set; } = TimeSpan.FromMilliseconds(2500);
+
+        /// <summary>How long the release call keeps trying to resolve the departing region: inside the 10 s the departing region waits, with room for the call itself.</summary>
+        internal TimeSpan ReleaseRetryWindow { get; set; } = TimeSpan.FromSeconds(7);
+
         /// <summary>
         /// Tells the region the avatar came from that the viewer has contacted this one. The call goes to the address <b>this region</b> resolves for the departing region (the grid's record of
         /// it) and carries the grid key: the address the departing region wrote into its message (<paramref name="uri"/>) is never called (handoff brief 64 stage b, item 2: a forged
-        /// callback address was a way to make this region send its grid key anywhere). A departing region this one cannot resolve is not called, and the crossing is left to time out and roll back.
+        /// callback address was a way to make this region send its grid key to any host). <paramref name="remembered"/> is the record this region resolved for the departing region when the avatar
+        /// arrived (a known neighbour's, or the grid's answer); it is used first. A departing region that cannot be resolved now (the grid server does not answer) is tried again every
+        /// <see cref="ReleaseRetryInterval"/> for <see cref="ReleaseRetryWindow"/>, in the background, because the departing region rolls the crossing back if the call has not come in 10 s while the
+        /// viewer is already here (review of brief 64b, item 4). A region that cannot be resolved at all is never called.
         /// </summary>
-        public void SendReleaseAgent(ulong regionHandle, UUID id, string uri)
+        public void SendReleaseAgent(ulong regionHandle, UUID id, string uri, SimpleRegionInfo remembered = null)
         {
-            SimpleRegionInfo departing = ResolveRegisteredRegion(regionHandle);
-            string resolved = departing == null ? String.Empty : departing.InsecurePublicHTTPServerURI + "/agent/" + id + "/" + regionHandle + "/release/";
-            if (!String.IsNullOrEmpty(uri) && uri != resolved)
+            SimpleRegionInfo departing = remembered ?? ResolveRegisteredRegion(regionHandle);
+            if (!String.IsNullOrEmpty(uri) && uri != ReleaseAddress(departing, regionHandle, id))
                 m_log.WarnFormat("[SCENE]: The release address in the child agent update for {0} is not the one this region resolves for region {1}: the resolved one is used", id, regionHandle);
 
-            m_interregionCommsOut.SendReleaseAgent(regionHandle, id, resolved);
+            if (m_interregionCommsOut.SendReleaseAgent(regionHandle, id, ReleaseAddress(departing, regionHandle, id)) || departing != null)
+                return;
+
+            // Not a region of this process and not one the grid could be asked about just now: try again for a while without holding this thread.
+            m_log.WarnFormat("[SCENE]: The departing region {0} of {1} could not be resolved: trying again for {2} s", regionHandle, id, (int)ReleaseRetryWindow.TotalSeconds);
+            Util.FireAndForget(delegate (object o)
+            {
+                System.Diagnostics.Stopwatch waited = System.Diagnostics.Stopwatch.StartNew();
+                while (waited.Elapsed + ReleaseRetryInterval <= ReleaseRetryWindow)
+                {
+                    Thread.Sleep(ReleaseRetryInterval);
+                    SimpleRegionInfo found = ResolveRegisteredRegion(regionHandle);
+                    if (found != null)
+                    {
+                        m_interregionCommsOut.SendReleaseAgent(regionHandle, id, ReleaseAddress(found, regionHandle, id));
+                        return;
+                    }
+                }
+                m_log.WarnFormat("[SCENE]: The departing region {0} of {1} could not be resolved: the release call was not sent", regionHandle, id);
+            });
+        }
+
+        private static string ReleaseAddress(SimpleRegionInfo departing, ulong regionHandle, UUID id)
+        {
+            return departing == null ? String.Empty : departing.InsecurePublicHTTPServerURI + "/agent/" + id + "/" + regionHandle + "/release/";
         }
 
         /// <summary>

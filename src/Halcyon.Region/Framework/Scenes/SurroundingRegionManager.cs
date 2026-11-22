@@ -266,6 +266,14 @@ namespace Halcyon.Region.Framework.Scenes
                 claimed.UnpackRegionInfoData(regionInfoPackage);
                 ulong handle = claimed.RegionHandle;
 
+                // A message about this region itself is never one a neighbour sends (and costs no question to the grid server to say so).
+                if (handle == _scene.RegionInfo.RegionHandle)
+                {
+                    _log.WarnFormat("[SURROUNDING REGIONS]: A {0} message from {1} about this region itself refused", type, httpRequest?.RemoteIPEndPoint);
+                    httpResponse.StatusCode = 403;
+                    return "Unknown region";
+                }
+
                 if (type == MessageType.Down)
                 {
                     // A region going away is believed only for a neighbour this region already knows; for anything else there is nothing to forget.
@@ -275,17 +283,24 @@ namespace Halcyon.Region.Framework.Scenes
                 }
                 else
                 {
-                    // A heartbeat from a neighbour already known needs no lookup; everything else is answered from what the grid server says is registered now.
-                    SimpleRegionInfo registered = (type == MessageType.Heartbeat ? GetKnownNeighborByHandle(handle) : null) ?? _registered.Resolve(handle, arrivedAt);
-                    if (registered == null || handle == _scene.RegionInfo.RegionHandle)
+                    // A heartbeat from a neighbour already known needs no lookup; everything else is answered from what the grid server says is registered now. An up message always re-reads the grid
+                    // (a restarted neighbour may have moved), but not for a neighbour that announced itself within UpMessageInterval: it is answered as a heartbeat (a forged up message about a registered
+                    // neighbour was one grid query and one up event each).
+                    SimpleRegionInfo knownNow = GetKnownNeighborByHandle(handle);
+                    bool upTooSoon = type == MessageType.Up && knownNow != null && UpWasHandledRecently(handle);
+                    SimpleRegionInfo registered = ((type == MessageType.Heartbeat || upTooSoon) ? knownNow : null) ?? _registered.Resolve(handle, arrivedAt);
+                    if (registered == null)
                     {
                         _log.WarnFormat("[SURROUNDING REGIONS]: A {0} message from {1} about region {2} refused: the grid server has no such region registered near this one", type, httpRequest?.RemoteIPEndPoint, handle);
                         httpResponse.StatusCode = 403;
                         return "Unknown region";
                     }
 
-                    if (type == MessageType.Up)
+                    if (type == MessageType.Up && !upTooSoon)
+                    {
+                        RecordUp(handle);
                         HandleNeighborUp(registered);
+                    }
                     else
                         HandleNeighborPing(registered);
                 }
@@ -299,6 +314,36 @@ namespace Halcyon.Region.Framework.Scenes
                 _log.ErrorFormat("[SURROUNDING REGIONS]: A neighbour message from {0} could not be handled: {1}", httpRequest?.RemoteIPEndPoint, e);
                 httpResponse.StatusCode = 500;
                 return "Error";
+            }
+        }
+
+        /// <summary>How soon after an up message about a neighbour another is believed afresh (the grid read again, the up event raised); sooner, it is answered as a heartbeat.</summary>
+        private const int UP_MESSAGE_INTERVAL_MS = 5000;
+
+        private readonly Dictionary<ulong, long> _lastUpHandled = new Dictionary<ulong, long>();
+
+        private bool UpWasHandledRecently(ulong handle)
+        {
+            lock (_lastUpHandled)
+                return _lastUpHandled.TryGetValue(handle, out long at) && Environment.TickCount64 - at < UP_MESSAGE_INTERVAL_MS;
+        }
+
+        private void RecordUp(ulong handle)
+        {
+            lock (_lastUpHandled)
+            {
+                long now = Environment.TickCount64;
+                if (_lastUpHandled.Count >= 1024)
+                {
+                    // only registered regions get here, so this is a grid of more than a thousand neighbours: forget what is old
+                    List<ulong> old = new List<ulong>();
+                    foreach (KeyValuePair<ulong, long> pair in _lastUpHandled)
+                        if (now - pair.Value >= UP_MESSAGE_INTERVAL_MS)
+                            old.Add(pair.Key);
+                    foreach (ulong key in old)
+                        _lastUpHandled.Remove(key);
+                }
+                _lastUpHandled[handle] = now;
             }
         }
 

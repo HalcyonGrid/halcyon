@@ -13,6 +13,14 @@ namespace Halcyon.Phlox.VM
         public int ReturnAddress;
         public object[] Locals;
 
+        /// <summary>A frame whose locals are given: a state read from elsewhere must not allocate the locals its function claims (a number it chose) before they are replaced by the ones it carries.</summary>
+        internal StackFrame(FunctionInfo funcInfo, int returnAddress, object[] locals)
+        {
+            FunctionInfo = funcInfo;
+            ReturnAddress = returnAddress;
+            Locals = locals;
+        }
+
         public StackFrame(FunctionInfo funcInfo, int returnAddress)
         {
             FunctionInfo = funcInfo;

@@ -10,13 +10,13 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
     /// <para>
     /// A delete is honoured only for an object that came in through a create with that nonce (or, when the create has not arrived, as a cancel recorded for exactly that object and nonce): a caller
     /// who holds the grid key cannot name any other object of the region. A record is single use, lives <see cref="Lifetime"/> (the sender's create timeout is 15 s and the receiver's rez limit 10 s), and the
-    /// store holds at most <see cref="Capacity"/> of them: a flood of invented nonces pushes the oldest out and never grows it. Nothing is added before the call is validated by the caller (a region of this
+    /// store holds at most <see cref="Capacity"/> of them: a flood of invented nonces never grows it, and never pushes out a create that is being handled (see <see cref="Add"/>). Nothing is added before the call is validated by the caller (a region of this
     /// process, a non-zero nonce and object id, and, for a cancel with no record, an object that is not already in the region).
     /// </para>
     /// </summary>
     public sealed class PendingCrossingStore
     {
-        /// <summary>The most records held at once; the oldest is dropped to make room.</summary>
+        /// <summary>The most records held at once; when it is full, recorded cancels go first, then (for a new create) the oldest rezzed create, and otherwise the new record is refused.</summary>
         public const int Capacity = 256;
 
         /// <summary>How long a record lives: a create that arrives later than this is not cancelled, and a cancel of one is forgotten.</summary>
@@ -28,6 +28,8 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
             Proceed,
             /// <summary>The sender cancelled this create before it arrived: do not rez.</summary>
             Cancelled,
+            /// <summary>The store is full of creates being handled and of nothing that can be dropped: this create is refused (a busy answer), no record is lost.</summary>
+            Refused,
         }
 
         public enum DeleteDecision
@@ -93,8 +95,7 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                     return CreateDecision.Proceed;
                 }
 
-                Add(regionHandle, nonce, objectId, State.InFlight);
-                return CreateDecision.Proceed;
+                return Add(regionHandle, nonce, objectId, State.InFlight) ? CreateDecision.Proceed : CreateDecision.Refused;
             }
         }
 
@@ -165,29 +166,56 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                 if (objectIsInRegion)
                     return DeleteDecision.Refused;
 
-                Add(regionHandle, nonce, objectId, State.CancelRequested);
-                return DeleteDecision.Recorded;
+                return Add(regionHandle, nonce, objectId, State.CancelRequested) ? DeleteDecision.Recorded : DeleteDecision.Refused;
             }
         }
 
-        private void Add(ulong regionHandle, long nonce, UUID objectId, State state)
+        /// <summary>
+        /// Records a new entry, making room when the store is full, and says whether it did. What is dropped to make room, in this order: a cancel that was recorded for a create that never came (the
+        /// cheapest thing for a caller with the key to make a great many of), then, for a new create only, the oldest create that was rezzed (a late cancel for it would then be refused and the object
+        /// stay). A create that is being handled is never dropped, and a cancel record never drops a rezzed one: when nothing can be dropped the new entry is refused, which fails the request that made it
+        /// and no crossing already under way.
+        /// </summary>
+        private bool Add(ulong regionHandle, long nonce, UUID objectId, State state)
         {
-            if (_entries.Count >= Capacity)
-            {
-                (ulong, long) oldestKey = default;
-                long oldest = long.MaxValue;
-                foreach (KeyValuePair<(ulong, long), Entry> pair in _entries)
-                {
-                    if (pair.Value.Sequence < oldest)
-                    {
-                        oldest = pair.Value.Sequence;
-                        oldestKey = pair.Key;
-                    }
-                }
-                _entries.Remove(oldestKey);
-            }
+            if (_entries.Count >= Capacity && !MakeRoom(state == State.InFlight))
+                return false;
 
             _entries[(regionHandle, nonce)] = new Entry { ObjectId = objectId, State = state, ExpiresAt = _nowMs() + (long)Lifetime.TotalMilliseconds, Sequence = ++_sequence };
+            return true;
+        }
+
+        private bool MakeRoom(bool mayDropARezzedCreate)
+        {
+            (ulong, long) cancelKey = default, createdKey = default;
+            long oldestCancel = long.MaxValue, oldestCreated = long.MaxValue;
+            foreach (KeyValuePair<(ulong, long), Entry> pair in _entries)
+            {
+                if (pair.Value.State == State.CancelRequested && pair.Value.Sequence < oldestCancel)
+                {
+                    oldestCancel = pair.Value.Sequence;
+                    cancelKey = pair.Key;
+                }
+                else if (pair.Value.State == State.Created && pair.Value.Sequence < oldestCreated)
+                {
+                    oldestCreated = pair.Value.Sequence;
+                    createdKey = pair.Key;
+                }
+            }
+
+            if (oldestCancel != long.MaxValue)
+            {
+                _entries.Remove(cancelKey);
+                return true;
+            }
+
+            if (mayDropARezzedCreate && oldestCreated != long.MaxValue)
+            {
+                _entries.Remove(createdKey);
+                return true;
+            }
+
+            return false;
         }
 
         private void Purge()

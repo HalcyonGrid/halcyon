@@ -157,6 +157,42 @@ namespace Halcyon.Region.Tests
         }
 
         [Test]
+        public async Task AMessageAboutTheRegionItselfIsRefusedBeforeTheGridIsAsked()
+        {
+            int queries = 0;
+            _manager.Registered = new RegisteredRegions(() => { queries++; return new List<SimpleRegionInfo> { Region(1000, 1000, "self.example", 9000) }; });
+            RegionInfo self = Region(1000, 1000, "self.example", 9000);
+
+            Assert.That(await Send("/region2/regionup", self), Is.EqualTo(403));
+            Assert.That(await Send("/region2/heartbeat", self), Is.EqualTo(403));
+            Assert.That(queries, Is.EqualTo(0), "the region knows its own handle: no question to the grid server");
+        }
+
+        [Test]
+        public async Task ADownMessageAboutTheRegionItselfIsRefusedLikeTheOthers()
+        {
+            Assert.That(await Send("/region2/regiondown", Region(1000, 1000, "self.example", 9000)), Is.EqualTo(403));
+        }
+
+        [Test]
+        public async Task AnUpMessageAboutAKnownNeighbourIsNotAnsweredWithAFreshQueryEveryTime()
+        {
+            RegionInfo real = Region(1001, 1000, "real-neighbour.example", 9100);
+            int queries = 0;
+            _manager.Registered = new RegisteredRegions(() => { queries++; return new List<SimpleRegionInfo> { real }; });
+            int ups = 0;
+            _manager.OnNeighborStateChange += (n, c) => { if (c == NeighborStateChangeType.NeighborUp) ups++; };
+
+            Assert.That(await Send("/region2/regionup", real), Is.EqualTo(200));
+            for (int i = 0; i < 20; i++)
+                Assert.That(await Send("/region2/regionup", real), Is.EqualTo(200), "answered, as a heartbeat");
+
+            Assert.That(queries, Is.EqualTo(1), "a forged up message about a registered neighbour is not one grid query and one up event each");
+            Assert.That(ups, Is.EqualTo(1));
+            Assert.That(_manager.GetKnownNeighborByHandle(real.RegionHandle), Is.Not.Null);
+        }
+
+        [Test]
         public async Task ANeighbourThatRegistersAfterTheLastLookupIsStillFoundWhenItAnnouncesItself()
         {
             RegionInfo early = Region(1001, 1000, "early.example", 9100);

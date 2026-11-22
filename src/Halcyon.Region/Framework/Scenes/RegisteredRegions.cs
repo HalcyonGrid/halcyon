@@ -20,11 +20,15 @@ namespace Halcyon.Region.Framework.Scenes
     {
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
+        /// <summary>How long after a failed query a lookup is answered "not found" without asking the grid server again (review of brief 64b, item 6).</summary>
+        public static readonly TimeSpan FailureBackoff = TimeSpan.FromSeconds(2);
+
         private readonly Func<List<SimpleRegionInfo>> _query;
         private readonly Func<long> _nowMs;
         private readonly object _lock = new object();
         private Dictionary<ulong, SimpleRegionInfo> _snapshot = new Dictionary<ulong, SimpleRegionInfo>();
         private long _snapshotStartedAt = long.MinValue;
+        private long _failedUntil = long.MinValue;
 
         /// <param name="query">One call to the grid server for the regions around this one (the registered ones, with the grid's hosts and ports). May throw: the lookup then finds nothing.</param>
         public RegisteredRegions(Func<List<SimpleRegionInfo>> query) : this(query, () => Environment.TickCount64)
@@ -54,6 +58,11 @@ namespace Halcyon.Region.Framework.Scenes
         {
             lock (_lock)
             {
+                // A query that failed answers every lookup that was waiting behind it, and the ones that follow for FailureBackoff: the grid server is not asked once per waiter (each a full timeout
+                // held under this lock), and a flood of lookups cannot keep a dead grid server busy.
+                if (_snapshotStartedAt <= arrivedAt && _nowMs() < _failedUntil)
+                    return null;
+
                 if (_snapshotStartedAt <= arrivedAt)
                 {
                     long started = _nowMs();
@@ -69,9 +78,11 @@ namespace Halcyon.Region.Framework.Scenes
                         }
                         _snapshot = snapshot;
                         _snapshotStartedAt = started;
+                        _failedUntil = long.MinValue;
                     }
                     catch (Exception e)
                     {
+                        _failedUntil = _nowMs() + (long)FailureBackoff.TotalMilliseconds;
                         // Fail closed: nothing is resolved from a grid that cannot be asked.
                         m_log.WarnFormat("[REGIONMANAGER]: The grid server could not be asked which regions are registered ({0})", e.GetType().Name);
                         return null;

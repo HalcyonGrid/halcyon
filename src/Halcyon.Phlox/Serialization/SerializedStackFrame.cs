@@ -46,10 +46,11 @@ namespace Halcyon.Phlox.Serialization
 
         public VM.StackFrame ToStackFrame()
         {
-            VM.StackFrame frame = new VM.StackFrame(this.FunctionInfo, this.ReturnAddress);
-            frame.Locals = SerializedLSLPrimitive.ToPrimitiveList(this.Locals);
+            // The function in a frame is the sender's word: the locals are the ones the frame carries, never an array of the size its function names.
+            if (this.FunctionInfo == null)
+                throw new SerializationException("A call frame names no function");
 
-            return frame;
+            return new VM.StackFrame(this.FunctionInfo, this.ReturnAddress, SerializedLSLPrimitive.ToPrimitiveList(this.Locals));
         }
     }
 }

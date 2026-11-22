@@ -83,16 +83,52 @@ namespace Halcyon.Region.Data.Thoosa.Engines
 
         public Halcyon.Region.Framework.Scenes.SceneObjectGroup DeserializeGroupFromBytes(byte[] serializedGroup, int maxParts)
         {
+            // The parts are counted in a pass over the wire format that builds nothing (and stops as soon as the bound is passed): deserialising first and counting after would build one
+            // part snapshot for every entry of a body of empty entries, two bytes each.
+            int parts = CountParts(serializedGroup, maxParts);
+            if (parts == 0 || parts > maxParts)
+                throw new InvalidDataException("A scene object of " + (parts > maxParts ? "more than " + maxParts : parts.ToString()) + " parts is outside the accepted range (1 to " + maxParts + ").");
+
             using (MemoryStream ms = new MemoryStream(serializedGroup))
             {
                 var snap = ProtoBuf.Serializer.Deserialize<Serialization.SceneObjectGroupSnapshot>(ms);
-                int parts = (snap.RootPart == null ? 0 : 1) + (snap.ChildParts == null ? 0 : snap.ChildParts.Length);
-                if (parts == 0 || parts > maxParts)
-                    throw new InvalidDataException("A scene object of " + parts + " parts is outside the accepted range (1 to " + maxParts + ").");
                 return snap.ToSceneObjectGroup();
             }
         }
 
         #endregion
+
+        /// <summary>The fields of <see cref="Serialization.SceneObjectGroupSnapshot"/> that hold parts (its root part and its repeated child parts).</summary>
+        private const int RootPartField = 1;
+        private const int ChildPartsField = 2;
+
+        /// <summary>
+        /// The number of parts a serialised group holds, counted from the wire format without building any: one for a root part (however many times it is repeated, they merge into one) and one
+        /// for each child entry. Stops counting once the total passes <paramref name="stopAfter"/> (the result is then <paramref name="stopAfter"/> + 1), so the work is bounded by the bound and
+        /// not by the size of the body.
+        /// </summary>
+        private static int CountParts(byte[] serializedGroup, int stopAfter)
+        {
+            bool root = false;
+            int children = 0;
+            ProtoBuf.ProtoReader.State state = ProtoBuf.ProtoReader.State.Create(serializedGroup, null);
+            try
+            {
+                int field;
+                while ((field = state.ReadFieldHeader()) > 0)
+                {
+                    if (field == RootPartField)
+                        root = true;
+                    else if (field == ChildPartsField && ++children + (root ? 1 : 0) > stopAfter)
+                        return stopAfter + 1;
+                    state.SkipField();
+                }
+            }
+            finally
+            {
+                state.Dispose();
+            }
+            return children + (root ? 1 : 0);
+        }
     }
 }

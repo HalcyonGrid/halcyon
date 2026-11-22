@@ -69,6 +69,23 @@ has the reasoning and what stays trusted). Upgrade the regions and the user serv
 - **After a crossing the active group's powers are the groups service's** (they were 0 until the viewer selected the group again), and a god level after a crossing is at most the user server's.
 - **Nothing in the compatibility surface for the website toolkit changes** (no table, no endpoint it uses).
 
+### After the review of that stage
+
+What changes again for an operator (no table, no setting; [security.md](security.md#found-in-review-of-stage-b-and-fixed) has the reasoning):
+
+- **An attachment is never created through `/object2/`** (`400`, and the in-process path refuses it too); an avatar's attachments travel in its child agent update only, and **each must name an inventory item that is the
+  avatar's own, an object, and not worn already**, or that one attachment is dropped (the avatar is not): the region logs `An attachment in the child agent update of <id> is dropped: <reason>`. A crossing or teleport
+  with attachments costs one inventory read each, on the arrival's `attachments` phase ([crossings.md](crossings.md#what-the-review-of-stage-b-added-to-the-arrival-not-measured-on-a-grid)). Worn attachments are never dropped for a legitimate crossing; if one is, the log line says why.
+- **A saved script state that does not fit its script is not used** (the script starts as a new one, its state entry runs, and the log has `The saved state of script item <id> ... is not used: <reason>`). A state the VM wrote always fits.
+- **A `/object2/` create is answered `503` ("Busy") when 256 crossings are being handled at once** (it is not rezzed; the sender's crossing rolls back as for any failed create).
+- **A neighbour's up message repeated within 5 s is answered as a heartbeat; a message about the region itself is `403` (down as well as up and heartbeat); after a failed question to the grid server, lookups are answered
+  "no such region" for 2 s** (a neighbour that starts in that window is found by its next up message or heartbeat).
+- **The release call to the departing region is sent to the record resolved when the avatar arrived, and when the grid server cannot be asked it is tried again for 7 s**; a viewer that arrived while the grid server was
+  down no longer leaves the departing region rolling the crossing back.
+- **An owner the user service does not know is remembered 60 s** (1,024 at most) when an object of theirs crosses; an owner who has just been created, or who the user server could not produce, is refused for up to that long.
+  **Objects of a bot's owner that exists only in the region the bot lives in (a temporary profile), and of an owner loaded from an archive who is not an account of this grid, cannot cross.**
+- **The session check makes at most 16 questions to the user server at once** and refuses the rest at once (the avatar is told to log in again).
+
 ## Legacy viewer paths retired (handoff brief 19)
 
 **Nothing to run, no table or setting changes.** Viewers are asked which of their old paths they still use ([legacy-viewer-paths.md](legacy-viewer-paths.md) has the evidence from the source of

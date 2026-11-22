@@ -111,5 +111,76 @@ namespace Halcyon.Region.Tests
 
             Assert.That(_store.Count, Is.EqualTo(Capacity));
         }
+
+        // ---- what is dropped when the store is full (review of brief 64b, item 9) ----------------------------------------------------------
+
+        [Test]
+        public void AFloodOfCancelsNeverPushesOutAnHonestCrossingRecord()
+        {
+            UUID honest = UUID.Random();
+            _store.BeginCreate(Handle, 7, honest);
+            _store.CompleteCreate(Handle, 7, honest, true);   // created; the sender may still cancel it
+
+            for (int i = 100; i < 100 + Capacity * 3; i++)
+                _store.RequestDelete(Handle, i, UUID.Random(), false);
+
+            Assert.That(_store.RequestDelete(Handle, 7, honest, true), Is.EqualTo(DeleteDecision.DeleteObject), "the honest record is still there: a cancel for it is honoured and the object does not duplicate");
+        }
+
+        [Test]
+        public void AFloodOfCreatesWithInventedNoncesNeverPushesOutACreateBeingHandled()
+        {
+            UUID honest = UUID.Random();
+            _store.BeginCreate(Handle, 7, honest);   // in flight: not completed yet
+
+            for (int i = 100; i < 100 + Capacity * 3; i++)
+            {
+                UUID id = UUID.Random();
+                CreateDecision decision = _store.BeginCreate(Handle, i, id);
+                if (decision == CreateDecision.Proceed)
+                    _store.CompleteCreate(Handle, i, id, true);   // the flood's creates are handled and done at once
+            }
+
+            Assert.That(_store.RequestDelete(Handle, 7, honest, false), Is.EqualTo(DeleteDecision.CancelInFlight), "the create being handled is still recorded");
+        }
+
+        [Test]
+        public void AStoreFullOfCreatesBeingHandledRefusesANewOneAndKeepsEveryRecord()
+        {
+            UUID[] ids = new UUID[Capacity];
+            for (int i = 0; i < Capacity; i++)
+            {
+                ids[i] = UUID.Random();
+                Assert.That(_store.BeginCreate(Handle, i + 1, ids[i]), Is.EqualTo(CreateDecision.Proceed));
+            }
+
+            Assert.That(_store.BeginCreate(Handle, 5000, UUID.Random()), Is.EqualTo(CreateDecision.Refused), "a bounded failure of this request, not of a crossing already under way");
+            Assert.That(_store.RequestDelete(Handle, 5001, UUID.Random(), false), Is.EqualTo(DeleteDecision.Refused), "and no cancel is recorded by dropping one");
+            Assert.That(_store.Count, Is.EqualTo(Capacity));
+            Assert.That(_store.RequestDelete(Handle, 1, ids[0], true), Is.EqualTo(DeleteDecision.CancelInFlight), "the oldest in-flight record is intact");
+        }
+
+        [Test]
+        public void ACancelRecordDoesNotPushOutACreatedRecordButACreateMayDropTheOldestCreated()
+        {
+            UUID[] ids = new UUID[Capacity];
+            for (int i = 0; i < Capacity; i++)
+            {
+                ids[i] = UUID.Random();
+                _store.BeginCreate(Handle, i + 1, ids[i]);
+                _store.CompleteCreate(Handle, i + 1, ids[i], true);
+            }
+
+            Assert.That(_store.RequestDelete(Handle, 5000, UUID.Random(), false), Is.EqualTo(DeleteDecision.Refused), "a cancel record for an object that is not here drops no completed record");
+            Assert.That(_store.RequestDelete(Handle, 1, ids[0], true), Is.EqualTo(DeleteDecision.DeleteObject), "the oldest completed record is still there");
+            UUID filler = UUID.Random();
+            _store.BeginCreate(Handle, 5500, filler);
+            _store.CompleteCreate(Handle, 5500, filler, true);   // full again
+
+            UUID fresh = UUID.Random();
+            Assert.That(_store.BeginCreate(Handle, 6000, fresh), Is.EqualTo(CreateDecision.Proceed), "a new create makes room by dropping the oldest completed record");
+            Assert.That(_store.Count, Is.LessThanOrEqualTo(Capacity));
+            Assert.That(_store.RequestDelete(Handle, 2, ids[1], true), Is.EqualTo(DeleteDecision.Refused), "the oldest remaining completed record (nonce 2) went");
+        }
     }
 }

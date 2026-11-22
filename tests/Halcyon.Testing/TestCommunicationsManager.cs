@@ -21,6 +21,9 @@ namespace Halcyon.Testing
             m_avatarService = Outfits;
         }
 
+        /// <summary>Gives the communications manager this grid service (it has none by default: a scene asks the grid about no region).</summary>
+        public void UseGridService(IGridServices grid) { m_gridService = grid; }
+
         /// <summary>The avatar service: bot outfits kept in memory.</summary>
         public MemoryAvatarService Outfits { get; } = new MemoryAvatarService();
 
