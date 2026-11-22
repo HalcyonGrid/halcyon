@@ -10,7 +10,7 @@ An avatar on foot or flying (the avatar crossing; file names are under `src/Halc
 
 1. **Before.** The viewer was told about each neighbour when it arrived (`EnableSimulator`, then `EstablishAgentCommunication` with the neighbour's seed capability), connected a circuit to it, and the neighbour keeps a **child
    agent** for it (`AvatarRemotePresences`, `Scenes/AvatarRemotePresences.cs`). The viewer sends its `AgentUpdate` to the region it is in (the root); the child agent receives what the root tells it.
-2. **The edge.** Every physics update of a root avatar, `ScenePresence.CheckForBorderCrossing` (`Scenes/ScenePresence.cs`) asks where the avatar will be two physics steps (0.0312 s) from now at its velocity. Past
+2. **The edge.** Every frame of the region (about 31 ms), `ScenePresence.Update` calls `CheckForBorderCrossing` (`Scenes/ScenePresence.cs`) for each root avatar, which asks where the avatar will be 0.0312 s from now at its velocity. Past
    the 256 m edge, with a neighbour known, it calls `CrossToNewRegion`, then `Scene.CrossWalkingOrFlyingAgentToNewRegion`, which starts a transit
    (`AvatarTransit/AvatarTransitController.TryBeginTransit`, an `OutboundCrossing`, fire and forget). An avatar sitting on a prim does not cross by itself: the object drags it (below). A bot never crosses.
 3. **Prepare** (`SendStates/TransitBeginState`). The bounce-back is remembered (a failed crossing puts the avatar back inside the edge, 2 s of its own velocity back). The checks: the connection is `Established`, the avatar may
