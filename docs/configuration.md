@@ -185,7 +185,7 @@ Which region modules run. For each catalog entry `Setup_<Id>`: `disabled`, or `<
 
 The inventory service (`Halcyon.InventoryServer`, ADR inventory/0002) serves the viewer's inventory capabilities; the region
 hands viewers its URLs and registers each agent's capability with it. The service is required: a region without all three keys
-(`public_url`, `control_url`, `token`) offers no inventory capabilities and logs a warning at start-up. The service's own file, `inventoryserver.toml`, is described in
+(`public_url`, `control_url`, `token`) offers no inventory capabilities and logs an error at start-up (the UDP inventory fetch is retired, so no viewer can then read its inventory). The service's own file, `inventoryserver.toml`, is described in
 `bin/inventoryserver.sample.toml`; the protocol in [inventory/api.md](inventory/api.md).
 
 | Key | Default | What it does |
@@ -505,7 +505,7 @@ Commented out in the sample under `#[Sun]`.
 
 | Key | Default | What it does |
 | --- | --- | --- |
-| `Enabled` | `true` | The environment (Windlight) module. |
+| `Enabled` | none | **Removed** (brief 19): the legacy Windlight module this switched is gone, and the key is ignored. The environment (EEP) is not switched by it. |
 
 ## [MediaOnAPrim]
 
@@ -623,7 +623,7 @@ Friendship offers and the `AcceptFriendship` and `DeclineFriendship` capabilitie
 | Key | Default | What it does |
 | --- | --- | --- |
 | `EnableCachedBakedTextures` | `true` | Honour the viewer's cached baked texture requests. |
-| `EnableCOFSync` | `false` | Synchronise the current outfit folder. |
+| `EnableCOFSync` | none | **Removed** (brief 19): the current-outfit sync was fed by the UDP `LinkInventoryItem` and `RemoveInventoryItem` messages, which are retired, and the key is ignored. Viewers keep the current outfit folder through AISv3. |
 
 ## [BotSettings]
 

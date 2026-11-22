@@ -19,6 +19,21 @@ release notes name each item). Items are newest first within their release. This
    It applies the numbered scripts the database has not had, records each one, and is safe to repeat ([database.md](database.md#upgrading-a-database) has the list).
 3. **Read the items below** for the release you are going to, then start the grid servers and the regions.
 
+## Legacy viewer paths retired (handoff brief 19)
+
+**Nothing to run, no table or setting changes.** Viewers are asked which of their old paths they still use ([legacy-viewer-paths.md](legacy-viewer-paths.md) has the evidence from the source of
+Firestorm's OpenSim build, Cool VL Viewer and Kokua); a path goes only when every target viewer prefers the modern one. What a resident or an operator may notice, per retirement:
+
+- **The UDP transfer of an asset by ID is gone.** A viewer that asks for an asset this way (`TransferRequest` of source type 2) is told the asset is missing. Firestorm and Cool VL Viewer ask only when
+  the region has no `ViewerAsset`, and Aperture always provides it, so no target viewer does; an old viewer that has no `ViewerAsset` loses sounds, animations, landmarks, clothing and the like until it is updated.
+  **Still served over UDP**: an item in an object or in an inventory (scripts and notecards in a prim, the script editor) and the estate covenant, and every texture (`RequestImage`: avatar baked textures need it).
+- **The UDP `LinkInventoryItem` and `RemoveInventoryObjects` messages are gone.** Firestorm's OpenSim build and Cool VL Viewer send a link request only when the region offers no AISv3 (Kokua never does), and no target viewer has `RemoveInventoryObjects`; viewers make and remove links through the inventory service. The link-only fix of the earlier "Security fix" item below has nothing left to constrain over UDP. **The current-outfit sync is removed**: `[AvatarFactory] EnableCOFSync` (default `false`) was fed by those two messages and is ignored now.
+- **The legacy Windlight capability `EnvironmentSettings` is gone.** Firestorm's OpenSim build, Cool VL Viewer and Kokua ask for it only when the region offers no `ExtEnvironment`, which Halcyon always does, so a resident sees nothing. A viewer that
+  has only Windlight (no EEP) shows the viewer's own default sky. **Nothing is deleted**: a region's old `regionenvironment` row is read as before to make its first EEP environment, the conversion runs at the first start after
+  the region-database upgrade as in the previous release, and a restored old backup converts again. The setting `[Environment] Enabled` does nothing now and may be removed from `Halcyon.toml`.
+- **The UDP inventory fetch is gone** (`FetchInventoryDescendents` and `FetchInventory`). Firestorm's OpenSim build sends them only when the region offers no AISv3 and no fetch capability (or when a resident switches `FSUseAis3Api` or
+  `UseHTTPInventory` off in its debug settings); Cool VL Viewer and Kokua have no such message. **A region now needs the inventory service**: with no `[InventoryService]` section a region has no way to give a viewer its inventory, and logs an error at start-up.
+
 ## Security: a user with no presence who is not in a group is no longer a member
 
 **Nothing to do.** The permissions module treated a user the region had no avatar for (the offline owner of a script) as a member of **every** group for the checks that only ask "is a member": group-shared objects (modify,

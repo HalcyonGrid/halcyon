@@ -65,7 +65,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
             {
                 settings.Problem = "[InventoryService] public_url, control_url and token are not all set." +
                     (oldKey ? " [InventoryService] control_urls is removed and no longer read: set [InventoryService] control_url to one URL, a copy's internal port or a balancer's (docs/inventory/scaling.md)." : "") +
-                    " This region offers no inventory capabilities: viewers fetch inventory over UDP, and Firestorm 7 cannot create folders. The inventory " +
+                    " This region offers no inventory capabilities, and the UDP inventory fetch is retired: no viewer can read its inventory here, and Firestorm 7 cannot create folders. The inventory " +
                     "service is required; see docs/inventory/api.md.";
                 return settings;
             }

@@ -1223,17 +1223,14 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         public event TeleportLandmarkRequest OnTeleportLandmarkRequest;
         public event RequestAvatarProperties OnRequestAvatarProperties;
         public event SetAlwaysRun OnSetAlwaysRun;
-        public event FetchInventory OnAgentDataUpdateRequest;
+        public event AgentDataUpdateRequest OnAgentDataUpdateRequest;
         public event TeleportLocationRequest OnSetStartLocationRequest;
         public event UpdateAvatarProperties OnUpdateAvatarProperties;
         public event CreateNewInventoryItem OnCreateNewInventoryItem;
-        public event LinkInventoryItem OnLinkInventoryItem;
         public event CreateInventoryFolder OnCreateNewInventoryFolder;
         public event UpdateInventoryFolder OnUpdateInventoryFolder;
         public event MoveInventoryFolder OnMoveInventoryFolder;
-        public event FetchInventoryDescendents OnFetchInventoryDescendents;
         public event PurgeInventoryDescendents OnPurgeInventoryDescendents;
-        public event FetchInventory OnFetchInventory;
         public event RequestTaskInventory OnRequestTaskInventory;
         public event UpdateInventoryItem OnUpdateInventoryItem;
         public event CopyInventoryItem OnCopyInventoryItem;
@@ -4971,16 +4968,12 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             AddLocalPacketHandler(PacketType.UpdateInventoryFolder, HandleUpdateInventoryFolder, PacketHandlingDisposition.HandleInventoryWrite);
             AddLocalPacketHandler(PacketType.MoveInventoryFolder, OneAlertPerRequest(HandleMoveInventoryFolder), PacketHandlingDisposition.HandleInventoryWrite);
             AddLocalPacketHandler(PacketType.CreateInventoryItem, HandleCreateInventoryItem, PacketHandlingDisposition.HandleInventoryWrite);
-            AddLocalPacketHandler(PacketType.LinkInventoryItem, HandleLinkInventoryItem, PacketHandlingDisposition.HandleInventoryWrite);
-            AddLocalPacketHandler(PacketType.FetchInventory, HandleFetchInventory, PacketHandlingDisposition.HandleInhibited);
-            AddLocalPacketHandler(PacketType.FetchInventoryDescendents, HandleFetchInventoryDescendents, PacketHandlingDisposition.HandleInhibited);
             AddLocalPacketHandler(PacketType.PurgeInventoryDescendents, HandlePurgeInventoryDescendents, PacketHandlingDisposition.HandleInventoryWrite);
             AddLocalPacketHandler(PacketType.UpdateInventoryItem, HandleUpdateInventoryItem, PacketHandlingDisposition.HandleAsync);
             AddLocalPacketHandler(PacketType.CopyInventoryItem, OneAlertPerRequest(HandleCopyInventoryItem), PacketHandlingDisposition.HandleInventoryWrite);
             AddLocalPacketHandler(PacketType.MoveInventoryItem, OneAlertPerRequest(HandleMoveInventoryItem), PacketHandlingDisposition.HandleInventoryWrite);
             AddLocalPacketHandler(PacketType.RemoveInventoryItem, OneAlertPerRequest(HandleRemoveInventoryItem), PacketHandlingDisposition.HandleInventoryWrite);
             AddLocalPacketHandler(PacketType.RemoveInventoryFolder, OneAlertPerRequest(HandleRemoveInventoryFolder), PacketHandlingDisposition.HandleInventoryWrite);
-            AddLocalPacketHandler(PacketType.RemoveInventoryObjects, OneAlertPerRequest(HandleRemoveInventoryObjects), PacketHandlingDisposition.HandleInventoryWrite);
             AddLocalPacketHandler(PacketType.RequestTaskInventory, HandleRequestTaskInventory, PacketHandlingDisposition.HandleAsync);
             AddLocalPacketHandler(PacketType.UpdateTaskInventory, HandleUpdateTaskInventory, PacketHandlingDisposition.HandleSynchronized);
             AddLocalPacketHandler(PacketType.RemoveTaskInventory, HandleRemoveTaskInventory, PacketHandlingDisposition.HandleAsync);
@@ -8556,7 +8549,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             }
             #endregion
 
-            FetchInventory handlerAgentDataUpdateRequest = OnAgentDataUpdateRequest;
+            AgentDataUpdateRequest handlerAgentDataUpdateRequest = OnAgentDataUpdateRequest;
 
             if (handlerAgentDataUpdateRequest != null)
             {
@@ -9821,92 +9814,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             return true;
         }
         
-        private bool HandleLinkInventoryItem(IClientAPI sender, Packet Pack)
-        {
-            LinkInventoryItemPacket createLink = (LinkInventoryItemPacket)Pack;
-
-            #region Packet Session and User Check
-            if (m_checkPackets)
-            {
-                if (createLink.AgentData.SessionID != SessionId ||
-                    createLink.AgentData.AgentID != AgentId)
-                    return true;
-            }
-            #endregion
-
-            LinkInventoryItem linkInventoryItem = OnLinkInventoryItem;
-
-            if (linkInventoryItem != null)
-            {
-                linkInventoryItem(
-                    this,
-                    createLink.InventoryBlock.TransactionID,
-                    createLink.InventoryBlock.FolderID,
-                    createLink.InventoryBlock.CallbackID,
-                    Util.FieldToString(createLink.InventoryBlock.Description),
-                    Util.FieldToString(createLink.InventoryBlock.Name),
-                    createLink.InventoryBlock.InvType,
-                    createLink.InventoryBlock.Type,
-                    createLink.InventoryBlock.OldItemID);
-            }
-
-            return true;
-        }        
-        
-        private bool HandleFetchInventory(IClientAPI sender, Packet Pack)
-        {
-            if (OnFetchInventory != null)
-            {
-                FetchInventoryPacket FetchInventoryx = (FetchInventoryPacket)Pack;
-
-                #region Packet Session and User Check
-                if (m_checkPackets)
-                {
-                    if (FetchInventoryx.AgentData.SessionID != SessionId ||
-                        FetchInventoryx.AgentData.AgentID != AgentId)
-                        return true;
-                }
-                #endregion
-
-                FetchInventory handlerFetchInventory = null;
-
-                for (int i = 0; i < FetchInventoryx.InventoryData.Length; i++)
-                {
-                    handlerFetchInventory = OnFetchInventory;
-
-                    if (handlerFetchInventory != null)
-                    {
-                        OnFetchInventory(this, FetchInventoryx.InventoryData[i].ItemID,
-                                         FetchInventoryx.InventoryData[i].OwnerID);
-                    }
-                }
-            }
-            return true;
-        }
-
-        private bool HandleFetchInventoryDescendents(IClientAPI sender, Packet Pack)
-        {
-            FetchInventoryDescendentsPacket Fetch = (FetchInventoryDescendentsPacket)Pack;
-
-            #region Packet Session and User Check
-            if (m_checkPackets)
-            {
-                if (Fetch.AgentData.SessionID != SessionId ||
-                    Fetch.AgentData.AgentID != AgentId)
-                    return true;
-            }
-            #endregion
-
-            FetchInventoryDescendents handlerFetchInventoryDescendents = OnFetchInventoryDescendents;
-            if (handlerFetchInventoryDescendents != null)
-            {
-                handlerFetchInventoryDescendents(this, Fetch.InventoryData.FolderID, Fetch.InventoryData.OwnerID,
-                                                 Fetch.InventoryData.FetchFolders, Fetch.InventoryData.FetchItems,
-                                                 Fetch.InventoryData.SortOrder);
-            }
-            return true;
-        }
-
         private bool HandlePurgeInventoryDescendents(IClientAPI sender, Packet Pack)
         {
             PurgeInventoryDescendentsPacket Purge = (PurgeInventoryDescendentsPacket)Pack;
@@ -10102,47 +10009,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
                 }
             }
 
-            return true;
-        }
-
-        private bool HandleRemoveInventoryObjects(IClientAPI sender, Packet Pack)
-        {
-            RemoveInventoryObjectsPacket removeObject = (RemoveInventoryObjectsPacket)Pack;
-            #region Packet Session and User Check
-            if (m_checkPackets)
-            {
-                if (removeObject.AgentData.SessionID != SessionId ||
-                    removeObject.AgentData.AgentID != AgentId)
-                    return true;
-            }
-            #endregion
-
-            if (OnRemoveInventoryFolder != null)
-            {
-                handlerRemoveInventoryFolder = null;
-                foreach (RemoveInventoryObjectsPacket.FolderDataBlock datablock in removeObject.FolderData)
-                {
-                    handlerRemoveInventoryFolder = OnRemoveInventoryFolder;
-
-                    if (handlerRemoveInventoryFolder != null)
-                    {
-                        handlerRemoveInventoryFolder(this, datablock.FolderID);
-                    }
-                }
-            }
-
-            if (OnRemoveInventoryItem != null)
-            {
-                    handlerRemoveInventoryItem = null;
-                    foreach (RemoveInventoryObjectsPacket.ItemDataBlock datablock in removeObject.ItemData)
-                    {
-                        handlerRemoveInventoryItem = OnRemoveInventoryItem;
-                        if (handlerRemoveInventoryItem != null)
-                        {
-                            handlerRemoveInventoryItem(this, datablock.ItemID,false);
-                        }
-                    }
-            }
             return true;
         }
 
@@ -12007,6 +11873,16 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             //m_log.Debug("ClientView.ProcessPackets.cs:ProcessInPacket() - Got transfer request");
 
             TransferRequestPacket transfer = (TransferRequestPacket)Pack;
+
+            // The transfer of an asset by ID is retired (docs/legacy-viewer-paths.md item 2): Firestorm and Cool VL Viewer ask for one only when the region offers no
+            // ViewerAsset, and Aperture serves it always. A viewer that asks anyway is told the asset is missing, as the transfer's own error says, so it does not wait.
+            // What stays are the transfers of an item in an object or an inventory (source 3) and of the estate covenant (source 4): no viewer has another way to read those.
+            if (transfer.TransferInfo.SourceType == (int)SourceType.Asset)
+            {
+                SendAssetError(new AssetRequestInfo(transfer, this));
+                return true;
+            }
+
             //m_log.Debug("Transfer Request: " + transfer.ToString());
             // Validate inventory transfers
             // Has to be done here, because AssetCache can't do it

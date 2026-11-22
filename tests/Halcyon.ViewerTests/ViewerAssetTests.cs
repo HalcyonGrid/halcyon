@@ -31,6 +31,7 @@ using System.Net;
 using System.Net.Http;
 using System.Threading.Tasks;
 using LibreMetaverse;
+using LibreMetaverse.Packets;
 using NUnit.Framework;
 using Halcyon.Framework;
 
@@ -128,6 +129,66 @@ namespace Halcyon.IntegrationTests.Viewer
                     using (HttpResponseMessage response = await http.GetAsync(cap + "/?texture_id=" + mesh.FullID))
                         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
                 }
+            }
+        }
+
+        /// <summary>
+        /// The UDP transfer of an asset by ID is retired (docs/legacy-viewer-paths.md item 2): the viewers that still have it use it only when the region offers no
+        /// <c>ViewerAsset</c>. A viewer that sends one is told the asset is missing (TransferInfo status -2, the viewer's "missing from database"), also for an asset the
+        /// region holds, and the same asset is served through <c>ViewerAsset</c>, the path a target viewer takes.
+        /// </summary>
+        [Test]
+        public async Task AnAssetByIdIsNotSentOverUdpAndIsServedThroughViewerAsset()
+        {
+            AssetBase animation = World.AddAsset(AssetType.Animation, AnimationBytes, "udp transfer test animation");
+
+            ViewerAccount account = await World.CreateAccount();
+            await using (ViewerSession viewer = await ViewerSession.LogIn(World, account))
+            {
+                UUID transfer = UUID.Random();
+                TaskCompletionSource<int> status = new TaskCompletionSource<int>();
+                int dataPackets = 0;
+                EventHandler<PacketReceivedEventArgs> onInfo = (s, e) =>
+                {
+                    TransferInfoPacket info = (TransferInfoPacket)e.Packet;
+                    if (info.TransferInfo.TransferID == transfer)
+                        status.TrySetResult(info.TransferInfo.Status);
+                };
+                EventHandler<PacketReceivedEventArgs> onData = (s, e) =>
+                {
+                    if (((TransferPacketPacket)e.Packet).TransferData.TransferID == transfer)
+                        System.Threading.Interlocked.Increment(ref dataPackets);
+                };
+                viewer.Client.Network.RegisterCallback(PacketType.TransferInfo, onInfo);
+                viewer.Client.Network.RegisterCallback(PacketType.TransferPacket, onData);
+                try
+                {
+                    byte[] parameters = new byte[20];
+                    animation.FullID.ToBytes(parameters, 0);
+                    Utils.IntToBytes((int)AssetType.Animation).CopyTo(parameters, 16);
+                    viewer.Client.Network.SendPacket(new TransferRequestPacket
+                    {
+                        TransferInfo = new TransferRequestPacket.TransferInfoBlock
+                        {
+                            TransferID = transfer, ChannelType = 2, SourceType = (int)SourceType.Asset, Priority = 101f, Params = parameters,
+                        },
+                    });
+
+                    Task done = await Task.WhenAny(status.Task, Task.Delay(10000));
+                    Assert.That(done, Is.SameAs(status.Task), "the region answered an asset transfer with nothing. " + World.Logs());
+                    Assert.That(status.Task.Result, Is.EqualTo(-2), "the retired transfer is answered with the missing-asset error");
+                    await Task.Delay(500);
+                    Assert.That(dataPackets, Is.EqualTo(0), "no data may follow the error");
+                }
+                finally
+                {
+                    viewer.Client.Network.UnregisterCallback(PacketType.TransferInfo, onInfo);
+                    viewer.Client.Network.UnregisterCallback(PacketType.TransferPacket, onData);
+                }
+
+                string cap = (await viewer.Capability("ViewerAsset")).ToString().TrimEnd('/');
+                using (HttpClient http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) })
+                    Assert.That(await http.GetByteArrayAsync(cap + "/?animatn_id=" + animation.FullID), Is.EqualTo(AnimationBytes));
             }
         }
 

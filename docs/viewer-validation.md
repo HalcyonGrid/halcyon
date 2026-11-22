@@ -621,6 +621,23 @@ an environment of its own ([environment.md](environment.md#llsetenvironment)). U
 - [ ] **A restart.** Restart the region (or take it offline and online): the script's sky is still there in both viewers.
 - [ ] **A region archive.** Save an OAR while a script's change is in place and load it after sending the empty list: the archive's environment is the day cycle's, without the script's values.
 
+### Brief 19: legacy viewer paths retired
+
+The harness (`ViewerAssetTests`, `RetiredInventoryUdpTests`, `EnvironmentTests`, `PbrMaterialInventoryTests`) sends the retired messages and asks for the retired capability, and checks that the modern paths answer; it cannot show that a
+real viewer does not need what went. These are the owner's checks, once in **Firestorm's OpenSim build** and once in **Cool VL Viewer** (Kokua too if you run it: it has none of these paths) on a fresh Compose grid with the inventory service
+([legacy-viewer-paths.md](legacy-viewer-paths.md) says which source each rests on). Watch the viewer's log (Advanced > Show Log, or the log file) for the lines named below.
+
+- [ ] **Assets over `ViewerAsset`, none over UDP.** Log in and walk around a busy region: sounds play, animations run on avatars, a landmark teleports, wearables load. The log has no "UDP" asset-transfer lines and no repeated "asset request fails".
+      In Cool VL Viewer, leave the debug setting `UseViewerAssetCap` on (its default); with it off the viewer asks for assets over UDP and now gets "missing from database".
+- [ ] **Still over UDP: a script and a notecard in a prim.** Open a script and a notecard inside an object you own, in both viewers: both load. This is the item transfer, which stays. Open the estate's covenant (World > Region/Estate > Covenant): it loads.
+- [ ] **Avatars still bake.** Wear and remove a shirt, change shape, and look at another avatar in the other viewer: the textures appear (avatar baked textures still use UDP `RequestImage`).
+- [ ] **Inventory without UDP fetch.** Log in with an empty viewer cache (`--purge` or Preferences > Network & Cache > Clear Cache), open the inventory, open a folder with many items, the Library, Received Items: every folder fills. In Firestorm's Develop
+      menu, the item "HTTP Inventory" stays checked; in Cool VL Viewer's debug settings `UseAISForInventory` stays 1. If either is switched off the viewer asks over UDP and now gets no answer: that is expected.
+- [ ] **Links through AISv3.** Wear an outfit from My Outfits (it links into Current Outfit), add a link to a favourite (Alt-drag an item to Favorites), delete the link: the folders update and the log has no "LinkInventoryItem" or timeout line.
+- [ ] **Still over UDP: create, move, copy.** Make a new notecard and a new script in a folder, drag an item to another folder, copy an item to the Trash and back, create a new folder (Cool VL Viewer: right click > New Folder): all work.
+- [ ] **No Windlight capability.** World > Environment shows the region's EEP sky and water in both viewers; the log has no "Using legacy Windlight caps" line. Change the region's sky as an estate manager: the other viewer follows.
+- [ ] **A task inventory still lists.** Open an object's Contents tab in both viewers: Cool VL Viewer lists it over UDP and Firestorm over the `RequestTaskInventory` capability; both show the same items.
+
 ### Brief 31: TLS in front of the grid (ADR 0030)
 
 Automated: `TlsViewerTests` (the pinned Caddy in `tls internal` mode in the layout of ADR 0030 decision 9, two host names and a route per region process; a headless viewer logs in over

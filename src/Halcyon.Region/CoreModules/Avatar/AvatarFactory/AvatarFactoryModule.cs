@@ -56,253 +56,12 @@ namespace Halcyon.Region.CoreModules.Avatar.AvatarFactory
             public Action CallBack;
         }
 
-        private class BuildCOF
-        {
-            private System.Threading.Timer _timer;
-            private bool _cofHasBeenCreated = false;
-            private bool _wearableHasBeenSet = false;
-            private UUID _wearableInventoryItemID = UUID.Zero;
-            private Scene _scene;
-            private UUID _avatarID = UUID.Zero;
-            private bool _addLink = true;
-            private Action<UUID, UUID> _clear;
-
-            public BuildCOF(Action<UUID, UUID> clear)
-            {
-                _clear = clear;
-            }
-
-            public void SetWearableToLookFor(UUID wearable, Scene scene, UUID avatarID, bool addLink)
-            {
-                _wearableInventoryItemID = wearable;
-                _avatarID = avatarID;
-                _scene = scene;
-                _wearableHasBeenSet = true;
-                _addLink = addLink;
-                if (_cofHasBeenCreated)
-                    return;
-                else if (addLink && CheckIfCOFExists(_wearableInventoryItemID))
-                {
-                    _cofHasBeenCreated = true;
-                    _clear(_avatarID, _wearableInventoryItemID);
-                    return;
-                }
-                if(_timer == null)
-                    _timer = new System.Threading.Timer(TimerExpired, wearable, 5000, System.Threading.Timeout.Infinite);
-            }
-
-            private bool CheckIfCOFExists(UUID _wearableInventoryItemID)
-            {
-                CachedUserInfo userInfo = _scene.CommsManager.UserService.GetUserDetails(_avatarID);
-
-                if (userInfo == null)
-                    return false;
-
-                //verify this user actually owns the item
-                InventoryFolderBase CurrentOutfitFolder = GetCurrentOutfitFolder(userInfo);
-                if (CurrentOutfitFolder == null) return false; //No COF, just ignore
-
-                foreach (InventoryItemBase cofItem in CurrentOutfitFolder.Items)
-                {
-                    if (cofItem.AssetID == _wearableInventoryItemID)
-                        return true;
-                }
-
-                return false;
-            }
-
-            private static InventoryFolderBase GetCurrentOutfitFolder(CachedUserInfo userInfo)
-            {
-                // Duplicate method exists at Scene.Inventory.cs::Scene::GetCurrentOutfitFolder
-
-                InventoryFolderBase currentOutfitFolder = null;
-
-                try
-                {
-                    currentOutfitFolder = userInfo.FindFolderForType((int)FolderType.CurrentOutfit);
-                }
-                catch (InventoryStorageException)
-                {
-                    // could not find it by type. load root and try to find it by name.
-                    InventorySubFolderBase foundFolder = null;
-                    InventoryFolderBase rootFolder = userInfo.FindFolderForType((int)FolderType.Root);
-                    foreach (var subfolder in rootFolder.SubFolders)
-                    {
-                        if (subfolder.Name == COF_NAME)
-                        {
-                            foundFolder = subfolder;
-                            break;
-                        }
-                    }
-                    if (foundFolder != null)
-                    {
-                        currentOutfitFolder = userInfo.GetFolder(foundFolder.ID);
-                        if (currentOutfitFolder != null)
-                        {
-                            currentOutfitFolder.Level = InventoryFolderBase.FolderLevel.TopLevel;
-                        }
-                    }
-                }
-                if(currentOutfitFolder != null)
-                    currentOutfitFolder = userInfo.GetFolder(currentOutfitFolder.ID);
-                return currentOutfitFolder;
-            }
-
-            public void COFHasBeenSet()
-            {
-                _cofHasBeenCreated = true;
-                if (_timer != null)
-                {
-                    _timer.Dispose();
-                    _timer = null;
-                }
-            }
-
-            public bool Finished()
-            {
-                return _wearableHasBeenSet && _cofHasBeenCreated;
-            }
-
-            protected const string COF_NAME = "Current Outfit";
-            private void TimerExpired(object o)
-            {
-                //The COF has not been added, we need to add it now
-                m_log.WarnFormat("[BuildCOF]: Need to {1} COF item {0}", o.ToString(), _addLink ? "add" : "remove");
-
-                // This is a timer callback: an exception that leaves it ends the process. A write the store did not complete is
-                // logged and the viewer told (the COF link is made again the next time the outfit changes).
-                try
-                {
-                    if (_addLink)
-                        CreateLink();
-                    else
-                        RemoveLink();
-                }
-                catch (InventoryStorageException e)
-                {
-                    ScenePresence presence = _scene.GetScenePresence(_avatarID);
-                    string what = (_addLink ? "Adding" : "Removing") + " the Current Outfit link for wearable " + _wearableInventoryItemID;
-                    if (InventoryWriteGuard.IsFailure(e))
-                        InventoryWriteGuard.Failed(presence != null ? presence.ControllingClient : null, what);
-                    else
-                        m_log.WarnFormat("[BuildCOF]: {0} refused for {1}", what, _avatarID);
-                }
-                finally
-                {
-                    _clear(_avatarID, _wearableInventoryItemID);
-                }
-            }
-
-            private void RemoveLink()
-            {
-                CachedUserInfo userInfo = _scene.CommsManager.UserService.GetUserDetails(_avatarID);
-
-                if (userInfo == null)
-                    return;
-
-                InventoryFolderBase CurrentOutfitFolder = GetCurrentOutfitFolder(userInfo);
-                if (CurrentOutfitFolder == null) return; //No COF, just ignore
-
-                // Each delete raises the folder's version in the store; nothing else does (ADR inventory/0002 point 8).
-                foreach (InventoryItemBase cofItem in CurrentOutfitFolder.Items)
-                {
-                    if (cofItem.AssetID == _wearableInventoryItemID)
-                        userInfo.DeleteItem(cofItem);
-                }
-                ScenePresence presence;
-                if ((presence = _scene.GetScenePresence(_avatarID)) != null)
-                {
-                    // Read again, so the viewer is sent the version the store has now.
-                    InventoryFolderBase updated = GetCurrentOutfitFolder(userInfo);
-                    if (updated != null)
-                        presence.ControllingClient.SendInventoryFolderDetails(presence.UUID, updated, updated.Items, new List<InventoryFolderBase>(), false, true);
-                }
-            }
-
-            private void CreateLink()
-            {
-                if (!_scene.Permissions.CanCreateUserInventory((int)InventoryType.Wearable, _avatarID))
-                    return;
-
-                ScenePresence presence;
-                if ((presence = _scene.GetScenePresence(_avatarID)) != null)
-                {
-                    // Don't link to default items
-                    if ((_wearableInventoryItemID == AvatarWearable.DEFAULT_EYES_ITEM) ||
-                        (_wearableInventoryItemID == AvatarWearable.DEFAULT_BODY_ITEM) ||
-                        (_wearableInventoryItemID == AvatarWearable.DEFAULT_HAIR_ITEM) ||
-                        (_wearableInventoryItemID == AvatarWearable.DEFAULT_PANTS_ITEM) ||
-                        (_wearableInventoryItemID == AvatarWearable.DEFAULT_SHIRT_ITEM) ||
-                        (_wearableInventoryItemID == AvatarWearable.DEFAULT_SKIN_ITEM))
-                    {
-                        return;
-                    }
-
-                    CachedUserInfo userInfo = _scene.CommsManager.UserService.GetUserDetails(_avatarID);
-
-                    if (userInfo != null)
-                    {
-                        InventoryItemBase oldItem = null;
-                        try
-                        {
-                            oldItem = userInfo.FindItem(_wearableInventoryItemID);
-                        }
-                        catch { }
-                        if (oldItem == null)
-                            return;//Item doesn't exist?
-
-                        InventoryFolderBase CurrentOutfitFolder = GetCurrentOutfitFolder(userInfo);
-                        if (CurrentOutfitFolder == null) return; //No COF, just ignore
-                        // Adding the link raises the folder's version in the store; no guess here (ADR inventory/0002 point 8).
-
-                        InventoryItemBase item = new InventoryItemBase();
-                        item.Owner = _avatarID;
-                        item.CreatorId = _avatarID.ToString();
-                        item.ID = UUID.Random();
-                        item.AssetID = _wearableInventoryItemID;
-                        item.Description = oldItem.Description;
-                        item.Name = oldItem.Name;
-                        item.Flags = oldItem.Flags;
-                        item.AssetType = (int)AssetType.Link;
-                        item.InvType = (int)InventoryType.Wearable;
-                        item.Folder = CurrentOutfitFolder.ID;
-                        item.CreationDate = Util.UnixTimeSinceEpoch();
-
-                        item.BasePermissions = (uint)(PermissionMask.All | PermissionMask.Export);
-                        item.CurrentPermissions = (uint)(PermissionMask.All | PermissionMask.Export);
-                        item.GroupPermissions = (uint)PermissionMask.None;
-                        item.EveryOnePermissions = (uint)PermissionMask.None;
-                        item.NextPermissions = (uint)PermissionMask.All;
-
-                        userInfo.AddItem(item); 
-                        presence.ControllingClient.SendInventoryItemCreateUpdate(item, 0);
-                    }
-                    else
-                    {
-                        m_log.WarnFormat(
-                            "No user details associated with client {0} uuid {1} in CreateNewInventoryItem!",
-                             presence.Name, presence.UUID);
-                    }
-                }
-                else
-                {
-                    m_log.ErrorFormat(
-                        "ScenePresence for agent uuid {0} unexpectedly not found in HandleLinkInventoryItem",
-                        _avatarID);
-                }
-            }
-
-        }
-
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
         private Scene m_scene = null;
         private const int APPEARANCE_UPDATE_INTERVAL = 1500;
         private Timer _appearanceUpdateTimer = new Timer(APPEARANCE_UPDATE_INTERVAL);
         private Dictionary<UUID, AppearanceUpdateRequest> _pendingUpdates = new Dictionary<UUID, AppearanceUpdateRequest>();
-        private Dictionary<UUID, Dictionary<UUID, BuildCOF>> _currentlyWaitingCOFBuilds = new Dictionary<UUID, Dictionary<UUID, BuildCOF>>();
-        private List<UUID> _viewer2Users = new List<UUID>();
         private bool _cacheBakedTexturesEnabled = true;
-        private bool _cofSyncEnabled = false;
 
         public bool TryGetAvatarAppearance(UUID avatarId, out AvatarAppearance appearance)
         {
@@ -342,7 +101,6 @@ namespace Halcyon.Region.CoreModules.Avatar.AvatarFactory
             if (config != null)
             {
                 _cacheBakedTexturesEnabled = config.GetBoolean("EnableCachedBakedTextures", _cacheBakedTexturesEnabled);
-                _cofSyncEnabled = config.GetBoolean("EnableCOFSync", _cofSyncEnabled);
             }
 
             _appearanceUpdateTimer.AutoReset = true;
@@ -371,23 +129,14 @@ namespace Halcyon.Region.CoreModules.Avatar.AvatarFactory
         public void NewClient(IClientAPI client)
         {
             client.OnAvatarNowWearing += AvatarIsWearing;
-            client.OnLinkInventoryItem += LinkInventoryItem;
             if (_cacheBakedTexturesEnabled)
                 client.OnAgentCachedTextureRequest += AgentCachedTextureRequest;
-            client.OnPreRemoveInventoryItem += RemoveInventoryItem;
         }
 
         public void RemoveClient(UUID id)
         {
             //presence.ControllingClient.OnAvatarNowWearing -= AvatarIsWearing;
-            //presence.ControllingClient.OnLinkInventoryItem -= LinkInventoryItem;
             //presence.ControllingClient.OnAgentCachedTextureRequest -= AgentCachedTextureRequest;
-            //presence.ControllingClient.OnPreRemoveInventoryItem -= RemoveInventoryItem;
-            lock(_currentlyWaitingCOFBuilds)
-            {
-                _viewer2Users.Remove(id);
-                _currentlyWaitingCOFBuilds.Remove(id);
-            }
         }
 
         void AgentCachedTextureRequest(IClientAPI client, List<CachedAgentArgs> args)
@@ -410,86 +159,6 @@ namespace Halcyon.Region.CoreModules.Avatar.AvatarFactory
             }
 
             client.SendAgentCachedTexture(cachedTextures);
-        }
-
-        void LinkInventoryItem(IClientAPI remoteClient, UUID transActionID, UUID folderID,
-            uint callbackID, string description, string name, sbyte invType, sbyte type, UUID olditemID)
-        {
-            if (!_cofSyncEnabled) return;
-
-            lock (_currentlyWaitingCOFBuilds)
-            {
-                if (!_viewer2Users.Contains(remoteClient.AgentId))
-                    _viewer2Users.Add(remoteClient.AgentId);
-                bool add = false;
-                Dictionary<UUID, BuildCOF> waitingCOFs = new Dictionary<UUID, BuildCOF>();
-                if ((add = !_currentlyWaitingCOFBuilds.TryGetValue(remoteClient.AgentId, out waitingCOFs)))
-                    waitingCOFs = new Dictionary<UUID, BuildCOF>();
-                if (waitingCOFs.ContainsKey(olditemID))
-                {
-                    BuildCOF cof = waitingCOFs[olditemID];
-                    cof.COFHasBeenSet();
-                    if (cof.Finished())
-                        waitingCOFs.Remove(olditemID);
-                }
-                else
-                {
-                    BuildCOF cof = new BuildCOF(ClearWaitingCOF);
-                    cof.COFHasBeenSet();
-                    waitingCOFs.Add(olditemID, cof);
-                }
-                if (add)
-                    _currentlyWaitingCOFBuilds.Add(remoteClient.AgentId, waitingCOFs);
-            }
-            
-        }
-
-        void RemoveInventoryItem(IClientAPI remoteClient, UUID itemID, bool forceDelete)
-        {
-            if (!_cofSyncEnabled) return;
-
-            CachedUserInfo userInfo
-                = m_scene.CommsManager.UserService.GetUserDetails(remoteClient.AgentId);
-
-            if (userInfo == null)
-                return;
-
-            InventoryItemBase item = userInfo.FindItem(itemID);
-
-            if (item != null && item.AssetType == (int)AssetType.Link)
-            {
-                lock (_currentlyWaitingCOFBuilds)
-                {
-                    if(!_viewer2Users.Contains(remoteClient.AgentId))
-                        _viewer2Users.Add(remoteClient.AgentId);
-                    bool add = false;
-                    Dictionary<UUID, BuildCOF> waitingCOFs = new Dictionary<UUID, BuildCOF>();
-                    if ((add = !_currentlyWaitingCOFBuilds.TryGetValue(remoteClient.AgentId, out waitingCOFs)))
-                        waitingCOFs = new Dictionary<UUID, BuildCOF>();
-                    if (waitingCOFs.ContainsKey(itemID))
-                    {
-                        BuildCOF cof = waitingCOFs[itemID];
-                        cof.COFHasBeenSet();
-                        if (cof.Finished())
-                            waitingCOFs.Remove(itemID);
-                    }
-                    else
-                    {
-                        BuildCOF cof = new BuildCOF(ClearWaitingCOF);
-                        cof.COFHasBeenSet();
-                        waitingCOFs.Add(itemID, cof);
-                    }
-                    if (add)
-                        _currentlyWaitingCOFBuilds.Add(remoteClient.AgentId, waitingCOFs);
-                }
-            }
-        }
-
-        private void ClearWaitingCOF(UUID avatarID, UUID itemID)
-        {
-            lock (_currentlyWaitingCOFBuilds)
-                if(_currentlyWaitingCOFBuilds.ContainsKey(avatarID))
-                    _currentlyWaitingCOFBuilds[avatarID].Remove(itemID);
         }
 
         private void SetAppearanceAssets(CachedUserInfo profile, ref List<AvatarWearable> wearables, IClientAPI clientView)
@@ -554,95 +223,8 @@ namespace Halcyon.Region.CoreModules.Avatar.AvatarFactory
                 appearance.Texture = AvatarAppearance.GetDefaultTexture();
 
                 List<AvatarWearable> wearables = new List<AvatarWearable>();
-                lock (_currentlyWaitingCOFBuilds)
-                {
-                    //Check to see whether the client can manage itself
-                    if (_cofSyncEnabled && !_viewer2Users.Contains(clientView.AgentId))
-                    {
-                        foreach (AvatarWearingArgs.Wearable wear in e.NowWearing)
-                        {
-                            wearables.Add(new AvatarWearable(wear.Type, wear.ItemID, UUID.Zero));
-                            AvatarWearable oldWearable = appearance.GetWearableOfType(wear.Type);
-                            if (wear.ItemID != UUID.Zero)
-                            {
-                                if (oldWearable == null || oldWearable.ItemID == UUID.Zero || wear.ItemID != oldWearable.ItemID)
-                                {
-                                    bool add = false;
-                                    Dictionary<UUID, BuildCOF> waitingCOFs = new Dictionary<UUID, BuildCOF>();
-                                    if ((add = !_currentlyWaitingCOFBuilds.TryGetValue(clientView.AgentId, out waitingCOFs)))
-                                        waitingCOFs = new Dictionary<UUID, BuildCOF>();
-                                    //Make sure that the new item is added
-                                    if (waitingCOFs.ContainsKey(wear.ItemID))
-                                    {
-                                        BuildCOF cof = waitingCOFs[wear.ItemID];
-                                        cof.SetWearableToLookFor(wear.ItemID, m_scene, clientView.AgentId, true);
-                                        if (cof.Finished())
-                                            waitingCOFs.Remove(wear.ItemID);
-                                    }
-                                    else
-                                    {
-                                        BuildCOF cof = new BuildCOF(ClearWaitingCOF);
-                                        cof.SetWearableToLookFor(wear.ItemID, m_scene, clientView.AgentId, true);
-                                        waitingCOFs.Add(wear.ItemID, cof);
-                                    }
-                                    if (add)
-                                        _currentlyWaitingCOFBuilds.Add(clientView.AgentId, waitingCOFs);
-                                }
-                                if (oldWearable != null && oldWearable.ItemID != UUID.Zero && wear.ItemID != oldWearable.ItemID)
-                                {
-                                    bool add = false;
-                                    Dictionary<UUID, BuildCOF> waitingCOFs = new Dictionary<UUID, BuildCOF>();
-                                    if ((add = !_currentlyWaitingCOFBuilds.TryGetValue(clientView.AgentId, out waitingCOFs)))
-                                        waitingCOFs = new Dictionary<UUID, BuildCOF>();
-                                    //Check for removal of old item
-                                    if (waitingCOFs.ContainsKey(oldWearable.ItemID))
-                                    {
-                                        BuildCOF cof = waitingCOFs[oldWearable.ItemID];
-                                        cof.SetWearableToLookFor(oldWearable.ItemID, m_scene, clientView.AgentId, false);
-                                        if (cof.Finished())
-                                            waitingCOFs.Remove(oldWearable.ItemID);
-                                    }
-                                    else
-                                    {
-                                        BuildCOF cof = new BuildCOF(ClearWaitingCOF);
-                                        cof.SetWearableToLookFor(oldWearable.ItemID, m_scene, clientView.AgentId, false);
-                                        waitingCOFs.Add(oldWearable.ItemID, cof);
-                                    }
-                                    if (add)
-                                        _currentlyWaitingCOFBuilds.Add(clientView.AgentId, waitingCOFs);
-                                }
-                            }
-                            else if (oldWearable != null && oldWearable.ItemID != UUID.Zero)
-                            {
-                                bool add = false;
-                                Dictionary<UUID, BuildCOF> waitingCOFs = new Dictionary<UUID, BuildCOF>();
-                                if ((add = !_currentlyWaitingCOFBuilds.TryGetValue(clientView.AgentId, out waitingCOFs)))
-                                    waitingCOFs = new Dictionary<UUID, BuildCOF>();
-                                //Remove the item if it was just removed
-                                if (waitingCOFs.ContainsKey(oldWearable.ItemID))
-                                {
-                                    BuildCOF cof = waitingCOFs[oldWearable.ItemID];
-                                    cof.SetWearableToLookFor(oldWearable.ItemID, m_scene, clientView.AgentId, false);
-                                    if (cof.Finished())
-                                        waitingCOFs.Remove(oldWearable.ItemID);
-                                }
-                                else
-                                {
-                                    BuildCOF cof = new BuildCOF(ClearWaitingCOF);
-                                    cof.SetWearableToLookFor(oldWearable.ItemID, m_scene, clientView.AgentId, false);
-                                    waitingCOFs.Add(oldWearable.ItemID, cof);
-                                }
-                                if (add)
-                                    _currentlyWaitingCOFBuilds.Add(clientView.AgentId, waitingCOFs);
-                            }
-                        }
-                    }
-                    else
-                    {
-                        foreach (AvatarWearingArgs.Wearable wear in e.NowWearing)
-                            wearables.Add(new AvatarWearable(wear.Type, wear.ItemID, UUID.Zero));
-                    }
-                }
+                foreach (AvatarWearingArgs.Wearable wear in e.NowWearing)
+                    wearables.Add(new AvatarWearable(wear.Type, wear.ItemID, UUID.Zero));
                 // Wearables are a stack. The entries we have represent the current "top" stack state.  Apply them
 
                 SetAppearanceAssets(profile, ref wearables, clientView);

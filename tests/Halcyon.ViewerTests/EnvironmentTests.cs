@@ -170,7 +170,7 @@ namespace Halcyon.IntegrationTests.Viewer
             {
                 IDictionary<string, Uri> offered = await agent.Viewer.Capabilities("ExtEnvironment", "UpdateSettingsAgentInventory", "UpdateSettingsTaskInventory", "EnvironmentSettings");
                 Assert.That(offered.Keys, Is.SupersetOf(new[] { "ExtEnvironment", "UpdateSettingsAgentInventory", "UpdateSettingsTaskInventory" }));
-                Assert.That(offered.Keys, Does.Contain("EnvironmentSettings"), "the legacy capability is still offered (brief 19 retires it)");
+                Assert.That(offered.Keys, Does.Not.Contain("EnvironmentSettings"), "the legacy Windlight capability is retired (brief 19): every target viewer asks it only when ExtEnvironment is absent");
                 Assert.That(new[] { offered["ExtEnvironment"], offered["UpdateSettingsAgentInventory"], offered["UpdateSettingsTaskInventory"] }.Select(u => u.ToString()).Distinct().Count(), Is.EqualTo(3),
                     "one secret URL each");
             }
@@ -392,45 +392,6 @@ namespace Halcyon.IntegrationTests.Viewer
                 Assert.That(changed["day_names"].AsString(), Is.EqualTo("Manager's day"));
                 Assert.That((await plain.Put(new OSDMap { ["day_cycle"] = NamedDay("Plain day") })).Status, Is.EqualTo(HttpStatusCode.Forbidden));
                 Environment(await manager.Delete());
-            }
-        }
-
-        [Test]
-        public async Task ALegacyViewerIsAnsweredFromTheExtendedEnvironmentAndWhatItSavesIsSeenByAnExtendedViewer()
-        {
-            await using (Agent god = await Agent.LogIn(m_god))
-            await using (Agent plain = await Agent.LogIn(m_plain))
-            {
-                try
-                {
-                    // An extended viewer (a god) sets the region's day: a legacy viewer is told that day, not a stale Windlight row.
-                    OSDMap day = NamedDay("Seen by Windlight");
-                    OSDArray groundTrack = (OSDArray)((OSDArray)day["tracks"])[1];
-                    Environment(await god.Put(new OSDMap { ["day_cycle"] = day }));
-
-                    LlsdResponse legacy = await ViewerSession.GetLlsd(await plain.Cap("EnvironmentSettings"));
-                    Assert.That(legacy.Status, Is.EqualTo(HttpStatusCode.OK), legacy.Raw);
-                    OSDArray message = (OSDArray)legacy.Body;
-                    Assert.That(message.Count, Is.EqualTo(4), "the header, the day's keyframes, the skies and the water");
-                    Assert.That(((OSDArray)message[1]).Count, Is.EqualTo(groundTrack.Count), "the ground-level sky track is the legacy day");
-                    Assert.That(((OSDMap)message[2]).Count, Is.GreaterThan(0));
-
-                    // A legacy viewer saves Windlight settings: the extended environment becomes their conversion, and the legacy answer is that day (the names it used).
-                    OSD row = OSDParser.DeserializeLLSDXml(File.ReadAllText(Repo("tests", "Halcyon.Region.Tests", "Fixtures", "windlight-region-row.llsd.xml")));
-                    LlsdResponse saved = await ViewerSession.PostLlsd(await god.Cap("EnvironmentSettings"), row);
-                    Assert.That(((OSDMap)saved.Body)["success"].AsBoolean(), Is.True, saved.Raw);
-
-                    OSDMap extended = Environment(await plain.Get());
-                    Assert.That(((OSDMap)((OSDMap)extended["day_cycle"])["frames"]).Keys, Does.Contain("sky:Midday"), "an extended viewer sees what the legacy one saved");
-
-                    OSDArray again = (OSDArray)(await ViewerSession.GetLlsd(await plain.Cap("EnvironmentSettings"))).Body;
-                    Assert.That(((OSDMap)again[2]).Keys, Is.EquivalentTo(new[] { "Midnight", "Dusk", "Midday" }), "and the legacy answer is the same day back, in its own names");
-                    Assert.That(((OSDArray)again[1]).Count, Is.EqualTo(4));
-                }
-                finally
-                {
-                    Environment(await god.Delete());
-                }
             }
         }
 

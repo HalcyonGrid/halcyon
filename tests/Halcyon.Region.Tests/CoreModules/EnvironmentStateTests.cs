@@ -599,15 +599,6 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
-        public void ALegacyViewerThatSavesWhileTheRegionIsEepIsSeenByEepViewers()
-        {
-            Assert.That(m_state.ReplaceRegionFromWindlight(Fixture(), StoredEnvironment.SourceViewer), Is.True);
-            Assert.That(m_state.Describe(UUID.Zero, -1)["env_version"].AsInteger(), Is.EqualTo(2));
-            Assert.That(m_state.ReplaceRegionFromWindlight("garbage", StoredEnvironment.SourceViewer), Is.False);
-            Assert.That(m_state.Describe(UUID.Zero, -1)["env_version"].AsInteger(), Is.EqualTo(2), "a save that cannot be converted changes nothing");
-        }
-
-        [Test]
         public void AStoreThatFailsFailsTheSetAndLeavesTheOldEnvironmentInForce()
         {
             m_state.ApplyTrusted(UUID.Zero, -1, -1, Body(new OSDMap { ["day_cycle"] = Day("Before") }));

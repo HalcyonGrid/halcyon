@@ -232,7 +232,7 @@ namespace Halcyon.Testing
 
         public event AddNewPrim OnAddPrim;
 
-        public event FetchInventory OnAgentDataUpdateRequest;
+        public event AgentDataUpdateRequest OnAgentDataUpdateRequest;
 
         public event TeleportLocationRequest OnSetStartLocationRequest;
 
@@ -303,7 +303,6 @@ namespace Halcyon.Testing
 
         public event CreateNewInventoryItem OnCreateNewInventoryItem;
 
-        public event LinkInventoryItem OnLinkInventoryItem;
 
         public event CreateInventoryFolder OnCreateNewInventoryFolder;
 
@@ -311,11 +310,9 @@ namespace Halcyon.Testing
 
         public event MoveInventoryFolder OnMoveInventoryFolder;
 
-        public event FetchInventoryDescendents OnFetchInventoryDescendents;
 
         public event PurgeInventoryDescendents OnPurgeInventoryDescendents;
 
-        public event FetchInventory OnFetchInventory;
 
         public event RequestTaskInventory OnRequestTaskInventory;
 
@@ -699,12 +696,6 @@ namespace Halcyon.Testing
         public void RaiseRetrieveInstantMessages()
         {
             OnRetrieveInstantMessages?.Invoke(this);
-        }
-
-        /// <summary>Raises OnLinkInventoryItem as if the viewer had sent a LinkInventoryItem packet with these blocks.</summary>
-        public void RaiseLinkInventoryItem(LibreMetaverse.UUID folderID, string name, string description, sbyte invType, sbyte type, LibreMetaverse.UUID oldItemID)
-        {
-            OnLinkInventoryItem?.Invoke(this, LibreMetaverse.UUID.Zero, folderID, 1, description, name, invType, type, oldItemID);
         }
 
         /// <summary>Raises OnInstantMessage as if the viewer had sent the message.</summary>

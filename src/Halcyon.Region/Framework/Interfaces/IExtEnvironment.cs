@@ -6,8 +6,7 @@ namespace Halcyon.Region.Framework.Interfaces
 {
     /// <summary>
     /// What the rest of the region needs to know of the extended (EEP) environments (handoff brief 16, docs/environment.md): the version a parcel's <c>ParcelProperties</c> carries, so that the
-    /// viewers on it ask for the environment again when it changed, and the region's switch for parcel environments. The legacy Windlight capability hands a saved legacy environment
-    /// to <see cref="ReplaceRegionFromWindlight"/>, so that an extended viewer sees it.
+    /// viewers on it ask for the environment again when it changed, and the region's switch for parcel environments.
     /// </summary>
     public interface IExtEnvironment
     {
@@ -22,12 +21,6 @@ namespace Halcyon.Region.Framework.Interfaces
         /// and nothing changed, when it could not be stored.
         /// </summary>
         bool SetAllowParcelEnvironment(bool allow);
-
-        /// <summary>
-        /// The region's environment as the legacy <c>EnvironmentSettings</c> capability answers it (LLSD XML, the Windlight shape: the ground-level sky track and the water, a lossy reverse of the
-        /// conversion in docs/environment.md), or null when the region has no extended day cycle of its own and the legacy row, if any, is the answer.
-        /// </summary>
-        string RegionEnvironmentAsLegacy();
 
         /// <summary>
         /// What <c>llGetEnvironment</c> lists for a position (<c>x</c> and <c>y</c> both -1 is the region; otherwise the parcel there, its own environment where the region allows one, else the region's;
@@ -48,9 +41,6 @@ namespace Halcyon.Region.Framework.Interfaces
 
         /// <summary>A region archive's environment is applied as a viewer's request is, checked whole before anything is stored. False, and nothing changed, when it is not acceptable.</summary>
         bool ImportRegionEnvironment(string llsdXml);
-
-        /// <summary>A legacy viewer saved Windlight settings: the region's extended environment becomes their conversion, and the agents are told.</summary>
-        void ReplaceRegionFromWindlight(string legacyLlsd);
     }
 }
 

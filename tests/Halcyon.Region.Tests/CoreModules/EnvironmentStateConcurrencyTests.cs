@@ -113,7 +113,6 @@ namespace Halcyon.Region.Tests.CoreModules
                 m_state.SlotAt(500);
                 m_state.Resolve(UUID.Zero, out _, out _, out _, out _);
                 Assert.That(GammaOfFirstFrame(m_state.Describe(UUID.Zero, -1)), Is.EqualTo(before), "and shows the environment as it was: a change is visible only once it is stored");
-                m_state.RegionAsLegacy();
             });
             bool answered = reads.Wait(TimeSpan.FromSeconds(3));
             m_releaseStore.Set();
