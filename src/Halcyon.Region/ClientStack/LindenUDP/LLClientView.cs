@@ -86,6 +86,8 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         private int m_debugPacketLevel;
 
         private readonly AssetStore m_assetCache;
+        private readonly UdpAssetFallback m_udpAssetFallback = new UdpAssetFallback();
+        private int m_udpAssetServedLogged;
         private int m_cachedTextureSerial;
 
         private object m_primUpdatesLock = new object();
@@ -11875,11 +11877,25 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             TransferRequestPacket transfer = (TransferRequestPacket)Pack;
 
             // The transfer of an asset by ID is retired (docs/legacy-viewer-paths.md item 2): Firestorm and Cool VL Viewer ask for one only when the region offers no
-            // ViewerAsset, and Aperture serves it always. A viewer that asks anyway is told the asset is missing, as the transfer's own error says, so it does not wait.
+            // ViewerAsset. A viewer that asks anyway is told the asset is missing, as the transfer's own error says, so it does not wait, with one narrow exception: an agent that
+            // has not read its capabilities yet (Cool VL Viewer chooses UDP or HTTP before it has them) or whose capabilities have no ViewerAsset (Aperture was down at login)
+            // has no other way to read the asset, so it is served, at a bounded rate (UdpAssetFallback).
             // What stays are the transfers of an item in an object or an inventory (source 3) and of the estate covenant (source 4): no viewer has another way to read those.
             if (transfer.TransferInfo.SourceType == (int)SourceType.Asset)
             {
-                SendAssetError(new AssetRequestInfo(transfer, this));
+                ICapabilitiesModule capsModule = m_scene.RequestModuleInterface<ICapabilitiesModule>();
+                UdpAssetVerdict verdict = m_udpAssetFallback.Decide(AgentId, capsModule?.GetCapsForUser(AgentId));
+                if (verdict == UdpAssetVerdict.ServeBeforeCapabilities || verdict == UdpAssetVerdict.ServeNoViewerAsset)
+                {
+                    if (Interlocked.Exchange(ref m_udpAssetServedLogged, 1) == 0)
+                        m_log.DebugFormat("[CLIENT]: {0} ({1}) is served assets by ID over UDP: {2}", Name, AgentId,
+                            verdict == UdpAssetVerdict.ServeNoViewerAsset ? "its capabilities have no ViewerAsset" : "it has not read its capabilities yet");
+                    m_assetCache.AddAssetRequest(this, transfer);
+                }
+                else
+                {
+                    SendAssetError(new AssetRequestInfo(transfer, this));
+                }
                 return true;
             }
 

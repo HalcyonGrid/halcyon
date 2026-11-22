@@ -188,7 +188,8 @@ namespace Halcyon.Region.CoreModules.Capabilities
             // route reads which asset type a viewer wants from the query ("?animatn_id=", "?texture_id=", "?mesh_id="), so
             // one capability, one pause queue and one bandwidth limit cover all three. The simulator serves none of it,
             // and when no Aperture instance acknowledges the registration none of them is offered. The login is not refused:
-            // the UDP texture paths are still there (brief 19 retires them).
+            // the UDP texture path is kept (docs/legacy-viewer-paths.md item 1), and an agent whose capabilities lack ViewerAsset is still
+            // served an asset by ID over UDP (UdpAssetFallback), so a viewer that falls back to UDP for want of the capability keeps working.
             try
             {
                 string localBase = GetApertureBaseURL(caps);

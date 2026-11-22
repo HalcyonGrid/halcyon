@@ -132,7 +132,8 @@ namespace Halcyon.IntegrationTests.Viewer
         /// <param name="start">"last", "home" or a <c>uri:Region&amp;x&amp;y&amp;z</c> start location.</param>
         /// <param name="prepare">Called with the new client before it logs in, to hook an event that fires during the login (an offline message arrives within moments of it).</param>
         /// <param name="loginUri">The login URI to use instead of the world's (the https address of a test TLS proxy, ADR 0030); null for the world's own.</param>
-        public static async Task<ViewerSession> LogIn(ViewerWorld world, ViewerAccount account, string start = "last", Action<GridClient> prepare = null, string loginUri = null)
+        /// <param name="seedCapabilityForClient">A seed capability URL to give the client instead of the region's, so that it never reads its capabilities (the region sees an agent that has not fetched its seed; <see cref="SeedCapability"/> is still the real one).</param>
+        public static async Task<ViewerSession> LogIn(ViewerWorld world, ViewerAccount account, string start = "last", Action<GridClient> prepare = null, string loginUri = null, string seedCapabilityForClient = null)
         {
             ViewerSession session = new ViewerSession { World = world, Account = account, Client = new GridClient() };
             // A test that put a TLS proxy in front trusts that proxy's root for this client (on top of what the system trusts, and nothing else).
@@ -142,7 +143,7 @@ namespace Halcyon.IntegrationTests.Viewer
 
             try
             {
-                using (LoginTranslator translator = new LoginTranslator(loginUri ?? world.LoginUri))
+                using (LoginTranslator translator = new LoginTranslator(loginUri ?? world.LoginUri) { SeedCapabilityForClient = seedCapabilityForClient })
                 {
                     LoginParams parameters = session.Client.Network.DefaultLoginParams(account.First, account.Last, account.Password, "HalcyonViewerTests", "1.0.0");
                     parameters.URI = translator.Uri.ToString();
