@@ -20,6 +20,12 @@ namespace Halcyon.Framework.Tests
     {
         private static readonly string[] s_guarded = { "expect_user", "grid_instant_message", "presence_update_bulk", "terminate_friend", "land_data", "check", "gridwide_host_ban" };
 
+        /// <summary>
+        /// The user server's <c>check_auth_session</c> (handoff brief 64 stage b, item 1): the region calls it to verify the session of an arriving avatar, with the grid key in the header,
+        /// which the user server checks before it reads the body. Its sender is held to the same rule as the senders above; its registration is not <c>InterregionXmlRpc</c> (that is the region's).
+        /// </summary>
+        private static readonly string[] s_senderGuarded = s_guarded.Concat(new[] { "check_auth_session" }).ToArray();
+
         private static IEnumerable<string> Sources()
         {
             string root = Path.Combine(MetricsCatalog.RepositoryRoot(), "src");
@@ -46,7 +52,7 @@ namespace Halcyon.Framework.Tests
 
                     // The method is named a few lines above the call (a local called methodName or METHOD_NAME, or the literal in the request's constructor).
                     string window = string.Join("\n", lines.Skip(Math.Max(0, i - 15)).Take(16));
-                    foreach (string method in s_guarded)
+                    foreach (string method in s_senderGuarded)
                     {
                         if (window.Contains("\"" + method + "\""))
                             offenders.Add(Path.GetFileName(file) + ":" + (i + 1) + " sends " + method + " with no grid key");
@@ -68,6 +74,7 @@ namespace Halcyon.Framework.Tests
                 ["presence_update_bulk"] = new[] { "FriendsModule.cs" },
                 ["terminate_friend"] = new[] { "FriendsModule.cs" },
                 ["land_data"] = new[] { "OGS1GridServices.cs" },
+                ["check_auth_session"] = new[] { "AuthClient.cs" },
             };
 
             Regex call = new Regex(@"(SendWithGridKey\(|CallAsync\()", RegexOptions.CultureInvariant);
@@ -101,6 +108,20 @@ namespace Halcyon.Framework.Tests
             }
 
             Assert.That(offenders, Is.Empty, string.Join("\n", offenders));
+        }
+
+        [Test]
+        public void TheUserServersSessionCheckIsOnlyEverRegisteredWithTheGridKeyGuard()
+        {
+            // The body-dispatched table cannot see a header before it has read the body, and a stream handler with no Authorize answers anyone.
+            string file = Sources().Single(f => Path.GetFileName(f) == "UserLoginService.cs");
+            string text = File.ReadAllText(file);
+
+            Assert.That(text, Does.Not.Contain("AddXmlRPCHandler(\"check_auth_session\""), "check_auth_session is not in the body-dispatched table");
+            Regex registration = new Regex(@"new\s+XmlRpcStreamHandler\(\s*""POST"",\s*Util\.XmlRpcRequestPrefix\(\s*""check_auth_session""[^;]*;", RegexOptions.CultureInvariant | RegexOptions.Singleline);
+            Match match = registration.Match(text);
+            Assert.That(match.Success, Is.True, "check_auth_session has a stream handler");
+            Assert.That(match.Value, Does.Contain("Authorize"), "and it checks the grid key from the headers");
         }
 
         [Test]

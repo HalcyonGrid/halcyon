@@ -113,7 +113,7 @@ namespace Halcyon.IntegrationTests
         /// <summary>The call a region makes (OGS1UserServices.VerifySession).</summary>
         private static bool Verify(string url, UUID user, UUID session)
         {
-            return AuthClient.VerifySession(url, user, session);
+            return AuthClient.VerifySession(url, user, session, GridEndpoints.Key, 10000);
         }
 
         [TestCase(true)]
