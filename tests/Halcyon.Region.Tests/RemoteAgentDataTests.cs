@@ -25,6 +25,8 @@ namespace Halcyon.Region.Tests
         private MockClientAPI _client;
         private ScenePresence _presence;
         private UUID _agent;
+        private ItemsOnlyInventoryStorage _inventory;
+        private InventoryProvidersSwap _inventorySwap;
 
         [SetUp]
         public void SetUp()
@@ -39,11 +41,14 @@ namespace Halcyon.Region.Tests
             _agent = UUID.Random();
             _client = new MockClientAPI { AgentId = _agent };
             _presence = new ScenePresence(_scene, 256f, _client);
+            _inventory = new ItemsOnlyInventoryStorage();
+            _inventorySwap = new InventoryProvidersSwap(new Halcyon.Data.InventoryProviders(_inventory));
         }
 
         [TearDown]
         public void TearDown()
         {
+            _inventorySwap.Dispose();
             SceneHelper.TearDownScene(_scene);
         }
 
@@ -159,7 +164,7 @@ namespace Halcyon.Region.Tests
 
         // ---- the attachments a message carries ------------------------------------------------------------------------------------------
 
-        private byte[] Attachment(UUID owner, int children = 0, bool attached = true, Action<SceneObjectGroup> tamper = null)
+        private byte[] Attachment(UUID owner, int children = 0, bool attached = true, Action<SceneObjectGroup> tamper = null, UUID? item = null, bool temp = false)
         {
             SceneObjectPart root = new SceneObjectPart(owner, PrimitiveBaseShape.CreateBox(), new Vector3(1, 1, 1), Quaternion.Identity, Vector3.Zero, false);
             root.Name = "Worn thing";
@@ -176,6 +181,8 @@ namespace Halcyon.Region.Tests
                 child.LocalId = (uint)(20 + i);
                 group.AddPart(child);
             }
+            group.SetFromItemID(item ?? UUID.Zero);
+            group.IsTempAttachment = temp;
             tamper?.Invoke(group);
             Halcyon.Framework.ProviderRegistry.Instance.RegisterInterface<Halcyon.Region.Framework.Scenes.Serialization.ISerializationEngine>(new Halcyon.Region.Data.Thoosa.Engines.SerializationEngine());
             return Halcyon.Framework.ProviderRegistry.Instance.Get<Halcyon.Region.Framework.Scenes.Serialization.ISerializationEngine>().SceneObjectSerializer.SerializeGroupToBytes(group, Halcyon.Region.Framework.Scenes.Serialization.SerializationFlags.None);
@@ -184,7 +191,10 @@ namespace Halcyon.Region.Tests
         [Test]
         public void AnAttachmentOwnedByTheAvatarIsAccepted()
         {
-            Assert.That(_presence.TryAcceptIncomingAttachment(Attachment(_agent), out SceneObjectGroup attachment), Is.True);
+            UUID item = UUID.Random();
+            _inventory.Add(_agent, item);
+
+            Assert.That(_presence.TryAcceptIncomingAttachment(Attachment(_agent, item: item), out SceneObjectGroup attachment), Is.True);
             Assert.That(attachment, Is.Not.Null);
         }
 
@@ -222,22 +232,81 @@ namespace Halcyon.Region.Tests
             Assert.That(_presence.TryAcceptIncomingAttachment(new byte[] { 1, 2, 3 }, out _), Is.False);
         }
 
+        // ---- the inventory item an attachment names (review of brief 64b, item 1): the avatar's own, an object, not worn already ------------
+
         [Test]
-        public void ThePlannedInventoryCheckIsAnUnsetSeamThatAcceptsAndWhenSetDecides()
+        public void AnAttachmentNamingAnItemNotInTheAvatarsInventoryIsDropped()
         {
-            // The one check not made today: that the attachment's inventory item is one the avatar owns and wears (handoff brief 64 stage b, item 2: a question for the owner, in docs/security.md).
-            // The seam is the hook for it. Unset it accepts; set, its answer is the answer, and it is given the avatar and the attachment.
-            Assert.That(_scene.IncomingAttachmentValidator, Is.Null, "unset by default: the no-op");
-            Assert.That(_presence.TryAcceptIncomingAttachment(Attachment(_agent), out _), Is.True);
+            Assert.That(_presence.TryAcceptIncomingAttachment(Attachment(_agent, item: UUID.Random()), out SceneObjectGroup attachment), Is.False);
+            Assert.That(attachment, Is.Null);
+        }
 
-            ScenePresence seenPresence = null;
-            SceneObjectGroup seenAttachment = null;
-            _scene.IncomingAttachmentValidator = (presence, attachment) => { seenPresence = presence; seenAttachment = attachment; return false; };
+        [Test]
+        public void AnAttachmentNamingNoItemAtAllIsDropped()
+        {
+            Assert.That(_presence.TryAcceptIncomingAttachment(Attachment(_agent), out _), Is.False);
+        }
 
-            Assert.That(_presence.TryAcceptIncomingAttachment(Attachment(_agent), out SceneObjectGroup accepted), Is.False);
-            Assert.That(accepted, Is.Null);
-            Assert.That(seenPresence, Is.SameAs(_presence));
-            Assert.That(seenAttachment, Is.Not.Null);
+        [Test]
+        public void AnAttachmentNamingAnItemOfAnotherAvatarIsDropped()
+        {
+            UUID item = UUID.Random();
+            _inventory.Add(UUID.Random(), item);   // someone else's item
+
+            Assert.That(_presence.TryAcceptIncomingAttachment(Attachment(_agent, item: item), out _), Is.False);
+        }
+
+        [Test]
+        public void AnAttachmentNamingAnItemThatIsNotAnObjectIsDropped()
+        {
+            UUID linkItem = UUID.Random();
+            UUID notecard = UUID.Random();
+            _inventory.Add(_agent, linkItem, AssetType.Link, InventoryType.Object);
+            _inventory.Add(_agent, notecard, AssetType.Notecard, InventoryType.Notecard);
+
+            Assert.That(_presence.TryAcceptIncomingAttachment(Attachment(_agent, item: linkItem), out _), Is.False, "a link item would be overwritten with the object");
+            Assert.That(_presence.TryAcceptIncomingAttachment(Attachment(_agent, item: notecard), out _), Is.False);
+        }
+
+        [Test]
+        public void AnAttachmentItemTheInventoryCannotBeReadForIsDropped()
+        {
+            UUID item = UUID.Random();
+            _inventory.Add(_agent, item);
+            _inventory.FailReads = true;
+
+            Assert.That(_presence.TryAcceptIncomingAttachment(Attachment(_agent, item: item), out _), Is.False, "a store that cannot be read is a no, never a yes");
+        }
+
+        [Test]
+        public void ATemporaryAttachmentNeedsNoInventoryItem()
+        {
+            // llAttachToAvatarTemp: the object is rezzed by a script and has no item (an id is made up when it is attached).
+            Assert.That(_presence.TryAcceptIncomingAttachment(Attachment(_agent, item: UUID.Random(), temp: true), out SceneObjectGroup attachment), Is.True);
+            Assert.That(attachment.IsTempAttachment, Is.True);
+        }
+
+        [Test]
+        public void TheSameItemTwiceInOneUpdateIsWornOnce()
+        {
+            UUID item = UUID.Random();
+            _inventory.Add(_agent, item);
+            HashSet<UUID> seen = new HashSet<UUID>();
+
+            Assert.That(_presence.TryAcceptIncomingAttachment(Attachment(_agent, item: item), out _, seen), Is.True);
+            Assert.That(_presence.TryAcceptIncomingAttachment(Attachment(_agent, item: item), out _, seen), Is.False, "an item is one attachment");
+        }
+
+        [Test]
+        public void AnItemAlreadyWornByTheAvatarIsNotWornASecondTime()
+        {
+            UUID item = UUID.Random();
+            _inventory.Add(_agent, item);
+            SceneObjectGroup worn = new SceneObjectGroup(new SceneObjectPart(_agent, PrimitiveBaseShape.CreateBox(), Vector3.Zero, Quaternion.Identity, Vector3.Zero, false));
+            worn.SetFromItemID(item);
+            _presence.AddAttachment(worn);
+
+            Assert.That(_presence.TryAcceptIncomingAttachment(Attachment(_agent, item: item), out _), Is.False);
         }
 
         [Test]

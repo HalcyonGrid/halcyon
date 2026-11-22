@@ -695,6 +695,15 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                 return "Invalid Request";
             }
 
+            if (sog.IsAttachment)
+            {
+                // No region sends an attachment through this route (an avatar's attachments travel in its child agent update, where each is checked against the avatar); one here would be worn by
+                // whoever owns it and written into that avatar's stored appearance. Refused before it is built into the scene or recorded for a later delete.
+                m_log.WarnFormat("[REST COMMS]: /object2/ create from {0} refused: the object is an attachment", httpRequest.RemoteIPEndPoint.Address);
+                httpResponse.StatusCode = 400;
+                return "Invalid Request";
+            }
+
             if (sog.UUID != objectID)
             {
                 // The sender names the object it sends in the path as well: a body that is another object is not one the sender made.

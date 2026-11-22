@@ -1291,10 +1291,11 @@ namespace Halcyon.Region.Framework.Scenes
                 m_log.InfoFormat("[SCENE PRESENCE]: CompleteMovement: Rezzing {0} attachments for {1}",
                     m_serializedAttachmentData.Count, this.UUID);
 
+                HashSet<UUID> itemsThisUpdate = new HashSet<UUID>();
                 foreach (byte[] attData in LimitIncomingAttachments(m_serializedAttachmentData))
                 {
                     // What the previous region sent is checked before it is rezzed (handoff brief 64 stage b, item 2).
-                    if (!TryAcceptIncomingAttachment(attData, out SceneObjectGroup attachment))
+                    if (!TryAcceptIncomingAttachment(attData, out SceneObjectGroup attachment, itemsThisUpdate))
                         continue;
 
                     if (m_scene.AddSceneObjectFromOtherRegion(attachment.UUID, attachment, (m_locomotionFlags & AgentLocomotionFlags.Teleport) != 0))
@@ -1342,9 +1343,10 @@ namespace Halcyon.Region.Framework.Scenes
         /// <summary>
         /// Builds one attachment of a child agent update and decides whether this avatar may wear it here. What the previous region sent is not believed (handoff brief 64 stage b, item 2): the number of
         /// parts is bounded before any is built, the compiled scripts it carries are dropped, and it must be an attachment owned, in every part, by this avatar. The check that its inventory item is one
-        /// this avatar owns and wears is <see cref="Scene.IncomingAttachmentValidator"/>, which nothing sets yet (see docs/security.md).
+        /// this avatar owns is <see cref="IncomingAttachmentItemIsTheAvatars"/> (docs/security.md); an attachment whose item fails it is dropped, not the avatar. <paramref name="itemsThisUpdate"/> holds
+        /// the items already accepted from the same update, so that one item is not worn twice.
         /// </summary>
-        internal bool TryAcceptIncomingAttachment(byte[] data, out SceneObjectGroup attachment)
+        internal bool TryAcceptIncomingAttachment(byte[] data, out SceneObjectGroup attachment, ISet<UUID> itemsThisUpdate = null)
         {
             attachment = null;
             SceneObjectGroup built;
@@ -1384,14 +1386,59 @@ namespace Halcyon.Region.Framework.Scenes
                 return false;
             }
 
-            Func<ScenePresence, SceneObjectGroup, bool> validator = m_scene.IncomingAttachmentValidator;
-            if (validator != null && !validator(this, built))
+            if (!IncomingAttachmentItemIsTheAvatars(built, itemsThisUpdate))
+                return false;
+
+            attachment = built;
+            return true;
+        }
+
+        /// <summary>
+        /// The inventory item an incoming attachment says it was made from is written to when the attachment is saved (its asset, name and types are replaced with the object's) and deleted when the
+        /// attachment is dropped to the ground, so it must be this avatar's own item, an object (not a link or a notecard), and not one already worn. A temporary attachment has no item (its id is made up
+        /// when it is attached) and is not looked up. Costs one read of the inventory store per attachment: Halcyon keeps no inventory in memory (ADR inventory/0002 point 8), so there is no cached
+        /// list to ask. The reads are part of the arrival's <c>attachments</c> phase (docs/crossings.md), which runs before the release call, one indexed read each. A store that cannot be read is a no: the
+        /// attachment is dropped with a log line naming the exception's type.
+        /// </summary>
+        private bool IncomingAttachmentItemIsTheAvatars(SceneObjectGroup built, ISet<UUID> itemsThisUpdate)
+        {
+            if (built.IsTempAttachment)
+                return true;
+
+            UUID itemId = built.GetFromItemID();
+            string problem = null;
+            if (itemId == UUID.Zero)
             {
-                m_log.WarnFormat("[SCENE PRESENCE]: An attachment in the child agent update of {0} is refused by the inventory check", UUID);
+                problem = "it names no inventory item";
+            }
+            else if (GetAttachmentByItemID(itemId) != null || (itemsThisUpdate != null && itemsThisUpdate.Contains(itemId)))
+            {
+                problem = "its inventory item is already worn";
+            }
+            else
+            {
+                try
+                {
+                    Halcyon.Data.InventoryProviders providers = ProviderRegistry.Instance.Get<Halcyon.Data.InventoryProviders>();
+                    InventoryItemBase item = providers?.GetCheckedProvider().FindItem(UUID, itemId);
+                    if (item == null)
+                        problem = "its inventory item cannot be read";
+                    else if (item.AssetType != (int)AssetType.Object || (item.InvType != (int)InventoryType.Object && item.InvType != (int)InventoryType.Attachment))
+                        problem = "its inventory item is not an object";
+                }
+                catch (Exception e) when (!(e is OutOfMemoryException))
+                {
+                    problem = InventoryStorageException.IsRefusal(e) ? "its inventory item is not one of this avatar's" : "its inventory item could not be read (" + e.GetType().Name + ")";
+                }
+            }
+
+            if (problem != null)
+            {
+                m_log.WarnFormat("[SCENE PRESENCE]: An attachment in the child agent update of {0} is dropped: {1}", UUID, problem);
                 return false;
             }
 
-            attachment = built;
+            itemsThisUpdate?.Add(itemId);
             return true;
         }
 

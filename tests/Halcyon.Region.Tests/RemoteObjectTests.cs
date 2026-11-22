@@ -183,6 +183,47 @@ namespace Halcyon.Region.Tests
             Assert.That(_scene.GetSceneObjectPart(group.UUID).SerializedScriptByteCode, Is.Null, "the script is loaded from its asset and compiled here, never run from the sender's bytes");
         }
 
+        // ---- an attachment is never created by /object2/ (review of brief 64b, item 1) -------------------------------------------------
+
+        private ScenePresence Present(UUID agent)
+        {
+            ScenePresence presence = new ScenePresence(_scene, 256f, new MockClientAPI { AgentId = agent, Scene = _scene }) { UUID = agent, LocalId = 4242, IsChildAgent = false };
+            _scene.SceneContents.AddScenePresence(presence);
+            return presence;
+        }
+
+        [Test]
+        public async Task AnAttachmentPostedToObject2IsRefusedAndNothingIsRecordedOrAttached()
+        {
+            UUID victim = UUID.Random();
+            _comm.Profiles.Set(victim, 0);
+            ScenePresence presence = Present(victim);
+            SceneObjectGroup group = NewObject(victim);
+            group.RootPart.Shape.State = (byte)AttachmentPoint.Chest;   // the root part's attachment point is what makes it an attachment
+            group.SetFromItemID(UUID.Random());
+            Assert.That(group.IsAttachment, Is.True);
+
+            int status = await Create(group);
+
+            Assert.That(status, Is.EqualTo(400));
+            Assert.That(_comms.PendingCrossings.Count, Is.EqualTo(0), "a refused create leaves no record for a later delete to match");
+            Assert.That(_scene.GetSceneObjectPart(group.UUID), Is.Null);
+            Assert.That(presence.GetAttachments(), Is.Empty);
+        }
+
+        [Test]
+        public void TheSceneRefusesAnIncomingAttachmentOnItsOwnSoTheInProcessPathIsCoveredToo()
+        {
+            UUID victim = UUID.Random();
+            _comm.Profiles.Set(victim, 0);
+            Present(victim);
+            SceneObjectGroup group = NewObject(victim);
+            group.RootPart.Shape.State = (byte)AttachmentPoint.Chest;
+
+            Assert.That(_scene.IncomingCreateObject(group, new List<UUID>()), Is.False);
+            Assert.That(_scene.GetSceneObjectPart(group.UUID), Is.Null);
+        }
+
         [Test]
         public void TheRulesDropBytecodeFromEveryPart()
         {

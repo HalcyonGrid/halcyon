@@ -3131,6 +3131,13 @@ namespace Halcyon.Region.Framework.Scenes
                 return false;
             }
 
+            if (newObject.IsAttachment)
+            {
+                // An attachment arrives with its avatar (ScenePresence.CompleteMovement checks it against the avatar); a create of one from another region is never legitimate.
+                m_log.WarnFormat("[SCENE]: Denied adding scene object {0} in {1}: it is an attachment", sog.UUID.ToString(), RegionInfo.RegionName);
+                return false;
+            }
+
             string reason = "error";
             // Check this *before* calling TriggerIncomingAvatarsOnGroup
             if (!this.AuthorizeUserObject(newObject, avatars, out reason))
@@ -4164,13 +4171,6 @@ namespace Halcyon.Region.Framework.Scenes
                 m_log.DebugFormat("[REST COMM] NewUserConnection: {0} ms", Environment.TickCount - newUserConnectionStart);
             }
         }
-
-        /// <summary>
-        /// The seam for the one check on an incoming attachment that is not made yet (handoff brief 64 stage b, item 2): that its inventory item is one the avatar owns and wears (the item the
-        /// object says it came from, in the avatar's inventory, validated as at login). Null (the default) is the no-op: the structural checks of <see cref="RemoteObjectRules"/> and the owner
-        /// check are all that is made. When set, it is asked about every attachment a child agent update carries and a false refuses it.
-        /// </summary>
-        public Func<ScenePresence, SceneObjectGroup, bool> IncomingAttachmentValidator { get; set; }
 
         private ArrivalSessionCheck m_arrivalSessions;
 
