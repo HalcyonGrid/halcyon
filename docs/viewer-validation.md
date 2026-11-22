@@ -322,9 +322,10 @@ something else, that is the finding. Walk east along y = 128; walk each object f
       and a mesh object appears at full detail.
 - [ ] **Cool VL Viewer.** The same: it takes textures and meshes from `GetTexture` and `GetMesh` and other assets
       from `ViewerAsset` (its setting `UseViewerAssetCap`).
-- [ ] **Aperture down.** Stop Aperture, then log in: the region offers no `ViewerAsset`, `GetTexture` or `GetMesh` and its
-      log says it could not contact Aperture (the simulator serves none of them itself); start Aperture and log in again:
-      all three are back. A region configured with no `aperture_server_caps_token` does not start and says so.
+- [ ] **Aperture down.** Stop Aperture, then try to log in: the region refuses the agent ("This grid's asset service is
+      unavailable. Please try again later."; its log names the refusal: see "Brief 19" below, "Aperture down at login");
+      start Aperture and log in again: it works with no restart and all three capabilities (`ViewerAsset`, `GetTexture`,
+      `GetMesh`) are offered. A region configured with no `aperture_server_caps_token` does not start and says so.
 - [ ] **New Script in a prim.** Rez a box, open Edit > Content, press New Script: a script named "New Script" appears at
       once (no wait for the contents to load), the viewer's log shows a request to `CreateTaskInventoryItem` and none to
       `RezScript`, the script is running ("Script running" in local chat), and it is still there after reselecting the box.
@@ -685,7 +686,7 @@ real viewer does not need what went. These are the owner's checks, once in **Fir
 - [ ] **No Windlight capability.** World > Environment shows the region's EEP sky and water in both viewers; the log has no "Using legacy Windlight caps" line. Change the region's sky as an estate manager: the other viewer follows.
 - [ ] **A task inventory still lists.** Open an object's Contents tab in both viewers: Cool VL Viewer lists it over UDP and Firestorm over the `RequestTaskInventory` capability; both show the same items.
 
-Review of brief 19 (the narrow UDP asset path, the `[Environment] Enabled` key, the retired-message notices): three more owner checks, same two viewers.
+Review of brief 19 (the UDP asset-by-id refusal, an agent refused when Aperture is down, the `[Environment] Enabled` key, the retired-message notices): three more owner checks, same two viewers.
 
 - [ ] **Cool VL Viewer, early assets.** Log in to a region with a fresh viewer cache: some early assets (terrain assets, the first wearables) may be missing on this first login, because the viewer asks for them over UDP before it has its capabilities and the region answers "unknown asset" (`Advanced > Show Log` may show "missing from database"). This is not worked around: it is a viewer-side matter ([legacy-viewer-paths.md](legacy-viewer-paths.md#2-udp-asset-transfers)); record what is missing and whether it appears on the next login.
 - [ ] **Aperture down at login.** Stop Aperture, then try to log in with Firestorm: the login is refused with "This grid's asset service is unavailable. Please try again later." (a grid with another region the viewer can be placed in puts it there instead), and the region logs one error that Aperture could not be reached and a line that it refused the agent. Start Aperture again and log in anew: the login works, `ViewerAsset` is in the seed and assets come over HTTP.
