@@ -106,5 +106,47 @@ namespace Halcyon.Region.Tests
 
             Assert.That(_registered.Resolve(Handle(1001, 1000), _registered.Now()), Is.Null, "fail closed");
         }
+
+        [Test]
+        public void ManyWaitersOnAGridThatDoesNotAnswerCostOneQueryNotOneEach()
+        {
+            // review of brief 64b, item 6: after a failed query nothing was recorded, so every queued waiter asked (and waited) again
+            using System.Threading.ManualResetEventSlim release = new System.Threading.ManualResetEventSlim();
+            int queries = 0;
+            RegisteredRegions registered = new RegisteredRegions(() =>
+            {
+                System.Threading.Interlocked.Increment(ref queries);
+                release.Wait(5000);
+                throw new TimeoutException("the grid server did not answer");
+            }, () => _now);
+
+            long arrived = registered.Now();
+            System.Threading.Tasks.Task<SimpleRegionInfo>[] waiters = new System.Threading.Tasks.Task<SimpleRegionInfo>[8];
+            for (int i = 0; i < waiters.Length; i++)
+                waiters[i] = System.Threading.Tasks.Task.Run(() => registered.Resolve(Handle(1001, 1000), arrived));
+            System.Threading.Thread.Sleep(200);   // all queued behind the first
+            release.Set();
+
+            Assert.That(System.Threading.Tasks.Task.WaitAll(waiters, 5000), Is.True);
+            Assert.That(queries, Is.EqualTo(1), "one question, one failure, shared by every waiter");
+            Assert.That(waiters, Has.All.Matches<System.Threading.Tasks.Task<SimpleRegionInfo>>(t => t.Result == null));
+        }
+
+        [Test]
+        public void AfterAFailureTheGridIsNotAskedAgainForAMomentAndThenIs()
+        {
+            _gridDown = true;
+            _registered.Resolve(Handle(1001, 1000), _registered.Now());
+            Assert.That(_queries, Is.EqualTo(1));
+
+            _now += 100;
+            _registered.Resolve(Handle(1001, 1000), _registered.Now());
+            Assert.That(_queries, Is.EqualTo(1), "a message right after a failure is not another query");
+
+            _now += (long)RegisteredRegions.FailureBackoff.TotalMilliseconds;
+            _gridDown = false;
+            Assert.That(_registered.Resolve(Handle(1001, 1000), _registered.Now()), Is.Not.Null, "and the grid is asked again once the backoff has passed");
+            Assert.That(_queries, Is.EqualTo(2));
+        }
     }
 }
