@@ -262,8 +262,8 @@ namespace Halcyon.Grid.GridServer.Modules
                     //Check reservations
                     ReservationData reserveData =
                         plugin.GetReservationAtPoint(theSim.regionLocX, theSim.regionLocY);
-                    if ((reserveData != null && reserveData.gridRecvKey == theSim.regionRecvKey) ||
-                        (reserveData == null && authkeynode.InnerText != theSim.regionRecvKey))
+                    if ((reserveData != null && Util.FixedTimeEquals(reserveData.gridRecvKey, theSim.regionRecvKey)) ||
+                        (reserveData == null && !Util.FixedTimeEquals(authkeynode.InnerText, theSim.regionRecvKey)))
                     {
                         plugin.AddProfile(theSim);
                         m_log.Info("[grid]: New sim added to grid (" + theSim.regionName + ")");

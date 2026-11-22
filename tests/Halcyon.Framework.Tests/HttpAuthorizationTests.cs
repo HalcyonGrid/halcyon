@@ -1,4 +1,5 @@
 using System;
+using System.Text.RegularExpressions;
 using System.Collections;
 using System.Collections.Specialized;
 using System.IO;
@@ -111,6 +112,40 @@ namespace Halcyon.Framework.Tests
 
             Assert.That(gate, Does.Contain("FixedTimeEquals"));
             Assert.That(gate, Does.Not.Contain("== GenerateHttpAuthorization"));
+        }
+
+        [TestCase("a-real-grid-key", "a-real-grid-key", true)]
+        [TestCase("a-real-grid-key", "a-real-grid-kez", false)]
+        [TestCase("a-real-grid-key", "a-real-grid-ke", false)]
+        [TestCase("a-real-grid-key", "a-real-grid-keyy", false)]
+        [TestCase("a-real-grid-key", "", false)]
+        [TestCase("", "", true)]
+        [TestCase("k\u00e9y-\u2603", "k\u00e9y-\u2603", true)]
+        [TestCase("k\u00e9y-\u2603", "key-\u2603", false)]
+        public void TheFixedTimeStringCompareIsAnOrdinaryEquality(string a, string b, bool equal)
+        {
+            Assert.That(Util.FixedTimeEquals(a, b), Is.EqualTo(equal));
+            Assert.That(Util.FixedTimeEquals(b, a), Is.EqualTo(equal));
+        }
+
+        [Test]
+        public void TheFixedTimeStringCompareFailsClosedOnNull()
+        {
+            Assert.That(Util.FixedTimeEquals(null, null), Is.False);
+            Assert.That(Util.FixedTimeEquals("a", null), Is.False);
+            Assert.That(Util.FixedTimeEquals(null, "a"), Is.False);
+        }
+
+        [Test]
+        public void TheGridServersKeyComparesUseTheFixedTimeHelperAndNeverEquals()
+        {
+            // Behaviour cannot tell == from a constant-time compare, so the source is held to the helper: the registration keys of a region (sim_recv_key and the stored pair) and the reservation key.
+            foreach (string relative in new[] { "GridXmlRpcModule.cs", "GridDBService.cs" })
+            {
+                string source = File.ReadAllText(Path.Combine(MetricsCatalog.RepositoryRoot(), "src", "Halcyon.GridServer", "Modules", relative));
+
+                Assert.That(Regex.IsMatch(source, @"(regionRecvKey|regionSendKey|gridRecvKey|SimSendKey|SimRecvKey|InnerText)\s*[!=]="), Is.False, relative + " compares a key with == or !=");
+            }
         }
     }
 }
