@@ -467,7 +467,7 @@ and kick the avatar who is there, change a neighbour's copy of an agent's positi
 **delete any object in the region by id**), `expect_user`, and the neighbour messages (a forged neighbour made the region send **its grid key** to an address the caller chose). **Every earlier release has it, the old
 release line included**; it needed a region (or a grid) configured by hand without the key, since the shipped sample set `null` explicitly and the Compose grids and `grid init` set a real key. Five XML-RPC methods
 had no key at all: **`grid_instant_message`** (a forged IM from any sender, in any dialog: an offer, a lure, a group notice; dialog 39 made a calling card from the forged sender), **`presence_update_bulk`** and
-**`terminate_friend`** (a forged presence, a forged end of a friendship), **`land_data`** (a parcel's metadata by region handle) and `check`. Bodies were read in full before the key was looked at, so a caller without it
+**`terminate_friend`** (a forged presence, a forged end of a friendship), **`land_data`** (a parcel's metadata by region handle) and `check` (removed since: see the loose ends below). Bodies were read in full before the key was looked at, so a caller without it
 could also make a region buffer any amount of memory; a failing XML-RPC call returned the exception's text and stack to the caller; and the key was compared with `==`.
 
 Now: a process whose key is unset, empty or `null` **does not start** (`[Network] allow_insecure_grid_key = true` is the explicit, warned way to run an insecure throwaway grid); the send and the receive key are each
@@ -534,8 +534,8 @@ a region still cannot tell that a message came from the neighbour it names (that
   is from** (a holder of the key can announce itself as any registered neighbour, make a registered neighbour look down for up to a heartbeat (5 minutes) with a down message, and send an update for any avatar
   who has a child agent here); the **owner, creator and permissions** of an object that crosses are the sender's claim (the region checks that the owner exists, not that the object had those permissions when it
   left; a check against the sender needs a confirmation from the sender, which is stage c's authenticated channel); a script's **state** (its variables and position: data for the compiled script, bounded by the VM's
-  own limits) crosses as the sender wrote it; the **appearance** of an update (what the viewer draws) and the avatar's **position, velocity and control flags** are the sender's. `DELETE /agent/<id>/<handle>/` still closes
-  any agent's connection in a region for a holder of the key (a kick): the receiving end cannot yet tell a departing region's close of a child agent from a forged one.
+  own limits) crosses as the sender wrote it; the **appearance** of an update (what the viewer draws) and the avatar's **position, velocity and control flags** are the sender's. `DELETE /agent/<id>/<handle>/` closed
+  any agent's connection in a region for a holder of the key (a kick); it now closes child agents only (see the loose ends below).
 - **That an attachment is one the avatar is wearing is still the sender's claim.** The region now checks that the item an attachment names is an object in the avatar's own inventory and is not worn already (below), but
   not that the avatar had put that item on: a holder of the key can name any object item of the avatar's (it must be owned in every part by the avatar). Saving that attachment (when the avatar detaches it or logs
   out) writes the object into that item. See the questions below.
@@ -576,8 +576,8 @@ A reviewer with no part in the work read the change and found the following; eac
    back after 10 s with the viewer already here. **Now** the departing region is resolved when the avatar arrives (free for a known neighbour, in the background otherwise), the release goes to that record, and if
    nothing could be resolved it is tried again every 2.5 s for 7 s; a region that never resolves is never called.
 5. **The session check had no concurrency limit** (every question holds a thread for up to 3 s when the user server is slow). **Now** at most **16** run at once and the rest are refused at once. Found on the way and
-   **not changed here:** the user server's `check_auth_session` flushes the avatar's cached profile and checks again on every mismatch, so questions naming a real avatar id with invented sessions are a profile reload
-   each; a per-avatar limit on that flush is the fix and belongs to the user server (see the questions).
+   **fixed in the follow-up:** the user server's `check_auth_session` flushed the avatar's cached profile and checked again on every mismatch, so questions naming a real avatar id with invented sessions were a profile reload
+   each; the flush is now limited per avatar (see the loose ends below).
 6. **A failed grid query was repeated by every waiter** (eight waiters: eight queries, each held under the lock for the full timeout), **an up message about a registered neighbour was a grid query and an up event each
    time** (21 messages: 21 queries), and **the region's own handle was tested after the grid was asked**. **Now** a failed query answers its waiters and the lookups of the next 2 s "no such region"; an up message about
    a neighbour that announced itself within 5 s is answered as a heartbeat; the own-handle test comes first and a message about the region itself is `403` for up, heartbeat **and down** (a down about itself used to be `200`).
@@ -604,6 +604,36 @@ A reviewer with no part in the work read the change and found the following; eac
     fails is not used: the script starts as a new one**, as for a state that could not be read. Every state the VM writes passes with its memory count unchanged (tested on a finished script, one in the middle of four
     calls and one with queued events). What this does not check: the *types* of values (a wrong type throws inside a tick, where the scheduler stops that one script), and that the state is the one the script would
     have reached (it is the script's own data; the script is whichever asset the object's item names, which is the sender's claim).
+
+## Loose ends of the grid key work (handoff brief 64 follow-up)
+
+The reviews of stages a and b left small things, each confirmed by a test before it was fixed (red first, except where the entry says it is a mutant or the build).
+
+1. **A request that carries the grid key never follows a redirect.** `HttpWebRequest` follows up to 50 redirects by default; the ten requests of `RegionClient`, the region's heartbeat and neighbour messages
+   (`SurroundingRegionManager`) and its wait for a presence (`AvatarRemotePresences`) used it, so a peer or a proxy that answered `302` made the sender call the address named. **What was measured:** on this runtime
+   .NET drops the `Authorization` header when the redirect leaves the host and port and keeps it for a redirect to another path of the same host, so the key itself did not reach a second host in the test; the
+   *call* did (the second listener was asked), with the other headers (the crossing nonce) and, for the same host, the key. All of them are now made by `GridKeyRequest.Create` (framework), which sets the header
+   and turns redirects off; the XML-RPC call and the bridge's clients already did. `InterregionSendersGuardTests` reads the source and **fails a file that builds a request that can carry the key or a token and does
+   not turn redirects off** (the rule itself is tested against offending and sound snippets, and was shown red by a mutant that put the three old files back).
+2. **The grid server's old REST registration route decided the key the wrong way round.** `POST /sims/<uuid>` and `POST /regions/<uuid>` are registered on the grid server with no key on the request and nothing in
+   this repository sends to them. `GridDBService.CheckReservations` stored a region with no reservation when the supplied key was **not** the grid's, never looked at the supplied key for a reserved point, and answered
+   `OK` when the data layer threw; and `GET /sims/<uuid>` answered with the region's stored send key, which is the grid's own `sim_*` key (the one a region registers with through `simulator_login`).
+   **Now** a region is stored only when the supplied key is the grid's sim receive key (fixed-time compare, `Util.FixedTimeEquals`) and a covering reservation carries that key too; any failure is a refusal; the
+   log and the answer name no key; the GET carries none. **Every earlier release has it**; it needed only the grid server's HTTP port.
+   *Recommendation:* delete `GridRestModule` altogether (nothing sends to it, and a registration through it does not go through the checks `simulator_login` makes): the owner's decision.
+3. **The XML-RPC method `check` is removed.** A region answered it, with the grid key, with the handles and ids of every region of its process; stage a found no sender in `src/`, and none exists in `tools/`, `tests/`,
+   `deploy/` or the docs. The handler, its registration and its guard-table entry are gone.
+4. **`DELETE /agent/<id>/<handle>/` closed any agent, so a holder of the key could kick any avatar.** It is how a region tells a neighbour to drop the child agent it holds for an avatar (`TerminateAllNeighbors` when
+   the avatar logs out, and the close when the neighbour leaves the avatar's view). **Now** the receiving region closes a *child* agent and answers `403` with the fixed text `false` and changes nothing for a root
+   agent (`Scene.IncomingCloseAgentFromRemote`; regions of one process still call `IncomingCloseAgent`, which the process trusts). **The brief allowed a root agent "in transit"; no flow needs it**, because a teleport or a
+   crossing ends with the *release* call (`DELETE /agent/<id>/<handle>/release/`), a separate action that acts only on an avatar in the region's transit record and closes nothing, and that is unchanged. What still
+   holds: a holder of the key can **release** an avatar in transit early (it ends the transit as a destination would), and send a close for a child agent. See "What stays trusted" above, whose kick is now closed.
+5. **Dead code:** `SendCreateObject(handle, userID, itemID)` and `Scene.IncomingCreateObject(userID, itemID)`, the rez-this-item-as-an-attachment path of the removed `/object/` endpoint (unreachable: not
+   implemented over REST, never called), are deleted (verified by the build; no test named them).
+6. **The user server's `check_auth_session` flushed the avatar's cached profile on every mismatch.** A caller with the key naming a real avatar id with invented sessions made a profile reload each (check, flush,
+   check again). The flush is now taken **once per avatar per 3 s** (`SessionFlushLimiter`: at most 4096 avatars; a full table with no expired entry refuses the flush rather than grow); inside the window a mismatch
+   is refused on the first check, with the same answer. Red first: 20 wrong sessions made 40 checks. Not measured: the flush matters only for a session minted by another copy, which
+   [scaling.md](scaling.md) found was the agent cache's fault (off now), so a loss from the window is not expected.
 
 ## A user who is not in a group is not a member of it
 
