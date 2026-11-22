@@ -73,6 +73,8 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
         {
             _gridSendKey = "key";
             InitOnce(scene);
+            // The handlers act on the scenes the local backend holds (Initialize does this through InitEach).
+            m_localBackend.Init(scene);
         }
 
 
@@ -792,37 +794,12 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
             return 0;
         }
 
-        private IndexedPriorityQueue<long, DateTime> _pastDeletes = new IndexedPriorityQueue<long, DateTime>();
+        private readonly PendingCrossingStore _pendingCrossings = new PendingCrossingStore();
 
-        private void FlushExpiredDeletes()
+        /// <summary>What this region remembers of object crossings so that a sender can cancel one (see <see cref="PendingCrossingStore"/>). Public for the tests.</summary>
+        public PendingCrossingStore PendingCrossings
         {
-            while (_pastDeletes.Count > 0)
-            {
-                KeyValuePair<long, DateTime> kvp = _pastDeletes.FindMinItemAndIndex();
-                if (kvp.Value <= DateTime.Now)
-                {
-                    // m_log.WarnFormat("[REST COMMS]: Expiring deleted object nonce ID nonce ID {0}", kvp.Key);
-                    _pastDeletes.DeleteMin();
-                }
-                else
-                {
-                    break;
-                }
-            }
-        }
-
-        private bool CheckNonceID(long nonceID)
-        {
-            lock (_pastDeletes)
-            {
-                FlushExpiredDeletes();
-                if (_pastDeletes.ContainsKey(nonceID))
-                {
-                    _pastDeletes.Remove(nonceID);
-                    return true;
-                }
-            }
-            return false;
+            get { return _pendingCrossings; }
         }
 
         protected virtual string DoObject2Post(Stream request, string path, string param, OSHttpRequest httpRequest, OSHttpResponse httpResponse)
@@ -892,14 +869,20 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                 return "Error";
             }
 
-            if (CheckNonceID(nonceID))
+            if (sog.UUID != objectID)
             {
-                // possibly would have succeeded but client side cancelled
-                // m_log.WarnFormat("[REST COMMS]: Skipping object create for nonce ID nonce ID {0}", nonceID);
+                // The sender names the object it sends in the path as well: a body that is another object is not one the sender made.
+                m_log.WarnFormat("[REST COMMS]: /object2/ create from {0}: the object in the body is not the one in the path", httpRequest.RemoteIPEndPoint.Address);
+                httpResponse.StatusCode = 400;
+                return "Invalid Parameters";
+            }
+
+            if (_pendingCrossings.BeginCreate(regionHandle, nonceID, sog.UUID) == PendingCrossingStore.CreateDecision.Cancelled)
+            {
+                // The sender gave up on this create and said so before it got here.
                 httpResponse.StatusCode = 204;
                 return "No Content";
             }
-            // else m_log.WarnFormat("[REST COMMS]: Nonce ID {0} not found, allowing rez.", nonceID);
 
             if (message.Pos.HasValue)
             {
@@ -918,7 +901,20 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
             }
 
             // This is the meaning of POST object
-            bool result = m_localBackend.SendCreateObject(regionHandle, sog, avatarIDs, false, message.Pos.HasValue ? message.Pos.Value : Vector3.Zero, message.Pos.HasValue);
+            bool result = false;
+            try
+            {
+                result = m_localBackend.SendCreateObject(regionHandle, sog, avatarIDs, false, message.Pos.HasValue ? message.Pos.Value : Vector3.Zero, message.Pos.HasValue);
+            }
+            finally
+            {
+                if (_pendingCrossings.CompleteCreate(regionHandle, nonceID, sog.UUID, result))
+                {
+                    // The sender cancelled while this was being rezzed.
+                    m_localBackend.SendDeleteObject(regionHandle, sog.UUID, nonceID);
+                    result = false;
+                }
+            }
 
             if (result)
             {
@@ -943,37 +939,40 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
 
             //m_log.Debug(" >> " + request["http-method"] + " " + request["content-type"] + " uri=" + request["uri"]);
 
-            long nonceID = GetNonceID(httpRequest.Headers);
-            lock (_pastDeletes)
-            {
-                _pastDeletes.Add(nonceID, DateTime.Now + TimeSpan.FromMinutes(5));
-                FlushExpiredDeletes();
-            }
-
-            UUID objectID;
+            UUID objectId;
             string action;
             ulong regionHandle;
-            if (!GetParams(path, out objectID, out regionHandle, out action))
+            if (!GetParams(path, out objectId, out regionHandle, out action) || !m_localBackend.IsLocalRegion(regionHandle))
             {
                 m_log.InfoFormat("[REST COMMS]: Invalid parameters for object message {0}", path);
                 httpResponse.StatusCode = 400;
                 return "Invalid Parameters";
             }
 
-            // This is the meaning of PUT object
-            bool result = m_localBackend.SendDeleteObject(regionHandle, objectID, nonceID);
-            if (result)
+            // Only an object a crossing with this nonce brought in is deleted (or cancelled before it arrives): never another object of the region (handoff brief 64 stage b).
+            long nonceID = GetNonceID(httpRequest.Headers);
+            switch (_pendingCrossings.RequestDelete(regionHandle, nonceID, objectId, m_localBackend.HasObject(regionHandle, objectId)))
             {
-                httpResponse.StatusCode = 200;
-            }
-            else
-            {
-                // the ID was not found, store it to block creates (for a while)
-                // m_log.WarnFormat("[REST COMMS]: Delete object not found - adding nonce ID {0} for object {1}", nonceID, objectID);
-                httpResponse.StatusCode = 404;
-            }
+                case PendingCrossingStore.DeleteDecision.DeleteObject:
+                    // This is the meaning of DELETE object
+                    bool result = m_localBackend.SendDeleteObject(regionHandle, objectId, nonceID);
+                    httpResponse.StatusCode = result ? 200 : 404;
+                    return result.ToString();
 
-            return result.ToString();
+                case PendingCrossingStore.DeleteDecision.CancelInFlight:
+                    httpResponse.StatusCode = 200;
+                    return "True";
+
+                case PendingCrossingStore.DeleteDecision.Recorded:
+                    // The create has not arrived: its late arrival is refused (the sender's reply for this is 404, as it always was).
+                    httpResponse.StatusCode = 404;
+                    return "False";
+
+                default:
+                    m_log.WarnFormat("[REST COMMS]: /object2/ delete from {0} refused: no crossing of that object with that nonce is pending", httpRequest.RemoteIPEndPoint.Address);
+                    httpResponse.StatusCode = 403;
+                    return "Refused";
+            }
         }
 
         private string DoAgent2Put(Stream request, string path, string param, OSHttpRequest httpRequest, OSHttpResponse httpResponse)

@@ -287,6 +287,17 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
             return false;
         }
 
+        /// <summary>Whether the region of this handle has an object (a part of one) with this id.</summary>
+        public bool HasObject(ulong regionHandle, UUID objectId)
+        {
+            foreach (Scene s in m_sceneList)
+            {
+                if (s.RegionInfo.RegionHandle == regionHandle)
+                    return s.GetSceneObjectPart(objectId) != null;
+            }
+            return false;
+        }
+
         public bool SendUpdateEstateInfo(UUID regionID)
         {
             foreach (Scene s in m_sceneList)
