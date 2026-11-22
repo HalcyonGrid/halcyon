@@ -609,7 +609,7 @@ namespace Halcyon.Scripting
 
         internal virtual void BeginScriptRun(LoadUnloadRequest lrq, CompiledScript script)
         {
-            RuntimeState state = this.TryLoadState(lrq);
+            RuntimeState state = AcceptState(script, this.TryLoadState(lrq), lrq.ItemId);
 
             //if this is a reload, we unload first
             if (lrq.RequestType == LoadUnloadRequest.LUType.Reload)
@@ -626,6 +626,24 @@ namespace Halcyon.Scripting
                 _log.ErrorFormat("[Phlox]: Error when informing scheduler of script load. Script: {0} Item: {1} Group: {2} Part: {3}. {4}", script.AssetId, lrq.ItemId, lrq.Prim.ParentGroup.LocalId, lrq.Prim.LocalId, e);
                 throw;
             }
+        }
+
+        /// <summary>
+        /// A state that was loaded (from disk, or from the object that crossed in from another region) is used only when it fits the script it will run on: the interpreter trusts its state, and an
+        /// exception from a bad one in the scheduler's loop outside a tick would disable the script engine of the region (<see cref="RuntimeStateValidator"/>). A state that does not fit is dropped
+        /// and the script starts as a new one, as for a state that could not be read.
+        /// </summary>
+        internal static RuntimeState AcceptState(CompiledScript script, RuntimeState state, UUID itemId)
+        {
+            if (state == null)
+                return null;
+
+            string problem = RuntimeStateValidator.Check(script, state);
+            if (problem == null)
+                return state;
+
+            _log.WarnFormat("[Phlox]: The saved state of script item {0} (asset {1}) is not used: {2}. The script starts as a new one.", itemId, script?.AssetId, problem);
+            return null;
         }
 
         private CompiledScript LoadScriptFromDisk(UUID scriptAssetId)
