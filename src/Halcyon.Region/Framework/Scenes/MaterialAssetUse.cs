@@ -104,22 +104,23 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// May the caller name this asset in a terrain slot (ADR 0043 point 4)? The rules that cost nothing are asked first: the blank material, and an asset the region's current set
-        /// (<paramref name="regionHas"/>) already has in any slot, both with <b>no read</b>. Otherwise the asset must be a stored, type 57 material that passes the checker (read once for each distinct id) and
-        /// then either an item of the caller's own with copy or a library item names it (the inventory and the library are read once for the whole message, from the shared budget). There is no
-        /// contents rule, no wait and no gate: there is no object and nothing arrives. The null id is not a material for a slot. A refusal says nothing of whether an id exists.
+        /// May the caller name this asset in a terrain slot (ADR 0043 point 4)? <b>Every</b> id must be a stored, type 57 material that passes the checker (read once for each distinct id in the message, shared
+        /// with the caller's classification: at most one asset read an id, never a second): the blank material and an asset the region's current set (<paramref name="regionHas"/>) already has in any slot are
+        /// named without an inventory read, but they are checked too (a held id was checked when it was set, and a store that lost the asset or a hand-edited row can break that; the blank material ships
+        /// as a default asset). Any other id also needs either an item of the caller's own with copy or a library item (the inventory and the library are read once for the whole message, from the shared
+        /// budget). There is no contents rule, no wait and no gate: there is no object and nothing arrives. The null id is not a material for a slot. A refusal says nothing of whether an id exists.
         /// </summary>
         public bool MayNameOnLand(UUID assetId, IReadOnlyCollection<UUID> regionHas)
         {
             if (assetId == UUID.Zero)
                 return false;
 
-            if (assetId == GltfMaterialDocument.BlankAssetId || (regionHas != null && regionHas.Contains(assetId)))
-                return true;
-
-            // Nothing cheap names it. Whatever else could, it must be a stored material: an id that is not costs one asset read and never an inventory read.
+            // Whatever names it, it must be a stored material: an id that is not costs one asset read and never an inventory read.
             if (!IsStoredMaterial(assetId))
                 return false;
+
+            if (assetId == GltfMaterialDocument.BlankAssetId || (regionHas != null && regionHas.Contains(assetId)))
+                return true;
 
             return OwnRights(assetId);
         }

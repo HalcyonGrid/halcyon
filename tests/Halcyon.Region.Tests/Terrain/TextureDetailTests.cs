@@ -101,6 +101,8 @@ namespace Halcyon.Region.Tests.Terrain
             m_inventory.GetAllFolders(m_manager).Returns(new List<InventoryFolderBase> { m_folder });
             m_inventory.GetItemsInFolders(Arg.Any<IEnumerable<UUID>>()).Returns(call => m_items.ToList());
 
+            StoreBlankMaterial();
+
             m_estate = new EstateManagementModule();
             m_estate.Initialize(m_scene, new global::Halcyon.Configuration.ConfigSource());
             m_scene.RegisterModuleInterface<IEstateModule>(m_estate);
@@ -132,6 +134,13 @@ namespace Halcyon.Region.Tests.Terrain
         private void Send(UUID agent, params UUID[] ids)
         {
             Client(agent).RaiseTerrainDetailTextures(Message(ids));
+        }
+
+        /// <summary>The blank material, which a grid ships as a default asset: the rule for land reads and checks it like any other id.</summary>
+        private void StoreBlankMaterial()
+        {
+            Assert.That(GltfMaterialDocument.TryReadJson("{\"asset\":{\"version\":\"2.0\"},\"materials\":[{}]}", out GltfMaterialValues values, out string reason), Is.True, reason);
+            m_scene.CommsManager.AssetCache.AddAsset(new AssetBase { FullID = GltfMaterialDocument.BlankAssetId, Name = "blank", Type = (sbyte)AssetType.Material, Data = GltfMaterialDocument.ToAssetBytes(values) }, AssetRequestInfo.GenericNetRequest());
         }
 
         private UUID StoreMaterial()
@@ -277,7 +286,7 @@ namespace Halcyon.Region.Tests.Terrain
         }
 
         [Test]
-        public void ASetTheRegionAlreadyHasIsNoReadAndNoWriteAndNoTileTaint()
+        public void ASetTheRegionAlreadyHasIsOneCheckingReadAnIdAndNoWriteAndNoTileTaint()
         {
             UUID[] ids = OwnMaterials();
             Send(m_manager, ids);
@@ -288,10 +297,31 @@ namespace Halcyon.Region.Tests.Terrain
             Send(m_manager, ids);
             Send(m_manager, ids[1], ids[0], GltfMaterialDocument.BlankAssetId, ids[3]);   // moving a material from slot to slot
 
-            Assert.That(m_scene.StoredMaterialReads, Is.EqualTo(reads), "none for ids the region already holds");
+            // Every id is checked, held ones too (a store that lost an asset must not pass): one read for each distinct id of a message, four and four here, and no inventory read.
+            Assert.That(m_scene.StoredMaterialReads, Is.EqualTo(reads + 8));
             Assert.That(TaintCount(), Is.EqualTo(taints));
             Assert.That(m_store.TerrainMaterialStores, Is.EqualTo(stores + 1), "the identical set wrote nothing; the changed one wrote once");
             Assert.That(m_scene.TerrainMaterials.Ids(), Is.EqualTo(new[] { ids[1], ids[0], GltfMaterialDocument.BlankAssetId, ids[3] }));
+        }
+
+        [Test]
+        public void AHeldIdWhoseAssetHasGoneIsRefusedLikeAnyOther()
+        {
+            UUID[] ids = OwnMaterials();
+            Send(m_manager, ids);
+            Client(m_manager).Alerts.Clear();
+            m_scene.TerrainAssetRead = id =>
+            {
+                if (id == ids[2])
+                    return null;   // the store lost it
+                m_scene.CommsManager.AssetCache.TryGetAsset(id, AssetRequestInfo.InternalRequest(), out AssetBase asset);
+                return asset;
+            };
+
+            Send(m_manager, ids);
+
+            Assert.That(Client(m_manager).Alerts, Is.EqualTo(new[] { CouldNotBeSet }));
+            Assert.That(m_scene.TerrainMaterials.Ids(), Is.EqualTo(ids), "refused whole: nothing changed");
         }
 
         [Test]
