@@ -110,3 +110,7 @@ at login, both listed in `docs/compatibility.md`. A capability is registered wit
 an instance added to the list is known to avatars who log in afterwards; restart the simulator to include the others. A restarted
 instance answers `404` for the capabilities it has not yet been re-sent, for at most one re-sync interval. Aperture's own code
 did not change: the instances are the same program, and `/health/ready` already existed.
+
+## Note (2026-11-21): what brief 19 left of the UDP asset paths
+
+The sentence "Login with no instance answering does not refuse the login (the UDP texture paths remain until brief 19)" above is out of date. Brief 19 retired the UDP transfer of an asset **by id** (source 2) with one narrow exception, and kept the UDP texture path (`RequestImage`, which viewers still use for baked textures and as a fallback), source 3 and 4 transfers (items in objects and inventory, the estate covenant) and the other kept paths listed in `docs/legacy-viewer-paths.md`. With no Aperture instance answering, a login still proceeds; the region then serves an asset by id over UDP **only** to an agent whose capabilities lack `ViewerAsset`, or whose seed capability has not yet been fetched within 60 seconds of login (Cool VL Viewer decides UDP or HTTP at request time, before its capabilities arrive); every other agent is answered "unknown asset" (`TransferInfo` status -2). The owner may still prefer to refuse the login when `ViewerAsset` cannot be registered: not decided. Recorded by the coordinator as a factual note, not a change of decision.
