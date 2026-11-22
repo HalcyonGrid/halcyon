@@ -30,16 +30,16 @@ existed only in the handler.
 | Old test | Behaviour pinned through a retired handler | Class | Where it lives now |
 | --- | --- | --- | --- |
 | `TheRootKeepsItsParentAndTypeThroughUpdateInventoryFolderAndStillTakesANewName` | the root's parent and type never change, a rename still applies | (a) `PATCH /category/{id}` -> `SaveFolder` -> `InventoryFolderRules.CheckUpdate` | `AisTests.APatchOfTheRootKeepsItsParentAndTypeAndTakesTheNewName` |
-| `TheRootIsNeverRemovedOrPurged` (handler lines) | purge of the root, both messages, changes nothing | (a) `DELETE /category/{id}`, `/children` -> `CheckRemove`, `CheckPurgeContents` | `AisTests.TheRootAndSystemFoldersCannotBeRemoved` (extended); the checked-storage lines of the old test stay |
-| `APurgeOfAFolderThatDoesNotExistOrHangsUnderOneThatDoesNotIsRefusedWithoutAnException` | a purge of a missing folder, or of one under a missing parent, is a no-op, no exception | (a) for the missing folder (410 and 404); **(b) for the orphan**: only the handler's trash-hierarchy rule refused a folder under a missing parent | `AisTests.AMissingFolderIsGoneAndAnOrphanFolderOfTheAgentIsRemovedLikeAnyOfTheirOwn` (decision below) |
+| `TheRootIsNeverRemovedOrPurged` (handler lines) | purge of the root, both messages, changes nothing | (a) `DELETE /category/{id}`, `/children` -> `CheckRemove`, `CheckPurgeContents` | `AisTests.ARemoveOrPurgeOfTheRootTheTrashOrASystemFolderIsRefusedAndChangesNothing` (and the existing `TheRootAndSystemFoldersCannotBeRemoved`); the checked-storage lines of the old test stay |
+| `APurgeOfAFolderThatDoesNotExistOrHangsUnderOneThatDoesNotIsRefusedWithoutAnException` | a purge of a missing folder, or of one under a missing parent, is a no-op, no exception | (a) for the missing folder (410 and 404); **(b) for the orphan**: only the handler's trash-hierarchy rule refused a folder under a missing parent | `AisTests.ARequestAboutAFolderThatDoesNotExistIsAnAnswerNotAnExceptionAndCreatesNothing` and `AisTests.AFolderOfTheAgentUnderAParentThatIsGoneIsRemovedLikeAnyOtherOfTheirFolders` (decision 1 below) |
 | `NoFolderIsGivenAZeroParentByAMoveOrACreate` (the update line) | an update never gives a folder a zero parent | (a) `AisService.UpdateFolder` ignores a zero `parent_id`; `InventoryFolderRule.ZeroParent` in the rules | `AisTests.APatchWithAZeroParentOrAnUnsetOneLeavesTheParentAndAppliesTheName` |
 | `ADestinationOrParentOfAnotherAgentOrOneThatDoesNotExistIsRefused` (update lines) | another agent's folder is not updated; an update to another agent's or a missing parent is refused | (a) the agent's own tree is the only one resolved (`404`); `ParentNotOwned`, `ParentMissing` | `AisTests.APatchCannotTouchAnotherAgentsFolderOrParentUnderOneThatIsNotTheAgents` |
-| `AMessageAboutAFolderThatDoesNotExistDoesNothingAndDoesNotThrow` (update line) | an update of a missing folder does nothing | (a) `404` | `AisTests.APatchOfAFolderThatDoesNotExistIs404AndCreatesNothing` |
+| `AMessageAboutAFolderThatDoesNotExistDoesNothingAndDoesNotThrow` (update line) | an update of a missing folder does nothing | (a) `404` | `AisTests.ARequestAboutAFolderThatDoesNotExistIsAnAnswerNotAnExceptionAndCreatesNothing` |
 | `ASystemFolderIsNotRetypedAndKeepsTheNameChange` | a system folder is not retyped, a rename applies | (a) `SystemFolderRetype` | `AisTests.APatchOfASystemFolderRenamesItAndKeepsItsTypeAndParent` |
-| `ASystemFolderIsNotRemovedOrTrashed` (handler lines) | a remove of the trash or a system folder is refused | (a) `SystemFolderRemoval` | `AisTests.TheRootAndSystemFoldersCannotBeRemoved` (extended to the trash and Notecards, and the children of the root) |
-| `ASecondFolderOfASystemTypeIsNotCreatedMovedOrMadeUnderTheRoot` (re-type line) | an ordinary folder under the root is not re-typed to a second Trash | (a) `DuplicateSystemFolder` | `AisTests.APatchCannotMakeASecondSystemFolderOrARoot` |
+| `ASystemFolderIsNotRemovedOrTrashed` (handler lines) | a remove of the trash or a system folder is refused | (a) `SystemFolderRemoval` | `AisTests.ARemoveOrPurgeOfTheRootTheTrashOrASystemFolderIsRefusedAndChangesNothing` (the root, the trash, Clothing, lost and found, the current outfit, and the root's children) |
+| `ASecondFolderOfASystemTypeIsNotCreatedMovedOrMadeUnderTheRoot` (re-type line) | an ordinary folder under the root is not re-typed to a second Trash | (a) `DuplicateSystemFolder` | `AisTests.APatchCannotMakeASecondSystemFolderOrASecondRoot` |
 | `AFolderOfTheRootsTypeIsNeverCreated` (update line) | an update does not make a second root | (a) `RootTypeCreation` | the same test |
-| `OrdinaryFolderWorkStillWorks` (update, remove, purge lines) | rename, remove from the trash, empty the trash, the trash stays | (a) | `AisTests.OrdinaryFolderWorkThroughAisRenamesRemovesFromTheTrashAndEmptiesIt` |
+| `OrdinaryFolderWorkStillWorks` (update, remove, purge lines) | rename, remove from the trash, empty the trash, the trash stays | (a) | `AisTests.OrdinaryFolderWorkThroughAisRenamesMovesRemovesFromTheTrashAndEmptiesIt` |
 | `AGivenObjectNotYetRezzedMayHaveItsPermissionsChanged` | no check of the object's asset: a given, un-rezzed object's permissions change, the slam bit is set | (a) `AisService.UpdateItem` reads no asset | `AisTests.AGivenObjectNotYetRezzedMayHaveItsPermissionsChanged` |
 | `TheRegionsItemUpdateStoresAClearedEveryoneMaskAndTheSlamFlag` | a mask of 0 is none; the slam flag is stored with the bit whatever flags the viewer sent | (a) `InventoryItemRules.CheckUpdate` | `AisTests.AnUpdateClearsTheEveryoneMaskAndStoresTheSlamFlagWhateverFlagsWereSent` |
 | `TheTransactionPathGetsTheItemTheRulesDecided` | the asset-transaction module gets the item the rules decided (type and base kept, masks limited), not the viewer's block | (a) the AIS `hash_id` update runs the same rules on the same request, then sets the asset | `AisTests.AHashIdUpdateAppliesTheRulesToTheRestOfTheBodyToo` |
@@ -93,3 +93,40 @@ sends one (the greps in the report), and `RetiredInventoryUdpTests` gets the new
    hierarchy above.
 3. **Retired with the handlers**: the alert wording of a failed write on these five paths (the `503` body replaces it), the echo of the stored item after a refused or failed update (the
    AIS answer carries the item), and the transaction update (`hash_id`).
+
+## Step 2: parity, shown by mutants
+
+Every migrated test passed on its first run, because it pins behaviour the service already had; so none is trusted until it fails when its rule is broken. Each mutant below
+was applied to the service (the framework rules, `CheckedInventoryStorage`, `AisService`), `AisTests` run (82 tests before the mutant, 11 of them new), and the file restored
+(`git checkout`). "Killed by" lists the migrated tests that failed (others may have failed with them).
+
+| # | Mutant | Killed by |
+| --- | --- | --- |
+| M1b | the root may change type and parent (`RootImmutable` in the update and move checks **and** `IntoOwnSubtree`: the root has two layers, and M1 with the first alone survived because the second refuses a move of the root under its own child) | `APatchOfTheRootKeepsItsParentAndTypeAndTakesTheNewName` |
+| M2 | a system folder may be re-typed | `APatchOfASystemFolderRenamesItAndKeepsItsTypeAndParent` |
+| M3 | a system folder may be moved out of the root | the same |
+| M4 | a retype makes a second system folder under the root | `APatchCannotMakeASecondSystemFolderOrASecondRoot` |
+| M5 | a move makes a second system folder under the root | the same |
+| M6 | an update may make a second root | the same |
+| M7a | the root may be removed | `ARemoveOrPurgeOfTheRootTheTrashOrASystemFolderIsRefusedAndChangesNothing` |
+| M7b | a system folder may be removed | the same |
+| M8 | the root's contents may be purged | the same |
+| M9 | a refused type or parent is applied with the name (`CheckedInventoryStorage.SaveFolder` stops resetting them) | the root, system folder, other-agent and second-system-folder tests |
+| M11 | a zero parent reaches the store (the AIS filter, `ZeroParent` and `ParentMissing` removed together: the three layers) | `APatchWithAZeroParentOrAnUnsetOneLeavesTheParentAndAppliesTheName` |
+| M12 | no slam bit on a permission change | `AGivenObjectNotYetRezzedMayHaveItsPermissionsChanged`, `AnUpdateClearsTheEveryoneMaskAndStoresTheSlamFlagWhateverFlagsWereSent` |
+| M13 | no slam flag | `AnUpdateClearsTheEveryoneMaskAndStoresTheSlamFlagWhateverFlagsWereSent` |
+| M14 | the item's type taken from the viewer | `AHashIdUpdateAppliesTheRulesToTheRestOfTheBodyToo` |
+| M15 | a mask of 0 read as no change | `AnUpdateClearsTheEveryoneMaskAndStoresTheSlamFlagWhateverFlagsWereSent`, `AHashIdUpdateAppliesTheRulesToTheRestOfTheBodyToo` |
+| M16 | the asset of a `hash_id` update taken from the viewer, not derived from its secure session | `AHashIdUpdateAppliesTheRulesToTheRestOfTheBodyToo` and the existing hash-id tests |
+| M17 | the base mask taken from the viewer | `AHashIdUpdateAppliesTheRulesToTheRestOfTheBodyToo` |
+| M18 | a group change always allowed | the existing group tests (`ANonMembersPatchOfAnItemsGroupIsKeptAsStoredAndLogged` and four more), which are the migrated `TheRegionsItemUpdateSetsTheGroupOnlyToAGroupTheAgentIsIn` |
+| M19 | a worn item's permissions may change | `ChangingAnObjectsPermissionsSetsTheSlamAndAWornObjectsAreRefused` (the existing test that pins the worn refusal, and the one the worn harness test mirrors) |
+| M20 | a failed write answered 500, not 503 | `AFailedWriteChangesNothingAndTheLogNamesNoStoreText`, `AHashIdUpdateWhoseWriteFailsKeepsTheOldAsset` |
+| M21 | the exception put in the log of a failed write | `AFailedWriteChangesNothingAndTheLogNamesNoStoreText` |
+| M22 | a purge of a missing folder answered 200 | `ARequestAboutAFolderThatDoesNotExistIsAnAnswerNotAnExceptionAndCreatesNothing` |
+| M23 | emptying the trash does not empty it | `OrdinaryFolderWorkThroughAisRenamesMovesRemovesFromTheTrashAndEmptiesIt` and four more |
+
+Not reachable through AIS, and so still pinned where they were: `FolderNotOwned` on an update (the service resolves only the agent's own folders, so another agent's folder is a `404`
+before the rules are asked), `ZeroFolderId` and `FolderExists` on a create (the service assigns the IDs). `InventoryFolderRulesTests` keeps the tests that call the rules and the
+checked storage directly (`AnUpdateThatRefusesTheTypeOrParentAppliesTheNameAlone`, `ARefusedUpdateThroughTheCheckedStorageDropsTheTypeAndParentBeforeTheNameIsSaved`, the root and
+system folder checks on `CheckedInventoryStorage`).
