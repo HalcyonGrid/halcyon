@@ -88,6 +88,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         private readonly AssetStore m_assetCache;
         private readonly UdpAssetFallback m_udpAssetFallback = new UdpAssetFallback();
         private int m_udpAssetServedLogged;
+        private RetiredPacketNotices m_retiredNotices;
         private int m_cachedTextureSerial;
 
         private object m_primUpdatesLock = new object();
@@ -4987,6 +4988,15 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             AddLocalPacketHandler(PacketType.TeleportLandmarkRequest, HandleTeleportLandmarkRequest, PacketHandlingDisposition.HandleAsync);
             AddLocalPacketHandler(PacketType.TeleportLocationRequest, HandleTeleportLocationRequest, PacketHandlingDisposition.HandleAsync);
             AddLocalPacketHandler(PacketType.UUIDNameRequest, HandleUUIDNameRequest, PacketHandlingDisposition.HandleInhibited);
+
+            // The UDP inventory messages brief 19 retired (docs/legacy-viewer-paths.md item 3): no answer, but one Debug line per type and one alert per circuit instead of the
+            // generic unhandled-packet warning for every packet. The type is bound here, not read from the packet, which is back in the pool when an async handler runs.
+            m_retiredNotices = new RetiredPacketNotices(() => Name + " (" + AgentId + ")", line => m_log.Debug("[CLIENT]: " + line), alert => SendAgentAlertMessage(alert, false));
+            foreach (PacketType retired in new[] { PacketType.FetchInventoryDescendents, PacketType.FetchInventory, PacketType.LinkInventoryItem, PacketType.RemoveInventoryObjects })
+            {
+                PacketType type = retired;
+                AddLocalPacketHandler(type, (sender, pack) => { m_retiredNotices.Seen(type); return true; }, PacketHandlingDisposition.HandleAsync);
+            }
             AddLocalPacketHandler(PacketType.RegionHandleRequest, HandleRegionHandleRequest, PacketHandlingDisposition.HandleSynchronized);
             AddLocalPacketHandler(PacketType.ParcelInfoRequest, HandleParcelInfoRequest, PacketHandlingDisposition.HandleSynchronized);
             AddLocalPacketHandler(PacketType.ParcelAccessListRequest, HandleParcelAccessListRequest, PacketHandlingDisposition.HandleSynchronized);

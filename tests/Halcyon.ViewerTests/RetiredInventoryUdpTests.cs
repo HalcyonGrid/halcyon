@@ -27,6 +27,7 @@
 
 using System;
 using System.Collections;
+using System.Linq;
 using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
@@ -51,6 +52,49 @@ namespace Halcyon.IntegrationTests.Viewer
         {
             Hashtable root = (Hashtable)((ArrayList)viewer.LoginResponse["inventory-root"])[0];
             return new UUID((string)root["folder_id"]);
+        }
+
+        /// <summary>
+        /// A viewer that keeps sending the retired messages (Firestorm with its HTTP inventory setting off sends a fetch per folder) gets no answer, but it is told once what to switch on, and the
+        /// region's log does not fill with one unhandled-packet warning per packet.
+        /// </summary>
+        [Test]
+        public async Task ManyRetiredPacketsGetOneAlertAndNoUnhandledPacketWarning()
+        {
+            ViewerAccount account = await World.CreateAccount();
+            await using (ViewerSession viewer = await ViewerSession.LogIn(World, account))
+            {
+                UUID root = RootOf(viewer);
+                System.Collections.Concurrent.ConcurrentQueue<string> alerts = new System.Collections.Concurrent.ConcurrentQueue<string>();
+                EventHandler<PacketReceivedEventArgs> onAlert = (s, e) => alerts.Enqueue(Utils.BytesToString(((AgentAlertMessagePacket)e.Packet).AlertData.Message));
+                viewer.Client.Network.RegisterCallback(PacketType.AgentAlertMessage, onAlert);
+                try
+                {
+                    for (int i = 0; i < 40; i++)
+                    {
+                        viewer.Client.Network.SendPacket(new FetchInventoryDescendentsPacket
+                        {
+                            AgentData = new FetchInventoryDescendentsPacket.AgentDataBlock { AgentID = viewer.Client.Self.AgentID, SessionID = viewer.Client.Self.SessionID },
+                            InventoryData = new FetchInventoryDescendentsPacket.InventoryDataBlock { FolderID = root, OwnerID = account.Id, SortOrder = 0, FetchFolders = true, FetchItems = true },
+                        });
+                        viewer.Client.Network.SendPacket(new RemoveInventoryObjectsPacket
+                        {
+                            AgentData = new RemoveInventoryObjectsPacket.AgentDataBlock { AgentID = viewer.Client.Self.AgentID, SessionID = viewer.Client.Self.SessionID },
+                            FolderData = new RemoveInventoryObjectsPacket.FolderDataBlock[0],
+                            ItemData = new[] { new RemoveInventoryObjectsPacket.ItemDataBlock { ItemID = UUID.Random() } },
+                        });
+                    }
+                    await Task.Delay(3000);
+
+                    Assert.That(alerts.Count(a => a.Contains("HTTP inventory")), Is.EqualTo(1), "one alert for the circuit, not one per packet. " + World.Logs());
+                    Assert.That(World.Logs(), Does.Not.Contain("unhandled packet FetchInventoryDescendents"));
+                    Assert.That(World.Logs(), Does.Not.Contain("unhandled packet RemoveInventoryObjects"));
+                }
+                finally
+                {
+                    viewer.Client.Network.UnregisterCallback(PacketType.AgentAlertMessage, onAlert);
+                }
+            }
         }
 
         [Test]
