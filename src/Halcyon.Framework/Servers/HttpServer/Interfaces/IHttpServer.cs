@@ -96,6 +96,11 @@ namespace Halcyon.Framework.Servers.HttpServer
         bool AddHTTPHandler(string methodName, GenericHTTPMethod handler);
 
         /// <summary>
+        /// As <see cref="AddHTTPHandler(string, GenericHTTPMethod)"/>, with a <see cref="HttpHandlerGuard"/>: the headers are checked and the body bounded before the body is read.
+        /// </summary>
+        bool AddHTTPHandler(string methodName, GenericHTTPMethod handler, HttpHandlerGuard guard);
+
+        /// <summary>
         /// Adds a LLSD handler, yay.
         /// </summary>
         /// <param name="path">/resource/ path</param>

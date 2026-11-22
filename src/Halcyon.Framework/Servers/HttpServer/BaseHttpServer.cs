@@ -64,6 +64,15 @@ namespace Halcyon.Framework.Servers.HttpServer
         protected Dictionary<string, LLSDMethod> m_llsdHandlers = new Dictionary<string, LLSDMethod>();
         protected Dictionary<string, IRequestHandler> m_streamHandlers = new Dictionary<string, IRequestHandler>();
         protected Dictionary<string, GenericHTTPMethod> m_HTTPHandlers = new Dictionary<string, GenericHTTPMethod>();
+        // The checks made before a generic HTTP handler's body is read, by the same key as the handler (handoff brief 64 stage a).
+        protected Dictionary<string, HttpHandlerGuard> m_HTTPHandlerGuards = new Dictionary<string, HttpHandlerGuard>();
+
+        /// <summary>
+        /// The most bytes of body the body-dispatched XML-RPC entry (a POST to any path with no stream handler of its own: the method is named inside the body) reads; 0, the default, reads whatever
+        /// arrives. A request that declares more, or sends more without declaring it, is answered <c>413</c> without being read to the end. The region sets it (it hosts the interregion calls and
+        /// <c>llRemoteData</c> on a port the whole network can reach).
+        /// </summary>
+        public long MaxXmlRpcRequestBytes { get; set; }
 
         // The Main Thread Pool
         protected const int c_ThreadIdleTimeout = 1000;
@@ -243,6 +252,15 @@ namespace Halcyon.Framework.Servers.HttpServer
 
         public bool AddHTTPHandler(string methodName, GenericHTTPMethod handler)
         {
+            return AddHTTPHandler(methodName, handler, null);
+        }
+
+        /// <summary>
+        /// As <see cref="AddHTTPHandler(string, GenericHTTPMethod)"/>, with the checks made from the headers before the body is read (<see cref="HttpHandlerGuard"/>): used by the interregion
+        /// handlers, whose callers hold the grid key and nobody else may make the region read anything.
+        /// </summary>
+        public bool AddHTTPHandler(string methodName, GenericHTTPMethod handler, HttpHandlerGuard guard)
+        {
             //m_log.DebugFormat("[BASE HTTP SERVER]: Registering {0}", methodName);
 
             lock (m_HTTPHandlers)
@@ -250,6 +268,8 @@ namespace Halcyon.Framework.Servers.HttpServer
                 if (!m_HTTPHandlers.ContainsKey(methodName))
                 {
                     m_HTTPHandlers.Add(methodName, handler);
+                    if (guard != null)
+                        m_HTTPHandlerGuards[methodName] = guard;
                     return true;
                 }
             }
@@ -789,11 +809,27 @@ namespace Halcyon.Framework.Servers.HttpServer
         {
             Stream requestStream = request.InputStream;
 
-            Encoding encoding = Encoding.UTF8;
-            StreamReader reader = new StreamReader(requestStream, encoding);
+            string requestBody;
+            if (MaxXmlRpcRequestBytes > 0)
+            {
+                // The method is named inside the body, so the body has to be read to know whom it is for: but never more than the bound.
+                if (!RestStreamHandler.TryReadBounded(requestStream, request.ContentLength, MaxXmlRpcRequestBytes, out requestBody))
+                {
+                    m_log.WarnFormat("[BASE HTTP SERVER]: XML-RPC request from {0} over {1} bytes, refused unread", request.RemoteIPEndPoint, MaxXmlRpcRequestBytes);
+                    response.StatusCode = 413;
+                    response.ContentType = "text/plain";
+                    response.KeepAlive = false;
+                    return new byte[0];
+                }
+            }
+            else
+            {
+                Encoding encoding = Encoding.UTF8;
+                StreamReader reader = new StreamReader(requestStream, encoding);
 
-            string requestBody = reader.ReadToEnd();
-            reader.Close();
+                requestBody = reader.ReadToEnd();
+                reader.Close();
+            }
             requestStream.Close();
             byte[] buffer = null;
             string responseString = String.Empty;
@@ -879,18 +915,14 @@ namespace Halcyon.Framework.Servers.HttpServer
                     }
                     catch(Exception e)
                     {
-                        string errorMessage
-                            = String.Format(
-                                "Requested method [{0}] from {1} threw exception: {2} {3}",
-                                methodName, request.RemoteIPEndPoint.Address, e.Message, e.StackTrace);
-
-                        m_log.ErrorFormat("[BASE HTTP SERVER]: {0}", errorMessage);
+                        // The exception, with the caller's address, goes to the log; the caller gets a fixed message and never an exception's text or stack (handoff brief 64 stage a).
+                        m_log.ErrorFormat("[BASE HTTP SERVER]: Requested method [{0}] from {1} threw exception: {2}", methodName, request.RemoteIPEndPoint.Address, e);
 
                         // if the registered XmlRpc method threw an exception, we pass a fault-code along
                         xmlRpcResponse = new XmlRpcResponse();
 
                         // Code probably set in accordance with http://xmlrpc-epi.sourceforge.net/specs/rfc.fault_codes.php
-                        xmlRpcResponse.SetFault(-32603, errorMessage);
+                        xmlRpcResponse.SetFault(-32603, XmlRpcStreamHandler.InternalErrorFaultString);
                     }
 
                     // if the method wasn't found, we can't determine KeepAlive state anyway, so lets do it only here
@@ -1245,16 +1277,8 @@ namespace Halcyon.Framework.Servers.HttpServer
 
             byte[] buffer;
 
-            Stream requestStream = request.InputStream;
-
-            Encoding encoding = Encoding.UTF8;
-            StreamReader reader = new StreamReader(requestStream, encoding);
-
-            string requestBody = reader.ReadToEnd();
-            // avoid warning for now
-            reader.ReadToEnd();
-            reader.Close();
-            requestStream.Close();
+            // The body is read after the handler is found and its guard (if it has one) has passed: a request for a handler that checks the grid key and has no key costs no body read.
+            string requestBody = null;
 
             Hashtable keysvals = new Hashtable();
             Hashtable headervals = new Hashtable();
@@ -1312,9 +1336,7 @@ namespace Halcyon.Framework.Servers.HttpServer
                 bool foundHandler = TryGetHTTPHandler(method, out requestprocessor, out string httpPattern);
                 if (foundHandler)
                 {
-                    request.MetricsRoute = HttpMetrics.RouteOfPattern(httpPattern);
-                    Hashtable responsedata1 = requestprocessor(keysvals);
-                    buffer = DoHTTPGruntWork(responsedata1, request, response);
+                    buffer = RunHTTPHandler(requestprocessor, httpPattern, keysvals, request, response);
 
                     //SendHTML500(response);
                 }
@@ -1330,9 +1352,7 @@ namespace Halcyon.Framework.Servers.HttpServer
                 bool foundHandler = TryGetHTTPHandlerPathBased(request.RawUrl, out requestprocessor, out string httpPattern);
                 if (foundHandler)
                 {
-                    request.MetricsRoute = HttpMetrics.RouteOfPattern(httpPattern);
-                    Hashtable responsedata2 = requestprocessor(keysvals);
-                    buffer = DoHTTPGruntWork(responsedata2, request, response);
+                    buffer = RunHTTPHandler(requestprocessor, httpPattern, keysvals, request, response);
 
                     //SendHTML500(response);
                 }
@@ -1344,6 +1364,46 @@ namespace Halcyon.Framework.Servers.HttpServer
             }
 
             return buffer;
+        }
+
+        /// <summary>
+        /// Runs a generic HTTP handler: its guard first (<c>401</c> from the headers alone when <see cref="HttpHandlerGuard.Authorize"/> refuses; <c>413</c> when the body is over
+        /// <see cref="HttpHandlerGuard.MaxRequestBytes"/>, unread), then the body is read and the handler called. A handler with no guard reads whatever arrives, as it always did.
+        /// </summary>
+        private byte[] RunHTTPHandler(GenericHTTPMethod processor, string pattern, Hashtable keysvals, OSHttpRequest request, OSHttpResponse response)
+        {
+            request.MetricsRoute = HttpMetrics.RouteOfPattern(pattern);
+
+            HttpHandlerGuard guard;
+            lock (m_HTTPHandlers)
+                m_HTTPHandlerGuards.TryGetValue(pattern, out guard);
+
+            string requestBody;
+            if (guard != null && guard.Authorize != null && !guard.Authorize(request.Headers))
+            {
+                m_log.WarnFormat("[BASE HTTP SERVER]: {0} {1} from untrusted peer {2}: refused before its body was read", request.HttpMethod, HttpMetrics.RouteOfPattern(pattern), request.RemoteIPEndPoint);
+                return DoHTTPGruntWork(new Hashtable { { "int_response_code", 401 }, { "str_response_string", "false" }, { "content_type", "text/html" } }, request, response);
+            }
+
+            if (guard != null && guard.MaxRequestBytes > 0)
+            {
+                if (!RestStreamHandler.TryReadBounded(request.InputStream, request.ContentLength, guard.MaxRequestBytes, out requestBody))
+                {
+                    m_log.WarnFormat("[BASE HTTP SERVER]: {0} {1} from {2}: body over {3} bytes, refused unread", request.HttpMethod, HttpMetrics.RouteOfPattern(pattern), request.RemoteIPEndPoint, guard.MaxRequestBytes);
+                    return DoHTTPGruntWork(new Hashtable { { "int_response_code", 413 }, { "str_response_string", "false" }, { "content_type", "text/html" } }, request, response);
+                }
+            }
+            else
+            {
+                Stream requestStream = request.InputStream;
+                StreamReader reader = new StreamReader(requestStream, Encoding.UTF8);
+                requestBody = reader.ReadToEnd();
+                reader.Close();
+                requestStream.Close();
+            }
+
+            keysvals["body"] = requestBody;
+            return DoHTTPGruntWork(processor(keysvals), request, response);
         }
 
         private bool TryGetHTTPHandlerPathBased(string path, out GenericHTTPMethod httpHandler, out string registeredPattern)
@@ -1578,10 +1638,12 @@ namespace Halcyon.Framework.Servers.HttpServer
                 if (String.IsNullOrEmpty(httpMethod))
                 {
                     m_HTTPHandlers.Remove(path);
+                    m_HTTPHandlerGuards.Remove(path);
                     return;
                 }
 
                 m_HTTPHandlers.Remove(GetHandlerKey(httpMethod, path));
+                m_HTTPHandlerGuards.Remove(GetHandlerKey(httpMethod, path));
             }
         }
 
