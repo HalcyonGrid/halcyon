@@ -180,7 +180,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
         public override byte[] Handle(string path, Stream request, OSHttpRequest httpRequest, OSHttpResponse httpResponse)
         {
             // One line of help is a short string: a body over the bound is not read.
-            if (!RestStreamHandler.TryReadBounded(request, httpRequest.ContentLength, MaxLineBytes, out string message))
+            if (!RestStreamHandler.TryReadBounded(request, httpRequest?.ContentLength ?? -1, MaxLineBytes, out string message))
             {
                 httpResponse.StatusCode = 413;
                 return new byte[0];

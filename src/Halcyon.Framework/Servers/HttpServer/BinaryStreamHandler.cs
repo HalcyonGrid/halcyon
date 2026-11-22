@@ -83,7 +83,7 @@ namespace Halcyon.Framework.Servers.HttpServer
                 byte[] data;
                 if (MaxRequestBytes > 0)
                 {
-                    if (!TryReadBounded(request, httpRequest.ContentLength, MaxRequestBytes, out data))
+                    if (!TryReadBounded(request, httpRequest?.ContentLength ?? -1, MaxRequestBytes, out data))
                     {
                         httpResponse.StatusCode = 413;
                         return new byte[0];
