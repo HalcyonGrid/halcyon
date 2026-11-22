@@ -148,7 +148,7 @@ namespace Halcyon.Region.CoreModules.World.Media.Moap
                 m_omCapUrls[agentID] = omCapUrl;
 
                 // Even though we're registering for POST we're going to get GETS and UPDATES too
-                IRequestHandler handler = new RestStreamHandler("POST", omCapUrl, HandleObjectMediaMessage);
+                IRequestHandler handler = new RestStreamHandler("POST", omCapUrl, HandleObjectMediaMessage) { MaxRequestBytes = Caps.MaxListAskBytes };
                 caps.RegisterHandler("ObjectMedia", handler);
 
             }
@@ -161,7 +161,7 @@ namespace Halcyon.Region.CoreModules.World.Media.Moap
                 m_omuCapUrls[agentID] = omuCapUrl;
 
                 // Even though we're registering for POST we're going to get GETS and UPDATES too
-                IRequestHandler handler = new RestStreamHandler("POST", omuCapUrl, HandleObjectMediaNavigateMessage);
+                IRequestHandler handler = new RestStreamHandler("POST", omuCapUrl, HandleObjectMediaNavigateMessage) { MaxRequestBytes = Caps.MaxListAskBytes };
                 caps.RegisterHandler("ObjectMediaNavigate", handler);
             }
         }

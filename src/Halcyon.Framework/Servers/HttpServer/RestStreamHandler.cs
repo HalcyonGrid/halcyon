@@ -45,6 +45,12 @@ namespace Halcyon.Framework.Servers.HttpServer
         /// </summary>
         public long MaxRequestBytes { get; set; }
 
+        /// <summary>
+        /// The bound for a capability handler that answers a <c>GET</c> (or any verb a viewer sends with no body) and reads nothing of it: no viewer's request has a body, so 1 KiB is far past any honest
+        /// one, and a hostile body is <c>413</c>, unread, before the handler's own rate limit is ever asked.
+        /// </summary>
+        public const long BodylessRequestBytes = 1024;
+
         public RestStreamHandler(string httpMethod, string path, RestMethod restMethod)
             : this(httpMethod, path, restMethod, null, null) {}
 

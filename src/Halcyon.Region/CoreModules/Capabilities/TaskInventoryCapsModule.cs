@@ -67,6 +67,9 @@ namespace Halcyon.Region.CoreModules.Capabilities
         /// <summary>The largest notecard text a viewer may start a notecard with (a notecard's own limit).</summary>
         public const int MaxNotecardTextBytes = 65536;
 
+        /// <summary>The most bytes of a <c>CreateTaskInventoryItem</c> request: a notecard's text at its limit with every character escaped as an XML entity, and the map around it.</summary>
+        public const int MaxCreateBytes = 512 * 1024;
+
         // A name and a description are as long as the viewer lets them be.
         public const int MaxNameLength = 63;
         public const int MaxDescriptionLength = 127;
@@ -112,9 +115,9 @@ namespace Halcyon.Region.CoreModules.Capabilities
             TaskInventoryCaps handler = new TaskInventoryCaps(scene, agentID);
 
             caps.RegisterHandler("RequestTaskInventory",
-                new RestStreamHandler("GET", caps.CapsBase + "/" + UUID.Random(), handler.RequestTaskInventory));
+                new RestStreamHandler("GET", caps.CapsBase + "/" + UUID.Random(), handler.RequestTaskInventory) { MaxRequestBytes = RestStreamHandler.BodylessRequestBytes });
             caps.RegisterHandler("CreateTaskInventoryItem",
-                new RestStreamHandler("POST", caps.CapsBase + "/" + UUID.Random(), handler.CreateTaskInventoryItem));
+                new RestStreamHandler("POST", caps.CapsBase + "/" + UUID.Random(), handler.CreateTaskInventoryItem) { MaxRequestBytes = MaxCreateBytes });
         }
 
         /// <summary>What the two capabilities do for one agent, away from the HTTP plumbing.</summary>

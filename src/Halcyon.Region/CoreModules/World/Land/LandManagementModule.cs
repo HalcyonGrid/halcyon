@@ -1636,7 +1636,7 @@ namespace Halcyon.Region.CoreModules.World.Land
                         (request, path, param, httpRequest, httpResponse)
                             => ProcessPropertiesUpdate(request, path, param, agentID, caps),
                     "ParcelPropertiesUpdate",
-                    agentID.ToString()));            
+                    agentID.ToString()) { MaxRequestBytes = Caps.MaxAskBytes });            
         }
 
         private string ProcessPropertiesUpdate(string request, string path, string param, UUID agentID, Caps caps)

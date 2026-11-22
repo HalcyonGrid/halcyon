@@ -202,24 +202,24 @@ namespace Halcyon.Region.CoreModules.Capabilities
                 {
                     IRequestHandler requestHandler;
 
-                    requestHandler = new RestStreamHandler("POST", m_Caps.CapsBase + m_notecardTaskUpdatePath, ScriptTaskInventory);
+                    requestHandler = new RestStreamHandler("POST", m_Caps.CapsBase + m_notecardTaskUpdatePath, ScriptTaskInventory) { MaxRequestBytes = Caps.MaxAskBytes };
                     m_Caps.RegisterHandler("UpdateScriptTask", requestHandler);
 
-                    requestHandler = new RestStreamHandler("POST", m_Caps.CapsBase + m_notecardUpdatePath, NoteCardAgentInventory);
+                    requestHandler = new RestStreamHandler("POST", m_Caps.CapsBase + m_notecardUpdatePath, NoteCardAgentInventory) { MaxRequestBytes = Caps.MaxAskBytes };
                     m_Caps.RegisterHandler("UpdateNotecardAgentInventory", requestHandler);
                     m_Caps.RegisterHandler("UpdateScriptAgent", requestHandler);
 
                     // Its own handler, never the script task handler above: a notecard in an object is stored as a notecard, checked and recorded (ADR inventory/0004).
-                    requestHandler = new RestStreamHandler("POST", m_Caps.CapsBase + m_taskNotecardUpdatePath, NotecardTaskInventory);
+                    requestHandler = new RestStreamHandler("POST", m_Caps.CapsBase + m_taskNotecardUpdatePath, NotecardTaskInventory) { MaxRequestBytes = Caps.MaxAskBytes };
                     m_Caps.RegisterHandler("UpdateNotecardTaskInventory", requestHandler);
 
-                    requestHandler = new RestStreamHandler("POST", m_Caps.CapsBase + "/NewFileAgentInventory/", NewAgentInventoryRequest);
+                    requestHandler = new RestStreamHandler("POST", m_Caps.CapsBase + "/NewFileAgentInventory/", NewAgentInventoryRequest) { MaxRequestBytes = Caps.MaxUploadBytes };
                     m_Caps.RegisterHandler("NewFileAgentInventory", requestHandler);
 
                     // FetchInventoryDescendents2, FetchLibDescendents2, FetchInventory2 and FetchLib2 are served by the
                     // inventory service (InventoryServiceModule hands out their URLs; ADR inventory/0002 point 2).
 
-                    requestHandler = new RestStreamHandler("POST", "/CAPS/" + UUID.Random(), CopyInventoryFromNotecard);
+                    requestHandler = new RestStreamHandler("POST", "/CAPS/" + UUID.Random(), CopyInventoryFromNotecard) { MaxRequestBytes = Caps.MaxAskBytes };
                     m_Caps.RegisterHandler("CopyInventoryFromNotecard", requestHandler);
                 }
                 catch (Exception e)
@@ -270,7 +270,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
                     uploader.OnUpLoad += TaskScriptUpdated;
 
                     LLSDAssetUploadResponse uploadResponse = new LLSDAssetUploadResponse();
-                    uploadResponse.uploader = m_Caps.RegisterUploader(uploader.uploaderCaps);
+                    uploadResponse.uploader = m_Caps.RegisterUploader(uploader.uploaderCaps, Caps.MaxUploadBytes);
                     uploadResponse.state = "upload";
 
                     // m_log.InfoFormat("[CAPS]: " +"ScriptTaskInventory response: {0}", LLSDHelpers.SerializeLLSDReply(uploadResponse)));
@@ -321,7 +321,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
                 uploader.OnUpLoad += ItemUpdated;
 
                 LLSDAssetUploadResponse uploadResponse = new LLSDAssetUploadResponse();
-                uploadResponse.uploader = m_Caps.RegisterUploader(uploader.uploaderCaps);
+                uploadResponse.uploader = m_Caps.RegisterUploader(uploader.uploaderCaps, Caps.MaxUploadBytes);
                 uploadResponse.state = "upload";
 
                 //            m_log.InfoFormat("[CAPS]: " +
@@ -352,7 +352,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
                     TaskNotecardUpdater uploader = new TaskNotecardUpdater(itemID, taskID, TaskNotecardUpdated);
 
-                    return OSDParser.SerializeLLSDXmlString(new OSDMap { ["uploader"] = OSD.FromString(m_Caps.RegisterUploader(uploader.uploaderCaps)), ["state"] = OSD.FromString("upload") });
+                    return OSDParser.SerializeLLSDXmlString(new OSDMap { ["uploader"] = OSD.FromString(m_Caps.RegisterUploader(uploader.uploaderCaps, Caps.MaxUploadBytes)), ["state"] = OSD.FromString("upload") });
                 }
                 catch (Exception e)
                 {
@@ -556,7 +556,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
                                       asset_type, nextOwnerPerm, groupPerm, everyonePerm);
                 uploader.OnUpLoad += UploadCompleteHandler;
 
-                uploadResponse["uploader"] = m_Caps.RegisterUploader(uploader.uploaderCaps);
+                uploadResponse["uploader"] = m_Caps.RegisterUploader(uploader.uploaderCaps, Caps.MaxUploadBytes);
                 uploadResponse["state"] = "upload";
                 uploadResponse["resource_cost"] = resourceCost;
                 uploadResponse["upload_price"] = uploadCost;

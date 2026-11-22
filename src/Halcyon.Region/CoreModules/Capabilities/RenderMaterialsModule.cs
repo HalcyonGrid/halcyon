@@ -167,21 +167,21 @@ namespace Halcyon.Region.CoreModules.Capabilities
                 = new RestStreamHandler(
                     "POST", renderCap, 
                     (request, path, param, httpRequest, httpResponse) =>  RenderMaterialsPostCap(request, agentID),
-                    "RenderMaterials", null);
+                    "RenderMaterials", null) { MaxRequestBytes = Halcyon.Framework.Communications.Capabilities.Caps.MaxListAskBytes };
             MainServer.Instance.AddStreamHandler(renderMaterialsPostHandler);
             caps.RegisterHandler("RenderMaterials", renderMaterialsPostHandler);
 
             IRequestHandler renderMaterialsGetHandler
                 = new RestStreamHandler("GET", renderCap,
                     (request, path, param, httpRequest, httpResponse) => RenderMaterialsGetCap(request),
-                    "RenderMaterials", null);
+                    "RenderMaterials", null) { MaxRequestBytes = RestStreamHandler.BodylessRequestBytes };
             MainServer.Instance.AddStreamHandler(renderMaterialsGetHandler);
 
             // materials viewer seems to use either POST or PUT, so assign POST handler for PUT as well
             IRequestHandler renderMaterialsPutHandler
                 = new RestStreamHandler("PUT", renderCap,
                     (request, path, param, httpRequest, httpResponse) => RenderMaterialsPostCap(request, agentID),
-                    "RenderMaterials", null);
+                    "RenderMaterials", null) { MaxRequestBytes = Halcyon.Framework.Communications.Capabilities.Caps.MaxListAskBytes };
             MainServer.Instance.AddStreamHandler(renderMaterialsPutHandler);
         }
 

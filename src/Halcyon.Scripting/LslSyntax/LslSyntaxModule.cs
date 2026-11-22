@@ -54,8 +54,8 @@ namespace Halcyon.Scripting.LslSyntax
         private void OnRegisterCaps(UUID agentId, Caps caps)
         {
             LslSyntaxCaps handler = new LslSyntaxCaps(agentId, m_limiter, LslSyntaxDocument.Current);
-            caps.RegisterHandler("LSLSyntax", new RestStreamHandler("GET", caps.CapsBase + "/" + UUID.Random(), handler.GetSyntax));
-            caps.RegisterHandler("ScriptDefinitions", new RestStreamHandler("GET", caps.CapsBase + "/" + UUID.Random(), handler.GetDefinitions));
+            caps.RegisterHandler("LSLSyntax", new RestStreamHandler("GET", caps.CapsBase + "/" + UUID.Random(), handler.GetSyntax) { MaxRequestBytes = RestStreamHandler.BodylessRequestBytes });
+            caps.RegisterHandler("ScriptDefinitions", new RestStreamHandler("GET", caps.CapsBase + "/" + UUID.Random(), handler.GetDefinitions) { MaxRequestBytes = RestStreamHandler.BodylessRequestBytes });
         }
 
         /// <summary>What the two capabilities do for one agent. Public so a test can build one.</summary>

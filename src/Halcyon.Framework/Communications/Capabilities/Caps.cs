@@ -49,6 +49,18 @@ namespace Halcyon.Framework.Communications.Capabilities
     {
         //private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
+        // The bounds of capability requests (a capability URL is a resident's own, so a body is bounded before it is read: <c>CapabilityBodyBoundGuardTests</c>).
+        // A handler whose real maximum is known names its own; these are for the rest.
+
+        /// <summary>A request that is an LLSD map of a few ids, numbers and short strings (the viewer's asks for an uploader, a home location, a voice account): 16 KiB, far past the real ones.</summary>
+        public const int MaxAskBytes = 16 * 1024;
+
+        /// <summary>A request that is a list of ids or a large map (object costs for a selection, the materials a viewer saves, an object's media): 1 MiB. The legacy capabilities' real sizes were never measured, so this is generous.</summary>
+        public const int MaxListAskBytes = 1024 * 1024;
+
+        /// <summary>An uploader's bytes, and a request that carries a mesh (<c>NewFileAgentInventory</c>): 32 MiB, well past a texture, sound, animation, script or notecard and a large mesh with its levels of detail.</summary>
+        public const int MaxUploadBytes = 32 * 1024 * 1024;
+
         /// <summary>
         /// This is the uuid portion of every CAPS path.  It is used to make capability urls private to the requester.
         /// </summary>

@@ -61,12 +61,12 @@ namespace Halcyon.Region.CoreModules.Capabilities
             string landPath = caps.CapsBase + "/" + UUID.Random();
             ResourceCaps handler = new ResourceCaps(scene, agentId, m_reads, caps.HttpListener.PublicServerURI + landPath);
 
-            caps.RegisterHandler("AttachmentResources", new RestStreamHandler("GET", caps.CapsBase + "/" + UUID.Random(), handler.GetAttachments));
+            caps.RegisterHandler("AttachmentResources", new RestStreamHandler("GET", caps.CapsBase + "/" + UUID.Random(), handler.GetAttachments) { MaxRequestBytes = RestStreamHandler.BodylessRequestBytes });
 
             // The viewer posts the parcel to the capability and is answered with two more URLs, which it reads with GET: the summary and the details. They are the capability's own URL, so they go with it
             // when the agent's capabilities are removed (RegisterAdditionalVerb), and are never a path another agent could guess.
             caps.RegisterHandler("LandResources", new RestStreamHandler("POST", landPath, handler.PostLand) { MaxRequestBytes = MaxLandRequestBytes });
-            caps.RegisterAdditionalVerb("LandResources", new RestStreamHandler("GET", landPath, handler.GetLand));
+            caps.RegisterAdditionalVerb("LandResources", new RestStreamHandler("GET", landPath, handler.GetLand) { MaxRequestBytes = RestStreamHandler.BodylessRequestBytes });
         }
 
         /// <summary>What the two capabilities do for one agent. Public so a test can build one over a scene.</summary>

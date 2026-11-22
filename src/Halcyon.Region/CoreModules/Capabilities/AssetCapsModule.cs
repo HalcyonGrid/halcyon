@@ -231,16 +231,16 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
             // Upload Baked Texture
             UploadBakedTextureHandler uploadHandler = new UploadBakedTextureHandler(m_Scene, caps);
-            requestHandler = new RestStreamHandler("POST", "/CAPS/" + caps.CapsObjectPath + m_uploadBakedTexturePath, uploadHandler.UploadBakedTexture);
+            requestHandler = new RestStreamHandler("POST", "/CAPS/" + caps.CapsObjectPath + m_uploadBakedTexturePath, uploadHandler.UploadBakedTexture) { MaxRequestBytes = Caps.MaxAskBytes };
             caps.RegisterHandler("UploadBakedTexture", requestHandler);
 
-            requestHandler = new RestStreamHandler("POST", caps.CapsBase + "/" + UUID.Random(), GetObjectCostHandler);
+            requestHandler = new RestStreamHandler("POST", caps.CapsBase + "/" + UUID.Random(), GetObjectCostHandler) { MaxRequestBytes = Caps.MaxListAskBytes };
             caps.RegisterHandler("GetObjectCost", requestHandler);
 
-            requestHandler = new RestStreamHandler("POST", caps.CapsBase + "/" + UUID.Random(), ResourceCostsSelected);
+            requestHandler = new RestStreamHandler("POST", caps.CapsBase + "/" + UUID.Random(), ResourceCostsSelected) { MaxRequestBytes = Caps.MaxListAskBytes };
             caps.RegisterHandler("ResourceCostSelected", requestHandler);
 
-            requestHandler = new RestStreamHandler("POST", caps.CapsBase + "/" + UUID.Random(), GetObjectPhysicsDataHandler);
+            requestHandler = new RestStreamHandler("POST", caps.CapsBase + "/" + UUID.Random(), GetObjectPhysicsDataHandler) { MaxRequestBytes = Caps.MaxListAskBytes };
             caps.RegisterHandler("GetObjectPhysicsData", requestHandler);
         }
 
@@ -296,7 +296,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
                     BakedTextureUploader uploader = new BakedTextureUploader(m_Caps, assetCache, layerDecoder);
 
                     LLSDAssetUploadResponse uploadResponse = new LLSDAssetUploadResponse();
-                    uploadResponse.uploader = m_Caps.RegisterUploader(uploader.BakedTextureUploaded);
+                    uploadResponse.uploader = m_Caps.RegisterUploader(uploader.BakedTextureUploaded, Caps.MaxUploadBytes);
                     uploadResponse.state = "upload";
                     return LLSDHelpers.SerializeLLSDReply(uploadResponse);
                 }

@@ -347,6 +347,9 @@ namespace Halcyon.Region.CoreModules.Capabilities
                 DebugLevel = debugLevel;
             }
 
+            /// <summary>The most bytes of a poll's body that are read: a real body is under 100 bytes and <see cref="ParseAck"/> reads none over 1 KiB, so no more is buffered than it would parse.</summary>
+            internal const int MaxPollBytes = 1024;
+
             public int DebugLevel { get; set; }
 
             public bool isQueueValid
@@ -415,7 +418,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
             {
                 AsyncHttpRequest replaced = null;
                 AsyncHttpRequest eventQueueRequest =
-                    new AsyncHttpRequest(server, httpRequest, httpResponse, m_agentID, TimeoutHandler, m_timeout);
+                    new AsyncHttpRequest(server, httpRequest, httpResponse, m_agentID, TimeoutHandler, m_timeout, MaxPollBytes);
                 int? ack = ParseAck(eventQueueRequest.RequestData["body"] as string);
                 Hashtable responseToSend = null;
 

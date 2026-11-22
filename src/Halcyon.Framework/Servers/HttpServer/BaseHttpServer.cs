@@ -371,14 +371,32 @@ namespace Halcyon.Framework.Servers.HttpServer
                         IGenericHTTPHandler HTTPRequestHandler = requestHandler as IGenericHTTPHandler;
                         Stream requestStream = request.InputStream;
 
-                        Encoding encoding = Encoding.UTF8;
-                        StreamReader reader = new StreamReader(requestStream, encoding);
+                        string requestBody = null;
+                        bool refused = false;
+                        long maxBody = (HTTPRequestHandler as BaseHTTPHandler)?.MaxRequestBytes ?? 0;
+                        if (maxBody > 0)
+                        {
+                            if (!RestStreamHandler.TryReadBounded(requestStream, request.ContentLength, maxBody, out requestBody))
+                            {
+                                refused = true;
+                                response.StatusCode = 413;
+                                response.ContentType = "text/plain";
+                                buffer = new byte[0];
+                            }
+                        }
+                        else
+                        {
+                            Encoding encoding = Encoding.UTF8;
+                            StreamReader reader = new StreamReader(requestStream, encoding);
 
-                        string requestBody = reader.ReadToEnd();
+                            requestBody = reader.ReadToEnd();
 
-                        reader.Close();
+                            reader.Close();
+                        }
                         //requestStream.Close();
 
+                        if (!refused)
+                        {
                         Hashtable keysvals = new Hashtable();
                         Hashtable headervals = new Hashtable();
                         //string host = String.Empty;
@@ -403,6 +421,7 @@ namespace Halcyon.Framework.Servers.HttpServer
                         }
 
                         buffer = DoHTTPGruntWork(HTTPRequestHandler.Handle(path, keysvals), request, response);
+                        }
                     }
                     else
                     {

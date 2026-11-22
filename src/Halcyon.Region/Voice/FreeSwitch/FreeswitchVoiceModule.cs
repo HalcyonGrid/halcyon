@@ -219,7 +219,7 @@ namespace MOSES.FreeSwitchVoice
                                                        {
                                                            return ProvisionVoiceAccountRequest(scene, request, path, param,
                                                                                                agentID, caps);
-                                                       }));
+                                                       }) { MaxRequestBytes = Caps.MaxAskBytes });
             caps.RegisterHandler("ParcelVoiceInfoRequest",
                                  new RestStreamHandler("POST", capsBase + m_parcelVoiceInfoRequestPath,
                                                        delegate (string request, string path, string param,
@@ -227,7 +227,7 @@ namespace MOSES.FreeSwitchVoice
                                                        {
                                                            return ParcelVoiceInfoRequest(scene, request, path, param,
                                                                                          agentID, caps);
-                                                       }));
+                                                       }) { MaxRequestBytes = Caps.MaxAskBytes });
             caps.RegisterHandler("ChatSessionRequest",
                                  new RestStreamHandler("POST", capsBase + m_chatSessionRequestPath,
                                                        delegate (string request, string path, string param,
@@ -235,7 +235,7 @@ namespace MOSES.FreeSwitchVoice
                                                        {
                                                            return ChatSessionRequest(scene, request, path, param,
                                                                                      agentID, caps);
-                                                       }));
+                                                       }) { MaxRequestBytes = Caps.MaxAskBytes });
         }
 
         public string ProvisionVoiceAccountRequest(Scene scene, string request, string path, string param,

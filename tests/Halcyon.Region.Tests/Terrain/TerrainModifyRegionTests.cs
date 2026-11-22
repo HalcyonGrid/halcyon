@@ -56,6 +56,7 @@ namespace Halcyon.Region.Tests.Terrain
         {
             private int m_status = 200;
             public override int StatusCode { get { return m_status; } set { m_status = value; } }
+            public override string ContentType { get; set; }
         }
 
         private readonly UUID m_regionId = UUID.Random();
@@ -301,6 +302,61 @@ namespace Halcyon.Region.Tests.Terrain
             Assert.That(handler.RequestHandler.HttpMethod, Is.EqualTo("POST"));
             Assert.That(handler.AdditionalHandlers.Select(h => h.HttpMethod), Is.EqualTo(new[] { "GET" }));
             Assert.That(handler.AdditionalHandlers[0].Path, Is.EqualTo(handler.RequestHandler.Path), "one URL for both verbs");
+        }
+
+        [Test]
+        public void ABodyOf5MiBSentToTheGetIsRefusedWith413AndNeverRead()
+        {
+            // Review finding: the GET had no bound, so RestStreamHandler read the whole body into memory before Get() took the agent's unit.
+            Caps caps = new Caps(m_scene.CommsManager.HttpServer, "caps-g", m_manager, "ModifyRegion Region");
+            m_scene.EventManager.TriggerOnRegisterCaps(m_manager, caps);
+            RestStreamHandler get = (RestStreamHandler)caps.CapsHandlers["ModifyRegion"].AdditionalHandlers.Single();
+            Assert.That(get.HttpMethod, Is.EqualTo("GET"));
+            ReadCountingStream body = new ReadCountingStream(5 * 1024 * 1024);
+            FakeResponse response = new FakeResponse();
+
+            byte[] answer = get.Handle(get.Path, body, new FakeRequest(-1), response);
+
+            Assert.That(response.StatusCode, Is.EqualTo(413));
+            Assert.That(answer, Is.Empty);
+            Assert.That(body.BytesRead, Is.LessThan(64 * 1024), "refused unread: no more than a chunk past the bound");
+        }
+
+        [Test]
+        public void AGetWithNoBodyIsStillAnswered()
+        {
+            Caps caps = new Caps(m_scene.CommsManager.HttpServer, "caps-h", m_manager, "ModifyRegion Region");
+            m_scene.EventManager.TriggerOnRegisterCaps(m_manager, caps);
+            RestStreamHandler get = (RestStreamHandler)caps.CapsHandlers["ModifyRegion"].AdditionalHandlers.Single();
+            FakeResponse response = new FakeResponse();
+
+            byte[] answer = get.Handle(get.Path, new System.IO.MemoryStream(), new FakeRequest(0), response);
+
+            Assert.That(response.StatusCode, Is.EqualTo(200));
+            Assert.That(Encoding.UTF8.GetString(answer), Does.Contain("overrides"));
+        }
+
+        /// <summary>A body of the given length that counts what is read from it.</summary>
+        private sealed class ReadCountingStream : System.IO.Stream
+        {
+            private readonly long m_length;
+            public long BytesRead { get; private set; }
+            public ReadCountingStream(long length) { m_length = length; }
+            public override int Read(byte[] buffer, int offset, int count)
+            {
+                int n = (int)Math.Min(count, m_length - BytesRead);
+                BytesRead += n;
+                return n;
+            }
+            public override bool CanRead { get { return true; } }
+            public override bool CanSeek { get { return false; } }
+            public override bool CanWrite { get { return false; } }
+            public override long Length { get { return m_length; } }
+            public override long Position { get { return BytesRead; } set { throw new NotSupportedException(); } }
+            public override void Flush() { }
+            public override long Seek(long offset, System.IO.SeekOrigin origin) { throw new NotSupportedException(); }
+            public override void SetLength(long value) { throw new NotSupportedException(); }
+            public override void Write(byte[] buffer, int offset, int count) { throw new NotSupportedException(); }
         }
 
         [Test]
