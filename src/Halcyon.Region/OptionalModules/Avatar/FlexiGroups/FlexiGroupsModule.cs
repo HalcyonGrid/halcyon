@@ -1796,7 +1796,7 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
                 GroupBanCaps bans = new GroupBanCaps(agentId, BanOperations(scene), m_banLimiter, 30);
                 Halcyon.Framework.Servers.HttpServer.RestStreamHandler post = new Halcyon.Framework.Servers.HttpServer.RestStreamHandler("POST", caps.CapsBase + "/" + UUID.Random(), bans.HandlePost) { MaxRequestBytes = GroupBanCaps.MaxRequestBytes };
                 caps.RegisterHandler("GroupAPIv1", post);
-                caps.RegisterAdditionalVerb("GroupAPIv1", new Halcyon.Framework.Servers.HttpServer.RestStreamHandler("GET", post.Path, bans.HandleGet));
+                caps.RegisterAdditionalVerb("GroupAPIv1", new Halcyon.Framework.Servers.HttpServer.RestStreamHandler("GET", post.Path, bans.HandleGet) { MaxRequestBytes = Halcyon.Framework.Servers.HttpServer.RestStreamHandler.BodylessRequestBytes });
             }
         }
 

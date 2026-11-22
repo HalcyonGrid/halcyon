@@ -104,8 +104,12 @@ namespace Halcyon.Testing
             return m_inner.LoadTerrainMaterials(regionID);
         }
 
+        /// <summary>Run at the start of every write of the terrain materials, before it fails or reaches the inner store (a test holds a write in the store with it).</summary>
+        public Action BeforeTerrainWrite { get; set; }
+
         public void StoreTerrainMaterials(UUID regionID, StoredTerrainMaterials value)
         {
+            BeforeTerrainWrite?.Invoke();
             System.Threading.Interlocked.Increment(ref m_terrainStores);
             if (TerrainMaterialsFailing)
                 throw new InvalidOperationException("the terrain materials cannot be written");
@@ -114,6 +118,7 @@ namespace Halcyon.Testing
 
         public void ClearTerrainMaterials(UUID regionID)
         {
+            BeforeTerrainWrite?.Invoke();
             System.Threading.Interlocked.Increment(ref m_terrainClears);
             if (TerrainMaterialsFailing)
                 throw new InvalidOperationException("the terrain materials cannot be written");

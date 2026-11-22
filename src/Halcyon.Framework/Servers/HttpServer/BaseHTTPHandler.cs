@@ -33,6 +33,12 @@ namespace Halcyon.Framework.Servers.HttpServer
     {
         public abstract Hashtable Handle(string path, Hashtable Request);
 
+        /// <summary>
+        /// The most bytes of request body the server reads for this handler; 0 (the default) reads whatever arrives. A request that declares more, or sends more than this without declaring it, is
+        /// answered <c>413</c> without being read to the end (as <see cref="RestStreamHandler.MaxRequestBytes"/>).
+        /// </summary>
+        public long MaxRequestBytes { get; set; }
+
         protected BaseHTTPHandler(string httpMethod, string path) : this(httpMethod, path, null, null) { }
 
         protected BaseHTTPHandler(string httpMethod, string path, string name, string description)

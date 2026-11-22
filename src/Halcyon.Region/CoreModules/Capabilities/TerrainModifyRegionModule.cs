@@ -86,7 +86,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
             ModifyRegion handler = new ModifyRegion(scene, agentId, m_reads, m_posts);
             string path = caps.CapsBase + "/" + UUID.Random();
             caps.RegisterHandler("ModifyRegion", new RestStreamHandler("POST", path, handler.HandlePost) { MaxRequestBytes = MaxPostBytes });
-            caps.RegisterAdditionalVerb("ModifyRegion", new RestStreamHandler("GET", path, handler.HandleGet));
+            caps.RegisterAdditionalVerb("ModifyRegion", new RestStreamHandler("GET", path, handler.HandleGet) { MaxRequestBytes = RestStreamHandler.BodylessRequestBytes });
         }
 
         /// <summary>What the capability does for one agent. Public so a test can build one over a scene.</summary>

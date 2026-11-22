@@ -63,7 +63,7 @@ namespace Halcyon.Region.CoreModules.World.Estate
                 return;
 
             EstateCaps handler = new EstateCaps(scene, estate, agentId, m_reads, m_changes);
-            caps.RegisterHandler("EstateAccess", new RestStreamHandler("GET", caps.CapsBase + "/" + UUID.Random(), handler.GetAccess));
+            caps.RegisterHandler("EstateAccess", new RestStreamHandler("GET", caps.CapsBase + "/" + UUID.Random(), handler.GetAccess) { MaxRequestBytes = RestStreamHandler.BodylessRequestBytes });
             caps.RegisterHandler("EstateChangeInfo", new RestStreamHandler("POST", caps.CapsBase + "/" + UUID.Random(), handler.PostChangeInfo) { MaxRequestBytes = MaxChangeBytes });
             caps.RegisterHandler("DispatchRegionInfo", new RestStreamHandler("POST", caps.CapsBase + "/" + UUID.Random(), handler.PostRegionInfo) { MaxRequestBytes = MaxChangeBytes });
         }

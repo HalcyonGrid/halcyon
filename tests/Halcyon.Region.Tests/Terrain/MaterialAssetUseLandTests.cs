@@ -91,24 +91,48 @@ namespace Halcyon.Region.Tests.Terrain
         }
 
         [Test]
-        public void TheBlankMaterialIsAllowedWithNoRead()
+        public void TheBlankMaterialIsAllowedAfterOneAssetReadAndNoInventoryRead()
         {
             Reads reads = new Reads();
 
             Assert.That(Rule(reads).MayNameOnLand(GltfMaterialDocument.BlankAssetId, NoneHeld), Is.True);
 
-            Assert.That(reads.Stored + reads.Inventory + reads.Library, Is.EqualTo(0), "no asset read and no inventory read");
+            Assert.That(reads.Stored, Is.EqualTo(1), "the blank material ships as a default asset and is checked like any other: one read");
+            Assert.That(reads.Inventory + reads.Library, Is.EqualTo(0), "and no inventory read");
         }
 
         [Test]
-        public void AMaterialTheRegionsSetAlreadyHasInAnySlotIsAllowedWithNoRead()
+        public void AMaterialTheRegionsSetAlreadyHasInAnySlotIsAllowedAfterOneAssetReadAndNoInventoryRead()
         {
             Reads reads = new Reads();
             UUID held = UUID.Random();
 
             Assert.That(Rule(reads).MayNameOnLand(held, new[] { UUID.Random(), UUID.Random(), held, UUID.Random() }), Is.True);
 
-            Assert.That(reads.Stored + reads.Inventory + reads.Library, Is.EqualTo(0));
+            Assert.That(reads.Stored, Is.EqualTo(1));
+            Assert.That(reads.Inventory + reads.Library, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void ABlankOrHeldIdWhoseAssetIsNoLongerAStoredMaterialIsRefused()
+        {
+            // Held ids were checked when they were set, but a store that lost the asset or a hand-edited row can break that: the rule says every id is stored, type 57 and passes the checker.
+            UUID held = UUID.Random();
+
+            Assert.That(Rule(new Reads(), stored: _ => false).MayNameOnLand(held, new[] { held }), Is.False);
+            Assert.That(Rule(new Reads(), stored: _ => false).MayNameOnLand(GltfMaterialDocument.BlankAssetId, NoneHeld), Is.False);
+        }
+
+        [Test]
+        public void TheSameIdAskedTwiceInAMessageIsReadOnce()
+        {
+            Reads reads = new Reads();
+            MaterialAssetUse rule = Rule(reads);
+
+            rule.MayNameOnLand(GltfMaterialDocument.BlankAssetId, NoneHeld);
+            rule.MayNameOnLand(GltfMaterialDocument.BlankAssetId, NoneHeld);
+
+            Assert.That(reads.Stored, Is.EqualTo(1), "cached for the message");
         }
 
         [Test]

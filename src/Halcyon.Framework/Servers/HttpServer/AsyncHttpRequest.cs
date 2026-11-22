@@ -60,7 +60,7 @@ namespace Halcyon.Framework.Servers.HttpServer
 
         public AsyncHttpRequest(
             IHttpServer pServer, OSHttpRequest pRequest, OSHttpResponse pResponse, 
-            UUID pAgentID,  TimeoutHandler pTimeoutHandler, int pTimeout)
+            UUID pAgentID,  TimeoutHandler pTimeoutHandler, int pTimeout, int pMaxBodyBytes = 0)
         {
             m_lock = new Object();
             m_requestCompleted = false;
@@ -76,10 +76,19 @@ namespace Halcyon.Framework.Servers.HttpServer
             string[] querystringkeys = HttpRequest.QueryString.AllKeys;
             string[] rHeaders = HttpRequest.Headers.AllKeys;
 
+            // With a bound (the event queue's poll: a body of a few bytes) a body over it is not read past the bound and is taken as no body at all, as a poll the handler ignores the body of.
             string requestBody;
-            using (StreamReader reader = new StreamReader(pRequest.InputStream, Encoding.UTF8))
+            if (pMaxBodyBytes > 0)
             {
-                requestBody = reader.ReadToEnd();
+                if (!RestStreamHandler.TryReadBounded(pRequest.InputStream, pRequest.ContentLength, pMaxBodyBytes, out requestBody))
+                    requestBody = string.Empty;
+            }
+            else
+            {
+                using (StreamReader reader = new StreamReader(pRequest.InputStream, Encoding.UTF8))
+                {
+                    requestBody = reader.ReadToEnd();
+                }
             }
 
             RequestData.Add("body", requestBody);

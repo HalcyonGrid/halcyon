@@ -164,6 +164,9 @@ namespace Halcyon.Region.CoreModules.Capabilities
     /// </summary>
     public class ConsoleHandler : BaseStreamHandler
     {
+        /// <summary>The most bytes of a console line the handler reads.</summary>
+        internal const int MaxLineBytes = 16 * 1024;
+
         private readonly UUID m_agentID;
         private readonly RegionConsoleModule m_consoleModule;
 
@@ -176,8 +179,12 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
         public override byte[] Handle(string path, Stream request, OSHttpRequest httpRequest, OSHttpResponse httpResponse)
         {
-            var reader = new StreamReader(request);
-            string message = reader.ReadToEnd();
+            // One line of help is a short string: a body over the bound is not read.
+            if (!RestStreamHandler.TryReadBounded(request, httpRequest?.ContentLength ?? -1, MaxLineBytes, out string message))
+            {
+                httpResponse.StatusCode = 413;
+                return new byte[0];
+            }
 
             OSD osd = OSDParser.DeserializeLLSDXml(message);
 

@@ -105,10 +105,10 @@ namespace Halcyon.Region.CoreModules.Avatar.DisplayNames
         private void OnRegisterCaps(UUID agentId, Caps caps)
         {
             DisplayNameCaps handler = new DisplayNameCaps(m_scene, m_settings, m_store, agentId, m_lookups, m_changes, m_directory, m_picker, m_searches);
-            caps.RegisterHandler("GetDisplayNames", new RestStreamHandler("GET", caps.CapsBase + "/" + UUID.Random(), handler.GetDisplayNames));
+            caps.RegisterHandler("GetDisplayNames", new RestStreamHandler("GET", caps.CapsBase + "/" + UUID.Random(), handler.GetDisplayNames) { MaxRequestBytes = RestStreamHandler.BodylessRequestBytes });
             caps.RegisterHandler("SetDisplayName", new RestStreamHandler("POST", caps.CapsBase + "/" + UUID.Random(), handler.SetDisplayName) { MaxRequestBytes = MaxSetBytes });
             if (m_picker != null)
-                caps.RegisterHandler("AvatarPickerSearch", new RestStreamHandler("GET", caps.CapsBase + "/" + UUID.Random(), handler.PickerSearch));
+                caps.RegisterHandler("AvatarPickerSearch", new RestStreamHandler("GET", caps.CapsBase + "/" + UUID.Random(), handler.PickerSearch) { MaxRequestBytes = RestStreamHandler.BodylessRequestBytes });
         }
 
         /// <summary>What the two capabilities do for one agent. Public so a test can build one over a scene.</summary>

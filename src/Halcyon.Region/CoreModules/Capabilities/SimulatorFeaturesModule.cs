@@ -269,7 +269,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
                 return HandleSimulatorFeaturesRequest(request);
             };
             IRequestHandler reqHandler
-                = new RestHTTPHandler("GET", "/CAPS/" + UUID.Random(), method);
+                = new RestHTTPHandler("GET", "/CAPS/" + UUID.Random(), method) { MaxRequestBytes = RestStreamHandler.BodylessRequestBytes };
 
             caps.RegisterHandler("SimulatorFeatures", reqHandler);
         }

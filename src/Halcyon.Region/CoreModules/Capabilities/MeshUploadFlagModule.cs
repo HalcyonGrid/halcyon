@@ -114,7 +114,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
         public void RegisterCaps(UUID agentID, Caps caps)
         {
             MeshUploadHandler handler = new MeshUploadHandler(m_scene, agentID, caps);
-            IRequestHandler reqHandler = new RestHTTPHandler("GET", "/CAPS/" + UUID.Random(), handler.MeshUploadFlag);
+            IRequestHandler reqHandler = new RestHTTPHandler("GET", "/CAPS/" + UUID.Random(), handler.MeshUploadFlag) { MaxRequestBytes = RestStreamHandler.BodylessRequestBytes };
             caps.RegisterHandler("MeshUploadFlag", reqHandler);
         }
 

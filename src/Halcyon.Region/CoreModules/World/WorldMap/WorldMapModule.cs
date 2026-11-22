@@ -161,7 +161,7 @@ namespace Halcyon.Region.CoreModules.World.WorldMap
                                                            {
                                                                return MapLayerRequest(request, path, param,
                                                                                       agentID, caps);
-                                                           }));
+                                                           }) { MaxRequestBytes = Caps.MaxAskBytes });
         }
 
         /// <summary>

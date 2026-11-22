@@ -48,6 +48,12 @@ starting a region of this release**: region upgrade 4 adds one table, `region_te
 database made from the current dump has it already). Until a region's database has had it the feature is off and not announced: the region logs one error that says to run the upgrade, serves no `ModifyRegion`
 capability and does not announce `PBRTerrainEnabled` or `PBRTerrainTransformsEnabled`, and everything else in the region is as before. A region that never has a material set stores nothing new and behaves exactly as it did.
 
+**Review fixes to terrain PBR (nothing to run).**
+
+- **Every capability's request body is now bounded.** A capability URL is a resident's own, and a handler that took no bound read whatever was sent to it into memory before its own limits were asked. A `GET` capability refuses a body of more than 1 KiB, the small asks (an uploader, a home location, a voice account, agent preferences, a terrain or estate change) 16 KiB, the capabilities that take lists (object costs, the materials a viewer saves, object media) and `RenderMaterials` 1 MiB, an uploader's bytes and the mesh upload ask 32 MiB, the event queue poll 1 KiB and the legacy region console line 16 KiB, all with `413` and the body unread. The limits are well past what any viewer sends; a script or tool that posts a larger body to a capability URL gets `413`.
+- **An archive whose settings replace the region's and whose terrain materials entry is bad (corrupt, invalid, too large, or naming an unstored or unusable material) now clears the region's material set**, as an archive with no such entry already did: the settings put back the legacy textures and a leftover set would hide them. A merge load, or an archive with no settings, leaves the set alone. The load does not fail either way, and the log says which happened.
+- **A terrain material message that re-sends the region's own materials, or uses the blank material, now reads each distinct id once** to check it still names a stored, valid material (before, those ids were taken on trust); and a message that mixes textures and materials stops loading assets at its first conflict.
+
 
 ## Security: a user with no presence who is not in a group is no longer a member
 

@@ -987,7 +987,9 @@ namespace Halcyon.Region.CoreModules.World.Archiver
             List<KeyValuePair<string, byte[]>> terrains = new List<KeyValuePair<string, byte[]>>();
             List<KeyValuePair<string, byte[]>> settings = new List<KeyValuePair<string, byte[]>>();
             List<byte[]> environments = new List<byte[]>();
-            List<byte[]> terrainMaterialEntries = new List<byte[]>();
+            // Only the first terrain materials entry is used, and only its first 64 KiB and one byte are kept (the reader throws the rest away as it reads): a longer one is too large and is a bad entry.
+            byte[] terrainMaterialEntry = null;
+            int terrainMaterialEntryCount = 0;
             string filePath = "NONE";
 
             if (allowedUUIDs != null)
@@ -1001,6 +1003,9 @@ namespace Halcyon.Region.CoreModules.World.Archiver
             try
             {
                 TarArchiveReader archive = new TarArchiveReader(m_loadStream) { MaxEntryBytes = m_limits.MaxEntryBytes, MaxTotalBytes = m_limits.MaxArchiveBytes };
+                archive.RetainLimit = path => path.StartsWith(ArchiveConstants.TERRAIN_MATERIALS_PATH, StringComparison.Ordinal)
+                    ? (!m_merge && terrainMaterialEntryCount == 0 ? TerrainMaterialArchive.MaxEntryBytes + 1 : 0)
+                    : int.MaxValue;
                 TarArchiveReader.TarEntryType entryType;
                 byte[] data;
                 while ((data = archive.ReadEntry(out filePath, out entryType)) != null)
@@ -1044,7 +1049,8 @@ namespace Halcyon.Region.CoreModules.World.Archiver
                     }
                     else if (!m_merge && filePath.StartsWith(ArchiveConstants.TERRAIN_MATERIALS_PATH, StringComparison.Ordinal))
                     {
-                        terrainMaterialEntries.Add(data);
+                        if (terrainMaterialEntryCount++ == 0)
+                            terrainMaterialEntry = data;
                     }
                 }
                 //m_log.Debug("[ARCHIVER]: Reached end of archive");
@@ -1136,7 +1142,7 @@ namespace Halcyon.Region.CoreModules.World.Archiver
                 }
 
                 // The region's terrain PBR materials, after its settings (an archive's settings replace the region's legacy textures: ADR 0043 point 9). A bad entry is logged and left out and does not fail the load.
-                LoadTerrainMaterials(terrainMaterialEntries, settings.Count > 0);
+                LoadTerrainMaterials(terrainMaterialEntry, terrainMaterialEntryCount, settings.Count > 0);
 
                 // The region's environment, checked as a viewer's request is; one that is not acceptable is left out (logged by the module) and does not fail the load.
                 IExtEnvironment environment = m_scene.RequestModuleInterface<IExtEnvironment>();
@@ -1357,18 +1363,18 @@ namespace Halcyon.Region.CoreModules.World.Archiver
         /// operator's, as an environment is. A valid entry replaces the set and the overrides together and the agents are told. <b>An archive with no entry</b> whose settings replace the region's
         /// (<paramref name="settingsReplaced"/>) clears the set and the overrides (a leftover set would hide the legacy textures it has just put back), at Info.
         /// </summary>
-        private void LoadTerrainMaterials(List<byte[]> entries, bool settingsReplaced)
+        private void LoadTerrainMaterials(byte[] entry, int entryCount, bool settingsReplaced)
         {
             TerrainMaterialService terrain = m_scene.TerrainMaterials;
             if (!terrain.Available)
             {
-                if (entries.Count > 0)
+                if (entryCount > 0)
                     m_log.Warn("[ARCHIVER]: The archive has terrain materials, but this region's database has not had region upgrade 4: they are left out.");
                 return;
             }
 
             TerrainChange change;
-            if (entries.Count == 0)
+            if (entryCount == 0)
             {
                 if (!settingsReplaced)
                     return;
@@ -1378,20 +1384,33 @@ namespace Halcyon.Region.CoreModules.World.Archiver
             }
             else
             {
-                if (entries.Count > 1)
-                    m_log.WarnFormat("[ARCHIVER]: The archive has {0} terrain material entries; only the first is loaded.", entries.Count);
+                if (entryCount > 1)
+                    m_log.WarnFormat("[ARCHIVER]: The archive has {0} terrain material entries; only the first is loaded.", entryCount);
 
-                if (!TerrainMaterialArchive.TryRead(entries[0], out UUID[] materials, out List<Halcyon.Framework.Materials.GltfOverride> overrides, out string reason) || !TerrainAssetsAreAcceptable(materials, out reason))
+                if (!TerrainMaterialArchive.TryRead(entry, out UUID[] materials, out List<Halcyon.Framework.Materials.GltfOverride> overrides, out string reason) || !TerrainAssetsAreAcceptable(materials, out reason))
                 {
-                    m_log.WarnFormat("[ARCHIVER]: The terrain materials of the archive were left out: {0}.", reason);
-                    return;
-                }
+                    if (!settingsReplaced)
+                    {
+                        m_log.WarnFormat("[ARCHIVER]: The terrain materials of the archive were left out: {0}.", reason);
+                        return;
+                    }
 
-                change = terrain.Replace(materials, overrides);
-                if (change == TerrainChange.Failed)
-                    m_log.Warn("[ARCHIVER]: The terrain materials of the archive could not be stored and were left out.");
+                    // The archive's settings replace the region's legacy textures (ADR 0043 point 9): a set the region held would hide them from every viewer, so a bad entry is treated as no entry and the
+                    // set is cleared (owner decision, 2026-11-21). The load does not fail.
+                    change = terrain.Clear();
+                    if (change == TerrainChange.Failed)
+                        m_log.WarnFormat("[ARCHIVER]: The terrain materials of the archive were left out ({0}) and the terrain materials of region {1} could not be cleared.", reason, m_scene.RegionInfo.RegionName);
+                    else
+                        m_log.InfoFormat("[ARCHIVER]: The terrain materials of the archive were bad ({0}): the terrain materials of region {1} were cleared with its settings.", reason, m_scene.RegionInfo.RegionName);
+                }
                 else
-                    m_log.InfoFormat("[ARCHIVER]: Region terrain materials loaded.");
+                {
+                    change = terrain.Replace(materials, overrides);
+                    if (change == TerrainChange.Failed)
+                        m_log.Warn("[ARCHIVER]: The terrain materials of the archive could not be stored and were left out.");
+                    else
+                        m_log.InfoFormat("[ARCHIVER]: Region terrain materials loaded.");
+                }
             }
 
             if (change == TerrainChange.Changed)

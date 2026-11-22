@@ -222,10 +222,13 @@ namespace Halcyon.Region.CoreModules.World.Estate
             TerrainAssetProbe probe = m_scene.NewTerrainAssetProbe();
             UUID[] current = terrain.Ids();
             TerrainIdKind[] kinds = new TerrainIdKind[entries.Count];
+            bool mixed = false;
             try
             {
                 RegionSettings settings = m_scene.RegionInfo.RegionSettings;
                 UUID[] legacy = { settings.TerrainTexture1, settings.TerrainTexture2, settings.TerrainTexture3, settings.TerrainTexture4 };
+                List<int> toRead = new List<int>();
+                TerrainIdKind? decided = null;
                 for (int i = 0; i < entries.Count; i++)
                 {
                     UUID id = entries[i].Value;
@@ -234,7 +237,26 @@ namespace Halcyon.Region.CoreModules.World.Estate
                     else if (Array.IndexOf(legacy, id) >= 0)
                         kinds[i] = TerrainIdKind.Texture;
                     else
-                        kinds[i] = probe.Read(id).IsMaterialType ? TerrainIdKind.Material : TerrainIdKind.Texture;
+                    {
+                        toRead.Add(i);
+                        continue;
+                    }
+
+                    if (decided.HasValue && decided.Value != kinds[i])
+                        mixed = true;
+                    decided = decided ?? kinds[i];
+                }
+
+                // Classifying an id loads the whole asset (Chattel and WHIP have no call for its type alone), so an asset is loaded only while the message can still be all one kind: the first
+                // id that conflicts with what is already known refuses the whole message, and the rest are not loaded.
+                foreach (int i in toRead)
+                {
+                    if (mixed)
+                        break;
+                    kinds[i] = probe.Read(entries[i].Value).IsMaterialType ? TerrainIdKind.Material : TerrainIdKind.Texture;
+                    if (decided.HasValue && decided.Value != kinds[i])
+                        mixed = true;
+                    decided = decided ?? kinds[i];
                 }
             }
             catch (Exception e)
@@ -245,13 +267,13 @@ namespace Halcyon.Region.CoreModules.World.Estate
                 return;
             }
 
-            if (kinds.All(k => k == TerrainIdKind.Texture))
+            if (!mixed && kinds.All(k => k == TerrainIdKind.Texture))
             {
                 SetLegacyTerrainTextures(remoteClient, entries);
                 return;
             }
 
-            if (kinds.All(k => k == TerrainIdKind.Material) && entries.Count == 4 && entries.Select(e => e.Key).Distinct().Count() == 4)
+            if (!mixed && kinds.All(k => k == TerrainIdKind.Material) && entries.Count == 4 && entries.Select(e => e.Key).Distinct().Count() == 4)
             {
                 UUID[] ids = new UUID[4];
                 foreach (KeyValuePair<int, UUID> entry in entries)

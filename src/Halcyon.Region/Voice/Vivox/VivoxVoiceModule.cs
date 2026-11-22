@@ -427,7 +427,7 @@ namespace Halcyon.VivoxVoice
                                                        {
                                                            return ProvisionVoiceAccountRequest(scene, request, path, param,
                                                                                                agentID, caps);
-                                                       }));
+                                                       }) { MaxRequestBytes = Caps.MaxAskBytes });
             caps.RegisterHandler("ParcelVoiceInfoRequest",
                                  new RestStreamHandler("POST", capsBase + m_parcelVoiceInfoRequestPath,
                                                        delegate(string request, string path, string param,
@@ -435,7 +435,7 @@ namespace Halcyon.VivoxVoice
                                                        {
                                                            return ParcelVoiceInfoRequest(scene, request, path, param,
                                                                                          agentID, caps);
-                                                       }));
+                                                       }) { MaxRequestBytes = Caps.MaxAskBytes });
             caps.RegisterHandler("ChatSessionRequest",
                                  new RestStreamHandler("POST", capsBase + m_chatSessionRequestPath,
                                                        delegate(string request, string path, string param,
@@ -443,7 +443,7 @@ namespace Halcyon.VivoxVoice
                                                        {
                                                            return ChatSessionRequest(scene, request, path, param,
                                                                                      agentID, caps);
-                                                       }));
+                                                       }) { MaxRequestBytes = Caps.MaxAskBytes });
         }
 
         /// <summary>

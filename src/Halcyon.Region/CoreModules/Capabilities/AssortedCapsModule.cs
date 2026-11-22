@@ -100,7 +100,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
                 = new RestStreamHandler(
                     "POST", homeLocationCap,
                     (request, path, param, httpRequest, httpResponse) => HomeLocation(request, agentID),
-                    "HomeLocation", null);
+                    "HomeLocation", null) { MaxRequestBytes = Caps.MaxAskBytes };
 
             MainServer.Instance.AddStreamHandler(homeLocationRequestHandler);
             caps.RegisterHandler("HomeLocation", homeLocationRequestHandler);

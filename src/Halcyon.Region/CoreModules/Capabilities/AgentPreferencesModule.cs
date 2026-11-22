@@ -129,21 +129,21 @@ namespace Halcyon.Region.CoreModules.Capabilities
                         OSHttpRequest httpRequest, OSHttpResponse httpResponse)
                     {
                         return UpdateAgentPreferences(request, path, param, agentID);
-                    }));
+                    }) { MaxRequestBytes = Caps.MaxAskBytes });
             caps.RegisterHandler("UpdateAgentLanguage",
                 new RestStreamHandler("POST", "/CAPS/" + capId,
                     delegate(string request, string path, string param,
                         OSHttpRequest httpRequest, OSHttpResponse httpResponse)
                     {
                         return UpdateAgentPreferences(request, path, param, agentID);
-                    }));
+                    }) { MaxRequestBytes = Caps.MaxAskBytes });
             caps.RegisterHandler("UpdateAgentInformation",
                 new RestStreamHandler("POST", "/CAPS/" + capId,
                     delegate(string request, string path, string param,
                         OSHttpRequest httpRequest, OSHttpResponse httpResponse)
                     {
                         return UpdateAgentPreferences(request, path, param, agentID);
-                    }));
+                    }) { MaxRequestBytes = Caps.MaxAskBytes });
         }
 
         public string UpdateAgentPreferences(string request, string path, string param, UUID agent)
