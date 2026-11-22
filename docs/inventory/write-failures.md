@@ -95,14 +95,14 @@ another project is named.
 | # | Where | Call | Before | Policy / now |
 | --- | --- | --- | --- | --- |
 | H1 | `Scene.PacketHandlers.cs` `HandleCreateInventoryFolder` | `CachedUserInfo.CreateFolder`, result ignored | a refusal logged by the rules, nothing sent | policy 4 |
-| H2 | `HandleUpdateInventoryFolder` | `UpdateFolder` | `false` logged | policy 4 (a refusal keeps its log line, no alert) |
+| H2 | `HandleUpdateInventoryFolder` (**retired 2026-11-22**: AIS `PATCH /category`, whose failure is a `503`) | `UpdateFolder` | `false` logged | policy 4 (a refusal keeps its log line, no alert) |
 | H3 | `HandleMoveInventoryFolder` | `MoveFolder` | `false` logged | policy 4 |
-| H4 | `HandlePurgeInventoryDescendents`, `HandlePurgeInventoryFolder` (LongIO pool) | `PurgeFolderContents`, `PurgeFolder` | `false` logged | policy 4 |
+| H4 | `HandlePurgeInventoryDescendents`, `HandlePurgeInventoryFolder` (LongIO pool; **retired 2026-11-22**: AIS `DELETE /category`, a `503`) | `PurgeFolderContents`, `PurgeFolder` | `false` logged | policy 4 |
 | H5 | `Scene.Inventory.cs` `AddInventoryItem(IClientAPI, item)`; callers `FriendsModule` (calling card), `InventoryTransferModule` (decline) | `userInfo.AddItem` | silent | policy 4: the viewer is told, nothing is sent as created |
-| H6 | `UpdateInventoryItem` (UDP; `HandleWithInventoryWriteThread`) | `userInfo.UpdateItem` | silent | policy 4, and the stored item is sent again |
+| H6 | `UpdateInventoryItem` (UDP; `HandleWithInventoryWriteThread`; **retired 2026-11-22**: AIS `PATCH /item`, a `503`) | `userInfo.UpdateItem` | silent | policy 4, and the stored item is sent again |
 | H7 | `MoveInventoryItem` (UDP) | `ModifyAndMoveItem`, `MoveItem` inside `catch (Exception e)` that logged `{e}` | logged | policy 4, and the stored item is sent again |
 | H8 | `CreateNewInventoryItem` (link, copy, create) | `userInfo.AddItem`; the COF clean-up `DeleteItem` is in a `catch (InventoryStorageException)` | add silent; clean-up logged a warning with the exception | policy 4 for the add; the clean-up logs ids only and carries on |
-| H9 | `RemoveInventoryItem` (UDP delete) | `userInfo.DeleteItem` | silent | policy 4 |
+| H9 | `RemoveInventoryItem` (UDP delete; **retired 2026-11-22** as a viewer message, AIS `DELETE /item` is the viewer's; `Scene.RemoveInventoryItem` stays for the no-copy item a prim took) | `userInfo.DeleteItem` | silent | policy 4 |
 | H10 | `CapsUpdateInventoryItemAsset` (caps) | `userInfo.UpdateItem` after the asset was stored | silent | policy 4: an empty `UpdateItemResponse` |
 | H11 | `FixupItemFlagsOnWearableTypeMismatch` | `uinfo.UpdateItem` inside `catch (Exception e)` | logged | already guarded (a failure is a failed hot-patch: returns false) |
 | H12 | `InventoryCapsModule.UploadCompleteHandler`, `ObjectUploadComplete`, `CopyInventoryFromNotecard` | `Scene.AddInventoryItem(agent, item)` | silent; the upload charge used to be applied **before** the add: it now follows the stored asset and the stored item (`ACapsUploadWhoseItemTheStoreFailsToWriteIsNotChargedFor`); a charge that throws after that is logged (type only), the viewer is told, the upload stands | policy 4 per call; a failed add sends nothing as created |
@@ -131,7 +131,7 @@ another project is named.
 | Q2 | `Scene.CheckDeliverGroupItem` (group notice delivered to a recipient; `FlexiGroupsModule.DeliverGroupInventory` calls it) | `recipientUserInfo.AddItem` | silent | returns null, which `HandleGroupNoticeAccept` already answers with "Attachment not saved - delivery failed." and an error line; **no `FlexiGroupsModule` change** |
 | Q3 | `Scene.GiveInventoryFolder` | `recipientUserInfo.CreateFolder` (now throws) then `GiveInventoryFolder`/`GiveInventoryItem` recursion | silent | returns null with one log line |
 | Q4 | `AssetXferUploader.DoCreateItem` | `userInfo.AddItem`, then `ApplyUploadCharge` | silent; the charge followed a failed add | policy 4; no charge when the add fails (the add is **before** the charge here) |
-| Q5 | `AgentAssetsTransactions.RequestUpdateInventoryItem` | `userInfo.UpdateItem` on the inventory write pool, then `waitEvent.Set()`; the calling thread `waitEvent.Wait()` with no timeout | silent | **a hang if `UpdateItem` throws**: `Set()` in a `finally`, the failure guarded (policy 4). Tests in the table below |
+| Q5 | `AgentAssetsTransactions.RequestUpdateInventoryItem` (**retired 2026-11-22** with the UDP `UpdateInventoryItem`: AIS applies a `hash_id` in the request, no thread waits) | `userInfo.UpdateItem` on the inventory write pool, then `waitEvent.Set()`; the calling thread `waitEvent.Wait()` with no timeout | silent | **a hang if `UpdateItem` throws**: `Set()` in a `finally`, the failure guarded (policy 4). Tests in the table below |
 
 ### Scripts and bots
 

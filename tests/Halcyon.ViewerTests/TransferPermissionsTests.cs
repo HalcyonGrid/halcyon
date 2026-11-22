@@ -29,9 +29,12 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
+using System.Net.Http;
 using System.Threading.Tasks;
 using LibreMetaverse;
 using LibreMetaverse.Packets;
+using LibreMetaverse.StructuredData;
 using MySqlConnector;
 using NUnit.Framework;
 
@@ -39,8 +42,8 @@ namespace Halcyon.IntegrationTests.Viewer
 {
     /// <summary>
     /// What a recipient ends up with when they are given an object and rez it (ADR inventory/0002 point 12, handoff brief
-    /// 28), end to end: real viewers make the object, take it, give it (an inventory offer), edit the item over UDP
-    /// <c>UpdateInventoryItem</c>, rez it, wear it, and read the object's permissions back (<c>ObjectProperties</c>).
+    /// 28), end to end: real viewers make the object, take it, give it (an inventory offer), edit the item through AIS (<c>PATCH /item</c>),
+    /// rez it, wear it, and read the object's permissions back (<c>ObjectProperties</c>).
     ///
     /// Point 12 landed before these tests were written; they pin the behaviour it gave. Where brief 28 changes something
     /// after them (the UDP item update moving onto <c>InventoryItemRules</c>), the test says so.
@@ -290,20 +293,55 @@ namespace Halcyon.IntegrationTests.Viewer
                 await LoginTests.WaitFor(() => m_killed.ContainsKey(attachment.LocalID), item.Name + " taken off");
             }
 
-            /// <summary>
-            /// Sends UDP UpdateInventoryItem as a viewer does: every field of the item, with the changes made by
-            /// <paramref name="change"/>. Firestorm sends every mask on every update (llpermissions.cpp packMessage).
-            /// </summary>
-            public void Update(StoredItem item, Action<UpdateInventoryItemPacket.InventoryDataBlock> change)
+            /// <summary>The fields of an item a test changes in an update; the rest are sent as stored.</summary>
+            public sealed class ItemEdit
             {
-                UpdateInventoryItemPacket.InventoryDataBlock block = Block<UpdateInventoryItemPacket.InventoryDataBlock>(item);
-                change(block);
-                UpdateInventoryItemPacket packet = new UpdateInventoryItemPacket
+                public string Name;
+                public uint EveryoneMask, NextOwnerMask, Flags;
+                public int SalePrice;
+            }
+
+            /// <summary>
+            /// Updates an item as a viewer does through AISv3 (the UDP <c>UpdateInventoryItem</c> was retired: docs/legacy-viewer-paths.md item 3): a
+            /// <c>PATCH /item/{id}</c> to the real <c>InventoryAPIv3</c> capability carrying every field of the item, with the changes made by
+            /// <paramref name="change"/>, as Firestorm's <c>LLViewerInventoryItem::updateServer</c> sends the whole item (<c>asLLSD</c>, without the asset id).
+            /// Returns the service's answer: a refusal is its status, not an alert.
+            /// </summary>
+            public async Task<LlsdResponse> Update(StoredItem item, Action<ItemEdit> change)
+            {
+                ItemEdit edit = new ItemEdit { Name = item.Name, EveryoneMask = item.Everyone, NextOwnerMask = item.Next, Flags = item.Flags & ~SlamFlag, SalePrice = item.SalePrice };
+                change(edit);
+                OSDMap body = new OSDMap
                 {
-                    AgentData = new UpdateInventoryItemPacket.AgentDataBlock { AgentID = Client.Self.AgentID, SessionID = Client.Self.SessionID, TransactionID = UUID.Zero },
-                    InventoryData = new[] { block },
+                    ["name"] = OSD.FromString(edit.Name),
+                    ["desc"] = OSD.FromString(""),
+                    ["type"] = OSD.FromInteger(item.AssetType),
+                    ["inv_type"] = OSD.FromInteger(item.InvType),
+                    ["flags"] = OSD.FromInteger(unchecked((int)edit.Flags)),
+                    ["created_at"] = OSD.FromInteger(1),
+                    ["permissions"] = new OSDMap
+                    {
+                        ["base_mask"] = OSD.FromInteger(unchecked((int)item.Base)),
+                        ["owner_mask"] = OSD.FromInteger(unchecked((int)(item.Current & ~SlamBit))),
+                        ["group_mask"] = OSD.FromInteger(unchecked((int)item.Group)),
+                        ["everyone_mask"] = OSD.FromInteger(unchecked((int)edit.EveryoneMask)),
+                        ["next_owner_mask"] = OSD.FromInteger(unchecked((int)edit.NextOwnerMask)),
+                        ["creator_id"] = OSD.FromUUID(item.Creator),
+                        ["owner_id"] = OSD.FromUUID(Account.Id),
+                        ["group_id"] = OSD.FromUUID(UUID.Zero),
+                        ["is_owner_group"] = OSD.FromBoolean(false),
+                    },
+                    ["sale_info"] = new OSDMap { ["sale_price"] = OSD.FromInteger(edit.SalePrice), ["sale_type"] = OSD.FromInteger(0) },
                 };
-                Client.Network.SendPacket(packet);
+                Uri ais = await Viewer.Capability("InventoryAPIv3");
+                return await ViewerSession.SendLlsd(new HttpMethod("PATCH"), new Uri(ais.ToString().TrimEnd('/') + "/item/" + item.Id), body);
+            }
+
+            /// <summary>An update the service is expected to take.</summary>
+            public async Task UpdateOk(StoredItem item, Action<ItemEdit> change)
+            {
+                LlsdResponse response = await Update(item, change);
+                Assert.That(response.Status, Is.EqualTo(HttpStatusCode.OK), response.Raw + "\n" + World.Logs());
             }
 
             /// <summary>Waits for an alert containing the text, and says whether one came.</summary>
@@ -463,6 +501,24 @@ namespace Halcyon.IntegrationTests.Viewer
             return what + " " + Guid.NewGuid().ToString("N").Substring(0, 8);
         }
 
+        /// <summary>Waits until the region's stored attachment list names (or no longer names) the item: what the inventory service reads as "worn".</summary>
+        private static async Task WornListHas(ViewerAccount account, UUID item, bool worn)
+        {
+            await Until(() =>
+            {
+                using (MySqlConnection connection = new MySqlConnection(HalcyonDatabase.CoreConnectionString))
+                {
+                    connection.Open();
+                    using (MySqlCommand command = new MySqlCommand("SELECT COUNT(*) FROM avatarattachments WHERE UUID = @a AND item = @i", connection))
+                    {
+                        command.Parameters.AddWithValue("@a", account.Id.ToString());
+                        command.Parameters.AddWithValue("@i", item.ToString());
+                        return (Convert.ToInt64(command.ExecuteScalar()) > 0) == worn;
+                    }
+                }
+            }, () => "the stored attachment list " + (worn ? "to name " : "to stop naming ") + item);
+        }
+
         /// <summary>Waits until the stored item satisfies the condition and returns it.</summary>
         private static async Task<StoredItem> StoredWhen(ViewerAccount account, UUID item, Func<StoredItem, bool> condition, string what)
         {
@@ -508,7 +564,7 @@ namespace Halcyon.IntegrationTests.Viewer
             await using Avatar recipient = await Avatar.LogIn(await World.CreateAccount());
 
             StoredItem made = await MakeObject(creator, Unique("sender slam"), Mct);
-            creator.Update(made, b => b.NextOwnerMask = made.Next & ~M);
+            await creator.UpdateOk(made, b => b.NextOwnerMask = made.Next & ~M);
             made = await StoredWhen(creator.Account, made.Id, i => (i.Next & M) == 0, "the creator's next-owner edit");
             Assert.That(made.Current & SlamBit, Is.Not.EqualTo(0u), "the edit set the slam bit");
 
@@ -528,7 +584,7 @@ namespace Halcyon.IntegrationTests.Viewer
             StoredItem given = await creator.Give(await MakeObject(creator, Unique("recipient edit"), Mct), recipient);
 
             // Allowed: before point 12 the region refused it ("until it has been rezzed in-world by you at least once").
-            recipient.Update(given, b => b.NextOwnerMask = given.Next & ~M);
+            await recipient.UpdateOk(given, b => b.NextOwnerMask = given.Next & ~M);
             given = await StoredWhen(recipient.Account, given.Id, i => (i.Next & M) == 0, "the recipient's next-owner edit to be stored");
 
             Primitive rezzed = (await recipient.Rez(given)).Single();
@@ -546,7 +602,7 @@ namespace Halcyon.IntegrationTests.Viewer
 
             // A's object: next owner may not modify. B, before rezzing, takes copy away from the next owner too.
             StoredItem forB = await a.Give(await MakeObject(a, Unique("chain"), C | T), b);
-            b.Update(forB, blk => blk.NextOwnerMask = forB.Next & ~C);
+            await b.UpdateOk(forB, blk => blk.NextOwnerMask = forB.Next & ~C);
             forB = await StoredWhen(b.Account, forB.Id, i => (i.Next & C) == 0, "B's next-owner edit");
 
             ObjectMasks bMasks = await b.PropertiesOf((await b.Rez(forB)).Single());
@@ -601,13 +657,13 @@ namespace Halcyon.IntegrationTests.Viewer
 
             // The asset still names the creator (a copyable rez leaves item and asset as they were); before point 12 every
             // edit was refused for ever.
-            recipient.Update(given, b => b.NextOwnerMask = given.Next & ~M);
+            await recipient.UpdateOk(given, b => b.NextOwnerMask = given.Next & ~M);
             given = await StoredWhen(recipient.Account, given.Id, i => (i.Next & Mct) == (C | T), "the first edit");
             ObjectMasks second = await recipient.PropertiesOf((await recipient.Rez(given)).Single());
             Assert.That(second.Owner & Mct, Is.EqualTo(Mct), second.ToString());
             Assert.That(second.Next & Mct, Is.EqualTo(C | T), second.ToString());
 
-            recipient.Update(given, b => b.NextOwnerMask = given.Next & ~C);
+            await recipient.UpdateOk(given, b => b.NextOwnerMask = given.Next & ~C);
             given = await StoredWhen(recipient.Account, given.Id, i => (i.Next & Mct) == T, "the second edit");
             ObjectMasks third = await recipient.PropertiesOf((await recipient.Rez(given)).Single());
             Assert.That(third.Owner & Mct, Is.EqualTo(Mct), third.ToString());
@@ -675,7 +731,7 @@ namespace Halcyon.IntegrationTests.Viewer
             StoredItem given = await creator.Give(await creator.Take(first, second), recipient);
 
             // Transfer only for whoever gets them next: the objects' blocks say copy, modify and transfer.
-            recipient.Update(given, b => b.NextOwnerMask = T);
+            await recipient.UpdateOk(given, b => b.NextOwnerMask = T);
             given = await StoredWhen(recipient.Account, given.Id, i => (i.Next & Mct) == T, "the recipient's next-owner edit to be stored");
             Assert.That(given.Current & SlamBit, Is.Not.EqualTo(0u), "the edit set the slam bit on the item");
 
@@ -701,7 +757,7 @@ namespace Halcyon.IntegrationTests.Viewer
             StoredItem given = await creator.Give(await MakeObject(creator, Unique("everyone edit"), Mct), recipient);
             Assert.That(given.Everyone, Is.EqualTo(0u), "a give clears everyone");
 
-            recipient.Update(given, b => b.EveryoneMask = C);
+            await recipient.UpdateOk(given, b => b.EveryoneMask = C);
             given = await StoredWhen(recipient.Account, given.Id, i => i.Everyone == C, "the recipient's everyone edit to be stored");
 
             ObjectMasks masks = await recipient.PropertiesOf((await recipient.Rez(given)).Single());
@@ -711,10 +767,10 @@ namespace Halcyon.IntegrationTests.Viewer
 
         /// <summary>
         /// The possible UDP rename bug the first review could not settle (STATUS, Brief 28 review): name a box over UDP, take it, rename
-        /// the item over UDP, asserting the name at each step so a failure says which step drops it.
+        /// the item through AIS, asserting the name at each step so a failure says which step drops it.
         /// </summary>
         [Test]
-        public async Task ANameSentOverUdpIsKeptByTheObjectTheTakenItemAndAnItemRename()
+        public async Task ANameIsKeptByTheObjectTheTakenItemAndAnItemRenameThroughAis()
         {
             await using Avatar owner = await Avatar.LogIn(await World.CreateAccount());
 
@@ -728,8 +784,8 @@ namespace Halcyon.IntegrationTests.Viewer
             Assert.That(item.Name, Is.EqualTo(name), "step 2: the item taken from the named box");
 
             string renamed = Unique("renamed item");
-            owner.Update(item, b => b.Name = Utils.StringToBytes(renamed));
-            await StoredWhen(owner.Account, item.Id, i => i.Name == renamed, "step 3: the item renamed over UDP");
+            await owner.UpdateOk(item, b => b.Name = renamed);
+            await StoredWhen(owner.Account, item.Id, i => i.Name == renamed, "step 3: the item renamed through AIS");
         }
 
         [Test]
@@ -740,15 +796,22 @@ namespace Halcyon.IntegrationTests.Viewer
             StoredItem item = await MakeObject(owner, Unique("worn edit"), Mct);
             Primitive attachment = await owner.Wear(item);
             item = Stored(owner.Account, item.Id);
+            // The service knows what is worn from the attachment list the region stores, about three seconds after an attach or a detach (ADR inventory/0002
+            // point 3, which accepts the lag); the retired UDP update asked the live appearance. So the test waits for the list, as a person's next edit does.
+            await WornListHas(owner.Account, item.Id, true);
 
-            owner.Update(item, b => b.NextOwnerMask = item.Next & ~M);
-            Assert.That(await owner.AlertArrives(WornMessage), Is.True, "the refusal's message");
+            // Through AIS a refusal is the service's answer, not the alert the retired UDP update sent: a 403 with the same words and the item as stored.
+            LlsdResponse refused = await owner.Update(item, b => b.NextOwnerMask = item.Next & ~M);
+            Assert.That(refused.Status, Is.EqualTo(HttpStatusCode.Forbidden), refused.Raw);
+            Assert.That(((OSDMap)refused.Body)["message"].AsString(), Is.EqualTo(WornMessage), "the refusal's message");
+            Assert.That(((OSDMap)refused.Body)["item_id"].AsUUID(), Is.EqualTo(item.Id), "and the item as stored");
             Assert.That(Stored(owner.Account, item.Id).Next & M, Is.Not.EqualTo(0u), "the worn item's permissions are unchanged");
 
             await owner.TakeOff(item, attachment);
             await Task.Delay(1000);   // the detach stores the object on its own thread
+            await WornListHas(owner.Account, item.Id, false);
             item = Stored(owner.Account, item.Id);
-            owner.Update(item, b => b.NextOwnerMask = item.Next & ~M);
+            await owner.UpdateOk(item, b => b.NextOwnerMask = item.Next & ~M);
             await StoredWhen(owner.Account, item.Id, i => (i.Next & M) == 0, "the same change after taking it off");
         }
 
@@ -757,16 +820,16 @@ namespace Halcyon.IntegrationTests.Viewer
         /// Before, an everyone mask of 0 meant "no change", so a viewer could not clear the everyone permissions.
         /// </summary>
         [Test]
-        public async Task ClearingTheEveryoneMaskOverUdpStoresZero()
+        public async Task ClearingTheEveryoneMaskThroughAisStoresZero()
         {
             await using Avatar owner = await Avatar.LogIn(await World.CreateAccount());
 
             StoredItem item = await MakeObject(owner, Unique("everyone"), Mct);
-            owner.Update(item, b => b.EveryoneMask = C);
+            await owner.UpdateOk(item, b => b.EveryoneMask = C);
             item = await StoredWhen(owner.Account, item.Id, i => i.Everyone == C, "everyone set to copy");
 
             // The sale price changes with it, so the test knows when the region has handled the update.
-            owner.Update(item, b => { b.EveryoneMask = 0; b.SalePrice = 10; });
+            await owner.UpdateOk(item, b => { b.EveryoneMask = 0; b.SalePrice = 10; });
             item = await StoredWhen(owner.Account, item.Id, i => i.SalePrice == 10, "the update clearing everyone");
             Assert.That(item.Everyone, Is.EqualTo(0u), "a mask of 0 is none (before brief 28 item 2 it was read as no change)");
         }
@@ -781,7 +844,7 @@ namespace Halcyon.IntegrationTests.Viewer
             await using Avatar owner = await Avatar.LogIn(await World.CreateAccount());
 
             StoredItem item = await MakeObject(owner, Unique("slam flag"), Mct);
-            owner.Update(item, b => { b.NextOwnerMask = item.Next & ~M; b.Flags = 0; });
+            await owner.UpdateOk(item, b => { b.NextOwnerMask = item.Next & ~M; b.Flags = 0; });
             item = await StoredWhen(owner.Account, item.Id, i => (i.Next & M) == 0, "the next-owner edit");
             Assert.That(item.Current & SlamBit, Is.Not.EqualTo(0u), "the slam bit, which the rez reads");
             Assert.That(item.Flags & SlamFlag, Is.Not.EqualTo(0u), "the slam flag is stored with the bit (before brief 28 item 2 the viewer's flags overwrote it)");

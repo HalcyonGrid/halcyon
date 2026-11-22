@@ -475,20 +475,6 @@ namespace Halcyon.IntegrationTests
             Assert.That(m_storage.GetFolderAttributes(folder.ID).ParentID, Is.EqualTo(Objects.ID));
         }
 
-        [Test]
-        public void AUdpUpdateOfAnItemTheStoreFailsToWriteAlertsTheViewerSendsTheStoredItemAndChangesNothing()
-        {
-            InventoryItemBase item = NewItem(Notecards.ID, "Before");
-            InventoryItemBase update = (InventoryItemBase)item.Clone();
-            update.Name = "After";
-            using (Fail("inventoryitems", "UPDATE", "inventoryID", item.ID))
-                Logged(() => m_scene.UpdateInventoryItemAsset(m_client, UUID.Zero, item.ID, update));
-
-            Assert.That(m_client.Alerts, Is.EqualTo(new[] { InventoryWriteGuard.AlertText }));
-            Assert.That(m_client.InventoryItemDetails.Select(i => i.Name), Is.EqualTo(new[] { "Before" }));
-            Assert.That(m_storage.GetItem(item.ID, UUID.Zero).Name, Is.EqualTo("Before"));
-        }
-
         private sealed class TestLoginService : LoginService
         {
             public TestLoginService() : base(null, null, null, null, null) { }

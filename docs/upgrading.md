@@ -43,6 +43,14 @@ Firestorm's OpenSim build, Cool VL Viewer and Kokua); a path goes only when ever
   A viewer that still sends the retired messages gets no answer, one alert per login that says to turn on HTTP inventory, and one Debug line per message type in the region's log (not the unhandled-packet warning for each packet).
   **A resident who has switched `FSUseAis3Api` off** in Firestorm's debug settings also sends outfit links (`LinkInventoryItem`) over UDP, which are dropped now: wearing and changing an outfit then does not persist across logins. This is an
   accepted trade-off of retiring the path; the setting is on by default.
+- **The five UDP inventory writers are gone** (owner decision, 2026-11-22): `UpdateInventoryItem`, `UpdateInventoryFolder`, `RemoveInventoryItem`, `RemoveInventoryFolder` and `PurgeInventoryDescendents`. Firestorm's OpenSim build and Cool VL Viewer send them
+  only when AISv3 is not available, and Kokua never does; with AIS on (the default) a viewer renames, deletes, empties the trash, purges and changes the permissions of an item or folder through the inventory service, and a resident sees no difference.
+  **A viewer with its AIS debug setting off can no longer update or delete inventory**: Firestorm's `FSUseAis3Api` and Cool VL Viewer's `UseAISForInventory` (in Cool VL Viewer, `UseHTTPInventory` off also stops it asking for AIS). Such a viewer's renames,
+  removals, purges and permission changes of items and folders are dropped, and do not persist across logins; the viewer is told once per login, in an alert, to turn on HTTP inventory (and AIS), and the region's log has one Debug line per message type
+  naming the agent (not the unhandled-packet warning for each packet). Moving, copying and creating items and folders (`MoveInventoryItem`, `MoveInventoryFolder`, `CopyInventoryItem`, `CreateInventoryItem`, `CreateInventoryFolder`) are unchanged,
+  and so are the messages the region sends a viewer. **Nothing to run**: no table or setting changes (`[InventoryService]` was already required). Two small differences for a viewer that uses AIS: a refused permission change on a worn item is a `403` whose message is
+  the old alert's words, and a purge of a folder that is not in the trash or lost and found is no longer refused by the region (viewers with AIS delete folders outside the trash on purpose: wearable favourites, outfits). The inventory service's rules
+  for folders and items are the ones the region applied, tested through the service ([inventory/udp-writers-migration.md](inventory/udp-writers-migration.md)).
 
 ## Terrain PBR: run region database upgrade 4 (handoff brief 61)
 

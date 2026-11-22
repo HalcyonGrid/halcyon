@@ -711,6 +711,23 @@ does is the owner's check, with **Firestorm's OpenSim build** (two accounts in o
 - [ ] **An archive.** Save an OAR from a region with PBR terrain and load it on an empty region (or after switching the first back to textures): the terrain, its materials and its transform come back.
 - [ ] **Cool VL Viewer, a transform-only change.** With two Cool VL Viewers in the region, change **only** a transform (not a material): note whether the second Cool VL Viewer follows. It re-reads the overrides only when a handshake changed its terrain ids or heights (a recorded limit, [pbr-materials.md](pbr-materials.md#known-limits-of-terrain-pbr)): if it does not follow, say so, and the owner decides whether to build the null-id handshake. (The other Cool VL Viewer terrain lines, its default renderer and PBR renderer, and arriving with a set, are in Brief 17 above.)
 
+### Brief 19, second change: the five UDP inventory writers retired (owner decision, 2026-11-22)
+
+Automated: `AisTests` in the inventory service's unit tests (the folder rules, the item rules and the failed-write answers the five handlers' tests pinned, each shown to fail when its rule is broken: [inventory/udp-writers-migration.md](inventory/udp-writers-migration.md)),
+`TransferPermissionsTests` (every item update goes through the real `InventoryAPIv3` capability), `RetiredInventoryUdpTests` (the five messages change nothing, one alert, the same changes through AIS work) and `RetiredPacketNoticesTests`. What a real viewer
+does with AIS on, and with it off, is the owner's check, in **Firestorm's OpenSim build** and in **Cool VL Viewer** on a fresh Compose grid, with the debug settings at their defaults (Firestorm `FSUseAis3Api` on, Cool VL Viewer `UseAISForInventory` on).
+
+- [ ] **Rename.** Rename an item and a folder (F2, or right click > Rename), relog with an empty viewer cache: both keep the new name. The viewer's log has no "UpdateInventoryItem" or "UpdateInventoryFolder" line and no AIS error.
+- [ ] **Move to the Trash and empty it.** Delete an item and a folder (they go to the Trash), open the Trash, then Empty Trash: the Trash empties, the Trash folder itself stays, and a relog shows it still empty.
+- [ ] **Delete one thing from the Trash.** Delete a single item and a single folder from inside the Trash (right click > Delete, or Purge Item): they go and the others stay.
+- [ ] **Delete a folder.** Delete a whole folder with items and a sub-folder in it from the Trash: everything in it goes. Delete a saved outfit in My Outfits (and, in Firestorm, a folder in Wearable Favorites): it goes without the region refusing it.
+- [ ] **Purge.** Right click a folder in the Trash > Purge Item (Cool VL Viewer: Empty Trash from the menu, or the Lost And Found equivalent): the folder's contents go.
+- [ ] **Permissions on an inventory item.** Take an object into inventory, open its Properties and untick Modify for the next owner, and tick Anyone > Copy; relog: the masks are kept. Untick Anyone > Copy again: it stays unticked. Give the object to a second avatar, who rezzes it: it has the next-owner permissions.
+- [ ] **A worn item.** Wear an object, change its next-owner permissions: the viewer is told "To change an attachment's permissions, you must first drop it or detach it." (the change is refused, the viewer shows the item as it was). Detach it, change it: it takes.
+- [ ] **Permissions on an object's contents.** Rez an object, open its Contents, change the permissions of an item inside (a notecard: Properties > next-owner Modify), and relog or re-edit: the change holds. (This is the task inventory, which stays over UDP: it shows the retirement did not touch it.)
+- [ ] **The unhappy case: AIS off.** In Firestorm turn the debug setting `FSUseAis3Api` off (in Cool VL Viewer `UseAISForInventory`), relog, and rename an item: one alert says to turn on HTTP inventory (and AIS), the rename does not persist, and the region's log (at Debug) has one line per message type that names the agent and no per-packet
+      "unhandled packet" line. Moving, copying and creating items and folders still work. Turn the setting back on and relog: everything is as it was before.
+
 ### Brief 31: TLS in front of the grid (ADR 0030)
 
 Automated: `TlsViewerTests` (the pinned Caddy in `tls internal` mode in the layout of ADR 0030 decision 9, two host names and a route per region process; a headless viewer logs in over

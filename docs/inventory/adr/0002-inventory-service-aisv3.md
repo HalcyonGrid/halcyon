@@ -313,6 +313,15 @@ refused the edit. Stored formats do not change (ADR 0022 point 6).
 
 The owner accepted this record and answered the questions below: 1 is (b), fix the rez as point 12 says and remove the asset check, landed before the service serves item updates; 2 to 5 as recommended; 6, the service is required; 7 stays open until the owner's viewer pass. The questions follow as they were put.
 
+## Amendment, 2026-11-22: the region's UDP update, remove and purge are retired
+
+Point 3 ("Items") named two writers of the item rules, the service's `PATCH /item` and the region's UDP `UpdateInventoryItem` (`Scene.UpdateInventoryItemAsset`). The owner decided on 2026-11-22 to retire that message and four other UDP writers
+(`UpdateInventoryFolder`, `RemoveInventoryItem`, `RemoveInventoryFolder`, `PurgeInventoryDescendents`): Firestorm and Cool VL Viewer send them only when AIS is unavailable and Kokua never does
+([legacy-viewer-paths.md](../../legacy-viewer-paths.md)). The service is now the one writer of an item's properties and of a folder's name, type and parent, and of removes and purges; the rules of points 3 and 8 are unchanged and apply to it alone.
+The tests that reached those rules only through the region's handlers were moved onto the service first, each shown to fail when its rule is broken ([udp-writers-migration.md](../udp-writers-migration.md)). The region's rule that a purge is of the trash,
+lost and found, or what is under them was a limit of the legacy path and is not carried: viewers with AIS remove folders and items outside the trash on purpose. The region keeps `MoveInventoryItem`, `MoveInventoryFolder`, `CopyInventoryItem`,
+`CreateInventoryItem` and `CreateInventoryFolder`, which the target viewers send over UDP whatever AIS offers, and writes under the rule of point 8.
+
 ## Open questions (answered, see above)
 
 1. **Object permission changes, and the rez after a transfer.** The asset check the region makes guards no permission. It covers

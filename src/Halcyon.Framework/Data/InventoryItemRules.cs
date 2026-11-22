@@ -76,9 +76,9 @@ namespace Halcyon.Data
     /// It reads no asset and no scene: the caller says whether the item is worn (the region from the avatar's appearance,
     /// the inventory service from the stored attachment list). Pure: nothing here reads or writes storage.
     ///
-    /// One set of rules for both writers, where ADR inventory/0002 point 3 puts them: the inventory service's AISv3 item
-    /// update (<c>PATCH /item</c>, worn from the stored attachment list) and the region's UDP <c>UpdateInventoryItem</c>
-    /// (<c>Scene.UpdateInventoryItemAsset</c>, worn from the avatar's appearance).
+    /// The one writer of an item's properties is the inventory service's AISv3 item update (<c>PATCH /item</c>, worn from the
+    /// stored attachment list). The region's UDP <c>UpdateInventoryItem</c>, the second writer that ADR inventory/0002 point 3
+    /// put these rules under (worn from the avatar's appearance), is retired (docs/inventory/udp-writers-migration.md).
     ///
     /// The slam flag (<see cref="InventoryItemFlags.ObjectSlamPerm"/>) is set after the viewer's flags are applied, so it is
     /// stored with the slam bit, as every other path that sets the bit stores it (a give, an item put into an object's
@@ -93,7 +93,7 @@ namespace Halcyon.Data
         /// </summary>
         public const uint SlamBit = 0x00000008;
 
-        /// <summary>The message a viewer is given when the permissions of a worn item are to change (the region's words).</summary>
+        /// <summary>The message a viewer is given when the permissions of a worn item are to change (the words the region's UDP update used; now the body of the service's 403).</summary>
         public const string WornPermissionsMessage = "To change an attachment's permissions, you must first drop it or detach it.";
 
         /// <summary>

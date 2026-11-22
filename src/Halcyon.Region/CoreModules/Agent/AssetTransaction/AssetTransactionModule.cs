@@ -172,27 +172,6 @@ namespace Halcyon.Region.CoreModules.Agent.AssetTransaction
         }
 
         /// <summary>
-        /// Update an inventory item with data that has been received through a transaction.
-        ///
-        /// This is called when clothing or body parts are updated (for instance, with new textures or
-        /// colours).  It may also be called in other situations.
-        /// </summary>
-        /// <param name="remoteClient"></param>
-        /// <param name="transactionID"></param>
-        /// <param name="item"></param>
-        public bool HandleItemUpdateFromTransaction(IClientAPI remoteClient, UUID transactionID,
-                                                    InventoryItemBase item)
-        {
-                        m_log.DebugFormat(
-                            "[TRANSACTIONS MANAGER] Called HandleItemUpdateFromTransaction with item {0} transaction {1}",
-                            item.Name, transactionID);
-
-            AgentAssetTransactions transactions = GetUserTransactions(remoteClient.AgentId);
-
-            return transactions.RequestUpdateInventoryItem(remoteClient, transactionID, item);
-        }
-
-        /// <summary>
         /// Update a task inventory item with data that has been received through a transaction.
         ///
         /// This is currently called when, for instance, a notecard in a prim is saved.  The data is sent

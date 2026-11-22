@@ -1214,5 +1214,295 @@ namespace Halcyon.InventoryServer.Tests
             Assert.That(Ais("COPY", "category/" + m_a.ID, destination: m_objects.ID.ToString()).Status, Is.EqualTo(405));
             Assert.That(Ais("GET", "something").Status, Is.EqualTo(404));
         }
+
+        // ---- what the five retired UDP inventory writers' tests pinned, through AIS (docs/inventory/udp-writers-migration.md) ----
+
+        private InventoryFolderBase TheirRoot()
+        {
+            InventoryFolderBase theirs = new InventoryFolderBase(UUID.Random(), "Their root", UUID.Random(), (short)FolderType.Root, UUID.Zero, 1);
+            m_store.Seed(theirs);
+            return theirs;
+        }
+
+        [Test]
+        public void APatchOfTheRootKeepsItsParentAndTypeAndTakesTheNewName()
+        {
+            int folders = m_store.GetAllFolders(m_agent).Count;
+
+            AisResult result = Ais("PATCH", "category/" + m_root.ID, new OSDMap { ["name"] = OSD.FromString("Renamed"), ["type_default"] = OSD.FromInteger((int)FolderType.Object), ["parent_id"] = OSD.FromUUID(m_objects.ID) });
+
+            AssertOk(result);
+            InventoryFolderBase root = m_store.Folder(m_root.ID);
+            Assert.That(root.ParentID, Is.EqualTo(UUID.Zero));
+            Assert.That(root.Type, Is.EqualTo((short)FolderType.Root));
+            Assert.That(root.Name, Is.EqualTo("Renamed"), "a rename still works when the rest is refused");
+            Assert.That(m_store.GetAllFolders(m_agent).Count, Is.EqualTo(folders), "the account can still be read");
+        }
+
+        [Test]
+        public void APatchWithAZeroParentOrAnUnsetOneLeavesTheParentAndAppliesTheName()
+        {
+            AssertOk(Ais("PATCH", "category/" + m_a.ID, new OSDMap { ["name"] = OSD.FromString("still mine"), ["type_default"] = OSD.FromInteger(-1), ["parent_id"] = OSD.FromUUID(UUID.Zero) }));
+            Assert.That(m_store.Folder(m_a.ID).ParentID, Is.EqualTo(m_objects.ID));
+            Assert.That(m_store.Folder(m_a.ID).Name, Is.EqualTo("still mine"));
+
+            AssertOk(Ais("PATCH", "category/" + m_a.ID, new OSDMap { ["name"] = OSD.FromString("still mine, again") }));
+            Assert.That(m_store.Folder(m_a.ID).ParentID, Is.EqualTo(m_objects.ID));
+            Assert.That(m_store.GetAllFolders(m_agent).Count(f => f.ParentID == UUID.Zero), Is.EqualTo(1), "one root");
+        }
+
+        [Test]
+        public void APatchCannotTouchAnotherAgentsFolderOrParentUnderOneThatIsNotTheAgents()
+        {
+            InventoryFolderBase theirs = TheirRoot();
+            int folders = m_store.FoldersIn(m_objects.ID).Count;
+
+            // A refused parent is the name-only update (as the UDP update was): answered with the folder as stored.
+            AisResult intoTheirs = Ais("PATCH", "category/" + m_a.ID, new OSDMap { ["name"] = OSD.FromString("A2"), ["parent_id"] = OSD.FromUUID(theirs.ID) });
+            AssertOk(intoTheirs);
+            Assert.That(Map(intoTheirs)["parent_id"].AsUUID(), Is.EqualTo(m_objects.ID), "another agent's folder as the parent");
+            AssertOk(Ais("PATCH", "category/" + m_a.ID, new OSDMap { ["parent_id"] = OSD.FromUUID(UUID.Random()) }));
+            Assert.That(m_store.Folder(m_a.ID).ParentID, Is.EqualTo(m_objects.ID), "a parent that does not exist");
+            Assert.That(m_store.Folder(m_a.ID).Name, Is.EqualTo("A2"));
+            Assert.That(m_store.FoldersIn(theirs.ID), Is.Empty);
+
+            Assert.That(Ais("PATCH", "category/" + theirs.ID, new OSDMap { ["name"] = OSD.FromString("mine now"), ["parent_id"] = OSD.FromUUID(m_objects.ID) }).Status, Is.EqualTo(404), "another agent's folder is not found");
+            Assert.That(m_store.Folder(theirs.ID).ParentID, Is.EqualTo(UUID.Zero));
+            Assert.That(m_store.Folder(theirs.ID).Name, Is.EqualTo("Their root"));
+
+            OSDMap create = new OSDMap { ["categories"] = new OSDArray { new OSDMap { ["name"] = OSD.FromString("planted"), ["type_default"] = OSD.FromInteger(-1) } } };
+            Assert.That(Ais("POST", "category/" + theirs.ID, create).Status, Is.EqualTo(404), "no folder is created under another agent's folder");
+            Assert.That(Ais("POST", "category/" + UUID.Random(), create).Status, Is.EqualTo(404), "none under a folder that does not exist");
+            Assert.That(m_store.FoldersIn(theirs.ID), Is.Empty);
+            Assert.That(m_store.FoldersIn(m_objects.ID).Count, Is.EqualTo(folders));
+        }
+
+        [Test]
+        public void ARequestAboutAFolderThatDoesNotExistIsAnAnswerNotAnExceptionAndCreatesNothing()
+        {
+            UUID nothing = UUID.Random();
+            int folders = m_store.GetAllFolders(m_agent).Count;
+
+            Assert.That(Ais("PATCH", "category/" + nothing, new OSDMap { ["name"] = OSD.FromString("ghost"), ["parent_id"] = OSD.FromUUID(m_objects.ID) }).Status, Is.EqualTo(404));
+            Assert.That(Ais("DELETE", "category/" + nothing).Status, Is.EqualTo(410));
+            Assert.That(Ais("DELETE", "category/" + nothing + "/children").Status, Is.EqualTo(404));
+            Assert.That(m_store.Folder(nothing), Is.Null);
+            Assert.That(m_store.GetAllFolders(m_agent).Count, Is.EqualTo(folders));
+        }
+
+        [Test]
+        public void AFolderOfTheAgentUnderAParentThatIsGoneIsRemovedLikeAnyOtherOfTheirFolders()
+        {
+            // The UDP purge refused it, but only through the handler's rule that a purge is of the trash or lost and found and what is under them
+            // (decision 1 of docs/inventory/udp-writers-migration.md). It is the agent's own folder: the rules the service holds do not refuse it.
+            InventoryFolderBase orphan = new InventoryFolderBase(UUID.Random(), "orphan", m_agent, -1, UUID.Random(), 1);
+            m_store.Seed(orphan);
+            InventoryItemBase inside = Item("inside", orphan, AssetType.Notecard, InventoryType.Notecard);
+
+            AisResult removed = Ais("DELETE", "category/" + orphan.ID);
+
+            AssertOk(removed);
+            Assert.That(m_store.HasFolder(orphan.ID), Is.False);
+            Assert.That(m_store.HasItem(inside.ID), Is.False);
+            Assert.That(m_store.HasFolder(m_root.ID), Is.True);
+        }
+
+        [Test]
+        public void APatchOfASystemFolderRenamesItAndKeepsItsTypeAndParent()
+        {
+            AssertOk(Ais("PATCH", "category/" + m_clothing.ID, new OSDMap { ["name"] = OSD.FromString("My clothes"), ["type_default"] = OSD.FromInteger(-1), ["parent_id"] = OSD.FromUUID(m_root.ID) }));
+            InventoryFolderBase clothing = m_store.Folder(m_clothing.ID);
+            Assert.That(clothing.Type, Is.EqualTo((short)FolderType.Clothing), "not retyped");
+            Assert.That(clothing.ParentID, Is.EqualTo(m_root.ID));
+            Assert.That(clothing.Name, Is.EqualTo("My clothes"));
+
+            AssertOk(Ais("PATCH", "category/" + m_trash.ID, new OSDMap { ["name"] = OSD.FromString("Bin"), ["parent_id"] = OSD.FromUUID(m_objects.ID) }));
+            Assert.That(m_store.Folder(m_trash.ID).ParentID, Is.EqualTo(m_root.ID), "a system folder is not moved out of the root");
+            Assert.That(m_store.Folder(m_trash.ID).Name, Is.EqualTo("Bin"));
+        }
+
+        [Test]
+        public void APatchCannotMakeASecondSystemFolderOrASecondRoot()
+        {
+            InventoryFolderBase ordinary = Folder("ordinary", -1, m_root);
+
+            AssertOk(Ais("PATCH", "category/" + ordinary.ID, new OSDMap { ["name"] = OSD.FromString("ordinary"), ["type_default"] = OSD.FromInteger((int)FolderType.Trash), ["parent_id"] = OSD.FromUUID(m_root.ID) }));
+            Assert.That(m_store.Folder(ordinary.ID).Type, Is.EqualTo((short)-1), "an ordinary folder under the root did not become a second Trash");
+
+            AssertOk(Ais("PATCH", "category/" + m_a.ID, new OSDMap { ["type_default"] = OSD.FromInteger((int)FolderType.Root), ["parent_id"] = OSD.FromUUID(m_objects.ID) }));
+            Assert.That(m_store.Folder(m_a.ID).Type, Is.EqualTo((short)-1), "nor a second root");
+
+            // One request that re-types a folder to a system type and moves it under the root would make a second Clothing.
+            AssertOk(Ais("PATCH", "category/" + m_b.ID, new OSDMap { ["type_default"] = OSD.FromInteger((int)FolderType.Clothing), ["parent_id"] = OSD.FromUUID(m_root.ID) }));
+            Assert.That(m_store.Folder(m_b.ID).Type, Is.EqualTo((short)-1));
+            Assert.That(m_store.Folder(m_b.ID).ParentID, Is.EqualTo(m_a.ID));
+
+            AssertOk(Ais("PATCH", "category/" + m_b.ID, new OSDMap { ["parent_id"] = OSD.FromUUID(m_root.ID) }));
+            Assert.That(m_store.Folder(m_b.ID).ParentID, Is.EqualTo(m_root.ID), "an ordinary folder moves into the root freely");
+        }
+
+        [Test]
+        public void ARemoveOrPurgeOfTheRootTheTrashOrASystemFolderIsRefusedAndChangesNothing()
+        {
+            int folders = m_store.GetAllFolders(m_agent).Count;
+
+            foreach (InventoryFolderBase folder in new[] { m_root, m_trash, m_clothing, m_lost, m_cof })
+                Assert.That(Ais("DELETE", "category/" + folder.ID).Status, Is.EqualTo(403), "removing " + folder.Name);
+            Assert.That(Ais("DELETE", "category/" + m_root.ID + "/children").Status, Is.EqualTo(403), "emptying the root");
+
+            Assert.That(m_store.GetAllFolders(m_agent).Count, Is.EqualTo(folders));
+            Assert.That(m_store.HasItem(m_shirt.ID), Is.True, "what is in a system folder stays");
+        }
+
+        [Test]
+        public void OrdinaryFolderWorkThroughAisRenamesMovesRemovesFromTheTrashAndEmptiesIt()
+        {
+            OSDMap body = new OSDMap { ["categories"] = new OSDArray { new OSDMap { ["name"] = OSD.FromString("Mine"), ["type_default"] = OSD.FromInteger(-1) } } };
+            UUID mine = ((OSDArray)Map(Ais("POST", "category/" + m_objects.ID, body))["_created_categories"])[0].AsUUID();
+            Assert.That(m_store.Folder(mine).Name, Is.EqualTo("Mine"));
+
+            AssertOk(Ais("PATCH", "category/" + mine, new OSDMap { ["name"] = OSD.FromString("Mine, renamed"), ["type_default"] = OSD.FromInteger(-1), ["parent_id"] = OSD.FromUUID(m_objects.ID) }));
+            Assert.That(m_store.Folder(mine).Name, Is.EqualTo("Mine, renamed"));
+
+            AssertOk(Ais("PATCH", "category/" + mine, new OSDMap { ["parent_id"] = OSD.FromUUID(m_clothing.ID) }));
+            Assert.That(m_store.Folder(mine).ParentID, Is.EqualTo(m_clothing.ID));
+
+            // To the trash, and then removed from it.
+            AssertOk(Ais("PATCH", "category/" + mine, new OSDMap { ["parent_id"] = OSD.FromUUID(m_trash.ID) }));
+            Assert.That(m_store.Folder(mine).ParentID, Is.EqualTo(m_trash.ID));
+            AssertOk(Ais("DELETE", "category/" + mine));
+            Assert.That(m_store.HasFolder(mine), Is.False);
+
+            // The trash is emptied by purging its contents, which is allowed; the trash itself stays.
+            InventoryFolderBase junk = Folder("junk", -1, m_trash);
+            AssertOk(Ais("DELETE", "category/" + m_trash.ID + "/children"));
+            Assert.That(m_store.HasFolder(junk.ID), Is.False);
+            Assert.That(m_store.HasFolder(m_trash.ID), Is.True, "the trash itself stays");
+        }
+
+        [Test]
+        public void AGivenObjectNotYetRezzedMayHaveItsPermissionsChanged()
+        {
+            // ADR inventory/0002 point 12: nothing reads the object's asset, so an item given and not yet rezzed (its asset names its previous
+            // owner, here an asset the region does not hold) takes a next-owner change, and the slam bit is set so the first rez applies it.
+            const uint full = (uint)(PermissionMask.All | PermissionMask.Export);
+            InventoryItemBase given = Item("given", m_objects, AssetType.Object, InventoryType.Object, full);
+            given.CreatorId = UUID.Random().ToString();
+            m_store.Seed(given);
+
+            AssertOk(Ais("PATCH", "item/" + given.ID, new OSDMap { ["permissions"] = new OSDMap { ["next_owner_mask"] = OSD.FromInteger((int)(PermissionMask.Copy | PermissionMask.Transfer | PermissionMask.Move)) } }));
+
+            InventoryItemBase stored = m_store.Item(given.ID);
+            Assert.That(stored.NextPermissions & (uint)PermissionMask.Modify, Is.EqualTo(0u), "the next-owner change was stored");
+            Assert.That(stored.CurrentPermissions & InventoryItemRules.SlamBit, Is.Not.EqualTo(0u), "and the slam bit set, so the first rez applies it");
+        }
+
+        [Test]
+        public void AnUpdateClearsTheEveryoneMaskAndStoresTheSlamFlagWhateverFlagsWereSent()
+        {
+            const uint full = (uint)(PermissionMask.All | PermissionMask.Export);
+            InventoryItemBase item = Item("everyone", m_objects, AssetType.Object, InventoryType.Object, full);
+            item.EveryOnePermissions = (uint)PermissionMask.Copy;
+            m_store.Seed(item);
+
+            AssertOk(Ais("PATCH", "item/" + item.ID, new OSDMap { ["permissions"] = new OSDMap { ["everyone_mask"] = OSD.FromInteger(0) }, ["flags"] = OSD.FromInteger(0) }));
+
+            InventoryItemBase stored = m_store.Item(item.ID);
+            Assert.That(stored.EveryOnePermissions, Is.EqualTo(0u), "a mask of 0 is none");
+            Assert.That(stored.CurrentPermissions & InventoryItemRules.SlamBit, Is.Not.EqualTo(0u), "the slam bit");
+            Assert.That(stored.Flags & (uint)InventoryItemFlags.ObjectSlamPerm, Is.Not.EqualTo(0u), "and the slam flag with it, though the viewer sent flags of 0");
+        }
+
+        [Test]
+        public void AHashIdUpdateAppliesTheRulesToTheRestOfTheBodyToo()
+        {
+            // The body of a viewer's whole-item update that carries a hash_id (a saved wearable or notecard): the stored item is the one the
+            // rules decided (the type and the base are the stored ones, a mask of 0 is none), and the asset is the upload's.
+            const uint full = (uint)(PermissionMask.All | PermissionMask.Export);
+            InventoryItemBase note = Item("note", m_objects, AssetType.Notecard, InventoryType.Notecard, full);
+            note.EveryOnePermissions = (uint)PermissionMask.Copy;
+            m_store.Seed(note);
+            UUID transaction = UUID.Random();
+
+            AssertOk(Ais("PATCH", "item/" + note.ID, new OSDMap
+            {
+                ["name"] = OSD.FromString("note, saved"),
+                ["inv_type"] = OSD.FromString("object"),
+                ["permissions"] = new OSDMap { ["everyone_mask"] = OSD.FromInteger(0), ["base_mask"] = OSD.FromInteger(0) },
+                ["hash_id"] = OSD.FromUUID(transaction),
+            }));
+
+            InventoryItemBase stored = m_store.Item(note.ID);
+            Assert.That(stored.Name, Is.EqualTo("note, saved"));
+            Assert.That(stored.EveryOnePermissions, Is.EqualTo(0u), "a mask of 0 is none");
+            Assert.That(stored.BasePermissions, Is.EqualTo(full), "the base is the stored one");
+            Assert.That(stored.InvType, Is.EqualTo((int)InventoryType.Notecard), "and the type");
+            Assert.That(stored.AssetID, Is.EqualTo(UUID.Combine(transaction, m_session)), "and the asset is the upload's");
+        }
+
+        [Test]
+        public void ARenameCutAtTheNameLimitNeverSplitsACharacter()
+        {
+            // AIS is the one way left to rename (the UDP update is retired), so its cut is the one that matters: a character outside the Basic
+            // Multilingual Plane is two UTF-16 units, and a bare Substring at the limit leaves half of one (docs/unicode.md, Halcyon.Framework.TextLimits).
+            string name = new string('a', AisLlsd.MaxNameLength - 1) + "\U0001F600" + "tail";
+            string description = new string('b', AisLlsd.MaxDescriptionLength - 1) + "\U0001F600" + "tail";
+
+            AssertOk(Ais("PATCH", "item/" + m_shirt.ID, new OSDMap { ["name"] = OSD.FromString(name), ["desc"] = OSD.FromString(description) }));
+            AssertOk(Ais("PATCH", "category/" + m_a.ID, new OSDMap { ["name"] = OSD.FromString(name) }));
+
+            Assert.That(m_store.Item(m_shirt.ID).Name, Is.EqualTo(new string('a', AisLlsd.MaxNameLength - 1)), "the whole character that does not fit is dropped, not half of it");
+            Assert.That(m_store.Item(m_shirt.ID).Description, Is.EqualTo(new string('b', AisLlsd.MaxDescriptionLength - 1)));
+            Assert.That(m_store.Folder(m_a.ID).Name, Is.EqualTo(new string('a', AisLlsd.MaxNameLength - 1)));
+            Assert.That(m_store.Item(m_shirt.ID).Name.Any(char.IsSurrogate), Is.False);
+        }
+
+        [Test]
+        public void AHashIdUpdateWhoseWriteFailsKeepsTheOldAsset()
+        {
+            InventoryItemBase note = Item("note", m_objects, AssetType.Notecard, InventoryType.Notecard);
+            UUID before = note.AssetID;
+            m_store.FailWrites = true;
+
+            AisResult result = Ais("PATCH", "item/" + note.ID, new OSDMap { ["hash_id"] = OSD.FromUUID(UUID.Random()), ["name"] = OSD.FromString("after") });
+
+            Assert.That(result.Status, Is.EqualTo(503));
+            Assert.That(m_store.Item(note.ID).AssetID, Is.EqualTo(before), "the item keeps its asset");
+            Assert.That(m_store.Item(note.ID).Name, Is.EqualTo("note"));
+        }
+
+        [Test]
+        public void AFailedWriteChangesNothingAndTheLogNamesNoStoreText()
+        {
+            // Every write the retired UDP handlers made, through its AIS route: the answer is the 503, the stored data is as it was
+            // (names, parents, items, every folder's version) and the log carries ids, never the exception.
+            InventoryFolderBase old = Folder("old", -1, m_trash);
+            InventoryItemBase junk = Item("junk", old, AssetType.Notecard, InventoryType.Notecard);
+            Dictionary<UUID, int> versions = m_store.GetAllFolders(m_agent).ToDictionary(f => f.ID, f => f.Version);
+            m_store.FailWrites = true;
+
+            using (LogCapture log = new LogCapture())
+            {
+                AisResult[] failed =
+                {
+                    Ais("PATCH", "category/" + m_a.ID, new OSDMap { ["name"] = OSD.FromString("After") }),
+                    Ais("PATCH", "item/" + m_shirt.ID, new OSDMap { ["name"] = OSD.FromString("After") }),
+                    Ais("DELETE", "category/" + old.ID),
+                    Ais("DELETE", "category/" + m_trash.ID + "/children"),
+                    Ais("DELETE", "item/" + m_shirt.ID),
+                };
+
+                foreach (AisResult result in failed)
+                    Assert.That(result.Status, Is.EqualTo(503));
+                Assert.That(log.All, Does.Contain(m_agent.ToString()), "the log names the agent");
+                Assert.That(log.All, Does.Not.Contain("InventoryWriteFailedException"), "and never the exception");
+            }
+
+            Assert.That(m_store.Folder(m_a.ID).Name, Is.EqualTo("A"));
+            Assert.That(m_store.Item(m_shirt.ID).Name, Is.EqualTo("shirt"));
+            Assert.That(m_store.HasFolder(old.ID), Is.True);
+            Assert.That(m_store.HasItem(junk.ID), Is.True, "what is in a folder a failed purge kept stays");
+            Assert.That(m_store.GetAllFolders(m_agent).ToDictionary(f => f.ID, f => f.Version), Is.EquivalentTo(versions));
+        }
     }
 }

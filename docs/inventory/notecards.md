@@ -42,7 +42,7 @@ for every save, except the UDP upload, whose ID is `UUID.Combine(transaction, se
 | W1 | `Scene.CapsUpdateInventoryItemAsset` (`Scene.Inventory.cs`), reached by `UpdateNotecardAgentInventory` **and `UpdateScriptAgent`** (one handler, `InventoryCapsModule` line 191 to 193) | `CreateAsset(item.Name, ..., item.AssetType, data)`, `AddAsset`, then `UpdateItem` points the item at it. The asset's type is the **item's** asset type, whatever its inventory type | the agent | yes: `item.AssetID` before the update | check whenever the asset type being stored is a notecard (not only when the inventory type is), rule (b) against the item's old asset, before `AddAsset` |
 | W2 | `AssetXferUploader.StoreUploadedAsset`, at completion of a UDP upload (`SendCompleteMessage`), one packet or Xfer | stores the viewer's bytes under `Combine(transaction, secure session)` with the **type the viewer named** in `AssetUploadRequest`, before any item names it (ADR inventory/0002 point 9) | `ourClient` | no | check at completion when the type is a notecard, rule (a) only; a record that cannot be written means the upload is reported failed and the asset is not stored |
 | W3 | `AssetXferUploader.DoCreateItem` (UDP upload with an item created from it, `RequestCreateInventoryItem`) | stores through W2's `StoreUploadedAsset` (once), then adds a new item whose type is the **create request's** (it can differ from the stored asset's) | `ourClient` | no (a new item) | the same call as W2; a mismatch between the item's type and the stored asset's is handled at the copy (the asset's type must be a notecard) |
-| W4 | `AgentAssetTransactions.RequestUpdateInventoryItem` (UDP `UpdateInventoryItem` with a transaction ID) | no store (already stored by W2), `StoreUploadedAsset` is a no-op, then `UpdateItem` points the item at `Combine(transaction, secure session)` | the agent | yes: the stored item's `AssetID` (`CheckUpdate` clones the stored item) | rule (b) against that asset, before the item is updated |
+| W4 | **Retired 2026-11-22**: `AgentAssetTransactions.RequestUpdateInventoryItem` (UDP `UpdateInventoryItem` with a transaction ID), removed with the five UDP inventory writers ([udp-writers-migration.md](udp-writers-migration.md)) | it pointed the item at `Combine(transaction, secure session)` after rule (b); the same save is W6 now, from a viewer with AIS on | n/a | n/a | n/a: a viewer with AIS off cannot update an item at all, and a UDP upload it made is stored (W2) but named by no item |
 | W5 | `AgentAssetTransactions.RequestUpdateTaskInventoryItem` (UDP `UpdateTaskInventory` with a transaction), from `Scene.UpdateTaskInventory` | sets `asset.Type = item.Type`, `AddAsset` again (a no-op for an ID already stored: the first store's type stays), then `UpdateTaskInventoryItemAsset` points the task item at it | the agent | yes: the task item's `AssetID` | rule (b) against that asset, before the item is pointed |
 | W6 | AISv3 `PATCH /item/{id}` with `hash_id` (`AisService.cs` 1066 to 1073) | stores nothing; sets the item's asset to `Combine(hash_id, secure session)`. The ID cannot be chosen, the asset is whatever W2 stored | the agent | **no**: the inventory service is not touched | none; relies on W2's check at completion. Limit: rule (b) is not available on this path, so a notecard saved this way keeps only what the saver still holds |
 | W7 | `TaskInventoryCapsModule.Create` (`CreateTaskInventoryItem`, notecard) | server-made notecard, `count 0`, text up to 64 KiB | the agent | no (a new item) | recorded as checked with nothing |
@@ -69,7 +69,7 @@ What the rows show:
 - **Rule (b) on the AISv3 path** (W6) is the one place the ADR's design cannot know the replaced item. The notecard saved there keeps the
   entitlements rule (a) gave it at upload. The inventory service therefore carries the replaced notecard's rows to the new asset on a `hash_id`
   update (the review's fix 2). Since stage 3 the region offers both notecard capabilities, so a Linden-derived viewer does not take this path for
-  notecards at all; Firestorm's UDP fallback still can, and its item update (UDP `UpdateInventoryItem`) applies rule (b).
+  notecards at all; Firestorm's UDP upload fallback still can, and names the upload through AISv3 `hash_id` (W6), which carries the rows (the UDP item update that used to apply rule (b) is retired).
 
 ## Audit 2: every reader of an embedded item
 
@@ -107,7 +107,7 @@ Rows are written once (`INSERT IGNORE`), in one transaction with the checked row
 include modify, copy and transfer), or (b) the notecard being replaced had accepted the same item and asset (its row is kept, with its saver and masks). Anything
 else stays in the text and is not accepted; a save is never refused because of an embedded item. A notecard over the size limit is refused and the viewer is
 told. **A record that cannot be written refuses the save**: the capability answers an empty update, the UDP upload is reported failed and the asset is not
-stored (so a viewer never names it to the inventory service), a UDP item update leaves the item on its old asset, and a script's `iwMakeNotecard` gets the
+stored (so a viewer never names it to the inventory service), an AISv3 `hash_id` update whose rows cannot be carried leaves the item on its old asset (`503`), and a script's `iwMakeNotecard` gets the
 failure its asset write would give. A process with no record registered fails closed.
 
 **A copy** (`CopyInventoryFromNotecard`): the notecard must be readable by the transfer's own tests (`CanViewNotecard` for an inventory or library notecard,
@@ -154,7 +154,7 @@ The capability takes `{task_id, item_id}` and answers `{uploader, state: "upload
 
 | What fails | What happens |
 | --- | --- |
-| The record cannot be written at a save | the save is refused: capability `error` and an alert; UDP upload reported failed and not stored; a UDP item update leaves the item on its old asset; `iwMakeNotecard` reports its own failure |
+| The record cannot be written at a save | the save is refused: capability `error` and an alert; UDP upload reported failed and not stored; an AISv3 `hash_id` update whose rows cannot be carried is a `503` and leaves the item on its old asset; `iwMakeNotecard` reports its own failure |
 | The notecard is over `notecard_max_bytes` | refused, "That notecard is too large to save." |
 | The record cannot be read at a copy | refused, "try again later"; never taken as a legacy notecard |
 | A legacy notecard whose item its creator does not hold (or a library item), or an asset not stored as a notecard, or over the size limit | refused, "That item is not available from this notecard."; remembered for 5 minutes per asset, at most 1000 assets, per region process |
