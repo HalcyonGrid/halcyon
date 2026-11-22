@@ -63,10 +63,10 @@ namespace Halcyon.ImBridge.Tests
 
             // Every key the settings class reads is described in the sample (commented out, so each shows its default), and every secret says where it comes from.
             string text = Read("bin", "imbridge.sample.toml");
-            foreach (string key in new[] { "port", "core_connection_string", "offline_secret", "offline_upstream", "service_avatar_id", "xmpp_domain", "xmpp_server_host", "xmpp_component_secret",
+            foreach (string key in new[] { "port", "core_connection_string", "offline_secret", "grid_key", "offline_upstream", "service_avatar_id", "xmpp_domain", "xmpp_server_host", "xmpp_component_secret",
                 "user_server_url", "grid_server_url", "rate_per_minute", "ping_interval_seconds", "account_state_cache_seconds" })
                 Assert.That(text, Does.Contain(key), key);
-            Assert.That(Regex.IsMatch(text, "(?m)^\\s*(token|core_connection_string|offline_secret|xmpp_component_secret|xmpp_admin_password)\\s*="), Is.False, "a secret is never given a value in the sample");
+            Assert.That(Regex.IsMatch(text, "(?m)^\\s*(token|core_connection_string|offline_secret|grid_key|xmpp_component_secret|xmpp_admin_password)\\s*="), Is.False, "a secret is never given a value in the sample");
 
             Assert.That(Read("docs", "configuration.md"), Does.Contain("## The instant-message bridge").And.Contain("`offline_upstream`"));
         }

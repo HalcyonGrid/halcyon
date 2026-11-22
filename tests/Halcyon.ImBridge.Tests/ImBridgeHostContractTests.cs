@@ -27,6 +27,7 @@ namespace Halcyon.ImBridge.Tests
             {
                 { "HALCYON__IMBRIDGE__CORE_CONNECTION_STRING", "Server=never-opened;Database=none;Password=process-test-db-password;" },
                 { "HALCYON__IMBRIDGE__OFFLINE_SECRET", "process-test-offline-secret-0123456789-abcdef" },
+                { "HALCYON__IMBRIDGE__GRID_KEY", "process-test-grid-key-0123456789" },
                 { "HALCYON__IMBRIDGE__SERVICE_AVATAR_ID", "11111111-2222-3333-4444-555555555555" },
                 { "HALCYON__IMBRIDGE__XMPP_DOMAIN", "example.test" },
                 { "HALCYON__IMBRIDGE__XMPP_SERVER_HOST", "xmpp-server.invalid" },

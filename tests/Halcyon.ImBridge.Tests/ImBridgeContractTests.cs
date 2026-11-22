@@ -65,6 +65,7 @@ namespace Halcyon.ImBridge.Tests
                 Token = "im-bridge-contract-test-token-01",
                 CoreConnectionString = "Server=never-opened;Database=none;",
                 OfflineSecret = Secret,
+                GridKey = "grid-key-for-the-contract-tests",
                 ServiceAvatarId = Guid.NewGuid().ToString(),
                 XmppDomain = "example.test",
                 XmppServerHost = "xmpp.example.test",

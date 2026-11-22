@@ -177,6 +177,7 @@ namespace Halcyon.IntegrationTests.Viewer
                 { "HALCYON__IMBRIDGE__BEHIND_TLS_PROXY", "true" },
                 { "HALCYON__IMBRIDGE__CORE_CONNECTION_STRING", HalcyonDatabase.CoreConnectionString },
                 { "HALCYON__IMBRIDGE__OFFLINE_SECRET", OfflineSecret },
+                { "HALCYON__IMBRIDGE__GRID_KEY", GridEndpoints.Key },
                 { "HALCYON__IMBRIDGE__OFFLINE_UPSTREAM", "none" },
                 { "HALCYON__IMBRIDGE__SERVICE_AVATAR_ID", m_service.Id.ToString() },
                 { "HALCYON__IMBRIDGE__XMPP_DOMAIN", Domain },

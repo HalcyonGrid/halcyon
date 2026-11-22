@@ -36,7 +36,7 @@ object ([security.md](security.md#the-grid-key-is-the-grids-root-secret-and-ther
   and the process logs **one warning** at start. A key that is not set at all is refused even then. Prefer a real key.
 - **`bin/Halcyon.sample.toml` no longer sets the keys** (they are commented out with the instructions), and `[Network] user_send_key` and `user_recv_key` have no default (nothing checks them yet).
 - **Every call to a region's XML-RPC and REST interregion endpoints now carries `Authorization: Basic base64(key:key)`** with the grid key, checked before the body is read. Halcyon's own senders send it: the regions,
-  the user server's `expect_user`, and the instant-message bridge, which has a new setting, `[ImBridge] grid_key` (`HALCYON__IMBRIDGE__GRID_KEY`; the Compose phone overlay and `grid init --emit` set it). **A process
+  the user server's `expect_user`, and the instant-message bridge, which has a new required setting, `[ImBridge] grid_key` (`HALCYON__IMBRIDGE__GRID_KEY`; a bridge without it does not start; the Compose phone overlay and `grid init --emit` set it). **A process
   that is not Halcyon at this version is refused:** the old release line's user server cannot log anyone in to a new region (`expect_user`), its regions' instant messages, friends' presence and
   `land_data` calls are refused by a new region, and the old line's `check` and the website toolkit's calls to those methods get `401`: upgrade the processes of a grid together, regions and servers at once.
   `grid_instant_message`, `presence_update_bulk`, `terminate_friend`, `land_data`, `check` and `expect_user` are reachable only at `/xmlrpc/<method>`, not as a method named in a POST to `/`.

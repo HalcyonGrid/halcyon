@@ -42,7 +42,7 @@ namespace Halcyon.ImBridge
         /// <summary>The secret path segment of the region's offline URL (<c>offline_secret</c> or <c>offline_secret_file</c>), 32 or more URL-safe characters. Never logged.</summary>
         public string OfflineSecret { get; set; } = String.Empty;
 
-        /// <summary>The grid key (the regions' <c>[Network] grid_send_key</c>): the bridge sends it as the <c>Authorization</c> header of its <c>grid_instant_message</c> calls, which a region refuses without it (handoff brief 64 stage a). A secret (environment <c>HALCYON__IMBRIDGE__GRID_KEY</c> or <c>grid_key_file</c>); empty sends no header, and every region then refuses the bridge's messages.</summary>
+        /// <summary>The grid key (the regions' <c>[Network] grid_send_key</c>): the bridge sends it as the <c>Authorization</c> header of its <c>grid_instant_message</c> calls, which a region refuses without it (handoff brief 64 stage a). A secret (environment <c>HALCYON__IMBRIDGE__GRID_KEY</c> or <c>grid_key_file</c>); required: a bridge without it does not start, because every region would refuse its messages.</summary>
         public string GridKey { get; set; } = String.Empty;
 
         /// <summary>
@@ -230,6 +230,11 @@ namespace Halcyon.ImBridge
                     + MinimumOfflineSecretLength + " or more URL-safe random characters, the path segment of the regions' OfflineMessageURL).";
             else if (OfflineSecret.Length < MinimumOfflineSecretLength || !UrlSafe.IsMatch(OfflineSecret))
                 yield return "[ImBridge] offline_secret must be " + MinimumOfflineSecretLength + " or more characters of A-Z a-z 0-9 - . _ ~ (it is a path segment in a URL).";
+
+            // The regions refuse an instant message without the grid key (handoff brief 64 stage a), so a bridge without it would start and then deliver nothing: it does not start.
+            if (String.IsNullOrWhiteSpace(GridKey) || Halcyon.Framework.GridKeySettings.IsDefault(GridKey))
+                yield return "[ImBridge] grid_key is not set, or is the literal null (set " + EnvironmentName("grid_key") + ", or grid_key_file to a file that holds it: the grid key, the regions' [Network] grid_send_key). "
+                    + "Without it every region refuses the bridge's instant messages.";
 
             switch (OfflineUpstream)
             {
