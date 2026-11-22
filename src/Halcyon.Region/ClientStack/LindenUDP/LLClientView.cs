@@ -12007,6 +12007,16 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             //m_log.Debug("ClientView.ProcessPackets.cs:ProcessInPacket() - Got transfer request");
 
             TransferRequestPacket transfer = (TransferRequestPacket)Pack;
+
+            // The transfer of an asset by ID is retired (docs/legacy-viewer-paths.md item 2): Firestorm and Cool VL Viewer ask for one only when the region offers no
+            // ViewerAsset, and Aperture serves it always. A viewer that asks anyway is told the asset is missing, as the transfer's own error says, so it does not wait.
+            // What stays are the transfers of an item in an object or an inventory (source 3) and of the estate covenant (source 4): no viewer has another way to read those.
+            if (transfer.TransferInfo.SourceType == (int)SourceType.Asset)
+            {
+                SendAssetError(new AssetRequestInfo(transfer, this));
+                return true;
+            }
+
             //m_log.Debug("Transfer Request: " + transfer.ToString());
             // Validate inventory transfers
             // Has to be done here, because AssetCache can't do it

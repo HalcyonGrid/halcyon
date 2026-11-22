@@ -19,6 +19,15 @@ release notes name each item). Items are newest first within their release. This
    It applies the numbered scripts the database has not had, records each one, and is safe to repeat ([database.md](database.md#upgrading-a-database) has the list).
 3. **Read the items below** for the release you are going to, then start the grid servers and the regions.
 
+## Legacy viewer paths retired (handoff brief 19)
+
+**Nothing to run, no table or setting changes.** Viewers are asked which of their old paths they still use ([legacy-viewer-paths.md](legacy-viewer-paths.md) has the evidence from the source of
+Firestorm's OpenSim build, Cool VL Viewer and Kokua); a path goes only when every target viewer prefers the modern one. What a resident or an operator may notice, per retirement:
+
+- **The UDP transfer of an asset by ID is gone.** A viewer that asks for an asset this way (`TransferRequest` of source type 2) is told the asset is missing. Firestorm and Cool VL Viewer ask only when
+  the region has no `ViewerAsset`, and Aperture always provides it, so no target viewer does; an old viewer that has no `ViewerAsset` loses sounds, animations, landmarks, clothing and the like until it is updated.
+  **Still served over UDP**: an item in an object or in an inventory (scripts and notecards in a prim, the script editor) and the estate covenant, and every texture (`RequestImage`: avatar baked textures need it).
+
 ## Security: a user with no presence who is not in a group is no longer a member
 
 **Nothing to do.** The permissions module treated a user the region had no avatar for (the offline owner of a script) as a member of **every** group for the checks that only ask "is a member": group-shared objects (modify,
