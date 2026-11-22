@@ -19,6 +19,31 @@ release notes name each item). Items are newest first within their release. This
    It applies the numbered scripts the database has not had, records each one, and is safe to repeat ([database.md](database.md#upgrading-a-database) has the list).
 3. **Read the items below** for the release you are going to, then start the grid servers and the regions.
 
+## Security: a region or server with no grid key, or the key `null`, no longer starts (handoff brief 64 stage a)
+
+**Read this one before you start anything.** The grid key (`[Network] grid_send_key` and `grid_recv_key` in a region, and the keys in `UserServer_Config.xml`, `GridServer_Config.xml` and
+`MessagingServer_Config.xml`) is the grid's root secret, and its default was the literal text `null`, which nothing refused. With it, anyone who could reach a region's HTTP port could log in as any avatar and rez any
+object ([security.md](security.md#the-grid-key-is-the-grids-root-secret-and-there-is-no-default-handoff-brief-64)).
+
+- **A process whose key is unset, empty or `null` now refuses to start**, with one fatal line that names the setting (the attribute, in a server's XML file) and says how to make a key. Each of the send and the receive
+  keys is checked. **Nothing to do if your configuration already sets real keys** (the Compose files, `halcyon-admin grid init` and the developer grid already do: the Compose test grid's key is a public test string,
+  `halcyon-test-grid-key`, and is for the test grid only; set `HALCYON_GRID_KEY` for anything else).
+- **If it stops with that line**, give every process of the grid the **same long random secret** (`openssl rand -hex 32`; `grid init` writes one): in a region `[Network] grid_send_key` and `grid_recv_key` (or
+  `HALCYON__NETWORK__GRID_SEND_KEY` and `..._RECV_KEY`); in the three XML files `grid_send_key`, `grid_recv_key`, the `user_*`, `asset_*` and `sim_*` pairs you have, as `$HALCYON_GRID_KEY` or the value. The
+  grid server's `sim_recv_key` must equal the regions' `grid_send_key`, and its `sim_send_key` the regions' `grid_recv_key`. A value that starts with `$` and names an environment variable that is not set is refused
+  too (it used to be used as the key, text anyone can read in the file).
+- **A deliberately insecure grid** (a throwaway on one machine) may set `[Network] allow_insecure_grid_key = true` in a region, or `allow_insecure_grid_key="true"` in a server's file: the literal `null` is then accepted
+  and the process logs **one warning** at start. A key that is not set at all is refused even then. Prefer a real key.
+- **`bin/Halcyon.sample.toml` no longer sets the keys** (they are commented out with the instructions), and `[Network] user_send_key` and `user_recv_key` have no default (nothing checks them yet).
+- **Every call to a region's XML-RPC and REST interregion endpoints now carries `Authorization: Basic base64(key:key)`** with the grid key, checked before the body is read. Halcyon's own senders send it: the regions,
+  the user server's `expect_user`, and the instant-message bridge, which has a new setting, `[ImBridge] grid_key` (`HALCYON__IMBRIDGE__GRID_KEY`; the Compose phone overlay and `grid init --emit` set it). **A process
+  that is not Halcyon at this version is refused:** the old release line's user server cannot log anyone in to a new region (`expect_user`), its regions' instant messages, friends' presence and
+  `land_data` calls are refused by a new region, and the old line's `check` and the website toolkit's calls to those methods get `401`: upgrade the processes of a grid together, regions and servers at once.
+  `grid_instant_message`, `presence_update_bulk`, `terminate_friend`, `land_data`, `check` and `expect_user` are reachable only at `/xmlrpc/<method>`, not as a method named in a POST to `/`.
+- **A body over its bound is `413`, unread**: 32 MiB for an agent, 64 MiB for an object in XML, 32 MiB for an object in protobuf, 16 KiB for a neighbour message and the Plus calls, 1 MiB for an XML-RPC call (the bounds
+  and the measured sizes are in [configuration.md](configuration.md#what-the-interregion-endpoints-of-a-region-take); no sound sender is near them).
+- **A fault no longer carries a stack trace or an exception's text**: the caller gets `Internal error` (XML-RPC) or `Error`; the log has the exception and the caller's address.
+
 ## Legacy viewer paths retired (handoff brief 19)
 
 **Nothing to run, no table or setting changes.** Viewers are asked which of their old paths they still use ([legacy-viewer-paths.md](legacy-viewer-paths.md) has the evidence from the source of

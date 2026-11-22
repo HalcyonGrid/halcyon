@@ -458,6 +458,25 @@ every user: **anyone may change the environment, the estate settings, parcels an
 default was `false`, so a hand-written configuration that left the key out had no permissions at all (`bin/Halcyon.sample.toml` has always set it `true`, and the Compose grid and `grid init` use it). See
 [upgrading.md](upgrading.md#security-serverside_object_permissions-now-defaults-to-true-review-of-llsetenvironment).
 
+## The grid key is the grid's root secret, and there is no default (handoff brief 64)
+
+Fixed: **a region whose configuration never set `[Network] grid_send_key` accepted the header `Authorization: Basic bnVsbDpudWxs` from anyone who could reach its HTTP port**, and the same default was in the user,
+grid and messaging servers' files. The key was the literal text `null`, and nothing refused it. Every call another region, the user server or the messaging server makes to a region carries that header
+(`Basic base64(key:key)`), so **with the default key anyone who could reach a region's HTTP port could log in as any avatar and rez any object**: `/agent/` (pre-register any avatar's circuit under any session
+and kick the avatar who is there, change a neighbour's copy of an agent's position, groups, appearance and attachments), `/object/` and `/object2/` (rez any object with any owner, creator, permissions and scripts, and
+**delete any object in the region by id**), `expect_user`, and the neighbour messages (a forged neighbour made the region send **its grid key** to an address the caller chose). **Every earlier release has it, the old
+release line included**; it needed a region (or a grid) configured by hand without the key, since the shipped sample set `null` explicitly and the Compose grids and `grid init` set a real key. Five XML-RPC methods
+had no key at all: **`grid_instant_message`** (a forged IM from any sender, in any dialog: an offer, a lure, a group notice; dialog 39 made a calling card from the forged sender), **`presence_update_bulk`** and
+**`terminate_friend`** (a forged presence, a forged end of a friendship), **`land_data`** (a parcel's metadata by region handle) and `check`. Bodies were read in full before the key was looked at, so a caller without it
+could also make a region buffer any amount of memory; a failing XML-RPC call returned the exception's text and stack to the caller; and the key was compared with `==`.
+
+Now: a process whose key is unset, empty or `null` **does not start** (`[Network] allow_insecure_grid_key = true` is the explicit, warned way to run an insecure throwaway grid); the send and the receive key are each
+checked; the key is compared in constant time (`CryptographicOperations.FixedTimeEquals`); **every interregion endpoint checks the key from the headers before it reads the body, and bounds the body** (table in
+[configuration.md](configuration.md#what-the-interregion-endpoints-of-a-region-take)); the five unauthenticated XML-RPC methods, and `expect_user`, need the key in the `Authorization` header and are reachable only at
+`/xmlrpc/<method>`; and no remote caller is ever sent an exception's text or a stack trace (the log has it, with the caller's address). XML-RPC with a `DOCTYPE` was checked: it is refused as invalid XML before it is parsed.
+**What this does not do** (handoff brief 64 stages b and c): the key is still a bearer secret that works for every request, travels in clear text over plain HTTP unless a proxy or TLS is in front, and a holder of the
+real key can still do everything above. **Rotate the key if a region ran on the default**; if one did, treat what the key could do as done (look for objects rezzed by an owner who was not in the region).
+
 ## A user who is not in a group is not a member of it
 
 Fixed: the permissions module's "is this user in the group?" question used to be answered **yes** for any user the region had no presence for (no avatar in the region: the offline owner of a script, a user

@@ -142,6 +142,10 @@ The Windows build does not set file modes: it says so, and you keep the output d
 
 ## Running a second time
 
+**The grid key** (`HALCYON_GRID_KEY` in `secrets/secrets.env`) is the one secret every process shares, and the grid's root secret: whoever holds it can log in as any avatar and rez any object in any region. `grid init`
+generates it at random and gives it to every process (the regions' `grid_send_key` and `grid_recv_key`, the three servers' XML files, and the instant-message bridge's `grid_key`). A process started with no key, an empty one or the
+literal `null` refuses to start ([configuration.md](configuration.md#network)); the only way past that is the explicit `allow_insecure_grid_key`, which is for a throwaway grid and logs a warning.
+
 `grid init` is idempotent. With the same answers a second run changes nothing and says what it kept. **It never overwrites a file that exists and differs** unless you pass `--force`, which replaces what differs and keeps the old file as `NAME.bak`
 (`NAME.bak.1`, ... if that exists; a secret's backup is as private as the secret). It **never rewrites a secret that is in `secrets/secrets.env`**, with or without `--force`: to change one, delete its line, run again with
 `--force`, and restart what uses it. New options add new secrets, **merged**: turning on `--shared-store compose` or `--metrics compose` on a later run appends the store's password to `secrets/secrets.env` and the connection to the user server's and the inventory service's secret files (`MERGED` in the summary, a comment marking what was added), creates the new secret files, and changes no value that was there. The other files (`compose.yaml`, the configuration) are not edited without `--force`: the summary says which were kept, and `--force` brings them up to date (the old ones kept as `.bak`). `--dry-run` prints every step and file and changes nothing: it makes no database
