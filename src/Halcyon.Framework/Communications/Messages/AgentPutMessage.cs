@@ -173,7 +173,7 @@ namespace Halcyon.Framework.Communications.Messages
             ProtoBuf.Serializer.PrepareSerializer<AgentPutMessage>();
         }
 
-        internal static AgentPutMessage FromAgentData(AgentData data)
+        public static AgentPutMessage FromAgentData(AgentData data)
         {
             AgentPutMessage message = new AgentPutMessage
             {

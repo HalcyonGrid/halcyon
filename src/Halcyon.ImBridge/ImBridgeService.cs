@@ -49,7 +49,7 @@ namespace Halcyon.ImBridge
                 ImBridgeSettings.SectionName, "IM BRIDGE", "imbridge.toml", ImBridgeSettings.FromConfig, (builder, settings) => Configure(builder, settings, create))
             {
                 // Every secret is accepted from the environment or a _file key and refused in the settings file, like the token.
-                SecretKeys = new[] { "core_connection_string", "offline_secret", "xmpp_component_secret", "xmpp_admin_password" },
+                SecretKeys = new[] { "core_connection_string", "offline_secret", "xmpp_component_secret", "xmpp_admin_password", "grid_key" },
             };
         }
 
@@ -164,7 +164,7 @@ namespace Halcyon.ImBridge
         public static ImBridgeRuntime Create(ImBridgeSettings settings)
         {
             ImStore store = new ImStore(settings.CoreConnectionString);
-            GridClient grid = new GridClient(settings.UserServerUrl, settings.GridServerUrl, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(3));
+            GridClient grid = new GridClient(settings.UserServerUrl, settings.GridServerUrl, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(3), settings.GridKey);
 
             ComponentStream stream = null;
             BridgeMessenger messenger = null;

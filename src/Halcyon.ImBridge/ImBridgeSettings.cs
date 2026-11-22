@@ -42,6 +42,9 @@ namespace Halcyon.ImBridge
         /// <summary>The secret path segment of the region's offline URL (<c>offline_secret</c> or <c>offline_secret_file</c>), 32 or more URL-safe characters. Never logged.</summary>
         public string OfflineSecret { get; set; } = String.Empty;
 
+        /// <summary>The grid key (the regions' <c>[Network] grid_send_key</c>): the bridge sends it as the <c>Authorization</c> header of its <c>grid_instant_message</c> calls, which a region refuses without it (handoff brief 64 stage a). A secret (environment <c>HALCYON__IMBRIDGE__GRID_KEY</c> or <c>grid_key_file</c>); empty sends no header, and every region then refuses the bridge's messages.</summary>
+        public string GridKey { get; set; } = String.Empty;
+
         /// <summary>
         /// What happens to an offline message the bridge does not consume: <c>none</c> (it is not stored) or <c>legacy</c> (it is relayed to a store that speaks the legacy offline protocol, the
         /// website toolkit's page or an operator's own). There is no mode for Halcyon's built-in offline message service: the bridge and that service are exclusive on a grid
@@ -178,6 +181,7 @@ namespace Halcyon.ImBridge
             PublicUrl = config.GetString("public_url", PublicUrl);
             CoreConnectionString = ReadSecret(config, "core_connection_string", CoreConnectionString);
             OfflineSecret = ReadSecret(config, "offline_secret", OfflineSecret);
+            GridKey = ReadSecret(config, "grid_key", GridKey);
             OfflineUpstream = config.GetString("offline_upstream", OfflineUpstream).Trim().ToLowerInvariant();
             OfflineUpstreamUrl = config.GetString("offline_upstream_url", OfflineUpstreamUrl);
             ServiceAvatarId = config.GetString("service_avatar_id", ServiceAvatarId);

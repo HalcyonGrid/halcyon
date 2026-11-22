@@ -43,6 +43,7 @@ using Halcyon.Framework.Servers;
 using Halcyon.Framework.Servers.HttpServer;
 using Halcyon.Region.Framework.Interfaces;
 using Halcyon.Region.Framework.Scenes;
+using Halcyon.Region.CoreModules.ServiceConnectors.Interregion;
 
 namespace Halcyon.Client.Linden
 {
@@ -125,12 +126,14 @@ namespace Halcyon.Client.Linden
         protected void AddHttpHandlers()
         {
             //we will add our handlers to the first scene we received, as all scenes share a http server. But will this ever change?
-            m_firstScene.CommsManager.HttpServer.AddXmlRPCHandler("expect_user", ExpectUser);
+            // expect_user pre-registers an agent's circuit as a root agent: it needs the grid key in the Authorization header (checked before the body is read, which is bounded) on
+            // top of the key in its parameters, and is reachable only at /xmlrpc/expect_user. logoff_user is checked by the agent's secure session or the region secret, and bounded
+            // (handoff brief 64 stage a).
+            m_firstScene.CommsManager.HttpServer.AddStreamHandler(InterregionXmlRpc.Handler("expect_user", ExpectUser, _gridSendKey));
             m_firstScene.CommsManager.HttpServer.AddXmlRPCHandler("logoff_user", LogOffUser);
 
             // New Style service interface
-            m_firstScene.CommsManager.HttpServer.AddStreamHandler(new XmlRpcStreamHandler("POST", Util.XmlRpcRequestPrefix("expect_user"), ExpectUser));
-            m_firstScene.CommsManager.HttpServer.AddStreamHandler(new XmlRpcStreamHandler("POST", Util.XmlRpcRequestPrefix("logoff_user"), LogOffUser));
+            m_firstScene.CommsManager.HttpServer.AddStreamHandler(new XmlRpcStreamHandler("POST", Util.XmlRpcRequestPrefix("logoff_user"), LogOffUser) { MaxRequestBytes = InterregionBounds.XmlRpcControlBytes });
         }
 
 
@@ -156,7 +159,7 @@ namespace Halcyon.Client.Linden
             XmlRpcResponse resp = new XmlRpcResponse();
 
             //check the send key
-            if (request.ParamsGeneric.Count < 2 || (string)request.ParamsGeneric[1] != _gridSendKey)
+            if (request.ParamsGeneric.Count < 2 || !GridKeyEquals(request.ParamsGeneric[1] as string, _gridSendKey))
             {
                 Hashtable respdata = new Hashtable();
                 respdata["success"] = "FALSE";
@@ -277,6 +280,14 @@ namespace Halcyon.Client.Linden
             }
 
             return resp;
+        }
+
+        /// <summary>The key in expect_user's parameters against this region's own: compared in constant time, and an empty key is never a match.</summary>
+        private static bool GridKeyEquals(string given, string expected)
+        {
+            if (String.IsNullOrEmpty(given) || String.IsNullOrEmpty(expected))
+                return false;
+            return System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(System.Text.Encoding.UTF8.GetBytes(given), System.Text.Encoding.UTF8.GetBytes(expected));
         }
 
         // Grid Request Processing

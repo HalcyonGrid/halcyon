@@ -37,6 +37,7 @@ using Halcyon.Framework;
 using Halcyon.Framework.Servers.HttpServer;
 using Halcyon.Region.Framework.Interfaces;
 using Halcyon.Region.Framework.Scenes;
+using Halcyon.Region.CoreModules.ServiceConnectors.Interregion;
 
 namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
 {
@@ -47,6 +48,16 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
 
         // private bool m_Enabled = false;
         protected List<Scene> m_Scenes = new List<Scene>();
+
+        /// <summary>The grid key the interregion calls to other regions carry, which is this region's own <c>[Network] grid_send_key</c>.</summary>
+        protected string GridKey
+        {
+            get
+            {
+                lock (m_Scenes)
+                    return m_Scenes.Count > 0 ? m_Scenes[0].GridSendKey : null;
+            }
+        }
         protected Dictionary<UUID, ulong> m_UserRegionMap = new Dictionary<UUID, ulong>();
 
         public event UndeliveredMessage OnUndeliveredMessage;
@@ -69,12 +80,10 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
             {
                 if (m_Scenes.Count == 0)
                 {
-                    scene.CommsManager.HttpServer.AddXmlRPCHandler("grid_instant_message", processXMLRPCGridInstantMessage);
-                    scene.CommsManager.HttpServer.AddXmlRPCHandler("gridwide_host_ban", processGridwideHostBan);
-
-                    // New Style
-                    scene.CommsManager.HttpServer.AddStreamHandler(new XmlRpcStreamHandler("POST", Util.XmlRpcRequestPrefix("grid_instant_message"), processXMLRPCGridInstantMessage));
-                    scene.CommsManager.HttpServer.AddStreamHandler(new XmlRpcStreamHandler("POST", Util.XmlRpcRequestPrefix("gridwide_host_ban"), processGridwideHostBan));
+                    // A forged IM (any sender, any dialog: an offer, a lure, a group notice, a calling card) needed no key at all: it needs the grid key, checked before the body is read, with the
+                    // body bounded, and is reachable only at /xmlrpc/<method> (handoff brief 64 stage a). The senders are doIMSending here and the instant-message bridge.
+                    scene.CommsManager.HttpServer.AddStreamHandler(InterregionXmlRpc.Handler("grid_instant_message", processXMLRPCGridInstantMessage, scene.GridSendKey));
+                    scene.CommsManager.HttpServer.AddStreamHandler(InterregionXmlRpc.Handler("gridwide_host_ban", processGridwideHostBan, scene.GridSendKey));
                 }
 
                 scene.RegisterModuleInterface<IMessageTransferModule>(this);
@@ -657,7 +666,7 @@ namespace Halcyon.Region.CoreModules.Avatar.InstantMessage
                 string url = "http://" + reginfo.ExternalHostName + ":" + reginfo.HttpPort;
                 string methodName = "grid_instant_message";
                 XmlRpcRequest GridReq = new XmlRpcRequest(methodName, SendParams);
-                XmlRpcResponse GridResp = GridReq.Send(Util.XmlRpcRequestURI(url, methodName), 3000);
+                XmlRpcResponse GridResp = GridReq.SendWithGridKey(Util.XmlRpcRequestURI(url, methodName), 3000, GridKey);
 
                 Hashtable responseData = (Hashtable)GridResp.Value;
 

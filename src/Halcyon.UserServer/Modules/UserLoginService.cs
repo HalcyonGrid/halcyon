@@ -549,7 +549,7 @@ namespace Halcyon.Grid.UserServer.Modules
                 // Send
                 const string METHOD_NAME = "expect_user";
                 XmlRpcRequest GridReq = new XmlRpcRequest(METHOD_NAME, SendParams);
-                XmlRpcResponse GridResp = GridReq.Send(Util.XmlRpcRequestURI(regionInfo.httpServerURI, METHOD_NAME), 6000);
+                XmlRpcResponse GridResp = GridReq.SendWithGridKey(Util.XmlRpcRequestURI(regionInfo.httpServerURI, METHOD_NAME), 6000, m_config.GridSendKey);
 
                 if (!GridResp.IsFault)
                 {

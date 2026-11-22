@@ -259,7 +259,15 @@ namespace Halcyon.Region.CoreModules.Plus
                 return "Unauthorized";
             }
 
-            OSDMap map = (OSDMap)OSDParser.DeserializeJson(httpRequest.InputStream);
+            // The claim and the abandon are a pair of ids: the key has been checked, and no more than the control bound is read (handoff brief 64 stage a).
+            byte[] body;
+            if (!Halcyon.Region.CoreModules.ServiceConnectors.Interregion.InterregionBounds.TryRead(httpRequest.InputStream, httpRequest, Halcyon.Region.CoreModules.ServiceConnectors.Interregion.InterregionBounds.ControlBytes, out body))
+            {
+                httpResponse.StatusCode = 413;
+                return "Too large";
+            }
+
+            OSDMap map = (OSDMap)OSDParser.DeserializeJson(new MemoryStream(body));
 
             UUID parcelID = map["parcel_id"].AsUUID();
             UUID userID = map["user_id"].AsUUID();

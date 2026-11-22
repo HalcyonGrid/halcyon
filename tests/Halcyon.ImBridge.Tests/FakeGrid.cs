@@ -214,6 +214,9 @@ namespace Halcyon.ImBridge.Tests
         public ConcurrentQueue<Hashtable> Messages { get; } = new ConcurrentQueue<Hashtable>();
         public ConcurrentQueue<string> RawBodies { get; } = new ConcurrentQueue<string>();
 
+        /// <summary>The <c>Authorization</c> header of each request, in order (empty when there was none): a region refuses an instant message without the grid key.</summary>
+        public ConcurrentQueue<string> Authorizations { get; } = new ConcurrentQueue<string>();
+
         private async Task Loop()
         {
             try
@@ -237,6 +240,7 @@ namespace Halcyon.ImBridge.Tests
                 using (StreamReader reader = new StreamReader(context.Request.InputStream, Encoding.UTF8))
                     text = await reader.ReadToEndAsync();
                 RawBodies.Enqueue(text);
+                Authorizations.Enqueue(context.Request.Headers["Authorization"] ?? String.Empty);
                 XmlRpcRequest request = XmlRpcWire.DeserializeRequest(text);
                 Messages.Enqueue((Hashtable)request.ParamsGeneric[0]);
 
