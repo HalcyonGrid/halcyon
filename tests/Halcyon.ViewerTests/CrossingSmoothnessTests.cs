@@ -37,6 +37,58 @@ namespace Halcyon.IntegrationTests.Viewer
         /// <summary>The thresholds of the guard, from the baseline measured in handoff brief 63 stage 63a; see docs/crossings.md "The guard" for the runs, their loads and the margin.</summary>
         private static class Guard
         {
+            // THE BASELINE (handoff brief 63 stage 63a). Two runs of the whole fixture on 2026-11-22 (4 crossings each way per scenario), started with /proc/loadavg 2.11 and 2.19 and no other viewer test running on the machine; a run of 10 each way started at load 22 (another worktree's tests were running) is a spread witness and is inside every limit.
+            // Each limit is 1.5 times the largest value any baseline crossing of that scenario had, plus a floor (pop 0.3 m, speed change 0.3 m/s, first update 0.1 s, gap 0.3 s; the dip limit is the 0.35 m of CrossingBridgeTests).
+            // A pop is measured on the viewer's arrival clock, so it carries the harness's own scheduling noise (60 ms at 30 m/s is 1.8 m): that is why the flying limits are wide. Speed change is not guarded for running and jumping:
+            // they are not clean today (a runner drops to walking speed, 7.68 to 3.84 m/s, at the border; see docs/crossings.md "Known limits"), and RunningKeepsItsSpeedAcrossTheBorder is the characterisation.
+            // The gap is guarded for the vehicles only: a walker or a flier gets no updates while it moves steadily, a vehicle one a second.
+
+            /// <summary>The limits of one scenario: the largest pop (m), the largest dip (m), the largest change of speed across the border (m/s, either way), the longest from the border to the first update of the new region (s) and, for a vehicle (whose updates keep coming), the longest gap between updates in the window (s). NaN is not guarded.</summary>
+            public sealed record Limits(double Pop, double Dip, double SpeedChange, double FirstUpdate, double Gap);
+
+            // fly: 16 crossings; largest pop 1.85 m, dip 0.00 m, speed change 1.54 m/s, border to first update 0.061 s, gap 3.568 s
+            public static readonly Limits Fly = new Limits(3.10, 0.35, 2.65, 0.20, double.NaN);
+            // fly boosted: 16 crossings; largest pop 1.31 m, dip 0.00 m, speed change 1.08 m/s, border to first update 0.057 s, gap 5.274 s
+            public static readonly Limits FlyBoosted = new Limits(2.30, 0.35, 1.95, 0.19, double.NaN);
+            // jump: 16 crossings; largest pop 0.80 m, dip 0.00 m, speed change 3.84 m/s, border to first update 0.065 s, gap 1.583 s
+            public static readonly Limits Jump = new Limits(1.50, 0.35, double.NaN, 0.20, double.NaN);
+            // run: 16 crossings; largest pop 0.43 m, dip 0.00 m, speed change 3.84 m/s, border to first update 0.084 s, gap 3.636 s
+            public static readonly Limits Run = new Limits(0.95, 0.35, double.NaN, 0.23, double.NaN);
+            // vehicle 10 m/s: 16 crossings; largest pop 0.28 m, dip 0.00 m, speed change 0.18 m/s, border to first update 0.120 s, gap 0.997 s
+            public static readonly Limits Vehicle10 = new Limits(0.75, 0.35, 0.60, 0.29, 1.80);
+            // vehicle 20 m/s: 16 crossings; largest pop 0.52 m, dip 0.00 m, speed change 0.70 m/s, border to first update 0.039 s, gap 0.994 s
+            public static readonly Limits Vehicle20 = new Limits(1.10, 0.35, 1.35, 0.16, 1.80);
+            // vehicle 40 m/s: 16 crossings; largest pop 0.97 m, dip 0.00 m, speed change 1.45 m/s, border to first update 0.052 s, gap 0.994 s
+            public static readonly Limits Vehicle40 = new Limits(1.80, 0.35, 2.50, 0.18, 1.80);
+            // vehicle 5 m/s: 16 crossings; largest pop 0.10 m, dip 0.00 m, speed change 0.01 m/s, border to first update 0.039 s, gap 0.996 s
+            public static readonly Limits Vehicle5 = new Limits(0.45, 0.35, 0.35, 0.16, 1.80);
+            // vehicle 20 m/s at 30 degrees: 16 crossings; largest pop 0.42 m, dip 0.00 m, speed change 0.35 m/s, border to first update 0.051 s, gap 0.999 s
+            public static readonly Limits VehicleAngled = new Limits(0.95, 0.35, 0.85, 0.18, 1.80);
+            // walk: 16 crossings; largest pop 0.23 m, dip 0.00 m, speed change 0.00 m/s, border to first update 0.077 s, gap 4.923 s
+            public static readonly Limits Walk = new Limits(0.65, 0.35, 0.30, 0.22, double.NaN);
+        }
+
+        /// <summary>Every crossing of the scenario came out clean and within the limits.</summary>
+        private static void AssertWithin(IReadOnlyList<CrossingRun> runs, Guard.Limits limits)
+        {
+            List<string> broken = new List<string>();
+            foreach (CrossingRun r in runs)
+            {
+                string who = r.Scenario + " " + (r.East ? "A to B" : "B to A") + " #" + r.Repetition;
+                if (!r.Clean)
+                {
+                    broken.Add(who + ": " + r.Outcome + " " + r.Notes);
+                    continue;
+                }
+                CrossingAnalysis a = r.Avatar;
+                if (a.MaxPop > limits.Pop) broken.Add(who + ": pop " + F(a.MaxPop) + " m is over " + F(limits.Pop));
+                if (a.Dip > limits.Dip) broken.Add(who + ": dip " + F(a.Dip) + " m is over " + F(limits.Dip));
+                if (Math.Abs(a.SpeedChange) > limits.SpeedChange) broken.Add(who + ": the speed changed by " + F(a.SpeedChange) + " m/s, limit " + F(limits.SpeedChange));
+                if (a.BorderToFirstUpdate > limits.FirstUpdate) broken.Add(who + ": " + F(a.BorderToFirstUpdate, "0.000") + " s from the border to the first update of the new region is over " + F(limits.FirstUpdate, "0.000"));
+                if (a.LongestGapInWindow > limits.Gap) broken.Add(who + ": a gap of " + F(a.LongestGapInWindow, "0.000") + " s is over " + F(limits.Gap, "0.000"));
+                if (a.OutOfOrder > 0) broken.Add(who + ": " + a.OutOfOrder + " updates out of order");
+            }
+            Assert.That(broken, Is.Empty, string.Join("\n", broken));
         }
 
         private ChildProcess m_regionA, m_regionB;
@@ -273,7 +325,6 @@ namespace Halcyon.IntegrationTests.Viewer
             public string Notes = "";
             public double Load;
             public CrossingAnalysis Avatar;
-            public CrossingAnalysis Vehicle;
             public CrossingSample[] AvatarSeries = Array.Empty<CrossingSample>();
             public CrossingSample[] VehicleSeries = Array.Empty<CrossingSample>();
             /// <summary>The server's phases: the line <c>[CROSSING]</c> of the region it left and the region it entered, as (region, kind, phase, milliseconds).</summary>
@@ -627,61 +678,84 @@ namespace Halcyon.IntegrationTests.Viewer
         [Test]
         public async Task Walking()
         {
-            Assert.That((await Measure(Walk)).Select(r => r.Outcome), Is.All.EqualTo("clean"));
+            AssertWithin(await Measure(Walk), Guard.Walk);
         }
 
         [Test]
         public async Task Running()
         {
-            Assert.That((await Measure(Run)).Select(r => r.Outcome), Is.All.EqualTo("clean"));
+            AssertWithin(await Measure(Run), Guard.Run);
         }
 
         [Test]
         public async Task Flying()
         {
-            Assert.That((await Measure(Fly)).Select(r => r.Outcome), Is.All.EqualTo("clean"));
+            AssertWithin(await Measure(Fly), Guard.Fly);
         }
 
         [Test]
         public async Task FlyingWithTheBoost()
         {
-            Assert.That((await Measure(FlyFast)).Select(r => r.Outcome), Is.All.EqualTo("clean"));
+            // The region ignores the viewer's boost for flying (the speed is the same as without it, 15.4 m/s east): this is flying with the boost key held, whatever that gives.
+            AssertWithin(await Measure(FlyFast), Guard.FlyBoosted);
         }
 
         [Test]
         public async Task JumpingIntoTheBorder()
         {
-            Assert.That((await Measure(Jump)).Select(r => r.Outcome), Is.All.EqualTo("clean"));
+            AssertWithin(await Measure(Jump), Guard.Jump);
         }
 
         [Test]
         public async Task AVehicleAt5MetresASecond()
         {
-            Assert.That((await Measure(VehicleAt(5))).Select(r => r.Outcome), Is.All.EqualTo("clean"));
+            AssertWithin(await Measure(VehicleAt(5)), Guard.Vehicle5);
         }
 
         [Test]
         public async Task AVehicleAt10MetresASecond()
         {
-            Assert.That((await Measure(VehicleAt(10))).Select(r => r.Outcome), Is.All.EqualTo("clean"));
+            AssertWithin(await Measure(VehicleAt(10)), Guard.Vehicle10);
         }
 
         [Test]
         public async Task AVehicleAt20MetresASecond()
         {
-            Assert.That((await Measure(VehicleAt(20))).Select(r => r.Outcome), Is.All.EqualTo("clean"));
+            AssertWithin(await Measure(VehicleAt(20)), Guard.Vehicle20);
         }
 
         [Test]
         public async Task AVehicleAt40MetresASecond()
         {
-            Assert.That((await Measure(VehicleAt(40))).Select(r => r.Outcome), Is.All.EqualTo("clean"));
+            AssertWithin(await Measure(VehicleAt(40)), Guard.Vehicle40);
         }
 
         [Test]
         public async Task AVehicleCrossingAtAnAngle()
         {
-            Assert.That((await Measure(VehicleAt(20, 30))).Select(r => r.Outcome), Is.All.EqualTo("clean"));
+            AssertWithin(await Measure(VehicleAt(20, 30)), Guard.VehicleAngled);
+        }
+
+        // ---------------------------------------------------------------------------------------------------------------------------------------------------------------
+        // Characterisations: what is not clean today. They print their numbers and assert only that the harness ran, so that each becomes a guard when the build stage fixes it.
+        // ---------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+        [Test]
+        [Explicit("Characterisation, not a guard: a running avatar drops to walking speed at the border (handoff brief 63 stage 63a). It becomes a guard (speed change under 0.3 m/s) when it is fixed.")]
+        public async Task RunningKeepsItsSpeedAcrossTheBorder()
+        {
+            List<CrossingRun> runs = await Measure(Run);
+            Assert.That(runs.Where(r => r.Avatar != null), Is.Not.Empty, "the harness ran");
+            TestContext.Out.WriteLine("Speed change across the border, min / median / max: " + Cell(CrossingAnalysis.Spread(runs.Where(r => r.Avatar != null).Select(r => r.Avatar.SpeedChange))));
+        }
+
+        [Test]
+        [Explicit("Characterisation, not a guard: a running jump loses its run speed at the border too (the same cause as running). It becomes a guard when it is fixed.")]
+        public async Task JumpingIntoTheBorderKeepsItsSpeed()
+        {
+            List<CrossingRun> runs = await Measure(Jump);
+            Assert.That(runs.Where(r => r.Avatar != null), Is.Not.Empty, "the harness ran");
+            TestContext.Out.WriteLine("Speed change across the border, min / median / max: " + Cell(CrossingAnalysis.Spread(runs.Where(r => r.Avatar != null).Select(r => r.Avatar.SpeedChange))));
         }
     }
 }
