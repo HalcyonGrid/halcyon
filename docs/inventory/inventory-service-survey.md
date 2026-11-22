@@ -131,12 +131,12 @@ inventory write from one viewer runs on that viewer's single "Inventory Writes" 
 | UDP `UpdateInventoryFolder` | `HandleUpdateInventoryFolder` → `UpdateFolder` | checked `SaveFolder`: stores the **name only** (`MysqlStorageImpl.updateInventoryFolder`, 801) | folder +1 | no one |
 | UDP `MoveInventoryFolder` (sent even with AIS) | `HandleMoveInventoryFolder` → `MoveFolder` | checked `MoveFolder` | **new parent +2, old parent +0** (defect) | no one |
 | UDP `RemoveInventoryFolder`, `PurgeInventoryDescendents` | `HandlePurgeInventoryFolder`, `HandlePurgeInventoryDescendents` | checked `PurgeFolder` / `PurgeFolderContents`, in a transaction | parent +1 / folder +1 | no one |
-| UDP `CreateInventoryItem` (sent even with AIS), `LinkInventoryItem` | `Scene.CreateNewInventoryItem` | `AddItem` → checked `CreateItem`, `REPLACE`; in the current outfit folder, first deletes every folder link there and calls `UpdateFolder` | parent +1; COF +1 per link deleted, +1 for the update | no one |
+| UDP `CreateInventoryItem` (sent even with AIS); `LinkInventoryItem` (**retired**, brief 19: the message is dropped and made nothing since, so only the first applies) | `Scene.CreateNewInventoryItem` | `AddItem` → checked `CreateItem`, `REPLACE`; in the current outfit folder, first deletes every folder link there and calls `UpdateFolder` | parent +1; COF +1 per link deleted, +1 for the update | no one |
 | UDP `UpdateInventoryItem` | `Scene.UpdateInventoryItemAsset` (`Scene.Inventory.cs:461`) | unchecked `SaveItem`; with a transaction, `AgentAssetTransactions` stores the asset and then saves | parent +1 | no one |
 | UDP `CopyInventoryItem` (sent even with AIS), library included | `Scene.CopyInventoryItem` (1003) | `AddItem` | destination +1 | no one |
 | UDP `MoveInventoryItem` (sent even with AIS) | `Scene.MoveInventoryItem` (1112, 1121) | checked `MoveItem` / `ModifyAndMoveItem` → `updateInventoryItem` | **new parent +1, old parent +0** (defect) | no one |
-| UDP `RemoveInventoryItem`, `RemoveInventoryObjects` | `Scene.RemoveInventoryItem` (1579) | unchecked `PurgeItem` | parent +1 | no one |
-| UDP `FetchInventoryDescendents`, `FetchInventory` | `HandleFetchInventoryDescendents`, `HandleFetchInventory` | `GetFolder`, `GetItem`; the version is read from the store | none | the viewer |
+| UDP `RemoveInventoryItem`; `RemoveInventoryObjects` (**retired**, brief 19: the message is dropped) | `Scene.RemoveInventoryItem` (1579) | unchecked `PurgeItem` | parent +1 | no one |
+| UDP `FetchInventoryDescendents`, `FetchInventory` (**retired**, brief 19: dropped, one Debug line per type and one alert per circuit) | `HandleFetchInventoryDescendents`, `HandleFetchInventory` (deleted) | `GetFolder`, `GetItem`; the version is read from the store | none | the viewer |
 | UDP `ActivateGestures`, `DeactivateGestures` | `GesturesModule` | `ActivateGestures` → `updateInventoryItem` per gesture | parent +1 per gesture; **the viewer does not count it** | no one |
 | Rez from inventory | `Scene.RezObject` (UDP `RezObject`) | `FindItem`; a no-copy item `DeleteItem` (3858) | parent +1 (no-copy) | the avatar, for the object |
 | Take, take copy, return, delete to Trash | `DeRezObjects` → `CopyItemsToFolder` (2756, 2811), `PerformSaveToExistingUserInventoryItem` (2970) | `AddItem`, or `UpdateItem` for a take back into the same item | destination +1 | the avatar, for the item |
@@ -152,7 +152,7 @@ inventory write from one viewer runs on that viewer's single "Inventory Writes" 
 | Notecard and script saves | `UpdateNotecardAgentInventory`, `UpdateScriptAgent` → `CapsUpdateInventoryItemAsset` (200) | `UpdateItem` | parent +1 | the editor |
 | `CopyInventoryFromNotecard` | `InventoryCapsModule` | `AddItem` | destination +1 | the viewer |
 | The four read capabilities | `InventoryCapsModule`: `FetchInventoryDescendents2`, `FetchLibDescendents2` (one handler, two worker threads per agent), `FetchInventory2`, `FetchLib2` | `GetFolder`, `GetItem`, the in-memory library | none | the viewer |
-| Current outfit sync (only with `[AvatarFactory] EnableCOFSync`, default off) | `AvatarFactoryModule.BuildCOF` (`OnLinkInventoryItem`, `OnPreRemoveInventoryItem`) | `UpdateFolder`, `AddItem`, `DeleteItem` | COF +1 per write | no one |
+| Current outfit sync (**removed**, brief 19, with the two messages that fed it; `[AvatarFactory] EnableCOFSync` is ignored) | `AvatarFactoryModule.BuildCOF` (`OnLinkInventoryItem`, `OnPreRemoveInventoryItem`) | `UpdateFolder`, `AddItem`, `DeleteItem` | COF +1 per write | no one |
 | Groups: notice attachments | `FlexiGroupsModule` → `GetGroupsProvider` (no folder rules) | `CreateFolder`, `CreateItem` in a root owned by the group | the group's folders | the sender |
 | Inventory archive load and save | `InventoryArchiveReadRequest` (its `Execute` throws `NotImplementedException` before writing), `InventoryArchiveWriteRequest` | `CreateFolder`, `AddItem`; reads | as create | the operator |
 | Reads only | permissions checks (`PermissionsModule`), asset requests for inventory items (`LLClientView.cs:12047`), bots (`BotManager.cs:334`, 374), OAR save (`ArchiveWriteRequestPreparation.cs:287`), calling-card checks | `GetItem`, `GetFolder` | none | varies |
@@ -193,7 +193,7 @@ the viewer's requested folder ID while creating a folder under a different, rand
 | Calling-card names | `CachedUserInfo._namesOfCallingCardsInCallingCardsFriendsAllFolder` (82-300) | names of the calling cards in Calling Cards/Friends/All, read once | Already stale with one writer: nothing refreshes it after a delete. It only stops a duplicate calling card being created. Not a version cache. |
 | Fetch failure lists | `InventoryCapsModule.m_blackListedFolders`, `m_BlacklistedItems` (919, 1138) | failure counts per folder and item, per agent | Soft state; it moves with the read capabilities. |
 | Library | `LibraryRootFolder` (`CommunicationsStartup.cs:96`, and the user server's `Main.cs:283`) | the whole library, from `bin/inventory/Libraries.xml`; every version was 1 when this survey was made (now a hash of what the folder holds) | Read-only, so yes. Each process loads its own copy from the same files. |
-| Current outfit build | `AvatarFactoryModule._currentlyWaitingCOFBuilds` | pending link changes, with a copy of the COF and a guessed version | Only with `EnableCOFSync`. The guessed version is sent to the viewer. |
+| Current outfit build | `AvatarFactoryModule._currentlyWaitingCOFBuilds` | pending link changes, with a copy of the COF and a guessed version | **Removed** (brief 19): it ran only with `EnableCOFSync`, which nothing reads now. |
 
 Not caches but relevant:
 

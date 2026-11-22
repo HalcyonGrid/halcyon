@@ -24,7 +24,7 @@ namespace Halcyon.Region.CoreModules.World.LightShare
     /// region allows parcel environments. Everyone in the region may read them. A change is stored before it is seen, and then the agents are told: the region's change by a
     /// <c>RegionInfo</c> message to everyone (a viewer asks for the region's environment again when it gets one), a parcel's by <c>ParcelProperties</c> with the new version to the agents on it.
     /// A region with a legacy Windlight row and no extended one has it converted once at start (<see cref="WindlightConverter"/>); the legacy capability
-    /// (<see cref="EnvironmentModule"/>) goes on working beside this one until it is retired.
+    /// (<c>EnvironmentSettings</c>) is retired (brief 19) and this module is always on.
     /// </summary>
     public class ExtEnvironmentModule : INonSharedRegionModule, IExtEnvironment
     {
@@ -35,7 +35,6 @@ namespace Halcyon.Region.CoreModules.World.LightShare
 
         private Scene m_scene;
         private EnvironmentState m_state;
-        private bool m_enabled = true;
         private ScriptEnvironmentThrottle m_throttle;
         private EnvironmentBroadcastGate m_gate;
         private readonly Dictionary<UUID, ILandObject> m_parcelsToTell = new Dictionary<UUID, ILandObject>();
@@ -63,16 +62,12 @@ namespace Halcyon.Region.CoreModules.World.LightShare
 
         public void Initialize(IConfigSource source)
         {
-            IConfig config = source.Configs["Environment"];
-            if (config != null)
-                m_enabled = config.GetBoolean("Enabled", true);
+            // Nothing to read: the extended environment is always on. [Environment] Enabled belonged to the legacy Windlight module, which is removed, and is
+            // ignored (ObsoleteSettings tells an operator who still sets it).
         }
 
         public void AddRegion(Scene scene)
         {
-            if (!m_enabled)
-                return;
-
             m_scene = scene;
             Func<long> clock = Clock;
             m_throttle = new ScriptEnvironmentThrottle(clock);
@@ -85,9 +80,6 @@ namespace Halcyon.Region.CoreModules.World.LightShare
 
         public void RegionLoaded(Scene scene)
         {
-            if (!m_enabled)
-                return;
-
             scene.EventManager.OnRegisterCaps += OnRegisterCaps;
             scene.EventManager.OnLandObjectRemoved += OnLandObjectRemoved;
             scene.EventManager.OnFrame += FlushBroadcasts;
@@ -95,9 +87,6 @@ namespace Halcyon.Region.CoreModules.World.LightShare
 
         public void RemoveRegion(Scene scene)
         {
-            if (!m_enabled)
-                return;
-
             scene.EventManager.OnRegisterCaps -= OnRegisterCaps;
             scene.EventManager.OnLandObjectRemoved -= OnLandObjectRemoved;
             scene.EventManager.OnFrame -= FlushBroadcasts;

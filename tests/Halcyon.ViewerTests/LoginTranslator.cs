@@ -56,6 +56,9 @@ namespace Halcyon.IntegrationTests.Viewer
         /// <summary>Where to point the client.</summary>
         public Uri Uri { get; private set; }
 
+        /// <summary>When set, the seed capability URL the client is told instead of the region's (the translator's raw answer keeps the real one).</summary>
+        public string SeedCapabilityForClient { get; set; }
+
         /// <summary>The XML-RPC request sent to the login server.</summary>
         public string RawRequest { get; private set; }
 
@@ -105,7 +108,11 @@ namespace Halcyon.IntegrationTests.Viewer
                     }
 
                     XmlRpcResponse answer = XmlRpcWire.DeserializeResponse(RawResponse);
-                    byte[] reply = OSDParser.SerializeLLSDXmlBytes(answer.IsFault ? new OSDMap { ["login"] = "false", ["reason"] = "fault", ["message"] = RawResponse } : FromValue(answer.Value));
+                    OSD answerOsd = answer.IsFault ? new OSDMap { ["login"] = "false", ["reason"] = "fault", ["message"] = RawResponse } : FromValue(answer.Value);
+                    // A viewer whose capabilities are never fetched (the seed it is given goes nowhere): the region sees an agent that has not asked for its seed.
+                    if (SeedCapabilityForClient != null && answerOsd is OSDMap answerMap && answerMap.ContainsKey("seed_capability"))
+                        answerMap["seed_capability"] = SeedCapabilityForClient;
+                    byte[] reply = OSDParser.SerializeLLSDXmlBytes(answerOsd);
 
                     context.Response.ContentType = "application/llsd+xml";
                     context.Response.OutputStream.Write(reply, 0, reply.Length);

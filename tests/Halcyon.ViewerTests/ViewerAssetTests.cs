@@ -145,6 +145,9 @@ namespace Halcyon.IntegrationTests.Viewer
             ViewerAccount account = await World.CreateAccount();
             await using (ViewerSession viewer = await ViewerSession.LogIn(World, account))
             {
+                // The viewer has read its capabilities (it has ViewerAsset), so it is told no; before that the region serves it (the next test).
+                Assert.That(await viewer.Capability("ViewerAsset"), Is.Not.Null);
+
                 UUID transfer = UUID.Random();
                 TaskCompletionSource<int> status = new TaskCompletionSource<int>();
                 int dataPackets = 0;
@@ -189,6 +192,87 @@ namespace Halcyon.IntegrationTests.Viewer
                 string cap = (await viewer.Capability("ViewerAsset")).ToString().TrimEnd('/');
                 using (HttpClient http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) })
                     Assert.That(await http.GetByteArrayAsync(cap + "/?animatn_id=" + animation.FullID), Is.EqualTo(AnimationBytes));
+            }
+        }
+
+        /// <summary>What a UDP asset transfer got: the TransferInfo status (null when none came in time) and the data that followed, in packet order.</summary>
+        private static async Task<(int? Status, byte[] Data)> RequestAssetByIdOverUdp(ViewerSession viewer, AssetBase asset)
+        {
+            UUID transfer = UUID.Random();
+            TaskCompletionSource<int> status = new TaskCompletionSource<int>();
+            System.Collections.Concurrent.ConcurrentDictionary<int, byte[]> packets = new System.Collections.Concurrent.ConcurrentDictionary<int, byte[]>();
+            TaskCompletionSource<bool> last = new TaskCompletionSource<bool>();
+            EventHandler<PacketReceivedEventArgs> onInfo = (s, e) =>
+            {
+                TransferInfoPacket info = (TransferInfoPacket)e.Packet;
+                if (info.TransferInfo.TransferID == transfer)
+                    status.TrySetResult(info.TransferInfo.Status);
+            };
+            EventHandler<PacketReceivedEventArgs> onData = (s, e) =>
+            {
+                TransferPacketPacket data = (TransferPacketPacket)e.Packet;
+                if (data.TransferData.TransferID != transfer)
+                    return;
+                packets[data.TransferData.Packet] = data.TransferData.Data;
+                if (data.TransferData.Status == 1)
+                    last.TrySetResult(true);
+            };
+            viewer.Client.Network.RegisterCallback(PacketType.TransferInfo, onInfo);
+            viewer.Client.Network.RegisterCallback(PacketType.TransferPacket, onData);
+            try
+            {
+                byte[] parameters = new byte[20];
+                asset.FullID.ToBytes(parameters, 0);
+                Utils.IntToBytes((int)asset.Type).CopyTo(parameters, 16);
+                viewer.Client.Network.SendPacket(new TransferRequestPacket
+                {
+                    TransferInfo = new TransferRequestPacket.TransferInfoBlock
+                    {
+                        TransferID = transfer, ChannelType = 2, SourceType = (int)SourceType.Asset, Priority = 101f, Params = parameters,
+                    },
+                });
+
+                Task done = await Task.WhenAny(status.Task, Task.Delay(10000));
+                if (done != status.Task)
+                    return (null, null);
+                if (status.Task.Result == 0)
+                    await Task.WhenAny(last.Task, Task.Delay(10000));
+                else
+                    await Task.Delay(500);
+                System.Collections.Generic.List<byte> bytes = new System.Collections.Generic.List<byte>();
+                foreach (int number in packets.Keys.OrderBy(k => k))
+                    bytes.AddRange(packets[number]);
+                return (status.Task.Result, bytes.ToArray());
+            }
+            finally
+            {
+                viewer.Client.Network.UnregisterCallback(PacketType.TransferInfo, onInfo);
+                viewer.Client.Network.UnregisterCallback(PacketType.TransferPacket, onData);
+            }
+        }
+
+        /// <summary>
+        /// The one narrow exception to that retirement (review of brief 19): Cool VL Viewer decides UDP or HTTP when it queues a request, and asks for terrain assets and wearables
+        /// before it has read its capabilities. An agent that has not fetched its seed capability is served over UDP (within a minute of login); once it has, it is told no.
+        /// The client here is given a seed address that goes nowhere, so the region sees an agent that has not read its capabilities, until the test reads them.
+        /// </summary>
+        [Test]
+        public async Task AnAssetByIdIsSentOverUdpToAnAgentThatHasNotFetchedItsSeedAndNotAfter()
+        {
+            AssetBase animation = World.AddAsset(AssetType.Animation, AnimationBytes, "udp before the seed test animation");
+
+            ViewerAccount account = await World.CreateAccount();
+            await using (ViewerSession viewer = await ViewerSession.LogIn(World, account, seedCapabilityForClient: "http://127.0.0.1:1/seed"))
+            {
+                (int? status, byte[] data) = await RequestAssetByIdOverUdp(viewer, animation);
+                Assert.That(status, Is.EqualTo(0), "an agent that has not read its capabilities is served over UDP. " + World.Logs());
+                Assert.That(data, Is.EqualTo(AnimationBytes));
+
+                // The viewer now reads its capabilities: it has ViewerAsset, so it is told no.
+                Assert.That(await viewer.Capability("ViewerAsset"), Is.Not.Null);
+                (int? after, byte[] afterData) = await RequestAssetByIdOverUdp(viewer, animation);
+                Assert.That(after, Is.EqualTo(-2), "an agent that has its capabilities and ViewerAsset is not served over UDP");
+                Assert.That(afterData, Is.Empty);
             }
         }
 

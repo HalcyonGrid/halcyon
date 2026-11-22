@@ -136,6 +136,9 @@ namespace Halcyon.Region.CoreModules.Capabilities
             {
                 // m_log.DebugFormat("[CAPS]: Seed CAPS Request in region {0} = {1}", m_regionName, request);
 
+                // From here the viewer has its capability list, so what it is offered is what it uses (UdpAssetFallback).
+                m_Caps.MarkSeedFetched();
+
                 Hashtable capsDetails = m_Caps.CapsHandlers.GetCapsDetails(true);
 
                 string result = LLSDHelpers.SerializeLLSDReply(capsDetails);
