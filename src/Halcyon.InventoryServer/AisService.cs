@@ -1025,7 +1025,7 @@ namespace Halcyon.InventoryServer
 
             InventoryFolderBase requested = new InventoryFolderBase(stored.ID, stored.Name, request.AgentId, stored.Type, stored.ParentID, stored.Version);
             OSD value;
-            if (body.TryGetValue("name", out value))
+            if (body.TryGetValue("name", out value) && value.Type == OSDType.String)
                 requested.Name = AisLlsd.Cut(value.AsString(), AisLlsd.MaxNameLength);
             short type;
             if (AisLlsd.TryFolderType(body, out type))

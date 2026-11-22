@@ -1458,6 +1458,22 @@ namespace Halcyon.InventoryServer.Tests
         }
 
         [Test]
+        public void ANameOrDescriptionThatIsNotAStringChangesNothing()
+        {
+            // A forged body can send a map or an array where the name should be; AsString reads those as empty, which would blank the field.
+            string name = m_shirt.Name;
+            string description = m_shirt.Description;
+            string folderName = m_a.Name;
+
+            Ais("PATCH", "item/" + m_shirt.ID, new OSDMap { ["name"] = new OSDMap(), ["desc"] = new OSDArray() });
+            Ais("PATCH", "category/" + m_a.ID, new OSDMap { ["name"] = new OSDArray() });
+
+            Assert.That(m_store.Item(m_shirt.ID).Name, Is.EqualTo(name));
+            Assert.That(m_store.Item(m_shirt.ID).Description, Is.EqualTo(description));
+            Assert.That(m_store.Folder(m_a.ID).Name, Is.EqualTo(folderName));
+        }
+
+        [Test]
         public void AHashIdUpdateWhoseWriteFailsKeepsTheOldAsset()
         {
             InventoryItemBase note = Item("note", m_objects, AssetType.Notecard, InventoryType.Notecard);

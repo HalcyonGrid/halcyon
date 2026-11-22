@@ -242,9 +242,10 @@ namespace Halcyon.InventoryServer
             InventoryItemBase requested = (InventoryItemBase)stored.Clone();
             OSD value;
 
-            if (update.TryGetValue("name", out value))
+            // A name or description that is not a string is ignored: AsString on a map or an array reads as empty, which would blank the field.
+            if (update.TryGetValue("name", out value) && value.Type == OSDType.String)
                 requested.Name = Cut(value.AsString(), MaxNameLength);
-            if (update.TryGetValue("desc", out value))
+            if (update.TryGetValue("desc", out value) && value.Type == OSDType.String)
                 requested.Description = Cut(value.AsString(), MaxDescriptionLength);
             if (update.TryGetValue("flags", out value))
                 requested.Flags = UInt(value);

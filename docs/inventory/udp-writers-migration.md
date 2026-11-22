@@ -88,10 +88,16 @@ sends one (the greps in the report), and `RetiredInventoryUdpTests` gets the new
    folder, the current-outfit sync removes links, `remove_inventory_category` and `remove_inventory_item` in `llviewerinventory.cpp` call `AISAPI::RemoveCategory` and `RemoveItem`
    directly). A rule that refused them would break the viewers the retirement points at. What protects an inventory stays in `CheckedInventoryStorage`: the owner's, the root's and
    the system folders' rules. A folder under a missing parent is, through AIS, removed like any other of the agent's folders (it is the agent's own data, and the viewer sees it in
-   `orphans`).
-2. **Nothing was added to the service**: every rule the handlers applied is the service's (`InventoryFolderRules`, `InventoryItemRules`, `CheckedInventoryStorage`) except the trash
+   `orphans`). This is wider than the old refusal in two ways, both own-data and both done by viewers on purpose: emptying a folder (`/children`) works on any folder that is not the
+   root, **system folders included** (Clothing, Calling Cards, the current outfit), and removing an ordinary folder that holds a worn attachment's item is not refused (the old UDP
+   item delete had no worn check either).
+2. **Accepted residual: `hash_id` is not checked against the stored asset.** The old update required a live uploader whose asset id matched the transaction, stored the asset, and for a
+   notecard recorded its embedded items. AIS writes `Combine(hash_id, secure session)` into the item and the service reads no assets by design (ADR inventory/0002 point 9): a forged
+   request can point its own item at an asset id that does not exist, or a notecard item at a non-notecard asset. A real viewer's `hash_id` always follows an upload. No escalation was
+   found, because the copy-out of notecard rows already requires the stored asset to be a notecard.
+3. **Nothing was added to the service**: every rule the handlers applied is the service's (`InventoryFolderRules`, `InventoryItemRules`, `CheckedInventoryStorage`) except the trash
    hierarchy above.
-3. **Retired with the handlers**: the alert wording of a failed write on these five paths (the `503` body replaces it), the echo of the stored item after a refused or failed update (the
+4. **Retired with the handlers**: the alert wording of a failed write on these five paths (the `503` body replaces it), the echo of the stored item after a refused or failed update (the
    AIS answer carries the item), and the transaction update (`hash_id`).
 
 ## Step 2: parity, shown by mutants

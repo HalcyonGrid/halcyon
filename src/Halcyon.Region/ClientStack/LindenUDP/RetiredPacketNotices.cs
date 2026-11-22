@@ -19,7 +19,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         /// What the one alert says, for a fetch or a write: the grid reads and changes inventory only through its inventory service. The settings are the debug settings that switch a viewer's
         /// HTTP inventory and AIS on (Firestorm's UseHTTPInventory and FSUseAis3Api, Cool VL Viewer's UseAISForInventory).
         /// </summary>
-        public const string FetchAlert = "This grid reads and changes your inventory through its inventory service; your viewer is using a legacy path. Turn on HTTP inventory (UseHTTPInventory / FSUseAis3Api / UseAISForInventory) in your viewer.";
+        public const string FetchAlert = "This grid reads and changes your inventory through its inventory service; your viewer is using a legacy path. If these settings are already on, relog; otherwise turn on HTTP inventory (UseHTTPInventory / FSUseAis3Api / UseAISForInventory) in your viewer.";
 
         private readonly Func<string> m_who;
         private readonly Action<string> m_debug;
