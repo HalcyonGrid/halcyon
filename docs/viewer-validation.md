@@ -739,6 +739,20 @@ a baseline: [crossings.md](crossings.md)), `CrossingBridgeTests` (no fall throug
 - [ ] **A vehicle with you on it.** Sit on a vehicle that goes over the border (the harness's `crossing-vehicle.lsl`, saved into a physical box, with SPEED set to 10, 20 and 40): the vehicle does not jump, stall or lurch at the border, and keeps its speed. **Record** the speed at which you first see a glitch, and what it is (a stop, a snap back, a jump ahead, the camera, the avatar falling off the seat).
 - [ ] **The debug setting.** Repeat the vehicle at the speed that glitched with `FSExperimentalRegionCrossingMovementFix` set to 0 and then to 1, and say which is smoother (Firestorm's own mitigation, see [crossings.md](crossings.md#what-the-viewers-do-at-a-border)).
 
+### Brief 64: what a region checks of another region (stage 64b)
+
+Automated: `ArrivalSessionCheckTests` and `ArrivalSessionGateTests`, `NeighbourRegistrationTests`, `RegisteredRegionsTests`, `ForgedCallbackTests`, `Object2DeleteGuardTests`, `PendingCrossingStoreTests`, `RemoteObjectTests` and `RemoteAgentDataTests` in the region's unit tests,
+and the headless viewer's `LoginTests`, `GroupTests`, `NeighbourTests`, `CrossingBridgeTests` and `CrossingSmoothnessTests` (a login, a teleport-free crossing walk, run, fly, jump and a scripted vehicle, with the numbers held to the baseline in [crossings.md](crossings.md)).
+What the eye sees, which the harness cannot, is the owner's check, with **Firestorm's OpenSim build** on the seed world's two regions.
+
+- [ ] **Log in, then cross the border on foot and by vehicle, both ways.** Nothing stops, dips or steps back at the border, and no alert says "could not verify your session". A second avatar in the neighbour sees you arrive.
+- [ ] **A teleport from one region to the other** (map or landmark): it arrives as before, and the same alert does not appear.
+- [ ] **Wear attachments, then cross.** Wear a few attachments (one scripted: a HUD-less scripted prim is enough), cross the border: every one is still worn and a scripted one still works a moment after you arrive (it is compiled again on the new region the first time).
+- [ ] **A scripted vehicle with a passenger,** the first time it enters a region the script has never run in: the vehicle arrives with you on it and its script starts within a second or two (note how long).
+- [ ] **Your active group after a crossing.** Select an active group, cross the border: the group name above you and in the title is still yours, and group-only actions that need the active group (rezzing a group-shared object, for one) still work.
+- [ ] **Restart the neighbour,** wait for it to come up, and walk to it: the border opens (the regions find each other in either order of start; if the map shows the neighbour but the border stays closed after a minute, say so).
+- [ ] **Stop the user server for a minute and teleport.** The teleport is refused with the session alert and nothing breaks; start the user server and the next teleport works.
+
 ### Brief 31: TLS in front of the grid (ADR 0030)
 
 Automated: `TlsViewerTests` (the pinned Caddy in `tls internal` mode in the layout of ADR 0030 decision 9, two host names and a route per region process; a headless viewer logs in over

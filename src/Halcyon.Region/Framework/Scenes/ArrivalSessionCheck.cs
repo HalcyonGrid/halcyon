@@ -69,9 +69,11 @@ namespace Halcyon.Region.Framework.Scenes
             }
 
             bool confirmed;
+            long asked = System.Diagnostics.Stopwatch.GetTimestamp();
             try
             {
                 confirmed = _verify(agent, session);
+                m_log.DebugFormat("[SESSION CHECK]: The user server answered for arriving avatar {0} in {1:0.0} ms", agent, System.Diagnostics.Stopwatch.GetElapsedTime(asked).TotalMilliseconds);
             }
             catch (Exception e)
             {

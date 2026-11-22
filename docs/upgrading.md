@@ -48,6 +48,27 @@ object ([security.md](security.md#the-grid-key-is-the-grids-root-secret-and-ther
 - **The `Send` and `SendWithGridKey` XML-RPC calls never follow a redirect** (a `3xx` is a failed call), so the key in `Authorization` cannot be carried to another host. A grid key is no longer written to the grid server's log when a region fails to register (the received and expected keys used to be in the line).
 - **A fault no longer carries a stack trace or an exception's text**: the caller gets `Internal error` (XML-RPC) or `Error`; the log has the exception and the caller's address.
 
+## Security: a region checks what another region tells it (handoff brief 64 stage b)
+
+**Nothing to run, no table or setting changes, no stored data changes.** What a region now refuses or ignores in what the grid key gets past ([security.md](security.md#what-the-grid-key-can-still-do-and-what-a-region-now-checks-itself-handoff-brief-64-stage-b)
+has the reasoning and what stays trusted). Upgrade the regions and the user server together, as for stage a. What you may notice:
+
+- **An avatar arriving at a region over the wire (a login through `expect_user`, a teleport or a neighbour's child agent through `POST /agent/`) is checked against the user server's record of its session.** A region
+  that cannot reach the user server (3 s) refuses the arrival with "This region could not verify your session. Please log in again." and logs why. The user server's `check_auth_session` now needs the grid key in
+  the `Authorization` header, and a region's call carries it, so a region and a user server of different versions do not mix (the old release line never called it). A confirmed session is remembered 10 s.
+- **`GET /agent/<id>/<handle>/` and the whole `/object/` endpoint are gone** (a `GET` of an agent answers as any unsupported verb, `/object/` answers `404`). No sender in this repository used either. An older
+  release that sent an object to `/object/` would now see its crossing fail; every release that has `/object2/` uses that.
+- **A neighbour message about a region the grid server has not registered is refused (`403`)**, and a region keeps the grid's record of a neighbour (not the message's host and ports). A neighbour that is
+  not in the grid server's list (a region that was never registered, or one registered at another address than it announces) is therefore never a neighbour. If a region does not appear to its neighbours after a
+  restart, check that it registered (the grid server's region list) before looking at the message.
+- **Scripts in a crossing object or attachment are compiled again on the receiving region.** The regions no longer send compiled script bytes and ignore any they receive; the first time a script runs in a region
+  it has to be compiled from its asset (the compiled script is shared by asset id afterwards). The script's state still crosses. For a script-holding vehicle that enters a region it has never been in, the scripts
+  start a moment after the object arrives; the object itself arrives as before.
+- **An object whose owner the user server does not know, or with no owner, is refused** when it crosses, whatever `[Startup] StrictAccessControl` says (that setting still decides the region and parcel rules).
+  An object of more than 256 parts is refused. A cancel of an object crossing (`DELETE /object2/`) works for the crossing that was cancelled only.
+- **After a crossing the active group's powers are the groups service's** (they were 0 until the viewer selected the group again), and a god level after a crossing is at most the user server's.
+- **Nothing in the compatibility surface for the website toolkit changes** (no table, no endpoint it uses).
+
 ## Legacy viewer paths retired (handoff brief 19)
 
 **Nothing to run, no table or setting changes.** Viewers are asked which of their old paths they still use ([legacy-viewer-paths.md](legacy-viewer-paths.md) has the evidence from the source of

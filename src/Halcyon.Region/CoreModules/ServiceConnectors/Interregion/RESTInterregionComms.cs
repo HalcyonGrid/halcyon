@@ -342,7 +342,7 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                     if (regInfo != null)
                     {
                         var engine = ProviderRegistry.Instance.Get<ISerializationEngine>();
-                        byte[] sogBytes = engine.SceneObjectSerializer.SerializeGroupToBytes(sog, SerializationFlags.SerializePhysicsShapes | SerializationFlags.SerializeScriptBytecode);
+                        byte[] sogBytes = engine.SceneObjectSerializer.SerializeGroupToBytes(sog, SerializationFlags.SerializePhysicsShapes);   // no bytecode: the receiving region compiles the script from its asset (handoff brief 64 stage b, item 5)
 
                         long nonceID = NextNonceID();
 

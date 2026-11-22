@@ -256,7 +256,7 @@ namespace Halcyon.Region.Framework.AvatarTransit.SendStates
                 //we are stopping the scripts as part of the serialization process here
                 //this means that later on, should the remote creation call fail, we need to re-enable them
                 //reenabling is done via EndTransit with success==false
-                byte[] sogBytes = engine.SceneObjectSerializer.SerializeGroupToBytes(att, SerializationFlags.FromCrossing | SerializationFlags.StopScripts | SerializationFlags.SerializeScriptBytecode);
+                byte[] sogBytes = engine.SceneObjectSerializer.SerializeGroupToBytes(att, SerializationFlags.FromCrossing | SerializationFlags.StopScripts);   // no bytecode: the receiving region compiles the script from its asset (handoff brief 64 stage b, item 5)
                 serializedAttachments.Add(sogBytes);
             }
 
