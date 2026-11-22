@@ -179,6 +179,21 @@ namespace Halcyon.Framework
         /// <param name="timeout">Milliseconds; zero or less means the framework default.</param>
         public static XmlRpcResponse Send(this XmlRpcRequest request, string url, int timeout = 0)
         {
+            return Send(request, url, timeout, null);
+        }
+
+        /// <summary>
+        /// As <see cref="Send(XmlRpcRequest, string, int)"/>, for a call to a region's interregion XML-RPC handler: the request carries <c>Authorization: Basic base64(key:key)</c>
+        /// (<see cref="Util.GenerateHttpAuthorization"/>), which the receiving region checks before it reads the body (handoff brief 64 stage a).
+        /// </summary>
+        /// <param name="gridKey">The sender's <c>grid_send_key</c>; null or empty sends no header.</param>
+        public static XmlRpcResponse SendWithGridKey(this XmlRpcRequest request, string url, int timeout, string gridKey)
+        {
+            return Send(request, url, timeout, string.IsNullOrEmpty(gridKey) ? null : Util.GenerateHttpAuthorization(gridKey));
+        }
+
+        private static XmlRpcResponse Send(XmlRpcRequest request, string url, int timeout, string authorization)
+        {
             HttpWebRequest webRequest = (HttpWebRequest)WebRequest.Create(url);
             if (webRequest == null)
             {
@@ -189,6 +204,8 @@ namespace Halcyon.Framework
             webRequest.Method = "POST";
             webRequest.ContentType = "text/xml";
             webRequest.AllowWriteStreamBuffering = true;
+            if (authorization != null)
+                webRequest.Headers[HttpRequestHeader.Authorization] = authorization;
             if (timeout > 0)
             {
                 webRequest.Timeout = timeout;

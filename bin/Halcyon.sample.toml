@@ -363,13 +363,24 @@
 
     # The URL and access keys for the grid server (Halcyon.GridServer)
     grid_server_url = "http://192.168.147.100:8001"
-    grid_send_key = "null"
-    grid_recv_key = "null"
+    #
+    # THE GRID KEY IS THE GRID'S ROOT SECRET, AND THERE IS NO DEFAULT. Whoever holds it can log in as any avatar and rez any object in
+    #  this region. A region whose grid_send_key or grid_recv_key is unset, empty or the literal "null" refuses to start. Give every process
+    #  of the grid (this one, the grid server, the user server, the messaging server) the same long random secret: `halcyon-admin grid init`
+    #  writes one, or make one with `openssl rand -hex 32`. Keep it out of this file: set it in the environment instead
+    #  (HALCYON__NETWORK__GRID_SEND_KEY and HALCYON__NETWORK__GRID_RECV_KEY), as the Compose files do, or uncomment and fill in:
+    #grid_send_key = "<a long random secret>"
+    #grid_recv_key = "<the same secret>"
+    # Only for a deliberately insecure setup (a throwaway grid nobody else can reach): start with the literal "null" as the key anyway.
+    #  The region logs one warning at start. A key that is not set at all is still refused.
+    #allow_insecure_grid_key = false
 
     # The URL and access keys for the user server (Halcyon.UserServer)
     user_server_url = "http://192.168.147.100:8002"
-    user_send_key = "null"
-    user_recv_key = "null"
+    # The keys this simulator sends to the messaging server and expects from the user server. Optional: nothing in a region
+    #  checks them yet. Set them to the grid key when you do.
+    #user_send_key = "<a long random secret>"
+    #user_recv_key = "<the same secret>"
 
     # The WHIP asset server, reached through Chattel.
     #  See https://github.com/HalcyonGrid/whip-server

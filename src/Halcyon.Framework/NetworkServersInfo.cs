@@ -70,11 +70,11 @@ namespace Halcyon.Framework
             ConfigSettings.DefaultRegionRemotingPort =
                 (uint) networkConfigSection.GetInt("remoting_listener_port", (int) ConfigSettings.DefaultRegionRemotingPort);
             GridURL = networkConfigSection.GetString("grid_server_url", "http://127.0.0.1:" + ConfigSettings.DefaultGridServerHttpPort.ToString());
-            GridSendKey = networkConfigSection.GetString("grid_send_key", "null");
-            GridRecvKey = networkConfigSection.GetString("grid_recv_key", "null");
+            GridSendKey = networkConfigSection.GetString("grid_send_key", String.Empty);
+            GridRecvKey = networkConfigSection.GetString("grid_recv_key", String.Empty);
             UserURL = networkConfigSection.GetString("user_server_url", "http://127.0.0.1:" + ConfigSettings.DefaultUserServerHttpPort.ToString());
-            UserSendKey = networkConfigSection.GetString("user_send_key", "null");
-            UserRecvKey = networkConfigSection.GetString("user_recv_key", "null");
+            UserSendKey = networkConfigSection.GetString("user_send_key", String.Empty);
+            UserRecvKey = networkConfigSection.GetString("user_recv_key", String.Empty);
             AssetURL = networkConfigSection.GetString("asset_server_url", AssetURL);
 
             MessagingURL = networkConfigSection.GetString("messaging_server_url",

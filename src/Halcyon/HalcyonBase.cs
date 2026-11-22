@@ -221,6 +221,11 @@ namespace Halcyon
         {
             m_configLoader = new ConfigurationLoader();
             m_config = m_configLoader.LoadConfigSettings(configSource, out m_configSettings, out m_networkServersInfo);
+
+            // A region with the default grid key lets anyone who can reach its HTTP port be any avatar and rez anything (handoff brief 64): it does not start.
+            if (!m_configLoader.CheckGridKeys(m_config.Source))
+                Environment.Exit(1);
+
             ReadExtraConfigSettings();
         }
 
