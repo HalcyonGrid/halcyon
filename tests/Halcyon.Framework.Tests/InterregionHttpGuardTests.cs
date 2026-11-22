@@ -412,6 +412,97 @@ namespace Halcyon.Framework.Tests
             Assert.That(m_called, Is.EqualTo(0));
         }
 
+        // ---- the debug-level body dump (review of brief 64a: it read and logged the body before the guard looked at the key) -------------
+
+        private const string BodyMarker = "BODY-MARKER-expect-user-grid-key-0123";
+
+        private static string BodyWithMarker(string method)
+        {
+            return XmlRpcWire.Serialize(new XmlRpcRequest(method, new ArrayList { new Hashtable { { "first", BodyMarker } } }));
+        }
+
+        [TestCase(3)]
+        [TestCase(5)]
+        [TestCase(6)]
+        public async Task TheDebugBodyDumpNeverLogsTheBodyOfAGuardedXmlRpcHandler(int level)
+        {
+            m_server.DebugLevel = level;
+            m_server.AddStreamHandler(new XmlRpcStreamHandler("POST", "/xmlrpc/guarded", Count)
+            {
+                Authorize = headers => Util.CheckHttpAuthorization(Key, headers),
+                MaxRequestBytes = 4096,
+            });
+            m_server.Start();
+            string body = BodyWithMarker("guarded");
+
+            using (Health.LogCapture log = new Health.LogCapture(log4net.Core.Level.All))
+            {
+                (int status, _) = await Raw("POST /xmlrpc/guarded HTTP/1.1", body, AuthHeader() + "Content-Type: text/xml\r\nContent-Length: " + Encoding.UTF8.GetByteCount(body) + "\r\n");
+
+                Assert.That(status, Is.EqualTo(200), "the handler is still called");
+                Assert.That(m_called, Is.EqualTo(1));
+                foreach (log4net.Core.LoggingEvent e in log.Events)
+                    Assert.That(e.RenderedMessage, Does.Not.Contain(BodyMarker));
+            }
+        }
+
+        [TestCase(5)]
+        [TestCase(6)]
+        public async Task TheDebugBodyDumpNeverLogsTheBodyOfAGuardedHttpHandler(int level)
+        {
+            m_server.DebugLevel = level;
+            m_server.AddHTTPHandler("/guarded/", Record, Guard(4096));
+            m_server.Start();
+            string body = "{\"expect\":\"" + BodyMarker + "\"}";
+
+            using (Health.LogCapture log = new Health.LogCapture(log4net.Core.Level.All))
+            {
+                (int status, _) = await Raw("POST /guarded/x HTTP/1.1", body, AuthHeader() + "Content-Type: application/json\r\nContent-Length: " + body.Length + "\r\n");
+
+                Assert.That(status, Is.EqualTo(200));
+                Assert.That(m_lastBody, Is.EqualTo(body));
+                foreach (log4net.Core.LoggingEvent e in log.Events)
+                    Assert.That(e.RenderedMessage, Does.Not.Contain(BodyMarker));
+            }
+        }
+
+        [Test]
+        public async Task AnUnguardedRequestAtDebugLevelFiveIsStillAnswered()
+        {
+            m_server.DebugLevel = 5;
+            m_server.AddStreamHandler(new XmlRpcStreamHandler("POST", "/xmlrpc/open", Count));
+            m_server.Start();
+            string body = Call("open");
+
+            (int status, _) = await Raw("POST /xmlrpc/open HTTP/1.1", body, "Content-Type: text/xml\r\nContent-Length: " + Encoding.UTF8.GetByteCount(body) + "\r\n");
+
+            Assert.That(status, Is.EqualTo(200));
+            Assert.That(m_called, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void TheBodyDumpTextOmitsAGuardedBodyAndKeepsAnUnguardedOne()
+        {
+            byte[] bytes = Encoding.UTF8.GetBytes("<x>" + BodyMarker + "</x>");
+
+            string guarded = BaseHttpServer.BodyDumpText(new MemoryStream(bytes), bytes.Length, true, 6);
+            string unguarded = BaseHttpServer.BodyDumpText(new MemoryStream(bytes), bytes.Length, false, 6);
+
+            Assert.That(guarded, Does.Not.Contain(BodyMarker));
+            Assert.That(guarded, Does.Contain("guarded handler"));
+            Assert.That(unguarded, Does.Contain(BodyMarker), "the same body, unguarded, is dumped: the guard flag is what decides");
+        }
+
+        [Test]
+        public void TheBodyDumpTextNeverReadsAnOversizeOrUnknownLengthBody()
+        {
+            MemoryStream big = new MemoryStream(new byte[1024 * 1024]);
+
+            Assert.That(BaseHttpServer.BodyDumpText(big, big.Length, false, 6), Does.Contain("not logged"));
+            Assert.That(big.Position, Is.EqualTo(0), "nothing was read");
+            Assert.That(BaseHttpServer.BodyDumpText(new MemoryStream(new byte[10]), -1, false, 6), Does.Contain("not logged"));
+        }
+
         // ---- XML-RPC requests with a DOCTYPE ---------------------------------------------------------------------------------------------
 
         // The brief's "whether XmlRpcWire.DeserializeRequest disables DTDs is unchecked": it does (XmlRpcCore's reader prohibits a DOCTYPE, so an entity bomb is an XmlException and a 404, never expanded).

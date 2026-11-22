@@ -674,7 +674,7 @@ namespace Halcyon.Framework.Servers.HttpServer
                 request.RemoteIPEndPoint);
 
             if (DebugLevel >= 5)
-                LogIncomingInDetail(request);
+                LogIncomingInDetail(request, requestHandler is XmlRpcStreamHandler xmlRpcHandler && xmlRpcHandler.Authorize != null);
         }
 
         private void LogIncomingToContentTypeHandler(OSHttpRequest request)
@@ -689,7 +689,7 @@ namespace Halcyon.Framework.Servers.HttpServer
                 request.RemoteIPEndPoint);
 
             if (DebugLevel >= 5)
-                LogIncomingInDetail(request);
+                LogIncomingInDetail(request, HasHTTPHandlerGuard(request.RawUrl));
         }
 
         private void LogIncomingToXmlRpcHandler(OSHttpRequest request)
@@ -703,28 +703,48 @@ namespace Halcyon.Framework.Servers.HttpServer
                 request.RemoteIPEndPoint);
 
             if (DebugLevel >= 5)
-                LogIncomingInDetail(request);
+                LogIncomingInDetail(request, false);
         }
 
-        private void LogIncomingInDetail(OSHttpRequest request)
+        /// <summary>The most bytes of body the debug dump will read ahead and log.</summary>
+        private const long MaxLoggedBodyBytes = 64 * 1024;
+
+        /// <summary>
+        /// Logs the start of a request's body at debug level 5 and above. Never for a guarded handler (its body can carry the grid key: <c>expect_user</c>, a circuit code, an agent's data, and the guard has
+        /// not looked at the headers yet), never more than <see cref="MaxLoggedBodyBytes"/>, and never from a stream that cannot be read twice: the dump must leave the body for the handler (it used to
+        /// throw on every request, so a debug level of 5 answered 500 to everything).
+        /// </summary>
+        private void LogIncomingInDetail(OSHttpRequest request, bool guarded)
         {
-            using (StreamReader reader = new StreamReader(Util.Copy(request.InputStream), Encoding.UTF8))
+            m_log.DebugFormat("[BASE HTTP SERVER]: {0}", BodyDumpText(request.InputStream, request.ContentLength, guarded, DebugLevel));
+        }
+
+        /// <summary>What the debug dump says about a body: its start (level 5) or all of it (above), or why it is not logged.</summary>
+        internal static string BodyDumpText(Stream input, long length, bool guarded, int debugLevel)
+        {
+            if (guarded)
+                return "(body not logged: guarded handler)";
+
+            if (!input.CanSeek || length < 0 || length > MaxLoggedBodyBytes)
+                return String.Format("(body not logged: {0} bytes, {1})", length, input.CanSeek ? "too long to dump" : "the stream cannot be read twice");
+
+            using (StreamReader reader = new StreamReader(Util.Copy(input), Encoding.UTF8))
             {
                 string output;
 
-                if (DebugLevel == 5)
+                if (debugLevel == 5)
                 {
                     const int sampleLength = 80;
                     char[] sampleChars = new char[sampleLength];
-                    reader.Read(sampleChars, 0, sampleLength);
-                    output = new string(sampleChars);
+                    int read = reader.Read(sampleChars, 0, sampleLength);
+                    output = new string(sampleChars, 0, read);
                 }
                 else
                 {
                     output = reader.ReadToEnd();
                 }
 
-                m_log.DebugFormat("[BASE HTTP SERVER]: {0}...", output.Replace("\n", @"\n"));
+                return output.Replace("\n", @"\n") + "...";
             }
         }
 
@@ -1148,6 +1168,14 @@ namespace Halcyon.Framework.Servers.HttpServer
         /// </summary>
         /// <param name="path">URI of the request</param>
         /// <returns>true if we have one, false if not</returns>
+        private bool HasHTTPHandlerGuard(string path)
+        {
+            if (!TryGetHTTPHandlerPathBased(path, out _, out string pattern))
+                return false;
+            lock (m_HTTPHandlers)
+                return m_HTTPHandlerGuards.TryGetValue(pattern, out HttpHandlerGuard guard) && guard.Authorize != null;
+        }
+
         private bool DoWeHaveAHTTPHandler(string path)
         {
             string[] pathbase = path.Split('/');
