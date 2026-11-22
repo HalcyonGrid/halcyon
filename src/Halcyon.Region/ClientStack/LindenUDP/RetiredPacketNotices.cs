@@ -7,19 +7,30 @@ using LibreMetaverse.Packets;
 namespace Halcyon.Region.ClientStack.LindenUDP
 {
     /// <summary>
-    /// What a circuit does with the UDP inventory messages brief 19 retired (<c>FetchInventoryDescendents</c>, <c>FetchInventory</c>, <c>LinkInventoryItem</c>, <c>RemoveInventoryObjects</c>;
-    /// docs/legacy-viewer-paths.md item 3): nothing, but not in silence and not in a flood. A viewer that still sends one (Firestorm with its HTTP inventory setting off) sends them
+    /// What a circuit does with the UDP inventory messages that were retired (<c>FetchInventoryDescendents</c>, <c>FetchInventory</c>, <c>LinkInventoryItem</c>, <c>RemoveInventoryObjects</c>,
+    /// and the five writers <c>UpdateInventoryItem</c>, <c>UpdateInventoryFolder</c>, <c>RemoveInventoryItem</c>, <c>RemoveInventoryFolder</c> and <c>PurgeInventoryDescendents</c>;
+    /// docs/legacy-viewer-paths.md item 3): nothing, but not in silence and not in a flood. A viewer that still sends one (Firestorm with its HTTP inventory or AIS setting off) sends them
     /// by the hundred, and the generic "unhandled packet" warning, which names no agent, was written for each. Now: one Debug line per message type per circuit, naming the agent, and for a
-    /// fetch, which the viewer waits on, one alert to the agent saying what to turn on. Both are per circuit, never per packet.
+    /// fetch, which the viewer waits on, or one of the five writes, which the viewer believes succeeded, one alert to the agent saying what to turn on. Both are per circuit, never per packet.
     /// </summary>
     public sealed class RetiredPacketNotices
     {
-        /// <summary>What the one alert says. The settings are Firestorm's debug settings (the viewer that still sends a fetch).</summary>
-        public const string FetchAlert = "This grid serves your inventory through its inventory service; your viewer is using a legacy path. Turn on HTTP inventory (UseHTTPInventory / FSUseAis3Api) in your viewer.";
+        /// <summary>
+        /// What the one alert says, for a fetch or a write: the grid reads and changes inventory only through its inventory service. The settings are the debug settings that switch a viewer's
+        /// HTTP inventory and AIS on (Firestorm's UseHTTPInventory and FSUseAis3Api, Cool VL Viewer's UseAISForInventory).
+        /// </summary>
+        public const string FetchAlert = "This grid reads and changes your inventory through its inventory service; your viewer is using a legacy path. Turn on HTTP inventory (UseHTTPInventory / FSUseAis3Api / UseAISForInventory) in your viewer.";
 
         private readonly Func<string> m_who;
         private readonly Action<string> m_debug;
         private readonly Action<string> m_alert;
+        private static readonly HashSet<PacketType> s_alerted = new HashSet<PacketType>
+        {
+            PacketType.FetchInventoryDescendents, PacketType.FetchInventory,
+            PacketType.UpdateInventoryItem, PacketType.UpdateInventoryFolder, PacketType.RemoveInventoryItem,
+            PacketType.RemoveInventoryFolder, PacketType.PurgeInventoryDescendents,
+        };
+
         private readonly HashSet<PacketType> m_logged = new HashSet<PacketType>();
         private bool m_alerted;
 
@@ -41,7 +52,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             lock (m_logged)
             {
                 log = m_logged.Add(type);
-                if ((type == PacketType.FetchInventoryDescendents || type == PacketType.FetchInventory) && !m_alerted)
+                if (s_alerted.Contains(type) && !m_alerted)
                     alert = m_alerted = true;
             }
 

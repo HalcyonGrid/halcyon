@@ -249,9 +249,6 @@ namespace Halcyon.Framework
     public delegate void CreateInventoryFolder(
         IClientAPI remoteClient, UUID folderID, ushort folderType, string folderName, UUID parentID);
 
-    public delegate void UpdateInventoryFolder(
-        IClientAPI remoteClient, UUID folderID, ushort type, string name, UUID parentID);
-
     public delegate void MoveInventoryFolder(
         IClientAPI remoteClient, UUID folderID, UUID parentID);
 
@@ -259,20 +256,10 @@ namespace Halcyon.Framework
         IClientAPI remoteClient, UUID transActionID, UUID folderID, uint callbackID, string description, string name,
         sbyte invType, sbyte type, byte wearableType, uint nextOwnerMask, int creationDate);
 
-    public delegate void PurgeInventoryDescendents(
-        IClientAPI remoteClient, UUID folderID);
-
     /// <summary>The viewer asked for the data of an agent (the group tools' <c>AgentDataUpdateRequest</c>): the agent whose data, and the session (the delegate was once named after the inventory fetch it shared a signature with).</summary>
     public delegate void AgentDataUpdateRequest(IClientAPI remoteClient, UUID dataForAgentID, UUID sessionID);
 
     public delegate void RequestTaskInventory(IClientAPI remoteClient, uint localID);
-
-/*    public delegate void UpdateInventoryItem(
-        IClientAPI remoteClient, UUID transactionID, UUID itemID, string name, string description,
-        uint nextOwnerMask);*/
-
-    public delegate void UpdateInventoryItem(
-        IClientAPI remoteClient, UUID transactionID, UUID itemID, InventoryItemBase itemUpd);
 
     public delegate void CopyInventoryItem(
         IClientAPI remoteClient, uint callbackID, UUID oldAgentID, UUID oldItemID, UUID newFolderID,
@@ -280,12 +267,6 @@ namespace Halcyon.Framework
 
     public delegate void MoveInventoryItem(
         IClientAPI remoteClient, UUID folderID, UUID itemID, int length, string newName);
-
-    public delegate void RemoveInventoryItem(
-        IClientAPI remoteClient, UUID itemID, bool forceDelete);
-
-    public delegate void RemoveInventoryFolder(
-        IClientAPI remoteClient, UUID folderID);
 
     public delegate void RequestAsset(IClientAPI remoteClient, RequestAssetArgs transferRequest);
 
@@ -737,16 +718,10 @@ namespace Halcyon.Framework
 
         event CreateNewInventoryItem OnCreateNewInventoryItem;
         event CreateInventoryFolder OnCreateNewInventoryFolder;
-        event UpdateInventoryFolder OnUpdateInventoryFolder;
         event MoveInventoryFolder OnMoveInventoryFolder;
-        event PurgeInventoryDescendents OnPurgeInventoryDescendents;
         event RequestTaskInventory OnRequestTaskInventory;
-        event UpdateInventoryItem OnUpdateInventoryItem;
         event CopyInventoryItem OnCopyInventoryItem;
         event MoveInventoryItem OnMoveInventoryItem;
-        event RemoveInventoryFolder OnRemoveInventoryFolder;
-        event RemoveInventoryItem OnRemoveInventoryItem;
-        event RemoveInventoryItem OnPreRemoveInventoryItem;
         event UDPAssetUploadRequest OnAssetUploadRequest;
         event XferReceive OnXferReceive;
         event RequestXfer OnRequestXfer;

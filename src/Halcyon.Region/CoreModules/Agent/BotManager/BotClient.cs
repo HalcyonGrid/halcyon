@@ -612,27 +612,15 @@ namespace Halcyon.Region.CoreModules.Agent.BotManager
 
         public event CreateInventoryFolder OnCreateNewInventoryFolder;
 
-        public event UpdateInventoryFolder OnUpdateInventoryFolder;
-
         public event MoveInventoryFolder OnMoveInventoryFolder;
 
-
-        public event PurgeInventoryDescendents OnPurgeInventoryDescendents;
 
 
         public event RequestTaskInventory OnRequestTaskInventory;
 
-        public event UpdateInventoryItem OnUpdateInventoryItem;
-
         public event CopyInventoryItem OnCopyInventoryItem;
 
         public event MoveInventoryItem OnMoveInventoryItem;
-
-        public event RemoveInventoryFolder OnRemoveInventoryFolder;
-
-        public event RemoveInventoryItem OnRemoveInventoryItem;
-
-        public event RemoveInventoryItem OnPreRemoveInventoryItem;
 
         public event UDPAssetUploadRequest OnAssetUploadRequest;
 

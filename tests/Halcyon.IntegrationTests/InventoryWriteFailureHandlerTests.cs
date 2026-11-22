@@ -162,17 +162,6 @@ namespace Halcyon.IntegrationTests
         private InventoryFolderBase Stored(UUID id) { return m_storage.GetFolderAttributes(id); }
         private InventoryItemBase StoredItem(UUID id) { return m_storage.GetItem(id, UUID.Zero); }
 
-        private static void WaitUntil(Func<bool> condition, string what)
-        {
-            DateTime deadline = DateTime.UtcNow.AddSeconds(10);
-            while (!condition())
-            {
-                if (DateTime.UtcNow > deadline)
-                    Assert.Fail("Timed out waiting for " + what);
-                Thread.Sleep(20);
-            }
-        }
-
         /// <summary>Every warning and error logged while the action runs, with the exception each carried.</summary>
         private static string[] Logged(Action action)
         {
@@ -204,7 +193,7 @@ namespace Halcyon.IntegrationTests
             Assert.That(all, Does.Not.Contain(FailingWritesInventoryStorage.FailureMessage));
         }
 
-        // ---- the five folder handlers ----
+        // ---- the folder handlers that are kept (an update, a remove and a purge are AIS now: AisTests.AFailedWriteChangesNothingAndTheLogNamesNoStoreText) ----
 
         [Test]
         public void ACreateFolderTheStoreFailsToWriteAlertsTheViewerAndStoresNothing()
@@ -218,20 +207,6 @@ namespace Halcyon.IntegrationTests
             Assert.That(m_client.Alerts, Is.EqualTo(s_alert));
             Assert.That(Stored(id), Is.Null);
             AssertLoggedWithIds(lines, id);
-        }
-
-        [Test]
-        public void AnUpdateOfAFolderTheStoreFailsToWriteAlertsTheViewerAndChangesNothing()
-        {
-            InventoryFolderBase folder = NewFolder(Objects.ID, "Before");
-            m_failing.FailWrites = true;
-
-            string[] lines = Logged(() =>
-                Assert.That(() => m_scene.HandleUpdateInventoryFolder(m_client, folder.ID, 0xFFFF, "After", Objects.ID), Throws.Nothing));
-
-            Assert.That(m_client.Alerts, Is.EqualTo(s_alert));
-            Assert.That(Stored(folder.ID).Name, Is.EqualTo("Before"));
-            AssertLoggedWithIds(lines, folder.ID);
         }
 
         [Test]
@@ -251,28 +226,6 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
-        public void APurgeTheStoreFailsToWriteAlertsTheViewerAndKeepsTheFolderAndWhatIsInIt()
-        {
-            InventoryFolderBase folder = NewFolder(Trash.ID, "Doomed");
-            InventoryItemBase item = NewItem(m_agent, folder.ID, "inside");
-            InventoryFolderBase folder2 = NewFolder(Trash.ID, "Doomed too");
-            m_failing.FailWrites = true;
-
-            string[] lines = Logged(() =>
-            {
-                m_scene.HandlePurgeInventoryFolder(m_client, folder.ID);
-                m_scene.HandlePurgeInventoryDescendents(m_client, folder2.ID);
-                WaitUntil(() => m_client.Alerts.Count >= 2, "the alerts of the two purges");
-            });
-
-            Assert.That(m_client.Alerts, Is.EqualTo(new[] { InventoryWriteGuard.AlertText, InventoryWriteGuard.AlertText }));
-            Assert.That(Stored(folder.ID), Is.Not.Null);
-            Assert.That(StoredItem(item.ID), Is.Not.Null);
-            Assert.That(Stored(folder2.ID), Is.Not.Null);
-            AssertLoggedWithIds(lines, folder.ID, folder2.ID);
-        }
-
-        [Test]
         public void ARefusalIsNotAFailureTheViewerGetsNoAlertAndTheStoreIsNotAsked()
         {
             m_failing.FailWrites = true;
@@ -284,23 +237,6 @@ namespace Halcyon.IntegrationTests
         }
 
         // ---- the item handlers ----
-
-        [Test]
-        public void AnItemUpdateTheStoreFailsToWriteAlertsTheViewerAndSendsTheStoredItemBack()
-        {
-            InventoryItemBase item = NewItem(m_agent, Notecards.ID, "Before");
-            InventoryItemBase update = (InventoryItemBase)item.Clone();
-            update.Name = "After";
-            m_failing.FailWrites = true;
-
-            string[] lines = Logged(() =>
-                Assert.That(() => m_scene.UpdateInventoryItemAsset(m_client, UUID.Zero, item.ID, update), Throws.Nothing));
-
-            Assert.That(m_client.Alerts, Is.EqualTo(s_alert));
-            Assert.That(StoredItem(item.ID).Name, Is.EqualTo("Before"));
-            Assert.That(m_client.InventoryItemDetails.Select(i => i.Name), Is.EqualTo(new[] { "Before" }), "the viewer is sent what is stored");
-            AssertLoggedWithIds(lines, item.ID);
-        }
 
         [Test]
         public void AnItemMoveTheStoreFailsToWriteAlertsTheViewerAndSendsTheStoredItemBack()
@@ -324,6 +260,7 @@ namespace Halcyon.IntegrationTests
         [Test]
         public void ADeleteOfAnItemTheStoreFailsToWriteAlertsTheViewerAndKeepsTheItem()
         {
+            // The private remover is the one a no-copy item a prim took goes through (Scene.UpdateTaskInventory); the viewer's own remove is AIS now.
             InventoryItemBase item = NewItem(m_agent, Notecards.ID, "Keep me");
             m_failing.FailWrites = true;
             MethodInfo remove = typeof(Scene).GetMethod("RemoveInventoryItem", BindingFlags.Instance | BindingFlags.NonPublic, null,
@@ -861,39 +798,6 @@ namespace Halcyon.IntegrationTests
         }
 
         // ---- uploads ----
-
-        /// <summary>A viewer whose inventory writes run on another thread, as the simulator's write pool runs them.</summary>
-        private sealed class ThreadedWriteClient : MockClientAPI
-        {
-            public override void HandleWithInventoryWriteThread(Action toHandle)
-            {
-                // The pool logs what a work item throws and never rethrows it.
-                new Thread(() => { try { toHandle(); } catch (Exception) { } }) { IsBackground = true }.Start();
-            }
-        }
-
-        [Test]
-        public void ATransactionUpdateTheStoreFailsToWriteReleasesTheThreadThatWaitsForItAndAlertsTheViewer()
-        {
-            // AgentAssetTransactions.RequestUpdateInventoryItem queues the write on the inventory write pool and waits for it with
-            // no timeout: a write that threw before it signalled left the waiting thread there for ever. The timeout is this test's.
-            InventoryItemBase item = NewItem(m_agent, Notecards.ID, "Script");
-            ThreadedWriteClient client = new ThreadedWriteClient { AgentId = m_agent };
-            AssetTransactionModule module = new AssetTransactionModule();
-            typeof(AssetTransactionModule).GetField("m_scene", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(module, m_scene);
-            AgentAssetTransactions transactions = new AgentAssetTransactions(m_agent, module);
-            UUID transactionId = UUID.Random();
-            AssetXferUploader uploader = transactions.RequestXferUploader(transactionId);
-            uploader.Initialize(client, UUID.Combine(transactionId, client.SecureSessionId), transactionId, (sbyte)AssetType.Notecard, new byte[] { 1, 2, 3, 4 }, false, false);
-            InventoryItemBase update = (InventoryItemBase)item.Clone();
-            m_failing.FailWrites = true;
-
-            System.Threading.Tasks.Task<bool> call = System.Threading.Tasks.Task.Run(() => transactions.RequestUpdateInventoryItem(client, transactionId, update));
-
-            Assert.That(call.Wait(TimeSpan.FromSeconds(10)), Is.True, "the thread that waits for the write was never released");
-            Assert.That(client.Alerts, Is.EqualTo(s_alert));
-            Assert.That(StoredItem(item.ID).AssetID, Is.EqualTo(item.AssetID), "the asset of the item is as it was");
-        }
 
         [Test]
         public void AnUploadedItemTheStoreFailsToWriteIsNotChargedForAndTheViewerIsTold()

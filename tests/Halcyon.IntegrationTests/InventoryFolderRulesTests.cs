@@ -28,7 +28,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading;
 using Halcyon.Testing;
 using LibreMetaverse;
 using log4net.Appender;
@@ -46,9 +45,9 @@ namespace Halcyon.IntegrationTests
 {
     /// <summary>
     /// The rules that keep a folder change from damaging an account's inventory (handoff brief 27 item 3), exercised through
-    /// the Scene's handlers for the viewer's UDP messages, against MySQL: the rules live in Halcyon.Data.InventoryFolderRules,
-    /// applied by CheckedInventoryStorage, and these tests show the handlers reach them. Purges are checked against the
-    /// checked storage as well, because the Scene runs them on another thread.
+    /// the Scene's handlers for the viewer's UDP messages that are kept (a move, a create), against MySQL: the rules live in
+    /// Halcyon.Data.InventoryFolderRules, applied by CheckedInventoryStorage, and these tests show the handlers reach them. The
+    /// update, remove and purge messages are retired: what their tests pinned is in AisTests (docs/inventory/udp-writers-migration.md).
     /// </summary>
     [TestFixture]
     public class InventoryFolderRulesTests
@@ -67,7 +66,7 @@ namespace Halcyon.IntegrationTests
         [OneTimeSetUp]
         public void StartScene()
         {
-            // The purge handlers queue their work on the LongIO pool, which the simulator starts at boot.
+            // Some scene paths queue their work on the LongIO pool, which the simulator starts at boot.
             try { Util.InitThreadPool(Util.PoolSelection.LongIO, 4); }
             catch (InvalidOperationException) { /* already started by an earlier fixture */ }
             m_storage = new MySqlInventoryStorage(HalcyonDatabase.CoreConnectionString);
@@ -114,20 +113,6 @@ namespace Halcyon.IntegrationTests
             return folder;
         }
 
-        private static void WaitUntil(Func<bool> condition, string what)
-        {
-            DateTime deadline = DateTime.UtcNow.AddSeconds(10);
-            while (!condition())
-            {
-                if (DateTime.UtcNow > deadline)
-                    Assert.Fail("Timed out waiting for " + what);
-                Thread.Sleep(20);
-            }
-        }
-
-        /// <summary>The purge handlers run on a pool thread. Nothing observable says "done and refused", so give them time.</summary>
-        private static void LetAPurgeFinish() { Thread.Sleep(750); }
-
         private List<string> CaptureWarnings(Action action)
         {
             Hierarchy hierarchy = (Hierarchy)log4net.LogManager.GetRepository(typeof(InventoryFolderRules).Assembly);
@@ -159,18 +144,6 @@ namespace Halcyon.IntegrationTests
         }
 
         [Test]
-        public void TheRootKeepsItsParentAndTypeThroughUpdateInventoryFolderAndStillTakesANewName()
-        {
-            m_scene.HandleUpdateInventoryFolder(m_client, m_root.ID, 6, "Renamed", Objects.ID);
-
-            InventoryFolderBase root = Stored(m_root.ID);
-            Assert.That(root.ParentID, Is.EqualTo(UUID.Zero));
-            Assert.That(root.Type, Is.EqualTo((short)8));
-            Assert.That(root.Name, Is.EqualTo("Renamed"), "a rename still works when the rest is refused");
-            Assert.That(m_storage.GetInventorySkeleton(m_agent).Count, Is.EqualTo(21));
-        }
-
-        [Test]
         public void ACreateThatNamesTheRootsIdDoesNotReplaceTheRoot()
         {
             // The store writes a created folder with REPLACE: this message would have made the root a child of Objects.
@@ -191,32 +164,11 @@ namespace Halcyon.IntegrationTests
             Assert.That(() => storage.PurgeFolderContents(m_agent, m_root.ID), Throws.TypeOf<InventoryRuleException>().With.Property("Rule").EqualTo("RootRemoval"));
             Assert.That(() => storage.SendFolderToTrash(m_agent, m_root.ID, Trash.ID), Throws.TypeOf<InventoryRuleException>().With.Property("Rule").EqualTo("RootRemoval"));
 
-            m_scene.HandlePurgeInventoryFolder(m_client, m_root.ID);
-            m_scene.HandlePurgeInventoryDescendents(m_client, m_root.ID);
-            LetAPurgeFinish();
+            // The viewer's removes and purges of the root (the retired UDP messages, now AIS) are in AisTests.ARemoveOrPurgeOfTheRootTheTrashOrASystemFolderIsRefusedAndChangesNothing.
             Assert.That(m_storage.GetInventorySkeleton(m_agent).Count, Is.EqualTo(21));
         }
 
         // ---- callers of a refused or impossible request (review of brief 27) ----
-
-        [Test]
-        public void APurgeOfAFolderThatDoesNotExistOrHangsUnderOneThatDoesNotIsRefusedWithoutAnException()
-        {
-            InventoryFolderBase orphan = NewFolder(UUID.Random(), "orphan");      // its parent is not in the database
-
-            List<string> warnings = CaptureWarnings(() =>
-            {
-                m_scene.HandlePurgeInventoryFolder(m_client, UUID.Random());
-                m_scene.HandlePurgeInventoryDescendents(m_client, UUID.Random());
-                m_scene.HandlePurgeInventoryFolder(m_client, orphan.ID);
-                m_scene.HandlePurgeInventoryDescendents(m_client, orphan.ID);
-                LetAPurgeFinish();
-            });
-
-            Assert.That(warnings.Where(w => w.Contains("threw an exception")), Is.Empty, string.Join("\n", warnings));
-            Assert.That(Stored(orphan.ID), Is.Not.Null, "the orphan was not purged");
-            Assert.That(m_storage.GetAllFolders(m_agent).Count, Is.EqualTo(22), "the skeleton and the orphan");
-        }
 
         [Test]
         public void GivingAFolderWhenTheRulesRefuseToCreateItFailsInsteadOfMovingItemsIntoNothing()
@@ -272,9 +224,6 @@ namespace Halcyon.IntegrationTests
             m_scene.HandleCreateInventoryFolder(m_client, created, 0xFFFF, "rootless", UUID.Zero);
             Assert.That(Stored(created), Is.Null);
 
-            m_scene.HandleUpdateInventoryFolder(m_client, mine.ID, 0xFFFF, "still mine", UUID.Zero);
-            Assert.That(Stored(mine.ID).ParentID, Is.EqualTo(Objects.ID));
-            Assert.That(Stored(mine.ID).Name, Is.EqualTo("still mine"));
             Assert.That(m_storage.GetTopLevelFolders(m_agent).Count(f => f.ParentID == UUID.Zero), Is.EqualTo(1), "one root");
         }
 
@@ -320,9 +269,8 @@ namespace Halcyon.IntegrationTests
             m_scene.HandleCreateInventoryFolder(m_client, intoNothing, 0xFFFF, "orphan", UUID.Random());
             Assert.That(Stored(intoNothing), Is.Null, "no folder is created under a folder that does not exist");
 
-            // Another agent's folder is not moved, updated or removed by this agent either.
+            // Another agent's folder is not moved by this agent either (an update or a remove of it is AIS now: AisTests).
             m_scene.HandleMoveInventoryFolder(m_client, theirs.ID, Objects.ID);
-            m_scene.HandleUpdateInventoryFolder(m_client, theirs.ID, 8, "mine now", UUID.Zero);
             Assert.That(Stored(theirs.ID).ParentID, Is.EqualTo(UUID.Zero));
             Assert.That(Stored(theirs.ID).Name, Is.EqualTo("Their root"));
         }
@@ -331,23 +279,11 @@ namespace Halcyon.IntegrationTests
         public void AMessageAboutAFolderThatDoesNotExistDoesNothingAndDoesNotThrow()
         {
             UUID nothing = UUID.Random();
-            Assert.DoesNotThrow(() => m_scene.HandleUpdateInventoryFolder(m_client, nothing, 0xFFFF, "ghost", Objects.ID));
             Assert.DoesNotThrow(() => m_scene.HandleMoveInventoryFolder(m_client, nothing, Objects.ID));
             Assert.That(Stored(nothing), Is.Null);
         }
 
         // ---- system folders ----
-
-        [Test]
-        public void ASystemFolderIsNotRetypedAndKeepsTheNameChange()
-        {
-            m_scene.HandleUpdateInventoryFolder(m_client, Notecards.ID, 0xFFFF, "My notes", m_root.ID);
-
-            InventoryFolderBase notecards = Stored(Notecards.ID);
-            Assert.That(notecards.Type, Is.EqualTo((short)7));
-            Assert.That(notecards.ParentID, Is.EqualTo(m_root.ID));
-            Assert.That(notecards.Name, Is.EqualTo("My notes"));
-        }
 
         [Test]
         public void ASystemFolderIsNotMovedOutOfTheRoot()
@@ -367,12 +303,7 @@ namespace Halcyon.IntegrationTests
             Assert.That(() => storage.PurgeFolder(m_agent, Notecards.ID), Throws.TypeOf<InventoryRuleException>().With.Property("Rule").EqualTo("SystemFolderRemoval"));
             Assert.That(() => storage.SendFolderToTrash(m_agent, Notecards.ID, Trash.ID), Throws.TypeOf<InventoryRuleException>().With.Property("Rule").EqualTo("SystemFolderRemoval"));
 
-            // The viewer's way of removing a folder, and of emptying the trash by removing the trash itself.
-            m_scene.HandlePurgeInventoryFolder(m_client, Trash.ID);
-            m_scene.HandlePurgeInventoryFolder(m_client, Notecards.ID);
-            LetAPurgeFinish();
-            Assert.That(Stored(Trash.ID), Is.Not.Null);
-            Assert.That(Stored(Notecards.ID), Is.Not.Null);
+            // The viewer's way of removing a folder (the retired UDP message, AIS now) is in AisTests.ARemoveOrPurgeOfTheRootTheTrashOrASystemFolderIsRefusedAndChangesNothing.
 
             // A list of folders to purge: the system folder is left out, the rest go.
             InventoryFolderBase junk = NewFolder(Trash.ID, "junk");
@@ -398,10 +329,7 @@ namespace Halcyon.IntegrationTests
             m_scene.HandleMoveInventoryFolder(m_client, inside, m_root.ID);
             Assert.That(Stored(inside).ParentID, Is.EqualTo(Objects.ID));
 
-            // Re-typed: an ordinary folder under the root made a second Trash.
-            InventoryFolderBase ordinary = NewFolder(m_root.ID, "ordinary");
-            m_scene.HandleUpdateInventoryFolder(m_client, ordinary.ID, 14, "ordinary", m_root.ID);
-            Assert.That(Stored(ordinary.ID).Type, Is.EqualTo((short)-1));
+            // Re-typed (an ordinary folder under the root made a second Trash): an update, which is AIS now (AisTests.APatchCannotMakeASecondSystemFolderOrASecondRoot).
 
             // Ordinary folders move into the root and out of it freely.
             InventoryFolderBase mine = NewFolder(Objects.ID, "mine");
@@ -415,36 +343,21 @@ namespace Halcyon.IntegrationTests
             UUID created = UUID.Random();
             m_scene.HandleCreateInventoryFolder(m_client, created, 8, "My Inventory", Objects.ID);
             Assert.That(Stored(created), Is.Null);
-
-            InventoryFolderBase mine = NewFolder(Objects.ID, "mine");
-            m_scene.HandleUpdateInventoryFolder(m_client, mine.ID, 8, "mine", Objects.ID);
-            Assert.That(Stored(mine.ID).Type, Is.EqualTo((short)-1), "an update does not make a second root either");
         }
 
         [Test]
-        public void OrdinaryFolderWorkStillWorks()
+        public void OrdinaryFolderCreateAndMoveStillWork()
         {
             UUID created = UUID.Random();
             m_scene.HandleCreateInventoryFolder(m_client, created, 0xFFFF, "Mine", Objects.ID);
             Assert.That(Stored(created).Name, Is.EqualTo("Mine"));
 
-            m_scene.HandleUpdateInventoryFolder(m_client, created, 0xFFFF, "Mine, renamed", Objects.ID);
-            Assert.That(Stored(created).Name, Is.EqualTo("Mine, renamed"));
-
             m_scene.HandleMoveInventoryFolder(m_client, created, Notecards.ID);
             Assert.That(Stored(created).ParentID, Is.EqualTo(Notecards.ID));
 
-            // To the trash, and then removed from it.
+            // To the trash. Renaming it, removing it from the trash and emptying the trash are AIS now (AisTests.OrdinaryFolderWorkThroughAisRenamesMovesRemovesFromTheTrashAndEmptiesIt).
             m_scene.HandleMoveInventoryFolder(m_client, created, Trash.ID);
             Assert.That(Stored(created).ParentID, Is.EqualTo(Trash.ID));
-            m_scene.HandlePurgeInventoryFolder(m_client, created);
-            WaitUntil(() => Stored(created) == null, "the folder in the trash to be purged");
-
-            // The trash is emptied by purging its contents, which is allowed.
-            InventoryFolderBase junk = NewFolder(Trash.ID, "junk");
-            m_scene.HandlePurgeInventoryDescendents(m_client, Trash.ID);
-            WaitUntil(() => Stored(junk.ID) == null, "the trash to be emptied");
-            Assert.That(Stored(Trash.ID), Is.Not.Null, "the trash itself stays");
         }
 
         // ---- update: the decision itself ----
@@ -535,166 +448,6 @@ namespace Halcyon.IntegrationTests
             public InventoryFolderBase RootOf(UUID user) { return m_impl.getUserRootFolder(user); }
             public InventoryFolderBase FolderForType(UUID user, int type) { return m_impl.findUserFolderForType(user, type); }
             public InventoryFolderBase TopLevelFolderFor(UUID user, UUID folder) { return m_impl.findUserTopLevelFolderFor(user, folder); }
-        }
-
-        [Test]
-        public void AGivenObjectNotYetRezzedMayHaveItsPermissionsChanged()
-        {
-            // ADR inventory/0002 point 12: the region no longer refuses a permission change on an object item whose asset
-            // still names its previous owner ("until it has been rezzed in-world by you at least once"). Before, this was refused.
-            SceneObjectPart part = Halcyon.Region.Tests.SceneUtil.RandomSOP("given", 1);
-            part.OwnerID = UUID.Random();
-            SceneObjectGroup group = new SceneObjectGroup(part);
-            AssetBase asset = new AssetBase(UUID.Random(), "given")
-            {
-                Type = (sbyte)AssetType.Object,
-                Data = LibreMetaverse.Utils.StringToBytes(Halcyon.Region.Framework.Scenes.Serialization.SceneObjectSerializer.ToOriginalXmlFormat(group, Halcyon.Region.Framework.Interfaces.StopScriptReason.None)),
-            };
-            m_scene.CommsManager.AssetCache.AddAsset(asset, AssetRequestInfo.InternalRequest());
-
-            const uint full = (uint)(PermissionMask.All | PermissionMask.Export);
-            InventoryItemBase item = new InventoryItemBase(UUID.Random(), m_agent)
-            {
-                AssetID = asset.FullID, AssetType = (int)AssetType.Object, InvType = (int)InventoryType.Object, Folder = Objects.ID,
-                Name = "given", Description = "", CreatorId = part.OwnerID.ToString(),
-                BasePermissions = full, CurrentPermissions = full, NextPermissions = full, EveryOnePermissions = 0,
-            };
-            m_storage.CreateItem(item);
-
-            InventoryItemBase update = m_storage.GetItem(item.ID, UUID.Zero);
-            update.NextPermissions = (uint)(PermissionMask.Copy | PermissionMask.Transfer | PermissionMask.Move);
-            m_scene.UpdateInventoryItemAsset(m_client, UUID.Zero, item.ID, update);
-
-            InventoryItemBase stored = m_storage.GetItem(item.ID, UUID.Zero);
-            Assert.That(stored.NextPermissions & (uint)PermissionMask.Modify, Is.EqualTo(0u), "the next-owner change was stored");
-            Assert.That(stored.CurrentPermissions & ScenePermBits.SLAM, Is.Not.EqualTo(0u), "and the slam bit set, so the first rez applies it");
-        }
-
-        [Test]
-        public void TheRegionsItemUpdateStoresAClearedEveryoneMaskAndTheSlamFlag()
-        {
-            // Brief 28 item 2: the region's UDP update applies InventoryItemRules. A mask of 0 means none (before, an everyone
-            // mask of 0 was read as "no change", so a viewer could not clear it), and the slam flag is stored with the slam
-            // bit whatever flags the viewer sent (before, the viewer's flags overwrote the flag the region had just set).
-            const uint full = (uint)(PermissionMask.All | PermissionMask.Export);
-            InventoryItemBase item = new InventoryItemBase(UUID.Random(), m_agent)
-            {
-                AssetID = UUID.Random(), AssetType = (int)AssetType.Object, InvType = (int)InventoryType.Object, Folder = Objects.ID,
-                Name = "everyone", Description = "", CreatorId = m_agent.ToString(),
-                BasePermissions = full, CurrentPermissions = full, NextPermissions = full, EveryOnePermissions = (uint)PermissionMask.Copy,
-            };
-            m_storage.CreateItem(item);
-
-            InventoryItemBase update = m_storage.GetItem(item.ID, UUID.Zero);
-            update.EveryOnePermissions = 0;
-            update.Flags = 0;
-            m_scene.UpdateInventoryItemAsset(m_client, UUID.Zero, item.ID, update);
-
-            InventoryItemBase stored = m_storage.GetItem(item.ID, UUID.Zero);
-            Assert.That(stored.EveryOnePermissions, Is.EqualTo(0u), "a mask of 0 is none");
-            Assert.That(stored.CurrentPermissions & ScenePermBits.SLAM, Is.Not.EqualTo(0u), "the slam bit");
-            Assert.That(stored.Flags & (uint)InventoryItemFlags.ObjectSlamPerm, Is.Not.EqualTo(0u), "and the slam flag with it");
-        }
-
-        /// <summary>Stands in for the asset transaction module: takes the item the region hands it and says it was handled.</summary>
-        private sealed class CapturingTransactions : Halcyon.Region.Framework.Interfaces.IAgentAssetTransactions
-        {
-            public InventoryItemBase Item;
-
-            public bool HandleItemUpdateFromTransaction(IClientAPI remoteClient, UUID transactionID, InventoryItemBase item)
-            {
-                Item = item;
-                return true;
-            }
-
-            public void HandleItemCreationFromTransaction(IClientAPI remoteClient, UUID transactionID, UUID folderID, uint callbackID,
-                string description, string name, sbyte invType, sbyte type, byte wearableType, uint nextOwnerMask) { }
-
-            public void HandleTaskItemUpdateFromTransaction(IClientAPI remoteClient, SceneObjectPart part, UUID transactionID, TaskInventoryItem item) { }
-
-            public void RemoveAgentAssetTransactions(UUID userID) { }
-        }
-
-        [Test]
-        public void TheTransactionPathGetsTheItemTheRulesDecided()
-        {
-            // Review finding 8 of brief 28: a notecard saved over UDP with a transaction is stored by the asset transaction module
-            // from the item the region decided (the rules applied), not from the viewer's block.
-            const uint full = (uint)(PermissionMask.All | PermissionMask.Export);
-            InventoryItemBase item = new InventoryItemBase(UUID.Random(), m_agent)
-            {
-                AssetID = UUID.Random(), AssetType = (int)AssetType.Notecard, InvType = (int)InventoryType.Notecard, Folder = Objects.ID,
-                Name = "note", Description = "", CreatorId = m_agent.ToString(),
-                BasePermissions = full, CurrentPermissions = full, NextPermissions = full, EveryOnePermissions = (uint)PermissionMask.Copy,
-            };
-            m_storage.CreateItem(item);
-
-            InventoryItemBase update = m_storage.GetItem(item.ID, UUID.Zero);
-            update.Name = "note, saved";
-            update.EveryOnePermissions = 0;
-            update.BasePermissions = 0;                           // a viewer cannot change the base
-            update.InvType = (int)InventoryType.Object;           // nor the type
-
-            CapturingTransactions transactions = new CapturingTransactions();
-            m_scene.RegisterModuleInterface<Halcyon.Region.Framework.Interfaces.IAgentAssetTransactions>(transactions);
-            try
-            {
-                m_scene.UpdateInventoryItemAsset(m_client, UUID.Random(), item.ID, update);
-            }
-            finally
-            {
-                m_scene.UnregisterModuleInterface<Halcyon.Region.Framework.Interfaces.IAgentAssetTransactions>(transactions);
-            }
-
-            Assert.That(transactions.Item, Is.Not.Null, "the transaction module was asked");
-            Assert.That(transactions.Item.Name, Is.EqualTo("note, saved"));
-            Assert.That(transactions.Item.EveryOnePermissions, Is.EqualTo(0u), "a mask of 0 is none");
-            Assert.That(transactions.Item.BasePermissions, Is.EqualTo(full), "the base is the stored one");
-            Assert.That(transactions.Item.InvType, Is.EqualTo((int)InventoryType.Notecard), "and the type");
-        }
-
-        [Test]
-        public void TheRegionsItemUpdateSetsTheGroupOnlyToAGroupTheAgentIsIn()
-        {
-            // The group fields of a viewer's update are checked against the agent's own group membership (the client's
-            // IsGroupMember, as the rest of the region asks it); the rest of the update applies, and clearing is allowed.
-            UUID mine = UUID.Random();
-            UUID notMine = UUID.Random();
-            m_client.MemberOfGroups = new HashSet<UUID> { mine };
-
-            const uint full = (uint)(PermissionMask.All | PermissionMask.Export);
-            InventoryItemBase item = new InventoryItemBase(UUID.Random(), m_agent)
-            {
-                AssetID = UUID.Random(), AssetType = (int)AssetType.Notecard, InvType = (int)InventoryType.Notecard, Folder = Notecards.ID,
-                Name = "grouped", Description = "", CreatorId = m_agent.ToString(),
-                BasePermissions = full, CurrentPermissions = full, NextPermissions = full, EveryOnePermissions = 0,
-            };
-            m_storage.CreateItem(item);
-
-            InventoryItemBase update = m_storage.GetItem(item.ID, UUID.Zero);
-            update.GroupID = mine;
-            update.GroupOwned = true;
-            m_scene.UpdateInventoryItemAsset(m_client, UUID.Zero, item.ID, update);
-            InventoryItemBase stored = m_storage.GetItem(item.ID, UUID.Zero);
-            Assert.That(stored.GroupID, Is.EqualTo(mine), "a group the agent is in");
-            Assert.That(stored.GroupOwned, Is.True, "and the flag for it");
-
-            update = m_storage.GetItem(item.ID, UUID.Zero);
-            update.Name = "renamed";
-            update.GroupID = notMine;
-            m_scene.UpdateInventoryItemAsset(m_client, UUID.Zero, item.ID, update);
-            stored = m_storage.GetItem(item.ID, UUID.Zero);
-            Assert.That(stored.Name, Is.EqualTo("renamed"), "the rest of the update applies");
-            Assert.That(stored.GroupID, Is.EqualTo(mine), "a group the agent is not in is not set");
-            Assert.That(stored.GroupOwned, Is.True, "and the stored flag stays with the stored group");
-
-            update = m_storage.GetItem(item.ID, UUID.Zero);
-            update.GroupID = UUID.Zero;
-            update.GroupOwned = false;
-            m_scene.UpdateInventoryItemAsset(m_client, UUID.Zero, item.ID, update);
-            stored = m_storage.GetItem(item.ID, UUID.Zero);
-            Assert.That(stored.GroupID, Is.EqualTo(UUID.Zero), "clearing is always allowed");
-            Assert.That(stored.GroupOwned, Is.False);
         }
 
         [Test]

@@ -54,5 +54,60 @@ namespace Halcyon.Region.Tests.ClientStack
             Assert.That(m_alerts, Is.Empty, "a link and a remove carry no reply the viewer waits for; the debug line is all they get");
             Assert.That(m_debug, Has.Count.EqualTo(2));
         }
+
+        private static readonly PacketType[] s_writes =
+        {
+            PacketType.UpdateInventoryItem, PacketType.UpdateInventoryFolder, PacketType.RemoveInventoryItem,
+            PacketType.RemoveInventoryFolder, PacketType.PurgeInventoryDescendents,
+        };
+
+        /// <summary>
+        /// The five UDP inventory writers retired after brief 19 (docs/inventory/udp-writers-migration.md): a viewer with its AIS setting off sends them for every change, and the
+        /// change is lost, so each type gets its Debug line and the circuit one alert (a rename that silently does not stick is worse than a fetch that gets no answer).
+        /// </summary>
+        [Test]
+        public void EachRetiredWriteMakesOneDebugLineAndTheCircuitOneAlert()
+        {
+            RetiredPacketNotices notices = Make();
+
+            for (int i = 0; i < 1000; i++)
+            {
+                foreach (PacketType write in s_writes)
+                    notices.Seen(write);
+            }
+
+            Assert.That(m_debug, Has.Count.EqualTo(5), "one line per type, however many packets");
+            foreach (PacketType write in s_writes)
+                Assert.That(m_debug.Count(d => d.Contains(write.ToString())), Is.EqualTo(1), write.ToString());
+            Assert.That(m_debug, Has.All.Contain("Test Resident"));
+            Assert.That(m_alerts, Has.Count.EqualTo(1), "one alert for the circuit, however many writes");
+        }
+
+        [Test]
+        public void ARetiredWriteIsAlertedAloneAndAFetchAfterItAddsNoSecondAlert()
+        {
+            RetiredPacketNotices notices = Make();
+
+            notices.Seen(PacketType.UpdateInventoryItem);
+            Assert.That(m_alerts, Has.Count.EqualTo(1));
+
+            notices.Seen(PacketType.FetchInventoryDescendents);
+            notices.Seen(PacketType.PurgeInventoryDescendents);
+            Assert.That(m_alerts, Has.Count.EqualTo(1), "the one alert is for the circuit, whichever message came first");
+            Assert.That(m_debug, Has.Count.EqualTo(3));
+        }
+
+        [Test]
+        public void TheAlertIsAccurateForAWriteAndNamesTheSettingsThatSwitchTheViewersAisOn()
+        {
+            RetiredPacketNotices notices = Make();
+
+            notices.Seen(PacketType.RemoveInventoryFolder);
+
+            Assert.That(m_alerts, Has.Count.EqualTo(1));
+            Assert.That(m_alerts[0], Does.Contain("HTTP inventory"));
+            Assert.That(m_alerts[0], Does.Contain("FSUseAis3Api").And.Contain("UseAISForInventory").And.Contain("UseHTTPInventory"), "Firestorm's and Cool VL's settings");
+            Assert.That(m_alerts[0], Does.Contain("changes"), "the alert says the service takes changes as well as reads");
+        }
     }
 }

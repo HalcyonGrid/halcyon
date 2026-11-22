@@ -33,9 +33,6 @@ namespace Halcyon.Region.Framework.Interfaces
 {
     public interface IAgentAssetTransactions
     {
-        bool HandleItemUpdateFromTransaction(IClientAPI remoteClient, UUID transactionID,
-                                             InventoryItemBase item);
-
         void HandleItemCreationFromTransaction(IClientAPI remoteClient, UUID transactionID, UUID folderID,
                                                uint callbackID, string description, string name, sbyte invType,
                                                sbyte type, byte wearableType, uint nextOwnerMask);
