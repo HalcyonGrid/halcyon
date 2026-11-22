@@ -71,7 +71,7 @@ unchanged, so the transfer-permission coverage is kept at the layer a viewer use
 
 | UDP | AIS | Effect on the tests |
 | --- | --- | --- |
-| a worn item's permission change: `AlertMessage` with the region's words, then the stored item | `403` with the same words in the body's `message` and the stored item in the body | the worn test asserts the `403` and the message, and that nothing changed |
+| a worn item's permission change: `AlertMessage` with the region's words, then the stored item; "worn" read from the live appearance | `403` with the same words in the body's `message` and the stored item in the body; "worn" read from the attachment list the region stores, which lags an attach or a detach by about three seconds (ADR inventory/0002 point 3 accepts it) | the worn test waits for the stored list to name the item (and, after the detach, to stop naming it) before it edits, then asserts the `403` and the message, and that nothing changed. **A real difference**: an edit within about three seconds of wearing an item is not refused through AIS |
 | `Flags` always sent | `flags` sent when the test sets it, else the stored value stays | no assertion relies on the absent case; the flag test sends `flags` |
 | the block carried `Folder` and ignored it | `parent_id` moves the item; the helper never sends it | none |
 | `TransactionID` with the asset an upload stored | `hash_id`, the same asset id (`UUID.Combine(transaction, secure session)`) | covered by `SavingAWearableThroughAisUsesTheUploadTheRegionStored` and the unit tests |
@@ -130,3 +130,7 @@ Not reachable through AIS, and so still pinned where they were: `FolderNotOwned`
 before the rules are asked), `ZeroFolderId` and `FolderExists` on a create (the service assigns the IDs). `InventoryFolderRulesTests` keeps the tests that call the rules and the
 checked storage directly (`AnUpdateThatRefusesTheTypeOrParentAppliesTheNameAlone`, `ARefusedUpdateThroughTheCheckedStorageDropsTheTypeAndParentBeforeTheNameIsSaved`, the root and
 system folder checks on `CheckedInventoryStorage`).
+
+The harness fixture was mutated as well: with the slam bit removed from `InventoryItemRules.CheckUpdate` (M12), six of the 14 `TransferPermissionsTests` through the real AIS capability fail
+(`TheSenderEditedNextOwnerBeforeGivingTheSlamGivesIt`, `TheRecipientEditsNextOwnerBeforeRezzingAndKeepsTheirOwnPermissions`, `ARecipientsNextOwnerEditOfACoalescedItemReachesEachObject`,
+`TheRecipientEditsEveryoneBeforeRezzingAndTheObjectGetsIt`, `ACopyableItemRezzedThreeTimesAndEditedBetweenIsRightEveryTime`, `APermissionChangeOnAnObjectStoresTheSlamBitAndFlag`); restored, all 14 pass.

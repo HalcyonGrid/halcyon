@@ -501,6 +501,24 @@ namespace Halcyon.IntegrationTests.Viewer
             return what + " " + Guid.NewGuid().ToString("N").Substring(0, 8);
         }
 
+        /// <summary>Waits until the region's stored attachment list names (or no longer names) the item: what the inventory service reads as "worn".</summary>
+        private static async Task WornListHas(ViewerAccount account, UUID item, bool worn)
+        {
+            await Until(() =>
+            {
+                using (MySqlConnection connection = new MySqlConnection(HalcyonDatabase.CoreConnectionString))
+                {
+                    connection.Open();
+                    using (MySqlCommand command = new MySqlCommand("SELECT COUNT(*) FROM avatarattachments WHERE UUID = @a AND item = @i", connection))
+                    {
+                        command.Parameters.AddWithValue("@a", account.Id.ToString());
+                        command.Parameters.AddWithValue("@i", item.ToString());
+                        return (Convert.ToInt64(command.ExecuteScalar()) > 0) == worn;
+                    }
+                }
+            }, () => "the stored attachment list " + (worn ? "to name " : "to stop naming ") + item);
+        }
+
         /// <summary>Waits until the stored item satisfies the condition and returns it.</summary>
         private static async Task<StoredItem> StoredWhen(ViewerAccount account, UUID item, Func<StoredItem, bool> condition, string what)
         {
@@ -778,6 +796,9 @@ namespace Halcyon.IntegrationTests.Viewer
             StoredItem item = await MakeObject(owner, Unique("worn edit"), Mct);
             Primitive attachment = await owner.Wear(item);
             item = Stored(owner.Account, item.Id);
+            // The service knows what is worn from the attachment list the region stores, about three seconds after an attach or a detach (ADR inventory/0002
+            // point 3, which accepts the lag); the retired UDP update asked the live appearance. So the test waits for the list, as a person's next edit does.
+            await WornListHas(owner.Account, item.Id, true);
 
             // Through AIS a refusal is the service's answer, not the alert the retired UDP update sent: a 403 with the same words and the item as stored.
             LlsdResponse refused = await owner.Update(item, b => b.NextOwnerMask = item.Next & ~M);
@@ -788,6 +809,7 @@ namespace Halcyon.IntegrationTests.Viewer
 
             await owner.TakeOff(item, attachment);
             await Task.Delay(1000);   // the detach stores the object on its own thread
+            await WornListHas(owner.Account, item.Id, false);
             item = Stored(owner.Account, item.Id);
             await owner.UpdateOk(item, b => b.NextOwnerMask = item.Next & ~M);
             await StoredWhen(owner.Account, item.Id, i => (i.Next & M) == 0, "the same change after taking it off");
