@@ -505,7 +505,7 @@ Commented out in the sample under `#[Sun]`.
 
 | Key | Default | What it does |
 | --- | --- | --- |
-| `Enabled` | none | **Removed** (brief 19): the legacy Windlight module this switched is gone, and the key is ignored. The environment (EEP) is not switched by it. |
+| `Enabled` | none | **Removed** (brief 19): the legacy Windlight module this switched is gone, and the key is ignored, whatever its value: the environment (EEP) is always on and nothing switches it. A configuration that still sets it starts normally with one warning that names it. |
 
 ## [MediaOnAPrim]
 
@@ -1054,7 +1054,7 @@ Compared on 2026-11-15.
 **Read by the code and absent from the sample**
 
 - Whole sections: `[ClientStack.LindenUDP]` (the throttle rates and UDP tuning), `[Concierge]`, `[Statistics.Binary]`,
-  `[PacketPool]`, `[LLClient]`, `[SceneView]`, `[Environment]`, `[MediaOnAPrim]`, `[RenderMaterials]`, `[RegionReady]`,
+  `[PacketPool]`, `[LLClient]`, `[SceneView]`, `[MediaOnAPrim]`, `[RenderMaterials]`, `[RegionReady]`,
   `[AvatarFactory]`, `[BotSettings]` (a commented block now), `[FreeSwitchVoice]`, `[Thoosa]`, `[UserService]`, `[Health]`.
 - Individual keys: in `[Startup]` `AllowScriptCrossing`, `background`, `DefaultScriptEngine`, `emailmodule`, `getemailmodule`,
   `enableflyslow`, `enableprejump`, `estate_connection_string`, `gui`, `LogFile`, `MaxRootAgents`, `propagate_permissions`,

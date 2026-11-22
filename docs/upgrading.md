@@ -24,15 +24,22 @@ release notes name each item). Items are newest first within their release. This
 **Nothing to run, no table or setting changes.** Viewers are asked which of their old paths they still use ([legacy-viewer-paths.md](legacy-viewer-paths.md) has the evidence from the source of
 Firestorm's OpenSim build, Cool VL Viewer and Kokua); a path goes only when every target viewer prefers the modern one. What a resident or an operator may notice, per retirement:
 
-- **The UDP transfer of an asset by ID is gone.** A viewer that asks for an asset this way (`TransferRequest` of source type 2) is told the asset is missing. Firestorm and Cool VL Viewer ask only when
-  the region has no `ViewerAsset`, and Aperture always provides it, so no target viewer does; an old viewer that has no `ViewerAsset` loses sounds, animations, landmarks, clothing and the like until it is updated.
+- **The UDP transfer of an asset by ID is gone, with one narrow exception.** A viewer that asks for an asset this way (`TransferRequest` of source type 2) is told the asset is missing, **unless** its
+  capabilities do not yet exist or have no `ViewerAsset`: the region serves it then, at up to 600 assets a minute per agent. Firestorm and Cool VL Viewer ask only when the region has no `ViewerAsset`, but Cool VL Viewer
+  decides when it queues the request, before it has read its capabilities (it asks for terrain assets and wearables that early) and does not retry, and a region whose Aperture did not answer at login offers no `ViewerAsset`
+  for that session. So the retired path stays open for an agent that has not fetched its seed capability within 60 seconds of login (or of arriving in the region), and for an agent whose capabilities lack `ViewerAsset`; an agent that has
+  read its capabilities and has `ViewerAsset` is told the asset is missing. An old viewer that has no `ViewerAsset` at all keeps its sounds, animations, landmarks and clothing for the same reason.
   **Still served over UDP**: an item in an object or in an inventory (scripts and notecards in a prim, the script editor) and the estate covenant, and every texture (`RequestImage`: avatar baked textures need it).
 - **The UDP `LinkInventoryItem` and `RemoveInventoryObjects` messages are gone.** Firestorm's OpenSim build and Cool VL Viewer send a link request only when the region offers no AISv3 (Kokua never does), and no target viewer has `RemoveInventoryObjects`; viewers make and remove links through the inventory service. The link-only fix of the earlier "Security fix" item below has nothing left to constrain over UDP. **The current-outfit sync is removed**: `[AvatarFactory] EnableCOFSync` (default `false`) was fed by those two messages and is ignored now.
 - **The legacy Windlight capability `EnvironmentSettings` is gone.** Firestorm's OpenSim build, Cool VL Viewer and Kokua ask for it only when the region offers no `ExtEnvironment`, which Halcyon always does, so a resident sees nothing. A viewer that
   has only Windlight (no EEP) shows the viewer's own default sky. **Nothing is deleted**: a region's old `regionenvironment` row is read as before to make its first EEP environment, the conversion runs at the first start after
-  the region-database upgrade as in the previous release, and a restored old backup converts again. The setting `[Environment] Enabled` does nothing now and may be removed from `Halcyon.toml`.
+  the region-database upgrade as in the previous release, and a restored old backup converts again. The setting `[Environment] Enabled` is ignored now (the extended environment is always on, **whatever the key says**: an `Enabled = false` kept to
+  silence the legacy module no longer switches anything off) and may be removed from `Halcyon.toml`; a configuration that still sets it starts normally, with one start-up warning that names it.
 - **The UDP inventory fetch is gone** (`FetchInventoryDescendents` and `FetchInventory`). Firestorm's OpenSim build sends them only when the region offers no AISv3 and no fetch capability (or when a resident switches `FSUseAis3Api` or
   `UseHTTPInventory` off in its debug settings); Cool VL Viewer and Kokua have no such message. **A region now needs the inventory service**: with no `[InventoryService]` section a region has no way to give a viewer its inventory, and logs an error at start-up.
+  A viewer that still sends the retired messages gets no answer, one alert per login that says to turn on HTTP inventory, and one Debug line per message type in the region's log (not the unhandled-packet warning for each packet).
+  **A resident who has switched `FSUseAis3Api` off** in Firestorm's debug settings also sends outfit links (`LinkInventoryItem`) over UDP, which are dropped now: wearing and changing an outfit then does not persist across logins. This is an
+  accepted trade-off of retiring the path; the setting is on by default.
 
 ## Security: a user with no presence who is not in a group is no longer a member
 
@@ -98,7 +105,8 @@ The region's UDP `LinkInventoryItem` handler used to take the message's asset ty
 modified viewer could make itself a full-permission item of **any type naming any asset id it knew** (a material, a settings asset, a notecard, a script, an object, a texture).
 It now makes only links (asset types 24 and 25), as the inventory service's link request always did; a stock viewer sends nothing else, so no resident notices. **There is no
 database upgrade and no setting. This flaw is in every earlier release** (it is in the code the project started from), so a running grid may want the fix before the rest of this
-release; **items already forged are not removed** ([security.md](security.md#a-viewers-link-request-makes-links-and-nothing-else)).
+release; **items already forged are not removed** ([security.md](security.md#a-viewers-link-request-makes-links-and-nothing-else)). **Since then** the UDP `LinkInventoryItem` handler is retired altogether
+(brief 19, "Legacy viewer paths retired" above): the message is dropped, so the link-only rule has no UDP path left to apply to and the inventory service's link request is the one writer.
 
 ## PBR materials, storage: nothing to run (handoff brief 17, stage a)
 
@@ -333,7 +341,7 @@ A region now offers the `ExtEnvironment`, `UpdateSettingsAgentInventory` and `Up
 **Run `hc-database --upgrade --type rdb --schema NAME` on every region database** (region upgrade 2 adds the tables `region_environment` and `parcel_environment`; nothing existing is changed): a region whose
 database has not had it still starts and serves everything else, logs an error that says so, and answers `ExtEnvironment` with an error. A region that had Windlight settings saved through the legacy
 `EnvironmentSettings` capability has them converted to an extended environment **once**, at its first start after the upgrade (the old `regionenvironment` row is left as it was); a Windlight viewer that saves
-afterwards has its save converted too. The legacy capability is still offered until the legacy paths are retired (brief 19). The default sky, water and day cycle ship as assets in
+afterwards has its save converted too. The legacy capability `EnvironmentSettings` has since been retired (brief 19, "Legacy viewer paths retired" above). The default sky, water and day cycle ship as assets in
 `bin/assets/EnvironmentAssetSet` (listed in `AssetSets.xml`: a grid that overrides `AssetSets.xml` adds the set to its own); a region without them still answers every viewer, from the defaults it carries.
 A new settings item a viewer makes before the set is loaded names an asset that is not in the store until the set is loaded at the next start.
 

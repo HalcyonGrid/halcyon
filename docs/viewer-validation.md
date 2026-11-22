@@ -638,6 +638,14 @@ real viewer does not need what went. These are the owner's checks, once in **Fir
 - [ ] **No Windlight capability.** World > Environment shows the region's EEP sky and water in both viewers; the log has no "Using legacy Windlight caps" line. Change the region's sky as an estate manager: the other viewer follows.
 - [ ] **A task inventory still lists.** Open an object's Contents tab in both viewers: Cool VL Viewer lists it over UDP and Firestorm over the `RequestTaskInventory` capability; both show the same items.
 
+Review of brief 19 (the narrow UDP asset path, the `[Environment] Enabled` key, the retired-message notices): three more owner checks, same two viewers.
+
+- [ ] **Cool VL Viewer, early assets.** Log in to a region with a fresh viewer cache: the terrain and the first wearables load (the viewer asks for them before it has its capabilities, over UDP, and the region serves them for up to a minute). After a minute,
+      `Advanced > Show Log` has no "missing from database" for an asset that exists.
+- [ ] **Aperture down at login.** Stop Aperture, log in with Firestorm (the region logs one error that Aperture could not be reached): clothing, animations, sounds and landmarks still load over UDP; textures arrive over UDP too. Start Aperture again and log in anew: `ViewerAsset` is in the seed and assets come over HTTP.
+- [ ] **A kept `[Environment] Enabled = false`.** On a region whose `Halcyon.toml` still has it, World > Environment still shows the EEP sky and water; the region logged one start-up warning that names the key.
+- [ ] **A legacy inventory path gets one alert.** In Firestorm switch the debug setting `UseHTTPInventory` off and relog: one alert says to turn on HTTP inventory, and the region's log (at Info) has no "unhandled packet" line per fetch.
+
 ### Brief 31: TLS in front of the grid (ADR 0030)
 
 Automated: `TlsViewerTests` (the pinned Caddy in `tls internal` mode in the layout of ADR 0030 decision 9, two host names and a route per region process; a headless viewer logs in over
