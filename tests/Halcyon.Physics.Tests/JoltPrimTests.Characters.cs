@@ -228,6 +228,32 @@ namespace Halcyon.Physics.Tests
         }
 
         [Test]
+        public void AFlyingAvatarSetOffWestGoesAsFarAsOneSetOffEast()
+        {
+            // Handoff brief 63a2: an avatar flying towards negative x went at twice its target speed (30.7 m/s for 15.36, in the region and on the viewer),
+            // and one going towards positive x did not. The cause: an avatar is in the same place as its own inner body, which is a deep contact whose
+            // direction the collision routine picks arbitrarily; towards -x it was listed among the controller's active contacts, and AddAvatarsTouched
+            // took the inner body for another avatar, which the avatar had walked into and pushed by its own move, so it moved twice.
+            float east = DistanceInTheFirstSecond(1f), west = DistanceInTheFirstSecond(-1f);
+
+            Assert.That(west, Is.EqualTo(east).Within(0.15f), "metres flown in the first second, west against east (the ramp up to 15.36 m/s)");
+        }
+
+        private float DistanceInTheFirstSecond(float direction)
+        {
+            JoltCharacter avatar = AddAvatar(new Vector3(128f, 128f + 8f * direction, Ground + 30f), flying: true);
+            Seconds(1f);
+
+            float startX = Where(avatar).X;
+            avatar.Velocity = new Vector3(15.36f * direction, 0f, 0f);
+            Seconds(1f);
+            float distance = (Where(avatar).X - startX) * direction;
+
+            m_scene.RemoveAvatar(avatar);
+            return distance;
+        }
+
+        [Test]
         public void AnAvatarIsHitByRayCasts()
         {
             JoltCharacter avatar = AddStandingAvatar(80f, 80f);
