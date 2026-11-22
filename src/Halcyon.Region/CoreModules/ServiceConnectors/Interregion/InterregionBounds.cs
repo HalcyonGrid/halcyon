@@ -51,9 +51,6 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
         /// <summary><c>/agent2/</c> PUT: an agent's data with its attachments, protobuf.</summary>
         public const long Agent2Bytes = 32L * 1024 * 1024;
 
-        /// <summary><c>/object/</c> POST and PUT: a scene object group as XML in a JSON envelope.</summary>
-        public const long ObjectBytes = 64L * 1024 * 1024;
-
         /// <summary><c>/object2/</c> POST: a scene object group, protobuf.</summary>
         public const long Object2Bytes = 32L * 1024 * 1024;
 

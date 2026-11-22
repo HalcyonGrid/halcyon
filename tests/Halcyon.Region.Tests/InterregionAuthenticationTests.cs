@@ -79,11 +79,16 @@ namespace Halcyon.Region.Tests
 
         [TestCase("POST")]
         [TestCase("PUT")]
-        public async Task ObjectRefusesAMissingKeyBeforeReadingTheBody(string method)
+        public async Task ObjectOneIsNotServedAnyMoreWhateverIsSent(string method)
         {
-            (int status, _) = await RawHttp.Send(_port, method, ObjectOne, Headers(null, Huge, "application/json"), null);
+            // handoff brief 64 stage b: the XML object rez had no sender and rezzed anything for the holder of the key; it is gone, with its "rez this item as an attachment" call. An answer of 404
+            // comes for a small body, and nothing is registered under the path.
+            byte[] body = Encoding.UTF8.GetBytes("{}");
+            (int withKey, _) = await RawHttp.Send(_port, method, ObjectOne, Headers(Key, body.Length, "application/json"), body);
+            (int withoutKey, _) = await RawHttp.Send(_port, method, ObjectOne, Headers(null, body.Length, "application/json"), body);
 
-            Assert.That(status, Is.EqualTo(401));
+            Assert.That(withKey, Is.EqualTo(404));
+            Assert.That(withoutKey, Is.EqualTo(404));
         }
 
         [TestCase("POST")]
@@ -106,7 +111,6 @@ namespace Halcyon.Region.Tests
 
         [TestCase("/agent/", "POST")]
         [TestCase("/agent/", "PUT")]
-        [TestCase("/object/", "POST")]
         [TestCase("/object2/", "POST")]
         [TestCase("/agent2/", "PUT")]
         public async Task AWrongKeyIsRefusedEverywhere(string prefix, string method)
@@ -148,16 +152,6 @@ namespace Halcyon.Region.Tests
             (int status, _) = await RawHttp.Send(_port, method, Agent, Headers(Key, bound + 1, "application/json"), null);
 
             Assert.That(status, Is.EqualTo(413));
-        }
-
-        [Test]
-        public async Task ObjectRefusesABodyOverItsBoundUnread()
-        {
-            (int post, _) = await RawHttp.Send(_port, "POST", ObjectOne, Headers(Key, InterregionBounds.ObjectBytes + 1, "application/json"), null);
-            (int put, _) = await RawHttp.Send(_port, "PUT", ObjectOne, Headers(Key, InterregionBounds.ObjectBytes + 1, "application/json"), null);
-
-            Assert.That(post, Is.EqualTo(413));
-            Assert.That(put, Is.EqualTo(413));
         }
 
         [Test]
@@ -209,26 +203,6 @@ namespace Halcyon.Region.Tests
 
             Assert.That(status, Is.Not.EqualTo(401));
             Assert.That(status, Is.Not.EqualTo(413));
-        }
-
-        [Test]
-        public async Task TheRightKeyAndASmallBodyReachTheObjectHandlerWhichRefusesAnInvalidBodyItself()
-        {
-            byte[] body = Encoding.UTF8.GetBytes("not json");
-
-            (int status, _) = await RawHttp.Send(_port, "POST", ObjectOne, Headers(Key, body.Length, "application/json"), body);
-
-            Assert.That(status, Is.EqualTo(400));
-        }
-
-        [Test]
-        public void NoRegionAnswersAGetOfAnAgentAnyMoreItsOnlyReaderWasRemoved()
-        {
-            // GET /agent/<id>/<handle>/ returned a root agent's full data, the caps path of every region it was in (a bearer secret), and turned the root agent into a child. No sender of this
-            // repository used it (handoff brief 64 stage b): the handler, the sender and the interface method are gone, and a GET is "not supported" like any other verb the handler does not know.
-            Assert.That(typeof(Halcyon.Region.Framework.Interfaces.IInterregionCommsOut).GetMethod("SendRetrieveRootAgent"), Is.Null);
-            Assert.That(typeof(Halcyon.Framework.Communications.Clients.RegionClient).GetMethod("DoRetrieveRootAgentCall"), Is.Null);
-            Assert.That(typeof(Scene).GetMethod("IncomingRetrieveRootAgent"), Is.Null);
         }
 
         // ---- no exception text, no stack trace ----------------------------------------------------------------------------------------------

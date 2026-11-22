@@ -146,10 +146,11 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
 
         protected virtual void AddHTTPHandlers()
         {
-            // The grid key and the body bound are checked by the server from the headers, before the body of a /agent/ or /object/ call is read (handoff brief 64 stage a);
+            // The grid key and the body bound are checked by the server from the headers, before the body of a /agent/ call is read (handoff brief 64 stage a);
             // the handlers check the key again themselves (they are public, and tests call them directly).
             m_aScene.CommsManager.HttpServer.AddHTTPHandler("/agent/", AgentHandler, Guard(InterregionBounds.AgentBytes));
-            m_aScene.CommsManager.HttpServer.AddHTTPHandler("/object/", ObjectHandler, Guard(InterregionBounds.ObjectBytes));
+            // There is no /object/ any more (handoff brief 64 stage b): its XML object rez and its "rez this inventory item as an attachment" call had no sender in this repository, and with the grid
+            // key they rezzed any object, owner, permissions and scripts of the caller's choosing. Every sender uses /object2/.
 
             //new handlers for the Thoosa/protobuf creation messages: each checks the key before it touches the body, and reads no more than its bound
             m_aScene.CommsManager.HttpServer.AddStreamHandler(new BinaryStreamHandler("POST", "/object2/", DoObject2Post));
@@ -586,152 +587,6 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
             responsedata["str_response_string"] = "Halcyon agent " + id.ToString();
 
             m_log.Debug("[REST COMMS]: Agent Deleted.");
-        }
-
-        /**
-         * Object-related incoming calls
-         */
-
-        public Hashtable ObjectHandler(Hashtable request)
-        {
-            Hashtable responsedata = new Hashtable();
-            responsedata["content_type"] = "text/html";
-            Hashtable headers = (Hashtable)request["headers"];
-
-            if (!Util.CheckHttpAuthorization(_gridSendKey, headers))
-            {
-                m_log.WarnFormat("[REST COMMS]: /object/ communication from untrusted peer {0}", headers["remote_addr"]);
-                responsedata["int_response_code"] = 401;
-                responsedata["str_response_string"] = "false";
-
-                return responsedata;
-            }
-
-            m_log.Debug(" >> "+request["http-method"]+" "+request["content-type"]+" uri=" + request["uri"]);
-
-            UUID objectID;
-            string action;
-            ulong regionHandle;
-            if (!GetParams((string)request["uri"], out objectID, out regionHandle, out action))
-            {
-                m_log.InfoFormat("[REST COMMS]: Invalid parameters for object message {0}", request["uri"]);
-                responsedata["int_response_code"] = 404;
-                responsedata["str_response_string"] = "false";
-
-                return responsedata;
-            }
-
-            // Next, let's parse the verb
-            string method = (string)request["http-method"];
-            if (method.Equals("POST"))
-            {
-                DoObjectPost(request, responsedata, regionHandle);
-                return responsedata;
-            }
-            else if (method.Equals("PUT"))
-            {
-                DoObjectPut(request, responsedata, regionHandle);
-                return responsedata;
-            }
-            else
-            {
-                m_log.InfoFormat("[REST COMMS]: method {0} not supported in object message", method);
-                responsedata["int_response_code"] = 404;
-                responsedata["str_response_string"] = "false";
-
-                return responsedata;
-            }
-
-        }
-
-        protected virtual void DoObjectPost(Hashtable request, Hashtable responsedata, ulong regionhandle)
-        {
-            OSDMap args = RegionClient.GetOSDMap((string)request["body"]);
-            if (args == null)
-            {
-                responsedata["int_response_code"] = 400;
-                responsedata["str_response_string"] = "false";
-                return;
-            }
-            
-            Vector3 pos = Vector3.Zero;
-            string sogXmlStr = String.Empty, extraStr = String.Empty, stateXmlStr = String.Empty;
-            if (args.ContainsKey("sog"))
-                sogXmlStr = args["sog"].AsString();
-            if (args.ContainsKey("extra"))
-                extraStr = args["extra"].AsString();
-            if (args.ContainsKey("pos"))
-                pos = args["pos"].AsVector3();
-
-            UUID regionID = m_localBackend.GetRegionID(regionhandle);
-            SceneObjectGroup sog = null; 
-            try
-            {
-                sog = SceneObjectSerializer.FromXml2Format(sogXmlStr);
-                sog.ExtraFromXmlString(extraStr);
-            }
-            catch (Exception ex)
-            {
-                m_log.InfoFormat("[REST COMMS]: exception on deserializing scene object {0}", ex.Message);
-                responsedata["int_response_code"] = 400;
-                responsedata["str_response_string"] = "false";
-                return;
-            }
-
-            if (args.ContainsKey("pos"))
-            {
-                sog.AbsolutePosition = pos;
-            }
-
-            if (args.ContainsKey("avatars"))
-            {
-                sog.AvatarsToExpect = args["avatars"].AsInteger();
-            }
-
-            if ((args.ContainsKey("state")) && m_aScene.m_allowScriptCrossings)
-            {
-                stateXmlStr = args["state"].AsString();
-                if (!String.IsNullOrEmpty(stateXmlStr))
-                {
-                    try
-                    {
-                        sog.SetState(stateXmlStr, regionID);
-                    }
-                    catch (Exception ex)
-                    {
-                        m_log.InfoFormat("[REST COMMS]: exception on setting state for scene object {0}", ex.Message);
-
-                    }
-                }
-            }
-            // This is the meaning of POST object
-            bool result = m_localBackend.SendCreateObject(regionhandle, sog, null, false, pos, args["pos"] == null);
-
-            responsedata["int_response_code"] = 200;
-            responsedata["str_response_string"] = result.ToString();
-        }
-
-        protected virtual void DoObjectPut(Hashtable request, Hashtable responsedata, ulong regionhandle)
-        {
-            OSDMap args = RegionClient.GetOSDMap((string)request["body"]);
-            if (args == null)
-            {
-                responsedata["int_response_code"] = 400;
-                responsedata["str_response_string"] = "false";
-                return;
-            }
-
-            UUID userID = UUID.Zero, itemID = UUID.Zero;
-            if (args.ContainsKey("userid"))
-                userID = args["userid"].AsUUID();
-            if (args.ContainsKey("itemid"))
-                itemID = args["itemid"].AsUUID();
-
-            // This is the meaning of PUT object
-            bool result = m_localBackend.SendCreateObject(regionhandle, userID, itemID);
-
-            responsedata["int_response_code"] = 200;
-            responsedata["str_response_string"] = result.ToString();
         }
 
         private long GetNonceID(NameValueCollection headers)
