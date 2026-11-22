@@ -313,5 +313,95 @@ namespace Halcyon.Region.Tests.Terrain
             Assert.That(m_scene.RegionInfo.RegionSettings.TerrainTexture1, Is.EqualTo(legacy));
             Assert.That(m_store.RegionSettingsStores, Is.EqualTo(settingsStores), "regionsettings is not written");
         }
+
+        // ---- the write is outside the lock readers take (review of brief 61 stage b; EnvironmentState was restructured the same way)
+
+        private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
+
+        [Test]
+        public void AReaderCompletesWhileAWriteIsInTheStore()
+        {
+            Start();
+            System.Threading.ManualResetEventSlim inStore = new System.Threading.ManualResetEventSlim(false);
+            System.Threading.ManualResetEventSlim release = new System.Threading.ManualResetEventSlim(false);
+            m_store.BeforeTerrainWrite = () => { inStore.Set(); release.Wait(Patience); };
+            UUID[] ids = Four();
+            try
+            {
+                System.Threading.Tasks.Task<TerrainChange> writer = System.Threading.Tasks.Task.Run(() => m_scene.TerrainMaterials.SetMaterials(ids));
+                Assert.That(inStore.Wait(Patience), Is.True, "the write reached the store");
+
+                System.Threading.Tasks.Task<bool> reader = System.Threading.Tasks.Task.Run(() =>
+                {
+                    // What sendRegionHandshake and the GET call on every login and every broadcast.
+                    return m_scene.TerrainMaterials.Ids() == null && !m_scene.TerrainMaterials.HasMaterials && !m_scene.TerrainMaterials.Holds(ids[0])
+                        && m_scene.TerrainMaterials.Overrides().Count == 0 && m_scene.TerrainMaterials.Available;
+                });
+
+                Assert.That(reader.Wait(TimeSpan.FromSeconds(3)), Is.True, "a reader is not held up by a write in the store");
+                Assert.That(reader.Result, Is.True, "a change is visible only after it is stored");
+
+                release.Set();
+                Assert.That(writer.Wait(Patience), Is.True);
+                Assert.That(writer.Result, Is.EqualTo(TerrainChange.Changed));
+                Assert.That(m_scene.TerrainMaterials.Ids(), Is.EqualTo(ids));
+            }
+            finally
+            {
+                release.Set();
+            }
+        }
+
+        [Test]
+        public void TwoWritersAtOnceLoseNeitherUpdate()
+        {
+            Start();
+            System.Threading.ManualResetEventSlim inStore = new System.Threading.ManualResetEventSlim(false);
+            System.Threading.ManualResetEventSlim release = new System.Threading.ManualResetEventSlim(false);
+            int writes = 0;
+            m_store.BeforeTerrainWrite = () =>
+            {
+                if (System.Threading.Interlocked.Increment(ref writes) == 1)
+                {
+                    inStore.Set();
+                    release.Wait(Patience);
+                }
+            };
+            UUID[] ids = Four();
+            try
+            {
+                // A (the set) is in the store when B (the overrides) starts: B must build on A's result, not on the state A started from.
+                System.Threading.Tasks.Task<TerrainChange> a = System.Threading.Tasks.Task.Run(() => m_scene.TerrainMaterials.SetMaterials(ids));
+                Assert.That(inStore.Wait(Patience), Is.True);
+                System.Threading.Tasks.Task<TerrainChange> b = System.Threading.Tasks.Task.Run(() => m_scene.TerrainMaterials.SetOverrides(new List<GltfOverride> { Slot(1, 0.5f) }));
+                System.Threading.Thread.Sleep(200);
+                release.Set();
+
+                Assert.That(System.Threading.Tasks.Task.WaitAll(new System.Threading.Tasks.Task[] { a, b }, Patience), Is.True);
+                Assert.That(a.Result, Is.EqualTo(TerrainChange.Changed));
+                Assert.That(b.Result, Is.EqualTo(TerrainChange.Changed));
+                Assert.That(m_scene.TerrainMaterials.Ids(), Is.EqualTo(ids), "the set survived the overrides' write");
+                Assert.That(m_scene.TerrainMaterials.Overrides().Select(o => o.Face), Is.EqualTo(new uint[] { 1 }), "the overrides survived the set's write");
+                Assert.That(m_store.LoadTerrainMaterials(m_regionId).Materials, Is.EqualTo(ids), "and so did the stored row");
+                Assert.That(m_store.LoadTerrainMaterials(m_regionId).Overrides, Has.Count.EqualTo(1));
+            }
+            finally
+            {
+                release.Set();
+            }
+        }
+
+        [Test]
+        public void AFailedWriteLeavesTheMemoryAsItWas()
+        {
+            Start();
+            UUID[] ids = Four();
+            m_scene.TerrainMaterials.SetMaterials(ids);
+            m_store.BeforeTerrainWrite = () => throw new InvalidOperationException("away");
+
+            Assert.That(m_scene.TerrainMaterials.Clear(), Is.EqualTo(TerrainChange.Failed));
+
+            Assert.That(m_scene.TerrainMaterials.Ids(), Is.EqualTo(ids));
+        }
     }
 }
