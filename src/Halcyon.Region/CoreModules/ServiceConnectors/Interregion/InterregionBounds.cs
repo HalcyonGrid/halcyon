@@ -36,6 +36,12 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
         /// <summary>The control messages of the REST side: a neighbour's region info (heartbeat, up, down: LLSD binary, a few hundred bytes), the Plus claim and abandon (a JSON pair of ids).</summary>
         public const long ControlBytes = 16 * 1024;
 
+        /// <summary>
+        /// The LLSD handler of the region (<c>/MAP/MapItems/&lt;handle&gt;</c>, the remote map-item request): its handler never looks at the body, and nothing in this repository sends one; the bound is the
+        /// control-message bound, a ceiling for a sound sender and no more.
+        /// </summary>
+        public const long LlsdBytes = ControlBytes;
+
         /// <summary>The XML-RPC calls of the region: <c>expect_user</c> (an agent circuit with its appearance), <c>logoff_user</c>, <c>grid_instant_message</c>, <c>presence_update_bulk</c>, <c>terminate_friend</c>, <c>land_data</c>, <c>check</c>.</summary>
         public const long XmlRpcControlBytes = 1024 * 1024;
 

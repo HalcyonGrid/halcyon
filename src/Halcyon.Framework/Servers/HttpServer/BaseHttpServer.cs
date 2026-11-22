@@ -68,11 +68,24 @@ namespace Halcyon.Framework.Servers.HttpServer
         protected Dictionary<string, HttpHandlerGuard> m_HTTPHandlerGuards = new Dictionary<string, HttpHandlerGuard>();
 
         /// <summary>
-        /// The most bytes of body the body-dispatched XML-RPC entry (a POST to any path with no stream handler of its own: the method is named inside the body) reads; 0, the default, reads whatever
+        /// The most bytes of body the body-dispatched XML-RPC entry (a POST to any path with no stream handler of its own: the method is named inside the body) reads, <see cref="DefaultBodyBytes"/> unless set; 0 reads whatever
         /// arrives. A request that declares more, or sends more without declaring it, is answered <c>413</c> without being read to the end. The region sets it (it hosts the interregion calls and
         /// <c>llRemoteData</c> on a port the whole network can reach).
         /// </summary>
-        public long MaxXmlRpcRequestBytes { get; set; }
+        public long MaxXmlRpcRequestBytes { get; set; } = DefaultBodyBytes;
+
+        /// <summary>
+        /// The most bytes of body an LLSD handler's request (a POST with an LLSD content type to a path an LLSD handler is registered for) reads: the same rules and the same default as
+        /// <see cref="MaxXmlRpcRequestBytes"/>. The region sets it from <c>InterregionBounds.LlsdBytes</c>.
+        /// </summary>
+        public long MaxLlsdRequestBytes { get; set; } = DefaultBodyBytes;
+
+        /// <summary>
+        /// What a server nobody configured reads at most for a body-dispatched request: 1 MiB, which holds the largest message the grid, user and messaging servers' own senders make
+        /// (the greatest is a grid or user server XML-RPC call carrying one avatar's or region's record: a few KiB; the region's <c>expect_user</c> with a full appearance is the biggest, at
+        /// <c>InterregionBounds.XmlRpcControlBytes</c>, which is the same 1 MiB). Setting a property to 0 reads whatever arrives, as before.
+        /// </summary>
+        public const long DefaultBodyBytes = 1024 * 1024;
 
         // The Main Thread Pool
         protected const int c_ThreadIdleTimeout = 1000;
@@ -470,18 +483,11 @@ namespace Halcyon.Framework.Servers.HttpServer
                             buffer = HandleHTTPRequest(request, response);
                             break;
 
+                        // An LLSD content type goes to the LLSD route only where an LLSD handler is registered for the path (below): any other path is a body that no handler wants, and it meets the
+                        // HTTP handlers' guards (a guarded /agent/ is answered 401 from the headers) or the bounded XML-RPC entry, not a read of its whole body (review of brief 64a).
                         case "application/llsd+xml":
                         case "application/xml+llsd":
                         case "application/llsd+json":
-
-                            if (DebugLevel >= 3)
-                                m_log.DebugFormat(
-                                    "[BASE HTTP SERVER]: HTTP IN {0} :{1} {2} content type handler {3} {4} from {5}",
-                                    request.SeqNo, Port, request.ContentType, request.HttpMethod, LoggablePath(request.Url.PathAndQuery), request.RemoteIPEndPoint);
-
-                            buffer = HandleLLSDRequests(request, response);
-                            break;
-
                         case "text/xml":
                         case "application/xml":
                         case "application/json":
@@ -956,11 +962,26 @@ namespace Halcyon.Framework.Servers.HttpServer
             //m_log.Warn("[BASE HTTP SERVER]: We've figured out it's a LLSD Request");
             Stream requestStream = request.InputStream;
 
-            Encoding encoding = Encoding.UTF8;
-            StreamReader reader = new StreamReader(requestStream, encoding);
+            string requestBody;
+            if (MaxLlsdRequestBytes > 0)
+            {
+                if (!RestStreamHandler.TryReadBounded(requestStream, request.ContentLength, MaxLlsdRequestBytes, out requestBody))
+                {
+                    m_log.WarnFormat("[BASE HTTP SERVER]: LLSD request from {0} over {1} bytes, refused unread", request.RemoteIPEndPoint, MaxLlsdRequestBytes);
+                    response.StatusCode = 413;
+                    response.ContentType = "text/plain";
+                    response.KeepAlive = false;
+                    return new byte[0];
+                }
+            }
+            else
+            {
+                Encoding encoding = Encoding.UTF8;
+                StreamReader reader = new StreamReader(requestStream, encoding);
 
-            string requestBody = reader.ReadToEnd();
-            reader.Close();
+                requestBody = reader.ReadToEnd();
+                reader.Close();
+            }
             requestStream.Close();
 
             //m_log.DebugFormat("[OGP]: {0}:{1}", request.RawUrl, requestBody);

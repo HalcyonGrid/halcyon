@@ -319,6 +319,86 @@ namespace Halcyon.Framework.Tests
             Assert.That(m_called, Is.EqualTo(1));
         }
 
+        // ---- LLSD content types (review of brief 64a: the route took any path and read the body unbounded, with no guard) -----------------
+
+        private static LibreMetaverse.StructuredData.OSD LlsdHandler(string path, LibreMetaverse.StructuredData.OSD request, IPEndPoint remote)
+        {
+            return new LibreMetaverse.StructuredData.OSDMap { { "handled", LibreMetaverse.StructuredData.OSD.FromString("llsd-yes") } };
+        }
+
+        [TestCase("application/llsd+xml")]
+        [TestCase("application/xml+llsd")]
+        [TestCase("application/llsd+json")]
+        public async Task AnLlsdContentTypeToAGuardedPathMeetsTheGuardFirst(string contentType)
+        {
+            m_server.AddHTTPHandler("/agent/", Record, Guard(1024));
+            m_server.Start();
+
+            // 40 MB declared, none sent: only an answer that does not wait for the body can come back.
+            (int status, _) = await Raw("POST /agent/x HTTP/1.1", null, "Content-Type: " + contentType + "\r\nContent-Length: 41943040\r\n");
+
+            Assert.That(status, Is.EqualTo(401));
+            Assert.That(m_called, Is.EqualTo(0));
+        }
+
+        [TestCase("application/llsd+xml")]
+        [TestCase("application/xml+llsd")]
+        [TestCase("application/llsd+json")]
+        public async Task AnLlsdContentTypeToAPathWithNoHandlerIsRefusedWithoutReadingTheBody(string contentType)
+        {
+            m_server.Start();
+
+            (int status, _) = await Raw("POST /zzz HTTP/1.1", null, "Content-Type: " + contentType + "\r\nContent-Length: 41943040\r\n");
+
+            Assert.That(status, Is.EqualTo(404).Or.EqualTo(413));
+        }
+
+        [Test]
+        public async Task AnLlsdHandlersBodyIsBoundedAndAnOverBoundBodyIs413Unread()
+        {
+            m_server.AddLLSDHandler("/MAP/llsd", LlsdHandler);
+            m_server.MaxLlsdRequestBytes = 4096;
+            m_server.Start();
+
+            (int status, _) = await Raw("POST /MAP/llsd HTTP/1.1", null, "Content-Type: application/llsd+xml\r\nContent-Length: 41943040\r\n");
+
+            Assert.That(status, Is.EqualTo(413));
+        }
+
+        [Test]
+        public async Task AnLlsdHandlerStillAnswersABodyWithinItsBound()
+        {
+            m_server.AddLLSDHandler("/MAP/llsd", LlsdHandler);
+            m_server.MaxLlsdRequestBytes = 4096;
+            m_server.Start();
+            string body = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><llsd><map><key>a</key><integer>1</integer></map></llsd>";
+
+            (int status, string answer) = await Raw("POST /MAP/llsd HTTP/1.1", body, "Content-Type: application/llsd+xml\r\nContent-Length: " + Encoding.UTF8.GetByteCount(body) + "\r\n");
+
+            Assert.That(status, Is.EqualTo(200));
+            Assert.That(answer, Does.Contain("llsd-yes"));
+        }
+
+        [Test]
+        public void TheBodyReadersHaveBoundsByDefault()
+        {
+            // A server nobody configured (the grid, user and messaging servers) still never reads a body without a bound.
+            Assert.That(m_server.MaxXmlRpcRequestBytes, Is.EqualTo(1024 * 1024));
+            Assert.That(m_server.MaxLlsdRequestBytes, Is.EqualTo(1024 * 1024));
+        }
+
+        [Test]
+        public async Task AnUnconfiguredServerRefusesAnOversizeXmlRpcBodyUnread()
+        {
+            m_server.AddXmlRPCHandler("counted", Count);
+            m_server.Start();
+
+            (int status, _) = await Raw("POST / HTTP/1.1", null, "Content-Type: text/xml\r\nContent-Length: 104857600\r\n");
+
+            Assert.That(status, Is.EqualTo(413));
+            Assert.That(m_called, Is.EqualTo(0));
+        }
+
         // ---- XML-RPC requests with a DOCTYPE ---------------------------------------------------------------------------------------------
 
         // The brief's "whether XmlRpcWire.DeserializeRequest disables DTDs is unchecked": it does (XmlRpcCore's reader prohibits a DOCTYPE, so an entity bomb is an XmlException and a 404, never expanded).

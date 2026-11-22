@@ -344,6 +344,7 @@ namespace Halcyon.Region.Tests
             string source = File.ReadAllText(Path.Combine(Halcyon.Simulator.Tests.Metrics.MetricsCatalog.RepositoryRoot(), "src", "Halcyon.Region", "ClientStack", "RegionApplicationBase.cs"));
 
             Assert.That(source, Does.Contain("m_httpServer.MaxXmlRpcRequestBytes = Halcyon.Region.CoreModules.ServiceConnectors.Interregion.InterregionBounds.XmlRpcControlBytes;"));
+            Assert.That(source, Does.Contain("m_httpServer.MaxLlsdRequestBytes = Halcyon.Region.CoreModules.ServiceConnectors.Interregion.InterregionBounds.LlsdBytes;"));
         }
 
         /// <summary>The Plus module on the scene's server: it finds the server through <see cref="MainServer"/>, by the port the region declares.</summary>
