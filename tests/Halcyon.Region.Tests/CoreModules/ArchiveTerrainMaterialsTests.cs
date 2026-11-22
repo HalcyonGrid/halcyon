@@ -326,21 +326,72 @@ namespace Halcyon.Region.Tests.CoreModules
             yield return new TestCaseData("a document type", Text("<?xml version=\"1.0\"?><!DOCTYPE x [<!ENTITY a \"b\">]><llsd><map/></llsd>"));
             yield return new TestCaseData("an entry that is not a map", Text("<llsd><array/></llsd>"));
             yield return new TestCaseData("an oversized entry", Text("<llsd><string>" + new string('x', 70 * 1024) + "</string></llsd>"));
+            yield return new TestCaseData("an entry of 5 MiB (the reader keeps 64 KiB and one byte of it)", Text("<llsd><string>" + new string('x', 5 * 1024 * 1024) + "</string></llsd>"));
         }
 
         [TestCaseSource(nameof(BadEntries))]
-        public async Task ABadEntryIsLeftOutAndTheLoadGoesOnAndTheRegionIsAsItWas(string kind, byte[] entry)
+        public async Task ABadEntryClearsTheSetBecauseTheSettingsReplaceTheLegacyTexturesAndTheLoadGoesOn(string kind, byte[] entry)
         {
+            // Owner decision of 2026-11-21 (review of brief 61 stage b): the archive's settings replace the region's legacy textures, so a set the region held would hide them from every viewer. A bad
+            // entry is therefore treated as no entry: the set and its overrides are cleared and the viewers are told the archive's textures. The load itself does not fail.
             MakeSet();
+            UUID texture = UUID.Random();
+            m_scene.RegionInfo.RegionSettings.TerrainTexture1 = texture;
             await m_archiver.SaveArchiveAsync(PathOf("set.oar"), true, null, false, CancellationToken.None);
             WithTerrainEntries("set.oar", "bad.oar", entry);
             UUID[] mine = { UUID.Random(), UUID.Random(), UUID.Random(), UUID.Random() };
-            m_scene.TerrainMaterials.Replace(mine, new List<GltfOverride>());
+            m_scene.TerrainMaterials.Replace(mine, TwoOverrides());
+            m_scene.RegionInfo.RegionSettings.TerrainTexture1 = UUID.Random();
+            int handshakes = m_estate.Handshakes;
 
             ArchiveLoadResult result = Load("bad.oar");
 
             Assert.That(result.Failed, Is.False, kind + ": the load goes on");
-            Assert.That(m_scene.TerrainMaterials.Ids(), Is.EqualTo(mine), kind + ": the region's terrain materials stay as they were");
+            Assert.That(m_scene.TerrainMaterials.HasMaterials, Is.False, kind + ": the set is cleared");
+            Assert.That(m_scene.TerrainMaterials.Overrides(), Is.Empty, kind + ": and the overrides");
+            Assert.That(m_scene.RegionInfo.RegionSettings.TerrainTexture1, Is.EqualTo(texture), kind + ": the archive's legacy textures are what the region has");
+            Assert.That(m_estate.Handshakes, Is.GreaterThan(handshakes), kind + ": every viewer is told");
+        }
+
+        [Test]
+        public async Task ABadEntryInAMergeLoadLeavesTheSetAlone()
+        {
+            MakeSet();
+            await m_archiver.SaveArchiveAsync(PathOf("set.oar"), true, null, false, CancellationToken.None);
+            WithTerrainEntries("set.oar", "bad.oar", Text("this is not llsd"));
+            UUID[] mine = { UUID.Random(), UUID.Random(), UUID.Random(), UUID.Random() };
+            m_scene.TerrainMaterials.Replace(mine, new List<GltfOverride>());
+
+            LoadMerge("bad.oar");
+
+            Assert.That(m_scene.TerrainMaterials.Ids(), Is.EqualTo(mine), "a merge load leaves the settings, and so the set, alone");
+        }
+
+        [Test]
+        public async Task ABadEntryInAnArchiveWithNoSettingsLeavesTheSetAlone()
+        {
+            MakeSet();
+            await m_archiver.SaveArchiveAsync(PathOf("set.oar"), true, null, false, CancellationToken.None);
+            using (Stream input = new GZipStream(File.OpenRead(PathOf("set.oar")), CompressionMode.Decompress))
+            using (Stream output = new GZipStream(new FileStream(PathOf("nosettings-bad.oar"), FileMode.Create), CompressionMode.Compress))
+            {
+                TarArchiveReader reader = new TarArchiveReader(input);
+                TarArchiveWriter writer = new TarArchiveWriter(output);
+                byte[] data;
+                while ((data = reader.ReadEntry(out string path, out TarArchiveReader.TarEntryType type)) != null)
+                {
+                    if (type == TarArchiveReader.TarEntryType.TYPE_NORMAL_FILE && !path.StartsWith(ArchiveConstants.SETTINGS_PATH, StringComparison.Ordinal) && !path.StartsWith(ArchiveConstants.TERRAIN_MATERIALS_PATH, StringComparison.Ordinal))
+                        writer.WriteFile(path, data);
+                }
+                writer.WriteFile(ArchiveConstants.TERRAIN_MATERIALS_PATH + "bad.xml", Text("this is not llsd"));
+                writer.Close();
+            }
+            UUID[] mine = { UUID.Random(), UUID.Random(), UUID.Random(), UUID.Random() };
+            m_scene.TerrainMaterials.Replace(mine, new List<GltfOverride>());
+
+            Load("nosettings-bad.oar");
+
+            Assert.That(m_scene.TerrainMaterials.Ids(), Is.EqualTo(mine), "the settings were not replaced, so the legacy textures are not what the viewers need");
         }
 
         [Test]

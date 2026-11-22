@@ -80,6 +80,13 @@ namespace Halcyon.Framework.Serialization
         /// <summary>The most bytes one entry may hold (the size its header declares): more is <see cref="TarLimitExceededException"/> before anything is allocated. Default: no limit.</summary>
         public long MaxEntryBytes { get; set; } = long.MaxValue;
 
+        /// <summary>
+        /// For a caller that wants only the start of some entries: given an entry's path, the most bytes of it to <b>keep</b> (0 for none). The rest of the entry is read and thrown away in chunks, so it is
+        /// never held, and the reader is left at the next header. <see cref="ReadEntry"/> still returns a non-null array (empty for 0), because null is the end of the archive; a caller that gets
+        /// as many bytes as it asked to keep knows the entry may be longer. <see cref="MaxEntryBytes"/> and <see cref="MaxTotalBytes"/> still count the whole entry. Default: keep all.
+        /// </summary>
+        public System.Func<string, int> RetainLimit { get; set; }
+
         /// <summary>The most bytes the entries may hold together (what a gzip bomb makes the reader produce). Default: no limit.</summary>
         public long MaxTotalBytes { get; set; } = long.MaxValue;
 
@@ -115,7 +122,8 @@ namespace Halcyon.Framework.Serialization
             filePath = header.FilePath;
             if (header.FileSize < 0 || header.FileSize > MaxEntryBytes || (m_total += header.FileSize) > MaxTotalBytes)
                 throw new TarLimitExceededException();
-            return ReadData(header.FileSize);
+            int keep = RetainLimit == null ? int.MaxValue : System.Math.Max(0, RetainLimit(filePath));
+            return ReadData(header.FileSize, keep);
         }
 
         /// <summary>
@@ -193,18 +201,28 @@ namespace Halcyon.Framework.Serialization
         /// <returns></returns>
         protected byte[] ReadData(int fileSize)
         {
-            byte[] data = m_br.ReadBytes(fileSize);
+            return ReadData(fileSize, int.MaxValue);
+        }
+
+        /// <summary>Reads an entry's data, keeping at most <paramref name="keep"/> bytes of it and discarding the rest (and the padding of its last block) a chunk at a time.</summary>
+        protected byte[] ReadData(int fileSize, int keep)
+        {
+            int take = System.Math.Min(fileSize, keep);
+            byte[] data = m_br.ReadBytes(take);
 
             //m_log.DebugFormat("[TAR ARCHIVE READER]: fileSize {0}", fileSize);
 
-            // Read the rest of the empty padding in the 512 byte block
+            // What was not kept, and the rest of the empty padding in the 512 byte block
+            long skip = fileSize - take;
             if (fileSize % 512 != 0)
+                skip += 512 - (fileSize % 512);
+
+            while (skip > 0)
             {
-                int paddingLeft = 512 - (fileSize % 512);
-
-                //m_log.DebugFormat("[TAR ARCHIVE READER]: Reading {0} padding bytes", paddingLeft);
-
-                m_br.ReadBytes(paddingLeft);
+                int chunk = (int)System.Math.Min(skip, 8192);
+                if (m_br.ReadBytes(chunk).Length == 0)
+                    break;   // the stream ended: the next header read finds nothing
+                skip -= chunk;
             }
 
             return data;
