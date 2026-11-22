@@ -53,14 +53,8 @@ namespace Halcyon.Region.Communications.OGS1
         /// </summary>
         private LocalBackEndServices m_localBackend = new LocalBackEndServices();
 
-        struct RegionInfoCacheEntry
-        {
-            public RegionInfo Info;
-            public DateTime CachedTime;
-            public bool Exists;
-        }
-
-        private Dictionary<ulong, RegionInfoCacheEntry> m_remoteRegionInfoCache = new Dictionary<ulong, RegionInfoCacheEntry>();
+        /// <summary>The grid server's answers about regions asked for by handle: bounded in size and age, and a grid that cannot be asked is never recorded (<see cref="RemoteRegionInfoCache"/>).</summary>
+        private readonly RemoteRegionInfoCache m_remoteRegionInfoCache = new RemoteRegionInfoCache();
         private Dictionary<string, string> m_queuedGridSettings = new Dictionary<string, string>();
         private List<RegionInfo> m_regionsOnInstance = new List<RegionInfo>();
 
@@ -423,38 +417,11 @@ namespace Halcyon.Region.Communications.OGS1
 // this happens all the time normally and pollutes the log 
 //                m_log.WarnFormat("[OGS1 GRID SERVICES]: Error received from grid server: {0}", responseData["error"]);
 
-                if (m_useRemoteRegionCache)
-                {
-                    RegionInfoCacheEntry cacheEntry = new RegionInfoCacheEntry
-                    {
-                        CachedTime = DateTime.Now,
-                        Info = null,
-                        Exists = false
-                    };
-
-                    lock (m_remoteRegionInfoCache)
-                    {
-                        m_remoteRegionInfoCache[Convert.ToUInt64((string)requestData["regionHandle"])] = cacheEntry;
-                    }
-                }
+                // This lookup is by id, so there is no handle to record the answer under (it used to write an entry for handle 0).
                 return null;
             }
 
             regionInfo = buildRegionInfo(responseData, String.Empty);
-            if ((m_useRemoteRegionCache) && (requestData.ContainsKey("regionHandle")))
-            {
-                RegionInfoCacheEntry cacheEntry = new RegionInfoCacheEntry
-                {
-                    CachedTime = DateTime.Now,
-                    Info = regionInfo,
-                    Exists = true
-                };
-
-                lock (m_remoteRegionInfoCache)
-                {
-                    m_remoteRegionInfoCache[Convert.ToUInt64((string)requestData["regionHandle"])] = cacheEntry;
-                }
-            }
 
             return regionInfo;
         }
@@ -475,28 +442,11 @@ namespace Halcyon.Region.Communications.OGS1
 
             if (m_useRemoteRegionCache)
             {
-                lock (m_remoteRegionInfoCache)
-                {
-                    RegionInfoCacheEntry entry;
-                    if (m_remoteRegionInfoCache.TryGetValue(regionHandle, out entry))
-                    {
-                        if (DateTime.Now - entry.CachedTime < TimeSpan.FromMinutes(15.0))
-                        {
-                            if (entry.Exists)
-                            {
-                                return entry.Info;
-                            }
-                            else
-                            {
-                                return null;
-                            }
-                        }
-                        else
-                        {
-                            m_remoteRegionInfoCache.Remove(regionHandle);
-                        }
-                    }
-                }
+                RemoteRegionInfoCache.Answer cached = m_remoteRegionInfoCache.TryGet(regionHandle, out RegionInfo cachedInfo);
+                if (cached == RemoteRegionInfoCache.Answer.Found)
+                    return cachedInfo;
+                if (cached == RemoteRegionInfoCache.Answer.NotFound)
+                    return null;
             }
 
             try
@@ -517,23 +467,9 @@ namespace Halcyon.Region.Communications.OGS1
                 {
                     m_log.Error("[OGS1 GRID SERVICES]: Error received from grid server: " + responseData["error"]);
 
+                    // The grid server answered: it has no such region. Remembered for a short, bounded time (a transport failure is an exception, below, and is never remembered).
                     if (m_useRemoteRegionCache)
-                    {
-                        lock (m_remoteRegionInfoCache)
-                        {
-                            if (!m_remoteRegionInfoCache.ContainsKey(regionHandle))
-                            {
-                                RegionInfoCacheEntry entry = new RegionInfoCacheEntry
-                                {
-                                    CachedTime = DateTime.Now,
-                                    Info = null,
-                                    Exists = false
-                                };
-
-                                m_remoteRegionInfoCache[regionHandle] = entry;
-                            }
-                        }
-                    }
+                        m_remoteRegionInfoCache.SetNotFound(regionHandle);
 
                     return null;
                 }
@@ -565,22 +501,7 @@ namespace Halcyon.Region.Communications.OGS1
                     regionInfo.Product = (ProductRulesUse)Convert.ToInt32(requestData["product"]);
                 
                 if (m_useRemoteRegionCache)
-                {
-                    lock (m_remoteRegionInfoCache)
-                    {
-                        if (!m_remoteRegionInfoCache.ContainsKey(regionHandle))
-                        {
-                            RegionInfoCacheEntry entry = new RegionInfoCacheEntry
-                            {
-                                CachedTime = DateTime.Now,
-                                Info = regionInfo, 
-                                Exists = true
-                            };
-
-                            m_remoteRegionInfoCache[regionHandle] = entry;
-                        }
-                    }
-                }
+                    m_remoteRegionInfoCache.SetFound(regionHandle, regionInfo);
             }
             catch (Exception e)
             {
@@ -609,15 +530,9 @@ namespace Halcyon.Region.Communications.OGS1
         {
             if (m_useRemoteRegionCache)
             {
-                lock (m_remoteRegionInfoCache)
-                {
-                    foreach (RegionInfoCacheEntry ri in m_remoteRegionInfoCache.Values)
-                    {
-                        if (ri.Exists && ri.Info != null)
-                            if (ri.Info.RegionName == regionName)
-                                return ri.Info; // .Info is not valid if Exists is false
-                    }
-                }
+                RegionInfo cachedByName = m_remoteRegionInfoCache.FindByName(regionName);
+                if (cachedByName != null)
+                    return cachedByName;
             }
 
             RegionInfo regionInfo = null;
@@ -638,17 +553,6 @@ namespace Halcyon.Region.Communications.OGS1
                 if (responseData.ContainsKey("error"))
                 {
                     m_log.ErrorFormat("[OGS1 GRID SERVICES]: Error received from grid server: ", responseData["error"]);
-#if NEEDS_REPLACEMENT
-                    lock (m_remoteRegionInfoCache)
-                    {
-                        m_remoteRegionInfoCache[regionInfo.RegionHandle] = new RegionInfoCacheEntry
-                        {
-                            CachedTime = DateTime.Now,
-                            Info = null,
-                            Exists = false
-                        };
-                    }
-#endif
 
                     return null;
                 }
@@ -656,16 +560,7 @@ namespace Halcyon.Region.Communications.OGS1
                 regionInfo = buildRegionInfo(responseData, String.Empty);
 
                 if (m_useRemoteRegionCache)
-                {
-                    lock (m_remoteRegionInfoCache)
-                    {
-                        m_remoteRegionInfoCache[regionInfo.RegionHandle] = new RegionInfoCacheEntry {
-                            CachedTime = DateTime.Now,
-                            Exists = true,
-                            Info = regionInfo
-                        };
-                    }
-                }
+                    m_remoteRegionInfoCache.SetFound(regionInfo.RegionHandle, regionInfo);
             }
             catch
             {

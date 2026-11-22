@@ -4835,13 +4835,19 @@ namespace Halcyon.Region.Framework.Scenes
             return m_transitController.HandleReleaseAgent(id);
         }
 
+        /// <summary>The region if it is one this region already knows as a neighbour (no question to the grid server), else null.</summary>
+        public SimpleRegionInfo GetKnownRegion(ulong regionHandle)
+        {
+            return SurroundingRegions?.GetKnownNeighborByHandle(regionHandle);
+        }
+
         /// <summary>
         /// The grid server's record of a region this one is allowed to call: a neighbour this region knows (from the grid, or from a message about a region the grid registered), else what the grid
         /// says about the handle. Null when the grid has no such region (or cannot be asked). Never what a caller's message says about the region (handoff brief 64 stage b, items 2 and 4).
         /// </summary>
         public SimpleRegionInfo ResolveRegisteredRegion(ulong regionHandle)
         {
-            SimpleRegionInfo known = SurroundingRegions?.GetKnownNeighborByHandle(regionHandle);
+            SimpleRegionInfo known = GetKnownRegion(regionHandle);
             if (known != null)
                 return known;
 
