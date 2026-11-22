@@ -1441,6 +1441,23 @@ namespace Halcyon.InventoryServer.Tests
         }
 
         [Test]
+        public void ARenameCutAtTheNameLimitNeverSplitsACharacter()
+        {
+            // AIS is the one way left to rename (the UDP update is retired), so its cut is the one that matters: a character outside the Basic
+            // Multilingual Plane is two UTF-16 units, and a bare Substring at the limit leaves half of one (docs/unicode.md, Halcyon.Framework.TextLimits).
+            string name = new string('a', AisLlsd.MaxNameLength - 1) + "\U0001F600" + "tail";
+            string description = new string('b', AisLlsd.MaxDescriptionLength - 1) + "\U0001F600" + "tail";
+
+            AssertOk(Ais("PATCH", "item/" + m_shirt.ID, new OSDMap { ["name"] = OSD.FromString(name), ["desc"] = OSD.FromString(description) }));
+            AssertOk(Ais("PATCH", "category/" + m_a.ID, new OSDMap { ["name"] = OSD.FromString(name) }));
+
+            Assert.That(m_store.Item(m_shirt.ID).Name, Is.EqualTo(new string('a', AisLlsd.MaxNameLength - 1)), "the whole character that does not fit is dropped, not half of it");
+            Assert.That(m_store.Item(m_shirt.ID).Description, Is.EqualTo(new string('b', AisLlsd.MaxDescriptionLength - 1)));
+            Assert.That(m_store.Folder(m_a.ID).Name, Is.EqualTo(new string('a', AisLlsd.MaxNameLength - 1)));
+            Assert.That(m_store.Item(m_shirt.ID).Name.Any(char.IsSurrogate), Is.False);
+        }
+
+        [Test]
         public void AHashIdUpdateWhoseWriteFailsKeepsTheOldAsset()
         {
             InventoryItemBase note = Item("note", m_objects, AssetType.Notecard, InventoryType.Notecard);

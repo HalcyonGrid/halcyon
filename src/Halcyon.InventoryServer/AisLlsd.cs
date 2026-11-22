@@ -229,7 +229,7 @@ namespace Halcyon.InventoryServer
         {
             if (text == null)
                 return String.Empty;
-            return text.Length > length ? text.Substring(0, length) : text;
+            return TextLimits.TruncateUtf16(text, length);
         }
 
         /// <summary>
