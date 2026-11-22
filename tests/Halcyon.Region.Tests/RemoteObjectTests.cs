@@ -224,6 +224,57 @@ namespace Halcyon.Region.Tests
             Assert.That(_scene.GetSceneObjectPart(group.UUID), Is.Null);
         }
 
+        // ---- owners the grid does not know are remembered for a moment (review of brief 64b, item 8) ------------------------------------
+
+        [Test]
+        public void AnOwnerTheGridDoesNotKnowIsLookedUpOnceAndNotOncePerObject()
+        {
+            UUID stranger = UUID.Random();
+            int before = _comm.ProfileCalls;
+
+            for (int i = 0; i < 25; i++)
+            {
+                Assert.That(_scene.AuthorizeUserObject(NewObject(stranger), null, out _), Is.False);
+            }
+
+            Assert.That(_comm.ProfileCalls - before, Is.EqualTo(1), "a refused owner costs the user service (up to three tries each) once, not once per object");
+        }
+
+        [Test]
+        public void AnUnknownOwnerIsLookedUpAgainWhenTheRememberedAnswerHasExpired()
+        {
+            UUID owner = UUID.Random();
+            long now = 1_000_000;
+            _scene.IncomingOwnerClock = () => now;
+            Assert.That(_scene.AuthorizeUserObject(NewObject(owner), null, out _), Is.False);
+
+            _comm.Profiles.Set(owner, 0);   // the account is made, or the user server is back
+            Assert.That(_scene.AuthorizeUserObject(NewObject(owner), null, out _), Is.False, "still remembered as unknown for the interval");
+
+            now += (long)Scene.UnknownOwnerLifetime.TotalMilliseconds + 1;
+            Assert.That(_scene.AuthorizeUserObject(NewObject(owner), null, out _), Is.True, "and known once it has expired");
+        }
+
+        [Test]
+        public void TheRememberedUnknownOwnersAreBounded()
+        {
+            for (int i = 0; i < Scene.UnknownOwnerCapacity * 2; i++)
+                _scene.AuthorizeUserObject(NewObject(UUID.Random()), null, out _);
+
+            Assert.That(_scene.UnknownOwnerCount, Is.LessThanOrEqualTo(Scene.UnknownOwnerCapacity));
+        }
+
+        [Test]
+        public void AKnownOwnerIsNeverRememberedAsUnknown()
+        {
+            UUID owner = UUID.Random();
+            _comm.Profiles.Set(owner, 0);
+
+            Assert.That(_scene.AuthorizeUserObject(NewObject(owner), null, out _), Is.True);
+            Assert.That(_scene.AuthorizeUserObject(NewObject(owner), null, out _), Is.True);
+            Assert.That(_scene.UnknownOwnerCount, Is.EqualTo(0));
+        }
+
         [Test]
         public void TheRulesDropBytecodeFromEveryPart()
         {

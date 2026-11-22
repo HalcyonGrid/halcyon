@@ -4445,6 +4445,12 @@ namespace Halcyon.Region.Framework.Scenes
             if (sog.GroupID == owner)
                 return true;    // deeded to a group: the owner is the group
 
+            if (OwnerWasUnknownRecently(owner))
+            {
+                reason = "the object's owner " + owner + " is not an account the grid knows";
+                return false;
+            }
+
             try
             {
                 if (CommsManager.UserService.GetUserProfile(owner) != null)
@@ -4457,8 +4463,68 @@ namespace Halcyon.Region.Framework.Scenes
                 return false;
             }
 
+            RememberUnknownOwner(owner);
             reason = "the object's owner " + owner + " is not an account the grid knows";
             return false;
+        }
+
+        /// <summary>How long an owner the user service did not produce is remembered as unknown (see <see cref="OwnerOfIncomingObjectIsKnown"/>).</summary>
+        public static readonly TimeSpan UnknownOwnerLifetime = TimeSpan.FromSeconds(60);
+
+        /// <summary>The most unknown owners remembered at once.</summary>
+        public const int UnknownOwnerCapacity = 1024;
+
+        private readonly Dictionary<UUID, long> m_unknownOwners = new Dictionary<UUID, long>();
+
+        /// <summary>The clock the unknown owners age by (milliseconds); a test sets its own.</summary>
+        internal Func<long> IncomingOwnerClock { get; set; } = () => Environment.TickCount64;
+
+        /// <summary>The number of unknown owners remembered now.</summary>
+        internal int UnknownOwnerCount
+        {
+            get { lock (m_unknownOwners) { return m_unknownOwners.Count; } }
+        }
+
+        private bool OwnerWasUnknownRecently(UUID owner)
+        {
+            lock (m_unknownOwners)
+            {
+                if (!m_unknownOwners.TryGetValue(owner, out long until))
+                    return false;
+                if (until > IncomingOwnerClock())
+                    return true;
+                m_unknownOwners.Remove(owner);
+                return false;
+            }
+        }
+
+        private void RememberUnknownOwner(UUID owner)
+        {
+            lock (m_unknownOwners)
+            {
+                long now = IncomingOwnerClock();
+                if (m_unknownOwners.Count >= UnknownOwnerCapacity && !m_unknownOwners.ContainsKey(owner))
+                {
+                    List<UUID> expired = new List<UUID>();
+                    UUID soonest = UUID.Zero;
+                    long soonestAt = long.MaxValue;
+                    foreach (KeyValuePair<UUID, long> pair in m_unknownOwners)
+                    {
+                        if (pair.Value <= now)
+                            expired.Add(pair.Key);
+                        else if (pair.Value < soonestAt)
+                        {
+                            soonestAt = pair.Value;
+                            soonest = pair.Key;
+                        }
+                    }
+                    foreach (UUID key in expired)
+                        m_unknownOwners.Remove(key);
+                    if (m_unknownOwners.Count >= UnknownOwnerCapacity)
+                        m_unknownOwners.Remove(soonest);
+                }
+                m_unknownOwners[owner] = now + (long)UnknownOwnerLifetime.TotalMilliseconds;
+            }
         }
 
         // If it helps for higher performance beyond logins, pass null for firstName, lastName and clientversion.
