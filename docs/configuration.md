@@ -623,7 +623,7 @@ Friendship offers and the `AcceptFriendship` and `DeclineFriendship` capabilitie
 | Key | Default | What it does |
 | --- | --- | --- |
 | `EnableCachedBakedTextures` | `true` | Honour the viewer's cached baked texture requests. |
-| `EnableCOFSync` | `false` | Synchronise the current outfit folder. |
+| `EnableCOFSync` | none | **Removed** (brief 19): the current-outfit sync was fed by the UDP `LinkInventoryItem` and `RemoveInventoryItem` messages, which are retired, and the key is ignored. Viewers keep the current outfit folder through AISv3. |
 
 ## [BotSettings]
 

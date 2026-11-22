@@ -35,7 +35,8 @@ means with the defaults. A resident who switches one off gets the legacy path fr
 | 2a | `TransferRequest` for an asset by ID (source type 2) | **RETIRED** | Firestorm and Cool VL Viewer use it only when `ViewerAsset` is absent; Kokua has no UDP asset code; Halcyon always offers `ViewerAsset` |
 | 2b | `TransferRequest` for an item in an object or in the agent's inventory (source 3) and for the estate covenant (source 4) | **KEPT** | all three viewers use it for scripts and notecards in objects and for the covenant, with no HTTP alternative |
 | 3 | `FetchInventoryDescendents`, `FetchInventory` | **RETIRED** | Firestorm only when no fetch capability and no AIS; Cool VL Viewer and Kokua have no such message |
-| 3 | `UpdateInventoryItem`, `UpdateInventoryFolder`, `RemoveInventoryItem`, `RemoveInventoryFolder`, `PurgeInventoryDescendents`, `LinkInventoryItem` | **RETIRED** | Firestorm and Cool VL Viewer send them only when AIS is not available; Kokua never sends them |
+| 3 | `LinkInventoryItem`, `RemoveInventoryObjects` | **RETIRED** | Firestorm and Cool VL Viewer send the link only when AIS is not available, Kokua never; no target viewer has `RemoveInventoryObjects` (its only reader was the retired current-outfit sync, with `[AvatarFactory] EnableCOFSync`) |
+| 3 | `UpdateInventoryItem`, `UpdateInventoryFolder`, `RemoveInventoryItem`, `RemoveInventoryFolder`, `PurgeInventoryDescendents` | **RETIREMENT DECIDED, NOT YET DONE** | the verdicts qualify (Firestorm and Cool VL Viewer send them only when AIS is not available; Kokua never sends them), but their entry points are the only way the folder rules, the write-failure handling and the item-permission rules are tested (about 19 integration tests and 14 harness call sites): they must be moved onto the checked storage and AISv3 first, so that retiring the handlers does not drop that coverage. Everything about them below is the evidence for doing it |
 | 3 | `RemoveInventoryObjects` | **RETIRED** | no target viewer has the message at all |
 | 3 | `CreateInventoryFolder` | **KEPT** | Cool VL Viewer's `createCategoryUDP` is called directly (its Lua automation function and its marketplace code); the verdict differs between target viewers |
 | 3 | `CreateInventoryItem` | **KEPT** | all three viewers send it for every new item: the AIS branch is compiled out (`USE_AIS_FOR_NC` is defined nowhere) |
@@ -84,11 +85,11 @@ grid is the same test); Kokua `AISAPI::isAvailable()` (the region has `Inventory
 | --- | --- | --- | --- | --- |
 | `FetchInventoryDescendents` | `LLViewerInventoryCategory::fetch`: HTTP or AIS when either is present, UDP only in the `else`; the deprecated UDP loop of `LLInventoryModelBackgroundFetch::backgroundFetch` runs only `#ifdef OPENSIM` and when `use_http_inventory()` is false (setting `UseHTTPInventory`). **Only falls back when absent** | no message in the source. **none** | no message in the source. **none** | RETIRED |
 | `FetchInventory` | `fetch_items_from_llsd` (`llinventoryobserver.cpp`) and `LLViewerInventoryItem::fetchFromServer`: the `FetchInventory2` URL first, the UDP message only when it is empty. **Only falls back when absent** | **none** | **none** | RETIRED |
-| `UpdateInventoryItem` | `LLViewerInventoryItem::updateServer` and both `update_inventory_item`: `if (AISAPI::isAvailable())` AIS, `else` UDP ("[UDP-Msg]"). **Only falls back when absent** | the same three functions' counterparts, `AISAPI::isAvailable()` then UDP. **Only falls back when absent** | **none** | RETIRED |
-| `UpdateInventoryFolder` | `LLViewerInventoryCategory::updateServer`, `changeType`, `update_inventory_category`: AIS, else UDP. **Only falls back when absent** | `LLViewerInventoryCategory::updateServer`, `update_inventory_category`: AIS, else UDP. **Only falls back when absent** | **none** | RETIRED |
-| `RemoveInventoryItem` | `remove_inventory_item`: AIS, else (`#ifdef OPENSIM`, no cap) UDP. **Only falls back when absent** | `remove_inventory_item`: AIS, else UDP. **Only falls back when absent** | **none** | RETIRED |
-| `RemoveInventoryFolder` | `remove_inventory_category`: AIS, else UDP (purging the children first). **Only falls back when absent** | `remove_inventory_category`: AIS, else UDP. **Only falls back when absent** | **none** | RETIRED |
-| `PurgeInventoryDescendents` | `purge_descendents_of`: AIS, else (`#ifdef OPENSIM`) UDP. **Only falls back when absent** | `purge_descendents_of`: AIS, else UDP. **Only falls back when absent** | **none** | RETIRED |
+| `UpdateInventoryItem` | `LLViewerInventoryItem::updateServer` and both `update_inventory_item`: `if (AISAPI::isAvailable())` AIS, `else` UDP ("[UDP-Msg]"). **Only falls back when absent** | the same three functions' counterparts, `AISAPI::isAvailable()` then UDP. **Only falls back when absent** | **none** | retirement decided, not yet done |
+| `UpdateInventoryFolder` | `LLViewerInventoryCategory::updateServer`, `changeType`, `update_inventory_category`: AIS, else UDP. **Only falls back when absent** | `LLViewerInventoryCategory::updateServer`, `update_inventory_category`: AIS, else UDP. **Only falls back when absent** | **none** | retirement decided, not yet done |
+| `RemoveInventoryItem` | `remove_inventory_item`: AIS, else (`#ifdef OPENSIM`, no cap) UDP. **Only falls back when absent** | `remove_inventory_item`: AIS, else UDP. **Only falls back when absent** | **none** | retirement decided, not yet done |
+| `RemoveInventoryFolder` | `remove_inventory_category`: AIS, else UDP (purging the children first). **Only falls back when absent** | `remove_inventory_category`: AIS, else UDP. **Only falls back when absent** | **none** | retirement decided, not yet done |
+| `PurgeInventoryDescendents` | `purge_descendents_of`: AIS, else (`#ifdef OPENSIM`) UDP. **Only falls back when absent** | `purge_descendents_of`: AIS, else UDP. **Only falls back when absent** | **none** | retirement decided, not yet done |
 | `LinkInventoryItem` | `link_inventory_array`: `if (AISAPI::isAvailable())` `AISAPI::CreateInventory`, `else` one UDP message per link. **Only falls back when absent** | `do_link_objects`: AIS, else UDP. **Only falls back when absent** | `link_inventory_item` exists and **nothing calls it** (links go through `link_inventory_array`, AIS only). **none** | RETIRED |
 | `RemoveInventoryObjects` | no message | no message | no message | RETIRED (nothing sends it) |
 | `CreateInventoryFolder` | no message (current Firestorm never sends it) | `LLInventoryModel::createNewCategory` prefers AIS and falls back to `createCategoryUDP`, **but `createCategoryUDP` is also called directly** by the Lua automation function that creates a folder (`hbviewerautomation.cpp`) and by the marketplace code (`llmarketplacefunctions.cpp`). **Uses legacy whatever is offered**, in those places | no message | **KEPT**: the verdicts differ, so it stays. The owner may drop it, accepting that Cool VL Viewer's automation `CreateInventoryFolder` call then fails on this grid |
@@ -98,7 +99,11 @@ grid is the same test); Kokua `AISAPI::isAvailable()` (the region has `Inventory
 | `BulkUpdateInventory`, `UpdateCreateInventoryItem`, `RemoveInventoryItem`/`Folder` notifications to a viewer, inventory offers in instant messages | server to viewer | | | **KEPT** |
 
 `LinkInventoryItem` is retired with its handler, so the handler's link-only rule (a recent security fix, [upgrading.md](upgrading.md)) has no UDP path left to apply to; the inventory
-service's link request, which makes only links, is the one writer and keeps the same rule.
+service's link request, which makes only links, is the one writer and keeps the same rule. The current-outfit sync of `AvatarFactoryModule` (`[AvatarFactory] EnableCOFSync`, off by default) was fed by
+the retired link and remove messages, so it is removed with them.
+
+**Not done in this change, though decided:** the five messages marked "retirement decided, not yet done". Their handlers are the entry points of the folder-rule, write-failure and item-permission tests
+(`InventoryFolderRulesTests`, `InventoryWriteFailureTests`, `InventoryWriteFailureHandlerTests`, `TransferPermissionsTests`); those tests have to be moved onto `CheckedInventoryStorage` and AISv3 before the handlers go.
 
 Each message retired is one fewer path by which the region writes inventory beside the service ([security.md](security.md#legacy-viewer-paths-retired)).
 
@@ -127,7 +132,7 @@ Cool VL Viewer is a target and has no other path, so the `RequestTaskInventory` 
 
 ## What was kept, in one list
 
-`RequestImage` and the image send queue (item 1); `TransferRequest` for items in objects and agent inventory and for the covenant (2b); `CreateInventoryFolder`, `CreateInventoryItem`,
+`RequestImage` and the image send queue (item 1); `UpdateInventoryItem`, `UpdateInventoryFolder`, `RemoveInventoryItem`, `RemoveInventoryFolder` and `PurgeInventoryDescendents` for now (item 3: decided, see above); `TransferRequest` for items in objects and agent inventory and for the covenant (2b); `CreateInventoryFolder`, `CreateInventoryItem`,
 `MoveInventoryItem`, `MoveInventoryFolder`, `CopyInventoryItem` and every server-to-viewer inventory message (item 3); the legacy Windlight conversion and the old stored row (4); the task
 inventory listing, Xfer and the task inventory messages (5). Whether a kept path can go later is a question about a viewer, not about Halcyon: it needs Cool VL Viewer (items 1, 3 `CreateInventoryFolder`, 5)
 and Firestorm (items 1, 2b, 3) to change what they send, and each of those answers is above with the function that decides it.

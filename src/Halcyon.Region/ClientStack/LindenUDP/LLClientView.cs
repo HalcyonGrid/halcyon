@@ -1227,7 +1227,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         public event TeleportLocationRequest OnSetStartLocationRequest;
         public event UpdateAvatarProperties OnUpdateAvatarProperties;
         public event CreateNewInventoryItem OnCreateNewInventoryItem;
-        public event LinkInventoryItem OnLinkInventoryItem;
         public event CreateInventoryFolder OnCreateNewInventoryFolder;
         public event UpdateInventoryFolder OnUpdateInventoryFolder;
         public event MoveInventoryFolder OnMoveInventoryFolder;
@@ -4969,14 +4968,12 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             AddLocalPacketHandler(PacketType.UpdateInventoryFolder, HandleUpdateInventoryFolder, PacketHandlingDisposition.HandleInventoryWrite);
             AddLocalPacketHandler(PacketType.MoveInventoryFolder, OneAlertPerRequest(HandleMoveInventoryFolder), PacketHandlingDisposition.HandleInventoryWrite);
             AddLocalPacketHandler(PacketType.CreateInventoryItem, HandleCreateInventoryItem, PacketHandlingDisposition.HandleInventoryWrite);
-            AddLocalPacketHandler(PacketType.LinkInventoryItem, HandleLinkInventoryItem, PacketHandlingDisposition.HandleInventoryWrite);
             AddLocalPacketHandler(PacketType.PurgeInventoryDescendents, HandlePurgeInventoryDescendents, PacketHandlingDisposition.HandleInventoryWrite);
             AddLocalPacketHandler(PacketType.UpdateInventoryItem, HandleUpdateInventoryItem, PacketHandlingDisposition.HandleAsync);
             AddLocalPacketHandler(PacketType.CopyInventoryItem, OneAlertPerRequest(HandleCopyInventoryItem), PacketHandlingDisposition.HandleInventoryWrite);
             AddLocalPacketHandler(PacketType.MoveInventoryItem, OneAlertPerRequest(HandleMoveInventoryItem), PacketHandlingDisposition.HandleInventoryWrite);
             AddLocalPacketHandler(PacketType.RemoveInventoryItem, OneAlertPerRequest(HandleRemoveInventoryItem), PacketHandlingDisposition.HandleInventoryWrite);
             AddLocalPacketHandler(PacketType.RemoveInventoryFolder, OneAlertPerRequest(HandleRemoveInventoryFolder), PacketHandlingDisposition.HandleInventoryWrite);
-            AddLocalPacketHandler(PacketType.RemoveInventoryObjects, OneAlertPerRequest(HandleRemoveInventoryObjects), PacketHandlingDisposition.HandleInventoryWrite);
             AddLocalPacketHandler(PacketType.RequestTaskInventory, HandleRequestTaskInventory, PacketHandlingDisposition.HandleAsync);
             AddLocalPacketHandler(PacketType.UpdateTaskInventory, HandleUpdateTaskInventory, PacketHandlingDisposition.HandleSynchronized);
             AddLocalPacketHandler(PacketType.RemoveTaskInventory, HandleRemoveTaskInventory, PacketHandlingDisposition.HandleAsync);
@@ -9817,38 +9814,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             return true;
         }
         
-        private bool HandleLinkInventoryItem(IClientAPI sender, Packet Pack)
-        {
-            LinkInventoryItemPacket createLink = (LinkInventoryItemPacket)Pack;
-
-            #region Packet Session and User Check
-            if (m_checkPackets)
-            {
-                if (createLink.AgentData.SessionID != SessionId ||
-                    createLink.AgentData.AgentID != AgentId)
-                    return true;
-            }
-            #endregion
-
-            LinkInventoryItem linkInventoryItem = OnLinkInventoryItem;
-
-            if (linkInventoryItem != null)
-            {
-                linkInventoryItem(
-                    this,
-                    createLink.InventoryBlock.TransactionID,
-                    createLink.InventoryBlock.FolderID,
-                    createLink.InventoryBlock.CallbackID,
-                    Util.FieldToString(createLink.InventoryBlock.Description),
-                    Util.FieldToString(createLink.InventoryBlock.Name),
-                    createLink.InventoryBlock.InvType,
-                    createLink.InventoryBlock.Type,
-                    createLink.InventoryBlock.OldItemID);
-            }
-
-            return true;
-        }        
-        
         private bool HandlePurgeInventoryDescendents(IClientAPI sender, Packet Pack)
         {
             PurgeInventoryDescendentsPacket Purge = (PurgeInventoryDescendentsPacket)Pack;
@@ -10044,47 +10009,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
                 }
             }
 
-            return true;
-        }
-
-        private bool HandleRemoveInventoryObjects(IClientAPI sender, Packet Pack)
-        {
-            RemoveInventoryObjectsPacket removeObject = (RemoveInventoryObjectsPacket)Pack;
-            #region Packet Session and User Check
-            if (m_checkPackets)
-            {
-                if (removeObject.AgentData.SessionID != SessionId ||
-                    removeObject.AgentData.AgentID != AgentId)
-                    return true;
-            }
-            #endregion
-
-            if (OnRemoveInventoryFolder != null)
-            {
-                handlerRemoveInventoryFolder = null;
-                foreach (RemoveInventoryObjectsPacket.FolderDataBlock datablock in removeObject.FolderData)
-                {
-                    handlerRemoveInventoryFolder = OnRemoveInventoryFolder;
-
-                    if (handlerRemoveInventoryFolder != null)
-                    {
-                        handlerRemoveInventoryFolder(this, datablock.FolderID);
-                    }
-                }
-            }
-
-            if (OnRemoveInventoryItem != null)
-            {
-                    handlerRemoveInventoryItem = null;
-                    foreach (RemoveInventoryObjectsPacket.ItemDataBlock datablock in removeObject.ItemData)
-                    {
-                        handlerRemoveInventoryItem = OnRemoveInventoryItem;
-                        if (handlerRemoveInventoryItem != null)
-                        {
-                            handlerRemoveInventoryItem(this, datablock.ItemID,false);
-                        }
-                    }
-            }
             return true;
         }
 

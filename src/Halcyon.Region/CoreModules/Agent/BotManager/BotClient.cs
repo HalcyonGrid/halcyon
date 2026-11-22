@@ -609,7 +609,6 @@ namespace Halcyon.Region.CoreModules.Agent.BotManager
 
         public event CreateNewInventoryItem OnCreateNewInventoryItem;
 
-        public event LinkInventoryItem OnLinkInventoryItem;
 
         public event CreateInventoryFolder OnCreateNewInventoryFolder;
 

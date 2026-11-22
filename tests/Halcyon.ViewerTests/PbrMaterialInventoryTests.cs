@@ -117,9 +117,11 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         [Test]
-        public async Task AUdpLinkOfTypeMaterialNamingAnotherAssetMakesNoItemAndAnItemLinkStillIsMade()
+        public async Task AUdpLinkInventoryItemMakesNoItemOfAnyTypeNowThatTheMessageIsRetired()
         {
-            // Brief 17 review, finding 1: the region once made an item of any type naming any asset id from this message, with full permissions.
+            // Brief 17 review, finding 1: the region once made an item of any type naming any asset id from this message, with full permissions; the fix made it make links only. Brief 19 retired the message
+            // (Firestorm and Cool VL Viewer send it only when the region offers no AISv3, Kokua never): the region answers none of it, so the forged ones, which are the attack, and the genuine link, which the
+            // viewers now make through AISv3 (AisTests), all make nothing. This test stays as the canary that the message cannot come back to life without its rule.
             ViewerAccount alice = await World.CreateAccount();
             UUID foreign = UUID.Random();   // an asset id the sender has no right to (any id will do: the item is refused before anything looks at it)
             UUID target = SeedMaterialItem(alice, Unique("link target"));
@@ -135,11 +137,8 @@ namespace Halcyon.IntegrationTests.Viewer
                 SendLink(viewer, alice, link, (sbyte)AssetType.Link, MaterialInvType, target);
                 await Task.Delay(3000);
 
-                Assert.That(Items(alice).Where(i => i.Name.StartsWith(forged)), Is.Empty, "no item of any type but a link was made");
-                Row made = Items(alice).SingleOrDefault(i => i.Name == link);
-                Assert.That(made, Is.Not.Null, "an item link is made");
-                Assert.That(Scalar("SELECT assetType FROM inventoryitems WHERE inventoryID = @i", ("@i", made.Id.ToString())), Is.EqualTo((int)AssetType.Link));
-                Assert.That(made.Asset, Is.EqualTo(target), "a link names the item it points at");
+                Assert.That(Items(alice).Where(i => i.Name.StartsWith(forged)), Is.Empty, "no item of any type was made");
+                Assert.That(Items(alice).Any(i => i.Name == link), Is.False, "the retired UDP link makes no link either: a viewer makes links through AISv3");
             }
         }
 
