@@ -290,6 +290,10 @@ namespace Halcyon.Region.Framework.Scenes
         /// <summary>The record this region resolved for the region the avatar came from, when the avatar arrived: what the release call is sent to (review of brief 64b, item 4).</summary>
         volatile SimpleRegionInfo m_departingRegion;
         internal SimpleRegionInfo DepartingRegion { get { return m_departingRegion; } }
+
+        /// <summary>The least time between two re-reads of the avatar's group membership caused by child agent updates that name an active group the avatar is not in (review of brief 64b, item 7).</summary>
+        internal TimeSpan GroupRefreshInterval { get; set; } = TimeSpan.FromSeconds(10);
+        private long m_lastGroupRefresh = long.MinValue;
         ulong m_callbackTime;
 
         private IScriptModule[] m_scriptEngines;
@@ -4445,6 +4449,15 @@ namespace Halcyon.Region.Framework.Scenes
         /// An update that expects a release call (it names a callback) names the region the avatar came from: this region resolves it now, while the grid server is there to ask, and keeps its own
         /// record for the release. A region that is already a known neighbour costs nothing; any other is asked about in the background, so the update is not held up by the grid server.
         /// </summary>
+        private bool GroupRefreshIsDue()
+        {
+            long now = Environment.TickCount64;
+            if (m_lastGroupRefresh != long.MinValue && now - m_lastGroupRefresh < (long)GroupRefreshInterval.TotalMilliseconds)
+                return false;
+            m_lastGroupRefresh = now;
+            return true;
+        }
+
         internal void ExpectRelease(ulong regionHandle, string callbackUri)
         {
             m_rootRegionHandle = regionHandle;
@@ -4553,10 +4566,19 @@ namespace Halcyon.Region.Framework.Scenes
             if (cAgent.ActiveGroupID != UUID.Zero)
             {
                 ulong? powers = m_controllingClient.GetGroupPowersOrNull(cAgent.ActiveGroupID);
-                if (powers == null)
+                if (powers == null && GroupRefreshIsDue())
                 {
-                    m_controllingClient.RefreshGroupMembership();
-                    powers = m_controllingClient.GetGroupPowersOrNull(cAgent.ActiveGroupID);
+                    // A read of the groups database: at most one per GroupRefreshInterval for this avatar, and a failure of it (the table is only replaced once a read has succeeded) keeps the table
+                    // the client has and does not fail the rest of the update.
+                    try
+                    {
+                        m_controllingClient.RefreshGroupMembership();
+                        powers = m_controllingClient.GetGroupPowersOrNull(cAgent.ActiveGroupID);
+                    }
+                    catch (Exception e) when (!(e is OutOfMemoryException))
+                    {
+                        m_log.WarnFormat("[SCENE PRESENCE]: The group membership of {0} could not be re-read for a child agent update ({1}): the table it has is kept", UUID, e.GetType().Name);
+                    }
                 }
 
                 if (powers != null)

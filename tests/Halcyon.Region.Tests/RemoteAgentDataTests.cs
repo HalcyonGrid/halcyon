@@ -103,6 +103,37 @@ namespace Halcyon.Region.Tests
         }
 
         [Test]
+        public void TheMembershipIsReReadAtMostOncePerIntervalHoweverManyUpdatesNameANonMemberGroup()
+        {
+            // review of brief 64b, item 7: the re-read is a groups database read, and an update can be sent as often as its sender likes
+            _client.Memberships = new Dictionary<UUID, ulong>();
+
+            for (int i = 0; i < 20; i++)
+                _presence.CopyFrom(Update(UUID.Random(), ulong.MaxValue));
+
+            Assert.That(_client.GroupMembershipRefreshes, Is.EqualTo(1));
+            Assert.That(_client.ActiveGroupSet, Is.Null);
+
+            _presence.GroupRefreshInterval = TimeSpan.Zero;
+            _presence.CopyFrom(Update(UUID.Random(), ulong.MaxValue));
+            Assert.That(_client.GroupMembershipRefreshes, Is.EqualTo(2), "after the interval it is read again");
+        }
+
+        [Test]
+        public void AGroupsServiceThatFailsDoesNotFailTheUpdateAndTheOldTableStays()
+        {
+            UUID known = UUID.Random();
+            _client.Memberships = new Dictionary<UUID, ulong> { [known] = 0x33 };
+            _client.OnRefreshGroupMembership = () => throw new InvalidOperationException("the groups database is down");
+
+            Assert.DoesNotThrow(() => _presence.CopyFrom(Update(UUID.Random(), ulong.MaxValue)), "a database hiccup does not fail the whole child agent update");
+
+            Assert.That(_client.GetGroupPowersOrNull(known), Is.EqualTo(0x33UL), "the table the client had is kept");
+            Assert.That(_presence.GodLevel, Is.EqualTo(0f));
+            Assert.That(_presence.Appearance, Is.Not.Null, "the rest of the update was applied");
+        }
+
+        [Test]
         public void AGroupTheAvatarJoinedMomentsAgoIsFoundByTheReRead()
         {
             UUID group = UUID.Random();
