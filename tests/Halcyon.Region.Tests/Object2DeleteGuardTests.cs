@@ -113,6 +113,7 @@ namespace Halcyon.Region.Tests
             SceneObjectPart root = new SceneObjectPart(UUID.Random(), shape, new Vector3(100, 100, 40), Quaternion.Identity, Vector3.Zero, false);
             root.Name = "A crossing object";
             root.OwnerID = UUID.Random();
+            ((TestCommunicationsManager)_scene.CommsManager).Profiles.Set(root.OwnerID, 0);   // an object that crosses has an owner the grid knows (handoff brief 64 stage b, item 5)
             root.CreatorID = root.OwnerID;
             root.LocalId = 99;
             return new SceneObjectGroup(root);

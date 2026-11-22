@@ -4165,6 +4165,13 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
+        /// <summary>
+        /// The seam for the one check on an incoming attachment that is not made yet (handoff brief 64 stage b, item 2): that its inventory item is one the avatar owns and wears (the item the
+        /// object says it came from, in the avatar's inventory, validated as at login). Null (the default) is the no-op: the structural checks of <see cref="RemoteObjectRules"/> and the owner
+        /// check are all that is made. When set, it is asked about every attachment a child agent update carries and a false refuses it.
+        /// </summary>
+        public Func<ScenePresence, SceneObjectGroup, bool> IncomingAttachmentValidator { get; set; }
+
         private ArrivalSessionCheck m_arrivalSessions;
 
         /// <summary>
@@ -4365,6 +4372,16 @@ namespace Halcyon.Region.Framework.Scenes
         public virtual bool AuthorizeUserObject(SceneObjectGroup sog, List<UUID> avatars, out string reason)
         {
             reason = String.Empty;
+
+            // Whatever the access-control setting: an object that comes in from another region has an owner the grid knows, or is deeded to a group (handoff brief 64 stage b, item 5).
+            // The region and parcel rules below are the operator's choice (StrictAccessControl); this is not.
+            if (!OwnerOfIncomingObjectIsKnown(sog, out reason))
+            {
+                m_log.WarnFormat("[SCENE]: Object denied entry at {0}: {1}", RegionInfo.RegionName, reason);
+                reason = "The object's owner is not known to the grid.";
+                return false;
+            }
+
             if (!m_strictAccessControl) return true;
 
             if (!AuthorizeUserInRegion(sog.OwnerID, String.Empty, String.Empty, null, out reason))
@@ -4409,6 +4426,39 @@ namespace Halcyon.Region.Framework.Scenes
 
             // If we make it here, the object and all sitters are authorized
             return true;
+        }
+
+        /// <summary>
+        /// Whether the owner of an object that arrived from another region is an account the user service knows (its profile, cached by the user service for a few minutes), or the group the object
+        /// is deeded to (its owner is its group). An object with no owner is not known to anyone.
+        /// </summary>
+        private bool OwnerOfIncomingObjectIsKnown(SceneObjectGroup sog, out string reason)
+        {
+            reason = String.Empty;
+            UUID owner = sog.OwnerID;
+            if (owner == UUID.Zero)
+            {
+                reason = "the object has no owner";
+                return false;
+            }
+
+            if (sog.GroupID == owner)
+                return true;    // deeded to a group: the owner is the group
+
+            try
+            {
+                if (CommsManager.UserService.GetUserProfile(owner) != null)
+                    return true;
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                // The user server could not be asked: not known, and the object goes back to where it came from.
+                reason = "the owner could not be looked up (" + e.GetType().Name + ")";
+                return false;
+            }
+
+            reason = "the object's owner " + owner + " is not an account the grid knows";
+            return false;
         }
 
         // If it helps for higher performance beyond logins, pass null for firstName, lastName and clientversion.

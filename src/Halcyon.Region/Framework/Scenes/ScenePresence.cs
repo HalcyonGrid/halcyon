@@ -1291,9 +1291,12 @@ namespace Halcyon.Region.Framework.Scenes
                 m_log.InfoFormat("[SCENE PRESENCE]: CompleteMovement: Rezzing {0} attachments for {1}",
                     m_serializedAttachmentData.Count, this.UUID);
 
-                foreach (byte[] attData in m_serializedAttachmentData)
+                foreach (byte[] attData in LimitIncomingAttachments(m_serializedAttachmentData))
                 {
-                    SceneObjectGroup attachment = engine.SceneObjectSerializer.DeserializeGroupFromBytes(attData);
+                    // What the previous region sent is checked before it is rezzed (handoff brief 64 stage b, item 2).
+                    if (!TryAcceptIncomingAttachment(attData, out SceneObjectGroup attachment))
+                        continue;
+
                     if (m_scene.AddSceneObjectFromOtherRegion(attachment.UUID, attachment, (m_locomotionFlags & AgentLocomotionFlags.Teleport) != 0))
                     {
                         UUID itemID = attachment.GetFromItemID();
@@ -1324,6 +1327,72 @@ namespace Halcyon.Region.Framework.Scenes
             ClearSceneView();
 
             m_scene.EventManager.TriggerOnMakeRootAgent(this);
+        }
+
+        /// <summary>The attachments of a child agent update, at most <see cref="RemoteObjectRules.MaxAttachments"/> of them.</summary>
+        internal static List<byte[]> LimitIncomingAttachments(List<byte[]> attachments)
+        {
+            if (attachments == null || attachments.Count <= RemoteObjectRules.MaxAttachments)
+                return attachments;
+
+            m_log.WarnFormat("[SCENE PRESENCE]: A child agent update carried {0} attachments: the first {1} are considered", attachments.Count, RemoteObjectRules.MaxAttachments);
+            return attachments.GetRange(0, RemoteObjectRules.MaxAttachments);
+        }
+
+        /// <summary>
+        /// Builds one attachment of a child agent update and decides whether this avatar may wear it here. What the previous region sent is not believed (handoff brief 64 stage b, item 2): the number of
+        /// parts is bounded before any is built, the compiled scripts it carries are dropped, and it must be an attachment owned, in every part, by this avatar. The check that its inventory item is one
+        /// this avatar owns and wears is <see cref="Scene.IncomingAttachmentValidator"/>, which nothing sets yet (see docs/security.md).
+        /// </summary>
+        internal bool TryAcceptIncomingAttachment(byte[] data, out SceneObjectGroup attachment)
+        {
+            attachment = null;
+            SceneObjectGroup built;
+            try
+            {
+                var engine = ProviderRegistry.Instance.Get<ISerializationEngine>();
+                built = engine.SceneObjectSerializer.DeserializeGroupFromBytes(data, RemoteObjectRules.MaxParts);
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                m_log.WarnFormat("[SCENE PRESENCE]: An attachment in the child agent update of {0} could not be read ({1}): not worn", UUID, e.GetType().Name);
+                return false;
+            }
+
+            RemoteObjectRules.DropWireBytecode(built);
+
+            string problem = RemoteObjectRules.CheckStructure(built);
+            if (problem == null && !built.IsAttachment)
+                problem = "it is not an attachment";
+            if (problem == null && built.OwnerID != UUID)
+                problem = "it is owned by someone else";
+            if (problem == null)
+            {
+                foreach (SceneObjectPart part in built.GetParts())
+                {
+                    if (part.OwnerID != UUID)
+                    {
+                        problem = "a part of it is owned by someone else";
+                        break;
+                    }
+                }
+            }
+
+            if (problem != null)
+            {
+                m_log.WarnFormat("[SCENE PRESENCE]: An attachment in the child agent update of {0} is refused: {1}", UUID, problem);
+                return false;
+            }
+
+            Func<ScenePresence, SceneObjectGroup, bool> validator = m_scene.IncomingAttachmentValidator;
+            if (validator != null && !validator(this, built))
+            {
+                m_log.WarnFormat("[SCENE PRESENCE]: An attachment in the child agent update of {0} is refused by the inventory check", UUID);
+                return false;
+            }
+
+            attachment = built;
+            return true;
         }
 
         private void ClearSceneView()
@@ -4384,8 +4453,13 @@ namespace Halcyon.Region.Framework.Scenes
             ControllingClient.DebugCrossings = (cAgent.PresenceFlags & (ulong)PresenceFlags.DebugCrossings) != 0;
             ControllingClient.NeighborsRange = ((cAgent.PresenceFlags & (ulong)PresenceFlags.LimitNeighbors) != 0) ? 1U : 2U;
 
+            // The god level in the message is the sender's word: it is kept only for an account the permissions module says is a god, and only up to the level the user server has for it.
+            // An account the user server cannot produce is no god (handoff brief 64 stage b, item 2).
             if (m_scene.Permissions.IsGod(cAgent.AgentID))
-                m_godlevel = cAgent.GodLevel;
+            {
+                UserProfileData godProfile = m_scene.CommsManager.UserService.GetUserProfile(cAgent.AgentID);
+                m_godlevel = godProfile == null ? 0 : Math.Min((float)cAgent.GodLevel, (float)godProfile.GodLevel);
+            }
 
             m_appearance = new AvatarAppearance(cAgent.Appearance);
             m_agentPrefs = new AgentPreferencesData(cAgent.AgentPrefs);
@@ -4398,10 +4472,21 @@ namespace Halcyon.Region.Framework.Scenes
             }
             catch {  }
 
-            if (cAgent.Groups != null)
+            // The group powers in the message are the sender's word and are never applied: this region's own groups service gave the client its table (when it connected). The active group the
+            // message names is taken only when the avatar is a member, with the powers the service gave; an avatar who joined a moment ago is found by one re-read (handoff brief 64 stage b, item 2).
+            if (cAgent.ActiveGroupID != UUID.Zero)
             {
-                m_controllingClient.SetGroupPowers(cAgent.Groups);
-                m_controllingClient.SetActiveGroupInfo(new AgentGroupData { GroupID = cAgent.ActiveGroupID });
+                ulong? powers = m_controllingClient.GetGroupPowersOrNull(cAgent.ActiveGroupID);
+                if (powers == null)
+                {
+                    m_controllingClient.RefreshGroupMembership();
+                    powers = m_controllingClient.GetGroupPowersOrNull(cAgent.ActiveGroupID);
+                }
+
+                if (powers != null)
+                    m_controllingClient.SetActiveGroupInfo(new AgentGroupData(cAgent.ActiveGroupID, powers.Value, false));
+                else
+                    m_log.InfoFormat("[SCENE PRESENCE]: The active group in the child agent update of {0} is not one the groups service has the avatar in: not taken", UUID);
             }
 
             m_serializedAttachmentData = cAgent.SerializedAttachments;
@@ -4735,6 +4820,7 @@ namespace Halcyon.Region.Framework.Scenes
             m_remotePresences = new AvatarRemotePresences(currentRegion, this);
             m_DrawDistance = drawDistance;
             m_controllingClient = mockClient;
+            m_uuid = mockClient.AgentId;
         }
 
         public IEnumerable<UUID> CollectAttachmentItemIds()

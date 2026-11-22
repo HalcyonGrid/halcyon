@@ -666,9 +666,16 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
             try
             {
                 var engine = ProviderRegistry.Instance.Get<ISerializationEngine>();
-                sog = engine.SceneObjectSerializer.DeserializeGroupFromBytes(message.Sog);
+                // The number of parts is checked on the serialised form, before any part is built (handoff brief 64 stage b, item 5).
+                sog = engine.SceneObjectSerializer.DeserializeGroupFromBytes(message.Sog, RemoteObjectRules.MaxParts);
                 sog.TimeReceived = createTime;
                 sog.NonceID = nonceID;
+            }
+            catch (InvalidDataException ex)
+            {
+                m_log.WarnFormat("[REST COMMS]: object message from {0} refused: {1}", httpRequest.RemoteIPEndPoint.Address, ex.Message);
+                httpResponse.StatusCode = 400;
+                return "Invalid Request";
             }
             catch (Exception ex)
             {
@@ -676,6 +683,16 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                 m_log.InfoFormat("[REST COMMS]: exception on deserializing scene object {0}", ex);
                 httpResponse.StatusCode = 500;
                 return "Error";
+            }
+
+            // The compiled scripts the sender attached are never run: the script is loaded from its asset and compiled here.
+            RemoteObjectRules.DropWireBytecode(sog);
+            string structureProblem = RemoteObjectRules.CheckStructure(sog);
+            if (structureProblem != null)
+            {
+                m_log.WarnFormat("[REST COMMS]: object message from {0} refused: {1}", httpRequest.RemoteIPEndPoint.Address, structureProblem);
+                httpResponse.StatusCode = 400;
+                return "Invalid Request";
             }
 
             if (sog.UUID != objectID)
