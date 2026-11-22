@@ -276,6 +276,31 @@ namespace Halcyon.IntegrationTests.Viewer
             }
         }
 
+        /// <summary>
+        /// Aperture is mandatory (owner decision, 2026-11-22): a region whose Aperture does not answer refuses an arriving agent with a fixed reason instead of letting it in to a world it cannot load
+        /// anything of. The extra region here is pointed at a port nothing listens on; the shared world's own region, whose Aperture runs, is untouched. The user server then does what it always does
+        /// with a start region that refuses: it places the viewer in a default region, here the shared one (the reason itself reaches a viewer only when every region it tries refuses, which this world
+        /// cannot arrange without stopping the shared Aperture; <c>CapabilitiesRefusalTests</c> covers the reason up to the region's answer).
+        /// </summary>
+        [Test]
+        public async Task ARegionWhoseApertureDoesNotAnswerRefusesTheLoginWithAFixedReasonAndTheViewerIsNotPlacedInIt()
+        {
+            int deadAperturePort = ChildProcess.FreeTcpPort();
+            int x = TestGrid.UniqueRegionXBlock(3) + 1;
+            string name = "No Aperture " + x;
+            ChildProcess region = await World.StartRegion(name, x, config => config.Configs["Startup"].Set("aperture_server_port", deadAperturePort));
+
+            // A returning account: a first login ignores the start location (ViewerWorld.CreateReturningAccount).
+            ViewerAccount account = await World.CreateReturningAccount();
+            await using (ViewerSession viewer = await ViewerSession.LogIn(World, account, "uri:" + name + "&128&128&30"))
+            {
+                Assert.That(viewer.Client.Network.CurrentSim.Name, Is.Not.EqualTo(name), "the viewer is not placed in a region that cannot give it assets");
+                Assert.That(await viewer.Capability("ViewerAsset"), Is.Not.Null, "the region it is in offers ViewerAsset");
+            }
+
+            Assert.That(region.Output(), Does.Contain("refusing incoming root agent").And.Contain("This grid's asset service is unavailable. Please try again later."), "the region refused with the fixed reason");
+        }
+
         [Test]
         public async Task GetTextureAndGetMeshStillServeThroughTheSameUrl()
         {

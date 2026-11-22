@@ -105,8 +105,9 @@ aperture_server_caps_token = "2960079"       # the AdminToken in aperture.toml; 
 Aperture is mandatory (ADR 0027, amendment of 2026-11-16): the simulator serves no textures or meshes itself, and does
 not start when `aperture_server_caps_token` is not set. The old `use_aperture_server` switch is gone; a file that still
 has it starts, with a warning that the key is ignored. If no Aperture answers when an avatar arrives, the simulator tries
-for about two seconds (a few tries with a short pause between them; the login is not refused), then logs an error and the
-avatar gets no `GetTexture`, `GetMesh` or `ViewerAsset` capability (there is no fallback).
+for about two seconds (a few tries with a short pause between them), then logs an error and **refuses the login** with the
+message "This grid's asset service is unavailable. Please try again later." (ADR 0027, note of 2026-11-22: there is no
+degraded login and no UDP asset fallback; start Aperture and the next login works).
 
 The simulator also re-sends what it has told Aperture (every registered avatar's capability, bandwidth limit and pause
 state) every 60 seconds (`aperture_server_resync_seconds`), so an Aperture that was restarted serves the avatars who are
