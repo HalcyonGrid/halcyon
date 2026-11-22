@@ -38,11 +38,11 @@ namespace Halcyon.IntegrationTests.Viewer
         /// <summary>The thresholds of the guard, from the baseline measured in handoff brief 63 stage 63a; see docs/crossings.md "The guard" for the runs, their loads and the margin.</summary>
         private static class Guard
         {
-            // THE BASELINE (handoff brief 63 stage 63a). Two runs of the whole fixture on 2026-11-22 (4 crossings each way per scenario), started with /proc/loadavg 2.11 and 2.19 and no other viewer test running on the machine; a run of 10 each way started at load 22 (another worktree's tests were running) is a spread witness and is inside every limit.
+            // THE BASELINE (handoff brief 63 stage 63a, corrected in 63a2). Two runs of the whole fixture on 2026-11-22 (4 crossings each way per scenario), started with /proc/loadavg 2.11 and 2.19 and no other viewer test running on the machine; a run of 10 each way started at load 22 (another worktree's tests were running) is a spread witness and is inside every limit.
             // Each limit is 1.5 times the largest value any baseline crossing of that scenario had, plus a floor (pop 0.3 m, speed change 0.3 m/s, first update 0.1 s, gap 0.3 s; the dip limit is the 0.35 m of CrossingBridgeTests).
-            // A pop is measured on the viewer's arrival clock, so it carries the harness's own scheduling noise (60 ms at 30 m/s is 1.8 m): that is why the flying limits are wide. Speed change is not guarded for running and jumping:
-            // they are not clean today (a runner drops to walking speed, 7.68 to 3.84 m/s, at the border; see docs/crossings.md "Known limits"), and RunningKeepsItsSpeedAcrossTheBorder is the characterisation.
-            // The gap is guarded for the vehicles only: a walker or a flier gets no updates while it moves steadily, a vehicle one a second.
+            // A pop is measured on the viewer's arrival clock, so it carries the harness's own scheduling noise (60 ms at 30 m/s is 1.8 m): that is why the flying limits are wide. Those limits come from the 63a runs, in which a flier going west went at 30.7 m/s (a bug, fixed in 63a2) and so had larger pops;
+            // they were not tightened when the speed came back to 15.36 m/s in both directions. Speed change for running and jumping was not guarded in 63a (the run state was lost at the border: 7.68 to 3.84 m/s) and is, since the fix, at the floor of 0.3 m/s over a baseline of 0.00.
+            // The gap is guarded for the vehicles only: a walker or a flier gets no updates while it moves steadily, a vehicle one a second. The cruise speed (walk 3.84, run and jump 7.68, fly and boosted fly 15.36 m/s) is a range of about +-5 per cent either side.
 
             /// <summary>The limits of one scenario: the largest pop (m), the largest dip (m), the largest change of speed across the border (m/s, either way), the longest from the border to the first update of the new region (s) and, for a vehicle (whose updates keep coming), the longest gap between updates in the window (s), and the speed the body is going at 0.5 s before the border (m/s, a range: it catches a body that goes at twice its speed in one direction, as flying west did before brief 63a2). NaN is not guarded.</summary>
             public sealed record Limits(double Pop, double Dip, double SpeedChange, double FirstUpdate, double Gap, double CruiseMin = double.NaN, double CruiseMax = double.NaN);
@@ -51,10 +51,10 @@ namespace Halcyon.IntegrationTests.Viewer
             public static readonly Limits Fly = new Limits(3.10, 0.35, 2.65, 0.20, double.NaN, 14.4, 16.4);
             // fly boosted: 16 crossings; largest pop 1.31 m, dip 0.00 m, speed change 1.08 m/s, border to first update 0.057 s, gap 5.274 s
             public static readonly Limits FlyBoosted = new Limits(2.30, 0.35, 1.95, 0.19, double.NaN, 14.4, 16.4);
-            // jump: 16 crossings; largest pop 0.80 m, dip 0.00 m, speed change 3.84 m/s, border to first update 0.065 s, gap 1.583 s
-            public static readonly Limits Jump = new Limits(1.50, 0.35, double.NaN, 0.20, double.NaN);
-            // run: 16 crossings; largest pop 0.43 m, dip 0.00 m, speed change 3.84 m/s, border to first update 0.084 s, gap 3.636 s
-            public static readonly Limits Run = new Limits(0.95, 0.35, double.NaN, 0.23, double.NaN);
+            // jump: 16 crossings of the 63a baseline; largest pop 0.80 m, dip 0.00 m, speed change 3.84 m/s then (the run state was lost at the border), 0.00 m/s since brief 63a2 (8 crossings), border to first update 0.065 s, gap 1.583 s
+            public static readonly Limits Jump = new Limits(1.50, 0.35, 0.30, 0.20, double.NaN, 7.1, 8.3);
+            // run: 16 crossings of the 63a baseline; largest pop 0.43 m, dip 0.00 m, speed change 3.84 m/s then (the run state was lost at the border), 0.00 m/s since brief 63a2 (8 crossings), border to first update 0.084 s, gap 3.636 s
+            public static readonly Limits Run = new Limits(0.95, 0.35, 0.30, 0.23, double.NaN, 7.1, 8.3);
             // vehicle 10 m/s: 16 crossings; largest pop 0.28 m, dip 0.00 m, speed change 0.18 m/s, border to first update 0.120 s, gap 0.997 s
             public static readonly Limits Vehicle10 = new Limits(0.75, 0.35, 0.60, 0.29, 1.80);
             // vehicle 20 m/s: 16 crossings; largest pop 0.52 m, dip 0.00 m, speed change 0.70 m/s, border to first update 0.039 s, gap 0.994 s
