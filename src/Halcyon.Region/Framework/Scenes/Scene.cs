@@ -3184,29 +3184,6 @@ namespace Halcyon.Region.Framework.Scenes
             return true;
         }
 
-        public virtual bool IncomingCreateObject(UUID userID, UUID itemID)
-        {
-            ScenePresence sp = GetScenePresence(userID);
-            if (sp != null)
-            {
-                sp.ControllingClient.RunAttachmentOperation(() =>
-                {
-                    uint attPt = (uint)sp.Appearance.GetAttachpoint(itemID);
-                    bool append = true;
-
-                    SceneObjectGroup sog = this.RezSingleAttachmentSync(sp.ControllingClient, itemID, attPt, append);
-                    if (sog != null)
-                    {
-                        IAvatarFactory ava = RequestModuleInterface<IAvatarFactory>();
-                        if (ava != null)
-                            ava.UpdateDatabase(sp.ControllingClient.AgentId, sp.Appearance, null, null);
-                    }
-                });
-            }
-
-            return false;
-        }
-
         public bool AddSceneObjectFromOtherRegion(UUID primID, SceneObjectGroup sceneObject, bool fromTeleport)
         {
             if (!sceneObject.IsAttachment)

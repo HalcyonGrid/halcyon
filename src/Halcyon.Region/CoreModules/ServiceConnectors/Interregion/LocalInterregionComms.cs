@@ -252,18 +252,6 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
             return false;
         }
 
-        public bool SendCreateObject(ulong regionHandle, UUID userID, UUID itemID)
-        {
-            foreach (Scene s in m_sceneList)
-            {
-                if (s.RegionInfo.RegionHandle == regionHandle)
-                {
-                    return s.IncomingCreateObject(userID, itemID);
-                }
-            }
-            return false;
-        }
-
         public bool SendDeleteObject(ulong regionHandle, UUID objectID, long nonceID)
         {
             foreach (Scene s in m_sceneList)

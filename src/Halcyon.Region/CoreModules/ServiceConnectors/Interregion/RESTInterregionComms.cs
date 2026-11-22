@@ -365,12 +365,6 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
             }
         }
 
-        public bool SendCreateObject(ulong regionHandle, UUID userID, UUID itemID)
-        {
-            // Not Implemented
-            return false;
-        }
-
         public bool SendUpdateEstateInfo(UUID regionID)
         {
             // Try local first
