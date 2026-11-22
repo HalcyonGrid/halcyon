@@ -70,5 +70,92 @@ namespace Halcyon.Framework.Tests
         {
             Assert.That(Call(null, false), Is.EqualTo("<none>"));
         }
+
+        private static HttpListener Listen(out int port)
+        {
+            TcpListener probe = new TcpListener(IPAddress.Loopback, 0);
+            probe.Start();
+            port = ((IPEndPoint)probe.LocalEndpoint).Port;
+            probe.Stop();
+            HttpListener listener = new HttpListener();
+            listener.Prefixes.Add("http://127.0.0.1:" + port + "/");
+            listener.Start();
+            return listener;
+        }
+
+        /// <summary>A first listener answers 302 to a second; returns what the second one was asked (0 requests is what a sender that never follows a redirect leaves).</summary>
+        private static int RequestsTheSecondListenerSawAfterARedirect(bool withKey)
+        {
+            HttpListener first = Listen(out int firstPort);
+            HttpListener second = Listen(out int secondPort);
+            int seen = 0;
+            string seenAuthorization = null;
+
+            Task firstDone = Task.Run(() =>
+            {
+                try
+                {
+                    HttpListenerContext context = first.GetContext();
+                    new StreamReader(context.Request.InputStream).ReadToEnd();
+                    context.Response.StatusCode = 302;
+                    context.Response.RedirectLocation = "http://127.0.0.1:" + secondPort + "/elsewhere";
+                    context.Response.Close();
+                }
+                catch (HttpListenerException) { }
+            });
+            Task secondDone = Task.Run(() =>
+            {
+                try
+                {
+                    HttpListenerContext context = second.GetContext();
+                    System.Threading.Interlocked.Increment(ref seen);
+                    seenAuthorization = context.Request.Headers["Authorization"];
+                    new StreamReader(context.Request.InputStream).ReadToEnd();
+                    byte[] answer = XmlRpcWire.SerializeToUtf8(new XmlRpcResponse { Value = new Hashtable { { "ok", "yes" } } });
+                    context.Response.ContentLength64 = answer.Length;
+                    context.Response.OutputStream.Write(answer, 0, answer.Length);
+                    context.Response.Close();
+                }
+                catch (HttpListenerException) { }
+            });
+
+            try
+            {
+                XmlRpcRequest request = new XmlRpcRequest("check", new ArrayList { new Hashtable { { "a", "b" } } });
+                string url = "http://127.0.0.1:" + firstPort + "/xmlrpc/check";
+                try
+                {
+                    if (withKey)
+                        request.SendWithGridKey(url, 3000, "a-real-grid-key");
+                    else
+                        request.Send(url, 3000);
+                }
+                catch (System.Exception)
+                {
+                    // A redirect is not an answer: the call fails, which is the point.
+                }
+
+                firstDone.Wait(3000);
+                secondDone.Wait(500);
+                return seen;
+            }
+            finally
+            {
+                first.Close();
+                second.Close();
+            }
+        }
+
+        [Test]
+        public void ACallWithTheGridKeyNeverFollowsARedirectToAnotherListener()
+        {
+            Assert.That(RequestsTheSecondListenerSawAfterARedirect(true), Is.EqualTo(0));
+        }
+
+        [Test]
+        public void ThePlainSendNeverFollowsARedirectEither()
+        {
+            Assert.That(RequestsTheSecondListenerSawAfterARedirect(false), Is.EqualTo(0));
+        }
     }
 }
