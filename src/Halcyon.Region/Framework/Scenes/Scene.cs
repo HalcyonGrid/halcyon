@@ -2966,11 +2966,15 @@ namespace Halcyon.Region.Framework.Scenes
             {
                 bool wasPersisted = grp.IsPersisted;
 
+                // An attachment crosses with its avatar, in the child agent update: it is not a crossing of its own.
+                CrossingTimer timer = isAttachment ? null : new CrossingTimer(StatsReporter?.Measurements, CrossingKind.Object, grp.UUID);
+
                 string result = String.Empty;
                 if (!PrecheckCrossing(grp, out result))
                 {
                     m_log.WarnFormat("[CROSSING]: {0} {1}", grp.Name, result);
                     grp.ForcePositionInRegion();
+                    timer?.Fail(CrossingReason.Precheck, false);
                     return false;
                 }
 
@@ -2991,7 +2995,9 @@ namespace Halcyon.Region.Framework.Scenes
                 if (!grp.IsAttachment)
                     m_log.InfoFormat("{0}: Sending create for prim group {1} {2} {3} with {4} users", RegionInfo.RegionName, grp.Name, grp.UUID, grp.LocalId, grp.AvatarsToExpect);
 
+                timer?.EndPhase(CrossingPhase.Prepare);
                 success = m_interregionCommsOut.SendCreateObject(newRegionHandle, grp, avatarIDs, true, posInOtherRegion, isAttachment);
+                timer?.EndPhase(CrossingPhase.ChildUpdate);
 
                 if (success)
                 {
@@ -3026,6 +3032,8 @@ namespace Halcyon.Region.Framework.Scenes
                             "[INTERREGION]: Exception deleting the old object left behind on a border crossing for {0}, {1}",
                             grp, e);
                     }
+
+                    timer?.Complete();
                 }
                 else
                 {
@@ -3046,6 +3054,7 @@ namespace Halcyon.Region.Framework.Scenes
                     });
 
                     WaitReportCrossingErrors(avSendTask);
+                    timer?.Fail(CrossingReason.ObjectFailed, true);
                 }
             }
             else
@@ -4715,6 +4724,12 @@ namespace Halcyon.Region.Framework.Scenes
 
                 reason = "authorized";
                 SP.ChildAgentDataUpdate2(data);
+
+                if ((data.LocomotionFlags & AgentLocomotionFlags.Crossing) != 0)
+                {
+                    CrossingTimer.RecordPhase(StatsReporter?.Measurements, data.SatOnGroup == UUID.Zero ? CrossingKind.Avatar : CrossingKind.AvatarSeated,
+                        data.AgentID, CrossingPhase.Receive, TimeSpan.FromMilliseconds(Environment.TickCount - childAgentDataUpdateStart));
+                }
 
                 Util.FireAndForget((o) =>
                 {

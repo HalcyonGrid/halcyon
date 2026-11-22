@@ -1285,6 +1285,8 @@ namespace Halcyon.Region.Framework.Scenes
             if (m_serializedAttachmentData != null)
             {
                 var engine = ProviderRegistry.Instance.Get<ISerializationEngine>();
+                long attachmentsTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
+                bool attachedByCrossing = (m_locomotionFlags & AgentLocomotionFlags.Crossing) != 0;
 
                 m_log.InfoFormat("[SCENE PRESENCE]: CompleteMovement: Rezzing {0} attachments for {1}",
                     m_serializedAttachmentData.Count, this.UUID);
@@ -1307,6 +1309,9 @@ namespace Halcyon.Region.Framework.Scenes
                 }
 
                 m_serializedAttachmentData = null;
+
+                if (attachedByCrossing)
+                    CrossingTimer.RecordPhase(Scene.StatsReporter?.Measurements, m_requestedSitTargetID != 0 ? CrossingKind.AvatarSeated : CrossingKind.Avatar, UUID, CrossingPhase.Attachments, System.Diagnostics.Stopwatch.GetElapsedTime(attachmentsTimestamp));
             }
 
             List<ScenePresence> AnimAgents = m_scene.GetScenePresences();
@@ -1572,6 +1577,9 @@ namespace Halcyon.Region.Framework.Scenes
                 return; // Duplicate parallel request? Avoid duplicate online notifications and other problems.
 
             // this.AgentInRegion is initialized to AgentInRegionFlags.None
+            long completeMovementTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
+            bool arrivedByCrossing = m_isChildAgent && (m_locomotionFlags & AgentLocomotionFlags.Crossing) != 0;
+            CrossingKind arrivalKind = m_requestedSitTargetID != 0 ? CrossingKind.AvatarSeated : CrossingKind.Avatar;
             try
             {
                 Vector3 look = Velocity;
@@ -1605,6 +1613,8 @@ namespace Halcyon.Region.Framework.Scenes
 
                     // Release the lock before calling PostProcessMakeRootAgent, it calls functions that use lock
                     PostProcessMakeRootAgent(parent, flying);
+                    if (arrivedByCrossing)
+                        CrossingTimer.RecordPhase(Scene.StatsReporter?.Measurements, arrivalKind, UUID, CrossingPhase.Upgrade, System.Diagnostics.Stopwatch.GetElapsedTime(completeMovementTimestamp));
                     ConfirmHandoff(true);
                     //m_log.DebugFormat("[SCENE PRESENCE]: Completed movement");
                 }
@@ -1637,6 +1647,8 @@ namespace Halcyon.Region.Framework.Scenes
             finally
             {
                 m_log.DebugFormat("[SCENE PRESENCE]: CompleteMovement {0} ms", Environment.TickCount - completeMovementStart);
+                if (arrivedByCrossing)
+                    CrossingTimer.RecordPhase(Scene.StatsReporter?.Measurements, arrivalKind, UUID, CrossingPhase.CompleteMovement, System.Diagnostics.Stopwatch.GetElapsedTime(completeMovementTimestamp));
                 this.AgentInRegion |= AgentInRegionFlags.CompleteMovementReceived;  // just in case
             }
         }

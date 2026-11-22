@@ -74,7 +74,7 @@ namespace Halcyon.Region.Framework.AvatarTransit.SendStates
                         "Unable to complete transfer to new region: " + result.Item2);
 
                     throw new SendAvatarException(
-                        String.Format("Could not establish presence on remote region: {0}", result.Item2));
+                        String.Format("Could not establish presence on remote region: {0}", result.Item2), CrossingReason.Presence);
                 }
 
                 RollbackActions.Push(async () => await _avatar.ScenePresence.RemotePresences.DropRemotePresenceLocked(destination, true));
@@ -92,11 +92,14 @@ namespace Halcyon.Region.Framework.AvatarTransit.SendStates
             {
                 //something is horked
                 throw new SendAvatarException(
-                    String.Format("Presence could not be established on new region for {0}", _avatar.ScenePresence.Name));
+                    String.Format("Presence could not be established on new region for {0}", _avatar.ScenePresence.Name), CrossingReason.Presence);
             }
+
+            _avatar.Timer?.EndPhase(CrossingPhase.ChildPresence);
 
             //we have a presence now, we can send the child agent update
             await _avatar.TriggerOnTransitStageChanged(TransitStage.SendAvatarHandoff, _avatar.RideOnPrims);
+            _avatar.HandoffBegun = true;
 
             //the ChildAgentUpdate below will always stop attachment scripts to transmit their state
             //if anything from this point on fails, we need to start the scripts running again
@@ -118,15 +121,17 @@ namespace Halcyon.Region.Framework.AvatarTransit.SendStates
                     break;  // continue normally
                 case ChildAgentUpdate2Response.AccessDenied:
                     throw new SendAvatarException(
-                        String.Format("Region entry denied for {0}", _avatar.ScenePresence.Name));
+                        String.Format("Region entry denied for {0}", _avatar.ScenePresence.Name), CrossingReason.Denied);
                 case ChildAgentUpdate2Response.MethodNotAvailalble:
                     throw new SendAvatarException(
-                        String.Format("Region change not available for {0}", _avatar.ScenePresence.Name));
+                        String.Format("Region change not available for {0}", _avatar.ScenePresence.Name), CrossingReason.Unavailable);
                 case ChildAgentUpdate2Response.Error:
                 default:
                     throw new SendAvatarException(
-                        String.Format("Region change failed for {0}", _avatar.ScenePresence.Name));
+                        String.Format("Region change failed for {0}", _avatar.ScenePresence.Name), CrossingReason.UpdateFailed);
             }
+
+            _avatar.Timer?.EndPhase(CrossingPhase.ChildUpdate);
 
             //this avatar is now considered a child agent
             _avatar.ScenePresence.MakeChildAgent(_avatar.TransitArgs.DestinationRegion.RegionHandle);
@@ -171,11 +176,12 @@ namespace Halcyon.Region.Framework.AvatarTransit.SendStates
             if (!eventWasQueued)
             {
                 throw new SendAvatarException(String.Format("Unable to enqueue transfer event for {0}",
-                        _avatar.ScenePresence.Name));
+                        _avatar.ScenePresence.Name), CrossingReason.Queue);
             }
 
             //wait for confirmation of avatar on the other side
             await _avatar.WaitForRelease();
+            _avatar.Timer?.EndPhase(CrossingPhase.Handoff);
 
             //matching endtransit for all attachments
             List<SceneObjectGroup> sentAttachments = _avatar.ScenePresence.GetAttachments();
@@ -195,8 +201,10 @@ namespace Halcyon.Region.Framework.AvatarTransit.SendStates
             //this avatar is history.
             _avatar.ScenePresence.Reset(_avatar.TransitArgs.DestinationRegion);
 
-            _avatar.ScenePresence.Scene.EventManager.TriggerAvatarLeavingRegion(_avatar.ScenePresence, 
+            _avatar.ScenePresence.Scene.EventManager.TriggerAvatarLeavingRegion(_avatar.ScenePresence,
                 _avatar.TransitArgs.DestinationRegion);
+
+            _avatar.Timer?.EndPhase(CrossingPhase.Finish);
         }
 
         private ChildAgentUpdate2Response SendChildAgentUpdate2()

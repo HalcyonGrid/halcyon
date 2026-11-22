@@ -41,9 +41,18 @@ namespace Halcyon.Region.Framework.AvatarTransit.SendStates
     /// </summary>
     internal class SendAvatarException : Exception
     {
+        /// <summary>The class of the reason, for the crossing metrics (docs/crossings.md).</summary>
+        public Scenes.CrossingReason Reason { get; private set; } = Scenes.CrossingReason.Error;
+
         public SendAvatarException(string message)
             : base(message)
         {
+        }
+
+        public SendAvatarException(string message, Scenes.CrossingReason reason)
+            : base(message)
+        {
+            Reason = reason;
         }
 
         public SendAvatarException(string message, Exception innerException)

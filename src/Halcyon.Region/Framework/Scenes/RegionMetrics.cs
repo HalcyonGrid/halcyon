@@ -314,8 +314,8 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
-        /// <summary>A crossing that began here ended, one way or another: counted by kind, outcome and reason class, and its whole duration recorded.</summary>
-        public void RecordCrossing(CrossingKind kind, CrossingOutcome outcome, CrossingReason reason, TimeSpan total)
+        /// <summary>A crossing that began here ended, one way or another: counted by kind, outcome and reason class, and its whole duration recorded when it is known (an object returned home has none).</summary>
+        public void RecordCrossing(CrossingKind kind, CrossingOutcome outcome, CrossingReason reason, TimeSpan? total)
         {
             try
             {
@@ -325,10 +325,13 @@ namespace Halcyon.Region.Framework.Scenes
                 counted.Add("halcyon.crossing.reason", CrossingNames.Of(reason));
                 RegionMetrics.Crossings.Add(1, counted);
 
-                TagList timed = Tags;
-                timed.Add("halcyon.crossing.kind", CrossingNames.Of(kind));
-                timed.Add("halcyon.outcome", CrossingNames.Of(outcome));
-                RegionMetrics.CrossingDuration.Record(total.TotalSeconds, timed);
+                if (total.HasValue)
+                {
+                    TagList timed = Tags;
+                    timed.Add("halcyon.crossing.kind", CrossingNames.Of(kind));
+                    timed.Add("halcyon.outcome", CrossingNames.Of(outcome));
+                    RegionMetrics.CrossingDuration.Record(total.Value.TotalSeconds, timed);
+                }
             }
             catch (Exception e)
             {

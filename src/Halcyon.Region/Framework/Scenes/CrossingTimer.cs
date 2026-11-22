@@ -172,9 +172,15 @@ namespace Halcyon.Region.Framework.Scenes
             long now = m_timestamp();
             TimeSpan duration = Since(Interlocked.Exchange(ref m_mark, now), now);
 
-            m_region?.RecordCrossingPhase(m_kind, phase, duration);
+            RecordPhase(m_region, m_kind, m_subject, phase, duration);
+        }
+
+        /// <summary>A phase that the caller timed itself (the arriving region's phases, which are not in order with a timer of their own): recorded and logged as <see cref="EndPhase"/> does.</summary>
+        public static void RecordPhase(RegionMeasurements region, CrossingKind kind, UUID subject, CrossingPhase phase, TimeSpan duration)
+        {
+            region?.RecordCrossingPhase(kind, phase, duration);
             m_log.DebugFormat(CultureInfo.InvariantCulture, "[CROSSING]: {0} {1} phase {2} took {3:0.0} ms",
-                m_subject, CrossingNames.Of(m_kind), CrossingNames.Of(phase), duration.TotalMilliseconds);
+                subject, CrossingNames.Of(kind), CrossingNames.Of(phase), duration.TotalMilliseconds);
         }
 
         /// <summary>The crossing is done.</summary>
