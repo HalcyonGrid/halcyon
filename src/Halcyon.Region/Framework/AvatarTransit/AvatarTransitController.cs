@@ -121,7 +121,7 @@ namespace Halcyon.Region.Framework.AvatarTransit
                     throw new AvatarTransitException("Avatar is already in transit");
                 }
 
-                transitAvatar = new InTransitAvatar(this, transit);
+                transitAvatar = new InTransitAvatar(this, transit, _scene.StatsReporter?.Measurements);
                 _inTransitAvatars.Add(transit.UserId, transitAvatar);
             }
 
@@ -163,6 +163,7 @@ namespace Halcyon.Region.Framework.AvatarTransit
                 }
 
                 transitError = e;
+                transitAvatar.Timer?.Fail(ReasonOf(e), transitAvatar.HandoffBegun);
             }
 
             if (transitError != null)
@@ -191,8 +192,19 @@ namespace Halcyon.Region.Framework.AvatarTransit
                     _log.ErrorFormat("[TRANSITCONTROLLER]: Error while triggering TransitStage.SendCompletedSuccess. {0}", e);
                 }
 
+                transitAvatar.Timer?.Complete();
                 RemoveInTransitAvatar(transitAvatar);
             }
+        }
+
+        /// <summary>The class of reason a failed transit counts under: what the state said, a check that refused it, or anything else.</summary>
+        private static Scenes.CrossingReason ReasonOf(Exception e)
+        {
+            if (e is SendStates.SendAvatarException send)
+                return send.Reason;
+            if (e is InvalidOperationException)
+                return Scenes.CrossingReason.Precheck;
+            return Scenes.CrossingReason.Error;
         }
 
         private void RemoveInTransitAvatar(InTransitAvatar transitAvatar)

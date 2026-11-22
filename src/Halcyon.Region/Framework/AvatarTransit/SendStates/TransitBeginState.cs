@@ -97,7 +97,7 @@ namespace Halcyon.Region.Framework.AvatarTransit.SendStates
                 if (!success)
                 {
                     _avatar.ScenePresence.ControllingClient.SendAlertMessage("Unable to create object in remote region");
-                    throw new SendAvatarException("Remote object creation failed");
+                    throw new SendAvatarException("Remote object creation failed", CrossingReason.ObjectFailed);
                 }
             }
 
@@ -106,6 +106,8 @@ namespace Halcyon.Region.Framework.AvatarTransit.SendStates
             await _avatar.TriggerOnTransitStageChanged(TransitStage.SendBegin, _avatar.RideOnPrims);
 
             RollbackActions.Push(async () =>  await _avatar.TriggerOnTransitStageChanged(TransitStage.SendError, _avatar.RideOnPrims));
+
+            _avatar.Timer?.EndPhase(CrossingPhase.Prepare);
 
             var nextState = new SendAvatarState(_avatar, this);
             await _avatar.SetNewState(nextState);

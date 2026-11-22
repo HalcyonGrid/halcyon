@@ -728,6 +728,17 @@ does with AIS on, and with it off, is the owner's check, in **Firestorm's OpenSi
 - [ ] **The unhappy case: AIS off.** In Firestorm turn the debug setting `FSUseAis3Api` off (in Cool VL Viewer `UseAISForInventory`), relog, and rename an item: one alert says to turn on HTTP inventory (and AIS), the rename does not persist, and the region's log (at Debug) has one line per message type that names the agent and no per-packet
       "unhandled packet" line. Moving, copying and creating items and folders still work. Turn the setting back on and relog: everything is as it was before.
 
+### Brief 63: region crossings (stage 63a)
+
+Automated: `CrossingSmoothnessTests` (a headless viewer crosses the border walking, running, flying, jumping and seated on a scripted vehicle, east and west, and the pop, dip, speed change and time to the first update of the new region are held to
+a baseline: [crossings.md](crossings.md)), `CrossingBridgeTests` (no fall through the bridges) and `CrossingMetricsTests` and `CrossingAnalysisTests` in the region's unit tests. What the eye sees, which the harness cannot, is the owner's check, with
+**Firestorm's OpenSim build** on the test world (the seed world's two regions, border path and crossing bridge).
+
+- [ ] **Walk, run and fly over the border, both ways.** Along the border path (y = 128) and the crossing bridge (y = 122): the avatar does not stop, dip, step back or flicker at the border, and the legs keep walking. Note anything you see, and which of the three.
+- [ ] **Fly fast.** Fly across the border with the fly boost held (and, with a second avatar standing in the neighbour, watch that avatar from the first one's side): the avatar keeps its speed and heading.
+- [ ] **A vehicle with you on it.** Sit on a vehicle that goes over the border (the harness's `crossing-vehicle.lsl`, saved into a physical box, with SPEED set to 10, 20 and 40): the vehicle does not jump, stall or lurch at the border, and keeps its speed. **Record** the speed at which you first see a glitch, and what it is (a stop, a snap back, a jump ahead, the camera, the avatar falling off the seat).
+- [ ] **The debug setting.** Repeat the vehicle at the speed that glitched with `FSExperimentalRegionCrossingMovementFix` set to 0 and then to 1, and say which is smoother (Firestorm's own mitigation, see [crossings.md](crossings.md#what-the-viewers-do-at-a-border)).
+
 ### Brief 31: TLS in front of the grid (ADR 0030)
 
 Automated: `TlsViewerTests` (the pinned Caddy in `tls internal` mode in the layout of ADR 0030 decision 9, two host names and a route per region process; a headless viewer logs in over

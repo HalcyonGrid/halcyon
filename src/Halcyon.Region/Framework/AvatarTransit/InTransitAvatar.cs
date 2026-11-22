@@ -81,10 +81,24 @@ namespace Halcyon.Region.Framework.AvatarTransit
         }
 
 
-        public InTransitAvatar(AvatarTransitController controller, TransitArguments transit)
+        /// <summary>
+        /// The clock and the metrics of an outbound crossing (null for a teleport, which is not measured). See docs/crossings.md.
+        /// </summary>
+        public Scenes.CrossingTimer Timer { get; private set; }
+
+        /// <summary>Set once the neighbour has been asked to take the avatar: from then on a failure has something to undo, and is counted as rolled back.</summary>
+        public bool HandoffBegun { get; internal set; }
+
+        public InTransitAvatar(AvatarTransitController controller, TransitArguments transit, Scenes.RegionMeasurements measurements = null)
         {
             _controller = controller;
             _transitArgs = transit;
+
+            if (transit.Type == TransitType.OutboundCrossing)
+            {
+                Timer = new Scenes.CrossingTimer(measurements,
+                    transit.RideOnPart != null ? Scenes.CrossingKind.AvatarSeated : Scenes.CrossingKind.Avatar, transit.UserId);
+            }
 
             //collect the IDs of the prims we're riding on
             if (transit.RideOnGroup != null)
@@ -148,7 +162,7 @@ namespace Halcyon.Region.Framework.AvatarTransit
                     {
                         throw new SendStates.SendAvatarException(
                             String.Format("Timout waiting for avatar {0} to become root on destination",
-                            ScenePresence.Name)); 
+                            ScenePresence.Name), Scenes.CrossingReason.Timeout);
                     }
                 }
             );

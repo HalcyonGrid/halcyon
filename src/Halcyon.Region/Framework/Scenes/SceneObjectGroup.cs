@@ -4807,6 +4807,7 @@ namespace Halcyon.Region.Framework.Scenes
         {
             if (++_numCrossingFailures == MAX_FAILURES_BEFORE_RETURN)
             {
+                m_scene.StatsReporter?.Measurements?.RecordCrossing(CrossingKind.Object, CrossingOutcome.ReturnedHome, CrossingReason.ObjectFailed, null);
                 m_scene.returnObjects(new SceneObjectGroup[1] { this }, "object crossing failed too many times");
             }
         }

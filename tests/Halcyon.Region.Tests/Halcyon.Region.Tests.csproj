@@ -14,6 +14,7 @@
     <Compile Include="../Halcyon.ServiceHost.Tests/Contract/LogCapture.cs" Link="Shared/LogCapture.cs" />
     <!-- The catalog parser of the metrics guard (docs/metrics.md): every attribute a test records is checked against the catalog. -->
     <Compile Include="../Halcyon.Simulator.Tests/Metrics/MetricsCatalog.cs" Link="Shared/MetricsCatalog.cs" />
+    <Compile Include="../Halcyon.ViewerTests/CrossingAnalysis.cs" Link="Shared/CrossingAnalysis.cs" />
   </ItemGroup>
 
   <!-- Bytes and XML written by the code before the namespace rename (brief 46 C4): StoredFormsAreNamespaceFreeTests reads them. -->
