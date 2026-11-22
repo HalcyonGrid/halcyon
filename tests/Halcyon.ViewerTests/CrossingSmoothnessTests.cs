@@ -255,7 +255,7 @@ namespace Halcyon.IntegrationTests.Viewer
             return new Scenario
             {
                 Name = "vehicle " + speed.ToString("0", CultureInfo.InvariantCulture) + " m/s" + (angle != 0 ? " at " + angle.ToString("0", CultureInfo.InvariantCulture) + " degrees" : ""),
-                Vehicle = true, Speed = speed, Angle = angle, Approach = approach, Lane = 128, Height = 27, Beyond = Math.Max(12, speed * 1.2), Floor = 24.0,
+                Vehicle = true, Speed = speed, Angle = angle, Approach = approach, Lane = 112, Height = 27, Beyond = angle != 0 ? 14 : Math.Max(12, speed * 1.2), Floor = 24.0,
             };
         }
 
@@ -354,10 +354,10 @@ namespace Halcyon.IntegrationTests.Viewer
             double startLocalX = east ? Border - scenario.Approach : scenario.Approach;
             double lane = scenario.Lane;
             if (scenario.Vehicle && scenario.Angle != 0)
-                lane = 128 - Math.Tan(scenario.Angle * Math.PI / 180.0) * scenario.Approach;
+                lane = scenario.Lane - Math.Tan(scenario.Angle * Math.PI / 180.0) * scenario.Approach;
 
             ViewerAccount account = await World.CreateReturningAccount();
-            string start = string.Format(CultureInfo.InvariantCulture, "{0:0.##}&{1:0.##}&{2:0.##}", startLocalX, lane, scenario.Height);
+            string start = string.Format(CultureInfo.InvariantCulture, "{0:0}&{1:0}&{2:0}", startLocalX, lane, scenario.Height);
             GodRezObjectTests.Visitor visitor = await GodRezObjectTests.Visitor.Enter(account, home, start, client => EventQueueTap.Attach(client, connectNeighbours: true));
             try
             {
@@ -458,14 +458,14 @@ namespace Halcyon.IntegrationTests.Viewer
         {
             GridClient client = visitor.Viewer.Client;
             double distance = scenario.Approach + scenario.Beyond;
-            double life = 1.5 + distance / scenario.Speed + 4.0 + 4.0;
+            double life = 1.5 + distance / scenario.Speed + 2.0 + 3.0;   // the wait before it drives, the run, the time to reach speed, a margin
             string text = File.ReadAllText(Path.Combine(HalcyonDatabase.RepositoryRoot, "tests", "Halcyon.ViewerTests", "crossing-vehicle.lsl"))
                 .Replace("float SPEED = 10.0;", "float SPEED = " + scenario.Speed.ToString("0.0###", CultureInfo.InvariantCulture) + ";")
                 .Replace("float HEADING = 0.0;", "float HEADING = " + ((east ? 0.0 : 180.0) + (east ? scenario.Angle : -scenario.Angle)).ToString("0.0###", CultureInfo.InvariantCulture) + ";")
                 .Replace("float LIFE = 20.0;", "float LIFE = " + life.ToString("0.0###", CultureInfo.InvariantCulture) + ";");
 
             LibreMetaverse.Primitive box = await GodRezObjectTests.RezBox(visitor.Viewer, visitor.Account);
-            Vector3 place = client.Self.SimPosition + new Vector3(0, 1.5f, -0.4f);
+            Vector3 place = client.Self.SimPosition + new Vector3(0, 1.5f, 0.6f);
             client.Objects.SetPosition(client.Network.CurrentSim, box.LocalID, place);
             await Task.Delay(500);
             await GodRezObjectTests.InstallScriptInto(visitor, box, text);
