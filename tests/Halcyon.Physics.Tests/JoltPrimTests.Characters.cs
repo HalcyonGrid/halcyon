@@ -239,13 +239,22 @@ namespace Halcyon.Physics.Tests
             Assert.That(west, Is.EqualTo(east).Within(0.15f), "metres flown in the first second, west against east (the ramp up to 15.36 m/s)");
         }
 
-        private float DistanceInTheFirstSecond(float direction)
+        [Test]
+        public void ARunningAvatarSetOffWestGoesAsFarAsOneSetOffEast()
         {
-            JoltCharacter avatar = AddAvatar(new Vector3(128f, 128f + 8f * direction, Ground + 30f), flying: true);
+            float east = DistanceInTheFirstSecond(1f, flying: false), west = DistanceInTheFirstSecond(-1f, flying: false);
+
+            Assert.That(west, Is.EqualTo(east).Within(0.15f), "metres run in the first second, west against east");
+        }
+
+        private float DistanceInTheFirstSecond(float direction, bool flying = true)
+        {
+            JoltCharacter avatar = flying ? AddAvatar(new Vector3(128f, 128f + 8f * direction, Ground + 30f), flying: true) : AddStandingAvatar(128f, 128f + 8f * direction);
+            avatar.SetAlwaysRun = !flying;
             Seconds(1f);
 
             float startX = Where(avatar).X;
-            avatar.Velocity = new Vector3(15.36f * direction, 0f, 0f);
+            avatar.Velocity = new Vector3((flying ? 15.36f : 3.84f) * direction, 0f, 0f);
             Seconds(1f);
             float distance = (Where(avatar).X - startX) * direction;
 
