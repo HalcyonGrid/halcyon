@@ -252,12 +252,12 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         /// <summary>
-        /// The one narrow exception to that retirement (review of brief 19): Cool VL Viewer decides UDP or HTTP when it queues a request, and asks for terrain assets and wearables
-        /// before it has read its capabilities. An agent that has not fetched its seed capability is served over UDP (within a minute of login); once it has, it is told no.
-        /// The client here is given a seed address that goes nowhere, so the region sees an agent that has not read its capabilities, until the test reads them.
+        /// A viewer that asks for an asset by ID over UDP before it has read its capabilities (Cool VL Viewer does, on a grid that looks like OpenSim) is told the asset is missing, as is one
+        /// that has read them: Halcyon does not work around it (owner decision, docs/legacy-viewer-paths.md). The client here is given a seed address that goes nowhere, so the region sees
+        /// an agent that has not read its capabilities, until the test reads them.
         /// </summary>
         [Test]
-        public async Task AnAssetByIdIsSentOverUdpToAnAgentThatHasNotFetchedItsSeedAndNotAfter()
+        public async Task AnAssetByIdOverUdpIsRefusedToAnAgentThatHasNotFetchedItsSeedAndToOneThatHas()
         {
             AssetBase animation = World.AddAsset(AssetType.Animation, AnimationBytes, "udp before the seed test animation");
 
@@ -265,10 +265,10 @@ namespace Halcyon.IntegrationTests.Viewer
             await using (ViewerSession viewer = await ViewerSession.LogIn(World, account, seedCapabilityForClient: "http://127.0.0.1:1/seed"))
             {
                 (int? status, byte[] data) = await RequestAssetByIdOverUdp(viewer, animation);
-                Assert.That(status, Is.EqualTo(0), "an agent that has not read its capabilities is served over UDP. " + World.Logs());
-                Assert.That(data, Is.EqualTo(AnimationBytes));
+                Assert.That(status, Is.EqualTo(-2), "an agent that has not read its capabilities is told the asset is missing. " + World.Logs());
+                Assert.That(data, Is.Empty);
 
-                // The viewer now reads its capabilities: it has ViewerAsset, so it is told no.
+                // The viewer now reads its capabilities: it has ViewerAsset, so it is told no, as before.
                 Assert.That(await viewer.Capability("ViewerAsset"), Is.Not.Null);
                 (int? after, byte[] afterData) = await RequestAssetByIdOverUdp(viewer, animation);
                 Assert.That(after, Is.EqualTo(-2), "an agent that has its capabilities and ViewerAsset is not served over UDP");

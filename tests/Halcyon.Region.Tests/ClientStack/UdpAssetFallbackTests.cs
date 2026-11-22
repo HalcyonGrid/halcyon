@@ -9,8 +9,8 @@ using NUnit.Framework;
 namespace Halcyon.Region.Tests.ClientStack
 {
     /// <summary>
-    /// The narrow UDP path that answers an asset-by-id TransferRequest (source type 2) after brief 19 retired the general one (docs/legacy-viewer-paths.md item 2): only for an agent that has not
-    /// fetched its seed capability yet, within 60 seconds, or whose capabilities have no ViewerAsset. An agent that has ViewerAsset and knows it is answered with the missing-asset error.
+    /// The narrow UDP path that answers an asset-by-id TransferRequest (source type 2) after brief 19 retired the general one (docs/legacy-viewer-paths.md item 2): only for an agent whose
+    /// capabilities have no ViewerAsset. An agent that has ViewerAsset is answered with the missing-asset error, whether or not it has read its capabilities yet.
     /// </summary>
     [TestFixture]
     public class UdpAssetFallbackTests
@@ -30,47 +30,35 @@ namespace Halcyon.Region.Tests.ClientStack
         private static Caps MakeCaps(FakeTimeProvider time, bool viewerAsset)
         {
             BaseHttpServer server = new BaseHttpServer(s_port++, IPAddress.Loopback);
-            Caps caps = new Caps(server, "abc" + Guid.NewGuid().ToString("N"), UUID.Random(), "Region", time);
+            Caps caps = new Caps(server, "abc" + Guid.NewGuid().ToString("N"), UUID.Random(), "Region");
             if (viewerAsset)
                 caps.RegisterHandler("ViewerAsset", "http://aperture.example/CAPS/HTT/" + UUID.Random());
             return caps;
         }
 
         [Test]
-        public void AnAgentThatHasNotFetchedItsSeedYetGetsTheAssetOverUdp()
+        public void AnAgentThatHasNotFetchedItsSeedYetIsAnsweredWithTheMissingAssetError()
         {
             FakeTimeProvider time = new FakeTimeProvider();
             Caps caps = MakeCaps(time, viewerAsset: true);
             UdpAssetFallback fallback = new UdpAssetFallback(time);
 
-            Assert.That(fallback.Decide(caps.AgentID, caps), Is.EqualTo(UdpAssetVerdict.ServeBeforeCapabilities));
+            Assert.That(fallback.Decide(caps.AgentID, caps), Is.EqualTo(UdpAssetVerdict.RefuseHasViewerAsset), "the capabilities are not worked around: a viewer that asks before it has read them is told the asset is missing");
 
-            time.Advance(TimeSpan.FromSeconds(59));
-            Assert.That(fallback.Decide(caps.AgentID, caps), Is.EqualTo(UdpAssetVerdict.ServeBeforeCapabilities), "still inside the grace period");
+            time.Advance(TimeSpan.FromSeconds(30));
+            Assert.That(fallback.Decide(caps.AgentID, caps), Is.EqualTo(UdpAssetVerdict.RefuseHasViewerAsset), "nor for a while after login");
         }
 
         [Test]
-        public void AnEstablishedAgentWithViewerAssetIsAnsweredWithTheMissingAssetError()
+        public void AnAgentWithViewerAssetIsAnsweredWithTheMissingAssetErrorHoweverOldItsCapabilities()
         {
             FakeTimeProvider time = new FakeTimeProvider();
             Caps caps = MakeCaps(time, viewerAsset: true);
             UdpAssetFallback fallback = new UdpAssetFallback(time);
 
-            caps.MarkSeedFetched();
+            time.Advance(TimeSpan.FromMinutes(30));
 
             Assert.That(fallback.Decide(caps.AgentID, caps), Is.EqualTo(UdpAssetVerdict.RefuseHasViewerAsset));
-        }
-
-        [Test]
-        public void TheGracePeriodExpires()
-        {
-            FakeTimeProvider time = new FakeTimeProvider();
-            Caps caps = MakeCaps(time, viewerAsset: true);
-            UdpAssetFallback fallback = new UdpAssetFallback(time);
-
-            time.Advance(TimeSpan.FromSeconds(61));
-
-            Assert.That(fallback.Decide(caps.AgentID, caps), Is.EqualTo(UdpAssetVerdict.RefuseHasViewerAsset), "a viewer that has not asked for its capabilities in a minute is not 'not yet'");
         }
 
         [Test]
@@ -80,7 +68,6 @@ namespace Halcyon.Region.Tests.ClientStack
             Caps caps = MakeCaps(time, viewerAsset: false);
             UdpAssetFallback fallback = new UdpAssetFallback(time);
 
-            caps.MarkSeedFetched();
             time.Advance(TimeSpan.FromMinutes(30));
 
             Assert.That(fallback.Decide(caps.AgentID, caps), Is.EqualTo(UdpAssetVerdict.ServeNoViewerAsset), "Aperture was down at login: the viewer has no other way to read the asset");
@@ -121,7 +108,6 @@ namespace Halcyon.Region.Tests.ClientStack
             FakeTimeProvider time = new FakeTimeProvider();
             Caps caps = MakeCaps(time, viewerAsset: true);
             UdpAssetFallback fallback = new UdpAssetFallback(time);
-            caps.MarkSeedFetched();
 
             for (int i = 0; i < UdpAssetFallback.LimitPerMinute + 50; i++)
                 Assert.That(fallback.Decide(caps.AgentID, caps), Is.EqualTo(UdpAssetVerdict.RefuseHasViewerAsset));
