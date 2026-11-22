@@ -221,6 +221,16 @@ namespace Halcyon.Region.Tests
             Assert.That(status, Is.EqualTo(400));
         }
 
+        [Test]
+        public void NoRegionAnswersAGetOfAnAgentAnyMoreItsOnlyReaderWasRemoved()
+        {
+            // GET /agent/<id>/<handle>/ returned a root agent's full data, the caps path of every region it was in (a bearer secret), and turned the root agent into a child. No sender of this
+            // repository used it (handoff brief 64 stage b): the handler, the sender and the interface method are gone, and a GET is "not supported" like any other verb the handler does not know.
+            Assert.That(typeof(Halcyon.Region.Framework.Interfaces.IInterregionCommsOut).GetMethod("SendRetrieveRootAgent"), Is.Null);
+            Assert.That(typeof(Halcyon.Framework.Communications.Clients.RegionClient).GetMethod("DoRetrieveRootAgentCall"), Is.Null);
+            Assert.That(typeof(Scene).GetMethod("IncomingRetrieveRootAgent"), Is.Null);
+        }
+
         // ---- no exception text, no stack trace ----------------------------------------------------------------------------------------------
 
         [Test]

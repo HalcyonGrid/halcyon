@@ -268,34 +268,18 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
 
         }
 
-        public bool SendRetrieveRootAgent(ulong regionHandle, UUID id, out IAgentData agent)
-        {
-            // Try local first
-            if (m_localBackend.SendRetrieveRootAgent(regionHandle, id, out agent))
-                return true;
-
-            // else do the remote thing
-            if (!m_localBackend.IsLocalRegion(regionHandle))
-            {
-                RegionInfo regInfo = m_commsManager.GridService.RequestNeighbourInfo(regionHandle);
-                if (regInfo != null)
-                {
-                    return m_regionClient.DoRetrieveRootAgentCall(regInfo, id, out agent);
-                }
-                //else
-                //    m_log.Warn("[REST COMMS]: Region not found " + regionHandle);
-            }
-            return false;
-
-        }
-
         public bool SendReleaseAgent(ulong regionHandle, UUID id, string uri)
         {
             // Try local first
             if (m_localBackend.SendReleaseAgent(regionHandle, id, uri))
                 return true;
 
-            // else do the remote thing
+            // else do the remote thing, at the address the scene resolved: none means the departing region is not one the grid registered
+            if (String.IsNullOrEmpty(uri))
+            {
+                m_log.WarnFormat("[REST COMMS]: Not releasing agent {0}: region {1} is not one this region can resolve", id, regionHandle);
+                return false;
+            }
             return m_regionClient.DoReleaseAgentCall(regionHandle, id, uri);
         }
 
@@ -452,11 +436,6 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                 DoAgentPost(request, responsedata, agentID);
                 return responsedata;
             }
-            else if (method.Equals("GET"))
-            {
-                DoAgentGet(request, responsedata, agentID, regionHandle);
-                return responsedata;
-            }
             else if (method.Equals("DELETE"))
             {
                 DoAgentDelete(request, responsedata, agentID, action, regionHandle);
@@ -579,44 +558,6 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
 
             responsedata["int_response_code"] = 200;
             responsedata["str_response_string"] = result.ToString();
-        }
-
-        protected virtual void DoAgentGet(Hashtable request, Hashtable responsedata, UUID id, ulong regionHandle)
-        {
-            IAgentData agent = null;
-            bool result = m_localBackend.SendRetrieveRootAgent(regionHandle, id, out agent);
-            OSDMap map = null;
-            if (result)
-            {
-                if (agent != null) // just to make sure
-                {
-                    map = agent.Pack();
-                    string strBuffer = String.Empty;
-                    try
-                    {
-                        strBuffer = OSDParser.SerializeJsonString(map);
-                    }
-                    catch (Exception e)
-                    {
-                        m_log.WarnFormat("[REST COMMS]: Exception thrown on serialization of CreateObject: {0}", e.Message);
-                        // ignore. buffer will be empty, caller should check.
-                    }
-
-                    responsedata["content_type"] = "application/json";
-                    responsedata["int_response_code"] = 200;
-                    responsedata["str_response_string"] = strBuffer;
-                }
-                else
-                {
-                    responsedata["int_response_code"] = 500;
-                    responsedata["str_response_string"] = "Internal error";
-                }
-            }
-            else
-            {
-                responsedata["int_response_code"] = 404;
-                responsedata["str_response_string"] = "Not Found";
-            }
         }
 
         protected virtual void DoAgentDelete(Hashtable request, Hashtable responsedata, UUID id, string action, ulong regionHandle)

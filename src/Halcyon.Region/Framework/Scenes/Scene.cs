@@ -4771,28 +4771,45 @@ namespace Halcyon.Region.Framework.Scenes
 
         }
 
-        public virtual bool IncomingRetrieveRootAgent(UUID id, out IAgentData agent)
-        {
-            agent = null;
-            ScenePresence sp = GetScenePresence(id);
-            if ((sp != null) && (!sp.IsChildAgent))
-            {
-                sp.IsChildAgent = true;
-                sp.AgentInRegion = AgentInRegionFlags.None;
-                return sp.CopyAgent(out agent);
-            }
-
-            return false;
-        }
-
         public virtual bool IncomingReleaseAgent(UUID id)
         {
             return m_transitController.HandleReleaseAgent(id);
         }
 
+        /// <summary>
+        /// The grid server's record of a region this one is allowed to call: a neighbour this region knows (from the grid, or from a message about a region the grid registered), else what the grid
+        /// says about the handle. Null when the grid has no such region (or cannot be asked). Never what a caller's message says about the region (handoff brief 64 stage b, items 2 and 4).
+        /// </summary>
+        public SimpleRegionInfo ResolveRegisteredRegion(ulong regionHandle)
+        {
+            SimpleRegionInfo known = SurroundingRegions?.GetKnownNeighborByHandle(regionHandle);
+            if (known != null)
+                return known;
+
+            try
+            {
+                return CommsManager.GridService?.RequestNeighbourInfo(regionHandle);
+            }
+            catch (Exception e)
+            {
+                m_log.WarnFormat("[SCENE]: The grid server could not be asked about region {0} ({1})", regionHandle, e.GetType().Name);
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Tells the region the avatar came from that the viewer has contacted this one. The call goes to the address <b>this region</b> resolves for the departing region (the grid's record of
+        /// it) and carries the grid key: the address the departing region wrote into its message (<paramref name="uri"/>) is never called (handoff brief 64 stage b, item 2: a forged
+        /// callback address was a way to make this region send its grid key anywhere). A departing region this one cannot resolve is not called, and the crossing is left to time out and roll back.
+        /// </summary>
         public void SendReleaseAgent(ulong regionHandle, UUID id, string uri)
         {
-            m_interregionCommsOut.SendReleaseAgent(regionHandle, id, uri);
+            SimpleRegionInfo departing = ResolveRegisteredRegion(regionHandle);
+            string resolved = departing == null ? String.Empty : departing.InsecurePublicHTTPServerURI + "/agent/" + id + "/" + regionHandle + "/release/";
+            if (!String.IsNullOrEmpty(uri) && uri != resolved)
+                m_log.WarnFormat("[SCENE]: The release address in the child agent update for {0} is not the one this region resolves for region {1}: the resolved one is used", id, regionHandle);
+
+            m_interregionCommsOut.SendReleaseAgent(regionHandle, id, resolved);
         }
 
         /// <summary>

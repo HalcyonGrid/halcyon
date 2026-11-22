@@ -107,10 +107,19 @@ namespace Halcyon.Region.Framework.Scenes
                 //from a neighbor region which had us as a remote pres
                 if (pres.RegionInfo.RegionHandle != _scene.RegionInfo.RegionHandle)
                 {
+                    // The presences come from another region's message: the region they name is believed for its handle only, and must be one the grid registered; the host and ports kept (and later sent
+                    // the grid key and the avatar's data) are the grid's, never the message's (handoff brief 64 stage b, item 2).
+                    SimpleRegionInfo registered = _scene.ResolveRegisteredRegion(pres.RegionInfo.RegionHandle);
+                    if (registered == null)
+                    {
+                        _log.WarnFormat("[REMOTE PRESENCES]: A remote presence of {0} on region {1} is dropped: the grid server has no such region", _sp.UUID, pres.RegionInfo.RegionHandle);
+                        continue;
+                    }
+
                     _remotePresences[pres.RegionInfo.RegionHandle] =
                         new AvatarRemotePresence
                         {
-                            PresenceInfo = pres,
+                            PresenceInfo = new RemotePresenceInfo { CapsPath = pres.CapsPath, RegionInfo = registered },
                             IsFarPresence = false,
                             State = RemotePresenceState.Established
                         };

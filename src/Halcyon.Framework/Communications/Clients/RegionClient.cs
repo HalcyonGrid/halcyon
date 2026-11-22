@@ -468,61 +468,6 @@ namespace Halcyon.Framework.Communications.Clients
             return AgentUpdate2Ret.Error;
         }
 
-        public bool DoRetrieveRootAgentCall(RegionInfo region, UUID id, out IAgentData agent)
-        {
-            agent = null;
-            // Eventually, we want to use a caps url instead of the agentID
-            string uri = "http://" + region.ExternalHostName + ":" + region.HttpPort + "/agent/" + id + "/" + region.RegionHandle.ToString() + "/";
-            //Console.WriteLine("   >>> DoRetrieveRootAgentCall <<< " + uri);
-
-            HttpWebRequest request = (HttpWebRequest)WebRequest.Create(uri);
-            request.Method = "GET";
-            request.Timeout = 10000;
-            //request.Headers.Add("authorization", String.Empty); // coming soon
-            request.Headers["authorization"] = GenerateAuthorization();
-
-            HttpWebResponse webResponse = null;
-            string reply = String.Empty;
-            try
-            {
-                webResponse = (HttpWebResponse)request.GetResponse();
-                if (webResponse == null)
-                {
-                    m_log.Info("[REST COMMS]: Null reply on agent get ");
-                    return false;
-                }
-
-                StreamReader sr = new StreamReader(webResponse.GetResponseStream());
-                reply = sr.ReadToEnd().Trim();
-                sr.Close();
-                //Console.WriteLine("[REST COMMS]: ChildAgentUpdate reply was " + reply);
-            }
-            catch (WebException ex)
-            {
-                m_log.InfoFormat("[REST COMMS]: exception on reply of agent get {0}", ex.Message);
-                // ignore, really
-                return false;
-            }
-
-            if (webResponse.StatusCode == HttpStatusCode.OK)
-            {
-                // we know it's jason
-                OSDMap args = GetOSDMap(reply);
-                if (args == null)
-                {
-                    //Console.WriteLine("[REST COMMS]: Error getting OSDMap from reply");
-                    return false;
-                }
-
-                agent = new CompleteAgentData();
-                agent.Unpack(args);
-                return true;
-            }
-
-            //Console.WriteLine("[REST COMMS]: DoRetrieveRootAgentCall returned status " + webResponse.StatusCode);
-            return false;
-        }
-
         public bool DoReleaseAgentCall(ulong regionHandle, UUID id, string uri)
         {
             //m_log.Debug("   >>> DoReleaseAgentCall <<< " + uri);
