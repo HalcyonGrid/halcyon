@@ -41,7 +41,7 @@ namespace Halcyon.Region.Tests.CoreModules
 
             // Features of other briefs, and of Second Life only: absent, not false, so a viewer cannot mistake them for an answer.
             // PBR materials (brief 17 stage d, ADR 0042 point 4): the viewer's own swatch preview of a material. The editor and the PBR tab are gated on the two UpdateMaterial* capabilities (llmaterialeditor.cpp,
-            // capabilitiesAvailable), not on this; GLTFEnabled is the viewer's glTF scene switch (llviewermenu.cpp, enable_gltf) and stays unannounced, as do the terrain keys.
+            // capabilitiesAvailable), not on this; GLTFEnabled is the viewer's glTF scene switch (llviewermenu.cpp, enable_gltf) and stays unannounced. The terrain keys are another feature (brief 61): this module alone never announces them; TerrainModifyRegionModule adds both, together, only when the region's table is readable (TerrainModifyRegionTests).
             Assert.That(features["PBRMaterialSwatchEnabled"].AsBoolean(), Is.True);
 
             foreach (string key in new[] { "GLTFEnabled", "PBRTerrainEnabled",

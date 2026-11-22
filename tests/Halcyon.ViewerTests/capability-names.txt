@@ -33,6 +33,7 @@ LibraryAPIv3
 MapLayer
 MeshUploadFlag
 ModifyMaterialParams
+ModifyRegion
 NewFileAgentInventory
 ObjectMedia
 ObjectMediaNavigate
