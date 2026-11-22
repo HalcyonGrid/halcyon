@@ -40,7 +40,7 @@ namespace Halcyon.Framework.Tests
         [Test]
         public void ARegionWithBothKeysSetStartsWithNothingSaid()
         {
-            GridKeyCheck check = GridKeySettings.CheckRegion(Source("grid_send_key = \"abc123\"\ngrid_recv_key = \"def456\"\n"));
+            GridKeyCheck check = GridKeySettings.CheckRegion(Source("grid_send_key = \"abcdef0123456789\"\ngrid_recv_key = \"fedcba9876543210\"\n"));
 
             Assert.That(check.Problem, Is.Null);
             Assert.That(check.Warning, Is.Null);
@@ -103,7 +103,7 @@ namespace Halcyon.Framework.Tests
         [Test]
         public void TheOptInWithRealKeysSaysNothing()
         {
-            GridKeyCheck check = GridKeySettings.CheckRegion(Source("allow_insecure_grid_key = true\ngrid_send_key = \"abc123\"\ngrid_recv_key = \"def456\"\n"));
+            GridKeyCheck check = GridKeySettings.CheckRegion(Source("allow_insecure_grid_key = true\ngrid_send_key = \"abcdef0123456789\"\ngrid_recv_key = \"fedcba9876543210\"\n"));
 
             Assert.That(check.Problem, Is.Null);
             Assert.That(check.Warning, Is.Null, "nothing is insecure, so nothing is warned");
@@ -157,12 +157,82 @@ namespace Halcyon.Framework.Tests
             Assert.That(check.Problem, Is.Not.Null);
         }
 
+        private const string Long = "abcdef0123456789abcdef";
+
         [Test]
-        public void ADollarSignInARegionKeyIsJustACharacter()
+        public void ARegionKeyThatStartsWithADollarSignIsRefusedBecauseTheRegionExpandsNoReferences()
         {
-            GridKeyCheck check = GridKeySettings.CheckRegion(Source("grid_send_key = \"$abc\"\ngrid_recv_key = \"$def\"\n"));
+            // The region's Halcyon.toml and its HALCYON__NETWORK__* overlay do no $NAME expansion (the XML files of the grid, user and messaging servers do), so "$HALCYON_GRID_KEY" would be sent as the key, as written:
+            // a public string, whatever the operator meant.
+            GridKeyCheck check = GridKeySettings.CheckRegion(Source("grid_send_key = \"$HALCYON_GRID_KEY\"\ngrid_recv_key = \"" + Long + "\"\n"));
+
+            Assert.That(check.Problem, Is.Not.Null);
+            Assert.That(check.Problem, Does.Contain("[Network] grid_send_key"));
+            Assert.That(check.Problem, Does.Not.Contain("grid_recv_key"));
+            Assert.That(check.Problem, Does.Contain("does not expand"));
+            Assert.That(check.Problem, Does.Contain("HALCYON__NETWORK__"));
+            Assert.That(check.Problem, Does.Not.Contain("HALCYON_GRID_KEY"), "the value is never quoted");
+        }
+
+        [Test]
+        public void ADollarSignedRegionKeyIsRefusedEvenWithTheOptIn()
+        {
+            GridKeyCheck check = GridKeySettings.CheckRegion(Source("allow_insecure_grid_key = true\ngrid_send_key = \"$abc\"\ngrid_recv_key = \"" + Long + "\"\n"));
+
+            Assert.That(check.Problem, Is.Not.Null);
+        }
+
+        [Test]
+        public void ADollarSignInsideARegionKeyIsJustACharacter()
+        {
+            GridKeyCheck check = GridKeySettings.CheckRegion(Source("grid_send_key = \"abc$defghijklmnopq\"\ngrid_recv_key = \"abcdef$0123456789abc\"\n"));
 
             Assert.That(check.Problem, Is.Null);
+        }
+
+        [Test]
+        public void AKeyUnderSixteenCharactersStartsWithOneWarningThatNeverQuotesIt()
+        {
+            GridKeyCheck check = GridKeySettings.CheckRegion(Source("grid_send_key = \"Sh0rtKey123\"\ngrid_recv_key = \"" + Long + "\"\n"));
+
+            Assert.That(check.Problem, Is.Null, "short is a warning, not a refusal");
+            Assert.That(check.Warning, Is.Not.Null);
+            Assert.That(check.Warning, Does.Contain("[Network] grid_send_key"));
+            Assert.That(check.Warning, Does.Not.Contain("grid_recv_key"));
+            Assert.That(check.Warning, Does.Contain("16"));
+            Assert.That(check.Warning, Does.Contain("openssl rand -hex 32"));
+            Assert.That(check.Warning, Does.Not.Contain("Sh0rtKey123"));
+        }
+
+        [TestCase("abcdef012345678", true)]
+        [TestCase("abcdef0123456789", false)]
+        [TestCase("halcyon-test-grid-key", false)]
+        public void TheShortKeyLimitIsSixteenCharacters(string key, bool warns)
+        {
+            GridKeyCheck check = GridKeySettings.CheckRegion(Source("grid_send_key = \"" + key + "\"\ngrid_recv_key = \"" + key + "\"\n"));
+
+            Assert.That(check.Problem, Is.Null);
+            Assert.That(check.Warning != null, Is.EqualTo(warns));
+        }
+
+        [Test]
+        public void AServersShortKeyWarnsToo()
+        {
+            GridKeyCheck check = GridKeySettings.Check("UserServer_Config.xml", false, true, ("grid_send_key", "short"), ("grid_recv_key", Long));
+
+            Assert.That(check.Problem, Is.Null);
+            Assert.That(check.Warning, Does.Contain("grid_send_key"));
+            Assert.That(check.Warning, Does.Not.Contain("\"short\""));
+        }
+
+        [Test]
+        public void AShortKeyAndTheInsecureOptInOnADefaultKeySayBothInOneWarning()
+        {
+            GridKeyCheck check = GridKeySettings.Check("UserServer_Config.xml", true, true, ("grid_send_key", "short"), ("grid_recv_key", "null"));
+
+            Assert.That(check.Problem, Is.Null);
+            Assert.That(check.Warning, Does.Contain("grid_send_key"));
+            Assert.That(check.Warning, Does.Contain("allow_insecure_grid_key"));
         }
     }
 }

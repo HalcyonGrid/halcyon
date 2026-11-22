@@ -63,7 +63,7 @@ namespace Halcyon.Framework.Tests
         [Test]
         public void TheUserServerWithRealKeysStartsInSilence()
         {
-            GridKeyCheck check = UserServer("abc123", "def456").CheckGridKeys();
+            GridKeyCheck check = UserServer("abcdef0123456789", "fedcba9876543210").CheckGridKeys();
 
             Assert.That(check.Problem, Is.Null);
             Assert.That(check.Warning, Is.Null);

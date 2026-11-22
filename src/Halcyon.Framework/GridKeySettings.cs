@@ -31,6 +31,9 @@ namespace Halcyon.Framework
         /// <summary>The settings a region checks: the key it sends to the grid and user servers and to its neighbours, and the key it expects from the grid server.</summary>
         public static readonly string[] RegionSettings = { "grid_send_key", "grid_recv_key" };
 
+        /// <summary>A key shorter than this starts the process with a warning (never a refusal: the operator decides); <c>openssl rand -hex 32</c> makes 64.</summary>
+        public const int MinimumKeyLength = 16;
+
         private const string HowToFix = "Set it to a long random secret that every process of the grid shares: `halcyon-admin grid init` writes one, or make one with `openssl rand -hex 32`. ";
 
         /// <summary>True for a key nothing may be protected with: absent, empty or white space, or the literal <c>null</c> (any case), which is what the sample configuration used to say.</summary>
@@ -83,6 +86,8 @@ namespace Halcyon.Framework
             System.Text.StringBuilder notSet = new System.Text.StringBuilder();
             System.Text.StringBuilder unresolved = new System.Text.StringBuilder();
             System.Text.StringBuilder defaults = new System.Text.StringBuilder();
+            System.Text.StringBuilder literalReferences = new System.Text.StringBuilder();
+            System.Text.StringBuilder shortKeys = new System.Text.StringBuilder();
 
             foreach ((string name, string value) in keys)
             {
@@ -91,17 +96,23 @@ namespace Halcyon.Framework
                     Append(notSet, name);
                 else if (expandsReferences && trimmed.Length > 1 && trimmed[0] == '$')
                     Append(unresolved, name);
+                else if (!expandsReferences && trimmed.Length > 1 && trimmed[0] == '$')
+                    Append(literalReferences, name);
                 else if (IsDefault(trimmed))
                     Append(defaults, name);
+                else if (trimmed.Length < MinimumKeyLength)
+                    Append(shortKeys, name);
             }
 
-            if (notSet.Length > 0 || unresolved.Length > 0 || (defaults.Length > 0 && !allowInsecure))
+            if (notSet.Length > 0 || unresolved.Length > 0 || literalReferences.Length > 0 || (defaults.Length > 0 && !allowInsecure))
             {
                 System.Text.StringBuilder message = new System.Text.StringBuilder();
                 if (notSet.Length > 0)
                     message.Append(notSet).Append(" is not set (").Append(where).Append("). ");
                 if (unresolved.Length > 0)
                     message.Append(unresolved).Append(" names an environment variable that is not set (").Append(where).Append("). ");
+                if (literalReferences.Length > 0)
+                    message.Append(literalReferences).Append(" begins with $, but the configuration here does not expand references: the text would be used as the key, as written, and it is not a secret (").Append(where).Append("). Write the literal secret, or set it from its config source. ");
                 if (defaults.Length > 0 && !allowInsecure)
                     message.Append(defaults).Append(" is the literal \"null\" (").Append(where).Append("), which anyone can send. ");
                 message.Append("Without a real key anyone who can reach this process could log in as any avatar and rez any object. ");
@@ -110,14 +121,22 @@ namespace Halcyon.Framework
                 return new GridKeyCheck { Problem = message.ToString() };
             }
 
+            string warning = null;
             if (defaults.Length > 0)
             {
-                return new GridKeyCheck
-                {
-                    Warning = "The grid key " + defaults + " is the literal \"null\" and allow_insecure_grid_key is on: anyone who can reach this process's HTTP port can log in as any avatar and rez any object. "
-                        + "Use this only on a grid nobody else can reach; otherwise set a real key (`openssl rand -hex 32`) and remove allow_insecure_grid_key."
-                };
+                warning = "The grid key " + defaults + " is the literal \"null\" and allow_insecure_grid_key is on: anyone who can reach this process's HTTP port can log in as any avatar and rez any object. "
+                    + "Use this only on a grid nobody else can reach; otherwise set a real key (`openssl rand -hex 32`) and remove allow_insecure_grid_key.";
             }
+
+            if (shortKeys.Length > 0)
+            {
+                // Never the key itself, only which setting and the length that is wanted.
+                warning = (warning == null ? String.Empty : warning + " ") + "The grid key " + shortKeys + " is under " + MinimumKeyLength + " characters, which a patient caller can guess. "
+                    + "Use a long random secret (`openssl rand -hex 32`). The process starts anyway.";
+            }
+
+            if (warning != null)
+                return new GridKeyCheck { Warning = warning };
 
             return new GridKeyCheck();
         }
