@@ -399,6 +399,19 @@ namespace Halcyon.Framework.Tests
             Assert.That(m_called, Is.EqualTo(0));
         }
 
+        [Test]
+        public async Task AnXmlRpcStreamHandlerNobodyBoundedStillRefusesAnOversizeBodyUnread()
+        {
+            // The grid, user and messaging servers register their methods at /xmlrpc/<method> with no bound of their own.
+            m_server.AddStreamHandler(new XmlRpcStreamHandler("POST", "/xmlrpc/unbounded", Count));
+            m_server.Start();
+
+            (int status, _) = await Raw("POST /xmlrpc/unbounded HTTP/1.1", null, "Content-Type: text/xml\r\nContent-Length: 104857600\r\n");
+
+            Assert.That(status, Is.EqualTo(413));
+            Assert.That(m_called, Is.EqualTo(0));
+        }
+
         // ---- XML-RPC requests with a DOCTYPE ---------------------------------------------------------------------------------------------
 
         // The brief's "whether XmlRpcWire.DeserializeRequest disables DTDs is unchecked": it does (XmlRpcCore's reader prohibits a DOCTYPE, so an entity bomb is an XmlException and a 404, never expanded).
