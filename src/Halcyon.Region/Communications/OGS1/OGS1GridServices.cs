@@ -39,6 +39,7 @@ using Halcyon.Framework;
 using Halcyon.Framework.Communications;
 using Halcyon.Framework.Servers.HttpServer;
 using System.Threading.Tasks;
+using Halcyon.Region.CoreModules.ServiceConnectors.Interregion;
 
 namespace Halcyon.Region.Communications.OGS1
 {
@@ -96,13 +97,10 @@ namespace Halcyon.Region.Communications.OGS1
             serversInfo = servers_info;
             httpServer = httpServe;
 
-            //Respond to Grid Services requests
-            httpServer.AddXmlRPCHandler("check", PingCheckReply);
-            httpServer.AddXmlRPCHandler("land_data", LandData);
-
-            // New Style
-            httpServer.AddStreamHandler(new XmlRpcStreamHandler("POST", Util.XmlRpcRequestPrefix("check"), PingCheckReply));
-            httpServer.AddStreamHandler(new XmlRpcStreamHandler("POST", Util.XmlRpcRequestPrefix("land_data"), LandData));
+            // Respond to Grid Services requests. Both were unauthenticated: now they need the grid key, checked before the body is read and with the body bounded, and they are
+            // reachable only at /xmlrpc/<method> (handoff brief 64 stage a: InterregionXmlRpc).
+            httpServer.AddStreamHandler(InterregionXmlRpc.Handler("check", PingCheckReply, servers_info.GridSendKey));
+            httpServer.AddStreamHandler(InterregionXmlRpc.Handler("land_data", LandData, servers_info.GridSendKey));
         }
 
         /// <summary>
@@ -934,7 +932,7 @@ namespace Halcyon.Region.Communications.OGS1
                     XmlRpcRequest request = new XmlRpcRequest(methodName, paramList);
 
                     string uri = "http://" + info.ExternalHostName + ":" + info.HttpPort + "/";
-                    XmlRpcResponse response = request.Send(Util.XmlRpcRequestURI(uri, methodName), 10000);
+                    XmlRpcResponse response = request.SendWithGridKey(Util.XmlRpcRequestURI(uri, methodName), 10000, serversInfo.GridSendKey);
 
                     if (response.IsFault)
                     {

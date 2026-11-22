@@ -40,6 +40,7 @@ using Halcyon.Framework.Communications;
 using Halcyon.Framework.Communications.Cache;
 using Halcyon.Region.Framework.Interfaces;
 using Halcyon.Region.Framework.Scenes;
+using Halcyon.Region.CoreModules.ServiceConnectors.Interregion;
 using Halcyon.Data.SimpleDB;
 using System.Text;
 using System.Data;
@@ -113,6 +114,9 @@ namespace Halcyon.Region.CoreModules.Avatar.Friends
         private ConnectionFactory _connFactory;
 
         private Scene m_initialScene; // saves a lookup if we don't have a specific scene
+
+        /// <summary>The grid key the interregion calls to other regions carry, which is this region's own <c>[Network] grid_send_key</c>.</summary>
+        private string GridKey { get { return m_initialScene?.GridSendKey; } }
         private Dictionary<ulong, Scene> m_scenes = new Dictionary<ulong,Scene>();
         private IMessageTransferModule m_TransferModule = null;
         private IMuteListModule m_MuteListModule = null;
@@ -144,12 +148,10 @@ namespace Halcyon.Region.CoreModules.Avatar.Friends
                 {
                     ConfigureOffers(config);
 
-                    scene.CommsManager.HttpServer.AddXmlRPCHandler("presence_update_bulk", processPresenceUpdateBulk);
-                    scene.CommsManager.HttpServer.AddXmlRPCHandler("terminate_friend", processTerminateFriend);
-
-                    // New Style
-                    scene.CommsManager.HttpServer.AddStreamHandler(new XmlRpcStreamHandler("POST", Util.XmlRpcRequestPrefix("presence_update_bulk"), processPresenceUpdateBulk));
-                    scene.CommsManager.HttpServer.AddStreamHandler(new XmlRpcStreamHandler("POST", Util.XmlRpcRequestPrefix("terminate_friend"), processTerminateFriend));
+                    // Both were unauthenticated (a forged presence or a forged end of a friendship): they need the grid key, checked before the body is read, with the body bounded, and are
+                    // reachable only at /xmlrpc/<method> (handoff brief 64 stage a). The senders are InformFriendsInOtherRegion and TriggerTerminateFriend below.
+                    scene.CommsManager.HttpServer.AddStreamHandler(InterregionXmlRpc.Handler("presence_update_bulk", processPresenceUpdateBulk, scene.GridSendKey));
+                    scene.CommsManager.HttpServer.AddStreamHandler(InterregionXmlRpc.Handler("terminate_friend", processTerminateFriend, scene.GridSendKey));
 
                     m_friendLists.DefaultTTL = new TimeSpan(1, 0, 0);  // store entries for one hour max
                     m_initialScene = scene;
@@ -225,7 +227,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Friends
                 {
                     string methodName = "presence_update_bulk";
                     XmlRpcRequest request = new XmlRpcRequest(methodName, parameters);
-                    XmlRpcResponse response = request.Send(Util.XmlRpcRequestURI(httpServer, methodName), 5000);
+                    XmlRpcResponse response = request.SendWithGridKey(Util.XmlRpcRequestURI(httpServer, methodName), 5000, GridKey);
 
                     Hashtable respData = (Hashtable)response.Value;
 
@@ -268,7 +270,7 @@ namespace Halcyon.Region.CoreModules.Avatar.Friends
             {
                 string methodName = "terminate_friend";
                 XmlRpcRequest request = new XmlRpcRequest(methodName, parameters);
-                XmlRpcResponse response = request.Send(Util.XmlRpcRequestURI(httpServer, methodName), 5000);
+                XmlRpcResponse response = request.SendWithGridKey(Util.XmlRpcRequestURI(httpServer, methodName), 5000, GridKey);
 
                 Hashtable respData = (Hashtable)response.Value;
                 return (bool)respData["success"];

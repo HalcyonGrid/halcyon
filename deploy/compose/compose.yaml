@@ -25,6 +25,8 @@ x-halcyon-service: &halcyon-service
 
 # Values the processes share. A value that starts with $ in a configuration file is read from here.
 x-grid-environment: &grid-environment
+  # THE GRID KEY IS THE GRID'S ROOT SECRET. The default is a public TEST string, for this test grid on one machine and nothing else: with it anyone who can reach a region's port
+  # can log in as any avatar and rez any object. Set HALCYON_GRID_KEY (openssl rand -hex 32; halcyon-admin grid init writes one) for any grid that is not a throwaway.
   HALCYON_GRID_KEY: ${HALCYON_GRID_KEY:-halcyon-test-grid-key}
   HALCYON_CORE_CONNECTION: Server=mysql;Port=3306;Database=halcyon;User ID=halcyon;Password=${HALCYON_DB_PASSWORD:-halcyon-test-db};Pooling=True;Min Pool Size=0;
   HALCYON_WHIP_URL: whip://halcyon-test-whip@whip:32700

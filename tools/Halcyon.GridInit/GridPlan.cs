@@ -309,6 +309,7 @@ namespace Halcyon.GridInit
                 Add(bridge.Secrets, "HALCYON__IMBRIDGE__TOKEN", s[SecretNames.ImBridgeToken]);
                 Add(bridge.Secrets, "HALCYON__IMBRIDGE__CORE_CONNECTION_STRING", Connection(a, s, a.CoreSchema, 0));
                 Add(bridge.Secrets, "HALCYON__IMBRIDGE__OFFLINE_SECRET", s[SecretNames.OfflineHookSecret]);
+                Add(bridge.Secrets, "HALCYON__IMBRIDGE__GRID_KEY", s[SecretNames.GridKey]);
                 Add(bridge.Secrets, "HALCYON__IMBRIDGE__XMPP_COMPONENT_SECRET", s[SecretNames.XmppComponentSecret]);
                 Add(bridge.Secrets, "HALCYON__IMBRIDGE__XMPP_ADMIN_PASSWORD", s[SecretNames.XmppAdminPassword]);
                 if (s.Has(SecretNames.ImBridgeValkeyPassword))

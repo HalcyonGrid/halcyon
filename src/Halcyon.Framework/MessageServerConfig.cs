@@ -45,6 +45,16 @@ namespace Halcyon.Framework
         public string UserSendKey = String.Empty;
         public string UserServerURL = String.Empty;
 
+        /// <summary><c>allow_insecure_grid_key="true"</c>: start with the literal <c>null</c> as a key anyway (handoff brief 64). Off by default.</summary>
+        public bool AllowInsecureGridKey;
+
+        /// <summary>The check of this server's four keys (the send and the receive key of the user server and of the grid server, each on its own); a <see cref="GridKeyCheck.Problem"/> means do not start.</summary>
+        public GridKeyCheck CheckGridKeys()
+        {
+            return GridKeySettings.Check("MessagingServer_Config.xml", AllowInsecureGridKey, true,
+                ("user_send_key", UserSendKey), ("user_recv_key", UserRecvKey), ("grid_send_key", GridSendKey), ("grid_recv_key", GridRecvKey));
+        }
+
         public MessageServerConfig(string description, string filename)
         {
             m_configMember =
@@ -59,17 +69,17 @@ namespace Halcyon.Framework
                                                 "Default User Server URI",
                                                 "http://127.0.0.1:" + ConfigSettings.DefaultUserServerHttpPort.ToString() + "/", false);
             m_configMember.addConfigurationOption("user_send_key", ConfigurationOption.ConfigurationTypes.TYPE_STRING,
-                                                "Key to send to user server", "null", false);
+                                                "Key to send to user server", String.Empty, false);
             m_configMember.addConfigurationOption("user_recv_key", ConfigurationOption.ConfigurationTypes.TYPE_STRING,
-                                                "Key to expect from user server", "null", false);
+                                                "Key to expect from user server", String.Empty, false);
             m_configMember.addConfigurationOption("default_grid_server",
                                                 ConfigurationOption.ConfigurationTypes.TYPE_STRING_NOT_EMPTY,
                                                 "Default Grid Server URI",
                                                 "http://127.0.0.1:" + ConfigSettings.DefaultGridServerHttpPort.ToString() + "/", false);
             m_configMember.addConfigurationOption("grid_send_key", ConfigurationOption.ConfigurationTypes.TYPE_STRING,
-                                                "Key to send to grid server", "null", false);
+                                                "Key to send to grid server", String.Empty, false);
             m_configMember.addConfigurationOption("grid_recv_key", ConfigurationOption.ConfigurationTypes.TYPE_STRING,
-                                                "Key to expect from grid server", "null", false);
+                                                "Key to expect from grid server", String.Empty, false);
 
             m_configMember.addConfigurationOption("database_connect", ConfigurationOption.ConfigurationTypes.TYPE_STRING,
                                                 "Connection String for Database", String.Empty, false);
@@ -80,6 +90,8 @@ namespace Halcyon.Framework
                                                 "Use SSL? true/false", ConfigSettings.DefaultMessageServerHttpSSL.ToString(), false);
             m_configMember.addConfigurationOption("published_ip", ConfigurationOption.ConfigurationTypes.TYPE_STRING,
                                                 "My Published IP Address", "127.0.0.1", false);
+            m_configMember.addConfigurationOption(GridKeySettings.AllowInsecureSetting, ConfigurationOption.ConfigurationTypes.TYPE_BOOLEAN,
+                                                "Start with the literal key null (insecure)? true/false", "False", true);
         }
 
         public bool handleIncomingConfiguration(string configuration_key, object configuration_result)
@@ -88,6 +100,9 @@ namespace Halcyon.Framework
             {
                 case "default_user_server":
                     UserServerURL = (string) configuration_result;
+                    break;
+                case "allow_insecure_grid_key":
+                    AllowInsecureGridKey = (bool) configuration_result;
                     break;
                 case "user_send_key":
                     UserSendKey = (string) configuration_result;

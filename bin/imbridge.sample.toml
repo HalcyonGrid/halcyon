@@ -43,6 +43,9 @@
     # cannot send a header, so this is the only thing that tells a region from anyone else: treat it like a password and rotate it by
     # changing it here and in each region. A SECRET (HALCYON__IMBRIDGE__OFFLINE_SECRET or offline_secret_file).
 
+    # The grid key: the regions' [Network] grid_send_key. The bridge sends it as the Authorization header of every instant message it hands a
+    # region, and a region refuses the message without it (handoff brief 64). REQUIRED: a bridge without it does not start. A SECRET (HALCYON__IMBRIDGE__GRID_KEY or grid_key_file).
+
     # What happens to an offline message the bridge does not consume (every IM for an avatar who is not logged in arrives here when
     # the regions' OfflineMessageURL is this bridge, and only the ones for a linked avatar's phone are used). The bridge and Halcyon's
     # built-in offline message service are EXCLUSIVE on a grid: run one or the other, never both, and the bridge never calls the service.

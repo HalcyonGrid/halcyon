@@ -66,7 +66,7 @@ namespace Halcyon.ImBridge.Tests
         {
             string[] problems = Problems(new ImBridgeSettings { Token = "im-bridge-contract-test-token-01" });
 
-            foreach (string key in new[] { "core_connection_string", "offline_secret", "service_avatar_id", "xmpp_domain", "xmpp_server_host", "xmpp_component_secret", "user_server_url", "grid_server_url" })
+            foreach (string key in new[] { "core_connection_string", "offline_secret", "grid_key", "service_avatar_id", "xmpp_domain", "xmpp_server_host", "xmpp_component_secret", "user_server_url", "grid_server_url" })
                 Assert.That(problems, Has.Some.Contain(key), key);
         }
 

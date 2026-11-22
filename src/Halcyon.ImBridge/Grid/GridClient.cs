@@ -34,13 +34,16 @@ namespace Halcyon.ImBridge.Grid
         private readonly string m_gridServerUrl;
         private readonly TimeSpan m_callTimeout;
         private readonly TimeSpan m_regionTimeout;
+        private readonly string m_gridKey;
 
-        public GridClient(string userServerUrl, string gridServerUrl, TimeSpan callTimeout, TimeSpan regionTimeout)
+        /// <param name="gridKey">The grid key the regions expect on a <c>grid_instant_message</c> call (<c>Authorization: Basic base64(key:key)</c>, checked before the region reads the body: handoff brief 64 stage a). Null or empty sends none, and a region refuses the call.</param>
+        public GridClient(string userServerUrl, string gridServerUrl, TimeSpan callTimeout, TimeSpan regionTimeout, string gridKey = null)
         {
             m_userServerUrl = userServerUrl.TrimEnd('/');
             m_gridServerUrl = gridServerUrl.TrimEnd('/');
             m_callTimeout = callTimeout;
             m_regionTimeout = regionTimeout;
+            m_gridKey = gridKey;
 
             // Inside the grid, never through a proxy and never following a redirect; each call carries its own timeout, so the client's is off.
             m_http = new HttpClient(new SocketsHttpHandler { UseProxy = false, AllowAutoRedirect = false })
@@ -196,7 +199,7 @@ namespace Halcyon.ImBridge.Grid
 
             try
             {
-                Hashtable reply = await CallAsync("http://" + region.Host + ":" + region.HttpPort, "grid_instant_message", data, m_regionTimeout, cancellationToken).ConfigureAwait(false);
+                Hashtable reply = await CallAsync("http://" + region.Host + ":" + region.HttpPort, "grid_instant_message", data, m_regionTimeout, cancellationToken, m_gridKey).ConfigureAwait(false);
                 return reply["success"] is string success && String.Equals(success, "TRUE", StringComparison.Ordinal);
             }
             catch (GridCallException e)
@@ -222,7 +225,7 @@ namespace Halcyon.ImBridge.Grid
         /// a reply that must be a struct. <see cref="GridCallException"/> names <c>timeout</c>, <c>unreachable</c> or <c>bad reply</c>; the user server's access-denied is
         /// told apart by the caller.
         /// </summary>
-        private async Task<Hashtable> CallAsync(string baseUrl, string method, Hashtable data, TimeSpan timeout, CancellationToken cancellationToken)
+        private async Task<Hashtable> CallAsync(string baseUrl, string method, Hashtable data, TimeSpan timeout, CancellationToken cancellationToken, string gridKey = null)
         {
             byte[] body;
             try
@@ -243,11 +246,17 @@ namespace Halcyon.ImBridge.Grid
                     using (ByteArrayContent content = new ByteArrayContent(body))
                     {
                         content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("text/xml");
-                        using (HttpResponseMessage response = await m_http.PostAsync(baseUrl + Util.XmlRpcRequestPrefix(method), content, limit.Token).ConfigureAwait(false))
+                        using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, baseUrl + Util.XmlRpcRequestPrefix(method)) { Content = content })
                         {
-                            if (!response.IsSuccessStatusCode)
-                                throw new GridCallException("bad reply");
-                            text = await response.Content.ReadAsStringAsync(limit.Token).ConfigureAwait(false);
+                            // A call to a region carries the grid key as the region's interregion calls do; the user and grid servers are called as they always were.
+                            if (!String.IsNullOrEmpty(gridKey))
+                                request.Headers.TryAddWithoutValidation("Authorization", Util.GenerateHttpAuthorization(gridKey));
+                            using (HttpResponseMessage response = await m_http.SendAsync(request, limit.Token).ConfigureAwait(false))
+                            {
+                                if (!response.IsSuccessStatusCode)
+                                    throw new GridCallException("bad reply");
+                                text = await response.Content.ReadAsStringAsync(limit.Token).ConfigureAwait(false);
+                            }
                         }
                     }
                 }

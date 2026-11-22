@@ -54,6 +54,21 @@ namespace Halcyon.Framework.Servers.HttpServer
             get { return m_xmlrpcMethod; }
         }
 
+        /// <summary>The fault text of a method that threw: the same short message for every handler and every exception. The exception goes to the log, never to the caller.</summary>
+        public const string InternalErrorFaultString = "Internal error";
+
+        /// <summary>
+        /// Decides from the request's headers alone, before the body is read (handoff brief 64 stage a): false answers <c>401</c> and the handler never runs. Null accepts every request.
+        /// The interregion handlers use it for the grid key.
+        /// </summary>
+        public Func<System.Collections.Specialized.NameValueCollection, bool> Authorize { get; set; }
+
+        /// <summary>
+        /// The most bytes of body the handler reads; 0 (the default) reads whatever arrives, as every handler always has. A request that declares more, or sends more without declaring it,
+        /// is answered <c>413</c> without being read to the end. Checked after <see cref="Authorize"/>.
+        /// </summary>
+        public long MaxRequestBytes { get; set; }
+
         public override byte[] Handle(string path, Stream request, OSHttpRequest httpRequest, OSHttpResponse httpResponse)
         {
             XmlRpcRequest xmlRpcRequest = null;
@@ -61,10 +76,31 @@ namespace Halcyon.Framework.Servers.HttpServer
             string requestBody = null;
             byte[] response;
 
-            Encoding encoding = Encoding.UTF8;
-            StreamReader streamReader = new StreamReader(request, encoding);
-            requestBody = streamReader.ReadToEnd();
-            streamReader.Close();
+            if (Authorize != null && !Authorize(httpRequest.Headers))
+            {
+                m_log.WarnFormat("[XMLRPC STREAM HANDLER]: {0} from untrusted peer {1}: refused before its body was read", httpRequest.Url.AbsolutePath, httpRequest.RemoteIPEndPoint);
+                httpResponse.StatusCode = 401;
+                httpResponse.ContentType = "text/plain";
+                return new byte[0];
+            }
+
+            if (MaxRequestBytes > 0)
+            {
+                if (!RestStreamHandler.TryReadBounded(request, httpRequest.ContentLength, MaxRequestBytes, out requestBody))
+                {
+                    m_log.WarnFormat("[XMLRPC STREAM HANDLER]: {0} from {1}: body over {2} bytes, refused unread", httpRequest.Url.AbsolutePath, httpRequest.RemoteIPEndPoint, MaxRequestBytes);
+                    httpResponse.StatusCode = 413;
+                    httpResponse.ContentType = "text/plain";
+                    return new byte[0];
+                }
+            }
+            else
+            {
+                Encoding encoding = Encoding.UTF8;
+                StreamReader streamReader = new StreamReader(request, encoding);
+                requestBody = streamReader.ReadToEnd();
+                streamReader.Close();
+            }
 
             try
             {
@@ -72,7 +108,8 @@ namespace Halcyon.Framework.Servers.HttpServer
             }
             catch (XmlException e)
             {
-                m_log.ErrorFormat("[XMLRPC STREAM HANDLER]: XmlRpc request failed to deserialize: {0} -> {1}", e, requestBody);
+                // Never the body: it can carry a key or a password.
+                m_log.ErrorFormat("[XMLRPC STREAM HANDLER]: XmlRpc request from {0} failed to deserialize ({1} characters): {2}", httpRequest.RemoteIPEndPoint, requestBody.Length, e.Message);
                 xmlRpcRequest = null;
             }
 
@@ -92,18 +129,14 @@ namespace Halcyon.Framework.Servers.HttpServer
                     }
                     catch(Exception e)
                     {
-                        string errorMessage = 
-                            String.Format(
-                                "Requested method [{0}] from {1} threw exception: {2} {3}",
-                                methodName, httpRequest.RemoteIPEndPoint.Address, e.Message, e.StackTrace);
+                        // The exception, with the caller's address, goes to the log; the caller gets a fixed message and never an exception's text or stack (handoff brief 64 stage a).
+                        m_log.ErrorFormat("[XMLRPC STREAM HANDLER]: Requested method [{0}] from {1} threw exception: {2}", methodName, httpRequest.RemoteIPEndPoint.Address, e);
 
-                        m_log.ErrorFormat("[XMLRPC STREAM HANDLER]: {0}", errorMessage);
-                        
                         // if the registered XmlRpc method threw an exception, we pass a fault-code along
                         xmlRpcResponse = new XmlRpcResponse();
-                        
+
                         // Code probably set in accordance with http://xmlrpc-epi.sourceforge.net/specs/rfc.fault_codes.php
-                        xmlRpcResponse.SetFault(-32603, errorMessage);
+                        xmlRpcResponse.SetFault(-32603, InternalErrorFaultString);
                     }
                 }
                 else

@@ -100,6 +100,8 @@ namespace Halcyon.Region.ClientStack
             m_httpServer = new BaseHttpServer(m_httpServerPort, null);
             m_httpServer.HostName = m_networkServersInfo.HostName; 
             m_httpServer.PublicUrl = m_networkServersInfo.PublicUrl;
+            // A POST to "/" names its XML-RPC method inside the body, so the body has to be read to know whom it is for: never more than this (handoff brief 64 stage a).
+            m_httpServer.MaxXmlRpcRequestBytes = Halcyon.Region.CoreModules.ServiceConnectors.Interregion.InterregionBounds.XmlRpcControlBytes;
             MainServer.AddHttpServer(m_httpServer);
             HealthHttpHandler.Register(m_httpServer, Health);
 

@@ -95,6 +95,9 @@ namespace Halcyon.Configuration.Tests
             "Network.default_location_x", "Network.default_location_y", "Startup.storage_plugin",
             // The region's HTTPS listener is removed (ADR 0030): the keys are gone from the shipped sample; [Network] public_url replaces them.
             "Network.http_listener_ssl", "Network.http_listener_cn", "Network.http_listener_sslport", "Network.http_listener_ssl_cert",
+            // The grid key has no default (handoff brief 64 stage a): the sample used to set the four keys to the literal "null", which nothing refused. It no longer sets them (they are
+            // commented out with how to make one), and a region with no grid_send_key or grid_recv_key does not start.
+            "Network.grid_send_key", "Network.grid_recv_key", "Network.user_send_key", "Network.user_recv_key",
         };
 
         /// <summary>

@@ -181,7 +181,7 @@ namespace Halcyon.Region.Framework.Scenes
         {
             if (CheckAuthorization(httpRequest, httpResponse))
             {
-                return UnpackMessageAndCallHandler(request, httpResponse, this.HandleNeighborPing);
+                return UnpackMessageAndCallHandler(request, httpRequest, httpResponse, this.HandleNeighborPing);
             }
             else
             {
@@ -193,7 +193,7 @@ namespace Halcyon.Region.Framework.Scenes
         {
             if (CheckAuthorization(httpRequest, httpResponse))
             {
-                return UnpackMessageAndCallHandler(request, httpResponse, this.HandleNeighborUp);
+                return UnpackMessageAndCallHandler(request, httpRequest, httpResponse, this.HandleNeighborUp);
             }
             else
             {
@@ -205,7 +205,7 @@ namespace Halcyon.Region.Framework.Scenes
         {
             if (CheckAuthorization(httpRequest, httpResponse))
             {
-                return UnpackMessageAndCallHandler(request, httpResponse, this.HandleNeighborDown);
+                return UnpackMessageAndCallHandler(request, httpRequest, httpResponse, this.HandleNeighborDown);
             }
             else
             {
@@ -233,15 +233,16 @@ namespace Halcyon.Region.Framework.Scenes
         /// <param name="httpResponse"></param>
         /// <param name="handler"></param>
         /// <returns></returns>
-        private string UnpackMessageAndCallHandler(Stream request, OSHttpResponse httpResponse, Action<SimpleRegionInfo> handler)
+        private string UnpackMessageAndCallHandler(Stream request, OSHttpRequest httpRequest, OSHttpResponse httpResponse, Action<SimpleRegionInfo> handler)
         {
             try
             {
+                // A neighbour's region info is a few hundred bytes: the key has been checked, and no more than the control bound is read (handoff brief 64 stage a).
                 byte[] binaryLLSD;
-                using (MemoryStream ms = new MemoryStream())
+                if (!Halcyon.Region.CoreModules.ServiceConnectors.Interregion.InterregionBounds.TryRead(request, httpRequest, Halcyon.Region.CoreModules.ServiceConnectors.Interregion.InterregionBounds.ControlBytes, out binaryLLSD))
                 {
-                    request.CopyTo(ms);
-                    binaryLLSD = ms.ToArray();
+                    httpResponse.StatusCode = 413;
+                    return "Too large";
                 }
 
                 OSDMap regionInfoPackage = (OSDMap)OSDParser.DeserializeLLSDBinary(binaryLLSD);
@@ -255,8 +256,10 @@ namespace Halcyon.Region.Framework.Scenes
             }
             catch (Exception e)
             {
+                // The caller gets a fixed message; the exception and the caller's address go to the log (handoff brief 64 stage a).
+                _log.ErrorFormat("[SURROUNDING REGIONS]: A neighbour message from {0} could not be handled: {1}", httpRequest?.RemoteIPEndPoint, e);
                 httpResponse.StatusCode = 500;
-                return "OnHeartbeatReceived: Error: " + e.ToString();
+                return "Error";
             }
         }
 

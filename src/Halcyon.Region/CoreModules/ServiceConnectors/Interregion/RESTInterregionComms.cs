@@ -144,14 +144,27 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
 
         protected virtual void AddHTTPHandlers()
         {
-            m_aScene.CommsManager.HttpServer.AddHTTPHandler("/agent/", AgentHandler);
-            m_aScene.CommsManager.HttpServer.AddHTTPHandler("/object/", ObjectHandler);
+            // The grid key and the body bound are checked by the server from the headers, before the body of a /agent/ or /object/ call is read (handoff brief 64 stage a);
+            // the handlers check the key again themselves (they are public, and tests call them directly).
+            m_aScene.CommsManager.HttpServer.AddHTTPHandler("/agent/", AgentHandler, Guard(InterregionBounds.AgentBytes));
+            m_aScene.CommsManager.HttpServer.AddHTTPHandler("/object/", ObjectHandler, Guard(InterregionBounds.ObjectBytes));
 
-            //new handlers for the Thoosa/protobuf creation messages
+            //new handlers for the Thoosa/protobuf creation messages: each checks the key before it touches the body, and reads no more than its bound
             m_aScene.CommsManager.HttpServer.AddStreamHandler(new BinaryStreamHandler("POST", "/object2/", DoObject2Post));
             m_aScene.CommsManager.HttpServer.AddStreamHandler(new BinaryStreamHandler("DELETE", "/object2/", DoObject2Delete));
             m_aScene.CommsManager.HttpServer.AddStreamHandler(new BinaryStreamHandler("PUT", "/agent2/", DoAgent2Put));
             m_aScene.CommsManager.HttpServer.AddStreamHandler(new BinaryStreamHandler("GET", "/agent2/", DoWaitScenePresence));
+        }
+
+        private HttpHandlerGuard Guard(long maxBytes)
+        {
+            return new HttpHandlerGuard { Authorize = headers => Util.CheckHttpAuthorization(_gridSendKey, headers), MaxRequestBytes = maxBytes };
+        }
+
+        /// <summary>For tests: registers the handlers on the scene's HTTP server without enabling the module (<c>Initialize</c> does that from the configuration).</summary>
+        public void AddHTTPHandlers_Unittest()
+        {
+            AddHTTPHandlers();
         }
 
         #endregion /* IRegionModule */
@@ -833,7 +846,24 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                 return "Invalid Parameters";
             }
 
-            ObjectPostMessage message = ProtoBuf.Serializer.Deserialize<ObjectPostMessage>(request);
+            byte[] body;
+            if (!InterregionBounds.TryRead(request, httpRequest, InterregionBounds.Object2Bytes, out body))
+            {
+                httpResponse.StatusCode = 413;
+                return "Too large";
+            }
+
+            ObjectPostMessage message;
+            try
+            {
+                message = ProtoBuf.Serializer.Deserialize<ObjectPostMessage>(new MemoryStream(body));
+            }
+            catch (Exception ex)
+            {
+                m_log.InfoFormat("[REST COMMS]: object message from {0} could not be read: {1}", httpRequest.RemoteIPEndPoint.Address, ex.Message);
+                httpResponse.StatusCode = 400;
+                return "Invalid Request";
+            }
 
             if (message == null)
             {
@@ -856,9 +886,10 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
             }
             catch (Exception ex)
             {
+                // The exception goes to the log; the caller is told only that the object could not be read (handoff brief 64 stage a).
                 m_log.InfoFormat("[REST COMMS]: exception on deserializing scene object {0}", ex);
                 httpResponse.StatusCode = 500;
-                return ex.Message;
+                return "Error";
             }
 
             if (CheckNonceID(nonceID))
@@ -966,7 +997,24 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
             }
 
             ulong createdOn = Util.GetLongTickCount();
-            AgentPutMessage message = ProtoBuf.Serializer.Deserialize<AgentPutMessage>(request);
+            byte[] body;
+            if (!InterregionBounds.TryRead(request, httpRequest, InterregionBounds.Agent2Bytes, out body))
+            {
+                httpResponse.StatusCode = 413;
+                return "Too large";
+            }
+
+            AgentPutMessage message;
+            try
+            {
+                message = ProtoBuf.Serializer.Deserialize<AgentPutMessage>(new MemoryStream(body));
+            }
+            catch (Exception ex)
+            {
+                m_log.InfoFormat("[REST COMMS]: agent message from {0} could not be read: {1}", httpRequest.RemoteIPEndPoint.Address, ex.Message);
+                httpResponse.StatusCode = 400;
+                return "Invalid Request";
+            }
 
             if (message == null)
             {

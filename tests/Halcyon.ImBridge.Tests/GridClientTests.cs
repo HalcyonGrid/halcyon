@@ -117,6 +117,33 @@ namespace Halcyon.ImBridge.Tests
         }
 
         [Test]
+        public async Task AnImCarriesTheGridKeyAsTheRegionsAuthorizationHeaderAndTheUserAndGridServerCallsDoNot()
+        {
+            // Handoff brief 64 stage a: a region refuses grid_instant_message without Authorization: Basic base64(key:key), so the bridge is a sender that must send it.
+            using (GridClient keyed = new GridClient(m_grid.Url, m_grid.Url, TimeSpan.FromSeconds(3), TimeSpan.FromMilliseconds(400), "a-real-grid-key"))
+            {
+                m_grid.AddUser("Bob", "Builder", Bob);
+                m_grid.Agents[Bob] = (true, 5);
+                FakeRegion region = m_grid.AddRegion(5);
+
+                Assert.That(await keyed.DeliverAsync(new GridIm(Alice, "Alice Liddell", Bob, "hi", 1), CancellationToken.None), Is.EqualTo(DeliveryResult.Delivered));
+
+                Assert.That(region.Authorizations.Single(), Is.EqualTo(Halcyon.Framework.Util.GenerateHttpAuthorization("a-real-grid-key")));
+            }
+        }
+
+        [Test]
+        public async Task AnImWithNoGridKeyConfiguredSendsNoHeader()
+        {
+            m_grid.Agents[Bob] = (true, 5);
+            FakeRegion region = m_grid.AddRegion(5);
+
+            await m_client.DeliverAsync(new GridIm(Alice, "Alice Liddell", Bob, "hi", 1), CancellationToken.None);
+
+            Assert.That(region.Authorizations.Single(), Is.Empty);
+        }
+
+        [Test]
         public async Task ACharacterXmlCannotCarryIsRemovedNotFatal()
         {
             m_grid.Agents[Bob] = (true, 5);

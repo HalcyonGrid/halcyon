@@ -47,6 +47,15 @@ namespace Halcyon.Framework
         public bool HttpSSL = ConfigSettings.DefaultUserServerHttpSSL;
         public uint DefaultUserLevel = 0;
 
+        /// <summary><c>allow_insecure_grid_key="true"</c>: start with the literal <c>null</c> as a key anyway (handoff brief 64). Off by default.</summary>
+        public bool AllowInsecureGridKey;
+
+        /// <summary>The check of this server's two keys, each on its own; a <see cref="GridKeyCheck.Problem"/> means do not start.</summary>
+        public GridKeyCheck CheckGridKeys()
+        {
+            return GridKeySettings.Check("UserServer_Config.xml", AllowInsecureGridKey, true, ("grid_send_key", GridSendKey), ("grid_recv_key", GridRecvKey));
+        }
+
         public string LibraryName = String.Empty;
         public string LibraryXmlfile = String.Empty;
         public string CurrencySymbol = String.Empty;
@@ -116,9 +125,9 @@ namespace Halcyon.Framework
                                                 "Default Grid Server URI",
                                                 "http://127.0.0.1:" + ConfigSettings.DefaultGridServerHttpPort + "/", false);
             m_configMember.addConfigurationOption("grid_send_key", ConfigurationOption.ConfigurationTypes.TYPE_STRING,
-                                                "Key to send to grid server", "null", false);
+                                                "Key to send to grid server", String.Empty, false);
             m_configMember.addConfigurationOption("grid_recv_key", ConfigurationOption.ConfigurationTypes.TYPE_STRING,
-                                                "Key to expect from grid server", "null", false);
+                                                "Key to expect from grid server", String.Empty, false);
 
             m_configMember.addConfigurationOption("default_authentication_server",
                                                 ConfigurationOption.ConfigurationTypes.TYPE_STRING_NOT_EMPTY,
@@ -160,6 +169,9 @@ namespace Halcyon.Framework
 
             m_configMember.addConfigurationOption("currency_symbol", ConfigurationOption.ConfigurationTypes.TYPE_STRING,
                                                 "The currency symbol string to show in the viewer in place of L$", String.Empty, true);
+
+            m_configMember.addConfigurationOption(GridKeySettings.AllowInsecureSetting, ConfigurationOption.ConfigurationTypes.TYPE_BOOLEAN,
+                                                "Start with the literal key null (insecure)? true/false", "False", true);
 
         }
 
@@ -220,6 +232,9 @@ namespace Halcyon.Framework
                     break;
                 case "currency_symbol":
                     CurrencySymbol = (string)configuration_result;
+                    break;
+                case "allow_insecure_grid_key":
+                    AllowInsecureGridKey = (bool)configuration_result;
                     break;
             }
 
