@@ -117,6 +117,7 @@ namespace Halcyon.Region.Tests.CoreModules
             Caps caps = RegisterCapsFor("[Startup]\naperture_server_port = {port}\naperture_server_caps_token = \"t\"\n", out scene, out aperture);
             try
             {
+                Assert.That(caps.RefusalReason, Is.Null, "Aperture answered: the agent proceeds");
                 Assert.That(caps.CapsHandlers.ContainsCap("ViewerAsset"), Is.True);
                 string viewerAsset = caps.CapsHandlers["ViewerAsset"].ExternalHandlerURL;
                 Assert.That(viewerAsset, Does.Contain("/CAPS/HTT/"));
@@ -132,7 +133,7 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
-        public void WhenApertureCannotBeReachedNoAssetCapabilityIsOfferedAndTheSimulatorServesNone()
+        public void WhenApertureCannotBeReachedTheAgentIsRefusedWithAFixedReasonAndNothingIsRegistered()
         {
             Scene scene = SceneHelper.CreateScene(9159, 1000, 1000);
             try
@@ -150,6 +151,8 @@ namespace Halcyon.Region.Tests.CoreModules
                 Caps caps = new Caps(scene.CommsManager.HttpServer, "caps-path", UUID.Random(), "localhost");
 
                 Assert.DoesNotThrow(() => module.RegisterCaps(caps.AgentID, caps));
+                Assert.That(caps.RefusalReason, Is.EqualTo("This grid's asset service is unavailable. Please try again later."), "the fixed reason, with no address, port or token in it");
+                Assert.That(caps.CapsHandlers.ContainsCap("UploadBakedTexture"), Is.False, "nothing else is registered for a refused agent");
                 Assert.That(caps.CapsHandlers.ContainsCap("ViewerAsset"), Is.False);
                 Assert.That(caps.CapsHandlers.ContainsCap("GetTexture"), Is.False);
                 Assert.That(caps.CapsHandlers.ContainsCap("GetMesh"), Is.False, "the simulator has no GetMesh of its own to fall back to");

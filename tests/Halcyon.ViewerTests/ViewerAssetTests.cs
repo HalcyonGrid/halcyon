@@ -252,12 +252,12 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         /// <summary>
-        /// The one narrow exception to that retirement (review of brief 19): Cool VL Viewer decides UDP or HTTP when it queues a request, and asks for terrain assets and wearables
-        /// before it has read its capabilities. An agent that has not fetched its seed capability is served over UDP (within a minute of login); once it has, it is told no.
-        /// The client here is given a seed address that goes nowhere, so the region sees an agent that has not read its capabilities, until the test reads them.
+        /// A viewer that asks for an asset by ID over UDP before it has read its capabilities (Cool VL Viewer does, on a grid that looks like OpenSim) is told the asset is missing, as is one
+        /// that has read them: Halcyon does not work around it (owner decision, docs/legacy-viewer-paths.md). The client here is given a seed address that goes nowhere, so the region sees
+        /// an agent that has not read its capabilities, until the test reads them.
         /// </summary>
         [Test]
-        public async Task AnAssetByIdIsSentOverUdpToAnAgentThatHasNotFetchedItsSeedAndNotAfter()
+        public async Task AnAssetByIdOverUdpIsRefusedToAnAgentThatHasNotFetchedItsSeedAndToOneThatHas()
         {
             AssetBase animation = World.AddAsset(AssetType.Animation, AnimationBytes, "udp before the seed test animation");
 
@@ -265,15 +265,40 @@ namespace Halcyon.IntegrationTests.Viewer
             await using (ViewerSession viewer = await ViewerSession.LogIn(World, account, seedCapabilityForClient: "http://127.0.0.1:1/seed"))
             {
                 (int? status, byte[] data) = await RequestAssetByIdOverUdp(viewer, animation);
-                Assert.That(status, Is.EqualTo(0), "an agent that has not read its capabilities is served over UDP. " + World.Logs());
-                Assert.That(data, Is.EqualTo(AnimationBytes));
+                Assert.That(status, Is.EqualTo(-2), "an agent that has not read its capabilities is told the asset is missing. " + World.Logs());
+                Assert.That(data, Is.Empty);
 
-                // The viewer now reads its capabilities: it has ViewerAsset, so it is told no.
+                // The viewer now reads its capabilities: it has ViewerAsset, so it is told no, as before.
                 Assert.That(await viewer.Capability("ViewerAsset"), Is.Not.Null);
                 (int? after, byte[] afterData) = await RequestAssetByIdOverUdp(viewer, animation);
                 Assert.That(after, Is.EqualTo(-2), "an agent that has its capabilities and ViewerAsset is not served over UDP");
                 Assert.That(afterData, Is.Empty);
             }
+        }
+
+        /// <summary>
+        /// Aperture is mandatory (owner decision, 2026-11-22): a region whose Aperture does not answer refuses an arriving agent with a fixed reason instead of letting it in to a world it cannot load
+        /// anything of. The extra region here is pointed at a port nothing listens on; the shared world's own region, whose Aperture runs, is untouched. The user server then does what it always does
+        /// with a start region that refuses: it places the viewer in a default region, here the shared one (the reason itself reaches a viewer only when every region it tries refuses, which this world
+        /// cannot arrange without stopping the shared Aperture; <c>CapabilitiesRefusalTests</c> covers the reason up to the region's answer).
+        /// </summary>
+        [Test]
+        public async Task ARegionWhoseApertureDoesNotAnswerRefusesTheLoginWithAFixedReasonAndTheViewerIsNotPlacedInIt()
+        {
+            int deadAperturePort = ChildProcess.FreeTcpPort();
+            int x = TestGrid.UniqueRegionXBlock(3) + 1;
+            string name = "No Aperture " + x;
+            ChildProcess region = await World.StartRegion(name, x, config => config.Configs["Startup"].Set("aperture_server_port", deadAperturePort));
+
+            // A returning account: a first login ignores the start location (ViewerWorld.CreateReturningAccount).
+            ViewerAccount account = await World.CreateReturningAccount();
+            await using (ViewerSession viewer = await ViewerSession.LogIn(World, account, "uri:" + name + "&128&128&30"))
+            {
+                Assert.That(viewer.Client.Network.CurrentSim.Name, Is.Not.EqualTo(name), "the viewer is not placed in a region that cannot give it assets");
+                Assert.That(await viewer.Capability("ViewerAsset"), Is.Not.Null, "the region it is in offers ViewerAsset");
+            }
+
+            Assert.That(region.Output(), Does.Contain("refusing incoming root agent").And.Contain("This grid's asset service is unavailable. Please try again later."), "the region refused with the fixed reason");
         }
 
         [Test]

@@ -162,7 +162,21 @@ namespace Halcyon.Region.Framework.Connection
                 }
             }
 
-            ICapsControl capsControl = _capsModule.CreateCaps(circuitData.AgentID, circuitData.CapsPath);
+            ICapsControl capsControl;
+            try
+            {
+                capsControl = _capsModule.CreateCaps(circuitData.AgentID, circuitData.CapsPath);
+            }
+            catch (CapsRefusedException)
+            {
+                // A connection without capabilities is not kept: the next try would be told the agent is already connected.
+                lock (_connectionsByUserId)
+                {
+                    _connectionsByUserId.Remove(circuitData.AgentID);
+                }
+                throw;
+            }
+
             conn.SetCapsControl(capsControl);
 
             return conn;

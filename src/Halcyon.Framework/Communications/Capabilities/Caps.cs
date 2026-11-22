@@ -30,7 +30,6 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
-using System.Threading;
 using log4net;
 using LibreMetaverse;
 using Halcyon.Framework;
@@ -106,42 +105,24 @@ namespace Halcyon.Framework.Communications.Capabilities
             get { return m_httpListener; }
         }
         
+        /// <summary>
+        /// Set by a module that finds the agent cannot be given a session (Aperture, which serves every asset, could not be reached: <c>AssetCapsModule</c>): a short, fixed reason a viewer
+        /// shows on its login screen, with no internal detail. The capabilities module then removes these capabilities and the region refuses the agent with this reason. Null when nothing refused.
+        /// </summary>
+        public string RefusalReason { get; set; }
+
         public CapsHandlers CapsHandlers
         {
             get { return m_capsHandlers; }
         }
 
-        private readonly TimeProvider m_time;
-        private readonly DateTimeOffset m_createdAt;
-        private int m_seedFetched;
-
-        public Caps(IHttpServer httpServer, string capsPath, UUID agent, string regionName, TimeProvider time = null)
+        public Caps(IHttpServer httpServer, string capsPath, UUID agent, string regionName)
         {
             m_capsObjectPath = capsPath;
             m_httpListener = httpServer;
             m_agentID = agent;
             m_regionName = regionName;
             m_capsHandlers = new CapsHandlers(httpServer);
-            m_time = time ?? TimeProvider.System;
-            m_createdAt = m_time.GetUtcNow();
-        }
-
-        /// <summary>How long ago these capabilities were made: the agent's login, or its arrival in the region.</summary>
-        public TimeSpan Age
-        {
-            get { return m_time.GetUtcNow() - m_createdAt; }
-        }
-
-        /// <summary>True once the viewer has asked the seed capability for its capability list: from then on it has the list, so what it offers is what it uses.</summary>
-        public bool SeedFetched
-        {
-            get { return Volatile.Read(ref m_seedFetched) != 0; }
-        }
-
-        /// <summary>Records that the viewer has fetched the seed capability's list.</summary>
-        public void MarkSeedFetched()
-        {
-            Volatile.Write(ref m_seedFetched, 1);
         }
 
         /// <summary>

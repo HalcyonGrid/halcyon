@@ -4106,15 +4106,27 @@ namespace Halcyon.Region.Framework.Scenes
 
                 try
                 {
-                    m_connectionManager.NewConnection(agent, by);
-                }
-                catch (Connection.ConnectionAlreadyEstablishedException e)
-                {
-                    m_log.WarnFormat("[SCENE]: Agent {0} is already connected, forcing disconnect", agent.FullName);
-                    e.ExistingConnection.Terminate(true);
+                    try
+                    {
+                        m_connectionManager.NewConnection(agent, by);
+                    }
+                    catch (Connection.ConnectionAlreadyEstablishedException e)
+                    {
+                        m_log.WarnFormat("[SCENE]: Agent {0} is already connected, forcing disconnect", agent.FullName);
+                        e.ExistingConnection.Terminate(true);
 
-                    //this should now succeed
-                    m_connectionManager.NewConnection(agent, by);
+                        //this should now succeed
+                        m_connectionManager.NewConnection(agent, by);
+                    }
+                }
+                catch (CapsRefusedException refused)
+                {
+                    // A capabilities module found the agent cannot be given a session (Aperture, which serves every asset, did not answer). The reason is a fixed text; the cause is in the log.
+                    reason = refused.Message;
+                    m_log.WarnFormat("[SCENE]: Region {0} refusing incoming {1} agent {2} {3} {4}: {5}",
+                                        RegionInfo.RegionName, (agent.child ? "child" : "root"),
+                                        agent.FirstName, agent.LastName, agent.AgentID, reason);
+                    return false;
                 }
 
                 // rewrite session_id

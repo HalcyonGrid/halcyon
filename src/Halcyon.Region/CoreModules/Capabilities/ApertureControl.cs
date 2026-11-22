@@ -204,7 +204,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
                 delay += delay;
             }
 
-            m_log.ErrorFormat("[APERTURE] No Aperture instance acknowledged the registration of a capability ({0}): the avatar is offered no texture, mesh or asset capabilities.",
+            m_log.ErrorFormat("[APERTURE] No Aperture instance acknowledged the registration of a capability ({0}): the agent is refused a session.",
                 String.Join(", ", instances));
             return false;
         }

@@ -122,6 +122,15 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
             m_scene.EventManager.TriggerOnRegisterCaps(agentId, caps);
 
+            // A module that cannot give this agent a session (Aperture did not answer) says so with a reason: nothing of the agent's is kept, whatever the other modules registered is released
+            // through the deregistration they already handle, and the caller refuses the agent with the reason.
+            if (caps.RefusalReason != null)
+            {
+                string reason = caps.RefusalReason;
+                RemoveCaps(agentId);
+                throw new CapsRefusedException(reason);
+            }
+
             return new CapsControl(agentId, this);
         }
 
