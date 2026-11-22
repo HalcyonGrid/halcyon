@@ -80,6 +80,21 @@ What that costs a crossing, measured on 2026-11-22 against the baseline below:
   compile, the first time the script runs in that region process. The vehicle scenarios, whose script holds the sled's motor, were clean at the baseline's limits. A crossing checks an object's owner against the user service,
   which caches a profile for five minutes: the first crossing of an owner's object in a region costs one profile read, the rest none.
 
+### What the review of stage b added to the arrival (not measured on a grid)
+
+These were added after the measurements above, and the machine they were written on could not run the grid (no containers), so **none of the figures below is a measurement of a crossing**; the 63a numbers above are the
+baseline to compare against when the viewer tests are next run.
+
+- **Each attachment of an arriving avatar costs one read of the inventory store** (its item must be the avatar's own object, [security.md](security.md#found-in-review-of-stage-b-and-fixed)): an indexed read by id, a few
+  tenths of a millisecond to a millisecond against a database on the grid's network, so some 1 to 15 ms for an avatar with 5 to 15 attachments. It is part of the `attachments` phase (which contains the rezzing, itself
+  several writes per attachment), which runs **before** the release call, so it lengthens the arrival by that much. There is no cheaper source: no inventory is kept in memory (ADR inventory/0002 point 8), and an
+  inventory read that fails drops that attachment and does not wait. If `attachments` grows in the next run of the fixture, the reads are the first thing to batch (the MySQL storage has no multi-item read yet).
+- **The release call no longer waits on the grid server when the departing region is a known neighbour** (it was already free then), and when it is not, the record resolved at arrival (in the background) is used; the
+  retry that follows a failed resolution runs on a background thread.
+- **A teleport's circuit carries no group table** (the region sets it to null on arrival, so that the sender's word about powers is never applied), so `LLClientView.Start()` reads the avatar's group memberships from the
+  groups database once per teleport arrival (before stage b a teleport arrival used the table the sender put in the circuit and made no read), and a child agent update that names an active group the avatar is not in
+  costs at most one more per 10 s. Neither read is measured.
+
 ## The check
 
 `CrossingSmoothnessTests` (`tests/Halcyon.ViewerTests/`) is the check that tells how smooth a crossing is and fails when it gets worse. It is a measurement fixture on the two regions of the seed world (the same archives

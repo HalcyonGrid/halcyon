@@ -520,8 +520,8 @@ a region still cannot tell that a message came from the neighbour it names (that
 4. **A neighbour message (heartbeat, up, down) is believed for its region handle only.** The region the message names must be one **the grid server has registered** near this one (one grid query for the draw-distance
    neighbourhood, serialised, answered for every message that arrived before it began; a neighbour that registers and announces itself moments after another lookup is still found), and what the region keeps and
    later POSTs its grid key to is **the grid's record** of it, never the host and ports in the message. A heartbeat from a neighbour already known needs no query; an up message always re-reads the grid (a
-   restarted neighbour may have moved); a down message is believed only for a neighbour the region knows; a message about the region itself, a handle the grid does not know, or a grid that cannot be asked is
-   `403`. Before, a forged message made the region POST its grid key to an address the caller chose.
+   restarted neighbour may have moved); a down message is believed only for a neighbour the region knows (for any other handle there is nothing to forget and it is answered `200`); **a message about the region itself (up, heartbeat or down), and an up
+   message or heartbeat about a handle the grid does not know or when the grid cannot be asked, is `403`**. Before, a forged message made the region POST its grid key to an address the caller chose.
 5. **A remote object is bounded, stripped and owner-checked.** `/object2/` counts the parts in a pass over the serialised form that **builds nothing** (it reads each field's tag and skips its bytes, and stops as soon as the count passes the bound) and refuses more than **256** (`400`) before the body is deserialised; an attachment the same. What this bounds: the number of parts, and so the memory a body of many small entries could make the region allocate (measured: 300,000 empty child entries, a 600 KB body, allocated 165 MB when the count came after the deserialise, which is some 9 GB for a 32 MiB body, and allocate almost nothing now). What it does not bound: the size of each part, which is the body's own limit (32 MiB for `/object2/`, the child agent update's for an attachment).
    **The compiled scripts it carries are dropped**: Phlox has no bytecode verifier (nothing checks that a bytecode is the compilation of its asset, or safe to run), so the receiving region loads each script from its
    asset and compiles it itself, and the senders no longer attach bytecode. **The owner must be an account the user service knows, or the group the object is deeded to**, with strict access control on or off
@@ -536,21 +536,74 @@ a region still cannot tell that a message came from the neighbour it names (that
   left; a check against the sender needs a confirmation from the sender, which is stage c's authenticated channel); a script's **state** (its variables and position: data for the compiled script, bounded by the VM's
   own limits) crosses as the sender wrote it; the **appearance** of an update (what the viewer draws) and the avatar's **position, velocity and control flags** are the sender's. `DELETE /agent/<id>/<handle>/` still closes
   any agent's connection in a region for a holder of the key (a kick): the receiving end cannot yet tell a departing region's close of a child agent from a forged one.
-- **An attachment's inventory item is not checked** (that it is an item the avatar owns and wears). The seam for it exists, is tested and does nothing: `Scene.IncomingAttachmentValidator`. See the questions below.
+- **That an attachment is one the avatar is wearing is still the sender's claim.** The region now checks that the item an attachment names is an object in the avatar's own inventory and is not worn already (below), but
+  not that the avatar had put that item on: a holder of the key can name any object item of the avatar's (it must be owned in every part by the avatar). Saving that attachment (when the avatar detaches it or logs
+  out) writes the object into that item. See the questions below.
+- **A script's saved state is checked against the script it runs on, not trusted** (below), but the script is whichever asset the object's inventory item names (the sender's claim, as for the object's owner and permissions).
 - **The session check trusts the user server and its key**, and a confirmed session is believed for 10 s: an avatar who logs out and in again within that window is still accepted on the old session in the same
   region (the old session's holder is the same account).
 - **Local arrivals (regions of one process) are not checked**, and **the check of a session is not a check of the sender**: the holder of a leaked session id and the key can still arrive as that avatar.
 
 **Questions for the owner** (each with a recommendation; the code takes the safe side).
 
-- *Attachments, the inventory check.* Validating that an incoming attachment's item is in the avatar's inventory and is worn (as at login) costs an inventory-service read per attachment on the arrival's
-  critical path (up to 38 per avatar). **Recommendation: do not add it before stage c**; the owner-in-every-part check bounds what a forged attachment can be to something owned by the avatar who is present, and
-  stage c's signed message is what makes the rest of the update believable. If wanted sooner, set `Scene.IncomingAttachmentValidator` to a check against a cached list of the avatar's worn item ids.
+- *Attachments, "worn".* The inventory check that was asked about here is made (the item is the avatar's own, an object, not worn already: below). Checking that the avatar *wears* the item needs the avatar's stored
+  appearance, and a teleport saves the appearance before the attachments have all been written to it (the code says so where it saves it again after the crossing), so the check would drop legitimate attachments.
+  **Recommendation: leave it to stage c's signed message**; the remaining forgery is bounded to an object item the avatar owns being overwritten with an object the avatar owns.
 - *Permissions of a crossing object.* Making an object carry only the owner and permissions it left with needs the sender's confirmation (a callback or a signed body). **Recommendation: stage c's signature
   covers it**; until then the owner must exist and everything else is the sender's claim.
 - *Compiled scripts on the wire.* They are dropped, so a script is compiled on the receiving region the first time it runs there (the compiled cache is shared by asset id afterwards). If that proves too slow for a
   vehicle that crosses into a region it has never been in, **the recommendation is to accept bytecode again only when stage c's signature says it came from a region of the grid**, not to add a verifier.
 - *The `/object/` route.* Removed. If an older release in your grid still sends to it (none of this repository's senders does), restore it only behind the same checks as `/object2/`.
+
+### Found in review of stage b, and fixed
+
+A reviewer with no part in the work read the change and found the following; each was confirmed by a test (red first where a test could fail before the change, else by a mutant: the commit says which) before it was fixed.
+
+1. **`/object2/` accepted an attachment** (an object whose root part is attached), wore it for its owner when the owner was in the region, and wrote it into that avatar's stored appearance; the item an attachment named
+   was never checked, and saving or dropping that attachment writes to, or deletes, that inventory item. **Now:** an attachment on `/object2/` is `400` before it is built into the scene or recorded for a later
+   delete, and `Scene.IncomingCreateObject` refuses one too (the in-process path). In a child agent update each attachment's item must be **in the avatar's own inventory, an object (not a link or a notecard), and not
+   already worn** (nor named twice in the update), or **that attachment is dropped and the avatar is not**; a temporary attachment (a script's `llAttachToAvatarTemp`) has no item and is not looked up; an inventory
+   that cannot be read is a no. Halcyon keeps no inventory in memory (ADR inventory/0002 point 8), so this is one indexed read of the inventory store per attachment, on the `attachments` phase of the arrival
+   ([crossings.md](crossings.md#what-the-review-of-stage-b-added-to-the-arrival-not-measured-on-a-grid)). The seam `Scene.IncomingAttachmentValidator`, which nothing set, is gone (an abstraction needs two implementations).
+2. **The part count did not bound memory.** The count was taken after the deserialiser had built a snapshot for every repeated child entry, so a body of empty entries (two bytes each) allocated about 550 bytes an entry
+   (measured: 300,000 entries, 165 MB; a 32 MiB body is some 9 GB). **Now** the count is taken on the wire format before anything is built (stated in item 5 above).
+3. **The remote presences of an update were an unbounded amplifier.** Each region of the list that was not a known neighbour was one synchronous question to the grid server (3 s when it does not answer) on the handler's
+   thread, and an error reply left a negative entry in the lookup cache for 15 minutes that was never pruned. **Now** the list is deduplicated, cut to **32** regions (a 512 m draw distance is 24 around), and one update
+   may ask the grid server about at most **12** regions it does not already know, in at most **5 s**; the lookup cache holds **512** answers at most (expired ones go first, then the oldest), a found region 15 minutes and a
+   real "no such region" answer **60 s**; a grid server that could not be asked is never remembered (it was not, and a test pins it). *Not done as asked:* preferring the registered-regions snapshot, which covers 512 m of
+   this region, where an avatar's presences reach farther, and costs a query to the grid server per update where the lookup cache is free.
+4. **The release call depended on the grid at the moment of release.** With the grid server unreachable and the departing region not a known neighbour it was never sent and the departing region rolled the crossing
+   back after 10 s with the viewer already here. **Now** the departing region is resolved when the avatar arrives (free for a known neighbour, in the background otherwise), the release goes to that record, and if
+   nothing could be resolved it is tried again every 2.5 s for 7 s; a region that never resolves is never called.
+5. **The session check had no concurrency limit** (every question holds a thread for up to 3 s when the user server is slow). **Now** at most **16** run at once and the rest are refused at once. Found on the way and
+   **not changed here:** the user server's `check_auth_session` flushes the avatar's cached profile and checks again on every mismatch, so questions naming a real avatar id with invented sessions are a profile reload
+   each; a per-avatar limit on that flush is the fix and belongs to the user server (see the questions).
+6. **A failed grid query was repeated by every waiter** (eight waiters: eight queries, each held under the lock for the full timeout), **an up message about a registered neighbour was a grid query and an up event each
+   time** (21 messages: 21 queries), and **the region's own handle was tested after the grid was asked**. **Now** a failed query answers its waiters and the lookups of the next 2 s "no such region"; an up message about
+   a neighbour that announced itself within 5 s is answered as a heartbeat; the own-handle test comes first and a message about the region itself is `403` for up, heartbeat **and down** (a down about itself used to be `200`).
+7. **A child agent update naming an active group the avatar is not in re-read the groups database every time, and a failed read failed the whole update.** **Now** at most one re-read per avatar per 10 s, and a failure
+   keeps the table the client has and does not fail the update. *The reviewer's third point was wrong:* the re-read reads before it clears and readers take the same lock, so a failed read leaves the old table and no
+   reader sees an empty one.
+8. **An unknown owner was looked up (up to three tries) every time one of their objects arrived.** **Now** an owner the user service did not produce is remembered 60 s (1,024 at most); a lookup that throws, or an owner who
+   is found, is never remembered. **The outage case:** with the user server down and the owner not in the region's profile cache, a crossing of that owner's object is refused (the object goes back) and, once the answer was
+   "not found", for up to 60 s after the user server is back. **Objects of a bot's owner (a profile that exists only in the region the bot lives in) and of an owner loaded from an archive who is not an account of this
+   grid cannot cross** (the rule of item 5 above, which the review only made explicit).
+9. **A flood of creates or cancels with invented nonces could push an honest crossing's record out of the 256**, so its later cancel was refused and the object duplicated at the destination. **Now** a full store drops
+   recorded cancels first (a cancel record never drops a rezzed one) and, for a new create only, the oldest rezzed create; **a create being handled is never dropped**, and when nothing can be dropped the new record is
+   refused (a create gets `503`, a cancel `403`: a bounded failure of that request, not of a crossing under way). What remains: a flood of *successful* creates of real objects (an owner the grid knows) can age out the
+   rezzed records of honest crossings once every recorded cancel is gone.
+10. **A script's saved state was trusted.** The state that crosses with an object was loaded as written: an instruction pointer past the code, a script state the script does not have, a call frame that names no
+    function of the script, a queued event with the wrong number of arguments, or a lying memory count. Outside a tick the execution scheduler catches only `VMException`, and the master scheduler **disables the
+    script engine of the whole region on any other exception**, so such a state could stop every script in a region (found by reading the scheduler; `FindEvent` with a state number the script does not have throws
+    an `IndexOutOfRangeException`, pinned by a test; the scheduler has no test harness of its own); a negative memory count lets a script allocate far past its 128 KiB limit (pinned: `MemoryInfo` takes any count it
+    is given); and a call frame allocated an array of the size its function names (a number from the wire) before the locals it carried replaced it (measured: three frames of 5,000,000 locals, 120 MB; now none).
+    **Now** `RuntimeStateValidator` checks a loaded state against the compiled script before it is used: the instruction pointer and every return address inside the code, the script state and a queued event's
+    transition among the script's states, the globals the number the script has, every call frame naming a function of the script (a constant of its pool or one of its events) with its own number of locals, the top
+    frame being the top of the call stack, every queued event having as many arguments as its handler takes (in any state that has one), the sizes of the stacks, queue and listens, the run state being one, and the
+    memory count being at least what the state holds (recounted from the script, its globals, operands and frames) and at most the script's limit; a state that holds more than a script may is refused. **A state that
+    fails is not used: the script starts as a new one**, as for a state that could not be read. Every state the VM writes passes with its memory count unchanged (tested on a finished script, one in the middle of four
+    calls and one with queued events). What this does not check: the *types* of values (a wrong type throws inside a tick, where the scheduler stops that one script), and that the state is the one the script would
+    have reached (it is the script's own data; the script is whichever asset the object's item names, which is the sender's claim).
 
 ## A user who is not in a group is not a member of it
 
