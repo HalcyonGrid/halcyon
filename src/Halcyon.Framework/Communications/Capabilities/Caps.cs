@@ -105,6 +105,12 @@ namespace Halcyon.Framework.Communications.Capabilities
             get { return m_httpListener; }
         }
         
+        /// <summary>
+        /// Set by a module that finds the agent cannot be given a session (Aperture, which serves every asset, could not be reached: <c>AssetCapsModule</c>): a short, fixed reason a viewer
+        /// shows on its login screen, with no internal detail. The capabilities module then removes these capabilities and the region refuses the agent with this reason. Null when nothing refused.
+        /// </summary>
+        public string RefusalReason { get; set; }
+
         public CapsHandlers CapsHandlers
         {
             get { return m_capsHandlers; }

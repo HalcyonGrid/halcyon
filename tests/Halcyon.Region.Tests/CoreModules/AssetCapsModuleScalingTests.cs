@@ -272,7 +272,7 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
-        public void WhenNoInstanceAnswersNoAssetCapabilityIsOfferedAndTheLoginIsNotRefused()
+        public void WhenNoInstanceAnswersTheAgentIsRefusedAndNoCapabilityIsRegistered()
         {
             AssetCapsModule module = Module(TwoInstances, A, B);
             m_cluster[A].Up = false;
@@ -285,11 +285,12 @@ namespace Halcyon.Region.Tests.CoreModules
                 Assert.That(log.Messages.Any(m => m.Contains("[APERTURE]")), Is.True, "an error is logged");
             }
 
+            Assert.That(caps.RefusalReason, Is.EqualTo(AssetCapsModule.ApertureUnavailableReason));
             Assert.That(caps.CapsHandlers.ContainsCap("GetTexture"), Is.False);
             Assert.That(caps.CapsHandlers.ContainsCap("ViewerAsset"), Is.False);
             Assert.That(caps.CapsHandlers.ContainsCap("GetMesh"), Is.False);
-            Assert.That(caps.CapsHandlers.ContainsCap("UploadBakedTexture"), Is.True, "the rest of the region's capabilities are untouched");
-            Assert.That(m_cluster[A].Attempts, Is.GreaterThan(1), "it tried more than once");
+            Assert.That(caps.CapsHandlers.ContainsCap("UploadBakedTexture"), Is.False, "nothing is registered for a refused agent");
+            Assert.That(m_cluster[A].Attempts, Is.GreaterThan(1), "the existing retry budget is used, once");
             Assert.DoesNotThrow(() => module.DeregisterCaps(caps.AgentID, caps));
         }
 

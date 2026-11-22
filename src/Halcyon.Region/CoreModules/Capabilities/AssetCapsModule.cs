@@ -76,6 +76,9 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
         private const string m_uploadBakedTexturePath = "0010/";
 
+        /// <summary>What a viewer is told when the region cannot give an agent a session because no Aperture instance answered: fixed, and no internal detail.</summary>
+        public const string ApertureUnavailableReason = "This grid's asset service is unavailable. Please try again later.";
+
         public AssetCapsModule() : this(null, null)
         {
         }
@@ -186,10 +189,11 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
             // One Aperture capability serves GetTexture, GetMesh and ViewerAsset (ADR 0027 point 8): Aperture's asset
             // route reads which asset type a viewer wants from the query ("?animatn_id=", "?texture_id=", "?mesh_id="), so
-            // one capability, one pause queue and one bandwidth limit cover all three. The simulator serves none of it,
-            // and when no Aperture instance acknowledges the registration none of them is offered. The login is not refused:
-            // the UDP texture path is kept (docs/legacy-viewer-paths.md item 1), and an agent whose capabilities lack ViewerAsset is still
-            // served an asset by ID over UDP (UdpAssetFallback), so a viewer that falls back to UDP for want of the capability keeps working.
+            // one capability, one pause queue and one bandwidth limit cover all three. The simulator serves none of it.
+            // Aperture is mandatory (ADR 0027): when no instance acknowledges the registration the agent is refused a session
+            // (Caps.RefusalReason, read by CapabilitiesModule.CreateCaps) instead of being left with an avatar that cannot load
+            // anything, and nothing else is registered for it.
+            bool registered = false;
             try
             {
                 string localBase = GetApertureBaseURL(caps);
@@ -215,17 +219,25 @@ namespace Halcyon.Region.CoreModules.Capabilities
                         // bandwidth between them, and pausing the texture capability pauses meshes as well.
                         caps.RegisterHandler("GetMesh", externalURL);
                     }
+
+                    registered = true;
                 }
                 else
                 {
-                    m_log.ErrorFormat("[APERTURE] Aperture could not be reached to register caps on region {0}.", caps.RegionName);
+                    m_log.ErrorFormat("[APERTURE] Aperture could not be reached to register caps on region {0}: agent {1} is refused a session.", caps.RegionName, agentID);
                 }
             }
             catch (Exception e)
             {
                 m_log.ErrorFormat(
-                    "[APERTURE] Could not register caps with Aperture on region {0}: {1}",
-                    caps.RegionName, e.Message);
+                    "[APERTURE] Could not register caps with Aperture on region {0}: {1}: agent {2} is refused a session.",
+                    caps.RegionName, e.Message, agentID);
+            }
+
+            if (!registered)
+            {
+                caps.RefusalReason = ApertureUnavailableReason;
+                return;
             }
 
             IRequestHandler requestHandler;
@@ -254,7 +266,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
         public void DeregisterCaps(UUID agentID, Caps caps)
         {
             // GetTexture is registered exactly when the capability was acknowledged (and GetMesh and ViewerAsset share its ID);
-            // nothing is offered, and so nothing to remove, when Aperture was down at login.
+            // nothing is offered, and so nothing to remove, for an agent that was refused because Aperture could not be reached.
             if (m_control == null || !caps.CapsHandlers.ContainsCap("GetTexture"))
                 return;
 
