@@ -388,6 +388,24 @@ CREATE TABLE `parcel_environment` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 --
+-- Table structure for table `region_terrain_materials` (region upgrade 4, handoff brief 61, ADR 0043)
+--
+-- The region's four terrain PBR material ids and the overrides of the four slots. One row per region that ever had a material set or an override; no row
+-- means textures, as before. The legacy terrain columns of regionsettings are never overwritten by a material id. See database/upgrades/rdb/0004.
+--
+
+CREATE TABLE `region_terrain_materials` (
+  `region_id` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL,
+  `material_1` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
+  `material_2` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
+  `material_3` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
+  `material_4` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
+  `overrides` blob NULL,
+  `updated` int unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`region_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
+
+--
 -- Table structure for table `schema_version`
 --
 -- The upgrade scripts in database/upgrades/<series>/ that this database has had, one row each. The core dump creates this table
@@ -406,6 +424,7 @@ CREATE TABLE IF NOT EXISTS `schema_version` (
 INSERT IGNORE INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('rdb', 1, 'utf8mb4-resident-text', UTC_TIMESTAMP());
 INSERT IGNORE INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('rdb', 2, 'extended-environment', UTC_TIMESTAMP());
 INSERT IGNORE INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('rdb', 3, 'script-environment-overrides', UTC_TIMESTAMP());
+INSERT IGNORE INTO `schema_version` (`series`, `version`, `name`, `applied`) VALUES ('rdb', 4, 'terrain-pbr-materials', UTC_TIMESTAMP());
 
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 

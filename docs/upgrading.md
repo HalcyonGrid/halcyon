@@ -19,6 +19,14 @@ release notes name each item). Items are newest first within their release. This
    It applies the numbered scripts the database has not had, records each one, and is safe to repeat ([database.md](database.md#upgrading-a-database) has the list).
 3. **Read the items below** for the release you are going to, then start the grid servers and the regions.
 
+## Terrain PBR: run region database upgrade 4 (handoff brief 61)
+
+A region can have four PBR materials on its terrain ([ADR 0043](adr/0043-terrain-pbr.md), [pbr-materials.md](pbr-materials.md#terrain)). **Run `hc-database --upgrade --type rdb` on every region database before
+starting a region of this release**: region upgrade 4 adds one table, `region_terrain_materials` (nothing existing is changed or read, no row is written, `regionsettings` is not touched; safe to run twice; a
+database made from the current dump has it already). Until a region's database has had it the feature is off and not announced: the region logs one error that says to run the upgrade, serves no `ModifyRegion`
+capability and does not announce `PBRTerrainEnabled` or `PBRTerrainTransformsEnabled`, and everything else in the region is as before. A region that never has a material set stores nothing new and behaves exactly as it did.
+
+
 ## Security: a user with no presence who is not in a group is no longer a member
 
 **Nothing to do.** The permissions module treated a user the region had no avatar for (the offline owner of a script) as a member of **every** group for the checks that only ask "is a member": group-shared objects (modify,

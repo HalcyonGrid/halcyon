@@ -128,6 +128,15 @@ namespace Halcyon.Region.Framework.Interfaces
 
         /// <summary>Deletes a parcel's row; called when the parcel itself is removed.</summary>
         void RemoveParcelExtEnvironment(UUID parcelID);
+        /// <summary>The region's terrain PBR materials and overrides, or null when no row was ever stored (database region upgrade 4: <c>region_terrain_materials</c>). Throws when the table cannot be read.</summary>
+        StoredTerrainMaterials LoadTerrainMaterials(UUID regionID);
+
+        /// <summary>Writes the region's terrain materials and overrides in one statement (insert or replace); never touches <c>regionsettings</c>.</summary>
+        void StoreTerrainMaterials(UUID regionID, StoredTerrainMaterials value);
+
+        /// <summary>Deletes the region's row (no set and no override: textures, as before).</summary>
+        void ClearTerrainMaterials(UUID regionID);
+
 #if USE_REGION_ENVIRONMENT_DATA
         RegionEnvironmentData LoadRegionEnvironmentData(UUID regionID);
         void StoreRegionEnvironmentData(RegionEnvironmentData env);

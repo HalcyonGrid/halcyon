@@ -69,7 +69,7 @@ namespace Halcyon.Testing
         public void StoreLandObject(ILandObject Parcel) { m_inner.StoreLandObject(Parcel); }
         public void RemoveLandObject(UUID globalID) { m_inner.RemoveLandObject(globalID); }
         public List<LandData> LoadLandObjects(UUID regionUUID) { return m_inner.LoadLandObjects(regionUUID); }
-        public void StoreRegionSettings(RegionSettings rs) { m_inner.StoreRegionSettings(rs); }
+        public void StoreRegionSettings(RegionSettings rs) { System.Threading.Interlocked.Increment(ref m_settingsStores); m_inner.StoreRegionSettings(rs); }
         public RegionSettings LoadRegionSettings(UUID regionUUID) { return m_inner.LoadRegionSettings(regionUUID); }
         public string LoadRegionEnvironmentString(UUID regionID) { return m_inner.LoadRegionEnvironmentString(regionID); }
         public void StoreRegionEnvironmentString(UUID regionID, string data) { m_inner.StoreRegionEnvironmentString(regionID, data); }
@@ -79,6 +79,47 @@ namespace Halcyon.Testing
         public List<StoredEnvironment> LoadParcelExtEnvironments(UUID regionID) { return m_inner.LoadParcelExtEnvironments(regionID); }
         public void StoreParcelExtEnvironment(StoredEnvironment environment) { m_inner.StoreParcelExtEnvironment(environment); }
         public void RemoveParcelExtEnvironment(UUID parcelID) { m_inner.RemoveParcelExtEnvironment(parcelID); }
+        /// <summary>While true every call about the terrain materials throws (a table that cannot be read, a database that is away).</summary>
+        public volatile bool TerrainMaterialsFailing;
+
+        /// <summary>The calls to the terrain material methods (failed ones included).</summary>
+        public int TerrainMaterialLoads { get { return System.Threading.Volatile.Read(ref m_terrainLoads); } }
+        public int TerrainMaterialStores { get { return System.Threading.Volatile.Read(ref m_terrainStores); } }
+        public int TerrainMaterialClears { get { return System.Threading.Volatile.Read(ref m_terrainClears); } }
+
+        private int m_terrainLoads;
+        private int m_terrainStores;
+        private int m_terrainClears;
+
+        /// <summary>The calls to <see cref="StoreRegionSettings"/> (the legacy terrain textures are saved there).</summary>
+        public int RegionSettingsStores { get { return System.Threading.Volatile.Read(ref m_settingsStores); } }
+
+        private int m_settingsStores;
+
+        public StoredTerrainMaterials LoadTerrainMaterials(UUID regionID)
+        {
+            System.Threading.Interlocked.Increment(ref m_terrainLoads);
+            if (TerrainMaterialsFailing)
+                throw new InvalidOperationException("the terrain materials cannot be read");
+            return m_inner.LoadTerrainMaterials(regionID);
+        }
+
+        public void StoreTerrainMaterials(UUID regionID, StoredTerrainMaterials value)
+        {
+            System.Threading.Interlocked.Increment(ref m_terrainStores);
+            if (TerrainMaterialsFailing)
+                throw new InvalidOperationException("the terrain materials cannot be written");
+            m_inner.StoreTerrainMaterials(regionID, value);
+        }
+
+        public void ClearTerrainMaterials(UUID regionID)
+        {
+            System.Threading.Interlocked.Increment(ref m_terrainClears);
+            if (TerrainMaterialsFailing)
+                throw new InvalidOperationException("the terrain materials cannot be written");
+            m_inner.ClearTerrainMaterials(regionID);
+        }
+
         public void Shutdown() { m_inner.Shutdown(); }
 
         public void BulkStoreObjectInventories(IEnumerable<KeyValuePair<UUID, IEnumerable<TaskInventoryItem>>> objectInventories, IEnumerable<KeyValuePair<UUID, IEnumerable<UUID>>> deletedInventoryItems)

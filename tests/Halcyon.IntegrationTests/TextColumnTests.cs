@@ -122,6 +122,8 @@ namespace Halcyon.IntegrationTests
                 "rdb.parcel_environment.parcel_id", "rdb.parcel_environment.region_id", "rdb.parcel_environment.day_asset_id", "rdb.parcel_environment.day_name", "rdb.parcel_environment.day_cycle",
                 // Region upgrade 3 (brief 16, llSetEnvironment): what scripts set, LLSD of keys and numbers and ids.
                 "rdb.region_environment.script_overrides", "rdb.parcel_environment.script_overrides",
+                // Region upgrade 4 (brief 61): the terrain's materials, the region id and four material ids.
+                "rdb.region_terrain_materials.region_id", "rdb.region_terrain_materials.material_1", "rdb.region_terrain_materials.material_2", "rdb.region_terrain_materials.material_3", "rdb.region_terrain_materials.material_4",
             }));
             foreach (TextColumn column in mine)
             {
