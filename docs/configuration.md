@@ -1056,10 +1056,9 @@ attachments of 40 prims each, 42 groups, 20 wearable layers and 253 visual param
 
 | Endpoint | Methods | Bound | The largest body measured |
 | --- | --- | --- | --- |
-| `/agent/{id}/{handle}/` | `POST` (an agent circuit), `PUT`, `GET`, `DELETE` | 32 MiB | 13.3 MB (a `PUT` with 38 attachments); a `POST` with a full appearance is 444 bytes |
+| `/agent/{id}/{handle}/` | `POST` (an agent circuit), `PUT`, `DELETE` (`GET` and `/object/` are gone: handoff brief 64 stage b) | 32 MiB | 13.3 MB (a `PUT` with 38 attachments); a `POST` with a full appearance is 444 bytes |
 | `/agent2/{id}/{handle}/` | `PUT`, `GET` | 32 MiB (`PUT`) | 13.6 MB (protobuf, 38 attachments) |
-| `/object/` | `POST`, `PUT` | 64 MiB | 23.7 MB (256 prims, 100 scripts, XML in a JSON envelope) |
-| `/object2/{id}/{handle}/` | `POST`, `DELETE` | 32 MiB (`POST`) | 13.9 MB (256 prims, 100 scripts, protobuf) |
+| `/object2/{id}/{handle}/` | `POST`, `DELETE` | 32 MiB (`POST`); at most 256 parts, read before any part is built | 13.9 MB (256 prims, 100 scripts, protobuf) |
 | `/region2/heartbeat`, `/region2/regionup`, `/region2/regiondown` | `POST` | 16 KiB | a few hundred bytes (a region info) |
 | `/plus/claim_parcel`, `/plus/abandon_parcel` | `POST` | 16 KiB | two ids |
 | XML-RPC `expect_user`, `grid_instant_message`, `presence_update_bulk`, `terminate_friend`, `land_data`, `check`, `gridwide_host_ban`, `logoff_user` | `POST` at `/xmlrpc/<method>` | 1 MiB | `expect_user` 16 KB; `grid_instant_message` 6.7 KB; `presence_update_bulk` for 500 friends 129 KB |
@@ -1072,6 +1071,8 @@ A grid, user or messaging server, which has no interregion bounds of its own, re
 checked, in constant time) and are now reachable **only** at `/xmlrpc/<method>`, not as a method named in the body of a POST to `/`, which cannot be checked before the body is read. `logoff_user` is checked by the agent's
 secure session id or the region secret as before, and bounded; it is also reachable as a method named in the body of a POST to `/`, by design (it has its own check and takes no grid key, so the user server's call needs no header). A call that makes a handler throw is answered with the fixed fault `Internal error` (XML-RPC) or `Error`; the exception goes to the log with the caller's
 address, never to the caller. A bound is a ceiling for a sound sender and not a quota: raise one only with a measurement (`InterregionBounds` in `src/Halcyon.Region/CoreModules/ServiceConnectors/Interregion/`).
+
+Since handoff brief 64 stage b the receiving region also **believes less of a body that passes**: the arriving avatar's session is verified with the user server, a neighbour message is believed for its region handle only (the grid server's record of the neighbour is what is kept), a remote object is refused over 256 parts or without an owner the user service knows, and the compiled scripts, group powers and callback address in a message are never used ([security.md](security.md#what-the-grid-key-can-still-do-and-what-a-region-now-checks-itself-handoff-brief-64-stage-b)). No new setting: none of these can be switched off.
 
 ## The sample and the code
 

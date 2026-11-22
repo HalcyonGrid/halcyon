@@ -118,7 +118,13 @@ namespace Halcyon.Framework.Communications.Clients
             }
         }
 
-        public static bool VerifySession(string authurl, UUID userID, UUID sessionID)
+        /// <summary>
+        /// Asks the user server whether <paramref name="sessionID"/> is the current session of <paramref name="userID"/> (<c>check_auth_session</c>). The request carries the grid key in the
+        /// <c>Authorization</c> header, which the user server checks before it reads the body (handoff brief 64 stage b, item 1). Any failure to ask or to understand the answer is "no".
+        /// </summary>
+        /// <param name="gridKey">The caller's <c>grid_send_key</c>.</param>
+        /// <param name="timeoutMilliseconds">How long to wait: a region verifies an arriving avatar with this, so it is short.</param>
+        public static bool VerifySession(string authurl, UUID userID, UUID sessionID, string gridKey, int timeoutMilliseconds)
         {
             Hashtable requestData = new Hashtable();
             requestData["avatar_uuid"] = userID.ToString();
@@ -131,7 +137,7 @@ namespace Halcyon.Framework.Communications.Clients
 
             try
             {
-                XmlRpcResponse UserResp = UserReq.Send(Util.XmlRpcRequestURI(authurl, methodName), 10000);
+                XmlRpcResponse UserResp = UserReq.SendWithGridKey(Util.XmlRpcRequestURI(authurl, methodName), timeoutMilliseconds, gridKey);
 
                 Hashtable responseData = (Hashtable)UserResp.Value;
                 if (responseData.ContainsKey("auth_session") && responseData["auth_session"].ToString() == "TRUE")
@@ -145,8 +151,9 @@ namespace Halcyon.Framework.Communications.Clients
                     return false;
                 }
             }
-            catch (System.Net.WebException)
+            catch (Exception)
             {
+                // The user server did not answer, answered a fault, or answered something that is not a session check: not verified.
                 return false;
             }
         }

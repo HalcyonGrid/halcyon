@@ -16,7 +16,7 @@ namespace Halcyon.Region.Tests
     /// <summary>
     /// Handoff brief 64 stage a, item 3: the bounds on the interregion bodies are chosen from what a real avatar and a real object weigh on the wire, not guessed. The test builds them at
     /// the grid's own ceilings (a linkset of 256 prims, each with a full texture entry, media, a particle system and a task inventory; an avatar with a full outfit of 38 attachments,
-    /// 20 wearable layers and 253 visual parameters), serialises them exactly as the senders do (the protobuf <c>/object2/</c> and <c>/agent2/</c> bodies, the JSON <c>/object/</c> and
+    /// 20 wearable layers and 253 visual parameters), serialises them exactly as the senders do (the protobuf <c>/object2/</c> and <c>/agent2/</c> bodies, the JSON
     /// <c>/agent/</c> bodies, the XML-RPC <c>expect_user</c> request) and prints each size (the report quotes them: <c>--logger "console;verbosity=detailed"</c>).
     /// A script's state and bytecode are added as a stated allowance, because the script engine is not part of a unit test: <see cref="InterregionBounds.ScriptAllowanceBytes"/> per script (the VM's memory limit is
     /// 64 KiB, and its bytecode is smaller than its state).
@@ -92,16 +92,6 @@ namespace Halcyon.Region.Tests
             }
         }
 
-        private static int JsonObjectBytes(SceneObjectGroup group, int scripts)
-        {
-            OSDMap map = new OSDMap();
-            map["sog"] = OSD.FromString(SceneObjectSerializer.ToXml2Format(group, false));
-            map["extra"] = OSD.FromString(group.ExtraToXmlString());
-            map["pos"] = OSD.FromVector3(new Vector3(1, 2, 3));
-            map["avatars"] = OSD.FromInteger(0);
-            return Encoding.UTF8.GetByteCount(OSDParser.SerializeJsonString(map)) + scripts * InterregionBounds.ScriptAllowanceBytes * 4 / 3;   // XML holds the state and the bytecode as text (base64): 4/3
-        }
-
         private static AvatarAppearance FullAppearance()
         {
             AvatarAppearance appearance = new AvatarAppearance(UUID.Random());
@@ -160,16 +150,11 @@ namespace Halcyon.Region.Tests
 
             int typicalPb = ProtobufObjectBytes(typical, typicalScripts);
             int ceilingPb = ProtobufObjectBytes(ceiling, ceilingScripts);
-            int typicalJson = JsonObjectBytes(typical, typicalScripts);
-            int ceilingJson = JsonObjectBytes(ceiling, ceilingScripts);
 
             Report("/object2/ POST, 40 prims, 12 scripts (protobuf)", typicalPb, InterregionBounds.Object2Bytes);
             Report("/object2/ POST, 256 prims, 100 scripts (protobuf)", ceilingPb, InterregionBounds.Object2Bytes);
-            Report("/object/ POST, 40 prims, 12 scripts (JSON around XML)", typicalJson, InterregionBounds.ObjectBytes);
-            Report("/object/ POST, 256 prims, 100 scripts (JSON around XML)", ceilingJson, InterregionBounds.ObjectBytes);
 
             Assert.That(InterregionBounds.Object2Bytes, Is.GreaterThanOrEqualTo(ceilingPb * Headroom));
-            Assert.That(InterregionBounds.ObjectBytes, Is.GreaterThanOrEqualTo(ceilingJson * Headroom));
         }
 
         [Test]

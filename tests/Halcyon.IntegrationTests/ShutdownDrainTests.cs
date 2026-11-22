@@ -69,7 +69,7 @@ namespace Halcyon.IntegrationTests
             await StopAndWatch("the messaging server", grid.MessagingServer, grid.Endpoints.MessagingServerPort);
             await StopAndWatch("the grid server", grid.GridServer, grid.Endpoints.GridServerPort);
             await StopAndWatch("the user server", grid.UserServer, grid.Endpoints.UserServerPort,
-                () => Task.Run(() => AuthClient.VerifySession(grid.LoginUri, UUID.Random(), UUID.Random())));
+                () => Task.Run(() => AuthClient.VerifySession(grid.LoginUri, UUID.Random(), UUID.Random(), GridEndpoints.Key, 10000)));
         }
 
         [Test]

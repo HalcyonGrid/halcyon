@@ -134,11 +134,16 @@ namespace Halcyon.Grid.UserServer.Modules
             m_httpServer.AddHTTPHandler("login", ProcessHTMLLogin); 
             
             m_httpServer.AddXmlRPCHandler("login_to_simulator", XmlRpcLoginMethod);
-            m_httpServer.AddXmlRPCHandler("check_auth_session", XmlRPCCheckAuthSession, false);
 
             // New Style
             m_httpServer.AddStreamHandler(new XmlRpcStreamHandler("POST", Util.XmlRpcRequestPrefix("login_to_simulator"), XmlRpcLoginMethod));
-            m_httpServer.AddStreamHandler(new XmlRpcStreamHandler("POST", Util.XmlRpcRequestPrefix("check_auth_session"), XmlRPCCheckAuthSession));
+            // check_auth_session is the region's question "is this the current session of this avatar?" when an avatar arrives (handoff brief 64 stage b, item 1): it needs the grid key in the
+            // Authorization header, checked before the body is read, and is only here, not in the body-dispatched table above, which cannot see a header before the body is read.
+            string gridKey = m_config.GridSendKey;
+            m_httpServer.AddStreamHandler(new XmlRpcStreamHandler("POST", Util.XmlRpcRequestPrefix("check_auth_session"), XmlRPCCheckAuthSession)
+            {
+                Authorize = headers => Util.CheckHttpAuthorization(gridKey, headers),
+            });
         }
 
         /// <summary>The grid's login level and message of the day, in MySQL (<c>gridsettings</c>); null until <see cref="UseGridSettings"/>.</summary>

@@ -81,6 +81,18 @@ namespace Halcyon.Region.Data.Thoosa.Engines
             }
         }
 
+        public Halcyon.Region.Framework.Scenes.SceneObjectGroup DeserializeGroupFromBytes(byte[] serializedGroup, int maxParts)
+        {
+            using (MemoryStream ms = new MemoryStream(serializedGroup))
+            {
+                var snap = ProtoBuf.Serializer.Deserialize<Serialization.SceneObjectGroupSnapshot>(ms);
+                int parts = (snap.RootPart == null ? 0 : 1) + (snap.ChildParts == null ? 0 : snap.ChildParts.Length);
+                if (parts == 0 || parts > maxParts)
+                    throw new InvalidDataException("A scene object of " + parts + " parts is outside the accepted range (1 to " + maxParts + ").");
+                return snap.ToSceneObjectGroup();
+            }
+        }
+
         #endregion
     }
 }

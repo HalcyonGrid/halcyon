@@ -288,7 +288,7 @@ proxy):
 | `MessageServersConnector.cs` (7) | `region_startup`, `region_shutdown`, `agent_location`, `agent_leaving`, `register_messageserver`, `agent_change_region`, `deregister_messageserver` |
 | `UserServerFriendsModule.cs` (5) | `add_new_user_friend`, `remove_user_friend`, `update_user_friend_perms`, `get_user_friend_list`; REST `POST` `/get_user_friend_list2/` |
 
-`login_to_simulator` and `check_auth_session` have no trust check (they are the viewer's and the region's public methods); the first uses the
+`login_to_simulator` has no trust check (it is the viewer's public method; `check_auth_session`, the region's question about an arriving avatar's session, needs the grid key since handoff brief 64 stage b); the first uses the
 address for the ban list, the throttle and the stored address. `set_login_params` asked for a password and a god level, not an address (it was outside the admin API and ADR 0036); **it is removed** (brief 43 stage 2, ADR 0037): `PUT /v1/grid/login` replaces it, with the scope `grid:write`, and writes the grid's login level and message of the day into MySQL, `gridsettings`, so every copy of the user server obeys them ([scaling.md](scaling.md)).
 
 **What the header cannot do.** It cannot make a peer that is not a listed proxy anyone but itself. It cannot name a client that the
@@ -487,6 +487,70 @@ answered `500` to every request). (4) A grid key under 16 characters starts the 
 configuration, so it would have been sent as that text. (6) The XML-RPC call (`XmlRpcWire.Send`) never follows a redirect, so the key in its `Authorization` header cannot be carried to another host. (7) The grid
 server compared a region's registration keys with `==` (now constant time) and **wrote the received and the expected keys into its log** when a region failed to register; the line now names the region and no key.
 A start-up gate that exits on a failed key check cannot be driven from a test, so a source guard (`GridKeyStartupGateGuardTests`) holds each process's start-up to that call.
+
+## What the grid key can still do, and what a region now checks itself (handoff brief 64 stage b)
+
+Stage a made the key mandatory and checked it before any body was read. A holder of the real key could still log in as any avatar, rez any object, delete any object and point a region at an address of
+its choosing. Stage b makes the receiving region check **what it can know for itself** instead of believing a message, so that the key is no longer a licence for those things. **It does not replace the key**:
+a region still cannot tell that a message came from the neighbour it names (that is the signature of stage c); what changed is how much a message is believed once it is accepted.
+
+**Fixed, by item.**
+
+1. **An avatar that arrives over the wire must hold the session the user server minted.** Before, `expect_user` and `POST /agent/` registered whatever circuit the caller gave (the region had a session check,
+   `Scene.AuthenticateUser`, and never called it). Now both ask the user server (`check_auth_session`, carrying the grid key, a 3 s bound) before anything is registered; a confirmed answer is kept for **10 s** keyed by
+   avatar and session (`ArrivalSessionCheck`; at most 1024 kept), a refusal is never kept, and an avatar the user server does not confirm, or cannot be asked about, is refused with one fixed text for the viewer
+   ("This region could not verify your session. Please log in again.": no name, id or cause; the log has the cause). **A child agent is checked the same way** (it carries the avatar's session; a teleport and a
+   neighbour's child agent arrive through the same `POST /agent/`). **An arrival from another region of the same process is not asked about again** (the process is the trust boundary). The user server's
+   `check_auth_session` now needs the grid key in the `Authorization` header (checked before its body is read) and is no longer reachable as a method named in a POST to `/`; no sender other than a region's
+   session check exists, and the old release line never called it. A session is committed by the login before `expect_user` is sent, so the check sees it. *Cost, measured: see [crossings.md](crossings.md#what-the-region-checks-on-arrival-handoff-brief-64-stage-b).*
+2. **A child agent update's group powers, god level and attachments are not taken on the sender's word.** The group table in an update (`Groups`) is never applied, and neither is the group table in a circuit: the
+   region's client has the table its own groups service gave it; the update's **active group** is taken only when the avatar is a member of it there (one re-read of the membership when it is not, for an avatar
+   who joined a moment ago), **with the powers the groups service gave** (before, the active group's powers after a crossing were 0 until the viewer selected the group again, a defect this removes). The update's
+   **god level** is kept only for an account the permissions module calls a god, and **at most the level the user server has for the account** (an account it cannot produce gets 0). The **attachments** an update
+   carries are built with their part count bounded first (below), their compiled scripts dropped, and each must be an attachment **owned, in every part, by the arriving avatar**; at most 255 are considered.
+   **The remote presences** in an update (the regions the avatar already has a child agent in) keep **the grid's** host and ports for each, and one the grid does not know is dropped; and **the release call**
+   (the one that tells the departing region the viewer has arrived, and so carries the grid key) goes to the address **this region resolves** for the departing region, never the callback address the departing
+   region wrote in its message (a forged address was a way to make a region send its key to any host). `GET /agent/<id>/<handle>/` is gone: it returned a root agent's full data and the caps path of each
+   region it was in (a bearer secret) and turned the root agent into a child, and nothing in this repository called it.
+3. **`DELETE /object2/<id>/<handle>/` acts only on an object that came in through a create with that nonce.** The receiving region records each create (`PendingCrossingStore`: the region, the nonce, the object id) and
+   a delete is honoured for that object and nonce only, once; a delete that names an object the region already had is refused (`403`) and records nothing; a delete for a create that has not arrived records a
+   cancel for exactly that object and nonce, and the late create is then refused (`204`), as the sender intends. The store holds **256** records at most (the oldest goes first), **60 s** each, and nothing is added
+   for a call that failed its checks (a region of this process, a non-zero nonce and object id). A create whose body is another object than the one in its path is refused. Before, a holder of the key could remove any
+   object of a region by its id, and the store of "nonces to cancel" took any number of any nonce for five minutes.
+4. **A neighbour message (heartbeat, up, down) is believed for its region handle only.** The region the message names must be one **the grid server has registered** near this one (one grid query for the draw-distance
+   neighbourhood, serialised, answered for every message that arrived before it began; a neighbour that registers and announces itself moments after another lookup is still found), and what the region keeps and
+   later POSTs its grid key to is **the grid's record** of it, never the host and ports in the message. A heartbeat from a neighbour already known needs no query; an up message always re-reads the grid (a
+   restarted neighbour may have moved); a down message is believed only for a neighbour the region knows; a message about the region itself, a handle the grid does not know, or a grid that cannot be asked is
+   `403`. Before, a forged message made the region POST its grid key to an address the caller chose.
+5. **A remote object is bounded, stripped and owner-checked.** `/object2/` reads the number of parts from the serialised form **before any part is built** and refuses more than **256** (`400`); an attachment the same.
+   **The compiled scripts it carries are dropped**: Phlox has no bytecode verifier (nothing checks that a bytecode is the compilation of its asset, or safe to run), so the receiving region loads each script from its
+   asset and compiles it itself, and the senders no longer attach bytecode. **The owner must be an account the user service knows, or the group the object is deeded to**, with strict access control on or off
+   (`AuthorizeUserObject` used to return at once when `[Startup] StrictAccessControl` was off, which is the operator's choice for region and parcel rules and not a reason to take an unknown owner); an object with no
+   owner is refused. **`/object/` (an XML object, and "rez this inventory item as an attachment") is removed**: no sender in this repository used it, and with the key it rezzed any owner, permissions and scripts.
+
+**What stays trusted, honestly.**
+
+- **The key is still a bearer secret** that works for every request, in clear text on plain HTTP, and a holder can still send anything the receiving region cannot check for itself. In particular: **who a message
+  is from** (a holder of the key can announce itself as any registered neighbour, make a registered neighbour look down for up to a heartbeat (5 minutes) with a down message, and send an update for any avatar
+  who has a child agent here); the **owner, creator and permissions** of an object that crosses are the sender's claim (the region checks that the owner exists, not that the object had those permissions when it
+  left; a check against the sender needs a confirmation from the sender, which is stage c's authenticated channel); a script's **state** (its variables and position: data for the compiled script, bounded by the VM's
+  own limits) crosses as the sender wrote it; the **appearance** of an update (what the viewer draws) and the avatar's **position, velocity and control flags** are the sender's. `DELETE /agent/<id>/<handle>/` still closes
+  any agent's connection in a region for a holder of the key (a kick): the receiving end cannot yet tell a departing region's close of a child agent from a forged one.
+- **An attachment's inventory item is not checked** (that it is an item the avatar owns and wears). The seam for it exists, is tested and does nothing: `Scene.IncomingAttachmentValidator`. See the questions below.
+- **The session check trusts the user server and its key**, and a confirmed session is believed for 10 s: an avatar who logs out and in again within that window is still accepted on the old session in the same
+  region (the old session's holder is the same account).
+- **Local arrivals (regions of one process) are not checked**, and **the check of a session is not a check of the sender**: the holder of a leaked session id and the key can still arrive as that avatar.
+
+**Questions for the owner** (each with a recommendation; the code takes the safe side).
+
+- *Attachments, the inventory check.* Validating that an incoming attachment's item is in the avatar's inventory and is worn (as at login) costs an inventory-service read per attachment on the arrival's
+  critical path (up to 38 per avatar). **Recommendation: do not add it before stage c**; the owner-in-every-part check bounds what a forged attachment can be to something owned by the avatar who is present, and
+  stage c's signed message is what makes the rest of the update believable. If wanted sooner, set `Scene.IncomingAttachmentValidator` to a check against a cached list of the avatar's worn item ids.
+- *Permissions of a crossing object.* Making an object carry only the owner and permissions it left with needs the sender's confirmation (a callback or a signed body). **Recommendation: stage c's signature
+  covers it**; until then the owner must exist and everything else is the sender's claim.
+- *Compiled scripts on the wire.* They are dropped, so a script is compiled on the receiving region the first time it runs there (the compiled cache is shared by asset id afterwards). If that proves too slow for a
+  vehicle that crosses into a region it has never been in, **the recommendation is to accept bytecode again only when stage c's signature says it came from a region of the grid**, not to add a verifier.
+- *The `/object/` route.* Removed. If an older release in your grid still sends to it (none of this repository's senders does), restore it only behind the same checks as `/object2/`.
 
 ## A user who is not in a group is not a member of it
 

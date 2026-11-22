@@ -87,8 +87,13 @@ namespace Halcyon.Testing
         {
             return 0;
         }
+        /// <summary>The groups this client is in, with the powers the groups service gave it; null (the default) means none are known (<see cref="GetGroupPowersOrNull"/> answers null).</summary>
+        public System.Collections.Generic.Dictionary<LibreMetaverse.UUID, ulong> Memberships { get; set; }
+
         public ulong? GetGroupPowersOrNull(LibreMetaverse.UUID groupID)
         {
+            if (Memberships != null && Memberships.TryGetValue(groupID, out ulong powers))
+                return powers;
             return null;
         }
 
@@ -1355,9 +1360,13 @@ namespace Halcyon.Testing
         /// <summary>How many times the group power cache was refreshed.</summary>
         public int GroupMembershipRefreshes;
 
+        /// <summary>Run by <see cref="RefreshGroupMembership"/>: what the groups service would now say (a test changes <see cref="Memberships"/> here).</summary>
+        public Action OnRefreshGroupMembership;
+
         public void RefreshGroupMembership()
         {
             GroupMembershipRefreshes++;
+            OnRefreshGroupMembership?.Invoke();
         }
 
         public void SendAvatarNotesReply(LibreMetaverse.UUID targetID, string text)
@@ -1480,9 +1489,12 @@ namespace Halcyon.Testing
             return new List<AgentGroupData>();
         }
 
+        /// <summary>How many times a caller set the whole group power table (a region does this from what the groups service says, never from another region's message).</summary>
+        public int SetGroupPowersCalls;
+
         public void SetGroupPowers(IEnumerable<AgentGroupData> groupPowers)
         {
-
+            SetGroupPowersCalls++;
         }
 
         public int GetThrottleTotal()
@@ -1491,9 +1503,12 @@ namespace Halcyon.Testing
         }
 
 
+        /// <summary>The active group the last <see cref="SetActiveGroupInfo"/> call set, or null.</summary>
+        public AgentGroupData ActiveGroupSet;
+
         public void SetActiveGroupInfo(AgentGroupData activeGroup)
         {
-
+            ActiveGroupSet = activeGroup;
         }
     }
 }

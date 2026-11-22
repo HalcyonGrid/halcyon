@@ -52,6 +52,29 @@ namespace Halcyon.Region.Tests
         private SurroundingRegionManager srm;
         private ushort m_port;
 
+        /// <summary>
+        /// The regions the test "grid server" has registered, as it would have them since handoff brief 64 stage b (item 4): a region registers with the grid and then announces itself to its neighbours,
+        /// and the region receiving the message believes the grid's record of the host and ports, never the message's.
+        /// </summary>
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<int, List<SimpleRegionInfo>> TestGrids = new System.Collections.Concurrent.ConcurrentDictionary<int, List<SimpleRegionInfo>>();
+
+        /// <summary>The region registers with the grid the scene listening on <paramref name="receiverPort"/> asks (one list per scene: the fixtures run in parallel).</summary>
+        public static void RegisterWithTestGrid(int receiverPort, RegionInfo info)
+        {
+            List<SimpleRegionInfo> grid = TestGrids.GetOrAdd(receiverPort, _ => new List<SimpleRegionInfo>());
+            lock (grid)
+            {
+                grid.RemoveAll(r => r.RegionHandle == info.RegionHandle);
+                grid.Add(info);
+            }
+        }
+
+        public static RegisteredRegions TestGridView(int receiverPort)
+        {
+            List<SimpleRegionInfo> grid = TestGrids.GetOrAdd(receiverPort, _ => new List<SimpleRegionInfo>());
+            return new RegisteredRegions(() => { lock (grid) { return new List<SimpleRegionInfo>(grid); } });
+        }
+
         private Dictionary<NeighborStateChangeType, int> stateChangeCounts = new Dictionary<NeighborStateChangeType, int>();
 
         [SetUp]
@@ -60,6 +83,7 @@ namespace Halcyon.Region.Tests
             mockScene = Halcyon.Testing.SceneHelper.CreateScene(0, 1000, 1000);
             m_port = (ushort)((Halcyon.Framework.Servers.HttpServer.BaseHttpServer)mockScene.CommsManager.HttpServer).Port; // a free port
             srm = mockScene.SurroundingRegions;
+            srm.Registered = TestGridView(m_port);
             srm.OnNeighborStateChange += srm_OnNeighborStateChange;
         }
 
@@ -94,6 +118,7 @@ namespace Halcyon.Region.Tests
                 RegionLocX = xloc,
                 RegionLocY = yloc,
             };
+            RegisterWithTestGrid(receiverServerPort, info);
 
             WebRequest req = HttpWebRequest.Create("http://127.0.0.1:" + receiverServerPort + "/region2/regionup");
             req.Headers["authorization"] = Util.GenerateHttpAuthorization("key");
@@ -122,6 +147,7 @@ namespace Halcyon.Region.Tests
                 RegionLocX = xloc,
                 RegionLocY = yloc,
             };
+            RegisterWithTestGrid(receiverServerPort, info);
 
             WebRequest req = HttpWebRequest.Create("http://127.0.0.1:" + receiverServerPort + "/region2/regiondown");
             req.Headers["authorization"] = Util.GenerateHttpAuthorization("key");
@@ -151,6 +177,7 @@ namespace Halcyon.Region.Tests
                 RegionLocX = 1100,
                 RegionLocY = 1000,
             };
+            RegisterWithTestGrid(m_port, info);
 
             WebRequest req = HttpWebRequest.Create("http://127.0.0.1:" + m_port + "/region2/regionup");
             req.Headers["authorization"] = Util.GenerateHttpAuthorization("key");
@@ -191,6 +218,7 @@ namespace Halcyon.Region.Tests
                 RegionLocX = 1100,
                 RegionLocY = 1000,
             };
+            RegisterWithTestGrid(m_port, info);
 
             WebRequest req = HttpWebRequest.Create("http://127.0.0.1:" + m_port + "/region2/regionup");
             req.Headers["authorization"] = Util.GenerateHttpAuthorization("key");
@@ -253,6 +281,7 @@ namespace Halcyon.Region.Tests
                 RegionLocX = 1100,
                 RegionLocY = 1000,
             };
+            RegisterWithTestGrid(m_port, info);
 
             WebRequest req = HttpWebRequest.Create("http://127.0.0.1:" + m_port + "/region2/regionup");
             req.Headers["authorization"] = Util.GenerateHttpAuthorization("key");
@@ -314,6 +343,7 @@ namespace Halcyon.Region.Tests
                 RegionLocX = 1100,
                 RegionLocY = 1000,
             };
+            RegisterWithTestGrid(m_port, info);
 
             WebRequest req = HttpWebRequest.Create("http://127.0.0.1:" + m_port + "/region2/regionup");
             req.Headers["authorization"] = Util.GenerateHttpAuthorization("BADPASSWORD");

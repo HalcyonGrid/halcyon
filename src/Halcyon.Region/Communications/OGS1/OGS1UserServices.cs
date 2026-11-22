@@ -137,10 +137,13 @@ namespace Halcyon.Region.Communications.OGS1
             return data;
         }
         
+        /// <summary>How long the region waits for the user server's answer when it verifies an arriving avatar's session: the arrival waits for it, so it is short (the call is made to a server on the grid's own network).</summary>
+        public const int VerifySessionTimeoutMilliseconds = 3000;
+
         public override bool VerifySession(UUID userID, UUID sessionID)
         {
             m_log.DebugFormat("[OGS1 USER SERVICES]: Verifying user session for " + userID);
-            return AuthClient.VerifySession(GetUserServerURL(userID), userID, sessionID);
+            return AuthClient.VerifySession(GetUserServerURL(userID), userID, sessionID, m_commsManager.NetworkServersInfo.GridSendKey, VerifySessionTimeoutMilliseconds);
         }  
     }
 }

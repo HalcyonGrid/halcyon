@@ -169,21 +169,6 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
             return false;
         }
 
-        public bool SendRetrieveRootAgent(ulong regionHandle, UUID id, out IAgentData agent)
-        {
-            agent = null;
-            foreach (Scene s in m_sceneList)
-            {
-                if (s.RegionInfo.RegionHandle == regionHandle)
-                {
-                    //m_log.Debug("[LOCAL COMMS]: Found region to send ChildAgentUpdate");
-                    return s.IncomingRetrieveRootAgent(id, out agent);
-                }
-            }
-            //m_log.Debug("[LOCAL COMMS]: region not found for ChildAgentUpdate");
-            return false;
-        }
-
         public bool SendReleaseAgent(ulong regionHandle, UUID id, string uri)
         {
             //uint x, y;
@@ -283,6 +268,28 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                         return true;
                     }
                 }
+            }
+            return false;
+        }
+
+        /// <summary>The scene of this process with this region handle, or null.</summary>
+        public Scene GetScene(ulong regionHandle)
+        {
+            foreach (Scene s in m_sceneList)
+            {
+                if (s.RegionInfo.RegionHandle == regionHandle)
+                    return s;
+            }
+            return null;
+        }
+
+        /// <summary>Whether the region of this handle has an object (a part of one) with this id.</summary>
+        public bool HasObject(ulong regionHandle, UUID objectId)
+        {
+            foreach (Scene s in m_sceneList)
+            {
+                if (s.RegionInfo.RegionHandle == regionHandle)
+                    return s.GetSceneObjectPart(objectId) != null;
             }
             return false;
         }

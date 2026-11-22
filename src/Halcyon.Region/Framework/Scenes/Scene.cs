@@ -4165,16 +4165,32 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
+        /// <summary>
+        /// The seam for the one check on an incoming attachment that is not made yet (handoff brief 64 stage b, item 2): that its inventory item is one the avatar owns and wears (the item the
+        /// object says it came from, in the avatar's inventory, validated as at login). Null (the default) is the no-op: the structural checks of <see cref="RemoteObjectRules"/> and the owner
+        /// check are all that is made. When set, it is asked about every attachment a child agent update carries and a false refuses it.
+        /// </summary>
+        public Func<ScenePresence, SceneObjectGroup, bool> IncomingAttachmentValidator { get; set; }
+
+        private ArrivalSessionCheck m_arrivalSessions;
+
+        /// <summary>
+        /// The check of an arriving avatar's session against the user server (handoff brief 64 stage b, item 1). The default asks the user server through the communications manager; a test sets its own.
+        /// </summary>
+        public ArrivalSessionCheck ArrivalSessions
+        {
+            get { return m_arrivalSessions ??= new ArrivalSessionCheck((agentId, sessionId) => CommsManager.UserService.VerifySession(agentId, sessionId)); }
+            set { m_arrivalSessions = value; }
+        }
+
+        /// <summary>
+        /// Whether the avatar of this circuit holds the session the user server minted for it: asked of the user server (a confirmed answer is kept for a few seconds), and false, with a fixed text
+        /// for the viewer, when it does not confirm or cannot be asked. Called for every arrival over the wire: the user server's <c>expect_user</c> and a REST <c>POST /agent/</c> (a teleport, a child agent).
+        /// An arrival from another region of this process is not asked about again.
+        /// </summary>
         public virtual bool AuthenticateUser(AgentCircuitData agent, out string reason)
         {
-            reason = String.Empty;
-
-            bool result = CommsManager.UserService.VerifySession(agent.AgentID, agent.SessionID);
-            m_log.Debug("[SCENE]: User authentication returned " + result);
-            if (!result)
-                reason = String.Format("Failed to authenticate user {0} {1}, access denied.", agent.FirstName, agent.LastName);
-
-            return result;
+            return ArrivalSessions.Verify(agent.AgentID, agent.SessionID, out reason);
         }
 
         // Returns false and minZ==non-zero if avatar is not allowed at this height, otherwise min height.
@@ -4356,6 +4372,16 @@ namespace Halcyon.Region.Framework.Scenes
         public virtual bool AuthorizeUserObject(SceneObjectGroup sog, List<UUID> avatars, out string reason)
         {
             reason = String.Empty;
+
+            // Whatever the access-control setting: an object that comes in from another region has an owner the grid knows, or is deeded to a group (handoff brief 64 stage b, item 5).
+            // The region and parcel rules below are the operator's choice (StrictAccessControl); this is not.
+            if (!OwnerOfIncomingObjectIsKnown(sog, out reason))
+            {
+                m_log.WarnFormat("[SCENE]: Object denied entry at {0}: {1}", RegionInfo.RegionName, reason);
+                reason = "The object's owner is not known to the grid.";
+                return false;
+            }
+
             if (!m_strictAccessControl) return true;
 
             if (!AuthorizeUserInRegion(sog.OwnerID, String.Empty, String.Empty, null, out reason))
@@ -4400,6 +4426,39 @@ namespace Halcyon.Region.Framework.Scenes
 
             // If we make it here, the object and all sitters are authorized
             return true;
+        }
+
+        /// <summary>
+        /// Whether the owner of an object that arrived from another region is an account the user service knows (its profile, cached by the user service for a few minutes), or the group the object
+        /// is deeded to (its owner is its group). An object with no owner is not known to anyone.
+        /// </summary>
+        private bool OwnerOfIncomingObjectIsKnown(SceneObjectGroup sog, out string reason)
+        {
+            reason = String.Empty;
+            UUID owner = sog.OwnerID;
+            if (owner == UUID.Zero)
+            {
+                reason = "the object has no owner";
+                return false;
+            }
+
+            if (sog.GroupID == owner)
+                return true;    // deeded to a group: the owner is the group
+
+            try
+            {
+                if (CommsManager.UserService.GetUserProfile(owner) != null)
+                    return true;
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                // The user server could not be asked: not known, and the object goes back to where it came from.
+                reason = "the owner could not be looked up (" + e.GetType().Name + ")";
+                return false;
+            }
+
+            reason = "the object's owner " + owner + " is not an account the grid knows";
+            return false;
         }
 
         // If it helps for higher performance beyond logins, pass null for firstName, lastName and clientversion.
@@ -4771,28 +4830,45 @@ namespace Halcyon.Region.Framework.Scenes
 
         }
 
-        public virtual bool IncomingRetrieveRootAgent(UUID id, out IAgentData agent)
-        {
-            agent = null;
-            ScenePresence sp = GetScenePresence(id);
-            if ((sp != null) && (!sp.IsChildAgent))
-            {
-                sp.IsChildAgent = true;
-                sp.AgentInRegion = AgentInRegionFlags.None;
-                return sp.CopyAgent(out agent);
-            }
-
-            return false;
-        }
-
         public virtual bool IncomingReleaseAgent(UUID id)
         {
             return m_transitController.HandleReleaseAgent(id);
         }
 
+        /// <summary>
+        /// The grid server's record of a region this one is allowed to call: a neighbour this region knows (from the grid, or from a message about a region the grid registered), else what the grid
+        /// says about the handle. Null when the grid has no such region (or cannot be asked). Never what a caller's message says about the region (handoff brief 64 stage b, items 2 and 4).
+        /// </summary>
+        public SimpleRegionInfo ResolveRegisteredRegion(ulong regionHandle)
+        {
+            SimpleRegionInfo known = SurroundingRegions?.GetKnownNeighborByHandle(regionHandle);
+            if (known != null)
+                return known;
+
+            try
+            {
+                return CommsManager.GridService?.RequestNeighbourInfo(regionHandle);
+            }
+            catch (Exception e)
+            {
+                m_log.WarnFormat("[SCENE]: The grid server could not be asked about region {0} ({1})", regionHandle, e.GetType().Name);
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Tells the region the avatar came from that the viewer has contacted this one. The call goes to the address <b>this region</b> resolves for the departing region (the grid's record of
+        /// it) and carries the grid key: the address the departing region wrote into its message (<paramref name="uri"/>) is never called (handoff brief 64 stage b, item 2: a forged
+        /// callback address was a way to make this region send its grid key anywhere). A departing region this one cannot resolve is not called, and the crossing is left to time out and roll back.
+        /// </summary>
         public void SendReleaseAgent(ulong regionHandle, UUID id, string uri)
         {
-            m_interregionCommsOut.SendReleaseAgent(regionHandle, id, uri);
+            SimpleRegionInfo departing = ResolveRegisteredRegion(regionHandle);
+            string resolved = departing == null ? String.Empty : departing.InsecurePublicHTTPServerURI + "/agent/" + id + "/" + regionHandle + "/release/";
+            if (!String.IsNullOrEmpty(uri) && uri != resolved)
+                m_log.WarnFormat("[SCENE]: The release address in the child agent update for {0} is not the one this region resolves for region {1}: the resolved one is used", id, regionHandle);
+
+            m_interregionCommsOut.SendReleaseAgent(regionHandle, id, resolved);
         }
 
         /// <summary>

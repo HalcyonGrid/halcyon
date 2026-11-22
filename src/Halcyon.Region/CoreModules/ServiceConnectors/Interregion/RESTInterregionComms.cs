@@ -73,6 +73,8 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
         {
             _gridSendKey = "key";
             InitOnce(scene);
+            // The handlers act on the scenes the local backend holds (Initialize does this through InitEach).
+            m_localBackend.Init(scene);
         }
 
 
@@ -144,10 +146,11 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
 
         protected virtual void AddHTTPHandlers()
         {
-            // The grid key and the body bound are checked by the server from the headers, before the body of a /agent/ or /object/ call is read (handoff brief 64 stage a);
+            // The grid key and the body bound are checked by the server from the headers, before the body of a /agent/ call is read (handoff brief 64 stage a);
             // the handlers check the key again themselves (they are public, and tests call them directly).
             m_aScene.CommsManager.HttpServer.AddHTTPHandler("/agent/", AgentHandler, Guard(InterregionBounds.AgentBytes));
-            m_aScene.CommsManager.HttpServer.AddHTTPHandler("/object/", ObjectHandler, Guard(InterregionBounds.ObjectBytes));
+            // There is no /object/ any more (handoff brief 64 stage b): its XML object rez and its "rez this inventory item as an attachment" call had no sender in this repository, and with the grid
+            // key they rezzed any object, owner, permissions and scripts of the caller's choosing. Every sender uses /object2/.
 
             //new handlers for the Thoosa/protobuf creation messages: each checks the key before it touches the body, and reads no more than its bound
             m_aScene.CommsManager.HttpServer.AddStreamHandler(new BinaryStreamHandler("POST", "/object2/", DoObject2Post));
@@ -266,34 +269,18 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
 
         }
 
-        public bool SendRetrieveRootAgent(ulong regionHandle, UUID id, out IAgentData agent)
-        {
-            // Try local first
-            if (m_localBackend.SendRetrieveRootAgent(regionHandle, id, out agent))
-                return true;
-
-            // else do the remote thing
-            if (!m_localBackend.IsLocalRegion(regionHandle))
-            {
-                RegionInfo regInfo = m_commsManager.GridService.RequestNeighbourInfo(regionHandle);
-                if (regInfo != null)
-                {
-                    return m_regionClient.DoRetrieveRootAgentCall(regInfo, id, out agent);
-                }
-                //else
-                //    m_log.Warn("[REST COMMS]: Region not found " + regionHandle);
-            }
-            return false;
-
-        }
-
         public bool SendReleaseAgent(ulong regionHandle, UUID id, string uri)
         {
             // Try local first
             if (m_localBackend.SendReleaseAgent(regionHandle, id, uri))
                 return true;
 
-            // else do the remote thing
+            // else do the remote thing, at the address the scene resolved: none means the departing region is not one the grid registered
+            if (String.IsNullOrEmpty(uri))
+            {
+                m_log.WarnFormat("[REST COMMS]: Not releasing agent {0}: region {1} is not one this region can resolve", id, regionHandle);
+                return false;
+            }
             return m_regionClient.DoReleaseAgentCall(regionHandle, id, uri);
         }
 
@@ -355,7 +342,7 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                     if (regInfo != null)
                     {
                         var engine = ProviderRegistry.Instance.Get<ISerializationEngine>();
-                        byte[] sogBytes = engine.SceneObjectSerializer.SerializeGroupToBytes(sog, SerializationFlags.SerializePhysicsShapes | SerializationFlags.SerializeScriptBytecode);
+                        byte[] sogBytes = engine.SceneObjectSerializer.SerializeGroupToBytes(sog, SerializationFlags.SerializePhysicsShapes);   // no bytecode: the receiving region compiles the script from its asset (handoff brief 64 stage b, item 5)
 
                         long nonceID = NextNonceID();
 
@@ -450,11 +437,6 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                 DoAgentPost(request, responsedata, agentID);
                 return responsedata;
             }
-            else if (method.Equals("GET"))
-            {
-                DoAgentGet(request, responsedata, agentID, regionHandle);
-                return responsedata;
-            }
             else if (method.Equals("DELETE"))
             {
                 DoAgentDelete(request, responsedata, agentID, action, regionHandle);
@@ -503,8 +485,21 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
             OSDMap resp = new OSDMap(2);
             string reason = String.Empty;
 
-            // This is the meaning of POST agent
-            bool result = m_localBackend.SendCreateChildAgent(regionhandle, aCircuit, authorize, out reason);
+            // What the circuit says about groups is the sender's word, and the receiving region reads the avatar's groups from the groups service itself (handoff brief 64 stage b, item 2).
+            aCircuit.GroupPowers = null;
+
+            // The session must be the one the user server minted: asked of the user server before anything is registered (a cached confirmation costs nothing). A child agent carries the same session.
+            bool result = false;
+            Scene scene = m_localBackend.GetScene(regionhandle);
+            if (scene != null && !scene.AuthenticateUser(aCircuit, out reason))
+            {
+                m_log.WarnFormat("[REST COMMS]: /agent/ arrival of {0} refused: the user server does not confirm the session", aCircuit.AgentID);
+            }
+            else
+            {
+                // This is the meaning of POST agent
+                result = m_localBackend.SendCreateChildAgent(regionhandle, aCircuit, authorize, out reason);
+            }
 
             resp["reason"] = OSD.FromString(reason);
             resp["success"] = OSD.FromBoolean(result);
@@ -579,44 +574,6 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
             responsedata["str_response_string"] = result.ToString();
         }
 
-        protected virtual void DoAgentGet(Hashtable request, Hashtable responsedata, UUID id, ulong regionHandle)
-        {
-            IAgentData agent = null;
-            bool result = m_localBackend.SendRetrieveRootAgent(regionHandle, id, out agent);
-            OSDMap map = null;
-            if (result)
-            {
-                if (agent != null) // just to make sure
-                {
-                    map = agent.Pack();
-                    string strBuffer = String.Empty;
-                    try
-                    {
-                        strBuffer = OSDParser.SerializeJsonString(map);
-                    }
-                    catch (Exception e)
-                    {
-                        m_log.WarnFormat("[REST COMMS]: Exception thrown on serialization of CreateObject: {0}", e.Message);
-                        // ignore. buffer will be empty, caller should check.
-                    }
-
-                    responsedata["content_type"] = "application/json";
-                    responsedata["int_response_code"] = 200;
-                    responsedata["str_response_string"] = strBuffer;
-                }
-                else
-                {
-                    responsedata["int_response_code"] = 500;
-                    responsedata["str_response_string"] = "Internal error";
-                }
-            }
-            else
-            {
-                responsedata["int_response_code"] = 404;
-                responsedata["str_response_string"] = "Not Found";
-            }
-        }
-
         protected virtual void DoAgentDelete(Hashtable request, Hashtable responsedata, UUID id, string action, ulong regionHandle)
         {
             //m_log.Debug(" >>> DoDelete action:" + action + "; regionHandle:" + regionHandle);
@@ -630,152 +587,6 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
             responsedata["str_response_string"] = "Halcyon agent " + id.ToString();
 
             m_log.Debug("[REST COMMS]: Agent Deleted.");
-        }
-
-        /**
-         * Object-related incoming calls
-         */
-
-        public Hashtable ObjectHandler(Hashtable request)
-        {
-            Hashtable responsedata = new Hashtable();
-            responsedata["content_type"] = "text/html";
-            Hashtable headers = (Hashtable)request["headers"];
-
-            if (!Util.CheckHttpAuthorization(_gridSendKey, headers))
-            {
-                m_log.WarnFormat("[REST COMMS]: /object/ communication from untrusted peer {0}", headers["remote_addr"]);
-                responsedata["int_response_code"] = 401;
-                responsedata["str_response_string"] = "false";
-
-                return responsedata;
-            }
-
-            m_log.Debug(" >> "+request["http-method"]+" "+request["content-type"]+" uri=" + request["uri"]);
-
-            UUID objectID;
-            string action;
-            ulong regionHandle;
-            if (!GetParams((string)request["uri"], out objectID, out regionHandle, out action))
-            {
-                m_log.InfoFormat("[REST COMMS]: Invalid parameters for object message {0}", request["uri"]);
-                responsedata["int_response_code"] = 404;
-                responsedata["str_response_string"] = "false";
-
-                return responsedata;
-            }
-
-            // Next, let's parse the verb
-            string method = (string)request["http-method"];
-            if (method.Equals("POST"))
-            {
-                DoObjectPost(request, responsedata, regionHandle);
-                return responsedata;
-            }
-            else if (method.Equals("PUT"))
-            {
-                DoObjectPut(request, responsedata, regionHandle);
-                return responsedata;
-            }
-            else
-            {
-                m_log.InfoFormat("[REST COMMS]: method {0} not supported in object message", method);
-                responsedata["int_response_code"] = 404;
-                responsedata["str_response_string"] = "false";
-
-                return responsedata;
-            }
-
-        }
-
-        protected virtual void DoObjectPost(Hashtable request, Hashtable responsedata, ulong regionhandle)
-        {
-            OSDMap args = RegionClient.GetOSDMap((string)request["body"]);
-            if (args == null)
-            {
-                responsedata["int_response_code"] = 400;
-                responsedata["str_response_string"] = "false";
-                return;
-            }
-            
-            Vector3 pos = Vector3.Zero;
-            string sogXmlStr = String.Empty, extraStr = String.Empty, stateXmlStr = String.Empty;
-            if (args.ContainsKey("sog"))
-                sogXmlStr = args["sog"].AsString();
-            if (args.ContainsKey("extra"))
-                extraStr = args["extra"].AsString();
-            if (args.ContainsKey("pos"))
-                pos = args["pos"].AsVector3();
-
-            UUID regionID = m_localBackend.GetRegionID(regionhandle);
-            SceneObjectGroup sog = null; 
-            try
-            {
-                sog = SceneObjectSerializer.FromXml2Format(sogXmlStr);
-                sog.ExtraFromXmlString(extraStr);
-            }
-            catch (Exception ex)
-            {
-                m_log.InfoFormat("[REST COMMS]: exception on deserializing scene object {0}", ex.Message);
-                responsedata["int_response_code"] = 400;
-                responsedata["str_response_string"] = "false";
-                return;
-            }
-
-            if (args.ContainsKey("pos"))
-            {
-                sog.AbsolutePosition = pos;
-            }
-
-            if (args.ContainsKey("avatars"))
-            {
-                sog.AvatarsToExpect = args["avatars"].AsInteger();
-            }
-
-            if ((args.ContainsKey("state")) && m_aScene.m_allowScriptCrossings)
-            {
-                stateXmlStr = args["state"].AsString();
-                if (!String.IsNullOrEmpty(stateXmlStr))
-                {
-                    try
-                    {
-                        sog.SetState(stateXmlStr, regionID);
-                    }
-                    catch (Exception ex)
-                    {
-                        m_log.InfoFormat("[REST COMMS]: exception on setting state for scene object {0}", ex.Message);
-
-                    }
-                }
-            }
-            // This is the meaning of POST object
-            bool result = m_localBackend.SendCreateObject(regionhandle, sog, null, false, pos, args["pos"] == null);
-
-            responsedata["int_response_code"] = 200;
-            responsedata["str_response_string"] = result.ToString();
-        }
-
-        protected virtual void DoObjectPut(Hashtable request, Hashtable responsedata, ulong regionhandle)
-        {
-            OSDMap args = RegionClient.GetOSDMap((string)request["body"]);
-            if (args == null)
-            {
-                responsedata["int_response_code"] = 400;
-                responsedata["str_response_string"] = "false";
-                return;
-            }
-
-            UUID userID = UUID.Zero, itemID = UUID.Zero;
-            if (args.ContainsKey("userid"))
-                userID = args["userid"].AsUUID();
-            if (args.ContainsKey("itemid"))
-                itemID = args["itemid"].AsUUID();
-
-            // This is the meaning of PUT object
-            bool result = m_localBackend.SendCreateObject(regionhandle, userID, itemID);
-
-            responsedata["int_response_code"] = 200;
-            responsedata["str_response_string"] = result.ToString();
         }
 
         private long GetNonceID(NameValueCollection headers)
@@ -792,37 +603,12 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
             return 0;
         }
 
-        private IndexedPriorityQueue<long, DateTime> _pastDeletes = new IndexedPriorityQueue<long, DateTime>();
+        private readonly PendingCrossingStore _pendingCrossings = new PendingCrossingStore();
 
-        private void FlushExpiredDeletes()
+        /// <summary>What this region remembers of object crossings so that a sender can cancel one (see <see cref="PendingCrossingStore"/>). Public for the tests.</summary>
+        public PendingCrossingStore PendingCrossings
         {
-            while (_pastDeletes.Count > 0)
-            {
-                KeyValuePair<long, DateTime> kvp = _pastDeletes.FindMinItemAndIndex();
-                if (kvp.Value <= DateTime.Now)
-                {
-                    // m_log.WarnFormat("[REST COMMS]: Expiring deleted object nonce ID nonce ID {0}", kvp.Key);
-                    _pastDeletes.DeleteMin();
-                }
-                else
-                {
-                    break;
-                }
-            }
-        }
-
-        private bool CheckNonceID(long nonceID)
-        {
-            lock (_pastDeletes)
-            {
-                FlushExpiredDeletes();
-                if (_pastDeletes.ContainsKey(nonceID))
-                {
-                    _pastDeletes.Remove(nonceID);
-                    return true;
-                }
-            }
-            return false;
+            get { return _pendingCrossings; }
         }
 
         protected virtual string DoObject2Post(Stream request, string path, string param, OSHttpRequest httpRequest, OSHttpResponse httpResponse)
@@ -880,9 +666,16 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
             try
             {
                 var engine = ProviderRegistry.Instance.Get<ISerializationEngine>();
-                sog = engine.SceneObjectSerializer.DeserializeGroupFromBytes(message.Sog);
+                // The number of parts is checked on the serialised form, before any part is built (handoff brief 64 stage b, item 5).
+                sog = engine.SceneObjectSerializer.DeserializeGroupFromBytes(message.Sog, RemoteObjectRules.MaxParts);
                 sog.TimeReceived = createTime;
                 sog.NonceID = nonceID;
+            }
+            catch (InvalidDataException ex)
+            {
+                m_log.WarnFormat("[REST COMMS]: object message from {0} refused: {1}", httpRequest.RemoteIPEndPoint.Address, ex.Message);
+                httpResponse.StatusCode = 400;
+                return "Invalid Request";
             }
             catch (Exception ex)
             {
@@ -892,14 +685,30 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                 return "Error";
             }
 
-            if (CheckNonceID(nonceID))
+            // The compiled scripts the sender attached are never run: the script is loaded from its asset and compiled here.
+            RemoteObjectRules.DropWireBytecode(sog);
+            string structureProblem = RemoteObjectRules.CheckStructure(sog);
+            if (structureProblem != null)
             {
-                // possibly would have succeeded but client side cancelled
-                // m_log.WarnFormat("[REST COMMS]: Skipping object create for nonce ID nonce ID {0}", nonceID);
+                m_log.WarnFormat("[REST COMMS]: object message from {0} refused: {1}", httpRequest.RemoteIPEndPoint.Address, structureProblem);
+                httpResponse.StatusCode = 400;
+                return "Invalid Request";
+            }
+
+            if (sog.UUID != objectID)
+            {
+                // The sender names the object it sends in the path as well: a body that is another object is not one the sender made.
+                m_log.WarnFormat("[REST COMMS]: /object2/ create from {0}: the object in the body is not the one in the path", httpRequest.RemoteIPEndPoint.Address);
+                httpResponse.StatusCode = 400;
+                return "Invalid Parameters";
+            }
+
+            if (_pendingCrossings.BeginCreate(regionHandle, nonceID, sog.UUID) == PendingCrossingStore.CreateDecision.Cancelled)
+            {
+                // The sender gave up on this create and said so before it got here.
                 httpResponse.StatusCode = 204;
                 return "No Content";
             }
-            // else m_log.WarnFormat("[REST COMMS]: Nonce ID {0} not found, allowing rez.", nonceID);
 
             if (message.Pos.HasValue)
             {
@@ -918,7 +727,20 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
             }
 
             // This is the meaning of POST object
-            bool result = m_localBackend.SendCreateObject(regionHandle, sog, avatarIDs, false, message.Pos.HasValue ? message.Pos.Value : Vector3.Zero, message.Pos.HasValue);
+            bool result = false;
+            try
+            {
+                result = m_localBackend.SendCreateObject(regionHandle, sog, avatarIDs, false, message.Pos.HasValue ? message.Pos.Value : Vector3.Zero, message.Pos.HasValue);
+            }
+            finally
+            {
+                if (_pendingCrossings.CompleteCreate(regionHandle, nonceID, sog.UUID, result))
+                {
+                    // The sender cancelled while this was being rezzed.
+                    m_localBackend.SendDeleteObject(regionHandle, sog.UUID, nonceID);
+                    result = false;
+                }
+            }
 
             if (result)
             {
@@ -943,37 +765,40 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
 
             //m_log.Debug(" >> " + request["http-method"] + " " + request["content-type"] + " uri=" + request["uri"]);
 
-            long nonceID = GetNonceID(httpRequest.Headers);
-            lock (_pastDeletes)
-            {
-                _pastDeletes.Add(nonceID, DateTime.Now + TimeSpan.FromMinutes(5));
-                FlushExpiredDeletes();
-            }
-
-            UUID objectID;
+            UUID objectId;
             string action;
             ulong regionHandle;
-            if (!GetParams(path, out objectID, out regionHandle, out action))
+            if (!GetParams(path, out objectId, out regionHandle, out action) || !m_localBackend.IsLocalRegion(regionHandle))
             {
                 m_log.InfoFormat("[REST COMMS]: Invalid parameters for object message {0}", path);
                 httpResponse.StatusCode = 400;
                 return "Invalid Parameters";
             }
 
-            // This is the meaning of PUT object
-            bool result = m_localBackend.SendDeleteObject(regionHandle, objectID, nonceID);
-            if (result)
+            // Only an object a crossing with this nonce brought in is deleted (or cancelled before it arrives): never another object of the region (handoff brief 64 stage b).
+            long nonceID = GetNonceID(httpRequest.Headers);
+            switch (_pendingCrossings.RequestDelete(regionHandle, nonceID, objectId, m_localBackend.HasObject(regionHandle, objectId)))
             {
-                httpResponse.StatusCode = 200;
-            }
-            else
-            {
-                // the ID was not found, store it to block creates (for a while)
-                // m_log.WarnFormat("[REST COMMS]: Delete object not found - adding nonce ID {0} for object {1}", nonceID, objectID);
-                httpResponse.StatusCode = 404;
-            }
+                case PendingCrossingStore.DeleteDecision.DeleteObject:
+                    // This is the meaning of DELETE object
+                    bool result = m_localBackend.SendDeleteObject(regionHandle, objectId, nonceID);
+                    httpResponse.StatusCode = result ? 200 : 404;
+                    return result.ToString();
 
-            return result.ToString();
+                case PendingCrossingStore.DeleteDecision.CancelInFlight:
+                    httpResponse.StatusCode = 200;
+                    return "True";
+
+                case PendingCrossingStore.DeleteDecision.Recorded:
+                    // The create has not arrived: its late arrival is refused (the sender's reply for this is 404, as it always was).
+                    httpResponse.StatusCode = 404;
+                    return "False";
+
+                default:
+                    m_log.WarnFormat("[REST COMMS]: /object2/ delete from {0} refused: no crossing of that object with that nonce is pending", httpRequest.RemoteIPEndPoint.Address);
+                    httpResponse.StatusCode = 403;
+                    return "Refused";
+            }
         }
 
         private string DoAgent2Put(Stream request, string path, string param, OSHttpRequest httpRequest, OSHttpResponse httpResponse)

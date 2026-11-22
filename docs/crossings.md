@@ -18,9 +18,9 @@ An avatar on foot or flying (the avatar crossing; file names are under `src/Halc
    (`Suspend()`), the capability traffic paused, and the UDP updates paused and flushed** (`Connection/AvatarConnection.TransitStateChange`). From here nobody simulates the avatar until the neighbour has made it a root agent.
 4. **Child presence** (`SendStates/SendAvatarState`). If the avatar has no presence in the neighbour yet it is made (`EstablishPresenceOnRegionLocked`); normally it has one already.
 5. **Child agent update** (`SendChildAgentUpdate2`). The avatar's state (`AgentData`: position in the neighbour, velocity, controls, appearance, animations, the seat), its **attachments serialized with their scripts stopped**
-   (`SerializeGroupToBytes` with `FromCrossing | StopScripts | SerializeScriptBytecode`), and a callback address are sent to the neighbour's `/agent2/` interregion endpoint (`InterregionComms.SendChildAgentUpdate2`,
+   (`SerializeGroupToBytes` with `FromCrossing | StopScripts`: no compiled script bytes, since handoff brief 64 stage b), and a callback address are sent to the neighbour's `/agent2/` interregion endpoint (`InterregionComms.SendChildAgentUpdate2`,
    a PUT). The neighbour (`Scene.IncomingChildAgentDataUpdate2`) authorizes the avatar (region and parcel access), applies the state to the child agent (`ChildAgentDataUpdate2`) and **answers at once**; it then, on another thread,
-   **releases the avatar** with a call to the callback address (`ScenePresence.ConfirmHandoff(false)`), which is what the source waits for.
+   **releases the avatar** with a call to the departing region (`ScenePresence.ConfirmHandoff(false)`; the address is the one the neighbour resolves for the region, not the callback address in the message), which is what the source waits for.
 6. **Hand off.** The source makes its presence a child (`MakeChildAgent`), queues **`CrossedRegion`** on the viewer's event queue (`EventQueueHelper.CrossRegion`: the neighbour's address, seed capability, the position in it),
    and waits (at most 10 s, `InTransitAvatar.WaitForRelease`; a timeout is a failed crossing and a rollback) for the neighbour's release. **The release does not wait for the viewer**: it comes from the neighbour's acceptance of the
    child agent update (`Scene.IncomingChildAgentDataUpdate2`), within milliseconds; `ConfirmHandoff` is also called when the viewer's `CompleteAgentMovement` arrives, but only the first call sends the release.
@@ -60,6 +60,25 @@ have no connection still being made), the group is removed from the scene graph,
 The crossing's total (`halcyon.region.crossing.duration`, outcome `completed`) is the leaving region's, from the start of `prepare` to the end of `finish`. Kinds: `avatar`, `avatar_seated` (an avatar on an object that crosses),
 `object` (the object's own crossing, which contains its avatars' waits). Outcomes: `completed`; `failed` (refused before anything changed: `precheck`); `rolled_back` (it began and went wrong: `presence`, `denied`, `unavailable`,
 `update_failed`, `queue`, `timeout`, `object_failed`, `error`); `returned_home` (an object returned after 100 failures). Teleports are not measured.
+
+## What the region checks on arrival (handoff brief 64 stage b)
+
+The neighbour that receives a crossing no longer believes everything the departing region sends (the reasoning is in [security.md](security.md#what-the-grid-key-can-still-do-and-what-a-region-now-checks-itself-handoff-brief-64-stage-b)).
+What that costs a crossing, measured on 2026-11-22 against the baseline below:
+
+- **The session check is not on a crossing's path.** A crossing updates a child agent the neighbour already holds, so there is no arrival to verify (the check is made when the child agent is created, at a login, a teleport
+  or when the avatar first comes near a region; a confirmed session is kept 10 s, so the child agents of one move cost one question). The question to the user server, measured with a real user server and a logged-in avatar on the
+  test grid (30 calls, loopback): **median 2.0 ms, 90th percentile 4.9 ms, largest 6.8 ms**; a wrong session is refused and so is a wrong key (`401`). It adds those milliseconds to a login, a teleport and the creation of a child
+  agent, once per avatar and 10 s, and never more than the 3 s bound.
+- **The phases of a crossing are the baseline's.** A run of the whole fixture (4 crossings each way per scenario) on a machine that was not quiet (the load was 1.9 to 10 during it, and another run of the fixture overlapped its first
+  minutes) gave medians of `child_update` 1.2 to 1.4 ms, `handoff` 0.5 to 0.6 ms, `finish` 0.1 ms, and in the region entered `receive` 0.0 to 1.0 ms, `viewer_arrival` 1.2 to 1.4 ms, `upgrade` 0.3 ms and `complete_movement` 0.4 ms:
+  the baseline's 1.1 to 1.4, 0.5 to 0.8, 0.1, 0, 1.2, 0.2 to 0.3 (`prepare` was 7 to 22 ms against 14 to 20, which is the machine's load: it is the source's stop of the avatar's traffic and physics, which stage b does not touch).
+  The guard held for the walk, run, jump, boosted fly and every vehicle scenario. **One crossing of `Flying` failed its limit once** (fly west, a speed change of 3.14 m/s against the limit 2.65; the baseline's largest was 1.54; the west
+  fly speed is the unexplained 30 m/s of "Known limits", item 2, and the run overlapped another); the same fixture passed when run again alone (4 crossings each way), so it is recorded as a flake of that known limit and not as a
+  change.
+- **What does add time is elsewhere.** A script-holding object or attachment is compiled again on the receiving region (the compiled bytes are no longer sent): the object arrives as before and its scripts start after the
+  compile, the first time the script runs in that region process. The vehicle scenarios, whose script holds the sled's motor, were clean at the baseline's limits. A crossing checks an object's owner against the user service,
+  which caches a profile for five minutes: the first crossing of an owner's object in a region costs one profile read, the rest none.
 
 ## The check
 

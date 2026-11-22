@@ -245,7 +245,15 @@ namespace Halcyon.Client.Linden
                     else
                     {
                         string reason;
-                        if (scene.NewUserLogin(agentData, out reason))
+                        // The session must be the one the user server minted (handoff brief 64 stage b, item 1): the login committed it before it called here.
+                        if (!scene.AuthenticateUser(agentData, out reason))
+                        {
+                            denyMess = reason;
+                            m_log.InfoFormat(
+                                "[CLIENT]: Denying access for user {0} {1} because the user server does not confirm the session",
+                                agentData.FirstName, agentData.LastName);
+                        }
+                        else if (scene.NewUserLogin(agentData, out reason))
                         {
                             success = true;
                         }
