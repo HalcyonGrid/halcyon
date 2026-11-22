@@ -1058,7 +1058,7 @@ attachments of 40 prims each, 42 groups, 20 wearable layers and 253 visual param
 | --- | --- | --- | --- |
 | `/agent/{id}/{handle}/` | `POST` (an agent circuit), `PUT`, `DELETE` (`GET` and `/object/` are gone: handoff brief 64 stage b) | 32 MiB | 13.3 MB (a `PUT` with 38 attachments); a `POST` with a full appearance is 444 bytes |
 | `/agent2/{id}/{handle}/` | `PUT`, `GET` | 32 MiB (`PUT`) | 13.6 MB (protobuf, 38 attachments) |
-| `/object2/{id}/{handle}/` | `POST`, `DELETE` | 32 MiB (`POST`); at most 256 parts, read before any part is built | 13.9 MB (256 prims, 100 scripts, protobuf) |
+| `/object2/{id}/{handle}/` | `POST`, `DELETE` | 32 MiB (`POST`); at most 256 parts, counted on the wire format before anything is built | 13.9 MB (256 prims, 100 scripts, protobuf) |
 | `/region2/heartbeat`, `/region2/regionup`, `/region2/regiondown` | `POST` | 16 KiB | a few hundred bytes (a region info) |
 | `/plus/claim_parcel`, `/plus/abandon_parcel` | `POST` | 16 KiB | two ids |
 | XML-RPC `expect_user`, `grid_instant_message`, `presence_update_bulk`, `terminate_friend`, `land_data`, `check`, `gridwide_host_ban`, `logoff_user` | `POST` at `/xmlrpc/<method>` | 1 MiB | `expect_user` 16 KB; `grid_instant_message` 6.7 KB; `presence_update_bulk` for 500 friends 129 KB |
