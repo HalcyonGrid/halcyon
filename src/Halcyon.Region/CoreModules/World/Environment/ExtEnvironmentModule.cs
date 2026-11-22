@@ -316,17 +316,6 @@ namespace Halcyon.Region.CoreModules.World.LightShare
             return true;
         }
 
-        public string RegionEnvironmentAsLegacy()
-        {
-            return m_state?.RegionAsLegacy();
-        }
-
-        public void ReplaceRegionFromWindlight(string legacyLlsd)
-        {
-            if (m_state != null && m_state.ReplaceRegionFromWindlight(legacyLlsd, StoredEnvironment.SourceViewer))
-                RegionChanged();
-        }
-
         #endregion
 
         private AssetBase ReadAsset(UUID id)

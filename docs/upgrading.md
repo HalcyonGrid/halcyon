@@ -27,6 +27,9 @@ Firestorm's OpenSim build, Cool VL Viewer and Kokua); a path goes only when ever
 - **The UDP transfer of an asset by ID is gone.** A viewer that asks for an asset this way (`TransferRequest` of source type 2) is told the asset is missing. Firestorm and Cool VL Viewer ask only when
   the region has no `ViewerAsset`, and Aperture always provides it, so no target viewer does; an old viewer that has no `ViewerAsset` loses sounds, animations, landmarks, clothing and the like until it is updated.
   **Still served over UDP**: an item in an object or in an inventory (scripts and notecards in a prim, the script editor) and the estate covenant, and every texture (`RequestImage`: avatar baked textures need it).
+- **The legacy Windlight capability `EnvironmentSettings` is gone.** Firestorm's OpenSim build, Cool VL Viewer and Kokua ask for it only when the region offers no `ExtEnvironment`, which Halcyon always does, so a resident sees nothing. A viewer that
+  has only Windlight (no EEP) shows the viewer's own default sky. **Nothing is deleted**: a region's old `regionenvironment` row is read as before to make its first EEP environment, the conversion runs at the first start after
+  the region-database upgrade as in the previous release, and a restored old backup converts again. The setting `[Environment] Enabled` does nothing now and may be removed from `Halcyon.toml`.
 - **The UDP inventory fetch is gone** (`FetchInventoryDescendents` and `FetchInventory`). Firestorm's OpenSim build sends them only when the region offers no AISv3 and no fetch capability (or when a resident switches `FSUseAis3Api` or
   `UseHTTPInventory` off in its debug settings); Cool VL Viewer and Kokua have no such message. **A region now needs the inventory service**: with no `[InventoryService]` section a region has no way to give a viewer its inventory, and logs an error at start-up.
 

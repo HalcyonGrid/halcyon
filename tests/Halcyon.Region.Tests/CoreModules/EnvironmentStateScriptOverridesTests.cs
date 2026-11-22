@@ -215,17 +215,6 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
-        public void ALegacyViewersSaveReplacesTheOverridesToo()
-        {
-            m_state.ApplyScriptOverrides(UUID.Zero, -1, -1, Gamma(7f));
-            string legacy = LegacyFixture();
-
-            Assert.That(m_state.ReplaceRegionFromWindlight(legacy, StoredEnvironment.SourceViewer), Is.True);
-
-            Assert.That(m_store.LoadRegionExtEnvironment(m_region).ScriptOverrides, Is.Null);
-        }
-
-        [Test]
         public void TheEstatesParcelSwitchKeepsTheOverrides()
         {
             m_state.ApplyScriptOverrides(UUID.Zero, -1, -1, Gamma(7f));
@@ -244,14 +233,6 @@ namespace Halcyon.Region.Tests.CoreModules
             OSDMap env = m_state.Describe(UUID.Zero, -1, withScriptOverrides: false);
 
             Assert.That(SkyFrames(env).Select(f => f["gamma"].AsReal()), Is.All.Not.EqualTo(7));
-        }
-
-        [Test]
-        public void TheLegacyCapabilityIsAnsweredFromTheLayeredDay()
-        {
-            m_state.ApplyScriptOverrides(UUID.Zero, -1, -1, Gamma(7f));
-
-            Assert.That(m_state.RegionAsLegacy(), Is.Not.Null, "a region that has only overrides still has an extended day to reverse");
         }
 
         // ---- a parcel

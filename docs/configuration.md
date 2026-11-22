@@ -505,7 +505,7 @@ Commented out in the sample under `#[Sun]`.
 
 | Key | Default | What it does |
 | --- | --- | --- |
-| `Enabled` | `true` | The environment (Windlight) module. |
+| `Enabled` | none | **Removed** (brief 19): the legacy Windlight module this switched is gone, and the key is ignored. The environment (EEP) is not switched by it. |
 
 ## [MediaOnAPrim]
 

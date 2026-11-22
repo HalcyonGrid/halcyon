@@ -149,7 +149,6 @@ default
             public int ParcelEnvironmentVersion(UUID parcelId) { return -1; }
             public bool AllowParcelEnvironment { get { return true; } }
             public bool SetAllowParcelEnvironment(bool allow) { return true; }
-            public string RegionEnvironmentAsLegacy() { return null; }
             public EnvironmentReadStatus ReadEnvironment(Vector3 position, IReadOnlyList<int> rules, double epochSeconds, out List<object> values, out int badRule)
             {
                 throw new System.InvalidOperationException("the scene went away");
@@ -160,7 +159,6 @@ default
             }
             public string ExportRegionEnvironment() { return null; }
             public bool ImportRegionEnvironment(string llsdXml) { return false; }
-            public void ReplaceRegionFromWindlight(string legacyLlsd) { }
         }
 
         [Test]
