@@ -56,20 +56,28 @@ Each line is one thing to try and what "works" means.
 
 ### Login and movement
 
-- [ ] **Log in.** The avatar appears, the progress bar finishes, no error dialog, the viewer
+- [x] **Log in.** The avatar appears, the progress bar finishes, no error dialog, the viewer
       status bar shows the region name and the agent's position.
-- [ ] **Walk.** Arrow keys and click-to-walk move the avatar; the walk animation plays; the
+      - works great.
+- [x] **Walk.** Arrow keys and click-to-walk move the avatar; the walk animation plays; the
       other viewer sees it move.
-- [ ] **Fly.** Fly up and down, hover, land. Flying over the region edge is covered by
+      - works fine.
+      - Standing still on a ground slope causes me to slide down it. Nope, should not. Ditto for a prim slope - same problem, except weirder as my avatar crouches as it slides down.
+- [x] **Fly.** Fly up and down, hover, land. Flying over the region edge is covered by
       "cross regions".
-- [ ] **Sit.** Right-click a prim, Sit Here: the avatar sits, the sit animation plays; Stand Up.
+      - Seems to work. Gonna need to test in SL but it sure seams like there should be momentum from flying at speed carried over into falling.
+      - Flying while touching the ground or a prim changes animation away from flying to something vertical. In SL in the same viewer you stay in the flying pose.
+- [x] **Sit.** Right-click a prim, Sit Here: the avatar sits, the sit animation plays; Stand Up.
       (On the test world: the chair south-west of the welcome sign, 120, 122.)
-- [ ] **Teleport.** World map double-click inside the region, a landmark, Home, and a
+      - Worked though the sit position was weird.
+      - Sitting on the ground worked too.
+      - Sitting on a slop, even a shallow one, lets me slide down the slope which isn't right. Sitting should lock me such that even another avatar can't move me.
+- [x] **Teleport.** World map double-click inside the region, a landmark, Home, and a
       teleport to another region on the test grid: arrival at the destination, nothing left behind.
       (On the test world: touch the teleporter pad at 156, 122: the world map opens at Region B's
       landing point, and its Teleport button takes you there; the pad in B at 32, 122 does the same
       back to A.)
-- [ ] **Cross regions.** Walk, then fly, over a region border: no fall through the ground, no
+- [x] **Cross regions.** Walk, then fly, over a region border: no fall through the ground, no
       disconnect, objects on both sides appear, the avatar can go back.
       (On the test world: walk the border path east from the welcome sign past the marker post at
       248, 146 into Region B, to the post at 8, 146 and on to the end of the path 96 m in. The path
@@ -82,65 +90,89 @@ Each line is one thing to try and what "works" means.
       the one in B invisible, so that each region has a surface under you until the crossing
       completes. Walk it from A to B and from B to A, then fly over, then compare it with the
       path. The sign is at 244, 110.)
-- [ ] **Log out and in again.** Quit the viewer, log in again at once: no "already logged
+      - There's a jitter in my viewer's perception of avatar position as I cross the border. Like I am held back for a half second then i surge forward again. This should be smooth and seamless.
+- [x] **Log out and in again.** Quit the viewer, log in again at once: no "already logged
       in" error, the avatar returns where it logged out.
+      - Works!
 
 ### Inventory and appearance
 
-- [ ] **Open folders.** Expand every system folder (Animations, Body Parts, Clothing, Gestures,
+- [~] **Open folders.** Expand every system folder (Animations, Body Parts, Clothing, Gestures,
       Landmarks, Notecards, Objects, Scripts, Sounds, Textures, Trash) and the Library: contents
       list, no endless "Fetching".
-- [ ] **Create.** New Folder, New Script, New Notecard, New Clothing: each appears and stays after
+      - not all folders have content so hard to prove.
+      - Was able to open and list the personal and library folder and the content, so far as they seem to exist.
+- [!] **Create.** New Folder, New Script, New Notecard, New Clothing: each appears and stays after
       a relog.
-- [ ] **Wear and take off.** Wear a clothing item or body part, take it off; the avatar's look
+      - Creating new script in personal inventory starts empty. No matter where a script is created, it should have starter script content so that it parses correctly. A simple llSay on start would be fine.
+      - Attempting to save a script with only a comment shows an obscure error: "(0, 14)  required (...)+ loop did not match anything at input '<EOF>'"
+      - Creating a new notecard worked fine.
+      - Creating new clothing in the clothing folder didn't work, no message just nothing in the inventory. Tried in the Objects folder, no go. No new clothing can be made in inventory.
+- [x] **Wear and take off.** Wear a clothing item or body part, take it off; the avatar's look
       changes and the other viewer sees the change.
-- [ ] **Attach and detach** an object (Wear on a body part): it appears on the avatar and for the other viewer.
-- [ ] **Give.** Drag an inventory item onto the other avatar: the other viewer gets the offer and
+      - Takes a couple seconds but it happens.
+      - Sometimes even takes several seconds on my side.
+      - Test of taking off pants via inventory window:
+        - First time taking off took 5 or so seconds for my own viewer to see the change, about 15 or so total for the second viewer to see it. Wearing again took about 1 second to show on my viewer, about 5 total for the second viewer. This seems painfully slow.
+- [x] **Attach and detach** an object (Wear on a body part): it appears on the avatar and for the other viewer.
+      - Works, and nice and fast too.
+- [x] **Give.** Drag an inventory item onto the other avatar: the other viewer gets the offer and
       accepts it into its inventory; decline also works. (On the test world: touch the giver box at
       146, 122: you are given the notecard "Test notecard" and the object "Test cube", both with every
       permission, into your Notecards and Objects folders.)
-- [ ] **Rename, move, delete, empty the Trash.**
-
-- [ ] **A prim with many items lists them all** (GitHub issue 71: the Contents list used to stop at 26). Edit the box "Contents test: 100 items" and open its Content tab:
+      - perfect.
+- [~] **Rename, move, delete, empty the Trash.**
+      - I created a Gesture in Objects. Renamed it. Deleted it, went to trash and restored it. Found it in the Gestures folder?!?!? Did the same for a script, it restored to the scritps folder. This MATCHES Second Life and is WRONG IMO. No, objects should be aware of from whence they were deleted and attempt to restore there following the same practice as files on any normal OS.
+      - Otherwise it all behaved as expected.
+- [x] **A prim with many items lists them all** (GitHub issue 71: the Contents list used to stop at 26). Edit the box "Contents test: 100 items" and open its Content tab:
       count the items. All 100 should list, "Item 001 notecard" to "Item 100 notecard", in that order, with the scripts, textures, sounds, animations,
       gestures and objects among the notecards; the "no copy", "no mod" and "no transfer" ones show those permissions in their properties; the
       name of 63 characters and the one with accents are whole. If the list stops short, say after which item and in which viewer. (On the test world:
       the box is at 120, 136 in Region A, 8 m west of the welcome sign. The headless viewer tests ask the region for the same list on both paths; only
       Firestorm itself can show what it does with the answer.)
+      - All 100 show, in order, showing perms.
+      - "Item 040 notecard, a long name that fills the limit of 63 chara"
+      - "Item 041 notecard, spaces + accents: caf   d  j     "
+      - "Item 042 notecard:    many     spaces     here"
+      - "Item 098 notecard (long name again, to the last of the 63 chara"
 
 ### Building and assets
 
-- [ ] **Rez and edit prims.** Build a box, a sphere, a cylinder; change size, rotation, position,
+- [x] **Rez and edit prims.** Build a box, a sphere, a cylinder; change size, rotation, position,
       shape, texture, colour, glow, transparency; link two prims; unlink; Take and Rez from inventory.
       (On the test world: build in the flat 80 m square at x 150 to 230, y 20 to 100, which is empty on purpose.
       The shape gallery at 92 to 120, y 150 and 156 has one of each primitive type and cut, hollow,
       twist and taper variants to compare with what you make: each piece's hover text names its shape.
       The chair is linked, so link and unlink can be tried on it.)
-- [ ] **Rez and edit mesh.** Rez a mesh from inventory or a mesh upload; it renders at all
+- [x] **Rez and edit mesh.** Rez a mesh from inventory or a mesh upload; it renders at all
       levels of detail, the physics shape works (an avatar can stand on it).
       (On the test world: the mesh ramp at 205, 150 is a mesh made for it, with a physics shape: walk up it and
       stand on top; zoom out and in to see its levels of detail.)
-- [ ] **Textures.** Textures on the avatar, on prims, in the inventory preview and the sky all
+- [x] **Textures.** Textures on the avatar, on prims, in the inventory preview and the sky all
       load; none stay grey or blurry.
       (On the test world: the texture wall at 150 to 177, y 164: ten panels, each with a default texture and one
       thing set on the face, named by its hover text: repeats, offset, rotation, colour, glow, transparency, full bright, mirrored, shiny.)
-- [ ] **Upload a texture.** File > Upload > Image: the upload completes, the texture appears
+      - The avatar default clothing is grey. Looks like it's a null texture - I thought we generated textures for the default clothing.
+- [x] **Upload a texture.** File > Upload > Image: the upload completes, the texture appears
+      - Uploaded a custom and applied it and both viewers saw it perfectly.
       in the Textures folder and can be applied to a prim.
-- [ ] **Upload a sound, an animation and a mesh** (the same menu): each appears in inventory.
+- [x] **Upload a sound, an animation and a mesh** (the same menu): each appears in inventory.
+      - I was able to upload a custom mesh and sound. I don't have an animation to test.
 
 ### Scripts
 
-- [ ] **Scripts run and chat.** Create a script that says "Hello" in chat on touch and a timer:
+- [x] **Scripts run and chat.** Create a script that says "Hello" in chat on touch and a timer:
       it compiles, runs, and both viewers hear it. Edit and save it in the viewer's editor, and see
       the edit take effect. (On the test world: touch the Hello box at 136, 122: it says Hello, and again every
       minute; Region B has one at 40, 122. Open its Content to see the script, and edit it.)
-- [ ] **Script errors** show in the editor's error panel with the line number.
+- [x] **Script errors** show in the editor's error panel with the line number.
 
 ### Communication
 
-- [ ] **Local chat** is heard by the second viewer, at say, whisper and shout range.
-- [ ] **IM** both ways; an IM sent while the other is offline arrives at its next login (harness: `tests/Halcyon.ViewerTests/OfflineMessageTests.cs`: awkward text and order, a friendship offer, no lure stored, an expired row never delivered, a failed acknowledgement keeps the message).
-- [ ] **Groups** (the harness covers each of these without a viewer: `tests/Halcyon.ViewerTests/GroupTests.cs` with members in two simulator processes, `GroupLifecycleTests` and `GroupNoticeTests` for the checks, `AisTests` for an item's group; the checklist is for what only a real Firestorm shows). With the audio turned off if the viewer crashes in FMOD:
+- [x] **Local chat** is heard by the second viewer, at say, whisper and shout range.
+- [x] **IM** both ways; an IM sent while the other is offline arrives at its next login (harness: `tests/Halcyon.ViewerTests/OfflineMessageTests.cs`: awkward text and order, a friendship offer, no lure stored, an expired row never delivered, a failed acknowledgement keeps the message).
+      - Both ways and offline save and view tested.
+- [!] **Groups** (the harness covers each of these without a viewer: `tests/Halcyon.ViewerTests/GroupTests.cs` with members in two simulator processes, `GroupLifecycleTests` and `GroupNoticeTests` for the checks, `AisTests` for an item's group; the checklist is for what only a real Firestorm shows). With the audio turned off if the viewer crashes in FMOD:
   - **Create** a group (floater, Groups, Create): it appears in your list with you as owner, in the Owners role.
   - **Invite** the second avatar (Roles tab, Invite): they get the invitation, accept it, and appear in your member list.
   - **Notice with an attachment:** Notices tab, New Notice, drag an item in, send: the second avatar gets the notice and can Open Attachment; the item lands in their inventory; the notice is in the list for members only.
@@ -148,18 +180,23 @@ Each line is one thing to try and what "works" means.
   - **Role edit:** make a role with a power (Roles tab, Roles, New), assign it, change the power; the other avatar's floater updates within a few seconds while in the same region (a member in another region sees it at their next login or region crossing: [groups.md](groups.md)); a member without the power cannot use it.
   - **Share an item with a group:** in inventory, an item's properties, Share with group: it takes for a group you are in (Firestorm 7 through AISv3), and does not for one you left.
   - **Leave** the group.
+    - The second agent was able to leave but the first cannot even when no-one else is in the group. As the owner I should be able to delete the group if im the only member, right? That make sense?
+  - All group checks, other than owner leaving last, worked well.
 
 ### World
 
-- [ ] **Map and mini-map:** the world map shows the grid's regions and the avatar; clicking a
+- [~] **Map and mini-map:** the world map shows the grid's regions and the avatar; clicking a
       region teleports; the mini-map shows other avatars.
-- [ ] **Search:** the Search floater opens (what it shows depends on the grid's search service).
-- [ ] **About Land:** open it on the parcel: name, owner, access, media, sound and objects tabs
+      - Currently no map tile renderer so to map tiles. That's Anaximander's job.
+- [x] **Search:** the Search floater opens (what it shows depends on the grid's search service).
+- [x] **About Land:** open it on the parcel: name, owner, access, media, sound and objects tabs
       show data; change the parcel name and see it saved.
-- [ ] **Estate tools:** Region/Estate floater as an estate manager: terrain, access, covenant,
+- [x] **Estate tools:** Region/Estate floater as an estate manager: terrain, access, covenant,
       banned list; change a setting and see it saved.
-- [ ] **Release gate:** nothing in the viewer log (Develop > Consoles) repeating an error for
+      - I tried blocking flying and it worked.
+- [!] **Release gate:** nothing in the viewer log (Develop > Consoles) repeating an error for
       longer than the first minute after login.
+      - Getting regular 502s from an HTTP call to CAPS/EQG/ url on the region shown in the debug console.
 
 ## Items added by briefs
 
@@ -175,24 +212,26 @@ Each brief adds its lines below, under its own heading, in the commit that adds 
 
 ### Brief 27: Firestorm 7 login and inventory
 
-- [ ] **A new account shows the six system folders.** Make an account on the user server's console,
+- [x] **A new account shows the six system folders.** Make an account on the user server's console,
       log in: under My Inventory there are Favorites, Current Outfit, My Outfits, Received Items,
       Settings and Materials besides the original folders.
 - [ ] **An account from before this change shows them too.** Log in with an account that existed
       before brief 27 (a copy of a production account, or one made by the website toolkit): the same
       six folders are there after the first login, and the Halcyon log has one warning line "Created
       the missing system folder" for each it lacked.
-- [ ] **Log in twice.** The second login creates nothing (no new "Created the missing system folder"
+      -  unable to test with current setup.
+- [x] **Log in twice.** The second login creates nothing (no new "Created the missing system folder"
       line) and the folders are the same as after the first.
-- [ ] **A folder survives.** Create a folder, rename it, move it into another folder, move it to the
+- [x] **A folder survives.** Create a folder, rename it, move it into another folder, move it to the
       Trash and empty the Trash, then log out and in: each change is kept. (Firestorm 7 creates
       folders through AISv3, served by the inventory service: see brief 18 below.)
-- [ ] **System folders stay.** Try to drag the Trash, Clothing or Objects into another folder, and to
+- [x] **System folders stay.** Try to drag the Trash, Clothing or Objects into another folder, and to
       delete one: the viewer refuses or the folder is back at the next login.
+      - viewer refuses.
 
 ### Brief 18: the inventory service
 
-- [ ] **Inventory is served by the inventory service.** With `Halcyon.InventoryServer` running and `[InventoryService]` set in
+- [x] **Inventory is served by the inventory service.** With `Halcyon.InventoryServer` running and `[InventoryService]` set in
       the region, log in and open every system folder and the Library: contents list as before. The viewer's log shows the
       inventory capabilities' URLs on the service's port (8004), not the region's.
 - [ ] **On the Compose test grid.** `mise run grid:up`, log in from a viewer on the same machine: the inventory capabilities'
@@ -231,15 +270,16 @@ Two accounts. The creator makes a box (next owner may copy and transfer, not mod
 
 ### Brief 32: the test world
 
-- [ ] **The world is there.** Log in as Test User on a grid started with `mise run grid:up`: the welcome sign's hover text at 128, 136 names the stations, and each one named
+- [x] **The world is there.** Log in as Test User on a grid started with `mise run grid:up`: the welcome sign's hover text at 128, 136 names the stations, and each one named
       in the lines above is where [the README](../deploy/compose/README.md#the-test-world) says. A second login, and a grid restart, show the same objects (the seed is loaded once).
-- [ ] **A no-copy object (brief 28).** Take the red no-copy cube at 110, 122: it leaves the world; its item in inventory has no Copy under its permissions; rez it from inventory: it
+- [x] **A no-copy object (brief 28).** Take the red no-copy cube at 110, 122: it leaves the world; its item in inventory has no Copy under its permissions; rez it from inventory: it
       appears and the item leaves your inventory.
-- [ ] **A teleporter pad.** Touch the pad at 156, 122 (Region B's, at 32, 122, in B): the world map opens at the other region and its Teleport button arrives at its landing point.
-- [ ] **The giver box's contents (task inventory).** Open the Content tab of the giver box (right-click, Edit, Content): the notecard, the cube and the script are listed; copy the cube
+- [x] **A teleporter pad.** Touch the pad at 156, 122 (Region B's, at 32, 122, in B): the world map opens at the other region and its Teleport button arrives at its landing point.
+- [x] **The giver box's contents (task inventory).** Open the Content tab of the giver box (right-click, Edit, Content): the notecard, the cube and the script are listed; copy the cube
       from it into your inventory by dragging.
-- [ ] **Physical objects.** Push the physical ball at 250, 144 east over the border: it rolls across and keeps rolling in Region B (nothing returns it to inventory); knock down the stack of five
+- [x] **Physical objects.** Push the physical ball at 250, 144 east over the border: it rolls across and keeps rolling in Region B (nothing returns it to inventory); knock down the stack of five
       boxes at 140, 106.
+      - One issue: the stack of boxes wont budge. I'm wondering if the calc is wrong - perhaps we've weakened the agent too much - the agent should have a pushing strength, impact mass when flying/falling, etc and the objects should have mass and momentum too. The avatar is driven yes, but the interactions should feel real, with physical items and avatars moving per mass, impact, and friction.
 
 ### Brief 32: the flat walk field (avatars against objects)
 
@@ -248,24 +288,29 @@ on it), at the east end of the border path; the [README](../deploy/compose/READM
 border path east to its end and on to 104) and stand on the green START disc at 112, 130. Every object has hover text that begins `Walk into me:` and says what should happen: if you see
 something else, that is the finding. Walk east along y = 128; walk each object from several sides and at walk and run speed.
 
-- [ ] **Walls, corners, small prims (check 17).** The wall (124, 140) and the corner (124 to 129, 114 to 120): stop at them, without jitter or sliding by yourself, also running into the inside corner and along a
+- [x] **Walls, corners, small prims (check 17).** The wall (124, 140) and the corner (124 to 129, 114 to 120): stop at them, without jitter or sliding by yourself, also running into the inside corner and along a
       wall into it. The thin post, the 0.3 m post and the 0.2 m cube (142, y 122, 126, 130): stopped or slid round smoothly; the cube may be stepped onto.
-- [ ] **Doorways (check 17).** The doorway 1.2 m wide (136, 146) is walked through without catching an edge; at the one 0.6 m wide (136, 112), about as wide as the avatar, note whether you fit and
+- [x] **Doorways (check 17).** The doorway 1.2 m wide (136, 146) is walked through without catching an edge; at the one 0.6 m wide (136, 112), about as wide as the avatar, note whether you fit and
       whether you jitter at the edges, and compare with the previous engine or build if you can.
-- [ ] **Steps and the ramp (checks 16 and 17).** The curb 0.2 m and the step 0.4 m (148, y 112 and 117) are stepped up and down smoothly; the step 0.6 m (148, 122) stops you at its edge. The gentle
+- [x] **Steps and the ramp (checks 16 and 17).** The curb 0.2 m and the step 0.4 m (148, y 112 and 117) are stepped up and down smoothly; the step 0.6 m (148, 122) stops you at its edge. The gentle
       ramp (173 to 183, 150, rising to the east) is walked up and down at full speed.
-- [ ] **Weaving (check 17).** Walk between the five round posts (152 to 164): no catching, no stuck at a post.
-- [ ] **Phantom and volume (checks 13, 14 and 17).** The phantom box (176, 134) lets you straight through. The volume box (176, 128) does too, and says in chat `<your name> went in` and `came out`.
-- [ ] **Pushing physical objects (check 17).** Through the gate (west side of the fence, 187, 130) walk into the balls and crates: the light ball (0.4 m) and the wooden ball (1 m) roll a few metres and
+- [x] **Weaving (check 17).** Walk between the five round posts (152 to 164): no catching, no stuck at a post.
+- [x] **Phantom and volume (checks 13, 14 and 17).** The phantom box (176, 134) lets you straight through. The volume box (176, 128) does too, and says in chat `<your name> went in` and `came out`.
+- [~] **Pushing physical objects (check 17).** Through the gate (west side of the fence, 187, 130) walk into the balls and crates: the light ball (0.4 m) and the wooden ball (1 m) roll a few metres and
       stay inside the fence; the light crate moves and may tip; the heavy metal ball and crate (2 m) hardly move; the stack of four crates (199, 127) topples and settles to rest. Balls and crates spin when
       pushed (kept from PhysX, check 17). A hard shove that takes a ball out of the gate leaves it on the level field, where it stops: note how far it went.
-- [ ] **Avatars and avatars (check 18).** Two avatars on the avatar pair spot (112, 124): walk into each other and push one along. Each is told once; the walker does not pass through.
+      - As noted above the objects seem a bit too massy.
+      - Crouching while walking might be a fun way to lower the walk-over height and allow pushing smaller objects.
+      - The mid size ball rolled a long ways, but maybe expected? It stopped at <151.96738, 151.34682, 25.49916>.
+- [x] **Avatars and avatars (check 18).** Two avatars on the avatar pair spot (112, 124): walk into each other and push one along. Each is told once; the walker does not pass through.
       With one viewer: stand on the spot and touch the Bot partner box beside it (107, 124), or say `/7018 make`: a bot, Pair Partner, wearing your appearance, appears on the far side of the
       spot and faces you. `/7018 walk at me` and `/7018 walk through` make it walk into you; `/7018 stand` keeps it still so that you can push it; `/7018 follow me` and `/7018 remove` do what
       they say. It is removed on its own after 10 minutes without a command.
-- [ ] **Riding (check 19).** Step on the elevator (176, 118) and stand still: it lifts you 3 m, waits and brings you down. Step on the slider (176, 110): it moves 6 m east and back; it does
+- [x] **Riding (check 19).** Step on the elevator (176, 118) and stand still: it lifts you 3 m, waits and brings you down. Step on the slider (176, 110): it moves 6 m east and back; it does
       not carry you sideways, so you may be left behind. Both are non-physical and move by a script (`mover`, steps of `llSetPos`), as residents' elevators do. There is no moving physical platform
       in the field: a large physical platform of your own (more than 1.25 m across) is the other half of check 19.
+      - The elevator works but there's jitter on the avatar we might be able to tune out. That said it works and using the same setup in SL dumps the avatar - +1 to halcyon.
+      - Slider slides out from under me as expected.
 
 ### Brief 14: ViewerAsset and task inventory
 
@@ -300,15 +345,15 @@ The harness (`tests/Halcyon.ViewerTests/SimulatorFeaturesTests.cs`) checks that 
 address has not been seen by anyone**: these are the owner's checks, in Firestorm 7 against the Compose test grid (`mise run grid:up`; the pages are on port 8009). Each is a hypothesis until ticked, and the
 note under it says what the reading of the viewer's behaviour was.
 
-- [ ] **The login screen shows the splash.** The viewer's login-screen panel (the "login page") shows the grid's splash page, the one `welcome` in `get_grid_info` names (`http://127.0.0.1:8009/splash`).
+- [x] **The login screen shows the splash.** The viewer's login-screen panel (the "login page") shows the grid's splash page, the one `welcome` in `get_grid_info` names (`http://127.0.0.1:8009/splash`).
       *H1: that key is the panel's address; a missing key leaves it empty or on the viewer's own default.* Whatever it shows, note it (an empty panel, the viewer's default, or the splash).
-- [ ] **The Help menu has the grid's entries.** The viewer's Help menu opens the grid's `about` and `help` pages and the grid status (`gridstatus`) in the viewer's browser; a key the grid does not publish hides or
+- [x] **The Help menu has the grid's entries.** The viewer's Help menu opens the grid's `about` and `help` pages and the grid status (`gridstatus`) in the viewer's browser; a key the grid does not publish hides or
       greys the entry, or opens nothing. *H2.* Note which entries exist and what each opens; the Terms of service is `tos`.
-- [ ] **The Destination Guide opens the list and a link teleports.** The Destination Guide floater loads `destination-guide-url`; click "Test Region A" (a `secondlife://Test%20Region%20A/128/128/25` link) and
+- [x] **The Destination Guide opens the list and a link teleports.** The Destination Guide floater loads `destination-guide-url`; click "Test Region A" (a `secondlife://Test%20Region%20A/128/128/25` link) and
       the avatar teleports there. *H3: the floater loads that address; `secondlife://` links in the viewer's embedded browser teleport.* With none the floater shows its own default or an empty frame.
-- [ ] **The pages draw.** All of the above are plain HTML with an inline stylesheet and no script, no web font and no image: the text is readable in the viewer's embedded browser (an old Chromium build).
+- [x] **The pages draw.** All of the above are plain HTML with an inline stylesheet and no script, no web font and no image: the text is readable in the viewer's embedded browser (an old Chromium build).
       *H4.* Note anything that does not draw.
-- [ ] **An unknown key is harmless.** `get_grid_info` carries `tos` and `gridstatus`, which an older viewer may not know: login and the splash work as with those keys absent. *H6.*
+- [x] **An unknown key is harmless.** `get_grid_info` carries `tos` and `gridstatus`, which an older viewer may not know: login and the splash work as with those keys absent. *H6.*
 - Not checked here, and not built: a terms-of-service step at login (H5: a login reply `reason = "tos"` and the viewer asking again with `agree_to_tos`). Halcyon does none of it (brief 39 decision 8).
 
 ### Brief 48: items embedded in notecards
@@ -549,7 +594,9 @@ The whole feature as the owner checks it, with **Firestorm's OpenSim build** and
 - [ ] **Cool VL Viewer, default renderer, shows the fallback.** Log in with Cool VL Viewer in the same region, with its PBR renderer off: the PBR face shows its legacy texture and colour, or the material's base colour when its own texture is blank (it does draw PBR in its PBR renderer, next item), the object is otherwise normal, and nothing
       is reported as an error.
 - [ ] **Cool VL Viewer, PBR renderer, draws the material.** In Cool VL Viewer's graphics preferences tick the PBR renderer (OpenGL 3.1 or better; restart if it asks): the face is drawn with the material, an override made in Firestorm follows within a second, and its material editor opens, saves and applies a material. Record anything that differs; this is not run anywhere yet ([viewer-support.md](viewer-support.md#cool-vl-viewer-as-read)).
-- [ ] **PBR terrain, when ADR 0043 is built.** Cool VL Viewer asks for PBR terrain by default (its seed request names `ModifyRegion` and `VETPBR`), so on a region with a material set it is told the materials: with its default renderer, does the terrain draw (it composites from the materials' base colour textures), and with its PBR renderer, does it draw as in Firestorm? Record a screenshot of each.
+- [ ] **PBR terrain, when ADR 0043 is built.** Every viewer is told the region's materials when it has a set (ADR 0043 point 5), Cool VL Viewer included: with its default renderer, does the terrain draw (it composites from the materials' base colour textures), and with its PBR renderer, does it draw as in Firestorm? Record a screenshot of each.
+- [ ] **PBR terrain, Cool VL Viewer and transform-only changes** (ADR 0043's recorded limit: Cool VL Viewer reads a region's terrain overrides only when a handshake changed its terrain ids or heights). With two Cool VL Viewers in the region, change only a transform in Firestorm's Terrain tab and Apply: do both Cool VL Viewers follow? Record the result either way; if they do not, say so, and the owner decides whether the null-id handshake candidate is built.
+- [ ] **PBR terrain, Cool VL Viewer logging in to a region that has a set.** Log in with Cool VL Viewer while a material set and a transform exist: is the transform there at arrival, or only after the next change? Record it (the order-of-arrival case: the viewer may be handshaken before it holds `ModifyRegion`, and reads the overrides only when its terrain changed).
 - [ ] **A copy-only material from the inventory.** Take a material that is copy-only (no modify, no transfer) and apply it to your own object: it applies, and **the item is in the object's Contents** afterwards.
 - [ ] **Someone else's object.** The second avatar, who may not edit your cube, tries to apply a material or an override to it: nothing changes in either view, and the second viewer's panel shows the cube as it was.
 - [ ] **Edit a material in an object's Contents.** Open a material that is in the cube's Contents, change a value, Save: the face drawing it changes, in both viewers.

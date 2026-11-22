@@ -67,6 +67,24 @@ of the console's `shutdown` command (a simulator logs its agents out, persists a
 to 503 first, and exits **0**. The console's `shutdown` (typed at the terminal; the admin API's `POST /v1/process/shutdown` does the same) exits 64, and `restart` exits 63;
 a supervisor that restarts on any exit (`restart: unless-stopped`, Kubernetes) restarts all of them.
 
+**Halcyon never starts itself again.** A restart command only makes the process stop cleanly with exit code 63; whatever
+launched it has to start it again, and run by hand (`dotnet Halcyon.dll` in a terminal) nothing does. So what the restart
+and shutdown commands mean depends on the supervisor:
+
+| Supervisor | Restart command (63) | Shutdown command (64) | How to keep a process stopped |
+| --- | --- | --- | --- |
+| Compose, `restart: unless-stopped` (this repository's files) | started again | **started again**: it is a restart | `docker compose stop region-a` (SIGTERM, orderly, exit 0); it stays stopped, across a Docker restart too, until `docker compose start` or `up` |
+| Kubernetes (a Deployment or StatefulSet; `restartPolicy` can only be `Always`) | started again | **started again**: it is a restart | scale the workload to zero (`kubectl scale ... --replicas=0`); deleting the pod only makes a new one |
+| systemd, with the keys `halcyon-admin grid init` writes (`Restart=on-failure`, `SuccessExitStatus=64`) | started again | stays stopped | `systemctl stop`, or the shutdown command |
+| By hand, or a supervisor with no restart policy | stays stopped | stays stopped | nothing to do |
+
+Under Compose and Kubernetes, then, **the only way to stop a region today is the supervisor's**, never a command sent to
+Halcyon. (Handoff brief 43 adds admin API routes that take one region offline and bring it back inside its running process,
+deleting nothing; that becomes the way to stop a region, and the supervisor's stop the way to stop the whole process.)
+Compose's `restart: on-failure` is no way out: 64 is a non-zero exit, so it restarts that too, and `on-failure` does not
+start a container again after Docker itself restarts (Docker's documentation, "Start containers automatically"), so a host
+reboot would leave every region down. The files here keep `unless-stopped` on purpose.
+
 Measured on the Compose test grid: a region with no objects stops in about a second, and a grid server in about 20 ms.
 A region with many objects takes as long as it takes to persist them, so the Compose file gives regions 60 seconds
 (`HALCYON_REGION_GRACE`) and the other services 30; raise it for a big region. Kubernetes' default of 30 seconds is
