@@ -1,0 +1,152 @@
+using System.Collections.Generic;
+using System.Linq;
+using Halcyon.IntegrationTests.Viewer;
+using NUnit.Framework;
+
+namespace Halcyon.Region.Tests
+{
+    /// <summary>
+    /// The arithmetic of the crossing measurement (handoff brief 63 stage 63a): <see cref="CrossingAnalysis"/> is compiled into the viewer tests, where the numbers come from a real viewer's updates, and
+    /// here, where a synthetic track whose answer is known shows that the pop, the dip, the speed change, the gaps and the passes are computed as the documentation says.
+    /// </summary>
+    [TestFixture]
+    public class CrossingAnalysisTests
+    {
+        private const string A = "Region A", B = "Region B";
+
+        /// <summary>A body at <paramref name="speed"/> m/s eastwards from x = 236, reported every <paramref name="interval"/> s, from A until it passes 256 and from B after; it is exactly where its velocity says.</summary>
+        private static List<CrossingSample> Steady(double speed, double interval, double z = 25.0, double handoffDelay = 0.0)
+        {
+            List<CrossingSample> track = new List<CrossingSample>();
+            double borderT = 20.0 / speed;
+            for (double t = 0; t < borderT + 3.0; t += interval)
+            {
+                bool arrived = t >= borderT + handoffDelay;
+                bool silent = t >= borderT && t < borderT + handoffDelay;
+                if (silent)
+                    continue;
+                track.Add(new CrossingSample(t, arrived ? B : A, false, 236 + speed * t, 122, z, speed, 0, 0));
+            }
+            return track;
+        }
+
+        [Test]
+        public void ASteadyCrossingHasNoPopNoDipNoSpeedChangeAndOnePass()
+        {
+            CrossingAnalysis a = CrossingAnalysis.Analyse(Steady(6.0, 0.25), true, A, B);
+
+            Assert.That(a.MaxPop, Is.LessThan(1e-6));
+            Assert.That(a.Dip, Is.LessThan(1e-6));
+            Assert.That(a.SpeedChange, Is.EqualTo(0).Within(1e-9));
+            Assert.That(a.SpeedBefore, Is.EqualTo(6.0).Within(1e-9));
+            Assert.That(a.BorderPasses, Is.EqualTo(1));
+            Assert.That(a.OutOfOrder, Is.EqualTo(0));
+            Assert.That(a.Duplicates, Is.EqualTo(0));
+            Assert.That(a.BorderTime, Is.EqualTo(20.0 / 6.0).Within(0.26));
+            Assert.That(a.BorderToFirstUpdate, Is.EqualTo(0).Within(0.26));
+        }
+
+        [Test]
+        public void ASilenceAtTheBorderShowsAsTheTimeFromTheBorderToTheFirstUpdateOfTheNewRegionAndThePopWhenItEnds()
+        {
+            // The new region speaks 0.8 s after the body passed, and its position is 1.5 m behind where the old velocity put it (a stall: the body was held for the handoff).
+            List<CrossingSample> track = Steady(10.0, 0.1, handoffDelay: 0.8);
+            int first = track.FindIndex(s => s.Region == B);
+            track[first] = track[first] with { X = track[first].X - 1.5 };
+            track = track.Take(first + 1).ToList();
+
+            CrossingAnalysis a = CrossingAnalysis.Analyse(track, true, A, B);
+
+            Assert.That(a.BorderToFirstUpdate, Is.EqualTo(0.8).Within(0.11));
+            Assert.That(a.LastOldToFirstNew, Is.EqualTo(0.9).Within(0.11));
+            Assert.That(a.MaxPop, Is.EqualTo(1.5).Within(0.05));
+            Assert.That(a.MaxHorizontalPop, Is.EqualTo(1.5).Within(0.05));
+            Assert.That(a.MaxVerticalPop, Is.LessThan(0.01));
+            Assert.That(a.LongestGapInWindow, Is.EqualTo(0.9).Within(0.11));
+        }
+
+        [Test]
+        public void ADipAtTheCrossingIsTheHeightHeldAwayFromTheBorderMinusTheLowestInTheWindow()
+        {
+            List<CrossingSample> track = Steady(6.0, 0.25);
+            int first = track.FindIndex(s => s.Region == B);
+            track[first] = track[first] with { Z = 24.6 };
+
+            CrossingAnalysis a = CrossingAnalysis.Analyse(track, true, A, B);
+
+            Assert.That(a.Dip, Is.EqualTo(0.4).Within(1e-9));
+            Assert.That(a.MaxVerticalPop, Is.EqualTo(0.4).Within(1e-9));
+            Assert.That(a.LowestZ, Is.EqualTo(24.6).Within(1e-9));
+        }
+
+        [Test]
+        public void ASlowDownAcrossTheBorderIsTheSpeedHalfASecondAfterMinusHalfASecondBefore()
+        {
+            List<CrossingSample> track = Steady(10.0, 0.1);
+            track = track.Select(s => s.Region == B ? s with { Vx = 4.0 } : s).ToList();
+
+            CrossingAnalysis a = CrossingAnalysis.Analyse(track, true, A, B);
+
+            Assert.That(a.SpeedBefore, Is.EqualTo(10.0).Within(1e-9));
+            Assert.That(a.SpeedAfter, Is.EqualTo(4.0).Within(1e-9));
+            Assert.That(a.SpeedChange, Is.EqualTo(-6.0).Within(1e-9));
+        }
+
+        [Test]
+        public void ABounceBackIsTwoPassesAndABackwardsStepAndARepeatedUpdateAreCounted()
+        {
+            List<CrossingSample> track = Steady(6.0, 0.25);
+            int first = track.FindIndex(s => s.Region == B);
+            // an update that went back a metre against the velocity, then the same one twice
+            track[first + 1] = track[first + 1] with { X = track[first].X - 1.0 };
+            track.Insert(first + 2, track[first + 1] with { T = track[first + 1].T + 0.01 });
+            // and the body comes back across the line and ends west of it
+            double t = track[^1].T;
+            track.Add(new CrossingSample(t + 0.5, B, false, 250, 122, 25, -6, 0, 0));
+            track.Add(new CrossingSample(t + 1.0, A, false, 247, 122, 25, -6, 0, 0));
+
+            CrossingAnalysis a = CrossingAnalysis.Analyse(track, true, A, B);
+
+            Assert.That(a.BorderPasses, Is.EqualTo(2));
+            Assert.That(a.OutOfOrder, Is.GreaterThanOrEqualTo(1));
+            Assert.That(a.Duplicates, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void AWestwardCrossingIsAnalysedInItsOwnDirection()
+        {
+            List<CrossingSample> track = new List<CrossingSample>();
+            for (double t = 0; t < 4; t += 0.25)
+                track.Add(new CrossingSample(t, 276 - 8.0 * t > 256 ? B : A, false, 276 - 8.0 * t, 122, 25, -8, 0, 0));
+
+            CrossingAnalysis a = CrossingAnalysis.Analyse(track, false, B, A);
+
+            Assert.That(a.BorderPasses, Is.EqualTo(1));
+            Assert.That(a.MaxPop, Is.LessThan(1e-6));
+            Assert.That(a.SpeedBefore, Is.EqualTo(8.0).Within(1e-9));
+            Assert.That(a.BorderTime, Is.EqualTo(2.5).Within(0.26));
+        }
+
+        [Test]
+        public void TheSteadyPopIsTheNoiseAwayFromTheBorderAndNothingIsClaimedOfAnEmptyTrack()
+        {
+            // A body walking at 2 m/s from 76 m west of the border, every half second, and no update from B: all of it is outside the window and more than 20 m from the border. One update is 0.3 m ahead of where the one before put it.
+            List<CrossingSample> track = Enumerable.Range(0, 10).Select(i => new CrossingSample(i * 0.5, A, false, 180 + i * 1.0, 122, 25, 2, 0, 0)).ToList();
+            track[4] = track[4] with { X = track[4].X + 0.3 };
+
+            CrossingAnalysis a = CrossingAnalysis.Analyse(track, true, A, B);
+
+            Assert.That(a.SteadyMaxPop, Is.EqualTo(0.3).Within(1e-6));
+            Assert.That(CrossingAnalysis.Analyse(new List<CrossingSample>(), true, A, B).Updates, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void TheSpreadIsTheSmallestMiddleAndLargestAndLeavesOutNotANumber()
+        {
+            (double min, double median, double max) = CrossingAnalysis.Spread(new[] { 3.0, double.NaN, 1.0, 2.0, 10.0 });
+
+            Assert.That((min, median, max), Is.EqualTo((1.0, 2.5, 10.0)));
+            Assert.That(CrossingAnalysis.Spread(Enumerable.Empty<double>()).Median, Is.NaN);
+        }
+    }
+}
