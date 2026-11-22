@@ -4,6 +4,7 @@ using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using Halcyon.Configuration;
 using Halcyon.Framework;
@@ -61,6 +62,39 @@ namespace Halcyon.Region.Tests
 
             Assert.That(_check.Verify(agent, session, out _), Is.True);
             Assert.That(_asked, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void AFloodOfQuestionsIsCappedAndTheOnesOverTheCapAreRefusedAtOnce()
+        {
+            // review of brief 64b, item 5: every question holds a thread for up to 3 s when the user server is slow
+            using ManualResetEventSlim release = new ManualResetEventSlim();
+            int inFlight = 0;
+            ArrivalSessionCheck check = new ArrivalSessionCheck((agent, session) =>
+            {
+                Interlocked.Increment(ref inFlight);
+                release.Wait(10_000);
+                return true;
+            }, () => _now);
+
+            Task<bool>[] holders = new Task<bool>[ArrivalSessionCheck.MaxConcurrentQuestions];
+            for (int i = 0; i < holders.Length; i++)
+                holders[i] = Task.Run(() => check.Verify(UUID.Random(), UUID.Random(), out _));
+            SpinWait.SpinUntil(() => Volatile.Read(ref inFlight) == holders.Length, 5000);
+            Assert.That(inFlight, Is.EqualTo(holders.Length));
+
+            System.Diagnostics.Stopwatch took = System.Diagnostics.Stopwatch.StartNew();
+            bool over = check.Verify(UUID.Random(), UUID.Random(), out string reason);
+            took.Stop();
+
+            Assert.That(over, Is.False, "the question over the cap is refused");
+            Assert.That(reason, Is.EqualTo(ArrivalSessionCheck.RefusedReason));
+            Assert.That(took.ElapsedMilliseconds, Is.LessThan(500), "and does not wait for a slot");
+            Assert.That(inFlight, Is.EqualTo(holders.Length), "it never reached the user server");
+
+            release.Set();
+            Assert.That(Task.WhenAll(holders).Wait(5000), Is.True);
+            Assert.That(check.Verify(UUID.Random(), UUID.Random(), out _), Is.True, "the slots are free again");
         }
 
         [Test]
