@@ -360,17 +360,117 @@ namespace Halcyon.Region.Tests.Terrain
         }
 
         [Test]
-        public void ARefusalSaysTheSameWhetherOrNotTheIdExists()
+        public void EveryRefusalIsTheOneFixedAlertWhateverTheReason()
         {
-            UUID[] ids = OwnMaterials();
+            // The alert carries no id and no reason: an id that is not stored, a stored material the manager has no right to, a texture among materials, too few slots, a slot out of range and an
+            // asset read that failed are told apart by nothing the manager is shown. (What a mixed message does with a probe id is the next test, and is the one thing that does tell.)
+            UUID[] own = OwnMaterials();
+            List<string> alerts = new List<string>();
+            void Refused(Action send)
+            {
+                Client(m_manager).Alerts.Clear();
+                send();
+                alerts.Add(Client(m_manager).Alerts.Single());
+            }
 
-            Send(m_manager, ids[0], ids[1], ids[2], UUID.Random());
-            string unknown = Client(m_manager).Alerts.Single();
-            Client(m_manager).Alerts.Clear();
-            Send(m_manager, ids[0], ids[1], ids[2], StoreMaterial());
-            string foreign = Client(m_manager).Alerts.Single();
+            Refused(() => Send(m_manager, own[0], own[1], own[2], UUID.Random()));
+            Refused(() => Send(m_manager, own[0], own[1], own[2], StoreMaterial()));
+            Refused(() => Send(m_manager, own[0], own[1], own[2], StoreTexture()));
+            Refused(() => Send(m_manager, own[0], own[1], own[2]));
+            Refused(() => Client(m_manager).RaiseTerrainDetailTextures(new List<KeyValuePair<int, UUID>> { new KeyValuePair<int, UUID>(7, own[0]) }));
+            m_scene.TerrainAssetRead = id => throw new InvalidOperationException("the store is away");
+            try
+            {
+                Refused(() => Send(m_manager, own[0], own[1], own[2], UUID.Random()));
+            }
+            finally
+            {
+                m_scene.TerrainAssetRead = null;
+            }
 
-            Assert.That(unknown, Is.EqualTo(foreign));
+            Assert.That(alerts, Has.Count.EqualTo(6));
+            Assert.That(alerts.Distinct().ToList(), Is.EqualTo(new[] { CouldNotBeSet }));
+        }
+
+        // ---- what a message loads (review: classifying an id loads the whole asset; Chattel and WHIP have no metadata-only call, so the loads are held to what the decision needs)
+
+        /// <summary>A store of big textures that counts the bytes a message loads from it.</summary>
+        private long m_bytesLoaded;
+        private int m_loads;
+
+        private UUID BigTexture()
+        {
+            AssetBase asset = new AssetBase { FullID = UUID.Random(), Name = "big texture", Type = (sbyte)AssetType.Texture, Data = new byte[1024 * 1024] };
+            m_scene.CommsManager.AssetCache.AddAsset(asset, AssetRequestInfo.GenericNetRequest());
+            return asset.FullID;
+        }
+
+        private void CountLoads()
+        {
+            m_bytesLoaded = 0;
+            m_loads = 0;
+            m_scene.TerrainAssetRead = id =>
+            {
+                m_loads++;
+                m_scene.CommsManager.AssetCache.TryGetAsset(id, AssetRequestInfo.InternalRequest(), out AssetBase asset);
+                m_bytesLoaded += asset?.Data?.Length ?? 0;
+                return asset;
+            };
+        }
+
+        [Test]
+        public void AMessageThatAlreadyMixesKnownKindsLoadsNothing()
+        {
+            SetLegacy(UUID.Random(), UUID.Random(), UUID.Random(), UUID.Random());
+            CountLoads();
+
+            // The blank material is a material and a current legacy id is a texture, neither needs a read: the message is refused whole before any asset is touched.
+            Send(m_manager, GltfMaterialDocument.BlankAssetId, Legacy[1], BigTexture(), BigTexture());
+
+            Assert.That(m_loads, Is.EqualTo(0));
+            Assert.That(m_bytesLoaded, Is.EqualTo(0));
+            Assert.That(Client(m_manager).Alerts, Is.EqualTo(new[] { CouldNotBeSet }));
+        }
+
+        [Test]
+        public void AMixtureStopsLoadingAtTheFirstIdThatConflicts()
+        {
+            CountLoads();
+
+            // A known material, then a texture that must be loaded to be known: it conflicts, so the other two are never loaded.
+            Send(m_manager, GltfMaterialDocument.BlankAssetId, BigTexture(), BigTexture(), BigTexture());
+
+            Assert.That(m_loads, Is.EqualTo(1));
+            Assert.That(m_bytesLoaded, Is.EqualTo(1024 * 1024));
+            Assert.That(Client(m_manager).Alerts, Is.EqualTo(new[] { CouldNotBeSet }));
+        }
+
+        [Test]
+        public void FourTexturesNotHeldStillLoadEachOnceBecauseNothingElseTellsTheirKind()
+        {
+            CountLoads();
+            UUID[] ids = { BigTexture(), BigTexture(), BigTexture(), BigTexture() };
+
+            Send(m_manager, ids);
+
+            Assert.That(m_loads, Is.EqualTo(4), "the inherent cost: no metadata-only lookup exists");
+            Assert.That(Legacy, Is.EqualTo(ids), "and they are saved as textures");
+        }
+
+        [Test]
+        public void AMixedMessageRevealsOnlyWhetherTheProbeIsAStoredMaterial()
+        {
+            // Review finding: three textures and a probe id are saved when the probe is a texture or not stored, and refused with the alert when it is a stored material. That is the
+            // whole of what it tells the manager: that the id is a stored asset of type 57, which ViewerAsset (material_id) already tells any viewer that asks, with no permission check.
+            UUID[] textures = { StoreTexture(), StoreTexture(), StoreTexture() };
+            SetLegacy(textures[0], textures[1], textures[2], UUID.Random());
+
+            Send(m_manager, textures[0], textures[1], textures[2], UUID.Random());           // not stored
+            Assert.That(Client(m_manager).Alerts, Is.Empty, "an id that is not stored: saved, silently");
+            Send(m_manager, textures[0], textures[1], textures[2], StoreTexture());          // a texture
+            Assert.That(Client(m_manager).Alerts, Is.Empty, "a texture: saved, silently");
+            Send(m_manager, textures[0], textures[1], textures[2], StoreMaterial());         // a stored material the manager has no right to
+            Assert.That(Client(m_manager).Alerts, Is.EqualTo(new[] { CouldNotBeSet }), "a stored material: the one fixed alert");
         }
 
         [Test]
