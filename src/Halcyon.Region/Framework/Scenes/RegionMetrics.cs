@@ -67,6 +67,21 @@ namespace Halcyon.Region.Framework.Scenes
         public static readonly Counter<long> BlockedTextureRequests = Meter.CreateCounter<long>(
             "halcyon.region.texture.blocked_requests", "{request}", "Viewers' persistent requests for a missing texture that the region stopped answering");
 
+        /// <summary>Seconds, from 5 ms to 20 s: a crossing that keeps up takes tens of milliseconds, one that waits for a viewer or a neighbour takes seconds, and the handoff gives up at 10 s.</summary>
+        private static readonly InstrumentAdvice<double> CrossingBuckets = new InstrumentAdvice<double>
+        {
+            HistogramBucketBoundaries = new double[] { 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.35, 0.5, 0.75, 1, 1.5, 2, 3, 5, 10, 20 },
+        };
+
+        public static readonly Counter<long> Crossings = Meter.CreateCounter<long>(
+            "halcyon.region.crossings", "{crossing}", "Crossings that began in this region, by kind, outcome and the class of the reason one did not complete");
+
+        public static readonly Histogram<double> CrossingDuration = Meter.CreateHistogram<double>(
+            "halcyon.region.crossing.duration", "s", "How long a crossing that began in this region took, from its start to its end, by kind and outcome", null, CrossingBuckets);
+
+        public static readonly Histogram<double> CrossingPhaseDuration = Meter.CreateHistogram<double>(
+            "halcyon.region.crossing.phase.duration", "s", "How long one phase of a crossing took in this region, by kind and phase", null, CrossingBuckets);
+
         /// <summary>The attribute value of <c>halcyon.frame.phase</c> for the periodic work of a frame (updates, events, backup, terrain, land).</summary>
         public const string PhaseOther = "other";
 
@@ -277,6 +292,47 @@ namespace Halcyon.Region.Framework.Scenes
             {
                 // A metrics fault must not reach the frame loop. Logged once, at debug level.
                 RegionMetrics.Complain("halcyon.region.frame.duration", e);
+            }
+        }
+
+        /// <summary>
+        /// One phase of a crossing, after it ended (handoff brief 63). Crossings are rare, a handful a minute in a busy region, so each is one
+        /// record with a tag list made here: this is not a hot path.
+        /// </summary>
+        public void RecordCrossingPhase(CrossingKind kind, CrossingPhase phase, TimeSpan duration)
+        {
+            try
+            {
+                TagList tags = Tags;
+                tags.Add("halcyon.crossing.kind", CrossingNames.Of(kind));
+                tags.Add("halcyon.crossing.phase", CrossingNames.Of(phase));
+                RegionMetrics.CrossingPhaseDuration.Record(duration.TotalSeconds, tags);
+            }
+            catch (Exception e)
+            {
+                RegionMetrics.Complain("halcyon.region.crossing.phase.duration", e);
+            }
+        }
+
+        /// <summary>A crossing that began here ended, one way or another: counted by kind, outcome and reason class, and its whole duration recorded.</summary>
+        public void RecordCrossing(CrossingKind kind, CrossingOutcome outcome, CrossingReason reason, TimeSpan total)
+        {
+            try
+            {
+                TagList counted = Tags;
+                counted.Add("halcyon.crossing.kind", CrossingNames.Of(kind));
+                counted.Add("halcyon.outcome", CrossingNames.Of(outcome));
+                counted.Add("halcyon.crossing.reason", CrossingNames.Of(reason));
+                RegionMetrics.Crossings.Add(1, counted);
+
+                TagList timed = Tags;
+                timed.Add("halcyon.crossing.kind", CrossingNames.Of(kind));
+                timed.Add("halcyon.outcome", CrossingNames.Of(outcome));
+                RegionMetrics.CrossingDuration.Record(total.TotalSeconds, timed);
+            }
+            catch (Exception e)
+            {
+                RegionMetrics.Complain("halcyon.region.crossings", e);
             }
         }
 
