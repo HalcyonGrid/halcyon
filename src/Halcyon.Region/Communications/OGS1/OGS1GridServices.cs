@@ -82,7 +82,7 @@ namespace Halcyon.Region.Communications.OGS1
         }      
 
         /// <summary>
-        /// Contructor.  Adds "expect_user" and "check" xmlrpc method handlers
+        /// Contructor.  Adds the "land_data" xmlrpc method handler
         /// </summary>
         /// <param name="servers_info"></param>
         /// <param name="httpServe"></param>
@@ -91,9 +91,8 @@ namespace Halcyon.Region.Communications.OGS1
             serversInfo = servers_info;
             httpServer = httpServe;
 
-            // Respond to Grid Services requests. Both were unauthenticated: now they need the grid key, checked before the body is read and with the body bounded, and they are
-            // reachable only at /xmlrpc/<method> (handoff brief 64 stage a: InterregionXmlRpc).
-            httpServer.AddStreamHandler(InterregionXmlRpc.Handler("check", PingCheckReply, servers_info.GridSendKey));
+            // Respond to Grid Services requests. It was unauthenticated: now it needs the grid key, checked before the body is read and with the body bounded, and it is
+            // reachable only at /xmlrpc/<method> (handoff brief 64 stage a: InterregionXmlRpc). The ping, "check", is gone: nothing in this repository sent it (the follow-up to brief 64).
             httpServer.AddStreamHandler(InterregionXmlRpc.Handler("land_data", LandData, servers_info.GridSendKey));
         }
 
@@ -660,25 +659,6 @@ namespace Halcyon.Region.Communications.OGS1
                 m_log.Error("MapBlockQuery XMLRPC failure: " + e);
                 return new Hashtable();
             }
-        }
-
-        /// <summary>
-        /// A ping / version check
-        /// </summary>
-        /// <param name="request"></param>
-        /// <returns></returns>
-        public XmlRpcResponse PingCheckReply(XmlRpcRequest request,IPEndPoint remoteClient)
-        {
-            XmlRpcResponse response = new XmlRpcResponse();
-
-            Hashtable respData = new Hashtable();
-            respData["online"] = "true";
-
-            m_localBackend.PingCheckReply(respData);
-
-            response.Value = respData;
-
-            return response;
         }
 
         /// <summary>

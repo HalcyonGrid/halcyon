@@ -23,7 +23,7 @@ namespace Halcyon.Framework.Tests
             probe.Stop();
 
             HttpListener listener = new HttpListener();
-            string url = "http://127.0.0.1:" + port + "/xmlrpc/check";
+            string url = "http://127.0.0.1:" + port + "/xmlrpc/land_data";
             listener.Prefixes.Add("http://127.0.0.1:" + port + "/");
             listener.Start();
             string seen = "<unset>";
@@ -40,7 +40,7 @@ namespace Halcyon.Framework.Tests
 
             try
             {
-                XmlRpcRequest request = new XmlRpcRequest("check", new ArrayList { new Hashtable { { "a", "b" } } });
+                XmlRpcRequest request = new XmlRpcRequest("land_data", new ArrayList { new Hashtable { { "a", "b" } } });
                 XmlRpcResponse response = useKey ? request.SendWithGridKey(url, 5000, key) : request.Send(url, 5000);
                 Assert.That(response.IsFault, Is.False);
                 done.Wait(5000);
@@ -121,8 +121,8 @@ namespace Halcyon.Framework.Tests
 
             try
             {
-                XmlRpcRequest request = new XmlRpcRequest("check", new ArrayList { new Hashtable { { "a", "b" } } });
-                string url = "http://127.0.0.1:" + firstPort + "/xmlrpc/check";
+                XmlRpcRequest request = new XmlRpcRequest("land_data", new ArrayList { new Hashtable { { "a", "b" } } });
+                string url = "http://127.0.0.1:" + firstPort + "/xmlrpc/land_data";
                 try
                 {
                     if (withKey)

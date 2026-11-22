@@ -18,7 +18,7 @@ namespace Halcyon.Framework.Tests
     [TestFixture]
     public class InterregionSendersGuardTests
     {
-        private static readonly string[] s_guarded = { "expect_user", "grid_instant_message", "presence_update_bulk", "terminate_friend", "land_data", "check", "gridwide_host_ban" };
+        private static readonly string[] s_guarded = { "expect_user", "grid_instant_message", "presence_update_bulk", "terminate_friend", "land_data", "gridwide_host_ban" };
 
         /// <summary>
         /// The user server's <c>check_auth_session</c> (handoff brief 64 stage b, item 1): the region calls it to verify the session of an arriving avatar, with the grid key in the header,

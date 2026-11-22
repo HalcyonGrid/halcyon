@@ -159,19 +159,6 @@ namespace Halcyon.Region.Communications.OGS1
             }
         }
 
-        public void PingCheckReply(Hashtable respData)
-        {
-            foreach (ulong region in m_regions.Keys)
-            {
-                Hashtable regData = new Hashtable();
-                RegionInfo reg = m_regions[region];
-                regData["status"] = "active";
-                regData["handle"] = region.ToString();
-
-                respData[reg.RegionID.ToString()] = regData;
-            }
-        }
-
         public LandData RequestLandData(ulong regionHandle, uint x, uint y)
         {
 //            m_log.DebugFormat("[INTERREGION] requests land data in {0}, at {1}, {2}", regionHandle, x, y);
