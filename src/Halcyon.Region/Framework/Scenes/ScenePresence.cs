@@ -1580,6 +1580,9 @@ namespace Halcyon.Region.Framework.Scenes
             long completeMovementTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
             bool arrivedByCrossing = m_isChildAgent && (m_locomotionFlags & AgentLocomotionFlags.Crossing) != 0;
             CrossingKind arrivalKind = m_requestedSitTargetID != 0 ? CrossingKind.AvatarSeated : CrossingKind.Avatar;
+            long acceptedAt = System.Threading.Interlocked.Exchange(ref CrossingAcceptedAt, 0);
+            if (arrivedByCrossing && acceptedAt != 0)
+                CrossingTimer.RecordPhase(Scene.StatsReporter?.Measurements, arrivalKind, UUID, CrossingPhase.ViewerArrival, System.Diagnostics.Stopwatch.GetElapsedTime(acceptedAt));
             try
             {
                 Vector3 look = Velocity;
@@ -5406,6 +5409,9 @@ namespace Halcyon.Region.Framework.Scenes
         static private Dictionary<UUID, ulong> s_needsInitialRez = new Dictionary<UUID, ulong>();
         private List<byte[]> m_serializedAttachmentData;
         private AgentLocomotionFlags m_locomotionFlags;
+
+        /// <summary>When (<see cref="System.Diagnostics.Stopwatch.GetTimestamp"/>) this region accepted the child agent update of a crossing into it, 0 if it has not: the viewer's arrival is timed from here (docs/crossings.md).</summary>
+        internal long CrossingAcceptedAt;
         
         static public void SetNeedsInitialAttachmentRez(UUID userId)
         {

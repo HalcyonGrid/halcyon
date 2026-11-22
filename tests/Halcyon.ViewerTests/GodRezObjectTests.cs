@@ -226,10 +226,12 @@ namespace Halcyon.IntegrationTests.Viewer
             public readonly Dictionary<UUID, Primitive> Objects = new Dictionary<UUID, Primitive>();
             public readonly Dictionary<UUID, Primitive.ObjectProperties> Properties = new Dictionary<UUID, Primitive.ObjectProperties>();
 
-            public static async Task<Visitor> Enter(ViewerAccount account, string region)
+            /// <param name="start">The place, as <c>x&amp;y&amp;z</c> in the region; the middle of it, 30 m up, when null.</param>
+            /// <param name="prepare">Prepares the client before the login (the crossing measurement attaches the event queue tap there).</param>
+            public static async Task<Visitor> Enter(ViewerAccount account, string region, string start = null, Action<GridClient> prepare = null)
             {
                 Visitor visitor = new Visitor { Account = account };
-                visitor.Viewer = await ViewerSession.LogIn(World, account, region == null ? "last" : "uri:" + region + "&128&128&30");
+                visitor.Viewer = await ViewerSession.LogIn(World, account, region == null ? "last" : "uri:" + region + "&" + (start ?? "128&128&30"), prepare);
                 visitor.Viewer.Client.Self.ChatFromSimulator += (s, e) => { lock (visitor.Heard) visitor.Heard.Add(e.Message); };
                 visitor.Viewer.Client.Objects.ObjectUpdate += (s, e) => { lock (visitor.Objects) visitor.Objects[e.Prim.ID] = e.Prim; };
                 visitor.Viewer.Client.Objects.ObjectProperties += (s, e) => { lock (visitor.Properties) visitor.Properties[e.Properties.ObjectID] = e.Properties; };

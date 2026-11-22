@@ -18,7 +18,7 @@ namespace Halcyon.Region.Framework.Scenes
 
     /// <summary>
     /// The phases of a crossing, each measured in the region that does the work (docs/crossings.md). The first five are the region the crossing leaves, in order;
-    /// the last four are the region it arrives in.
+    /// the last five are the region it arrives in.
     /// </summary>
     public enum CrossingPhase
     {
@@ -34,6 +34,8 @@ namespace Halcyon.Region.Framework.Scenes
         Finish,
         /// <summary>The neighbour's handling of the child agent update (authorization and applying the state).</summary>
         Receive,
+        /// <summary>From the neighbour accepting the child agent update (and telling the source to let the avatar go) to the viewer's CompleteAgentMovement reaching it: the time the avatar is in no region's hands but the viewer's.</summary>
+        ViewerArrival,
         /// <summary>The neighbour turning the child presence into a root presence and the work that follows it.</summary>
         Upgrade,
         /// <summary>The neighbour rezzing the avatar's attachments from what the source sent.</summary>
@@ -91,6 +93,7 @@ namespace Halcyon.Region.Framework.Scenes
                 case CrossingPhase.Handoff: return "handoff";
                 case CrossingPhase.Finish: return "finish";
                 case CrossingPhase.Receive: return "receive";
+                case CrossingPhase.ViewerArrival: return "viewer_arrival";
                 case CrossingPhase.Upgrade: return "upgrade";
                 case CrossingPhase.Attachments: return "attachments";
                 default: return "complete_movement";

@@ -4727,6 +4727,7 @@ namespace Halcyon.Region.Framework.Scenes
 
                 if ((data.LocomotionFlags & AgentLocomotionFlags.Crossing) != 0)
                 {
+                    SP.CrossingAcceptedAt = System.Diagnostics.Stopwatch.GetTimestamp();
                     CrossingTimer.RecordPhase(StatsReporter?.Measurements, data.SatOnGroup == UUID.Zero ? CrossingKind.Avatar : CrossingKind.AvatarSeated,
                         data.AgentID, CrossingPhase.Receive, TimeSpan.FromMilliseconds(Environment.TickCount - childAgentDataUpdateStart));
                 }
