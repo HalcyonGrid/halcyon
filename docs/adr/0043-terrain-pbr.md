@@ -199,7 +199,8 @@ for land that shares its private reads (`OwnRights`, `IsStoredMaterial`) and ski
   **keeps one boolean** on the agent's `Caps` (names are not kept). The seed handler is also given the bound it never had.
 - **`RegionHandshake` carries the materials only to an aware viewer, and only when the region has a material set.** `sendRegionHandshake(client)` puts `material_1` to `material_4` in
   `TerrainDetail0` to `3` for such a viewer and the legacy ids for every other, as it does now. A viewer that is not aware **never sees a material id and nothing changes for it**:
-  Cool VL Viewer and any viewer without PBR terrain keep drawing the region's textures (ADR 0022 point 1; Options B says why one set for everyone is not chosen).
+  a viewer without PBR terrain keeps drawing the region's textures (ADR 0022 point 1; Options B says why one set for everyone is not chosen). **Cool VL Viewer is aware** by the rule above
+  (its seed request names `ModifyRegion` and, by default, `VETPBR`), so it is told the materials; see "Evidence added 2026-11-21".
 - **One more handshake, for the order of arrival.** The first time an agent's **`SimulatorFeatures` capability is requested** (a viewer does that only once it holds all its
   capabilities: Documented above), if the agent is aware and the region has a material set, the region sends **that agent alone** one `RegionHandshake`. This covers both orders: a
   viewer handshaken before it knew it was aware gets the materials, and a viewer handshaken before it held `ModifyRegion` gets a handshake it will follow with a `GET`. A region with no
@@ -327,7 +328,7 @@ One brief, four steps in order, the whole about two sessions (a window buys abou
   a set and its overrides would not be one atomic change. The canaries protect that table. Rejected for a new table (`region_environment` is the precedent).
 - **B. One set of ids for everyone: the material ids replace the texture ids in the handshake (and the legacy columns), which is how the viewer's own tab models it.** Simplest, and the
   likely Second Life behaviour (**Recalled**). A viewer without PBR terrain then asks `texture_id` for a material and is answered `404` (Documented above): its terrain is no longer drawn
-  as designed, and switching a region back to textures finds the old textures gone. ADR 0022 supports Cool VL Viewer. Rejected for a second set told only to the viewers that ask; the cost
+  as designed, and switching a region back to textures finds the old textures gone. This was weighed with ADR 0022's support for Cool VL Viewer in mind; the 2026-11-21 reading below shows Cool VL Viewer is not such a viewer (it fetches each id as a texture and as a material and uses what loads), which weakens this reason. Rejected for a second set told only to the viewers that ask; the cost
   is the seed's reading, the `Caps` flag and one extra handshake (point 5). **If the owner does not want that cost, this is the fallback** (question 2).
 - **C. Overrides stored as the client's LLSD or glTF text.** A second parser and a stored client string the observers would read. Rejected (as ADR 0042 option D).
 - **D. Overrides cleared when a slot's material changes.** The viewer POSTs after the UDP messages with no guaranteed order; a POST that arrives first would be cleared by the
@@ -346,7 +347,7 @@ One brief, four steps in order, the whole about two sessions (a window buys abou
 ## Consequences
 
 - Firestorm's OpenSim build shows its material check box and, with transforms announced, its transform panel on a Halcyon region, applies PBR terrain, and every aware viewer in view or
-  next to the region draws it, including its transforms. Cool VL Viewer and other viewers that do not ask for it keep drawing the legacy textures.
+  next to the region draws it, including its transforms. Viewers that do not ask for it keep drawing the legacy textures. Cool VL Viewer asks for it ("Evidence added 2026-11-21").
 - One table, one upgrade (the third of the region series): an operator runs `hc-database --upgrade --type rdb` on every region database; until then the feature is off and not announced.
 - The estate tools' `texturedetail` message is parsed safely and rate limited for textures too (a behaviour change for the legacy path, in a direction a real manager never meets).
 - The seed request gains a bound and a body reader; one boolean is kept per agent and region.
@@ -358,13 +359,13 @@ One brief, four steps in order, the whole about two sessions (a window buys abou
   2. ADR 0042 Context says the terrain keys "switch terrain PBR". They switch the viewer's **UI** (the check box, the transform panel and the POST); the viewer draws a PBR terrain whenever an id loads
      as a material, with or without them.
   3. `docs/viewer-support.md` row for `ModifyRegion` says "Later | PBR terrain (brief 17)": it is brief 61.
-  4. ADR 0022's support for Cool VL Viewer is what makes a single set of ids (the viewer's own model) a regression for a supported viewer; this record keeps the legacy set.
+  4. ~~ADR 0022's support for Cool VL Viewer is what makes a single set of ids (the viewer's own model) a regression for a supported viewer; this record keeps the legacy set.~~ Withdrawn 2026-11-21: the premise is not borne out by Cool VL Viewer's source ("Evidence added 2026-11-21"). The legacy set is still kept, for viewers that do not ask for PBR terrain and for switching a region back.
 
 ## Open questions for the owner, with a recommendation
 
 1. **A new table for the materials, not columns on `regionsettings`** (point 1). *Recommended: the table (rdb upgrade 4); the toolkit's table stays as it is.*
 2. **Legacy viewers keep the legacy textures; PBR viewers are told the materials** (point 5), which costs the seed's body reading, a flag and one extra handshake, against **one set
-   of ids for everyone** (Options B), simpler and probably Second Life's way. *Recommended: the two sets. Cool VL Viewer is a supported viewer and would lose its terrain otherwise. If you
+   of ids for everyone** (Options B), simpler and probably Second Life's way. *Recommended, as first written: the two sets, because Cool VL Viewer would lose its terrain otherwise. That reason does not hold ("Evidence added 2026-11-21"); what remains is the viewers that do not ask for PBR terrain (none of the targets is known to be one; Kokua was not read) and a region switched back to textures. The owner's check of Cool VL Viewer in its default renderer on a PBR-terrain region (viewer-validation.md) decides how much weight that carries. If you
    prefer B, 61b drops the seed and `SimulatorFeatures` work and the handshake carries the set to all.*
 3. **The asset rule for land** (point 4): a manager's own material needs copy, modify **and transfer**, as for a face, though land has no object to carry restrictions. *Recommended: the
    same rule (a material that cannot be transferred is not shown to everyone); relax later if managers ask, with the cost named.*
@@ -377,6 +378,18 @@ One brief, four steps in order, the whole about two sessions (a window buys abou
 7. **The map tile stays made from the legacy textures** (point 5). *Recommended: accept for now; a tile from the materials' base colours is its own piece of work.*
 8. **No operator route in 61b** (point 10). *Recommended: later, as a typed admin operation, if operators ask; an archive does it today.*
 9. **Rate limiting the legacy `texturedetail` too (10 messages a minute per manager)** (point 3). *Recommended: yes; a real manager never meets it and it bounds an old flood.*
+
+## Evidence added 2026-11-21: Cool VL Viewer, read from its stable source
+
+Cool VL Viewer 1.32.4.57 (stable) source was read on 2026-11-21; file and line for each point are in [viewer-support.md](../viewer-support.md#cool-vl-viewer-as-read). This record's earlier lines on Cool VL Viewer were not read and were wrong in two places. **Documented**, not run:
+
+1. **It is PBR-terrain-aware in its default configuration.** Its seed request names `ModifyRegion` and, for a grid that is not Second Life, `VETPBR` (setting `OSAdvertizePBRTerrain`, default 2), **whichever renderer is on**. Point 5's rule therefore classes it as aware, and it would be sent the materials, not the legacy ids.
+2. **It does not need two sets of ids.** The viewer cannot tell a texture id from a material id in the four terrain slots, registers each id with both the texture and the material fetcher, and uses whichever kind loads (`isPBR`). Option B's regression ("a viewer without PBR terrain asks `texture_id` for a material and is answered `404`") describes a viewer without PBR terrain, which Cool VL Viewer is not.
+3. **What it draws depends on its renderer.** With its PBR renderer on (`RenderUsePBR`, off by default) it uses the PBR terrain shader. With the default renderer the terrain is composited on the CPU from the materials' base colour textures, a path the source has (`use_textures = false` in `llvlcomposition.cpp`). That this draws a sensible terrain from Halcyon's materials is **not run**; it is an item in the owner's validation.
+4. **Kokua** (Linden Lab's viewer plus patches; `Kokua-NORLV` at `876392bb98`, read 2026-11-21) names `ModifyRegion` and not `VETPBR`, so it is aware by point 5's rule. It draws PBR terrain **only when the region's `SimulatorFeatures` says `PBRTerrainEnabled: true`** (`llviewerregion.cpp:2515-2522`), which point 8 announces to everyone, and it too holds a slot's id as a texture or a material by whichever loads (`llvlcomposition.cpp:210-216`). Not run.
+5. **`OSAdvertizePBRTerrain` = 1 sends `VTPBR` instead**, by the setting's comment for 256 m regions only; point 5's rule names `ModifyRegion` or `VETPBR`, and `ModifyRegion` is always in the seed request, so that setting does not change the class.
+
+What this does not change: the legacy set is stored and kept (point 1), the decision to tell only aware viewers stands for the viewers that are not, and nothing was built from this reading.
 
 ## Evidence
 
@@ -394,3 +407,4 @@ One brief, four steps in order, the whole about two sessions (a window buys abou
   `Scene.Materials.cs`, `UuidGatherer.cs`, `CoreModules/World/Archiver/*`, `src/Halcyon.Framework/Materials/GltfOverride.cs`, `src/Halcyon.Aperture/AssetKinds.cs`;
   `docs/environment.md`, `docs/estate-capabilities.md`, `docs/pbr-materials.md`, ADR 0042 and its two amendments.
 - The generated worst-case sizes above (Measured; the generator was not committed).
+- Cool VL Viewer 1.32.4.57 stable, source tarball `CoolVLViewer-src-132457` (read 2026-11-21): `indra/newview/llvlcomposition.cpp` (`isPBR`, `setDetailAssetID`, `generateTexture`), `lldrawpoolterrain.cpp`, `llpipeline.cpp`, `llviewerregion.cpp` (`buildCapabilityNames`, `setSimulatorFeatures`), `app_settings/settings.xml` (`OSAdvertizePBRTerrain`, `RenderUsePBR`). Provenance and checksums: `../viewers/coolvlviewer.md` (outside this repository).

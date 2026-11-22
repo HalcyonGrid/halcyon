@@ -79,7 +79,7 @@ byte-compatibility tests did not change. (`docs/compatibility.md` row 22 and `do
 - **The cache is per grid and trusts the hash.** A client can map a hash to a texture of its own choosing (it could before BoM). Only baked slots are accepted now; the hash is not proof of an outfit.
 - **A cache miss is logged as a warning** by the region (`[GRID]: Unable to set_cached_baked_textures, User Server Reported an issue`), with the wrong verb: the user server answers "FALSE" for a lookup that found nothing.
   Cosmetic; left as it was.
-- **No Linden Lab viewer** can use the grid (ADR 0022), so Bakes on Mesh is for Firestorm's OpenSim build, Cool VL Viewer and Kokua; each also draws it only for a mesh body made for it.
+- **No Linden Lab viewer** can use the grid (ADR 0022), so Bakes on Mesh is for Firestorm's OpenSim build and Cool VL Viewer (Kokua is Linden Lab's viewer underneath and does not bake an avatar on this grid, [viewer-support.md](viewer-support.md#kokua-as-read)); each also draws it only for a mesh body made for it.
 
 ## Tests
 

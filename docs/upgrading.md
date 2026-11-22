@@ -140,7 +140,7 @@ material editor and the PBR tab work end to end. **There is no database upgrade,
 
 ## Bakes on Mesh: nothing to run, every viewer bakes once (handoff brief 15)
 
-A region now announces `BakesOnMeshEnabled`, so Firestorm's OpenSim build, Cool VL Viewer and Kokua bake eleven textures instead of six and let residents wear a Universal wearable and a mesh body made for Bakes on Mesh
+A region now announces `BakesOnMeshEnabled`, so Firestorm's OpenSim build and Cool VL Viewer bake eleven textures instead of six and let residents wear a Universal wearable and a mesh body made for Bakes on Mesh
 ([bakes-on-mesh.md](bakes-on-mesh.md)). **There is no database upgrade and no setting**: the stored appearance already held every slot, and a row from before reads as it did. What an operator will notice: each resident's
 viewer **rebakes once** at its next login (it remembers whether the last region had Bakes on Mesh, and bakes again when that changes), so the grid's baked-texture uploads rise for a day; a viewer that is still baking
 no longer shows its resident as unbaked to everyone else; the Universal wearable is not kept in the region's copy of the appearance (the viewer's Current Outfit folder holds it). A simulator of an older release in the same

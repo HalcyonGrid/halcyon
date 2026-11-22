@@ -102,7 +102,9 @@ capability (brief 14 item 6). Nothing else changes for the simulator.
 
 **What the viewers send.** Read on 2026-11-13 from Firestorm's OpenSim-capable source (`FirestormViewer/phoenix-firestorm`
 `master` at `b1cff0c52b60`), Cool VL Viewer 1.32.5 (source archive `CoolVLViewer-src-132525`), and Linden Lab's viewer
-(`secondlife/viewer` `develop` at `32bb23f34cc4`) as the protocol reference; file names are under `indra/`:
+(`secondlife/viewer` `develop` at `32bb23f34cc4`) as the protocol reference; file names are under `indra/`. The Cool VL Viewer column was checked again on 2026-11-21 against the **stable 1.32.4.57**
+source (`CoolVLViewer-src-132457`): the slash-less query is unchanged there (`newview/lltexturefetch.cpp:1108` `?texture_id=`, `newview/llmeshrepository.cpp:1577` `?mesh_id=`,
+`newview/llviewerassetstorage.cpp:416` `?{type}_id=`); the line numbers in the table are the 1.32.5 archive's. Kokua (`Kokua-NORLV` at `876392bb98`, read 2026-11-21) names no `GetTexture` or `GetMesh`: it fetches textures, meshes and every asset through `ViewerAsset`, with the slash (`newview/lltexturefetch.cpp:1290` `/?texture_id=`, `llmeshrepository.cpp:1448` `/?mesh_id=`, `llviewerassetstorage.cpp:643` `/?{type}_id=`).
 
 | What | Firestorm | Cool VL Viewer | Linden Lab |
 | --- | --- | --- | --- |

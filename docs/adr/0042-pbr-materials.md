@@ -17,7 +17,7 @@ materials of 2015 (`RenderMaterials`, the `RenderMaterials` capability) and noth
 Every claim below about a viewer or Second Life carries a level: **Documented** (read in the viewer source, file and function named; the read
 is Firestorm `master` at `8d70b2aadf`, the OpenSim build's source, on 2026-11-20), **Recalled** (not read; nothing below rests on one for a
 behaviour without saying so) or **Measured** (run). The only measurements are of Halcyon itself (the spike, below); nothing here is Measured
-in Second Life.
+in Second Life. Where this record speaks of Cool VL Viewer, the level is that of its stable source, 1.32.4.57, read on 2026-11-21 (Amendment 3).
 
 ### The protocol, as the viewers speak it
 
@@ -92,7 +92,7 @@ guaranteed (the viewer's own comment: "TODO: check to see if adding the item was
 
 **The legacy fields are the fallback.** **Documented**: `selectionSetGLTFMaterial` sends only the capability request; the face's legacy texture,
 colour and Blinn-Phong material in the texture entry are left as they were, so a viewer that does not draw PBR shows them. That Second Life's region
-leaves them as they are too is **Recalled**. That Cool VL Viewer does not draw glTF materials is **Recalled**.
+leaves them as they are too is **Recalled**. That Cool VL Viewer does not draw glTF materials was **Recalled** here and is **wrong**: it draws them in its opt-in PBR renderer, and in its default renderer it shows a PBR face's base colour texture and colour when the face's own texture is blank (Amendment 3).
 
 **Switches.** **Documented** (`llviewerregion.cpp`, `LLViewerRegion::setSimulatorFeatures`; `llviewermenu.cpp`, `enable_gltf`): `GLTFEnabled`
 switches the viewer's glTF **scene** features (glTF scene upload and "save as"), not PBR materials; `PBRMaterialSwatchEnabled` sets the viewer's
@@ -341,7 +341,7 @@ asks: announce `PBRTerrainEnabled` (and `PBRTerrainTransformsEnabled`), accept m
 
 ## Consequences
 
-- Firestorm's OpenSim build shows its material editor and PBR tab on Halcyon and draws PBR objects; Cool VL Viewer and other non-PBR viewers keep seeing the legacy
+- Firestorm's OpenSim build shows its material editor and PBR tab on Halcyon and draws PBR objects; viewers that do not draw PBR, and Cool VL Viewer in its default renderer (Amendment 3), see the legacy
   texture, colour and Blinn-Phong material of each face, which applying a PBR material never touches.
 - No schema change and no operator action; an object without PBR is stored as before; a rolled-back region loses PBR on save.
 - Three capabilities, one message, one parameter, a checker, an asset choke point, a shipped asset and a settings section are new; the protocol follows the viewers', so
@@ -378,6 +378,14 @@ Recorded by the coordinator after the six build stages and the Opus review (hand
 7. **A security fix outside the record's subject, found by its review.** A UDP `LinkInventoryItem` made an item of any type, naming any asset id, with full permissions; that defeated point 5 and the settings-asset rule of ADR 0022's EEP work (and let a client forge a full-permission item of any asset type from an id it knew). It is older than PBR: every earlier release has it. The handler now makes only links (asset types 24 and 25); `docs/security.md` and `docs/upgrading.md` say so. Items already forged are not removed.
 8. **Known and accepted.** Aperture serves type 57 without checking it, so a material stored before stage b, or written to the asset server by something that is not a region, reaches an observer when a stored face names it; every apply path re-reads and checks, so none can be newly applied. A material's content is not secret: anyone can save a copy of what they see.
 
+## Amendment 3 (2026-11-21): Cool VL Viewer does draw PBR materials
+
+Recorded after the stable Cool VL Viewer source (1.32.4.57) was read on 2026-11-21; the findings, with files and lines, are in [viewer-support.md](../viewer-support.md#cool-vl-viewer-as-read). This corrects one **Recalled** claim and changes nothing decided.
+
+1. **Point 3's fallback paragraph and the Consequences.** "Cool VL Viewer does not draw glTF materials" is wrong. Cool VL Viewer has a PBR renderer (setting `RenderUsePBR`, **off by default**, a check box in its graphics preferences, OpenGL 3.1 or better) that draws materials, overrides (`GenericStreamingMessage` `GLTF_MATERIAL_OVERRIDE`) and its own material editor (`ModifyMaterialParams`, `UpdateMaterialAgentInventory`, `UpdateMaterialTaskInventory` are in its seed request). It does not limit this to Second Life. **Documented.** Not run against Halcyon.
+2. **What the default renderer shows is not "the unchanged legacy face".** With `RenderUsePBR` off, the setting `RenderUseBasecolorAsDiffuse` (default 1) makes a face whose own texture is blank or plywood show the material's base colour texture and colour (and its texture transform); a face with a real texture shows that texture. Nothing else of the material is drawn. So the fallback this record relies on still holds (the legacy fields are untouched and drawn), but for such a face a Cool VL Viewer user sees a stand-in for the material, not a blank face. **Documented.** The same legacy fields stay stored whatever Halcyon does; this is a viewer-side choice.
+3. **Nothing in the decision changes.** Points 1 to 7 stand. Point 8 (terrain PBR) is affected: ADR 0043 is corrected for the same reading.
+
 ## Evidence
 
 - Firestorm `master` at `8d70b2aadf` (read 2026-11-20): `indra/llprimitive/llprimitive.h` and `llprimitive.cpp` (`LLRenderMaterialParams`, `LLNetworkData::isValid`),
@@ -392,3 +400,4 @@ Recorded by the coordinator after the six build stages and the Opus review (hand
   (`CreateNewInventoryItem`), `CoreModules/Capabilities/SettingsCapsModule.cs`, `InventoryCapsModule.cs` (`UploadCompleteHandler`), `src/Halcyon.Aperture/AssetKinds.cs`;
   `docs/animated-mesh.md`, `docs/environment.md`, `docs/aperture/api.md`; commit `d2540bed` (the reader before and after brief 15).
 - The spike above (Measured on this branch, 2026-11-20; the test was not committed).
+- Cool VL Viewer 1.32.4.57 stable, source tarball `CoolVLViewer-src-132457` from the maintainer's site (read 2026-11-21): `indra/newview/app_settings/settings.xml` (`RenderUsePBR`, `RenderUseBasecolorAsDiffuse`, `OSAdvertizePBRTerrain`), `llvovolume.cpp`, `llface.cpp`, `llgltfmateriallist.cpp`, `llviewermessage.cpp`, `llviewerregion.cpp`, `llpipeline.cpp`, `llviewerdisplay.cpp`, `llvlcomposition.cpp`, `lldrawpoolterrain.cpp`. Provenance and checksums: `../viewers/coolvlviewer.md` (outside this repository).

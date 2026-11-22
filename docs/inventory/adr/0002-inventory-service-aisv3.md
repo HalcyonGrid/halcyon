@@ -336,8 +336,7 @@ The owner accepted this record and answered the questions below: 1 is (b), fix t
 6. **Required or optional.** As written, a grid must run the service for Firestorm 7, and a region without it warns and offers no inventory
    capabilities. The alternative is to keep the four fetch capabilities in the region when no service is configured, which keeps two
    implementations of them.
-7. **Cool VL Viewer** (supported, ADR 0022) was not read; whether it uses AIS, and which requests, is unknown until its source can be read
-   or your viewer pass shows it.
+7. **Cool VL Viewer** (supported, ADR 0022). *Updated 2026-11-21 after reading its stable source, 1.32.4.57 ([viewer-support.md](../../viewer-support.md#cool-vl-viewer-as-read)):* it does use AIS, by default (settings `UseAISForInventory` and `UseAISForFetching`, both 1), whenever the region offers `InventoryAPIv3`, and the requests it makes are create, slam-folder-links, remove, copy-library-category, purge, update of a category and of an item, fetch of an item, of a category's children, categories and subset (`?depth=` and `children=`), a category's links, the current outfit folder and `/orphans`. When AIS is not offered it falls back to the four `Fetch*2` capabilities and UDP. So, as far as its source goes, question 6 is not forced by it: it has a path when the region offers no AIS. **Documented**, not run against this service: whether each request gets the reply it expects is the owner's viewer pass.
 
 ## Evidence
 

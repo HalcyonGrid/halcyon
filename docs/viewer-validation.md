@@ -4,7 +4,7 @@ The human checklist for a release (ADR 0022 point 7). The headless viewer tests
 (`tests/Halcyon.ViewerTests`, `mise run test:integration`) exercise the protocol; they cannot
 render, so what a person sees and does is checked here before each release, with the target
 viewers: **Firestorm's OpenSim build** (every item) and **Cool VL Viewer** (every item that
-the viewer has), and **Kokua** if there is time (best effort).
+the viewer has), and **Kokua** if there is time (best effort; its source shows it asks for no avatar bake on this grid, so expect an avatar that is not baked: [viewer-support.md](viewer-support.md#kokua-as-read)).
 
 A feature brief adds its own items to the end of the matching section, in the same commit as
 the feature, and its headless test in `tests/Halcyon.ViewerTests`. A line here that no
@@ -532,7 +532,7 @@ the other viewer (stage 17e): checks that need the second viewer to see an overr
 - [ ] **Someone else's object.** The second viewer, not a friend, selects your cube and tries to apply a material: nothing changes, in either view, and the second viewer's selection shows the cube as it was. A friend who was given
       the edit right may apply; one who was not may not.
 - [ ] **A library material.** Apply a material from the Library's Materials folder (if the grid has one): it applies without having to be in the cube's Contents. Record anything that differs.
-- [ ] **A face that does not draw PBR.** In a viewer that does not draw PBR (Cool VL Viewer) the faces you applied a material to show their old texture and colour, unchanged.
+- [ ] **A face drawn without the PBR renderer.** In Cool VL Viewer with its default renderer (`RenderUsePBR` off, [viewer-support.md](viewer-support.md#cool-vl-viewer-as-read)) a face you applied a material to shows its own texture and colour, or, when its own texture is blank, the material's base colour texture and colour (setting `RenderUseBasecolorAsDiffuse`, default 1). Its legacy texture, colour and Blinn-Phong fields are unchanged (check them in Firestorm's build tool). Record what you see against that.
 
 ### Brief 17: PBR materials
 
@@ -546,8 +546,10 @@ The whole feature as the owner checks it, with **Firestorm's OpenSim build** and
       watch: the second viewer follows to the last value. Clear the override (reset the face's change): the face goes back to the material's own colour in both.
 - [ ] **Relog and both still see it.** Both avatars log out and in. The cube, its material and its override are drawn as before, in both views, with the override showing from the first frame or soon after.
 - [ ] **A mixed object.** Make a cube with one face a PBR material and another face a legacy texture with a Blinn-Phong material (bump, shininess). Both faces look right in both viewers, and the legacy face is unchanged by the PBR face.
-- [ ] **Cool VL Viewer shows the fallback.** Log in with Cool VL Viewer in the same region: the PBR face shows its legacy texture and colour (the fallback; the viewer does not draw PBR), the object is otherwise normal, and nothing
+- [ ] **Cool VL Viewer, default renderer, shows the fallback.** Log in with Cool VL Viewer in the same region, with its PBR renderer off: the PBR face shows its legacy texture and colour, or the material's base colour when its own texture is blank (it does draw PBR in its PBR renderer, next item), the object is otherwise normal, and nothing
       is reported as an error.
+- [ ] **Cool VL Viewer, PBR renderer, draws the material.** In Cool VL Viewer's graphics preferences tick the PBR renderer (OpenGL 3.1 or better; restart if it asks): the face is drawn with the material, an override made in Firestorm follows within a second, and its material editor opens, saves and applies a material. Record anything that differs; this is not run anywhere yet ([viewer-support.md](viewer-support.md#cool-vl-viewer-as-read)).
+- [ ] **PBR terrain, when ADR 0043 is built.** Cool VL Viewer asks for PBR terrain by default (its seed request names `ModifyRegion` and `VETPBR`), so on a region with a material set it is told the materials: with its default renderer, does the terrain draw (it composites from the materials' base colour textures), and with its PBR renderer, does it draw as in Firestorm? Record a screenshot of each.
 - [ ] **A copy-only material from the inventory.** Take a material that is copy-only (no modify, no transfer) and apply it to your own object: it applies, and **the item is in the object's Contents** afterwards.
 - [ ] **Someone else's object.** The second avatar, who may not edit your cube, tries to apply a material or an override to it: nothing changes in either view, and the second viewer's panel shows the cube as it was.
 - [ ] **Edit a material in an object's Contents.** Open a material that is in the cube's Contents, change a value, Save: the face drawing it changes, in both viewers.

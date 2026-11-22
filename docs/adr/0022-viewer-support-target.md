@@ -48,6 +48,13 @@ stored with LF line endings only (HalcyonGrid/halcyon#3 and #5). `AssetStore.Add
 notecard's `Text length` to match; the formats are otherwise the same, assets already stored are not converted, and everything that read the old
 ones still does. Listed in `docs/compatibility.md`. Point 6 stands for everything else.
 
+## Note (2026-11-21): Kokua's source does not match two of this record's statements
+
+Kokua's `Kokua-NORLV` source (`876392bb98`, 2026-11-20) was read; the findings with files and lines are in [viewer-support.md](../viewer-support.md#kokua-as-read). Nothing decided here is changed; two statements that were not read are:
+
+- **"Kokua [is] maintained and support[s] OpenSim-style grids" (Context) and "the target viewers bake on the client" (point 4).** Kokua is Linden Lab's viewer plus patches, merged from its release tip. Nothing in it sends `AgentSetAppearance`, its only bake request is the `UpdateAvatarAppearance` capability, sent only when the region's handshake says central baking is available, and Halcyon's does not. Its only OpenSim code is three imported files under `#ifdef OPENSIM`, with `isInOpenSim` defined nowhere in the tree. That is the reason this record gives for Linden Lab's viewer not being a target (it cannot bake without a service), and it applies to Kokua too.
+- **Open for the owner.** Either Kokua is dropped as a "best-effort" target (it then joins Alchemy and the others as not targeted), or it stays as a viewer that can log in and use inventory, objects and PBR but shows no baked avatar, or the server-side baking of point 4 is reconsidered. This note does not choose; until the owner does, `viewer-support.md` and the validation preface say what the source shows.
+
 ## Note (2026-11-18): voice was decided by ADR 0023
 
 Point 5 and the last Consequence above were written when voice was open. [ADR 0023](0023-own-webrtc-voice-later.md) decided it on the same day as this record: Halcyon will build its own WebRTC voice, but not in this release. Until then voice stays on Vivox, which is ending for grids like this one; no brief is written for it, because no work is scheduled. The text above is left as it was.
