@@ -60,7 +60,10 @@ namespace Halcyon.IntegrationTests.Viewer
                 Assert.That(animated["AnimatedObjectMaxTris"].AsInteger(), Is.GreaterThan(0), "the triangle budget Firestorm reads (llviewerobject.cpp, getAnimatedObjectMaxTris)");
                 Assert.That(animated["MaxAgentAnimatedObjectAttachments"].AsInteger(), Is.GreaterThan(0), "the attachment limit Firestorm reads (llagentbenefits.cpp)");
                 Assert.That(features["PBRMaterialSwatchEnabled"].AsBoolean(), Is.True, "the viewer's own material swatch preview (brief 17 stage d, ADR 0042 point 4)");
-                foreach (string absent in new[] { "GLTFEnabled", "PBRTerrainEnabled", "PBRTerrainTransformsEnabled", "god_names" })
+                // The terrain keys are announced, together, because the test world's region database has had region upgrade 4 (handoff brief 61, ADR 0043 point 8); a region whose table is missing announces neither (unit-tested).
+                Assert.That(features["PBRTerrainEnabled"].AsBoolean(), Is.True, "terrain PBR: the table is readable and ModifyRegion is served");
+                Assert.That(features["PBRTerrainTransformsEnabled"].AsBoolean(), Is.True, "announced with the first, never alone");
+                foreach (string absent in new[] { "GLTFEnabled", "god_names" })
                     Assert.That(features.ContainsKey(absent), Is.False, absent);
 
                 OSDMap extras = (OSDMap)features["OpenSimExtras"];

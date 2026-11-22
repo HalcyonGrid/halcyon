@@ -455,7 +455,7 @@ The other limits are not settings: 30 reads of the agent's inventory for a reque
 - **A message lost in the network is resent by the reliable channel, not by the region**; a viewer that misses one (it was out of view when the prim changed) is told the whole set the next time the prim is sent to it, which is when it sees the prim again.
 - **A prim that goes out of a viewer's view and comes back is told again on the first send** even if nothing changed (a message for each prim it is sent anyway).
 - **Only the prim is addressed, never a link set**: each prim of a linkset is its own message; a 255-prim linkset is up to 255 messages over several intervals.
-- **No terrain PBR**, no `ModifyRegion`. **No other LSL function of the family** than the ones in "What a script sees": the keyword file lists no more.
+- **Terrain PBR is its own section** ([Terrain](#terrain), handoff brief 61). **No other LSL function of the family** than the ones in "What a script sees": the keyword file lists no more.
 - **Real-viewer checks are the owner's** ([viewer-validation.md](viewer-validation.md), "Brief 17: PBR materials"): the harness reads the message and LibreMetaverse parses it as a viewer does, but nothing in the harness draws.
 
 ## Owner decisions
@@ -467,7 +467,7 @@ The open questions of [ADR 0042](adr/0042-pbr-materials.md) and where they stand
 3. **A new material item gets the blank material (point 6)**: built as written (stage c).
 4. **No switch to turn PBR off**: none; there is no `Enabled` key, and the cost for a viewer that does not use PBR is nil (it is sent no override messages for objects that have none).
 5. **The document limits (8 KiB read, 2048 written)**: built as written (stage b). Raise only if a real viewer's document is measured above 8 KiB.
-6. **Terrain PBR later**: later, a brief of its own.
+6. **Terrain PBR**: built by brief 61 ([ADR 0043](adr/0043-terrain-pbr.md), the section [Terrain](#terrain)).
 7. **`PBRMaterialSwatchEnabled` announced**: announced (stage d).
 
 Built in stage e and worth the owner's eye (neither changes an ADR decision): **an override that a replaced or removed material takes with it is sent** (the viewer would otherwise keep it, above), and **the first send is sent as the object update is queued, so it may arrive before the object** (the viewer keeps it: see "Telling the viewers").
@@ -475,6 +475,102 @@ Built in stage e and worth the owner's eye (neither changes an ADR decision): **
 Built in stage f and worth the owner's eye (none changes an ADR decision; each is a reading of what the wiki leaves open, and the check `17-gltf` asks Second Life about it): **a script's get returns the glTF default for a value that is not overridden** (a texture as `NULL_KEY`); **`NULL_KEY`
 is an override to no image and `""` no override**; **a value beyond a range is clamped, not refused**; **an override on a face with no material is an error**; **clearing the colour factor or the alpha alone clears both** (they are stored as one value); **a script's key is accepted only
 when the object holds it** (above). Two functions and a constant beyond the brief's list were added under the 2026-11-20 general approval: `llIsLinkGLTFMaterial` and `INVENTORY_MATERIAL`.
+
+## Terrain
+
+A region has four **terrain detail slots**. Since 2024 a viewer can draw a PBR material in each, scaled, rotated and offset by the region. This section is the feature as built by handoff brief 61 ([ADR 0043](adr/0043-terrain-pbr.md), accepted
+2026-11-21, with the owner's answers to its nine questions); the design and its evidence are in the record, this is the page of what is there. **Documented** below is Firestorm's OpenSim build (`master`): the file and function are named, the source's path never. The Second Life server's behaviour is
+**Recalled** throughout (no script reads the terrain, so no Second Life check can settle it). The three other viewers' terrain code is in [viewer-support.md](viewer-support.md#cool-vl-viewer-as-read).
+
+### The protocol as the viewers speak it
+
+- **The ids travel in the old `texturedetail` message, with nothing to tell materials from textures.** (**Documented**, `llfloaterregioninfo.cpp`, `LLPanelRegionTerrainInfo::sendUpdate`.) The Terrain tab sends the same three `EstateOwnerMessage`s it always did: `texturedetail` (four
+  strings `"<slot 0..3> <uuid>"`), `textureheights` and `texturecommit`; in material mode the four ids are material ids. A viewer holds a slot's id as a texture or a material by whichever loads.
+- **A viewer learns the ids only in `RegionHandshake`** (`TerrainDetail0` to `3`: `llviewerregion.cpp`, `unpackRegionHandshake`) and the overrides only with `GET ModifyRegion`, once per handshake **if it holds the capability then**.
+- **`ModifyRegion` carries only overrides** (`llpbrterrainfeatures.cpp`, `queryRegionCoro`, `modifyRegionCoro`): `GET` answers `{ success, overrides: [at least four maps] }`; `POST` is an LLSD XML map `{ overrides: [four maps] }`, each the viewer's short-key override map (`tex`, `bc`, `ec`, `mf`, `rf`, `am`, `ac`, `ds`, `ti`), the Terrain tab's own being **transforms only**, the same on all four texture infos.
+  After `texturedetail`, `textureheights` and `texturecommit` the viewer POSTs only when it is in material mode **and** the region announced `PBRTerrainTransformsEnabled`; the UDP messages and the POST are independent and **their order is not guaranteed**.
+- **`SimulatorFeatures`**: `PBRTerrainEnabled` shows the tab's material check box, `PBRTerrainTransformsEnabled` the transform panel and the POST. The viewer requests `SimulatorFeatures` after `ModifyRegion` (`LLViewerRegion::setCapability`), so that request proves it holds every capability the seed gave it.
+- **Who may, in the viewer** (**Documented**, `refreshFromRegion`): the region owner, a god or an estate manager (the handshake carries `isEstateManager`).
+
+### What is stored, and what old data sees
+
+**One table, `region_terrain_materials`** (region upgrade 4, [database.md](database.md)): one row per region that ever had a material set or an override, `region_id`, `material_1` to `material_4` (the null id means none; a row with a null id is read as **no set**), `overrides` (a protobuf
+list, field 1, of the override record of a face with the slot as its face: at most four, none empty, each read through `Normalise`; a corrupt blob reads as none) and `updated`. **No row means textures, as before.** The legacy `regionsettings.terrain_texture_1` to `_4` and the elevation ranges are
+**never overwritten by a material id** and `RegionSettings.Save()` writes only what it wrote: an older region binary, the website toolkit and an older archive read what they always read. The set and the overrides are held in memory by `Scene.TerrainMaterials` (`TerrainMaterialService`), loaded when the region
+starts and never read per request, the one writer of the row (the store first, then the memory; a failed write leaves the memory as it was and is reported; a change that changes nothing writes nothing). A table that cannot be read is **one error line** that says to run `hc-database --upgrade --type rdb`,
+the feature is off and neither key is announced. The map tile is made from the legacy textures and **is not changed** by a PBR set (the owner's decision: for now).
+
+### Who may, and which materials a slot may name
+
+`texturedetail` and the `POST` both use the estate rule, `CanIssueEstateCommand`: the estate owner, an estate manager, a god; **not** a parcel owner. For a slot the asset rule is ADR 0042 point 5 adapted for land (`MaterialAssetUse.MayNameOnLand`): the **blank material**; **a material the region's
+set already has** in any slot; **a material item of the caller's own with copy** (modify and transfer are **not** required: the owner's decision, because land has no next owner and Cool VL Viewer's own picker asks for copy alone), or a library item; and the asset must be stored, type 57 and pass the checker. The first two rules read nothing; the asset is read through the asset
+store once for each distinct id (no cache) and the caller's inventory and the library once for the whole message, from the shared 30 a minute. There is no contents rule, no wait and no gate. A refusal is one fixed alert and says nothing of whether an id exists.
+
+### What `texturedetail` does
+
+Parsed without exceptions (`TerrainDetailMessage`): a slot is an integer 0 to 3, a null id is ignored, more than four entries refuse the message before any is parsed; one event carries the whole message. The estate module then, **on the manager's own packet thread** (`textureheights` and `texturecommit` follow and must see the result):
+the permission; **one rate-limit unit before anything is read** (10 a minute per agent, the legacy path included; over it the message is ignored and the manager is told "Too many terrain changes."); each id **classified** (a material: the blank material or an id of the current set, no read; a texture: an id equal to a current legacy id, no read; otherwise read once, a material when stored with type 57); then
+**all textures** are saved exactly as before (one save and one tile taint each) and, **if an id differs from the stored legacy one, the material set and its overrides are cleared** and the manager told "The terrain materials were cleared."; **all four materials** passing the rule are stored (a set the region already has writes nothing; **the overrides are kept**); **anything else** (a mixture, fewer than four slots, a refused id, **a read that failed**) is
+**refused whole**, nothing changes and the manager is told "The terrain materials could not be set." A failed read refuses the message so that an outage can never write four material ids over the legacy slots (`AssetStore.TryGetAsset` tells a failed read from an asset that is not there).
+
+### What each viewer is told
+
+**One set of ids for every viewer** (the owner's decision): `sendRegionHandshake` puts the set's ids in `TerrainDetail0` to `3` for **every** viewer when the region has a set, and the legacy ids when it has none; there is no per-viewer content. The seed request is bounded at **32 KiB** (`413`, unread) and is still not read: every registered capability is answered whatever was asked.
+**The first time an agent's `SimulatorFeatures` capability is requested** (once for each `Caps`), a region with a set sends **that agent alone** one more handshake: a viewer handshaken before it held `ModifyRegion` then follows it with a `GET`. A region with no set sends nothing extra. After an effective change (`texturecommit`, an effective POST) every agent, root and child, is sent a handshake.
+A viewer from before 2024 fetches each id as a texture, is answered `404` and does not draw the terrain as designed on a region whose manager chose PBR: accepted (ADR 0022: not a target).
+
+### `ModifyRegion`
+
+One capability URL for each agent, a `POST` with `Caps.RegisterHandler` and a `GET` with `Caps.RegisterAdditionalVerb`, both removed with the agent's capabilities, registered only when the table is readable.
+
+- **`GET`**: any agent that holds the capability, root or child; `200 { success: true, overrides: [exactly four maps] }`, an empty map for a slot with none, written by `GltfOverride.ToLlsd`, which holds the observer's invariants by construction (at most four `tex` and `ti`, `am` 0 to 2, every number finite, the shortest text that reads back as the same single). From memory: no database, no asset read. 60 a minute (`429`).
+- **`POST`**: a root agent standing in the region (`403` otherwise); **one rate-limit unit (10 a minute) taken before the body is parsed** (`429`); the estate rule (`403`, nothing read); at most **16 KiB** (`413`, unread); `LlsdGuard` (XML only, text length 1 KiB); a map with `overrides`, an array of **exactly four maps** (`400 { success: false, message }`
+  with a fixed phrase otherwise); each map through `GltfOverride.FromLlsd` (a value of the wrong shape or a number that is not finite refuses the whole request; integers where reals are wanted are accepted; unknown keys are ignored) and `Normalise`; **all four or none**. Stored whether or not the region has a set (the POST can arrive before the `texturedetail` that makes the set). `200 { success: true }` also when nothing changed (nothing written, nobody told);
+  an effective change sends a handshake to every agent; a store failure is `500` with memory unchanged. Logs carry the agent's id and exception types, never a body, a map or a capability URL.
+- **Announced**: `PBRTerrainEnabled` and `PBRTerrainTransformsEnabled` (both `true`, together) are added to `SimulatorFeatures` only when the table is readable and `ModifyRegion` is registered.
+
+### Archives
+
+An archive written by this release has its own entry, `terrain-materials/<region name>.xml`, **only when the region has a set or an override**: LLSD XML `{ materials: [four uuids], overrides: [four maps] }` (`materials` empty for a region with overrides and no set), and carries the assets of the four materials, the textures inside them and the textures each override names. On load (not a merge) the **first** entry only (a warning names how many were
+left out), at most 64 KiB, through `LlsdGuard`, is **checked whole** (four non-null ids, each stored, type 57 and passing the checker and, on a filtered load, named by the whitelist; overrides read strictly and finite): **a bad entry is logged by reason class and left out, and the load goes on**; the agent asset rule does not apply (the operator's archive). A valid entry replaces the set and the overrides together and the agents are told.
+**An archive with no entry whose settings replace the region's clears the set and the overrides** (Info), because a leftover set would hide the legacy textures the settings put back; a merge load touches nothing. An older simulator ignores the entry.
+
+### Limits
+
+| Limit | Value | Where | Refused as |
+| --- | --- | --- | --- |
+| `ModifyRegion` POST body | 16 KiB (honest worst about 7 KiB) | `RestStreamHandler.MaxRequestBytes` | `413`, unread |
+| POSTs per agent per minute | 10, one unit before parsing | `AgentRateLimiter` | `429` |
+| GETs per agent per minute | 60 | `AgentRateLimiter` | `429` |
+| `texturedetail` per agent per minute | 10, before anything is read | `AgentRateLimiter` | ignored, alert |
+| entries of a `texturedetail` | 4 | `TerrainDetailMessage` | whole message refused |
+| asset reads per message | at most 4, each id once, none for an id the region already holds | the probe | n/a |
+| inventory reads per message | at most 1, from the shared 30 a minute | `GltfMaterialService.TryTakeInventoryRead` | rule 3 does not hold |
+| overrides in a POST | exactly 4 maps | handler | `400` |
+| numbers in an override | finite, clamped as for faces | `GltfOverride.Normalise` | `400` |
+| the seed request | 32 KiB | `SeedCapModule` | `413` |
+| a terrain archive entry | 64 KiB | `TerrainMaterialArchive` | entry left out |
+
+No setting: these are constants. A metric is not added.
+
+### Security
+
+A hostile `POST` is bounded in bytes before the HTTP layer hands it over and in depth, nodes and text by `LlsdGuard`, strictly typed, finite, with the observer's invariants held by the writer, not by trusting the reader; a stranger and a child agent are refused before the body is parsed and one rate-limit unit is taken before any parsing. A hostile `texturedetail` is parsed without exceptions, at most four entries,
+rate limited before any read, at most four asset reads and one inventory read, none for ids the region already holds. A material id seen in another resident's object is not a right (rule 3 needs the caller's own item with copy). What the region shows is not secret: any viewer in view fetches it by id.
+
+### Known limits of terrain PBR
+
+- **Cool VL Viewer re-reads the overrides only when a handshake changed its terrain ids or heights** (**Documented**, `llviewerregion.cpp`, the `RegionInfo` handler: it calls `GET ModifyRegion` only `if (changed)`). Firestorm GETs on every handshake. So a **transform-only** POST is followed by a handshake with the same ids and heights, and a Cool VL Viewer in view may keep the old transforms; the extra handshake does not make a Cool VL Viewer that held `ModifyRegion` late fetch; and the `texturecommit`
+  handshake of a material change can reach it before the POST. **This was left as recorded**: the candidate fix (a handshake with four null ids and the real heights after an effective POST, which Cool VL Viewer counts as a change and Firestorm ignores) leans on two viewers' internals and is built only if the owner's real-viewer check shows the limit ([viewer-validation.md](viewer-validation.md), "Brief 61").
+- **The map tile is made from the legacy textures** and misrepresents a region whose manager chose PBR (the owner's decision: for now).
+- **Viewers from before PBR terrain** do not draw the terrain as designed on such a region.
+- **No operator route, no per-parcel terrain, no paint map, no LSL** for the terrain; an operator moves a terrain with an archive.
+- **What a viewer draws is the owner's check**; a region restart is covered by the store and service tests (the harness starts a region under a new id each time).
+
+### Tests
+
+`GltfOverrideLlsdTests` (framework: every hostile shape, the writer's invariants, the size bounds), `StoredTerrainMaterialsTests`, `TerrainMaterialsStoreTests` (MySQL), `HalcyonDatabaseToolTests.TerrainMaterials`, `TerrainMaterialServiceTests`, `MaterialAssetUseLandTests`, `TerrainDetailMessageTests`, `TextureDetailTests` (the real permissions module: the permission, the limit, the classification, the three outcomes, a failed read),
+`TerrainHandshakeTests` (one set for every viewer, the extra handshake, the seed), `TerrainModifyRegionTests`, `ArchiveTerrainMaterialsTests`, and the harness's `PbrTerrainTests`.
 
 ## Archives
 

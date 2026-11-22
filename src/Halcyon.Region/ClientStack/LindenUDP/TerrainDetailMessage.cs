@@ -19,7 +19,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         public const int MaxEntries = 4;
 
         /// <summary>The longest parameter that can be an entry: a slot, a space and a UUID with its dashes (38 characters); longer is garbage and is not parsed.</summary>
-        private const int MaxParameterBytes = 64;
+        private const int MaxParameterBytes = 64;   // with the null terminator a viewer adds
 
         /// <summary>
         /// The entries of a message, in order. False, with no entries, when the message has more than <see cref="MaxEntries"/> parameters. Otherwise true and the entries are those that parsed: garbage and
@@ -38,7 +38,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
                 if (parameter == null || parameter.Length == 0 || parameter.Length > MaxParameterBytes)
                     continue;
 
-                string text = Encoding.UTF8.GetString(parameter);
+                string text = Utils.BytesToString(parameter);   // a viewer sends each parameter null-terminated; the old parser read it the same way
                 string[] fields = text.Split(' ');
                 if (fields.Length != 2)
                     continue;

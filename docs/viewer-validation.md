@@ -621,6 +621,24 @@ an environment of its own ([environment.md](environment.md#llsetenvironment)). U
 - [ ] **A restart.** Restart the region (or take it offline and online): the script's sky is still there in both viewers.
 - [ ] **A region archive.** Save an OAR while a script's change is in place and load it after sending the empty list: the archive's environment is the day cycle's, without the script's values.
 
+### Brief 61: terrain PBR (ADR 0043)
+
+Automated: `PbrTerrainTests` (a manager sends `texturedetail`, `textureheights`, `texturecommit` and POSTs overrides; a second viewer is sent the four material ids in its handshake and GETs the same overrides; a relog keeps both; a stranger's POST and
+message change nothing; hostile bodies are refused; four textures clear the set; the announcement), `TerrainModifyRegionTests`, `TextureDetailTests`, `TerrainHandshakeTests` and `ArchiveTerrainMaterialsTests` in the region's unit tests. What a real viewer draws and
+does is the owner's check, with **Firestorm's OpenSim build** (two accounts in one region, one of them an estate manager) and, where it says so, **Cool VL Viewer**; the region's database has had region upgrade 4.
+
+- [ ] **The Terrain tab offers materials.** As the estate manager open World > Region/Estate > Terrain in Firestorm: the **material** check box is there and, with it ticked, the transform panel (scale, rotation, offset for each slot). A region
+      whose database has not had region upgrade 4 shows neither.
+- [ ] **Four materials, a transform, Apply.** Pick four material items from your inventory (they need copy, nothing else), set a scale or a rotation on one slot, press Apply. The terrain changes to the four materials by height.
+- [ ] **A second Firestorm sees it.** A second avatar's Firestorm in the same region draws the same terrain, with the transform, within a few seconds, without a relog.
+- [ ] **Log in fresh.** A third avatar logs in to the region for the first time: the terrain is drawn with the materials **and the transform at arrival** (the order-of-arrival case: the viewer may be handshaken before it holds `ModifyRegion`; the region sends one more handshake when its `SimulatorFeatures` request comes).
+- [ ] **Relog and a restart.** Log out and in as the manager and as the others, then restart the region (or take it offline and online): the materials and the transform are still there, and the Terrain tab shows the same four materials.
+- [ ] **Back to textures.** The manager unticks the material check box, picks four textures and presses Apply: the PBR set is gone, the textures are drawn for everyone, and the manager was told the terrain materials were cleared.
+- [ ] **Someone who is not a manager.** A third avatar who is no estate manager opens the Terrain tab: the controls are disabled, and nothing changes for anyone.
+- [ ] **A material the manager has no copy of.** Try to Apply with a material that is no-copy: the region refuses the whole change with "The terrain materials could not be set." and the terrain stays as it was.
+- [ ] **An archive.** Save an OAR from a region with PBR terrain and load it on an empty region (or after switching the first back to textures): the terrain, its materials and its transform come back.
+- [ ] **Cool VL Viewer, a transform-only change.** With two Cool VL Viewers in the region, change **only** a transform (not a material): note whether the second Cool VL Viewer follows. It re-reads the overrides only when a handshake changed its terrain ids or heights (a recorded limit, [pbr-materials.md](pbr-materials.md#known-limits-of-terrain-pbr)): if it does not follow, say so, and the owner decides whether to build the null-id handshake. (The other Cool VL Viewer terrain lines, its default renderer and PBR renderer, and arriving with a set, are in Brief 17 above.)
+
 ### Brief 31: TLS in front of the grid (ADR 0030)
 
 Automated: `TlsViewerTests` (the pinned Caddy in `tls internal` mode in the layout of ADR 0030 decision 9, two host names and a route per region process; a headless viewer logs in over

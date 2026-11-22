@@ -34,6 +34,18 @@ namespace Halcyon.Region.Tests.Terrain
         }
 
         [Test]
+        public void TheViewersParametersEndWithANulByteAndStillParse()
+        {
+            // Found by the harness: the viewers (and LibreMetaverse) send each parameter as a null-terminated string, as the old parser's Utils.BytesToString read it.
+            UUID a = UUID.Random(), b = UUID.Random();
+            List<byte[]> parameters = new List<byte[]> { Text("0 " + a + "\0"), Text("3 " + b + "\0") };
+
+            Assert.That(TerrainDetailMessage.TryParse(parameters, out List<KeyValuePair<int, UUID>> entries), Is.True);
+
+            Assert.That(entries, Is.EqualTo(new[] { KeyValuePair.Create(0, a), KeyValuePair.Create(3, b) }));
+        }
+
+        [Test]
         public void GarbageIsDroppedWithoutAnException()
         {
             UUID good = UUID.Random();
