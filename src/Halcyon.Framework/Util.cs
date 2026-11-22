@@ -2235,55 +2235,49 @@ namespace Halcyon.Framework
         }
 
         /// <summary>
-        /// Checks HTTP headers for the proper authorization key
+        /// Checks HTTP headers for the proper authorization key. The header is compared with <see cref="System.Security.Cryptography.CryptographicOperations.FixedTimeEquals"/> over
+        /// its UTF-8 bytes (a different length is simply false), and a process that has no key (null or empty) accepts nothing, so the header an empty key would produce is no way in.
         /// </summary>
         /// <param name="expectedSendKey"></param>
         /// <param name="headers"></param>
         /// <returns></returns>
         public static bool CheckHttpAuthorization(string expectedSendKey, System.Collections.Specialized.NameValueCollection headers)
         {
+            if (String.IsNullOrEmpty(expectedSendKey))
+                return false;
+
             foreach (string headername in headers.AllKeys)
             {
-                if (headername.ToLowerInvariant() == "authorization")
-                {
-                    if ((string)headers[headername] == GenerateHttpAuthorization(expectedSendKey))
-                    {
-                        return true;
-                    }
-                    else
-                    {
-                        return false;
-                    }
-                }
+                if (headername != null && headername.ToLowerInvariant() == "authorization")
+                    return AuthorizationMatches(expectedSendKey, headers[headername]);
             }
 
             return false;
         }
 
-        /// <summary>
-        /// Checks HTTP headers for the proper authorization key
-        /// </summary>
-        /// <param name="expectedSendKey"></param>
-        /// <param name="headers"></param>
-        /// <returns></returns>
+        /// <summary>As <see cref="CheckHttpAuthorization(string, System.Collections.Specialized.NameValueCollection)"/>, for a header table.</summary>
         public static bool CheckHttpAuthorization(string expectedSendKey, Hashtable headers)
         {
+            if (String.IsNullOrEmpty(expectedSendKey))
+                return false;
+
             foreach (string headername in headers.Keys)
             {
-                if (headername.ToLowerInvariant() == "authorization")
-                {
-                    if ((string)headers[headername] == GenerateHttpAuthorization(expectedSendKey))
-                    {
-                        return true;
-                    }
-                    else
-                    {
-                        return false;
-                    }
-                }
+                if (headername != null && headername.ToLowerInvariant() == "authorization")
+                    return AuthorizationMatches(expectedSendKey, headers[headername] as string);
             }
 
             return false;
+        }
+
+        private static bool AuthorizationMatches(string expectedSendKey, string given)
+        {
+            if (given == null)
+                return false;
+
+            byte[] expected = Encoding.UTF8.GetBytes(GenerateHttpAuthorization(expectedSendKey));
+            byte[] actual = Encoding.UTF8.GetBytes(given);
+            return System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(expected, actual);
         }
 
 
