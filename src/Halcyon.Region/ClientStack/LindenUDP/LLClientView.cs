@@ -1223,7 +1223,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         public event TeleportLandmarkRequest OnTeleportLandmarkRequest;
         public event RequestAvatarProperties OnRequestAvatarProperties;
         public event SetAlwaysRun OnSetAlwaysRun;
-        public event FetchInventory OnAgentDataUpdateRequest;
+        public event AgentDataUpdateRequest OnAgentDataUpdateRequest;
         public event TeleportLocationRequest OnSetStartLocationRequest;
         public event UpdateAvatarProperties OnUpdateAvatarProperties;
         public event CreateNewInventoryItem OnCreateNewInventoryItem;
@@ -1231,9 +1231,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         public event CreateInventoryFolder OnCreateNewInventoryFolder;
         public event UpdateInventoryFolder OnUpdateInventoryFolder;
         public event MoveInventoryFolder OnMoveInventoryFolder;
-        public event FetchInventoryDescendents OnFetchInventoryDescendents;
         public event PurgeInventoryDescendents OnPurgeInventoryDescendents;
-        public event FetchInventory OnFetchInventory;
         public event RequestTaskInventory OnRequestTaskInventory;
         public event UpdateInventoryItem OnUpdateInventoryItem;
         public event CopyInventoryItem OnCopyInventoryItem;
@@ -4972,8 +4970,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             AddLocalPacketHandler(PacketType.MoveInventoryFolder, OneAlertPerRequest(HandleMoveInventoryFolder), PacketHandlingDisposition.HandleInventoryWrite);
             AddLocalPacketHandler(PacketType.CreateInventoryItem, HandleCreateInventoryItem, PacketHandlingDisposition.HandleInventoryWrite);
             AddLocalPacketHandler(PacketType.LinkInventoryItem, HandleLinkInventoryItem, PacketHandlingDisposition.HandleInventoryWrite);
-            AddLocalPacketHandler(PacketType.FetchInventory, HandleFetchInventory, PacketHandlingDisposition.HandleInhibited);
-            AddLocalPacketHandler(PacketType.FetchInventoryDescendents, HandleFetchInventoryDescendents, PacketHandlingDisposition.HandleInhibited);
             AddLocalPacketHandler(PacketType.PurgeInventoryDescendents, HandlePurgeInventoryDescendents, PacketHandlingDisposition.HandleInventoryWrite);
             AddLocalPacketHandler(PacketType.UpdateInventoryItem, HandleUpdateInventoryItem, PacketHandlingDisposition.HandleAsync);
             AddLocalPacketHandler(PacketType.CopyInventoryItem, OneAlertPerRequest(HandleCopyInventoryItem), PacketHandlingDisposition.HandleInventoryWrite);
@@ -8556,7 +8552,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             }
             #endregion
 
-            FetchInventory handlerAgentDataUpdateRequest = OnAgentDataUpdateRequest;
+            AgentDataUpdateRequest handlerAgentDataUpdateRequest = OnAgentDataUpdateRequest;
 
             if (handlerAgentDataUpdateRequest != null)
             {
@@ -9853,60 +9849,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             return true;
         }        
         
-        private bool HandleFetchInventory(IClientAPI sender, Packet Pack)
-        {
-            if (OnFetchInventory != null)
-            {
-                FetchInventoryPacket FetchInventoryx = (FetchInventoryPacket)Pack;
-
-                #region Packet Session and User Check
-                if (m_checkPackets)
-                {
-                    if (FetchInventoryx.AgentData.SessionID != SessionId ||
-                        FetchInventoryx.AgentData.AgentID != AgentId)
-                        return true;
-                }
-                #endregion
-
-                FetchInventory handlerFetchInventory = null;
-
-                for (int i = 0; i < FetchInventoryx.InventoryData.Length; i++)
-                {
-                    handlerFetchInventory = OnFetchInventory;
-
-                    if (handlerFetchInventory != null)
-                    {
-                        OnFetchInventory(this, FetchInventoryx.InventoryData[i].ItemID,
-                                         FetchInventoryx.InventoryData[i].OwnerID);
-                    }
-                }
-            }
-            return true;
-        }
-
-        private bool HandleFetchInventoryDescendents(IClientAPI sender, Packet Pack)
-        {
-            FetchInventoryDescendentsPacket Fetch = (FetchInventoryDescendentsPacket)Pack;
-
-            #region Packet Session and User Check
-            if (m_checkPackets)
-            {
-                if (Fetch.AgentData.SessionID != SessionId ||
-                    Fetch.AgentData.AgentID != AgentId)
-                    return true;
-            }
-            #endregion
-
-            FetchInventoryDescendents handlerFetchInventoryDescendents = OnFetchInventoryDescendents;
-            if (handlerFetchInventoryDescendents != null)
-            {
-                handlerFetchInventoryDescendents(this, Fetch.InventoryData.FolderID, Fetch.InventoryData.OwnerID,
-                                                 Fetch.InventoryData.FetchFolders, Fetch.InventoryData.FetchItems,
-                                                 Fetch.InventoryData.SortOrder);
-            }
-            return true;
-        }
-
         private bool HandlePurgeInventoryDescendents(IClientAPI sender, Packet Pack)
         {
             PurgeInventoryDescendentsPacket Purge = (PurgeInventoryDescendentsPacket)Pack;

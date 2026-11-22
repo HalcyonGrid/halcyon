@@ -232,7 +232,7 @@ namespace Halcyon.Testing
 
         public event AddNewPrim OnAddPrim;
 
-        public event FetchInventory OnAgentDataUpdateRequest;
+        public event AgentDataUpdateRequest OnAgentDataUpdateRequest;
 
         public event TeleportLocationRequest OnSetStartLocationRequest;
 
@@ -311,11 +311,9 @@ namespace Halcyon.Testing
 
         public event MoveInventoryFolder OnMoveInventoryFolder;
 
-        public event FetchInventoryDescendents OnFetchInventoryDescendents;
 
         public event PurgeInventoryDescendents OnPurgeInventoryDescendents;
 
-        public event FetchInventory OnFetchInventory;
 
         public event RequestTaskInventory OnRequestTaskInventory;
 

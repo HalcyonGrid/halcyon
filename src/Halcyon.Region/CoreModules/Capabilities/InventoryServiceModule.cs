@@ -91,10 +91,8 @@ namespace Halcyon.Region.CoreModules.Capabilities
             InventoryServiceSettings settings = InventoryServiceSettings.Read(source);
             if (settings.Problem != null)
             {
-                if (settings.OldKeyUsed)
-                    m_log.Error("[INVENTORY SERVICE]: " + settings.Problem);
-                else
-                    m_log.Warn("[INVENTORY SERVICE]: " + settings.Problem);
+                // An error whatever the cause: with the UDP inventory fetch retired (docs/legacy-viewer-paths.md) a region with no service has no inventory path at all.
+                m_log.Error("[INVENTORY SERVICE]: " + settings.Problem);
                 return;
             }
 

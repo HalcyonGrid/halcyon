@@ -185,7 +185,7 @@ Which region modules run. For each catalog entry `Setup_<Id>`: `disabled`, or `<
 
 The inventory service (`Halcyon.InventoryServer`, ADR inventory/0002) serves the viewer's inventory capabilities; the region
 hands viewers its URLs and registers each agent's capability with it. The service is required: a region without all three keys
-(`public_url`, `control_url`, `token`) offers no inventory capabilities and logs a warning at start-up. The service's own file, `inventoryserver.toml`, is described in
+(`public_url`, `control_url`, `token`) offers no inventory capabilities and logs an error at start-up (the UDP inventory fetch is retired, so no viewer can then read its inventory). The service's own file, `inventoryserver.toml`, is described in
 `bin/inventoryserver.sample.toml`; the protocol in [inventory/api.md](inventory/api.md).
 
 | Key | Default | What it does |

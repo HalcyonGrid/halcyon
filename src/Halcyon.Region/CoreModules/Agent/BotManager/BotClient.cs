@@ -538,7 +538,7 @@ namespace Halcyon.Region.CoreModules.Agent.BotManager
 
         public event AddNewPrim OnAddPrim;
 
-        public event FetchInventory OnAgentDataUpdateRequest;
+        public event AgentDataUpdateRequest OnAgentDataUpdateRequest;
 
         public event TeleportLocationRequest OnSetStartLocationRequest;
 
@@ -617,11 +617,9 @@ namespace Halcyon.Region.CoreModules.Agent.BotManager
 
         public event MoveInventoryFolder OnMoveInventoryFolder;
 
-        public event FetchInventoryDescendents OnFetchInventoryDescendents;
 
         public event PurgeInventoryDescendents OnPurgeInventoryDescendents;
 
-        public event FetchInventory OnFetchInventory;
 
         public event RequestTaskInventory OnRequestTaskInventory;
 
