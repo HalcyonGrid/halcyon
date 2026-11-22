@@ -753,6 +753,16 @@ What the eye sees, which the harness cannot, is the owner's check, with **Firest
 - [ ] **Restart the neighbour,** wait for it to come up, and walk to it: the border opens (the regions find each other in either order of start; if the map shows the neighbour but the border stays closed after a minute, say so).
 - [ ] **Stop the user server for a minute and teleport.** The teleport is refused with the session alert and nothing breaks; start the user server and the next teleport works.
 
+### Brief 63a2: the crossing findings (run state, flight speed, the fly boost)
+
+Automated: `AvatarPhysicsStateTests` (a new physics character runs when the avatar was told to), the flying and running tests in `JoltPrimTests.Characters.cs` (an avatar goes as far west as east) and `CrossingSmoothnessTests` (speed at the border, running and jumping speed change, flying 15.36 m/s both ways); [crossings.md](crossings.md).
+The eye and the real viewer settle three things:
+
+- [ ] **Run across the border.** Turn Always Run on, run across the border (both ways): the speed does not drop at the border. (Before 63a2 a runner walked from the border until the viewer's own `SetAlwaysRun` arrived, about one round trip later.) Note it if the avatar stutters or slows.
+- [ ] **Fly east and west.** Fly level for the same distance east and then west (Firestorm's speed meter or a stopwatch over 100 m): the same speed, about 15 m/s. (Before 63a2 west was twice as fast.)
+- [ ] **The fly boost in Second Life, a question for the owner.** In Second Life itself (the target speed depends on it), fly level in a straight line over a long distance with Always Run **off**, then **on** (and with the Shift key or a double tap held), and time it: does the flying speed change with run on? Halcyon gives a flier 15.36 m/s with or without it
+  (a walker 3.84, a runner 7.68). If SL gives a faster flight with run on, say the speed: it is a one-line change in `JoltCharacter.VTargetWithRunAndRamp` and `ScenePresence.AddNewMovement` and a guard.
+
 ### Brief 31: TLS in front of the grid (ADR 0030)
 
 Automated: `TlsViewerTests` (the pinned Caddy in `tls internal` mode in the layout of ADR 0030 decision 9, two host names and a route per region process; a headless viewer logs in over

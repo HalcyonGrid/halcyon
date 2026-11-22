@@ -1011,8 +1011,11 @@ namespace Halcyon.Physics
 
                 // The contact's own distance is not reliably the one at the end of the move, so
                 // the gap between the two upright capsules is measured.
+                // Not this avatar's own inner body: it is where the controller is, and a contact with it that the move did not discard
+                // (Jolt picks the direction of such a deep contact arbitrarily; towards -x it was kept) would count as another avatar
+                // walked into, and ProcessHits would push this avatar by its own move again: twice the speed, towards -x only.
                 JoltCharacter other = _scene.ActorForBody(contact.BodyB) as JoltCharacter;
-                if (other == null || other.Disposed || GapTo(other) > CONTACT_OFFSET + 0.005f) continue;
+                if (other == null || ReferenceEquals(other, this) || other.Disposed || GapTo(other) > CONTACT_OFFSET + 0.005f) continue;
 
                 bool reported = false;
                 foreach (CharacterContact hit in _hits)

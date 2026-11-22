@@ -4680,6 +4680,10 @@ namespace Halcyon.Region.Framework.Scenes
 
             PhysicsActor = pa;
 
+            // The run state lives on the presence (it travels in AgentData.AlwaysRun, and a SetAlwaysRun can arrive before there is a character):
+            // a new character is told it, or an avatar that ran drops to walking speed at a region border (brief 63a2).
+            pa.SetAlwaysRun = m_setAlwaysRun;
+
             pa.OnRequestTerseUpdate += SendPhysicsTerseUpdate;
             pa.OnPositionUpdate += new PositionUpdate(m_physicsActor_OnPositionUpdate);
             pa.OnCollisionUpdate += PhysicsCollisionUpdate;

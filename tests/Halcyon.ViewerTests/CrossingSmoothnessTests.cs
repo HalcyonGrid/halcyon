@@ -8,6 +8,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using LibreMetaverse;
+using LibreMetaverse.Packets;
 using NUnit.Framework;
 
 namespace Halcyon.IntegrationTests.Viewer
@@ -37,23 +38,23 @@ namespace Halcyon.IntegrationTests.Viewer
         /// <summary>The thresholds of the guard, from the baseline measured in handoff brief 63 stage 63a; see docs/crossings.md "The guard" for the runs, their loads and the margin.</summary>
         private static class Guard
         {
-            // THE BASELINE (handoff brief 63 stage 63a). Two runs of the whole fixture on 2026-11-22 (4 crossings each way per scenario), started with /proc/loadavg 2.11 and 2.19 and no other viewer test running on the machine; a run of 10 each way started at load 22 (another worktree's tests were running) is a spread witness and is inside every limit.
+            // THE BASELINE (handoff brief 63 stage 63a, corrected in 63a2). Two runs of the whole fixture on 2026-11-22 (4 crossings each way per scenario), started with /proc/loadavg 2.11 and 2.19 and no other viewer test running on the machine; a run of 10 each way started at load 22 (another worktree's tests were running) is a spread witness and is inside every limit.
             // Each limit is 1.5 times the largest value any baseline crossing of that scenario had, plus a floor (pop 0.3 m, speed change 0.3 m/s, first update 0.1 s, gap 0.3 s; the dip limit is the 0.35 m of CrossingBridgeTests).
-            // A pop is measured on the viewer's arrival clock, so it carries the harness's own scheduling noise (60 ms at 30 m/s is 1.8 m): that is why the flying limits are wide. Speed change is not guarded for running and jumping:
-            // they are not clean today (a runner drops to walking speed, 7.68 to 3.84 m/s, at the border; see docs/crossings.md "Known limits"), and RunningKeepsItsSpeedAcrossTheBorder is the characterisation.
-            // The gap is guarded for the vehicles only: a walker or a flier gets no updates while it moves steadily, a vehicle one a second.
+            // A pop is measured on the viewer's arrival clock, so it carries the harness's own scheduling noise (60 ms at 30 m/s is 1.8 m): that is why the flying limits are wide. Those limits come from the 63a runs, in which a flier going west went at 30.7 m/s (a bug, fixed in 63a2) and so had larger pops;
+            // they were not tightened when the speed came back to 15.36 m/s in both directions. Speed change for running and jumping was not guarded in 63a (the run state was lost at the border: 7.68 to 3.84 m/s) and is, since the fix, at the floor of 0.3 m/s over a baseline of 0.00.
+            // The gap is guarded for the vehicles only: a walker or a flier gets no updates while it moves steadily, a vehicle one a second. The cruise speed (walk 3.84, run and jump 7.68, fly and boosted fly 15.36 m/s) is a range of about +-5 per cent either side.
 
-            /// <summary>The limits of one scenario: the largest pop (m), the largest dip (m), the largest change of speed across the border (m/s, either way), the longest from the border to the first update of the new region (s) and, for a vehicle (whose updates keep coming), the longest gap between updates in the window (s). NaN is not guarded.</summary>
-            public sealed record Limits(double Pop, double Dip, double SpeedChange, double FirstUpdate, double Gap);
+            /// <summary>The limits of one scenario: the largest pop (m), the largest dip (m), the largest change of speed across the border (m/s, either way), the longest from the border to the first update of the new region (s) and, for a vehicle (whose updates keep coming), the longest gap between updates in the window (s), and the speed the body is going at 0.5 s before the border (m/s, a range: it catches a body that goes at twice its speed in one direction, as flying west did before brief 63a2). NaN is not guarded.</summary>
+            public sealed record Limits(double Pop, double Dip, double SpeedChange, double FirstUpdate, double Gap, double CruiseMin = double.NaN, double CruiseMax = double.NaN);
 
             // fly: 16 crossings; largest pop 1.85 m, dip 0.00 m, speed change 1.54 m/s, border to first update 0.061 s, gap 3.568 s
-            public static readonly Limits Fly = new Limits(3.10, 0.35, 2.65, 0.20, double.NaN);
+            public static readonly Limits Fly = new Limits(3.10, 0.35, 2.65, 0.20, double.NaN, 14.4, 16.4);
             // fly boosted: 16 crossings; largest pop 1.31 m, dip 0.00 m, speed change 1.08 m/s, border to first update 0.057 s, gap 5.274 s
-            public static readonly Limits FlyBoosted = new Limits(2.30, 0.35, 1.95, 0.19, double.NaN);
-            // jump: 16 crossings; largest pop 0.80 m, dip 0.00 m, speed change 3.84 m/s, border to first update 0.065 s, gap 1.583 s
-            public static readonly Limits Jump = new Limits(1.50, 0.35, double.NaN, 0.20, double.NaN);
-            // run: 16 crossings; largest pop 0.43 m, dip 0.00 m, speed change 3.84 m/s, border to first update 0.084 s, gap 3.636 s
-            public static readonly Limits Run = new Limits(0.95, 0.35, double.NaN, 0.23, double.NaN);
+            public static readonly Limits FlyBoosted = new Limits(2.30, 0.35, 1.95, 0.19, double.NaN, 14.4, 16.4);
+            // jump: 16 crossings of the 63a baseline; largest pop 0.80 m, dip 0.00 m, speed change 3.84 m/s then (the run state was lost at the border), 0.00 m/s since brief 63a2 (8 crossings), border to first update 0.065 s, gap 1.583 s
+            public static readonly Limits Jump = new Limits(1.50, 0.35, 0.30, 0.20, double.NaN, 7.1, 8.3);
+            // run: 16 crossings of the 63a baseline; largest pop 0.43 m, dip 0.00 m, speed change 3.84 m/s then (the run state was lost at the border), 0.00 m/s since brief 63a2 (8 crossings), border to first update 0.084 s, gap 3.636 s
+            public static readonly Limits Run = new Limits(0.95, 0.35, 0.30, 0.23, double.NaN, 7.1, 8.3);
             // vehicle 10 m/s: 16 crossings; largest pop 0.28 m, dip 0.00 m, speed change 0.18 m/s, border to first update 0.120 s, gap 0.997 s
             public static readonly Limits Vehicle10 = new Limits(0.75, 0.35, 0.60, 0.29, 1.80);
             // vehicle 20 m/s: 16 crossings; largest pop 0.52 m, dip 0.00 m, speed change 0.70 m/s, border to first update 0.039 s, gap 0.994 s
@@ -65,7 +66,7 @@ namespace Halcyon.IntegrationTests.Viewer
             // vehicle 20 m/s at 30 degrees: 16 crossings; largest pop 0.42 m, dip 0.00 m, speed change 0.35 m/s, border to first update 0.051 s, gap 0.999 s
             public static readonly Limits VehicleAngled = new Limits(0.95, 0.35, 0.85, 0.18, 1.80);
             // walk: 16 crossings; largest pop 0.23 m, dip 0.00 m, speed change 0.00 m/s, border to first update 0.077 s, gap 4.923 s
-            public static readonly Limits Walk = new Limits(0.65, 0.35, 0.30, 0.22, double.NaN);
+            public static readonly Limits Walk = new Limits(0.65, 0.35, 0.30, 0.22, double.NaN, 3.4, 4.3);
         }
 
         /// <summary>Every crossing of the scenario came out clean and within the limits.</summary>
@@ -87,6 +88,7 @@ namespace Halcyon.IntegrationTests.Viewer
                 if (a.BorderToFirstUpdate > limits.FirstUpdate) broken.Add(who + ": " + F(a.BorderToFirstUpdate, "0.000") + " s from the border to the first update of the new region is over " + F(limits.FirstUpdate, "0.000"));
                 if (a.LongestGapInWindow > limits.Gap) broken.Add(who + ": a gap of " + F(a.LongestGapInWindow, "0.000") + " s is over " + F(limits.Gap, "0.000"));
                 if (a.OutOfOrder > 0) broken.Add(who + ": " + a.OutOfOrder + " updates out of order");
+                if (!double.IsNaN(limits.CruiseMin) && (a.SpeedBefore < limits.CruiseMin || a.SpeedBefore > limits.CruiseMax)) broken.Add(who + ": the speed at the border was " + F(a.SpeedBefore) + " m/s, expected " + F(limits.CruiseMin) + " to " + F(limits.CruiseMax));
             }
             Assert.That(broken, Is.Empty, string.Join("\n", broken));
         }
@@ -96,6 +98,9 @@ namespace Halcyon.IntegrationTests.Viewer
         private int m_blockX;
         private static readonly string s_stamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
         private static readonly List<CrossingRun> s_runs = new List<CrossingRun>();
+
+        /// <summary>The network between the viewer and the regions in this measurement (none unless a latency characterisation sets it).</summary>
+        private CrossingLatency m_latency = CrossingLatency.None;
 
         private static int Repetitions
         {
@@ -157,12 +162,24 @@ namespace Halcyon.IntegrationTests.Viewer
             private UUID m_vehicle_id = UUID.Zero;
             private string m_disconnected;
             private readonly object m_lock = new object();
+            private readonly CrossingLatency m_latency;
+            private readonly CrossingLatency.UpstreamQueue m_upstream;
+            private double m_lastStamp;
+            private Simulator m_controlSim;
 
-            public Recorder(GridClient client, double originX, double originY)
+            public Recorder(GridClient client, double originX, double originY, CrossingLatency latency)
             {
                 m_client = client;
                 m_originX = originX;
                 m_originY = originY;
+                m_latency = latency;
+                m_upstream = new CrossingLatency.UpstreamQueue(latency);
+                if (latency.Active)
+                {
+                    // A viewer sends its AgentUpdates to the region it is in until the new region's AgentMovementComplete has reached it (LLAgent::sendMessage); LibreMetaverse switches when it connects.
+                    m_controlSim = client.Network.CurrentSim;
+                    client.Network.RegisterCallback(PacketType.AgentMovementComplete, MovementComplete);
+                }
                 client.Objects.TerseObjectUpdate += Terse;
                 client.Objects.ObjectUpdate += Full;
                 client.Objects.AvatarUpdate += FullAvatar;
@@ -171,6 +188,19 @@ namespace Halcyon.IntegrationTests.Viewer
             }
 
             public double Now { get { return m_clock.Elapsed.TotalSeconds; } }
+
+            /// <summary>The time a viewer would have an update that has just arrived: now plus the one-way delay, never before the one stamped ahead of it (called with the lock held).</summary>
+            private double Stamp()
+            {
+                m_lastStamp = Math.Max(m_lastStamp, Now + m_latency.NextSeconds());
+                return m_lastStamp;
+            }
+
+            private void MovementComplete(object sender, PacketReceivedEventArgs e)
+            {
+                Simulator sim = e.Simulator;
+                System.Threading.Tasks.Task.Delay(TimeSpan.FromSeconds(m_latency.NextSeconds())).ContinueWith(_ => { m_controlSim = sim; });
+            }
 
             public UUID SelfId { get { return m_client.Self.AgentID; } }
 
@@ -188,7 +218,7 @@ namespace Halcyon.IntegrationTests.Viewer
             private CrossingSample Make(Simulator sim, bool full, Vector3 position, Vector3 velocity)
             {
                 Utils.LongToUInts(sim.Handle, out uint west, out uint south);
-                return new CrossingSample(Now, sim.Name, full, west - m_originX + position.X, south - m_originY + position.Y, position.Z, velocity.X, velocity.Y, velocity.Z);
+                return new CrossingSample(Stamp(), sim.Name, full, west - m_originX + position.X, south - m_originY + position.Y, position.Z, velocity.X, velocity.Y, velocity.Z);
             }
 
             private void Terse(object sender, TerseObjectUpdateEventArgs e)
@@ -198,7 +228,7 @@ namespace Halcyon.IntegrationTests.Viewer
                     if (e.Update.Avatar)
                     {
                         if (m_vehicle_id != UUID.Zero)
-                            m_avatarTimes.Add((Now, e.Simulator.Name));
+                            m_avatarTimes.Add((Stamp(), e.Simulator.Name));
                         else
                             m_avatar.Add(Make(e.Simulator, false, e.Update.Position, e.Update.Velocity));
                     }
@@ -229,7 +259,7 @@ namespace Halcyon.IntegrationTests.Viewer
                 lock (m_lock)
                 {
                     if (m_vehicle_id != UUID.Zero || e.Avatar.ParentID != 0)
-                        m_avatarTimes.Add((Now, e.Simulator.Name));
+                        m_avatarTimes.Add((Stamp(), e.Simulator.Name));
                     else
                         m_avatar.Add(Make(e.Simulator, true, e.Avatar.Position, e.Avatar.Velocity));
                 }
@@ -248,25 +278,41 @@ namespace Halcyon.IntegrationTests.Viewer
             public CrossingSample LastAvatar { get { lock (m_lock) return m_avatar.Count == 0 ? default : m_avatar[^1]; } }
             public CrossingSample LastVehicle { get { lock (m_lock) return m_vehicle.Count == 0 ? default : m_vehicle[^1]; } }
 
-            /// <summary>Sends one AgentUpdate with these controls, the body facing <paramref name="yaw"/> radians (0 is east), as a viewer does for a held key.</summary>
-            public void Send(bool forward, bool fast, bool fly, bool up, double yaw, bool alwaysRun)
+            /// <summary>
+            /// Sends one AgentUpdate with these controls, the body facing <paramref name="yaw"/> radians (0 is east), as the viewer does for a held key: <b>every forward key sets AGENT_CONTROL_FAST_AT with AT_POS</b> and every
+            /// up key FAST_UP with UP_POS (LLAgent::moveAt, ::moveUp), and what the viewer calls running or boosting is not a control flag but the SetAlwaysRun message, which is sent when it changes
+            /// (always run, or the Shift key or a double tap as a temporary run). <paramref name="alwaysRun"/> is that state. With a latency the update leaves after the one-way delay, with the controls as they were when it was called.
+            /// </summary>
+            public void Send(bool forward, bool fly, bool up, double yaw, bool alwaysRun)
             {
-                AgentManager.AgentMovement movement = m_client.Self.Movement;
-                movement.BodyRotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, (float)yaw);
-                movement.HeadRotation = movement.BodyRotation;
-                movement.Camera.SetPositionOrientation(m_client.Self.SimPosition + new Vector3(0, 0, 1), 0f, 0f, (float)yaw);
-                if (movement.AlwaysRun != alwaysRun)
-                    movement.AlwaysRun = alwaysRun;
-                movement.ResetControlFlags();
-                movement.AtPos = forward;
-                movement.FastAt = fast;
-                movement.Fly = fly;
-                movement.UpPos = up;
-                movement.SendUpdate(false);
+                Vector3 camera = m_client.Self.SimPosition + new Vector3(0, 0, 1);
+                m_upstream.Post(() =>
+                {
+                    AgentManager.AgentMovement movement = m_client.Self.Movement;
+                    movement.BodyRotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, (float)yaw);
+                    movement.HeadRotation = movement.BodyRotation;
+                    movement.Camera.SetPositionOrientation(camera, 0f, 0f, (float)yaw);
+                    if (movement.AlwaysRun != alwaysRun)
+                        movement.AlwaysRun = alwaysRun;
+                    movement.ResetControlFlags();
+                    movement.AtPos = forward;
+                    movement.FastAt = forward;
+                    movement.Fly = fly;
+                    movement.UpPos = up;
+                    movement.FastUp = up;
+                    Simulator target = m_latency.Active ? m_controlSim : null;
+                    if (target != null)
+                        movement.SendUpdate(false, target);
+                    else
+                        movement.SendUpdate(false);
+                });
             }
 
             public void Dispose()
             {
+                m_upstream.Dispose();
+                if (m_latency.Active)
+                    m_client.Network.UnregisterCallback(PacketType.AgentMovementComplete, MovementComplete);
                 m_client.Objects.TerseObjectUpdate -= Terse;
                 m_client.Objects.ObjectUpdate -= Full;
                 m_client.Objects.AvatarUpdate -= FullAvatar;
@@ -283,7 +329,7 @@ namespace Halcyon.IntegrationTests.Viewer
         {
             public string Name;
             public bool Vehicle;
-            // on foot
+            // on foot: Run is Always Run (the SetAlwaysRun message), Fast is the boost in flight (the same message, sent while flying: the viewer has no other boost), Jump presses the jump key
             public bool Run, Fly, Fast, Jump;
             // the vehicle's speed (m/s) and heading in degrees from the direction of travel (0 is straight at the border)
             public double Speed, Angle;
@@ -324,6 +370,8 @@ namespace Halcyon.IntegrationTests.Viewer
             public string Outcome;
             public string Notes = "";
             public double Load;
+            /// <summary>The one-way delay the viewer was given, in milliseconds (0 for none).</summary>
+            public double LatencyMilliseconds;
             public CrossingAnalysis Avatar;
             public CrossingSample[] AvatarSeries = Array.Empty<CrossingSample>();
             public CrossingSample[] VehicleSeries = Array.Empty<CrossingSample>();
@@ -332,6 +380,19 @@ namespace Halcyon.IntegrationTests.Viewer
             /// <summary>The server's end of the crossing: (region, kind, outcome, reason, milliseconds).</summary>
             public List<(string Region, string Kind, string Outcome, string Reason, double Milliseconds)> Ends = new List<(string, string, string, string, double)>();
             public bool Clean { get { return Outcome == "clean"; } }
+
+            /// <summary>The server's time for one phase of the avatar's crossing (the avatar's own, not the object's), in milliseconds; NaN when it was not logged.</summary>
+            public double PhaseMilliseconds(string phase)
+            {
+                double[] found = Phases.Where(p => p.Kind.StartsWith("avatar", StringComparison.Ordinal) && p.Phase == phase).Select(p => p.Milliseconds).ToArray();
+                return found.Length == 0 ? double.NaN : found.Max();
+            }
+
+            /// <summary>
+            /// An estimate of how long nobody simulated the avatar, in milliseconds: from the neighbour accepting the child agent update (and the source's PUT of it, <c>child_update</c>) through the wait for the viewer's CompleteAgentMovement
+            /// (<c>viewer_arrival</c>) to the avatar being a root with physics (<c>upgrade</c>). It leaves out the small part of <c>prepare</c> after the physics is suspended, so it is a little short. NaN when a phase is missing.
+            /// </summary>
+            public double NotSimulatedMilliseconds { get { return PhaseMilliseconds("child_update") + PhaseMilliseconds("viewer_arrival") + PhaseMilliseconds("upgrade"); } }
         }
 
         private static readonly Regex PhaseLine = new Regex(@"\[CROSSING\]: (?<id>[0-9a-f-]{36}) (?<kind>\w+) phase (?<phase>\w+) took (?<ms>[0-9.]+) ms", RegexOptions.Compiled);
@@ -394,9 +455,30 @@ namespace Halcyon.IntegrationTests.Viewer
             return "clean";
         }
 
+        /// <summary>
+        /// The event queue's delay for the one event whose handling sends something: <c>CrossedRegion</c> reaches the client one way later, and the client's answer, a CompleteAgentMovement sent from inside its own handler, reaches the
+        /// new region one way after that. LibreMetaverse 3.3.0 runs each event's callbacks on a pool thread of their own, so a callback of ours cannot hold the client's back: its handler (a private method of <c>AgentManager</c>) is taken off the event
+        /// and called by ours after the delay. The other events are not held (they come at start-up).
+        /// </summary>
+        private void HoldCrossings(GridClient client)
+        {
+            if (!m_latency.Active)
+                return;
+
+            System.Reflection.MethodInfo method = typeof(AgentManager).GetMethod("CrossedRegionEventHandler", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            Assert.That(method, Is.Not.Null, "LibreMetaverse's handler of CrossedRegion (this harness is written for 3.3.0)");
+            Caps.EventQueueCallback original = (Caps.EventQueueCallback)Delegate.CreateDelegate(typeof(Caps.EventQueueCallback), client.Self, method);
+            client.Network.UnregisterEventCallback("CrossedRegion", original);
+            client.Network.RegisterEventCallback("CrossedRegion", (name, message, simulator) =>
+            {
+                System.Threading.Thread.Sleep(TimeSpan.FromSeconds(m_latency.NextSeconds() + m_latency.NextSeconds()));
+                original(name, message, simulator);
+            });
+        }
+
         private async Task<CrossingRun> CrossOnce(Scenario scenario, bool east, int repetition)
         {
-            CrossingRun run = new CrossingRun { Scenario = scenario.Name, East = east, Repetition = repetition, Load = LoadNow() };
+            CrossingRun run = new CrossingRun { Scenario = scenario.Name + m_latency.Label, East = east, Repetition = repetition, Load = LoadNow(), LatencyMilliseconds = m_latency.OneWayMilliseconds };
             string home = east ? m_nameA : m_nameB, other = east ? m_nameB : m_nameA;
             double originX = m_blockX * 256.0, originY = 1000 * 256.0;
             double yaw = east ? 0.0 : Math.PI;
@@ -409,7 +491,11 @@ namespace Halcyon.IntegrationTests.Viewer
 
             ViewerAccount account = await World.CreateReturningAccount();
             string start = string.Format(CultureInfo.InvariantCulture, "{0:0}&{1:0}&{2:0}", startLocalX, lane, scenario.Height);
-            GodRezObjectTests.Visitor visitor = await GodRezObjectTests.Visitor.Enter(account, home, start, client => EventQueueTap.Attach(client, connectNeighbours: true));
+            GodRezObjectTests.Visitor visitor = await GodRezObjectTests.Visitor.Enter(account, home, start, client =>
+            {
+                EventQueueTap.Attach(client, connectNeighbours: true);
+                HoldCrossings(client);
+            });
             try
             {
                 GridClient client = visitor.Viewer.Client;
@@ -417,7 +503,7 @@ namespace Halcyon.IntegrationTests.Viewer
                 await Task.Delay(3000);   // the avatar has finished arriving and has landed
 
                 UUID[] subjects;
-                using (Recorder recorder = new Recorder(client, originX, originY))
+                using (Recorder recorder = new Recorder(client, originX, originY, m_latency))
                 {
                     if (scenario.Vehicle)
                         subjects = await DriveVehicle(scenario, east, visitor, recorder, run);
@@ -466,10 +552,10 @@ namespace Halcyon.IntegrationTests.Viewer
                 // Take off and climb to a clear height with no forward motion, then fly.
                 while (recorder.Now - began < 8 && recorder.ClientZ < scenario.Height + 8)
                 {
-                    recorder.Send(false, false, true, true, yaw, false);
+                    recorder.Send(false, true, true, yaw, false);
                     await Task.Delay(100);
                 }
-                recorder.Send(false, false, true, false, yaw, false);
+                recorder.Send(false, true, false, yaw, false);
                 await Task.Delay(800);
             }
 
@@ -487,14 +573,14 @@ namespace Halcyon.IntegrationTests.Viewer
                     jumped = true;
                     up = true;
                 }
-                recorder.Send(true, scenario.Fast || scenario.Run, scenario.Fly, up, yaw, scenario.Run);
+                recorder.Send(true, scenario.Fly, up, yaw, scenario.Run || scenario.Fast);
                 await Task.Delay(scenario.Jump && jumped ? 40 : 100);
             }
 
             double released = recorder.Now;
             while (recorder.Now - released < 7)
             {
-                recorder.Send(false, false, scenario.Fly, false, yaw, scenario.Run);
+                recorder.Send(false, scenario.Fly, false, yaw, scenario.Run || scenario.Fast);
                 CrossingSample last = recorder.LastAvatar;
                 if (last.T > released && Math.Abs(last.Vx) < 0.1 && Math.Abs(last.Vy) < 0.1 && Math.Abs(last.Vz) < 0.1)
                     break;
@@ -537,10 +623,11 @@ namespace Halcyon.IntegrationTests.Viewer
         // The table
         // ---------------------------------------------------------------------------------------------------------------------------------------------------------------
 
-        private async Task<List<CrossingRun>> Measure(Scenario scenario)
+        private async Task<List<CrossingRun>> Measure(Scenario scenario, int repetitions = 0)
         {
             List<CrossingRun> runs = new List<CrossingRun>();
-            int repetitions = Repetitions;
+            if (repetitions <= 0)
+                repetitions = Repetitions;
             for (int i = 1; i <= repetitions; i++)
             {
                 foreach (bool east in new[] { true, false })
@@ -552,7 +639,7 @@ namespace Halcyon.IntegrationTests.Viewer
                     }
                     catch (Exception e)
                     {
-                        run = new CrossingRun { Scenario = scenario.Name, East = east, Repetition = i, Outcome = "harness failed: " + e.GetType().Name, Notes = e.Message, Load = LoadNow() };
+                        run = new CrossingRun { Scenario = scenario.Name + m_latency.Label, East = east, Repetition = i, Outcome = "harness failed: " + e.GetType().Name, Notes = e.Message, Load = LoadNow(), LatencyMilliseconds = m_latency.OneWayMilliseconds };
                     }
                     runs.Add(run);
                     lock (s_runs)
@@ -595,21 +682,24 @@ namespace Halcyon.IntegrationTests.Viewer
         internal static string Table(IEnumerable<CrossingRun> runs)
         {
             StringBuilder text = new StringBuilder();
-            text.AppendLine("| scenario | direction | runs | outcomes | pop m | dip m | speed change m/s | border to first update s | longest gap in window s | out of order | duplicates |");
-            text.AppendLine("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |");
+            text.AppendLine("| scenario | direction | runs | outcomes | pop m | dip m | speed before m/s | speed change m/s | border to first update s | longest gap in window s | out of order | duplicates | viewer_arrival ms | not simulated (est.) ms |");
+            text.AppendLine("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |");
             foreach (IGrouping<(string, bool), CrossingRun> group in runs.GroupBy(r => (r.Scenario, r.East)))
             {
                 CrossingRun[] g = group.ToArray();
                 CrossingRun[] clean = g.Where(r => r.Avatar != null).ToArray();
                 string outcomes = string.Join(", ", g.GroupBy(r => r.Outcome).Select(o => o.Count() + " " + o.Key));
-                text.AppendFormat(CultureInfo.InvariantCulture, "| {0} | {1} | {2} | {3} | {4} | {5} | {6} | {7} | {8} | {9} | {10} |\n", group.Key.Item1, group.Key.Item2 ? "A to B" : "B to A", g.Length, outcomes,
+                text.AppendFormat(CultureInfo.InvariantCulture, "| {0} | {1} | {2} | {3} | {4} | {5} | {6} | {7} | {8} | {9} | {10} | {11} | {12} | {13} |\n", group.Key.Item1, group.Key.Item2 ? "A to B" : "B to A", g.Length, outcomes,
                     Cell(CrossingAnalysis.Spread(clean.Select(r => r.Avatar.MaxPop))),
                     Cell(CrossingAnalysis.Spread(clean.Select(r => r.Avatar.Dip))),
+                    Cell(CrossingAnalysis.Spread(clean.Select(r => r.Avatar.SpeedBefore))),
                     Cell(CrossingAnalysis.Spread(clean.Select(r => r.Avatar.SpeedChange))),
                     Cell(CrossingAnalysis.Spread(clean.Select(r => r.Avatar.BorderToFirstUpdate)), "0.000"),
                     Cell(CrossingAnalysis.Spread(clean.Select(r => r.Avatar.LongestGapInWindow)), "0.000"),
                     Cell(CrossingAnalysis.Spread(clean.Select(r => (double)r.Avatar.OutOfOrder)), "0"),
-                    Cell(CrossingAnalysis.Spread(clean.Select(r => (double)r.Avatar.Duplicates)), "0"));
+                    Cell(CrossingAnalysis.Spread(clean.Select(r => (double)r.Avatar.Duplicates)), "0"),
+                    Cell(CrossingAnalysis.Spread(g.Select(r => r.PhaseMilliseconds("viewer_arrival"))), "0.0"),
+                    Cell(CrossingAnalysis.Spread(g.Select(r => r.NotSimulatedMilliseconds)), "0.0"));
             }
 
             // Where the server's time goes: per scenario, the phases of the region the crossing leaves and the region it enters.
@@ -641,16 +731,17 @@ namespace Halcyon.IntegrationTests.Viewer
                 File.WriteAllText(Path.Combine(directory, "table.md"), Table(runs));
                 File.WriteAllText(Path.Combine(directory, "runs.txt"), string.Join("\n", runs.Select(Line)));
 
-                StringBuilder csv = new StringBuilder("scenario,direction,repetition,outcome,load,updates,pop,pop_horizontal,pop_vertical,steady_pop,dip,speed_before,speed_after,speed_change,border_to_first_update,last_old_to_first_new,longest_gap_in_window,out_of_order,duplicates,border_passes,lowest_z\n");
+                StringBuilder csv = new StringBuilder("scenario,direction,repetition,outcome,load,updates,pop,pop_horizontal,pop_vertical,steady_pop,dip,speed_before,speed_after,speed_change,border_to_first_update,last_old_to_first_new,longest_gap_in_window,out_of_order,duplicates,border_passes,lowest_z,latency_ms,viewer_arrival_ms,not_simulated_ms\n");
                 foreach (CrossingRun r in runs)
                 {
                     CrossingAnalysis a = r.Avatar;
                     csv.AppendFormat(CultureInfo.InvariantCulture, "{0},{1},{2},{3},{4},", r.Scenario, r.East ? "east" : "west", r.Repetition, r.Outcome.Replace(',', ';'), F(r.Load));
                     if (a != null)
-                        csv.AppendFormat(CultureInfo.InvariantCulture, "{0},{1},{2},{3},{4},{5},{6},{7},{8},{9},{10},{11},{12},{13},{14},{15}\n", a.Updates, F(a.MaxPop, "0.000"), F(a.MaxHorizontalPop, "0.000"), F(a.MaxVerticalPop, "0.000"), F(a.SteadyMaxPop, "0.000"), F(a.Dip, "0.000"),
+                        csv.AppendFormat(CultureInfo.InvariantCulture, "{0},{1},{2},{3},{4},{5},{6},{7},{8},{9},{10},{11},{12},{13},{14},{15}", a.Updates, F(a.MaxPop, "0.000"), F(a.MaxHorizontalPop, "0.000"), F(a.MaxVerticalPop, "0.000"), F(a.SteadyMaxPop, "0.000"), F(a.Dip, "0.000"),
                             F(a.SpeedBefore), F(a.SpeedAfter), F(a.SpeedChange), F(a.BorderToFirstUpdate, "0.000"), F(a.LastOldToFirstNew, "0.000"), F(a.LongestGapInWindow, "0.000"), a.OutOfOrder, a.Duplicates, a.BorderPasses, F(a.LowestZ));
                     else
-                        csv.AppendLine();
+                        csv.Append(",,,,,,,,,,,,,,,");
+                    csv.AppendFormat(CultureInfo.InvariantCulture, ",{0},{1},{2}\n", F(r.LatencyMilliseconds, "0"), F(r.PhaseMilliseconds("viewer_arrival"), "0.0"), F(r.NotSimulatedMilliseconds, "0.0"));
 
                     string name = (r.Scenario + "-" + (r.East ? "east" : "west") + "-" + r.Repetition).Replace(' ', '_').Replace('/', '_');
                     foreach ((string suffix, CrossingSample[] series) in new[] { ("body", r.VehicleSeries.Length > 0 ? r.VehicleSeries : r.AvatarSeries), ("avatar", r.AvatarSeries) })
@@ -696,7 +787,8 @@ namespace Halcyon.IntegrationTests.Viewer
         [Test]
         public async Task FlyingWithTheBoost()
         {
-            // The region ignores the viewer's boost for flying (the speed is the same as without it, 15.4 m/s east): this is flying with the boost key held, whatever that gives.
+            // The viewer's boost is the SetAlwaysRun message with FAST_AT on every forward key; the region's flight ignores the run state (ScenePresence.AddNewMovement multiplies by 4 for a flier, JoltCharacter doubles only a walker),
+            // so this is flying as a viewer boosts, at the same 15.36 m/s as without it, in both directions: the guard is the speed (docs/crossings.md "The fly boost").
             AssertWithin(await Measure(FlyFast), Guard.FlyBoosted);
         }
 
@@ -737,25 +829,44 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         // ---------------------------------------------------------------------------------------------------------------------------------------------------------------
-        // Characterisations: what is not clean today. They print their numbers and assert only that the harness ran, so that each becomes a guard when the build stage fixes it.
+        // Characterisations: they print their numbers and assert only that the harness ran.
         // ---------------------------------------------------------------------------------------------------------------------------------------------------------------
 
+        /// <summary>
+        /// The scenarios through a network with latency (handoff brief 63a2, docs/crossings.md "Latency"): walk, run, fly and the vehicles at 10, 20 and 40 m/s, once at each one-way delay in <c>HALCYON_CROSSING_LATENCY_MS</c>
+        /// (default <c>0,50,100</c>), with <c>HALCYON_CROSSING_JITTER_MS</c> (default 0) added to each delay as plus or minus, <c>HALCYON_CROSSING_LATENCY_REPETITIONS</c> each way (default 3). It asserts nothing: the table is the result,
+        /// and it is the input stage 63b needs (<c>viewer_arrival</c> and the time the avatar is not simulated). Run it alone, on a quiet machine, one delay at a time to keep each run short.
+        /// </summary>
         [Test]
-        [Explicit("Characterisation, not a guard: a running avatar drops to walking speed at the border (handoff brief 63 stage 63a). It becomes a guard (speed change under 0.3 m/s) when it is fixed.")]
-        public async Task RunningKeepsItsSpeedAcrossTheBorder()
+        [Explicit("Characterisation, not a guard: the scenarios with a one-way delay between the viewer and the regions; prints the table. Takes about 20 minutes a delay.")]
+        public async Task TheScenariosWithLatency()
         {
-            List<CrossingRun> runs = await Measure(Run);
-            Assert.That(runs.Where(r => r.Avatar != null), Is.Not.Empty, "the harness ran");
-            TestContext.Out.WriteLine("Speed change across the border, min / median / max: " + Cell(CrossingAnalysis.Spread(runs.Where(r => r.Avatar != null).Select(r => r.Avatar.SpeedChange))));
-        }
+            string delays = Environment.GetEnvironmentVariable("HALCYON_CROSSING_LATENCY_MS");
+            double jitter = double.TryParse(Environment.GetEnvironmentVariable("HALCYON_CROSSING_JITTER_MS"), NumberStyles.Float, CultureInfo.InvariantCulture, out double j) ? j : 0.0;
+            int repetitions = int.TryParse(Environment.GetEnvironmentVariable("HALCYON_CROSSING_LATENCY_REPETITIONS"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int r) && r > 0 ? r : 3;
+            string only = Environment.GetEnvironmentVariable("HALCYON_CROSSING_LATENCY_SCENARIOS");   // for example "walk,fly"
 
-        [Test]
-        [Explicit("Characterisation, not a guard: a running jump loses its run speed at the border too (the same cause as running). It becomes a guard when it is fixed.")]
-        public async Task JumpingIntoTheBorderKeepsItsSpeed()
-        {
-            List<CrossingRun> runs = await Measure(Jump);
-            Assert.That(runs.Where(r => r.Avatar != null), Is.Not.Empty, "the harness ran");
-            TestContext.Out.WriteLine("Speed change across the border, min / median / max: " + Cell(CrossingAnalysis.Spread(runs.Where(r => r.Avatar != null).Select(r => r.Avatar.SpeedChange))));
+            List<CrossingRun> all = new List<CrossingRun>();
+            try
+            {
+                foreach (string text in (string.IsNullOrEmpty(delays) ? "0,50,100" : delays).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                {
+                    m_latency = new CrossingLatency(double.Parse(text, CultureInfo.InvariantCulture), jitter);
+                    foreach (Scenario scenario in new[] { Walk, Run, Fly, VehicleAt(10), VehicleAt(20), VehicleAt(40) })
+                    {
+                        if (!string.IsNullOrEmpty(only) && !only.Split(',', StringSplitOptions.TrimEntries).Contains(scenario.Name.Split(' ')[0]) && !only.Split(',', StringSplitOptions.TrimEntries).Contains(scenario.Name))
+                            continue;
+                        all.AddRange(await Measure(scenario, repetitions));
+                    }
+                }
+            }
+            finally
+            {
+                m_latency = CrossingLatency.None;
+            }
+
+            Assert.That(all.Where(run => run.Avatar != null), Is.Not.Empty, "the harness ran");
+            TestContext.Out.WriteLine(Table(all));
         }
     }
 }
