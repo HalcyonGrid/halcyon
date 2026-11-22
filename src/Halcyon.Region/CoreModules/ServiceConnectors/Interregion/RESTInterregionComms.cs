@@ -712,11 +712,20 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                 return "Invalid Parameters";
             }
 
-            if (_pendingCrossings.BeginCreate(regionHandle, nonceID, sog.UUID) == PendingCrossingStore.CreateDecision.Cancelled)
+            PendingCrossingStore.CreateDecision decision = _pendingCrossings.BeginCreate(regionHandle, nonceID, sog.UUID);
+            if (decision == PendingCrossingStore.CreateDecision.Cancelled)
             {
                 // The sender gave up on this create and said so before it got here.
                 httpResponse.StatusCode = 204;
                 return "No Content";
+            }
+
+            if (decision == PendingCrossingStore.CreateDecision.Refused)
+            {
+                // The store is full of creates under way: this one is turned away rather than pushing a crossing already under way out of the record.
+                m_log.WarnFormat("[REST COMMS]: /object2/ create from {0} refused: {1} crossings are already being handled", httpRequest.RemoteIPEndPoint.Address, PendingCrossingStore.Capacity);
+                httpResponse.StatusCode = 503;
+                return "Busy";
             }
 
             if (message.Pos.HasValue)

@@ -276,6 +276,19 @@ namespace Halcyon.Region.Tests
         }
 
         [Test]
+        public async Task ACreateWhenTheStoreIsFullOfCreatesUnderWayIsTurnedAwayBusyAndNothingIsRezzed()
+        {
+            UUID owner = UUID.Random();
+            _comm.Profiles.Set(owner, 0);
+            for (int i = 0; i < Halcyon.Region.CoreModules.ServiceConnectors.Interregion.PendingCrossingStore.Capacity; i++)
+                _comms.PendingCrossings.BeginCreate(_scene.RegionInfo.RegionHandle, 900_000 + i, UUID.Random());   // creates under way, none completed
+            SceneObjectGroup group = NewObject(owner);
+
+            Assert.That(await Create(group), Is.EqualTo(503));
+            Assert.That(_scene.GetSceneObjectPart(group.UUID), Is.Null);
+        }
+
+        [Test]
         public void TheRulesDropBytecodeFromEveryPart()
         {
             SceneObjectGroup group = NewObject(UUID.Random(), 2);
