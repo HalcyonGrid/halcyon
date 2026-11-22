@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Threading;
 using Halcyon.Framework;
 using Halcyon.Framework.Communications.Cache;
@@ -89,6 +90,38 @@ namespace Halcyon.Region.Framework.Scenes
         private static bool IsMaterialItem(InventoryItemBase item)
         {
             return item.AssetType == (int)AssetType.Material && item.InvType == Scene.MaterialInventoryType;
+        }
+
+        /// <summary>
+        /// May an item of the agent's own inventory let it name its asset for a <b>terrain slot</b> (ADR 0043 point 4, the owner's decision of 2026-11-21): the agent's, a material item, and the agent holds
+        /// <b>copy</b> in its current permissions. Modify and transfer are not required: land has no next owner to carry restrictions to, a material is shown to everyone in view whatever its permissions, and
+        /// Cool VL Viewer's own terrain picker asks for copy alone. The face rule (<see cref="AgentItemMayBeUsed"/>) is unchanged.
+        /// </summary>
+        public static bool AgentItemMayBeUsedOnLand(InventoryItemBase item, UUID agentId)
+        {
+            const uint needed = (uint)PermissionMask.Copy;
+            return item != null && item.Owner == agentId && IsMaterialItem(item) && (item.CurrentPermissions & needed) == needed;
+        }
+
+        /// <summary>
+        /// May the caller name this asset in a terrain slot (ADR 0043 point 4)? The rules that cost nothing are asked first: the blank material, and an asset the region's current set
+        /// (<paramref name="regionHas"/>) already has in any slot, both with <b>no read</b>. Otherwise the asset must be a stored, type 57 material that passes the checker (read once for each distinct id) and
+        /// then either an item of the caller's own with copy or a library item names it (the inventory and the library are read once for the whole message, from the shared budget). There is no
+        /// contents rule, no wait and no gate: there is no object and nothing arrives. The null id is not a material for a slot. A refusal says nothing of whether an id exists.
+        /// </summary>
+        public bool MayNameOnLand(UUID assetId, IReadOnlyCollection<UUID> regionHas)
+        {
+            if (assetId == UUID.Zero)
+                return false;
+
+            if (assetId == GltfMaterialDocument.BlankAssetId || (regionHas != null && regionHas.Contains(assetId)))
+                return true;
+
+            // Nothing cheap names it. Whatever else could, it must be a stored material: an id that is not costs one asset read and never an inventory read.
+            if (!IsStoredMaterial(assetId))
+                return false;
+
+            return OwnRights(assetId);
         }
 
         /// <summary>May the agent name this asset on a face of the group's prims? Asked once for each entry of a request.</summary>

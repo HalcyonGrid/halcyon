@@ -535,8 +535,8 @@ namespace Halcyon.Database.Tests
                 // the three of group_bans (core 18: the group, the banned account and who banned it)
                 // and the six name columns of core 19 (brief 62: the account's first and last name, the grid server's region name, and the region name of a classified, an event and a pick)
                 // and the four of core 20 (brief 62 part B: the skeleton key and its owner, a reserved pattern and who added it);
-                // in the region dump the nine of the extended environments (region upgrade 2: ids, and a day cycle's name and LLSD) and the two script_overrides columns of region upgrade 3.
-                int idColumnsWrittenMb4 = schema == "core" ? 1 + 8 + 6 + 2 + 2 + 9 + 2 + 2 + 3 + 6 + 4 : 4 + 5 + 2;
+                // in the region dump the nine of the extended environments (region upgrade 2: ids, and a day cycle's name and LLSD) and the two script_overrides columns of region upgrade 3 and the five of region_terrain_materials (region upgrade 4, brief 61: the region id and the four material ids).
+                int idColumnsWrittenMb4 = schema == "core" ? 1 + 8 + 6 + 2 + 2 + 9 + 2 + 2 + 3 + 6 + 4 : 4 + 5 + 2 + 5;
 
                 Assert.That(converted, Is.EqualTo(AuditedTextColumns(schema).Values.Sum(c => c.Length) + idColumnsWrittenMb4), schema + " dump");
             }

@@ -191,6 +191,26 @@ namespace Halcyon.Data.Null
                 m_parcelEnvironments.Remove(parcelID);
         }
 
+        private readonly Dictionary<UUID, StoredTerrainMaterials> m_terrainMaterials = new Dictionary<UUID, StoredTerrainMaterials>();
+
+        public StoredTerrainMaterials LoadTerrainMaterials(UUID regionID)
+        {
+            lock (m_terrainMaterials)
+                return m_terrainMaterials.TryGetValue(regionID, out StoredTerrainMaterials found) ? found.Clone() : null;
+        }
+
+        public void StoreTerrainMaterials(UUID regionID, StoredTerrainMaterials value)
+        {
+            lock (m_terrainMaterials)
+                m_terrainMaterials[regionID] = value.Clone();
+        }
+
+        public void ClearTerrainMaterials(UUID regionID)
+        {
+            lock (m_terrainMaterials)
+                m_terrainMaterials.Remove(regionID);
+        }
+
 #if USE_REGION_ENVIRONMENT_DATA
         public RegionEnvironmentData LoadRegionEnvironmentData(UUID regionID)
         {

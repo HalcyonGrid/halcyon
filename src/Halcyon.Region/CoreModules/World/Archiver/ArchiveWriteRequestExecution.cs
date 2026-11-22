@@ -111,6 +111,14 @@ namespace Halcyon.Region.CoreModules.World.Archiver
                 m_log.InfoFormat("[ARCHIVER]: Added the region's environment to archive.");
             }
 
+            // The region's terrain PBR materials (brief 61, ADR 0043 point 9): their own entry, only when the region has a set or an override.
+            string terrainMaterials = TerrainMaterialArchive.Write(m_scene.TerrainMaterials.Ids(), m_scene.TerrainMaterials.Overrides());
+            if (terrainMaterials != null)
+            {
+                m_archiveWriter.WriteFile(String.Format("{0}{1}.xml", ArchiveConstants.TERRAIN_MATERIALS_PATH, m_scene.RegionInfo.RegionName), terrainMaterials);
+                m_log.InfoFormat("[ARCHIVER]: Added the region's terrain materials to archive.");
+            }
+
             // Write out terrain
             string terrainPath
                 = String.Format("{0}{1}.r32", ArchiveConstants.TERRAINS_PATH, m_scene.RegionInfo.RegionName);

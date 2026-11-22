@@ -1,0 +1,586 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using Halcyon.Data;
+using Halcyon.Framework;
+using Halcyon.Framework.Communications.Cache;
+using Halcyon.Framework.Materials;
+using Halcyon.Region.CoreModules.World.Estate;
+using Halcyon.Region.CoreModules.World.Permissions;
+using Halcyon.Region.Framework;
+using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Region.Framework.Scenes;
+using Halcyon.Testing;
+using LibreMetaverse;
+using NSubstitute;
+using NUnit.Framework;
+
+namespace Halcyon.Region.Tests.Terrain
+{
+    /// <summary>
+    /// The estate tools' <c>texturedetail</c> message as the region decides it (handoff brief 61 stage T2, ADR 0043 point 3), through the real permissions module with
+    /// <c>serverside_object_permissions</c> set: the permission, one rate-limit unit before anything is read, each id classified (material, texture, or read once), and the three outcomes
+    /// (all textures as today, all four materials through the asset rule for land, anything else refused whole). The viewer's own sequence is checked by the harness.
+    /// </summary>
+    [TestFixture]
+    public class TextureDetailTests
+    {
+        private const int MaterialInvType = 26;
+        private const uint CopyOnly = (uint)PermissionMask.Copy;
+        private const uint Full = (uint)(PermissionMask.Copy | PermissionMask.Modify | PermissionMask.Transfer);
+        private const string CouldNotBeSet = "The terrain materials could not be set.";
+        private const string WereCleared = "The terrain materials were cleared.";
+        private const string TooMany = "Too many terrain changes.";
+
+        private sealed class NoEstateStore : IEstateDataStore
+        {
+            public void Initialize(string connectstring) { }
+            public EstateSettings LoadEstateSettings(UUID regionID, string regionName, UUID masterAvatarID, bool writable) { return null; }
+            public EstateSettings LoadEstateSettings(UUID regionID) { return null; }
+            public void StoreEstateSettings(EstateSettings es, uint listsToSave) { }
+            public List<UUID> GetEstateRegions(uint estateID) { return new List<UUID>(); }
+            public Telehub FindTelehub(UUID regionID) { return null; }
+            public void AddTelehub(Telehub telehub) { }
+            public void RemoveTelehub(UUID regionID) { }
+        }
+
+        private readonly UUID m_regionId = UUID.Random();
+        private readonly UUID m_estateOwner = UUID.Random();
+        private readonly UUID m_manager = UUID.Random();
+        private readonly UUID m_god = UUID.Random();
+        private readonly UUID m_stranger = UUID.Random();
+        private readonly UUID m_parcelOwner = UUID.Random();
+
+        private RecordingDataStore m_store;
+        private Scene m_scene;
+        private EstateManagementModule m_estate;
+        private IInventoryStorage m_inventory;
+        private InventoryProvidersSwap m_swap;
+        private InventoryFolderBase m_folder;
+        private readonly List<InventoryItemBase> m_items = new List<InventoryItemBase>();
+        private readonly Dictionary<UUID, MockClientAPI> m_clients = new Dictionary<UUID, MockClientAPI>();
+
+        [SetUp]
+        public void SetUp()
+        {
+            m_items.Clear();
+            m_clients.Clear();
+            m_store = new RecordingDataStore();
+            m_scene = SceneHelper.CreateFullScene(9411, 1000, 1000, m_regionId, "Terrain Detail Region", null, m_store);
+            typeof(StorageManager).GetField("m_estateDataStore", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(m_scene.StorageManager, new NoEstateStore());
+            // The MySQL store wires a region's settings to itself when it loads them; the null store does not, so do what it does.
+            m_scene.RegionInfo.RegionSettings.OnSave += rs => m_store.StoreRegionSettings(rs);
+
+            global::Halcyon.Configuration.ConfigSource startup = new global::Halcyon.Configuration.ConfigSource();
+            global::Halcyon.Configuration.IConfig config = startup.AddConfig("Startup");
+            config.Set("serverside_object_permissions", true);
+            config.Set("allow_grid_gods", true);
+            new PermissionsModule().Initialize(m_scene, startup);
+
+            TestCommunicationsManager comms = (TestCommunicationsManager)m_scene.CommsManager;
+            comms.Profiles.Set(m_god, 200);
+            comms.Profiles.Set(m_manager, 0);
+            comms.Profiles.Set(m_stranger, 0);
+            comms.Profiles.Set(m_parcelOwner, 0);
+            comms.Profiles.SetFriendRights(m_manager, UUID.Random(), 0);   // gives the account a cached user info, whose items are the stubbed storage's
+            m_scene.RegionInfo.EstateSettings.AddEstateManager(m_manager);
+            m_scene.RegionInfo.EstateSettings.EstateOwner = m_estateOwner;
+
+            LandData land = new LandData { GlobalID = UUID.Random(), OwnerID = m_parcelOwner };
+            ILandObject parcel = Substitute.For<ILandObject>();
+            parcel.landData.Returns(land);
+            ILandChannel channel = Substitute.For<ILandChannel>();
+            channel.GetLandObject(Arg.Any<int>()).Returns((ILandObject)null);
+            channel.GetLandObject(1).Returns(parcel);
+            m_scene.LandChannel = channel;
+
+            m_inventory = Substitute.For<IInventoryStorage>();
+            m_swap = new InventoryProvidersSwap(new InventoryProviders(m_inventory));
+            m_folder = new InventoryFolderBase(UUID.Random(), "Stuff", m_manager, (short)AssetType.Unknown, UUID.Random(), 1);
+            m_inventory.GetAllFolders(m_manager).Returns(new List<InventoryFolderBase> { m_folder });
+            m_inventory.GetItemsInFolders(Arg.Any<IEnumerable<UUID>>()).Returns(call => m_items.ToList());
+
+            m_estate = new EstateManagementModule();
+            m_estate.Initialize(m_scene, new global::Halcyon.Configuration.ConfigSource());
+            m_scene.RegisterModuleInterface<IEstateModule>(m_estate);
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            SceneHelper.TearDownScene(m_scene);
+            m_swap.Dispose();
+        }
+
+        private MockClientAPI Client(UUID agent)
+        {
+            if (!m_clients.TryGetValue(agent, out MockClientAPI client))
+            {
+                client = TerrainTestViewers.Arrive(m_scene, agent);
+                m_clients[agent] = client;
+            }
+            return client;
+        }
+
+        private static List<KeyValuePair<int, UUID>> Message(params UUID[] ids)
+        {
+            return ids.Select((id, slot) => new KeyValuePair<int, UUID>(slot, id)).ToList();
+        }
+
+        /// <summary>What the viewer's Terrain tab sends, as the client stack hands it to the region (the event carries the whole message).</summary>
+        private void Send(UUID agent, params UUID[] ids)
+        {
+            Client(agent).RaiseTerrainDetailTextures(Message(ids));
+        }
+
+        private UUID StoreMaterial()
+        {
+            Assert.That(GltfMaterialDocument.TryReadJson("{\"asset\":{\"version\":\"2.0\"},\"materials\":[{\"pbrMetallicRoughness\":{\"metallicFactor\":0.5}}]}", out GltfMaterialValues values, out string reason), Is.True, reason);
+            AssetBase asset = new AssetBase { FullID = UUID.Random(), Name = "material", Type = (sbyte)AssetType.Material, Data = GltfMaterialDocument.ToAssetBytes(values) };
+            m_scene.CommsManager.AssetCache.AddAsset(asset, AssetRequestInfo.GenericNetRequest());
+            return asset.FullID;
+        }
+
+        private UUID StoreTexture()
+        {
+            AssetBase asset = new AssetBase { FullID = UUID.Random(), Name = "texture", Type = (sbyte)AssetType.Texture, Data = new byte[] { 1, 2, 3, 4 } };
+            m_scene.CommsManager.AssetCache.AddAsset(asset, AssetRequestInfo.GenericNetRequest());
+            return asset.FullID;
+        }
+
+        /// <summary>A material the manager has an item for, with these permissions.</summary>
+        private UUID OwnMaterial(uint permissions = CopyOnly)
+        {
+            UUID asset = StoreMaterial();
+            m_items.Add(new InventoryItemBase(UUID.Random(), m_manager)
+            {
+                Name = "a material", AssetType = (int)AssetType.Material, InvType = MaterialInvType, AssetID = asset, CurrentPermissions = permissions, CreatorId = m_manager.ToString(), Folder = m_folder.ID,
+            });
+            return asset;
+        }
+
+        private UUID[] OwnMaterials(uint permissions = CopyOnly)
+        {
+            return new[] { OwnMaterial(permissions), OwnMaterial(permissions), OwnMaterial(permissions), OwnMaterial(permissions) };
+        }
+
+        private RegionSettings Settings { get { return m_scene.RegionInfo.RegionSettings; } }
+
+        private UUID[] Legacy { get { return new[] { Settings.TerrainTexture1, Settings.TerrainTexture2, Settings.TerrainTexture3, Settings.TerrainTexture4 }; } }
+
+        private void SetLegacy(params UUID[] ids)
+        {
+            Settings.TerrainTexture1 = ids[0];
+            Settings.TerrainTexture2 = ids[1];
+            Settings.TerrainTexture3 = ids[2];
+            Settings.TerrainTexture4 = ids[3];
+        }
+
+        // ---- who may
+
+        [Test]
+        public void TheEstateOwnerAManagerAndAGodMaySetTheMaterials()
+        {
+            foreach (UUID who in new[] { m_manager, m_estateOwner, m_god })
+            {
+                m_scene.TerrainMaterials.Clear();
+                UUID[] ids = new[] { GltfMaterialDocument.BlankAssetId, GltfMaterialDocument.BlankAssetId, GltfMaterialDocument.BlankAssetId, GltfMaterialDocument.BlankAssetId };
+
+                Send(who, ids);
+
+                Assert.That(m_scene.TerrainMaterials.Ids(), Is.EqualTo(ids), who + " may");
+            }
+        }
+
+        [Test]
+        public void AStrangerAndAParcelOwnerChangeNothingAndAreNotTold()
+        {
+            UUID[] before = Legacy;
+            UUID[] ids = OwnMaterials();
+
+            foreach (UUID who in new[] { m_stranger, m_parcelOwner })
+            {
+                Send(who, ids);
+                Send(who, StoreTexture(), StoreTexture(), StoreTexture(), StoreTexture());
+            }
+
+            Assert.That(m_scene.TerrainMaterials.HasMaterials, Is.False);
+            Assert.That(Legacy, Is.EqualTo(before));
+            Assert.That(m_store.TerrainMaterialStores + m_store.RegionSettingsStores, Is.EqualTo(0));
+            Assert.That(Client(m_stranger).Alerts, Is.Empty, "a refusal for lack of permission says nothing");
+            Assert.That(m_scene.StoredMaterialReads, Is.EqualTo(0), "and reads nothing");
+        }
+
+        // ---- the limit
+
+        [Test]
+        public void TheEleventhMessageInAMinuteIsIgnoredAndTheManagerIsAlerted()
+        {
+            UUID blank = GltfMaterialDocument.BlankAssetId;
+            for (int i = 0; i < 10; i++)
+                Send(m_manager, blank, blank, blank, blank);
+            Assert.That(Client(m_manager).Alerts, Is.Empty);
+
+            UUID[] other = OwnMaterials();
+            long reads = m_scene.StoredMaterialReads;
+            Send(m_manager, other);
+
+            Assert.That(Client(m_manager).Alerts, Is.EqualTo(new[] { TooMany }));
+            Assert.That(m_scene.TerrainMaterials.Ids(), Is.EqualTo(new[] { blank, blank, blank, blank }), "ignored");
+            Assert.That(m_scene.StoredMaterialReads, Is.EqualTo(reads), "nothing was read for it");
+        }
+
+        [Test]
+        public void AMessageOfIdsThatCannotBeReadStillCostsTheUnit()
+        {
+            // The unit is taken before anything is read: a flood of messages that fail while reading is a flood all the same.
+            m_scene.TerrainAssetRead = id => throw new InvalidOperationException("the store is away");
+            for (int i = 0; i < 10; i++)
+                Send(m_manager, UUID.Random(), UUID.Random(), UUID.Random(), UUID.Random());
+            Client(m_manager).Alerts.Clear();
+            m_scene.TerrainAssetRead = null;
+            long reads = m_scene.StoredMaterialReads;
+
+            Send(m_manager, UUID.Random(), UUID.Random(), UUID.Random(), UUID.Random());
+
+            Assert.That(Client(m_manager).Alerts, Is.EqualTo(new[] { TooMany }));
+            Assert.That(m_scene.StoredMaterialReads, Is.EqualTo(reads), "the eleventh read nothing");
+        }
+
+        [Test]
+        public void TheLimitIsPerAgent()
+        {
+            UUID blank = GltfMaterialDocument.BlankAssetId;
+            for (int i = 0; i < 10; i++)
+                Send(m_manager, blank, blank, blank, blank);
+
+            Send(m_estateOwner, blank, blank, blank, blank);
+
+            Assert.That(Client(m_estateOwner).Alerts, Is.Empty);
+        }
+
+        // ---- all materials
+
+        [Test]
+        public void FourOfTheManagersOwnMaterialsWithCopyBecomeTheSetWithFourAssetReadsAndOneInventoryRead()
+        {
+            UUID[] ids = OwnMaterials(CopyOnly);
+
+            Send(m_manager, ids);
+
+            Assert.That(m_scene.TerrainMaterials.Ids(), Is.EqualTo(ids), "copy is enough: modify and transfer are not required");
+            Assert.That(m_scene.StoredMaterialReads, Is.EqualTo(4));
+            m_inventory.Received(1).GetAllFolders(m_manager);
+            Assert.That(Client(m_manager).Alerts, Is.Empty);
+            Assert.That(m_store.LoadTerrainMaterials(m_regionId).Materials, Is.EqualTo(ids));
+        }
+
+        [Test]
+        public void ASetTheRegionAlreadyHasIsNoReadAndNoWriteAndNoTileTaint()
+        {
+            UUID[] ids = OwnMaterials();
+            Send(m_manager, ids);
+            int stores = m_store.TerrainMaterialStores;
+            long reads = m_scene.StoredMaterialReads;
+            int taints = TaintCount();
+
+            Send(m_manager, ids);
+            Send(m_manager, ids[1], ids[0], GltfMaterialDocument.BlankAssetId, ids[3]);   // moving a material from slot to slot
+
+            Assert.That(m_scene.StoredMaterialReads, Is.EqualTo(reads), "none for ids the region already holds");
+            Assert.That(TaintCount(), Is.EqualTo(taints));
+            Assert.That(m_store.TerrainMaterialStores, Is.EqualTo(stores + 1), "the identical set wrote nothing; the changed one wrote once");
+            Assert.That(m_scene.TerrainMaterials.Ids(), Is.EqualTo(new[] { ids[1], ids[0], GltfMaterialDocument.BlankAssetId, ids[3] }));
+        }
+
+        [Test]
+        public void AnIdenticalSetAgainWritesNothing()
+        {
+            UUID[] ids = OwnMaterials();
+            Send(m_manager, ids);
+            int stores = m_store.TerrainMaterialStores;
+
+            Send(m_manager, ids);
+
+            Assert.That(m_store.TerrainMaterialStores, Is.EqualTo(stores));
+        }
+
+        [Test]
+        public void AChangedSetKeepsTheOverridesAndTaintsNoTileAndWritesNoRegionSettings()
+        {
+            Send(m_manager, OwnMaterials());
+            m_scene.TerrainMaterials.SetOverrides(new List<GltfOverride> { new GltfOverride { Face = 1, Roughness = 0.5f } });
+            int taints = TaintCount();
+            int settings = m_store.RegionSettingsStores;
+
+            Send(m_manager, OwnMaterials());
+
+            Assert.That(m_scene.TerrainMaterials.Overrides().Select(o => o.Face), Is.EqualTo(new uint[] { 1 }));
+            Assert.That(TaintCount(), Is.EqualTo(taints), "the tile is made from the legacy textures");
+            Assert.That(m_store.RegionSettingsStores, Is.EqualTo(settings));
+        }
+
+        [Test]
+        public void AMaterialTheManagerHasNoCopyOfIsRefusedWholeWithTheFixedAlertAndNoId()
+        {
+            UUID[] good = OwnMaterials();
+            UUID noCopy = OwnMaterial((uint)(PermissionMask.Modify | PermissionMask.Transfer));
+
+            Send(m_manager, good[0], good[1], good[2], noCopy);
+
+            Assert.That(m_scene.TerrainMaterials.HasMaterials, Is.False);
+            Assert.That(Client(m_manager).Alerts, Is.EqualTo(new[] { CouldNotBeSet }));
+            Assert.That(Client(m_manager).Alerts.Single(), Does.Not.Contain(noCopy.ToString()));
+        }
+
+        [Test]
+        public void AStoredMaterialThatIsNotInTheManagersInventoryIsRefused()
+        {
+            UUID[] ids = OwnMaterials();
+            UUID foreign = StoreMaterial();
+
+            Send(m_manager, ids[0], ids[1], ids[2], foreign);
+
+            Assert.That(m_scene.TerrainMaterials.HasMaterials, Is.False);
+            Assert.That(Client(m_manager).Alerts, Is.EqualTo(new[] { CouldNotBeSet }));
+        }
+
+        [Test]
+        public void ALibraryMaterialMayBeSet()
+        {
+            UUID libraryAsset = StoreMaterial();
+            InventoryFolderImpl root = m_scene.CommsManager.LibraryRoot;
+            root.Items.Add(new InventoryItemBase(UUID.Random(), LibraryRootFolder.OwnerId) { Name = "library material", AssetType = (int)AssetType.Material, InvType = MaterialInvType, AssetID = libraryAsset, Folder = root.ID });
+            UUID[] own = OwnMaterials();
+
+            Send(m_manager, own[0], own[1], own[2], libraryAsset);
+
+            Assert.That(m_scene.TerrainMaterials.Ids(), Is.EqualTo(new[] { own[0], own[1], own[2], libraryAsset }));
+        }
+
+        [Test]
+        public void ARefusalSaysTheSameWhetherOrNotTheIdExists()
+        {
+            UUID[] ids = OwnMaterials();
+
+            Send(m_manager, ids[0], ids[1], ids[2], UUID.Random());
+            string unknown = Client(m_manager).Alerts.Single();
+            Client(m_manager).Alerts.Clear();
+            Send(m_manager, ids[0], ids[1], ids[2], StoreMaterial());
+            string foreign = Client(m_manager).Alerts.Single();
+
+            Assert.That(unknown, Is.EqualTo(foreign));
+        }
+
+        [Test]
+        public void AMixtureOfTexturesAndMaterialsIsRefusedWholeAndChangesNothing()
+        {
+            UUID[] mats = OwnMaterials();
+            UUID[] legacyBefore = Legacy;
+
+            Send(m_manager, mats[0], mats[1], StoreTexture(), mats[3]);
+
+            Assert.That(m_scene.TerrainMaterials.HasMaterials, Is.False);
+            Assert.That(Legacy, Is.EqualTo(legacyBefore));
+            Assert.That(Client(m_manager).Alerts, Is.EqualTo(new[] { CouldNotBeSet }));
+            Assert.That(m_store.RegionSettingsStores, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void MaterialsForFewerThanFourSlotsAreRefusedWhole()
+        {
+            UUID[] mats = OwnMaterials();
+
+            Send(m_manager, mats[0], mats[1], mats[2]);
+
+            Assert.That(m_scene.TerrainMaterials.HasMaterials, Is.False);
+            Assert.That(Client(m_manager).Alerts, Is.EqualTo(new[] { CouldNotBeSet }));
+        }
+
+        [Test]
+        public void TwoEntriesForOneSlotAreNotFourSlots()
+        {
+            UUID[] mats = OwnMaterials();
+
+            Client(m_manager).RaiseTerrainDetailTextures(new List<KeyValuePair<int, UUID>>
+            {
+                new KeyValuePair<int, UUID>(0, mats[0]), new KeyValuePair<int, UUID>(0, mats[1]), new KeyValuePair<int, UUID>(2, mats[2]), new KeyValuePair<int, UUID>(3, mats[3]),
+            });
+
+            Assert.That(m_scene.TerrainMaterials.HasMaterials, Is.False);
+            Assert.That(Client(m_manager).Alerts, Is.EqualTo(new[] { CouldNotBeSet }));
+        }
+
+        [Test]
+        public void ASlotOutsideZeroToThreeIsRefusedWholeAndNothingIsRead()
+        {
+            UUID[] mats = OwnMaterials();
+            long reads = m_scene.StoredMaterialReads;
+
+            Client(m_manager).RaiseTerrainDetailTextures(new List<KeyValuePair<int, UUID>>
+            {
+                new KeyValuePair<int, UUID>(0, mats[0]), new KeyValuePair<int, UUID>(1, mats[1]), new KeyValuePair<int, UUID>(2, mats[2]), new KeyValuePair<int, UUID>(7, mats[3]),
+            });
+
+            Assert.That(m_scene.TerrainMaterials.HasMaterials, Is.False);
+            Assert.That(Legacy.Contains(mats[3]), Is.False, "never written over the legacy slots");
+            Assert.That(m_scene.StoredMaterialReads, Is.EqualTo(reads));
+        }
+
+        [Test]
+        public void MoreThanFourEntriesAreRefusedByTheHandlerToo()
+        {
+            UUID[] mats = OwnMaterials();
+            List<KeyValuePair<int, UUID>> five = Message(mats[0], mats[1], mats[2], mats[3], mats[0]);
+
+            Client(m_manager).RaiseTerrainDetailTextures(five);
+
+            Assert.That(m_scene.TerrainMaterials.HasMaterials, Is.False);
+            Assert.That(m_store.RegionSettingsStores, Is.EqualTo(0));
+        }
+
+        // ---- a read that fails
+
+        [Test]
+        public void AStoreReadThatThrowsRefusesTheWholeMessageAndNeverWritesMaterialIdsOverTheLegacySlots()
+        {
+            // The outage case: four material ids must never be taken for four textures because the store could not answer.
+            UUID[] mats = OwnMaterials();
+            UUID[] legacyBefore = Legacy;
+            m_scene.TerrainAssetRead = id => throw new InvalidOperationException("the asset servers could not be reached");
+
+            Send(m_manager, mats);
+
+            Assert.That(Legacy, Is.EqualTo(legacyBefore));
+            Assert.That(m_scene.TerrainMaterials.HasMaterials, Is.False);
+            Assert.That(m_store.RegionSettingsStores + m_store.TerrainMaterialStores + m_store.TerrainMaterialClears, Is.EqualTo(0));
+            Assert.That(Client(m_manager).Alerts, Is.EqualTo(new[] { CouldNotBeSet }));
+        }
+
+        [Test]
+        public void AnIdTheStoreAnswersIsNotStoredIsATextureAsToday()
+        {
+            UUID[] fresh = { UUID.Random(), UUID.Random(), UUID.Random(), UUID.Random() };
+
+            Send(m_manager, fresh);
+
+            Assert.That(Legacy, Is.EqualTo(fresh), "any id is accepted into the legacy slots, as today");
+            Assert.That(Client(m_manager).Alerts, Is.Empty);
+        }
+
+        // ---- all textures (a characterisation of today's behaviour, with the two additions)
+
+        [Test]
+        public void CharacterisationAllTexturesSetTheLegacySlotsOneSavePerEntryAndTaintTheTileOnceEach()
+        {
+            UUID[] textures = { StoreTexture(), StoreTexture(), StoreTexture(), StoreTexture() };
+            int taints = TaintCount();
+
+            Send(m_manager, textures);
+
+            Assert.That(Legacy, Is.EqualTo(textures));
+            Assert.That(m_store.RegionSettingsStores, Is.EqualTo(4), "today's handler saves once per entry");
+            Assert.That(TaintCount(), Is.EqualTo(taints + 4), "and taints the map tile once per entry");
+            Assert.That(Client(m_manager).Alerts, Is.Empty, "no set to clear: no alert");
+            Assert.That(m_store.TerrainMaterialStores + m_store.TerrainMaterialClears, Is.EqualTo(0), "a region with no set never touches its table");
+        }
+
+        [Test]
+        public void CharacterisationATextureMessageForASingleSlotChangesOnlyThatSlot()
+        {
+            UUID[] before = Legacy;
+            UUID texture = StoreTexture();
+
+            Client(m_manager).RaiseTerrainDetailTextures(new List<KeyValuePair<int, UUID>> { new KeyValuePair<int, UUID>(2, texture) });
+
+            Assert.That(Legacy, Is.EqualTo(new[] { before[0], before[1], texture, before[3] }));
+        }
+
+        [Test]
+        public void ATextureMessageThatChangesAnIdClearsTheSetAndItsOverridesAndTellsTheManager()
+        {
+            Send(m_manager, OwnMaterials());
+            m_scene.TerrainMaterials.SetOverrides(new List<GltfOverride> { new GltfOverride { Face = 0, Roughness = 0.5f } });
+            UUID[] textures = { StoreTexture(), StoreTexture(), StoreTexture(), StoreTexture() };
+
+            Send(m_manager, textures);
+
+            Assert.That(Legacy, Is.EqualTo(textures));
+            Assert.That(m_scene.TerrainMaterials.HasMaterials, Is.False);
+            Assert.That(m_scene.TerrainMaterials.Overrides(), Is.Empty);
+            Assert.That(m_store.LoadTerrainMaterials(m_regionId), Is.Null);
+            Assert.That(Client(m_manager).Alerts, Is.EqualTo(new[] { WereCleared }));
+        }
+
+        [Test]
+        public void ATextureMessageThatChangesNoIdDoesNotClearTheSet()
+        {
+            UUID[] textures = { StoreTexture(), StoreTexture(), StoreTexture(), StoreTexture() };
+            SetLegacy(textures);
+            Send(m_manager, OwnMaterials());
+
+            Send(m_manager, textures);   // a manager editing the heights sends the ids it was given
+
+            Assert.That(m_scene.TerrainMaterials.HasMaterials, Is.True);
+            Assert.That(Client(m_manager).Alerts, Is.Empty);
+        }
+
+        [Test]
+        public void ATextureIdEqualToACurrentLegacyIdIsClassifiedWithNoRead()
+        {
+            UUID[] textures = { UUID.Random(), UUID.Random(), UUID.Random(), UUID.Random() };
+            SetLegacy(textures);
+            long reads = m_scene.StoredMaterialReads;
+
+            Send(m_manager, textures);
+
+            Assert.That(m_scene.StoredMaterialReads, Is.EqualTo(reads), "a current legacy id is a texture; nothing is read");
+        }
+
+        [Test]
+        public void AtMostFourAssetsAreReadForAMessageAndTheClassificationAndTheRuleShareTheRead()
+        {
+            UUID[] mats = OwnMaterials();
+            long reads = m_scene.StoredMaterialReads;
+
+            Send(m_manager, mats);
+
+            Assert.That(m_scene.StoredMaterialReads - reads, Is.LessThanOrEqualTo(4));
+        }
+
+        [Test]
+        public void ARegionWhoseTableIsUnavailableBehavesAsBeforeForEveryMessage()
+        {
+            SceneHelper.TearDownScene(m_scene);
+            SetUp2Unavailable();
+            UUID[] mats = { StoreMaterial(), StoreMaterial(), StoreMaterial(), StoreMaterial() };
+            long reads = m_scene.StoredMaterialReads;
+
+            Send(m_manager, mats);
+
+            Assert.That(Legacy, Is.EqualTo(mats), "no classification: the legacy path, as before the feature");
+            Assert.That(m_scene.StoredMaterialReads, Is.EqualTo(reads));
+        }
+
+        private void SetUp2Unavailable()
+        {
+            m_clients.Clear();
+            m_store = new RecordingDataStore { TerrainMaterialsFailing = true };
+            m_scene = SceneHelper.CreateFullScene(9412, 1000, 1000, m_regionId, "Terrain Detail Region", null, m_store);
+            typeof(StorageManager).GetField("m_estateDataStore", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(m_scene.StorageManager, new NoEstateStore());
+            global::Halcyon.Configuration.ConfigSource startup = new global::Halcyon.Configuration.ConfigSource();
+            startup.AddConfig("Startup").Set("serverside_object_permissions", true);
+            new PermissionsModule().Initialize(m_scene, startup);
+            ((TestCommunicationsManager)m_scene.CommsManager).Profiles.Set(m_manager, 0);
+            m_scene.RegionInfo.EstateSettings.AddEstateManager(m_manager);
+            m_estate = new EstateManagementModule();
+            m_estate.Initialize(m_scene, new global::Halcyon.Configuration.ConfigSource());
+        }
+
+        private int TaintCount()
+        {
+            return m_scene.MapTileTaintCount;
+        }
+    }
+}

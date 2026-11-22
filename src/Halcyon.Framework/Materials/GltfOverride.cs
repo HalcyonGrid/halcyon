@@ -69,7 +69,7 @@ namespace Halcyon.Framework.Materials
     /// texture transforms of the same four textures.
     /// </summary>
     [ProtoContract]
-    public sealed class GltfOverride : IEquatable<GltfOverride>
+    public sealed partial class GltfOverride : IEquatable<GltfOverride>
     {
         /// <summary>The viewers index every face into an array of this size (<c>applyOverrideMessage</c>); a face at or above it is never kept.</summary>
         public const int MaxFaces = 45;

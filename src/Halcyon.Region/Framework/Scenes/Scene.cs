@@ -232,6 +232,9 @@ namespace Halcyon.Region.Framework.Scenes
 
         /// <summary>The one way to change a face's PBR material and override, and the limits on it (handoff brief 17 stage d).</summary>
         public GltfMaterialService GltfMaterials { get; private set; }
+
+        /// <summary>The region's four terrain PBR materials and their overrides (handoff brief 61, ADR 0043): held in memory, loaded when the region starts, the one writer of its row.</summary>
+        public TerrainMaterialService TerrainMaterials { get; private set; }
         protected IRegionSerializerModule m_serializer;
         private IInterregionCommsOut m_interregionCommsOut;
         public IInterregionCommsOut InterregionComms
@@ -397,6 +400,7 @@ namespace Halcyon.Region.Framework.Scenes
             m_config = config;
             ObjectAnimations = new ObjectAnimationService(this, AnimatedObjectSettings.FromConfig(config));
             GltfMaterials = new GltfMaterialService(this, PbrMaterialSettings.FromConfig(config));
+            TerrainMaterials = new TerrainMaterialService(this);
 
             Random random = new Random();
             m_lastAllocatedLocalId = (int)((uint)(random.NextDouble() * (double)(uint.MaxValue/2))+(uint)(uint.MaxValue/4));
@@ -420,6 +424,7 @@ namespace Halcyon.Region.Framework.Scenes
 
             // Load region settings
             m_regInfo.RegionSettings = m_storageManager.DataStore.LoadRegionSettings(m_regInfo.RegionID);
+            TerrainMaterials.Load();
             if (m_storageManager.EstateDataStore != null)
                 m_regInfo.EstateSettings = m_storageManager.EstateDataStore.LoadEstateSettings(m_regInfo.RegionID, m_regInfo.RegionName, m_regInfo.MasterAvatarAssignedUUID, true);
 
@@ -836,6 +841,7 @@ namespace Halcyon.Region.Framework.Scenes
             CommsManager = commsManager;
             ObjectAnimations = new ObjectAnimationService(this, new AnimatedObjectSettings());
             GltfMaterials = new GltfMaterialService(this, new PbrMaterialSettings());
+            TerrainMaterials = new TerrainMaterialService(this);
 
             _surroundingRegions = new SurroundingRegionManager(this, "key");
             m_sceneGridService = gridSvc;
@@ -1973,12 +1979,18 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
+        private int m_mapTileTaints;
+
+        /// <summary>How many times the map tile has been marked as tainted for a reason (a test seam: the terrain materials never taint the tile).</summary>
+        internal int MapTileTaintCount { get { return System.Threading.Volatile.Read(ref m_mapTileTaints); } }
+
         /// <summary>
         /// Marks the world map as tainted and updates the map tile if enough time has passed.
         /// </summary>
         /// <param name="reason">What is the source of the taint?</param>
         public override void MarkMapTileTainted(WorldMapTaintReason reason)
         {
+            System.Threading.Interlocked.Increment(ref m_mapTileTaints);
             // TODO: eventually tap into Anax server mode if so configured.
         }
 

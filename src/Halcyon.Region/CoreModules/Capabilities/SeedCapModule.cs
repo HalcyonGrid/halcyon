@@ -54,6 +54,9 @@ namespace Halcyon.Region.CoreModules.Capabilities
             LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
         private static readonly string m_requestPath = "0000/";
+
+        /// <summary>The seed request is a list of capability names, a few kilobytes at most: a body over this is 413, unread (nothing of it is ever parsed or kept).</summary>
+        public const int MaxRequestBytes = 32 * 1024;
         private Scene m_scene;
 
         #region ISharedRegionModule Members
@@ -101,7 +104,8 @@ namespace Halcyon.Region.CoreModules.Capabilities
         public void RegisterCaps(UUID agentID, Caps caps)
         {
             SeedCapsHandler handler = new SeedCapsHandler(m_scene, agentID, caps);
-            IRequestHandler reqHandler = new RestStreamHandler("POST", caps.CapsBase + m_requestPath, handler.SeedCapRequest);
+            // The request is never read (every registered capability is answered whatever was asked); the bound closes the body that was always unbounded (handoff brief 61, ADR 0043 point 5).
+            IRequestHandler reqHandler = new RestStreamHandler("POST", caps.CapsBase + m_requestPath, handler.SeedCapRequest) { MaxRequestBytes = MaxRequestBytes };
             caps.RegisterHandler("SEED", reqHandler); 
 
             m_log.DebugFormat("[CAPS]: Registered seed capability for {0}", agentID);

@@ -360,7 +360,8 @@ namespace Halcyon.Framework
 
     public delegate void SetEstateTerrainBaseTexture(IClientAPI remoteClient, int corner, UUID side);
 
-    public delegate void SetEstateTerrainDetailTexture(IClientAPI remoteClient, int corner, UUID side);
+    /// <summary>The estate tools' <c>texturedetail</c> message as one event (handoff brief 61, ADR 0043 point 3): the parsed entries, a slot (0 to 3) and an id each, never more than four and no null id.</summary>
+    public delegate void SetEstateTerrainDetailTextures(IClientAPI remoteClient, System.Collections.Generic.IReadOnlyList<System.Collections.Generic.KeyValuePair<int, UUID>> textures);
 
     public delegate void SetEstateTerrainTextureHeights(IClientAPI remoteClient, int corner, float lowVal, float highVal
         );
@@ -809,7 +810,7 @@ namespace Halcyon.Framework
 
         event DetailedEstateDataRequest OnDetailedEstateDataRequest;
         event SetEstateFlagsRequest OnSetEstateFlagsRequest;
-        event SetEstateTerrainDetailTexture OnSetEstateTerrainDetailTexture;
+        event SetEstateTerrainDetailTextures OnSetEstateTerrainDetailTextures;
         event SetEstateTerrainTextureHeights OnSetEstateTerrainTextureHeights;
         event CommitEstateTerrainTextureRequest OnCommitEstateTerrainTextureRequest;
         event SetRegionTerrainSettings OnSetRegionTerrainSettings;

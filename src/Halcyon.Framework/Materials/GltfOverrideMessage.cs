@@ -134,7 +134,7 @@ namespace Halcyon.Framework.Materials
             int lastTexture = Array.FindLastIndex(textures, t => t.HasValue);
             if (lastTexture >= 0)
             {
-                Key(map, ref first, "tex");
+                Key(map, ref first, GltfOverrideKeys.Textures);
                 map.Append('[');
                 for (int i = 0; i <= lastTexture && i < 4; i++)
                 {
@@ -150,37 +150,37 @@ namespace Halcyon.Framework.Materials
 
             if (o.BaseColor != null)
             {
-                Key(map, ref first, "bc");
+                Key(map, ref first, GltfOverrideKeys.BaseColor);
                 Reals(map, o.BaseColor);
             }
             if (o.Emissive != null)
             {
-                Key(map, ref first, "ec");
+                Key(map, ref first, GltfOverrideKeys.Emissive);
                 Reals(map, o.Emissive);
             }
             if (o.Metallic.HasValue)
             {
-                Key(map, ref first, "mf");
+                Key(map, ref first, GltfOverrideKeys.Metallic);
                 map.Append(Real(o.Metallic.Value));
             }
             if (o.Roughness.HasValue)
             {
-                Key(map, ref first, "rf");
+                Key(map, ref first, GltfOverrideKeys.Roughness);
                 map.Append(Real(o.Roughness.Value));
             }
             if (o.AlphaMode.HasValue)
             {
-                Key(map, ref first, "am");
+                Key(map, ref first, GltfOverrideKeys.AlphaMode);
                 map.Append('i').Append(Math.Min(2, Math.Max(0, o.AlphaMode.Value)).ToString(CultureInfo.InvariantCulture));
             }
             if (o.AlphaCutoff.HasValue)
             {
-                Key(map, ref first, "ac");
+                Key(map, ref first, GltfOverrideKeys.AlphaCutoff);
                 map.Append(Real(o.AlphaCutoff.Value));
             }
             if (o.DoubleSided.HasValue)
             {
-                Key(map, ref first, "ds");
+                Key(map, ref first, GltfOverrideKeys.DoubleSided);
                 map.Append(o.DoubleSided.Value ? '1' : '0');
             }
 
@@ -188,7 +188,7 @@ namespace Halcyon.Framework.Materials
             int lastTransform = Array.FindLastIndex(transforms, t => t != null && !t.IsEmpty);
             if (lastTransform >= 0)
             {
-                Key(map, ref first, "ti");
+                Key(map, ref first, GltfOverrideKeys.Transforms);
                 map.Append('[');
                 for (int i = 0; i <= lastTransform && i < 4; i++)
                 {
@@ -204,17 +204,17 @@ namespace Halcyon.Framework.Materials
                     bool firstPart = true;
                     if (transforms[i].Offset != null)
                     {
-                        Key(map, ref firstPart, "o");
+                        Key(map, ref firstPart, GltfOverrideKeys.Offset);
                         Reals(map, transforms[i].Offset);
                     }
                     if (transforms[i].Scale != null)
                     {
-                        Key(map, ref firstPart, "s");
+                        Key(map, ref firstPart, GltfOverrideKeys.Scale);
                         Reals(map, transforms[i].Scale);
                     }
                     if (transforms[i].Rotation.HasValue)
                     {
-                        Key(map, ref firstPart, "r");
+                        Key(map, ref firstPart, GltfOverrideKeys.Rotation);
                         map.Append(Real(transforms[i].Rotation.Value));
                     }
                     map.Append('}');

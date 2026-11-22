@@ -1371,6 +1371,78 @@ namespace Halcyon.Data.MySQL
             }
         }
 
+        #region Terrain PBR materials: region_terrain_materials (region upgrade 4, brief 61, ADR 0043)
+
+        public StoredTerrainMaterials LoadTerrainMaterials(UUID regionID)
+        {
+            using (MySqlConnection conn = GetConnection())
+            using (MySqlCommand cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = "SELECT material_1, material_2, material_3, material_4, overrides FROM region_terrain_materials WHERE region_id = ?regionID";
+                cmd.Parameters.AddValue("regionID", regionID.ToString());
+                using (IDataReader reader = cmd.ExecuteReader())
+                {
+                    if (!reader.Read())
+                        return null;
+
+                    StoredTerrainMaterials found = new StoredTerrainMaterials();
+                    UUID[] ids = new UUID[StoredTerrainMaterials.Slots];
+                    bool all = true;
+                    for (int i = 0; i < ids.Length; i++)
+                    {
+                        if (!UUID.TryParse(Convert.ToString(reader["material_" + (i + 1)]), out ids[i]) || ids[i] == UUID.Zero)
+                            all = false;
+                    }
+
+                    // A row with a null (or unreadable) id is no set; its overrides are kept.
+                    if (all)
+                        found.Materials = ids;
+                    else
+                        m_log.DebugFormat("[REGION DB]: the terrain materials of region {0} are not four ids: read as no material set", regionID);
+
+                    byte[] blob = reader["overrides"] is DBNull ? null : (byte[])reader["overrides"];
+                    found.Overrides = StoredTerrainMaterials.DecodeOverrides(blob, out Exception corrupt);
+                    if (corrupt != null)
+                        m_log.DebugFormat("[REGION DB]: the terrain material overrides of region {0} could not be read ({1}): read as none", regionID, corrupt.GetType().Name);
+                    return found;
+                }
+            }
+        }
+
+        public void StoreTerrainMaterials(UUID regionID, StoredTerrainMaterials value)
+        {
+            UUID[] ids = value.HasMaterials ? value.Materials : new UUID[StoredTerrainMaterials.Slots];
+            using (MySqlConnection conn = GetConnection())
+            using (MySqlCommand cmd = conn.CreateCommand())
+            {
+                cmd.CommandText =
+                    "INSERT INTO region_terrain_materials (region_id, material_1, material_2, material_3, material_4, overrides, updated) " +
+                    "VALUES (?regionID, ?m1, ?m2, ?m3, ?m4, ?overrides, UNIX_TIMESTAMP()) " +
+                    "ON DUPLICATE KEY UPDATE material_1 = VALUES(material_1), material_2 = VALUES(material_2), material_3 = VALUES(material_3), material_4 = VALUES(material_4), " +
+                    "overrides = VALUES(overrides), updated = VALUES(updated)";
+                cmd.Parameters.AddValue("regionID", regionID.ToString());
+                cmd.Parameters.AddValue("m1", ids[0].ToString());
+                cmd.Parameters.AddValue("m2", ids[1].ToString());
+                cmd.Parameters.AddValue("m3", ids[2].ToString());
+                cmd.Parameters.AddValue("m4", ids[3].ToString());
+                cmd.Parameters.AddValue("overrides", StoredTerrainMaterials.EncodeOverrides(value.Overrides));
+                cmd.ExecuteNonQuery();
+            }
+        }
+
+        public void ClearTerrainMaterials(UUID regionID)
+        {
+            using (MySqlConnection conn = GetConnection())
+            using (MySqlCommand cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = "DELETE FROM region_terrain_materials WHERE region_id = ?regionID";
+                cmd.Parameters.AddValue("regionID", regionID.ToString());
+                cmd.ExecuteNonQuery();
+            }
+        }
+
+        #endregion
+
         #endregion
 
 #if USE_REGION_ENVIRONMENT_DATA

@@ -35,6 +35,7 @@ using LibreMetaverse.StructuredData;
 using Halcyon.Framework;
 using Halcyon.Framework.Communications.Services;
 using Halcyon.Framework.Servers.HttpServer;
+using Halcyon.Region.CoreModules.World.Estate;
 using Halcyon.Region.Framework.Interfaces;
 using Halcyon.Region.Framework.Scenes;
 
@@ -213,7 +214,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
                 // cached texture requests; the region stores them with the appearance and hands them to every observer (docs/bakes-on-mesh.md).
                 m_features["BakesOnMeshEnabled"] = true;
                 // PBR materials (handoff brief 17 stage d, ADR 0042 point 4): the viewer's own swatch preview of a material. The material editor and the PBR tab are offered by the UpdateMaterial*
-                // capabilities (llmaterialeditor.cpp, capabilitiesAvailable), not by this; GLTFEnabled is the glTF scene switch and the terrain keys are another feature: neither is announced.
+                // capabilities (llmaterialeditor.cpp, capabilitiesAvailable), not by this; GLTFEnabled is the glTF scene switch and is not announced. The terrain keys (PBRTerrainEnabled, PBRTerrainTransformsEnabled) are added by TerrainModifyRegionModule, together, only when the terrain path works (handoff brief 61).
                 m_features["PBRMaterialSwatchEnabled"] = true;
                 // Animated mesh (handoff brief 15 session 2): the two limits Firestorm reads from this map (llagentbenefits.cpp and llviewerobject.cpp); announced only while the region does it.
                 if (m_animatedObjects.Enabled)
@@ -258,10 +259,38 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
         public void RegisterCaps(UUID agentID, Caps caps)
         {
+            // The first SimulatorFeatures request of this agent's capabilities proves the viewer holds every capability the seed gave it (it requests this one after ModifyRegion): a region with
+            // a terrain material set then sends that agent alone one more handshake, which the viewer follows with a GET of the overrides (handoff brief 61, ADR 0043 point 5).
+            int asked = 0;
+            GenericHTTPMethod method = request =>
+            {
+                if (System.Threading.Interlocked.Exchange(ref asked, 1) == 0)
+                    SendTerrainHandshake(agentID);
+                return HandleSimulatorFeaturesRequest(request);
+            };
             IRequestHandler reqHandler
-                = new RestHTTPHandler("GET", "/CAPS/" + UUID.Random(), HandleSimulatorFeaturesRequest);
+                = new RestHTTPHandler("GET", "/CAPS/" + UUID.Random(), method);
 
             caps.RegisterHandler("SimulatorFeatures", reqHandler);
+        }
+
+        private void SendTerrainHandshake(UUID agentID)
+        {
+            try
+            {
+                Scene scene = m_scene;
+                if (scene == null || !scene.TerrainMaterials.HasMaterials)
+                    return;
+
+                ScenePresence presence = scene.GetScenePresence(agentID);
+                EstateManagementModule estate = scene.RequestModuleInterface<IEstateModule>() as EstateManagementModule;
+                if (presence != null && !presence.IsDeleted && estate != null)
+                    estate.sendRegionHandshake(presence.ControllingClient);
+            }
+            catch (Exception e)
+            {
+                m_log.WarnFormat("[SimulatorFeatures]: The terrain handshake for {0} was not sent ({1})", agentID, e.GetType().Name);
+            }
         }
 
         public bool MeshEnabled { get { return m_MeshEnabled; } }
