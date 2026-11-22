@@ -273,6 +273,10 @@ namespace Halcyon.Grid.UserServer
         {
             Cfg = new UserConfig("USER SERVER", (Path.Combine(Util.configDir(), "UserServer_Config.xml")));
 
+            // The key it sends a region with every login is the grid's root secret (handoff brief 64): empty or "null" is not a start.
+            if (!GridKeySettings.Enforce(m_log, Cfg.CheckGridKeys()))
+                Environment.Exit(1);
+
             m_httpServer = new BaseHttpServer(Cfg.HttpPort, null);
             HealthHttpHandler.Register(m_httpServer, Health);
 

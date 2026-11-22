@@ -42,6 +42,20 @@ namespace Halcyon.Framework
             return trimmed.Length == 0 || String.Equals(trimmed, "null", StringComparison.OrdinalIgnoreCase);
         }
 
+        /// <summary>Logs what a check found, the problem as one fatal line and the warning as one warning (nothing else is ever said), and says whether the process may start.</summary>
+        public static bool Enforce(log4net.ILog log, GridKeyCheck check)
+        {
+            if (check.Problem != null)
+            {
+                log.FatalFormat("[CONFIG] {0}", check.Problem);
+                return false;
+            }
+
+            if (check.Warning != null)
+                log.WarnFormat("[CONFIG] {0}", check.Warning);
+            return true;
+        }
+
         /// <summary>The check of a region's <c>[Network]</c> section.</summary>
         public static GridKeyCheck CheckRegion(IConfigSource source)
         {
@@ -89,7 +103,7 @@ namespace Halcyon.Framework
                 if (unresolved.Length > 0)
                     message.Append(unresolved).Append(" names an environment variable that is not set (").Append(where).Append("). ");
                 if (defaults.Length > 0 && !allowInsecure)
-                    message.Append(defaults).Append(" is empty or the literal \"null\", which anyone can send. ");
+                    message.Append(defaults).Append(" is the literal \"null\" (").Append(where).Append("), which anyone can send. ");
                 message.Append("Without a real key anyone who can reach this process could log in as any avatar and rez any object. ");
                 message.Append(HowToFix);
                 message.Append("Only for a deliberately insecure setup (a throwaway grid on one machine) set ").Append(optInText).Append(" to start with the literal \"null\" anyway; it stays refused for a key that is not set. See docs/security.md.");

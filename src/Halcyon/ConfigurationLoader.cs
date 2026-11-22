@@ -255,16 +255,7 @@ namespace Halcyon
         /// </summary>
         public bool CheckGridKeys(IConfigSource source)
         {
-            GridKeyCheck check = GridKeySettings.CheckRegion(source);
-            if (check.Problem != null)
-            {
-                m_log.FatalFormat("[CONFIG] {0}", check.Problem);
-                return false;
-            }
-
-            if (check.Warning != null)
-                m_log.WarnFormat("[CONFIG] {0}", check.Warning);
-            return true;
+            return GridKeySettings.Enforce(m_log, GridKeySettings.CheckRegion(source));
         }
 
         /// <summary>

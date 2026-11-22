@@ -34,6 +34,20 @@ namespace Halcyon.Framework
         public string AllowForcefulBanlines = "TRUE";
         public bool AllowRegionRegistration = true;
 
+        /// <summary><c>allow_insecure_grid_key="true"</c>: start with the literal <c>null</c> as a key anyway (handoff brief 64). Off by default.</summary>
+        public bool AllowInsecureGridKey;
+
+        /// <summary>
+        /// The check of this server's six keys, each on its own (<c>sim_recv_key</c> is the one a region registers with: it decides who may announce a region; the <c>asset_*</c> and
+        /// <c>user_*</c> pairs are handed to every region that registers). A <see cref="GridKeyCheck.Problem"/> means do not start.
+        /// </summary>
+        public GridKeyCheck CheckGridKeys()
+        {
+            return GridKeySettings.Check("GridServer_Config.xml", AllowInsecureGridKey, true,
+                ("asset_send_key", AssetSendKey), ("asset_recv_key", AssetRecvKey), ("user_send_key", UserSendKey), ("user_recv_key", UserRecvKey),
+                ("sim_send_key", SimSendKey), ("sim_recv_key", SimRecvKey));
+        }
+
         /// <summary>
         /// The shared registration switch (the <c>registration_enabled</c> row of <c>gridsettings</c>, so every copy of the grid server agrees and a restart keeps it); null before the grid server has made
         /// it, when <see cref="AllowRegionRegistration"/> (the configuration) is what there is.
@@ -72,23 +86,23 @@ namespace Halcyon.Framework
                                                 "http://127.0.0.1:" + ConfigSettings.DefaultAssetServerHttpPort.ToString() + "/",
                                                 false);
             m_configMember.addConfigurationOption("asset_send_key", ConfigurationOption.ConfigurationTypes.TYPE_STRING,
-                                                "Key to send to asset server", "null", false);
+                                                "Key to send to asset server", String.Empty, false);
             m_configMember.addConfigurationOption("asset_recv_key", ConfigurationOption.ConfigurationTypes.TYPE_STRING,
-                                                "Key to expect from asset server", "null", false);
+                                                "Key to expect from asset server", String.Empty, false);
 
             m_configMember.addConfigurationOption("default_user_server",
                                                 ConfigurationOption.ConfigurationTypes.TYPE_STRING_NOT_EMPTY,
                                                 "Default User Server URI",
                                                 "http://127.0.0.1:" + ConfigSettings.DefaultUserServerHttpPort.ToString() + "/", false);
             m_configMember.addConfigurationOption("user_send_key", ConfigurationOption.ConfigurationTypes.TYPE_STRING,
-                                                "Key to send to user server", "null", false);
+                                                "Key to send to user server", String.Empty, false);
             m_configMember.addConfigurationOption("user_recv_key", ConfigurationOption.ConfigurationTypes.TYPE_STRING,
-                                                "Key to expect from user server", "null", false);
+                                                "Key to expect from user server", String.Empty, false);
 
             m_configMember.addConfigurationOption("sim_send_key", ConfigurationOption.ConfigurationTypes.TYPE_STRING,
-                                                "Key to send to a simulator", "null", false);
+                                                "Key to send to a simulator", String.Empty, false);
             m_configMember.addConfigurationOption("sim_recv_key", ConfigurationOption.ConfigurationTypes.TYPE_STRING,
-                                                "Key to expect from a simulator", "null", false);
+                                                "Key to expect from a simulator", String.Empty, false);
             m_configMember.addConfigurationOption("database_connect", ConfigurationOption.ConfigurationTypes.TYPE_STRING,
                                                 "Database connect string", String.Empty, false);
 
@@ -104,6 +118,9 @@ namespace Halcyon.Framework
                                                 "Allow regions to register immediately upon grid server startup? true/false", 
                                                 "True",
                                                 false);
+
+            m_configMember.addConfigurationOption(GridKeySettings.AllowInsecureSetting, ConfigurationOption.ConfigurationTypes.TYPE_BOOLEAN,
+                                                "Start with the literal key null (insecure)? true/false", "False", true);
         }
 
         public bool handleIncomingConfiguration(string configuration_key, object configuration_result)
@@ -145,6 +162,9 @@ namespace Halcyon.Framework
                     break;
                 case "allow_region_registration":
                     AllowRegionRegistration = (bool)configuration_result;
+                    break;
+                case "allow_insecure_grid_key":
+                    AllowInsecureGridKey = (bool)configuration_result;
                     break;
             }
 

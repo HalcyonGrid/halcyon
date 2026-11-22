@@ -82,6 +82,10 @@ namespace Halcyon.Grid.GridServer
 
             m_config = new GridConfig("GRID SERVER", (Path.Combine(Util.configDir(), "GridServer_Config.xml")));
 
+            // A grid server whose keys are empty or "null" would let anyone register a region and be told every region's keys (handoff brief 64): it does not start.
+            if (!GridKeySettings.Enforce(m_log, m_config.CheckGridKeys()))
+                Environment.Exit(1);
+
             // Whether regions may register is a row of gridsettings (core upgrade 13) that every copy of the grid server reads on each registration, so an operator who closes it closes it for every copy
             // and a restart keeps it (ADR 0037, brief 43 stage 2); allow_region_registration is what there is while there is no row.
             if (!String.IsNullOrWhiteSpace(m_config.DatabaseConnect))
