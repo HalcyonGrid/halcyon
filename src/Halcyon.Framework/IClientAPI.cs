@@ -62,8 +62,6 @@ namespace Halcyon.Framework
 
     public delegate void GenericMessage(Object sender, string method, List<String> args);
 
-    public delegate void TextureRequest(Object sender, TextureRequestArgs e);
-
     public delegate void AvatarNowWearing(IClientAPI sender, AvatarWearingArgs e);
 
     public delegate void ImprovedInstantMessage(IClientAPI remoteclient, GridInstantMessage im);
@@ -638,8 +636,6 @@ namespace Halcyon.Framework
         event ImprovedInstantMessage OnInstantMessage;
         // [Obsolete("LLClientView Specific - Replace with more bare-bones arguments. Rename OnChat.")]
         event ChatMessage OnChatFromClient;
-        // [Obsolete("LLClientView Specific - Replace with more bare-bones arguments.")]
-        event TextureRequest OnRequestTexture;
         // [Obsolete("LLClientView Specific - Remove bitbuckets. Adam, can you be more specific here..  as I don't see any bit buckets.")]
         event RezObject OnRezObject;
         event RestoreObject OnRestoreObject;

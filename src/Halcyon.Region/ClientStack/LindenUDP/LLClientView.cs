@@ -88,6 +88,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
 
         private readonly AssetStore m_assetCache;
         private RetiredPacketNotices m_retiredNotices;
+        private NonBakeImageNotice m_nonBakeImageNotice;
         private int m_cachedTextureSerial;
 
         private object m_primUpdatesLock = new object();
@@ -1160,7 +1161,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         public event ViewerEffectEventHandler OnViewerEffect;
         public event ImprovedInstantMessage OnInstantMessage;
         public event ChatMessage OnChatFromClient;
-        public event TextureRequest OnRequestTexture;
         public event RezObject OnRezObject;
         public event RestoreObject OnRestoreObject;
         public event DeRezObjects OnDeRezObjects;
@@ -4979,6 +4979,7 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             // Debug line per type and one alert per circuit instead of the generic unhandled-packet warning for every packet. The type is bound here, not read from the packet, which is back
             // in the pool when an async handler runs.
             m_retiredNotices = new RetiredPacketNotices(() => Name + " (" + AgentId + ")", line => m_log.Debug("[CLIENT]: " + line), alert => SendAgentAlertMessage(alert, false));
+            m_nonBakeImageNotice = new NonBakeImageNotice(() => Name + " (" + AgentId + ")", line => m_log.Debug("[CLIENT]: " + line));
             foreach (PacketType retired in new[]
             {
                 PacketType.FetchInventoryDescendents, PacketType.FetchInventory, PacketType.LinkInventoryItem, PacketType.RemoveInventoryObjects,
@@ -9603,25 +9604,32 @@ namespace Halcyon.Region.ClientStack.LindenUDP
 
             for (int i = 0; i < imageRequest.RequestImage.Length; i++)
             {
-                if (OnRequestTexture != null)
+                TextureRequestArgs args = new TextureRequestArgs();
+                RequestImagePacket.RequestImageBlock block = imageRequest.RequestImage[i];
+                args.RequestedAssetID = block.Image;
+                args.DiscardLevel = block.DiscardLevel;
+                args.PacketNumber = block.Packet;
+                args.Priority = block.DownloadPriority;
+                args.requestSequence = imageRequest.Header.Sequence;
+
+                // NOTE: This is not a built in part of the LLUDP protocol, but we double the
+                // priority of avatar textures to get avatars rezzing in faster than the
+                // surrounding scene
+                if ((ImageType)block.Type == ImageType.Baked)
+                    args.Priority *= 2.0f;
+
+                // Only a baked texture is sent over UDP (docs/legacy-viewer-paths.md item 1); every other texture comes from the viewer asset capability. A cancel goes through
+                // as it always did: it ends a queued bake and is dropped for anything else.
+                bool cancel = args.DiscardLevel == -1 && args.Priority == 0f;
+                if (!cancel && !((Scene)m_scene).IsServableBake(block.Image))
                 {
-                    TextureRequestArgs args = new TextureRequestArgs();
-                    RequestImagePacket.RequestImageBlock block = imageRequest.RequestImage[i];
-                    args.RequestedAssetID = block.Image;
-                    args.DiscardLevel = block.DiscardLevel;
-                    args.PacketNumber = block.Packet;
-                    args.Priority = block.DownloadPriority;
-                    args.requestSequence = imageRequest.Header.Sequence;
-
-                    // NOTE: This is not a built in part of the LLUDP protocol, but we double the
-                    // priority of avatar textures to get avatars rezzing in faster than the
-                    // surrounding scene
-                    if ((ImageType)block.Type == ImageType.Baked)
-                        args.Priority *= 2.0f;
-
-                    if (m_imageManager != null)
-                        m_imageManager.EnqueueReq(args);
+                    m_nonBakeImageNotice.Refused();
+                    SendImageNotFound(block.Image);
+                    continue;
                 }
+
+                if (m_imageManager != null)
+                    m_imageManager.EnqueueReq(args);
             }
             return true;
         }

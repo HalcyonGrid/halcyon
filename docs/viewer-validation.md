@@ -775,6 +775,17 @@ Automated: `SimulatorFeaturesTests` (the login response's `currency`, the region
 - [ ] **The Export checkbox.** With the default, the permissions panel of an object you created and own shows an **Export** checkbox; ticking it makes the everyone mask show `E`. With `[SimulatorFeatures] ExportSupported = false` the checkbox is gone for every object and export works only for what you own and created.
 - [ ] **Cool VL Viewer** reads the same keys or ignores them without an error in its log.
 
+### Brief 19a: the UDP texture path serves baked textures only
+
+Automated: `UdpTextureBakesOnlyTests` (a viewer fetches another avatar's bake, its own new bake straight after `UploadBakedTexture` and a bake the cache named, over UDP; a texture that is in the store but is no one's bake gets `ImageNotInDatabase`
+and is served through `ViewerAsset`; a cancel gets no answer), `ServableBakeTests`, `NonBakeImageNoticeTests`. What a real viewer draws is the owner's check, with **Firestorm's OpenSim build** and **Cool VL Viewer**, two accounts in one region
+([legacy-viewer-paths.md](legacy-viewer-paths.md#1-udp-texture-download-kept-for-baked-textures-only) has the rule).
+
+- [ ] **Bakes load.** In each viewer, look at the other account's avatar, and at your own: skin, clothes and hair are not grey. Wear and remove a shirt, change shape, change outfit and change back: the avatar re-textures each time, with no grey body.
+- [ ] **Scene textures load over HTTP.** With the viewers' defaults, walk around a textured region: the scene's textures arrive. The region's log (at Debug) has no line "asked for a texture over UDP that is not a baked texture".
+- [ ] **HTTP textures off: scene textures stay grey, bakes load.** In each viewer set the debug setting `ImagePipelineUseHTTP` to 0 (Firestorm's Develop menu has it too), relog and look around: scene textures **stay grey; this is expected**, avatars' bakes still load, and the region's log has one Debug line per circuit that names the agent. Switch it back on and relog: the scene loads.
+- [ ] **A log-in with a cache hit.** Log in as the account you changed outfit on and changed back (so the bake cache names an older bake than your current appearance), with an empty viewer cache: your own avatar is not grey when you arrive.
+
 ### Brief 31: TLS in front of the grid (ADR 0030)
 
 Automated: `TlsViewerTests` (the pinned Caddy in `tls internal` mode in the layout of ADR 0030 decision 9, two host names and a route per region process; a headless viewer logs in over

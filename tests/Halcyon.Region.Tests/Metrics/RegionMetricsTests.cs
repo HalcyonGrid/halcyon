@@ -215,23 +215,6 @@ namespace Halcyon.Region.Tests.Metrics
         }
 
         [Test]
-        public void ABlockedMissingTextureRequestIsCountedForItsRegionOnly()
-        {
-            UUID id = UUID.Random();
-            RegionMeasurements region = new RegionMeasurements(id, "Blocked");
-            using MetricCollector<long> blocked = Collect<long>("halcyon.region.texture.blocked_requests");
-
-            region.TextureRequestBlocked();
-            region.TextureRequestBlocked();
-
-            var recorded = Of(blocked, id).ToList();
-            Assert.That(recorded.Sum(m => m.Value), Is.EqualTo(2));
-            Assert.That(recorded.SelectMany(m => m.Tags.Keys).Distinct(), Is.EquivalentTo(new[] { "halcyon.region.id", "halcyon.region.name" }));
-            Assert.That(MetricsCatalog.UnlistedAttributeKeys(MetricsCatalog.ParseCatalog(MetricsCatalog.ReadDocument()),
-                "halcyon.region.texture.blocked_requests", recorded.SelectMany(m => m.Tags.Keys)), Is.Empty);
-        }
-
-        [Test]
         public void ARegionRestartedUnderTheSameIdIsNotRemovedByTheOldOnesClose()
         {
             UUID id = UUID.Random();
@@ -406,7 +389,7 @@ namespace Halcyon.Region.Tests.Metrics
         }
 
         [Test]
-        public void AFaultyMetricsListenerCannotReachTheFrameLoopOrTheTextureRequest()
+        public void AFaultyMetricsListenerCannotReachTheFrameLoop()
         {
             using MeterListener listener = new MeterListener();
             listener.InstrumentPublished = (instrument, l) =>
@@ -421,7 +404,6 @@ namespace Halcyon.Region.Tests.Metrics
             RegionMeasurements region = new RegionMeasurements(UUID.Random(), "Faulty");
 
             Assert.DoesNotThrow(() => region.RecordFrame(TimeSpan.FromMilliseconds(3), TimeSpan.FromMilliseconds(1)));
-            Assert.DoesNotThrow(() => region.TextureRequestBlocked());
             Assert.That(region.Frames, Is.EqualTo(1), "the frame was still counted");
         }
 

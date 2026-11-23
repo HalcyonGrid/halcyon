@@ -116,7 +116,6 @@ namespace Halcyon
             typeof(Halcyon.Region.CoreModules.Agent.AssetTransaction.AssetTransactionModule),
             typeof(Halcyon.Region.CoreModules.Agent.BotManager.BotManager),
             typeof(Halcyon.Region.CoreModules.Agent.IPBan.IPBanModule),
-            typeof(Halcyon.Region.CoreModules.Agent.TextureDownload.TextureDownloadModule),
             typeof(Halcyon.Region.CoreModules.Agent.TextureSender.J2KDecoderModule),
             typeof(Halcyon.Region.CoreModules.Agent.Xfer.XferModule),
             typeof(Halcyon.Region.CoreModules.Avatar.AvatarFactory.AvatarFactoryModule),

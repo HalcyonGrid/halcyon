@@ -1105,6 +1105,20 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
+        /// <summary>Whether any scene presence, root or child, satisfies the test; no list is made (a UDP texture request asks this for every block).</summary>
+        protected internal bool AnyScenePresence(Func<ScenePresence, bool> test)
+        {
+            lock (ScenePresences)
+            {
+                foreach (ScenePresence presence in ScenePresences.Values)
+                {
+                    if (test(presence))
+                        return true;
+                }
+            }
+            return false;
+        }
+
         protected internal List<ScenePresence> GetAvatars()
         {
             List<ScenePresence> result =

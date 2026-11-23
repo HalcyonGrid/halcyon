@@ -467,8 +467,6 @@ namespace Halcyon.Region.CoreModules.Agent.BotManager
 
         public event ChatMessage OnChatFromClient;
 
-        public event TextureRequest OnRequestTexture;
-
         public event RezObject OnRezObject;
         public event RestoreObject OnRestoreObject;
 

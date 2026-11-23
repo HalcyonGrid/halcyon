@@ -64,9 +64,6 @@ namespace Halcyon.Region.Framework.Scenes
         public static readonly ObservableGauge<long> UdpUnacked = Meter.CreateObservableGauge<long>(
             "halcyon.region.udp.unacked", () => Observe("halcyon.region.udp.unacked", m => NonNegativeUnacked(m)), "By", "Bytes sent to viewers and not yet acknowledged");
 
-        public static readonly Counter<long> BlockedTextureRequests = Meter.CreateCounter<long>(
-            "halcyon.region.texture.blocked_requests", "{request}", "Viewers' persistent requests for a missing texture that the region stopped answering");
-
         /// <summary>Seconds, from 5 ms to 20 s: a crossing that keeps up takes tens of milliseconds, one that waits for a viewer or a neighbour takes seconds, and the handoff gives up at 10 s.</summary>
         private static readonly InstrumentAdvice<double> CrossingBuckets = new InstrumentAdvice<double>
         {
@@ -348,19 +345,6 @@ namespace Halcyon.Region.Framework.Scenes
 
         // The network threads. A cumulative total updated with one Interlocked add, where the per-client counters already are: never a
         // Counter.Add per packet (brief 45 decision 7).
-
-        /// <summary>A viewer's persistent requests for one missing texture started being refused (once per texture and viewer: not a hot path).</summary>
-        public void TextureRequestBlocked()
-        {
-            try
-            {
-                RegionMetrics.BlockedTextureRequests.Add(1, Tags);
-            }
-            catch (Exception e)
-            {
-                RegionMetrics.Complain("halcyon.region.texture.blocked_requests", e);
-            }
-        }
 
         public void PacketReceived() { Interlocked.Increment(ref m_packetsReceived); }
         public void PacketSent() { Interlocked.Increment(ref m_packetsSent); }
