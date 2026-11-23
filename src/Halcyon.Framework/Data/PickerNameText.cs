@@ -2,6 +2,7 @@
 
 using System.Globalization;
 using System.Text;
+using Halcyon.Framework.Names;
 
 namespace Halcyon.Data
 {
@@ -36,7 +37,7 @@ namespace Halcyon.Data
                 {
                     space = cleaned.Length > 0;
                 }
-                else if (Rune.IsLetterOrDigit(rune) || rune.Value == '\'' || rune.Value == '-' || IsMark(rune))
+                else if (Rune.IsLetterOrDigit(rune) || rune.Value == '\'' || rune.Value == '-' || IsMark(rune) || NameCharacters.IsAddedLetter(rune))
                 {
                     if (space)
                         cleaned.Append(' ');
@@ -103,7 +104,7 @@ namespace Halcyon.Data
             int count = 0;
             foreach (Rune rune in typed.EnumerateRunes())
             {
-                if (Rune.IsLetterOrDigit(rune))
+                if (Rune.IsLetterOrDigit(rune) || NameCharacters.IsAddedLetter(rune))
                     count++;
             }
 

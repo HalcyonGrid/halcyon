@@ -1,0 +1,18 @@
+# What the account-name profile allows in addition to UTS 39's Identifier_Status=Allowed (ADR 0044 decision 1, amended 2026-11-22; docs/unicode.md, "What the identifier profile refuses").
+# Read by tools/Halcyon.UnicodeData together with PropList.txt and DerivedCoreProperties.txt of the same Unicode release: the generated file carries the result as a table of its own
+# (ProfileAdditionRanges), and the UTS 39 table is never touched. A change here is a change of what a resident may be called, so it is a decision of the owner, argued in an ADR, and
+# the generated file and the pin test change in the same commit.
+#
+# One rule a line: kind ; argument ; why (the reason is required).
+#   Property ; NAME           every range PropList.txt lists for the property.
+#   Letters  ; FIRST..LAST    the characters of the range that DerivedCoreProperties.txt lists as ID_Start: the assigned letters of a block, so nothing unassigned comes in, in any release.
+#
+# The skeleton is not touched by any of this: a variant that confusables.txt maps onto a common character is the same name as the common one (the Yoshida surname written with U+20BB7 and
+# with U+5409), so widening lets the name be typed and does not let both exist.
+
+Property ; Unified_Ideograph ; Every Han character a person's name can hold, in the main block, Extensions A to J and the compatibility ideographs that are not decomposed: UTS 39 lists the common ones and a resident whose name is not among them is told it has an invalid letter. The font is the viewer's limit, the server may be more permissive than the client.
+
+Letters ; 31F0..31FF ; Katakana Phonetic Extensions: the small katakana (Ainu).
+Letters ; 1B000..1B0FF ; Kana Supplement: historic kana and the hentaigana (variant hiragana).
+Letters ; 1B100..1B12F ; Kana Extended-A: more historic and variant kana.
+Letters ; 1B130..1B16F ; Small Kana Extension: the small hiragana and katakana.

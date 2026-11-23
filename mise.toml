@@ -111,8 +111,8 @@ description = "Check that the checked-in default outfit files are what a regener
 run = "dotnet run --project tools/Halcyon.StarterOutfit -- --parameters deploy/starter-outfit/outfit.toml --bin bin --check"
 
 [tasks."unicode-data:build"]
-description = "Regenerate src/Halcyon.Framework/Names/UnicodeNameData.g.cs (the look-alike name data) from the Unicode Consortium's confusables.txt, IdentifierStatus.txt (UTS 39) and DerivedCoreProperties.txt of ONE release, downloaded by hand into an empty directory (https://www.unicode.org/Public/security/latest/ and https://www.unicode.org/Public/UCD/latest/ucd/): pass --confusables FILE --identifier-status FILE --derived-core-properties FILE after the task name (nothing is downloaded at build time; the files are parsed as text)"
-run = "dotnet run --project tools/Halcyon.UnicodeData --"
+description = "Regenerate src/Halcyon.Framework/Names/UnicodeNameData.g.cs (the look-alike name data) from the Unicode Consortium's confusables.txt and IdentifierStatus.txt (UTS 39) and DerivedCoreProperties.txt and PropList.txt (UCD) of ONE release, plus the version-controlled additions list tools/Halcyon.UnicodeData/identifier-additions.txt. Download the four files by hand into an empty directory (https://www.unicode.org/Public/security/latest/ for the first two, https://www.unicode.org/Public/UCD/latest/ucd/ or https://www.unicode.org/Public/VERSION/ucd/ for the others) and pass --confusables FILE --identifier-status FILE --derived-core-properties FILE --prop-list FILE after the task name (nothing is downloaded at build time; the files are parsed as text)"
+run = "dotnet run --project tools/Halcyon.UnicodeData -- --identifier-additions tools/Halcyon.UnicodeData/identifier-additions.txt"
 
 # The grid comes with the seed world (docs/containers.md, "The test world") unless HALCYON_SEED=0: deploy/compose/seed-switch.sh builds the archives and sets HALCYON_SEED and HALCYON_SEED_DIR for compose.yaml.
 [tasks."grid:up"]

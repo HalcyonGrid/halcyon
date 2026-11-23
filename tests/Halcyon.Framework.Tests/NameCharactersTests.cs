@@ -5,8 +5,8 @@ using NUnit.Framework;
 namespace Halcyon.Framework.Tests
 {
     /// <summary>
-    /// The characters an account name may hold (handoff brief 62, part B item 0): the UTS 39 identifier profile (<c>Identifier_Status=Allowed</c>), measured against IdentifierStatus.txt of Unicode 18.0.0.
-    /// It refuses whitespace of every kind, controls, format and invisible characters, symbols and emoji, and keeps the letters, marks and digits of the living scripts.
+    /// The characters an account name may hold (handoff brief 62, part B item 0): the UTS 39 identifier profile (<c>Identifier_Status=Allowed</c>), measured against IdentifierStatus.txt of Unicode 18.0.0, plus the additions of ADR 0044 decision 1 as amended 2026-11-22
+    /// (every Unified_Ideograph and the small and historic kana). It refuses whitespace of every kind, controls, format and invisible characters, symbols and emoji, and keeps the letters, marks and digits of the living scripts.
     /// </summary>
     [TestFixture]
     public class NameCharactersTests
@@ -31,7 +31,15 @@ namespace Halcyon.Framework.Tests
         [TestCase(0x05D3, "a Hebrew letter")]
         [TestCase(0x0930, "a Devanagari letter")]
         [TestCase(0x0E2A, "a Thai letter")]
-        [TestCase(0x2070E, "one of the few CJK extension B ideographs the profile allows, outside the Basic Multilingual Plane")]
+        [TestCase(0x2070E, "one of the few CJK extension B ideographs UTS 39 lists, outside the Basic Multilingual Plane")]
+        [TestCase(0x20000, "a rare CJK extension B ideograph: not in UTS 39 and added (ADR 0044 decision 1, amended 2026-11-22)")]
+        [TestCase(0x20BB7, "the Yoshida surname's tall-tsuchi yoshi (added; the same name as the common one by skeleton)")]
+        [TestCase(0x3400, "CJK extension A, first (added)")]
+        [TestCase(0x6FF5, "a hama variant in the main block that UTS 39 refuses (added)")]
+        [TestCase(0xFA11, "a compatibility ideograph that is a Unified_Ideograph with no decomposition, the Sakai and Kanzaki saki (added)")]
+        [TestCase(0x31F0, "KATAKANA LETTER SMALL KU (added: the small and historic kana)")]
+        [TestCase(0x1B001, "HIRAGANA LETTER ARCHAIC YE (added)")]
+        [TestCase(0x1B152, "HIRAGANA LETTER SMALL WO (added)")]
         [TestCase(0x003A, "COLON: the file lists it (0030..003A, DIGIT ZERO..COLON); the server's own rule refuses it, AccountRules")]
         public void ACharacterTheProfileAllowsIsAllowed(int codePoint, string what)
         {
@@ -52,7 +60,6 @@ namespace Halcyon.Framework.Tests
         [TestCase(0x200F, "RIGHT-TO-LEFT MARK")]
         [TestCase(0x202E, "RIGHT-TO-LEFT OVERRIDE")]
         [TestCase(0xFEFF, "BYTE ORDER MARK")]
-        [TestCase(0x20000, "a rare CJK extension B ideograph: the profile allows few outside the Basic Multilingual Plane")]
         [TestCase(0x0040, "COMMERCIAL AT")]
         [TestCase(0x0021, "EXCLAMATION MARK")]
         [TestCase(0x1F600, "an emoji")]

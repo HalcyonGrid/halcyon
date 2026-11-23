@@ -4,6 +4,13 @@
 //   confusables.txt (UTS 39):        dated 2026-08-06, 6712 entries
 //   IdentifierStatus.txt (UTS 39):   dated 2026-04-13, Identifier_Status=Allowed, 1650 ranges
 //   DerivedCoreProperties.txt (UCD): dated 2026-08-07, Default_Ignorable_Code_Point, 27 ranges
+//   PropList.txt (UCD):              dated 2026-08-07, read for the additions below
+//   Additions to the account-name profile (tools/Halcyon.UnicodeData/identifier-additions.txt; ADR 0044 decision 1, as amended): 23 ranges
+//     Property Unified_Ideograph: 101997 characters
+//     Letters 31F0..31FF: 16 characters
+//     Letters 1B000..1B0FF: 256 characters
+//     Letters 1B100..1B12F: 41 characters
+//     Letters 1B130..1B16F: 10 characters
 // The files are copyright Unicode, Inc. and are published under the Unicode Terms of Use (https://www.unicode.org/terms_of_use.html), which allow them to be copied and
 // redistributed, with the notice, in data and software; this file carries the data and the notice.
 // </auto-generated>
@@ -19,6 +26,7 @@ namespace Halcyon.Framework.Names
         public const string ConfusablesDate = "2026-08-06";
         public const string IdentifierStatusDate = "2026-04-13";
         public const string DerivedCorePropertiesDate = "2026-08-07";
+        public const string PropListDate = "2026-08-07";
 
         /// <summary>The characters that have a prototype, in increasing order.</summary>
         public static ReadOnlySpan<int> ConfusableSources => new int[]
@@ -1431,6 +1439,15 @@ namespace Halcyon.Framework.Names
             0x22EB3, 0x22EB3, 0x23CB7, 0x23CB7, 0x244D3, 0x244D3, 0x24DB8, 0x24DB8, 0x24DEA, 0x24DEA, 0x2512B, 0x2512B,
             0x26258, 0x26258, 0x267CC, 0x267CC, 0x269F2, 0x269F2, 0x269FA, 0x269FA, 0x27A3E, 0x27A3E, 0x2815D, 0x2815D,
             0x28207, 0x28207, 0x282E2, 0x282E2, 0x28CCA, 0x28CCA, 0x28CCD, 0x28CCD, 0x28CD2, 0x28CD2, 0x29D98, 0x29D98,
+        };
+
+        /// <summary>What the additions list adds to the profile (every Unified_Ideograph and the small and historic kana), as first, last, first, last, ... in increasing order. A character is allowed in an account name when it is in either table.</summary>
+        public static ReadOnlySpan<int> ProfileAdditionRanges => new int[]
+        {
+            0x31F0, 0x31FF, 0x3400, 0x4DBF, 0x4E00, 0x9FFF, 0xFA0E, 0xFA0F, 0xFA11, 0xFA11, 0xFA13, 0xFA14,
+            0xFA1F, 0xFA1F, 0xFA21, 0xFA21, 0xFA23, 0xFA24, 0xFA27, 0xFA29, 0x1B000, 0x1B0FF, 0x1B100, 0x1B128,
+            0x1B132, 0x1B132, 0x1B150, 0x1B152, 0x1B155, 0x1B155, 0x1B164, 0x1B168, 0x20000, 0x2A6DF, 0x2A700, 0x2B81E,
+            0x2B820, 0x2CEAD, 0x2CEB0, 0x2EBE0, 0x2EBF0, 0x2EE5D, 0x30000, 0x3134A, 0x31350, 0x33479,
         };
 
         /// <summary>Default_Ignorable_Code_Point, as first, last, first, last, ... in increasing order.</summary>
