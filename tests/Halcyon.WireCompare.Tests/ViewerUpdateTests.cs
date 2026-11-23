@@ -358,6 +358,8 @@ namespace Halcyon.WireCompare.Tests
                 "{\"k\":\"vrec\",\"t\":1,\"rseq\":0,\"pid\":0,\"kind\":\"terse\",\"stale\":false}",
                 "{\"k\":\"vrec\",\"t\":1,\"rseq\":0,\"pid\":0,\"kind\":\"terse\",\"stale\":false,\"dil\":1,\"vel\":[1e30,0,0]}",
                 "{\"k\":\"vrec\",\"t\":1,\"rseq\":0,\"pid\":0,\"kind\":\"terse\",\"stale\":true,\"dil\":1,\"vel\":[1,0,0]}",
+                "{\"k\":\"vrec\",\"t\":1,\"rseq\":0,\"pid\":0,\"kind\":\"terse\",\"stale\":false,\"dil\":1,\"extra\":\"Canary Resident\"}",
+                "{\"k\":\"vrec\",\"t\":1,\"rseq\":0,\"pid\":0,\"kind\":\"terse\",\"stale\":false,\"dil\":1,\"name\":1}",
             };
             foreach (string line in bad)
             {
