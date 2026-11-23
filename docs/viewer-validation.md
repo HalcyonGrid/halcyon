@@ -730,7 +730,7 @@ does with AIS on, and with it off, is the owner's check, in **Firestorm's OpenSi
 
 ### Brief 63: region crossings (stage 63a)
 
-Automated: `CrossingSmoothnessTests` (a headless viewer crosses the border walking, running, flying, jumping and seated on a scripted vehicle, east and west, and the pop, dip, speed change and time to the first update of the new region are held to
+Automated: the four `CrossingSmoothness...Tests` fixtures (a headless viewer crosses the border walking, running, flying, jumping and seated on a scripted vehicle, east and west, and the pop, dip, speed change and time to the first update of the new region are held to
 a baseline: [crossings.md](crossings.md)), `CrossingBridgeTests` (no fall through the bridges) and `CrossingMetricsTests` and `CrossingAnalysisTests` in the region's unit tests. What the eye sees, which the harness cannot, is the owner's check, with
 **Firestorm's OpenSim build** on the test world (the seed world's two regions, border path and crossing bridge).
 
@@ -742,7 +742,7 @@ a baseline: [crossings.md](crossings.md)), `CrossingBridgeTests` (no fall throug
 ### Brief 64: what a region checks of another region (stage 64b)
 
 Automated: `ArrivalSessionCheckTests` and `ArrivalSessionGateTests`, `NeighbourRegistrationTests`, `RegisteredRegionsTests`, `ForgedCallbackTests`, `Object2DeleteGuardTests`, `PendingCrossingStoreTests`, `RemoteObjectTests` and `RemoteAgentDataTests` in the region's unit tests,
-and the headless viewer's `LoginTests`, `GroupTests`, `NeighbourTests`, `CrossingBridgeTests` and `CrossingSmoothnessTests` (a login, a teleport-free crossing walk, run, fly, jump and a scripted vehicle, with the numbers held to the baseline in [crossings.md](crossings.md)).
+and the headless viewer's `LoginTests`, `GroupTests`, `NeighbourTests`, `CrossingBridgeTests` and the `CrossingSmoothness...Tests` fixtures (a login, a teleport-free crossing walk, run, fly, jump and a scripted vehicle, with the numbers held to the baseline in [crossings.md](crossings.md)).
 What the eye sees, which the harness cannot, is the owner's check, with **Firestorm's OpenSim build** on the seed world's two regions.
 
 - [ ] **Log in, then cross the border on foot and by vehicle, both ways.** Nothing stops, dips or steps back at the border, and no alert says "could not verify your session". A second avatar in the neighbour sees you arrive.
@@ -755,7 +755,7 @@ What the eye sees, which the harness cannot, is the owner's check, with **Firest
 
 ### Brief 63a2: the crossing findings (run state, flight speed, the fly boost)
 
-Automated: `AvatarPhysicsStateTests` (a new physics character runs when the avatar was told to), the flying and running tests in `JoltPrimTests.Characters.cs` (an avatar goes as far west as east) and `CrossingSmoothnessTests` (speed at the border, running and jumping speed change, flying 15.36 m/s both ways); [crossings.md](crossings.md).
+Automated: `AvatarPhysicsStateTests` (a new physics character runs when the avatar was told to), the flying and running tests in `JoltPrimTests.Characters.cs` (an avatar goes as far west as east) and the `CrossingSmoothness...Tests` fixtures (speed at the border, running and jumping speed change, flying 15.36 m/s both ways); [crossings.md](crossings.md).
 The eye and the real viewer settle three things:
 
 - [ ] **Run across the border.** Turn Always Run on, run across the border (both ways): the speed does not drop at the border. (Before 63a2 a runner walked from the border until the viewer's own `SetAlwaysRun` arrived, about one round trip later.) Note it if the avatar stutters or slows.

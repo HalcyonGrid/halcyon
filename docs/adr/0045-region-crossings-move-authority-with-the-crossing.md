@@ -66,7 +66,7 @@ Halcyon keeps the viewer protocol as it is and changes who simulates the avatar 
 
 ### The acceptance numbers
 
-The guards of 63a and 63a2 (`CrossingSmoothnessTests`, block `Guard`) stay as they are and must hold after every stage: **nothing here is allowed to make a loopback crossing worse**, and on loopback there is almost nothing to win. The targets are where the measurements show a cost: the stop of the leaving region, the time nobody simulates the avatar, the controls lost in the window, and the fast vehicle's pop. "Today" is the measured value (min / median / max where there are three); targets are medians unless they say otherwise, on a quiet machine, 3 crossings each way per cell.
+The guards of 63a and 63a2 (`CrossingMeasurement`, block `Guard`) stay as they are and must hold after every stage: **nothing here is allowed to make a loopback crossing worse**, and on loopback there is almost nothing to win. The targets are where the measurements show a cost: the stop of the leaving region, the time nobody simulates the avatar, the controls lost in the window, and the fast vehicle's pop. "Today" is the measured value (min / median / max where there are three); targets are medians unless they say otherwise, on a quiet machine, 3 crossings each way per cell.
 
 | Measure | Where it is read | Today 0 ms | Today 50 ms | Today 100 ms | Target after 63c (0 / 50 / 100 ms) | Stage |
 | --- | --- | --- | --- | --- | --- | --- |

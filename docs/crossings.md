@@ -97,11 +97,13 @@ baseline to compare against when the viewer tests are next run.
 
 ## The check
 
-`CrossingSmoothnessTests` (`tests/Halcyon.ViewerTests/`) is the check that tells how smooth a crossing is and fails when it gets worse. It is a measurement fixture on the two regions of the seed world (the same archives
-as `CrossingBridgeTests`, in a world of its own, script crossing on), so it needs Docker like the other viewer tests: `mise run test:viewer`, or alone:
+The `CrossingSmoothness...Tests` fixtures (`tests/Halcyon.ViewerTests/`) are the check that tells how smooth a crossing is and fails when it gets worse. There are four, on one base class `CrossingMeasurement` (the world, the recording, the analysis, the guard
+and the table), so that the viewer runner can put them in different shards: `CrossingSmoothnessOnFootTests` (walk, run, jump), `CrossingSmoothnessFlightTests` (fly, fly boosted, and the `[Explicit]` latency characterisation),
+`CrossingSmoothnessSlowVehicleTests` (5 and 10 m/s) and `CrossingSmoothnessFastVehicleTests` (20 m/s, 40 m/s and 20 m/s at 30 degrees). Each is a measurement fixture on its own two regions of the seed world (the same archives
+as `CrossingBridgeTests`, in a world of its own, script crossing on), so it needs Docker like the other viewer tests: `mise run test:viewer`, or alone (the filter `CrossingSmoothness` takes all four):
 
 ```sh
-mise exec -- dotnet test tests/Halcyon.ViewerTests --filter "FullyQualifiedName~CrossingSmoothnessTests" --logger "console;verbosity=detailed"
+mise exec -- dotnet test tests/Halcyon.ViewerTests --filter "FullyQualifiedName~CrossingSmoothness" --logger "console;verbosity=detailed"
 HALCYON_CROSSING_REPETITIONS=10 ...  # more repetitions (default 3 each way, which keeps the fixture to minutes in the whole viewer run; 10 is for a baseline or a new threshold and takes over an hour)
 
 # the scenarios through a network with latency (an [Explicit] characterisation that prints a table; see "Latency")
@@ -130,7 +132,7 @@ Read in the source of the three target viewers (Documented, not run; nothing cop
 
 ## The scenarios and the baseline
 
-(The numbers in this section are the measured baseline of handoff brief 63 stage 63a; the thresholds of the guard are in the constants block `Guard` of `CrossingSmoothnessTests.cs`.)
+(The numbers in this section are the measured baseline of handoff brief 63 stage 63a; the thresholds of the guard are in the constants block `Guard` of `CrossingMeasurement.cs`.)
 
 Each scenario crosses the border east (A to B) and west (B to A), once per session, 10 times each way in the full fixture:
 
@@ -159,7 +161,7 @@ because a seated avatar's own position is relative to the seat; its update times
 
 The outcome of a crossing is one word: `clean`, `fell through` (below the floor), `stuck at the border`, `bounced back`, `crossed but the new region never sent an update`, `left behind` (the viewer's own region is not the one entered),
 `vehicle crossed, avatar left behind`, `returned home or teleported`, `disconnected`, `no updates` or `harness failed`. The regions' own timing of the same crossing (the `[CROSSING]` lines in their logs, by the agent's or object's id) is
-read into the table next to it. Written to `artifacts/crossing/<time>/`: `table.md`, `runs.txt` (each crossing's numbers and the server's phases), `runs.csv`, and `series/` (every update of every crossing).
+read into the table next to it. Written, by each fixture on its own (there is no table of the whole run), to `artifacts/crossing/<time>/<fixture>/`: `table.md`, `runs.txt` (each crossing's numbers and the server's phases), `runs.csv`, and `series/` (every update of every crossing).
 
 ### The baseline
 
@@ -188,9 +190,9 @@ viewer, in two regions on one machine: the best case of the regions' own work.**
 
 ### The guard
 
-`CrossingSmoothnessTests` asserts, for every scenario that is clean today, that every crossing is clean and within its limits: the largest pop, the largest dip (0.35 m, the bound of `CrossingBridgeTests`), the largest
+The `CrossingSmoothness...Tests` fixtures assert, for every scenario that is clean today, that every crossing is clean and within its limits: the largest pop, the largest dip (0.35 m, the bound of `CrossingBridgeTests`), the largest
 change of speed, the longest time from the border to the first update of the new region and, for a vehicle, the longest gap; no update out of order. A limit is **1.5 times the largest value any quiet-baseline crossing had, plus a floor**
-(0.3 m, 0.3 m/s, 0.1 s, 0.3 s). The constants are in the block `Guard` of the fixture with the baseline beside each. The limits:
+(0.3 m, 0.3 m/s, 0.1 s, 0.3 s). The constants are in the block `Guard` of `CrossingMeasurement.cs` with the baseline beside each. The limits:
 
 ```
 // fly: 16 crossings; largest pop 1.85 m, dip 0.00 m, speed change 1.54 m/s, border to first update 0.061 s, gap 3.568 s

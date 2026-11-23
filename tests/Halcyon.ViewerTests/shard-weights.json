@@ -44,8 +44,20 @@
    "body": 103.5,
    "setup": 9.9
   },
-  "CrossingSmoothnessTests": {
-   "body": 1127.5,
+  "CrossingSmoothnessFastVehicleTests": {
+   "body": 352.6,
+   "setup": 9.3
+  },
+  "CrossingSmoothnessFlightTests": {
+   "body": 253.5,
+   "setup": 9.3
+  },
+  "CrossingSmoothnessOnFootTests": {
+   "body": 263.8,
+   "setup": 9.3
+  },
+  "CrossingSmoothnessSlowVehicleTests": {
+   "body": 257.6,
    "setup": 9.3
   },
   "DefaultOutfitLoginTests": {
