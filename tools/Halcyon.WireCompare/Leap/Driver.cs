@@ -52,6 +52,12 @@ namespace Halcyon.WireCompare.Leap
         /// <summary>How long an unattended run waits for the owner to log in before it gives up (it takes no step meanwhile).</summary>
         public TimeSpan LoginWait { get; init; } = TimeSpan.FromMinutes(20);
 
+        /// <summary>The random part of a driver log's name (eight hex digits from the system's random source); only the tests replace it.</summary>
+        public Func<string> LogSuffix { get; init; } = () => Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(4)).ToLowerInvariant();
+
+        /// <summary>The most viewer records one run writes to its log before it stops collecting and marks the run incomplete (<c>log-limit</c>).</summary>
+        public int MaxViewerRecords { get; init; } = 200_000;
+
         /// <summary>How often the status file is rewritten.</summary>
         public TimeSpan Heartbeat { get; init; } = TimeSpan.FromSeconds(10);
 
@@ -274,7 +280,11 @@ namespace Halcyon.WireCompare.Leap
                 _ = Task.Run(() => AnnounceWhenInWorld(cancellation), CancellationToken.None);
                 _ = Task.Run(() => HeartbeatAsync(cancellation), CancellationToken.None);
                 if (_options.Scenario != null)
+                {
+                    lock (_gate)
+                        _running = _options.Scenario;
                     _requests.Writer.TryWrite((ScenarioKit.Find(_options.Scenario), 1));
+                }
 
                 Task ended = _session.Completion;
                 while (!_session.Ended && !cancellation.IsCancellationRequested)
@@ -538,11 +548,25 @@ namespace Halcyon.WireCompare.Leap
                 return;
             }
 
-            bool busy;
+            // The run is reserved here, under the lock, and not when the loop picks the request up: two quick commands cannot queue a second run behind the first.
+            bool reserved = false;
             lock (_gate)
-                busy = _running != null;
-            if (busy || !_requests.Writer.TryWrite((scenario, runs)))
             {
+                if (_running == null)
+                {
+                    _running = scenario.Name;
+                    reserved = true;
+                }
+            }
+
+            if (!reserved || !_requests.Writer.TryWrite((scenario, runs)))
+            {
+                if (reserved)
+                {
+                    lock (_gate)
+                        _running = null;
+                }
+
                 await SayAsync("busy: a run is going; /wire stop ends it", cancellation).ConfigureAwait(false);
                 return;
             }
@@ -626,8 +650,17 @@ namespace Halcyon.WireCompare.Leap
             StreamWriter writer = null;
             if (directory != null)
             {
-                string name = scenario.Name + "-" + _options.UtcNow().ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture) + "-" + _sessionRuns.ToString(CultureInfo.InvariantCulture) + ".driver.jsonl";
-                writer = new StreamWriter(DriverLogWriter.CreatePrivate(Path.Combine(directory, name)), new UTF8Encoding(false));
+                // The name is made unique with a random part: a second driver in the same second, or a file somebody planted, cannot make the log's creation collide (and the log is created new, never opened over).
+                string name = scenario.Name + "-" + _options.UtcNow().ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture) + "-" + _sessionRuns.ToString(CultureInfo.InvariantCulture) + "-" + _options.LogSuffix() + ".driver.jsonl";
+                try
+                {
+                    writer = new StreamWriter(DriverLogWriter.CreatePrivate(Path.Combine(directory, name)), new UTF8Encoding(false));
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException or PrivatePathException)
+                {
+                    _options.Log.WriteLine("halcyon-wire drive: the driver log cannot be created (a file of that name is there, or the directory is not writable); the run is not started.");
+                    return new RunOutcome { Reason = "refused" };
+                }
             }
 
             Func<long> now = () => (_options.UtcNow().Ticks - DateTime.UnixEpoch.Ticks) / 10;
@@ -646,6 +679,7 @@ namespace Halcyon.WireCompare.Leap
                     MoveMargin = _options.MoveMargin,
                     WorldPoll = _options.WorldPoll,
                     SitByHand = _options.SitByHand,
+                    MaxViewerRecords = _options.MaxViewerRecords,
                 });
                 RunOutcome outcome = await _runner.RunAsync(scenario, stop).ConfigureAwait(false);
                 log.Outcome(outcome.Reason, outcome.StepsDone, outcome.ViewerRecords, _session.Dropped, outcome.BadEvents);

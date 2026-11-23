@@ -104,6 +104,9 @@ namespace Halcyon.WireCompare.Leap
         /// <summary>How often <c>world</c> asks whether the avatar is in the world.</summary>
         public TimeSpan WorldPoll { get; init; } = TimeSpan.FromMilliseconds(500);
 
+        /// <summary>The most viewer records one run writes: past it the collector stops and the run ends as <c>log-limit</c> (a viewer that sends a record for every frame for hours would otherwise grow the log without bound).</summary>
+        public int MaxViewerRecords { get; init; } = 200_000;
+
         /// <summary>How long a sit by hand is waited for when the viewer finds no seat.</summary>
         public TimeSpan SitByHand { get; init; } = TimeSpan.FromSeconds(60);
     }
@@ -125,6 +128,7 @@ namespace Halcyon.WireCompare.Leap
         private int _viewerRecords;
         private int _badEvents;
         private bool _recording;
+        private bool _logLimit;
 
         public ScenarioRunner(ViewerApi api, DriverLogWriter log, RunnerOptions options)
         {
@@ -187,6 +191,8 @@ namespace Halcyon.WireCompare.Leap
                 await CleanUpAsync().ConfigureAwait(false);
             }
 
+            if (_logLimit && reason == "complete")
+                reason = "log-limit";
             return new RunOutcome { Reason = reason, StepsDone = done, FailedStep = failed, ViewerRecords = _viewerRecords, BadEvents = _badEvents };
         }
 
@@ -368,6 +374,13 @@ namespace Halcyon.WireCompare.Leap
             if (parsed == null || !double.IsFinite(parsed.TimeMicros) || parsed.TimeMicros < 0 || parsed.TimeMicros > 9e15)
             {
                 _badEvents++;
+                return;
+            }
+
+            if (_viewerRecords >= _options.MaxViewerRecords)
+            {
+                // The log's size is bounded per run: collecting stops and the run is marked incomplete.
+                _logLimit = true;
                 return;
             }
 

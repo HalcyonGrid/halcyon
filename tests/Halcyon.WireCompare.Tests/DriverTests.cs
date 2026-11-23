@@ -43,7 +43,7 @@ namespace Halcyon.WireCompare.Tests
             return h;
         }
 
-        public static DriverOptions DefaultOptions(string directory, string labels, TextWriter log, string trigger = null, bool attended = true, string scenario = null, string gridLabel = "halcyon", TimeSpan? heartbeat = null, Func<TimeSpan, CancellationToken, Task> delay = null, TimeSpan? loginWait = null)
+        public static DriverOptions DefaultOptions(string directory, string labels, TextWriter log, string trigger = null, bool attended = true, string scenario = null, string gridLabel = "halcyon", TimeSpan? heartbeat = null, Func<TimeSpan, CancellationToken, Task> delay = null, TimeSpan? loginWait = null, Func<string> logSuffix = null, int? maxRecords = null, Func<DateTime> utcNow = null)
         {
             return new DriverOptions
             {
@@ -60,6 +60,9 @@ namespace Halcyon.WireCompare.Tests
                 MoveMargin = TimeSpan.FromSeconds(5),
                 WorldPoll = TimeSpan.FromSeconds(1),
                 SitByHand = TimeSpan.FromSeconds(5),
+                LogSuffix = logSuffix ?? (() => Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(4)).ToLowerInvariant()),
+                MaxViewerRecords = maxRecords ?? 200_000,
+                UtcNow = utcNow ?? (() => DateTime.UtcNow),
                 Heartbeat = heartbeat ?? TimeSpan.FromHours(1),
                 LoginWait = loginWait ?? TimeSpan.FromMinutes(2),
                 Log = log,
@@ -594,6 +597,76 @@ namespace Halcyon.WireCompare.Tests
             await using DriverHarness attended = await DriverHarness.Start(options: d => DriverHarness.DefaultOptions(d, Path.Combine(d, "grids"), TextWriter.Null, scenario: "idle-60", delay: boom));
             Assert.That(await attended.Exit.WaitAsync(TimeSpan.FromSeconds(10)), Is.EqualTo(Driver.Fault));
             Assert.That(attended.Viewer.QuitRequested, Is.False, "an attended viewer is the owner's");
+        }
+
+        // ---- F10: the log's name, its size, the second run ----
+
+        [Test]
+        public async Task Two_runs_never_make_the_same_log_name_and_a_planted_file_of_the_name_is_a_fixed_refusal_not_a_crash()
+        {
+            await using DriverHarness h = await DriverHarness.Start();
+            await h.WaitForNotice("ready:");
+            h.Viewer.Wire("idle-60");
+            await h.WaitForNotice("idle-60 on halcyon: run 1 of 1 complete");
+            h.Viewer.Wire("idle-60");
+            await h.Viewer.WaitUntilAsync(() => h.Viewer.Notices.Count(n => n == "idle-60 on halcyon: run 1 of 1 complete") == 2, "the second run");
+            string[] names = h.DriverLogs.Select(Path.GetFileName).ToArray();
+            Assert.That(names.Distinct().Count(), Is.EqualTo(2));
+            Assert.That(names, Has.All.Match("^idle-60-[0-9]{8}T[0-9]{6}Z-[0-9]+-[0-9a-f]{8}\\.driver\\.jsonl$"), "the time, the run's count in this session and eight random hex digits");
+
+            // A file somebody planted under the name the next run would take.
+            StringWriter log = new StringWriter(CultureInfo.InvariantCulture);
+            DateTime now = new DateTime(2026, 11, 22, 12, 0, 0, DateTimeKind.Utc);
+            string directory = h.Directory;
+            string planted = Path.Combine(directory, "idle-60-20261122T120000Z-0-deadbeef.driver.jsonl");
+            File.WriteAllText(planted, "not a log");
+            await using DriverHarness victim = await DriverHarness.Start(options: d =>
+            {
+                File.WriteAllText(Path.Combine(d, "idle-60-20261122T120000Z-0-deadbeef.driver.jsonl"), "not a log");
+                DriverOptions o = DriverHarness.DefaultOptions(d, Path.Combine(d, "grids"), log, logSuffix: () => "deadbeef", utcNow: () => now);
+                return o;
+            });
+            await victim.WaitForNotice("ready:");
+            victim.Viewer.Wire("idle-60");
+            await victim.WaitForNotice("INCOMPLETE (refused)");
+            Assert.That(File.ReadAllText(Path.Combine(victim.Directory, "idle-60-20261122T120000Z-0-deadbeef.driver.jsonl")), Is.EqualTo("not a log"), "the planted file is not opened over");
+            Assert.That(log.ToString(), Does.Contain("the driver log cannot be created"));
+            Assert.That(victim.Viewer.Chats, Is.Empty, "no step was taken without a log");
+            Assert.That(victim.Exit.IsCompleted, Is.False, "the driver is alive and answers the next command");
+        }
+
+        [Test]
+        public async Task A_run_that_would_write_more_viewer_records_than_the_limit_stops_collecting_and_is_marked_log_limit()
+        {
+            await using DriverHarness h = await DriverHarness.Start(v => v.MoveMilliseconds = 20, d => DriverHarness.DefaultOptions(d, Path.Combine(d, "grids"), TextWriter.Null, maxRecords: 5));
+            await h.WaitForNotice("ready:");
+            h.Viewer.Wire("idle-60");
+            await h.Viewer.WaitUntilAsync(() => h.Viewer.RecordPump != null, "record on");
+            for (int i = 0; i < 20; i++)
+                h.Viewer.Record(new[] { 201.0 + 0.01 * i, 64.0, 33.0 }, new[] { 201.0 + 0.01 * i, 64.0, 33.0 }, 5000 + i, t: 1_700_000_000_500_000d + i * 20_000);
+            await h.WaitForNotice("INCOMPLETE (log-limit)");
+            DriverLogData data = DriverLogReader.Read(new StringReader(File.ReadAllText(h.DriverLogs.Single())));
+            Assert.That(data.Records.Count, Is.EqualTo(5));
+            Assert.That(data.Complete, Is.False);
+            Assert.That(data.Reason, Is.EqualTo("log-limit"));
+        }
+
+        [Test]
+        public async Task A_second_command_while_one_is_accepted_is_told_it_is_busy_and_never_queued_behind_the_first()
+        {
+            await using DriverHarness h = await DriverHarness.Start(v => v.MoveMilliseconds = 60_000);
+            await h.WaitForNotice("ready:");
+            h.Viewer.Wire("walk-wall");
+            h.Viewer.Wire("walk-flat");
+            h.Viewer.Wire("idle-60");
+            await h.WaitForNotice("busy: a run is going");
+            await h.Viewer.WaitForAsync("FSTest", "move");
+            h.Viewer.Wire("stop");
+            await h.WaitForNotice("INCOMPLETE (stopped)");
+            await Task.Delay(300);
+            Assert.That(h.DriverLogs, Has.Length.EqualTo(1), "one run, and nothing queued behind it");
+            Assert.That(h.Viewer.Notices.Count(n => n.StartsWith("starting ", StringComparison.Ordinal)), Is.EqualTo(1));
+            Assert.That(h.Viewer.Notices.Count(n => n.StartsWith("busy:", StringComparison.Ordinal)), Is.EqualTo(2));
         }
 
         [Test]

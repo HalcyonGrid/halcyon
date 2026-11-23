@@ -24,7 +24,7 @@ namespace Halcyon.WireCompare.Leap
         };
 
         /// <summary>Why a run ended, as the outcome line and the header of the signature say it. <c>complete</c> is the only one that is not an incomplete run.</summary>
-        public static IReadOnlyList<string> Reasons { get; } = new[] { "complete", "stopped", "step-failed", "timeout", "refused", "viewer-gone", "unsupported", "flooded" };
+        public static IReadOnlyList<string> Reasons { get; } = new[] { "complete", "stopped", "step-failed", "timeout", "refused", "viewer-gone", "unsupported", "flooded", "log-limit" };
     }
 
     /// <summary>
