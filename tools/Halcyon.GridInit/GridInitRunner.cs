@@ -206,9 +206,32 @@ namespace Halcyon.GridInit
             foreach (FileResult kept in report.Files.Where(f => f.Outcome == FileOutcome.Kept))
                 report.Warnings.Add(kept.Path + " exists and differs from what this run would write: it was left as it is (--force replaces it and keeps the old one as " + kept.Path + ".bak; a file that an option you added since the first run changes needs --force to include it).");
 
+            string bridgeImage = ImBridgeImageWarning(a);
+            if (bridgeImage != null)
+                report.Warnings.Add(bridgeImage);
+
             Summary.Write(env.Out, a, report, secrets);
             return new GridInitResult { ExitCode = 0, Report = report };
         }
+
+        /// <summary>
+        /// A Compose project made with <c>--im-bridge</c> names <c>halcyon-imbridge</c> in the registry it is given, and the default registry holds no such image: the instant-message bridge is experimental and
+        /// built from source, so no release publishes it (docs/in-world-messaging.md). The text of the warning, or null when there is nothing to say (no bridge, no Compose project, or a registry other than the
+        /// default, which is where the operator put their own build). A warning, not a refusal: the project is complete, and the image can be built and tagged afterwards.
+        /// </summary>
+        public static string ImBridgeImageWarning(GridAnswers a)
+        {
+            if (!a.ImBridge || !a.EmitCompose || a.ImageRegistry != DefaultImageRegistry)
+                return null;
+
+            string tag = a.ImageTag ?? "dev";
+            return "The instant-message bridge image " + a.ImageRegistry + "/halcyon-imbridge:" + tag + " that the Compose project names is not published: the bridge is experimental and no release carries it. "
+                + "Build it from a checkout of the version you run and tag it as the project names it: `REGISTRY=" + a.ImageRegistry + " VERSION=" + tag + " docker buildx bake -f deploy/docker/docker-bake.hcl halcyon-imbridge` "
+                + "(docs/in-world-messaging.md), or build it under a registry of your own and give that to grid init with --image-registry; `docker compose up` cannot pull the bridge until then.";
+        }
+
+        /// <summary>The registry the images default to (the option's default): the one a release pushes the published images to, and the one that has no bridge.</summary>
+        private static readonly string DefaultImageRegistry = AnswerOptions.All.Single(o => o.Name == "image-registry").Default;
 
         private static IEnumerable<string> DryRunSteps(GridAnswers a)
         {

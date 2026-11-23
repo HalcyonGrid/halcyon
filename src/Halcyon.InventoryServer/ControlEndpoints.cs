@@ -38,7 +38,7 @@ namespace Halcyon.InventoryServer
     /// <summary>
     /// The control protocol, version 1, on the internal port (ADR inventory/0002 point 4): Aperture's ADDCAP and REMCAP with
     /// the shared token, plus the agent and the secure session on ADDCAP. Every route is a GET. Documented in
-    /// docs/inventory/api.md. An incompatible change adds a route and keeps this one for a release. Any copy takes any call: it
+    /// docs/inventory/api.md. An incompatible change adds a route and keeps this one until 11.0. Any copy takes any call: it
     /// writes or deletes the registration in the store (ADR 0034) and answers 200, or 503 with Retry-After 5 while the store cannot
     /// be reached (nothing is kept by this copy alone; the region's next renewal repairs it).
     /// </summary>

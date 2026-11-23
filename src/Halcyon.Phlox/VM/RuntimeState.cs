@@ -174,6 +174,12 @@ namespace Halcyon.Phlox.VM
         public UInt64 StartTimeOnSimulator;
 
         /// <summary>
+        /// The compiler-output version the state was captured under (<c>PhloxConstants.CompilerOutputVersion</c> in <c>Halcyon.Scripting</c>), as read from a saved or crossing state. 0 is a
+        /// state saved before the stamp existed (read as version 1, ADR 0047 point 3). A state that is built in memory and never saved leaves it 0. Transient: it is not used by the interpreter.
+        /// </summary>
+        public int CompilerOutputVersion;
+
+        /// <summary>
         /// The total runtime of this script on OTHER simulators or during previous
         /// sessions since the last reset of llResetTime call. This field is only set
         /// by state restores

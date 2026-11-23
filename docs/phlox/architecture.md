@@ -51,6 +51,21 @@ and compatibility boundaries. Public syscall signatures, opcode values,
 numeric/string semantics, and persisted state should be changed only with
 focused regression coverage and an explicit compatibility decision.
 
+## The compiler-output version
+
+A script's saved state is a position in the code the compiler emitted (an instruction pointer, call frames, a constant pool index). `PhloxConstants.CompilerOutputVersion`
+(`src/Halcyon.Scripting`, ADR 0047 point 3) names that code's generation, and a change to what the compiler emits for the same source bumps it by one.
+
+- **The compile cache** (`ScriptEngines/Phlox/cache/v<N>/`, one file per script asset) is keyed by the version: a script compiled by another compiler is not found, and is compiled again from its asset on first use.
+  Directories of earlier versions (and the unversioned entries of builds before the stamp, directly under `cache/`) are never read again and can be deleted.
+- **A saved script state** (`SerializedRuntimeState`, protobuf field 22, an additive optional field) carries the version of the compiler it was captured under. A state of another version, older or newer,
+  is not used: the loader (`ScriptLoader.AcceptState`) drops it, writes one Debug line for the script, and the script **starts as a new one**: its globals take their initial values and `state_entry` runs, exactly as
+  for a state that cannot be read or that fails the bounds check (`RuntimeStateValidator`). A state with no version (field absent, read as 0) was saved by a build before the stamp, by the compiler that is
+  version 1, and is used as long as the version is 1; once the version is bumped, it is dropped like any other earlier one.
+- **The test that keeps the number honest** is `PhloxCompilerOutputGoldenTests` (`tests/Halcyon.Scripting.Tests`): it compiles every `*.lsl` of the golden corpus below with the real compiler, hashes the protobuf form
+  of each result and compares one hash over all of them with the committed one for the current version. A compiler change that alters any output fails it ("the compiler's output changed: bump
+  `PhloxConstants.CompilerOutputVersion` and update the golden hash"); the commit that bumps the version adds the new hash beside the old ones.
+
 ## Current modernization boundary
 
 The projects are SDK-style `net11.0` projects built with the repository's

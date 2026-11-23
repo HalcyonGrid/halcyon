@@ -67,7 +67,7 @@ Configuration is TOML (ADR 0016), read through `Halcyon.Configuration` (`src/Hal
 `IConfigSource`/`IConfig` in the shape the code always used, case-insensitive, typed getters that take native TOML values and
 the strings the old format gave. `ConfigurationLoader` layers defaults, the master file, `config/*.toml`, `Halcyon.toml`,
 `HALCYON__SECTION__KEY` environment variables and the command line. An old `.ini` is still read, with a warning, by
-`LegacyIniConfigSource` for one release; `Halcyon --convert-config <file>` converts it (`docs/configuration-migration.md`).
+`LegacyIniConfigSource` until 11.0 (every 10.x release reads it: ADR 0047 point 7); `Halcyon --convert-config <file>` converts it (`docs/configuration-migration.md`).
 Sample: `bin/Halcyon.sample.toml`. `tests/Halcyon.Configuration.Tests` pins what nini-core did (its replacement is done).
 
 Namespaces are Halcyon's (ADR 0039, stage C of handoff brief 46): the assembly `Halcyon.<Name>` declares `Halcyon.<Name>.*` (the region assembly `Halcyon.Region.*`, the

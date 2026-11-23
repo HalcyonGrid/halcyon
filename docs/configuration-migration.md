@@ -207,11 +207,11 @@ configuration you already have:
 New optional keys: `OfflineMessageToken`, `OfflineMessageTimeoutSeconds` (5), `OfflineMessageRootWaitSeconds` (60), `OfflineMessageURLCompat` (all in [configuration.md](configuration.md), `[Messaging]`).
 Moving a grid's queue between the page and the service is [offline-messages/toolkit-coexistence.md](offline-messages/toolkit-coexistence.md).
 
-## If you do nothing for one release
+## If you do nothing, until 11.0
 
 If there is no `Halcyon.toml` but there is a `Halcyon.ini`, Halcyon reads the old file and carries on, and it logs a
 warning on every start that names the command above. The same holds for the region and drop-in files and for
-`mysql_connection.ini`. The old reader is removed in the release after this one. A file named on the launch line with
+`mysql_connection.ini`. The old reader stays through all of 10.x and is removed in 11.0 (ADR 0047 point 7). A file named on the launch line with
 `.ini` in its name (`--inifile=Region.ini`) is read as the old format.
 
 ## What changed
@@ -246,19 +246,19 @@ overriding it. (Aperture takes `-config` too; `-inifile` still works there.)
   files on disk.
 - Nini's `Include` and `${section|key}` expansion. Nothing shipped used them.
 - `[Startup] use_aperture_server`. Aperture is always used and the simulator no longer serves textures and meshes (ADR 0027,
-  2026-11-16). The converter carries the key over like any other, and the simulator ignores it with one warning for one
-  release; delete it, and set `[Startup] aperture_server_caps_token` (the simulator does not start without it) and, if
+  2026-11-16). The converter carries the key over like any other, and the simulator ignores it with one warning until 11.0
+  (through all of 10.x); delete it, and set `[Startup] aperture_server_caps_token` (the simulator does not start without it) and, if
   Aperture is not on port 8000, `aperture_server_port`. A grid that ran with `use_aperture_server = no` has to run Aperture
   on every region server host.
 - The remote console, the XML-RPC remote admin and the JWT code (ADR 0019, breaking, no compatibility shim), and with them
   `[Startup] console = "rest"`, `[Network] console_port`, `[Network] ConsoleAllowedOrigin` and the user server's
   `[JWT] enabled`, and `ssl_public_certificate` and `ssl_private_certificate` in the grid servers' `*_Config.xml` files. The
-  converter carries them over like any other key; the processes ignore each with one warning for one release; delete them.
+  converter carries them over like any other key; the processes ignore each with one warning until 11.0 (through all of 10.x); delete them.
   `"rest"` gets the local console. The [admin API](admin-api.md) is the replacement (`[AdminApi]`, with
-  `allowed_origins` in place of `ConsoleAllowedOrigin`). `[Network] SSLCertFile` is ignored with one warning too (see
+  `allowed_origins` in place of `ConsoleAllowedOrigin`). `[Network] SSLCertFile` is ignored with one warning too (until 11.0) (see
   [configuration.md](configuration.md#settings-that-are-read-and-ignored)); nothing reads it now.
 - `[Startup] Stats_URI` and the statistics JSON it named, the console's `show stats` and `show assets`, and the hourly statistics log
-  line (ADR 0038, 2026-11-17). `Stats_URI` is ignored with one warning for one release. Statistics are metrics now: set
+  line (ADR 0038, 2026-11-17). `Stats_URI` is ignored with one warning until 11.0. Statistics are metrics now: set
   `[Metrics] otlp_endpoint` (see [metrics.md](metrics.md)).
 
 **Region definitions on disk.** `Regions/*.toml` is the form now, one region per file, in a `[Region]` section with the

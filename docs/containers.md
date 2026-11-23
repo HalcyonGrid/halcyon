@@ -349,7 +349,7 @@ made harmless:
 | The PID/status file, `<executable>.pid`, which every process writes even without `-pidfile` | `/data` (`HALCYON_DATA_DIR`); `-pidfile=PATH` still names it |
 | `trustednetworks.txt`, written with defaults when missing | read from `/config`; when it cannot be written the defaults apply in memory |
 | `assets/AssetSets.xml.loaded`, the marker that the default assets were stored | `/data`; without the volume they are stored again at every start |
-| Phlox's script states and compile cache, `ScriptEngines/Phlox/` | `/data/ScriptEngines/Phlox/` (script states are state worth keeping: keep the volume) |
+| Phlox's script states and compile cache, `ScriptEngines/Phlox/` | `/data/ScriptEngines/Phlox/` (script states are state worth keeping: keep the volume; the cache is in a directory per compiler-output version, `cache/v1/`, and earlier directories can be deleted: [phlox architecture](phlox/architecture.md#the-compiler-output-version)) |
 | Settings a configuration file lacks, written back with their defaults (region TOML, grid server XML) | not written when the file is read-only; the defaults apply for the run |
 | The log files `Halcyon.log`, `UserServer.log` and so on | none: the container log4net configuration has no file appender |
 | Crash reports (`save_crashes`, `crash_dir`), off by default | set `crash_dir` under `/data` if you turn them on |
@@ -376,6 +376,12 @@ docker buildx bake -f deploy/docker/docker-bake.hcl halcyon-simulator   # one
 tags the images `ghcr.io/me/halcyon-<name>:10.0.0` and `:sha-<commit>`, and builds the programs in them as version 10.0.0 (a `VERSION` such as `10.0.0-rc.1` is a release candidate: the part after the first hyphen is the prerelease; with no `VERSION` the programs are `10.0.0-dev`). The build stage restores NuGet packages into a
 BuildKit cache mount, so a second build restores nothing. A cold build of the first six images (the others did not exist yet) took about a minute on the machine this
 was measured on. The release workflow (`cd.yaml`) builds and pushes them on a version tag.
+
+**The release also carries the seed world** (ADR 0047 point 6): the Linux job of `cd.yaml` runs `mise run seed:build` and attaches `halcyon-seed-<version>.tar.gz` to the draft release (and so to `SHA256SUMS`), a folder
+`seed/` holding `region-a.oar`, `region-b.oar` and `manifest.json`, the three files the Compose test grid's regions load ([the test world](../deploy/compose/README.md#the-test-world)). The test of a rolling upgrade
+seeds the *previous* release's grid with the previous release's own archives (an archive made by a newer build is not promised to load in an older region), so it downloads this file for the version it starts from:
+`gh release download v10.0.0 --pattern 'halcyon-seed-*'`, `tar xzf` it, and point `HALCYON_SEED_DIR` at the `seed` folder it makes. It is an input for tests and for trying a release on a Compose grid, not something a
+production grid runs.
 
 Sizes of the `:dev` images, uncompressed: simulator 351 MB; user, grid and messaging servers 299 MB each; Aperture 254 MB;
 tools 252 MB. About 250 MB of each is the shared base.

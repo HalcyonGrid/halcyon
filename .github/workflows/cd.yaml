@@ -3,7 +3,8 @@ name: CD
 # Publishes a release when a version tag (v1.2.3) is pushed: self-contained builds of the
 # simulator, the grid servers, Aperture, the inventory, offline message and grid pages processes and the two
 # command-line tools for Linux and Windows, with a SHA256SUMS file beside them, attached to a draft GitHub
-# release for a human to review and publish.
+# release for a human to review and publish. The Linux job also attaches the Compose test grid's
+# seed world as halcyon-seed-<version>.tar.gz, so that a rolling-upgrade test can seed the previous release's grid with its own world.
 #
 # The version comes from the tag and overrides VersionPrefix in Directory.Build.props. The tag is split at its first hyphen:
 # v10.0.0 builds VersionPrefix 10.0.0 and nothing else, v10.0.0-rc.1 builds VersionPrefix 10.0.0 with VersionSuffix rc.1 (a
@@ -102,6 +103,19 @@ jobs:
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
             || gh release create "$GITHUB_REF_NAME" --draft --generate-notes ${HALCYON_PRERELEASE} --title "Halcyon ${HALCYON_VERSION}"
           gh release upload "$GITHUB_REF_NAME" halcyon-"${HALCYON_VERSION}"-"${{ matrix.rid }}".* --clobber
+
+      # The seed world of the Compose test grid (tools/Halcyon.SeedBuilder, `mise run seed:build`), built once, on the Linux runner: region-a.oar, region-b.oar
+      # and manifest.json, in a folder named seed (what compose.yaml mounts at /config/seed through HALCYON_SEED_DIR). The rolling-upgrade test (ADR 0047 point 6)
+      # seeds the previous release's grid with the previous release's own world, which a newer build is not promised to be able to read back.
+      - name: Seed archives
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mise run seed:build
+          tar czf "halcyon-seed-${HALCYON_VERSION}.tar.gz" -C artifacts seed
+          gh release upload "$GITHUB_REF_NAME" "halcyon-seed-${HALCYON_VERSION}.tar.gz" --clobber
 
   checksums:
     name: Publish SHA256SUMS

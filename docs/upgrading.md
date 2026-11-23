@@ -33,6 +33,22 @@ The **interface version** a region and the grid server compare when the region r
    It applies the numbered scripts the database has not had, records each one, and is safe to repeat ([database.md](database.md#upgrading-a-database) has the list).
 3. **Read the items below** for the release you are going to, then start the grid servers and the regions.
 
+## Scripts carry a compiler-output version: nothing to do now, and what a later compiler change costs (ADR 0047)
+
+[phlox/architecture.md](phlox/architecture.md#the-compiler-output-version), [adr/0047-rolling-upgrades-within-a-major.md](adr/0047-rolling-upgrades-within-a-major.md). **Nothing to run and nothing lost when you upgrade to 10.0**; this is the rule for the releases after it.
+
+- **What changed.** The compiled-script cache is now in `ScriptEngines/Phlox/cache/v1/` (it was directly under `cache/`), and every saved script state carries the version of the compiler it was captured under (a new
+  optional field; the stored script state format is otherwise unchanged and an older build still reads a newer file).
+- **On the first run of 10.0**: every script compiles once more, from its asset, because the cache entries made by the earlier build are in the old place, and **the states saved by the earlier build are used**: a state with
+  no version counts as version 1, the compiler that did not change. Scripts keep running where they were, with their variables. The old entries under `cache/` (the three-character directories) are never read again: delete them to
+  free the space.
+- **After a release that changes what the compiler emits** (its notes say so, and it bumps the version): the first time each script loads, its cache entry is not found and it is compiled again, and **its saved state is not
+  used. The script starts as a new one, as if it had just been rezzed or reset: its global variables take their initial values and `state_entry` runs.** Nothing else is lost (the script's source, its inventory item, the object and
+  the script's Running box are untouched). The states of a script that is not loaded again are replaced by the next save. A region logs one Debug line per such script and nothing at a higher level.
+  The same happens on a region that is rolled back to the earlier release while its states were saved by the later one: a state of any other version starts the script fresh.
+- **In the mixed window** (two regions of different compiler versions, ADR 0047), an object that crosses from one to the other arrives with its scripts started fresh, for the same reason; the script text is not touched.
+- **For whoever changes the compiler:** a change that alters the compiled output of any script of the golden corpus makes `PhloxCompilerOutputGoldenTests` fail; bump `PhloxConstants.CompilerOutputVersion`, add the new hash, and say so here.
+
 ## A region's prim count limit and its prim size maximums are two settings (handoff brief 65)
 
 [viewer-support.md](viewer-support.md#the-size-maximums-and-the-prim-count-limit), [configuration.md](configuration.md#region-files). No database upgrade and no stored data changes. **Read this if a region file or a region definition sets `nonphysical_prim_max`, or if residents build prims larger than 256 m (or physical prims larger than 10 m):**
@@ -841,7 +857,7 @@ A call a region or a grid server makes to the user, grid or messaging server (`X
 4. **The website toolkit's token must be replaced** (a service token cannot be edited). Its grid manager's three actions are now typed calls with **three narrow scopes**: re-apply `administrator` to the account that makes tokens (`hc-database --access-apply administrator --account "Grid Admin" ...`, so the account holds `announce:write`, `process:control` and `diagnostics:read`),
    log in, make a new service token with exactly those three scopes, give it to the toolkit, and **revoke the old one** (`DELETE /v1/tokens/{tokenId}`, or `POST /v1/tokens/revoke-all?user=<the account's id>` for everything that account made). The recipe, with the HTTP and VB.NET calls, is [website-toolkit/admin-api.md](website-toolkit/admin-api.md); the upgrade does not do this for you.
 5. **A god-level estate manager's viewer console no longer runs commands.** The in-world region console (`SimConsoleAsync`) answers `help` only; `set console on` and every other line get "Unknown command" and nothing reaches the process's console (it ran any console command for a god-level estate manager before; use the admin API or the terminal).
-6. **`[AdminApi] console_passthrough` is removed.** A configuration that still sets it (the file or `HALCYON__ADMINAPI__CONSOLE_PASSTHROUGH`) **starts, with one warning** naming it, in the simulator, the user server and the grid server, for one release. There is no alias and no replacement. Delete the line.
+6. **`[AdminApi] console_passthrough` is removed.** A configuration that still sets it (the file or `HALCYON__ADMINAPI__CONSOLE_PASSTHROUGH`) **starts, with one warning** naming it, in the simulator, the user server and the grid server, until 11.0. There is no alias and no replacement. Delete the line.
 7. **Console commands that are gone** (the owner decided they serve something Halcyon does not have, or do nothing): the XML and XML2 object formats (`save xml`, `load xml`, `save xml2`, `load xml2`, `save prims xml2`; a region's content is an OAR, `archives:load` and `archives:save`) and the `export` commander (`export save`, `export save-all`), the inventory archives (`load iar`, `save iar`: the
    help said "EXPERIMENTAL, PLEASE DO NOT USE YET"), the `sun`, `wind` and `tree` commands (the same settings are `[Sun]`, `[Wind]` and `[Trees]` keys read at start; a console change was lost at restart), `trust reload` (a restart rereads `trustednetworks.txt`), `terrain effect`, and `show queues` (its per-client report has been empty for a long time; statistics are metrics, [metrics.md](metrics.md)).
    A start-up or shutdown command file (`startup_commands.txt`) that runs one of them now gets the console's ordinary "no such command" for that line and carries on.
@@ -903,7 +919,7 @@ Handoff brief 31, [ADR 0030](adr/0030-viewer-facing-urls-are-configured-and-tls-
 [security.md](security.md#do-put-tls-on-the-login-url). **Nothing needs doing if you never set the `http_listener_ssl` keys.**
 
 **What you must do if you set any of `[Network] http_listener_ssl`, `http_listener_sslport`, `http_listener_cn`, `http_listener_ssl_cert`, `http_listener_ssl_passwd`
-or `https_ssl_protocol`:** they are removed and each is **ignored with one warning** for one release (no value is quoted in the log: one is a password). The simulator's
+or `https_ssl_protocol`:** they are removed and each is **ignored with one warning** until 11.0 (through all of 10.x) (no value is quoted in the log: one is a password). The simulator's
 HTTPS listener could not work on Linux and failed without a word (the handshake fails and nothing is logged), so there is nothing to keep. **The simulator does no TLS.**
 Put a TLS-terminating proxy (Caddy, an ingress with cert-manager, nginx, HAProxy) in front of each viewer-facing port and set `[Network] public_url` (and
 `[Startup] aperture_server_url`, `[InventoryService] public_url`) to the proxy's `https://` addresses; keep the plain ports off the internet.

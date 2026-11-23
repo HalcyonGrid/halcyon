@@ -131,7 +131,7 @@ namespace Halcyon.Aperture {
 		/// <summary>Whether to log at debug level (the C++ server's debug option; aperture.toml sets the level in the log4net configuration).</summary>
 		public bool Debug { get; set; }
 
-		/// <summary>The file the old C++ Aperture was configured by, which is read for one release when there is no aperture.toml.</summary>
+		/// <summary>The file the old C++ Aperture was configured by, which is read, through all of 10.x and until 11.0, when there is no aperture.toml.</summary>
 		public const string LEGACY_FILE_NAME = "aperture.cfg";
 
 		/// <summary>The keys of the old aperture.cfg that mean something here.</summary>

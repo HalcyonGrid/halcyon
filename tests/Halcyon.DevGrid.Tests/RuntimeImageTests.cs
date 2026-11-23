@@ -85,6 +85,32 @@ namespace Halcyon.DevGrid.Tests
             Assert.That(mise, Does.Contain("bake -f deploy/docker/docker-bake.hcl halcyon-imbridge"), "a task builds the bridge by name");
         }
 
+        /// <summary>
+        /// The release carries the seed world (ADR 0047 point 6), so that the rolling-upgrade test can seed the previous grid with its own world: the Linux job builds it with the task that
+        /// writes <c>artifacts/seed</c>, packs that folder as <c>halcyon-seed-&lt;version&gt;.tar.gz</c> (named like the other archives, so <c>SHA256SUMS</c> covers it) and attaches it to the draft release
+        /// after the release exists.
+        /// </summary>
+        [Test]
+        public void TheReleaseAttachesTheSeedArchives()
+        {
+            string root = RepositoryRoot();
+            string release = File.ReadAllText(Path.Combine(root, ".github", "workflows", "cd.yaml"));
+            string mise = File.ReadAllText(Path.Combine(root, "mise.toml"));
+
+            int attach = release.IndexOf("- name: Attach to draft release", StringComparison.Ordinal);
+            int seed = release.IndexOf("- name: Seed archives", StringComparison.Ordinal);
+            Assert.That(seed, Is.GreaterThan(attach).And.GreaterThan(0), "the seed step comes after the step that makes sure the draft release exists");
+
+            int checksums = release.IndexOf("\n  checksums:", StringComparison.Ordinal);
+            string step = release.Substring(seed, checksums - seed);
+            Assert.That(step, Does.Contain("if: runner.os == 'Linux'"), "built once, on the Linux runner");
+            Assert.That(step, Does.Contain("mise run seed:build"));
+            Assert.That(step, Does.Contain("tar czf \"halcyon-seed-${HALCYON_VERSION}.tar.gz\" -C artifacts seed"), "the folder the task writes, named like the other archives");
+            Assert.That(step, Does.Contain("gh release upload \"$GITHUB_REF_NAME\" \"halcyon-seed-${HALCYON_VERSION}.tar.gz\""));
+            Assert.That(mise, Does.Contain("--output artifacts/seed"), "seed:build still writes the folder the release step packs");
+            Assert.That(release, Does.Contain("--pattern 'halcyon-*'"), "the checksums job downloads everything named halcyon-*, the seed archive included");
+        }
+
         private static string[] GroupTargets(string bake, string group)
         {
             Match m = Regex.Match(bake, "group \"" + group + "\" \\{\\s*targets\\s*=\\s*\\[([^\\]]*)\\]");

@@ -61,7 +61,7 @@ namespace Halcyon.Data.MySQL
             {
                 m_log.Warn("Using deprecated mysql_connection.toml.  Please update database_connect in GridServer_Config.xml and we'll use that instead");
 
-                // mysql_connection.toml has the settings in a [MySql] section; for one release the old
+                // mysql_connection.toml has the settings in a [MySql] section; until 11.0 the old
                 // mysql_connection.ini (the same names, no section) is read when there is no .toml.
                 string settingHostname, settingDatabase, settingUsername, settingPassword, settingPooling, settingPort;
                 if (File.Exists("mysql_connection.toml"))

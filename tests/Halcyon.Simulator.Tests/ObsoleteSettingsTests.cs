@@ -283,7 +283,7 @@ namespace Halcyon.Simulator.Tests
         [Test]
         public void ThePassthroughSettingIsIgnoredAndTheWarningSaysThereIsNoRemoteConsole()
         {
-            // ADR 0037 decision 14, brief 43 stage 5: the console routes are removed, so the switch for them is too (one release of warning, no alias).
+            // ADR 0037 decision 14, brief 43 stage 5: the console routes are removed, so the switch for them is too (a warning until 11.0, no alias).
             Load("[AdminApi]\nconsole_passthrough = false\n");
 
             string[] warnings = Warnings(" is ignored: ");

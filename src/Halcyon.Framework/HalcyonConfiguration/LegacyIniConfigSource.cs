@@ -12,7 +12,7 @@ namespace Halcyon.Configuration
     /// The differences from Nini are listed in <c>LegacyIniDifferences</c> in the tests, and are only these: names are looked
     /// up without regard to case, so two keys or sections that differ only in case now collide.
     ///
-    /// Read-only, and for one release: it exists so that a configuration that has not been converted still starts, with
+    /// Read-only, and until 11.0 (ADR 0047 point 7: every 10.x release keeps it): it exists so that a configuration that has not been converted still starts, with
     /// a warning (see <c>Halcyon --convert-config</c>).
     /// </summary>
     public sealed class LegacyIniConfigSource : ConfigSource
