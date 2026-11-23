@@ -34,6 +34,7 @@ using Halcyon.Framework;
 using Halcyon.Framework.Communications.Cache;
 using Halcyon.Region.Framework.Interfaces;
 using System.Collections.Generic;
+using System.Linq;
 using System.Xml;
 
 namespace Halcyon.Region.Framework.Scenes
@@ -58,13 +59,41 @@ namespace Halcyon.Region.Framework.Scenes
         public void CreateScriptInstances(int? startParam, ScriptStartFlags startFlags,
                 string engine, int stateSource, ICompilationListener listener)
         {
+            CreateScriptInstances(startParam, startFlags, engine, stateSource, listener, null);
+        }
+
+        /// <param name="stoppedOriginals">For a copy of an object: the item IDs of the original's scripts whose Running box was off; their copies start with it off (issue #69).</param>
+        public void CreateScriptInstances(int? startParam, ScriptStartFlags startFlags,
+                string engine, int stateSource, ICompilationListener listener, ICollection<UUID> stoppedOriginals)
+        {
             // Don't start scripts if they're turned off in the region (its settings) or stopped in the running scene (Scene.SetSceneSwitches)!
             if (!m_scene.RegionInfo.RegionSettings.DisableScripts && m_scene.ScriptsEnabled)
             {
                 m_childParts.ForEachPart((SceneObjectPart part) => {
-                    part.Inventory.CreateScriptInstances(startParam, startFlags, engine, stateSource, listener);
+                    part.Inventory.CreateScriptInstances(startParam, startFlags, engine, stateSource, listener, stoppedOriginals);
                 });
             }
+        }
+
+        /// <summary>
+        /// The item IDs of this object's scripts whose Running box is off, asked of the script engine: what a copy must be told (<see cref="CreateScriptInstances(int?, ScriptStartFlags, string, int, ICompilationListener, ICollection{UUID})"/>).
+        /// An engine that does not answer (none loaded, or no answer in time) gives none stopped: the copy's scripts run, as they did before.
+        /// </summary>
+        public ICollection<UUID> StoppedScriptItems()
+        {
+            List<UUID> items = new List<UUID>();
+            m_childParts.ForEachPart((SceneObjectPart part) => {
+                foreach (TaskInventoryItem script in part.Inventory.GetScripts())
+                    items.Add(script.ItemID);
+            });
+            if (items.Count == 0 || m_scene == null)
+                return items;
+
+            IScriptModule[] engines = m_scene.RequestModuleInterfaces<IScriptModule>();
+            IDictionary<UUID, bool> enabled = engines != null && engines.Length > 0 && engines[0] != null ? engines[0].GetScriptsEnabled(items) : null;
+            if (enabled == null)
+                return new List<UUID>();
+            return items.Where(id => enabled.TryGetValue(id, out bool on) && !on).ToList();
         }
 
         /// <summary>

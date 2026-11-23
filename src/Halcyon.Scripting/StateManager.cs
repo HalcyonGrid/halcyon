@@ -186,6 +186,33 @@ namespace Halcyon.Scripting
             }
         }
 
+        /// <summary>
+        /// The script's Running box changed (a viewer's check box, <c>llSetScriptState</c>). Its state is requested at once, whatever the delay since its last
+        /// save: a flag that waited for the next save was lost to a restart in between, and a stopped script is never run again to mark itself changed.
+        /// </summary>
+        public void ScriptRunFlagChanged(Halcyon.Phlox.VM.Interpreter script)
+        {
+            lock (_scriptChangeLock)
+            {
+                _dirtyScripts[script.ItemId] = script;
+                if (!_delayQueue.ContainsKey(script.ItemId))
+                {
+                    _delayQueue.Add(script.ItemId, DateTime.Now + SAVE_INTERVAL);
+                }
+            }
+
+            _scheduler.RequestStateData(new StateDataRequest(script.ItemId, this.StateAvailable));
+        }
+
+        /// <summary>For tests: the state waiting to be written for the item, or null.</summary>
+        internal SerializedRuntimeState PendingSave(UUID itemId)
+        {
+            lock (_scriptChangeLock)
+            {
+                return _needsSaving.TryGetValue(itemId, out StateDataRequest req) ? req.RawStateData as SerializedRuntimeState : null;
+            }
+        }
+
         private void StateAvailable(StateDataRequest dataRequest)
         {
             lock (_scriptChangeLock)

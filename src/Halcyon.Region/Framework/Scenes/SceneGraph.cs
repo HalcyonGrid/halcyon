@@ -2416,7 +2416,8 @@ namespace Halcyon.Region.Framework.Scenes
                         copy.UpdateGroupRotation(rot, true);
                     }
 
-                    copy.CreateScriptInstances(0, ScriptStartFlags.None, m_parentScene.DefaultScriptEngine, 0, null);
+                    // a script whose Running box is off in the original is off in the copy (issue #69); the copy's items name the original's by OldItemID
+                    copy.CreateScriptInstances(0, ScriptStartFlags.None, m_parentScene.DefaultScriptEngine, 0, null, original.StoppedScriptItems());
                     copy.HasGroupChanged = true;
                     if (remoteClient != null)
                         copy.GetProperties(remoteClient);

@@ -728,6 +728,16 @@ namespace Halcyon.Scripting
 
         public IDictionary<UUID, bool> GetScriptsRunning(IEnumerable<UUID> itemIds)
         {
+            return GetScriptStates(itemIds, (generallyEnabled, localDisable) => generallyEnabled && localDisable == Halcyon.Phlox.VM.RuntimeState.LocalDisableFlag.None);
+        }
+
+        public IDictionary<UUID, bool> GetScriptsEnabled(IEnumerable<UUID> itemIds)
+        {
+            return GetScriptStates(itemIds, (generallyEnabled, localDisable) => generallyEnabled);
+        }
+
+        private IDictionary<UUID, bool> GetScriptStates(IEnumerable<UUID> itemIds, Func<bool, Halcyon.Phlox.VM.RuntimeState.LocalDisableFlag, bool> answer)
+        {
             Dictionary<UUID, bool> running = new Dictionary<UUID, bool>();
             List<UUID> ids = itemIds.Distinct().ToList();
             if (ids.Count == 0)
@@ -747,7 +757,7 @@ namespace Halcyon.Scripting
 
                 // Written before the callback fired; read after the wait returned.
                 foreach (Tuple<UUID, bool, Halcyon.Phlox.VM.RuntimeState.LocalDisableFlag> state in req.DetailedEnabledInfo)
-                    running[state.Item1] = state.Item2 && state.Item3 == Halcyon.Phlox.VM.RuntimeState.LocalDisableFlag.None;
+                    running[state.Item1] = answer(state.Item2, state.Item3);
             }
             return running;
         }

@@ -79,6 +79,11 @@ namespace Halcyon.Region.Framework.Interfaces
         void CreateScriptInstances(int? startParam, ScriptStartFlags startFlags, string engine, int stateSource, ICompilationListener listener);
 
         /// <summary>
+        /// As above; the scripts whose item's <c>OldItemID</c> is in <paramref name="stoppedOriginals"/> start with their Running box off (a copy of an object, issue #69).
+        /// </summary>
+        void CreateScriptInstances(int? startParam, ScriptStartFlags startFlags, string engine, int stateSource, ICompilationListener listener, ICollection<UUID> stoppedOriginals);
+
+        /// <summary>
         /// Stop all the scripts in this entity.
         /// </summary>
         void RemoveScriptInstances();
