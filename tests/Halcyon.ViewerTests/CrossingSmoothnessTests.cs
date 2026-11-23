@@ -82,7 +82,7 @@ namespace Halcyon.IntegrationTests.Viewer
                     {
                         if (!string.IsNullOrEmpty(only) && !only.Split(',', StringSplitOptions.TrimEntries).Contains(scenario.Name.Split(' ')[0]) && !only.Split(',', StringSplitOptions.TrimEntries).Contains(scenario.Name))
                             continue;
-                        all.AddRange(await Measure(scenario, repetitions));
+                        all.AddRange(await Measure(scenario, repetitions, retryHarnessFailures: true));   // waits for a quiet machine before each crossing, retries one the harness could not make, stops when the regions stop answering
                     }
                 }
             }

@@ -734,12 +734,18 @@ namespace Halcyon.IntegrationTests.Viewer
         internal async Task<List<CrossingRun>> Measure(Scenario scenario, int repetitions = 0, Func<GodRezObjectTests.Visitor, Task> setup = null, Func<Scenario, bool, Func<Recorder, CrossingRun, Task>> during = null, bool retryHarnessFailures = false)
         {
             List<CrossingRun> runs = new List<CrossingRun>();
+            int failedInARow = 0;
             if (repetitions <= 0)
                 repetitions = Repetitions;
             for (int i = 1; i <= repetitions; i++)
             {
                 foreach (bool east in new[] { true, false })
                 {
+                    if (retryHarnessFailures)
+                    {
+                        // A characterisation starts each crossing on a quiet machine (a crossing under a load of 13 stalled a region's HTTP server for 21 s and the world did not recover: see docs/crossings.md).
+                        await WaitForQuietMachine();
+                    }
                     CrossingRun run = await CrossOrFail(scenario, east, i, setup, during);
                     if (retryHarnessFailures && (run.Outcome.StartsWith("harness failed", StringComparison.Ordinal) || run.Outcome == "disconnected" || run.Outcome.StartsWith("refused", StringComparison.Ordinal)))
                     {
@@ -753,6 +759,16 @@ namespace Halcyon.IntegrationTests.Viewer
                     lock (m_runs)
                         m_runs.Add(run);
                     TestContext.Out.WriteLine(Line(run));
+                    if (retryHarnessFailures)
+                    {
+                        // Three crossings in a row that the harness could not make, each retried, is a world that has stopped answering (the regions' logins fail and stay failed), not a number about crossings: stop and say so, instead of running the rest of the cell against it.
+                        failedInARow = run.Outcome.StartsWith("harness failed", StringComparison.Ordinal) ? failedInARow + 1 : 0;
+                        if (failedInARow >= 3)
+                        {
+                            WriteArtifacts();
+                            Assert.Fail("the regions stopped answering: " + failedInARow + " crossings in a row could not be made (the last at load " + F(run.Load) + "); the table so far is in artifacts/crossing. " + run.Notes);
+                        }
+                    }
                 }
             }
 
