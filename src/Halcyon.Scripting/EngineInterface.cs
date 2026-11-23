@@ -726,17 +726,23 @@ namespace Halcyon.Scripting
         /// <summary>How long a caller on an HTTP thread waits for the scheduler to say which scripts are running.</summary>
         private const int RUNNING_REQUEST_TIMEOUT = 2000;
 
+        /// <summary>
+        /// How long a Shift-copy of a scripted object waits for the scheduler to say which of the original's scripts are stopped. The caller is the viewer's packet thread, which
+        /// blocks for the wait, so it is shorter than the HTTP caller's: a scheduler too busy to answer in this time leaves the copy's scripts running, as a copy always did.
+        /// </summary>
+        private const int ENABLED_REQUEST_TIMEOUT = 500;
+
         public IDictionary<UUID, bool> GetScriptsRunning(IEnumerable<UUID> itemIds)
         {
-            return GetScriptStates(itemIds, (generallyEnabled, localDisable) => generallyEnabled && localDisable == Halcyon.Phlox.VM.RuntimeState.LocalDisableFlag.None);
+            return GetScriptStates(itemIds, RUNNING_REQUEST_TIMEOUT, (generallyEnabled, localDisable) => generallyEnabled && localDisable == Halcyon.Phlox.VM.RuntimeState.LocalDisableFlag.None);
         }
 
         public IDictionary<UUID, bool> GetScriptsEnabled(IEnumerable<UUID> itemIds)
         {
-            return GetScriptStates(itemIds, (generallyEnabled, localDisable) => generallyEnabled);
+            return GetScriptStates(itemIds, ENABLED_REQUEST_TIMEOUT, (generallyEnabled, localDisable) => generallyEnabled);
         }
 
-        private IDictionary<UUID, bool> GetScriptStates(IEnumerable<UUID> itemIds, Func<bool, Halcyon.Phlox.VM.RuntimeState.LocalDisableFlag, bool> answer)
+        private IDictionary<UUID, bool> GetScriptStates(IEnumerable<UUID> itemIds, int timeoutMs, Func<bool, Halcyon.Phlox.VM.RuntimeState.LocalDisableFlag, bool> answer)
         {
             Dictionary<UUID, bool> running = new Dictionary<UUID, bool>();
             List<UUID> ids = itemIds.Distinct().ToList();
@@ -752,7 +758,7 @@ namespace Halcyon.Scripting
                     delegate(ScriptInfoRequest r) { answered.Set(); });
                 _exeScheduler.PostScriptInfoRequest(req);
 
-                if (!answered.Wait(RUNNING_REQUEST_TIMEOUT))
+                if (!answered.Wait(timeoutMs))
                     return null;
 
                 // Written before the callback fired; read after the wait returned.
