@@ -3650,8 +3650,9 @@ namespace Halcyon.Physics
 
             if (m_log.IsDebugEnabled)
             {
-                // What the region entered moves the object on by (handoff brief 63c-0, docs/crossings.md): the time from the receipt of the object to its physics resuming, which is all the interpolation counts. The object's id and the number only.
-                m_log.DebugFormat(System.Globalization.CultureInfo.InvariantCulture, "[CROSSING]: {0} object interpolated for {1} ms from its receipt", Uuid, elapsed);
+                // What the region entered moves the object on by (handoff brief 63c-0, docs/crossings.md): the time from the receipt of the object to its physics resuming, which is all the interpolation counts.
+                // The number only: the physics actor has no id yet when this runs (the part sets it after the actor is made), so the harness attributes the line by the region and the time.
+                m_log.DebugFormat(System.Globalization.CultureInfo.InvariantCulture, "[CROSSING]: object interpolated for {0} ms from its receipt", elapsed);
             }
 
             //nothing to do

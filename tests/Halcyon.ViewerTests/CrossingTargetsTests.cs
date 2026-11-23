@@ -89,9 +89,7 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         /// <summary>
-        /// An avatar that wears <c>HALCYON_CROSSING_ATTACHMENTS</c> attachments (default 10), <c>HALCYON_CROSSING_SCRIPTED_ATTACHMENTS</c> of them scripted (default 5), walks across the border, east and west, 3 each way, in sessions that log the same
-        /// account in again. Prints the arrival's <c>attachments</c> phase and, for each worn script, the time from its start being requested to its running in the region entered (the first crossing east is the first time those scripts run in
-        /// that region process; the next ones the second time). The question it answers is whether a script pre-warm (ADR 0045) or the bytecode question (ADR 0046) matters.
+        /// An avatar that wears <c>HALCYON_CROSSING_ATTACHMENTS</c> attachments (default 10), <c>HALCYON_CROSSING_SCRIPTED_ATTACHMENTS</c> of them scripted (default 5), walks across the border, east and west, 3 each way, each in a session of its own that wears them first. Prints the arrival's <c>attachments</c> phase and, for each worn script, the time from its start being requested to its running in the region entered (every script is a new asset, so each is compiled for the first time; the first crossing in a region process also carries its warm-up). The question it answers is whether a script pre-warm (ADR 0045) or the bytecode question (ADR 0046) matters.
         /// </summary>
         [Test]
         [Explicit("Characterisation, not a guard: the arrival of an avatar with scripted attachments; prints the table. About 8 minutes.")]
@@ -99,9 +97,8 @@ namespace Halcyon.IntegrationTests.Viewer
         {
             int count = int.TryParse(Environment.GetEnvironmentVariable("HALCYON_CROSSING_ATTACHMENTS"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int c) && c > 0 ? c : 10;
             int scripted = int.TryParse(Environment.GetEnvironmentVariable("HALCYON_CROSSING_SCRIPTED_ATTACHMENTS"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int s) && s >= 0 ? s : 5;
-            ViewerAccount account = await AccountWithAttachments(count, scripted);
             await WaitForQuietMachine();
-            List<CrossingRun> runs = await Measure(WalkWithAttachments, CharacterisationRepetitions, reuse: account, retryHarnessFailures: true);
+            List<CrossingRun> runs = await Measure(WalkWithAttachments, CharacterisationRepetitions, setup: visitor => WearAttachments(visitor, count, scripted), retryHarnessFailures: true);
 
             Assert.That(runs.Where(run => run.Avatar != null), Is.Not.Empty, "the harness ran");
             TestContext.Out.WriteLine(AttachmentsTable(runs));

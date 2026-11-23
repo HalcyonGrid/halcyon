@@ -222,7 +222,9 @@ namespace Halcyon.IntegrationTests.Viewer
             run.HeadingChange = WrapDegrees(HeadingDegrees(a) - run.HeadingBefore);
             double ux = Math.Cos(run.HeadingBefore * Math.PI / 180.0), uy = Math.Sin(run.HeadingBefore * Math.PI / 180.0);
             run.Lateral = ux * (y1 - run.DecisionY) - uy * (x1 - run.DecisionX);
-            run.HeadingChangeFinal = WrapDegrees(HeadingDegrees(series[^1]) - run.HeadingBefore);
+            // The settled heading: the vehicle's heading one second after the window, while it still drives (its last update is of a vehicle that has died and slowed).
+            CrossingSample[] settled = series.Where(s => s.T <= t1 + 1.0).ToArray();
+            run.HeadingChangeFinal = WrapDegrees(HeadingDegrees(settled[^1]) - run.HeadingBefore);
 
             (string Region, long UnixMilliseconds)? applied = FirstApplied(run, flags => (flags & TurnFlag) != 0);
             if (applied.HasValue)
@@ -258,10 +260,16 @@ namespace Halcyon.IntegrationTests.Viewer
                     run.ScriptStarts.Add(double.Parse(m.Groups["ms"].Value, CultureInfo.InvariantCulture));
             }
 
+            // How many attachments the avatar brought (the region's own line) and what the scripts' loader refused or failed at, so that a count of scripts that is lower than the scripted attachments says why.
+            string rezzing = lines.FirstOrDefault(l => l.Contains("Rezzing", StringComparison.Ordinal) && l.Contains(agent, StringComparison.Ordinal));
+            Match brought = rezzing == null ? Match.Empty : Regex.Match(rezzing, @"Rezzing (?<n>\d+) attachments");
+            int problems = lines.Skip(arrival + 1).Count(l => l.Contains("[Phlox]", StringComparison.Ordinal) && (l.Contains("Refusing", StringComparison.Ordinal) || l.Contains("Error", StringComparison.Ordinal) || l.Contains("Unable", StringComparison.Ordinal)));
+            run.AttachmentsBrought = brought.Success ? int.Parse(brought.Groups["n"].Value, CultureInfo.InvariantCulture) : -1;
+
             double attachments = run.PhaseMilliseconds("attachments");
             double[] starts = run.ScriptStarts.ToArray();
-            return string.Format(CultureInfo.InvariantCulture, "attachments: the arrival rezzed them in {0} ms; {1} scripts started after it, each {2} ms after its start was requested (the last {3} ms after the root began to rez)",
-                F(attachments, "0.0"), starts.Length, starts.Length == 0 ? "-" : string.Join(", ", starts.Select(s => s.ToString("0", CultureInfo.InvariantCulture))), starts.Length == 0 ? "-" : F(attachments + starts.Max(), "0"));
+            return string.Format(CultureInfo.InvariantCulture, "attachments: {4} came with the avatar and the arrival rezzed them in {0} ms; {5} script loader refusals or errors; {1} scripts started after it, each {2} ms after its start was requested (the last {3} ms after the root began to rez)",
+                F(attachments, "0.0"), starts.Length, starts.Length == 0 ? "-" : string.Join(", ", starts.Select(s => s.ToString("0", CultureInfo.InvariantCulture))), starts.Length == 0 ? "-" : F(attachments + starts.Max(), "0"), run.AttachmentsBrought, problems);
         }
 
         // ---------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -357,14 +365,14 @@ namespace Halcyon.IntegrationTests.Viewer
         internal static string AttachmentsTable(IEnumerable<CrossingRun> runs)
         {
             StringBuilder text = new StringBuilder();
-            text.AppendLine("| crossing | direction | outcome | attachments phase ms | scripts started | script start ms (min / median / max after its request) | root to the last script running ms (the phase plus the longest start) | load |");
-            text.AppendLine("| --- | --- | --- | --- | --- | --- | --- | --- |");
+            text.AppendLine("| crossing | direction | outcome | attachments that came | attachments phase ms | scripts started | script start ms (min / median / max after its request) | root to the last script running ms (the phase plus the longest start) | load |");
+            text.AppendLine("| --- | --- | --- | --- | --- | --- | --- | --- | --- |");
             int n = 0;
             foreach (CrossingRun r in runs)
             {
                 n++;
                 double attachments = r.PhaseMilliseconds("attachments");
-                text.AppendLine(Row(n + " (repetition " + r.Repetition + ")", r.East ? "A to B" : "B to A", r.Outcome, F(attachments, "0.0"), r.ScriptStarts.Count, Cell(CrossingAnalysis.Spread(r.ScriptStarts), "0"), r.ScriptStarts.Count == 0 ? "-" : F(attachments + r.ScriptStarts.Max(), "0"), F(r.Load, "0.0")));
+                text.AppendLine(Row(n + " (repetition " + r.Repetition + ")", r.East ? "A to B" : "B to A", r.Outcome, r.AttachmentsBrought, F(attachments, "0.0"), r.ScriptStarts.Count, Cell(CrossingAnalysis.Spread(r.ScriptStarts), "0"), r.ScriptStarts.Count == 0 ? "-" : F(attachments + r.ScriptStarts.Max(), "0"), F(r.Load, "0.0")));
             }
             return text.ToString();
         }
@@ -391,36 +399,31 @@ namespace Halcyon.IntegrationTests.Viewer
         }
 
         /// <summary>
-        /// An account that wears <paramref name="count"/> attachments, <paramref name="scripted"/> of them with a script, made as a resident makes them: a box rezzed, a script saved into it through the capability a viewer's editor
-        /// uses, and the box attached from the world (which stores it as an inventory item and an asset, so the avatar wears it again at the next login). The session is left, so that the crossing sessions log in with them already worn.
+        /// Makes the avatar wear <paramref name="count"/> attachments, <paramref name="scripted"/> of them with a script, as a resident does: a box rezzed, a script saved into it through the capability a viewer's editor uses,
+        /// and the box attached from the world (which stores it as an inventory item and an asset). It is done in the session that then crosses: what a login restores of attachments worn in a session is one of them only
+        /// (found while building this), so a session of its own per crossing wears them itself. Every script is a new asset, so each is compiled for the first time in the region it crosses to.
         /// </summary>
-        internal async Task<ViewerAccount> AccountWithAttachments(int count, int scripted)
+        internal async Task WearAttachments(GodRezObjectTests.Visitor visitor, int count, int scripted)
         {
-            ViewerAccount account = await World.CreateReturningAccount();
-            await using (GodRezObjectTests.Visitor visitor = await GodRezObjectTests.Visitor.Enter(account, m_nameA, "128&128&30"))
+            GridClient client = visitor.Viewer.Client;
+            HashSet<UUID> known = new HashSet<UUID>();
+            for (int i = 0; i < count; i++)
             {
-                GridClient client = visitor.Viewer.Client;
-                HashSet<UUID> known = new HashSet<UUID>();
-                for (int i = 0; i < count; i++)
+                Primitive box = await RezOneBox(visitor, known);
+                if (i < scripted)
                 {
-                    Primitive box = await RezOneBox(visitor, known);
-                    if (i < scripted)
-                    {
-                        await GodRezObjectTests.InstallScriptInto(visitor, box, AttachmentScript(i));
-                        await Task.Delay(1500);   // the script is running before it is attached
-                    }
-
-                    Simulator sim = client.Network.CurrentSim;
-                    client.Objects.AttachObject(sim, box.LocalID, AttachmentPoints[i % AttachmentPoints.Length], Quaternion.Identity);
-                    await LoginTests.WaitFor(() => sim.ObjectsPrimitives.Values.Count(p => p.ParentID == client.Self.LocalID) >= i + 1, "attachment " + (i + 1) + " to be worn", 40);
-                    await Task.Delay(500);
+                    await GodRezObjectTests.InstallScriptInto(visitor, box, AttachmentScript(i));
+                    await Task.Delay(1500);   // the script is running before it is attached
                 }
 
-                await Task.Delay(3000);   // what the region keeps of the appearance is written
+                Simulator sim = client.Network.CurrentSim;
+                // The 0x80 bit of the attachment point is the viewer's "add" (append mode).
+                client.Objects.AttachObject(sim, box.LocalID, (AttachmentPoint)((byte)AttachmentPoints[i % AttachmentPoints.Length] | 0x80), Quaternion.Identity);
+                await LoginTests.WaitFor(() => sim.ObjectsPrimitives.Values.Count(p => p.ParentID == client.Self.LocalID) >= i + 1, "attachment " + (i + 1) + " to be worn", 40);
+                await Task.Delay(500);
             }
 
             await Task.Delay(2000);
-            return account;
         }
 
         private static async Task<Primitive> RezOneBox(GodRezObjectTests.Visitor visitor, HashSet<UUID> known)

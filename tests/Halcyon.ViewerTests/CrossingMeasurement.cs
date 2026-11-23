@@ -403,6 +403,8 @@ namespace Halcyon.IntegrationTests.Viewer
             public string AppliedBy = "";
             /// <summary>An avatar with attachments: for each script the region entered started after the viewer arrived, the milliseconds from its start being requested to its running.</summary>
             public List<double> ScriptStarts = new List<double>();
+            /// <summary>An avatar with attachments: how many the region entered said it was rezzing (-1: no such line).</summary>
+            public int AttachmentsBrought = -1;
             /// <summary>A turn at the border: the heading of the vehicle before, the change one second (plus the round trip) after the command and at the end (degrees, counter-clockwise), and the sideways offset at that time (m, to the left).</summary>
             public double HeadingBefore = double.NaN, HeadingChange = double.NaN, HeadingChangeFinal = double.NaN, Lateral = double.NaN;
             /// <summary>Where the two regions' logs ended when this crossing's session began (region A, region B): what is above it is an earlier session's.</summary>
@@ -418,7 +420,7 @@ namespace Halcyon.IntegrationTests.Viewer
             public List<(string Region, uint Flags, long UnixMilliseconds)> ControlApplies = new List<(string, uint, long)>();
             /// <summary>An object crossing's transit as the region entered logged it: (region, milliseconds from the sender's suspend to its send, milliseconds from the receipt to the add).</summary>
             public List<(string Region, double SenderMilliseconds, double ReceiverMilliseconds)> ObjectTransits = new List<(string, double, double)>();
-            /// <summary>What the region entered moved the object on by: the milliseconds from its receipt to its physics resuming.</summary>
+            /// <summary>What the region entered moved the object on by: the milliseconds from its receipt to its physics resuming (the line has no id: the physics actor has none yet).</summary>
             public List<(string Region, double Milliseconds)> Interpolations = new List<(string, double)>();
             /// <summary>The server's end of the crossing: (region, kind, outcome, reason, milliseconds).</summary>
             public List<(string Region, string Kind, string Outcome, string Reason, double Milliseconds)> Ends = new List<(string, string, string, string, double)>();
@@ -443,7 +445,7 @@ namespace Halcyon.IntegrationTests.Viewer
 
         private static readonly Regex ControlLine = new Regex(@"\[CROSSING\]: (?<id>[0-9a-f-]{36}) controls (?<flags>[0-9A-F]+) applied at (?<ms>[0-9]+)", RegexOptions.Compiled);
         private static readonly Regex TransitLine = new Regex(@"\[CROSSING\]: (?<id>[0-9a-f-]{36}) object transit: (?<sender>[0-9.]+) ms from the suspend to the send, (?<receiver>[0-9.]+) ms from the receipt to the add", RegexOptions.Compiled);
-        private static readonly Regex InterpolatedLine = new Regex(@"\[CROSSING\]: (?<id>[0-9a-f-]{36}) object interpolated for (?<ms>[0-9]+) ms from its receipt", RegexOptions.Compiled);
+        private static readonly Regex InterpolatedLine = new Regex(@"\[CROSSING\]: object interpolated for (?<ms>[0-9]+) ms from its receipt", RegexOptions.Compiled);
 
         /// <summary>The ends of the regions' logs as they are now: where a session that reuses an account starts reading them (the account's earlier sessions are above it).</summary>
         private (int A, int B) LogMarks() { return (m_regionA.Output().Length, m_regionB.Output().Length); }
@@ -475,7 +477,7 @@ namespace Halcyon.IntegrationTests.Viewer
                         continue;
                     }
                     Match interpolated = InterpolatedLine.Match(line);
-                    if (interpolated.Success && subjects.Any(s => s.ToString() == interpolated.Groups["id"].Value))
+                    if (interpolated.Success && subjects.Length > 1)   // the line has no id (the physics actor has none yet): it is this session's, in the region logs after the session began, and only a session with a vehicle counts
                     {
                         run.Interpolations.Add((name, double.Parse(interpolated.Groups["ms"].Value, CultureInfo.InvariantCulture)));
                         continue;
@@ -558,7 +560,7 @@ namespace Halcyon.IntegrationTests.Viewer
             });
         }
 
-        private async Task<CrossingRun> CrossOnce(Scenario scenario, bool east, int repetition, ViewerAccount reuse = null, Func<Recorder, CrossingRun, Task> during = null)
+        private async Task<CrossingRun> CrossOnce(Scenario scenario, bool east, int repetition, Func<GodRezObjectTests.Visitor, Task> setup = null, Func<Recorder, CrossingRun, Task> during = null)
         {
             CrossingRun run = new CrossingRun { Scenario = scenario.Name + m_latency.Label, East = east, Repetition = repetition, Load = LoadNow(), LatencyMilliseconds = m_latency.OneWayMilliseconds, LogMarks = LogMarks() };
             string home = east ? m_nameA : m_nameB, other = east ? m_nameB : m_nameA;
@@ -571,7 +573,7 @@ namespace Halcyon.IntegrationTests.Viewer
             if (scenario.Vehicle && scenario.Angle != 0)
                 lane = scenario.Lane - Math.Tan(scenario.Angle * Math.PI / 180.0) * scenario.Approach;
 
-            ViewerAccount account = reuse ?? await World.CreateReturningAccount();
+            ViewerAccount account = await World.CreateReturningAccount();
             string start = string.Format(CultureInfo.InvariantCulture, "{0:0}&{1:0}&{2:0}", startLocalX, lane, scenario.Height);
             GodRezObjectTests.Visitor visitor = await GodRezObjectTests.Visitor.Enter(account, home, start, client =>
             {
@@ -583,6 +585,8 @@ namespace Halcyon.IntegrationTests.Viewer
                 GridClient client = visitor.Viewer.Client;
                 Assert.That(await EventQueueTap.WaitForSimulator(client, other), Is.Not.Null, "the viewer did not connect to " + other + "\n" + World.Logs(m_regionB));
                 await Task.Delay(3000);   // the avatar has finished arriving and has landed
+                if (setup != null)
+                    await setup(visitor);   // the scenario's own preparation of the avatar (the attachments a scenario crosses with)
 
                 UUID[] subjects;
                 using (Recorder recorder = new Recorder(client, originX, originY, m_latency))
@@ -727,7 +731,7 @@ namespace Halcyon.IntegrationTests.Viewer
         // The table
         // ---------------------------------------------------------------------------------------------------------------------------------------------------------------
 
-        internal async Task<List<CrossingRun>> Measure(Scenario scenario, int repetitions = 0, ViewerAccount reuse = null, Func<Scenario, bool, Func<Recorder, CrossingRun, Task>> during = null, bool retryHarnessFailures = false)
+        internal async Task<List<CrossingRun>> Measure(Scenario scenario, int repetitions = 0, Func<GodRezObjectTests.Visitor, Task> setup = null, Func<Scenario, bool, Func<Recorder, CrossingRun, Task>> during = null, bool retryHarnessFailures = false)
         {
             List<CrossingRun> runs = new List<CrossingRun>();
             if (repetitions <= 0)
@@ -736,12 +740,12 @@ namespace Halcyon.IntegrationTests.Viewer
             {
                 foreach (bool east in new[] { true, false })
                 {
-                    CrossingRun run = await CrossOrFail(scenario, east, i, reuse, during);
+                    CrossingRun run = await CrossOrFail(scenario, east, i, setup, during);
                     if (retryHarnessFailures && (run.Outcome.StartsWith("harness failed", StringComparison.Ordinal) || run.Outcome == "disconnected" || run.Outcome.StartsWith("refused", StringComparison.Ordinal)))
                     {
                         // The harness did not get a viewer to the neighbour, or the session dropped: that is not a number about crossings. Say so, and try the same crossing once more.
                         TestContext.Out.WriteLine(Line(run));
-                        CrossingRun again = await CrossOrFail(scenario, east, i, reuse, during);
+                        CrossingRun again = await CrossOrFail(scenario, east, i, setup, during);
                         again.Notes = "retried after \"" + run.Outcome + "\"; " + again.Notes;
                         run = again;
                     }
@@ -757,11 +761,11 @@ namespace Halcyon.IntegrationTests.Viewer
             return runs;
         }
 
-        private async Task<CrossingRun> CrossOrFail(Scenario scenario, bool east, int repetition, ViewerAccount reuse, Func<Scenario, bool, Func<Recorder, CrossingRun, Task>> during)
+        private async Task<CrossingRun> CrossOrFail(Scenario scenario, bool east, int repetition, Func<GodRezObjectTests.Visitor, Task> setup, Func<Scenario, bool, Func<Recorder, CrossingRun, Task>> during)
         {
             try
             {
-                return await CrossOnce(scenario, east, repetition, reuse, during?.Invoke(scenario, east));
+                return await CrossOnce(scenario, east, repetition, setup, during?.Invoke(scenario, east));
             }
             catch (Exception e)
             {
