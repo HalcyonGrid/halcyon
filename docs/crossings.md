@@ -1,7 +1,7 @@
 # Region crossings
 
 How an avatar, or an object with an avatar on it, crosses from one region to the next in Halcyon, what the region measures of it, how a crossing is checked for smoothness
-from a viewer's side, and the limits found. Handoff brief 63 stage 63a wrote the measurement; stage 63a2 fixed or explained what it found and added a latency mode; stage 63b's design is [ADR 0045](adr/0045-region-crossings-move-authority-with-the-crossing.md) (Proposed: authority moves with the crossing message, the controls follow the avatar, no shadow simulation), revised 2026-11-22 to use the existing grid-key channel between regions (the owner runs every region on a grid, so a region is trusted; ADR 0046's signed requests are shelved and 63c does not wait for them); stage 63c, the build, is not done.
+from a viewer's side, and the limits found. Handoff brief 63 stage 63a wrote the measurement; stage 63a2 fixed or explained what it found and added a latency mode; stage 63b's design is [ADR 0045](adr/0045-region-crossings-move-authority-with-the-crossing.md) (Proposed: authority moves with the crossing message, the controls follow the avatar, no shadow simulation), revised 2026-11-22 to use the existing grid-key channel between regions (the owner runs every region on a grid, so a region is trusted; ADR 0046's signed requests are shelved and 63c does not wait for them); stage 63c, the build, has begun: stage 63c-0 (the harness measures what the ADR targets) is done and its numbers are in "What ADR 0045 targets, measured" below; 63c-1 to 63c-4 are not.
 The sequence of avatar transit is also in [transit/avatar_transit_sequence.txt](transit/avatar_transit_sequence.txt), the developer notes of the InWorldz period; this page is read from the code as it is now.
 
 ## What a crossing is, step by step
@@ -46,7 +46,9 @@ have no connection still being made), the group is removed from the scene graph,
 
 | Phase | Region | What it covers |
 | --- | --- | --- |
-| `prepare` | leaving | step 3: the checks, the stop of traffic and physics; for a seated avatar the wait for the object to exist in the neighbour |
+| `prepare` | leaving | step 3: the checks, the stop of traffic and physics; for a seated avatar the wait for the object to exist in the neighbour. For an avatar it is the sum of the next two rows (recorded as well) |
+| `suspend` | leaving | an avatar's `prepare` up to its physics being told to suspend and its capability traffic paused (the suspend is queued to the physics thread, not waited for) |
+| `flush` | leaving | the rest of an avatar's `prepare`: the awaited `PauseUpdatesAndFlush` of the viewer's circuit |
 | `child_presence` | leaving | step 4 (about nothing when the avatar already has a child presence in the neighbour) |
 | `child_update` | leaving | step 5: serializing the attachments and the state, the PUT to the neighbour and its answer |
 | `handoff` | leaving | step 6: from becoming a child to the neighbour's release (milliseconds: see step 6) |
@@ -315,13 +317,175 @@ and `HALCYON_CROSSING_LATENCY_SCENARIOS` (for example `walk,fly`); it is `[Expli
 - **No glitch appears: the pop, the dip and the speed across the border do not grow with the delay.** Walking: pop 0.16, 0.15, 0.18 m (medians at 0, 50, 100); flying: 0.56, 0.57, 0.53 m; vehicles at 10, 20 and 40 m/s 0.2, 0.3 and 0.6 m at all three delays. **Why the window leaves no lag: the neighbour makes up for it.**
   `ScenePresence.MakeRootAgent` moves the avatar on by its velocity times the time since the child agent update (`_childAgentUpdateTime`, at most 3 s, `MAX_CROSSING_INTERP_SECS`; the result is kept inside the region so that it starts no second crossing). A trace of a flier at 100 ms: the child agent update put it at x = 0.44 m,
   and it was made a root 209 ms later at 3.95 m, 15.36 m/s times 0.229 s. So the unsimulated time is hidden **as long as the velocity was constant**; the cost is paid by anything that changes in the window (a turn, a stop, a jump, a wall, a keypress: **the viewer's controls in the window go to the region the avatar has left**, which ignores
-  them, until the new region's `AgentMovementComplete` reaches the viewer), and the extrapolation is capped at 3 s. The harness's runs are steady motion; a crossing in which the resident stops or turns at the border is the case latency would show, and this harness does not do it.
+  them, until the new region's `AgentMovementComplete` reaches the viewer), and the extrapolation is capped at 3 s. The harness's runs are steady motion; a crossing in which the resident stops or turns at the border is the case latency would show; the guards do not drive it, and "What ADR 0045 targets, measured" below does.
 - Running and walking at 100 ms: **one crossing of 18 on foot, a run west at 100 ms, had a stretch of 0.2 s right after arrival at twice its speed** (15.36 m/s, the same doubling as the flight bug), then 7.68 again; it was not seen in the 8 + 6 + 6 other running crossings, or in the physics test of a runner on the ground. Not explained:
   the cause of the flight doubling is fixed and the physics test of a runner passes, so this is another contact (another avatar's body or the avatar's own through a path other than `AddAvatarsTouched`); it is the first thing to look for if a runner's speed is seen to jump after a crossing.
 - The pop of a flier at 0 ms has a **dip of -55.9 m** in one crossing and -2.8 m at 50 and 100: negative means the avatar rose in the window (the harness's climb, which ends when the avatar's height is reported, ended later), not a fall.
 
 For stage 63b: what a better crossing would shorten is **`viewer_arrival`**, which is the network and cannot be shortened from the servers, and what it would improve is **the window's blindness**: the old region could keep simulating the avatar (and use the controls it receives) until the new region has it, or the viewer's controls could
 be sent to the new region as soon as it is told of it. The viewers' behaviour (`process_crossed_region` sends `CompleteAgentMovement` at once; the controls keep going to the old region until `AgentMovementComplete`) is in "What the viewers do at a border".
+
+## What ADR 0045 targets, measured (handoff brief 63c-0)
+
+[ADR 0045](adr/0045-region-crossings-move-authority-with-the-crossing.md) targets what the guards above do not drive: a control change inside the crossing window, where `prepare`'s time goes, a vehicle's transit time and how the viewer's one-second cap is approached.
+Stage 63c-0 measured them, with **no change to what a crossing does**: the regions gained debug lines and the harness gained scenarios. Everything below was run on 2026-11-22 and 23 on the harness's two regions of one machine, a headless viewer, one session per
+crossing, **3 crossings each way per cell** (min / median / max where there are several), through the latency hook of "Latency" for the delays. The load is the one-minute average read at the start of each crossing (the owner's desktop session and
+idle processes were running; no other test run, but a compile server of another worktree ran for part of the first run, which is where the highest loads below come from). **Measured** means a number read from a crossing's regions or the viewer; **inferred** means worked out from measured ones.
+
+How to run them (all `[Explicit]`: they are characterisations, they assert only that the harness ran, and each waits before every cell for the one-minute load to be under 4, at most `HALCYON_CROSSING_QUIET_WAIT_MINUTES`, 20 by default):
+
+```sh
+# the stop at the border (a flier and a walker, in open air, at the border, and timed to the crossing; 0, 50 and 100 ms one way); about 26 minutes for the first two placements, 13 for the third
+mise exec -- dotnet test tests/Halcyon.ViewerTests --filter "FullyQualifiedName~AStopAtTheBorder" --logger "console;verbosity=detailed"
+#   HALCYON_CROSSING_LATENCY_MS, HALCYON_CROSSING_LATENCY_REPETITIONS, HALCYON_CROSSING_STOP_PLACEMENTS=open,border,timed, HALCYON_CROSSING_STOP_BODIES=fly,walk
+# a vehicle turned by its driver's rotate-left key in open air and at the border (20 and 40 m/s; 0 and 100 ms); about 24 minutes
+mise exec -- dotnet test tests/Halcyon.ViewerTests --filter "FullyQualifiedName~ATurnAtTheBorderWithAVehicle" ...     # HALCYON_CROSSING_TURN_SPEEDS=20,40
+# an avatar wearing 10 attachments, 5 scripted, across the border; about 8 minutes
+mise exec -- dotnet test tests/Halcyon.ViewerTests --filter "FullyQualifiedName~AnAvatarWithScriptedAttachmentsCrosses" ...    # HALCYON_CROSSING_ATTACHMENTS, HALCYON_CROSSING_SCRIPTED_ATTACHMENTS
+# the 250 ms row is the latency characterisation of "Latency"
+HALCYON_CROSSING_LATENCY_MS=250 HALCYON_CROSSING_LATENCY_SCENARIOS="walk,fly,vehicle 40 m/s" mise exec -- dotnet test tests/Halcyon.ViewerTests --filter "FullyQualifiedName~TheScenariosWithLatency" ...
+```
+
+The regions' new debug lines (the agent's or object's id and numbers only, [AGENTS.md](../AGENTS.md) rule 14 and the never-log rules): `[CROSSING]: <agent> controls <flags in hex> applied at <Unix ms>` when `ScenePresence.HandleAgentUpdate` applies a change of control
+flags (the time is the machine's clock, which the harness shares); `[CROSSING]: <object> object transit: <ms> from the suspend to the send, <ms> from the receipt to the add` in the region an object enters, and `[CROSSING]: object interpolated for <ms> from its receipt` from
+the physics (no id: the physics actor has none yet when it runs); `[CROSSING]: <item> script running <ms> after its start was requested` when a script started from a crossing is running. The object's message gained one optional protobuf field (5, the milliseconds the sender had
+the object suspended before it wrote the message: a duration, so that no clock has to agree; it is not read for the interpolation until 63c-4), and the avatar's `prepare` is recorded in two halves, `suspend` and `flush` (the catalog row in [metrics.md](metrics.md)).
+
+### Where `prepare` goes: the flush is the callback's wait (hypothesis confirmed)
+
+ADR 0045 point 4 read `LLUDPClient.FireQueueEmpty` (`MIN_CALLBACK_MS` 30) and inferred that `PauseUpdatesAndFlush` waits 0 to 30 ms for the circuit's next queue-empty callback whatever the queue holds. **Measured**: of the 30 avatar crossings on foot and in flight of the guards' run (loads 1.0 to 28.8,
+median 2.7; the run's other 30 are seated avatars and a vehicle's), `suspend` (the checks and the physics suspend, queued to the physics thread and not waited for, and the pause of the capability traffic) took 0.0 to 0.7 ms (median 0.0) and `flush` 0.4 to 29.7 ms (median 19.4, mean 16.9),
+spread over the whole 0 to 30 ms (4, 2, 5, 4, 9 and 6 crossings in the 5 ms steps from 0), with nothing above 30; `prepare` is the sum, 0.4 to 29.8 ms (median 19.4). The stop of the leaving region is **the wait for a timer, not work**: the 14 to 20 ms median of 63a is the middle of a uniform wait of up to 30 ms. A seated avatar's `suspend` is
+2 to 3 ms (the wait for the object to exist in the neighbour is in it) and its `flush` the same 0 to 30 ms. This is the input of stage 63c-1 (signal the flush as soon as the queue is empty: the target is `prepare` at most 3 ms).
+
+### The object's transit time is not the 40 m/s pop's excess (hypothesis refuted for a warm process)
+
+The 40 m/s vehicle's crossing pop is 0.61 to 0.69 m (medians, 0 ms) against its own steady pop of about 0.5 m: an excess of 0.1 to 0.2 m, which at 40 m/s is 2.5 to 5 ms of motion. The transit time of the object, the milliseconds from the suspend of its physics in the region left to its arrival in the region entered, **measured** on the guards' run
+and the turn run's vehicle crossings (0 ms; the sender's and the receiver's parts add up without a clock between the regions):
+
+| | sender: from the suspend to the send ms | region entered: from the receipt to the add ms | the interpolation `DoResumeInterpolation` applies ms | transit not counted today (the sender's part) as motion at 40 m/s |
+| --- | --- | --- | --- | --- |
+| vehicle 40 m/s (guards, 6 crossings) | 0.5 / 0.6 / 0.6 | 0.0 / 1.0 / 2.0 | 0.0 / 1.0 / 1.0 | 0.02 to 0.03 m |
+| vehicle 40 m/s turn run (24 crossings, 0 and 100 ms) | 0.4 / 0.5 / 1.1 | 0.0 / 1.0 / 1.0 | 0.0 / 1.0 / 1.0 | 0.02 m |
+| vehicle 20 m/s, 10, 5 (guards) | 0.5 / 0.8 / 25.0 (20); 0.6 / 1.1 / 25.2 (10) | 1.0 / 2.0 / 62.0 (20); 1.0 / 2.0 / 64.0 (10) | 1.0 / 1.5 / 61.0 (20) | |
+| the first crossing of a fresh region process (the cold ones above) | 10 to 25 | 22 to 68 | 20 to 67 | 0.4 to 1.0 m at 40 m/s |
+
+**The sender's part, the one the dead reckoning does not count today, is 0.5 ms warm**: 0.02 m at 40 m/s. The pop's excess of 0.1 to 0.2 m is not the object's transit time: 63c-4's carrying of it would move the object by 0.02 m. The region entered's own part is already counted
+(the interpolation runs from the receipt, 1 ms). **What is large is the first object crossing in a region process**: 25 ms to the send and 62 to 68 ms from the receipt (the serializer and the physics are warming up), and an avatar's first `child_update` of the same kind of process is up to 100 ms (the guards'
+`max` of `child_update` 95 to 105 ms for the vehicle 20 and 10 m/s runs is that first crossing). That is a cost of the first crossing of a region process, not of the design; if ADR 0045's row for the vehicle's pop (target: at most its steady pop plus 0.2 m) is not met after 63c-4, **this row is re-opened, not relaxed** (the ADR's own rule), and
+the cold start is the next suspect.
+
+
+### A stop at the border: the controls blackout is about three one-way delays at worst, not four (inferred figures confirmed in size, refined in shape)
+
+The forward key is let go by a flier (15.36 m/s) or a walker (3.84 m/s) (a) in open air, 15 m before the border, (b) at the border, when the viewer's own extrapolation has the body 1 m past it, and (c) **timed to the crossing**, which the first measurement lacked: the one-way delay makes the
+viewer see the body late (by L) and its control take L to arrive, so (c) lets go when the viewer's view is 2 x speed x L before the border (plus the 30 ms the leaving region takes to hand the avatar over), which makes the control reach the old region just after the crossing began, the longest time the controls
+can be lost for. The harness sends every 25 ms while the body moves and every 50 ms after the release (so a "blackout" below includes up to 50 ms of that pace). **Overshoot** is from the viewer's release position to where the body came to rest, along its travel; it contains 2 x speed x L in open air too (the viewer sees L late and the control takes L), so **the extra overshoot (b or c minus open air)
+is what the border adds**. **The controls blackout** is from the viewer's change to the region applying it, minus L (the regions log the time they applied a change of flags: `controls ... applied at`). Medians, 3 crossings each way in each of the 18 cells, 108 crossings; every crossing refused, bounced or
+retried is counted in the outcomes of the artifact (**none was**: all 108 completed the way they were meant to, the crossings "crossed" and the open-air stops "stopped before the border"; the load at the crossings was 0.7 to 8.9, of the first run 12.1 at the highest, of the second 2.8).
+
+| body | one-way ms | open air: overshoot m | (b) at the border: overshoot m | (b) extra m | (c) timed: overshoot m | (c) extra m | blackout (b) ms min / median / max | blackout (c) ms min / median / max |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| fly | 0 | 0.19 | 0.23 | +0.04 | 0.24 | +0.05 | -0 / 0 / 1 | 0 / 25 / 103 |
+| fly | 50 | 1.56 | 1.93 | +0.36 | 4.02 | **+2.46** | -0 / 50 / 52 | 0 / 152 / 201 |
+| fly | 100 | 3.09 | 4.17 | +1.08 | 7.78 | **+4.69** | 49 / 76 / 103 | 300 / 300 / 354 |
+| walk | 0 | -0.01 | 0.04 | +0.05 | 0.11 | +0.12 | -1 / 0 / 0 | 0 / 50 / 57 |
+| walk | 50 | 0.46 | 0.47 | +0.02 | 0.99 | **+0.53** | -0 / 0 / 3 | 0 / 152 / 199 |
+| walk | 100 | 0.76 | 0.90 | +0.14 | 1.96 | **+1.20** | -1 / -0 / 2 | 0 / 150 / 354 |
+
+(Medians of 6 per cell, both directions; the artifact has each direction. The walker at 0 ms in (c) came to rest before the border in all 6: the release at 0.1 m past it was in time for it. The loads: (a) and (b) of the walker and the flier 1.2 to 8.9 (the walk at 100 ms had one crossing at 12.1), (c) 1.0 to 2.8. One flier in open air at 50 ms, walking, rested 5.15 m after its release at a load of 6.3: a lone outlier; the others of its cell 0.31 to 0.47.)
+
+- **At 0 ms nothing is lost.** The leaving region hands the avatar over in 20 to 50 ms, and the viewer sees the body pass the border after that, so a stop the viewer decides at the border reaches the region that has the avatar: the blackout is 0 ms, the extra overshoot 0.04 to 0.12 m (ADR 0045's "today" at 0 ms: about 0.3 m for the flier, 0.1 for the walker, inferred; **measured 0.05 and 0.12**; the blackout, inferred about 18 ms, **measured median 25 to 50 ms at the worst timing** and zero otherwise).
+- **At the worst timing the blackout is three one-way delays: 152 ms at 50 ms, 300 ms at 100 ms (flier; the walker's 150 at 100 ms has a spread of 0 to 354 because its release is placed within 0.1 m and a walker covers 0.1 m in 26 ms: some arrive before the crossing began and are applied).** The ADR inferred **4L + 18 ms** (218 and 418 ms); the cause of the difference is the viewer's own
+  one-way delay of the news: the region left queues `CrossedRegion` (L to the viewer), the viewer's `CompleteAgentMovement` takes L to the new region and its `AgentMovementComplete` L back, so the viewer's own region changes **3L** after the crossing began, and a control that arrives at the old region just after the crossing began has waited 2L for the switch and L more for its own trip,
+  of which only the 2L (plus the work) is beyond the control's own delay: 3L in the harness's accounting (a control that arrives at the old region at the border was sent L before it; "from the viewer's change to the region applying it, minus L" is then 3L + the work). It is a refinement of the inferred figure, not a refutation of its size.
+- **The extra overshoot at the worst timing is the ADR's number**: flier **+2.46 m at 50 ms and +4.69 m at 100 ms** (inferred 2.6 and 4.9), walker **+0.53 and +1.20 m** (inferred 0.6 and 1.2). **A stop decided when the viewer sees the body 1 m past the border (b) loses less: +0.36 and +1.08 m (flier), +0.02 and +0.14 m (walker)**, because by then the viewer's own region is about to change.
+  The extra overshoot is, to a good approximation, the speed times the blackout (15.36 m/s x 0.30 s = 4.6 m).
+- **The target** (ADR 0045: extra overshoot at most 0.3 m + speed x 0.05 s: 1.1 m for the flier, 0.3 m for the walker; controls blackout at most 50 ms) **is not met today at the worst timing at 50 ms and 100 ms** (fliers +2.46 and +4.69 m, walkers +0.53 and +1.20 m, blackouts 152 and 300 ms) **and is met at 0 ms**. Stages 63c-2 and 63c-3 are the ones to close it.
+
+### A vehicle turned at the border: the script takes the driver's controls through a crossing, and at a delay the turn is late by about 1.5 delays
+
+`crossing-vehicle.lsl` gained a `STEERABLE` variant (the guards' script runs the same lines as before): the sled asks its driver for `PERMISSION_TAKE_CONTROLS` (granted at once for a seated avatar), takes `CONTROL_ROT_LEFT` with `pass_on` true, and when the key goes down it turns left with the angular motor for 0.6 s, once.
+The harness holds the key down for a second (an update every 50 ms) (a) in open air, early enough for the one-second window to end before the border (1.6 x the speed plus the round trip plus 8 m before it) and (b) when the vehicle passes the border by the viewer's own view. **The finding the brief asked for: the vehicle script does
+receive the driver's controls through a crossing today**: the rider's controls are registered again at its root in the region entered (`ContinueSitAsRootAgent`, `OnCrossedAvatarReady`) and a turn command at the border is taken and turned on in all 12 crossings at 0 ms and all 12 at 100 ms (**the question is not whether, but when**). The heading change and the sideways offset are read **1 s plus two one-way delays after the command**
+(the same time in open air and at the border; the viewer's own clock), 3 crossings each way per cell, 48 crossings, all clean (load 0.6 to 3.9):
+
+| vehicle | one-way ms | open air: heading change deg | at the border: heading change deg | heading error deg | open air: offset m | at the border: offset m | offset error m | blackout of the turn key at the border ms min / median / max |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 20 m/s | 0 | +25.1 | +25.7 | +0.6 | 3.70 | 3.74 | +0.04 | -1 / 0 / 26 |
+| 40 m/s | 0 | +25.6 | +26.5 | +0.8 | 7.58 | 7.72 | +0.15 | 0 / 0 / 51 |
+| 20 m/s | 100 | +25.2 | +15.1 | **-10.1** | 3.73 | 1.38 | **-2.35** | 150 / 151 / 202 |
+| 40 m/s | 100 | +25.6 | +13.7 | **-11.9** | 7.61 | 2.58 | **-5.03** | 151 / 160 / 202 |
+
+- **At 0 ms a turn at the border is as good as in open air** (heading within 1 degree, offset within 0.15 m): ADR 0045's row "within 2 degrees and 1 m" is already met on loopback. **At 100 ms it is not met**: the key reaches the vehicle's script 150 to 200 ms after it could have (the blackout column, region B applying it, in all 12), so at the time the open-air turn is done the vehicle's turn is still going:
+  12 degrees and 5 m behind at 40 m/s. (The harness reads a fixed time after the command, so a late turn shows as a smaller change; the turn's settled heading, 1 s after the window, is 40 to 43 degrees in the 0 ms cells and 34 to 43 at 100 ms.) The row's "Today" cells: **0 ms: +0.8 degrees and +0.15 m; 100 ms: -11.9 degrees and -5.03 m** (40 m/s; 50 ms was not run).
+- **Not asked for, seen**: the 40 m/s vehicle that turned left in open air and then crossed (at about 25 degrees to the border) had pops of 0.9 to 1.2 m eastwards and 1.8 to 2.9 m westwards (the guards' limit for a straight 40 m/s crossing is 1.8 m; 20 m/s: 0.4 to 0.6 m both ways). The guards drive no turned vehicle at 40 m/s; the westward excess is not explained.
+
+
+### The 250 ms row: every crossing clean, the margin to the viewer's one-second cap is about 0.46 s
+
+The latency characterisation at 250 ms one way for walking, flying and the 40 m/s vehicle (3 crossings each way, 18, all clean, load 0.65 to 3.5):
+
+| scenario | crossings | outcomes | pop m | dip m | speed change m/s | border to first update s | longest gap in window s | viewer_arrival ms | not simulated (est.) ms |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| walk @250 ms | 6 | 6 clean | 0.04 to 0.18 (medians 0.08 A to B, 0.16 B to A) | 0.00 | +0.00 | 0.531 / 0.541 / 0.582 | 5.38 / 5.39 / 5.43 | 502 / 502 / 508 | 503 / 504 / 552 |
+| fly @250 ms | 6 | 6 clean | 0.45 / 0.48 / 0.52 | 0.00 | +0.00 | 0.518 / 0.539 / 0.561 | 2.65 / 4.04 / 4.06 | 501 / 502 / 505 | 503 / 503 / 509 |
+| vehicle 40 m/s @250 ms | 6 | 6 clean | 0.48 / 0.60 / 0.88 | 0.00 | +0.45 / +0.68 / +1.04 | 0.000 / 0.033 / 0.121 | 0.96 / 0.97 / 0.99 | 501 / 501 / 502 | 502 / 503 / 503 |
+
+- **The window is two one-way delays plus a millisecond or two, as at 50 and 100 ms** (`viewer_arrival` 501 to 508 ms; `upgrade` 0.3 to 1.0 ms) and **the neighbour's dead reckoning still hides it for steady motion**: the walk's pop 0.08 m, the flier's 0.48 m, the vehicle's 0.60 m are the 0 ms values.
+- **The avatar's first update from the region entered comes 0.52 to 0.58 s after the border, which is 2L plus 25 to 80 ms; the viewer stops extrapolating a body at one second past the border, so the cap is reached at about 470 ms one way (the ADR said about 450) for an avatar**, a margin of 0.42 to 0.48 s at 250 ms. **For the avatar on a vehicle** the first update from the region entered was 0.654 s after the vehicle passed the border
+  in the run's first crossing (the harness note), 2L + 0.15 s: its cap is at about 425 ms. ADR 0045's row ("every crossing clean at 250 ms one way") **holds today**: nothing to fix at 250 ms.
+- A **cold first crossing** shows in the vehicle's transit (23.9 ms to the send, 55 ms to the add, 54 ms of interpolation: the first object crossing of the run) and in `prepare` of that crossing (84 ms before the suspend: the wait for the object).
+
+### An avatar wearing 10 attachments, 5 with scripts, arrives
+
+(Walking across, 3 each way, 6 crossings; each in a session of its own that first wears the attachments, because **a login restores only one of the attachments a session wore** (found while building this: 10 attached, 1 came back after a log-out and in: the other nine were not in the avatar's stored appearance; not investigated: the harness does not need it). Every script is a new asset, so each is compiled for the first time in the
+region it arrives in; the first crossing east is also the first object crossing into that region process. Load 0.8 to 1.6.)
+
+| crossing | direction | attachments that came | `attachments` phase ms | scripts started | each script's start after its request ms (min / median / max) | the phase plus the longest start ms |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 (the first into B: a fresh process) | A to B | 10 | 43.4 | 5 | 22 / 31 / 32 | 76 |
+| 2 (the first into A for these scripts) | B to A | 10 | 29.1 | 5 | 11 / 13 / 30 | 59 |
+| 3 | A to B | 10 | 7.6 | 5 | 2 / 5 / 55 | 63 |
+| 4 | B to A | 10 | 8.9 | 5 | 3 / 6 / 44 | 53 |
+| 5 | A to B | 10 | 12.2 | 5 | 2 / 8 / 43 | 55 |
+| 6 | B to A | 10 | 8.4 | 5 | 2 / 4 / 43 | 52 |
+
+- **The `attachments` phase of the arrival is 8 to 43 ms for ten attachments** (median 10.6 ms), against the 0.4 ms of 63a's avatar with none and the brief's estimate of 1 to 15 ms (inventory reads are inside it): the first crossing into a fresh region process is 43 ms, the others 7.6 to 29. It runs inside `upgrade`, which runs before the release: it lengthens the time nobody simulates the avatar by that much (up to 43 ms here).
+- **A script is running 2 to 55 ms after its start was asked for** (a crossed script is loaded from its asset and compiled in the region entered since 63b; no bytecode crosses): the first into a region 22 to 32 ms, then 2 to 55 ms, **the whole set 52 to 76 ms after the root began to rez the attachments**. **This does not justify a script pre-warm** (ADR 0045's Alternatives) **or a question about bytecode on the wire** (ADR 0046): a resident whose scripts
+  start 50 to 80 ms after the avatar arrives would not notice it, and a region that has not run a script before does it in 22 to 32 ms each. What it does say is that the last two of the five scripts started 43 to 55 ms after their request in five of the six crossings, which looks like the loader working through them in turn (not checked); with 20 scripted attachments that could be some hundred ms, the number to look at again if a viewer test with many scripted attachments is ever added.
+
+
+### The spike's bounce, and a harness that stays honest on a loaded machine
+
+ADR 0045's spike ended with the first stop at the border bouncing 8.5 m back inside the region it was leaving and the harness then failing to connect the viewer to the neighbour. **What was found:**
+
+- **The key release does not make a body drift back.** 114 stops (the 108 above and 6 more under an artificial load, below) with the key let go in open air, at the border and timed to the crossing: none bounced, none was refused (the regions' `rolled_back` and `failed` ends: none), and the open-air stops rested 0.0 to 0.4 m (a flier) and -0.1 to 0.2 m (a walker) from the release at 0 ms.
+- **The 8.5 m was a refused crossing's bounce-back.** A crossing that fails after it began puts the avatar back inside the edge by **twice its velocity** (`TransitBeginState`: `pos + (-velocity x 2)`), 7.7 m for a walker at 3.84 m/s, plus the 0.8 m it had gone past the line: 8.5 m. That the spike's walk at the border was refused or rolled back and bounced is the reading that fits the number (the spike's own logs are gone): the bounce of a crossing that did not happen, not a stop.
+- **What stops a crossing, and then the harness, is the machine.** The first attempt at the 250 ms row met loads of 13 to 17 at its third crossing (another process of the owner's machine: the run's own load is about 2 to 4): that crossing "stuck at the border" (the leaving region logged `suspend` and nothing after), a login took **21 s** (`[BASE HTTP SERVER]: Slow handling of 100 POST /xmlrpc/expect_user ... took 21453ms`), and from then on **every login failed with "The requested region is not available and
+  no alternative login region could be found. (Grid down?)" for the remaining 15 crossings and 13 minutes, although the load had fallen back to 1.5 to 4**: the same signature as the spike. **Not explained**: CPU load alone does not do it (40 busy loops, a load of 27 to 44 for 2.7 minutes: all 6 stops at the border crossed, in 6 to 62 ms each, nothing refused), so something else that ran on the machine then stalled the regions' HTTP server and left the world broken; the
+  user server's answer says the region was not available, and I did not find why it stayed so.
+- **What the committed scenarios do about it**: every characterisation starts each crossing only when the one-minute load is under 4 (`WaitForQuietMachine`, at most 20 minutes, `HALCYON_CROSSING_QUIET_WAIT_MINUTES`; the load at each crossing is a column of every table), retries a crossing the harness could not make or a region refused once (and says so in the run's note), counts a refused crossing as refused and not as a stop (the outcome `refused: rolled_back (reason)`), and **stops with a clear failure after three crossings in a row that could not be made** instead of running the
+  rest of the cell against a broken world. The guards are unchanged (they assert; a crossing that fails fails them).
+
+### The cost of the harness additions
+
+The guards' ten tests run in 19.8 minutes (one fixture of four tests each at most 6 minutes; the world starts in about a minute per fixture; **unchanged**: the additions do not touch the guards' path but for a recorder field and the quiet wait, which a guard does not call). The characterisations, on a quiet machine, 3 crossings each way per cell: the stop 25.7 minutes for the open-air and
+border placements (72 crossings at three delays) and 11.1 for the timed one (36), the turn 24.8 minutes (48 crossings), the attachments 4.1 (6 crossings, each wearing 10 attachments first), the 250 ms row 9.0 (18). About 20 to 25 seconds a crossing on foot, 35 to 50 for a vehicle, 25 more to wear the attachments. None of them is in the viewer run (`[Explicit]`: `CrossingSmoothnessTargetsTests` is listed in the runner's `EXPLICIT_TESTS` with its three tests).
+
+### What this fills in ADR 0045's acceptance table (the "Today" cells; the ADR's own text is not edited, see its "Notes after stage 63c-0")
+
+| Measure | Today 0 ms | Today 50 ms | Today 100 ms | |
+| --- | --- | --- | --- | --- |
+| `prepare` of an avatar on foot | 0.4 / 19.4 / 29.8 ms (the sum of `suspend` 0.0 / 0.0 / 0.7 and `flush` 0.4 / 19.4 / 29.7; 30 crossings) | the same | the same | **measured** |
+| Extra overshoot, flier, at the border (b) / timed to the crossing (c) | +0.04 / +0.05 m | +0.36 / **+2.46 m** | +1.08 / **+4.69 m** | **measured** (inferred: 0.3, 2.6, 4.9) |
+| The same for a walker | +0.05 / +0.12 m | +0.02 / **+0.53 m** | +0.14 / **+1.20 m** | **measured** (inferred: 0.1, 0.6, 1.2) |
+| Controls blackout (flier; (b) median / (c) median, range) | 0 / 25 (0 to 103) ms | 50 / 152 (0 to 201) | 76 / 300 (300 to 354) | **measured** (inferred: 18, 218, 418: 3L at worst, not 4L) |
+| A vehicle at 40 m/s turned at the border: heading error and offset 1 s (+ 2L) after | +0.8 degrees, +0.15 m | (not run) | **-11.9 degrees, -5.03 m** | **measured** (20 m/s: +0.6 degrees, +0.04 m; -10.1 degrees, -2.35 m) |
+| Crossing pop of the vehicle at 40 m/s | 0.61 / 0.69 m (this run, 6 crossings) | | | the object's transit time (0.5 ms warm, 0.02 m) is **not** the cause; see above |
+| 250 ms one way | every crossing clean (18 of 18); border to the first update 0.52 to 0.58 s | | | **measured**; the viewer's cap is reached at about 470 ms one way (avatar) and 425 (a rider) |
+| Attachments (10, 5 scripted) | `attachments` 7.6 to 43.4 ms; scripts running 52 to 76 ms after the root began to rez | | | **measured**; no pre-warm needed |
+
 
 ## Known limits
 
