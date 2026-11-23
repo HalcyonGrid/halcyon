@@ -97,9 +97,16 @@ namespace Halcyon.WireCompare.Signature
             SignatureWriter.WriteHeader(first.Header, output);
             int index = 0;
             RunResult second = Run(capture, options, adopt: first.State.Aliases, record => SignatureWriter.WriteRecord(record, ++index, output));
-            if (second.Records != first.Records || second.Header.Packets != first.Header.Packets || !second.State.Aliases.SameShapeAs(first.State.Aliases))
-                throw new InvalidOperationException("The two reads of the capture disagree (the file changed while it was reduced).");
+            if (second.Records != first.Records || !SameCounters(first.Header, second.Header) || !second.State.Aliases.SameShapeAs(first.State.Aliases))
+                throw new CaptureChangedException();
             return (first.Header, second.Records);
+        }
+
+        /// <summary>The header's counters and date of the two reads: the first read's header is the one written, so anything the second read counts differently means the file changed.</summary>
+        private static bool SameCounters(SignatureHeader a, SignatureHeader b)
+        {
+            return a.Packets == b.Packets && a.Skipped == b.Skipped && a.Fragments == b.Fragments && a.DecodeFailures == b.DecodeFailures && a.OtherCircuits == b.OtherCircuits
+                && a.OtherTraffic == b.OtherTraffic && a.OverLimit == b.OverLimit && a.Date == b.Date;
         }
 
         private static RunResult Run(Stream capture, ReduceOptions options, AliasTable adopt, Action<SignatureRecord> sink)

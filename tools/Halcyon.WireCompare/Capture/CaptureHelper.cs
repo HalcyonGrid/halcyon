@@ -91,8 +91,8 @@ namespace Halcyon.WireCompare.Capture
                 throw new CaptureRefusedException("Neither dumpcap nor tcpdump is on the PATH. Install one (the wireshark-common or tcpdump package) and run again.");
             }
 
-            string directory = RealPath(Path.GetFullPath(request.Directory));
-            string tree = WorkTreeContaining(directory);
+            string directory = PrivatePaths.RealPath(Path.GetFullPath(request.Directory));
+            string tree = PrivatePaths.WorkTreeContaining(directory);
             if (tree != null)
             {
                 throw new CaptureRefusedException("The capture directory is inside a git work tree (" + tree + "). A raw capture holds a live session's credentials and must never be near a repository: "
@@ -180,43 +180,6 @@ namespace Halcyon.WireCompare.Capture
             }
 
             return (null, false);
-        }
-
-        /// <summary>The path with every symbolic link in it followed as far as it exists, so a link into a work tree is judged by where it leads.</summary>
-        private static string RealPath(string full)
-        {
-            string[] parts = full.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries);
-            string current = Path.DirectorySeparatorChar.ToString();
-            for (int i = 0; i < parts.Length; i++)
-            {
-                string next = Path.Combine(current, parts[i]);
-                FileSystemInfo info = System.IO.Directory.Exists(next) ? new DirectoryInfo(next) : new FileInfo(next);
-                if (info.Exists || info.LinkTarget != null)
-                {
-                    FileSystemInfo target = info.ResolveLinkTarget(returnFinalTarget: true);
-                    if (target != null)
-                        next = target.FullName;
-                }
-
-                current = next;
-            }
-
-            return current;
-        }
-
-        /// <summary>The nearest enclosing directory that has a <c>.git</c> (a directory, or the file a linked work tree has), or null.</summary>
-        private static string WorkTreeContaining(string directory)
-        {
-            string current = directory;
-            while (!string.IsNullOrEmpty(current))
-            {
-                string git = Path.Combine(current, ".git");
-                if (System.IO.Directory.Exists(git) || File.Exists(git))
-                    return current;
-                current = Path.GetDirectoryName(current);
-            }
-
-            return null;
         }
 
         [DllImport("libc", SetLastError = true)]

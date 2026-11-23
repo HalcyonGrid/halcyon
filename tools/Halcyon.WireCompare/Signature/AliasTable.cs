@@ -145,7 +145,7 @@ namespace Halcyon.WireCompare.Signature
             {
                 // The second read of a capture: the slot is the same one the first read made, and its name is already final.
                 if (_slots.Count >= _adopted._slots.Count || _adopted._slots[_slots.Count].Kind != kind)
-                    throw new InvalidOperationException("The two reads of the capture disagree (the file changed while it was reduced).");
+                    throw new CaptureChangedException();
                 slot.Reference.Name = _adopted._slots[_slots.Count].Reference.Name;
             }
 
