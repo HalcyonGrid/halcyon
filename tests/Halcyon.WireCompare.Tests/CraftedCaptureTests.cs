@@ -88,6 +88,69 @@ namespace Halcyon.WireCompare.Tests
             Assert.That(after - before, Is.LessThan(8 * 1024 * 1024));
         }
 
+        /// <summary>A zero-coded packet whose body expands far past any packet (and a few other malformed bodies), as a datagram.</summary>
+        private static byte[][] MalformedDatagrams()
+        {
+            byte[] bomb = new byte[1200];
+            bomb[0] = 0x80;
+            bomb[4] = 1;
+            bomb[6] = 0x01;
+            for (int i = 7; i + 1 < bomb.Length; i += 2)
+            {
+                bomb[i] = 0;
+                bomb[i + 1] = 255;
+            }
+
+            byte[] shortBody = new byte[] { 0x80, 0, 0, 0, 2, 0, 0x01, 0, 7 };
+            byte[] zeros = new byte[300];
+            zeros[0] = 0x80;
+            zeros[4] = 3;
+            zeros[6] = 0xFF;
+            zeros[7] = 0xFF;
+            zeros[8] = 0;
+            zeros[9] = 4;
+            return new[] { bomb, shortBody, zeros };
+        }
+
+        [Test]
+        public void A_zero_coded_bomb_prints_nothing_to_the_terminal_beyond_the_tools_own_lines()
+        {
+            // LibreMetaverse's static logger writes a decoding error, with the first bytes of the packet, to standard output from a thread of its own, so a redirect inside this process cannot see it: the tool
+            // is run as a process, as an owner runs it. Packet bytes are a capture's content; none may reach the terminal.
+            string dll = typeof(Program).Assembly.Location;
+            string host = Environment.ProcessPath;
+            if (!File.Exists(dll) || host == null || !Path.GetFileNameWithoutExtension(host).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
+                Assert.Ignore("the tool cannot be started as a process from here");
+
+            string dir = Path.Combine(Path.GetTempPath(), "wire-compare-" + Path.GetRandomFileName());
+            Directory.CreateDirectory(dir);
+            try
+            {
+                SessionBuilder s = new SessionBuilder();
+                foreach (byte[] datagram in MalformedDatagrams())
+                    s.RawIn(datagram).Advance(10);
+                string capture = Path.Combine(dir, "bomb.pcapng");
+                File.WriteAllBytes(capture, s.ToPcapng());
+                System.Diagnostics.ProcessStartInfo start = new System.Diagnostics.ProcessStartInfo(host) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+                foreach (string a in new[] { dll, "reduce", capture, "--scenario", "bomb", "--grid", "halcyon", "--run", "1", "--halcyon-commit", "abc1234", "-o", Path.Combine(dir, "sig.jsonl") })
+                    start.ArgumentList.Add(a);
+                using System.Diagnostics.Process p = System.Diagnostics.Process.Start(start);
+                System.Threading.Tasks.Task<string> error = p.StandardError.ReadToEndAsync();
+                string output = p.StandardOutput.ReadToEnd();
+                Assert.That(p.WaitForExit(60_000), Is.True);
+                Assert.That(p.ExitCode, Is.Zero, error.Result);
+                string[] lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+                Assert.That(lines, Has.Length.EqualTo(2), "the tool's own two lines and nothing else: " + output);
+                Assert.That(lines[0], Does.Contain("decode failures"));
+                Assert.That(lines[1], Does.StartWith("The capture is a live credential"));
+                Assert.That(error.Result, Is.Empty, "nothing on standard error");
+            }
+            finally
+            {
+                Directory.Delete(dir, true);
+            }
+        }
+
         [Test]
         public void A_zero_coded_bomb_is_bounded()
         {

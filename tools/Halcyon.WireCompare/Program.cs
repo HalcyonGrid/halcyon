@@ -37,6 +37,7 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
 
         public static int Run(string[] args, TextWriter output, TextWriter error)
         {
+            QuietLibrary.Ensure();
             if (args == null || args.Length == 0)
             {
                 error.Write(Usage);
