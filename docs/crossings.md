@@ -389,7 +389,7 @@ retried is counted in the outcomes of the artifact (**none was**: all 108 comple
 | fly | 0 | 0.19 | 0.23 | +0.04 | 0.24 | +0.05 | -0 / 0 / 1 | 0 / 25 / 103 |
 | fly | 50 | 1.56 | 1.93 | +0.36 | 4.02 | **+2.46** | -0 / 50 / 52 | 0 / 152 / 201 |
 | fly | 100 | 3.09 | 4.17 | +1.08 | 7.78 | **+4.69** | 49 / 76 / 103 | 300 / 300 / 354 |
-| walk | 0 | -0.01 | 0.04 | +0.05 | 0.11 | +0.12 | -1 / 0 / 0 | 0 / 50 / 57 |
+| walk | 0 | -0.01 | 0.04 | +0.05 | 0.11 | +0.12 | 0 / 0 / 0 | 0 / 50 / 57 |
 | walk | 50 | 0.46 | 0.47 | +0.02 | 0.99 | **+0.53** | -0 / 0 / 3 | 0 / 152 / 199 |
 | walk | 100 | 0.76 | 0.90 | +0.14 | 1.96 | **+1.20** | -1 / -0 / 2 | 0 / 150 / 354 |
 
@@ -472,6 +472,9 @@ ADR 0045's spike ended with the first stop at the border bouncing 8.5 m back ins
 
 The guards' ten tests run in 19.8 minutes (one fixture of four tests each at most 6 minutes; the world starts in about a minute per fixture; **unchanged**: the additions do not touch the guards' path but for a recorder field and the quiet wait, which a guard does not call). The characterisations, on a quiet machine, 3 crossings each way per cell: the stop 25.7 minutes for the open-air and
 border placements (72 crossings at three delays) and 11.1 for the timed one (36), the turn 24.8 minutes (48 crossings), the attachments 4.1 (6 crossings, each wearing 10 attachments first), the 250 ms row 9.0 (18). About 20 to 25 seconds a crossing on foot, 35 to 50 for a vehicle, 25 more to wear the attachments. None of them is in the viewer run (`[Explicit]`: `CrossingSmoothnessTargetsTests` is listed in the runner's `EXPLICIT_TESTS` with its three tests).
+
+**The guards were run twice on 2026-11-23.** First, all ten, **10 of 10 passed** (19.8 minutes; the load at the 60 crossings 0.98 to 28.8, median 2.7; the one at 28.8 was a stray burst of the owner's machine). Then again on the final harness, with the owner's viewer and another worktree's build running on the machine (the load was 5 to 52 for the whole run, which the brief's "quiet machine" excludes; it was waited for for 20 minutes and did not come): **7 passed and 3 failed**, the
+vehicle guards that came after the load rose, **each with the harness's world-broken signature** ("the viewer did not connect", "The requested region is not available ... (Grid down?)"), not with a crossing outside its limits; the three were run again at a load of 3.9 to 19 and **passed**. That is the failure described in "The spike's bounce": a guard does not wait for a quiet machine or retry (it asserts), so on a loaded machine it can fail for the world and not for the crossing; read its failure message before its numbers.
 
 ### What this fills in ADR 0045's acceptance table (the "Today" cells; the ADR's own text is not edited, see its "Notes after stage 63c-0")
 
