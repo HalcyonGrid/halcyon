@@ -17,6 +17,8 @@ namespace Halcyon.WireCompare.Compare
     {
         private const string WholeRun = "(run)";
 
+        private const string NoPhaseInBoth = "No phase is in both signatures (their markers differ): only the whole run could be compared, and that is not the comparison of a scenario. Compare runs made from the same scenario file.";
+
         /// <summary>The sections of the report, in order. A new kind of record in a signature (stage C: the viewer's own record of each update it applied) adds a section here and a case in <see cref="SignatureLoader"/>.</summary>
         public static IReadOnlyList<ReportSection> Sections { get; } = new ReportSection[]
         {
@@ -83,6 +85,16 @@ namespace Halcyon.WireCompare.Compare
             }
 
             Verdict verdict = compared == 0 ? Verdict.NotComparable : findings.Select(f => f.Verdict).Aggregate(Verdict.Same, VerdictText.Worse);
+
+            // Two signatures that both have markers and share none could only be compared as a whole: that is not the comparison of a scenario, and "same" would read as success. A difference of the whole run stays a difference.
+            bool noNamedPhase = runA.HasMarkers && runB.HasMarkers && pairs.All(p => p.Name == WholeRun || p.Name == RunData.StartPhase);
+            if (noNamedPhase)
+            {
+                warnings.Insert(0, NoPhaseInBoth);
+                if (verdict != Verdict.Different)
+                    verdict = Verdict.NotComparable;
+            }
+
             int tolerable = findings.Count(f => f.Verdict == Verdict.Tolerable);
             int different = findings.Count(f => f.Verdict == Verdict.Different);
             int notComparable = findings.Count(f => f.Verdict == Verdict.NotComparable);
@@ -92,7 +104,7 @@ namespace Halcyon.WireCompare.Compare
                 Verdict = verdict,
                 Report = report,
                 ExitCode = verdict == Verdict.Different ? 1 : verdict == Verdict.NotComparable ? 2 : 0,
-                Refusal = verdict == Verdict.NotComparable ? "Nothing in the two signatures could be compared." : null,
+                Refusal = verdict == Verdict.NotComparable ? (noNamedPhase ? NoPhaseInBoth : "Nothing in the two signatures could be compared.") : null,
                 Findings = findings,
                 Warnings = warnings,
                 Summary = VerdictText.Of(verdict) + " (" + tolerable.ToString(CultureInfo.InvariantCulture) + " tolerable, " + different.ToString(CultureInfo.InvariantCulture) + " differences, "

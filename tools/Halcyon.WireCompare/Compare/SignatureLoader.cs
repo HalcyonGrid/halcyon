@@ -50,7 +50,7 @@ namespace Halcyon.WireCompare.Compare
 
     internal sealed class PhaseInfo
     {
-        /// <summary>The marker's name, numbered (<c>walk#2</c>) when it comes again; <c>start</c> for the span before the first marker.</summary>
+        /// <summary>The marker's name, numbered (<c>walk#2</c>) when it comes again; <c>(start)</c> for the span before the first marker.</summary>
         public string Name { get; init; }
 
         /// <summary>The first packet of the phase and one past the last.</summary>
@@ -228,7 +228,10 @@ namespace Halcyon.WireCompare.Compare
 
         public List<Pk> Packets { get; } = new List<Pk>();
 
-        /// <summary>Phase 0 is <c>start</c>, the span before the first marker; every marker begins the next.</summary>
+        /// <summary>The name of phase 0, the span before the first marker. No marker can have it (a marker name is lower-case letters, digits and hyphens), so a marker called <c>start</c> is a phase of its own.</summary>
+        public const string StartPhase = "(start)";
+
+        /// <summary>Phase 0 is <see cref="StartPhase"/>, the span before the first marker; every marker begins the next.</summary>
         public List<PhaseInfo> Phases { get; } = new List<PhaseInfo>();
 
         public List<OwnSample> Own { get; } = new List<OwnSample>();
@@ -490,7 +493,7 @@ namespace Halcyon.WireCompare.Compare
             public void OnHeader(SignatureHeader header)
             {
                 _run.Header = header;
-                _run.Phases.Add(new PhaseInfo { Name = "start" });
+                _run.Phases.Add(new PhaseInfo { Name = RunData.StartPhase });
                 _run.Shapes.Add(new Dictionary<string, MessageAgg>(StringComparer.Ordinal));
             }
 

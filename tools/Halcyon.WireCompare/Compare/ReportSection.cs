@@ -134,7 +134,7 @@ namespace Halcyon.WireCompare.Compare
             if (phaseName.StartsWith("login", StringComparison.Ordinal) || phaseName.StartsWith("tp", StringComparison.Ordinal))
                 return true;
             bool scenario = IsSequenceScenario(A.Header.Scenario) || IsSequenceScenario(B.Header.Scenario);
-            return scenario && (phaseName == "(run)" || phaseName == "start");
+            return scenario && (phaseName == "(run)" || phaseName == RunData.StartPhase);
         }
 
         private static bool IsSequenceScenario(string label)

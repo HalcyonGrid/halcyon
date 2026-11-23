@@ -103,7 +103,7 @@ which writes classic pcap). `reduce` reads either format. Scenario and grid labe
 
 A marker is a line of chat on **channel 7041** (ADR 0041's number plus 7000) that matches `mark <name>` with `<name>` made of `a-z`, `0-9` and `-`, up to 32 characters. The owner types
 `/7041 mark walk-start` on a manual run; the driver of the later stages sends them. The reducer keeps exactly such a line, from the viewer, and writes it as a marker record after its packet. **Every other chat, on any
-channel, is a length.** The same text on channel 0 or 7042 is not a marker. Phases are the spans between markers; the span before the first marker is `start`.
+channel, is a length.** The same text on channel 0 or 7042 is not a marker. Phases are the spans between markers; the span before the first marker is `(start)` (in brackets, so that no marker, which is lower-case letters, digits and hyphens, can be called that: a marker named `start` is a phase of its own).
 
 ## What a signature is
 
@@ -390,10 +390,10 @@ The comparer has one signature per side. To compare several runs, compare them i
 
 ### What it compares
 
-The markers give the **phases**: the span before the first marker is `start`, and each marker begins the next one (a marker name used twice is numbered, `walk`, `walk#2`). Phases are paired by name. When both signatures have markers, every phase they share is compared; a phase on one side
-only is listed as not comparable. When one of them has no markers, or neither has, only the whole run, `(run)`, is compared, because a `start` that is the whole run set beside the first span of a marked one would compare two different things. The whole run is compared as well as the phases.
+The markers give the **phases**: the span before the first marker is `(start)`, and each marker begins the next one (a marker name used twice is numbered, `walk`, `walk#2`). Phases are paired by name. When both signatures have markers, every phase they share is compared; a phase on one side
+only is listed as not comparable. When one of them has no markers, or neither has, only the whole run, `(run)`, is compared, because a `(start)` that is the whole run set beside the first span of a marked one would compare two different things. The whole run is compared as well as the phases. **When both signatures have markers and not one marker is in both** (the two were made from different scenario files, or the markers were typed differently), only the whole run could be compared, and that is not the comparison of a scenario: the verdict is `not comparable`, the exit code 2 and the report (still written) says why; a difference of the whole run is still reported as a difference (exit 1).
 
-Each phase is compared in these sections (`Sequence` only in the phases whose name starts with `login` or `tp`, and, for a scenario named so, in the whole run and in `start`):
+Each phase is compared in these sections (`Sequence` only in the phases whose name starts with `login` or `tp`, and, for a scenario named so, in the whole run and in `(start)`):
 
 | Section | What it compares |
 | --- | --- |
@@ -435,10 +435,10 @@ A difference is a lead, never a verdict on the code. The report is deterministic
 | same | nothing differs, or only by less than the measurement can resolve (equal numbers) | 0 |
 | tolerable difference | a difference within the tolerance of the threshold table below: noted, not a lead | 0 |
 | difference | a difference beyond the tolerance: a lead into the code, the viewer or the network | 1 |
-| not comparable | the two signatures do not both hold what this comparison needs (a share-safe signature, no markers on one side, no own updates, a time resolution too coarse): listed, and never counted as a difference | 2 only when nothing at all could be compared |
+| not comparable | the two signatures do not both hold what this comparison needs (a share-safe signature, no markers on one side, no own updates, a time resolution too coarse): listed, and never counted as a difference | 2 only when nothing at all could be compared, or when both have markers and no phase is in both (the whole run alone is not a comparison of a scenario) |
 
 Exit code 0 is same or tolerable differences (every comparison made was within its tolerance). Exit code 1 is one difference or more. Exit code 2 is a refusal: a signature that cannot be read, a schema this tool does not read, a scenario that is not the one asked for, a report that
-would be written inside a work tree or over a signature, or two signatures with nothing in common to compare. The verdict of a section, of a phase and of the run is the worst of its comparisons; "not comparable" never makes a verdict worse, it only says what was not compared.
+would be written inside a work tree or over a signature, or two signatures with nothing in common to compare (including two that both have markers and share none: an unpairable comparison does not read as "same" and exit 0, which a script takes for success; the report is written all the same). The verdict of a section, of a phase and of the run is the worst of its comparisons; "not comparable" never makes a verdict worse, it only says what was not compared.
 
 ## The thresholds
 
