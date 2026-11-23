@@ -7,8 +7,9 @@ the Halcyon code, not a verdict: it may be a defect, a design choice, the viewer
 
 The tool is `tools/Halcyon.WireCompare`, command name `halcyon-wire`, run with `mise run wire -- <command>`. It runs on the owner's machine against capture files, and changes no Halcyon process.
 
-> **What exists today (brief 51, stages A and B):** the capture helper (`capture`), the reader and reducer (`reduce`), a terminal summary of one run (`show`), the **comparer** (`compare`) and the **scenario kit** (`scenario`, ten scenarios with a manual procedure). The LEAP driver
-> (`viewer`, `trigger`, `run`, `drive`) arrives in stage C; the commands that do not exist yet say so.
+> **What exists today (brief 51, stages A, B and C):** the capture helper (`capture`), the reader and reducer (`reduce`), a terminal summary of one run (`show`), the **comparer** (`compare`), the **scenario kit** (`scenario`, ten scenarios with a manual procedure)
+> and the **LEAP driver** (`viewer`, `run`, `trigger` and `drive`: "Driving the viewer", below), with the viewer's own record of what it did with each update merged into the signature. **The driver has been tested against a fake viewer and nothing else:
+> the patched viewer has not been built or run by anyone yet.** "What is verified, and what is not" says exactly what that leaves open.
 
 ## The rules that keep this safe
 
@@ -108,14 +109,15 @@ channel, is a length.** The same text on channel 0 or 7042 is not a marker. Phas
 ## What a signature is
 
 JSON lines. The first line is a header; every other line is a packet or a marker. The schema is closed: the writer checks every string against the pattern of its slot and refuses to write one that does not fit, so a
-fault in the reducer stops the run instead of leaking. The records are written as they are produced and the signature is never held in memory (below, "Memory"). Schema 3 (this one) changed what positions and sequence numbers mean (below): a signature of another schema is refused by the reader and by `show`, never half read.
+fault in the reducer stops the run instead of leaking. The records are written as they are produced and the signature is never held in memory (below, "Memory"). Schema 4 (this one) added the viewer's own update record (`vrec`) and the header's `incomplete`; schema 3 had changed what positions and sequence numbers mean (below). A signature of another schema is refused by the reader and by `show`, never half read.
 
 | Line | Fields |
 | --- | --- |
-| header (`k` is `header`) | `schema` (3), `scenario`, `grid`, `run`, `tool`, `viewer` (the build, or `unknown`), `halcyon` (the commit for a Halcyon run, `none` otherwise), `date` (the capture's start **as a date only**, `unknown` with `--no-date`), `share_safe` (true for `--share-safe`), `tres` (the resolution of `t` in milliseconds, 0 for microseconds), `positions` (always `relative-per-circuit`: see `own`), `packets`, `skipped` (corrupt, truncated or not UDP), `fragments`, `decodefail`, `othercircuits` (circuits beyond the first: neighbour regions), `othertraffic` (datagrams not to or from the viewer's port), `overlimit` |
+| header (`k` is `header`) | `schema` (4), `scenario`, `grid`, `run`, `tool`, `viewer` (the build, or `unknown`), `halcyon` (the commit for a Halcyon run, `none` otherwise), `date` (the capture's start **as a date only**, `unknown` with `--no-date`), `share_safe` (true for `--share-safe`), `tres` (the resolution of `t` in milliseconds, 0 for microseconds), `positions` (always `relative-per-circuit`: see `own`), `packets`, `skipped` (corrupt, truncated or not UDP), `fragments`, `decodefail`, `othercircuits` (circuits beyond the first: neighbour regions), `othertraffic` (datagrams not to or from the viewer's port), `overlimit`, and `incomplete` (only when the driver could not finish the run: a code of the closed set `stopped`, `step-failed`, `timeout`, `refused`, `viewer-gone`, `unsupported`, `flooded` or `interrupted`) |
 | packet (`k` is `pkt`) | `t` (microseconds since the first packet), `dir` (`in` to the viewer, `out`), `circ` (numbered in order of appearance; the address and port are never written), `seq` (**relative**: the sequence number minus the first one seen on that circuit in that direction; it can be negative when an acknowledgement or a resend names a number before the capture began), `rel`, `res`, `zc`, `acks` (the number appended), `size` (wire bytes; absent in a share-safe signature for some messages), `name`, `num` (the message number, only when `name` is `?`), `acked` (the sequence numbers the packet acknowledges, appended or in a `PacketAck`, relative to the first number of the other direction), `shape`, and `own` |
 | marker (`k` is `mark`) | `t`, `name` |
 | own origin (`k` is `ownorigin`) | `t`, `circ`: the next packet's `own` position starts a new origin (see `own`) |
+| viewer update (`k` is `vrec`) | what the viewer did with one update of the owner's own avatar (below, "The viewer's own record"): `t`, `rseq`, `pid`, `kind`, `stale`, `dil`, and `vel`, `acc`, `rot`, `pos`, `pred`, `corr` where it holds them, `org` and `snap` when true. Numbers and booleans only: there is no string in it |
 
 A body that does not decode is `name: "?"` with its message number, and is counted in `decodefail`.
 
@@ -141,6 +143,21 @@ The owner's own local id is learned from the inbound `ObjectUpdate` (or `ObjectU
 A region reuses its local ids, so a block under the old number afterwards is somebody else's. `own` needs an inbound avatar block (the agent flag).
 **The order of `AgentMovementComplete` and the owner's full `ObjectUpdate`.** On the login path Halcyon sends `AgentMovementComplete` first and the owner's full update after it, so `own` is there from the start. Second Life may send them the other way round; the arrival then forgets the id that the update had just taught, and there are no `own` samples until the owner's
 next full update. That loss is harmless and never a leak. The order was **not verified** for a crossing into a neighbour that already holds a child-agent update for the owner; and a grid that sends the owner's full update on a neighbour's circuit while the owner is still in the first region makes `own` follow the update, so samples on the first circuit are lost until its next full update.
+
+### The viewer's own record (the second record kind)
+
+A capture cannot see what the viewer *did* with a packet. The patched viewer can (its `record` events, "The contract" below), and the driver merges them into the signature: one `vrec` line for each update of the **owner's own avatar** that the viewer applied or dropped. Never another avatar or object.
+
+- **Relative, like `own`.** The event carries the position in the region's frame and the wall clock. The driver turns it into a record **before anything is written** (`ViewerUpdateTracker`), so no absolute position and no absolute time is ever in the driver log or the signature. A **stay** begins with the
+  first update the viewer applied, with every change of `region_seq` (the viewer's count of circuit changes: a teleport or a crossing, when the positions are in another region's frame and the prediction is the old frame's) and after a snap. The first record of a stay carries **no position** (`org`); the following ones carry `pos` and `pred` minus that
+  first position, and `corr`, the length of `pos - pred`, which the viewer measured. A correction of more than 50 m is not a correction but a teleport, a seat or a change of frame: it is written as a `snap` with no number at all (the length of a jump is where the owner went), and the next record begins a stay. A **stale** update (the viewer dropped it) carries no number but
+  its flags. `pid` is the packet number relative to the first of its `rseq`; the numbers are per circuit and grow with the session's age, as `seq` does.
+- **Placed by the capture's clock.** The event is stamped with the wall clock (`t_us`, `CLOCK_REALTIME`, microseconds); the capture's timestamps are the same machine's clock. The reducer subtracts the **wall time of the capture's first packet**, which it never writes, and writes `t` as microseconds from it (and quantised to `--time-resolution`
+  like every `t`). The markers check the two clocks: `reduce --driver-log` sets each marker the driver sent against the same marker's packet in the capture and prints how far apart they are (a few milliseconds is the driver's pipe and the viewer's frame; more than two seconds, or a negative lag, means the two were not one machine's clock, and it says so). A record more than five seconds outside the
+  capture's span is of another run and is dropped and counted.
+- **Bounds.** A record is a few hundred bytes; the reader refuses a line that is not the closed shape (a string, a vector of the wrong length, a number beyond a million) whole, as it does every line.
+- **The comparer's section "Viewer updates"** compares the updates applied (a rate, or a count in a short phase), the share found stale, the viewer's corrections (the shares above 0.1 m and 0.5 m, the 95th percentile and the largest), the snaps, the circuit changes and the mean time dilation. A run without the record (Second Life without the patch, or a run with `record` off) is **not comparable** in this section and never a
+  difference.
 
 ### What a signature cannot see
 
@@ -399,8 +416,9 @@ Each phase is compared in these sections (`Sequence` only in the phases whose na
 | --- | --- |
 | Messages | per message name and direction: which appear on one side only (listed first), the count or rate, and the mean size. A message that occurs at most five times on both sides is an event and is compared as a count; one that streams is compared as a rate per second; a phase under a second is compared as counts |
 | Sequence | the order in which the messages first occur, with the time from the start of the phase, as a diff of the two orders. Two messages that swap places within 50 ms of each other on both sides are one burst |
-| Timing | the acknowledgement time of the reliable packets, **keyed by circuit and direction** (sequence numbers are relative per circuit and direction in schema 3, and a resend reuses the sequence number, so the time runs from the first send), the reliable packets that were never acknowledged, and the time from a request to its response for the request and response pairs of the UDP side (the table is in the tool: `ResponsePairs`) |
+| Timing | the acknowledgement time of the reliable packets, **keyed by circuit and direction** (sequence numbers are relative per circuit and direction since schema 3, and a resend reuses the sequence number, so the time runs from the first send), the reliable packets that were never acknowledged, and the time from a request to its response for the request and response pairs of the UDP side (the table is in the tool: `ResponsePairs`) |
 | Own avatar | the cadence of the own avatar's updates (mean, median, 95th percentile and longest gap), the viewer's corrections, stalls, the reported speed, the path covered, the glides, and the animations the region started for the owner, by name |
+| Viewer updates | what the viewer did with each update of the owner's own avatar (the second record kind, only in runs with the patched viewer and the driver): the updates applied and the share found stale, the viewer's own corrections (shares above 0.1 m and 0.5 m, 95th percentile, largest), snaps, circuit changes and the time dilation it was told. A run without the record is not comparable here |
 | Input | every movement key's presses and the drops between them (an input stutter), and every `SetAlwaysRun` with its value and time |
 | Reliability | the reliable share, resends and repeated sequence numbers of each direction |
 | Shape | per message, the fields set on one side and at their default on the other, and the constants that differ. A field that is absent means its default (0), so a field written in only some packets is not a constant |
@@ -478,6 +496,10 @@ the verdict of a report and never the numbers in it.
 | `SpanCount` | 1 spans | a movement key's number of presses is the scenario's; one more or less is the owner's hand |
 | `ReliableShare` | 0.05 of the packets | the share of reliable packets in a direction is set by which messages are sent and is steady to a few per cent |
 | `Resends` | 25 % or 2 packets | resends follow packet loss, which a network gives and a grid does not |
+| `ViewerStaleShare` | 50 % or 0.02 of the updates | the viewer drops an update whose packet is older than one it applied; on a healthy circuit it is rare, so the absolute allowance is small and a share beyond it is reordering or resending |
+| `ViewerCorrectionTail` | 50 % or 0.05 m | the viewer's own correction at the 95th percentile and its largest are single events of the run, and spread by half between two runs of one grid |
+| `ViewerSnapCount` | 1 snaps or circuit changes | one snap or one crossing more or less is the owner's hand; two is the grid |
+| `ViewerDilation` | 10 % or 0.05 of the dilation | the region's time dilation as the viewer is told is steady to a few per cent on a healthy region |
 
 The limits of the reader are in the same block: a signature of more than 2,000,000 records, a line longer than 1,048,576 characters, a file of more than 2 GiB and more than 200 phases are refused. The comparer reads a signature a record at a time and keeps a few words of each packet, so a signature at the reducer's default limit is read in
 modest memory.
@@ -492,7 +514,7 @@ modest memory.
 - **Viewers.** The report's header carries the viewer-build label of both runs and warns when they differ. See "Calibration" below.
 - **The Halcyon commit** of a Halcyon run is in the header; the report warns when the two Halcyon runs were taken against different commits. It does not look at the repository, so whether a run is of the *current* commit is for you to check against the commit in the header.
 - **HTTP.** A signature holds UDP only (see "What a signature cannot see"): a difference in what arrives over the event queue or a capability is not here.
-- **Records of a kind this comparer does not read** (a later schema's) are counted and left out; everything else is compared. A schema other than 3 is refused, because positions and sequence numbers changed meaning between schemas.
+- **Records of a kind this comparer does not read** (a later schema's) are counted and left out; everything else is compared. A schema other than 4 is refused, because positions and sequence numbers changed meaning between schemas.
 
 ## Privacy of a report
 
@@ -537,7 +559,7 @@ takes it down; `cross-region` walks over a region border along a fixed line. Eac
 
 ### The step vocabulary
 
-A scenario's steps are a closed set, the one the viewer patch's contract (below) can carry out, plus the two that need no patch. A step outside it is refused by the kit's tests now and will be by the driver before it starts a viewer.
+A scenario's steps are a closed set: the ones the viewer patch's contract (below) can carry out, and the ones that need no patch (the marker, a wait, a notice, a prompt for the owner, waiting for the world, and the viewer's own stock sit and stand). A step outside it is refused by the kit's tests, and by the driver before its first step.
 
 | Step | Arguments | Needs the viewer patch | What it does |
 | --- | --- | --- | --- |
@@ -551,10 +573,15 @@ A scenario's steps are a closed set, the one the viewer patch's contract (below)
 | `record` | on | yes | start or stop the viewer's per-update record of the own avatar (merged into the signature by stage C) |
 | `notify` | text (at most 200 characters) | no | one local line to the owner in nearby chat, prefixed wire:, never sent to the region |
 | `hand` | text (at most 200 characters), timeout_seconds (1 to 600) | no | the owner does the step by hand (a teleport, a chat line, a sit, an inventory action) at a prompt, and types /wire next when done; no operation of the viewer patch's contract does it |
+| `world` | timeout_seconds (1 to 600) | no | wait until the avatar is in the world (the viewer's start-up reached its last state), at once when it already is; the login of a run that starts before the viewer does |
+| `sit` | forward, left, up (metres in the avatar's frame at the start, inside the test space) | no | sit on the object nearest that place with the viewer's stock sit request; when the viewer finds none the owner sits by hand at a prompt |
+| `stand` | none | no | stand up with the viewer's stock stand request |
 
-**What the driver must do for what the contract cannot.** The contract has no teleport, no sit and stand, no chat line and no instant message. For `tp-short`, `sit-stand`, `chat-im`, `inventory-rez` and the login of the login scenarios the step is a `hand` step: the driver `notify`s the owner with the text, waits for the owner to type `/wire next` (it hears every
-`/wire` line the owner types through `listen`) and goes on, with a timeout that ends the run as incomplete. The stock operations a later stage may use for a teleport or a sit are the driver's to add to the vocabulary then, with the scenario file changed in the same commit. A `mark` is sent as chat on channel 7041 by the driver
-(the stock chat command with the channel and the text, not the patch); by hand the owner types it.
+**What the driver does for what the contract cannot.** The contract has no teleport, no chat line, no instant message and no inventory action. For `tp-short`, `chat-im` and `inventory-rez` the step is a `hand` step: the driver `notify`s the owner with the text, waits for the owner to type `/wire next` (it hears every `/wire` line the owner types through `listen`)
+and goes on, with a timeout that ends the run as incomplete. **A teleport is a `hand` step on purpose:** the viewer's stock teleport request names a region (the owner's private data, which a scenario file in a repository cannot hold) and the viewer has no stock event that says the teleport has arrived. **A sit is not:** the viewer's stock agent API has `requestSit`, which takes a
+region position and sits on the object nearest it, and `requestStand`; the `sit` step turns an offset in the avatar's frame at the start (read with `getPosition`, used for the request and forgotten) into that position. When the viewer finds no seat the run does not fail: the driver asks the owner to sit by hand and goes on when they type `/wire next`. The viewer does not say that the avatar is
+seated (that is the region's answer), so the scenario waits a few seconds after the step, as a person would. `world` waits for the avatar to be in the world: `FSTest` `status` says so, and without the patch the viewer's own start-up state events (`StartupState`, state `STATE_STARTED`) do; the login scenarios start with it, so that a run started before the viewer waits for the owner's login and
+then runs. A `mark` is sent as chat on channel 7041 by the driver through the viewer's own command dispatcher (below); by hand the owner types it.
 
 ### The manual procedure, before the driver exists
 
@@ -567,32 +594,131 @@ Every scenario stays inside one **test space**, fixed relative to the avatar's s
 inside that box; a scenario that leaves it on purpose (a teleport, a crossing) declares none and is started deliberately.
 
 The **course** is a few plain pieces **rezzed for the run and deleted after it**, so that nothing is left in the world: the wall (10 m wide, 0.5 m thick, 3 m high, 6 m in front of the start), the seat (a 0.5 m cube with a sit target, 2 m in front), a ramp (20 degrees, 8 m long) and a step (0.4 m), each at a fixed offset in the avatar's frame at the start. This
-chapter **describes** the course and does not build it: the scenarios that need a piece say so and the owner makes it by hand until stage C builds a rezzer (a worn box that rezzes the pieces and deletes them again, heard only from its owner).
+chapter **describes** the course and does not build it. **Stage C did not build the rezzer either**: the driver's scenarios need no step that places a piece (the kit has no course step), the rezzer is two LSL scripts that must be tested on a grid with a viewer, and a first run does not need it. Until it is built the owner places the pieces by hand, 6 m (the wall) and 2 m (the seat) in
+front of the avatar's start, and takes them down after. A later stage may add the rezzer (a worn box that rezzes the pieces and deletes them again, heard only from its owner) and `course` steps for the driver.
 
-### What the driver (stage C) will need from the viewer patch
+### The contract with the viewer patch, as the driver speaks it
 
-The patch is the owner's own build of Firestorm with a test patch on top; the driver detects it and falls back to stock operations when it is absent. The patch registers an event API named `FSTest`; contract version 1, as the driver will use it:
+The patch is the owner's own build of Firestorm with a small test patch on top. It registers an event API named `FSTest`; **contract version 1**, with the additive `region_seq` of the record. The driver finds it with `LLLeap` `getAPIs` and refuses a viewer whose `version` is not 1 (it says so in the viewer's log and
+exits). Without `FSTest` the driver runs the steps that need none and refuses the others before its first step.
 
-| Operation | Effect |
+**Framing (stock LEAP).** The viewer starts the driver with `--leap` and speaks to it on its standard input and output. Every message is `<length>:<LLSD>`. The viewer writes **binary** LLSD with its header, the length counting the header; the driver writes **notation** LLSD with no header, the only form the viewer's parser accepts from a child. Its
+first message is a map `{pump: <the child's reply pump>, data: {command: <the LLLeap listener's pump>, features: {...}}}`; for example (hex, 112 bytes after `112:`):
+
+```
+<? LLSD/Binary ?>\n{ k "pump" s "4f7c0d1e-reply"  k "data" { k "command" s "9a8b-leap"  k "features" {} } }
+3c3f204c4c53442f42696e617279203f3e0a 7b00000002 6b00000004 70756d70 73 0000000e 34663763306431652d7265706c79 6b00000004 64617461 7b00000002 6b00000007 636f6d6d616e64 73 00000009 396138622d6c656170 6b00000008 6665617475726573 7b00000000 7d 7d 7d
+```
+
+and a request the driver writes: `<length>:{'pump':'FSTest','data':{'op':'version','reply':'4f7c0d1e-reply','reqid':i1}}`. A request is `{pump, data: {op, ..., reply, reqid}}`; the reply comes on the reply pump with the same `reqid`. Events from a pump the driver made with `LLLeap` `newpump` (the `/wire` commands and the record) arrive as `{pump: <name>, data: <event>}`. The codec is written in the tool
+(`Leap/Llsd.cs`) rather than taken from a library, for two reasons that are tested: it is **bounded** (the viewer is untrusted input; see "What a hostile viewer can do") and its notation is exactly the grammar of the viewer's notation parser. The binary side is checked against bytes built by hand (the form above) and the notation side against an independent reader written from the parser's grammar.
+**Neither has met the viewer's own parser.**
+
+| `op` | Arguments | Reply and effect |
+| --- | --- | --- |
+| `version` | | `{ok, version: 1, viewer: "<channel> <version>"}`; the driver keeps the build string only when it fits the viewer-build alphabet, and writes `unknown` otherwise |
+| `status` | | `{ok, grid, in_world, moving, recording}`; `grid` is the viewer's grid manager's id (`agni` on Second Life, the grid's nick otherwise): the driver maps it to a label through the grid-label file and keeps only the label; no region, name or id |
+| `listen` | `pump` | each `/wire` line the owner types is posted to `pump` as `{command, args[]}`; at most 32 words; one listener. The pump must exist (`newpump`) |
+| `notify` | `text` | one local line in nearby chat, `wire: <text>`; the driver cuts to 200 printable ASCII characters first; never sent to the region |
+| `move` | `at`, `left`, `up`, `yaw` (each -1, 0 or 1; absent is 0), `seconds` (0.05 to 60) | **the reply is deferred until the move ends**: `{ok: true}`, or `{ok: false, error}`. The driver waits for `seconds` and ten more |
+| `stop` | | ends a move (whose reply is then `stopped`), clears the controls and the autopilot |
+| `fly`, `run` | `on` | flying on or off; always-run on or off |
+| `jump` | | one jump (up held 0.2 s) |
+| `record` | `on`, `pump` | while on, one event per update of the own avatar to `pump` |
+
+The errors of `move` and the others are mapped to a closed set of codes before they reach the log, and **the viewer's own words never do**: `replaced`, `stopped`, `teleport in progress` (`teleport-in-progress`), `logging out` (`logging-out`), `disconnected`, `not in world` (`not-in-world`), `no avatar or region` (`no-avatar`), `the viewer is exiting` (`viewer-exiting`), `the LEAP child exited` (`child-exited`),
+and any other text is `refused`. The **record event** has `t_us` (a real: LLSD has no 64-bit integer), `packet_id`, `region_seq`, `kind` (`terse` or `full`), `stale`, `pos`, `vel`, `acc`, `rot` (x, y, z, w), `predicted`, `correction` and `time_dilation`; the driver reads it into a closed shape and drops one that is not that shape (and counts it).
+
+**The stock operations the driver also uses**, all of them the viewer's own event APIs: `LLLeap` (`getAPIs`, `newpump`, `listen` on `StartupState`), `LLStartUp` (`postStartupState`), `LLAgent` (`getPosition`, `requestSit`, `requestStand`), `LLAppViewer` (`requestQuit`, **only** when the driver was started by an unattended run) and `LLCommandDispatcher` (`dispatch`, **only** for the marker). **The marker** is the
+chat command `chat` with the parameters `[7041, "mark%20<name>"]` and `trusted: true`: the viewer's chat handler unescapes the text and sends it as ordinary chat on that channel (it accepts channels above 0 and below its debug channel). It is not typed, so it sends no typing messages. The name is checked against the marker alphabet inside the one method that sends it, and no other text can be sent through it.
+**Not used, on purpose:** the stock `sendChat` listener (compiled out of this Firestorm), `LLWindow` key presses (the patch's `move` does not depend on the keyboard focus, which is why there is no stock `hold` step), `requestTeleport`, `requestTouch`, the autopilot, animations, nearby-avatar lists, groups and inventory.
+
+## Driving the viewer
+
+### Setting up (once, in addition to the above)
+
+1. **Build the patched viewer** from your patch tree as you build Firestorm (the patch's own README has the commands and the smoke test), and **run its smoke test first** (`--leap` with the smoke tool, `/wire smoke`): the driver adds nothing to what that proves.
+2. **Say where it is:** `export HALCYON_WIRE_VIEWER=/path/to/firestorm` (or `--viewer PATH` each time).
+3. **Name your grids** in `~/.config/halcyon-wire/grids` (or `$XDG_CONFIG_HOME/halcyon-wire/grids`): one line a grid, `viewer-grid-id = label`, for example `halcyontest = halcyon`. The id is what the viewer's grid manager calls the grid (`FSTest` `status` says it; the viewer's grid selector shows the name; the first
+   run's `halcyon-wire run` says what it found if they differ). Second Life's id, `agni`, is the label `sl` without a line, and **a line that names it as anything else is ignored**. A grid that is not in the file is the label `other`.
+4. **The results directory** (`--dir`, default `~/wire-captures` for `viewer`): the one place the capture, the driver log and the driver's status file go. It is created 0700 and refused if it is inside a work tree, is a link, is open to others or is not yours. **`viewer` and `run` must be given the same one.**
+
+### An attended run, end to end
+
+`halcyon-wire viewer` starts the owner's patched viewer with the fixed connection port and the driver as its LEAP child (it only prints the exact command unless you give `--run`; it has no password or login option, and you log in by hand), and `halcyon-wire run` takes the capture around a scenario.
+
+```sh
+# Terminal 1: the viewer, with the fixed connection port and the driver as its LEAP child. Log in by hand on the grid you mean to test.
+mise run wire -- viewer --dir ~/wire-captures --run
+#   (without --run it prints the exact command and does not run it)
+
+# Terminal 2: once the avatar stands in the cleared test space.
+mise run wire -- run walk-wall --grid halcyon --dir ~/wire-captures --runs 3 [--sig-dir ~/wire-signatures] [--share-safe --no-date --time-resolution 10]
+#   it says what to type: /wire walk-wall   in the viewer's chat bar (once for each run; it waits for the driver's end of each)
+```
+
+`run` does, in this order: it checks the scenario, the grid label, the **Halcyon commit** (for a `halcyon` grid it stamps the work tree's commit, or `--halcyon-commit`, and prints it, and warns at the end if the work tree's commit changed during the run), the private directory, and the driver's status file (a driver is attached, the avatar is in the world, the patch is there when the scenario needs it, and the
+viewer's grid maps to the label you gave); it refuses a signature name that exists; it starts the capture (`dumpcap` or `tcpdump`, as `capture`) and, if the capture program stops at once, says how to give it permission; it **tells you what to type**; it waits for the driver's own end (the outcome line of the driver's log; a timeout of the scenario's length, its prompts and three minutes); it stops the capture (SIGINT)
+and gives it a moment; it **reduces it with the driver's log merged** (`reduce --driver-log`), deletes the driver log (it holds a time of day) unless `--keep-driver-log`, and prints the signature, the compare command and **where the capture is: it stays where the helper put it (directory 0700, file 0600), and you delete it** (`rm`). Ctrl+C stops the capture and reduces nothing. A run the driver could not finish is reduced
+all the same, its header says why (`incomplete`), the comparer warns, and the exit code is 1.
+
+On Second Life the same: log in by hand, `run walk-wall --grid sl`, `/wire walk-wall`. Nothing is typed but the one `/wire` line, which the patched viewer consumes locally. (Typing it still sends the typing start and stop messages and the typing animation to the region, which a signature then holds around that line: that is why `run` can also start the scenario by itself through the trigger pipe when the viewer has no patch.)
+
+### The commands
+
+Typed in the viewer's chat bar as `/wire <command>` (so `/wire stop`, `/wire next`, `/wire list` and `/wire status` besides a scenario's name), or written to the trigger pipe, below. Anything else gets a fixed local notice that repeats none of it.
+
+| Command | Effect |
 | --- | --- |
-| `version`, `status` | the contract version and the viewer; the grid's short id, whether the avatar is in the world, whether a move runs, whether a record runs (no region, name or id) |
-| `listen` | each `/wire` line the owner types is posted to a pump as the command and its arguments; one listener |
-| `notify` | one local line to the owner in nearby chat, prefixed `wire:`, at most 200 characters, never sent to the region |
-| `move`, `stop` | hold `at`, `left`, `up`, `yaw` (each -1, 0 or 1) for 0.05 to 60 s, replying when it ends; `stop` ends it and the autopilot |
-| `fly`, `run`, `jump` | flying on or off, always-run on or off, one jump |
-| `record` | while on, one event per update of the own avatar, posted to a pump |
+| `<scenario> [runs]` | run a scenario of the catalogue 1 to 10 times, 5 seconds between runs, each run with its own driver log. A name that is not in the catalogue (a path, a name with a dot or a slash) finds nothing. A second command while one runs is told it is busy |
+| `stop` | ends the step at once (the movement is released with `FSTest` `stop`) and marks the run **incomplete** (`stopped`); the remaining runs of the command are not taken |
+| `next` | answers the prompt of a `hand` step; with none waiting, a local notice says so |
+| `list` | the scenarios, as local lines |
+| `status` | idle or running, which run, and whether it waits for `next` |
 
-The **record event** carries `t_us` (the wall clock in microseconds, the same clock a capture uses), `packet_id`, `kind` (`terse` or `full`), `stale`, `pos`, `vel`, `acc`, `rot`, `predicted` (the position before the update was applied), `correction` (the length of `pos - predicted`), `time_dilation` and `region_seq`. It is the one thing a capture cannot see: what
-the viewer did with a packet. **Stage C merges these records into a signature** as a second record kind, with times relative to the first packet and the absolute times dropped, in the closed schema.
+**Login scenarios.** Nothing can be said in chat before the avatar arrives, so the capture must start before the viewer: `run login-cold --grid halcyon --dir ~/wire-captures --start-viewer` starts the capture, then the viewer with `--purge` for a cold cache and `--scenario login-cold`; you log in by hand; the driver waits for the world (`world`), sends the markers and ends 30 seconds after arrival, and `run` stops
+the capture. The driver also logs the viewer's start-up states (`STATE_...` names only) in its own log; they are not merged into the signature, where the phases are the markers and the login itself is `start`.
 
-**Extension points for that second kind** (the comparer is built so that it is added without a rewrite): the record gets its own class in the signature's records and its own case in the signature reader and writer (a header schema number change, because a reader of schema 3 would count it as a line of a kind it does not read); the loader (`SignatureLoader.Builder.OnRecord`)
-gets a case that keeps what a section needs; and a section is a class derived from `ReportSection` and added to `Comparer.Sections`: it receives the two views of a phase, and its findings are rendered like every other. Nothing in the existing sections changes. The canary test is extended with the new record kind in the same commit.
+**A viewer without the patch** has no `/wire`. The driver then makes the **trigger pipe**, `$XDG_RUNTIME_DIR/halcyon-wire/control` (directory 0700, pipe 0600, **refusing to start** when the directory is wider, a link or not yours, or when the path is not a pipe), and `halcyon-wire trigger <scenario> [runs]`, or any of the commands above, writes one line to it. `run` uses it by itself in that case. Without the patch the scenarios that
+move the avatar are refused before their first step, the notices go to the viewer's log, and a `hand` prompt can only be answered with `trigger next`.
+
+### What the driver writes
+
+Only its **driver log** (`<scenario>-<UTC time>-<n>.driver.jsonl`, 0600, in the results directory, created new and never replacing or following anything) and the small **status file** `driver.status.json` that `run` reads (the viewer build, the contract version, the grid label, whether the avatar is in the world). The log is a closed schema of JSON lines: a header (scenario, grid label, viewer build, `attended` or `unattended`), `step` lines
+(the step's number and kind, start or end, and a code of a closed set), `mark` lines (the marker name and the wall clock it was sent at), `state` lines (a `STATE_` name), `vrec` lines (the viewer's records, **already relative**: "The viewer's own record") and an `outcome` line (`complete`, or the reason). **Never a whole LLSD message, a reply it did not ask for, a name, an id, a chat line, a region or a position.** The wall clock is in
+it, so it is deleted with the capture (`run` does it) and the signature has none.
+
+### What a hostile viewer can do
+
+The viewer is trusted to be the owner's, and read as input all the same, because the driver sits beside a directory of captures. The limits, each tested against a fake viewer that misbehaves: a length prefix of at most ten digits and a **frame of at most 4 MiB**, checked before a byte of it is read (a larger one ends the driver with a fault); LLSD nested at most 32 deep, of at most 200,000 values, with every declared size checked against the
+bytes there are before anything is allocated; at most 64 `/wire` commands and 4096 record events waiting (the rest are dropped and counted); more than **2000 unrequested messages in a second** ends the session; every request has a timeout, and the viewer closing the pipe ends the driver with exit 0. The driver **acts only on `/wire` commands and trigger lines**: a request the viewer sends it, an event on a pump it did not make, chat the viewer reports
+and a name or an id it mentions are ignored and cannot make it do anything. A scenario file with a step outside the vocabulary is refused before the first step, and the source guard test (`DriverSourceGuardTests`) holds the driver to: no socket, no process, no setting but the two directory variables, one chat (the marker), no instant message, purchase, give, delete, group or inventory operation, and the event APIs listed above.
+
+### Unattended runs: Halcyon test accounts only
+
+`run --unattended --grid halcyon` starts the viewer itself with `--grid <the viewer's grid name from the grid-label file, or --viewer-grid>` and `--autologin` (the account the viewer has saved with "remember password": **no password passes through the tool and none is on a command line**), the scenario's settings, `--purge` for a cold scenario, and `--leap` pointing at a driver that runs the scenario named on its command line and then asks the viewer to quit.
+**It refuses Second Life, in code, three times:** `run` refuses the label (`sl`, `agni`, `aditi`, `secondlife`, in any case and spelling) and the viewer's grid name before it creates a directory, starts a capture or starts a viewer (exit 3); `drive --unattended` refuses it again before it reads a byte; and the driver, once the viewer says which grid it is on, goes on **only** if the id is not Second Life's
+and the grid-label file names it as exactly the label asked for (an unknown grid is refused too), otherwise it asks the viewer to quit before a step is taken. `viewer` has no unattended mode at all. Tests hold each of the three, with a mutant for each.
+
+### The first comparison: a run sheet
+
+On the seed world (the current Halcyon build; the commit is stamped) and on your sky platform, **attended**, three runs each, the same viewer build and settings on both, with the course pieces placed by hand as the scenario's prerequisites say: `walk-wall`, `walk-flat` and `idle-60` (the catalogue has no `ramp`; the ramp piece exists in the course but no scenario uses it yet). For each: `viewer`, log in, stand in the cleared space,
+`run <scenario> --grid <halcyon|sl> --dir ~/wire-captures --runs 3 --sig-dir ~/wire-signatures/<scenario>`, then `compare` one signature of each grid. Take a Halcyon-against-Halcyon comparison first (two runs of `walk-wall` with the same viewer): the thresholds are provisional until you have seen what two runs of one grid differ by. If a `move` does not move the avatar, say so first: it is the one step
+that depends on the patch's per-frame movement, and the smoke test shows whether it works at all.
 
 ## The attended-only rule
 
-**Runs on Second Life are attended**: the owner logs in by hand on the owner's own account, stands in the cleared test space, and starts each run; the driver acts only on the commands the owner types. **There are no unattended Second Life logins**, by any tool in this repository. Unattended runs, where a tool launches the viewer and logs in, are for Halcyon test accounts
-only. The comparer and the kit work on signatures and files and contact nothing.
+**Runs on Second Life are attended**: the owner logs in by hand on the owner's own account, stands in the cleared test space, and starts each run; the driver acts only on the commands the owner types, and the owner's `/wire stop` ends it at once. **There are no unattended Second Life logins**, by any tool in this repository, no stored credential and no bot: the driver never types text into chat but the marker line, and for a teleport, a chat line, an instant
+message, an inventory action or a rez it **asks you** (`hand`). Unattended runs, where a tool launches the viewer and logs in, are for Halcyon test accounts only, and refuse Second Life as above. The comparer and the kit work on signatures and files and contact nothing.
 
-## Not built yet
+## What is verified, and what is not
 
-The LEAP driver (`viewer`, `trigger`, `run`, `drive`: stage C), which executes the scenario files, builds the course rezzer and merges the viewer's update records into a signature. See ADR 0041. A signature of the schema this tool reads is what the comparer takes; the commands that do not exist yet say so when run.
+**Verified (by tests, against a fake viewer built from the contract and from the stock sources as read, and against bytes built by hand):** the codec and the framing; every operation of the contract with its arguments, the deferred reply of `move` and every error string; every step kind; the owner's stop, a timeout, the viewer going away, the fall-back to the owner's hand; the driver log in its closed schema; the second record kind through the tracker, the
+reducer, the writer, the reader, the loader and the comparer, with a canary that seeds absolute positions and wall-clock times; the attended-only guard; a hostile viewer (an oversized frame, a frame that is not LLSD, a truncated frame, a flood of replies and of events, deep nesting); the command lines of `viewer` and `run`; the orchestration of `run` against stand-ins for the capture program and the viewer.
+
+**Not verified, because nobody has built or run the patched viewer:** that `FSTest` appears in `getAPIs`; that the viewer's parser accepts the driver's notation (the smoke tool's writer is the reference and is also untested against a viewer); that `/wire` is consumed in the real chat bar and the real LEAP delivers it; that `move` moves the avatar, that its reply comes when it should and with the error strings the contract names; that the record's
+values, rate and `region_seq` are what the contract says; that the marker dispatch (`LLCommandDispatcher` `dispatch`, command `chat`) sends chat on 7041 with that text (read from the viewer's source, not run); that `LLAgent` `requestSit` finds the course seat and that the avatar then sits (the sit target's offset is the world's, the position the driver names is the seat's centre); that `StartupState` carries `STATE_STARTED`
+at arrival and that `status` says `in_world` at the same moment; that `--leap` accepts the quoted line as built (the tokeniser is read from the source, and the tests use an independent copy of its rules); that `--autologin` and `--grid` do what the unattended path assumes; `dumpcap` and `tcpdump` keeping the mode of the file the helper made; and the thresholds. The first attended run is the test, and the smoke test comes before it.
+
+**Not built:** the course rezzer and course steps; a stock `hold` for a viewer without the patch (the patch's `move` does not depend on the keyboard focus, so a stock one would be a second path to maintain); a teleport step (see above); the `sample` step of the brief (the patch's `record` supersedes it, and a stock one would hold absolute positions); scenarios for a ramp, a jump, flying, a turn, a sit by hand with a second avatar, a bot partner, a region crossing by walking and a logout
+(the catalogue is the ten scenarios stage B built); several runs per side in one comparison; HTTP. See ADR 0041.
