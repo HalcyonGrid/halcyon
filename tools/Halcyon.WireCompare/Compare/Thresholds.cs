@@ -51,11 +51,18 @@ namespace Halcyon.WireCompare.Compare
     /// </summary>
     internal readonly struct Tolerance
     {
-        public Tolerance(double relative, double absolute)
+        public Tolerance(double relative, double absolute, [System.Runtime.CompilerServices.CallerMemberName] string name = null)
         {
             Relative = relative;
             Absolute = absolute;
+            Name = name;
         }
+
+        /// <summary>The name of the <see cref="Thresholds"/> member this tolerance is (the compiler fills it in at the declaration).</summary>
+        public string Name { get; }
+
+        /// <summary>Called with the name of every tolerance that classifies a pair. Only the tests set it: a section is shown to use the thresholds that are its own.</summary>
+        internal static Action<string> Observer { get; set; }
 
         public double Relative { get; }
 
@@ -63,6 +70,7 @@ namespace Halcyon.WireCompare.Compare
 
         public Verdict Classify(double a, double b, double slack = 0)
         {
+            Observer?.Invoke(Name);
             double difference = Math.Abs(a - b);
             if (difference <= Thresholds.EqualWithin)
                 return Verdict.Same;
@@ -210,6 +218,9 @@ namespace Halcyon.WireCompare.Compare
 
         public const int LargestCorrections = 10;
 
+        /// <summary>Rows of the shape list of a phase; the rest is counted.</summary>
+        public const int ShapeListCap = 100;
+
         /// <summary>The most distinct messages the order of first occurrences lists for one phase on one side; the rest are counted in a note.</summary>
         public const int MaxSequenceNames = 300;
 
@@ -280,6 +291,7 @@ namespace Halcyon.WireCompare.Compare
                 new ThresholdRow("ReliableShare", ReliableShare.Describe("of the packets"), "the share of reliable packets in a direction is set by which messages are sent and is steady to a few per cent"),
                 new ThresholdRow("Resends", Resends.Describe("packets"), "resends follow packet loss, which a network gives and a grid does not"),
                 new ThresholdRow("ListCap", ListCap.ToString(CultureInfo.InvariantCulture), "rows of one list in the report (a shape list holds 100): a list is as long as the capture is, so the rest is one row that says how many and carries their worst verdict"),
+                new ThresholdRow("ShapeListCap", ShapeListCap.ToString(CultureInfo.InvariantCulture), "rows of the shape list of a phase: a message has dozens of fields and two runs differ in many of them, so the list is longer than the others, and the rest is one row that says how many"),
                 new ThresholdRow("LargestCorrections", LargestCorrections.ToString(CultureInfo.InvariantCulture), "the largest corrections a phase lists, with their time and sequence number: enough to find the event in the capture"),
                 new ThresholdRow("MaxSequenceNames", MaxSequenceNames.ToString(CultureInfo.InvariantCulture), "the order of first occurrences lists at most this many messages of a phase (the library has a few hundred; a real phase has dozens); a phase with more says how many were left out"),
                 new ThresholdRow("ZeroSpeed", P(ZeroSpeed) + " m/s", "a reported horizontal speed at or under a centimetre a second is a standing avatar (the encoded velocity's step is 0.004 m/s): a gap in its updates is not a stall"),

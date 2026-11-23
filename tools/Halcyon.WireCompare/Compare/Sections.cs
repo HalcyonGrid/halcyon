@@ -640,8 +640,6 @@ namespace Halcyon.WireCompare.Compare
     /// <summary>Per message, the fields set on one side and at their default on the other, and the constants that differ. A field a share-safe signature dropped is not held, never a default.</summary>
     internal sealed class ShapeSection : ReportSection
     {
-        private const int ListLimit = 100;
-
         public override string Name => "Shape";
 
         public override SectionResult Compare(PhaseView a, PhaseView b, CompareContext context)
@@ -684,12 +682,12 @@ namespace Halcyon.WireCompare.Compare
                 }
             }
 
-            foreach (Finding f in findings.Take(ListLimit))
+            foreach (Finding f in findings.Take(Thresholds.ShapeListCap))
                 result.Add(f);
-            if (findings.Count > ListLimit)
+            if (findings.Count > Thresholds.ShapeListCap)
             {
-                Verdict worst = findings.Skip(ListLimit).Select(f => f.Verdict).Aggregate(Verdict.NotComparable, VerdictText.Worse);
-                result.Add(Make("(" + Int(findings.Count - ListLimit) + " further shape differences)", worst, string.Empty, string.Empty, "not listed"));
+                Verdict worst = findings.Skip(Thresholds.ShapeListCap).Select(f => f.Verdict).Aggregate(Verdict.NotComparable, VerdictText.Worse);
+                result.Add(Make("(" + Int(findings.Count - Thresholds.ShapeListCap) + " further shape differences)", worst, string.Empty, string.Empty, "not listed"));
             }
 
             return result;

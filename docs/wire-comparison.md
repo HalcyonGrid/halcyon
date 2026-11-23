@@ -483,6 +483,7 @@ the verdict of a report and never the numbers in it.
 | `ReliableShare` | 0.05 of the packets | the share of reliable packets in a direction is set by which messages are sent and is steady to a few per cent |
 | `Resends` | 25 % or 2 packets | resends follow packet loss, which a network gives and a grid does not |
 | `ListCap` | 25 | rows of one list in the report (a shape list holds 100): a list is as long as the capture is, so the rest is one row that says how many and carries their worst verdict |
+| `ShapeListCap` | 100 | rows of the shape list of a phase: a message has dozens of fields and two runs differ in many of them, so the list is longer than the others, and the rest is one row that says how many |
 | `LargestCorrections` | 10 | the largest corrections a phase lists, with their time and sequence number: enough to find the event in the capture |
 | `MaxSequenceNames` | 300 | the order of first occurrences lists at most this many messages of a phase (the library has a few hundred; a real phase has dozens); a phase with more says how many were left out |
 | `ZeroSpeed` | 0.01 m/s | a reported horizontal speed at or under a centimetre a second is a standing avatar (the encoded velocity's step is 0.004 m/s): a gap in its updates is not a stall |

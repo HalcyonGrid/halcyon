@@ -48,6 +48,9 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
         /// <summary>Called with the path of the partial file as soon as it exists. Only the tests set it (to look at its mode).</summary>
         internal static Action<string> AfterPartCreated { get; set; }
 
+        /// <summary>Called with the path of the partial file just before it is created, after the check that it is not there. Only the tests set it (to plant a file or a link in the gap).</summary>
+        internal static Action<string> BeforePartCreated { get; set; }
+
         private static readonly string[] LaterVerbs = { "run", "drive", "viewer", "trigger" };
 
         public static int Main(string[] args)
@@ -351,6 +354,7 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
         /// </summary>
         private static FileStream CreatePrivate(string path)
         {
+            BeforePartCreated?.Invoke(path);
             FileStreamOptions options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None, BufferSize = 1 << 16 };
             if (!OperatingSystem.IsWindows())
                 options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
@@ -452,6 +456,7 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
                 return result.ExitCode;
             }
 
+            bool created = false;
             try
             {
                 string parent = Path.GetDirectoryName(Path.GetFullPath(outputPath));
@@ -459,12 +464,18 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
                     Directory.CreateDirectory(parent);
                 using (FileStream part = CreatePrivate(partial))
                 using (StreamWriter writer = new StreamWriter(part, new UTF8Encoding(false)))
+                {
+                    created = true;
                     writer.Write(result.Report);
+                }
+
                 File.Move(partial, outputPath, overwrite: true);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                DeleteQuietly(partial);
+                // Only a partial file this run created is deleted: a name that was taken between the check and the create belongs to someone else.
+                if (created)
+                    DeleteQuietly(partial);
                 error.WriteLine("Cannot write the report: " + e.GetType().Name + ".");
                 return 2;
             }

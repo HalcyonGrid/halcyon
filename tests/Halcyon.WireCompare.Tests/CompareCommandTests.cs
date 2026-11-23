@@ -252,7 +252,7 @@ namespace Halcyon.WireCompare.Tests
             foreach (string file in Directory.GetFiles(dir, "*.cs"))
             {
                 string text = File.ReadAllText(file);
-                foreach (string forbidden in new[] { "System.Net", "Process.Start", "Socket", "File.Open", "File.Read", "Directory.", "Environment.GetEnvironmentVariable", "HttpClient" })
+                foreach (string forbidden in new[] { "System.Net", "Process.Start", "Socket", "File.Open", "File.Read", "Directory.", "Environment.GetEnvironmentVariable", "HttpClient", "new FileStream", "new StreamReader(", "File.Create", "File.Write", "File.Append" })
                     Assert.That(text, Does.Not.Contain(forbidden), Path.GetFileName(file) + " must not use " + forbidden);
             }
         }
