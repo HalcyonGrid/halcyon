@@ -263,6 +263,13 @@ namespace Halcyon.WireCompare.Tests
             string pump = (string)message["pump"];
             Dictionary<string, object> data = (Dictionary<string, object>)message["data"];
             string op = data.TryGetValue("op", out object o) ? o as string : null;
+            if (pump == CommandPump && op == "ping")
+            {
+                // A test's own round trip, to know everything posted before it has been handled; not a request of the driver's, so not listed.
+                Reply(data, new Dictionary<string, object>());
+                return;
+            }
+
             lock (_gate)
                 _requests.Add(new FakeRequest { Pump = pump, Op = op, Data = data });
 

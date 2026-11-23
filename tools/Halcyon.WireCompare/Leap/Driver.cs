@@ -134,7 +134,29 @@ namespace Halcyon.WireCompare.Leap
             _api = new ViewerApi(session, options.RequestTimeout);
         }
 
+        /// <summary>
+        /// The driver's whole run. **An unattended run never leaves a viewer logged in that it did not mean to**: whatever ends it before its scenario has run (a fault, another version of the contract, a viewer that does not answer),
+        /// the viewer the unattended run started is asked to quit.
+        /// </summary>
         public async Task<int> RunAsync(CancellationToken cancellation)
+        {
+            int code;
+            try
+            {
+                code = await RunCoreAsync(cancellation).ConfigureAwait(false);
+            }
+            catch (Exception e) when (!_options.Attended && (e is LeapTimeoutException || e is LeapProtocolException))
+            {
+                await QuitAsync().ConfigureAwait(false);
+                throw;
+            }
+
+            if (!_options.Attended && code != Driver.Done && !_session.Ended)
+                await QuitAsync().ConfigureAwait(false);
+            return code;
+        }
+
+        private async Task<int> RunCoreAsync(CancellationToken cancellation)
         {
             HashSet<string> apis = await _api.GetApisAsync(cancellation).ConfigureAwait(false);
             _hasFsTest = apis.Contains(ViewerApi.FsTestPump);
@@ -169,7 +191,6 @@ namespace Halcyon.WireCompare.Leap
                 if (refusal != null)
                 {
                     _options.Log.WriteLine("halcyon-wire drive: refused: " + refusal);
-                    await _api.NotifyAsync("unattended run refused: not a grid named as Halcyon. Quitting.", cancellation).ConfigureAwait(false);
                     await QuitAsync().ConfigureAwait(false);
                     return Driver.Refused;
                 }

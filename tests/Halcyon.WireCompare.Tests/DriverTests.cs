@@ -427,6 +427,18 @@ namespace Halcyon.WireCompare.Tests
         }
 
         [Test]
+        public async Task An_unattended_driver_that_cannot_go_on_for_any_reason_still_asks_its_viewer_to_quit()
+        {
+            // A contract version the driver does not speak: it stops before the grid is even looked at, and the viewer the unattended run logged in is not left behind.
+            await using DriverHarness h = await DriverHarness.Start(v => v.FsTestVersion = 2, d => DriverHarness.DefaultOptions(d, Path.Combine(d, "grids"), TextWriter.Null, attended: false, scenario: "idle-60"));
+            Assert.That(await h.Exit.WaitAsync(TimeSpan.FromSeconds(10)), Is.EqualTo(Driver.Fault));
+            Assert.That(h.Viewer.QuitRequested, Is.True);
+            await using DriverHarness attended = await DriverHarness.Start(v => v.FsTestVersion = 2);
+            Assert.That(await attended.Exit.WaitAsync(TimeSpan.FromSeconds(10)), Is.EqualTo(Driver.Fault));
+            Assert.That(attended.Viewer.QuitRequested, Is.False, "an attended viewer is the owner's and is never quit");
+        }
+
+        [Test]
         public async Task An_unattended_run_on_a_grid_the_file_names_as_halcyon_runs_its_scenario_and_asks_the_viewer_to_quit_at_the_end()
         {
             await using DriverHarness h = await DriverHarness.Start(options: d => DriverHarness.DefaultOptions(d, Path.Combine(d, "grids"), TextWriter.Null, attended: false, scenario: "idle-60"));

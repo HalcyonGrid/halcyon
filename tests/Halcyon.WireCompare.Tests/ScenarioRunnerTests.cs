@@ -98,9 +98,22 @@ namespace Halcyon.WireCompare.Tests
             return h;
         }
 
-        public Task<RunOutcome> Run(ScenarioFile s, CancellationToken stop = default)
+        public async Task<RunOutcome> Run(ScenarioFile s, CancellationToken stop = default)
         {
-            return Runner.RunAsync(s, stop);
+            RunOutcome outcome = await Runner.RunAsync(s, stop);
+            // A marker is posted and not answered: one request that is, afterwards, proves the fake has handled everything the run posted (it answers in order).
+            if (!Session.Ended)
+            {
+                try
+                {
+                    await Session.RequestAsync(FakeViewer.CommandPump, "ping", null, TimeSpan.FromSeconds(5), CancellationToken.None);
+                }
+                catch (LeapClosedException)
+                {
+                }
+            }
+
+            return outcome;
         }
 
         public IReadOnlyList<string> Ops => Viewer.Requests.Select(r => r.Pump + "." + r.Op).ToList();
