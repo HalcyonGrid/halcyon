@@ -71,7 +71,7 @@ namespace Halcyon.GridInit
             new AnswerOption { Name = "emit", Help = "also write a deployment: compose (a Compose project), systemd (units), or both with a comma; --emit helm waits for the chart (brief 26 stage 4) and is refused" },
             new AnswerOption { Name = "shared-store", Default = "none", Help = "the shared store (Valkey or Garnet) the grid needs when more than one copy of anything runs: none, compose (a valkey service in the Compose project), or HOST:PORT of one you run" },
             new AnswerOption { Name = "metrics", Default = "none", Help = "metrics: none, compose (Prometheus and Grafana in the Compose project's metrics profile), or the URL of an OTLP receiver" },
-            new AnswerOption { Name = "im-bridge", IsFlag = true, Help = "also configure the instant-message bridge (an XMPP server of your own is needed: --xmpp-*; the component secret is generated)" },
+            new AnswerOption { Name = "im-bridge", IsFlag = true, Help = "also configure the instant-message bridge (EXPERIMENTAL; its image is not published, build it from source: docs/in-world-messaging.md; an XMPP server of your own is needed: --xmpp-*; the component secret is generated)" },
             new AnswerOption { Name = "xmpp-domain", Help = "the XMPP server's domain (with --im-bridge)" },
             new AnswerOption { Name = "xmpp-server-host", Help = "the XMPP server's address the bridge's component connects to (with --im-bridge)" },
             new AnswerOption { Name = "xmpp-admin-api-url", Help = "the XMPP server's HTTP API the bridge makes invites with (with --im-bridge)" },

@@ -1,6 +1,8 @@
 # In-world messaging on a phone: design note
 
 > **Experimental, and potentially incomplete** (the owner, 2026-11-18). The phone bridge is built and tested but shelved for later design work: it may change shape, lose pieces or be removed, and a grid should not rely on it yet. Group instant messages and the mirror of in-world messages to the phone are not built, the announcement checks (ejabberd on MySQL, TLS, Kubernetes, a real phone) were not done, and it is exclusive with the built-in offline message service.
+>
+> **Built from source.** It is not part of a release: **the release archives and the published container images do not include the bridge** (the default group of `deploy/docker/docker-bake.hcl` leaves it out). Build it from source, from a checkout of the version you run: `docker buildx bake -f deploy/docker/docker-bake.hcl halcyon-imbridge` (or `mise run images:build:imbridge`) builds the image `ghcr.io/halcyongrid/halcyon-imbridge:dev` (set `REGISTRY` and `VERSION` for another name and tag), and `mise exec -- dotnet publish src/Halcyon.ImBridge/Halcyon.ImBridge.csproj -c Release -o publish/imbridge` publishes the process for a machine without containers. A grid without the bridge is complete: the built-in offline message service is the default.
 
 Status: written 2026-11-16 from research as a proposal; the decision it supports, [ADR messaging/0001](messaging/adr/0001-instant-messages-through-an-xmpp-server-and-a-halcyon-bridge.md). Where this note says **read** it checked a file or a source on that date; **not verified** means it could not be checked and is a risk or a spike item (section 14).
 
@@ -468,7 +470,7 @@ real-region round trip of a pairing (an avatar's IM reaching `SaveMessage`, the 
 
 ### 12.5 Operator guide: setting it up, in order
 
-The feature is a stock ejabberd, the bridge, and one scheduled job. A grid that does not start the bridge runs nothing new; stopping the bridge or the server costs the phone feature and nothing else (the bridge's health endpoints never look at the XMPP server, so an outage restarts nothing).
+**Build the bridge first**: its image is not published and is not in the release archives (`docker buildx bake -f deploy/docker/docker-bake.hcl halcyon-imbridge`, or `mise run images:build:imbridge`; step 0 of everything below). The feature is a stock ejabberd, the bridge, and one scheduled job. A grid that does not start the bridge runs nothing new; stopping the bridge or the server costs the phone feature and nothing else (the bridge's health endpoints never look at the XMPP server, so an outage restarts nothing).
 
 1. **The database.** Apply core upgrades 9 (`im_links`), 10 (`im_account_state`) and 12 (`im_friend_presence`): `hc-database --upgrade`. Give the bridge a MySQL account of its own: `SELECT` on `mutelist`, on the views `im_account_state` and `im_friend_presence`, and `SELECT, INSERT, UPDATE, DELETE` on `im_links`, and **nothing else**: no grant on `users`, `agents` or `userfriends`.
 2. **The service avatar.** An ordinary account that never logs in (make it as any other account); its id is `service_avatar_id`. Residents IM it `phone`, `unlink`, `status` or `help`.

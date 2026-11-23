@@ -11,8 +11,8 @@ code with a grid running, the developer grid runs the same grid from your build 
 
 ## The images
 
-All ten are built from one [Dockerfile](../deploy/docker/Dockerfile) by [docker-bake.hcl](../deploy/docker/docker-bake.hcl),
-and named `<registry>/halcyon-<name>`, by default `ghcr.io/halcyongrid/halcyon-<name>`.
+Nine are the release images; the tenth, `halcyon-imbridge` (experimental), is built from the same [Dockerfile](../deploy/docker/Dockerfile) by [docker-bake.hcl](../deploy/docker/docker-bake.hcl) but **is not in its default group, so a release does not build or publish it**: build it from source, `docker buildx bake -f deploy/docker/docker-bake.hcl halcyon-imbridge` (or `mise run images:build:imbridge`).
+All are named `<registry>/halcyon-<name>`, by default `ghcr.io/halcyongrid/halcyon-<name>`.
 
 | Image | Runs | Default port | Reads from `/config` |
 | --- | --- | --- | --- |
@@ -24,7 +24,7 @@ and named `<registry>/halcyon-<name>`, by default `ghcr.io/halcyongrid/halcyon-<
 | `halcyon-inventoryserver` | the viewer's inventory capabilities (AISv3), one per grid | 8004 (viewers), 8005 (regions and health; do not publish) | `inventoryserver.toml`, optionally |
 | `halcyon-offlinemessages` | instant messages for agents who are not logged in, one per grid or several behind a balancer ([service-host.md](service-host.md)) | 8008 (regions and health; **never publish it**) | `offlinemessages.toml`, optionally |
 | `halcyon-gridpages` | the grid's splash, terms, about, help and destination pages and its status, public with no token, one per grid or several behind a balancer ([grid-pages.md](grid-pages.md)) | 8009 (viewers' browsers and health; **publish it, behind a TLS-terminating proxy**) | `gridpages.toml`, optionally, and the page files in `/config/pages` |
-| `halcyon-imbridge` | in-world instant messages on a resident's phone, through an XMPP server the grid runs beside it ([in-world-messaging.md](in-world-messaging.md)); one per grid or several behind a balancer, every copy connects as the same component | 8011 (regions and health; **never publish it**) | `imbridge.toml`, optionally |
+| `halcyon-imbridge` (**experimental; not published, build it from source**) | in-world instant messages on a resident's phone, through an XMPP server the grid runs beside it ([in-world-messaging.md](in-world-messaging.md)); one per grid or several behind a balancer, every copy connects as the same component | 8011 (regions and health; **never publish it**) | `imbridge.toml`, optionally |
 | `halcyon-tools` | `hc-database` (the entry point) and `halcyon-admin` (`docker run --entrypoint dotnet halcyon-tools /app/halcyon-admin.dll ...`; [admin-cli.md](admin-cli.md)); one-shot commands, not servers | none | none |
 
 Every image has the same base, so a node pulls it once:
@@ -237,7 +237,7 @@ and does not set `public_url`; a grid whose pages live elsewhere sets the `[Grid
 
 > **Experimental, and potentially incomplete** (the owner, 2026-11-18). The phone bridge is built and tested but shelved for later design work: it may change shape, lose pieces or be removed, and a grid should not rely on it yet. Group instant messages and the mirror of in-world messages to the phone are not built, the announcement checks (ejabberd on MySQL, TLS, Kubernetes, a real phone) were not done, and it is exclusive with the built-in offline message service.
 
-`halcyon-imbridge` (ADR messaging/0001, handoff brief 41; "Halcyon.ImBridge" is a working name) is built on `Halcyon.ServiceHost` and has **one port, 8011**, which the regions call (their two
+`halcyon-imbridge` (ADR messaging/0001, handoff brief 41; "Halcyon.ImBridge" is a working name) is **experimental and not a release artifact**: the published images and the release archives do not include it, and you build it from source with `docker buildx bake -f deploy/docker/docker-bake.hcl halcyon-imbridge` (`mise run images:build:imbridge`) before the overlay or a `grid init --im-bridge` project can start it. It is built on `Halcyon.ServiceHost` and has **one port, 8011**, which the regions call (their two
 offline URLs, behind a secret in the path) and the health endpoints answer on; **never publish it**. It is **not part of the default grid**: it is the overlay `deploy/compose/compose.phone.yaml`
 (`docker compose -f compose.yaml -f compose.phone.yaml up --wait`), because **the bridge and the built-in offline message service are exclusive on a grid** (ADR messaging/0001 Amendment 5: a region cannot use both the service and `OfflineMessageURL`, and the bridge does not chain to the service). The overlay points the regions at the
 bridge (`OfflineMessageService` and its token emptied, `OfflineMessageURL` the bridge's) and **does not run the `offlinemessages` service**: it puts that service in a profile nothing enables, so `docker compose -f compose.yaml -f compose.phone.yaml config` has no `offlinemessages` and a project started from both files starts none (`ImBridgeExclusiveComposeTests` checks, with no images). The bridge's upstream is `none`: **an IM for a resident who is not logged in and has no linked phone is not stored** (the sender sees "Message not saved"; one for a linked avatar goes to the phone). A grid that wants offline IMs kept runs its own store that speaks the legacy offline protocol and sets `offline_upstream = "legacy"` and `offline_upstream_url` ([in-world-messaging.md](in-world-messaging.md) 12.4, "Your own store"). The overlay also publishes, **TEST GRID ONLY**, the listener of a stand-in push service on loopback port 5276 (`HALCYON_XMPP_PUSH_TEST_PORT`) for the push test, sets `HALCYON_IMBRIDGE_PRESENCE_POLL_SECONDS` (30) and leaves the ping off (`HALCYON_IMBRIDGE_PING_SECONDS`, 0: only for one copy). It needs a stock XMPP server, which the overlay runs as `ejabberd` (ejabberd 26.09, pinned by digest, released 2026-09-30, GPL-2.0 with the OpenSSL exception; no newer release existed on
@@ -366,7 +366,9 @@ not in the table and writes elsewhere is a bug: report it.
 ## Building locally
 
 ```sh
-mise run images:build                      # every image, tagged :dev
+mise run images:build                      # every release image, tagged :dev (not the experimental bridge)
+mise run images:build:imbridge             # the experimental phone bridge image, by name (not in the release images)
+mise run images:build:all                  # both: what mise run test:containers builds
 docker buildx bake -f deploy/docker/docker-bake.hcl halcyon-simulator   # one
 ```
 
