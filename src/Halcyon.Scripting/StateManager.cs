@@ -74,6 +74,9 @@ namespace Halcyon.Scripting
         /// </summary>
         private Dictionary<UUID, Halcyon.Phlox.VM.Interpreter> _dirtyScripts = new Dictionary<UUID, Halcyon.Phlox.VM.Interpreter>();
 
+        /// <summary>Scripts whose state was asked for because their Running box changed and has not been taken yet (<see cref="ScriptRunFlagChanged"/>).</summary>
+        private HashSet<UUID> _runFlagRequested = new HashSet<UUID>();
+
         /// <summary>
         /// Stores scripts that have been saved and are on the delay list prevnting them from saving again
         /// before SAVE_INTERVAL expires
@@ -103,6 +106,9 @@ namespace Halcyon.Scripting
         /// </summary>
         private bool _running = true;
 
+        /// <summary>Set by <see cref="Stop"/>, which writes what is pending and closes the state file once.</summary>
+        private bool _stopped;
+
         /// <summary>
         /// Used by this class to know whether or not the scheduler is alive during shutdown
         /// </summary>
@@ -116,21 +122,29 @@ namespace Halcyon.Scripting
             }
         }
 
-        public StateManager(ExecutionScheduler scheduler)
+        private readonly string _stateDirectory;
+
+        public StateManager(ExecutionScheduler scheduler) : this(scheduler, PhloxConstants.STATE_SAVE_DIR)
+        {
+        }
+
+        /// <summary>The state file in a directory of the caller's choosing (a test's own).</summary>
+        internal StateManager(ExecutionScheduler scheduler, string stateDirectory)
         {
             _scheduler = scheduler;
+            _stateDirectory = stateDirectory;
             this.SetupStorage();
         }
 
         private void SetupStorage()
         {
-            Directory.CreateDirectory(PhloxConstants.STATE_SAVE_DIR);
+            Directory.CreateDirectory(_stateDirectory);
             SetupAndOpenDatabase();
         }
 
         private string GetDBFileName()
         {
-            return Path.Combine(PhloxConstants.STATE_SAVE_DIR, "script_states.db3");
+            return Path.Combine(_stateDirectory, "script_states.db3");
         }
 
         private void SetupAndOpenDatabase()
@@ -199,6 +213,11 @@ namespace Halcyon.Scripting
                 {
                     _delayQueue.Add(script.ItemId, DateTime.Now + SAVE_INTERVAL);
                 }
+
+                // A capture asked for by an earlier change that has not been taken yet holds the box as it is when it is taken: one request is enough.
+                // (The set is emptied by StateAvailable, which runs for every request whether or not the script was found.)
+                if (!_runFlagRequested.Add(script.ItemId))
+                    return;
             }
 
             _scheduler.RequestStateData(new StateDataRequest(script.ItemId, this.StateAvailable));
@@ -218,6 +237,7 @@ namespace Halcyon.Scripting
             lock (_scriptChangeLock)
             {
                 _dirtyScripts.Remove(dataRequest.ItemId);
+                _runFlagRequested.Remove(dataRequest.ItemId);
 
                 if (dataRequest.RawStateData != null)
                 {
@@ -509,8 +529,11 @@ namespace Halcyon.Scripting
 
         internal void Stop()
         {
+            if (_stopped)
+                return;
+            _stopped = true;
             _running = false;
-            _executionThread.Join();
+            _executionThread?.Join();
 
             _log.InfoFormat("[Phlox]: Finalizing {0} script states for shutdown", _dirtyScripts.Count + _needsSaving.Count);
 
@@ -524,6 +547,9 @@ namespace Halcyon.Scripting
 
             DoSaveDirtyScripts();
             DeleteUnloadedScriptStates();
+
+            lock (_connection)
+                _connection.Dispose();
         }
     }
 }

@@ -22,9 +22,13 @@ namespace Halcyon.Region.Tests
         private sealed class RecordingAvatarFactory : IAvatarFactory
         {
             public readonly List<List<AvatarAttachment>> Saves = new List<List<AvatarAttachment>>();
+            private AvatarAppearance m_appearance;
+            /// <summary>What the delayed save would write if it ran now: the real one reads the appearance it was queued with when its timer fires, not when it was queued.</summary>
+            public List<UUID> StoredNow() { return m_appearance == null ? new List<UUID>() : m_appearance.GetAttachmentsForSave().Select(a => a.ItemID).ToList(); }
             public bool TryGetAvatarAppearance(UUID avatarId, out AvatarAppearance appearance) { appearance = null; return false; }
             public void UpdateDatabase(UUID userID, AvatarAppearance appearance, Action callback, Dictionary<UUID, UUID> bakedTextures)
             {
+                m_appearance = appearance;
                 Saves.Add(appearance.GetAttachments());
             }
         }
@@ -94,6 +98,137 @@ namespace Halcyon.Region.Tests
             _presence.InitialAttachmentRez();
 
             Assert.That(_presence.Appearance.GetAttachments().Select(x => x.ItemID), Is.EquivalentTo(new[] { a, b }), "a store that is away does not say the items are gone");
+        }
+
+        [Test]
+        public void AnInventoryWhoseReadsAnswerNullOnAFailureDropsNothingAndOneThatHasNoSuchItemDoes()
+        {
+            // the MySQL storage's GetItem logs every failure and answers null: a failed read looks like an absent row there, so only FindItem tells them apart
+            UUID kept = UUID.Random(), gone = UUID.Random();
+            _inventory.Add(_agent, kept);
+            _presence.Appearance.SetAttachment((int)AttachmentPoint.Chest, true, kept, UUID.Zero);
+            _presence.Appearance.SetAttachment((int)AttachmentPoint.Skull, true, gone, UUID.Zero);
+            _inventory.FailReads = true;
+            Assert.That(_inventory.GetItem(kept, UUID.Zero), Is.Null, "the double does what getInventoryItem does: null for a read that failed");
+
+            _presence.InitialAttachmentRez();
+
+            Assert.That(_presence.Appearance.GetAttachments().Select(x => x.ItemID), Is.EquivalentTo(new[] { kept, gone }), "with the database away nothing is known to be gone");
+
+            // the database is back: the item that is not there goes
+            _inventory.FailReads = false;
+            _presence.InitialAttachmentRez();
+
+            Assert.That(_presence.Appearance.GetAttachments().Select(x => x.ItemID), Is.EqualTo(new[] { kept }));
+        }
+
+        [Test]
+        public void AnItemAnotherAvatarOwnsIsGoneForThisAvatarAndIsDropped()
+        {
+            // a foreign item id in the worn list (a corrupted row, an item given away) would otherwise stay for good and warn at every login
+            UUID foreign = UUID.Random(), own = UUID.Random();
+            _inventory.Add(UUID.Random(), foreign);
+            _inventory.Add(_agent, own);
+            _presence.Appearance.SetAttachment((int)AttachmentPoint.Chest, true, foreign, UUID.Zero);
+            _presence.Appearance.SetAttachment((int)AttachmentPoint.Skull, true, own, UUID.Zero);
+
+            _presence.InitialAttachmentRez();
+
+            Assert.That(_presence.Appearance.GetAttachments().Select(x => x.ItemID), Is.EqualTo(new[] { own }));
+        }
+
+        private List<UUID> ThreeItemsWorn(out UUID a, out UUID b, out UUID c)
+        {
+            a = UUID.Random();
+            b = UUID.Random();
+            c = UUID.Random();
+            _inventory.Add(_agent, a);
+            _inventory.Add(_agent, b);
+            _inventory.Add(_agent, c);
+            _presence.Appearance.SetAttachment((int)AttachmentPoint.Chest, true, a, UUID.Zero);
+            _presence.Appearance.SetAttachment((int)AttachmentPoint.Skull, true, b, UUID.Zero);
+            _presence.Appearance.SetAttachment((int)AttachmentPoint.LeftHand, true, c, UUID.Zero);
+            return new List<UUID> { a, b, c };
+        }
+
+        [Test]
+        public void ASaveThatFallsInTheMiddleOfTheLoginRezStillWritesTheItemsNotYetProcessed()
+        {
+            // the appearance is saved after a delay, from the live object: a timer firing (or the viewer's own appearance message queuing a save) while the
+            // rez is between two items must not write the list as far as it has been rebuilt
+            List<UUID> all = ThreeItemsWorn(out _, out _, out _);
+            List<List<UUID>> timerSaves = new List<List<UUID>>();
+            _inventory.OnRead = id => timerSaves.Add(_factory.StoredNow());
+            // a save is queued before the rez (anything that touches the appearance does it)
+            _factory.UpdateDatabase(_agent, _presence.Appearance, null, null);
+
+            _presence.InitialAttachmentRez();
+
+            Assert.That(timerSaves, Is.Not.Empty);
+            foreach (List<UUID> saved in timerSaves)
+                Assert.That(saved, Is.EquivalentTo(all), "a save at any moment of the rez holds every item");
+            Assert.That(_presence.Appearance.GetAttachments().Select(x => x.ItemID), Is.EquivalentTo(all));
+            Assert.That(_factory.StoredNow(), Is.EquivalentTo(all), "and after it");
+        }
+
+        [Test]
+        public void AnItemThatIsGoneIsNotInASaveAfterItsTurnAndOneNotYetProcessedIs()
+        {
+            UUID a = UUID.Random(), gone = UUID.Random(), c = UUID.Random();
+            _inventory.Add(_agent, a);
+            _inventory.Add(_agent, c);
+            _presence.Appearance.SetAttachment((int)AttachmentPoint.Chest, true, gone, UUID.Zero);
+            _presence.Appearance.SetAttachment((int)AttachmentPoint.Skull, true, a, UUID.Zero);
+            _presence.Appearance.SetAttachment((int)AttachmentPoint.LeftHand, true, c, UUID.Zero);
+            _factory.UpdateDatabase(_agent, _presence.Appearance, null, null);
+            List<List<UUID>> timerSaves = new List<List<UUID>>();
+            _inventory.OnRead = id => { if (id == c) timerSaves.Add(_factory.StoredNow()); };
+
+            _presence.InitialAttachmentRez();
+
+            Assert.That(timerSaves, Is.Not.Empty);
+            foreach (List<UUID> saved in timerSaves)
+                Assert.That(saved, Is.EquivalentTo(new[] { a, c }), "the deleted item went at its turn, the later one is still there");
+            Assert.That(_factory.StoredNow(), Is.EquivalentTo(new[] { a, c }));
+        }
+
+        [Test]
+        public void ARezCutShortKeepsTheStoredListAndLeavesNothingHeld()
+        {
+            List<UUID> all = ThreeItemsWorn(out _, out UUID b, out _);
+            _factory.UpdateDatabase(_agent, _presence.Appearance, null, null);
+            _inventory.OnRead = id => { if (id == b) throw new InvalidOperationException("the region is going down"); };
+
+            Assert.That(() => _presence.InitialAttachmentRez(), Throws.TypeOf<InvalidOperationException>());
+
+            Assert.That(_presence.Appearance.GetAttachments().Select(x => x.ItemID), Is.EquivalentTo(all), "the live list is the stored one again, not what was rebuilt so far");
+            Assert.That(_factory.StoredNow(), Is.EquivalentTo(all));
+        }
+
+        [Test]
+        public void AnAvatarWhoLeavesInTheMiddleOfTheRezKeepsEveryItemInTheList()
+        {
+            List<UUID> all = ThreeItemsWorn(out _, out UUID b, out _);
+            _factory.UpdateDatabase(_agent, _presence.Appearance, null, null);
+            _inventory.OnRead = id => { if (id == b) _client.IsActiveOverride = false; };
+
+            _presence.InitialAttachmentRez();
+
+            Assert.That(_presence.Appearance.GetAttachments().Select(x => x.ItemID), Is.EquivalentTo(all));
+            Assert.That(_factory.StoredNow(), Is.EquivalentTo(all), "what a save after the logout would write");
+        }
+
+        [Test]
+        public void AnItemTwiceInTheStoredListIsRezzedAndKeptOnce()
+        {
+            UUID item = UUID.Random();
+            _inventory.Add(_agent, item);
+            _presence.Appearance.SetAttachment((int)AttachmentPoint.Chest, true, item, UUID.Zero);
+            _presence.Appearance.SetAttachment((int)AttachmentPoint.Skull, true, item, UUID.Zero);
+
+            _presence.InitialAttachmentRez();
+
+            Assert.That(_presence.Appearance.GetAttachments().Count(x => x.ItemID == item), Is.EqualTo(1));
         }
 
         private SceneObjectGroup WornObject(UUID item, byte point)

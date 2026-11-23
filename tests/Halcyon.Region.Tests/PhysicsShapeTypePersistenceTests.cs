@@ -16,7 +16,8 @@ namespace Halcyon.Region.Tests
     /// Issue #117: the physics shape type of a prim shown correctly in the editor was lost when the region restarted. A viewer sets it with an
     /// ObjectFlagUpdate whose extra-physics block carries the type; when nothing else in the update changed (the common case: the flags
     /// are as they were) the part returned before it marked the object as changed, so the store never wrote the new type, and a child prim
-    /// returned at once. These tests hold that a change of the type or of the physics material schedules the object for saving.
+    /// returned at once. These tests hold that a change of the type schedules the object for saving (a change of the physics material alone does not mark it: the type
+    /// is what was reported lost), and that an OpenSim archive's part-level type is read without one odd element costing the object.
     /// </summary>
     [TestFixture]
     public class PhysicsShapeTypePersistenceTests
@@ -172,6 +173,34 @@ namespace Halcyon.Region.Tests
 
                 Assert.That(loaded.RootPart.Shape.PreferredPhysicsShape, Is.EqualTo(PhysicsShapeType.Prim));
                 Assert.That(loaded.GetParts().First(p => p.Name == "child").Shape.PreferredPhysicsShape, Is.EqualTo(PhysicsShapeType.Prim));
+            }
+            finally
+            {
+                SceneHelper.TearDownScene(scene);
+            }
+        }
+
+        [TestCase("99999999999")]
+        [TestCase("abc")]
+        [TestCase("")]
+        [TestCase("2.5")]
+        [TestCase(" ")]
+        [TestCase("1e2")]
+        public void ANonIntegerPartLevelShapeTypeIsIgnoredAndTheObjectStillLoads(string odd)
+        {
+            // an archive with one odd element must not lose the object: the part is read by XmlSerializer, which throws out of a property that cannot take its text
+            Scene scene = SceneHelper.CreateFullScene(9000, 1000, 1000);
+            try
+            {
+                SceneObjectGroup group = Linkset(scene, out SceneObjectPart child);
+
+                // the root's element is odd, the child's is fine
+                SceneObjectGroup loaded = SceneObjectSerializer.FromOriginalXmlFormat(AsOpenSimWritesIt(group, odd, "1"));
+
+                Assert.That(loaded, Is.Not.Null, "the object loads");
+                Assert.That(loaded.GetParts().Count, Is.EqualTo(2));
+                Assert.That(loaded.RootPart.Shape.PreferredPhysicsShape, Is.EqualTo(PhysicsShapeType.Prim), "the odd value is ignored");
+                Assert.That(loaded.GetParts().First(p => p.Name == "child").Shape.PreferredPhysicsShape, Is.EqualTo(PhysicsShapeType.None), "the part with a good value still has it");
             }
             finally
             {

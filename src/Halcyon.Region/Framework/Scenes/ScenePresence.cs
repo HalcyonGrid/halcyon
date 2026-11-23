@@ -3729,34 +3729,52 @@ namespace Halcyon.Region.Framework.Scenes
         {
             //retrieve all attachments
             List<AvatarAttachment> attachments = m_appearance.GetAttachments();
+            // The live list is cleared so that each item rezzes (an item in it counts as already attached) and is rebuilt as they do. The list the store gets is not that one:
+            // a save falls where it falls (the appearance is saved after a delay, from this object; the viewer's own appearance message queues one) and, with the
+            // items still to come missing, would overwrite the stored list with what was rebuilt so far. The items not yet processed are held (they are part of what is saved, not of the live
+            // list), each released when its turn is done, and what a rez that was cut short leaves is put back (issue #62).
+            m_appearance.HoldAttachments(attachments);
             m_appearance.ClearAttachments();
             bool updated = false;
 
             m_log.DebugFormat("[SCENE PRESENCE]: InitialAttachmentRez for {0} attachments", attachments.Count);
 
-            CachedUserInfo userInfo = m_scene.CommsManager.UserService.GetUserDetails(m_uuid);
-            foreach (AvatarAttachment attachment in attachments)
+            try
             {
-                if (attachment.ItemID == UUID.Zero)
-                    continue;
+                CachedUserInfo userInfo = m_scene.CommsManager.UserService.GetUserDetails(m_uuid);
+                HashSet<UUID> done = new HashSet<UUID>();
+                foreach (AvatarAttachment attachment in attachments)
+                {
+                    if (attachment.ItemID == UUID.Zero || !done.Add(attachment.ItemID))
+                    {
+                        // no item to rez, or the item was in the list twice and has had its turn
+                        m_appearance.ReleaseHeldAttachment(attachment.ItemID);
+                        continue;
+                    }
 
-                // intial rez always appends
-                SceneObjectGroup sog =
-                    m_scene.RezSingleAttachmentSync(ControllingClient, attachment.ItemID, (uint)attachment.AttachPoint, true);
-                if (sog != null)
-                {
-                    updated = true;
+                    // intial rez always appends
+                    SceneObjectGroup sog =
+                        m_scene.RezSingleAttachmentSync(ControllingClient, attachment.ItemID, (uint)attachment.AttachPoint, true);
+                    if (sog != null)
+                    {
+                        updated = true;
+                    }
+                    else if (userInfo == null || !userInfo.IsItemMissing(attachment.ItemID))
+                    {
+                        // An attachment that did not rez (the inventory or the asset store was slow or away, a rule refused it) would be dropped from the list for
+                        // good, and the resident would find the item in the inventory, not worn, at the next login (issues #62; one of ten came back).
+                        // It stays in the list unless the inventory says the item is gone.
+                        m_log.WarnFormat("[SCENE PRESENCE]: Attachment item {0} of {1} did not rez at login; it stays in the worn list", attachment.ItemID, m_uuid);
+                        m_appearance.SetAttachment(attachment.AttachPoint, true, attachment.ItemID, attachment.AssetID);
+                        updated = true;
+                    }
+
+                    m_appearance.ReleaseHeldAttachment(attachment.ItemID);
                 }
-                else if (userInfo == null || !userInfo.IsItemMissing(attachment.ItemID))
-                {
-                    // The list was cleared above so that each item rezzes, and the save that follows writes what the appearance holds: an
-                    // attachment that did not rez (the inventory or the asset store was slow or away, a rule refused it) would be dropped from the list for
-                    // good, and the resident would find the item in the inventory, not worn, at the next login (issues #62; one of ten came back).
-                    // It stays in the list unless the inventory says the item is gone.
-                    m_log.WarnFormat("[SCENE PRESENCE]: Attachment item {0} of {1} did not rez at login; it stays in the worn list", attachment.ItemID, m_uuid);
-                    m_appearance.SetAttachment(attachment.AttachPoint, true, attachment.ItemID, attachment.AssetID);
-                    updated = true;
-                }
+            }
+            finally
+            {
+                m_appearance.ReleaseHeldAttachments();
             }
 
             if (updated)

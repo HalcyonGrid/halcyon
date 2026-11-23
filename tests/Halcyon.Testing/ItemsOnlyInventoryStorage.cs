@@ -9,14 +9,18 @@ namespace Halcyon.Testing
 {
     /// <summary>
     /// An inventory storage for tests that only need to read items by id: <see cref="Add"/> puts an item in, <c>GetItem</c>, <c>FindItem</c> and <c>GetItems</c> read it, and every other
-    /// member throws. <see cref="FailReads"/> makes a read throw the storage's own exception (a database that is down). Register it with <see cref="InventoryProvidersSwap"/>.
+    /// member throws. <see cref="FailReads"/> makes a read fail as the MySQL storage's reads do (a database that is down): <c>GetItem</c> logs and answers null, so a failed read looks like an item that is not there,
+    /// and <c>FindItem</c> throws <see cref="InventoryStorageException"/>; an item that is not there is null from both. Register it with <see cref="InventoryProvidersSwap"/>.
     /// </summary>
     public sealed class ItemsOnlyInventoryStorage : IInventoryStorage
     {
         private readonly Dictionary<UUID, InventoryItemBase> m_items = new Dictionary<UUID, InventoryItemBase>();
 
-        /// <summary>When true, a read throws <see cref="InventoryStorageException"/>.</summary>
+        /// <summary>When true, a read fails: <c>GetItem</c> answers null (as <c>MysqlStorageImpl.getInventoryItem</c> does after logging), <c>FindItem</c> and <c>GetItems</c> throw <see cref="InventoryStorageException"/>.</summary>
         public bool FailReads { get; set; }
+
+        /// <summary>Called with the item id at the start of every read; a test uses it to do something while a login's rez is between two items (a save timer firing, a client going away).</summary>
+        public Action<UUID> OnRead { get; set; }
 
         /// <summary>The number of item reads made.</summary>
         public int Reads { get; private set; }
@@ -28,17 +32,25 @@ namespace Halcyon.Testing
             return item;
         }
 
-        public InventoryItemBase GetItem(UUID itemId, UUID parentFolderHint) { return Read(itemId); }
-        public InventoryItemBase FindItem(UUID itemId)
+        public InventoryItemBase GetItem(UUID itemId, UUID parentFolderHint)
         {
-            // as the MySQL storage: an item that is not there is an exception, a null is only GetItem's answer
-            return Read(itemId) ?? throw new InventoryObjectMissingException("Item was not found");
+            // as the MySQL storage: every exception is caught and logged, and the answer is null
+            try
+            {
+                return Read(itemId);
+            }
+            catch (InventoryStorageException)
+            {
+                return null;
+            }
         }
+        public InventoryItemBase FindItem(UUID itemId) { return Read(itemId); }
         public List<InventoryItemBase> GetItems(IEnumerable<UUID> itemIds, bool throwOnNotFound) { return itemIds.Select(Read).Where(i => i != null).ToList(); }
 
         private InventoryItemBase Read(UUID id)
         {
             Reads++;
+            OnRead?.Invoke(id);
             if (FailReads)
                 throw new InventoryStorageException("The database is down");
             m_items.TryGetValue(id, out InventoryItemBase item);

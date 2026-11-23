@@ -871,11 +871,16 @@ namespace Halcyon.Region.Framework.Scenes
         // (<Shape><PreferredPhysicsShape>). It is read, never written: DoPostDeserializationCleanups applies it when the shape names none.
         private int? m_importedPhysicsShapeType;
 
+        // A string, not an int: the part is read by XmlSerializer, which throws out of an int property that cannot take its text, and the whole object would be lost for one odd
+        // element ("abc", "2.5", an empty element or a number beyond int). Text that is not an integer is ignored.
         [XmlElement("PhysicsShapeType")]
-        public int ImportedPhysicsShapeType
+        public string ImportedPhysicsShapeType
         {
-            get { return (int)Shape.PreferredPhysicsShape; }
-            set { m_importedPhysicsShapeType = value; }
+            get { return ((int)Shape.PreferredPhysicsShape).ToString(System.Globalization.CultureInfo.InvariantCulture); }
+            set
+            {
+                m_importedPhysicsShapeType = int.TryParse(value, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int parsed) ? parsed : (int?)null;
+            }
         }
 
         public bool ShouldSerializeImportedPhysicsShapeType() { return false; }

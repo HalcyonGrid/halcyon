@@ -355,7 +355,7 @@ namespace Halcyon.Scripting
                     //no state means we need to fire state entry
                     interp.ScriptState.RunState = Halcyon.Phlox.VM.RuntimeState.Status.Running;
                     sysApi.OnScriptReset();    // there is no state, initialize LSL (reset) as a new script (e.g. runtime perms)
-                    this.PostEvent(interp.ItemId, new Halcyon.Phlox.VM.PostedEvent { EventType = Halcyon.Phlox.Types.SupportedEventList.Events.STATE_ENTRY, Args = new object[0] });
+                    this.PostStateEntryOnLoad(interp, loadRequest.StartGlobalDisabled);
                 }
             }
             catch (Halcyon.Phlox.VM.VMException e)
@@ -411,8 +411,7 @@ namespace Halcyon.Scripting
 
             if (loadRequest.StartGlobalDisabled)
             {
-                interp.ScriptState.GeneralEnable = false;
-                _log.InfoFormat("[Phlox]: Script {0}, asset {1} disabled on load (global disable)", loadRequest.ItemId, script.AssetId);
+                DisableOnLoad(interp);
             }
 
             // We may have altered the ScriptState flags above. Do this again to update the flags.
@@ -433,7 +432,34 @@ namespace Halcyon.Scripting
         }
 
         /// <summary>
-        /// Schedules events or puts the script into the proper runstate 
+        /// The state_entry of a script that has no state. A script that starts with its box off gets it in its own event queue, which is where the event loop puts it for
+        /// a script that is off ("when a script is saved with the enabled checkbox off, we must allow state entry to get queued"): the state saved at once for such a script
+        /// (<see cref="DisableOnLoad"/>) is asked for before the event loop has run, and a state saved without it would never run its state_entry after a restart.
+        /// </summary>
+        internal void PostStateEntryOnLoad(Halcyon.Phlox.VM.Interpreter interp, bool startsDisabled)
+        {
+            Halcyon.Phlox.VM.PostedEvent entry = new Halcyon.Phlox.VM.PostedEvent { EventType = Halcyon.Phlox.Types.SupportedEventList.Events.STATE_ENTRY, Args = new object[0] };
+            if (startsDisabled)
+                this.AddToScriptQueue(interp, entry);
+            else
+                this.PostEvent(interp.ItemId, entry);
+        }
+
+        /// <summary>
+        /// A script that starts with its Running box off (the Shift-copy of a stopped script). The script is in <c>_allScripts</c> by now.
+        /// </summary>
+        internal void DisableOnLoad(Halcyon.Phlox.VM.Interpreter interp)
+        {
+            interp.ScriptState.GeneralEnable = false;
+            _log.InfoFormat("[Phlox]: Script {0}, asset {1} disabled on load (global disable)", interp.ItemId, interp.Script.AssetId);
+
+            // The script has no state of its own on disk (a copy has a new item id) and, being off, never executes to mark its state as changed: without this it
+            // would start as a new script, and run, after the next restart (issue #69, the Shift-copy of a stopped script).
+            _stateManager?.ScriptRunFlagChanged(interp);
+        }
+
+        /// <summary>
+        /// Schedules events or puts the script into the proper runstate
         /// </summary>
         /// <param name="interp"></param>
         private void InjectScript(Halcyon.Phlox.VM.Interpreter interp, bool fromCrossing)
@@ -541,6 +567,16 @@ namespace Halcyon.Scripting
             }
 
             _workArrived();
+        }
+
+        /// <summary>For tests: the state requests waiting to be served.</summary>
+        internal int PendingStateRequestCount
+        {
+            get
+            {
+                lock (_stateDataRequest)
+                    return _stateDataRequest.Count;
+            }
         }
 
         internal bool DoNextStateRequest()
@@ -1598,6 +1634,7 @@ namespace Halcyon.Scripting
             Halcyon.Phlox.VM.Interpreter script;
             if (_allScripts.TryGetValue(enableDisable.ItemId, out script))
             {
+                bool boxWas = script.ScriptState.GeneralEnable;
                 switch (enableDisable.Flag)
                 {
                     case EnableDisableFlag.GeneralEnable:
@@ -1615,7 +1652,8 @@ namespace Halcyon.Scripting
 
                 // The Running box of the script (issue #69): a script that is not running never executes again, so nothing else would mark its state
                 // as changed, and the state the store held (written while it ran, with the flag on) came back after a restart with the script running.
-                if (enableDisable.Flag == EnableDisableFlag.GeneralEnable || enableDisable.Flag == EnableDisableFlag.GeneralDisable)
+                // Only when it changed: turning on a script that is running is no change and asks for no capture of its state.
+                if ((enableDisable.Flag == EnableDisableFlag.GeneralEnable || enableDisable.Flag == EnableDisableFlag.GeneralDisable) && script.ScriptState.GeneralEnable != boxWas)
                     _stateManager?.ScriptRunFlagChanged(script);
 
                 script.SetScriptEventFlags();
