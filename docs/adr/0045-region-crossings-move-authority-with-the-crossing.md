@@ -1,6 +1,6 @@
 # 0045. Region crossings: authority moves with the crossing message, the controls follow the avatar, and there is no shadow simulation
 
-- Status: Proposed (2026-11-22; the owner accepts). **Revised 2026-11-22 after the owner's trust-model decision**: a grid owner runs every region on a grid and accepts no third-party regions, so a region on the grid is trusted and the grid key is enough ([security.md](../security.md#the-grid-key-is-the-grids-root-secret-and-there-is-no-default-handoff-brief-64)). The first draft assumed ADR 0046's signed requests; this text stands without them, and ADR 0046 is shelved. The mechanism, the measurements, the alternatives, the acceptance numbers and the stages are unchanged; the security point (8) and the owner's questions are rewritten.
+- Status: Accepted (2026-11-22), with the owner's answers in "The owner's decisions" below. **Revised 2026-11-22 after the owner's trust-model decision**: a grid owner runs every region on a grid and accepts no third-party regions, so a region on the grid is trusted and the grid key is enough ([security.md](../security.md#the-grid-key-is-the-grids-root-secret-and-there-is-no-default-handoff-brief-64)). The first draft assumed ADR 0046's signed requests; this text stands without them, and ADR 0046 is shelved. The mechanism, the measurements, the alternatives, the acceptance numbers and the stages are unchanged; the security point (8) and the owner's questions are rewritten.
 - Date: 2026-11-22
 - Decided by: the owner, on acceptance (handoff brief 63 stage 63b; the design is the worker's)
 - Refines: 0032 (regions stay exempt; the grid server gains nothing from this record)
@@ -132,6 +132,13 @@ A fresh-context review follows 63c-3 and again after 63c-4 (handoff brief 63 ask
 2. **If 63c-3 (the provisional root) proves larger than one session, fall back to the smarter dead reckoning (replay the forwarded controls at the root)?** Recommendation: yes, as a stage of its own, keeping the target rows; it reaches the stop and turn targets in open space and misses only collisions inside the window.
 3. **A real-viewer experiment, after 63c, of the region left relaying the avatar's position during the window** (the one thing that would shorten the viewer's 2L without news)? Recommendation: only if the owner's own Firestorm runs show the 2L as a visible stall at the delays residents have; it touches viewer behaviour the source does not settle.
 4. **The once-a-second update of a steady vehicle** (its 0.5 m steady pop at 40 m/s) is not a crossing matter but is what a fast vehicle looks like everywhere. Recommendation: a separate small brief after the Second Life reference run shows what Second Life sends a moving vehicle.
+
+## The owner's decisions (2026-11-22)
+
+1. **The core is enough for now**: authority moves with one message, the region entered simulates from that moment, no body in two regions at once; the full shadow simulation is not built. **Accepted.**
+2. **The smarter dead reckoning is the fallback** if 63c-3 (the provisional root) proves larger than one session: replay the forwarded controls at the root, as a stage of its own, keeping the target rows. **Accepted.**
+3. **The real-viewer experiment (the region left relaying the avatar's position during the window) is wanted for Halcyon, after 63c**, as a measurement of what Halcyon's own regions can do; **not wanted as a Second Life experiment** (no point: what Second Life does is a reference, not a design input here). **Accepted.**
+4. **The once-a-second steady vehicle update: undecided** ("I don't know, maybe"). Not scheduled; to be taken up as a separate small brief if the Second Life reference run shows Second Life sends a moving vehicle more often.
 
 ## Evidence
 
