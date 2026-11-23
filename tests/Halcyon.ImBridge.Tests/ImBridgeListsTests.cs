@@ -51,7 +51,9 @@ namespace Halcyon.ImBridge.Tests
 
             string bake = Read("deploy", "docker", "docker-bake.hcl");
             Assert.That(bake, Does.Contain("target \"halcyon-imbridge\""));
-            Assert.That(Regex.Match(bake, "group \"default\" \\{[^}]*\\}").Value, Does.Contain("\"halcyon-imbridge\""));
+            // Experimental and not a release artifact (brief 65, R9): the release group (the default) leaves the bridge out, and the "all" group, which the container tests build, has it.
+            Assert.That(Regex.Match(bake, "group \"default\" \\{[^}]*\\}").Value, Does.Not.Contain("\"halcyon-imbridge\""));
+            Assert.That(Regex.Match(bake, "group \"all\" \\{[^}]*\\}").Value, Does.Contain("\"halcyon-imbridge\""));
             Assert.That(Read(".dockerignore"), Does.Contain("!bin/imbridge.sample.toml"));
         }
 

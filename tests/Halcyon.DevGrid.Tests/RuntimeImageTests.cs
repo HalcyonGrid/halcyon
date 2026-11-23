@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Text.RegularExpressions;
 using NUnit.Framework;
 
@@ -52,6 +53,43 @@ namespace Halcyon.DevGrid.Tests
             Assert.That(dockerfile, Does.Not.Contain("-r linux-x64"), "no project is published for a fixed runtime identifier");
             Assert.That(Regex.Matches(dockerfile, @"^RUN ", RegexOptions.Multiline).Count, Is.EqualTo(2),
                 "only the build stage runs anything (a RUN in a runtime stage would need emulation to build for the other platform)");
+        }
+
+        /// <summary>
+        /// The instant-message bridge is experimental and shelved (brief 41), so it is not a release artifact (brief 65, R9): the
+        /// default bake group (what the release workflow pushes) leaves it out, the target and its Dockerfile stage stay so it can be
+        /// built by name, the "all" group (what test:containers builds, because the container tests run the bridge overlay) is the
+        /// default plus the bridge, and the release archive does not publish it.
+        /// </summary>
+        [Test]
+        public void TheImBridgeImageIsBuiltByNameAndIsNotInTheReleaseBuild()
+        {
+            string root = RepositoryRoot();
+            string bake = File.ReadAllText(Path.Combine(root, "deploy", "docker", "docker-bake.hcl"));
+            string dockerfile = File.ReadAllText(Path.Combine(root, "deploy", "docker", "Dockerfile"));
+            string release = File.ReadAllText(Path.Combine(root, ".github", "workflows", "cd.yaml"));
+            string mise = File.ReadAllText(Path.Combine(root, "mise.toml"));
+
+            string[] defaultGroup = GroupTargets(bake, "default");
+            string[] allGroup = GroupTargets(bake, "all");
+
+            Assert.That(defaultGroup, Does.Not.Contain("halcyon-imbridge"), "the release build must not build or push the experimental bridge");
+            Assert.That(defaultGroup, Does.Contain("halcyon-simulator").And.Contain("halcyon-offlinemessages").And.Contain("halcyon-tools"), "the group still holds the release images");
+            Assert.That(Regex.IsMatch(bake, @"target ""halcyon-imbridge"" \{[^}]*target\s*=\s*""halcyon-imbridge"""), Is.True, "the bridge target stays, so it can be built by name");
+            Assert.That(dockerfile, Does.Contain("FROM runtime AS halcyon-imbridge"), "the Dockerfile stage the target builds stays");
+            Assert.That(allGroup, Is.EquivalentTo(defaultGroup.Concat(new[] { "halcyon-imbridge" })), "the all group is the release images and the bridge");
+
+            Assert.That(release, Does.Not.Contain("Halcyon.ImBridge.csproj"), "the release archive does not carry the bridge");
+            Assert.That(release, Does.Not.Contain("halcyon-imbridge"), "the release workflow does not name the bridge image");
+            Assert.That(Regex.IsMatch(mise, @"\[tasks\.""test:containers""\][^\[]*images:build:all"), Is.True, "test:containers builds the bridge image the container tests use");
+            Assert.That(mise, Does.Contain("bake -f deploy/docker/docker-bake.hcl halcyon-imbridge"), "a task builds the bridge by name");
+        }
+
+        private static string[] GroupTargets(string bake, string group)
+        {
+            Match m = Regex.Match(bake, "group \"" + group + "\" \\{\\s*targets\\s*=\\s*\\[([^\\]]*)\\]");
+            Assert.That(m.Success, Is.True, "no group \"" + group + "\" in docker-bake.hcl");
+            return Regex.Matches(m.Groups[1].Value, "\"([^\"]+)\"").Select(x => x.Groups[1].Value).ToArray();
         }
 
         private static string RepositoryRoot()

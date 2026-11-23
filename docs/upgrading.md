@@ -19,6 +19,13 @@ release notes name each item). Items are newest first within their release. This
    It applies the numbered scripts the database has not had, records each one, and is safe to repeat ([database.md](database.md#upgrading-a-database) has the list).
 3. **Read the items below** for the release you are going to, then start the grid servers and the regions.
 
+## The experimental instant-message bridge is built from source (handoff brief 65, R9)
+
+[in-world-messaging.md](in-world-messaging.md), [containers.md](containers.md#building-locally), [setting-up-a-grid.md](setting-up-a-grid.md). No database upgrade. **Nothing needs doing if the grid does not run the bridge**, and a grid without it is complete: the built-in offline message service is the default.
+
+- **The bridge (`Halcyon.ImBridge`, `halcyon-imbridge`) is experimental and no longer a release artifact.** Its brief is shelved: the code stays and is tested, but the published container images do not include `halcyon-imbridge` (it is not in the default group of `deploy/docker/docker-bake.hcl`) and the release archives do not carry `Halcyon.ImBridge`.
+- **If you run it**, build it from source from a checkout of the version you run: `docker buildx bake -f deploy/docker/docker-bake.hcl halcyon-imbridge` (or `mise run images:build:imbridge`) for the image, `dotnet publish src/Halcyon.ImBridge/Halcyon.ImBridge.csproj -c Release -r linux-x64 --self-contained true -o <dir>` for the process. A project made by `halcyon-admin grid init --im-bridge` or the Compose phone overlay names the image `halcyon-imbridge` in the registry it uses (`HALCYON_REGISTRY`, `HALCYON_TAG`): build or push it under that name.
+
 ## Security: a region or server with no grid key, or the key `null`, no longer starts (handoff brief 64 stage a)
 
 **Read this one before you start anything.** The grid key (`[Network] grid_send_key` and `grid_recv_key` in a region, and the keys in `UserServer_Config.xml`, `GridServer_Config.xml` and

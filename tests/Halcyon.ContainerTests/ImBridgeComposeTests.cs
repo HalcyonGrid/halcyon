@@ -74,7 +74,7 @@ namespace Halcyon.ContainerTests
             // Only what the bridge needs: MySQL and the schema, the shared store the user server's token store uses, the user server, the XMPP server, the cleanup sidecar and the bridge.
             ProcessResult up = Compose(UpTimeLimit, "up", "--wait", "--quiet-pull", "mysql", "db-init-core", "db-init-rdb", "valkey", "userserver", "ejabberd", "ejabberd-cleanup", "imbridge");
             Assert.That(up.ExitCode, Is.EqualTo(0),
-                "docker compose up --wait failed (are the images built with `mise run images:build`, and are ports 25222, 25280, 18200 to 18209 and 19200 and 19201 free?)\n" + up.Output + "\n" + Logs());
+                "docker compose up --wait failed (are the images built with `mise run images:build:all` (the bridge image is not in `images:build`), and are ports 25222, 25280, 18200 to 18209 and 19200 and 19201 free?)\n" + up.Output + "\n" + Logs());
         }
 
         [OneTimeTearDown]

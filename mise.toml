@@ -71,7 +71,8 @@ run = "docker rm -f $(docker ps -aq --filter label=halcyon.integration-tests=mys
 description = "Build the images, bring up the Compose test grid and the developer grid in turn, check them, and take them down (needs Docker; minutes)"
 # The developer grid runs the build output, so the solution is built as well as the images.
 # SeededGridTests brings the grid up with the seed world, which seed:build writes.
-depends = ["build", "images:build", "seed:build"]
+# images:build:all adds the experimental phone bridge, which images:build (the release images) leaves out and ImBridgeComposeTests runs.
+depends = ["build", "images:build:all", "seed:build"]
 # The TLS proxy tier has its own task below: it brings a second whole grid up (about a minute and a half more).
 run = "dotnet test tests/Halcyon.ContainerTests/Halcyon.ContainerTests.csproj --filter \"Category!=Tls\""
 
@@ -86,8 +87,16 @@ run = "dotnet test Halcyon.slnx"
 
 # Container images and the Compose test grid (ADR 0028, docs/containers.md). Grid mode only.
 [tasks."images:build"]
-description = "Build every container image, tagged :dev (docker buildx bake)"
+description = "Build every release container image, tagged :dev (docker buildx bake; the experimental bridge image is images:build:imbridge)"
 run = "docker buildx bake -f deploy/docker/docker-bake.hcl"
+
+[tasks."images:build:imbridge"]
+description = "Build the experimental instant-message bridge image alone, tagged :dev (it is not in the release images; docs/in-world-messaging.md)"
+run = "docker buildx bake -f deploy/docker/docker-bake.hcl halcyon-imbridge"
+
+[tasks."images:build:all"]
+description = "Build every release image and the experimental bridge image, tagged :dev (what test:containers needs)"
+run = "docker buildx bake -f deploy/docker/docker-bake.hcl all"
 
 [tasks."seed:build"]
 description = "Build the Compose test grid's seed world: artifacts/seed/region-a.oar and region-b.oar (and manifest.json) from the sources in tools/Halcyon.SeedBuilder and deploy/compose/seed"

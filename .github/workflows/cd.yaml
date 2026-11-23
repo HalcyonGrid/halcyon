@@ -1,8 +1,8 @@
 name: CD
 
 # Publishes a release when a version tag (v1.2.3) is pushed: self-contained builds of the
-# simulator, the grid servers, Aperture, the inventory, offline message, grid pages and instant-message
-# processes and the two command-line tools for Linux and Windows, with a SHA256SUMS file beside them, attached to a draft GitHub
+# simulator, the grid servers, Aperture, the inventory, offline message and grid pages processes and the two
+# command-line tools for Linux and Windows, with a SHA256SUMS file beside them, attached to a draft GitHub
 # release for a human to review and publish.
 #
 # The version comes from the tag and overrides VersionPrefix in Directory.Build.props.
@@ -11,6 +11,9 @@ name: CD
 # GitHub's container registry, tagged with the version and sha-<commit> (never "latest"). It is written, not
 # triggered: nothing runs until a version tag is pushed, which is a close-out step. Each image is a manifest list of
 # linux/amd64 and linux/arm64; the Dockerfile cross-publishes on the runner, so no QEMU step is needed.
+#
+# The instant-message bridge (src/Halcyon.ImBridge, brief 41) is shelved and experimental: it is in neither the archives nor
+# the images (it is not in the bake file's default group). It is built from source: docs/in-world-messaging.md.
 
 on:
   push:
@@ -58,7 +61,6 @@ jobs:
             src/Halcyon.InventoryServer/Halcyon.InventoryServer.csproj \
             src/Halcyon.OfflineMessages/Halcyon.OfflineMessages.csproj \
             src/Halcyon.GridPages/Halcyon.GridPages.csproj \
-            src/Halcyon.ImBridge/Halcyon.ImBridge.csproj \
             tools/Halcyon.Admin/Halcyon.Admin.csproj \
             tools/Halcyon.Database/Halcyon.Database.csproj
           do
