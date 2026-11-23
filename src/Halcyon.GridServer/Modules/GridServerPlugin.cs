@@ -43,7 +43,6 @@ namespace Halcyon.Grid.GridServer.Modules
 
         protected GridXmlRpcModule m_gridXmlRpcModule;
         protected GridMessagingModule m_gridMessageModule;
-        protected GridRestModule m_gridRestModule;
 
         protected GridDBService m_gridDBService;
 
@@ -83,12 +82,8 @@ namespace Halcyon.Grid.GridServer.Modules
             m_gridXmlRpcModule = new GridXmlRpcModule();
             m_gridXmlRpcModule.Initialize(m_gridDBService, m_core, m_config);
 
-            m_gridRestModule = new GridRestModule();
-            m_gridRestModule.Initialize(m_gridDBService, m_core, m_config);
-
             m_gridMessageModule.PostInitialize();
             m_gridXmlRpcModule.PostInitialize();
-            m_gridRestModule.PostInitialize();
         }
 
         #region Console Command Handlers

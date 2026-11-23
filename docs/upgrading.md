@@ -33,6 +33,12 @@ The **interface version** a region and the grid server compare when the region r
    It applies the numbered scripts the database has not had, records each one, and is safe to repeat ([database.md](database.md#upgrading-a-database) has the list).
 3. **Read the items below** for the release you are going to, then start the grid servers and the regions.
 
+## Dead code removed before the 10.0 freeze (handoff brief 65)
+
+[compatibility.md](compatibility.md) row 67. No database upgrade and no stored data changes. Everything here was either unreachable or had no sender in this repository; the freeze rule is that a removal lands before 10.0, because after it a removal costs 11.0.
+
+- **The grid server's old REST routes `GET` and `POST /sims/<uuid>` and `GET` and `POST /regions/<uuid>` are gone** (`GridRestModule`, with `GridDBService.CheckReservations` and the grid-location reservation lookup only it used). A request to them now gets the HTTP server's `404`. Nothing in this repository, the compose files, the admin API or the website toolkit recipes sent to them, and a registration through them skipped the checks `simulator_login` makes (the grid's registration switch, the interface version, the key checks and the check that the region can be reached), so a region registers only through `simulator_login`, as every Halcyon region does. **If a hand-written tool of yours registered or read a region through these routes, use `simulator_login` (a region process) or the [admin API](admin-api.md) (the region definitions) instead.** The `reservations` and `logs` tables the old code named are not in Halcyon's schema, so no database change goes with this (the grid server's old log writer, whose only caller was the removed route, is gone too).
+
 ## A region's prim count limit and its prim size maximums are two settings (handoff brief 65)
 
 [viewer-support.md](viewer-support.md#the-size-maximums-and-the-prim-count-limit), [configuration.md](configuration.md#region-files). No database upgrade and no stored data changes. **Read this if a region file or a region definition sets `nonphysical_prim_max`, or if residents build prims larger than 256 m (or physical prims larger than 10 m):**

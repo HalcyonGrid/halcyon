@@ -624,7 +624,7 @@ The reviews of stages a and b left small things, each confirmed by a test before
    `OK` when the data layer threw; and `GET /sims/<uuid>` answered with the region's stored send key, which is the grid's own `sim_*` key (the one a region registers with through `simulator_login`).
    **Now** a region is stored only when the supplied key is the grid's sim receive key (fixed-time compare, `Util.FixedTimeEquals`) and a covering reservation carries that key too; any failure is a refusal; the
    log and the answer name no key; the GET carries none. **Every earlier release has it**; it needed only the grid server's HTTP port.
-   *Recommendation:* delete `GridRestModule` altogether (nothing sends to it, and a registration through it does not go through the checks `simulator_login` makes): the owner's decision.
+   **Then removed before the 10.0 freeze** (owner's decision, 2026-11-23): `GridRestModule`, `GridDBService.CheckReservations` and the reservation lookup are deleted, and the routes answer `404` ([upgrading.md](upgrading.md#dead-code-removed-before-the-100-freeze-handoff-brief-65)).
 3. **The XML-RPC method `check` is removed.** A region answered it, with the grid key, with the handles and ids of every region of its process; stage a found no sender in `src/`, and none exists in `tools/`, `tests/`,
    `deploy/` or the docs. The handler, its registration and its guard-table entry are gone.
 4. **`DELETE /agent/<id>/<handle>/` closed any agent, so a holder of the key could kick any avatar.** It is how a region tells a neighbour to drop the child agent it holds for an avatar (`TerminateAllNeighbors` when
