@@ -237,6 +237,151 @@ namespace Halcyon.WireCompare.Leap
         }
     }
 
+    /// <summary>
+    /// Files the check runner reads and writes in the results directory (brief 66): the bundle it is given, and the chat file and the check log it makes. **Every file is created new, mode 0600 from its first byte**, by a plain name (no separator, no
+    /// <c>..</c>), so that nothing is overwritten or followed; **a file is read only when it is a regular file that is the owner's, mode 0600, not a link, and within a size bound**, in a directory that is not open to others. All the writing
+    /// of the check runner happens here, so the source guard can hold the runner itself to no file operation of its own.
+    /// </summary>
+    [UnsupportedOSPlatform("windows")]
+    internal static class ResultFiles
+    {
+        private static readonly System.Text.RegularExpressions.Regex NamePattern = new System.Text.RegularExpressions.Regex("^[A-Za-z0-9][A-Za-z0-9._-]{0,127}\\z", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+        private const UnixFileMode Private = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        private const UnixFileMode OthersMask = UnixFileMode.GroupRead | UnixFileMode.GroupWrite | UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherWrite | UnixFileMode.OtherExecute;
+
+        public static bool IsPlainName(string name)
+        {
+            return name != null && NamePattern.IsMatch(name) && !name.Contains("..", StringComparison.Ordinal);
+        }
+
+        /// <summary>A new file of this name in the directory, written as UTF-8 with no byte order mark. Throws <see cref="IOException"/> when the name is taken (a link planted there included) and <see cref="PrivatePathException"/> for a name that is not plain.</summary>
+        public static TextWriter CreateWriter(string directory, string name)
+        {
+            if (!IsPlainName(name))
+                throw new PrivatePathException("The file name is not a plain name.");
+            FileStreamOptions options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.Read, BufferSize = 1 << 14, UnixCreateMode = Private };
+            return new StreamWriter(new FileStream(Path.Combine(directory, name), options), new UTF8Encoding(false)) { NewLine = "\n" };
+        }
+
+        /// <summary>Whether a file (or a link, or anything) of this plain name is in the directory.</summary>
+        public static bool Exists(string directory, string name)
+        {
+            return IsPlainName(name) && (File.Exists(Path.Combine(directory, name)) || new FileInfo(Path.Combine(directory, name)).LinkTarget != null);
+        }
+
+        /// <summary>The plain names of the files in the directory that end with <paramref name="suffix"/> (a fixed ending such as <c>.bundle.json</c>).</summary>
+        public static IReadOnlyList<string> NamesEndingWith(string directory, string suffix)
+        {
+            List<string> names = new List<string>();
+            foreach (string file in Directory.GetFiles(directory, "*" + suffix))
+            {
+                string name = Path.GetFileName(file);
+                if (IsPlainName(name))
+                    names.Add(name);
+            }
+
+            return names;
+        }
+
+        /// <summary>The bytes of a file of the directory, or null with a fixed sentence saying why it is not read.</summary>
+        public static byte[] ReadBounded(string directory, string name, long maxBytes, out string refusal)
+        {
+            refusal = null;
+            if (!IsPlainName(name))
+            {
+                refusal = "the file name is not a plain name.";
+                return null;
+            }
+
+            try
+            {
+                if (new DirectoryInfo(directory).LinkTarget != null)
+                {
+                    refusal = "the directory is a symbolic link.";
+                    return null;
+                }
+
+                if ((File.GetUnixFileMode(directory) & OthersMask) != 0)
+                {
+                    refusal = "the directory is open to other users (chmod 700 on it).";
+                    return null;
+                }
+
+                string path = Path.Combine(directory, name);
+                FileInfo info = new FileInfo(path);
+                if (info.LinkTarget != null)
+                {
+                    refusal = "the file is a symbolic link and is not followed.";
+                    return null;
+                }
+
+                if (!info.Exists)
+                {
+                    refusal = "there is no such file.";
+                    return null;
+                }
+
+                if (info.Length > maxBytes)
+                {
+                    refusal = "the file is larger than the limit.";
+                    return null;
+                }
+
+                // The open runs on its own task with a limit: a pipe planted under the name would otherwise wait for a writer for ever.
+                Task<(byte[] bytes, string refusal)> read = Task.Run(() => ReadOpened(path, maxBytes));
+                if (!read.Wait(TimeSpan.FromSeconds(5)))
+                {
+                    refusal = "the file did not open (it is not a regular file).";
+                    return null;
+                }
+
+                refusal = read.Result.refusal;
+                return read.Result.bytes;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                refusal = "the file cannot be read.";
+                return null;
+            }
+        }
+
+        private static (byte[] bytes, string refusal) ReadOpened(string path, long maxBytes)
+        {
+            try
+            {
+                using FileStream stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1, FileOptions.None);
+                if (!stream.CanSeek)
+                    return (null, "the file is not a regular file.");
+                UnixFileMode mode = File.GetUnixFileMode(stream.SafeFileHandle);
+                if (mode != Private)
+                    return (null, "the file is open to other users or is not read-write for its owner (it must be mode 0600).");
+                try
+                {
+                    // Only the owner (or root) may change a file's mode, and it is changed to the mode it has.
+                    File.SetUnixFileMode(stream.SafeFileHandle, mode);
+                }
+                catch (Exception e) when (e is UnauthorizedAccessException or IOException)
+                {
+                    return (null, "the file is not yours.");
+                }
+
+                byte[] buffer = new byte[maxBytes + 1];
+                int total = 0;
+                int n;
+                while (total < buffer.Length && (n = stream.Read(buffer, total, buffer.Length - total)) > 0)
+                    total += n;
+                if (total > maxBytes)
+                    return (null, "the file is larger than the limit.");
+                return (buffer.AsSpan(0, total).ToArray(), null);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                return (null, "the file cannot be read.");
+            }
+        }
+    }
+
     /// <summary>A line of the trigger pipe or of <c>/wire</c>: the first word and the rest, bounded and printable ASCII, never echoed back.</summary>
     internal sealed class WireCommand
     {

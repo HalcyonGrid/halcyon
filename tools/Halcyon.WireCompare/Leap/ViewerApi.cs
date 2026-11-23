@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Halcyon.WireCompare.Signature;
@@ -16,6 +17,96 @@ namespace Halcyon.WireCompare.Leap
         public string Code { get; init; }
 
         public LlsdMap Fields { get; init; }
+    }
+
+    /// <summary>One harness object as <c>harness_status</c> lists it: the small handle, whether its contents have arrived, whether a put is in flight and whether the viewer has it in view. No id, name or position.</summary>
+    internal sealed class HarnessObjectState
+    {
+        public int Object { get; init; }
+
+        public bool Ready { get; init; }
+
+        public bool Busy { get; init; }
+
+        public bool InView { get; init; }
+    }
+
+    /// <summary>The answer of <c>harness_status</c> read into its closed shape.</summary>
+    internal sealed class HarnessStatus
+    {
+        public bool InWorld { get; init; }
+
+        /// <summary>Whether the region offers the region's capability that makes an item in an object's contents: true, false, or null while the patch has not yet learned it (<c>unknown</c>).</summary>
+        public bool? CreateItem { get; init; }
+
+        public bool? ScriptTask { get; init; }
+
+        public bool? NotecardTask { get; init; }
+
+        /// <summary><c>absent</c>, <c>loading</c> or <c>ready</c>; <c>unknown</c> for anything else.</summary>
+        public string Kit { get; init; } = "unknown";
+
+        public IReadOnlyList<HarnessObjectState> Objects { get; init; } = Array.Empty<HarnessObjectState>();
+
+        public bool Rezzing { get; init; }
+
+        public int RezzesLeft { get; init; }
+
+        public bool Chat { get; init; }
+
+        public int Dropped { get; init; }
+
+        /// <summary>How many objects the patch thinks it may have left standing without a handle (a rez that timed out before it was seen). A count only: the driver never asks to remove an object it has no handle for.</summary>
+        public int Stray { get; init; }
+
+        /// <summary>The patch is still looking for such an object.</summary>
+        public bool Sweeping { get; init; }
+    }
+
+    /// <summary>
+    /// What a harness operation answered, read into a closed shape: <c>ok</c>, the viewer's error as a code of <see cref="HarnessCodes"/> (**never the viewer's words**), and the few fields the operations have. A put's compiler lines are
+    /// counted and never kept.
+    /// </summary>
+    internal sealed class HarnessReply
+    {
+        public bool Ok { get; init; }
+
+        /// <summary>One of <see cref="HarnessCodes.All"/>; null when <see cref="Ok"/>.</summary>
+        public string Code { get; init; }
+
+        /// <summary>The handle in a rez reply (also in a failed one that carries it); 0 when there is none.</summary>
+        public int Object { get; init; }
+
+        public bool Created { get; init; }
+
+        /// <summary>A script put's verdict; null for any other reply.</summary>
+        public bool? Compiled { get; init; }
+
+        public int CompileErrors { get; init; }
+
+        public bool Deleted { get; init; }
+
+        public HarnessStatus Status { get; init; }
+    }
+
+    /// <summary>One line of a harness object as the chat event carries it: its handle, <c>owner</c> or <c>debug</c>, and the text (control characters already removed by the patch, and checked again here).</summary>
+    internal sealed class HarnessLine
+    {
+        public int Object { get; init; }
+
+        public bool Debug { get; init; }
+
+        public string Text { get; init; }
+    }
+
+    /// <summary>The answer of <c>FSTest</c> <c>version</c>: the contract's version, the viewer's build and the harness version (brief 66; 0 when the patch has none).</summary>
+    internal sealed class FsVersion
+    {
+        public int Version { get; init; }
+
+        public string Viewer { get; init; }
+
+        public int Harness { get; init; }
     }
 
     /// <summary>The answer of <c>FSTest</c> <c>status</c>: the grid's id as the viewer's grid manager names it, and three flags. No region, no name, no id of a person.</summary>
@@ -116,13 +207,13 @@ namespace Halcyon.WireCompare.Leap
             return FsTestAsync(op, arguments, RequestTimeout, cancellation);
         }
 
-        /// <summary>The contract's version, or 0 when the reply is not a version.</summary>
-        public async Task<(int version, string viewer)> VersionAsync(CancellationToken cancellation)
+        /// <summary>The contract's version (0 when the reply is not a version), the viewer's build string and the harness version (0 when the patch has no harness operations).</summary>
+        public async Task<FsVersion> VersionAsync(CancellationToken cancellation)
         {
             FsReply r = await FsTestAsync("version", null, cancellation).ConfigureAwait(false);
             if (!r.Ok || r.Fields["version"] is not int v)
-                return (0, null);
-            return (v, r.Fields["viewer"] as string);
+                return new FsVersion();
+            return new FsVersion { Version = v, Viewer = r.Fields["viewer"] as string, Harness = r.Fields["harness"] is int h ? h : 0 };
         }
 
         public async Task<FsStatus> StatusAsync(CancellationToken cancellation)
@@ -321,6 +412,171 @@ namespace Halcyon.WireCompare.Leap
                 Correction = correction,
                 TimeDilation = dilation,
             };
+        }
+
+        // ---- the harness operations (brief 66) ----
+
+        public TimeSpan HarnessRezTimeout { get; init; } = TimeSpan.FromSeconds(75);
+
+        public TimeSpan HarnessPutTimeout { get; init; } = TimeSpan.FromSeconds(135);
+
+        public async Task<HarnessReply> HarnessStatusAsync(CancellationToken cancellation)
+        {
+            FsReply r = await FsTestAsync("harness_status", null, cancellation).ConfigureAwait(false);
+            if (!r.Ok)
+                return Failure(r);
+            List<HarnessObjectState> objects = new List<HarnessObjectState>();
+            if (r.Fields["objects"] is List<object> list)
+            {
+                foreach (object o in list.Take(16))
+                {
+                    if (o is LlsdMap m && m["object"] is int h && h > 0)
+                        objects.Add(new HarnessObjectState { Object = h, Ready = m["ready"] is true, Busy = m["busy"] is true, InView = m["in_view"] is true });
+                }
+            }
+
+            LlsdMap caps = r.Fields["caps"] as LlsdMap ?? new LlsdMap();
+            string kit = r.Fields["kit"] as string;
+            return new HarnessReply
+            {
+                Ok = true,
+                Status = new HarnessStatus
+                {
+                    InWorld = r.Fields["in_world"] is true,
+                    CreateItem = Capability(caps["create_item"]),
+                    ScriptTask = Capability(caps["script_task"]),
+                    NotecardTask = Capability(caps["notecard_task"]),
+                    Kit = kit is "absent" or "loading" or "ready" ? kit : "unknown",
+                    Objects = objects,
+                    Rezzing = r.Fields["rezzing"] is true,
+                    RezzesLeft = r.Fields["rezzes_left"] is int left && left >= 0 ? left : 0,
+                    Chat = r.Fields["chat"] is true,
+                    Dropped = r.Fields["dropped"] is int dropped && dropped >= 0 ? dropped : 0,
+                    Stray = r.Fields["stray"] is int stray && stray >= 0 ? stray : 0,
+                    Sweeping = r.Fields["sweeping"] is true,
+                },
+            };
+        }
+
+        /// <summary>A capability the patch reports: true, false, or null for <c>unknown</c> (and for anything else: not a yes).</summary>
+        private static bool? Capability(object value)
+        {
+            return value is bool b ? b : null;
+        }
+
+        private static HarnessReply Failure(FsReply r)
+        {
+            return new HarnessReply { Ok = false, Code = HarnessCodes.CodeOf(r.Fields["error"] as string), Object = r.Fields["object"] is int h && h > 0 ? h : 0 };
+        }
+
+        public async Task<HarnessReply> HarnessRezAsync(string label, string kind, double[] size, string item, double forward, double up, CancellationToken cancellation)
+        {
+            if (!HarnessLimits.IsLabel(label))
+                throw new ArgumentException("A harness label is a-z, 0-9 and '-', up to 32 characters.", nameof(label));
+            if (kind != "box" && kind != "kit")
+                throw new ArgumentException("A harness object is a box or a kit.", nameof(kind));
+            if (!HarnessLimits.IsReal(forward, HarnessLimits.ForwardMin, HarnessLimits.ForwardMax) || !HarnessLimits.IsReal(up, HarnessLimits.UpMin, HarnessLimits.UpMax))
+                throw new ArgumentException("The offset is outside the patch's bounds.", nameof(forward));
+            LlsdMap args = new LlsdMap { ["label"] = label, ["kind"] = kind };
+            if (kind == "box")
+            {
+                if (item != null)
+                    throw new ArgumentException("A box names no kit item.", nameof(item));
+                if (size != null)
+                {
+                    if (size.Length != 3 || size.Any(v => !HarnessLimits.IsReal(v, HarnessLimits.SizeMin, HarnessLimits.SizeMax)))
+                        throw new ArgumentException("A box's size is three reals, each 0.01 to 10.", nameof(size));
+                    args["size"] = new List<object> { size[0], size[1], size[2] };
+                }
+            }
+            else
+            {
+                if (size != null)
+                    throw new ArgumentException("A kit has no size.", nameof(size));
+                if (!HarnessLimits.IsItemName(item))
+                    throw new ArgumentException("A kit item's name is [A-Za-z0-9 _.-], 1 to 63, no space at either end.", nameof(item));
+                args["item"] = item;
+            }
+
+            args["forward"] = forward;
+            args["up"] = up;
+            FsReply r = await FsTestAsync("harness_rez", args, HarnessRezTimeout, cancellation).ConfigureAwait(false);
+            if (!r.Ok)
+                return Failure(r);
+            return new HarnessReply { Ok = true, Object = r.Fields["object"] is int h && h > 0 ? h : 0 };
+        }
+
+        public async Task<HarnessReply> HarnessPutAsync(int handle, string type, string name, string text, string description, bool running, CancellationToken cancellation)
+        {
+            if (handle < 1)
+                throw new ArgumentException("A harness object's handle is 1 or more.", nameof(handle));
+            if (type != "notecard" && type != "script")
+                throw new ArgumentException("A put is a notecard or a script.", nameof(type));
+            if (!HarnessLimits.IsItemName(name))
+                throw new ArgumentException("An item's name is [A-Za-z0-9 _.-], 1 to 63, no space at either end.", nameof(name));
+            if (description != null && !HarnessLimits.IsItemText(description, HarnessLimits.DescriptionMax, true))
+                throw new ArgumentException("An item's description is [A-Za-z0-9 _.-], up to 127.", nameof(description));
+            if (!HarnessLimits.IsText(text, type == "script"))
+                throw new ArgumentException("The text is outside the patch's bounds (no NUL; a notecard up to 63,000 bytes, a script 1 to 64,000).", nameof(text));
+            LlsdMap args = new LlsdMap { ["object"] = handle, ["type"] = type, ["name"] = name, ["text"] = text };
+            if (description != null)
+                args["description"] = description;
+            if (type == "script")
+                args["running"] = running;
+            FsReply r = await FsTestAsync("harness_put", args, HarnessPutTimeout, cancellation).ConfigureAwait(false);
+            if (!r.Ok)
+                return Failure(r);
+            return new HarnessReply
+            {
+                Ok = true,
+                Created = r.Fields["created"] is true,
+                Compiled = r.Fields["compiled"] is bool c ? c : null,
+                CompileErrors = r.Fields["errors"] is List<object> errors ? Math.Min(errors.Count, 10) : 0,
+            };
+        }
+
+        public async Task<HarnessReply> HarnessTouchAsync(int handle, CancellationToken cancellation)
+        {
+            if (handle < 1)
+                throw new ArgumentException("A harness object's handle is 1 or more.", nameof(handle));
+            FsReply r = await FsTestAsync("harness_touch", new LlsdMap { ["object"] = handle }, cancellation).ConfigureAwait(false);
+            return r.Ok ? new HarnessReply { Ok = true } : Failure(r);
+        }
+
+        public async Task<HarnessReply> HarnessChatAsync(bool on, string pump, bool debug, CancellationToken cancellation)
+        {
+            LlsdMap args = new LlsdMap { ["on"] = on };
+            if (on)
+            {
+                if (string.IsNullOrEmpty(pump) || pump.Length > 200)
+                    throw new ArgumentException("The chat goes to a pump with a name.", nameof(pump));
+                args["pump"] = pump;
+                args["debug"] = debug;
+            }
+
+            FsReply r = await FsTestAsync("harness_chat", args, cancellation).ConfigureAwait(false);
+            return r.Ok ? new HarnessReply { Ok = true } : Failure(r);
+        }
+
+        public async Task<HarnessReply> HarnessRemoveAsync(int handle, CancellationToken cancellation)
+        {
+            if (handle < 1)
+                throw new ArgumentException("A harness object's handle is 1 or more.", nameof(handle));
+            FsReply r = await FsTestAsync("harness_remove", new LlsdMap { ["object"] = handle }, cancellation).ConfigureAwait(false);
+            return r.Ok ? new HarnessReply { Ok = true, Deleted = r.Fields["deleted"] is true } : Failure(r);
+        }
+
+        /// <summary>
+        /// A chat event of the patch (<c>harness_chat</c>) read into the closed shape, or null when it is not that: a handle that is not a whole number of 1 or more, a kind other than <c>owner</c> and <c>debug</c>, a text that is not
+        /// text or is longer than the patch's 1100 characters. Whether it is the handle the driver rezzed is the runner's to check.
+        /// </summary>
+        public static HarnessLine ParseChatEvent(LlsdMap e)
+        {
+            if (e == null || e["object"] is not int handle || handle < 1 || e["kind"] is not string kind || (kind != "owner" && kind != "debug") || e["text"] is not string text)
+                return null;
+            if (text.Length > 2 * HarnessLimits.LineMax || text.EnumerateRunes().Count() > HarnessLimits.LineMax)
+                return null;
+            return new HarnessLine { Object = handle, Debug = kind == "debug", Text = text };
         }
 
         public static string Format(double v)

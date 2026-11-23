@@ -63,6 +63,24 @@ namespace Halcyon.WireCompare.Leap
 
         /// <summary>Where a line for the viewer's log goes (the child's standard error). Fixed sentences only.</summary>
         public TextWriter Log { get; init; } = TextWriter.Null;
+
+        /// <summary>The waits and bounds of a check run (<c>/wire check</c>, brief 66); only the tests change them.</summary>
+        public CheckTimings Check { get; init; } = new CheckTimings();
+
+        /// <summary>How old a check bundle may be and still be one the owner just made.</summary>
+        public TimeSpan BundleMaxAge { get; init; } = TimeSpan.FromMinutes(15);
+
+        /// <summary>How long a rez and a put are waited for (the patch's own limits, and a margin).</summary>
+        public TimeSpan HarnessRezTimeout { get; init; } = TimeSpan.FromSeconds(75);
+
+        public TimeSpan HarnessPutTimeout { get; init; } = TimeSpan.FromSeconds(135);
+    }
+
+    /// <summary>Where a command came from: the viewer's own <c>/wire</c> line (typed by the owner), or the private trigger pipe (anything running as the owner may write to it).</summary>
+    internal enum CommandSource
+    {
+        Viewer,
+        Trigger,
     }
 
     /// <summary>
@@ -115,6 +133,18 @@ namespace Halcyon.WireCompare.Leap
         }
     }
 
+    /// <summary>What the main loop runs next: a scenario some times, or a check bundle (brief 66).</summary>
+    internal sealed class WorkItem
+    {
+        public ScenarioFile Scenario { get; init; }
+
+        public int Runs { get; init; } = 1;
+
+        public CheckBundle Bundle { get; init; }
+
+        public string OnlyId { get; init; }
+    }
+
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     internal sealed class DriverSession
     {
@@ -122,9 +152,10 @@ namespace Halcyon.WireCompare.Leap
         private readonly DriverOptions _options;
         private readonly ViewerApi _api;
         private readonly HandSignal _hand = new HandSignal();
-        private readonly Channel<(ScenarioFile scenario, int runs)> _requests = Channel.CreateBounded<(ScenarioFile, int)>(1);
+        private readonly Channel<WorkItem> _requests = Channel.CreateBounded<WorkItem>(1);
         private readonly object _gate = new object();
         private bool _hasFsTest;
+        private bool _hasHarness;
         private string _viewerBuild = "unknown";
         private string _gridLabel = GridLabels.Other;
         private string _wirePump;
@@ -145,7 +176,7 @@ namespace Halcyon.WireCompare.Leap
         {
             _session = session;
             _options = options;
-            _api = new ViewerApi(session, options.RequestTimeout);
+            _api = new ViewerApi(session, options.RequestTimeout) { HarnessRezTimeout = options.HarnessRezTimeout, HarnessPutTimeout = options.HarnessPutTimeout };
         }
 
         /// <summary>
@@ -190,8 +221,10 @@ namespace Halcyon.WireCompare.Leap
             _hasFsTest = apis.Contains(ViewerApi.FsTestPump);
             if (_hasFsTest)
             {
-                (int version, string viewer) = await _api.VersionAsync(cancellation).ConfigureAwait(false);
-                if (version != ViewerApi.FsTestVersion)
+                FsVersion found = await _api.VersionAsync(cancellation).ConfigureAwait(false);
+                string viewer = found.Viewer;
+                _hasHarness = found.Harness == 1;
+                if (found.Version != ViewerApi.FsTestVersion)
                 {
                     _options.Log.WriteLine("halcyon-wire drive: the viewer's FSTest is not version " + ViewerApi.FsTestVersion.ToString(CultureInfo.InvariantCulture) + " (the contract this driver speaks).");
                     return Driver.Fault;
@@ -283,7 +316,7 @@ namespace Halcyon.WireCompare.Leap
                 {
                     lock (_gate)
                         _running = _options.Scenario;
-                    _requests.Writer.TryWrite((ScenarioKit.Find(_options.Scenario), 1));
+                    _requests.Writer.TryWrite(new WorkItem { Scenario = ScenarioKit.Find(_options.Scenario) });
                 }
 
                 Task ended = _session.Completion;
@@ -293,9 +326,12 @@ namespace Halcyon.WireCompare.Leap
                     Task first = await Task.WhenAny(available, ended).ConfigureAwait(false);
                     if (first == ended || !await available.ConfigureAwait(false))
                         break;
-                    if (!_requests.Reader.TryRead(out (ScenarioFile scenario, int runs) request))
+                    if (!_requests.Reader.TryRead(out WorkItem request))
                         continue;
-                    await ExecuteCommandAsync(request.scenario, request.runs, cancellation).ConfigureAwait(false);
+                    if (request.Bundle != null)
+                        await ExecuteCheckAsync(request, cancellation).ConfigureAwait(false);
+                    else
+                        await ExecuteCommandAsync(request.Scenario, request.Runs, cancellation).ConfigureAwait(false);
                     if (!_options.Attended && !_session.Ended)
                     {
                         // An unattended run is over when its scenario is: the viewer it started is asked to quit. An attended viewer is the owner's and stays.
@@ -452,7 +488,7 @@ namespace Halcyon.WireCompare.Leap
                         }
                     }
 
-                    await HandleAsync(shape ? WireCommand.From(command, args) : null, cancellation).ConfigureAwait(false);
+                    await HandleAsync(shape ? WireCommand.From(command, args) : null, CommandSource.Viewer, cancellation).ConfigureAwait(false);
                 }
             }
             catch (Exception e) when (e is OperationCanceledException or LeapClosedException or LeapProtocolException or ChannelClosedException)
@@ -465,7 +501,7 @@ namespace Halcyon.WireCompare.Leap
             try
             {
                 await foreach (WireCommand c in pipe.Commands.ReadAllAsync(cancellation).ConfigureAwait(false))
-                    await HandleAsync(c, cancellation).ConfigureAwait(false);
+                    await HandleAsync(c, CommandSource.Trigger, cancellation).ConfigureAwait(false);
             }
             catch (Exception e) when (e is OperationCanceledException or LeapClosedException or LeapProtocolException or ChannelClosedException)
             {
@@ -491,7 +527,7 @@ namespace Halcyon.WireCompare.Leap
         }
 
         /// <summary>One command, from <c>/wire</c> or the trigger pipe. A command that is not one is told apart from an unknown one and neither is repeated.</summary>
-        internal async Task HandleAsync(WireCommand command, CancellationToken cancellation)
+        internal async Task HandleAsync(WireCommand command, CommandSource source, CancellationToken cancellation)
         {
             if (command == null)
             {
@@ -524,6 +560,9 @@ namespace Halcyon.WireCompare.Leap
                     return;
                 case "status":
                     await SayAsync(Status(), cancellation).ConfigureAwait(false);
+                    return;
+                case "check":
+                    await StartCheckAsync(command, source, cancellation).ConfigureAwait(false);
                     return;
             }
 
@@ -559,7 +598,7 @@ namespace Halcyon.WireCompare.Leap
                 }
             }
 
-            if (!reserved || !_requests.Writer.TryWrite((scenario, runs)))
+            if (!reserved || !_requests.Writer.TryWrite(new WorkItem { Scenario = scenario, Runs = runs }))
             {
                 if (reserved)
                 {
@@ -572,6 +611,170 @@ namespace Halcyon.WireCompare.Leap
             }
 
             await SayAsync("starting " + scenario.Name + (runs > 1 ? ", " + runs.ToString(CultureInfo.InvariantCulture) + " runs" : string.Empty), cancellation).ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// The rule of a check run (brief 66; the attended-only rule extended): a check rezzes, fills and touches an object, so it is stricter than a scenario. **On Second Life a check runs only attended and only when the owner types
+        /// <c>/wire check</c> in the viewer**: the trigger pipe (anything running as the owner may write to it) never starts one there, nor in an attended driver on any grid, and an unattended run on Second Life is refused. An unattended
+        /// run (Halcyon test accounts) is refused too unless the unattended rules hold (the grid-label file names the label asked for, and the viewer's own grid maps to it) and it has no scenario of its own to run. Returns a fixed sentence, or null.
+        /// </summary>
+        internal static string CheckRefusal(bool attended, string unattendedLabel, bool hasScenario, CommandSource source, string viewerGridId, string label)
+        {
+            bool secondLife = GridGuard.IsSecondLife(viewerGridId) || GridGuard.IsSecondLife(label);
+            if (source == CommandSource.Trigger && attended)
+                return "a check is started by typing /wire check in the viewer, never through the trigger pipe";
+            if (secondLife)
+                return attended && source == CommandSource.Viewer ? null : "a check on Second Life runs only attended, when you type /wire check in the viewer";
+            if (attended)
+                return null;
+            if (hasScenario)
+                return "this unattended run has its scenario already";
+            return GridGuard.RefuseReported(unattendedLabel, viewerGridId, label);
+        }
+
+        /// <summary>A <c>/wire check [id]</c>: the gate, the newest fresh bundle for this grid label, and a work item for the main loop. Nothing is said to the viewer but local notices in the driver's own words.</summary>
+        private async Task StartCheckAsync(WireCommand command, CommandSource source, CancellationToken cancellation)
+        {
+            if (command.Args.Count > 1 || (command.Args.Count == 1 && !CheckBundle.IsCheckId(command.Args[0])))
+            {
+                await SayAsync("check takes no argument, or the id of one check of the bundle", cancellation).ConfigureAwait(false);
+                return;
+            }
+
+            if (!_hasFsTest || !_hasHarness)
+            {
+                await SayAsync("this viewer has no harness operations (its patch is older): a check needs them", cancellation).ConfigureAwait(false);
+                return;
+            }
+
+            if (_options.Directory == null)
+            {
+                await SayAsync("the driver has no results directory, so there is no bundle to run", cancellation).ConfigureAwait(false);
+                return;
+            }
+
+            bool busy;
+            lock (_gate)
+                busy = _running != null;
+            if (busy)
+            {
+                await SayAsync("busy: a run is going; /wire stop ends it", cancellation).ConfigureAwait(false);
+                return;
+            }
+
+            // The grid is asked now, not remembered: a check goes only where the viewer is at this moment.
+            FsStatus status = await _api.StatusAsync(cancellation).ConfigureAwait(false);
+            if (status == null || !status.InWorld)
+            {
+                await SayAsync("the avatar is not in the world", cancellation).ConfigureAwait(false);
+                return;
+            }
+
+            string label = _labels.LabelOf(status.Grid);
+            _gridLabel = label;
+            string refusal = CheckRefusal(_options.Attended, _options.GridLabel, _options.Scenario != null, source, status.Grid, label);
+            if (refusal != null)
+            {
+                await SayAsync(refusal, cancellation).ConfigureAwait(false);
+                return;
+            }
+
+            CheckBundle bundle = CheckBundle.LoadNewest(_options.Directory, _options.UtcNow(), label, _options.BundleMaxAge, out string why);
+            if (bundle == null)
+            {
+                await SayAsync("no check to run: " + why, cancellation).ConfigureAwait(false);
+                return;
+            }
+
+            // The second lock, over the bundle's own grid: whatever the viewer says, a bundle that reads as Second Life is run only in the attended way above.
+            if (!_options.Attended && GridGuard.IsSecondLife(bundle.Grid))
+            {
+                await SayAsync("a check on Second Life runs only attended, when you type /wire check in the viewer", cancellation).ConfigureAwait(false);
+                return;
+            }
+
+            string only = command.Args.Count == 1 ? command.Args[0] : null;
+            List<BundleCheck> chosen = bundle.Checks.Where(c => only == null || c.Id == only).ToList();
+            if (chosen.Count == 0)
+            {
+                await SayAsync("no such check in the bundle", cancellation).ConfigureAwait(false);
+                return;
+            }
+
+            bool reserved = false;
+            lock (_gate)
+            {
+                if (_running == null)
+                {
+                    _running = "check";
+                    reserved = true;
+                }
+            }
+
+            if (!reserved || !_requests.Writer.TryWrite(new WorkItem { Bundle = bundle, OnlyId = only }))
+            {
+                if (reserved)
+                {
+                    lock (_gate)
+                        _running = null;
+                }
+
+                await SayAsync("busy: a run is going; /wire stop ends it", cancellation).ConfigureAwait(false);
+                return;
+            }
+
+            int runs = chosen.Sum(c => c.Runs.Count);
+            long seconds = chosen.Sum(c => (long)c.Seconds * c.Runs.Count);
+            await SayAsync("starting lsl-check: " + runs.ToString(CultureInfo.InvariantCulture) + " runs of " + chosen.Count.ToString(CultureInfo.InvariantCulture) + " checks, up to " + ((seconds + 59) / 60).ToString(CultureInfo.InvariantCulture) + " minutes; /wire stop ends it", cancellation).ConfigureAwait(false);
+        }
+
+        private async Task ExecuteCheckAsync(WorkItem item, CancellationToken cancellation)
+        {
+            using CancellationTokenSource stop = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+            lock (_gate)
+            {
+                _runStop = stop;
+                _running = "check";
+                _runsInCommand = 1;
+                _runNumber = 1;
+            }
+
+            string grid = item.Bundle.Grid;
+            try
+            {
+                CheckRunner runner = new CheckRunner(_api, new CheckRunnerOptions
+                {
+                    Directory = _options.Directory,
+                    Grid = grid,
+                    Viewer = _viewerBuild,
+                    Attended = _options.Attended,
+                    Delay = _options.Delay,
+                    UtcNow = _options.UtcNow,
+                    Notice = SayAsync,
+                    // The heartbeat keeps the label the viewer reports now: a run goes on only while it is the one the bundle was made for.
+                    GridIsRight = () => _gridLabel == grid,
+                    Timings = _options.Check,
+                    OnlyId = item.OnlyId,
+                });
+                CheckRunResult result = await runner.RunAsync(item.Bundle, stop.Token).ConfigureAwait(false);
+                int complete = result.Runs.Count(r => r.Outcome == "complete");
+                await SayAsync("lsl-check done: " + complete.ToString(CultureInfo.InvariantCulture) + " of " + (result.Runs.Count + result.NotRun).ToString(CultureInfo.InvariantCulture) + " runs complete"
+                    + (result.NotRun > 0 ? ", " + result.NotRun.ToString(CultureInfo.InvariantCulture) + " not run" : string.Empty) + (result.Outcome != "complete" ? ", first problem: " + result.Outcome : string.Empty), cancellation).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception e) when (e is LeapClosedException or LeapTimeoutException or LeapProtocolException)
+            {
+            }
+            finally
+            {
+                lock (_gate)
+                {
+                    _runStop = null;
+                    _running = null;
+                }
+            }
         }
 
         private static IEnumerable<string> List()

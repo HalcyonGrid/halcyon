@@ -40,6 +40,7 @@ namespace Halcyon.WireCompare.Tests
         private static readonly string[] DriverFiles =
         {
             "Leap/Driver.cs", "Leap/ScenarioRunner.cs", "Leap/ViewerApi.cs", "Leap/LeapChannel.cs", "Leap/Llsd.cs", "Leap/DriverLog.cs", "Leap/GridGuard.cs", "Leap/PrivateFiles.cs",
+            "Leap/CheckRunner.cs", "Leap/CheckBundle.cs", "Leap/CheckLog.cs", "Leap/HarnessCodes.cs",
         };
 
         /// <summary>The driver's files and the three that start a viewer or take the tool's commands: none of them has a socket.</summary>
@@ -139,7 +140,7 @@ namespace Halcyon.WireCompare.Tests
             Assert.That(writes.OrderBy(f => f, StringComparer.Ordinal), Is.EqualTo(new[] { "Leap/Driver.cs", "Leap/DriverLog.cs", "Leap/PrivateFiles.cs" }.OrderBy(f => f, StringComparer.Ordinal)),
                 "Driver.cs opens the log, DriverLog.cs writes it, PrivateFiles.cs holds the status file and the trigger pipe");
             // Nothing is written from a received message as it is: no ToString of a map or a list, no serializer of the viewer's values.
-            foreach (string file in new[] { "Leap/Driver.cs", "Leap/ScenarioRunner.cs", "Leap/DriverLog.cs" })
+            foreach (string file in new[] { "Leap/Driver.cs", "Leap/ScenarioRunner.cs", "Leap/DriverLog.cs", "Leap/CheckRunner.cs", "Leap/CheckLog.cs", "Leap/CheckBundle.cs" })
             {
                 string code = Code(file);
                 Assert.That(code, Does.Not.Contain("ToNotation"), file);
@@ -182,16 +183,66 @@ namespace Halcyon.WireCompare.Tests
                 {
                     if (m.Groups[1].Value.StartsWith("string op", StringComparison.Ordinal) || (file == "Leap/ViewerApi.cs" && m.Groups[1].Value == "op"))
                         continue;
-                    Assert.That(Regex.IsMatch(m.Groups[1].Value, "^\"[a-z]+\"$"), Is.True, file + ": the FSTest operation is not a literal: " + m.Groups[1].Value);
+                    Assert.That(Regex.IsMatch(m.Groups[1].Value, "^\"[a-z]+(_[a-z]+)?\"$"), Is.True, file + ": the FSTest operation is not a literal: " + m.Groups[1].Value);
                     found.Add("FSTest." + m.Groups[1].Value.Trim('"'));
                 }
             }
 
             Assert.That(found.OrderBy(x => x, StringComparer.Ordinal), Is.EqualTo(new[]
             {
-                "FSTest.fly", "FSTest.jump", "FSTest.listen", "FSTest.move", "FSTest.notify", "FSTest.record", "FSTest.run", "FSTest.status", "FSTest.stop", "FSTest.version",
+                "FSTest.fly", "FSTest.harness_chat", "FSTest.harness_put", "FSTest.harness_remove", "FSTest.harness_rez", "FSTest.harness_status", "FSTest.harness_touch", "FSTest.jump", "FSTest.listen", "FSTest.move", "FSTest.notify", "FSTest.record", "FSTest.run", "FSTest.status", "FSTest.stop", "FSTest.version",
                 "LLAgent.getPosition", "LLAgent.requestSit", "LLAgent.requestStand", "LLAppViewer.requestQuit", "LLCommandDispatcher.dispatch", "LLLeap.getAPIs", "LLLeap.listen", "LLLeap.newpump", "LLStartUp.postStartupState",
             }.OrderBy(x => x, StringComparer.Ordinal)), "a new operation changes this list, where a reviewer sees it (and the guide's)");
+        }
+
+        [Test]
+        public void The_harness_operations_are_called_only_from_the_check_runner_and_named_only_in_ViewerApi()
+        {
+            // Brief 66: a rez, a put into an object's contents and a touch are done only inside a check the owner started, only on the patch's own harness objects. The six methods are called from one file and defined in another; nothing else
+            // (the driver, the scenario runner, the launcher) may say them.
+            Regex call = new Regex(@"\.Harness(?:Status|Rez|Put|Touch|Chat|Remove)Async\(");
+            foreach (string file in Directory.GetFiles(Tool(), "*.cs", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(Tool(), f).Replace('\\', '/')).Where(f => !f.StartsWith("obj/", StringComparison.Ordinal) && !f.StartsWith("bin/", StringComparison.Ordinal)))
+            {
+                string code = Code(file);
+                if (file != "Leap/CheckRunner.cs")
+                    Assert.That(call.IsMatch(code), Is.False, file + " calls a harness operation");
+                if (file != "Leap/ViewerApi.cs")
+                    Assert.That(Source(file), Does.Not.Contain("harness_"), file + " names a harness operation");
+            }
+
+            Assert.That(call.Matches(Code("Leap/CheckRunner.cs")).Count, Is.GreaterThan(0));
+        }
+
+        [Test]
+        public void A_check_is_started_only_through_the_gate_that_knows_the_source_and_the_trigger_pipe_is_the_only_trigger_source()
+        {
+            string driver = Code("Leap/Driver.cs");
+            Assert.That(Regex.Matches(driver, @"CommandSource\.Trigger").Count, Is.EqualTo(2), "the pipe's pump and the gate's rule: nothing else names it");
+            Assert.That(driver, Does.Contain("CheckRefusal(_options.Attended, _options.GridLabel, _options.Scenario != null, source, status.Grid, label)"));
+            Assert.That(driver, Does.Contain("CheckBundle.LoadNewest(").And.Contain("new CheckRunner("), "the runner is built in one place, after the gate and the bundle");
+            Assert.That(Regex.Matches(driver, @"new CheckRunner\(").Count, Is.EqualTo(1));
+            // The runner holds the attended-only rule too (an unattended run for a label that is not the Halcyon family is refused before anything is sent or written).
+            string runner = Code("Leap/CheckRunner.cs");
+            Assert.That(runner, Does.Contain("GridGuard.IsSecondLife(_options.Grid)").And.Contain("GridGuard.IsHalcyonLabel(_options.Grid)"));
+            Assert.That(driver.IndexOf("CheckRefusal(_options", StringComparison.Ordinal), Is.LessThan(driver.IndexOf("CheckBundle.LoadNewest(", StringComparison.Ordinal)), "the gate comes before the bundle is read");
+            // Nothing in the check files logs in, passes a login option or reads a credential.
+            foreach (string file in new[] { "Leap/CheckRunner.cs", "Leap/CheckBundle.cs", "Leap/CheckLog.cs", "Leap/HarnessCodes.cs" })
+            {
+                string lowered = Source(file).ToLowerInvariant();
+                foreach (string forbidden in new[] { "autologin", "--login", "password", "userlogininfo", "credential" })
+                    Assert.That(lowered, Does.Not.Contain(forbidden), file + ": " + forbidden);
+            }
+        }
+
+        [Test]
+        public void The_check_runner_and_the_bundle_reader_make_no_file_operation_of_their_own()
+        {
+            // Every file the check run reads or writes goes through ResultFiles (created new, 0600, bounded), which the writes test above holds to PrivateFiles.cs.
+            foreach (string file in new[] { "Leap/CheckRunner.cs", "Leap/CheckLog.cs" })
+                Assert.That(Regex.IsMatch(Code(file), @"\bFile\.|\bFileStream\b|StreamReader|\bDirectory\."), Is.False, file);
+            string bundle = Code("Leap/CheckBundle.cs");
+            Assert.That(Regex.IsMatch(bundle, @"\bFile\.|\bDirectory\.|FileStream|StreamReader"), Is.False, "the bundle is read through ResultFiles.ReadBounded");
+            Assert.That(bundle, Does.Contain("ResultFiles.ReadBounded("));
         }
 
         [Test]
