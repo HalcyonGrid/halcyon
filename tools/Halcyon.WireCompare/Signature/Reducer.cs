@@ -122,10 +122,23 @@ namespace Halcyon.WireCompare.Signature
                             record.Acked.Add(b.ID);
                     }
 
-                    ShapeWalker.LearnRoles(framed.Message, outbound, state);
-                    ShapeWalker.Walk(framed.Message, circuit, state, record);
-                    if (outbound)
-                        marker = MarkerIn(framed.Message, record.T);
+                    try
+                    {
+                        ShapeWalker.LearnRoles(framed.Message, outbound, state);
+                        ShapeWalker.Walk(framed.Message, circuit, state, record);
+                        if (outbound)
+                            marker = MarkerIn(framed.Message, record.T);
+                    }
+                    catch (Exception e) when (e is InvalidCastException or NullReferenceException or IndexOutOfRangeException or ArgumentException or OverflowException or InvalidOperationException)
+                    {
+                        // A message the walk cannot read is recorded as one that did not decode: its name is not claimed and nothing of it is kept.
+                        decodeFailures++;
+                        record.Name = "?";
+                        record.Number = framed.Number;
+                        record.Shape.Clear();
+                        record.Own = null;
+                        marker = null;
+                    }
                 }
 
                 file.Records.Add(record);
@@ -142,6 +155,7 @@ namespace Halcyon.WireCompare.Signature
             h.Tool = options.Tool;
             h.Viewer = options.Viewer;
             h.HalcyonCommit = options.HalcyonCommit;
+            file.StartMicros = start;
             h.Date = start.HasValue ? DateOf(start.Value) : "unknown";
             h.Packets = packets;
             h.Skipped = stats.Skipped;

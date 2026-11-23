@@ -275,6 +275,16 @@ namespace Halcyon.WireCompare.Capture
 
                 if (code != 0)
                 {
+                    // A failed start leaves the empty file this helper made: it is removed, so no stray file is left in the private directory.
+                    try
+                    {
+                        if (new FileInfo(plan.FilePath).Length == 0)
+                            File.Delete(plan.FilePath);
+                    }
+                    catch (IOException)
+                    {
+                    }
+
                     foreach (string line in lines)
                         error.WriteLine(line);
                     if (LooksLikePermission(lines))

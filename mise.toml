@@ -225,6 +225,13 @@ run = "dotnet run --project tools/Halcyon.Database/Halcyon.Database.csproj --"
 description = "Run halcyon-admin, the admin API client: mise run admin -- user list"
 run = "dotnet run --project tools/Halcyon.Admin/Halcyon.Admin.csproj --"
 
+# The wire comparison tool (docs/wire-comparison.md; ADR 0041): capture a viewer's traffic on your own machine, reduce it to a signature that holds no secret, show it.
+#   mise run wire -- capture --scenario walk-wall --grid halcyon --run 1 --dir ~/wire-captures
+#   mise run wire -- reduce CAPTURE --scenario walk-wall --grid halcyon --run 1 -o walk-wall-halcyon-1.jsonl
+[tasks.wire]
+description = "Run halcyon-wire, the viewer traffic capture, reducer and summary: mise run wire -- reduce CAPTURE --scenario NAME --grid LABEL --run N -o SIGNATURE.jsonl"
+run = "dotnet run --project tools/Halcyon.WireCompare/Halcyon.WireCompare.csproj --"
+
 [tasks.clean]
 description = "Remove build output"
 run = "dotnet clean Halcyon.slnx && rm -rf artifacts"

@@ -206,6 +206,12 @@ namespace Halcyon.WireCompare.Signature
     {
         public SignatureHeader Header { get; set; } = new SignatureHeader();
 
+        /// <summary>
+        /// The wall-clock time of the first packet, in microseconds since the Unix epoch: the origin of every <c>t</c>. It is <b>never written</b> (the signature keeps the date only). It is here so
+        /// that records stamped on the same clock (the viewer patch's update records and the driver's samples, stage C) can be given a <c>t</c> relative to the first packet and the absolute time dropped.
+        /// </summary>
+        public long? StartMicros { get; set; }
+
         public List<SignatureRecord> Records { get; } = new List<SignatureRecord>();
     }
 

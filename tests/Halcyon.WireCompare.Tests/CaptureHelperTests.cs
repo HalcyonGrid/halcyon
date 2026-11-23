@@ -199,6 +199,7 @@ namespace Halcyon.WireCompare.Tests
                 Assert.That(code, Is.EqualTo(1));
                 Assert.That(e.ToString(), Does.Contain("wireshark"));
                 Assert.That(e.ToString(), Does.Contain("sudo"));
+                Assert.That(Directory.GetFiles(Path.Combine(_root, "c")), Is.Empty, "the empty file the helper made is removed when the capture could not start");
             }
             finally
             {

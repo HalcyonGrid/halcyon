@@ -194,7 +194,8 @@ namespace Halcyon.WireCompare.Signature
                         if (local.HasValue && state.SelfLocal.TryGetValue(circuit, out uint mine) && mine == local.Value)
                         {
                             TerseBlock decoded = TerseDecoder.Decode(b.Data);
-                            if (decoded != null)
+                            // A damaged or crafted block can decode to NaN or infinity, which a signature cannot hold: it is left out.
+                            if (decoded != null && AllFinite(decoded.Position) && AllFinite(decoded.Velocity) && AllFinite(decoded.Acceleration) && AllFinite(decoded.Rotation) && AllFinite(decoded.AngularVelocity))
                             {
                                 record.Own = new OwnUpdate
                                 {
@@ -261,6 +262,17 @@ namespace Halcyon.WireCompare.Signature
         }
 
         #endregion
+
+        private static bool AllFinite(float[] values)
+        {
+            foreach (float v in values)
+            {
+                if (!float.IsFinite(v))
+                    return false;
+            }
+
+            return true;
+        }
 
         #region Field summaries
 

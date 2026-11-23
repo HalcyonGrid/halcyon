@@ -81,6 +81,16 @@ namespace Halcyon.WireCompare.Tests
         }
 
         [Test]
+        public void The_start_time_is_kept_for_the_driver_records_and_is_never_written()
+        {
+            SignatureFile f = Sample();
+            Assert.That(f.StartMicros, Is.EqualTo(1_700_000_000_000_000L));
+            string text = SignatureWriter.ToText(f);
+            Assert.That(text, Does.Not.Contain("1700000000"));
+            Assert.That(text, Does.Contain("\"date\":\"2023-11-14\""));
+        }
+
+        [Test]
         public void The_reader_tolerates_garbage_lines_and_unknown_fields()
         {
             SignatureFile back = SignatureReader.Read(new StringReader("not json\n{\"k\":\"header\",\"schema\":1,\"scenario\":\"a\",\"grid\":\"b\",\"run\":1,\"extra\":5}\n{\"k\":\"nonsense\"}\n"));
