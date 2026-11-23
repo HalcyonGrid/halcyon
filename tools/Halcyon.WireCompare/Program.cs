@@ -323,7 +323,7 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
                 + records.ToString(CultureInfo.InvariantCulture) + " records (skipped " + h.Skipped.ToString(CultureInfo.InvariantCulture) + ", fragments "
                 + h.Fragments.ToString(CultureInfo.InvariantCulture) + ", decode failures " + h.DecodeFailures.ToString(CultureInfo.InvariantCulture) + ", other circuits "
                 + h.OtherCircuits.ToString(CultureInfo.InvariantCulture) + ") -> " + outputPath);
-            output.WriteLine("The capture is a live credential while the session lasts: delete it now (rm \"" + capturePath + "\"). The signature holds no credential, name, text or id (see docs/wire-comparison.md for what its shape still shows) and may be kept.");
+            output.WriteLine("The capture is a live credential while the session lasts: delete it now (rm \"" + capturePath + "\"). The signature holds no credential, name, text, id or absolute position and may be kept on this machine; it is not location-anonymous (see docs/wire-comparison.md: use --share-safe before it leaves).");
             return 0;
         }
 

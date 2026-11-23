@@ -36,14 +36,14 @@ namespace Halcyon.WireCompare.Tests
         public void The_header_says_what_ran_and_counts_what_was_skipped()
         {
             SessionBuilder s = Login().In(Msg.AgentUpdate(Agent, Session)).Foreign(new byte[] { 1, 2, 3 }).RawIn(new byte[] { 0, 0, 0, 0, 1, 0, 0xC8, 1 });
-            SignatureFile f = s.Reduce(o => { o.Scenario = "walk-wall"; o.Grid = "halcyon"; o.Run = 2; o.Commit = "9ca87e85"; o.Viewer = "Firestorm-private 7.3.0"; });
+            SignatureFile f = s.Reduce(o => { o.Scenario = "walk-wall"; o.Grid = "halcyon"; o.Run = 2; o.Commit = "9ca87e85"; o.Viewer = "viewer-a"; });
             SignatureHeader h = f.Header;
             Assert.That(h.Schema, Is.EqualTo(3));
             Assert.That(h.Scenario, Is.EqualTo("walk-wall"));
             Assert.That(h.Grid, Is.EqualTo("halcyon"));
             Assert.That(h.Run, Is.EqualTo(2));
             Assert.That(h.HalcyonCommit, Is.EqualTo("9ca87e85"));
-            Assert.That(h.Viewer, Is.EqualTo("Firestorm-private 7.3.0"));
+            Assert.That(h.Viewer, Is.EqualTo("viewer-a"));
             Assert.That(h.Date, Is.EqualTo("2023-11-14"));
             Assert.That(h.Packets, Is.EqualTo(3));
             Assert.That(h.DecodeFailures, Is.EqualTo(1));

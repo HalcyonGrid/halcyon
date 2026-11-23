@@ -2,7 +2,7 @@
 
 Halcyon's rule where it and Second Life differ is to lean towards Second Life unless Halcyon's way is better engineered. The viewer's source says what a viewer *accepts*; it does not say
 what a grid *sends*. `halcyon-wire` ([ADR 0041](adr/0041-observing-viewer-region-traffic.md)) closes that gap: the owner captures the packets a real viewer exchanges with a grid, on the
-owner's own machine, and the tool reduces the capture to a **signature** that holds no credential and no name, no text, no id and no place, so the same scenario on Second Life and on a Halcyon grid can be put side by side. A difference is a lead into
+owner's own machine, and the tool reduces the capture to a **signature** that holds no credential, name, text, id or absolute position, so the same scenario on Second Life and on a Halcyon grid can be put side by side. A signature is **not location-anonymous** (rule 2): it is for the owner's machine and for private sharing. A difference is a lead into
 the Halcyon code, not a verdict: it may be a defect, a design choice, the viewer's own behaviour or the network (ADR 0041, decision 9).
 
 The tool is `tools/Halcyon.WireCompare`, command name `halcyon-wire`, run with `mise run wire -- <command>`. It runs on the owner's machine against capture files, and changes no Halcyon process.
@@ -18,17 +18,40 @@ The tool is `tools/Halcyon.WireCompare`, command name `halcyon-wire`, run with `
 2. **What a signature holds, and what it does not.** It is a closed schema (below), and the guarantees are exactly these:
    - **No credential and no identity:** no agent, session or circuit id, no address or port, no name, no chat or instant-message text, no capability or URL, no id of any kind (every id is an alias made in the run), no byte
      of any binary or text field (only its length). The writer checks every string against the pattern of its slot and refuses one that does not fit, so a fault stops the run.
-   - **Numbers are closed by default.** A number's *value* is written only for the reviewed allowlist (below, about fifty fields, each with the reason it is safe and what it is compared for). Every other number is written
+   - **Numbers are closed by default.** A number's *value* is written only for the reviewed allowlist (below, 37 fields, each with the reason it is safe and what it is compared for). Every other number is written
      only as *set* (non-zero in how many blocks) and *d* (how many different values), never as a value, whatever the field is called and whatever its type. The denylist (below) is a second lock on names that must never open.
-     The owner's own position is written relative to the first own position of the run, so no absolute position is written.
+     A circuit's own counters (its sequence numbers, the numbers it acknowledges, the animation sequence ids, the viewer's generation counters) are written **relative to their first value**: an absolute counter is the session's age.
+   - **No absolute position, and positions across circuits are not comparable.** The owner's own position is written relative to the first own position of a *stay on one circuit* (a circuit is one region's connection). Each circuit starts at `[0,0,0]`, an `ownorigin`
+     record in the stream marks every new origin, and nothing in the file says where one origin stands in relation to another: a border crossing shows no jump of the region's width, and a teleport shows no landing point. `show` measures distances inside one origin only.
    - **What the shape still reveals**, and what is accepted for the stated purpose (comparing the owner's own run on two grids): the *number of blocks* of a message, which says counts: the groups the owner is in
      (`AgentGroupDataUpdate`), friends that are online (`OnlineNotification`), how big the inventory is (`InventoryDescendents`), how many avatars and objects the region sent (`CoarseLocationUpdate`, the `ObjectUpdate` family), the
      number of members and roles of a group, how many names were asked for; the *names and counts of messages* and their timings, which are the owner's own actions (that the owner teleported, chatted, opened the map, bought
-     something) and the grid's behaviour; the object entries' kind and flags; message sizes. It is the owner's own and aggregate data. It holds none of other people's content, but a count of avatars is a count of other people.
-     A signature is for the owner and for the repository's discussion of one scenario; it is not published as a trace of a person.
+     something) and the grid's behaviour; the object entries' kind and flags; message sizes. It holds none of other people's content, but a count of avatars is a count of other people.
+     **The lengths and timings of the owner's own chat lines and instant messages, and the lengths of other people's chat lines (`ChatFromSimulator`: the packet `size` and the `len` of `Message`), are in the signature**; a line's length and when it was sent are a
+     fingerprint of the line.
+   - **A signature is not location-anonymous.** The per-object list in arrival order (`o`: kind, flags, size, where the size of a compressed block is the object's data length), the packet `size` of the object, terrain, parcel overlay and handshake messages, the `len` of the
+     terrain patches (`LayerData`), the parcel overlay and `RegionHandshake` (the region name's length among them) and the block counts of the avatar and object messages are a fingerprint of a region. They are what the comparer uses, so they are kept by default, and
+     **anyone who can visit a candidate region can match a signature to it**: the signature says where the owner was. It is for the owner's machine, and when it leaves it, it is shared privately and reduced with `--share-safe` (below).
    A reference signature stays with the Second Life check results, outside the repository, because it goes stale as either grid changes. The **canary test** (`CanaryTests`) is the guard: it seeds *every* numeric field of every
-     message with a value of its own and fails when a value of a field that is not on the allowlist shows up in any form, and a change to the reducer, the walker, the policy or the writer is made with it green.
+     message with a value of its own, and the byte fields that carry another avatar's motion with real floats, and fails when a value of a field that is not on the allowlist shows up in any form, and a change to the reducer, the walker, the policy or the writer is made with it green.
 3. **The tool only observes.** It reads a file. Nothing in it relays, delays, drops or injects traffic, and it opens no network socket.
+
+## Before you share a signature
+
+A signature is for the owner's machine. Before one leaves it (a person, a chat, an issue, a brief):
+
+1. **Reduce it with `--share-safe`.** It drops the packet `size` and the byte lengths of the terrain, parcel overlay and handshake messages, the block counts, fields and object-list entries (other than the owner's own) of `CoarseLocationUpdate`,
+   `OnlineNotification`, `OfflineNotification`, `AgentGroupDataUpdate`, `ObjectUpdate`, `ImprovedTerseObjectUpdate`, `ObjectUpdateCompressed`, `ObjectUpdateCached` and `KillObject`, and writes `"share_safe":true` in the header. What a share-safe
+   signature still holds is stated above: the lengths and timings of chat lines and instant messages, the names and timings of messages, and the owner's movement relative to the first position of each stay. **The comparer (stage B) compares only what both signatures hold**
+   (so a share-safe signature is compared against another only on those parts; keep the full signature on your own machine for the rest).
+2. **Consider `--no-date`.** The header's `date` says which day the owner was online. It is written as the capture's start date, UTC, unless `--no-date` is given (it then reads `unknown`).
+3. **Use generic labels.** `--scenario`, `--grid`, `--viewer-build` and the marker names are what the owner types, and they are copied into the file. A personal build name, an avatar's or an object's name, or anything else that says who or where has no place in them: write `viewer-a`, not
+   the name of a private build. The tool accepts only a restricted alphabet, which does not make a label harmless.
+4. **Consider `--time-resolution MS`.** Every `t` is in microseconds by default. The spacing of the owner's `AgentUpdate` packets is the viewer's frame rate, and the ping and acknowledgement round trips are the owner's network path (their timing shows geography), so microsecond times fingerprint
+   the owner's machine and connection. `--time-resolution 10` writes every `t` as a multiple of 10 ms. It is off by default because **the comparer needs timing**: a coarse resolution blurs the cadence and the round trips it measures.
+5. **Signatures from one session are linkable within it.** The ordinals (`u1`, `o1`, `region-1`) are assigned in order of first appearance, so two signatures of the same session share them, and two runs of the same scenario in one session can be matched to each other. Do not share signatures of one
+   session as if they were unrelated.
+6. **Delete the capture** (it is a live credential until the session ends), and keep the signature out of every work tree (`reduce` refuses an output inside one).
 
 ## Setting up (once)
 
@@ -40,6 +63,8 @@ The tool is `tools/Halcyon.WireCompare`, command name `halcyon-wire`, run with `
   - `tcpdump`: `sudo setcap cap_net_raw,cap_net_admin=eip "$(command -v tcpdump)"`.
 - **A private directory** outside every work tree, for example `~/wire-captures`. The helper creates it, and every missing level above it, mode 0700 (a level that was there is left as it is), and refuses a directory that exists
   and is open to others. A second capture of the same run within the same UTC second is refused (the file name is made of the run and the second).
+  The helper creates the file, mode 0600, **before** it starts the capture program, and sets the mode again when the program has finished. Whether `dumpcap` and `tcpdump` keep that mode when they open an existing file, or replace it with a file of their own
+  mode (the process's umask), is **unverified**: neither is installed on the machine this was written on. The directory is mode 0700, which keeps the file from others in either case; look at the file with `ls -l` after your first capture.
 - **A viewer port that no region uses.** The viewer's side of a datagram is the one with `--port`. If a Second Life region's own UDP port happens to equal the viewer's port, both ends of that circuit are "the viewer's port", the
   datagram is counted in `othertraffic` and the circuit is silently missing from the signature. Keep the fixed port (13000 by default) off the ports the grid uses; a run whose `othertraffic` is large and whose `packets` is small is this.
 
@@ -52,7 +77,7 @@ mise run wire -- capture --scenario walk-wall --grid halcyon --run 1 --dir ~/wir
 # 2. Reduce. --grid is a label you choose (sl, halcyon, ...). Write the signature OUTSIDE the work tree: `mise run` runs from the
 #    repository root, and a relative -o would land inside it. The folder of -o is made if it is not there.
 mise run wire -- reduce ~/wire-captures/walk-wall-halcyon-1-<time>.pcapng --scenario walk-wall --grid halcyon --run 1 \
-    [--port 13000] [--halcyon-commit 9ca87e85] [--viewer-build "Firestorm-private 7.3.0"] [--max-packets 500000] -o ~/wire-signatures/walk-wall-halcyon-1.jsonl
+    [--port 13000] [--halcyon-commit 9ca87e85] [--viewer-build viewer-a] [--max-packets 500000] [--share-safe] [--no-date] [--time-resolution 10] -o ~/wire-signatures/walk-wall-halcyon-1.jsonl
 
 # 3. Look at one run.
 mise run wire -- show ~/wire-signatures/walk-wall-halcyon-1.jsonl
@@ -60,6 +85,11 @@ mise run wire -- show ~/wire-signatures/walk-wall-halcyon-1.jsonl
 # 4. Delete the capture.
 rm ~/wire-captures/walk-wall-halcyon-1-<time>.pcapng
 ```
+
+`-o` must be outside every git work tree: `reduce` refuses a folder inside one (it judges a link by where it leads, as `capture --dir` does), so a relative `-o` under `mise run` (which runs from the repository root) is refused. The signature is written to
+`<output>.part` first, created mode 0600 from its first byte, and renamed to the output when it is complete, so the signature is mode 0600 too. An existing `<output>.part`, or a link of that name, is refused and never followed or deleted (a leftover of an
+interrupted run is deleted by hand). **Ctrl+C leaves a valid `.part`**: the header and the records written so far, all relative and holding nothing the finished signature would not; delete it before running again. The capture is read twice, and if it changed between the reads
+(something is still writing to it) `reduce` says so, writes nothing, deletes its `.part` and exits 2. Exit codes: 0 done, 1 failed or refused (a bad capture, an output in a work tree, an existing `.part`), 2 a bad command line or a capture that changed while it was reduced.
 
 For a `halcyon` grid, `--halcyon-commit` defaults to the commit of **the Halcyon work tree the tool itself is in** (found by `Halcyon.slnx` and `.git` above the tool), never to the `HEAD` of the directory it is run from,
 which may be another repository; a tool that is not in a Halcyon work tree refuses and asks for `--halcyon-commit`. Capture files (`*.pcap`, `*.pcapng`) are ignored by git, as a second line behind the directory check.
@@ -78,13 +108,14 @@ channel, is a length.** The same text on channel 0 or 7042 is not a marker. Phas
 ## What a signature is
 
 JSON lines. The first line is a header; every other line is a packet or a marker. The schema is closed: the writer checks every string against the pattern of its slot and refuses to write one that does not fit, so a
-fault in the reducer stops the run instead of leaking. The records are written as they are produced and the signature is never held in memory (below, "Memory"). Schema 2 added the `positions` header field and the number summary that has no `min` and `max`.
+fault in the reducer stops the run instead of leaking. The records are written as they are produced and the signature is never held in memory (below, "Memory"). Schema 3 (this one) changed what positions and sequence numbers mean (below): a signature of another schema is refused by the reader and by `show`, never half read.
 
 | Line | Fields |
 | --- | --- |
-| header (`k` is `header`) | `schema` (2), `scenario`, `grid`, `run`, `tool`, `viewer` (the build, or `unknown`), `halcyon` (the commit for a Halcyon run, `none` otherwise), `date` (the capture's start **as a date only**), `positions` (always `relative`: see `own`), `packets`, `skipped` (corrupt, truncated or not UDP), `fragments`, `decodefail`, `othercircuits` (circuits beyond the first: neighbour regions), `othertraffic` (datagrams not to or from the viewer's port), `overlimit` |
-| packet (`k` is `pkt`) | `t` (microseconds since the first packet), `dir` (`in` to the viewer, `out`), `circ` (numbered in order of appearance; the address and port are never written), `seq`, `rel`, `res`, `zc`, `acks` (the number appended), `size` (wire bytes), `name`, `num` (the message number, only when `name` is `?`), `acked` (the sequence numbers the packet acknowledges, appended or in a `PacketAck`), `shape`, and `own` |
+| header (`k` is `header`) | `schema` (3), `scenario`, `grid`, `run`, `tool`, `viewer` (the build, or `unknown`), `halcyon` (the commit for a Halcyon run, `none` otherwise), `date` (the capture's start **as a date only**, `unknown` with `--no-date`), `share_safe` (true for `--share-safe`), `tres` (the resolution of `t` in milliseconds, 0 for microseconds), `positions` (always `relative-per-circuit`: see `own`), `packets`, `skipped` (corrupt, truncated or not UDP), `fragments`, `decodefail`, `othercircuits` (circuits beyond the first: neighbour regions), `othertraffic` (datagrams not to or from the viewer's port), `overlimit` |
+| packet (`k` is `pkt`) | `t` (microseconds since the first packet), `dir` (`in` to the viewer, `out`), `circ` (numbered in order of appearance; the address and port are never written), `seq` (**relative**: the sequence number minus the first one seen on that circuit in that direction; it can be negative when an acknowledgement or a resend names a number before the capture began), `rel`, `res`, `zc`, `acks` (the number appended), `size` (wire bytes; absent in a share-safe signature for some messages), `name`, `num` (the message number, only when `name` is `?`), `acked` (the sequence numbers the packet acknowledges, appended or in a `PacketAck`, relative to the first number of the other direction), `shape`, and `own` |
 | marker (`k` is `mark`) | `t`, `name` |
+| own origin (`k` is `ownorigin`) | `t`, `circ`: the next packet's `own` position starts a new origin (see `own`) |
 
 A body that does not decode is `name: "?"` with its message number, and is counted in `decodefail`.
 
@@ -100,12 +131,16 @@ not at its default in some block (a field that is absent is at its default), a s
 **`own`** is the owner's own avatar's terse update, decoded from its `Data` bytes: `pos`, `vel`, `acc`, `rot`, `av` (angular velocity) and the packet's time dilation `dil`. The layout is the one the region
 writes (`LLClientView.CreateAvatarImprovedBlock`) and the viewer reads: local id 4 bytes, state 1, the agent flag 1, a collision plane of 16 when the flag is set, the position as three 32-bit floats, then
 velocity (16-bit, plus or minus 128), acceleration (plus or minus 64), rotation (four, plus or minus 1) and angular velocity (plus or minus 64). It is the **only** place a position is written, and only the owner's,
-and **`pos` is relative to the owner's first own position of the run** (across circuits; the first sample is `[0,0,0]`): the first sample is a home or a landing point, and a sky platform's height names a place, so no absolute
-position is ever written, and the comparer needs differences only. `show` says so.
+and **`pos` is relative to the owner's first own position of the stay on that circuit**: the first sample of a stay is `[0,0,0]`. A stay begins when the owner's local id is learned on a circuit (or is a new one), and a local teleport (`TeleportLocal`) begins a new one on the
+same circuit. An `ownorigin` record goes in the stream, just before the packet, at every new origin, so the circuit that carries `own` changes visibly. The first sample is a home or a landing point, a sky platform's height names a place, and across a border the difference
+between two origins would be the region's width, so no origin is shared between circuits and **positions are comparable only within one circuit index and one origin**: the comparer needs differences within a stay, and `show` measures distances inside one origin only.
 Another avatar's or object's block in `ObjectUpdate`, `ImprovedTerseObjectUpdate`, `ObjectUpdateCompressed`, `ObjectUpdateCached`, `KillObject` and `AvatarAnimation` keeps only its alias, kind, flags and size
-(`o` entries); `CoarseLocationUpdate` keeps counts only. The owner's own local id is learned from the inbound `ObjectUpdate` (or `ObjectUpdateCompressed`) avatar whose full id is the agent id, per circuit, and is **forgotten** when the owner leaves the region
-(`KillObject` of it, `DisableSimulator`, `TeleportFinish`, `CrossedRegion`) or arrives in one (`AgentMovementComplete`), because a region reuses its local ids: a block under the old number afterwards is somebody else's. `own` needs an
-inbound avatar block (the agent flag). If a grid sends the owner's own `ObjectUpdate` *before* `AgentMovementComplete`, the own samples are lost until the next full update of the owner; Halcyon sends them in the other order.
+(`o` entries); `CoarseLocationUpdate` keeps counts only; the `VisualParam` block of another avatar's `AvatarAppearance` keeps its block count and nothing of the values (how many are set and how many differ would be a fingerprint of the avatar's shape).
+The owner's own local id is learned from the inbound `ObjectUpdate` (or `ObjectUpdateCompressed`) avatar whose full id is the agent id, per circuit, and the owner is in one region only, so **at most one circuit holds it at a time**: learning it on one circuit forgets it on every other, and an
+`AgentMovementComplete` on any circuit forgets it on all of them. It is also forgotten when the owner leaves a region (`KillObject` of it, `DisableSimulator`, and `TeleportFinish` and `CrossedRegion` if they were ever seen: they travel on the event queue and never appear in a UDP capture, which is why the two rules above exist).
+A region reuses its local ids, so a block under the old number afterwards is somebody else's. `own` needs an inbound avatar block (the agent flag).
+**The order of `AgentMovementComplete` and the owner's full `ObjectUpdate`.** On the login path Halcyon sends `AgentMovementComplete` first and the owner's full update after it, so `own` is there from the start. Second Life may send them the other way round; the arrival then forgets the id that the update had just taught, and there are no `own` samples until the owner's
+next full update. That loss is harmless and never a leak. The order was **not verified** for a crossing into a neighbour that already holds a child-agent update for the owner; and a grid that sends the owner's full update on a neighbour's circuit while the owner is still in the first region makes `own` follow the update, so samples on the first circuit are lost until its next full update.
 
 ### What a signature cannot see
 
@@ -147,7 +182,7 @@ distinctive value in it and fails if the value shows up.
 The denylist stays as a second lock: **a field whose name is below is never written, in any message class, even if it were put on the allowlist** (it is `set` and nothing more, not even `d`). Three rules cover the rest:
 **every field whose name ends in `IP`** (`SimIP`, `ViewerIP`, `TargetIP`, ...), **every field whose name ends in `Port`**, and **every field whose name contains `Address`**. Region handles (`RegionHandle`, `Handle`) are not numbers
 either: they become `region-N` aliases. Every vector, rotation and plane (`Vector3`, `Vector3d`, `Vector4`, `Quaternion`) is `set` only, because each is a position, a direction or a size in the world. A field of a type the tool
-does not know is treated the same way. A test fails when a new LibreMetaverse release adds a field type, and the golden file below fails when a release changes which fields exist under an allowlisted name.
+does not know is treated the same way. A test fails when a new LibreMetaverse release adds a field *type*. A field a release merely **adds** is closed by default and appears nowhere, so it changes nothing and fails nothing; what the golden file below catches is an allowlisted field that was removed or renamed, a changed type, and a new library version.
 
 | Field name | Why |
 | --- | --- |
@@ -231,8 +266,13 @@ does not know is treated the same way. A test fails when a new LibreMetaverse re
 
 ### The allowlist of numbers
 
-The list below is the **only** place a number is written as a value, and it is the code's `FieldPolicy.Allowlist` (45 entries, and the four object-entry numbers after it), held equal to this table by a test. An entry is added
-only with the owner's say, with its reason written here and in the code. Two things are not on it that stage B may want, and are left to the owner: the throttles (a byte field, so a length only) and the economy values. A golden file next to the tests (`Golden/numbers-written.txt`) lists the result by message, block, field and type, so that an entry added here, or a LibreMetaverse release that renames or adds a field, shows as a change somebody has to read.
+The list below is the only place the **value of a message field** is written (with the object-entry table after it, and the owner's own decoded update, `own`). It is the code's `FieldPolicy.Allowlist` (37 entries, and the seven object-entry numbers after it), held equal to this table by a test. An entry is added
+only with the owner's say, with its reason written here and in the code. Two things are not on it that stage B may want, and are left to the owner: the throttles (a byte field, so a length only) and the economy values. Entries whose value is a counter of the session are written **relative** (the reason says so).
+A golden file next to the tests (`Golden/numbers-written.txt`) lists the result by message, block, field and type, with the LibreMetaverse assembly version on its third line, so that **a text diff of it, line by line,** shows an allowlisted field that a release removed or renamed, a field whose type changed, an entry added here, and a new library version.
+It does not show a field a release adds (see above), and it is not a count: it is compared as text.
+
+**Other numbers that are written, and what they are.** The table below is not the only number in a signature: `n` (block counts), `set` and `d` (how many blocks have a field set, how many values it took, for a number that is not on the allowlist or an id), `len`
+(byte lengths), `size`, `t` (times), `seq` and `acked` (relative), the circuit index, the header counters, and for the *owner's own* `AvatarAppearance` the `set` and `d` of its byte-valued `VisualParam` block (another avatar's keeps its count only).
 
 | Number written as a value | Why it is safe, and what it is compared for |
 | --- | --- |
@@ -274,7 +314,8 @@ only with the owner's say, with its reason written here and in the code. Two thi
 | `RequestImage.RequestImage.Type` | the kind of image request (normal, avatar bake, ...): compared as texture traffic |
 | `ImageData.ImageID.Codec` | the image codec byte of a texture's first packet (the size and packet count, which identify a texture, are never written) |
 
-The per-object entries of the object messages (`o`: kind and flags) are the one other place a number of a message is written:
+The per-object entries of the object messages (`o`: kind and flags) are the one other place a number of a message is written. The three `Data[n]` rows are one byte read out of a byte field (the field itself is only a length everywhere else): the state byte and the agent flag of a terse block (the
+agent flag is written only as kind 47, the avatar, or nothing) and the PCode of a compressed block:
 
 | Object entry number | Why |
 | --- | --- |
@@ -323,4 +364,4 @@ region already decodes with (LibreMetaverse), and the bounds above are the tool'
 ## Not built yet
 
 The comparer (`compare`: per-scenario, per-phase ranges over several runs, the sequence diff, the own avatar's extrapolation error, stalls and velocity consistency, run state and input, reliability and
-acknowledgement time, shape differences), the scenario catalogue and the course, and the LEAP driver (`viewer`, `trigger`, `run`, `drive`). See ADR 0041.
+acknowledgement time, shape differences), the scenario catalogue and the course, and the LEAP driver (`viewer`, `trigger`, `run`, `drive`). See ADR 0041. The comparer must read a signature's header first: a `share_safe` signature lacks the sizes, lengths, object lists and counts that a full one holds, positions are comparable only inside one origin (`ownorigin`), and `tres` says how coarse `t` is, so it compares only what both signatures hold.

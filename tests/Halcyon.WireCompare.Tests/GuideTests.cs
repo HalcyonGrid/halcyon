@@ -86,6 +86,44 @@ namespace Halcyon.WireCompare.Tests
             return thisFile;
         }
 
+        private static string Root(params string[] parts)
+        {
+            return File.ReadAllText(Path.GetFullPath(Path.Combine(new[] { Path.GetDirectoryName(ThisFile()), "..", ".." }.Concat(parts).ToArray())));
+        }
+
+        [Test]
+        public void The_guide_says_plainly_what_the_second_review_found_and_no_longer_says_what_it_disproved()
+        {
+            string guide = Guide();
+            foreach (string said in new[]
+            {
+                "not location-anonymous", "--share-safe", "share_safe", "positions across circuits are not comparable", "ownorigin", "relative-per-circuit", "--no-date", "--time-resolution", "the comparer needs timing",
+                "the lengths of other people's chat lines", "unverified", "viewer-a", "Before you share a signature", "compares only what both signatures hold", "Schema 3 (this one)",
+                "(37 entries, and the seven object-entry numbers", "removed or renamed", "A field a release merely **adds**",
+            })
+                Assert.That(guide, Does.Contain(said), said);
+            foreach (string wrong in new[]
+            {
+                "no id and no place", "Firestorm-private", "renames or adds a field", "45 entries", "about fifty", "is the **only** place a number is written as a value", "first own position of the run", "Halcyon sends them in the other order.",
+            })
+                Assert.That(guide, Does.Not.Contain(wrong), wrong);
+            Assert.That(FieldPolicy.Allowlist.Count, Is.EqualTo(37), "the guide says 37");
+            Assert.That(FieldPolicy.ObjectEntryNumbers.Count, Is.EqualTo(7), "the guide says seven");
+        }
+
+        [Test]
+        public void The_agents_row_and_the_adr_say_the_same()
+        {
+            string agents = Root("AGENTS.md");
+            Assert.That(agents, Does.Contain("not location-anonymous"));
+            Assert.That(agents, Does.Contain("37 (message, block, field) pairs"));
+            Assert.That(agents, Does.Contain("reduce --share-safe"));
+            string adr = Root("docs", "adr", "0041-observing-viewer-region-traffic.md");
+            Assert.That(adr, Does.Not.Contain("signature: none by construction"), "the table row says what is true, not only the note under point 2");
+            Assert.That(adr, Does.Contain("not location-anonymous"));
+            Assert.That(adr, Does.Contain("Second correction, 2026-11-22"));
+        }
+
         [Test]
         public void The_guide_names_the_suffix_rules_and_the_marker_channel()
         {

@@ -32,7 +32,7 @@ namespace Halcyon.WireCompare.Tests
                 .In(Msg.Terse(65535, mine), reliable: true)
                 .Advance(5_000)
                 .Out(Msg.AgentUpdate(Agent, Session, 1), acks: new uint[] { 1 })
-                .Reduce(o => o.Viewer = "Firestorm-private 7.3.0");
+                .Reduce(o => o.Viewer = "viewer-a");
         }
 
         [Test]
@@ -63,7 +63,7 @@ namespace Halcyon.WireCompare.Tests
             SignatureFile back = SignatureReader.Read(new StringReader(text));
             Assert.That(back.Header.Scenario, Is.EqualTo(original.Header.Scenario));
             Assert.That(back.Header.Packets, Is.EqualTo(original.Header.Packets));
-            Assert.That(back.Header.Viewer, Is.EqualTo("Firestorm-private 7.3.0"));
+            Assert.That(back.Header.Viewer, Is.EqualTo("viewer-a"));
             Assert.That(back.Records, Has.Count.EqualTo(original.Records.Count));
             PacketRecord[] a = ReducerTests.Packets(original);
             PacketRecord[] b = ReducerTests.Packets(back);
@@ -180,7 +180,7 @@ namespace Halcyon.WireCompare.Tests
             string show = ShowReport.Render(f);
             Assert.That(show, Does.Contain("walk-wall"));
             Assert.That(show, Does.Contain("halcyon"));
-            Assert.That(show, Does.Contain("Firestorm-private 7.3.0"));
+            Assert.That(show, Does.Contain("viewer-a"));
             Assert.That(show, Does.Contain("ImprovedTerseObjectUpdate"));
             Assert.That(show, Does.Contain("AgentUpdate"));
             Assert.That(show, Does.Contain("walk-start"));
