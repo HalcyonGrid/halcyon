@@ -63,13 +63,12 @@ namespace Halcyon.Framework.Communications.Clients
             string uri = "http://" + region.ExternalHostName + ":" + region.HttpPort + "/agent/" + aCircuit.AgentID + "/";
             //Console.WriteLine("   >>> DoCreateChildAgentCall <<< " + uri);
 
-            HttpWebRequest AgentCreateRequest = (HttpWebRequest)WebRequest.Create(uri);
+            HttpWebRequest AgentCreateRequest = GridKeyRequest.Create(uri, _gridSendKey);
             AgentCreateRequest.Method = "POST";
             AgentCreateRequest.ContentType = "application/json";
             AgentCreateRequest.Timeout = 10000;
             //AgentCreateRequest.KeepAlive = false;
 
-            AgentCreateRequest.Headers["authorization"] = GenerateAuthorization();
 
             reason = String.Empty;
 
@@ -175,12 +174,11 @@ namespace Halcyon.Framework.Communications.Clients
         {
             string uri = regionInfo.InsecurePublicHTTPServerURI + "/agent/" + aCircuit.AgentID + "/";
 
-            HttpWebRequest agentCreateRequest = (HttpWebRequest)HttpWebRequest.Create(uri);
+            HttpWebRequest agentCreateRequest = GridKeyRequest.Create(uri, _gridSendKey);
             agentCreateRequest.Method = "POST";
             agentCreateRequest.ContentType = "application/json";
             agentCreateRequest.Timeout = AGENT_UPDATE_TIMEOUT;
             agentCreateRequest.ReadWriteTimeout = AGENT_UPDATE_TIMEOUT;
-            agentCreateRequest.Headers["authorization"] = GenerateAuthorization();
 
             OSDMap args = null;
             try
@@ -290,12 +288,11 @@ namespace Halcyon.Framework.Communications.Clients
             string uri = "http://" + region.ExternalHostName + ":" + region.HttpPort + "/agent/" + cAgentData.AgentID + "/";
             //Console.WriteLine("   >>> DoChildAgentUpdateCall <<< " + uri);
 
-            HttpWebRequest ChildUpdateRequest = (HttpWebRequest)WebRequest.Create(uri);
+            HttpWebRequest ChildUpdateRequest = GridKeyRequest.Create(uri, _gridSendKey);
             ChildUpdateRequest.Method = "PUT";
             ChildUpdateRequest.ContentType = "application/json";
             ChildUpdateRequest.Timeout = AGENT_UPDATE_TIMEOUT;
             //ChildUpdateRequest.KeepAlive = false;
-            ChildUpdateRequest.Headers["authorization"] = GenerateAuthorization();
 
             // Fill it in
             OSDMap args = null;
@@ -385,12 +382,11 @@ namespace Halcyon.Framework.Communications.Clients
             ulong regionHandle = GetRegionHandle(regInfo.RegionHandle);
             string uri = "http://" + regInfo.ExternalHostName + ":" + regInfo.HttpPort + "/agent2/" + data.AgentID + "/" + regionHandle + "/";
 
-            HttpWebRequest agentPutRequest = (HttpWebRequest)WebRequest.Create(uri);
+            HttpWebRequest agentPutRequest = GridKeyRequest.Create(uri, _gridSendKey);
             agentPutRequest.Method = "PUT";
             agentPutRequest.ContentType = "application/octet-stream";
             agentPutRequest.Timeout = AGENT_UPDATE_TIMEOUT;
 
-            agentPutRequest.Headers["authorization"] = GenerateAuthorization();
 
             AgentPutMessage message = AgentPutMessage.FromAgentData(data);
 
@@ -472,10 +468,9 @@ namespace Halcyon.Framework.Communications.Clients
         {
             //m_log.Debug("   >>> DoReleaseAgentCall <<< " + uri);
 
-            WebRequest request = WebRequest.Create(uri);
+            HttpWebRequest request = GridKeyRequest.Create(uri, _gridSendKey);
             request.Method = "DELETE";
             request.Timeout = 10000;
-            request.Headers["authorization"] = GenerateAuthorization();
 
             try
             {
@@ -503,10 +498,9 @@ namespace Halcyon.Framework.Communications.Clients
         {
             string uri = region.InsecurePublicHTTPServerURI + "/agent/" + id + "/" + region.RegionHandle.ToString() + "/";
 
-            WebRequest request = WebRequest.Create(uri);
+            HttpWebRequest request = GridKeyRequest.Create(uri, _gridSendKey);
             request.Method = "DELETE";
             request.Timeout = 10000;
-            request.Headers["authorization"] = GenerateAuthorization();
 
             try
             {
@@ -536,12 +530,11 @@ namespace Halcyon.Framework.Communications.Clients
         {
             string uri = region.InsecurePublicHTTPServerURI + "/agent/" + id + "/" + region.RegionHandle.ToString() + "/";
 
-            HttpWebRequest request = (HttpWebRequest)HttpWebRequest.Create(uri);
+            HttpWebRequest request = GridKeyRequest.Create(uri, _gridSendKey);
             request.Method = "DELETE";
             request.Timeout = AGENT_UPDATE_TIMEOUT;
             request.ReadWriteTimeout = AGENT_UPDATE_TIMEOUT;
             
-            request.Headers["authorization"] = GenerateAuthorization();
 
             try
             {
@@ -579,23 +572,17 @@ namespace Halcyon.Framework.Communications.Clients
             AccessDenied
         }
 
-        private string GenerateAuthorization()
-        {
-            return Util.GenerateHttpAuthorization(_gridSendKey);
-        }
-
         public CreateObject2Ret DoCreateObject2Call(RegionInfo region, UUID sogId, byte[] sogBytes, bool allowScriptCrossing,
             Vector3 pos, bool isAttachment, long nonceID, List<UUID> avatars)
         {
             ulong regionHandle = GetRegionHandle(region.RegionHandle);
             string uri = "http://" + region.ExternalHostName + ":" + region.HttpPort + "/object2/" + sogId + "/" + regionHandle.ToString() + "/";
 
-            HttpWebRequest objectCreateRequest = (HttpWebRequest)WebRequest.Create(uri);
+            HttpWebRequest objectCreateRequest = GridKeyRequest.Create(uri, _gridSendKey);
             objectCreateRequest.Method = "POST";
             objectCreateRequest.ContentType = "application/octet-stream";
             objectCreateRequest.Timeout = CREATE_OBJECT_TIMEOUT;
 
-            objectCreateRequest.Headers["authorization"] = GenerateAuthorization();
             objectCreateRequest.Headers["x-nonce-id"] = nonceID.ToString();
 
             Guid[] avatarsArray;
@@ -701,12 +688,11 @@ namespace Halcyon.Framework.Communications.Clients
             ulong regionHandle = GetRegionHandle(region.RegionHandle);
             string uri = "http://" + region.ExternalHostName + ":" + region.HttpPort + "/object2/" + sogId + "/" + regionHandle.ToString() + "/";
 
-            HttpWebRequest request = (HttpWebRequest)HttpWebRequest.Create(uri);
+            HttpWebRequest request = GridKeyRequest.Create(uri, _gridSendKey);
             request.Method = "DELETE";
             request.Timeout = CREATE_OBJECT_TIMEOUT;
             request.ReadWriteTimeout = CREATE_OBJECT_TIMEOUT;
 
-            request.Headers["authorization"] = GenerateAuthorization();
             request.Headers["x-nonce-id"] = nonceID.ToString();
 
             try
@@ -738,12 +724,11 @@ namespace Halcyon.Framework.Communications.Clients
             string uri = "http://" + region.ExternalHostName + ":" + region.HttpPort + "/region/" + region.RegionID + "/" + region.RegionHandle + "/UpdateEstateInfo/";
             //m_log.Debug("   >>> DoSendUpdateEstateInfoCall <<< " + uri);
 
-            WebRequest sendUpdateEstateInfoRequest = WebRequest.Create(uri);
+            HttpWebRequest sendUpdateEstateInfoRequest = GridKeyRequest.Create(uri, _gridSendKey);
             sendUpdateEstateInfoRequest.Method = "POST";
             sendUpdateEstateInfoRequest.ContentType = "application/json";
             sendUpdateEstateInfoRequest.Timeout = 10000;
 
-            sendUpdateEstateInfoRequest.Headers["authorization"] = GenerateAuthorization();
 
             // Fill it in
             OSDMap args = new OSDMap();

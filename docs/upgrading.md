@@ -41,7 +41,7 @@ object ([security.md](security.md#the-grid-key-is-the-grids-root-secret-and-ther
   the user server's `expect_user`, and the instant-message bridge, which has a new required setting, `[ImBridge] grid_key` (`HALCYON__IMBRIDGE__GRID_KEY`; a bridge without it does not start; the Compose phone overlay and `grid init --emit` set it). **A process
   that is not Halcyon at this version is refused:** the old release line's user server cannot log anyone in to a new region (`expect_user`), its regions' instant messages, friends' presence and
   `land_data` calls are refused by a new region, and the old line's `check` and the website toolkit's calls to those methods get `401`: upgrade the processes of a grid together, regions and servers at once.
-  `grid_instant_message`, `presence_update_bulk`, `terminate_friend`, `land_data`, `check` and `expect_user` are reachable only at `/xmlrpc/<method>`, not as a method named in a POST to `/`.
+  `grid_instant_message`, `presence_update_bulk`, `terminate_friend`, `land_data` and `expect_user` are reachable only at `/xmlrpc/<method>`, not as a method named in a POST to `/` (`check` was too, and is now gone: see the follow-up below).
 - **A body over its bound is `413`, unread**: 32 MiB for an agent, 64 MiB for an object in XML, 32 MiB for an object in protobuf, 16 KiB for a neighbour message and the Plus calls, 1 MiB for an XML-RPC call (the bounds
   and the measured sizes are in [configuration.md](configuration.md#what-the-interregion-endpoints-of-a-region-take); no sound sender is near them).
 - **The grid, user and messaging servers read at most 1 MiB** of an XML-RPC body (a body-dispatched call or one at `/xmlrpc/<method>`) or an LLSD body, and answer a larger one `413` unread; they had no bound. No sender of these servers' calls comes near it. A region's LLSD route is 16 KiB and is entered only at a path with an LLSD handler.
@@ -85,6 +85,22 @@ What changes again for an operator (no table, no setting; [security.md](security
 - **An owner the user service does not know is remembered 60 s** (1,024 at most) when an object of theirs crosses; an owner who has just been created, or who the user server could not produce, is refused for up to that long.
   **Objects of a bot's owner that exists only in the region the bot lives in (a temporary profile), and of an owner loaded from an archive who is not an account of this grid, cannot cross.**
 - **The session check makes at most 16 questions to the user server at once** and refuses the rest at once (the avatar is told to log in again).
+
+## Security: loose ends of the grid key work (handoff brief 64 follow-up)
+
+**Nothing to run, no table or setting changes, no stored data changes.** Upgrade the regions and the user server together, as for stages a and b ([security.md](security.md#loose-ends-of-the-grid-key-work-handoff-brief-64-follow-up)
+has the reasoning). What you may notice:
+
+- **A region's calls that carry the grid key never follow a redirect.** A neighbour, or a proxy in front of one, that answers a call with a `3xx` no longer makes the sender call the address it names: the `3xx` is the answer
+  (a region reaches its neighbours at the grid's record of their address, which must be the final one).
+- **A region answers `DELETE /agent/<id>/<handle>/` with `403` and does nothing when the agent is a root agent there.** Only the close of a child agent (what a region sends a neighbour when the avatar logs out or the
+  neighbour leaves its view) is acted on; a teleport or crossing ends with the separate `release` call, which is unchanged. An older release that closed a *root* agent of another region this way would see it refused.
+- **The XML-RPC method `check` is gone from a region** (it answered a ping with the handles and ids of the region's process; nothing in this repository sent it). A tool of yours that called it now gets a fault.
+  The website toolkit does not call it, as far as its recipes in these docs go.
+- **The grid server's old REST routes `POST /sims/<uuid>` and `POST /regions/<uuid>`**, which register a region and which nothing in this repository calls, now store a region only when the request's `authkey` is the
+  grid's `sim_recv_key` (they stored it when the key was *wrong*), and `GET /sims/<uuid>` no longer answers with the region's stored key. If a hand-written tool of yours used them, it must send the sim receive key.
+- **The user server limits the cache flush of its session check** to one per avatar per 3 s: a region's question about a session that does not match is refused at once inside that window. Before, every
+  mismatch flushed the avatar's cached profile and asked again, so a stream of invented sessions naming a real avatar cost a profile reload each.
 
 ## Legacy viewer paths retired (handoff brief 19)
 

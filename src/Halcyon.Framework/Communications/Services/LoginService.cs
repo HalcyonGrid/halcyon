@@ -66,6 +66,9 @@ namespace Halcyon.Framework.Communications.Services
 
         protected UserProfileManager m_userManager = null;
 
+        /// <summary>How often <see cref="XmlRPCCheckAuthSession"/> flushes one avatar's cached profile on a mismatch (handoff brief 64 follow-up, item 6).</summary>
+        internal SessionFlushLimiter SessionFlushLimiter { get; set; } = new SessionFlushLimiter();
+
         /// <summary>
         /// Used during login to send the skeleton of the Library to the client.
         /// </summary>
@@ -1430,6 +1433,14 @@ namespace Halcyon.Framework.Communications.Services
                     }
                     else
                     {
+                        // The session may have been made by another copy of the user server, so the cache is purged and the check made again: but once per avatar per few seconds, or a caller
+                        // naming a real avatar with invented sessions makes a profile reload of every question.
+                        if (!SessionFlushLimiter.TryFlush(guess_aid))
+                        {
+                            m_log.InfoFormat("[UserManager]: CheckAuthSession FALSE for user {0}", guess_aid);
+                            return Util.CreateUnknownUserErrorResponse();
+                        }
+
                         m_log.InfoFormat("[UserManager]: CheckAuthSession FALSE for user {0}, refreshing caches", guess_aid);
                         //purge the cache and retry
                         m_userManager.FlushCachedInfo(guess_aid);

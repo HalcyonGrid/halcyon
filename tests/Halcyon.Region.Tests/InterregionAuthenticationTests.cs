@@ -261,7 +261,6 @@ namespace Halcyon.Region.Tests
         [TestCase("presence_update_bulk")]
         [TestCase("terminate_friend")]
         [TestCase("land_data")]
-        [TestCase("check")]
         public async Task EveryGuardedXmlRpcMethodRefusesAMissingKeyBeforeReadingTheBody(string method)
         {
             Counter counter = new Counter();
@@ -296,28 +295,29 @@ namespace Halcyon.Region.Tests
         {
             // The body-dispatched table (a POST to "/", the method named in the body) cannot check a header before the body is read, so a guarded method is not in it.
             Counter counter = new Counter();
-            _server.AddStreamHandler(InterregionXmlRpc.Handler("check", counter.Handle, Key));
+            _server.AddStreamHandler(InterregionXmlRpc.Handler("land_data", counter.Handle, Key));
 
-            Assert.That(_server.GetXmlRPCHandler("check"), Is.Null);
-            Assert.That(_server.TryFindStreamHandler("POST", Util.XmlRpcRequestPrefix("check"), out IRequestHandler handler), Is.True);
+            Assert.That(_server.GetXmlRPCHandler("land_data"), Is.Null);
+            Assert.That(_server.TryFindStreamHandler("POST", Util.XmlRpcRequestPrefix("land_data"), out IRequestHandler handler), Is.True);
             Assert.That(handler, Is.InstanceOf<XmlRpcStreamHandler>());
             Assert.That(((XmlRpcStreamHandler)handler).Authorize, Is.Not.Null);
             Assert.That(((XmlRpcStreamHandler)handler).MaxRequestBytes, Is.EqualTo(InterregionBounds.XmlRpcControlBytes));
         }
 
         [Test]
-        public void TheGridServicesRegisterCheckAndLandDataOnlyBehindTheKey()
+        public void TheGridServicesRegisterLandDataOnlyBehindTheKeyAndNoCheckMethod()
         {
             Halcyon.Region.Communications.OGS1.OGS1GridServices services = new Halcyon.Region.Communications.OGS1.OGS1GridServices(
                 new NetworkServersInfo { GridURL = "http://127.0.0.1:1", GridSendKey = Key, GridRecvKey = Key }, _server);
 
-            foreach (string method in new[] { "check", "land_data" })
-            {
-                Assert.That(_server.GetXmlRPCHandler(method), Is.Null, method + " must not be reachable without the header");
-                Assert.That(_server.TryFindStreamHandler("POST", Util.XmlRpcRequestPrefix(method), out IRequestHandler handler), Is.True, method);
-                Assert.That(((XmlRpcStreamHandler)handler).Authorize, Is.Not.Null, method);
-                Assert.That(((XmlRpcStreamHandler)handler).MaxRequestBytes, Is.GreaterThan(0), method);
-            }
+            Assert.That(_server.GetXmlRPCHandler("land_data"), Is.Null, "land_data must not be reachable without the header");
+            Assert.That(_server.TryFindStreamHandler("POST", Util.XmlRpcRequestPrefix("land_data"), out IRequestHandler handler), Is.True);
+            Assert.That(((XmlRpcStreamHandler)handler).Authorize, Is.Not.Null);
+            Assert.That(((XmlRpcStreamHandler)handler).MaxRequestBytes, Is.GreaterThan(0));
+
+            // Nothing in this repository sends the ping, so the region no longer answers it (handoff brief 64 follow-up, item 3).
+            Assert.That(_server.GetXmlRPCHandler("check"), Is.Null);
+            Assert.That(_server.TryFindStreamHandler("POST", Util.XmlRpcRequestPrefix("check"), out IRequestHandler _), Is.False, "the check method is gone");
         }
 
         [Test]

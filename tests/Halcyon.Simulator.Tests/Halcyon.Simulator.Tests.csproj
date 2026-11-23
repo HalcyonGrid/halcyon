@@ -21,4 +21,9 @@
     <PackageReference Include="NUnit3TestAdapter" />
   </ItemGroup>
 
+  <!-- Removes the temporary directories the shared scene helpers made (TestTemp) when the assembly's tests are done. -->
+  <ItemGroup>
+    <Compile Include="../Halcyon.Testing/SetUp/TestTempSetUp.cs" Link="Shared/TestTempSetUp.cs" />
+  </ItemGroup>
+
 </Project>

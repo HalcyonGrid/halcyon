@@ -138,7 +138,6 @@ namespace Halcyon.Grid.GridServer.Modules
                 if (!(TheSim == null))
                 {
                     respstring = "<Root>";
-                    respstring += "<authkey>" + TheSim.regionSendKey + "</authkey>";
                     respstring += "<sim>";
                     respstring += "<uuid>" + TheSim.UUID.ToString() + "</uuid>";
                     respstring += "<regionname>" + TheSim.regionName + "</regionname>";

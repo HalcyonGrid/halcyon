@@ -18,7 +18,7 @@ namespace Halcyon.Framework.Tests
     [TestFixture]
     public class InterregionSendersGuardTests
     {
-        private static readonly string[] s_guarded = { "expect_user", "grid_instant_message", "presence_update_bulk", "terminate_friend", "land_data", "check", "gridwide_host_ban" };
+        private static readonly string[] s_guarded = { "expect_user", "grid_instant_message", "presence_update_bulk", "terminate_friend", "land_data", "gridwide_host_ban" };
 
         /// <summary>
         /// The user server's <c>check_auth_session</c> (handoff brief 64 stage b, item 1): the region calls it to verify the session of an arriving avatar, with the grid key in the header,
@@ -34,6 +34,59 @@ namespace Halcyon.Framework.Tests
             return Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)
                 .Where(f => !f.Contains(obj) && !f.Contains(bin))
                 .Where(f => !f.Contains(Path.DirectorySeparatorChar + "Halcyon.Phlox" + Path.DirectorySeparatorChar));
+        }
+
+        /// <summary>
+        /// Handoff brief 64 follow-up, item 1: a request that carries the grid key (or another secret in an <c>Authorization</c> header) never follows a redirect. A file that builds such a request must make it
+        /// with <c>GridKeyRequest.Create</c> (which turns redirects off) or turn them off itself (<c>AllowAutoRedirect = false</c>). Returns why <paramref name="text"/> breaks the rule, or null.
+        /// </summary>
+        internal static string RedirectOffence(string text)
+        {
+            bool buildsRequest = text.Contains("WebRequest.Create(") || text.Contains("new HttpClient(") || text.Contains("new HttpRequestMessage(");
+            bool carriesKey = Regex.IsMatch(text, @"GenerateHttpAuthorization\(|[Gg]ridSendKey|\bgridKey\b|DefaultRequestHeaders\.Authorization|Headers\.Authorization\s*=|\.Headers\[""[Aa]uthorization""\]\s*=|TryAddWithoutValidation\(""Authorization""");
+            if (!buildsRequest || !carriesKey)
+                return null;
+            return text.Contains("AllowAutoRedirect = false") ? null : "builds a request that can carry the grid key or a token and does not turn redirects off (use GridKeyRequest.Create, or AllowAutoRedirect = false)";
+        }
+
+        [Test]
+        public void EveryRequestThatCarriesTheGridKeyTurnsRedirectsOff()
+        {
+            List<string> offenders = new List<string>();
+            foreach (string file in Sources())
+            {
+                if (Path.GetFileName(file) == "GridKeyRequest.cs")
+                    continue;
+                string why = RedirectOffence(File.ReadAllText(file));
+                if (why != null)
+                    offenders.Add(Path.GetFileName(file) + " " + why);
+            }
+
+            Assert.That(offenders, Is.Empty, string.Join("\n", offenders));
+        }
+
+        [Test]
+        public void TheRedirectRuleSeesAKeyCarryingRequestThatFollowsRedirects()
+        {
+            string[] offending =
+            {
+                "var r = (HttpWebRequest)WebRequest.Create(u); r.Headers[\"authorization\"] = Util.GenerateHttpAuthorization(_gridSendKey);",
+                "var r = (HttpWebRequest)HttpWebRequest.Create(u); r.Headers[HttpRequestHeader.Authorization] = Util.GenerateHttpAuthorization(k);",
+                "var c = new HttpClient(); c.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(\"Bearer\", t);",
+                "var r = (HttpWebRequest)WebRequest.Create(u); string k = scene.GridSendKey;",
+            };
+            foreach (string text in offending)
+                Assert.That(RedirectOffence(text), Is.Not.Null, text);
+
+            string[] fine =
+            {
+                "var r = GridKeyRequest.Create(u, _gridSendKey);",
+                "var r = (HttpWebRequest)WebRequest.Create(u); r.AllowAutoRedirect = false; r.Headers[HttpRequestHeader.Authorization] = Util.GenerateHttpAuthorization(k);",
+                "var c = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false }); c.DefaultRequestHeaders.Authorization = null;",
+                "var r = (HttpWebRequest)WebRequest.Create(scriptUrl);",
+            };
+            foreach (string text in fine)
+                Assert.That(RedirectOffence(text), Is.Null, text);
         }
 
         [Test]

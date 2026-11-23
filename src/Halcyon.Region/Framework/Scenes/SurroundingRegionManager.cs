@@ -459,8 +459,7 @@ namespace Halcyon.Region.Framework.Scenes
 
                 foreach (var neighbor in neighborSnap)
                 {
-                    var req = (HttpWebRequest)HttpWebRequest.Create(neighbor.RegionInfo.InsecurePublicHTTPServerURI + url);
-                    req.Headers["authorization"] = Util.GenerateHttpAuthorization(_gridSendKey);
+                    var req = GridKeyRequest.Create(neighbor.RegionInfo.InsecurePublicHTTPServerURI + url, _gridSendKey);
                     req.Timeout = NEIGHBOR_HANDLER_TIMEOUT;
                     req.ReadWriteTimeout = NEIGHBOR_HANDLER_TIMEOUT;
                     req.Method = "POST";

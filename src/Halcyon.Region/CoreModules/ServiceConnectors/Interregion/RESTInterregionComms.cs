@@ -365,12 +365,6 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
             }
         }
 
-        public bool SendCreateObject(ulong regionHandle, UUID userID, UUID itemID)
-        {
-            // Not Implemented
-            return false;
-        }
-
         public bool SendUpdateEstateInfo(UUID regionID)
         {
             // Try local first
@@ -580,8 +574,13 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
             
             if (action.Equals("release"))
                 m_localBackend.SendReleaseAgent(regionHandle, id, String.Empty);
-            else
-                m_localBackend.SendCloseAgent(regionHandle, id);
+            else if (m_localBackend.CloseAgentFromRemote(regionHandle, id) == Scene.RemoteCloseResult.Refused)
+            {
+                // A region closes a child agent it holds; it never closes a root agent because another region said so (a forged call was a kick).
+                responsedata["int_response_code"] = 403;
+                responsedata["str_response_string"] = "false";
+                return;
+            }
 
             responsedata["int_response_code"] = 200;
             responsedata["str_response_string"] = "Halcyon agent " + id.ToString();

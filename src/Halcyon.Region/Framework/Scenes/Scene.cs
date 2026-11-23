@@ -3184,29 +3184,6 @@ namespace Halcyon.Region.Framework.Scenes
             return true;
         }
 
-        public virtual bool IncomingCreateObject(UUID userID, UUID itemID)
-        {
-            ScenePresence sp = GetScenePresence(userID);
-            if (sp != null)
-            {
-                sp.ControllingClient.RunAttachmentOperation(() =>
-                {
-                    uint attPt = (uint)sp.Appearance.GetAttachpoint(itemID);
-                    bool append = true;
-
-                    SceneObjectGroup sog = this.RezSingleAttachmentSync(sp.ControllingClient, itemID, attPt, append);
-                    if (sog != null)
-                    {
-                        IAvatarFactory ava = RequestModuleInterface<IAvatarFactory>();
-                        if (ava != null)
-                            ava.UpdateDatabase(sp.ControllingClient.AgentId, sp.Appearance, null, null);
-                    }
-                });
-            }
-
-            return false;
-        }
-
         public bool AddSceneObjectFromOtherRegion(UUID primID, SceneObjectGroup sceneObject, bool fromTeleport)
         {
             if (!sceneObject.IsAttachment)
@@ -5001,6 +4978,38 @@ namespace Halcyon.Region.Framework.Scenes
 
             // Agent not here
             return false;
+        }
+
+        /// <summary>What <see cref="IncomingCloseAgentFromRemote"/> did.</summary>
+        public enum RemoteCloseResult
+        {
+            /// <summary>No such agent here.</summary>
+            NotHere,
+            /// <summary>The agent was a child agent here and its connection is closed.</summary>
+            Closed,
+            /// <summary>The agent is a root agent here: nothing was changed.</summary>
+            Refused,
+        }
+
+        /// <summary>
+        /// A close that came over the wire (<c>DELETE /agent/&lt;id&gt;/&lt;handle&gt;/</c>): another region telling this one to drop the child agent it holds for an avatar who logged out or went
+        /// out of view. It closes <b>a child agent only</b>. A root agent is never closed by another region's call (a teleport or crossing ends with the release call, which acts on an avatar in transit
+        /// and closes nothing), so a call that names one is refused and changes nothing: the key holder who sent it could otherwise remove any avatar from any region (handoff brief 64 follow-up).
+        /// Regions of one process call <see cref="IncomingCloseAgent"/>, which the process trusts.
+        /// </summary>
+        public RemoteCloseResult IncomingCloseAgentFromRemote(UUID agentID)
+        {
+            ScenePresence presence = m_sceneGraph.GetScenePresence(agentID);
+            if (presence == null)
+                return RemoteCloseResult.NotHere;
+
+            if (!presence.IsChildAgent)
+            {
+                m_log.WarnFormat("[SCENE]: A remote close of {0}, a root agent of region {1}, was refused", agentID, RegionInfo.RegionName);
+                return RemoteCloseResult.Refused;
+            }
+
+            return IncomingCloseAgent(agentID) ? RemoteCloseResult.Closed : RemoteCloseResult.NotHere;
         }
 
         /// <summary>

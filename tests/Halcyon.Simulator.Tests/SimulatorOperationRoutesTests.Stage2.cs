@@ -416,7 +416,7 @@ namespace Halcyon.Simulator.Tests
         {
             List<string> log = new List<string>();
             using DataDirectory data = new DataDirectory();
-            string contentPath = Path.Combine(Path.GetTempPath(), "halcyon-content-" + Guid.NewGuid().ToString("N"));
+            string contentPath = Halcyon.Testing.TestTemp.NewDirectory("halcyon-content");
             using Fixture f = new Fixture(1, fx => FakeLifecycle(fx, log), content: new Halcyon.AdminApi.Content.ContentFolder(contentPath));
             string admin = await f.Token(Halcyon.Security.AdminScopes.Grantable.ToArray());
             string region = RegionId(f, 0);

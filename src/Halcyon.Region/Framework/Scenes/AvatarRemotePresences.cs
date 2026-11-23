@@ -527,8 +527,7 @@ namespace Halcyon.Region.Framework.Scenes
             //so that timeout should be triggered first
             const int HTTP_SP_WAIT_TIMEOUT = 15000;
 
-            var req = (HttpWebRequest)HttpWebRequest.Create(region.InsecurePublicHTTPServerURI + String.Format("/agent2/{0}/{1}", _sp.UUID, region.RegionHandle));
-            req.Headers["authorization"] = Util.GenerateHttpAuthorization(_scene.GridSendKey);
+            var req = GridKeyRequest.Create(region.InsecurePublicHTTPServerURI + String.Format("/agent2/{0}/{1}", _sp.UUID, region.RegionHandle), _scene.GridSendKey);
             req.Timeout = HTTP_SP_WAIT_TIMEOUT;
             req.ReadWriteTimeout = HTTP_SP_WAIT_TIMEOUT;
             req.Method = "GET";

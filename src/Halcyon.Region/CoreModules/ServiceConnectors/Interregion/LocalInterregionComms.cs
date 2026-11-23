@@ -207,8 +207,19 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
             return false;
         }
 
+        /// <summary>A close that came over the wire for a region of this process (child agents only: <see cref="Scene.IncomingCloseAgentFromRemote"/>).</summary>
+        public Scene.RemoteCloseResult CloseAgentFromRemote(ulong regionHandle, UUID id)
+        {
+            foreach (Scene s in m_sceneList)
+            {
+                if (s.RegionInfo.RegionHandle == regionHandle)
+                    return s.IncomingCloseAgentFromRemote(id);
+            }
+            return Scene.RemoteCloseResult.NotHere;
+        }
+
         /**
-         * Object-related communications 
+         * Object-related communications
          */
 
         public bool SendCreateObject(ulong regionHandle, SceneObjectGroup sog, List<UUID> avatars, bool isLocalCall, Vector3 posInOtherRegion,
@@ -236,18 +247,6 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
                         // Use the object as it came through the wire
                         return s.IncomingCreateObject(sog, avatars);
                     }
-                }
-            }
-            return false;
-        }
-
-        public bool SendCreateObject(ulong regionHandle, UUID userID, UUID itemID)
-        {
-            foreach (Scene s in m_sceneList)
-            {
-                if (s.RegionInfo.RegionHandle == regionHandle)
-                {
-                    return s.IncomingCreateObject(userID, itemID);
                 }
             }
             return false;
