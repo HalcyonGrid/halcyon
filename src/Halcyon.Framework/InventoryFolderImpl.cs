@@ -103,16 +103,6 @@ namespace Halcyon.Framework
         }
         
         /// <summary>
-        /// Does this folder contain the given child folder?
-        /// </summary>
-        /// <param name="folderID"></param>
-        /// <returns></returns>
-        public bool ContainsChildFolder(UUID folderID)
-        {
-            return m_childFolders.ContainsKey(folderID);
-        }
-        
-        /// <summary>
         /// Get a child folder
         /// </summary>
         /// <param name="folderID"></param>
@@ -129,29 +119,6 @@ namespace Halcyon.Framework
             return folder;
         }
         
-        /// <summary>
-        /// Removes the given child subfolder.
-        /// </summary>
-        /// <param name="folderID"></param>
-        /// <returns>
-        /// The folder removed, or null if the folder was not present.
-        /// </returns>
-        public InventoryFolderImpl RemoveChildFolder(UUID folderID)
-        {
-            InventoryFolderImpl removedFolder = null;
-            
-            lock (m_childFolders)
-            {
-                if (m_childFolders.ContainsKey(folderID))
-                {
-                    removedFolder = m_childFolders[folderID];
-                    m_childFolders.Remove(folderID);
-                }                    
-            }
-            
-            return removedFolder;
-        }
-
         /// <summary>
         /// Delete all the folders and items in this folder.
         /// </summary>
@@ -420,24 +387,6 @@ namespace Halcyon.Framework
             //m_log.DebugFormat("[INVENTORY FOLDER IMPL]: Found {0} items", itemList.Count);
 
             return itemList;
-        }
-
-        /// <summary>
-        /// Return a copy of the list of child folders in this folder.  The folders themselves are the originals.
-        /// </summary>
-        public List<InventoryFolderBase> RequestListOfFolders()
-        {
-            List<InventoryFolderBase> folderList = new List<InventoryFolderBase>();
-
-            lock (m_childFolders)
-            {
-                foreach (InventoryFolderBase folder in m_childFolders.Values)
-                {
-                    folderList.Add(folder);
-                }
-            }
-
-            return folderList;
         }
 
         public List<InventoryFolderImpl> RequestListOfFolderImpls()

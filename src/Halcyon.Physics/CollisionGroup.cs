@@ -126,10 +126,6 @@ namespace Halcyon.Physics
             return new CollisionFilter(Notify, command, Group);
         }
 
-        public CollisionFilter WithNotify(ContactNotify notify)
-        {
-            return new CollisionFilter(notify, Command, Group);
-        }
     }
 
     internal static class CollisionGroup

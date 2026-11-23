@@ -4237,61 +4237,6 @@ namespace Halcyon.Scripting
                 StartAnimation(part, anim);
         }
 
-        /*
-        public void llStartAnimation(string anim)
-        {
-            UUID invItemID = InventorySelf();
-            if (invItemID == UUID.Zero)
-                return;
-
-            TaskInventoryItem item;
-
-            lock (m_host.TaskInventory)
-            {
-                if (!m_host.TaskInventory.ContainsKey(InventorySelf()))
-                    return;
-                else
-                    item = m_host.TaskInventory[InventorySelf()];
-            }
-
-            if (item.PermsGranter == UUID.Zero)
-                return;
-
-            if (CheckRuntimePerms(item, item.PermsGranter, ScriptBaseClass.PERMISSION_TRIGGER_ANIMATION))
-            {
-                ScenePresence presence = World.GetScenePresence(item.PermsGranter);
-
-                if ((presence != null) && (!presence.IsChildAgent))
-                {
-                    string result;
-                    // Do NOT try to parse UUID, animations cannot be triggered by ID
-                    UUID animID = InventoryKey(anim, (int)AssetType.Animation);
-                    if (animID == UUID.Zero)
-                        result = presence.AddAnimation(anim, m_host.UUID);
-                    else
-                        result = presence.AddAnimation(animID, m_host.UUID);
-                    if (!String.IsNullOrEmpty(result))
-                        ScriptShoutError(result);
-                }
-                else
-                {
-                    // Emulate SL's behavior of clearing this permission when this is called for an agent outside this region.
-                    // See the old tracker, bug 2798
-                    item.PermsMask &= ~ScriptBaseClass.PERMISSION_TRIGGER_ANIMATION;
-                    if (item.PermsMask == 0)
-                        item.PermsGranter = UUID.Zero;
-                    PermsChange(item, item.PermsGranter, item.PermsMask);
-                    m_ScriptEngine.PostScriptEvent(m_itemID, new EventParams(
-                            "run_time_permissions", new Object[] { (int)(item.PermsMask) }, new DetectParams[0]));
-                    // SL displays "llStopAnimation: Script trying to stop animations but agent not found" in the first call
-                    // and then "llStopAnimation: Unable to find agent, releasing animation permissions" on the second call.
-                    // However this is pointless and disruptive to role-play and other users in general. Let's not emulate that.
-                    // ScriptShoutError("llStartAnimation: Unable to find agent, releasing animation permissions");
-                }
-            }
-        }
-        */
-
         private void StopAnimation(SceneObjectPart part, string anim)
         {
             UUID invItemID = InventorySelf();

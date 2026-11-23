@@ -171,39 +171,6 @@ namespace Halcyon.Data.MySQL
 
         // see IUserDataPlugin
 
-        /*
-        public override UserInterestsData GetUserInterests(UUID avatarID)
-        {
-            MySQLSuperManager dbm = GetLockedConnection("GetUserInterests");
-
-            try
-            {
-                Dictionary<string, object> param = new Dictionary<string, object>();
-                param["?userid"] = avatarID;
-
-                IDbCommand result =
-                    dbm.Manager.Query(
-                        "Select skillsMask, skillsText, wantToMask, wantToText, languagesText from " + m_usersTableName + "where UUID = ?userid", param);
-                IDataReader reader = result.ExecuteReader();
-                UserInterestsData row = dbm.Manager.readUserInterests(reader);
-
-                reader.Dispose();
-                result.Dispose();
-                return row;
-            }
-            catch (Exception e)
-            {
-                dbm.Manager.Reconnect();
-                m_log.Error(e.ToString());
-                return null;
-            }
-            finally
-            {
-                dbm.Release();
-            }
-        }
-        */
-
         /// <summary>
         /// Reads a user profile from an active data reader
         /// </summary>
@@ -1218,23 +1185,6 @@ namespace Halcyon.Data.MySQL
                 return null;
             }
         }
-
-        /*
-        public override bool UpdateUserInterests(UserInterestsData user)
-        {
-            MySQLSuperManager dbm = GetLockedConnection("UpdateUserInterests");
-            try
-            {
-                dbm.Manager.updateUserInterests(user.ID, user.SkillsMask, user.SkillsText, user.WantToMask, user.WantToText, user.LanguagesText);
-            }
-            finally
-            {
-                dbm.Release();
-            }
-
-            return true;
-        }
-         */
 
         /// <summary>
         /// Performs a money transfer request between two accounts

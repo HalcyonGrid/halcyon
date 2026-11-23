@@ -74,8 +74,6 @@ namespace Halcyon.Framework
 
         private static uint nextXferID = 5000;
         // Get a list of invalid file characters (OS dependent)
-        private static string regexInvalidFileChars = "[" + new String(Path.GetInvalidFileNameChars()) + "]";
-        private static string regexInvalidPathChars = "[" + new String(Path.GetInvalidPathChars()) + "]";
         private static object XferLock = new object();
 
         public static bool IsWindows = System.Environment.OSVersion.Platform == System.PlatformID.Win32NT;
@@ -110,38 +108,6 @@ namespace Halcyon.Framework
             = new Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$");
 
         public static FireAndForgetMethod FireAndForgetMethod = FireAndForgetMethod.WorkPool;
-
-        /// <summary>
-        /// Linear interpolates B<->C using percent A
-        /// </summary>
-        /// <param name="a"></param>
-        /// <param name="b"></param>
-        /// <param name="c"></param>
-        /// <returns></returns>
-        public static double lerp(double a, double b, double c)
-        {
-            return (b * a) + (c * (1 - a));
-        }
-
-        /// <summary>
-        /// Bilinear Interpolate, see Lerp but for 2D using 'percents' X & Y.
-        /// Layout:
-        ///     A B
-        ///     C D
-        /// A<->C = Y
-        /// C<->D = X
-        /// </summary>
-        /// <param name="x"></param>
-        /// <param name="y"></param>
-        /// <param name="a"></param>
-        /// <param name="b"></param>
-        /// <param name="c"></param>
-        /// <param name="d"></param>
-        /// <returns></returns>
-        public static double lerp2D(double x, double y, double a, double b, double c, double d)
-        {
-            return lerp(y, lerp(x, a, b), lerp(x, c, d));
-        }
 
 
         public static Encoding UTF8 = Encoding.UTF8;
@@ -426,43 +392,6 @@ namespace Halcyon.Framework
             return locOffset - utcOffset;
         }
 
-        private static long _lastTimestampRecorded;
-        private static long _numMicrosecsAdded;
-        private static object _mirosecTimeLock = new object();
-
-        /// <summary>
-        /// This method returns the current Unix time in microseconds. It also resolves conflicts dealing
-        /// with the fact that the system timer may only be accurate to ~15 ms and adds a microsecond to 
-        /// subsequent calls that have the same resultant time.
-        /// </summary>
-        /// <returns></returns>
-        public static long UnixTimeSinceEpochInMicroseconds()
-        {
-            long microsecs = ToUnixTimeInMicroseconds(DateTime.UtcNow);
-
-            lock (_mirosecTimeLock)
-            {
-                if (microsecs == _lastTimestampRecorded)
-                {
-                    ++_numMicrosecsAdded;
-                    return _lastTimestampRecorded + _numMicrosecsAdded;
-                }
-                else
-                {
-                    _lastTimestampRecorded = microsecs;
-                    _numMicrosecsAdded = 0;
-
-                    return microsecs;
-                }
-            }
-        }
-
-        public static long ToUnixTimeInMicroseconds(DateTime stamp)
-        {
-            TimeSpan t = stamp.ToUniversalTime() - unixEpoch;
-            //a tick is 100 nanoseconds
-            return t.Ticks / 10L;
-        }
 
         public static int ToUnixTime(DateTime stamp)
         {
@@ -564,22 +493,6 @@ namespace Halcyon.Framework
         private static byte[] ComputeSHA1Hash(byte[] src)
         {
             return SHA1.HashData(src);
-        }
-
-        public static int fast_distance2d(int x, int y)
-        {
-            x = Math.Abs(x);
-            y = Math.Abs(y);
-
-            int min = Math.Min(x, y);
-
-            return (x + y - (min >> 1) - (min >> 2) + (min >> 4));
-        }
-
-        public static bool IsOutsideView(uint oldx, uint newx, uint oldy, uint newy)
-        {
-            // Eventually this will be a function of the draw distance / camera position too.
-            return (((int)Math.Abs((int)(oldx - newx)) > 1) || ((int)Math.Abs((int)(oldy - newy)) > 1));
         }
 
         public static string FieldToString(byte[] bytes)
@@ -724,11 +637,6 @@ namespace Halcyon.Framework
             return null;
         }
 
-        public static Uri GetURI(string protocol, string hostname, int port, string path)
-        {
-            return new UriBuilder(protocol, hostname, port, path).Uri;
-        }
-
         /// <summary>
         /// Gets a list of all local system IP addresses
         /// </summary>
@@ -820,47 +728,9 @@ namespace Halcyon.Framework
 
 
 
-        /// <summary>
-        /// Removes all invalid path chars (OS dependent)
-        /// </summary>
-        /// <param name="path">path</param>
-        /// <returns>safe path</returns>
-        public static string safePath(string path)
-        {
-            return Regex.Replace(path, regexInvalidPathChars, String.Empty);
-        }
-
-        /// <summary>
-        /// Removes all invalid filename chars (OS dependent)
-        /// </summary>
-        /// <param name="path">filename</param>
-        /// <returns>safe filename</returns>
-        public static string safeFileName(string filename)
-        {
-            return Regex.Replace(filename, regexInvalidFileChars, String.Empty);
-            ;
-        }
-
         //
         // directory locations
         //
-
-        public static string homeDir()
-        {
-            string temp;
-            temp = ".";
-            return temp;
-        }
-
-        public static string assetsDir()
-        {
-            return Path.Combine(".", "assets");
-        }
-
-        public static string inventoryDir()
-        {
-            return Path.Combine(".", "inventory");
-        }
 
         /// <summary>
         /// Where the configuration files are read from: the working directory, or the directory in
@@ -884,11 +754,6 @@ namespace Halcyon.Framework
         {
             string value = Environment.GetEnvironmentVariable(variable);
             return String.IsNullOrWhiteSpace(value) ? "." : value;
-        }
-
-        public static string logDir()
-        {
-            return ".";
         }
 
         // From: http://coercedcode.blogspot.com/2008/03/c-generate-unique-filenames-within.html
@@ -935,16 +800,6 @@ namespace Halcyon.Framework
                 Clip(vec.Z, min, max));
         }
 
-        /// <summary>
-        /// Convert an UUID to a raw uuid string.  Right now this is a string without hyphens.
-        /// </summary>
-        /// <param name="UUID"></param>
-        /// <returns></returns>
-        public static String ToRawUuidString(UUID UUID)
-        {
-            return UUID.Guid.ToString("n");
-        }
-
         public static string CleanString(string input)
         {
             if (String.IsNullOrEmpty(input))
@@ -969,26 +824,6 @@ namespace Halcyon.Framework
 
             // Truncate string before first end-of-line character found
             return input.Substring(0, clip);
-        }
-
-        /// <summary>
-        /// returns the contents of /etc/issue on Unix Systems
-        /// Use this for where it's absolutely necessary to implement platform specific stuff
-        /// </summary>
-        /// <returns></returns>
-        public static string ReadEtcIssue()
-        {
-            try
-            {
-                StreamReader sr = new StreamReader("/etc/issue.net");
-                string issue = sr.ReadToEnd();
-                sr.Close();
-                return issue;
-            }
-            catch (Exception)
-            {
-                return String.Empty;
-            }
         }
 
         /// <summary>
@@ -1120,65 +955,6 @@ namespace Halcyon.Framework
             y = Utils.BytesToUInt(bytes, 12) & 0xffff;
         }
 
-        public static void FakeParcelIDToGlobalPosition(UUID parcelID, out uint x, out uint y)
-        {
-            ulong regionHandle;
-            uint rx, ry;
-
-            ParseFakeParcelID(parcelID, out regionHandle, out x, out y);
-            Utils.LongToUInts(regionHandle, out rx, out ry);
-
-            x += rx;
-            y += ry;
-        }
-
-        /// <summary>
-        /// Get operating system information if available.  Returns only the first 45 characters of information
-        /// </summary>
-        /// <returns>
-        /// Operating system information.  Returns an empty string if none was available.
-        /// </returns>
-        public static string GetOperatingSystemInformation()
-        {
-            string os = String.Empty;
-
-            if (Environment.OSVersion.Platform != PlatformID.Unix)
-            {
-                os = Environment.OSVersion.ToString();
-            }
-            else
-            {
-                os = ReadEtcIssue();
-            }
-
-            if (os.Length > 45)
-            {
-                os = os.Substring(0, 45);
-            }
-
-            return os;
-        }
-
-        public static string GetRuntimeInformation()
-        {
-            string ru = String.Empty;
-
-            if (Environment.OSVersion.Platform == PlatformID.Unix)
-                ru = "Unix/Mono";
-            else
-                if (Environment.OSVersion.Platform == PlatformID.MacOSX)
-                    ru = "OSX/Mono";
-                else
-                {
-                    if (Type.GetType("Mono.Runtime") != null)
-                        ru = "Win/Mono";
-                    else
-                        ru = "Win/.NET";
-                }
-
-            return ru;
-        }
-
         /// <summary>
         /// Is the given string a UUID?
         /// </summary>
@@ -1187,98 +963,6 @@ namespace Halcyon.Framework
         public static bool isUUID(string s)
         {
             return UUIDPattern.IsMatch(s);
-        }
-
-        public static string GetDisplayConnectionString(string connectionString)
-        {
-            int passPosition = 0;
-            int passEndPosition = 0;
-            string displayConnectionString = null;
-
-            // hide the password in the connection string
-            passPosition = connectionString.IndexOf("password", StringComparison.OrdinalIgnoreCase);
-
-            if (passPosition != -1)
-            {
-                passPosition = connectionString.IndexOf("=", passPosition, StringComparison.Ordinal);
-                if (passPosition < connectionString.Length)
-                    passPosition += 1;
-                passEndPosition = connectionString.IndexOf(";", passPosition, StringComparison.Ordinal);
-
-                displayConnectionString = connectionString.Substring(0, passPosition);
-                displayConnectionString += "***";
-                if (passEndPosition >= 0)
-                    displayConnectionString += connectionString.Substring(passEndPosition, connectionString.Length - passEndPosition);
-            }
-            else
-            {
-                displayConnectionString = connectionString;
-            }
-
-            return displayConnectionString;
-        }
-
-        public static T ReadSettingsFromIniFile<T>(IConfig config, T settingsClass)
-        {
-            Type settingsType = settingsClass.GetType();
-
-            FieldInfo[] fieldInfos = settingsType.GetFields();
-            foreach (FieldInfo fieldInfo in fieldInfos)
-            {
-                if (!fieldInfo.IsStatic)
-                {
-                    if (fieldInfo.FieldType == typeof(System.String))
-                    {
-                        fieldInfo.SetValue(settingsClass, config.Get(fieldInfo.Name, (string)fieldInfo.GetValue(settingsClass)));
-                    }
-                    else if (fieldInfo.FieldType == typeof(System.Boolean))
-                    {
-                        fieldInfo.SetValue(settingsClass, config.GetBoolean(fieldInfo.Name, (bool)fieldInfo.GetValue(settingsClass)));
-                    }
-                    else if (fieldInfo.FieldType == typeof(System.Int32))
-                    {
-                        fieldInfo.SetValue(settingsClass, config.GetInt(fieldInfo.Name, (int)fieldInfo.GetValue(settingsClass)));
-                    }
-                    else if (fieldInfo.FieldType == typeof(System.Single))
-                    {
-                        fieldInfo.SetValue(settingsClass, config.GetFloat(fieldInfo.Name, (float)fieldInfo.GetValue(settingsClass)));
-                    }
-                    else if (fieldInfo.FieldType == typeof(System.UInt32))
-                    {
-                        fieldInfo.SetValue(settingsClass, Convert.ToUInt32(config.Get(fieldInfo.Name, ((uint)fieldInfo.GetValue(settingsClass)).ToString())));
-                    }
-                }
-            }
-
-            PropertyInfo[] propertyInfos = settingsType.GetProperties();
-            foreach (PropertyInfo propInfo in propertyInfos)
-            {
-                if ((propInfo.CanRead) && (propInfo.CanWrite))
-                {
-                    if (propInfo.PropertyType == typeof(System.String))
-                    {
-                        propInfo.SetValue(settingsClass, config.Get(propInfo.Name, (string)propInfo.GetValue(settingsClass, null)), null);
-                    }
-                    else if (propInfo.PropertyType == typeof(System.Boolean))
-                    {
-                        propInfo.SetValue(settingsClass, config.GetBoolean(propInfo.Name, (bool)propInfo.GetValue(settingsClass, null)), null);
-                    }
-                    else if (propInfo.PropertyType == typeof(System.Int32))
-                    {
-                        propInfo.SetValue(settingsClass, config.GetInt(propInfo.Name, (int)propInfo.GetValue(settingsClass, null)), null);
-                    }
-                    else if (propInfo.PropertyType == typeof(System.Single))
-                    {
-                        propInfo.SetValue(settingsClass, config.GetFloat(propInfo.Name, (float)propInfo.GetValue(settingsClass, null)), null);
-                    }
-                    if (propInfo.PropertyType == typeof(System.UInt32))
-                    {
-                        propInfo.SetValue(settingsClass, Convert.ToUInt32(config.Get(propInfo.Name, ((uint)propInfo.GetValue(settingsClass, null)).ToString())), null);
-                    }
-                }
-            }
-
-            return settingsClass;
         }
 
         public static string Base64ToString(string str)
@@ -1297,17 +981,6 @@ namespace Halcyon.Framework
         public static string StringToBase64(string str)
         {
             return Convert.ToBase64String(Encoding.UTF8.GetBytes(str));
-        }
-
-        public static Guid GetHashGuid(string data, string salt)
-        {
-            byte[] hash = ComputeMD5Hash(data + salt);
-
-            //string s = BitConverter.ToString(hash);
-
-            Guid guid = new Guid(hash);
-
-            return guid;
         }
 
         public static byte ConvertMaturityToAccessLevel(uint maturity)
@@ -1377,65 +1050,6 @@ namespace Halcyon.Framework
                 m_log.Debug("[UTILS]: exception on GetOSDMap " + ex.Message);
                 return null;
             }
-        }
-
-        public static string[] Glob(string path)
-        {
-            string vol = String.Empty;
-
-            if (Path.VolumeSeparatorChar != Path.DirectorySeparatorChar)
-            {
-                string[] vcomps = path.Split(new char[] { Path.VolumeSeparatorChar }, 2, StringSplitOptions.RemoveEmptyEntries);
-
-                if (vcomps.Length > 1)
-                {
-                    path = vcomps[1];
-                    vol = vcomps[0];
-                }
-            }
-
-            string[] comps = path.Split(new char[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar }, StringSplitOptions.RemoveEmptyEntries);
-
-            // Glob
-
-            path = vol;
-            if (!String.IsNullOrEmpty(vol))
-                path += new String(new char[] { Path.VolumeSeparatorChar, Path.DirectorySeparatorChar });
-            else
-                path = new String(new char[] { Path.DirectorySeparatorChar });
-
-            List<string> paths = new List<string>();
-            List<string> found = new List<string>();
-            paths.Add(path);
-
-            int compIndex = -1;
-            foreach (string c in comps)
-            {
-                compIndex++;
-
-                List<string> addpaths = new List<string>();
-                foreach (string p in paths)
-                {
-                    string[] dirs = Directory.GetDirectories(p, c);
-
-                    if (dirs.Length != 0)
-                    {
-                        foreach (string dir in dirs)
-                            addpaths.Add(Path.Combine(path, dir));
-                    }
-
-                    // Only add files if that is the last path component
-                    if (compIndex == comps.Length - 1)
-                    {
-                        string[] files = Directory.GetFiles(p, c);
-                        foreach (string f in files)
-                            found.Add(f);
-                    }
-                }
-                paths = addpaths;
-            }
-
-            return found.ToArray();
         }
 
         public static string ServerURI(string uri)
@@ -1588,27 +1202,6 @@ namespace Halcyon.Framework
             m_ThreadPool[(int)which] = new WorkPool("FireAndForget " + which, maxThreads, 5 * 60 * 1000, 2);
         }
 
-        public static int FireAndForgetCount()
-        {
-            const int MAX_SYSTEM_THREADS = 200;
-
-            switch (FireAndForgetMethod)
-            {
-                case FireAndForgetMethod.UnsafeQueueUserWorkItem:
-                case FireAndForgetMethod.QueueUserWorkItem:
-                case FireAndForgetMethod.BeginInvoke:
-                    int workerThreads, iocpThreads;
-                    ThreadPool.GetAvailableThreads(out workerThreads, out iocpThreads);
-                    return workerThreads;
-                case FireAndForgetMethod.WorkPool:
-                    return m_ThreadPool[0].MaxThreads - m_ThreadPool[0].ActiveThreads;
-                case FireAndForgetMethod.Thread:
-                    return MAX_SYSTEM_THREADS - System.Diagnostics.Process.GetCurrentProcess().Threads.Count;
-                default:
-                    throw new NotImplementedException();
-            }
-        }
-
         public static void FireAndForget(PoolSelection whichPool, System.Threading.WaitCallback callback, object obj)
         {
             m_ThreadPool[(int)whichPool].Queue(() => RunFireAndForget(callback, obj));
@@ -1700,34 +1293,6 @@ namespace Halcyon.Framework
         // Returns value of Tick Count A - TickCount B accounting for wrapping of TickCount
         // Assumes both tcA and tcB came from previous calls to Util.EnvironmentTickCount().
         // A positive return value indicates A occured later than B
-        public static Int32 EnvironmentTickCountCompare(Int32 tcA, Int32 tcB)
-        {
-            // A, B and TC are all between 0 and 0x3fffffff
-            int tc = EnvironmentTickCount();
-
-            if (tc - tcA >= 0)
-                tcA += EnvironmentTickCountMask + 1;
-
-            if (tc - tcB >= 0)
-                tcB += EnvironmentTickCountMask + 1;
-
-            return tcA - tcB;
-        }
-
-        /// <summary>
-        /// Prints the call stack at any given point. Useful for debugging.
-        /// </summary>
-        public static void PrintCallStack()
-        {
-            StackTrace stackTrace = new StackTrace();           // get call stack
-            StackFrame[] stackFrames = stackTrace.GetFrames();  // get method calls (frames)
-
-            // write call stack method names
-            foreach (StackFrame stackFrame in stackFrames)
-            {
-                m_log.Debug(stackFrame.GetMethod().DeclaringType + "." + stackFrame.GetMethod().Name); // write method name
-            }
-        }
 
 
         public enum ColorFormat
@@ -1867,43 +1432,12 @@ namespace Halcyon.Framework
             return escaped.ToString();
         }
 
-        public static bool AnyAre<BaseType, DownCast>(IEnumerable<BaseType> objects)
-        {
-            foreach (BaseType obj in objects)
-            {
-                if (obj is DownCast)
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        public static bool AllAre<BaseType, DownCast>(IEnumerable<BaseType> objects)
-        {
-            foreach (BaseType obj in objects)
-            {
-                if (!(obj is DownCast))
-                {
-                    return false;
-                }
-            }
-
-            return true;
-        }
-
         public static void ThrowIfNull(object obj, string param)
         {
             if (obj == null)
             {
                 throw new ArgumentNullException(param);
             }
-        }
-
-        public static void DebugOut(string p)
-        {
-            m_log.Debug(p);
         }
 
         public static List<ArraySegment<byte>> SplitArray(byte[] barr, byte value)
@@ -2008,13 +1542,6 @@ namespace Halcyon.Framework
             return newPos;
         }
 
-        public static Vector3 GetValidRegionXY(Vector3 pos)
-        {
-            Vector3 newPos = new Vector3(pos);
-            ForceValidRegionXY(ref newPos);
-            return newPos;
-        }
-
         /// <summary>
         /// Formats the region name and the location given into a concatenated form.  The most common usage is to create a URL path for mapping.
         /// </summary>
@@ -2072,11 +1599,6 @@ namespace Halcyon.Framework
             }
 
             return LocationURLPrefix + separator + LocationShortCode(regionName, positionInRegion);
-        }
-
-        public static Vector3 EmergencyPosition()
-        {
-            return new Vector3(Constants.REGION_VALID_X, Constants.REGION_VALID_Y, Constants.REGION_VALID_Z);
         }
 
         /// <summary>

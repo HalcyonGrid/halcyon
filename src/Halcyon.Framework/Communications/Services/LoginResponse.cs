@@ -206,31 +206,6 @@ namespace Halcyon.Framework.Communications.Services
             return (xmlRpcResponse);
         }
 
-        public OSD GenerateFailureResponseLLSD(string reason, string message, string login)
-        {
-            OSDMap map = new OSDMap();
-
-            // Ensure Login Failed message/reason;
-            ErrorMessage = message;
-            ErrorReason = reason;
-
-            map["reason"] = OSD.FromString(ErrorReason);
-            map["message"] = OSD.FromString(ErrorMessage);
-            map["login"] = OSD.FromString(login);
-
-            return map;
-        }
-
-        public XmlRpcResponse CreateFailedResponse()
-        {
-            return (CreateLoginFailedResponse());
-        }
-
-        public OSD CreateFailedResponseLLSD()
-        {
-            return CreateLoginFailedResponseLLSD();
-        }
-
         public XmlRpcResponse CreateLoginFailedResponse()
         {
             return
@@ -284,14 +259,6 @@ namespace Halcyon.Framework.Communications.Services
                         "false");
         }
 
-        public OSD CreateLoginFailedResponseLLSD()
-        {
-            return GenerateFailureResponseLLSD(
-                "key",
-                "Could not authenticate your avatar. Please check your username and password, and check the grid if problems persist.",
-                "false");
-        }
-
         /// <summary>
         /// Response to indicate that login failed because the agent's inventory was not available.
         /// </summary>
@@ -315,16 +282,6 @@ namespace Halcyon.Framework.Communications.Services
                                          "false"));
         }
 
-        public OSD CreateAlreadyLoggedInResponseLLSD()
-        {
-            return GenerateFailureResponseLLSD(
-                "presence",
-                "You appear to be already logged in. " +
-                "If this is not the case please wait for your session to timeout. " +
-                "If this takes longer than a few minutes please contact the grid owner",
-                "false");
-        }
-
         public XmlRpcResponse CreateLoginBlockedResponse()
         {
             return
@@ -333,25 +290,9 @@ namespace Halcyon.Framework.Communications.Services
                                          "false"));
         }
 
-        public OSD CreateLoginBlockedResponseLLSD()
-        {
-            return GenerateFailureResponseLLSD(
-                "presence",
-                "Logins are currently restricted. Please try again later",
-                "false");
-        }
-
         public XmlRpcResponse CreateDeadRegionResponse()
         {
             return GenerateFailureResponse("key", this.ErrorMessage, "false");
-        }
-
-        public OSD CreateDeadRegionResponseLLSD()
-        {
-            return GenerateFailureResponseLLSD(
-                "key",
-                "The region you are attempting to log into is not responding. Please select another region and try again.",
-                "false");
         }
 
         public XmlRpcResponse CreateGridErrorResponse()
@@ -360,14 +301,6 @@ namespace Halcyon.Framework.Communications.Services
                 (GenerateFailureResponse("key",
                                          "Error connecting to grid. Could not percieve credentials from login XML.",
                                          "false"));
-        }
-
-        public OSD CreateGridErrorResponseLLSD()
-        {
-            return GenerateFailureResponseLLSD(
-                "key",
-                "Error connecting to grid. Could not perceive credentials from login XML.",
-                "false");
         }
 
         #endregion
@@ -468,139 +401,6 @@ namespace Halcyon.Framework.Communications.Services
 
                 return (GenerateFailureResponse("Internal Error", "Error generating Login Response", "false"));
             }
-        }
-
-        public OSD ToLLSDResponse()
-        {
-            try
-            {
-                OSDMap map = new OSDMap();
-
-                map["first_name"] = OSD.FromString(Firstname);
-                map["last_name"] = OSD.FromString(Lastname);
-                map["agent_access"] = OSD.FromString(agentAccess);
-
-                map["sim_port"] = OSD.FromInteger(SimPort);
-                map["sim_ip"] = OSD.FromString(SimAddress);
-
-                map["agent_id"] = OSD.FromUUID(AgentID);
-                map["session_id"] = OSD.FromUUID(SessionID);
-                map["secure_session_id"] = OSD.FromUUID(SecureSessionID);
-                map["circuit_code"] = OSD.FromInteger(CircuitCode);
-                map["seconds_since_epoch"] = OSD.FromInteger((int)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalSeconds);
-
-//                m_log.WarnFormat("[LOGIN]: >>> ToLLSDResponse UUID={0} SSID={1}", AgentID, SecureSessionID);
-
-                #region Login Flags
-
-                OSDMap loginFlagsLLSD = new OSDMap();
-                loginFlagsLLSD["daylight_savings"] = OSD.FromString(DST);
-                loginFlagsLLSD["stipend_since_login"] = OSD.FromString(StipendSinceLogin);
-                loginFlagsLLSD["gendered"] = OSD.FromString(Gendered);
-                loginFlagsLLSD["ever_logged_in"] = OSD.FromString(EverLoggedIn);
-                map["login-flags"] = WrapOSDMap(loginFlagsLLSD);
-
-                #endregion Login Flags
-
-                #region Global Textures
-
-                OSDMap globalTexturesLLSD = new OSDMap();
-                globalTexturesLLSD["sun_texture_id"] = OSD.FromString(SunTexture);
-                globalTexturesLLSD["cloud_texture_id"] = OSD.FromString(CloudTexture);
-                globalTexturesLLSD["moon_texture_id"] = OSD.FromString(MoonTexture);
-
-                map["global-textures"] = WrapOSDMap(globalTexturesLLSD);
-
-                #endregion Global Textures
-
-                map["seed_capability"] = OSD.FromString(seedCapability);
-
-                map["event_categories"] = ArrayListToOSDArray(eventCategories);
-                //map["event_notifications"] = new OSDArray(); // todo
-                map["classified_categories"] = ArrayListToOSDArray(classifiedCategories);
-
-                #region UI Config
-
-                OSDMap uiConfigLLSD = new OSDMap();
-                uiConfigLLSD["allow_first_life"] = OSD.FromString(allowFirstLife);
-                map["ui-config"] = WrapOSDMap(uiConfigLLSD);
-
-                #endregion UI Config
-
-                #region Inventory
-
-                map["inventory-skeleton"] = ArrayListToOSDArray(agentInventory);
-
-                map["inventory-skel-lib"] = ArrayListToOSDArray(inventoryLibrary);
-                map["inventory-root"] = ArrayListToOSDArray(inventoryRoot); ;
-                map["inventory-lib-root"] = ArrayListToOSDArray(inventoryLibRoot);
-                map["inventory-lib-owner"] = ArrayListToOSDArray(inventoryLibraryOwner);
-
-                #endregion Inventory
-
-                map["gestures"] = ArrayListToOSDArray(activeGestures);
-
-                map["initial-outfit"] = ArrayListToOSDArray(initialOutfit);
-                map["start_location"] = OSD.FromString(startLocation);
-
-                map["seed_capability"] = OSD.FromString(seedCapability);
-                map["home"] = OSD.FromString(home);
-                map["look_at"] = OSD.FromString(lookAt);
-                map["message"] = OSD.FromString(welcomeMessage);
-                map["region_x"] = OSD.FromInteger(RegionX * Constants.RegionSize);
-                map["region_y"] = OSD.FromInteger(RegionY * Constants.RegionSize);
-                map["cof_version"] = OSD.FromString(CofVersion);
-
-                map["max-agent-groups"] = OSD.FromInteger(Constants.MaxGroups);
-
-                if (m_buddyList != null)
-                {
-                    map["buddy-list"] = ArrayListToOSDArray(m_buddyList.ToArray());
-                }
-
-                if (CurrencySymbol.Length > 0)
-                {
-                    map["currency"] = OSD.FromString(CurrencySymbol);
-                }
-
-                map["login"] = OSD.FromString("true");
-
-                return map;
-            }
-            catch (Exception e)
-            {
-                m_log.Warn("[CLIENT]: LoginResponse: Error creating LLSD Response: " + e.Message);
-
-                return GenerateFailureResponseLLSD("Internal Error", "Error generating Login Response", "false");
-            }
-        }
-
-        public OSDArray ArrayListToOSDArray(ArrayList arrlst)
-        {
-            OSDArray llsdBack = new OSDArray();
-            foreach (Hashtable ht in arrlst)
-            {
-                OSDMap mp = new OSDMap();
-                foreach (DictionaryEntry deHt in ht)
-                {
-                    mp.Add((string)deHt.Key, OSDString.FromObject(deHt.Value));
-                }
-                llsdBack.Add(mp);
-            }
-            return llsdBack;
-        }
-
-        private static OSDArray WrapOSDMap(OSDMap wrapMe)
-        {
-            OSDArray array = new OSDArray();
-            array.Add(wrapMe);
-            return array;
-        }
-
-        public void SetEventCategories(string category, string value)
-        {
-            //  this.eventCategoriesHash[category] = value;
-            //TODO
         }
 
         public void AddToUIConfig(string itemName, string item)

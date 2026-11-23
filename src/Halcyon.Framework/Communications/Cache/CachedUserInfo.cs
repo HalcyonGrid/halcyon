@@ -35,16 +35,7 @@ using Halcyon.Data;
 
 namespace Halcyon.Framework.Communications.Cache
 {
-    internal delegate void AddItemDelegate(InventoryItemBase itemInfo);
-    internal delegate void UpdateItemDelegate(InventoryItemBase itemInfo);
-    internal delegate void DeleteItemDelegate(UUID itemID);
-    internal delegate void QueryItemDelegate(UUID itemID);
-    internal delegate void QueryFolderDelegate(UUID folderID);
 
-    internal delegate void CreateFolderDelegate(string folderName, UUID folderID, ushort folderType, UUID parentID);
-    internal delegate void MoveFolderDelegate(UUID folderID, UUID parentID);
-    internal delegate void PurgeFolderDelegate(UUID folderID);
-    internal delegate void UpdateFolderDelegate(string name, UUID folderID, ushort type, UUID parentID);
 
     internal delegate void SendInventoryDescendentsDelegate(
         IClientAPI client, UUID folderID, bool fetchFolders, bool fetchItems);
@@ -867,11 +858,6 @@ namespace Halcyon.Framework.Communications.Cache
             }
 
             return false;
-        }
-
-        public bool QueryFolder(InventoryFolderBase folder)
-        {
-            return true; 
         }
 
         public void MoveItemToTrash(InventoryItemBase item, InventoryFolderBase trashFolder)

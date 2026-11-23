@@ -50,7 +50,6 @@ namespace Halcyon.Phlox.Glue
 		private static Vector3 ConvToVector(object o) { return (Vector3)o; }
 		private static LSLList ConvToLSLList(object o) { return (LSLList)o; }
 		private static Quaternion ConvToQuat(object o) { return (Quaternion)o; }
-		private static UUID ConvToUUID(object o) { return UUID.Parse((string)o); }
 
 		private static string ConvToLSLType(string o) { return o; }
         private static int ConvToLSLType(int o) { return o; }
@@ -58,7 +57,6 @@ namespace Halcyon.Phlox.Glue
         private static Vector3 ConvToLSLType(Vector3 o) { return o; }
         private static LSLList ConvToLSLType(LSLList o) { return o; }
         private static Quaternion ConvToLSLType(Quaternion o) { return o; }
-        private static string ConvToLSLType(UUID o) { return o.ToString(); }
 
         private static ShimCall[] _shimMap = new ShimCall[]
         {

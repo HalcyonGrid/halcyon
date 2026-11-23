@@ -78,24 +78,6 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
-        public bool AddInventoryItemReturned(UUID AgentId, InventoryItemBase item)
-        {
-            CachedUserInfo userInfo
-                = CommsManager.UserService.GetUserDetails(AgentId);
-            if (userInfo != null)
-            {
-                userInfo.AddItem(item);
-                return true;
-            }
-            else
-            {
-                m_log.ErrorFormat(
-                    "[AGENT INVENTORY]: Agent was not found for add of item {1} {2}", item.Name, item.ID);
-
-                return false;
-            }
-        }
-
         /// <returns>True when the item was added; false when the agent could not be resolved (nothing was stored, and a caller that
         /// removes something because the add worked, such as a no-copy task item, must not).</returns>
         public bool AddInventoryItem(UUID AgentID, InventoryItemBase item)

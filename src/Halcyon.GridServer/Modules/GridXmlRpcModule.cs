@@ -102,43 +102,6 @@ namespace Halcyon.Grid.GridServer.Modules
         }
 
         /// <summary>
-        /// Returns a XML String containing a list of the neighbouring regions
-        /// </summary>
-        /// <param name="reqhandle">The regionhandle for the center sim</param>
-        /// <returns>An XML string containing neighbour entities</returns>
-        public string GetXMLNeighbours(ulong reqhandle)
-        {
-            string response = String.Empty;
-            RegionProfileData central_region = m_gridDBService.GetRegion(reqhandle);
-            RegionProfileData neighbour;
-            for (int x = -1; x < 2; x++)
-            {
-                for (int y = -1; y < 2; y++)
-                {
-                    if (
-                        m_gridDBService.GetRegion(
-                            Util.UIntsToLong((uint)((central_region.regionLocX + x) * Constants.RegionSize),
-                                             (uint)(central_region.regionLocY + y) * Constants.RegionSize)) != null)
-                    {
-                        neighbour =
-                            m_gridDBService.GetRegion(
-                                Util.UIntsToLong((uint)((central_region.regionLocX + x) * Constants.RegionSize),
-                                                 (uint)(central_region.regionLocY + y) * Constants.RegionSize));
-
-                        response += "<neighbour>";
-                        response += "<sim_ip>" + neighbour.serverHostName + "</sim_ip>";
-                        response += "<sim_port>" + neighbour.serverPort.ToString() + "</sim_port>";
-                        response += "<locx>" + neighbour.regionLocX.ToString() + "</locx>";
-                        response += "<locy>" + neighbour.regionLocY.ToString() + "</locy>";
-                        response += "<regionhandle>" + neighbour.regionHandle.ToString() + "</regionhandle>";
-                        response += "</neighbour>";
-                    }
-                }
-            }
-            return response;
-        }
-
-        /// <summary>
         /// Checks that it's valid to replace the existing region data with new data
         ///
         /// Currently, this means ensure that the keys passed in by the new region
@@ -826,19 +789,6 @@ namespace Halcyon.Grid.GridServer.Modules
             return response;
         }
 
-        /// <summary>
-        /// Construct an XMLRPC registration disabled response
-        /// </summary>
-        /// <param name="error"></param>
-        /// <returns></returns>
-        public static XmlRpcResponse XmlRPCRegionRegistrationDisabledResponse(string error)
-        {
-            XmlRpcResponse errorResponse = new XmlRpcResponse();
-            Hashtable errorResponseData = new Hashtable();
-            errorResponse.Value = errorResponseData;
-            errorResponseData["restricted"] = error;
-            return errorResponse;
-        }
     }
 
     /// <summary>

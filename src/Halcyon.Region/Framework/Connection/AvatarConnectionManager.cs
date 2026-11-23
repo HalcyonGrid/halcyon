@@ -124,21 +124,6 @@ namespace Halcyon.Region.Framework.Connection
         }
 
         /// <summary>
-        /// Returns a list of all connections we know about
-        /// </summary>
-        /// <returns></returns>
-        public IEnumerable<AvatarConnection> GetAllConnections()
-        {
-            List<AvatarConnection> connections;
-            lock (_connectionsByUserId)
-            {
-                connections = new List<AvatarConnection>(_connectionsByEndpoint.Values);
-            }
-
-            return connections;
-        }
-
-        /// <summary>
         /// Creates a new connection for the given circuit. If a connection already exists for the user, 
         /// an exception is thrown
         /// </summary>

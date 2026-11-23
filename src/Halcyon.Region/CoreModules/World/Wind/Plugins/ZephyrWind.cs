@@ -548,11 +548,6 @@ namespace Halcyon.Region.CoreModules.World.Wind.Plugins
 
         }
 
-        public long NumDataValues()
-        {
-            return n;
-        }
-
         public double Min()
         {
             return M5;
@@ -572,11 +567,6 @@ namespace Halcyon.Region.CoreModules.World.Wind.Plugins
         {
             if (n == 0) return 0.0;
             return M2/(n-1.0);
-        }
-
-        public double StandardDeviation()
-        {
-            return Math.Sqrt( Variance() );
         }
 
         public double Skewness()

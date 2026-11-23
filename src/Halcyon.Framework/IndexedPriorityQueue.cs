@@ -153,17 +153,6 @@ namespace Halcyon.Framework
         }
 
         /// <summary>
-        /// Returns the maximum item and its index
-        /// </summary>
-        /// <returns></returns>
-        public KeyValuePair<I, T> FindMaxItemAndIndex()
-        {
-            IndexedItem item = _priQueue.FindMax();
-
-            return new KeyValuePair<I, T>(item.Key, item.Value);
-        }
-
-        /// <summary>
         /// Removes the item with the given key
         /// </summary>
         /// <param name="key"></param>

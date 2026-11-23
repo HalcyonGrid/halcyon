@@ -130,7 +130,6 @@ namespace Halcyon.IntegrationTests
 
         private InventoryFolderBase Objects { get { return m_system[6]; } }
         private InventoryFolderBase Notecards { get { return m_system[7]; } }
-        private InventoryFolderBase Trash { get { return m_system[14]; } }
 
         private InventoryFolderBase NewFolder(UUID parent, string name, short type = -1)
         {

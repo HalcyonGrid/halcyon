@@ -1056,11 +1056,6 @@ namespace Halcyon.Region.Framework.Scenes
                 BuildString.Append("\t}\n");
             }
 
-            public void AddLine(string addLine)
-            {
-                BuildString.Append(addLine);
-            }
-
             public void AddNameValueLine(string name, string value)
             {
                 BuildString.Append("\t\t");

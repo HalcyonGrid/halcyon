@@ -118,13 +118,5 @@ namespace Halcyon.Data
         /// <param name="UUID">ID of profile to remove</param>
         /// <returns></returns>
         DataResponse DeleteProfile(string UUID);
-
-        /// <summary>
-        /// Function not used????
-        /// </summary>
-        /// <param name="x"></param>
-        /// <param name="y"></param>
-        /// <returns></returns>
-        ReservationData GetReservationAtPoint(uint x, uint y);
     }
 }

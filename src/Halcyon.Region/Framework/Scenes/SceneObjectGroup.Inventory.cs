@@ -291,32 +291,6 @@ namespace Halcyon.Region.Framework.Scenes
             return false;
         }
 
-        /// <summary>
-        /// Update an existing inventory item.
-        /// </summary>
-        /// <param name="item">The updated item.  An item with the same id must already exist
-        /// in the inventory of the prim specified by item.ParentPartID.</param>
-        /// <returns>false if the item did not exist, true if the update occurred successfully</returns>
-        public bool UpdateInventoryItemFromItem(TaskInventoryItem item)
-        {
-            SceneObjectPart part = GetChildPart(item.ParentPartID);
-            if (part != null)
-            {
-                part.Inventory.UpdateTaskInventoryItemFromItem(item);
-
-                return true;
-            }
-            else
-            {
-                m_log.ErrorFormat(
-                    "[PRIM INVENTORY]: " +
-                    "Couldn't find prim ID {0} to update item {1}, {2}",
-                    item.ParentPartID, item.Name, item.ItemID);
-            }
-
-            return false;
-        }
-
         public int RemoveInventoryItem(uint localID, UUID itemID)
         {
             SceneObjectPart part = GetChildPart(localID);

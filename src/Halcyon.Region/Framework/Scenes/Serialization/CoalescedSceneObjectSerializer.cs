@@ -100,35 +100,6 @@ namespace Halcyon.Region.Framework.Scenes.Serialization
         }
 
         /// <summary>
-        /// Deserialize the first prim in a possibly coalesced scene object from the original xml format
-        /// </summary>
-        /// <param name="fromUserInventoryItemID"></param>
-        /// <param name="xmlData"></param>
-        /// <param name="index">Which SOG to return in a coalesced item (typically index=0)</param>
-        /// <returns></returns>
-        public static SceneObjectPart RootPartXmlObject(UUID fromUserInventoryItemID, string xmlData, int index)
-        {
-            try
-            {
-                XmlDocument doc = new XmlDocument();
-                doc.LoadXml(xmlData);
-                XmlNodeList parts = doc.GetElementsByTagName("ColObjectMember");
-
-                if (parts.Count < 1)
-                    return null;
-                return SceneObjectSerializer.RootPartInOriginalXmlFormat(fromUserInventoryItemID, parts[index].InnerXml);
-            }
-            catch (Exception e)
-            {
-                m_log.ErrorFormat(
-                    "[SERIALIZER]: Deserialization of root prim xml failed with {0}.  xml was {1}", e, xmlData);
-            }
-
-            //m_log.DebugFormat("[SERIALIZER]: Finished deserialization of root prim {0}, {1}ms", Name, System.Environment.TickCount - time);
-            return null;
-        }
-
-        /// <summary>
         /// Serialize a scene object to the original xml format
         /// </summary>
         /// <param name="sceneObject"></param>

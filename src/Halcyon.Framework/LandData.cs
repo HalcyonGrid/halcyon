@@ -34,13 +34,6 @@ using LibreMetaverse;
 
 namespace Halcyon.Framework
 {
-    public class LandAccessEntry
-    {
-        public UUID AgentID;
-        public int Expires;
-        public AccessList Flags;
-    }
-
     /// <summary>
     /// Details of a Parcel of land
     /// </summary>

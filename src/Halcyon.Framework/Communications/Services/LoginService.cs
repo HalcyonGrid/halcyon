@@ -717,22 +717,6 @@ namespace Halcyon.Framework.Communications.Services
             return GoodLogin;
         }
 
-        protected virtual bool TryAuthenticateLLSDLogin(string firstname, string lastname, string passwd, out UserProfileData userProfile)
-        {
-            bool GoodLogin = false;
-            userProfile = GetTheUser(firstname, lastname);
-            if (userProfile == null)
-            {
-                m_log.Info("[LOGIN]: LLSD Could not find a profile for " + firstname + " " + lastname);
-                SpendTheTimeOfACheck();
-
-                return false;
-            }
-
-            GoodLogin = AuthenticateUser(userProfile, passwd);
-            return GoodLogin;
-        }
-
         public Hashtable ProcessHTMLLogin(Hashtable keysvals)
         {
             // Matches all unspecified characters
@@ -1396,11 +1380,6 @@ namespace Halcyon.Framework.Communications.Services
             }
 
             return new InventoryData(AgentInventoryArray, rootID);
-        }
-
-        protected virtual bool AllowLoginWithoutInventory()
-        {
-            return false;
         }
 
         public XmlRpcResponse XmlRPCCheckAuthSession(XmlRpcRequest request, IPEndPoint remoteClient)

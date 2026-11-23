@@ -796,15 +796,6 @@ namespace Halcyon.Region.Framework.Scenes
             SendTerseUpdateToAllClients();
         }
 
-        public void UpdateSeatedRotation(Quaternion newrot)
-        {
-            lock (m_posInfo)
-            {
-                m_bodyRot = newrot;
-            }
-            SendTerseUpdateToAllClients();
-        }
-
         /// <summary>
         /// If this is true, agent doesn't have a representation in this scene.
         ///    this is an agent 'looking into' this scene from a nearby scene(region)
@@ -1587,13 +1578,6 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
-        public void VerifyInPhysicalScene(bool isFlying)
-        {
-            if (!IsChildAgent)
-                if (PhysicsActor == null)
-                    AddToPhysicalScene(isFlying);
-        }
-
         /// <summary>
         ///
         /// </summary>
@@ -1605,13 +1589,6 @@ namespace Halcyon.Region.Framework.Scenes
             if (pos.Z < zmin + (boundingBox.Extent.Z / 2))
                 pos = pos.WithZ(zmin + (boundingBox.Extent.Z / 2));
             Velocity = Vector3.Zero;
-            AbsolutePosition = pos;
-
-            SendTerseUpdateToAllClients();
-        }
-
-        public void TeleportWithMomentum(Vector3 pos)
-        {
             AbsolutePosition = pos;
 
             SendTerseUpdateToAllClients();
@@ -2949,70 +2926,6 @@ namespace Halcyon.Region.Framework.Scenes
                 pa.SetAlwaysRun = pSetAlwaysRun;
             }
         }
-        public BinBVHAnimation GenerateRandomAnimation()
-        {
-            int rnditerations = 3;
-            BinBVHAnimation anim = new BinBVHAnimation();
-            List<string> parts = new List<string>();
-            parts.Add("mPelvis");parts.Add("mHead");parts.Add("mTorso");
-            parts.Add("mHipLeft");parts.Add("mHipRight");parts.Add("mHipLeft");parts.Add("mKneeLeft");
-            parts.Add("mKneeRight");parts.Add("mCollarLeft");parts.Add("mCollarRight");parts.Add("mNeck");
-            parts.Add("mElbowLeft");parts.Add("mElbowRight");parts.Add("mWristLeft");parts.Add("mWristRight");
-            parts.Add("mShoulderLeft");parts.Add("mShoulderRight");parts.Add("mAnkleLeft");parts.Add("mAnkleRight");
-            parts.Add("mEyeRight");parts.Add("mChest");parts.Add("mToeLeft");parts.Add("mToeRight");
-            parts.Add("mFootLeft");parts.Add("mFootRight");parts.Add("mEyeLeft");
-            anim.HandPose = 1;
-            anim.InPoint = 0;
-            anim.OutPoint = (rnditerations * .10f);
-            anim.Priority = 7;
-            anim.Loop = false;
-            anim.Length = (rnditerations * .10f);
-            anim.ExpressionName = "afraid";
-            anim.EaseInTime = 0;
-            anim.EaseOutTime = 0;
-
-            string[] strjoints = parts.ToArray();
-            anim.Joints = new binBVHJoint[strjoints.Length];
-            for (int j = 0; j < strjoints.Length; j++)
-            {
-                anim.Joints[j] = new binBVHJoint();
-                anim.Joints[j].Name = strjoints[j];
-                anim.Joints[j].Priority = 7;
-                anim.Joints[j].positionkeys = new binBVHJointKey[rnditerations];
-                anim.Joints[j].rotationkeys = new binBVHJointKey[rnditerations];
-                Random rnd = new Random();
-                for (int i = 0; i < rnditerations; i++)
-                {
-                    anim.Joints[j].rotationkeys[i] = new binBVHJointKey();
-                    anim.Joints[j].rotationkeys[i].time = (i*.10f);
-                    anim.Joints[j].rotationkeys[i].key_element = anim.Joints[j].rotationkeys[i].key_element.WithX(((float) rnd.NextDouble()*2 - 1));
-                    anim.Joints[j].rotationkeys[i].key_element = anim.Joints[j].rotationkeys[i].key_element.WithY(((float) rnd.NextDouble()*2 - 1));
-                    anim.Joints[j].rotationkeys[i].key_element = anim.Joints[j].rotationkeys[i].key_element.WithZ(((float) rnd.NextDouble()*2 - 1));
-                    anim.Joints[j].positionkeys[i] = new binBVHJointKey();
-                    anim.Joints[j].positionkeys[i].time = (i*.10f);
-                    anim.Joints[j].positionkeys[i].key_element = anim.Joints[j].positionkeys[i].key_element.WithX(0);
-                    anim.Joints[j].positionkeys[i].key_element = anim.Joints[j].positionkeys[i].key_element.WithY(0);
-                    anim.Joints[j].positionkeys[i].key_element = anim.Joints[j].positionkeys[i].key_element.WithZ(0);
-                }
-            }
-
-
-            AssetBase Animasset = new AssetBase();
-            Animasset.Data = anim.ToBytes();
-            Animasset.Temporary = true;
-            Animasset.Local = true;
-            Animasset.FullID = UUID.Random();
-            Animasset.ID = Animasset.FullID.ToString();
-            Animasset.Name = "Random Animation";
-            Animasset.Type = (sbyte)AssetType.Animation;
-            Animasset.Description = "dance";
-            //BinBVHAnimation bbvhanim = new BinBVHAnimation(Animasset.Data);
-
-
-            m_scene.CommsManager.AssetCache.AddAsset(Animasset, AssetRequestInfo.InternalRequest());
-            AddAnimation(Animasset.FullID, UUID);
-            return anim;
-        }
 
         // Returns String.Empty on success, otherwise an error to shout on DEBUG_CHANNEL if scripted.
         public string AddAnimation(UUID animID, UUID objectID)
@@ -4207,31 +4120,6 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         // Figure out if this agent is supposed to have a physics actor or not
-        public void RestoreInCurrentScene(bool isFlying)
-        {
-            bool add = false;
-            lock (m_posInfo)
-            {
-                if ((!IsChildAgent) && (m_posInfo.Parent == null) && (!m_closed))
-                {
-                    m_posInfo.Position = m_LastRegionPosition;
-                    add = true;
-                }
-            }
-            if (add)
-            {
-                AddToPhysicalScene(isFlying);
-                // m_log.WarnFormat("[SCENE PRESENCE]: RestoreInCurrentScene: Sending terse update vel={0} and pos change.", this.Velocity);
-                SendTerseUpdateToAllClients();
-            }
-            else
-            {
-                RemoveFromPhysicalScene();
-            }
-
-
-            
-        }
 
         public void Reset(SimpleRegionInfo destinationRegion)
         {
@@ -4243,43 +4131,6 @@ namespace Halcyon.Region.Framework.Scenes
         {
             bool bSitting = (m_posInfo.Parent != null);
             m_animations.Clear(bSitting);
-        }
-
-        public bool IsRegionVisibleFrom(uint regionX, uint regionY, uint fromX, uint fromY, Vector3 fromPos, float drawDistance)
-        {
-            if (!Util.IsOutsideView(fromX, regionX, fromY, regionY))
-                return true;
-
-            // Disabling the draw distance based visibility until the algorithm handles proper tiling path rules for region visibility.
-            // e.g. Diagonal regions (i.e. checkerboard region layouts) are not supposed to be visible without a horizontal/vertical connection region.
-#if false
-            // region offset, e.g. (1002, 999) viewing (1000,1000) would be diffX=-2, diffY=1 (left 2, up 1)
-            int diffX = (int)regionX - (int)fromX;
-            int diffY = (int)regionY - (int)fromY;
-            // distance to nearest edge of that region from current pos
-            float distX = 0.0f; 
-            float distY = 0.0f;
-
-            if (diffX < 0)
-                distX = -((Constants.RegionSize * (float)(diffX-1)) + (float)fromPos.X);
-            else
-            if (diffX > 0)
-                distX = ((Constants.RegionSize * (float)diffX) - (float)fromPos.X);
-            if (distX > drawDistance)
-                return false;
-
-            if (diffY < 0)
-                distY = -((Constants.RegionSize * (float)(diffY - 1)) + (float)fromPos.Y);
-            else
-            if (diffY > 0)
-                distY = ((Constants.RegionSize * (float)diffY) - (float)fromPos.Y);
-            if (distY > drawDistance)
-                return false;
-
-            return true;
-#else
-            return false;   // draw distance does not extend the nearest-region-only visibility, for now
-#endif
         }
 
 #endregion
@@ -4633,13 +4484,6 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
-        public bool CopyAgent(out IAgentData agent)
-        {
-            agent = new CompleteAgentData();
-            CopyToForRootAgent((AgentData)agent);
-            return true;
-        }
-
 #endregion Child Agent Updates
 
         /// <summary>
@@ -4900,12 +4744,6 @@ namespace Halcyon.Region.Framework.Scenes
             return 0.0f;
         }
 
-        public void setHealthWithUpdate(float health)
-        {
-            Health = health;
-            ControllingClient.SendHealth(Health);
-        }
-
         public void Close()
         {
             m_remotePresences.OnScenePresenceClosed();
@@ -5055,23 +4893,6 @@ namespace Halcyon.Region.Framework.Scenes
             {
                 m_attachments.Remove(gobj);
             }
-        }
-
-        public bool ValidateAttachments()
-        {
-            lock (m_attachments)
-            {
-                // Validate
-                foreach (SceneObjectGroup gobj in m_attachments)
-                {
-                    if (gobj == null)
-                        return false;
-
-                    if (gobj.IsDeleted)
-                        return false;
-                }
-            }
-            return true;
         }
 
         /// <summary>An agent may activate no group (to clear it) or a group they are in, as their own client knows it.</summary>

@@ -259,11 +259,5 @@ namespace Halcyon.Region.Framework.Scenes.Types
             }
         }
 
-        public string[] GetNeighbours(string nodeName)
-        {
-            string[] retVal = new string[1];
-            retVal[0] = String.Empty;
-            return retVal;
-        }
     }
 }

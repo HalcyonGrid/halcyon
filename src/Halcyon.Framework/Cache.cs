@@ -111,10 +111,6 @@ namespace Halcyon.Framework
             return string.CompareOrdinal(uuid, item.uuid);
         }
 
-        public virtual bool IsLocked()
-        {
-            return false;
-        }
     }
 
     // Simple in-memory storage. Boxes the object and stores it in a variable

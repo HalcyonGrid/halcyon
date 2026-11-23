@@ -161,11 +161,6 @@ namespace Halcyon
             return null;
         }
 
-        private static IResult NoRegion()
-        {
-            return OperationErrors.Error(StatusCodes.Status409Conflict, OperationErrors.RegionNotFound, "This process runs no region, and the blacklist belongs to running regions.");
-        }
-
         private static Task<IResult> Add(SimulatorContext ctx, BlacklistAddRequest body, HttpContext context, AdminOperations ops)
         {
             if (body == null)

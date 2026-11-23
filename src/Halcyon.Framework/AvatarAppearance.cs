@@ -595,14 +595,6 @@ namespace Halcyon.Framework
             }
         }
 
-        public List<int> GetWearableTypes()
-        {
-            lock (m_wearables)
-            {
-                return new List<int>(m_wearables.Keys);
-            }
-        }
-
         /// <summary>
         /// Rebuilds the entire list with locks held.  Use this.
         /// </summary>
@@ -632,15 +624,6 @@ namespace Halcyon.Framework
                 }
             }
             return null;
-        }
-
-        public int GetWearableType(UUID itemID)
-        {
-            AvatarWearable wearable = GetWearableForItem(itemID);
-            if (wearable == null)
-                return AvatarWearable.NONE;
-            else
-                return (wearable.WearableType);
         }
 
         #endregion
@@ -722,22 +705,6 @@ namespace Halcyon.Framework
                     if (attachment.ItemID != UUID.Zero && GetAttachmentForItem(attachment.ItemID) == null)
                         AppendAttachment(attachment);
                 }
-            }
-        }
-
-        public List<int> GetAttachedPoints()
-        {
-            lock (m_attachments)
-            {
-                return new List<int>(m_attachments.Keys);
-            }
-        }
-
-        public List<AvatarAttachment> GetAttachmentsAtPoint(int attachPoint)
-        {
-            lock (m_attachments)
-            {
-                return (new List<AvatarAttachment>(m_attachments[attachPoint]));
             }
         }
 
@@ -841,24 +808,6 @@ namespace Halcyon.Framework
                     if (!m_attachments.ContainsKey(attachment.AttachPoint))
                         m_attachments.Add(attachment.AttachPoint, new List<AvatarAttachment>());
 
-                    m_attachments[attachment.AttachPoint].Add(attachment);
-                }
-            }
-        }
-
-        /// <summary>
-        /// Rebuilds the entire list with locks held.  Use this.
-        /// </summary>
-        /// <param name="attachments"></param>
-        public void SetAttachmentsForPoint(int attachPoint, List<AvatarAttachment> attachments)
-        {
-            lock (m_attachments)
-            {
-                m_attachments.Remove(attachPoint);
-                foreach (AvatarAttachment attachment in attachments)
-                {
-                    if (!m_attachments.ContainsKey(attachment.AttachPoint))
-                        m_attachments.Add(attachment.AttachPoint, new List<AvatarAttachment>());
                     m_attachments[attachment.AttachPoint].Add(attachment);
                 }
             }

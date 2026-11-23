@@ -383,68 +383,6 @@ namespace Halcyon.Region.Framework.Scenes
         }
         
         /// <summary>
-        /// Handle the caps inventory descendents fetch.
-        ///
-        /// Since the folder structure is sent to the client on login, I believe we only need to handle items.
-        /// </summary>
-        /// <param name="agentID"></param>
-        /// <param name="folderID"></param>
-        /// <param name="ownerID"></param>
-        /// <param name="fetchFolders"></param>
-        /// <param name="fetchItems"></param>
-        /// <param name="sortOrder"></param>
-        /// <returns>null if the inventory look up failed</returns>
-        public List<InventoryItemBase> HandleFetchInventoryDescendentsCAPS(UUID agentID, UUID folderID, UUID ownerID,
-                                                   bool fetchFolders, bool fetchItems, int sortOrder)
-        {
-//            m_log.DebugFormat(
-//                "[INVENTORY CACHE]: Fetching folders ({0}), items ({1}) from {2} for agent {3}",
-//                fetchFolders, fetchItems, folderID, agentID);
-
-            // FIXME MAYBE: We're not handling sortOrder!
-
-            // TODO: This code for looking in the folder for the library should be folded back into the
-            // CachedUserInfo so that this class doesn't have to know the details (and so that multiple libraries, etc.
-            // can be handled transparently).            
-            InventoryFolderImpl fold;
-            if ((fold = CommsManager.LibraryRoot.FindFolder(folderID)) != null)
-            {
-                return fold.RequestListOfItems();
-            }
-            
-            CachedUserInfo userProfile = CommsManager.UserService.GetUserDetails(agentID);
-            
-            if (null == userProfile)
-            {
-                m_log.ErrorFormat("[AGENT INVENTORY]: Could not find user profile for {0}", agentID);                
-                return null;
-            }
-
-            if (UserDoesntOwnFolder(agentID, folderID))
-            {
-                m_log.ErrorFormat(
-                        "[AGENT INVENTORY]: Not fetching descendents of {0} for user {1}, user does not own the folder",
-                        folderID, agentID);
-
-                return null;
-            }
-
-            return null;
-
-            /*if ((fold = userProfile.FindFolderAtt(folderID)) != null)
-            {
-                return fold.RequestListOfItems();
-            }
-            else
-            {
-                m_log.WarnFormat(
-                    "[AGENT INVENTORY]: Could not find folder {0} requested by user {1}",
-                    folderID, agentID);
-                return null;
-            }*/
-        }        
-        
-        /// <summary>
         /// Handle an inventory folder creation request from the client.
         /// </summary>
         /// <param name="remoteClient"></param>
@@ -478,20 +416,6 @@ namespace Halcyon.Region.Framework.Scenes
             // store did not complete is logged and the viewer is alerted (docs/inventory/write-failures.md).
             InventoryWriteGuard.Run(remoteClient, "Creating folder " + folderID,
                 () => userProfile.CreateFolder(folderName, folderID, (short)folderType, parentID));
-        }
-
-        private bool UserDoesntOwnFolder(UUID userId, UUID folderId)
-        {
-            CachedUserInfo userProfile = CommsManager.UserService.GetUserDetails(userId);
-
-            //make sure the user owns the source folder
-            InventoryFolderBase folder = userProfile.GetFolderAttributes(folderId);
-            if (folder.Owner != userId)
-            {
-                return true;
-            }
-
-            return false;
         }
 
         /// <summary>

@@ -450,11 +450,6 @@ namespace Halcyon.IntegrationTests.Viewer
         /// <summary>The ends of the regions' logs as they are now: where a session that reuses an account starts reading them (the account's earlier sessions are above it).</summary>
         private (int A, int B) LogMarks() { return (m_regionA.Output().Length, m_regionB.Output().Length); }
 
-        private void ReadServerTimings(CrossingRun run, params UUID[] subjects)
-        {
-            ReadServerTimings(run, (0, 0), subjects);
-        }
-
         private void ReadServerTimings(CrossingRun run, (int A, int B) from, params UUID[] subjects)
         {
             foreach ((ChildProcess process, string name, int start) in new[] { (m_regionA, m_nameA, from.A), (m_regionB, m_nameB, from.B) })

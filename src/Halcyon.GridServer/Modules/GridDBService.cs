@@ -47,12 +47,10 @@ namespace Halcyon.Grid.GridServer.Modules
         private static readonly ILog m_log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
         private List<IGridDataPlugin> _plugins = new List<IGridDataPlugin>();
-        private List<ILogDataPlugin> _logplugins = new List<ILogDataPlugin>();
 
         /// <summary>
-        /// Adds the MySQL grid and log data plugins, as described by
-        /// `connect', to `_plugins' and `_logplugins',
-        /// respectively.
+        /// Adds the MySQL grid data plugin, as described by
+        /// `connect', to `_plugins'.
         /// </summary>
         /// <param name="connect">
         /// The connection string for the storage backend.
@@ -63,37 +61,6 @@ namespace Halcyon.Grid.GridServer.Modules
             gridData.Initialize(connect);
             _plugins = new List<IGridDataPlugin> { gridData };
 
-            Halcyon.Data.MySQL.MySQLLogData logData = new Halcyon.Data.MySQL.MySQLLogData();
-            logData.Initialize(connect);
-            _logplugins = new List<ILogDataPlugin> { logData };
-        }
-
-        public int GetNumberOfPlugins()
-        {
-            return _plugins.Count;
-        }
-
-        /// <summary>
-        /// Logs a piece of information to the database
-        /// </summary>
-        /// <param name="target">What you were operating on (in grid server, this will likely be the region UUIDs)</param>
-        /// <param name="method">Which method is being called?</param>
-        /// <param name="args">What arguments are being passed?</param>
-        /// <param name="priority">How high priority is this? 1 = Max, 6 = Verbose</param>
-        /// <param name="message">The message to log</param>
-        private void logToDB(string target, string method, string args, int priority, string message)
-        {
-            foreach (ILogDataPlugin plugin in _logplugins)
-            {
-                try
-                {
-                    plugin.saveLog("Gridserver", target, method, args, priority, message);
-                }
-                catch (Exception)
-                {
-                    m_log.Warn("[storage]: Unable to write log via " + plugin.GetType().Name);
-                }
-            }
         }
 
         /// <summary>
@@ -251,46 +218,6 @@ namespace Halcyon.Grid.GridServer.Modules
                 }
             }
             return insertResponse;
-        }
-
-        /// <summary>
-        /// Decides whether the region announced through the old REST route (<c>POST /sims/</c>, <c>POST /regions/</c>) is stored. It is stored only when the key the caller supplied is the grid's sim
-        /// receive key (<c>theSim.regionRecvKey</c>) and, where a reservation covers the point, the reservation's key is that key too. Before (handoff brief 64 follow-up) it stored a region with no
-        /// reservation when the supplied key was <i>not</i> the grid's, and for a reserved point never looked at the supplied key. Any failure to decide is a refusal.
-        /// </summary>
-        public string CheckReservations(RegionProfileData theSim, XmlNode authkeynode)
-        {
-            string supplied = authkeynode == null ? null : authkeynode.InnerText;
-            bool keyIsTheGrids = !String.IsNullOrEmpty(supplied) && Util.FixedTimeEquals(supplied, theSim.regionRecvKey);
-
-            foreach (IGridDataPlugin plugin in _plugins)
-            {
-                try
-                {
-                    //Check reservations
-                    ReservationData reserveData =
-                        plugin.GetReservationAtPoint(theSim.regionLocX, theSim.regionLocY);
-                    bool reservationAllows = reserveData == null || Util.FixedTimeEquals(reserveData.gridRecvKey, theSim.regionRecvKey);
-                    if (keyIsTheGrids && reservationAllows)
-                    {
-                        plugin.AddProfile(theSim);
-                        m_log.Info("[grid]: New sim added to grid (" + theSim.regionName + ")");
-                        logToDB(theSim.ToString(), "RestSetSimMethod", String.Empty, 5,
-                                "Region successfully updated and connected to grid.");
-                    }
-                    else
-                    {
-                        m_log.Warn("[grid]: Unable to update region (RestSetSimMethod): incorrect auth key or reservation key (region " + theSim.regionName + ").");
-                        return "Unable to update region (RestSetSimMethod): Incorrect auth key.";
-                    }
-                }
-                catch (Exception e)
-                {
-                    m_log.Warn("[GRID]: GetRegionPlugin Handle " + plugin.GetType().Name + " unable to add new sim: " + e.GetType().Name);
-                    return "Unable to update region (RestSetSimMethod): the region could not be stored.";
-                }
-            }
-            return "OK";
         }
     }
 }

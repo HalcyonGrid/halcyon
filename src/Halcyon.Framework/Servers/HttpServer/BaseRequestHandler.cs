@@ -82,15 +82,6 @@ namespace Halcyon.Framework.Servers.HttpServer
             get { return m_path; }
         }
 
-        public string GetBodyAsString(Stream request)
-        {
-            StreamReader sr = new StreamReader(request);
-            string body = sr.ReadToEnd();
-            sr.Close();
-            body = body.Trim();
-            return body;
-        }
-
         protected string GetParam(string path)
         {
             if (CheckParam(path))

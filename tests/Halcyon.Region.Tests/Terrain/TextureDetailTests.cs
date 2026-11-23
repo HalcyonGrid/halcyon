@@ -28,7 +28,6 @@ namespace Halcyon.Region.Tests.Terrain
     {
         private const int MaterialInvType = 26;
         private const uint CopyOnly = (uint)PermissionMask.Copy;
-        private const uint Full = (uint)(PermissionMask.Copy | PermissionMask.Modify | PermissionMask.Transfer);
         private const string CouldNotBeSet = "The terrain materials could not be set.";
         private const string WereCleared = "The terrain materials were cleared.";
         private const string TooMany = "Too many terrain changes.";

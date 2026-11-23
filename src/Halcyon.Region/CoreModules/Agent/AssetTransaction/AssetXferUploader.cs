@@ -343,20 +343,6 @@ namespace Halcyon.Region.CoreModules.Agent.AssetTransaction
             return true;
         }
 
-        /// <summary>
-        /// Get the asset data uploaded in this transfer.
-        /// </summary>
-        /// <returns>null if the asset has not finished uploading</returns>
-        public AssetBase GetAssetData()
-        {
-            if (m_finished && m_stored)
-            {
-                return m_asset;
-            }
-
-            return null;
-        }
-
         public void TriggerWhenUploadComplete(UploadCompleteDelegate callback)
         {
             if (m_finished && m_stored && callback != null)

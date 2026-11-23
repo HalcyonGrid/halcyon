@@ -24,11 +24,6 @@ namespace Halcyon.IntegrationTests
     [TestFixture]
     public class OfflineServiceTests
     {
-        private static long Now()
-        {
-            return Number("SELECT UNIX_TIMESTAMP()");
-        }
-
         private const string ToolkitInsert = "INSERT INTO offlines (fromAgentId, fromAgentName, toAgentId, dialogVal, fromGroupVal, offlineMessage, messageId, xPos, yPos, zPos, binaryBucket, parentEstateId, regionId, messageTimestamp, offlineVal) VALUES ";
 
         /// <summary>A row as the website toolkit's page writes it (no expiry), with whatever dialog and from-group text a test wants; ids are valid unless a test breaks them.</summary>

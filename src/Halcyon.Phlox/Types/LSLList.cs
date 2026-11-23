@@ -218,31 +218,6 @@ namespace Halcyon.Phlox.Types
             return str.ToString();
         }
 
-        private bool IsOutOfRange(int startIndex, int endIndex)
-        {
-            if (startIndex < 0 || endIndex < 0)
-            {
-                return true;
-            }
-
-            if (startIndex > endIndex)
-            {
-                return true;
-            }
-
-            if (startIndex >= _members.Count)
-            {
-                return true;
-            }
-
-            if (endIndex >= _members.Count)
-            {
-                return true;
-            }
-
-            return false;
-        }
-
         public LSLList GetSublist(int start, int end)
         {
             object[] ret;

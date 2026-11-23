@@ -87,13 +87,5 @@ namespace Halcyon.Framework.Communications.Messages
             return friends;
         }
 
-        public byte[] SerializeToBytes()
-        {
-            using (MemoryStream ms = new MemoryStream())
-            {
-                ProtoBuf.Serializer.Serialize<List<FriendListItem>>(ms, FriendList);
-                return ms.ToArray();
-            }
-        }
     }
 }

@@ -149,12 +149,6 @@ namespace Halcyon.Region.Framework
                 m_loadedModules.Remove(module);
         }
 
-        /// <summary>Whether a shared module of this name is loaded.</summary>
-        public bool HasSharedModule(string name)
-        {
-            return m_loadedSharedModules.ContainsKey(name);
-        }
-
         public void UnloadModule(IRegionModule rm)
         {
             rm.Close();

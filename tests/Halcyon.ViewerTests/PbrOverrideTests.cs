@@ -24,8 +24,6 @@ namespace Halcyon.IntegrationTests.Viewer
     [TestFixture]
     public class PbrOverrideTests
     {
-        private const ushort Method = 0x4175;
-
         [OneTimeSetUp]
         public void StoreTheBlankMaterial()
         {

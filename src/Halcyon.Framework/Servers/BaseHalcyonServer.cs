@@ -463,27 +463,6 @@ namespace Halcyon.Framework.Servers
             Notice(String.Format("Console log level is {0}", m_consoleAppender.Threshold));
         }
 
-        /// <summary>
-        /// Show help information
-        /// </summary>
-        /// <param name="helpArgs"></param>
-        protected virtual void ShowHelp(string[] helpArgs)
-        {
-            Notice(String.Empty);
-            
-            if (helpArgs.Length == 0)
-            {
-                Notice("set log level [level] - change the console logging level only.  For example, off or debug.");
-                Notice("show info - show server information (e.g. startup path).");
-
-                Notice("show uptime - show server startup time and uptime.");
-                Notice("show version - show server version.");
-                Notice(String.Empty);
-
-                return;
-            }
-        }
-
         public virtual void HandleShow(string module, string[] cmd)
         {            
             List<string> args = new List<string>(cmd);

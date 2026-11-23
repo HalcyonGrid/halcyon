@@ -2393,12 +2393,6 @@ namespace PrimMesher
         }
 
 #if VERTEX_INDEXER
-        public VertexIndexer GetVertexIndexer()
-        {
-            if (this.viewerMode && this.viewerFaces.Count > 0)
-                return new VertexIndexer(this);
-            return null;
-        }
 #endif
 
         /// <summary>

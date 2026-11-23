@@ -386,14 +386,9 @@ namespace Halcyon.Grid.UserServer
         /// <summary>
         /// Start up the user manager
         /// </summary>
-        /// <param name="inventoryService"></param>
         protected virtual void StartupUserServerModules()
         {
             m_log.Info("[STARTUP]: Establishing data connection");
-
-            //we only need core components so we can request them from here
-            IInterServiceInventoryServices inventoryService;
-            TryGet<IInterServiceInventoryServices>(out inventoryService);
 
             CommunicationsManager commsManager = new UserServerCommsManager();
 
@@ -565,9 +560,5 @@ namespace Halcyon.Grid.UserServer
         }
         #endregion
 
-        public void TestResponse(List<InventoryFolderBase> resp)
-        {
-            m_console.Notice("response got");
-        }
     }
 }

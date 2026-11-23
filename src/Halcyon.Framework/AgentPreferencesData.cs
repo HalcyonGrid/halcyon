@@ -71,20 +71,6 @@ namespace Halcyon.Framework
             }
         }
 
-        public OSDMap ToOSDMap()
-        {
-            OSDMap result = new OSDMap();
-            result["PrincipalID"] = PrincipalID;
-            result["AccessPrefs"] = AccessPrefs;
-            result["HoverHeight"] = HoverHeight;
-            result["Language"] = Language;
-            result["LanguageIsPublic"] = LanguageIsPublic;
-            result["PermEveryone"] = PermEveryone;
-            result["PermGroup"] = PermGroup;
-            result["PermNextOwner"] = PermNextOwner;
-            return result;
-        }
-
         public void FromOSDMap(OSDMap map)
         {
             if (map.ContainsKey("PrincipalID"))

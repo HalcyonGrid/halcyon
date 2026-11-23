@@ -81,17 +81,6 @@ namespace Halcyon.Framework
             LLTST_NUM_TYPES = 5
         }
 
-        /// <summary>
-        /// Channel this is being requested from (net only)
-        /// </summary>
-        public enum NetChannelType
-        {
-            LLTCT_UNKNOWN = 0,
-            LLTCT_MISC = 1,
-            LLTCT_ASSET = 2,
-            LLTCT_NUM_TYPES = 3
-        }
-
         public RequestOrigin Origin
         {
             get

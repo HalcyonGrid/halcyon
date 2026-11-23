@@ -116,33 +116,6 @@ namespace Halcyon.Framework.Geom
             return new Box(center, size);
         }
 
-        /// <summary>
-        /// Converts the given list of boxes to boxes located at a offset of the given 
-        /// center point
-        /// </summary>
-        /// <param name="center"></param>
-        /// <param name="boxes"></param>
-        public static void TranslateToOffsets(Vector3 center, IEnumerable<Box> boxes)
-        {
-            foreach (Box box in boxes)
-            {
-                box.Center = box.Center - center;
-            }
-        }
-
-        /// <summary>
-        /// Recenters the given boxes that already have offset positions to a new center point
-        /// </summary>
-        /// <param name="newCenter">The new center point</param>
-        /// <param name="boxes">The boxes to use</param>
-        public static void RecenterUsingOffsetPositions(Vector3 center, IEnumerable<Box> boxes)
-        {
-            foreach (Box box in boxes)
-            {
-                box.Center = center + box.Center;
-            }
-        }
-
 
         public static void RecenterUsingNewCenter(Vector3 oldCenter, Vector3 newCenter, IEnumerable<Box> boxes)
         {

@@ -380,11 +380,6 @@ namespace Halcyon.Framework
                 l_EstateAccess.Remove(user);
         }
 
-        public bool HasGroupAccess(UUID group)
-        {
-            return l_EstateGroups.Contains(group);
-        }
-
         public void AddGroup(UUID group)
         {
             if (group == UUID.Zero)

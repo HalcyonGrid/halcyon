@@ -316,17 +316,6 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
 
         #region Misc
 
-        public UUID GetRegionID(ulong regionhandle)
-        {
-            foreach (Scene s in m_sceneList)
-            {
-                if (s.RegionInfo.RegionHandle == regionhandle)
-                    return s.RegionInfo.RegionID;
-            }
-            // ? weird. should not happen
-            return m_sceneList[0].RegionInfo.RegionID;
-        }
-
         public bool IsLocalRegion(ulong regionhandle)
         {
             foreach (Scene s in m_sceneList)

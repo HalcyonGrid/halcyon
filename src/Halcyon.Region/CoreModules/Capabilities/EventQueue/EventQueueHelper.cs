@@ -190,11 +190,6 @@ namespace Halcyon.Region.CoreModules.Capabilities
             return BuildEvent("EstablishAgentCommunication", body);
         }
 
-        public static OSD KeepAliveEvent()
-        {
-            return BuildEvent("FAKEEVENT", new OSDMap());
-        }
-
         public static OSD AgentParams(UUID agentID, bool checkEstate, int godLevel, bool limitedToEstate)
         {
             OSDMap body = new OSDMap(4);

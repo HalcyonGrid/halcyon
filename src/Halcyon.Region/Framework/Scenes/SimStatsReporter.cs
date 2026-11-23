@@ -144,13 +144,6 @@ namespace Halcyon.Region.Framework.Scenes
             m_report.Dispose();
         }
 
-        public void SetUpdateMS(int ms)
-        {
-            statsUpdatesEveryMS = ms;
-            statsUpdateFactor = statsUpdatesEveryMS / 1000.0f;
-            m_report.Interval = statsUpdatesEveryMS;
-        }
-
         bool statsRunning = false;
         private void statsHeartBeat(object sender, EventArgs e)
         {

@@ -71,27 +71,6 @@ namespace Halcyon.Framework.Servers.HttpServer
             }
         }
 
-        public static void WriteChunked(Stream stream, byte[] content)
-        {
-            int count = content.Length;
-            int pos = 0;
-            while (count > 0)
-            {
-                stream.Write(content, pos, Math.Min(CHUNK_SIZE, count)); //Send it
-                count -= CHUNK_SIZE;
-                pos += CHUNK_SIZE;
-            }
-            //Finish writing
-            stream.Flush();
-        }
-
-        public static void WriteNonChunked(Stream stream, byte[] content)
-        {
-            stream.Write(content, 0, content.Length); //Send it
-            //Finish writing
-            stream.Flush();
-        }
-
         public static string ReadString(Stream stream)
         {
             StringBuilder sb = new StringBuilder();
@@ -125,12 +104,5 @@ namespace Halcyon.Framework.Servers.HttpServer
 
     public static class MyExtensions
     {
-        public static string ReadUntilEnd(this System.IO.Stream stream)
-        {
-            StreamReader rdr = new StreamReader(stream);
-            string str = rdr.ReadToEnd();
-            rdr.Close();
-            return str;
-        }
     }
 }

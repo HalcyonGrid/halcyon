@@ -298,14 +298,6 @@ namespace Halcyon.Region.Framework.Scenes
         public const byte MAX_ATTACHMENT = (byte)LibreMetaverse.AttachmentPoint.RightHindFoot;   // 55
 
         // Attachment points with the high bit set must be converted to 7-bit before these calls.
-        public static bool IsAttachmentPointOnHUD(uint attachPoint)
-        {
-            return (attachPoint >= MIN_HUD) && (attachPoint <= MAX_HUD);
-        }
-        public static bool IsValidAttachmentPoint(uint attachPoint)
-        {
-            return (attachPoint >= MIN_ATTACHMENT) && (attachPoint <= MAX_ATTACHMENT);
-        }
 
         public bool IsAttachedHUD
         {
@@ -3068,13 +3060,6 @@ namespace Halcyon.Region.Framework.Scenes
             HandleGenericCollisionEvent(update, Scenes.ScriptEvents.collision, m_parentGroup.Scene.EventManager.TriggerScriptColliding, false);
         }
 
-        public void PhysicsOutOfBounds(LibreMetaverse.Vector3 pos)
-        {
-            m_log.Warn("[PHYSICS]: Physical Object went out of bounds.");
-            RemFlag(PrimFlags.Physics);
-            AdjustPhysactorDynamics(false, true);
-        }
-
         public void PhysicsRequestingTerseUpdate()
         {
             ScheduleTerseUpdate();
@@ -3314,22 +3299,6 @@ namespace Halcyon.Region.Framework.Scenes
             {
                 if (!(avatar.IsDeleted || avatar.IsInTransit))
                     m_parentGroup.SendPartFullUpdate(avatar.ControllingClient, this, avatar.GenerateClientFlags(UUID), updateFlags);
-            }
-        }
-
-        public void SendFullUpdateToAllClientsExcept(UUID agentID, PrimUpdateFlags updateFlags)
-        {
-            if (m_parentGroup.InTransit)
-                return;
-            if (m_parentGroup.IsDeleted)
-                return;
-
-            List<ScenePresence> avatars = m_parentGroup.Scene.GetScenePresences();
-            foreach (ScenePresence avatar in avatars)
-            {
-                if (avatar.UUID != agentID)
-                    if (!(avatar.IsDeleted || avatar.IsInTransit))
-                        m_parentGroup.SendPartFullUpdate(avatar.ControllingClient, this, avatar.GenerateClientFlags(UUID), updateFlags);
             }
         }
 
@@ -3636,22 +3605,6 @@ namespace Halcyon.Region.Framework.Scenes
             if (m_parentGroup != null)
             {
                 m_parentGroup.SetBlockGrab(grab);
-            }
-        }
-
-        public void SetFloatOnWater(int floatYN)
-        {
-            JoltPrim physActor = PhysActor;
-            if (physActor != null)
-            {
-                if (floatYN == 1)
-                {
-                    physActor.FloatOnWater = true;
-                }
-                else
-                {
-                    physActor.FloatOnWater = false;
-                }
             }
         }
 
@@ -5227,18 +5180,6 @@ namespace Halcyon.Region.Framework.Scenes
             {
                 return ownerChanged | Inventory.Rationalize(itemOwner);
             }
-        }
-
-        static public List<uint> PartListToLocalIdList(IEnumerable<SceneObjectPart> parts)
-        {
-            List<uint> retList = new List<uint>();
-
-            foreach (SceneObjectPart part in parts)
-            {
-                retList.Add(part.LocalId);
-            }
-
-            return retList;
         }
 
         internal void SetOffsetPositionDirect(Vector3 partOffsetPosition)

@@ -1520,13 +1520,6 @@ namespace Halcyon.Physics.Vehicle
             }
         }
 
-        internal Quaternion RotBetweenLinear(Quaternion a, Quaternion b, float t)
-        {
-            float ang = PhysUtil.AngleBetween(a, b);
-            if (ang > Math.PI) ang -= (float)Math.PI * 2.0f;
-            return a * PhysUtil.AxisAngle2Rot(PhysUtil.Rot2Axis(b/a) * a, ang * t);
-        }
-
         // Set the vehicle buoyancy. This implementation overrides the LSL basics forces llSetBuoyancy
         // setting to prevent conflicting dynamics.
         internal void SetVehicleBuoyancy()

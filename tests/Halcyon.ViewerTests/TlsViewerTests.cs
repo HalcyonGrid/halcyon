@@ -42,7 +42,6 @@ namespace Halcyon.IntegrationTests.Viewer
         private int m_xA;
 
         private string Grid(string path) { return "https://" + GridHost + ":" + m_proxy.Port + path; }
-        private string Regions(string path) { return "https://" + RegionHost + ":" + m_proxy.Port + path; }
         private string LoginUri { get { return Grid(ProxyPrefixes.Login + "/"); } }
 
         [OneTimeSetUp]

@@ -165,35 +165,6 @@ namespace Halcyon.Region.Framework.Scenes
             OnRestartSim(rdata);
         }
 
-        public void SendSimOnlineNotification(ulong regionHandle)
-        {
-            RegionInfo Result = null;
-
-            for (int i = 0; i < m_localScenes.Count; i++)
-            {
-                if (m_localScenes[i].RegionInfo.RegionHandle == regionHandle)
-                {
-                    // Inform other regions to tell their avatar about me
-                    Result = m_localScenes[i].RegionInfo;
-                }
-            }
-            if (Result != null)
-            {
-                for (int i = 0; i < m_localScenes.Count; i++)
-                {
-                    if (m_localScenes[i].RegionInfo.RegionHandle != regionHandle)
-                    {
-                        // Inform other regions to tell their avatar about me
-                        //m_localScenes[i].OtherRegionUp(Result);
-                    }
-                }
-            }
-            else
-            {
-                m_log.Error("[REGION]: Unable to notify Other regions of this Region coming up");
-            }
-        }
-
         /// <summary>
         /// Scans objects in an OAR file for creator IDs to save for assets.
         /// </summary>
@@ -241,24 +212,9 @@ namespace Halcyon.Region.Framework.Scenes
                 archiver.DearchiveRegion(filename, allowUserReassignment, ignoreErrors, allowedUUIDs);
         }
 
-        public string SaveCurrentSceneMapToXmlString()
-        {
-            return CurrentOrFirstScene.Heightmap.SaveToXmlString();
-        }
-
-        public void LoadCurrenSceneMapFromXmlString(string mapData)
-        {
-            CurrentOrFirstScene.Heightmap.LoadFromXmlString(mapData);
-        }
-
         public void SendCommandToPluginModules(string[] cmdparams)
         {
             ForEachCurrentScene(delegate(Scene scene) { scene.SendCommandToPlugins(cmdparams); });
-        }
-
-        public void SetBypassPermissionsOnCurrentScene(bool bypassPermissions)
-        {
-            ForEachCurrentScene(delegate(Scene scene) { scene.Permissions.SetBypassPermissions(bypassPermissions); });
         }
 
         private void ForEachCurrentScene(Action<Scene> func)
@@ -271,11 +227,6 @@ namespace Halcyon.Region.Framework.Scenes
             {
                 func(m_currentScene);
             }
-        }
-
-        public void RestartCurrentScene()
-        {
-            ForEachCurrentScene(delegate(Scene scene) { scene.RestartNow(); });
         }
 
         public void BackupCurrentScene()
@@ -733,22 +684,6 @@ namespace Halcyon.Region.Framework.Scenes
             }
 
             avatar = null;
-            return false;
-        }
-
-        public bool TryGetAvatarsScene(UUID avatarId, out Scene scene)
-        {
-            ScenePresence avatar = null;
-            foreach (Scene mScene in m_localScenes)
-            {
-                if (mScene.TryGetAvatar(avatarId, out avatar))
-                {
-                    scene = mScene;
-                    return true;
-                }
-            }
-
-            scene = null;
             return false;
         }
 

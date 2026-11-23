@@ -23,7 +23,6 @@ namespace Halcyon.Region.Tests.CoreModules
     public class NotecardRecordKeeperTests
     {
         private const uint All3 = (uint)(PermissionMask.Modify | PermissionMask.Copy | PermissionMask.Transfer);
-        private const uint Full = (uint)(PermissionMask.All | PermissionMask.Export);
 
         private MemoryNotecardRecords m_records;
         private NotecardRecordKeeper m_keeper;

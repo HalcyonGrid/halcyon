@@ -215,11 +215,6 @@ public class Vertex : IComparable<Vertex>, IEquatable<Vertex>
         return new Vertex(X, Y, Z);
     }
 
-    public static Vertex FromAngle(double angle)
-    {
-        return new Vertex((float) Math.Cos(angle), (float) Math.Sin(angle), 0.0f);
-    }
-
 
     public virtual bool Equals(Vertex v, float tolerance)
     {
@@ -303,7 +298,6 @@ public class Triangle : IEquatable<Triangle>
     public Vertex v2;
     public Vertex v3;
 
-    private float radius_square;
     private float cx;
     private float cy;
 
@@ -327,28 +321,6 @@ public class Triangle : IEquatable<Triangle>
         v3 = _v3;
 
         CalcCircle();
-    }
-
-    public bool isInCircle(float x, float y)
-    {
-        float dx, dy;
-        float dd;
-
-        dx = x - cx;
-        dy = y - cy;
-
-        dd = dx*dx + dy*dy;
-        if (dd < radius_square)
-            return true;
-        else
-            return false;
-    }
-
-    public bool isDegraded()
-    {
-        // This means, the vertices of this triangle are somewhat strange.
-        // They either line up or at least two of them are identical
-        return (radius_square == 0.0);
     }
 
     private void CalcCircle()
@@ -376,8 +348,6 @@ public class Triangle : IEquatable<Triangle>
 
         double z, n;
 
-        double rx, ry;
-
         // Readout the three points, the triangle consists of
         p1x = v1.X;
         p1y = v1.Y;
@@ -403,7 +373,6 @@ public class Triangle : IEquatable<Triangle>
 
         if (n == 0.0) // This is no triangle, i.e there are (at least) two points at the same location
         {
-            radius_square = 0.0f;
             return;
         }
 
@@ -422,10 +391,6 @@ public class Triangle : IEquatable<Triangle>
             Debug.Assert(false, "Malformed triangle"); /* Both terms zero means nothing good */
         }
 
-        rx = (p1x - cx);
-        ry = (p1y - cy);
-
-        radius_square = (float) (rx*rx + ry*ry);
     }
 
     public override String ToString()
@@ -439,37 +404,6 @@ public class Triangle : IEquatable<Triangle>
         String s3 = "<" + v3.X.ToString(nfi) + "," + v3.Y.ToString(nfi) + "," + v3.Z.ToString(nfi) + ">";
 
         return s1 + ";" + s2 + ";" + s3;
-    }
-
-    public LibreMetaverse.Vector3 getNormal()
-    {
-        // Vertices
-
-        // Vectors for edges
-        LibreMetaverse.Vector3 e1;
-        LibreMetaverse.Vector3 e2;
-
-        e1 = new LibreMetaverse.Vector3(v1.X - v2.X, v1.Y - v2.Y, v1.Z - v2.Z);
-        e2 = new LibreMetaverse.Vector3(v1.X - v3.X, v1.Y - v3.Y, v1.Z - v3.Z);
-
-        // Cross product for normal
-        LibreMetaverse.Vector3 n = LibreMetaverse.Vector3.Cross(e1, e2);
-
-        // Length
-        float l = n.Length();
-
-        // Normalized "normal"
-        n = n/l;
-
-        return n;
-    }
-
-    public void invertNormal()
-    {
-        Vertex vt;
-        vt = v1;
-        v1 = v2;
-        v2 = vt;
     }
 
     // Dumps a triangle in the "raw faces" format, blender can import. This is for visualisation and

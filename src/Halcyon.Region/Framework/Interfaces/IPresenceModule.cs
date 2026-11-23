@@ -42,7 +42,6 @@ namespace Halcyon.Region.Framework.Interfaces
     }
 
     public delegate void PresenceChange(PresenceInfo info);
-    public delegate void BulkPresenceData(PresenceInfo[] info);
 
     public interface IPresenceModule
     {

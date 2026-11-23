@@ -177,7 +177,7 @@ the viewer's requested folder ID while creating a folder under a different, rand
 - The column is `version int(11)` (`database/halcyon-core-base.sql:520`), but `InventoryFolderBase.Version` is a `ushort`
   (`src/Halcyon.Framework/InventoryFolderBase.cs:90`) and the reader casts (`MysqlStorageImpl.cs:540`), so a folder bumped past
   65,535 times reads back lower. Firestorm then ignores or refetches (section 1). `InventoryFolderBase` is an XML-serialized type
-  (`XmlSerializationGuardTests`, `SerializableInventory`).
+  (`XmlSerializationGuardTests`).
 - The login's `cof_version` is the avatar's appearance serial (`UserLoginService.cs`), not the current outfit folder's
   version. Documented for Firestorm 7.2.5, unchanged on master 26.4.0: the viewer **never reads it** from the login
   response; the name occurs only in the server-side-baking request, which Halcyon does not have (ADR 0022 point 4).

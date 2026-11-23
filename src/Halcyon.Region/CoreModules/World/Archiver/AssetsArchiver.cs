@@ -101,52 +101,6 @@ namespace Halcyon.Region.CoreModules.World.Archiver
         }
 
         /// <summary>
-        /// Write an assets metadata file to the given archive
-        /// </summary>
-        /// <param name="archive"></param>
-//        protected void WriteMetadata(TarArchiveWriter archive)
-//        {
-//            StringWriter sw = new StringWriter();
-//            XmlTextWriter xtw = new XmlTextWriter(sw);
-//
-//            xtw.Formatting = Formatting.Indented;
-//            xtw.WriteStartDocument();
-//
-//            xtw.WriteStartElement("assets");
-//
-//            foreach (UUID uuid in m_assets.Keys)
-//            {
-//                AssetBase asset = m_assets[uuid];
-//
-//                if (asset != null)
-//                {
-//                    xtw.WriteStartElement("asset");
-//
-//                    string extension = String.Empty;
-//
-//                    if (ArchiveConstants.ASSET_TYPE_TO_EXTENSION.ContainsKey(asset.Type))
-//                    {
-//                        extension = ArchiveConstants.ASSET_TYPE_TO_EXTENSION[asset.Type];
-//                    }
-//
-//                    xtw.WriteElementString("filename", uuid.ToString() + extension);
-//
-//                    xtw.WriteElementString("name", asset.Name);
-//                    xtw.WriteElementString("description", asset.Description);
-//                    xtw.WriteElementString("asset-type", asset.Type.ToString());
-//
-//                    xtw.WriteEndElement();
-//                }
-//            }
-//
-//            xtw.WriteEndElement();
-//
-//            xtw.WriteEndDocument();
-//
-//            archive.WriteFile("assets.xml", sw.ToString());
-//        }
-
-        /// <summary>
         /// Write asset data files to the given archive
         /// </summary>
         /// <param name="asset"></param>

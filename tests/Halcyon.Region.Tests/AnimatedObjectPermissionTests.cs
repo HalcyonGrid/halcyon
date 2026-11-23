@@ -23,7 +23,6 @@ namespace Halcyon.Region.Tests
         private TestCommunicationsManager.TestProfiles m_profiles;
         private UUID m_owner;
         private UUID m_stranger;
-        private int m_nextLocalId = 7000;
 
         [SetUp]
         public void Setup()
