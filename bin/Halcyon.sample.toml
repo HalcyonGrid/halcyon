@@ -99,13 +99,6 @@
     #  [the documentation we need to write].
     #regionload_webserver_url = "http://example.com:8087/path/file.ext"
 
-    # Draw objects on maptile.   This step might take a long time if you've
-    #  got a huge amount of objects, so you can turn it off here if you'd
-    #  like.
-    #DrawPrimOnMapTile = true
-    # Use terrain texture for maptiles if true, use shaded green if false.
-    #TextureOnMapTile = false
-
     # Maximum size in metres on any axis of a non-physical prim, for every region of this process. A region's own max_prim_size
     #  (region file) replaces it where above 0; a value of 0 or less here means 256. It is a SIZE: the number of prims a region holds is
     #  the region file's nonphysical_prim_max (see "Prim limits" in docs/viewer-support.md). Announced to viewers as
@@ -457,7 +450,6 @@
     # so the page returns text that reads back as &. It costs a service that stores text correctly a visible &amp;.
     # OfflineMessageURLCompat = "toolkit"
     # MuteListModule = MuteListModule
-    # MuteListURL = http://yourserver/Mute.php
 
 [VivoxVoice]
     # NOTE: This requires contacting Vivox and putting in an application.
@@ -665,12 +657,6 @@
 
     # Money Unit fee to create groups
     PriceGroupCreate = 0
-
-    # CurrencyServer = "http://localhost/currency.php"
-    LandServer = "http://localhost/landtool.php"
-
-    # This is the account Money goes to for fees.  Remember, economy requires that money circulates somewhere... even if it's an upload fee. blank = not used.
-    # EconomyBaseAccount = 
 
 # [NamePolicy]
     # What a name that looks like another of its set, or matches a reserved name pattern, does (docs/unicode.md):
@@ -888,40 +874,6 @@
     # avatar-related commands in-world for the user.
     # For more information see AvatarRemoteCommandModule.cs in the source.
     Enabled = false
-
-[WorldMap]
-    # Activates the world map module if set to "WorldMap", left blank, or disabled/removed.
-    #WorldMapModule = "WorldMap"
-
-    # Specifies the location to write the map tile to when updated. The optional
-    #  values {X} and {Y} are replaced by the x and y coordinates, respectively,
-    #  of the region.
-    # This is a good tool to feed map changes to an image processor to feed a
-    #  web server for the world map tiles.
-    # If blank or removed no file will be written.
-    #RegionMapTileExportFilename = "somepath/map-1-{X}-{Y}-objects.jpg"
-
-    # Draw objects on maptile.   This step might take a long time if you've got a huge amount of
-    # objects, so you can turn it off here if you'd like. Default is true.
-    #DrawPrimOnMapTile = true
-
-    # Use terrain texture for maptiles if true, use shaded green if false. Default is false.
-    #TextureOnMapTile = false
-
-    # The minimum amount of time in seconds required to pass before the next automatic write of
-    #  a map tile file to the server.  Keeps the file from being constantly written to in busy
-    #  situations.  Limited to 60 seconds or longer to help prevent resource exhaustion and to
-    #  keep CPU usage down.
-    # Default is 3600 seconds, which is one hour.
-    #MinimumTaintedMapTileWaitTime = 3600
-
-    # Used to make sure the map tile file gets updated after a maximum amount of time, in
-    #  seconds, if it has been changed.  Useful if MinimumTaintedMapTileWaitTime is non-zero as
-    #  it makes sure that if the tile has been changed, but the minimum wait time hadn't been
-    #  met during those changes, that the file actually gets written.  A time of 0 seconds means
-    #  that this is disabled.  Automatically disabled if RegionMapTileExportFilename is not set.
-    # Default is 0 seconds.
-    MaximumTaintedMapTileWaitTime = 86400 # 86400 seconds = 24 hours.
 
 [Assets]
     # The simulator does not cache assets: every read goes to the asset server.

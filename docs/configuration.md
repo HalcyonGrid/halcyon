@@ -1084,10 +1084,10 @@ Compared on 2026-11-15.
 
 **In the sample and read by no code**
 
-- The whole `[WorldMap]` section (`WorldMapModule`, `RegionMapTileExportFilename`, `DrawPrimOnMapTile`, `TextureOnMapTile`,
-  `MinimumTaintedMapTileWaitTime`, `MaximumTaintedMapTileWaitTime`): the world map module reads no configuration.
-- `[Startup] DrawPrimOnMapTile`, `TextureOnMapTile`; `[Messaging] MuteListURL`; `[Economy] CurrencyServer`, `LandServer`,
-  `EconomyBaseAccount`.
+- **Removed from `bin/Halcyon.sample.toml` before the 10.0 freeze** (nothing reads them, so an older file that still carries them loads as it always did, with no warning):
+  the whole `[WorldMap]` section (`WorldMapModule`, `RegionMapTileExportFilename`, `DrawPrimOnMapTile`, `TextureOnMapTile`,
+  `MinimumTaintedMapTileWaitTime`, `MaximumTaintedMapTileWaitTime`: the world map module reads no configuration); `[Startup] DrawPrimOnMapTile`, `TextureOnMapTile`;
+  `[Messaging] MuteListURL`; `[Economy] CurrencyServer`, `LandServer`, `EconomyBaseAccount`.
 - The keys under "Settings that are read and ignored" above (the sample no longer carries the `[StandAlone]` ones).
 
 **Read by the code and absent from the sample**
