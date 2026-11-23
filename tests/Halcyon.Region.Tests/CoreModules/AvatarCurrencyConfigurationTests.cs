@@ -86,5 +86,26 @@ namespace Halcyon.Region.Tests.CoreModules
             Assert.That(empty.GetEconomyData(), Is.EqualTo(withNoSection));
             Assert.That(empty.GetCurrencySymbol(), Is.EqualTo(missing.GetCurrencySymbol()));
         }
+
+        [Test]
+        public void TheDefaultCurrencySymbolIsHalAndAConfiguredOneWins()
+        {
+            // Brief 53 D1: the default was the old InWorldz symbol. The login screen shows the user server's symbol, so a grid that sets its own sets both (docs/configuration.md).
+            AvatarCurrency missing = new AvatarCurrency();
+            missing.Initialize(m_scene, new ConfigSource());
+            Assert.That(missing.GetCurrencySymbol(), Is.EqualTo("hal$"), "no [Economy] section");
+
+            var empty = new ConfigSource();
+            empty.AddConfig("Economy");
+            AvatarCurrency withSection = new AvatarCurrency();
+            withSection.Initialize(m_scene, empty);
+            Assert.That(withSection.GetCurrencySymbol(), Is.EqualTo("hal$"), "an [Economy] section with no CurrencySymbol");
+
+            var configured = new ConfigSource();
+            configured.AddConfig("Economy").Set("CurrencySymbol", "Elsewhere$");
+            AvatarCurrency custom = new AvatarCurrency();
+            custom.Initialize(m_scene, configured);
+            Assert.That(custom.GetCurrencySymbol(), Is.EqualTo("Elsewhere$"));
+        }
     }
 }

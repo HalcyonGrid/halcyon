@@ -119,6 +119,13 @@ namespace Halcyon.Framework
 
         public string CoreConnectionString;
 
+        /// <summary>
+        /// The currency symbol of a grid that set none (handoff brief 53 D1): the user server's <c>currency_symbol</c> (the login screen and every
+        /// price the viewer shows), the region's <c>[Economy] CurrencySymbol</c> (the messages) and what <c>grid init</c> writes for both.
+        /// The two processes cannot see each other's setting, so a grid that sets its own sets both to the same text.
+        /// </summary>
+        public const string DefaultCurrencySymbol = "hal$";
+
         public const uint DefaultAssetServerHttpPort = 8003;
         public const uint DefaultRegionHttpPort = 9000;
         public static uint DefaultRegionRemotingPort = 8895; // This is actually assigned to, but then again, the remoting is obsolete, right?

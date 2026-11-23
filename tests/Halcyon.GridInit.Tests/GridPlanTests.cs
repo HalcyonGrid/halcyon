@@ -90,6 +90,32 @@ namespace Halcyon.GridInit.Tests
         }
 
         [Test]
+        public void TheCurrencySymbolIsHalByDefaultAndOneAnswerSetsItForTheUserServerAndTheRegions()
+        {
+            // Brief 53 D1: the two processes cannot see each other's setting, so the one answer is written to both. The user server's file used to say
+            // currency_symbol="" (which overrode any default and showed the viewer's own OS$ on the login screen).
+            foreach ((string symbol, string expected) in new[] { (null, "hal$"), ("Elsewhere$", "Elsewhere$") })
+            {
+                GridPlan plan = symbol == null ? PlanOf(Answers.Make()) : PlanOf(Answers.Make(("currency-symbol", symbol)));
+
+                XElement user = XDocument.Parse(Text(plan, "config/userserver/UserServer_Config.xml")).Root.Element("Config");
+                Assert.That(user.Attribute("currency_symbol").Value, Is.EqualTo(expected), "the user server's login response");
+                IConfigSource halcyon = TomlConfigSource.Parse(Text(plan, "config/userserver/Halcyon.toml"), "Halcyon.toml");
+                Assert.That(halcyon.Configs["Economy"].GetString("CurrencySymbol"), Is.EqualTo(expected), "the regions' messages and announcement");
+            }
+        }
+
+        [Test]
+        public void ACurrencySymbolTheUserServersFileWouldReadAsAnEnvironmentVariableIsRefused()
+        {
+            // A value of that file that starts with $ names an environment variable (secrets/*.env), so a symbol such as "$" would be a lookup, not a symbol.
+            GridAnswers a = GridAnswers.From(Answers.Good(("currency-symbol", "$USD")), Answers.GoodSecrets());
+
+            Assert.That(a.Problems, Has.Some.Contains("--currency-symbol"));
+            Assert.That(GridAnswers.From(Answers.Good(("currency-symbol", "")), Answers.GoodSecrets()).Problems, Has.Some.Contains("--currency-symbol"), "an empty symbol is the old behaviour (OS$ on the login screen), not a setting");
+        }
+
+        [Test]
         public void TheRegionsGetDistinctIdsThatDoNotChangeBetweenRuns()
         {
             GridAnswers a = Answers.Make(("regions", "3"));

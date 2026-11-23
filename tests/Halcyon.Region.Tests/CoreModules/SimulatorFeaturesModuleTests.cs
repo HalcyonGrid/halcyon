@@ -107,6 +107,20 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
+        public void ExportIsSupportedByDefaultAndAGridCanSwitchItOff()
+        {
+            // Brief 53 D6 (owner, 2026-11-19): default true, a per-grid override, documented (docs/viewer-support.md, "Export permission and ExportSupported").
+            // The key is always sent, with a value: a viewer that finds none treats the grid as not supporting export.
+            Assert.That(((OSDMap)Features("[Startup]\n")["OpenSimExtras"])["ExportSupported"].AsBoolean(), Is.True, "no [SimulatorFeatures] section");
+            Assert.That(((OSDMap)Features("[SimulatorFeatures]\n")["OpenSimExtras"])["ExportSupported"].AsBoolean(), Is.True, "a section that leaves the key out");
+            Assert.That(((OSDMap)Features("[SimulatorFeatures]\nExportSupported = true\n")["OpenSimExtras"])["ExportSupported"].AsBoolean(), Is.True);
+
+            OSDMap overridden = (OSDMap)Features("[SimulatorFeatures]\nExportSupported = false\n")["OpenSimExtras"];
+            Assert.That(overridden.ContainsKey("ExportSupported"), Is.True, "false is announced, not left out");
+            Assert.That(overridden["ExportSupported"].AsBoolean(), Is.False);
+        }
+
+        [Test]
         public void TheDestinationGuideIsThePagesDestinationsUrlWhenOnlyThePublicUrlIsSet()
         {
             OSDMap extras = (OSDMap)Features("[GridPages]\npublic_url = \"http://pages.example:8009/\"\n")["OpenSimExtras"];
