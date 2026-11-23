@@ -8,6 +8,27 @@ using LibreMetaverse.Packets;
 
 namespace Halcyon.WireCompare.Signature
 {
+    /// <summary>
+    /// A circuit's sequence numbers are absolute counters that grow with the session's age, so none is written as it is: each is written relative to the first number seen on the circuit in that direction
+    /// (the first reference counts, whether a packet's own number or an acknowledgement or ping that names one). The base is set by whatever comes first, so the same capture always gives the same output.
+    /// </summary>
+    internal sealed class SequenceBases
+    {
+        private readonly Dictionary<(int circuit, bool outbound), long> _first = new Dictionary<(int, bool), long>();
+
+        /// <summary>The number relative to the first of <paramref name="outbound"/> numbers on the circuit.</summary>
+        public long Relative(int circuit, bool outbound, long absolute)
+        {
+            if (!_first.TryGetValue((circuit, outbound), out long first))
+            {
+                first = absolute;
+                _first[(circuit, outbound)] = first;
+            }
+
+            return absolute - first;
+        }
+    }
+
     /// <summary>What the walk of one packet may learn from and change: the aliases, the owner's agent id and the own avatar's local id on each circuit.</summary>
     internal sealed class ReducerState
     {
@@ -22,19 +43,97 @@ namespace Halcyon.WireCompare.Signature
 
         public AliasTable Aliases { get; }
 
+        /// <summary>The first sequence number seen on each circuit and direction: every sequence number is written relative to it.</summary>
+        public SequenceBases Bases { get; } = new SequenceBases();
+
+        /// <summary>The first animation sequence id of each (message, sender): the ids are written relative to it.</summary>
+        public Dictionary<(string message, UUID sender), int> AnimationBases { get; } = new Dictionary<(string, UUID), int>();
+
+        private const int MaxAnimationBases = 100_000;
+
+        private readonly Dictionary<string, long> _counterBases = new Dictionary<string, long>(StringComparer.Ordinal);
+
+        /// <summary>A viewer's own counter (a generation counter, a pause serial number) relative to the first value seen under the same key: an absolute counter is the session's age.</summary>
+        public long RelativeCounter(string key, long value)
+        {
+            if (!_counterBases.TryGetValue(key, out long first))
+            {
+                first = value;
+                _counterBases[key] = first;
+            }
+
+            return value - first;
+        }
+
+        /// <summary>The animation sequence id relative to the first one seen for the same message and sender. Past the bound every new sender shares one base, so a crafted capture cannot grow the table.</summary>
+        public long RelativeAnimation(string message, UUID sender, int value)
+        {
+            (string, UUID) key = (message, sender);
+            if (!AnimationBases.ContainsKey(key) && AnimationBases.Count >= MaxAnimationBases)
+                key = (message, UUID.Zero);
+            if (!AnimationBases.TryGetValue(key, out int first))
+            {
+                first = value;
+                AnimationBases[key] = first;
+            }
+
+            return (long)value - first;
+        }
+
         /// <summary>The owner's agent id: the one the viewer puts in its own messages.</summary>
         public UUID? AgentId { get; set; }
 
         public UUID? SessionId { get; set; }
 
-        /// <summary>
-        /// The owner's first own position of the run: the origin of every position a signature writes. The first sample is a home or a landing point (and a sky platform's height names a place),
-        /// so the comparer gets differences only and no absolute position is ever written.
-        /// </summary>
-        public float[] OwnOrigin { get; set; }
+        /// <summary>True for <c>reduce --share-safe</c>: the walk drops what a region shows (see <see cref="Signature.ShareSafe"/>).</summary>
+        public bool ShareSafe { get; set; }
 
-        /// <summary>The owner's own avatar's local id on each circuit (learned from the <c>ObjectUpdate</c> whose full id is the agent id).</summary>
+        /// <summary>
+        /// The origin of the own positions, per circuit: the owner's first own position of the stay on that circuit. The first sample of a stay is a home or a landing point, a sky platform's height names a
+        /// place, and across a border the difference between two origins is the region's width, so no origin is shared between circuits and no absolute position is ever written. A stay ends when the
+        /// owner's local id is forgotten (see <see cref="ForgetSelf"/>) or after a local teleport.
+        /// </summary>
+        public Dictionary<int, float[]> OwnOrigins { get; } = new Dictionary<int, float[]>();
+
+        /// <summary>The owner's own avatar's local id on each circuit (learned from the <c>ObjectUpdate</c> whose full id is the agent id). At most one circuit holds it at a time (see <see cref="LearnSelf"/>).</summary>
         public Dictionary<int, uint> SelfLocal { get; } = new Dictionary<int, uint>();
+
+        /// <summary>
+        /// The owner's own avatar is the one with this local id on this circuit. A new local id (the first, or another one) begins a stay: the circuit's origin is dropped, and the owner is in one region
+        /// only, so the id held on every other circuit is forgotten (TeleportFinish and CrossedRegion travel on the event queue and never appear in a UDP capture, so nothing else says the owner left it; a region
+        /// reuses its local ids, and an avatar that later takes the old number is somebody else).
+        /// </summary>
+        public void LearnSelf(int circuit, uint local)
+        {
+            if (SelfLocal.TryGetValue(circuit, out uint known))
+            {
+                if (known == local)
+                {
+                    Aliases.SetSelfLocal(circuit, local);
+                    return;
+                }
+
+                Aliases.ForgetLocal(circuit, known);
+            }
+
+            foreach (int other in SelfLocal.Keys.ToArray())
+            {
+                if (other != circuit)
+                    ForgetSelf(other);
+            }
+
+            OwnOrigins.Remove(circuit);
+            SelfLocal[circuit] = local;
+            Aliases.SetSelfLocal(circuit, local);
+        }
+
+        /// <summary>The owner's stay on this circuit is over: the local id is no longer the owner's, and the next own position starts a new origin.</summary>
+        public void ForgetSelf(int circuit)
+        {
+            OwnOrigins.Remove(circuit);
+            if (SelfLocal.Remove(circuit, out uint local))
+                Aliases.ForgetLocal(circuit, local);
+        }
     }
 
     /// <summary>
@@ -150,9 +249,12 @@ namespace Halcyon.WireCompare.Signature
                 object[] instances = Instances(block, packet);
                 BlockShape shape = new BlockShape { Name = block.Name, Count = instances.Length };
                 if (!Special(packet, block, instances, circuit, outbound, state, shape, record))
-                    Generic(block, instances, state, shape);
+                    Generic(block, instances, state, shape, Relative(packet, block, circuit, outbound, state));
                 record.Shape.Add(shape);
             }
+
+            if (state.ShareSafe)
+                Signature.ShareSafe.Apply(FieldPolicy.MessageName(packet.GetType()), record);
 
             if (!outbound)
                 ForgetTheOwnerWhenHeLeaves(packet, circuit, state);
@@ -169,34 +271,76 @@ namespace Halcyon.WireCompare.Signature
             {
                 case KillObjectPacket kill:
                     if (state.SelfLocal.TryGetValue(circuit, out uint mine) && kill.ObjectData != null && kill.ObjectData.Any(b => b != null && b.ID == mine))
-                        ForgetSelf(circuit, state);
+                        state.ForgetSelf(circuit);
                     break;
 
                 case DisableSimulatorPacket:
+                    state.ForgetSelf(circuit);
+                    state.Aliases.ForgetLocals(circuit);
+                    break;
+
                 case AgentMovementCompletePacket:
-                    ForgetSelf(circuit, state);
+                    // The owner arrives in this region, so he is in no other: every circuit's id is forgotten, and this circuit's locals are a new region's.
+                    foreach (int c in state.SelfLocal.Keys.ToArray())
+                        state.ForgetSelf(c);
+                    state.OwnOrigins.Remove(circuit);
                     state.Aliases.ForgetLocals(circuit);
                     break;
 
                 case TeleportFinishPacket:
                 case CrossedRegionPacket:
                     foreach (int c in state.SelfLocal.Keys.ToArray())
-                        ForgetSelf(c, state);
+                        state.ForgetSelf(c);
+                    break;
+
+                case TeleportLocalPacket:
+                    // The owner is where he was, at a new place: the landing is not written as a distance from where the stay began.
+                    state.OwnOrigins.Remove(circuit);
                     break;
             }
         }
 
-        private static void ForgetSelf(int circuit, ReducerState state)
+        /// <summary>
+        /// The fields of a block that hold a counter of the session (a circuit's own sequence numbers and the animation sequence ids): their values are made relative before they are summarised.
+        /// Null when the block has none.
+        /// </summary>
+        private static Func<FieldInfo, Func<object, object>> Relative(Packet packet, BlockInfo block, int circuit, bool outbound, ReducerState state)
         {
-            if (state.SelfLocal.Remove(circuit, out uint local))
-                state.Aliases.ForgetLocal(circuit, local);
+            switch (packet)
+            {
+                case PacketAckPacket when block.Name == "Packets":
+                    // The ids are the other direction's sequence numbers.
+                    return f => f.Name == "ID" ? v => state.Bases.Relative(circuit, !outbound, Convert.ToInt64(v)) : null;
+                case StartPingCheckPacket when block.Name == "PingID":
+                    // The sender's own oldest unacknowledged number: the sender's direction.
+                    return f => f.Name == "OldestUnacked" ? v => state.Bases.Relative(circuit, outbound, Convert.ToInt64(v)) : null;
+                case AvatarAnimationPacket a when block.Name == "AnimationList":
+                    return f => f.Name == "AnimSequenceID" ? v => state.RelativeAnimation("AvatarAnimation", a.Sender.ID, Convert.ToInt32(v)) : null;
+                case ObjectAnimationPacket o when block.Name == "AnimationList":
+                    return f => f.Name == "AnimSequenceID" ? v => state.RelativeAnimation("ObjectAnimation", o.Sender.ID, Convert.ToInt32(v)) : null;
+                default:
+                    // The viewer's own counters: a generation counter per settings message, and the serial number that a pause and its resume share.
+                    string message = FieldPolicy.MessageName(packet.GetType());
+                    if (SessionCounters.TryGetValue((message, block.Name), out (string field, string key) counter))
+                        return f => f.Name == counter.field ? v => state.RelativeCounter(counter.key, Convert.ToInt64(v)) : null;
+                    return null;
+            }
         }
 
-        private static void Generic(BlockInfo block, object[] instances, ReducerState state, BlockShape shape)
+        private static readonly Dictionary<(string message, string block), (string field, string key)> SessionCounters = new Dictionary<(string, string), (string, string)>
+        {
+            [("AgentFOV", "FOVBlock")] = ("GenCounter", "AgentFOV.GenCounter"),
+            [("AgentHeightWidth", "HeightWidthBlock")] = ("GenCounter", "AgentHeightWidth.GenCounter"),
+            [("AgentThrottle", "Throttle")] = ("GenCounter", "AgentThrottle.GenCounter"),
+            [("AgentPause", "AgentData")] = ("SerialNum", "PauseSerial"),
+            [("AgentResume", "AgentData")] = ("SerialNum", "PauseSerial"),
+        };
+
+        private static void Generic(BlockInfo block, object[] instances, ReducerState state, BlockShape shape, Func<FieldInfo, Func<object, object>> relative)
         {
             for (int i = 0; i < block.Fields.Length; i++)
             {
-                FieldAccumulator acc = new FieldAccumulator(block.Fields[i], block.Kinds[i]);
+                FieldAccumulator acc = new FieldAccumulator(block.Fields[i], block.Kinds[i], relative?.Invoke(block.Fields[i]));
                 foreach (object instance in instances)
                     acc.Add(block.Fields[i].GetValue(instance), state);
                 FieldShape field = acc.ToShape();
@@ -220,12 +364,9 @@ namespace Halcyon.WireCompare.Signature
                     {
                         // The owner's avatar is the region's own account of it: an avatar (PCode 47) that carries the owner's id, from the region.
                         if (!outbound && b.PCode == AvatarPCode && state.AgentId != null && b.FullID == state.AgentId.Value)
-                        {
-                            state.SelfLocal[circuit] = b.ID;
-                            state.Aliases.SetSelfLocal(circuit, b.ID);
-                        }
+                            state.LearnSelf(circuit, b.ID);
 
-                        shape.Objects.Add(new ObjectEntry { Alias = state.Aliases.LocalAlias(circuit, b.ID), Kind = b.PCode, Flags = b.UpdateFlags, Size = b.ObjectData?.Length ?? 0 });
+                        shape.Objects.Add(new ObjectEntry { Alias = state.Aliases.LocalAlias(circuit, b.ID), Kind = b.PCode, Flags = b.UpdateFlags, Size = b.ObjectData?.Length ?? 0, IsSelf = IsSelf(state, circuit, b.ID) });
                     }
 
                     return true;
@@ -241,6 +382,7 @@ namespace Halcyon.WireCompare.Signature
                             Kind = avatar ? 47 : (int?)null,
                             Flags = b.Data != null && b.Data.Length > 4 ? (uint?)b.Data[4] : null,
                             Size = (b.Data?.Length ?? 0) + (b.TextureEntry?.Length ?? 0),
+                            IsSelf = local.HasValue && IsSelf(state, circuit, local.Value),
                         });
 
                         if (!outbound && local.HasValue && state.SelfLocal.TryGetValue(circuit, out uint mine) && mine == local.Value)
@@ -249,10 +391,17 @@ namespace Halcyon.WireCompare.Signature
                             // A damaged or crafted block can decode to NaN or infinity, which a signature cannot hold: it is left out. The own record is an avatar's block (the agent flag).
                             if (decoded != null && decoded.IsAvatar && AllFinite(decoded.Position) && AllFinite(decoded.Velocity) && AllFinite(decoded.Acceleration) && AllFinite(decoded.Rotation) && AllFinite(decoded.AngularVelocity))
                             {
-                                state.OwnOrigin ??= (float[])decoded.Position.Clone();
+                                bool starts = !state.OwnOrigins.TryGetValue(circuit, out float[] origin);
+                                if (starts)
+                                {
+                                    origin = (float[])decoded.Position.Clone();
+                                    state.OwnOrigins[circuit] = origin;
+                                }
+
                                 record.Own = new OwnUpdate
                                 {
-                                    Position = new[] { decoded.Position[0] - state.OwnOrigin[0], decoded.Position[1] - state.OwnOrigin[1], decoded.Position[2] - state.OwnOrigin[2] },
+                                    StartsOrigin = starts,
+                                    Position = new[] { decoded.Position[0] - origin[0], decoded.Position[1] - origin[1], decoded.Position[2] - origin[2] },
                                     Velocity = decoded.Velocity,
                                     Acceleration = decoded.Acceleration,
                                     Rotation = decoded.Rotation,
@@ -278,25 +427,22 @@ namespace Halcyon.WireCompare.Signature
                             local = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(16));
                             kind = data[20];
                             if (!outbound && kind == AvatarPCode && state.AgentId != null && full == state.AgentId.Value)
-                            {
-                                state.SelfLocal[circuit] = local;
-                                state.Aliases.SetSelfLocal(circuit, local);
-                            }
+                                state.LearnSelf(circuit, local);
                         }
 
-                        shape.Objects.Add(new ObjectEntry { Alias = state.Aliases.LocalAlias(circuit, local), Kind = kind, Flags = b.UpdateFlags, Size = data?.Length ?? 0 });
+                        shape.Objects.Add(new ObjectEntry { Alias = state.Aliases.LocalAlias(circuit, local), Kind = kind, Flags = b.UpdateFlags, Size = data?.Length ?? 0, IsSelf = IsSelf(state, circuit, local) });
                     }
 
                     return true;
 
                 case ObjectUpdateCachedPacket when block.Name == "ObjectData":
                     foreach (ObjectUpdateCachedPacket.ObjectDataBlock b in instances)
-                        shape.Objects.Add(new ObjectEntry { Alias = state.Aliases.LocalAlias(circuit, b.ID), Flags = b.UpdateFlags, Size = 0 });
+                        shape.Objects.Add(new ObjectEntry { Alias = state.Aliases.LocalAlias(circuit, b.ID), Flags = b.UpdateFlags, Size = 0, IsSelf = IsSelf(state, circuit, b.ID) });
                     return true;
 
                 case KillObjectPacket when block.Name == "ObjectData":
                     foreach (KillObjectPacket.ObjectDataBlock b in instances)
-                        shape.Objects.Add(new ObjectEntry { Alias = state.Aliases.LocalAlias(circuit, b.ID), Size = 0 });
+                        shape.Objects.Add(new ObjectEntry { Alias = state.Aliases.LocalAlias(circuit, b.ID), Size = 0, IsSelf = IsSelf(state, circuit, b.ID) });
                     return true;
 
                 case AvatarAnimationPacket animation:
@@ -305,6 +451,11 @@ namespace Halcyon.WireCompare.Signature
                     if (block.Name == "AnimationList")
                         return !(state.AgentId != null && animation.Sender.ID == state.AgentId.Value);
                     return false;
+
+                case AvatarAppearancePacket appearance when block.Name == "VisualParam":
+                    // The visual parameters are an avatar's shape, one byte each: how many are set and how many differ is a fingerprint of another person's appearance, so for anybody but the owner only the
+                    // length (the block count) is kept.
+                    return !(state.AgentId != null && appearance.Sender.ID == state.AgentId.Value);
 
                 case CoarseLocationUpdatePacket:
                     return true;
@@ -315,6 +466,11 @@ namespace Halcyon.WireCompare.Signature
         }
 
         #endregion
+
+        private static bool IsSelf(ReducerState state, int circuit, uint local)
+        {
+            return state.SelfLocal.TryGetValue(circuit, out uint mine) && mine == local;
+        }
 
         private static bool AllFinite(float[] values)
         {
@@ -335,6 +491,7 @@ namespace Halcyon.WireCompare.Signature
             private readonly FieldKind _kind;
             private readonly bool _isFloat;
             private readonly bool _isSingle;
+            private readonly Func<object, object> _map;
             private int _set;
             private bool _any;
             private readonly HashSet<decimal> _ints = new HashSet<decimal>();
@@ -347,10 +504,11 @@ namespace Halcyon.WireCompare.Signature
             private int _lengthMin = int.MaxValue;
             private int _lengthMax;
 
-            public FieldAccumulator(FieldInfo field, FieldKind kind)
+            public FieldAccumulator(FieldInfo field, FieldKind kind, Func<object, object> map)
             {
                 _field = field;
                 _kind = kind;
+                _map = map;
                 _isFloat = field.FieldType == typeof(float) || field.FieldType == typeof(double);
                 _isSingle = field.FieldType == typeof(float);
             }
@@ -361,7 +519,7 @@ namespace Halcyon.WireCompare.Signature
                 {
                     case FieldKind.Number:
                     case FieldKind.Count:
-                        AddNumber(value);
+                        AddNumber(_map == null ? value : _map(value));
                         break;
 
                     case FieldKind.Alias:

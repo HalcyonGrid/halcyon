@@ -20,9 +20,12 @@ namespace Halcyon.WireCompare
 
   halcyon-wire capture --scenario NAME --grid LABEL --run N --dir DIR [--port 13000] [--iface any]
       Runs dumpcap (or tcpdump) with the filter 'udp port PORT' and writes a private capture file in DIR (mode 0600, DIR mode 0700, never inside a git work tree).
-  halcyon-wire reduce CAPTURE --scenario NAME --grid LABEL --run N [--port 13000] [--halcyon-commit SHA] [--viewer-build TEXT] [--max-packets 500000] -o SIGNATURE.jsonl
+  halcyon-wire reduce CAPTURE --scenario NAME --grid LABEL --run N [--port 13000] [--halcyon-commit SHA] [--viewer-build TEXT] [--max-packets 500000]
+                      [--share-safe] [--no-date] [--time-resolution MS] -o SIGNATURE.jsonl
       Reads a pcap or pcapng capture and writes the signature: message names, counts, sizes, timings, aliased ids, and numbers only where the reviewed allowlist says. Delete the capture afterwards: it is a live credential.
-      -o goes outside the work tree (its folder is made); --halcyon-commit defaults to the commit of the Halcyon work tree this tool is in.
+      -o goes outside every git work tree (refused inside one; its folder is made); the signature and its .part are created mode 0600; --halcyon-commit defaults to the commit of the Halcyon work tree this tool is in.
+      A signature is not location-anonymous: its object lists, sizes, terrain and overlay lengths, handshake and avatar counts match a region to anyone who can visit it. For a signature that leaves your machine
+      use --share-safe (drops them, and says so in the header), --no-date (no capture date) and --time-resolution MS (times in multiples of MS milliseconds; microsecond times show your frame rate and network path).
   halcyon-wire show SIGNATURE.jsonl
       A terminal summary of one run.
 
@@ -31,6 +34,12 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
 
         /// <summary>Where the tool is running from: the repository whose commit a Halcyon run is stamped with is the one that contains this directory. Only the tests set it.</summary>
         internal static string ToolDirectory { get; set; } = AppContext.BaseDirectory;
+
+        /// <summary>How <c>reduce</c> opens its capture. Only the tests replace it (a capture that changes between the two reads).</summary>
+        internal static Func<string, Stream> OpenCapture { get; set; } = path => new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, FileOptions.None);
+
+        /// <summary>Called with the path of the partial file as soon as it exists. Only the tests set it (to look at its mode).</summary>
+        internal static Action<string> AfterPartCreated { get; set; }
 
         private static readonly string[] LaterVerbs = { "compare", "run", "drive", "viewer", "trigger" };
 
@@ -99,10 +108,20 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
 
             public static Arguments Parse(string[] args, params string[] known)
             {
+                return Parse(args, Array.Empty<string>(), known);
+            }
+
+            /// <summary>Options that take a value (<paramref name="known"/>) and options that stand alone (<paramref name="flags"/>, stored as "true").</summary>
+            public static Arguments Parse(string[] args, string[] flags, string[] known)
+            {
                 Arguments a = new Arguments();
                 for (int i = 0; i < args.Length; i++)
                 {
-                    if (args[i].StartsWith("-", StringComparison.Ordinal) && args[i].Length > 1)
+                    if (Array.IndexOf(flags, args[i]) >= 0)
+                    {
+                        a.Options[args[i]] = "true";
+                    }
+                    else if (args[i].StartsWith("-", StringComparison.Ordinal) && args[i].Length > 1)
                     {
                         if (Array.IndexOf(known, args[i]) < 0)
                         {
@@ -140,7 +159,7 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
 
         private static int Reduce(string[] args, TextWriter output, TextWriter error)
         {
-            Arguments a = Arguments.Parse(args, "--scenario", "--grid", "--run", "--port", "--halcyon-commit", "--viewer-build", "--max-packets", "-o");
+            Arguments a = Arguments.Parse(args, new[] { "--share-safe", "--no-date" }, new[] { "--scenario", "--grid", "--run", "--port", "--halcyon-commit", "--viewer-build", "--max-packets", "--time-resolution", "-o" });
             if (a.Error != null || a.Positional.Count != 1)
             {
                 error.WriteLine(a.Error ?? "reduce takes exactly one capture file.");
@@ -184,6 +203,13 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
                 return 2;
             }
 
+            int resolution = 0;
+            if (a.Get("--time-resolution") != null && !TryInt(a.Get("--time-resolution"), 1, 10_000, out resolution))
+            {
+                error.WriteLine("--time-resolution is a whole number of milliseconds from 1 to 10000.");
+                return 2;
+            }
+
             string viewer = a.Get("--viewer-build") ?? "unknown";
             if (!SignatureWriter.IsViewerBuild(viewer))
             {
@@ -217,10 +243,26 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
                 return 2;
             }
 
-            FileStream stream;
+            string partial = outputPath + ".part";
+            string parent = Path.GetDirectoryName(Path.GetFullPath(outputPath));
+            string tree = PrivatePaths.WorkTreeContaining(OperatingSystem.IsWindows() ? parent : PrivatePaths.RealPath(parent));
+            if (tree != null)
+            {
+                error.WriteLine("The signature would be written inside a git work tree. A signature is kept out of repositories (reference signatures stay with the check results, and under mise run a relative -o "
+                    + "lands in the repository root): choose a folder outside every work tree, such as ~/wire-signatures.");
+                return 1;
+            }
+
+            if (File.Exists(partial) || new FileInfo(partial).LinkTarget != null)
+            {
+                error.WriteLine("The partial file (the output name with .part) already exists, or is a link. It is not followed or overwritten: look at what it is, delete it if it is a leftover of an interrupted reduce, and run again.");
+                return 1;
+            }
+
+            Stream stream;
             try
             {
-                stream = new FileStream(capturePath, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, FileOptions.None);
+                stream = OpenCapture(capturePath);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
@@ -229,38 +271,51 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
             }
 
             // The signature is written as it is produced, to a file beside the output that replaces it when the run is done: the memory needed does not grow with the capture.
-            string partial = outputPath + ".part";
             SignatureHeader h;
             int records;
+            bool created = false;
             try
             {
-                string parent = Path.GetDirectoryName(Path.GetFullPath(outputPath));
                 if (!string.IsNullOrEmpty(parent))
                     Directory.CreateDirectory(parent);
                 using (stream)
-                using (StreamWriter writer = new StreamWriter(partial, false, new UTF8Encoding(false), 1 << 16))
+                using (FileStream part = CreatePrivate(partial))
+                using (StreamWriter writer = new StreamWriter(part, new UTF8Encoding(false), 1 << 16))
                 {
-                    (h, records) = Reducer.ReduceTo(stream, new ReduceOptions { Scenario = scenario, Grid = grid, Run = run, Port = port, HalcyonCommit = commit, Viewer = viewer, Tool = "halcyon-wire", MaxPackets = maxPackets }, writer);
+                    created = true;
+                    AfterPartCreated?.Invoke(partial);
+                    (h, records) = Reducer.ReduceTo(stream, new ReduceOptions { Scenario = scenario, Grid = grid, Run = run, Port = port, HalcyonCommit = commit, Viewer = viewer, Tool = "halcyon-wire", MaxPackets = maxPackets, ShareSafe = a.Get("--share-safe") != null, NoDate = a.Get("--no-date") != null, TimeResolutionMs = resolution }, writer);
                 }
 
                 File.Move(partial, outputPath, overwrite: true);
             }
+            catch (CaptureChangedException)
+            {
+                if (created)
+                    DeleteQuietly(partial);
+                error.WriteLine("The capture changed while it was being reduced (the two reads of it disagree): something is still writing to it, or it was replaced. Nothing was written. "
+                    + "Stop the capture program and run reduce again on the finished file.");
+                return 2;
+            }
             catch (InvalidDataException e)
             {
-                DeleteQuietly(partial);
+                if (created)
+                    DeleteQuietly(partial);
                 error.WriteLine("Not a usable capture: " + e.Message);
                 return 1;
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                DeleteQuietly(partial);
+                if (created)
+                    DeleteQuietly(partial);
                 error.WriteLine("Cannot read the capture or write the signature: " + e.GetType().Name + ".");
                 return 1;
             }
             catch
             {
                 // A fault in the reducer that the writer's closed-schema check stopped: no half-written signature stays behind.
-                DeleteQuietly(partial);
+                if (created)
+                    DeleteQuietly(partial);
                 throw;
             }
 
@@ -268,8 +323,20 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
                 + records.ToString(CultureInfo.InvariantCulture) + " records (skipped " + h.Skipped.ToString(CultureInfo.InvariantCulture) + ", fragments "
                 + h.Fragments.ToString(CultureInfo.InvariantCulture) + ", decode failures " + h.DecodeFailures.ToString(CultureInfo.InvariantCulture) + ", other circuits "
                 + h.OtherCircuits.ToString(CultureInfo.InvariantCulture) + ") -> " + outputPath);
-            output.WriteLine("The capture is a live credential while the session lasts: delete it now (rm \"" + capturePath + "\"). The signature holds no credential, name, text or id (see docs/wire-comparison.md for what its shape still shows) and may be kept.");
+            output.WriteLine("The capture is a live credential while the session lasts: delete it now (rm \"" + capturePath + "\"). The signature holds no credential, name, text, id or absolute position and may be kept on this machine; it is not location-anonymous (see docs/wire-comparison.md: use --share-safe before it leaves).");
             return 0;
+        }
+
+        /// <summary>
+        /// Creates the file with mode 0600 from the first byte (the mode is given to the create call, so the umask can only narrow it) and never follows a link: <c>CreateNew</c> fails on any existing name, a
+        /// planted symbolic link included. The finished signature is this file renamed, so it is private as well.
+        /// </summary>
+        private static FileStream CreatePrivate(string path)
+        {
+            FileStreamOptions options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None, BufferSize = 1 << 16 };
+            if (!OperatingSystem.IsWindows())
+                options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+            return new FileStream(path, options);
         }
 
         private static void DeleteQuietly(string path)
@@ -297,6 +364,13 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
             {
                 using StreamReader reader = new StreamReader(a.Positional[0], new UTF8Encoding(false));
                 SignatureFile file = SignatureReader.Read(reader);
+                if (file.UnsupportedSchema != null)
+                {
+                    error.WriteLine("That signature is schema " + file.UnsupportedSchema.Value.ToString(CultureInfo.InvariantCulture) + "; this tool reads schema " + SignatureHeader.CurrentSchema.ToString(CultureInfo.InvariantCulture)
+                        + " only (positions and sequence numbers changed meaning between schemas). Reduce the capture again.");
+                    return 1;
+                }
+
                 if (file.Header.Scenario == null)
                 {
                     error.WriteLine("That file has no signature header.");

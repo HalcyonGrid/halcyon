@@ -10,7 +10,7 @@ namespace Halcyon.WireCompare.Signature
     /// </summary>
     internal sealed class SignatureHeader
     {
-        public const int CurrentSchema = 2;
+        public const int CurrentSchema = 3;
 
         public int Schema { get; set; } = CurrentSchema;
 
@@ -30,6 +30,12 @@ namespace Halcyon.WireCompare.Signature
 
         /// <summary>The capture's start, as a date only (yyyy-MM-dd, UTC).</summary>
         public string Date { get; set; }
+
+        /// <summary>True for a signature reduced with <c>--share-safe</c>: the sizes, lengths, object lists and avatar counts that fingerprint a region are not in it.</summary>
+        public bool ShareSafe { get; set; }
+
+        /// <summary>The resolution of every <c>t</c> in milliseconds, 0 for microseconds (<c>--time-resolution</c>).</summary>
+        public int TimeResolutionMs { get; set; }
 
         public int Packets { get; set; }
 
@@ -63,6 +69,15 @@ namespace Halcyon.WireCompare.Signature
         public string Name { get; set; }
     }
 
+    /// <summary>
+    /// A new origin for the own avatar's positions begins with the next packet: the owner's own position is written relative to the first own position of a stay on one circuit, so two positions are
+    /// comparable only between two of these records. Written when the circuit that carries <c>own</c> changes and when a stay begins again on a circuit (a local teleport, a return).
+    /// </summary>
+    internal sealed class OwnOriginRecord : SignatureRecord
+    {
+        public int Circuit { get; set; }
+    }
+
     internal sealed class PacketRecord : SignatureRecord
     {
         /// <summary>"in" (to the viewer) or "out".</summary>
@@ -70,7 +85,11 @@ namespace Halcyon.WireCompare.Signature
 
         public int Circuit { get; set; }
 
-        public uint Sequence { get; set; }
+        /// <summary>
+        /// The packet's sequence number relative to the first number seen on this circuit in this direction (a circuit's counters grow with the session's age, and a late-started capture would show it);
+        /// it can be negative when an acknowledgement or a resend refers to a number before the first packet.
+        /// </summary>
+        public long Sequence { get; set; }
 
         public bool Reliable { get; set; }
 
@@ -81,8 +100,8 @@ namespace Halcyon.WireCompare.Signature
         /// <summary>The number of acknowledgements appended to the packet.</summary>
         public int Acks { get; set; }
 
-        /// <summary>Wire bytes (the UDP payload).</summary>
-        public int Size { get; set; }
+        /// <summary>Wire bytes (the UDP payload); null in a share-safe signature for the messages whose size says what a region holds.</summary>
+        public int? Size { get; set; }
 
         /// <summary>The message's name, or "?" when the body did not decode.</summary>
         public string Name { get; set; }
@@ -90,8 +109,8 @@ namespace Halcyon.WireCompare.Signature
         /// <summary>The message number as framed (H12, M3, L45, F251), written only when the name is "?".</summary>
         public string Number { get; set; }
 
-        /// <summary>The sequence numbers this packet acknowledges, appended or in a PacketAck.</summary>
-        public List<uint> Acked { get; } = new List<uint>();
+        /// <summary>The sequence numbers this packet acknowledges, appended or in a PacketAck, relative to the first number of the other direction on this circuit (as <see cref="Sequence"/>).</summary>
+        public List<long> Acked { get; } = new List<long>();
 
         public List<BlockShape> Shape { get; } = new List<BlockShape>();
 
@@ -104,6 +123,9 @@ namespace Halcyon.WireCompare.Signature
         public string Name { get; set; }
 
         public int Count { get; set; }
+
+        /// <summary>True in a share-safe signature for a block whose count says how many avatars or objects there are: <c>n</c> is not written.</summary>
+        public bool CountHidden { get; set; }
 
         public List<FieldShape> Fields { get; } = new List<FieldShape>();
 
@@ -184,17 +206,23 @@ namespace Halcyon.WireCompare.Signature
 
         public uint? Flags { get; set; }
 
-        public int Size { get; set; }
+        public int? Size { get; set; }
+
+        /// <summary>True for the owner's own avatar's entry. Never written; share-safe keeps this entry and drops the others.</summary>
+        public bool IsSelf { get; set; }
     }
 
     /// <summary>
-    /// The own avatar's terse block, decoded: the only place a position is written, and only for the owner's own avatar, and **relative to the owner's first own position of the run** (the header says so):
-    /// no absolute position is ever written.
+    /// The own avatar's terse block, decoded: the only place a position is written, and only for the owner's own avatar, and **relative to the owner's first own position of the stay on this circuit**
+    /// (the header says so, and an <see cref="OwnOriginRecord"/> marks every new origin): no absolute position is ever written, and positions are comparable only within one circuit index and one origin.
     /// </summary>
     internal sealed class OwnUpdate
     {
-        /// <summary>The position minus the first own position of the run, in metres.</summary>
+        /// <summary>The position minus the first own position of the stay on this circuit, in metres.</summary>
         public float[] Position { get; set; }
+
+        /// <summary>True for the first sample of a stay: the sample is the origin, and an <see cref="OwnOriginRecord"/> goes before its packet. Never written itself.</summary>
+        public bool StartsOrigin { get; set; }
 
         public float[] Velocity { get; set; }
 
@@ -220,6 +248,12 @@ namespace Halcyon.WireCompare.Signature
         public long? StartMicros { get; set; }
 
         public List<SignatureRecord> Records { get; } = new List<SignatureRecord>();
+
+        /// <summary>
+        /// Set by the reader when the header names a schema other than <see cref="SignatureHeader.CurrentSchema"/>: the records are then not read at all (a file of another schema is refused, not
+        /// half understood, so positions of one schema are never compared as another's).
+        /// </summary>
+        public int? UnsupportedSchema { get; set; }
     }
 
     /// <summary>The bounds that keep a crafted capture from growing a signature without limit.</summary>

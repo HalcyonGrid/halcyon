@@ -31,6 +31,15 @@ namespace Halcyon.WireCompare.Signature
 
         public int MaxAliasSlots { get; init; } = Limits.MaxAliasSlots;
 
+        /// <summary>Drop what fingerprints a region: sizes, lengths, object lists and avatar counts (<see cref="Signature.ShareSafe"/>). Off by default: the comparer wants them.</summary>
+        public bool ShareSafe { get; init; }
+
+        /// <summary>Write no date in the header (it says which day the owner was online).</summary>
+        public bool NoDate { get; init; }
+
+        /// <summary>Quantise every <c>t</c> to a multiple of this many milliseconds (0: microseconds). Microsecond stamps show the owner's frame rate and network path.</summary>
+        public int TimeResolutionMs { get; init; }
+
         /// <summary>Which numbers are written as values. The reviewed allowlist; only the tests that check the checks give another.</summary>
         internal NumberPolicy Policy { get; init; } = NumberPolicy.Default;
     }
@@ -88,9 +97,16 @@ namespace Halcyon.WireCompare.Signature
             SignatureWriter.WriteHeader(first.Header, output);
             int index = 0;
             RunResult second = Run(capture, options, adopt: first.State.Aliases, record => SignatureWriter.WriteRecord(record, ++index, output));
-            if (second.Records != first.Records || second.Header.Packets != first.Header.Packets || !second.State.Aliases.SameShapeAs(first.State.Aliases))
-                throw new InvalidOperationException("The two reads of the capture disagree (the file changed while it was reduced).");
+            if (second.Records != first.Records || !SameCounters(first.Header, second.Header) || !second.State.Aliases.SameShapeAs(first.State.Aliases))
+                throw new CaptureChangedException();
             return (first.Header, second.Records);
+        }
+
+        /// <summary>The header's counters and date of the two reads: the first read's header is the one written, so anything the second read counts differently means the file changed.</summary>
+        private static bool SameCounters(SignatureHeader a, SignatureHeader b)
+        {
+            return a.Packets == b.Packets && a.Skipped == b.Skipped && a.Fragments == b.Fragments && a.DecodeFailures == b.DecodeFailures && a.OtherCircuits == b.OtherCircuits
+                && a.OtherTraffic == b.OtherTraffic && a.OverLimit == b.OverLimit && a.Date == b.Date;
         }
 
         private static RunResult Run(Stream capture, ReduceOptions options, AliasTable adopt, Action<SignatureRecord> sink)
@@ -98,7 +114,8 @@ namespace Halcyon.WireCompare.Signature
             ArgumentNullException.ThrowIfNull(capture);
             ArgumentNullException.ThrowIfNull(options);
 
-            ReducerState state = new ReducerState(options.MaxAliasSlots, options.Policy);
+            ReducerState state = new ReducerState(options.MaxAliasSlots, options.Policy) { ShareSafe = options.ShareSafe };
+            long quantum = options.TimeResolutionMs * 1000L;
             if (adopt != null)
                 state.Aliases.AdoptNames(adopt);
             Dictionary<Endpoint, int> circuits = new Dictionary<Endpoint, int>();
@@ -150,10 +167,10 @@ namespace Halcyon.WireCompare.Signature
 
                 PacketRecord record = new PacketRecord
                 {
-                    T = d.TimeMicros - start.Value,
+                    T = quantum > 0 ? (d.TimeMicros - start.Value) / quantum * quantum : d.TimeMicros - start.Value,
                     Dir = outbound ? "out" : "in",
                     Circuit = circuit,
-                    Sequence = framed.Sequence,
+                    Sequence = state.Bases.Relative(circuit, outbound, framed.Sequence),
                     Reliable = framed.Reliable,
                     Resent = framed.Resent,
                     Zerocoded = framed.Zerocoded,
@@ -162,7 +179,9 @@ namespace Halcyon.WireCompare.Signature
                     Name = framed.Name,
                     Number = framed.Message == null ? framed.Number : null,
                 };
-                record.Acked.AddRange(framed.AppendedAcks);
+                // Acknowledgements refer to the other direction's numbers.
+                foreach (uint appended in framed.AppendedAcks)
+                    record.Acked.Add(state.Bases.Relative(circuit, !outbound, appended));
 
                 MarkerRecord marker = null;
                 if (framed.Message != null)
@@ -170,7 +189,7 @@ namespace Halcyon.WireCompare.Signature
                     if (framed.Message is PacketAckPacket ack && ack.Packets != null)
                     {
                         foreach (PacketAckPacket.PacketsBlock b in ack.Packets)
-                            record.Acked.Add(b.ID);
+                            record.Acked.Add(state.Bases.Relative(circuit, !outbound, b.ID));
                     }
 
                     try
@@ -192,6 +211,13 @@ namespace Halcyon.WireCompare.Signature
                     }
                 }
 
+                if (record.Own != null && record.Own.StartsOrigin)
+                {
+                    // The own positions of a stay are relative to its first sample: the stream says where a new origin begins, so two positions are never compared across one.
+                    records++;
+                    sink?.Invoke(new OwnOriginRecord { T = record.T, Circuit = record.Circuit });
+                }
+
                 records++;
                 sink?.Invoke(record);
                 if (marker != null)
@@ -211,7 +237,9 @@ namespace Halcyon.WireCompare.Signature
                 Tool = options.Tool,
                 Viewer = options.Viewer,
                 HalcyonCommit = options.HalcyonCommit,
-                Date = start.HasValue ? DateOf(start.Value) : "unknown",
+                Date = start.HasValue && !options.NoDate ? DateOf(start.Value) : "unknown",
+                ShareSafe = options.ShareSafe,
+                TimeResolutionMs = options.TimeResolutionMs,
                 Packets = packets,
                 Skipped = stats.Skipped,
                 Fragments = stats.Fragments,

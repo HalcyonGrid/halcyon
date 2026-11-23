@@ -181,8 +181,8 @@ namespace Halcyon.WireCompare.Tests
             second.AdoptNames(first);
             second.Alias(UUID.Random());
             Assert.That(second.SameShapeAs(first), Is.True);
-            Assert.Throws<InvalidOperationException>(() => second.Alias(UUID.Random()), "a slot the first read never made");
-            Assert.Throws<InvalidOperationException>(() =>
+            Assert.Throws<CaptureChangedException>(() => second.Alias(UUID.Random()), "a slot the first read never made");
+            Assert.Throws<CaptureChangedException>(() =>
             {
                 AliasTable other = new AliasTable(100);
                 other.AdoptNames(first);

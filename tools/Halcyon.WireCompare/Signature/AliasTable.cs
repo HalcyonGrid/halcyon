@@ -33,7 +33,10 @@ namespace Halcyon.WireCompare.Signature
         private readonly int _maxSlots;
         private readonly List<Slot> _slots = new List<Slot>();
         private readonly Dictionary<UUID, Slot> _uuids = new Dictionary<UUID, Slot>();
-        private readonly Dictionary<(int circuit, uint local), Slot> _locals = new Dictionary<(int, uint), Slot>();
+        // A local id is keyed by its circuit, that circuit's generation and the number: forgetting every local of a circuit is one increment (a hostile capture of many locals and many
+        // arrivals cannot make a scan per arrival), and the entries of an older generation are never found again. They are bounded by the slots, which are bounded by maxSlots.
+        private readonly Dictionary<(int circuit, int generation, uint local), Slot> _locals = new Dictionary<(int, int, uint), Slot>();
+        private readonly Dictionary<int, int> _generations = new Dictionary<int, int>();
         private readonly Dictionary<ulong, Slot> _handles = new Dictionary<ulong, Slot>();
         private readonly Dictionary<string, AliasRef> _constants = new Dictionary<string, AliasRef>(StringComparer.Ordinal);
         private readonly AliasRef _overflow = new AliasRef { Slot = -1, Name = "u0" };
@@ -62,12 +65,13 @@ namespace Halcyon.WireCompare.Signature
         /// <summary>The alias of an object's local id on a circuit.</summary>
         public AliasRef LocalAlias(int circuit, uint localId)
         {
-            if (_locals.TryGetValue((circuit, localId), out Slot slot))
+            (int, int, uint) key = (circuit, Generation(circuit), localId);
+            if (_locals.TryGetValue(key, out Slot slot))
                 return slot.Reference;
             slot = NewSlot(SlotKind.Local);
             if (slot == null)
                 return _overflow;
-            _locals[(circuit, localId)] = slot;
+            _locals[key] = slot;
             return slot.Reference;
         }
 
@@ -98,21 +102,18 @@ namespace Halcyon.WireCompare.Signature
         /// <summary>Forgets one local id on a circuit: a later use of the same number is a new object (a region reuses its local ids), so it gets a new alias and not the old one's role.</summary>
         public void ForgetLocal(int circuit, uint localId)
         {
-            _locals.Remove((circuit, localId));
+            _locals.Remove((circuit, Generation(circuit), localId));
         }
 
-        /// <summary>Forgets every local id of a circuit: the region it spoke for is gone or is a new one.</summary>
+        private int Generation(int circuit)
+        {
+            return _generations.TryGetValue(circuit, out int generation) ? generation : 0;
+        }
+
+        /// <summary>Forgets every local id of a circuit: the region it spoke for is gone or is a new one. One increment, whatever the table holds.</summary>
         public void ForgetLocals(int circuit)
         {
-            List<(int circuit, uint local)> keys = new List<(int, uint)>();
-            foreach ((int circuit, uint local) key in _locals.Keys)
-            {
-                if (key.circuit == circuit)
-                    keys.Add(key);
-            }
-
-            foreach ((int circuit, uint local) key in keys)
-                _locals.Remove(key);
+            _generations[circuit] = Generation(circuit) + 1;
         }
 
         /// <summary>Marks a local id on a circuit as the owner's own avatar.</summary>
@@ -144,7 +145,7 @@ namespace Halcyon.WireCompare.Signature
             {
                 // The second read of a capture: the slot is the same one the first read made, and its name is already final.
                 if (_slots.Count >= _adopted._slots.Count || _adopted._slots[_slots.Count].Kind != kind)
-                    throw new InvalidOperationException("The two reads of the capture disagree (the file changed while it was reduced).");
+                    throw new CaptureChangedException();
                 slot.Reference.Name = _adopted._slots[_slots.Count].Reference.Name;
             }
 

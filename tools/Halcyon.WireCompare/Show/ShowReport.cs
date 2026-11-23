@@ -23,7 +23,8 @@ namespace Halcyon.WireCompare.Show
 
             b.Append(h.Scenario).Append(" on ").Append(h.Grid).Append(", run ").Append(h.Run.ToString(CultureInfo.InvariantCulture)).AppendLine();
             b.Append("  viewer ").Append(h.Viewer).Append(", Halcyon commit ").Append(h.HalcyonCommit).Append(", captured ").Append(h.Date).AppendLine();
-            b.Append("  ").Append(h.Tool).Append(", schema ").Append(h.Schema.ToString(CultureInfo.InvariantCulture)).AppendLine();
+            b.Append("  ").Append(h.Tool).Append(", schema ").Append(h.Schema.ToString(CultureInfo.InvariantCulture)).Append(h.ShareSafe ? ", share-safe (compare only what both signatures hold)" : ", not share-safe (keep it on your machine)")
+                .Append(h.TimeResolutionMs > 0 ? ", times in multiples of " + h.TimeResolutionMs.ToString(CultureInfo.InvariantCulture) + " ms" : string.Empty).AppendLine();
             b.Append("  ").Append(h.Packets.ToString(CultureInfo.InvariantCulture)).Append(" packets over ").Append(Seconds(last)).Append(" s; skipped ")
                 .Append(h.Skipped.ToString(CultureInfo.InvariantCulture)).Append(", fragments ").Append(h.Fragments.ToString(CultureInfo.InvariantCulture))
                 .Append(", decode failures ").Append(h.DecodeFailures.ToString(CultureInfo.InvariantCulture)).Append(", other circuits ").Append(h.OtherCircuits.ToString(CultureInfo.InvariantCulture))
@@ -32,7 +33,7 @@ namespace Halcyon.WireCompare.Show
             Phases(b, file, last);
             Messages(b, packets);
             Reliability(b, packets);
-            Motion(b, packets);
+            Motion(b, file);
             return b.ToString();
         }
 
@@ -71,9 +72,9 @@ namespace Halcyon.WireCompare.Show
             {
                 Name = g.Key,
                 InCount = g.Count(p => p.Dir == "in"),
-                InBytes = g.Where(p => p.Dir == "in").Sum(p => (long)p.Size),
+                InBytes = g.Where(p => p.Dir == "in").Sum(p => (long)(p.Size ?? 0)),
                 OutCount = g.Count(p => p.Dir == "out"),
-                OutBytes = g.Where(p => p.Dir == "out").Sum(p => (long)p.Size),
+                OutBytes = g.Where(p => p.Dir == "out").Sum(p => (long)(p.Size ?? 0)),
             }).OrderByDescending(r => r.InCount + r.OutCount).ThenBy(r => r.Name, StringComparer.Ordinal);
             foreach (var r in rows)
             {
@@ -99,13 +100,39 @@ namespace Halcyon.WireCompare.Show
             }
         }
 
-        private static void Motion(StringBuilder b, List<PacketRecord> packets)
+        private static void Motion(StringBuilder b, SignatureFile file)
         {
             b.AppendLine();
             b.AppendLine("Own avatar");
-            List<PacketRecord> own = packets.Where(p => p.Own != null).OrderBy(p => p.T).ToList();
-            b.Append("  (positions in a signature are relative to the owner's first own position of the run)").AppendLine();
-            b.Append("  own terse updates: ").Append(own.Count.ToString(CultureInfo.InvariantCulture)).AppendLine();
+            b.Append("  (positions are relative to the first own position of a stay on one circuit, and comparable only within one circuit index and one origin)").AppendLine();
+
+            // The own samples in time order, cut at every origin record: a distance is measured inside one origin and never across two.
+            List<List<PacketRecord>> segments = new List<List<PacketRecord>>();
+            List<int> circuits = new List<int>();
+            List<PacketRecord> current = null;
+            foreach (SignatureRecord r in file.Records)
+            {
+                if (r is OwnOriginRecord origin)
+                {
+                    current = new List<PacketRecord>();
+                    segments.Add(current);
+                    circuits.Add(origin.Circuit);
+                }
+                else if (r is PacketRecord p && p.Own != null)
+                {
+                    if (current == null)
+                    {
+                        current = new List<PacketRecord>();
+                        segments.Add(current);
+                        circuits.Add(p.Circuit);
+                    }
+
+                    current.Add(p);
+                }
+            }
+
+            List<PacketRecord> own = segments.SelectMany(s => s).OrderBy(p => p.T).ToList();
+            b.Append("  own terse updates: ").Append(own.Count.ToString(CultureInfo.InvariantCulture)).Append(" in ").Append(segments.Count.ToString(CultureInfo.InvariantCulture)).AppendLine(" origin(s)");
             if (own.Count < 2)
                 return;
 
@@ -117,8 +144,15 @@ namespace Halcyon.WireCompare.Show
                 .Append(", longest ").Append(Ms(gaps[^1])).AppendLine();
             double fastest = own.Max(p => Math.Sqrt((double)p.Own.Velocity[0] * p.Own.Velocity[0] + (double)p.Own.Velocity[1] * p.Own.Velocity[1]));
             b.Append("  fastest reported horizontal speed: ").Append(fastest.ToString("0.00", CultureInfo.InvariantCulture)).AppendLine(" m/s");
-            double furthest = own.Max(p => Math.Sqrt((double)p.Own.Position[0] * p.Own.Position[0] + (double)p.Own.Position[1] * p.Own.Position[1]));
-            b.Append("  furthest horizontal distance from the first own position: ").Append(furthest.ToString("0.0", CultureInfo.InvariantCulture)).AppendLine(" m");
+            for (int i = 0; i < segments.Count; i++)
+            {
+                if (segments[i].Count == 0)
+                    continue;
+                double furthest = segments[i].Max(p => Math.Sqrt((double)p.Own.Position[0] * p.Own.Position[0] + (double)p.Own.Position[1] * p.Own.Position[1]));
+                b.Append("  origin ").Append((i + 1).ToString(CultureInfo.InvariantCulture)).Append(" (circuit ").Append(circuits[i].ToString(CultureInfo.InvariantCulture)).Append("): ")
+                    .Append(segments[i].Count.ToString(CultureInfo.InvariantCulture)).Append(" updates, furthest horizontal distance from its first own position ")
+                    .Append(furthest.ToString("0.0", CultureInfo.InvariantCulture)).AppendLine(" m");
+            }
         }
 
         /// <summary>The nearest-rank percentile of a sorted list.</summary>

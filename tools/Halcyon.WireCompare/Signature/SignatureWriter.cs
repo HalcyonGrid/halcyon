@@ -102,6 +102,9 @@ namespace Halcyon.WireCompare.Signature
                 case PacketRecord p:
                     output.Write(Packet(p, index));
                     break;
+                case OwnOriginRecord o:
+                    output.Write("{\"k\":\"ownorigin\",\"t\":" + Int(o.T) + ",\"circ\":" + Int(o.Circuit) + "}");
+                    break;
                 case MarkerRecord m:
                     output.Write("{\"k\":\"mark\",\"t\":" + Int(m.T) + ",\"name\":" + Token(m.Name, MarkerPattern, "marker name", index) + "}");
                     break;
@@ -143,8 +146,11 @@ namespace Halcyon.WireCompare.Signature
             b.Append(",\"viewer\":").Append(Token(h.Viewer, ViewerPattern, "viewer build", 0));
             b.Append(",\"halcyon\":").Append(Token(h.HalcyonCommit, CommitPattern, "Halcyon commit", 0));
             b.Append(",\"date\":").Append(Token(h.Date, DatePattern, "date", 0));
-            // Every position in the file is relative to the owner's first own position of the run: no absolute position is written.
-            b.Append(",\"positions\":\"relative\"");
+            b.Append(",\"share_safe\":").Append(h.ShareSafe ? "true" : "false");
+            b.Append(",\"tres\":").Append(Int(h.TimeResolutionMs));
+            // Every position in the file is relative to the owner's first own position of a stay on one circuit (an ownorigin record marks each): no absolute position is written, and positions are
+            // comparable only within one circuit index and one origin.
+            b.Append(",\"positions\":\"relative-per-circuit\"");
             b.Append(",\"packets\":").Append(Int(h.Packets));
             b.Append(",\"skipped\":").Append(Int(h.Skipped));
             b.Append(",\"fragments\":").Append(Int(h.Fragments));
@@ -170,7 +176,8 @@ namespace Halcyon.WireCompare.Signature
             b.Append(",\"res\":").Append(p.Resent ? "true" : "false");
             b.Append(",\"zc\":").Append(p.Zerocoded ? "true" : "false");
             b.Append(",\"acks\":").Append(Int(p.Acks));
-            b.Append(",\"size\":").Append(Int(p.Size));
+            if (p.Size.HasValue)
+                b.Append(",\"size\":").Append(Int(p.Size.Value));
             b.Append(",\"name\":").Append(Token(p.Name, NamePattern, "message name", index));
             if (p.Number != null)
                 b.Append(",\"num\":").Append(Token(p.Number, NumberPattern, "message number", index));
@@ -199,10 +206,18 @@ namespace Halcyon.WireCompare.Signature
 
         private static void Block(StringBuilder b, BlockShape block, int index)
         {
-            b.Append(Token(block.Name, NamePattern, "block name", index)).Append(":{\"n\":").Append(Int(block.Count));
+            b.Append(Token(block.Name, NamePattern, "block name", index)).Append(":{");
+            bool any = false;
+            if (!block.CountHidden)
+            {
+                b.Append("\"n\":").Append(Int(block.Count));
+                any = true;
+            }
+
             if (block.Fields.Count > 0)
             {
-                b.Append(",\"f\":{");
+                b.Append(any ? ",\"f\":{" : "\"f\":{");
+                any = true;
                 for (int i = 0; i < block.Fields.Count; i++)
                 {
                     if (i > 0)
@@ -215,7 +230,7 @@ namespace Halcyon.WireCompare.Signature
 
             if (block.Objects.Count > 0)
             {
-                b.Append(",\"o\":[");
+                b.Append(any ? ",\"o\":[" : "\"o\":[");
                 for (int i = 0; i < block.Objects.Count; i++)
                 {
                     if (i > 0)
@@ -226,7 +241,9 @@ namespace Halcyon.WireCompare.Signature
                         b.Append(",\"kind\":").Append(Int(o.Kind.Value));
                     if (o.Flags.HasValue)
                         b.Append(",\"flags\":").Append(Int(o.Flags.Value));
-                    b.Append(",\"size\":").Append(Int(o.Size)).Append('}');
+                    if (o.Size.HasValue)
+                        b.Append(",\"size\":").Append(Int(o.Size.Value));
+                    b.Append('}');
                 }
 
                 b.Append(']');
@@ -336,9 +353,18 @@ namespace Halcyon.WireCompare.Signature
                             SignatureHeader h = new SignatureHeader();
                             ReadHeader(root, h);
                             file.Header = h;
+                            if (h.Schema != SignatureHeader.CurrentSchema)
+                            {
+                                file.UnsupportedSchema = h.Schema;
+                                return file;
+                            }
+
                             break;
                         case "pkt":
                             file.Records.Add(ReadPacket(root));
+                            break;
+                        case "ownorigin":
+                            file.Records.Add(new OwnOriginRecord { T = Long(root, "t"), Circuit = (int)Long(root, "circ") });
                             break;
                         case "mark":
                             file.Records.Add(new MarkerRecord { T = Long(root, "t"), Name = Need(Str(root, "name"), SignatureWriter.IsMarkerName) });
@@ -396,6 +422,8 @@ namespace Halcyon.WireCompare.Signature
             h.Viewer = Need(Str(e, "viewer") ?? "unknown", SignatureWriter.IsViewerBuild);
             h.HalcyonCommit = Need(Str(e, "halcyon") ?? "none", SignatureWriter.IsCommit);
             h.Date = Need(Str(e, "date") ?? "unknown", SignatureWriter.IsDate);
+            h.ShareSafe = Bool(e, "share_safe");
+            h.TimeResolutionMs = (int)Long(e, "tres");
             h.Packets = (int)Long(e, "packets");
             h.Skipped = (int)Long(e, "skipped");
             h.Fragments = (int)Long(e, "fragments");
@@ -412,19 +440,19 @@ namespace Halcyon.WireCompare.Signature
                 T = Long(e, "t"),
                 Dir = Need(Str(e, "dir"), d => d == "in" || d == "out"),
                 Circuit = (int)Long(e, "circ"),
-                Sequence = (uint)Long(e, "seq"),
+                Sequence = Long(e, "seq"),
                 Reliable = Bool(e, "rel"),
                 Resent = Bool(e, "res"),
                 Zerocoded = Bool(e, "zc"),
                 Acks = (int)Long(e, "acks"),
-                Size = (int)Long(e, "size"),
+                Size = e.TryGetProperty("size", out JsonElement size) && size.ValueKind == JsonValueKind.Number ? (int?)size.GetInt32() : null,
                 Name = Need(Str(e, "name"), SignatureWriter.IsName),
                 Number = Str(e, "num") == null ? null : Need(Str(e, "num"), SignatureWriter.IsNumber),
             };
             if (e.TryGetProperty("acked", out JsonElement acked) && acked.ValueKind == JsonValueKind.Array)
             {
                 foreach (JsonElement a in acked.EnumerateArray())
-                    p.Acked.Add((uint)a.GetInt64());
+                    p.Acked.Add(a.GetInt64());
             }
 
             if (e.TryGetProperty("shape", out JsonElement shape) && shape.ValueKind == JsonValueKind.Object)
@@ -463,7 +491,7 @@ namespace Halcyon.WireCompare.Signature
 
         private static BlockShape ReadBlock(JsonProperty block)
         {
-            BlockShape shape = new BlockShape { Name = Need(block.Name, SignatureWriter.IsName), Count = (int)Long(block.Value, "n") };
+            BlockShape shape = new BlockShape { Name = Need(block.Name, SignatureWriter.IsName), Count = (int)Long(block.Value, "n"), CountHidden = !block.Value.TryGetProperty("n", out _) };
             if (block.Value.TryGetProperty("f", out JsonElement fields) && fields.ValueKind == JsonValueKind.Object)
             {
                 foreach (JsonProperty f in fields.EnumerateObject())
@@ -479,7 +507,7 @@ namespace Halcyon.WireCompare.Signature
                         Alias = new AliasRef { Slot = -1, Name = Need(Str(o, "a"), SignatureWriter.IsAlias) },
                         Kind = o.TryGetProperty("kind", out JsonElement k) ? (int?)k.GetInt32() : null,
                         Flags = o.TryGetProperty("flags", out JsonElement fl) ? (uint?)fl.GetUInt32() : null,
-                        Size = (int)Long(o, "size"),
+                        Size = o.TryGetProperty("size", out JsonElement osize) && osize.ValueKind == JsonValueKind.Number ? (int?)osize.GetInt32() : null,
                     });
                 }
             }

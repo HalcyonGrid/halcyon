@@ -80,6 +80,16 @@ namespace Halcyon.WireCompare.Tests
                     found.Add("uuid " + hyphen + " as raw bytes");
             }
 
+            foreach (float v in c.ObjectDataFloats)
+            {
+                // The floats the canary put into the byte fields that hold another avatar's motion: raw (little and big endian) as well as spelled out.
+                byte[] le = BitConverter.GetBytes(v);
+                byte[] be = (byte[])le.Clone();
+                Array.Reverse(be);
+                if (IndexOf(latin, le) >= 0 || IndexOf(latin, be) >= 0)
+                    found.Add("object data float " + v.ToString("R", CultureInfo.InvariantCulture) + " as raw bytes");
+            }
+
             foreach (string t in c.Texts)
             {
                 if (text.Contains(t, StringComparison.Ordinal))
@@ -259,6 +269,19 @@ namespace Halcyon.WireCompare.Tests
         }
 
         [Test]
+        public void A_share_safe_signature_of_the_canary_holds_none_of_it_either_and_drops_the_lengths_and_counts()
+        {
+            SignatureFile safe = Reducer.Reduce(new MemoryStream(_canary.Bytes), new ReduceOptions { Scenario = "canary", Grid = "halcyon", Run = 1, HalcyonCommit = "abc1234", ShareSafe = true, NoDate = true, TimeResolutionMs = 10 });
+            string text = SignatureWriter.ToText(safe);
+            Assert.That(Findings(text, _canary), Is.Empty);
+            Assert.That(Findings(ShowReport.Render(safe), _canary), Is.Empty);
+            Assert.That(text.Length, Is.LessThan(_text.Length));
+            foreach (PacketRecord p in safe.Records.OfType<PacketRecord>().Where(p => p.Name is "LayerData" or "ParcelOverlay" or "RegionHandshake" or "CoarseLocationUpdate" or "OnlineNotification" or "ObjectUpdateCached"))
+                Assert.That(p.Size, Is.Null, p.Name);
+            Assert.That(SignatureReader.Read(new StringReader(text)).Header.ShareSafe, Is.True);
+        }
+
+        [Test]
         public void The_signature_is_plain_ascii()
         {
             Assert.That(_text.All(c => c < 128), Is.True);
@@ -287,7 +310,29 @@ namespace Halcyon.WireCompare.Tests
         {
             PacketRecord own = _signature.Records.OfType<PacketRecord>().Single(p => p.Own != null);
             Assert.That(own.Own.Position, Is.EqualTo(new[] { 0f, 0f, 0f }), "relative to the first own sample, which is itself");
-            Assert.That(_text, Does.Contain("\"positions\":\"relative\""));
+            Assert.That(_text, Does.Contain("\"positions\":\"relative-per-circuit\""));
+        }
+
+        [Test]
+        public void The_canary_holds_real_floats_in_the_byte_fields_that_carry_another_avatars_motion()
+        {
+            // Its other byte arrays are ASCII, so on their own they could not catch a reducer that started to decode ObjectUpdate.ObjectData or ObjectUpdateCompressed.Data of somebody else.
+            Assert.That(_canary.ObjectDataFloats, Has.Count.GreaterThanOrEqualTo(24));
+            Assert.That(_canary.ObjectDataFloats, Is.SubsetOf(_canary.OtherPositions));
+            Assert.That(_signature.Records.OfType<PacketRecord>().Count(p => p.Name == "ObjectUpdateCompressed" && p.Shape.Any(b => b.Objects.Any(o => o.Kind == 47))), Is.GreaterThanOrEqualTo(1));
+            Assert.That(Findings(_text, _canary), Is.Empty);
+        }
+
+        [Test]
+        public void A_reducer_that_decoded_the_object_data_of_others_would_be_caught()
+        {
+            // The mutant: the same signature with a position decoded from those bytes written as the own avatar's is (a text splice, in each spelling the checker looks for).
+            foreach (float v in _canary.ObjectDataFloats.Take(6))
+            {
+                Assert.That(Findings(_text + "\n{\"k\":\"pkt\",\"own\":{\"pos\":[" + v.ToString("R", CultureInfo.InvariantCulture) + ",0,0]}}\n", _canary), Is.Not.Empty, "spelled out: " + v);
+                Assert.That(Findings(_text + "\n{\"k\":\"pkt\",\"own\":{\"pos\":[" + v.ToString("F2", CultureInfo.InvariantCulture) + ",0,0]}}\n", _canary), Is.Not.Empty, "rounded: " + v);
+                Assert.That(Findings(_text + new string(BitConverter.GetBytes(v).Select(b => (char)b).ToArray()), _canary), Is.Not.Empty, "raw: " + v);
+            }
         }
 
         [Test]
