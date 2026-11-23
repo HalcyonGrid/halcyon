@@ -261,13 +261,22 @@ namespace Halcyon.Data.MySQL
                     cmd.Parameters.AddValue("?RegionID", regionID.ToString());
                     cmd.Parameters.AddValue("?EstateID", estateID.ToString());
 
-                    // This will throw on dupe key
+                    // This throws on a duplicate key (the region already has an estate map row); any other
+                    // failure is a real error, and is reported as one: the exception type and, for MySQL, its
+                    // error number (never the message, which can carry the statement's values).
                     try
                     {
                         cmd.ExecuteNonQuery();
                     }
-                    catch (Exception)
+                    catch (MySqlException e) when (e.Number == MySQLRegionDefinitions.DuplicateKeyError)
                     {
+                        m_log.WarnFormat("[ESTATE]: Region {0} already has an estate_map row (duplicate key).", regionID);
+                        rc = false;
+                    }
+                    catch (Exception e)
+                    {
+                        m_log.ErrorFormat("[ESTATE]: Region {0}: inserting the estate_map row failed with {1}{2}.", regionID, e.GetType().Name,
+                            e is MySqlException me ? " (MySQL error " + me.Number + ")" : string.Empty);
                         rc = false;
                     }
 
