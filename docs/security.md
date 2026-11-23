@@ -555,6 +555,8 @@ a region still cannot tell that a message came from the neighbour it names (that
   vehicle that crosses into a region it has never been in, **the recommendation is to accept bytecode again only when stage c's signature says it came from a region of the grid**, not to add a verifier.
 - *The `/object/` route.* Removed. If an older release in your grid still sends to it (none of this repository's senders does), restore it only behind the same checks as `/object2/`.
 
+Stage c, the signed requests that answer "who a message is from", is designed in [ADR 0046](adr/0046-requests-between-regions-are-signed.md) (Proposed, not built): a secret per region from the grid server, a key per pair of regions, a time and a nonce on every request, and a release in which both the signature and the grid key are accepted.
+
 ### Found in review of stage b, and fixed
 
 A reviewer with no part in the work read the change and found the following; each was confirmed by a test (red first where a test could fail before the change, else by a mutant: the commit says which) before it was fixed.
