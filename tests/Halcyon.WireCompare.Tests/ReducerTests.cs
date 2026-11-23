@@ -38,7 +38,7 @@ namespace Halcyon.WireCompare.Tests
             SessionBuilder s = Login().In(Msg.AgentUpdate(Agent, Session)).Foreign(new byte[] { 1, 2, 3 }).RawIn(new byte[] { 0, 0, 0, 0, 1, 0, 0xC8, 1 });
             SignatureFile f = s.Reduce(o => { o.Scenario = "walk-wall"; o.Grid = "halcyon"; o.Run = 2; o.Commit = "9ca87e85"; o.Viewer = "Firestorm-private 7.3.0"; });
             SignatureHeader h = f.Header;
-            Assert.That(h.Schema, Is.EqualTo(1));
+            Assert.That(h.Schema, Is.EqualTo(2));
             Assert.That(h.Scenario, Is.EqualTo("walk-wall"));
             Assert.That(h.Grid, Is.EqualTo("halcyon"));
             Assert.That(h.Run, Is.EqualTo(2));
@@ -187,12 +187,64 @@ namespace Halcyon.WireCompare.Tests
             Assert.That(flags.IsConstant, Is.True);
             Assert.That(flags.IntMin, Is.EqualTo(4660m));
             Assert.That(flags.IntMax, Is.EqualTo(4660m));
+            // The draw distance is the viewer's setting and not on the allowlist: it is counted, and its value is not in the shape at all.
             FieldShape far = Field(p[2], "AgentData", "Far");
-            Assert.That(far.IsFloat, Is.True);
-            Assert.That(far.FloatMin, Is.EqualTo(96.5));
+            Assert.That(far.Kind, Is.EqualTo(FieldKind.Count));
+            Assert.That(far.Distinct, Is.EqualTo(1));
+            Assert.That(far.FloatMin, Is.Null);
+            Assert.That(far.FloatMax, Is.Null);
             string text = SignatureWriter.ToText(f);
             Assert.That(text, Does.Not.Contain("secret"));
             Assert.That(text, Does.Not.Contain("sentence"));
+            Assert.That(text, Does.Not.Contain("96.5"));
+        }
+
+        [Test]
+        public void A_float_on_the_allowlist_is_written_with_its_shortest_form()
+        {
+            ViewerStatsPacket stats = (ViewerStatsPacket)Packet.BuildPacket(PacketType.ViewerStats);
+            stats.AgentData.AgentID = Agent;
+            stats.AgentData.SessionID = Session;
+            stats.AgentData.FPS = 59.5f;
+            stats.AgentData.Ping = 31.25f;
+            stats.AgentData.RunTime = 4321.75f;
+            stats.AgentData.SysRAM = 31_999_001;
+            stats.FailStats = new ViewerStatsPacket.FailStatsBlock { Dropped = 3 };
+            SignatureFile f = Login().Out(stats).Reduce();
+            PacketRecord p = Packets(f)[1];
+            FieldShape fps = Field(p, "AgentData", "FPS");
+            Assert.That(fps.Kind, Is.EqualTo(FieldKind.Number));
+            Assert.That(fps.IsFloat, Is.True);
+            Assert.That(fps.FloatMin, Is.EqualTo(59.5));
+            Assert.That(Field(p, "FailStats", "Dropped").IntMin, Is.EqualTo(3m));
+            Assert.That(Field(p, "AgentData", "RunTime").Kind, Is.EqualTo(FieldKind.Count), "the session's run time is not on the allowlist");
+            string text = SignatureWriter.ToText(f);
+            Assert.That(text, Does.Contain("59.5"));
+            Assert.That(text, Does.Not.Contain("4321.75"));
+            Assert.That(text, Does.Not.Contain("31999001"));
+        }
+
+        [Test]
+        public void A_number_that_is_not_on_the_allowlist_is_written_as_set_and_distinct_only()
+        {
+            MapBlockRequestPacket map = (MapBlockRequestPacket)Packet.BuildPacket(PacketType.MapBlockRequest);
+            map.AgentData.AgentID = Agent;
+            map.AgentData.SessionID = Session;
+            map.AgentData.Flags = 2;
+            map.AgentData.EstateID = 1_001_111;
+            map.PositionData.MinX = 61_237;
+            map.PositionData.MaxX = 61_299;
+            map.PositionData.MinY = 62_347;
+            map.PositionData.MaxY = 62_399;
+            SignatureFile f = Login().Out(map).Reduce();
+            PacketRecord p = Packets(f)[1];
+            foreach (string name in new[] { "MinX", "MaxX", "MinY", "MaxY" })
+                Assert.That(Field(p, "PositionData", name).Kind, Is.EqualTo(FieldKind.Opaque), name + " is a grid coordinate: denied by name too");
+            Assert.That(Field(p, "AgentData", "Flags").Kind, Is.EqualTo(FieldKind.Count));
+            string text = SignatureWriter.ToText(f);
+            foreach (string leak in new[] { "61237", "61299", "62347", "62399", "1001111" })
+                Assert.That(text, Does.Not.Contain(leak), leak);
+            Assert.That(text, Does.Contain("\"Flags\":{\"set\":1,\"d\":1}"));
         }
 
         [Test]
@@ -246,7 +298,7 @@ namespace Halcyon.WireCompare.Tests
 
             PacketRecord terse = p[2];
             Assert.That(terse.Own, Is.Not.Null);
-            Assert.That(terse.Own.Position, Is.EqualTo(new[] { 131.25f, 77.5f, 24.125f }));
+            Assert.That(terse.Own.Position, Is.EqualTo(new[] { 0f, 0f, 0f }), "the first own sample is the origin: positions are relative to it");
             Assert.That(terse.Own.Velocity[0], Is.EqualTo(2f).Within(0.01));
             Assert.That(terse.Own.TimeDilation, Is.EqualTo(32768 / 65535.0).Within(1e-9));
             BlockShape tobjects = terse.Shape.Single(b => b.Name == "ObjectData");
@@ -256,6 +308,43 @@ namespace Halcyon.WireCompare.Tests
             string text = SignatureWriter.ToText(f);
             foreach (string leak in new[] { "123.45", "78.90", "25.55", "123.46", "25.56" })
                 Assert.That(text, Does.Not.Contain(leak), leak);
+        }
+
+        [Test]
+        public void The_owners_positions_are_relative_to_his_first_one_and_no_absolute_position_is_written()
+        {
+            // The first own sample of a run is a home or a landing point, and a sky platform's altitude names a place: only the differences are written.
+            byte[] first = RegionTerse.AvatarBlock(4242, new Vector3(131.25f, 77.5f, 24.125f), new Vector3(2f, 0f, 0f), Vector3.Zero, Quaternion.Identity, Vector4.UnitW);
+            byte[] second = RegionTerse.AvatarBlock(4242, new Vector3(133.75f, 77.5f, 26.125f), new Vector3(2f, 0f, 0f), Vector3.Zero, Quaternion.Identity, Vector4.UnitW);
+            byte[] third = RegionTerse.AvatarBlock(4242, new Vector3(120.25f, 79.5f, 24.125f), new Vector3(0f, 0f, 0f), Vector3.Zero, Quaternion.Identity, Vector4.UnitW);
+            SignatureFile f = Login()
+                .In(Msg.ObjectUpdate(65535, (4242u, Agent, (byte)47, 0u)))
+                .In(Msg.Terse(65535, first))
+                .In(Msg.Terse(65535, second))
+                .In(Msg.Terse(65535, third))
+                .Reduce();
+            PacketRecord[] own = Packets(f).Where(p => p.Own != null).ToArray();
+            Assert.That(own.Select(p => p.Own.Position), Is.EqualTo(new[] { new[] { 0f, 0f, 0f }, new[] { 2.5f, 0f, 2f }, new[] { -11f, 2f, 0f } }));
+            string text = SignatureWriter.ToText(f);
+            foreach (string absolute in new[] { "131.25", "133.75", "120.25", "77.5", "79.5", "24.125", "26.125" })
+                Assert.That(text, Does.Not.Contain(absolute), absolute);
+            Assert.That(text, Does.Contain("\"pos\":[2.5,0,2]"));
+            Assert.That(text, Does.Contain("\"positions\":\"relative\""), "the header says so");
+        }
+
+        [Test]
+        public void The_origin_is_the_first_own_position_of_the_run_across_circuits()
+        {
+            byte[] one = RegionTerse.AvatarBlock(10, new Vector3(250f, 10f, 22f), Vector3.Zero, Vector3.Zero, Quaternion.Identity, Vector4.UnitW);
+            byte[] two = RegionTerse.AvatarBlock(20, new Vector3(2f, 10f, 22f), Vector3.Zero, Vector3.Zero, Quaternion.Identity, Vector4.UnitW);
+            SignatureFile f = Login()
+                .In(Msg.ObjectUpdate(65535, (10u, Agent, (byte)47, 0u)), region: 1)
+                .In(Msg.Terse(65535, one), region: 1)
+                .In(Msg.ObjectUpdate(65535, (20u, Agent, (byte)47, 0u)), region: 2)
+                .In(Msg.Terse(65535, two), region: 2)
+                .Reduce();
+            PacketRecord[] own = Packets(f).Where(p => p.Own != null).ToArray();
+            Assert.That(own.Select(p => p.Own.Position), Is.EqualTo(new[] { new[] { 0f, 0f, 0f }, new[] { -248f, 0f, 0f } }));
         }
 
         [Test]
@@ -270,6 +359,80 @@ namespace Halcyon.WireCompare.Tests
             PacketRecord[] p = Packets(f);
             Assert.That(p[2].Own, Is.Null, "local id 100 on the second circuit is somebody else's");
             Assert.That(p[3].Own, Is.Not.Null);
+        }
+
+        private static Packet LeavingEvent(string kind, UUID agent, UUID session)
+        {
+            switch (kind)
+            {
+                case "KillObject":
+                    KillObjectPacket k = (KillObjectPacket)Packet.BuildPacket(PacketType.KillObject);
+                    k.ObjectData = new[] { new KillObjectPacket.ObjectDataBlock { ID = 4242 } };
+                    return k;
+                case "DisableSimulator":
+                    return Packet.BuildPacket(PacketType.DisableSimulator);
+                case "TeleportFinish":
+                    TeleportFinishPacket tf = (TeleportFinishPacket)Packet.BuildPacket(PacketType.TeleportFinish);
+                    tf.Info.SeedCapability = Msg.Text("http://sim.example/cap/x");
+                    return tf;
+                case "CrossedRegion":
+                    CrossedRegionPacket cr = (CrossedRegionPacket)Packet.BuildPacket(PacketType.CrossedRegion);
+                    cr.RegionData.SeedCapability = Msg.Text("http://sim.example/cap/x");
+                    return cr;
+                default:
+                    AgentMovementCompletePacket amc = (AgentMovementCompletePacket)Packet.BuildPacket(PacketType.AgentMovementComplete);
+                    amc.AgentData.AgentID = agent;
+                    amc.AgentData.SessionID = session;
+                    amc.SimData.ChannelVersion = Msg.Text("channel");
+                    return amc;
+            }
+        }
+
+        [TestCase("KillObject")]
+        [TestCase("DisableSimulator")]
+        [TestCase("TeleportFinish")]
+        [TestCase("CrossedRegion")]
+        [TestCase("AgentMovementComplete")]
+        public void A_local_id_that_was_the_owners_is_not_the_owners_after_the_owner_has_left_and_another_avatar_has_it(string kind)
+        {
+            // The owner is local id 4242 in a region, leaves it, and comes back: the region may give 4242 to somebody else. That avatar's terse block must not be written as the owner's own.
+            byte[] mine = RegionTerse.AvatarBlock(4242, new Vector3(131.25f, 77.5f, 24.125f), new Vector3(2f, 0f, 0f), Vector3.Zero, Quaternion.Identity, Vector4.UnitW);
+            byte[] someoneElse = RegionTerse.AvatarBlock(4242, new Vector3(201.5f, 33.25f, 40.75f), new Vector3(1f, 0f, 0f), Vector3.Zero, Quaternion.Identity, Vector4.UnitW);
+            UUID other = UUID.Random();
+            SignatureFile f = Login()
+                .In(Msg.ObjectUpdate(65535, (4242u, Agent, (byte)47, 0x10u)))
+                .In(Msg.Terse(65535, mine))
+                .In(LeavingEvent(kind, Agent, Session))
+                .In(Msg.ObjectUpdate(65535, (4242u, other, (byte)47, 0x20u)))
+                .In(Msg.Terse(65535, someoneElse))
+                .Reduce();
+            PacketRecord[] p = Packets(f);
+            Assert.That(p[2].Own, Is.Not.Null, "the owner's own block before it left");
+            Assert.That(p[^1].Own, Is.Null, "somebody else's block under the same local id after it left");
+            Assert.That(p[^2].Shape.Single(b => b.Name == "ObjectData").Objects.Single().Alias.Name, Is.Not.EqualTo("self"), "and the id is no longer called self");
+            Assert.That(p[1].Shape.Single(b => b.Name == "ObjectData").Objects.Single().Alias.Name, Is.EqualTo("self"), "what was written for the owner stays the owner's");
+            Assert.That(SignatureWriter.ToText(f), Does.Not.Contain("201.5"));
+        }
+
+        [Test]
+        public void The_owner_is_learned_only_from_an_inbound_avatar_and_the_own_block_must_be_an_avatar_block_from_the_region()
+        {
+            byte[] block = RegionTerse.AvatarBlock(4242, new Vector3(131.25f, 77.5f, 24.125f), new Vector3(2f, 0f, 0f), Vector3.Zero, Quaternion.Identity, Vector4.UnitW);
+            byte[] notAvatar = (byte[])block.Clone();
+            notAvatar[5] = 0;
+
+            // An update with the owner's id and the avatar's local id that is not an avatar (a prim with the id) does not make the owner known; the viewer sending one does not either.
+            SignatureFile prim = Login().In(Msg.ObjectUpdate(65535, (4242u, Agent, (byte)9, 0u))).In(Msg.Terse(65535, block)).Reduce();
+            Assert.That(Packets(prim).Select(p => p.Own), Has.All.Null, "the owner's id on a prim is not the owner's avatar");
+
+            SignatureFile outbound = Login().Out(Msg.ObjectUpdate(65535, (4242u, Agent, (byte)47, 0u))).In(Msg.Terse(65535, block)).Reduce();
+            Assert.That(Packets(outbound).Select(p => p.Own), Has.All.Null, "the region sends objects; an outbound one is nobody's say");
+
+            SignatureFile fromViewer = Login().In(Msg.ObjectUpdate(65535, (4242u, Agent, (byte)47, 0u))).Out(Msg.Terse(65535, block)).Reduce();
+            Assert.That(Packets(fromViewer).Select(p => p.Own), Has.All.Null, "a terse block going out is not the region's account of the owner");
+
+            SignatureFile flagOff = Login().In(Msg.ObjectUpdate(65535, (4242u, Agent, (byte)47, 0u))).In(Msg.Terse(65535, notAvatar)).Reduce();
+            Assert.That(Packets(flagOff).Select(p => p.Own), Has.All.Null, "a block without the avatar flag is not an avatar's");
         }
 
         [Test]

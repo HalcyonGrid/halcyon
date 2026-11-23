@@ -95,6 +95,26 @@ namespace Halcyon.WireCompare.Signature
             slot.Role ??= role;
         }
 
+        /// <summary>Forgets one local id on a circuit: a later use of the same number is a new object (a region reuses its local ids), so it gets a new alias and not the old one's role.</summary>
+        public void ForgetLocal(int circuit, uint localId)
+        {
+            _locals.Remove((circuit, localId));
+        }
+
+        /// <summary>Forgets every local id of a circuit: the region it spoke for is gone or is a new one.</summary>
+        public void ForgetLocals(int circuit)
+        {
+            List<(int circuit, uint local)> keys = new List<(int, uint)>();
+            foreach ((int circuit, uint local) key in _locals.Keys)
+            {
+                if (key.circuit == circuit)
+                    keys.Add(key);
+            }
+
+            foreach ((int circuit, uint local) key in keys)
+                _locals.Remove(key);
+        }
+
         /// <summary>Marks a local id on a circuit as the owner's own avatar.</summary>
         public void SetSelfLocal(int circuit, uint localId)
         {
@@ -120,8 +140,34 @@ namespace Halcyon.WireCompare.Signature
                 return null;
             Slot slot = new Slot { Kind = kind };
             slot.Reference = new AliasRef { Slot = _slots.Count };
+            if (_adopted != null)
+            {
+                // The second read of a capture: the slot is the same one the first read made, and its name is already final.
+                if (_slots.Count >= _adopted._slots.Count || _adopted._slots[_slots.Count].Kind != kind)
+                    throw new InvalidOperationException("The two reads of the capture disagree (the file changed while it was reduced).");
+                slot.Reference.Name = _adopted._slots[_slots.Count].Reference.Name;
+            }
+
             _slots.Add(slot);
             return slot;
+        }
+
+        private AliasTable _adopted;
+
+        /// <summary>
+        /// For the second read of a capture: every slot, as it is made, takes the name the same slot had at the end of the first read, so a record can be written as soon as it is made even though a role
+        /// (the owner's own id, learned from a later packet) names an id seen early.
+        /// </summary>
+        public void AdoptNames(AliasTable resolved)
+        {
+            _adopted = resolved;
+            _resolved = true;
+        }
+
+        /// <summary>True when both tables made the same number of slots (a check that two reads of a capture agree).</summary>
+        public bool SameShapeAs(AliasTable other)
+        {
+            return _slots.Count == other._slots.Count;
         }
 
         /// <summary>Fixes every name: roles first, then ordinals in order of first appearance.</summary>

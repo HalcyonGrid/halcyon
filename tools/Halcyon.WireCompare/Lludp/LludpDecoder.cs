@@ -49,6 +49,11 @@ namespace Halcyon.WireCompare.Lludp
         [ThreadStatic]
         private static byte[] _zeroBuffer;
 
+        static LludpDecoder()
+        {
+            QuietLibrary.Ensure();
+        }
+
         public static LludpPacket Decode(byte[] datagram)
         {
             if (datagram == null || datagram.Length < 6)

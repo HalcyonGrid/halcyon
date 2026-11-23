@@ -16,17 +16,21 @@ namespace Halcyon.WireCompare
     /// </summary>
     public static class Program
     {
-        private const string Usage = @"halcyon-wire: reduce a viewer's packet capture to a signature that holds no secret, and show it.
+        private const string Usage = @"halcyon-wire: reduce a viewer's packet capture to a signature without credentials, names, text, ids or places, and show it.
 
   halcyon-wire capture --scenario NAME --grid LABEL --run N --dir DIR [--port 13000] [--iface any]
       Runs dumpcap (or tcpdump) with the filter 'udp port PORT' and writes a private capture file in DIR (mode 0600, DIR mode 0700, never inside a git work tree).
   halcyon-wire reduce CAPTURE --scenario NAME --grid LABEL --run N [--port 13000] [--halcyon-commit SHA] [--viewer-build TEXT] [--max-packets 500000] -o SIGNATURE.jsonl
-      Reads a pcap or pcapng capture and writes the signature: message names, counts, sizes, timings and aliased ids, nothing else. Delete the capture afterwards: it is a live credential.
+      Reads a pcap or pcapng capture and writes the signature: message names, counts, sizes, timings, aliased ids, and numbers only where the reviewed allowlist says. Delete the capture afterwards: it is a live credential.
+      -o goes outside the work tree (its folder is made); --halcyon-commit defaults to the commit of the Halcyon work tree this tool is in.
   halcyon-wire show SIGNATURE.jsonl
       A terminal summary of one run.
 
 NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-comparison.md.
 ";
+
+        /// <summary>Where the tool is running from: the repository whose commit a Halcyon run is stamped with is the one that contains this directory. Only the tests set it.</summary>
+        internal static string ToolDirectory { get; set; } = AppContext.BaseDirectory;
 
         private static readonly string[] LaterVerbs = { "compare", "run", "drive", "viewer", "trigger" };
 
@@ -37,6 +41,7 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
 
         public static int Run(string[] args, TextWriter output, TextWriter error)
         {
+            QuietLibrary.Ensure();
             if (args == null || args.Length == 0)
             {
                 error.Write(Usage);
@@ -193,7 +198,17 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
                 return 2;
             }
 
-            commit ??= grid == "halcyon" ? CurrentCommit() : "none";
+            if (commit == null && grid == "halcyon")
+            {
+                commit = CurrentCommit();
+                if (commit == null)
+                {
+                    error.WriteLine("The commit of the Halcyon grid cannot be taken from here: this tool is not running from a Halcyon work tree (a directory with Halcyon.slnx and a .git). Give --halcyon-commit.");
+                    return 2;
+                }
+            }
+
+            commit ??= "none";
 
             string capturePath = a.Positional[0];
             if (Path.GetFullPath(capturePath) == Path.GetFullPath(outputPath))
@@ -202,16 +217,10 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
                 return 2;
             }
 
-            SignatureFile signature;
+            FileStream stream;
             try
             {
-                using FileStream stream = new FileStream(capturePath, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, FileOptions.SequentialScan);
-                signature = Reducer.Reduce(stream, new ReduceOptions { Scenario = scenario, Grid = grid, Run = run, Port = port, HalcyonCommit = commit, Viewer = viewer, Tool = "halcyon-wire", MaxPackets = maxPackets });
-            }
-            catch (InvalidDataException e)
-            {
-                error.WriteLine("Not a usable capture: " + e.Message);
-                return 1;
+                stream = new FileStream(capturePath, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, FileOptions.None);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
@@ -219,24 +228,59 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
                 return 1;
             }
 
+            // The signature is written as it is produced, to a file beside the output that replaces it when the run is done: the memory needed does not grow with the capture.
+            string partial = outputPath + ".part";
+            SignatureHeader h;
+            int records;
             try
             {
-                using StreamWriter writer = new StreamWriter(outputPath, false, new UTF8Encoding(false));
-                SignatureWriter.Write(signature, writer);
+                string parent = Path.GetDirectoryName(Path.GetFullPath(outputPath));
+                if (!string.IsNullOrEmpty(parent))
+                    Directory.CreateDirectory(parent);
+                using (stream)
+                using (StreamWriter writer = new StreamWriter(partial, false, new UTF8Encoding(false), 1 << 16))
+                {
+                    (h, records) = Reducer.ReduceTo(stream, new ReduceOptions { Scenario = scenario, Grid = grid, Run = run, Port = port, HalcyonCommit = commit, Viewer = viewer, Tool = "halcyon-wire", MaxPackets = maxPackets }, writer);
+                }
+
+                File.Move(partial, outputPath, overwrite: true);
+            }
+            catch (InvalidDataException e)
+            {
+                DeleteQuietly(partial);
+                error.WriteLine("Not a usable capture: " + e.Message);
+                return 1;
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                error.WriteLine("Cannot write the signature: " + e.GetType().Name + ".");
+                DeleteQuietly(partial);
+                error.WriteLine("Cannot read the capture or write the signature: " + e.GetType().Name + ".");
                 return 1;
             }
+            catch
+            {
+                // A fault in the reducer that the writer's closed-schema check stopped: no half-written signature stays behind.
+                DeleteQuietly(partial);
+                throw;
+            }
 
-            SignatureHeader h = signature.Header;
             output.WriteLine(scenario + " on " + grid + " run " + run.ToString(CultureInfo.InvariantCulture) + ": " + h.Packets.ToString(CultureInfo.InvariantCulture) + " packets, "
-                + signature.Records.Count.ToString(CultureInfo.InvariantCulture) + " records (skipped " + h.Skipped.ToString(CultureInfo.InvariantCulture) + ", fragments "
+                + records.ToString(CultureInfo.InvariantCulture) + " records (skipped " + h.Skipped.ToString(CultureInfo.InvariantCulture) + ", fragments "
                 + h.Fragments.ToString(CultureInfo.InvariantCulture) + ", decode failures " + h.DecodeFailures.ToString(CultureInfo.InvariantCulture) + ", other circuits "
                 + h.OtherCircuits.ToString(CultureInfo.InvariantCulture) + ") -> " + outputPath);
-            output.WriteLine("The capture is a live credential while the session lasts: delete it now (rm \"" + capturePath + "\"). The signature holds no secret and may be kept.");
+            output.WriteLine("The capture is a live credential while the session lasts: delete it now (rm \"" + capturePath + "\"). The signature holds no credential, name, text or id (see docs/wire-comparison.md for what its shape still shows) and may be kept.");
             return 0;
+        }
+
+        private static void DeleteQuietly(string path)
+        {
+            try
+            {
+                File.Delete(path);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+            }
         }
 
         private static int Show(string[] args, TextWriter output, TextWriter error)
@@ -296,24 +340,49 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
             return CaptureHelper.Run(new CaptureRequest { Scenario = a.Get("--scenario"), Grid = a.Get("--grid"), Run = run, Directory = a.Get("--dir"), Port = port, Interface = a.Get("--iface") ?? "any" }, output, error);
         }
 
-        /// <summary><c>git rev-parse --short HEAD</c> of the repository the tool runs from, or "unknown".</summary>
+        /// <summary>
+        /// The directory above <paramref name="start"/> (or <paramref name="start"/> itself) that is the root of a Halcyon work tree: it has <c>Halcyon.slnx</c> and a <c>.git</c> (a directory, or the file a
+        /// linked work tree has). Null when there is none: a tool copied elsewhere does not know a Halcyon commit.
+        /// </summary>
+        internal static string HalcyonRepositoryAbove(string start)
+        {
+            string current = start;
+            while (!string.IsNullOrEmpty(current))
+            {
+                if (File.Exists(Path.Combine(current, "Halcyon.slnx")) && (Directory.Exists(Path.Combine(current, ".git")) || File.Exists(Path.Combine(current, ".git"))))
+                    return current;
+                current = Path.GetDirectoryName(current.TrimEnd(Path.DirectorySeparatorChar));
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// <c>git rev-parse --short HEAD</c> of the Halcyon work tree the tool itself is in (never the directory it is run from, which may be another repository whose HEAD would be stamped on a
+        /// Halcyon run), or null when the tool is not in one or git fails.
+        /// </summary>
         private static string CurrentCommit()
         {
+            string root = HalcyonRepositoryAbove(ToolDirectory);
+            if (root == null)
+                return null;
             try
             {
-                ProcessStartInfo start = new ProcessStartInfo("git") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+                ProcessStartInfo start = new ProcessStartInfo("git") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, WorkingDirectory = root };
+                start.ArgumentList.Add("-C");
+                start.ArgumentList.Add(root);
                 start.ArgumentList.Add("rev-parse");
                 start.ArgumentList.Add("--short");
                 start.ArgumentList.Add("HEAD");
                 using Process p = Process.Start(start);
                 string text = p.StandardOutput.ReadToEnd().Trim();
                 if (!p.WaitForExit(5000) || p.ExitCode != 0)
-                    return "unknown";
-                return SignatureWriter.IsCommit(text) ? text : "unknown";
+                    return null;
+                return SignatureWriter.IsCommit(text) ? text : null;
             }
             catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
             {
-                return "unknown";
+                return null;
             }
         }
     }

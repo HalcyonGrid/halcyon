@@ -109,7 +109,7 @@ namespace Halcyon.WireCompare.Capture
             }
             else
             {
-                System.IO.Directory.CreateDirectory(directory, PrivateDirectory);
+                CreatePrivateDirectories(directory);
             }
 
             string extension = dumpcap ? ".pcapng" : ".pcap";
@@ -117,17 +117,51 @@ namespace Halcyon.WireCompare.Capture
             string path = Path.Combine(directory, name);
 
             // The file exists, mode 0600, before the capture program opens it: a program that creates files with the umask's mode never gets the chance to make it readable by others.
-            using (new FileStream(path, new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None, UnixCreateMode = PrivateFile }))
+            try
             {
-            }
+                using (new FileStream(path, new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None, UnixCreateMode = PrivateFile }))
+                {
+                }
 
-            File.SetUnixFileMode(path, PrivateFile);
+                File.SetUnixFileMode(path, PrivateFile);
+            }
+            catch (IOException)
+            {
+                // The name is made of the run and the UTC second: a second capture of the same run within the same second (or a file left in the directory) finds it taken.
+                throw new CaptureRefusedException("A capture file of that name already exists (the same scenario, grid and run within the same second). Wait a second, or give the next run a new --run number.");
+            }
+            catch (UnauthorizedAccessException)
+            {
+                throw new CaptureRefusedException("The capture file cannot be created in that directory (permission denied).");
+            }
 
             string filter = "udp port " + request.Port.ToString(CultureInfo.InvariantCulture);
             string[] arguments = dumpcap
                 ? new[] { "-i", request.Interface, "-f", filter, "-w", path, "-q" }
                 : new[] { "-i", request.Interface, "-n", "-U", "-w", path, filter };
             return new CapturePlan { Program = program, Arguments = arguments, FilePath = path, IsDumpcap = dumpcap };
+        }
+
+        /// <summary>
+        /// Creates the directory and every missing level above it, each one 0700 (set after it is made, so the umask cannot leave it open). A level that was there is not touched: only what the helper
+        /// created is made private.
+        /// </summary>
+        private static void CreatePrivateDirectories(string directory)
+        {
+            Stack<string> missing = new Stack<string>();
+            string current = directory;
+            while (!string.IsNullOrEmpty(current) && !System.IO.Directory.Exists(current))
+            {
+                missing.Push(current);
+                current = Path.GetDirectoryName(current);
+            }
+
+            while (missing.Count > 0)
+            {
+                string level = missing.Pop();
+                System.IO.Directory.CreateDirectory(level, PrivateDirectory);
+                File.SetUnixFileMode(level, PrivateDirectory);
+            }
         }
 
         private static (string program, bool dumpcap) FindProgram(string pathVariable)
@@ -307,9 +341,9 @@ namespace Halcyon.WireCompare.Capture
                 string signature = request.Scenario + "-" + request.Grid + "-" + request.Run.ToString(CultureInfo.InvariantCulture) + ".jsonl";
                 output.WriteLine();
                 output.WriteLine("Capture written: " + plan.FilePath);
-                output.WriteLine("Reduce it next (from the repository: mise run wire -- reduce ...):");
+                output.WriteLine("Reduce it next (mise run wire -- reduce ...; the signature goes outside the work tree, which is where the task runs from):");
                 output.WriteLine("  halcyon-wire reduce \"" + plan.FilePath + "\" --scenario " + request.Scenario + " --grid " + request.Grid + " --run " + request.Run.ToString(CultureInfo.InvariantCulture)
-                    + " --port " + request.Port.ToString(CultureInfo.InvariantCulture) + " -o " + signature);
+                    + " --port " + request.Port.ToString(CultureInfo.InvariantCulture) + " -o ~/wire-signatures/" + signature);
                 output.WriteLine();
                 output.WriteLine("The capture is a live credential while the session lasts: with it someone can act as your avatar, so delete it as soon as it is reduced, and never put it in a repository, an issue or a session.");
                 return 0;

@@ -35,6 +35,57 @@ namespace Halcyon.WireCompare.Tests
                 Assert.That(documented[pair.Key], Is.EqualTo(pair.Value), pair.Key);
         }
 
+        private static Dictionary<string, string> Table(string header)
+        {
+            string[] lines = Guide().Split('\n');
+            int at = System.Array.FindIndex(lines, l => l.TrimEnd() == header);
+            Assert.That(at, Is.GreaterThanOrEqualTo(0), "the guide has the table headed " + header);
+            Dictionary<string, string> rows = new Dictionary<string, string>();
+            for (int i = at + 2; i < lines.Length && lines[i].StartsWith("| `", System.StringComparison.Ordinal); i++)
+            {
+                string[] cells = lines[i].Split('|', System.StringSplitOptions.TrimEntries);
+                rows[cells[1].Trim('`')] = cells[2];
+            }
+
+            return rows;
+        }
+
+        [Test]
+        public void The_guides_allowlist_table_is_the_codes_allowlist_with_its_reasons()
+        {
+            Dictionary<string, string> documented = Table("| Number written as a value | Why it is safe, and what it is compared for |");
+            Dictionary<string, string> coded = FieldPolicy.Allowlist.ToDictionary(a => a.Key, a => a.Why);
+            Assert.That(documented.Keys, Is.EquivalentTo(coded.Keys));
+            foreach (var pair in coded)
+                Assert.That(documented[pair.Key], Is.EqualTo(pair.Value), pair.Key);
+        }
+
+        [Test]
+        public void The_guides_object_entry_table_is_the_codes()
+        {
+            Dictionary<string, string> documented = Table("| Object entry number | Why |");
+            Dictionary<string, string> coded = FieldPolicy.ObjectEntryNumbers.ToDictionary(a => a.Key, a => a.Why);
+            Assert.That(documented.Keys, Is.EquivalentTo(coded.Keys));
+            foreach (var pair in coded)
+                Assert.That(documented[pair.Key], Is.EqualTo(pair.Value), pair.Key);
+        }
+
+        [Test]
+        public void The_guide_says_what_a_signature_still_reveals_and_makes_no_claim_it_cannot_keep()
+        {
+            string guide = Guide();
+            foreach (string said in new[] { "AgentGroupDataUpdate", "OnlineNotification", "InventoryDescendents", "CoarseLocationUpdate", "inferred", "event queue", "relative", "default-deny", "live credential" })
+                Assert.That(guide, Does.Contain(said), said);
+            foreach (string claim in new[] { "by construction", "keeps none of", "holds no secret" })
+                Assert.That(guide, Does.Not.Contain(claim), claim);
+            Assert.That(File.ReadAllText(System.IO.Path.GetFullPath(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(ThisFile()), "..", "..", "AGENTS.md"))), Does.Not.Contain("holds no secret by construction"));
+        }
+
+        private static string ThisFile([CallerFilePath] string thisFile = "")
+        {
+            return thisFile;
+        }
+
         [Test]
         public void The_guide_names_the_suffix_rules_and_the_marker_channel()
         {

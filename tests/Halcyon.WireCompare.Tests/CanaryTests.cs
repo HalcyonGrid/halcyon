@@ -39,8 +39,27 @@ namespace Halcyon.WireCompare.Tests
         /// <summary>Every way the canaries could be spelled out in <paramref name="text"/>. Empty when there is none.</summary>
         internal static List<string> Findings(string text, CanaryCapture c)
         {
+            return Findings(text, c, IsWritten);
+        }
+
+        /// <summary>
+        /// Whether the reviewed allowlist (the golden file) says the field's value is written. The seeded value of any other field must not appear in the signature in any form.
+        /// </summary>
+        internal static bool IsWritten(Seed seed)
+        {
+            return IsWritten(seed, NumberPolicy.Default);
+        }
+
+        internal static bool IsWritten(Seed seed, NumberPolicy policy)
+        {
+            return policy.WritesValue(seed.Message, seed.Block, seed.Field) || FieldPolicy.ObjectEntryNumbers.Any(e => e.Key == seed.Key);
+        }
+
+        internal static List<string> Findings(string text, CanaryCapture c, Func<Seed, bool> written)
+        {
             List<string> found = new List<string>();
             string lower = text.ToLowerInvariant();
+            byte[] latin = Encoding.Latin1.GetBytes(text);
 
             foreach (UUID u in c.Uuids)
             {
@@ -50,9 +69,9 @@ namespace Halcyon.WireCompare.Tests
                 string b64 = Convert.ToBase64String(raw);
                 string b64url = b64.Replace('+', '-').Replace('/', '_').TrimEnd('=');
                 string b64guid = Convert.ToBase64String(new Guid(hyphen).ToByteArray());
-                foreach (string form in new[] { hyphen, plain, b64.TrimEnd('='), b64url, b64guid.TrimEnd('=') })
+                foreach (string form in new[] { hyphen, plain, b64.TrimEnd('='), b64url, b64guid.TrimEnd('='), plain.Substring(0, 8) })
                 {
-                    bool caseInsensitive = form == hyphen || form == plain;
+                    bool caseInsensitive = form == hyphen || form == plain || form.Length == 8;
                     if (caseInsensitive ? lower.Contains(form.ToLowerInvariant()) : text.Contains(form))
                         found.Add("uuid " + hyphen + " as " + form);
                 }
@@ -76,6 +95,13 @@ namespace Halcyon.WireCompare.Tests
                     found.Add("number " + s);
             }
 
+            foreach (Seed seed in c.Seeds)
+            {
+                if (!seed.IsWide || written(seed))
+                    continue;
+                found.AddRange(SeedFindings(text, latin, seed));
+            }
+
             foreach (string ip in new[] { CanaryCapture.IpOne, CanaryCapture.IpTwo })
             {
                 if (text.Contains(ip, StringComparison.Ordinal))
@@ -91,7 +117,7 @@ namespace Halcyon.WireCompare.Tests
                     found.Add("endpoint " + endpoint);
             }
 
-            foreach (float position in c.OtherPositions)
+            foreach (float position in c.OtherPositions.Concat(c.OwnPositions))
             {
                 for (int decimals = 2; decimals <= 7; decimals++)
                 {
@@ -108,6 +134,101 @@ namespace Halcyon.WireCompare.Tests
             }
 
             return found.Distinct().ToList();
+        }
+
+        /// <summary>The forms in which one seeded value appears in the text, as findings.</summary>
+        internal static List<string> SeedFindings(string text, byte[] latin, Seed seed)
+        {
+            List<string> found = new List<string>();
+            foreach (string form in TextForms(seed))
+            {
+                if (Regex.IsMatch(text, "(?<![0-9A-Za-z.])" + Regex.Escape(form) + "(?![0-9A-Za-z])"))
+                    found.Add("seed " + seed.Key + " as text " + form);
+            }
+
+            foreach (byte[] raw in RawForms(seed))
+            {
+                if (IndexOf(latin, raw) >= 0)
+                    found.Add("seed " + seed.Key + " as raw bytes");
+            }
+
+            return found;
+        }
+
+        /// <summary>The ways a seeded value could be spelled in a text: decimal, the float's shortest and rounded forms, and hex of an integer (lower and upper case, as the number and as its little-endian bytes).</summary>
+        internal static IEnumerable<string> TextForms(Seed seed)
+        {
+            List<string> forms = new List<string>();
+            switch (seed.Value)
+            {
+                case float f:
+                    forms.Add(f.ToString("R", CultureInfo.InvariantCulture));
+                    forms.Add(((decimal)f).ToString(CultureInfo.InvariantCulture));
+                    forms.Add(f.ToString("F4", CultureInfo.InvariantCulture));
+                    forms.Add(f.ToString("F2", CultureInfo.InvariantCulture));
+                    forms.Add(BitConverter.SingleToUInt32Bits(f).ToString(CultureInfo.InvariantCulture));
+                    forms.AddRange(Hex(BitConverter.GetBytes(f)));
+                    break;
+                case double d:
+                    forms.Add(d.ToString("R", CultureInfo.InvariantCulture));
+                    forms.Add(d.ToString("F4", CultureInfo.InvariantCulture));
+                    forms.Add(BitConverter.DoubleToUInt64Bits(d).ToString(CultureInfo.InvariantCulture));
+                    forms.AddRange(Hex(BitConverter.GetBytes(d)));
+                    break;
+                default:
+                    decimal n = Convert.ToDecimal(seed.Value, CultureInfo.InvariantCulture);
+                    forms.Add(n.ToString(CultureInfo.InvariantCulture));
+                    byte[] le = seed.Value switch
+                    {
+                        ushort v => BitConverter.GetBytes(v),
+                        int v => BitConverter.GetBytes(v),
+                        uint v => BitConverter.GetBytes(v),
+                        long v => BitConverter.GetBytes(v),
+                        ulong v => BitConverter.GetBytes(v),
+                        _ => Array.Empty<byte>(),
+                    };
+                    if (le.Length >= 4)
+                    {
+                        forms.AddRange(Hex(le));
+                        byte[] be = (byte[])le.Clone();
+                        Array.Reverse(be);
+                        forms.AddRange(Hex(be));
+                        // The integer written as hex digits (0x3b9adbd9 and 3B9ADBD9).
+                        forms.AddRange(Hex(be).Select(h => h.TrimStart('0')));
+                    }
+
+                    break;
+            }
+
+            return forms.Where(x => x.Length >= 5).Distinct();
+        }
+
+        private static IEnumerable<string> Hex(byte[] bytes)
+        {
+            string lower = Convert.ToHexString(bytes).ToLowerInvariant();
+            yield return lower;
+            yield return lower.ToUpperInvariant();
+        }
+
+        /// <summary>The raw bytes of a seeded value, little and big endian, for a value of four bytes or more.</summary>
+        internal static IEnumerable<byte[]> RawForms(Seed seed)
+        {
+            byte[] le = seed.Value switch
+            {
+                int v => BitConverter.GetBytes(v),
+                uint v => BitConverter.GetBytes(v),
+                long v => BitConverter.GetBytes(v),
+                ulong v => BitConverter.GetBytes(v),
+                float v => BitConverter.GetBytes(v),
+                double v => BitConverter.GetBytes(v),
+                _ => Array.Empty<byte>(),
+            };
+            if (le.Length < 4)
+                yield break;
+            yield return le;
+            byte[] be = (byte[])le.Clone();
+            Array.Reverse(be);
+            yield return be;
         }
 
         private static int IndexOf(byte[] haystack, byte[] needle)
@@ -165,8 +286,8 @@ namespace Halcyon.WireCompare.Tests
         public void The_own_avatars_position_is_the_one_position_written()
         {
             PacketRecord own = _signature.Records.OfType<PacketRecord>().Single(p => p.Own != null);
-            Assert.That(own.Own.Position, Is.EqualTo(new[] { 131.25f, 77.5f, 24.125f }));
-            Assert.That(_text, Does.Contain("131.25"));
+            Assert.That(own.Own.Position, Is.EqualTo(new[] { 0f, 0f, 0f }), "relative to the first own sample, which is itself");
+            Assert.That(_text, Does.Contain("\"positions\":\"relative\""));
         }
 
         [Test]
@@ -215,33 +336,174 @@ namespace Halcyon.WireCompare.Tests
             Assert.That(Findings(_text + raw, _canary), Is.Not.Empty, "raw bytes");
         }
 
-        [Test]
-        public void Every_sensitive_field_of_every_message_is_denied_aliased_or_length_only()
+        /// <summary>Where a number's value (<c>min</c> and <c>max</c>) is written in a signature, whatever the value is: every (message, block, field) that has them.</summary>
+        internal static List<string> ValuesWrittenFor(string text)
         {
-            Regex sensitive = new Regex(CanaryCapture.DeniedFieldPattern);
-            Regex vectorish = new Regex("^(Vector3|Vector3d|Vector4|Quaternion)$");
-            List<string> wrong = new List<string>();
-            foreach (Type packet in typeof(Packet).Assembly.GetTypes().Where(t => typeof(Packet).IsAssignableFrom(t) && !t.IsAbstract))
+            List<string> keys = new List<string>();
+            foreach (string line in text.Split('\n', StringSplitOptions.RemoveEmptyEntries))
             {
-                foreach (Type block in packet.GetNestedTypes())
+                using System.Text.Json.JsonDocument doc = System.Text.Json.JsonDocument.Parse(line);
+                if (doc.RootElement.GetProperty("k").GetString() != "pkt")
+                    continue;
+                string name = doc.RootElement.GetProperty("name").GetString();
+                foreach (System.Text.Json.JsonProperty block in doc.RootElement.GetProperty("shape").EnumerateObject())
                 {
-                    foreach (FieldInfo field in block.GetFields(BindingFlags.Public | BindingFlags.Instance))
+                    if (!block.Value.TryGetProperty("f", out System.Text.Json.JsonElement fields))
+                        continue;
+                    foreach (System.Text.Json.JsonProperty field in fields.EnumerateObject())
                     {
-                        FieldKind kind = FieldPolicy.KindOf(field);
-                        string where = packet.Name + "." + block.Name + "." + field.Name + " (" + field.FieldType.Name + ")";
-                        if (field.FieldType == typeof(byte[]) && kind != FieldKind.Bytes)
-                            wrong.Add(where + " bytes written as " + kind);
-                        if (field.FieldType == typeof(UUID) && kind != FieldKind.Alias)
-                            wrong.Add(where + " id written as " + kind);
-                        if (vectorish.IsMatch(field.FieldType.Name) && kind != FieldKind.Opaque)
-                            wrong.Add(where + " vector written as " + kind);
-                        if (sensitive.IsMatch(field.Name) && field.FieldType != typeof(UUID) && field.FieldType != typeof(byte[]) && kind == FieldKind.Number)
-                            wrong.Add(where + " sensitive number kept");
+                        if (field.Value.TryGetProperty("min", out _) || field.Value.TryGetProperty("max", out _))
+                            keys.Add(name + "." + block.Name + "." + field.Name);
                     }
                 }
             }
 
-            Assert.That(wrong, Is.Empty, string.Join("\n", wrong.Take(20)));
+            return keys.Distinct().ToList();
+        }
+
+        [Test]
+        public void A_number_has_its_value_written_only_where_the_reviewed_allowlist_says_so()
+        {
+            HashSet<string> written = new HashSet<string>(_canary.Seeds.Where(IsWritten).Select(s => s.Key));
+            List<string> wrong = ValuesWrittenFor(_text).Where(k => !written.Contains(k)).ToList();
+            Assert.That(wrong, Is.Empty, "min and max are written for fields that are not on the allowlist: " + string.Join(", ", wrong.Take(20)));
+        }
+
+        [Test]
+        public void The_canary_seeds_every_numeric_field_of_every_message_it_builds()
+        {
+            int fields = 0;
+            foreach (Type packet in typeof(Packet).Assembly.GetTypes().Where(t => typeof(Packet).IsAssignableFrom(t) && !t.IsAbstract))
+            {
+                string message = packet.Name.EndsWith("Packet", StringComparison.Ordinal) ? packet.Name.Substring(0, packet.Name.Length - 6) : packet.Name;
+                if (!_canary.Seeds.Any(s => s.Message == message))
+                    continue;
+                foreach (FieldInfo blockField in packet.GetFields(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+                {
+                    Type blockType = blockField.FieldType.IsArray ? blockField.FieldType.GetElementType() : blockField.FieldType;
+                    foreach (FieldInfo f in blockType.GetFields(BindingFlags.Public | BindingFlags.Instance))
+                    {
+                        if (f.FieldType == typeof(UUID) || f.FieldType == typeof(byte[]) || f.FieldType.Name.StartsWith("Vector", StringComparison.Ordinal) || f.FieldType == typeof(Quaternion))
+                            continue;
+                        fields++;
+                        Assert.That(_canary.Seeds.Any(s => s.Message == message && s.Block == blockField.Name && s.Field == f.Name), Is.True, message + "." + blockField.Name + "." + f.Name + " was not seeded");
+                    }
+                }
+            }
+
+            Assert.That(fields, Is.GreaterThan(1000));
+        }
+
+        [Test]
+        public void The_checker_finds_a_seeded_number_in_every_form_it_looks_for()
+        {
+            Seed wide32 = _canary.Seeds.First(x => x.FieldType == typeof(uint) && !IsWritten(x));
+            Seed wide64 = _canary.Seeds.First(x => x.FieldType == typeof(ulong) && !IsWritten(x));
+            Seed single = _canary.Seeds.First(x => x.FieldType == typeof(float) && !IsWritten(x));
+            Seed dbl = _canary.Seeds.First(x => x.FieldType == typeof(double) && !IsWritten(x));
+            uint v32 = (uint)wide32.Value;
+            ulong v64 = (ulong)wide64.Value;
+            Dictionary<string, string> leaks = new Dictionary<string, string>
+            {
+                ["a 32-bit value in decimal"] = v32.ToString(CultureInfo.InvariantCulture),
+                ["a 32-bit value as hex"] = v32.ToString("x8", CultureInfo.InvariantCulture),
+                ["a 32-bit value as upper-case hex"] = v32.ToString("X8", CultureInfo.InvariantCulture),
+                ["a 32-bit value as its little-endian bytes in hex"] = Convert.ToHexString(BitConverter.GetBytes(v32)).ToLowerInvariant(),
+                ["a 64-bit value in decimal"] = v64.ToString(CultureInfo.InvariantCulture),
+                ["a 64-bit value as hex"] = v64.ToString("x16", CultureInfo.InvariantCulture),
+                ["a float in its shortest form"] = ((float)single.Value).ToString("R", CultureInfo.InvariantCulture),
+                ["a double"] = ((double)dbl.Value).ToString("R", CultureInfo.InvariantCulture),
+                ["the first eight digits of an id"] = _canary.OtherAvatar.ToString().Replace("-", "").Substring(0, 8),
+            };
+            foreach (var leak in leaks)
+            {
+                string tampered = _text + "\n{\"k\":\"pkt\",\"x\":\"" + leak.Value + "\"}\n";
+                Assert.That(Findings(tampered, _canary), Is.Not.Empty, leak.Key + " must be found");
+            }
+
+            string raw = new string(BitConverter.GetBytes(v64).Select(b => (char)b).ToArray());
+            Assert.That(Findings(_text + raw, _canary), Is.Not.Empty, "a 64-bit value as raw little-endian bytes");
+            raw = new string(BitConverter.GetBytes(v32).Reverse().Select(b => (char)b).ToArray());
+            Assert.That(Findings(_text + raw, _canary), Is.Not.Empty, "a 32-bit value as raw big-endian bytes");
+        }
+
+        /// <summary>The numeric fields the first review reproduced as leaks (grid coordinates, time of day, prices, land and prim counts, estates, checksums, the 64-bit transfer id, group data, window size, session totals).</summary>
+        private static readonly string[] ReviewedLeaks =
+        {
+            "MinX", "MaxX", "MinY", "MaxY", "SunPhase", "SecPerDay", "SecPerYear", "SunHour", "SalePrice", "OwnershipCost", "ClaimPrice", "RentPrice", "PassPrice", "Price", "PriceForListing", "DefaultPayPrice", "PayButton",
+            "PricePerMeter", "LandTaxCurrent", "ObjectTaxCurrent", "LightTaxCurrent", "GroupTaxCurrent", "LandTaxEstimate", "ObjectTaxEstimate", "LightTaxEstimate", "GroupTaxEstimate", "ParcelDirFeeCurrent", "ParcelDirFeeEstimate",
+            "Extra", "Extra2", "Area", "MaxPrims", "OwnerPrims", "GroupPrims", "OtherPrims", "SelectedPrims", "TotalPrims", "SimWideMaxPrims", "SimWideTotalPrims", "ParcelPrimBonus", "ParcelFlags", "Category", "LocalID", "AuctionID",
+            "ActualArea", "BillableArea", "Dwell", "WaterHeight", "TerrainStartHeight00", "TerrainStartHeight01", "TerrainStartHeight10", "TerrainStartHeight11", "TerrainHeightRange00", "TerrainHeightRange01", "TerrainHeightRange10",
+            "TerrainHeightRange11", "RegionFlags", "IsEstateManager", "CPUClassID", "CPURatio", "RegionFlagsExtended", "RegionProtocols", "ParentEstateID", "EstateID", "ParentEstate", "KickedFromEstateID", "CRC", "MuteCRC", "ID",
+            "GroupPowers", "AgentPowers", "Powers", "PowersMask", "GroupMembershipCount", "MembershipFee", "GroupRolesCount", "MemberCount", "Height", "Width", "RunTime", "MetersTraveled", "RegionsVisited", "SysRAM",
+            "Time", "UsecSinceStart", "X", "Contribution", "CreationDate", "PID",
+        };
+
+        [TestCaseSource(nameof(ReviewedLeaks))]
+        public void A_field_the_review_reproduced_as_a_leak_is_never_written_as_a_value(string name)
+        {
+            // Every message the canary built that has such a field: its seeded value is not in the signature in any form, and its shape holds no min or max, unless the allowlist names that very pair.
+            List<Seed> seeds = _canary.Seeds.Where(s => s.Field == name && !IsWritten(s)).ToList();
+            Assert.That(seeds, Is.Not.Empty, "the canary built no message with a field called " + name);
+            HashSet<string> keys = new HashSet<string>(ValuesWrittenFor(_text));
+            byte[] latin = Encoding.Latin1.GetBytes(_text);
+            foreach (Seed seed in seeds)
+            {
+                Assert.That(keys, Does.Not.Contain(seed.Key), seed.Key + " has a min or max");
+                if (seed.IsWide)
+                    Assert.That(SeedFindings(_text, latin, seed), Is.Empty, seed.Key);
+            }
+        }
+
+        private string ReduceWith(NumberPolicy policy)
+        {
+            return SignatureWriter.ToText(Reducer.Reduce(new MemoryStream(_canary.Bytes), new ReduceOptions { Scenario = "canary", Grid = "halcyon", Run = 1, HalcyonCommit = "abc1234", Policy = policy }));
+        }
+
+        [TestCase("Time")]
+        [TestCase("UsecSinceStart")]
+        [TestCase("X")]
+        [TestCase("Contribution")]
+        [TestCase("CreationDate")]
+        [TestCase("PID")]
+        public void A_mutant_that_drops_a_denylist_entry_and_allowlists_its_field_is_caught(string name)
+        {
+            // The first review removed each of these names from the code and the guide and every test stayed green. With numbers default-deny the removal alone changes nothing (below), so the mutant that can leak
+            // is the one that also allowlists the field: both the seeded value and the shape then show it.
+            Seed seed = _canary.Seeds.First(s => s.Field == name && s.IsWide);
+            NumberPolicy mutant = new NumberPolicy(FieldPolicy.Allowlist.Append(new AllowedNumber(seed.Message, seed.Block, seed.Field, "a mutant")), n => n != name && FieldPolicy.IsDenied(n));
+            string text = ReduceWith(mutant);
+            Assert.That(Findings(text, _canary), Has.Some.Contain("seed " + seed.Key), "the seeded value of " + seed.Key + " is found in the mutant's signature");
+            Assert.That(ValuesWrittenFor(text), Does.Contain(seed.Key), "and its shape has a min and a max");
+        }
+
+        [TestCase("Time")]
+        [TestCase("UsecSinceStart")]
+        [TestCase("X")]
+        [TestCase("Contribution")]
+        [TestCase("CreationDate")]
+        [TestCase("PID")]
+        public void Dropping_a_denylist_entry_alone_changes_nothing_because_a_number_is_closed_by_default(string name)
+        {
+            // Red is impossible here by design, and this says so: the denylist is a second lock on a door that is already shut.
+            NumberPolicy mutant = new NumberPolicy(FieldPolicy.Allowlist, n => n != name && FieldPolicy.IsDenied(n));
+            string text = ReduceWith(mutant);
+            Assert.That(Findings(text, _canary), Is.Empty);
+            Assert.That(ValuesWrittenFor(text).Where(k => k.EndsWith("." + name, StringComparison.Ordinal)), Is.Empty);
+        }
+
+        [Test]
+        public void A_mutant_that_allowlists_a_whole_message_is_caught_by_the_canary()
+        {
+            NumberPolicy mutant = new NumberPolicy(FieldPolicy.Allowlist.Concat(new[]
+            {
+                new AllowedNumber("MapBlockRequest", "AgentData", "Flags", "a mutant"),
+                new AllowedNumber("MoneyTransferRequest", "MoneyData", "TransactionType", "a mutant"),
+                new AllowedNumber("ParcelProperties", "ParcelData", "TotalPrims", "a mutant"),
+            }), FieldPolicy.IsDenied);
+            string text = ReduceWith(mutant);
+            Assert.That(Findings(text, _canary), Has.Some.Contain("seed ParcelProperties.ParcelData.TotalPrims"));
+            Assert.That(Findings(text, _canary), Has.Some.Contain("seed MoneyTransferRequest.MoneyData.TransactionType"));
         }
 
         [Test]

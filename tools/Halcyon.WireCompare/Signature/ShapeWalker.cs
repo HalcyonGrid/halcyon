@@ -11,10 +11,14 @@ namespace Halcyon.WireCompare.Signature
     /// <summary>What the walk of one packet may learn from and change: the aliases, the owner's agent id and the own avatar's local id on each circuit.</summary>
     internal sealed class ReducerState
     {
-        public ReducerState(int maxAliasSlots)
+        public ReducerState(int maxAliasSlots, NumberPolicy policy = null)
         {
             Aliases = new AliasTable(maxAliasSlots);
+            Policy = policy ?? NumberPolicy.Default;
         }
+
+        /// <summary>Which numbers are written as values: the reviewed allowlist, except in a test that checks the checks.</summary>
+        public NumberPolicy Policy { get; }
 
         public AliasTable Aliases { get; }
 
@@ -22,6 +26,12 @@ namespace Halcyon.WireCompare.Signature
         public UUID? AgentId { get; set; }
 
         public UUID? SessionId { get; set; }
+
+        /// <summary>
+        /// The owner's first own position of the run: the origin of every position a signature writes. The first sample is a home or a landing point (and a sky platform's height names a place),
+        /// so the comparer gets differences only and no absolute position is ever written.
+        /// </summary>
+        public float[] OwnOrigin { get; set; }
 
         /// <summary>The owner's own avatar's local id on each circuit (learned from the <c>ObjectUpdate</c> whose full id is the agent id).</summary>
         public Dictionary<int, uint> SelfLocal { get; } = new Dictionary<int, uint>();
@@ -42,13 +52,17 @@ namespace Halcyon.WireCompare.Signature
             public FieldKind[] Kinds;
         }
 
-        private static readonly ConcurrentDictionary<Type, BlockInfo[]> Cache = new ConcurrentDictionary<Type, BlockInfo[]>();
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<NumberPolicy, ConcurrentDictionary<Type, BlockInfo[]>> Caches = new();
         private const int DistinctCap = 1024;
 
-        private static BlockInfo[] InfoOf(Type packetType)
+        /// <summary>The PCode of an avatar in the object messages.</summary>
+        private const int AvatarPCode = 47;
+
+        private static BlockInfo[] InfoOf(Type packetType, NumberPolicy policy)
         {
-            return Cache.GetOrAdd(packetType, t =>
+            return Caches.GetValue(policy, _ => new ConcurrentDictionary<Type, BlockInfo[]>()).GetOrAdd(packetType, t =>
             {
+                string message = FieldPolicy.MessageName(t);
                 List<BlockInfo> blocks = new List<BlockInfo>();
                 foreach (FieldInfo f in t.GetFields(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
                 {
@@ -60,7 +74,7 @@ namespace Halcyon.WireCompare.Signature
                         PacketField = f,
                         IsArray = f.FieldType.IsArray,
                         Fields = fields,
-                        Kinds = fields.Select(FieldPolicy.KindOf).ToArray(),
+                        Kinds = fields.Select(fld => FieldPolicy.KindOf(message, f.Name, fld, policy)).ToArray(),
                     });
                 }
 
@@ -96,7 +110,7 @@ namespace Halcyon.WireCompare.Signature
             }
             else
             {
-                foreach (BlockInfo block in InfoOf(packet.GetType()))
+                foreach (BlockInfo block in InfoOf(packet.GetType(), state.Policy))
                 {
                     if (block.Name != "AgentData" || block.IsArray)
                         continue;
@@ -129,16 +143,53 @@ namespace Halcyon.WireCompare.Signature
         }
 
         /// <summary>Walks the message and adds its blocks to the record's shape. The own avatar's terse update, when the message carries one, goes into <c>record.Own</c>.</summary>
-        public static void Walk(Packet packet, int circuit, ReducerState state, PacketRecord record)
+        public static void Walk(Packet packet, int circuit, bool outbound, ReducerState state, PacketRecord record)
         {
-            foreach (BlockInfo block in InfoOf(packet.GetType()))
+            foreach (BlockInfo block in InfoOf(packet.GetType(), state.Policy))
             {
                 object[] instances = Instances(block, packet);
                 BlockShape shape = new BlockShape { Name = block.Name, Count = instances.Length };
-                if (!Special(packet, block, instances, circuit, state, shape, record))
+                if (!Special(packet, block, instances, circuit, outbound, state, shape, record))
                     Generic(block, instances, state, shape);
                 record.Shape.Add(shape);
             }
+
+            if (!outbound)
+                ForgetTheOwnerWhenHeLeaves(packet, circuit, state);
+        }
+
+        /// <summary>
+        /// The owner's own local id is only good while the owner is in that region. A region reuses its local ids, so when the owner leaves (his avatar is killed, the simulator is disabled, a teleport
+        /// finishes or a crossing is made) or arrives (<c>AgentMovementComplete</c> opens a new stay on the circuit), the id is forgotten: the next block under the same number is somebody else's.
+        /// Done after the message is walked, so the message itself still shows what it said.
+        /// </summary>
+        private static void ForgetTheOwnerWhenHeLeaves(Packet packet, int circuit, ReducerState state)
+        {
+            switch (packet)
+            {
+                case KillObjectPacket kill:
+                    if (state.SelfLocal.TryGetValue(circuit, out uint mine) && kill.ObjectData != null && kill.ObjectData.Any(b => b != null && b.ID == mine))
+                        ForgetSelf(circuit, state);
+                    break;
+
+                case DisableSimulatorPacket:
+                case AgentMovementCompletePacket:
+                    ForgetSelf(circuit, state);
+                    state.Aliases.ForgetLocals(circuit);
+                    break;
+
+                case TeleportFinishPacket:
+                case CrossedRegionPacket:
+                    foreach (int c in state.SelfLocal.Keys.ToArray())
+                        ForgetSelf(c, state);
+                    break;
+            }
+        }
+
+        private static void ForgetSelf(int circuit, ReducerState state)
+        {
+            if (state.SelfLocal.Remove(circuit, out uint local))
+                state.Aliases.ForgetLocal(circuit, local);
         }
 
         private static void Generic(BlockInfo block, object[] instances, ReducerState state, BlockShape shape)
@@ -160,14 +211,15 @@ namespace Halcyon.WireCompare.Signature
         /// The object messages and the avatar messages keep, for a block that is not the owner's own avatar's, only its alias, its kind, its flags and its size, and the
         /// coarse locations keep only counts. Returns true when the block was handled here.
         /// </summary>
-        private static bool Special(Packet packet, BlockInfo block, object[] instances, int circuit, ReducerState state, BlockShape shape, PacketRecord record)
+        private static bool Special(Packet packet, BlockInfo block, object[] instances, int circuit, bool outbound, ReducerState state, BlockShape shape, PacketRecord record)
         {
             switch (packet)
             {
                 case ObjectUpdatePacket when block.Name == "ObjectData":
                     foreach (ObjectUpdatePacket.ObjectDataBlock b in instances)
                     {
-                        if (state.AgentId != null && b.FullID == state.AgentId.Value)
+                        // The owner's avatar is the region's own account of it: an avatar (PCode 47) that carries the owner's id, from the region.
+                        if (!outbound && b.PCode == AvatarPCode && state.AgentId != null && b.FullID == state.AgentId.Value)
                         {
                             state.SelfLocal[circuit] = b.ID;
                             state.Aliases.SetSelfLocal(circuit, b.ID);
@@ -191,15 +243,16 @@ namespace Halcyon.WireCompare.Signature
                             Size = (b.Data?.Length ?? 0) + (b.TextureEntry?.Length ?? 0),
                         });
 
-                        if (local.HasValue && state.SelfLocal.TryGetValue(circuit, out uint mine) && mine == local.Value)
+                        if (!outbound && local.HasValue && state.SelfLocal.TryGetValue(circuit, out uint mine) && mine == local.Value)
                         {
                             TerseBlock decoded = TerseDecoder.Decode(b.Data);
-                            // A damaged or crafted block can decode to NaN or infinity, which a signature cannot hold: it is left out.
-                            if (decoded != null && AllFinite(decoded.Position) && AllFinite(decoded.Velocity) && AllFinite(decoded.Acceleration) && AllFinite(decoded.Rotation) && AllFinite(decoded.AngularVelocity))
+                            // A damaged or crafted block can decode to NaN or infinity, which a signature cannot hold: it is left out. The own record is an avatar's block (the agent flag).
+                            if (decoded != null && decoded.IsAvatar && AllFinite(decoded.Position) && AllFinite(decoded.Velocity) && AllFinite(decoded.Acceleration) && AllFinite(decoded.Rotation) && AllFinite(decoded.AngularVelocity))
                             {
+                                state.OwnOrigin ??= (float[])decoded.Position.Clone();
                                 record.Own = new OwnUpdate
                                 {
-                                    Position = decoded.Position,
+                                    Position = new[] { decoded.Position[0] - state.OwnOrigin[0], decoded.Position[1] - state.OwnOrigin[1], decoded.Position[2] - state.OwnOrigin[2] },
                                     Velocity = decoded.Velocity,
                                     Acceleration = decoded.Acceleration,
                                     Rotation = decoded.Rotation,
@@ -224,7 +277,7 @@ namespace Halcyon.WireCompare.Signature
                             UUID full = new UUID(data, 0);
                             local = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(16));
                             kind = data[20];
-                            if (state.AgentId != null && full == state.AgentId.Value)
+                            if (!outbound && kind == AvatarPCode && state.AgentId != null && full == state.AgentId.Value)
                             {
                                 state.SelfLocal[circuit] = local;
                                 state.Aliases.SetSelfLocal(circuit, local);
@@ -307,6 +360,7 @@ namespace Halcyon.WireCompare.Signature
                 switch (_kind)
                 {
                     case FieldKind.Number:
+                    case FieldKind.Count:
                         AddNumber(value);
                         break;
 
@@ -438,6 +492,11 @@ namespace Halcyon.WireCompare.Signature
                             shape.IntMax = _intMax;
                         }
 
+                        break;
+
+                    case FieldKind.Count:
+                        // The value itself is never copied into the shape: how many blocks had it set and how many different values there were.
+                        shape.Distinct = _isFloat ? _floats.Count : _ints.Count;
                         break;
 
                     case FieldKind.Alias:

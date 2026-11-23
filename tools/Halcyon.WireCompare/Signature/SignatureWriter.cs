@@ -77,26 +77,39 @@ namespace Halcyon.WireCompare.Signature
         {
             ArgumentNullException.ThrowIfNull(file);
             ArgumentNullException.ThrowIfNull(output);
-            output.Write(Header(file.Header));
-            output.Write('\n');
+            WriteHeader(file.Header, output);
             int index = 0;
             foreach (SignatureRecord record in file.Records)
-            {
-                index++;
-                switch (record)
-                {
-                    case PacketRecord p:
-                        output.Write(Packet(p, index));
-                        break;
-                    case MarkerRecord m:
-                        output.Write("{\"k\":\"mark\",\"t\":" + Int(m.T) + ",\"name\":" + Token(m.Name, MarkerPattern, "marker name", index) + "}");
-                        break;
-                    default:
-                        throw new InvalidOperationException("Record " + index.ToString(CultureInfo.InvariantCulture) + " is of a kind the schema does not have.");
-                }
+                WriteRecord(record, ++index, output);
+        }
 
-                output.Write('\n');
+        /// <summary>The header line. Written first, so the streaming reducer (which knows its counters after reading the capture once) calls it before the records.</summary>
+        public static void WriteHeader(SignatureHeader header, TextWriter output)
+        {
+            ArgumentNullException.ThrowIfNull(header);
+            ArgumentNullException.ThrowIfNull(output);
+            output.Write(Header(header));
+            output.Write('\n');
+        }
+
+        /// <summary>One record's line. <paramref name="index"/> is its place in the file, for the error that names the record and never its text.</summary>
+        public static void WriteRecord(SignatureRecord record, int index, TextWriter output)
+        {
+            ArgumentNullException.ThrowIfNull(record);
+            ArgumentNullException.ThrowIfNull(output);
+            switch (record)
+            {
+                case PacketRecord p:
+                    output.Write(Packet(p, index));
+                    break;
+                case MarkerRecord m:
+                    output.Write("{\"k\":\"mark\",\"t\":" + Int(m.T) + ",\"name\":" + Token(m.Name, MarkerPattern, "marker name", index) + "}");
+                    break;
+                default:
+                    throw new InvalidOperationException("Record " + index.ToString(CultureInfo.InvariantCulture) + " is of a kind the schema does not have.");
             }
+
+            output.Write('\n');
         }
 
         public static string ToText(SignatureFile file)
@@ -130,6 +143,8 @@ namespace Halcyon.WireCompare.Signature
             b.Append(",\"viewer\":").Append(Token(h.Viewer, ViewerPattern, "viewer build", 0));
             b.Append(",\"halcyon\":").Append(Token(h.HalcyonCommit, CommitPattern, "Halcyon commit", 0));
             b.Append(",\"date\":").Append(Token(h.Date, DatePattern, "date", 0));
+            // Every position in the file is relative to the owner's first own position of the run: no absolute position is written.
+            b.Append(",\"positions\":\"relative\"");
             b.Append(",\"packets\":").Append(Int(h.Packets));
             b.Append(",\"skipped\":").Append(Int(h.Skipped));
             b.Append(",\"fragments\":").Append(Int(h.Fragments));
@@ -240,6 +255,10 @@ namespace Halcyon.WireCompare.Signature
                         b.Append(",\"max\":").Append((f.IntMax ?? 0).ToString(CultureInfo.InvariantCulture));
                     }
 
+                    break;
+
+                case FieldKind.Count:
+                    b.Append(",\"d\":").Append(Int(f.Distinct));
                     break;
 
                 case FieldKind.Alias:
@@ -499,6 +518,10 @@ namespace Halcyon.WireCompare.Signature
                     shape.IntMin = min.GetDecimal();
                     shape.IntMax = max.GetDecimal();
                 }
+            }
+            else if (v.TryGetProperty("d", out _))
+            {
+                shape.Kind = FieldKind.Count;
             }
             else
             {
