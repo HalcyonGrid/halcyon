@@ -60,6 +60,8 @@ written rationale; those records say plainly what is evidence and what is infere
 | 0042 | [PBR (glTF) materials: face references in the extra parameters, overrides in the render materials record, every material document checked and rewritten](0042-pbr-materials.md) | Accepted | 2026-11-20 |
 | 0043 | [Terrain PBR: a region's four materials stored beside its legacy textures, told to every viewer, their overrides served through ModifyRegion](0043-terrain-pbr.md) | Accepted | 2026-11-21 |
 | 0044 | [Names that are unique are unique by confusable skeleton, each within its own set](0044-names-are-unique-by-confusable-skeleton.md) | Proposed (the policy is the owner's; the mechanism awaits acceptance) | 2026-11-20 |
+| 0045 | [Region crossings: authority moves with the crossing message, the controls follow the avatar, and there is no shadow simulation](0045-region-crossings-move-authority-with-the-crossing.md) | Proposed | 2026-11-22 |
+| 0046 | [Requests between regions are signed: a secret per region from the grid server, a key per pair, a time and a nonce](0046-requests-between-regions-are-signed.md) | Proposed | 2026-11-22 |
 
 Records from 0008 onward document the 2026 modernization.
 
