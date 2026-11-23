@@ -27,6 +27,28 @@ namespace Halcyon.WireCompare.Tests
         }
 
         [Test]
+        public void A_map_with_many_distinct_keys_is_read_in_linear_time()
+        {
+            // The duplicate check of a map was a scan of the keys so far: 20k keys took 1.2 s and 80k 17 s, so one frame of a few megabytes held the driver for minutes. A hash index makes it linear.
+            (string, byte[])[] pairs = Enumerable.Range(0, 60_000).Select(i => ("k" + i.ToString(System.Globalization.CultureInfo.InvariantCulture), LeapBytes.Int(i))).ToArray();
+            byte[] bytes = LeapBytes.Cat(LeapBytes.Header, LeapBytes.Map(pairs));
+            System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
+            LlsdMap map = (LlsdMap)Llsd.ParseBinary(bytes);
+            clock.Stop();
+            Assert.That(map.Count, Is.EqualTo(60_000));
+            Assert.That(map["k59999"], Is.EqualTo(59_999));
+            Assert.That(clock.Elapsed, Is.LessThan(TimeSpan.FromSeconds(2)), "60,000 keys: quadratic code takes ten seconds and more");
+        }
+
+        [Test]
+        public void A_key_given_twice_keeps_the_last_value_and_its_first_place()
+        {
+            byte[] bytes = LeapBytes.Cat(LeapBytes.Header, LeapBytes.Map(("a", LeapBytes.Int(1)), ("b", LeapBytes.Int(2)), ("a", LeapBytes.Int(3))));
+            LlsdMap map = (LlsdMap)Llsd.ParseBinary(bytes);
+            Assert.That(map.Select(p => p.Key + "=" + p.Value), Is.EqualTo(new[] { "a=3", "b=2" }));
+        }
+
+        [Test]
         public void The_first_message_the_viewer_writes_is_read_from_its_bytes()
         {
             // <? LLSD/Binary ?>\n {pump: "4f7c0d1e-reply", data: {command: "9a8b-leap", features: {}}}
