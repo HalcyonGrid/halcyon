@@ -697,6 +697,60 @@ namespace Halcyon.IntegrationTests
             Assert.That(forbidden, Is.EqualTo(HttpStatusCode.Forbidden), "asking for the override needs the scope whatever the name");
         }
 
+        [Test]
+        public async Task ACaseOnlyRenameOfAMemberOfAnExistingLookalikePairIsNotCheckedAndAnyOtherRenameStillIs()
+        {
+            // The owner's decision (2026-11-22): a name that differs from the stored one only by case is the same name, so an operator can re-case a region whose name already looks like another's.
+            string writer = await Token(AdminScopes.RegionsWrite);
+            string suffix = Letters();
+            (HttpStatusCode firstStatus, JsonElement first) = await CreateRegion(writer, RegionBody("Marlow" + suffix));
+            Assert.That(firstStatus, Is.EqualTo(HttpStatusCode.Created), first.GetRawText());
+            string lookalike = "Mar1ow" + suffix;
+            string id = await RegionThatAlreadyHasTheName(writer, lookalike);
+
+            string recased = "MAR1OW" + suffix.ToUpperInvariant();
+            (HttpStatusCode caseOnly, JsonElement caseOnlyBody) = await Call(HttpMethod.Put, "/v1/regions/" + id, writer, new { name = recased });
+            Assert.That(caseOnly, Is.EqualTo(HttpStatusCode.OK), "a case-only change is the same name, so no look-alike check: " + caseOnlyBody.GetRawText());
+            Assert.That(caseOnlyBody.GetProperty("name").GetString(), Is.EqualTo(recased), "the stored name is the casing that was asked for");
+            Assert.That(Rows("SELECT name FROM region_definitions WHERE id = @id", ("@id", id)).Single()["name"], Is.EqualTo(recased), "and it is stored so");
+
+            // Back again, and the same name with its casing changed while another field changes with it.
+            (HttpStatusCode back, JsonElement backBody) = await Call(HttpMethod.Put, "/v1/regions/" + id, writer, new { name = "mar1ow" + suffix, enabled = false });
+            Assert.That(back, Is.EqualTo(HttpStatusCode.OK), backBody.GetRawText());
+            Assert.That(backBody.GetProperty("name").GetString(), Is.EqualTo("mar1ow" + suffix));
+            Assert.That(backBody.GetProperty("enabled").GetBoolean(), Is.False);
+
+            // A rename to a different name is a choosing, the look-alike rule applies as before, and its case does not matter: this is another look-alike of the first region's name.
+            (HttpStatusCode rename, JsonElement renameBody) = await Call(HttpMethod.Put, "/v1/regions/" + id, writer, new { name = "MARL0W" + suffix.ToUpperInvariant() });
+            Assert.That(rename, Is.EqualTo(HttpStatusCode.Conflict), renameBody.GetRawText());
+            AssertNeutral(renameBody);
+            Assert.That(Rows("SELECT name FROM region_definitions WHERE id = @id", ("@id", id)).Single()["name"], Is.EqualTo("mar1ow" + suffix), "a refused rename changes nothing");
+
+            // The first region's own name in another case is not a case-only change of this region's name: it is another region's name, and it is refused as taken, as it always was.
+            (HttpStatusCode taken, JsonElement takenBody) = await Call(HttpMethod.Put, "/v1/regions/" + id, writer, new { name = "MARLOW" + suffix.ToUpperInvariant() });
+            Assert.That(taken, Is.EqualTo(HttpStatusCode.Conflict), takenBody.GetRawText());
+        }
+
+        [Test]
+        public async Task ACaseOnlyRenameOfARegionThatNowMatchesAReservedPatternIsNotCheckedAndTheOverrideIsStillJudgedFirst()
+        {
+            string writer = await Token(AdminScopes.RegionsWrite);
+            string suffix = Letters();
+            string reserved = "Halcyon " + suffix + " Bay";
+            string id = await RegionThatAlreadyHasTheName(writer, reserved);
+
+            (HttpStatusCode caseOnly, JsonElement caseOnlyBody) = await Call(HttpMethod.Put, "/v1/regions/" + id, writer, new { name = "HALCYON " + suffix.ToUpperInvariant() + " BAY" });
+            Assert.That(caseOnly, Is.EqualTo(HttpStatusCode.OK), "re-casing a name that exists is not a choosing, a reserved pattern added later included: " + caseOnlyBody.GetRawText());
+            Assert.That(caseOnlyBody.GetProperty("name").GetString(), Is.EqualTo("HALCYON " + suffix.ToUpperInvariant() + " BAY"));
+
+            (HttpStatusCode forbidden, _) = await Call(HttpMethod.Put, "/v1/regions/" + id, writer, new { name = "Halcyon " + suffix + " bay", allowReservedName = true });
+            Assert.That(forbidden, Is.EqualTo(HttpStatusCode.Forbidden), "asking for the override needs the scope whatever the name, a case-only change included");
+
+            (HttpStatusCode rename, JsonElement renameBody) = await Call(HttpMethod.Put, "/v1/regions/" + id, writer, new { name = "Halcyon " + suffix + " Cove" });
+            Assert.That(rename, Is.EqualTo(HttpStatusCode.Conflict), "another reserved name is refused as before: " + renameBody.GetRawText());
+            AssertNeutral(renameBody);
+        }
+
         // ---- status, orphans and release ----
 
         [Test]

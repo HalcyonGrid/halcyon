@@ -110,6 +110,33 @@ namespace Halcyon.Framework.Communications
             }
         }
 
+        /// <summary>
+        /// Whether a requested region name is the stored one for the purposes of an update (ADR 0044, acceptance: a name that exists is never affected): the same name after NFC, <b>or a name that differs from it only by
+        /// case</b> (the owner's decision of 2026-11-22: without it a pre-existing look-alike pair could not be re-cased, Marlow to MARLOW). Such an update chooses no name, so no look-alike or reserved check applies.
+        /// <para>The case comparison is the <b>simple</b> case folding with the invariant culture: both names are composed to NFC, each code point is mapped to its upper and back to its lower case by the invariant
+        /// mapping (one code point to one code point, surrogate pairs included, the culture of the process never read), and the results are composed again and compared ordinally. A full folding (which turns U+00DF into
+        /// "ss") is not used on purpose, because it would let a rename to a different name through the exemption: "Strasse" written with U+00DF and "STRASSE" are two names, as are the Turkish dotless i (U+0131) and dotted capital I (U+0130)
+        /// and the Latin i and I (the invariant mapping leaves both Turkish letters as they are). The same name with U+00DF and with U+1E9E is one name, the capital being the sharp s's own partner. Null is never the same name.</para>
+        /// </summary>
+        public static bool IsSameName(string stored, string requested)
+        {
+            if (stored == null || requested == null)
+                return false;
+
+            string a = NormalizeName(stored);
+            string b = NormalizeName(requested);
+            if (string.Equals(a, b, StringComparison.Ordinal))
+                return true;
+
+            return string.Equals(SimpleFold(a), SimpleFold(b), StringComparison.Ordinal);
+        }
+
+        private static string SimpleFold(string composed)
+        {
+            // Upper then lower: both are the invariant simple mappings, and the pair folds every case variant of a letter onto one form (the three Greek sigmas, for one). A mapping can break a composed sequence, so the result is composed again.
+            return NormalizeName(composed.ToUpperInvariant().ToLowerInvariant());
+        }
+
         /// <summary>The Unicode non-characters: U+FDD0 to U+FDEF, and the last two code points of every plane (U+FFFE and U+FFFF, U+1FFFE and U+1FFFF, up to U+10FFFF).</summary>
         private static bool IsNonCharacter(int value)
         {
