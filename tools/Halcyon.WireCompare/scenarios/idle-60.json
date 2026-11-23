@@ -1,0 +1,27 @@
+{
+  "name": "idle-60",
+  "purpose": "A minute of standing still: what a region sends to an avatar that does nothing (the keep-alive traffic, pings, acknowledgements, animation and terse updates of an idle avatar). The baseline every other scenario is read against.",
+  "grids": ["halcyon", "sl"],
+  "duration_seconds": 70,
+  "cache": "warm",
+  "second_avatar": false,
+  "leaves_test_space": false,
+  "space": { "radius_m": 0, "up_m": 0, "down_m": 0 },
+  "course": [],
+  "viewer_settings": {},
+  "prerequisites": [
+    "Logged in and standing in the cleared test space, with the world fully loaded (wait a minute after arrival).",
+    "No chat, no instant messages, no typing, and the viewer window in front."
+  ],
+  "steps": [
+    { "op": "mark", "name": "idle-start" },
+    { "op": "wait", "seconds": 60 },
+    { "op": "mark", "name": "idle-end" }
+  ],
+  "manual": [
+    "Stand still in the test space. Start the capture.",
+    "Type /7041 mark idle-start, then leave the keyboard and the mouse alone for 60 seconds.",
+    "Type /7041 mark idle-end, then stop the capture."
+  ],
+  "look_at": ["Messages", "Timing", "Own avatar", "Reliability"]
+}

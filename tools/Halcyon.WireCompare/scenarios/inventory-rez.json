@@ -1,0 +1,35 @@
+{
+  "name": "inventory-rez",
+  "purpose": "Open the inventory, rez one object and take it down: the inventory fetches (most travel over HTTP and are not in a signature), the object messages of a rez, the object update and kill, and the time from the owner's action to the region's answer.",
+  "grids": ["halcyon", "sl"],
+  "duration_seconds": 60,
+  "cache": "warm",
+  "second_avatar": false,
+  "leaves_test_space": false,
+  "space": { "radius_m": 4, "up_m": 3, "down_m": 0 },
+  "course": [],
+  "viewer_settings": {},
+  "prerequisites": [
+    "Land where the owner may build on both grids (the sky platform on Second Life), and a plain box in the inventory named 'wire cube' on both, or build one from the Build tool.",
+    "Logged in and standing in the test space with the world loaded; the inventory window closed."
+  ],
+  "steps": [
+    { "op": "mark", "name": "inv-open" },
+    { "op": "hand", "text": "Open the inventory (Ctrl+I) and wait until the folders have loaded. Then type /wire next.", "timeout_seconds": 120 },
+    { "op": "mark", "name": "inv-rez" },
+    { "op": "hand", "text": "Rez the wire cube on the ground in front of you (drag it from the inventory, or create a box with the Build tool). When it stands there, type /wire next.", "timeout_seconds": 90 },
+    { "op": "wait", "seconds": 5 },
+    { "op": "mark", "name": "inv-take" },
+    { "op": "hand", "text": "Take the cube down: select it and press Delete (or use Take). When it is gone, type /wire next.", "timeout_seconds": 90 },
+    { "op": "mark", "name": "inv-end" },
+    { "op": "wait", "seconds": 3 }
+  ],
+  "manual": [
+    "Stand in the test space, inventory closed. Start the capture.",
+    "Type /7041 mark inv-open, open the inventory with Ctrl+I and wait until the folders have loaded.",
+    "Type /7041 mark inv-rez, then rez the wire cube in front of you and wait 5 seconds.",
+    "Type /7041 mark inv-take, then select the cube and press Delete (or take it into the inventory).",
+    "When it is gone, type /7041 mark inv-end, wait 3 seconds, and stop the capture."
+  ],
+  "look_at": ["Messages", "Timing", "Sequence", "Shape"]
+}

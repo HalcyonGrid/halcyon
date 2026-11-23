@@ -172,7 +172,7 @@ namespace Halcyon.WireCompare.Tests
             {
                 double t = i * 100;
                 s.Pkt(t, "out", "AgentUpdate", 80, 10 + i, rel: true);
-                if (resend && i == 7)
+                if (resend)
                     s.Pkt(t + 300, "out", "AgentUpdate", 80, 10 + i, rel: true, res: true);
                 s.Pkt(t + ackMs, "in", "PacketAck", 30, i, acked: new long[] { 10 + i });
                 if (decoy)
@@ -204,8 +204,9 @@ namespace Halcyon.WireCompare.Tests
         [Test]
         public void A_resend_reuses_the_sequence_number_and_the_time_runs_from_the_first_send()
         {
-            // Packet 7 is sent at 700 ms, resent at 1000 ms, and acknowledged at 800 ms (after the first send, before the resend): the time is 100 ms in both runs.
-            CompareResult r = Cmp.Run(Acked(100, resend: true), Acked(100));
+            // Every packet is resent 300 ms after its first send, with the same sequence number, and acknowledged 400 ms after the first send (after the resend): the time is 400 ms from the first send, as in the
+            // run that never resent. Measured from the resend it would be 100 ms.
+            CompareResult r = Cmp.Run(Acked(400, resend: true), Acked(400));
             Assert.That(Cmp.Of(r, "Timing").Where(f => f.Subject.StartsWith("acknowledgement time (out)", StringComparison.Ordinal)), Is.Empty);
         }
 

@@ -456,9 +456,30 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
             return result.ExitCode;
         }
 
+        /// <summary><c>scenario list</c> and <c>scenario show NAME</c>: the kit's scenarios, read from the catalogue embedded in the tool (a name is looked up there and never opened as a path).</summary>
         private static int Scenario(string[] args, TextWriter output, TextWriter error)
         {
-            error.WriteLine("scenario is not built yet.");
+            if (args.Length == 1 && args[0] == "list")
+            {
+                output.Write(Halcyon.WireCompare.Kit.ScenarioKit.List());
+                return 0;
+            }
+
+            if (args.Length == 2 && args[0] == "show")
+            {
+                Halcyon.WireCompare.Kit.ScenarioFile scenario = Halcyon.WireCompare.Kit.ScenarioKit.Find(args[1]);
+                if (scenario == null)
+                {
+                    error.WriteLine("There is no scenario of that name in the catalogue (halcyon-wire scenario list).");
+                    return 2;
+                }
+
+                output.Write(Halcyon.WireCompare.Kit.ScenarioKit.Describe(scenario));
+                return 0;
+            }
+
+            error.WriteLine("scenario takes list, or show NAME.");
+            error.Write(Usage);
             return 2;
         }
 

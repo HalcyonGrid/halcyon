@@ -1,0 +1,36 @@
+{
+  "name": "walk-flat",
+  "purpose": "Walk forward in a straight line on level ground, stop, and walk back: the cadence of the own avatar's terse updates, the viewer's corrections, the walk and stand animations the region starts, and the control flags the viewer sends.",
+  "grids": ["halcyon", "sl"],
+  "duration_seconds": 15,
+  "cache": "warm",
+  "second_avatar": false,
+  "leaves_test_space": false,
+  "space": { "radius_m": 9, "up_m": 1, "down_m": 0 },
+  "course": [],
+  "viewer_settings": { "AlwaysRun": "0" },
+  "prerequisites": [
+    "Logged in and standing at the start point of the cleared test space, facing a direction with at least 9 metres of level ground in front of the avatar.",
+    "Always run is off (the avatar walks). With the viewer patch the driver holds the keys itself; by hand, hold W and S yourself for the stated seconds."
+  ],
+  "steps": [
+    { "op": "mark", "name": "walk-out" },
+    { "op": "move", "at": 1, "seconds": 2.5 },
+    { "op": "stop" },
+    { "op": "mark", "name": "walk-pause" },
+    { "op": "wait", "seconds": 1.5 },
+    { "op": "mark", "name": "walk-back" },
+    { "op": "move", "at": -1, "seconds": 2.5 },
+    { "op": "stop" },
+    { "op": "mark", "name": "walk-end" },
+    { "op": "wait", "seconds": 2 }
+  ],
+  "manual": [
+    "Stand at the start point, always run off. Start the capture.",
+    "Type /7041 mark walk-out, click in the world so the keyboard goes to the avatar, then hold the forward key (W) for 2.5 seconds and let go.",
+    "Type /7041 mark walk-pause and wait about 1.5 seconds.",
+    "Type /7041 mark walk-back, click in the world, hold the backward key (S) for 2.5 seconds and let go.",
+    "Type /7041 mark walk-end, wait 2 seconds, then stop the capture."
+  ],
+  "look_at": ["Own avatar", "Input", "Messages", "Timing"]
+}

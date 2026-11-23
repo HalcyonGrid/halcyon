@@ -18,6 +18,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The scenario kit (docs/wire-comparison.md): the files are embedded, so "halcyon-wire scenario" finds them wherever the tool runs and never opens a path of the user's. -->
+    <EmbeddedResource Include="scenarios\*.json" LogicalName="scenarios/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="Halcyon.WireCompare.Tests" />
   </ItemGroup>
 

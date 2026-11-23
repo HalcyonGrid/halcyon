@@ -1,0 +1,32 @@
+{
+  "name": "chat-im",
+  "purpose": "One chat line and one instant message to a second avatar: the chat messages and their echo, the typing indicators, the instant message and its delivery, with the times between them. A signature holds the kind and the length of a line and never its text, so the lines are fixed.",
+  "grids": ["halcyon", "sl"],
+  "duration_seconds": 60,
+  "cache": "warm",
+  "second_avatar": true,
+  "leaves_test_space": false,
+  "space": { "radius_m": 0, "up_m": 0, "down_m": 0 },
+  "course": [],
+  "viewer_settings": {},
+  "prerequisites": [
+    "A second avatar of your own (an alternative account) logged in on the same grid, in another viewer, anywhere: this is not for interactions with others. On Second Life use only your own second avatar.",
+    "The same two fixed lines on both grids: 'wire test line' (14 characters) in nearby chat and 'wire test im' (13 characters) as the instant message. Lengths and timings are all the signature keeps of them.",
+    "Logged in and standing in the test space with the world loaded; the instant message window to the second avatar not yet open."
+  ],
+  "steps": [
+    { "op": "mark", "name": "chat-say" },
+    { "op": "hand", "text": "Type the line  wire test line  into nearby chat and press Enter. When it shows in the chat history, type /wire next.", "timeout_seconds": 60 },
+    { "op": "mark", "name": "chat-im" },
+    { "op": "hand", "text": "Open an instant message to your second avatar and send  wire test im . When it is sent, type /wire next.", "timeout_seconds": 90 },
+    { "op": "wait", "seconds": 5 },
+    { "op": "mark", "name": "chat-end" }
+  ],
+  "manual": [
+    "Have the second avatar online. Start the capture.",
+    "Type /7041 mark chat-say, then type wire test line into nearby chat (channel 0) and press Enter.",
+    "Type /7041 mark chat-im, then open an instant message to the second avatar and send wire test im.",
+    "Wait 5 seconds, type /7041 mark chat-end, and stop the capture."
+  ],
+  "look_at": ["Messages", "Timing", "Sequence", "Reliability"]
+}
