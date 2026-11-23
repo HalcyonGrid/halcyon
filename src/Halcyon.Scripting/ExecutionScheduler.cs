@@ -627,7 +627,7 @@ namespace Halcyon.Scripting
 
                     try
                     {
-                        Halcyon.Phlox.Serialization.SerializedRuntimeState serState = Halcyon.Phlox.Serialization.SerializedRuntimeState.FromRuntimeState(script.ScriptState);
+                        Halcyon.Phlox.Serialization.SerializedRuntimeState serState = Halcyon.Phlox.Serialization.SerializedRuntimeState.FromRuntimeState(script.ScriptState, PhloxConstants.CompilerOutputVersion);
 
                         if (req.PreSerialize)
                         {

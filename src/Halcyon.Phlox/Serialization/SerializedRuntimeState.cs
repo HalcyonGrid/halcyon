@@ -76,11 +76,26 @@ namespace Halcyon.Phlox.Serialization
         [ProtoMember(21)]
         public float TotalRuntime;
 
+        /// <summary>
+        /// The compiler-output version the script was running under when the state was captured (<c>PhloxConstants.CompilerOutputVersion</c>). An optional, additive field (ADR 0047 point 3): a
+        /// state written before it existed reads as 0, which the loader takes as version 1; field numbers are never reused.
+        /// </summary>
+        [ProtoMember(22)]
+        public int CompilerOutputVersion;
+
         public SerializedRuntimeState()
         {
         }
 
 
+
+        /// <summary>The state with the compiler-output version it was captured under (what every save in the engine uses: 0 means unstamped).</summary>
+        public static SerializedRuntimeState FromRuntimeState(VM.RuntimeState state, int compilerOutputVersion)
+        {
+            SerializedRuntimeState serState = FromRuntimeState(state);
+            serState.CompilerOutputVersion = compilerOutputVersion;
+            return serState;
+        }
 
         public static SerializedRuntimeState FromRuntimeState(VM.RuntimeState state)
         {
@@ -227,6 +242,7 @@ namespace Halcyon.Phlox.Serialization
             }
 
             state.OtherRuntime = TotalRuntime;
+            state.CompilerOutputVersion = this.CompilerOutputVersion;
             state.StartTimeOnSimulator = Util.Clock.GetLongTickCount();
 
             return state;

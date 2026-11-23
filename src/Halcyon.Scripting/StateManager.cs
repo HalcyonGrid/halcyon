@@ -541,7 +541,7 @@ namespace Halcyon.Scripting
             //the execution scheduler is stopped
             foreach (KeyValuePair<UUID, Halcyon.Phlox.VM.Interpreter> script in _dirtyScripts)
             {
-                SerializedRuntimeState runstate = SerializedRuntimeState.FromRuntimeState(script.Value.ScriptState);
+                SerializedRuntimeState runstate = SerializedRuntimeState.FromRuntimeState(script.Value.ScriptState, PhloxConstants.CompilerOutputVersion);
                 _needsSaving[script.Key] = new StateDataRequest { ItemId = script.Key, RawStateData = runstate };
             }
 

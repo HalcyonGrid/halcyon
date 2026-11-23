@@ -349,7 +349,7 @@ made harmless:
 | The PID/status file, `<executable>.pid`, which every process writes even without `-pidfile` | `/data` (`HALCYON_DATA_DIR`); `-pidfile=PATH` still names it |
 | `trustednetworks.txt`, written with defaults when missing | read from `/config`; when it cannot be written the defaults apply in memory |
 | `assets/AssetSets.xml.loaded`, the marker that the default assets were stored | `/data`; without the volume they are stored again at every start |
-| Phlox's script states and compile cache, `ScriptEngines/Phlox/` | `/data/ScriptEngines/Phlox/` (script states are state worth keeping: keep the volume) |
+| Phlox's script states and compile cache, `ScriptEngines/Phlox/` | `/data/ScriptEngines/Phlox/` (script states are state worth keeping: keep the volume; the cache is in a directory per compiler-output version, `cache/v1/`, and earlier directories can be deleted: [phlox architecture](phlox/architecture.md#the-compiler-output-version)) |
 | Settings a configuration file lacks, written back with their defaults (region TOML, grid server XML) | not written when the file is read-only; the defaults apply for the run |
 | The log files `Halcyon.log`, `UserServer.log` and so on | none: the container log4net configuration has no file appender |
 | Crash reports (`save_crashes`, `crash_dir`), off by default | set `crash_dir` under `/data` if you turn them on |

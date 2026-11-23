@@ -54,6 +54,12 @@ repository and was adapted to this layout.
   deliberate decision, made in its own commit with the goldens re-recorded
   (`PHLOX_GOLDEN_UPDATE=1`) and the reason in the message. Add a corpus script, recorded
   before the change, for any behaviour you are about to touch that the corpus does not cover.
+- **A change to what the compiler emits bumps `PhloxConstants.CompilerOutputVersion`** (`src/Halcyon.Scripting`, ADR 0047
+  point 3, [architecture.md](../../docs/phlox/architecture.md#the-compiler-output-version)). The version is in the compile
+  cache's key and in every saved script state, and a state of another version starts its script as a new one.
+  `PhloxCompilerOutputGoldenTests` (in `tests/Halcyon.Scripting.Tests`) compiles this corpus with the real compiler and fails,
+  saying so, when the output differs from its committed hash: bump the version and add the hash for it in the same commit as
+  the goldens.
 - The LSL function tables (`Types/Defaults.cs`, `Glue/SyscallShim.cs`, `Glue/ISystemAPI.cs`)
   are maintained by hand, in step; `FullTests/FunctionTables.cs` checks they agree. A new
   function takes the next `TableIndex`; existing ones never change, compiled scripts store them.

@@ -635,8 +635,23 @@ namespace Halcyon.Scripting
         /// </summary>
         internal static RuntimeState AcceptState(CompiledScript script, RuntimeState state, UUID itemId)
         {
+            return AcceptState(script, state, itemId, PhloxConstants.CompilerOutputVersion);
+        }
+
+        internal static RuntimeState AcceptState(CompiledScript script, RuntimeState state, UUID itemId, int currentCompilerOutputVersion)
+        {
             if (state == null)
                 return null;
+
+            // The compiler stamp (ADR 0047 point 3), before anything else is read from the state: a state captured on code from another compiler is not used. No version (0) is a state saved before
+            // the stamp existed, by the compiler that became version 1.
+            int stateVersion = state.CompilerOutputVersion == 0 ? 1 : state.CompilerOutputVersion;
+            if (stateVersion != currentCompilerOutputVersion)
+            {
+                _log.DebugFormat("[Phlox]: The saved state of script item {0} (asset {1}) was captured under compiler output version {2} and this region's compiler is version {3}: the state is not used and the script starts as a new one.",
+                    itemId, script?.AssetId, state.CompilerOutputVersion, currentCompilerOutputVersion);
+                return null;
+            }
 
             string problem = RuntimeStateValidator.Check(script, state);
             if (problem == null)
