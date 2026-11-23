@@ -1,9 +1,11 @@
 using System;
+using System.Linq;
 using Halcyon.Framework;
 using Halcyon.Phlox.Serialization;
 using Halcyon.Phlox.Types;
 using Halcyon.Phlox.VM;
 using Halcyon.Region.Framework.Interfaces;
+using Halcyon.Testing;
 using LibreMetaverse;
 using NUnit.Framework;
 
@@ -49,17 +51,39 @@ namespace Halcyon.Scripting.Tests
         private ExecutionScheduler _scheduler;
         private StateManager _states;
         private Interpreter _script;
+        private string _stateDirectory;
+        private readonly System.Collections.Generic.List<StateManager> _opened = new System.Collections.Generic.List<StateManager>();
+
+        private static CompiledScript Compiled()
+        {
+            return new CompiledScript { ByteCode = new byte[16], ConstPool = new object[0], StateEvents = new[] { new EventInfo[0] }, NumGlobals = 0, AssetId = UUID.Random() };
+        }
+
+        /// <summary>A scheduler and its state manager over the state file of this test's own directory: the same directory again is a restart of the region.</summary>
+        private ExecutionScheduler Start(out StateManager states)
+        {
+            ExecutionScheduler scheduler = new ExecutionScheduler(() => { }, null, new NoComms());
+            states = new StateManager(scheduler, _stateDirectory);
+            scheduler.StateManager = states;
+            _opened.Add(states);
+            return scheduler;
+        }
 
         [SetUp]
         public void SetUp()
         {
-            _scheduler = new ExecutionScheduler(() => { }, null, new NoComms());
-            _states = new StateManager(_scheduler);
-            _scheduler.StateManager = _states;
-            CompiledScript compiled = new CompiledScript { ByteCode = new byte[16], ConstPool = new object[0], StateEvents = new[] { new EventInfo[0] }, NumGlobals = 0, AssetId = UUID.Random() };
-            _script = new Interpreter(compiled, new Shim()) { ItemId = UUID.Random() };
+            _stateDirectory = TestTemp.NewDirectory("script-states");
+            _scheduler = Start(out _states);
+            _script = new Interpreter(Compiled(), new Shim()) { ItemId = UUID.Random() };
             _script.ScriptState.RunState = RuntimeState.Status.Waiting;
             _scheduler.AddLoadedScript(_script);
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            foreach (StateManager states in _opened)
+                states.Stop();   // writes what is pending and closes the state file
         }
 
         private void Change(EnableDisableFlag flag)
@@ -96,6 +120,98 @@ namespace Halcyon.Scripting.Tests
             Change(EnableDisableFlag.ParcelDisable);
 
             Assert.That(_states.PendingSave(_script.ItemId), Is.Null, "the box is as it was; the parcel's disable is not stored");
+        }
+
+        [Test]
+        public void AStoppedScriptIsStillStoppedAfterARestart()
+        {
+            Change(EnableDisableFlag.GeneralDisable);
+            _states.Start();
+            _states.Stop();
+
+            Start(out StateManager restarted);
+            RuntimeState loaded = restarted.LoadStateFromDisk(_script.ItemId);
+
+            Assert.That(loaded, Is.Not.Null);
+            Assert.That(loaded.GeneralEnable, Is.False, "the script came back running before the box was stored");
+        }
+
+        /// <summary>What a Shift-copy of a stopped script goes through: loaded with no state of its own and with the box off.</summary>
+        private Interpreter ShiftCopyOfAStoppedScript()
+        {
+            Interpreter copy = new Interpreter(Compiled(), new Shim()) { ItemId = UUID.Random() };
+            copy.ScriptState.RunState = RuntimeState.Status.Running;
+            _scheduler.PostStateEntryOnLoad(copy, true);
+            _scheduler.AddLoadedScript(copy);
+            _scheduler.DisableOnLoad(copy);
+            while (_scheduler.DoNextStateRequest()) { }
+            return copy;
+        }
+
+        [Test]
+        public void TheShiftCopyOfAStoppedScriptIsSavedWithTheBoxOff()
+        {
+            Interpreter copy = ShiftCopyOfAStoppedScript();
+
+            SerializedRuntimeState saved = _states.PendingSave(copy.ItemId);
+            Assert.That(saved, Is.Not.Null, "a copy that never executes marks nothing as changed; the load asks for its state");
+            Assert.That(saved.Enabled, Is.False);
+        }
+
+        [Test]
+        public void TheShiftCopyOfAStoppedScriptIsStillStoppedAfterARestartAndHasItsStateEntryWaiting()
+        {
+            Interpreter copy = ShiftCopyOfAStoppedScript();
+            _states.Start();
+            _states.Stop();
+
+            Start(out StateManager restarted);
+            RuntimeState loaded = restarted.LoadStateFromDisk(copy.ItemId);
+
+            Assert.That(loaded, Is.Not.Null, "without a row the copy starts as a new script and runs");
+            Assert.That(loaded.GeneralEnable, Is.False);
+            Assert.That(loaded.EventQueue.Select(e => e.EventType), Is.EqualTo(new[] { SupportedEventList.Events.STATE_ENTRY }),
+                "its state_entry is in the saved state, so it runs when the script is started");
+        }
+
+        [Test]
+        public void AScriptThatStartsRunningPostsItsStateEntryToTheEventLoopAsBefore()
+        {
+            Interpreter fresh = new Interpreter(Compiled(), new Shim()) { ItemId = UUID.Random() };
+
+            _scheduler.PostStateEntryOnLoad(fresh, false);
+
+            Assert.That(fresh.ScriptState.EventQueue, Is.Empty, "the event loop delivers it");
+        }
+
+        [Test]
+        public void ChangingTheBoxToWhatItAlreadyIsAsksForNoState()
+        {
+            Change(EnableDisableFlag.GeneralEnable);
+
+            Assert.That(_states.PendingSave(_script.ItemId), Is.Null, "the script was running and still is: nothing changed");
+        }
+
+        [Test]
+        public void ChangingTheBoxTwiceBeforeTheStateIsTakenAsksOnce()
+        {
+            _scheduler.ChangeEnabledStatus(_script.ItemId, EnableDisableFlag.GeneralDisable);
+            Assert.That(_scheduler.DoEnableDisable(), Is.True);
+            _scheduler.ChangeEnabledStatus(_script.ItemId, EnableDisableFlag.GeneralEnable);
+            Assert.That(_scheduler.DoEnableDisable(), Is.True);
+
+            Assert.That(_scheduler.PendingStateRequestCount, Is.EqualTo(1), "one capture holds the box as it is when the capture is taken");
+            while (_scheduler.DoNextStateRequest()) { }
+            Assert.That(_states.PendingSave(_script.ItemId).Enabled, Is.True, "and the box as it is then");
+        }
+
+        [Test]
+        public void AChangeAfterTheStateWasTakenAsksAgain()
+        {
+            Change(EnableDisableFlag.GeneralDisable);
+            Change(EnableDisableFlag.GeneralEnable);
+
+            Assert.That(_states.PendingSave(_script.ItemId).Enabled, Is.True);
         }
     }
 }
