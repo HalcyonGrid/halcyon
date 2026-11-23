@@ -31,6 +31,12 @@ namespace Halcyon.WireCompare.Signature
         /// <summary>The messages whose byte lengths (the terrain patch, the overlay, the handshake's names) fingerprint the region.</summary>
         private static readonly HashSet<string> LengthsDropped = new HashSet<string>(StringComparer.Ordinal) { "LayerData", "ParcelOverlay", "RegionHandshake" };
 
+        /// <summary>True for a message that <c>--share-safe</c> strips (its size, its block counts, its fields or its lengths): the comparer does not take a missing field of such a message for a default.</summary>
+        public static bool Strips(string message)
+        {
+            return Counted.ContainsKey(message) || LengthsDropped.Contains(message);
+        }
+
         /// <summary>Drops what a region shows from one packet's record.</summary>
         public static void Apply(string message, PacketRecord record)
         {

@@ -6,7 +6,7 @@ namespace Halcyon.WireCompare.Compare
     /// <summary>One line of the report that is not "same": what was compared, the two values as text, and the verdict. Everything in it is a number or a name of the closed vocabulary.</summary>
     internal sealed class Finding
     {
-        public string Phase { get; init; }
+        public string Phase { get; set; }
 
         public string Section { get; init; }
 
@@ -32,13 +32,31 @@ namespace Halcyon.WireCompare.Compare
         /// <summary>Free lines for the report: a diff, a list of the largest corrections. Numbers and names of the closed vocabulary only.</summary>
         public List<string> Lines { get; } = new List<string>();
 
-        public int Compared { get; set; }
+        /// <summary>Lines to print as they are in a code block: the order diff.</summary>
+        public List<string> Block { get; } = new List<string>();
+
+        /// <summary>The comparisons that were made, the same ones and the listed ones, not counting those that could not be made.</summary>
+        public int Compared
+        {
+            get
+            {
+                int n = Same;
+                foreach (Finding f in Findings)
+                {
+                    if (f.Verdict != Verdict.NotComparable)
+                        n++;
+                }
+
+                return n;
+            }
+        }
 
         public void Add(Finding f)
         {
             Findings.Add(f);
         }
 
+        /// <summary>The worst verdict of the listed findings; "same" when there are none but comparisons were made; "not comparable" when nothing could be compared.</summary>
         public Verdict Verdict
         {
             get
@@ -48,9 +66,9 @@ namespace Halcyon.WireCompare.Compare
                     v = VerdictText.Worse(v, f.Verdict);
                 if (v == Verdict.NotComparable && Same > 0)
                     return Verdict.Same;
-                if (v == Verdict.Same || v == Verdict.NotComparable)
+                if (v == Verdict.Tolerable || v == Verdict.Different)
                     return v;
-                return v;
+                return Verdict.NotComparable;
             }
         }
     }
@@ -80,6 +98,9 @@ namespace Halcyon.WireCompare.Compare
 
         /// <summary>Every finding that is not "same", across phases and sections, in report order.</summary>
         public IReadOnlyList<Finding> Findings { get; init; } = Array.Empty<Finding>();
+
+        /// <summary>One line for the terminal: the verdict and the counts.</summary>
+        public string Summary { get; init; } = string.Empty;
 
         /// <summary>Warnings the header of the report carries.</summary>
         public IReadOnlyList<string> Warnings { get; init; } = Array.Empty<string>();

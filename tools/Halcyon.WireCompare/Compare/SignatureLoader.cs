@@ -1,16 +1,273 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
+using System.Linq;
 using Halcyon.WireCompare.Signature;
 
 namespace Halcyon.WireCompare.Compare
 {
-    /// <summary>What the comparer keeps of one signature, built a record at a time.</summary>
+    /// <summary>A packet, kept in a few words: the comparer holds hundreds of thousands of them, and everything it needs of a packet's shape is gathered while the signature is read.</summary>
+    internal readonly struct Pk
+    {
+        public Pk(long t, int name, bool outbound, int circuit, long sequence, bool reliable, bool resent, int size, int appendedAcks, bool repeated)
+        {
+            T = t;
+            Name = name;
+            Outbound = outbound;
+            Circuit = circuit;
+            Sequence = sequence;
+            Reliable = reliable;
+            Resent = resent;
+            Size = size;
+            AppendedAcks = appendedAcks;
+            Repeated = repeated;
+        }
+
+        public long T { get; }
+
+        /// <summary>An index into <see cref="RunData.Names"/>.</summary>
+        public int Name { get; }
+
+        public bool Outbound { get; }
+
+        public int Circuit { get; }
+
+        public long Sequence { get; }
+
+        public bool Reliable { get; }
+
+        public bool Resent { get; }
+
+        /// <summary>Wire bytes, or -1 when the signature does not hold the size (a share-safe one drops it for some messages).</summary>
+        public int Size { get; }
+
+        public int AppendedAcks { get; }
+
+        /// <summary>True when this sequence number was already seen on the circuit in this direction.</summary>
+        public bool Repeated { get; }
+    }
+
+    internal sealed class PhaseInfo
+    {
+        /// <summary>The marker's name, numbered (<c>walk#2</c>) when it comes again; <c>start</c> for the span before the first marker.</summary>
+        public string Name { get; init; }
+
+        /// <summary>The first packet of the phase and one past the last.</summary>
+        public int First { get; set; }
+
+        public int End { get; set; }
+
+        /// <summary>Microseconds, from the run's first packet.</summary>
+        public long StartT { get; set; }
+
+        public long EndT { get; set; }
+
+        public bool Contains(int packetIndex)
+        {
+            return packetIndex >= First && packetIndex < End;
+        }
+
+        public double Seconds => Math.Max(0, EndT - StartT) / 1_000_000.0;
+    }
+
+    /// <summary>The time from a reliable packet's first send to the first packet that acknowledges it.</summary>
+    internal readonly struct AckEvent
+    {
+        public AckEvent(int packetIndex, bool outbound, double milliseconds)
+        {
+            PacketIndex = packetIndex;
+            Outbound = outbound;
+            Milliseconds = milliseconds;
+        }
+
+        /// <summary>The packet that was acknowledged: its phase is the event's.</summary>
+        public int PacketIndex { get; }
+
+        public bool Outbound { get; }
+
+        public double Milliseconds { get; }
+    }
+
+    internal sealed class RequestEvent
+    {
+        public int PacketIndex { get; init; }
+
+        public int Pair { get; init; }
+
+        public bool Answered { get; set; }
+
+        public double Milliseconds { get; set; }
+    }
+
+    internal readonly struct FlagSample
+    {
+        public FlagSample(int packetIndex, long t, uint flags)
+        {
+            PacketIndex = packetIndex;
+            T = t;
+            Flags = flags;
+        }
+
+        public int PacketIndex { get; }
+
+        public long T { get; }
+
+        public uint Flags { get; }
+    }
+
+    internal readonly struct ValueEvent
+    {
+        public ValueEvent(int packetIndex, long t, long value)
+        {
+            PacketIndex = packetIndex;
+            T = t;
+            Value = value;
+        }
+
+        public int PacketIndex { get; }
+
+        public long T { get; }
+
+        public long Value { get; }
+    }
+
+    internal sealed class AnimationEvent
+    {
+        public int PacketIndex { get; init; }
+
+        public string[] Names { get; init; }
+    }
+
+    /// <summary>What a message's fields looked like over a phase: for each field, in how many packets it was written, and whether it was one constant number throughout.</summary>
+    internal sealed class MessageAgg
+    {
+        public int Packets { get; set; }
+
+        public Dictionary<string, FieldAgg> Fields { get; } = new Dictionary<string, FieldAgg>(StringComparer.Ordinal);
+
+        public void Merge(MessageAgg other)
+        {
+            Packets += other.Packets;
+            foreach (KeyValuePair<string, FieldAgg> f in other.Fields)
+            {
+                if (Fields.TryGetValue(f.Key, out FieldAgg mine))
+                    mine.Merge(f.Value);
+                else
+                    Fields[f.Key] = f.Value.Copy();
+            }
+        }
+    }
+
+    internal sealed class FieldAgg
+    {
+        /// <summary>Packets of the message in which the field is written (not at its default in some block).</summary>
+        public int Present { get; set; }
+
+        /// <summary>True while every packet that has the field has it as one number (distinct count 1, minimum equal to maximum) and the same one.</summary>
+        public bool Constant { get; set; } = true;
+
+        public bool HasValue { get; set; }
+
+        public double Value { get; set; }
+
+        public void Add(FieldShape f)
+        {
+            Present++;
+            if (f.Kind != FieldKind.Number || f.Distinct != 1)
+            {
+                Constant = false;
+                return;
+            }
+
+            double min = f.IsFloat ? f.FloatMin ?? 0 : (double)(f.IntMin ?? 0);
+            double max = f.IsFloat ? f.FloatMax ?? 0 : (double)(f.IntMax ?? 0);
+            if (min != max)
+            {
+                Constant = false;
+                return;
+            }
+
+            Take(min);
+        }
+
+        private void Take(double value)
+        {
+            if (!HasValue)
+            {
+                HasValue = true;
+                Value = value;
+            }
+            else if (Value != value)
+            {
+                Constant = false;
+            }
+        }
+
+        public void Merge(FieldAgg other)
+        {
+            Present += other.Present;
+            if (!other.Constant)
+                Constant = false;
+            if (other.HasValue)
+                Take(other.Value);
+        }
+
+        public FieldAgg Copy()
+        {
+            return new FieldAgg { Present = Present, Constant = Constant, HasValue = HasValue, Value = Value };
+        }
+    }
+
+    /// <summary>What the comparer keeps of one signature, built a record at a time (the signature itself is never held).</summary>
     internal sealed class RunData
     {
         public SignatureHeader Header { get; set; }
 
+        public List<string> Names { get; } = new List<string>();
+
+        public List<Pk> Packets { get; } = new List<Pk>();
+
+        /// <summary>Phase 0 is <c>start</c>, the span before the first marker; every marker begins the next.</summary>
+        public List<PhaseInfo> Phases { get; } = new List<PhaseInfo>();
+
         public List<OwnSample> Own { get; } = new List<OwnSample>();
+
+        public List<AckEvent> Acks { get; } = new List<AckEvent>();
+
+        /// <summary>Reliable packets that no packet acknowledged, by the index of the packet and its direction.</summary>
+        public List<AckEvent> Unacknowledged { get; } = new List<AckEvent>();
+
+        public List<RequestEvent> Requests { get; } = new List<RequestEvent>();
+
+        /// <summary>The control flags of every AgentUpdate the viewer sent.</summary>
+        public List<FlagSample> Flags { get; } = new List<FlagSample>();
+
+        public List<ValueEvent> AlwaysRun { get; } = new List<ValueEvent>();
+
+        public List<AnimationEvent> Animations { get; } = new List<AnimationEvent>();
+
+        /// <summary>For each phase, the fields of each message.</summary>
+        public List<Dictionary<string, MessageAgg>> Shapes { get; } = new List<Dictionary<string, MessageAgg>>();
+
+        /// <summary>The time of the last record, in microseconds.</summary>
+        public long LastT { get; set; }
+
+        /// <summary>Records whose time is earlier than the one before.</summary>
+        public int OutOfOrder { get; set; }
+
+        /// <summary>Lines of a kind this comparer does not read (a later schema's records).</summary>
+        public int UnknownKinds { get; set; }
+
+        /// <summary>Packets whose message name is not one of the library's: counted, never printed.</summary>
+        public int UnrecognisedNames { get; set; }
+
+        public bool HasMarkers => Phases.Count > 1;
+
+        public string Name(int id)
+        {
+            return Names[id];
+        }
     }
 
     internal sealed class LoadedRun
@@ -21,11 +278,412 @@ namespace Halcyon.WireCompare.Compare
         public string Refusal { get; init; }
     }
 
+    /// <summary>A limit of the reader was reached: the signature is not read any further.</summary>
+    internal sealed class LoadLimitException : Exception
+    {
+        public LoadLimitException(string message)
+            : base(message)
+        {
+        }
+    }
+
+    /// <summary>
+    /// Wraps a reader so that no line is longer than <see cref="Thresholds.MaxLineChars"/> and no more than <see cref="Thresholds.MaxBytes"/> characters are read: a file that never ends, or a line that
+    /// never ends, stops the read instead of filling the memory.
+    /// </summary>
+    internal sealed class BoundedReader : TextReader
+    {
+        private readonly TextReader _inner;
+        private long _read;
+
+        public BoundedReader(TextReader inner)
+        {
+            _inner = inner;
+        }
+
+        public override int Peek()
+        {
+            return _inner.Peek();
+        }
+
+        public override int Read()
+        {
+            return _inner.Read();
+        }
+
+        public override string ReadLine()
+        {
+            System.Text.StringBuilder line = null;
+            int c;
+            while ((c = _inner.Read()) >= 0)
+            {
+                if (++_read > Thresholds.MaxBytes)
+                    throw new LoadLimitException("size");
+                if (c == '\n')
+                    return Finish(line);
+                line ??= new System.Text.StringBuilder();
+                if (line.Length >= Thresholds.MaxLineChars)
+                    throw new LoadLimitException("line");
+                line.Append((char)c);
+            }
+
+            return line == null ? null : Finish(line);
+        }
+
+        private static string Finish(System.Text.StringBuilder line)
+        {
+            if (line == null)
+                return string.Empty;
+            if (line.Length > 0 && line[^1] == '\r')
+                line.Length--;
+            return line.ToString();
+        }
+    }
+
     internal static class SignatureLoader
     {
         public static LoadedRun Load(TextReader reader, Vocabulary vocabulary)
         {
-            return new LoadedRun { Refusal = "The loader is not built yet." };
+            RunData run = new RunData();
+            Builder builder = new Builder(run, vocabulary);
+            ReadSummary summary;
+            try
+            {
+                summary = SignatureReader.Stream(new BoundedReader(reader), builder.OnHeader, builder.OnRecord);
+            }
+            catch (LoadLimitException e)
+            {
+                return Refused(e.Message switch
+                {
+                    "line" => "it holds a line longer than the limit (" + Thresholds.MaxLineChars.ToString(CultureInfo.InvariantCulture) + " characters).",
+                    "size" => "it is larger than the limit.",
+                    "records" => "it holds more than " + Thresholds.MaxRecords.ToString(CultureInfo.InvariantCulture) + " records.",
+                    "phases" => "it holds more than " + Thresholds.MaxPhases.ToString(CultureInfo.InvariantCulture) + " phases (markers).",
+                    _ => "it is beyond a limit of the reader.",
+                });
+            }
+
+            if (!summary.HeaderSeen || run.Header == null)
+                return Refused("it has no header.");
+            if (summary.UnsupportedSchema != null)
+            {
+                return Refused("its header says schema " + summary.UnsupportedSchema.Value.ToString(CultureInfo.InvariantCulture) + "; this tool reads schema "
+                    + SignatureHeader.CurrentSchema.ToString(CultureInfo.InvariantCulture) + " only (positions and sequence numbers changed meaning between schemas). Reduce the capture again.");
+            }
+
+            builder.Finish();
+            if (run.Packets.Count < run.Header.Packets)
+                return Refused("it is truncated: its header counts more packets than the file holds.");
+            if (run.Packets.Count > run.Header.Packets)
+                return Refused("it holds more packets than its header counts.");
+            if (summary.Rejected > 0 || builder.Malformed > 0)
+                return Refused("it holds lines that are damaged or outside the closed schema (the lines are not shown).");
+
+            run.UnknownKinds = summary.UnknownKinds;
+            return new LoadedRun { Run = run };
+        }
+
+        private static LoadedRun Refused(string reason)
+        {
+            return new LoadedRun { Refusal = reason };
+        }
+
+        /// <summary>Takes the records one at a time and keeps what the comparison needs of them.</summary>
+        private sealed class Builder
+        {
+            private readonly RunData _run;
+            private readonly Vocabulary _vocabulary;
+            private readonly Dictionary<string, int> _nameIds = new Dictionary<string, int>(StringComparer.Ordinal);
+            private readonly Dictionary<(int circuit, bool outbound, long sequence), int> _sends = new Dictionary<(int, bool, long), int>();
+            private readonly List<(long t, int index, bool reliable, bool acked, bool outbound)> _sendList = new List<(long, int, bool, bool, bool)>();
+            private readonly Dictionary<(int pair, int circuit), Queue<RequestEvent>> _open = new Dictionary<(int, int), Queue<RequestEvent>>();
+            private readonly Dictionary<(string name, bool outbound), List<int>> _asRequest = new Dictionary<(string, bool), List<int>>();
+            private readonly Dictionary<(string name, bool outbound), List<int>> _asResponse = new Dictionary<(string, bool), List<int>>();
+            private readonly Dictionary<string, int> _markerCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+            private int _records;
+            private int _segment = -1;
+            private int _lastOwnCircuit = -1;
+            private bool _newOrigin;
+            private long _previousT = long.MinValue;
+            private HashSet<string> _previousAnimations = new HashSet<string>(StringComparer.Ordinal);
+
+            public Builder(RunData run, Vocabulary vocabulary)
+            {
+                _run = run;
+                _vocabulary = vocabulary;
+                for (int i = 0; i < ResponsePairs.All.Count; i++)
+                {
+                    ResponsePair p = ResponsePairs.All[i];
+                    Add(_asRequest, (p.Request, p.RequestOut), i);
+                    Add(_asResponse, (p.Response, !p.RequestOut), i);
+                }
+            }
+
+            /// <summary>Own updates whose numbers are not the three, three, three finite numbers the reducer writes.</summary>
+            public int Malformed { get; private set; }
+
+            private static void Add(Dictionary<(string, bool), List<int>> map, (string, bool) key, int pair)
+            {
+                if (!map.TryGetValue(key, out List<int> list))
+                    map[key] = list = new List<int>();
+                list.Add(pair);
+            }
+
+            public void OnHeader(SignatureHeader header)
+            {
+                _run.Header = header;
+                _run.Phases.Add(new PhaseInfo { Name = "start" });
+                _run.Shapes.Add(new Dictionary<string, MessageAgg>(StringComparer.Ordinal));
+            }
+
+            public void OnRecord(SignatureRecord record)
+            {
+                if (_run.Header == null)
+                    return;
+                if (++_records > Thresholds.MaxRecords)
+                    throw new LoadLimitException("records");
+                if (record.T < _previousT)
+                    _run.OutOfOrder++;
+                _previousT = record.T;
+                if (record.T > _run.LastT)
+                    _run.LastT = record.T;
+
+                switch (record)
+                {
+                    case MarkerRecord marker:
+                        NewPhase(marker);
+                        break;
+                    case OwnOriginRecord:
+                        _newOrigin = true;
+                        break;
+                    case PacketRecord packet:
+                        Packet(packet);
+                        break;
+                }
+            }
+
+            private void NewPhase(MarkerRecord marker)
+            {
+                if (_run.Phases.Count >= Thresholds.MaxPhases)
+                    throw new LoadLimitException("phases");
+                PhaseInfo current = _run.Phases[^1];
+                current.End = _run.Packets.Count;
+                current.EndT = Math.Max(marker.T, current.StartT);
+                _markerCounts.TryGetValue(marker.Name, out int seen);
+                _markerCounts[marker.Name] = ++seen;
+                string name = seen == 1 ? marker.Name : marker.Name + "#" + seen.ToString(CultureInfo.InvariantCulture);
+                _run.Phases.Add(new PhaseInfo { Name = name, First = _run.Packets.Count, StartT = marker.T });
+                _run.Shapes.Add(new Dictionary<string, MessageAgg>(StringComparer.Ordinal));
+            }
+
+            public void Finish()
+            {
+                PhaseInfo last = _run.Phases[^1];
+                last.End = _run.Packets.Count;
+                last.EndT = Math.Max(_run.LastT, last.StartT);
+                foreach ((long t, int index, bool reliable, bool acked, bool outbound) send in _sendList)
+                {
+                    if (send.reliable && !send.acked)
+                        _run.Unacknowledged.Add(new AckEvent(send.index, send.outbound, 0));
+                }
+            }
+
+            private int NameId(string name)
+            {
+                if (!_nameIds.TryGetValue(name, out int id))
+                {
+                    id = _run.Names.Count;
+                    _run.Names.Add(name);
+                    _nameIds[name] = id;
+                }
+
+                return id;
+            }
+
+            private void Packet(PacketRecord p)
+            {
+                int index = _run.Packets.Count;
+                string name = _vocabulary.Message(p.Name);
+                if (name == Vocabulary.Unrecognised)
+                    _run.UnrecognisedNames++;
+                bool outbound = p.Dir == "out";
+
+                // Every packet is a send of its own sequence number on its circuit in its direction: the first is the send, the later ones with the same number are resends or repeats.
+                (int, bool, long) key = (p.Circuit, outbound, p.Sequence);
+                bool repeated = _sends.ContainsKey(key);
+                if (!repeated)
+                {
+                    _sends[key] = _sendList.Count;
+                    _sendList.Add((p.T, index, p.Reliable, false, outbound));
+                }
+
+                // The acknowledgements this packet carries, of the other direction's numbers on this circuit.
+                foreach (long acked in p.Acked)
+                {
+                    if (_sends.TryGetValue((p.Circuit, !outbound, acked), out int at))
+                    {
+                        (long t, int sentIndex, bool reliable, bool done, bool sentOut) send = _sendList[at];
+                        if (send.reliable && !send.done)
+                        {
+                            _sendList[at] = (send.t, send.sentIndex, send.reliable, true, send.sentOut);
+                            double ms = (p.T - send.t) / 1000.0;
+                            if (ms >= 0)
+                                _run.Acks.Add(new AckEvent(send.sentIndex, send.sentOut, ms));
+                        }
+                    }
+                }
+
+                _run.Packets.Add(new Pk(p.T, NameId(name), outbound, p.Circuit, p.Sequence, p.Reliable, p.Resent, p.Size ?? -1, p.Acks, repeated));
+
+                if (name != Vocabulary.Unrecognised && name != "?")
+                {
+                    Requests(name, outbound, p, index);
+                    Shape(name, p);
+                    Specific(name, outbound, p, index);
+                }
+
+                if (p.Own != null)
+                    Own(p, index);
+            }
+
+            private void Requests(string name, bool outbound, PacketRecord p, int index)
+            {
+                if (_asRequest.TryGetValue((name, outbound), out List<int> asked))
+                {
+                    foreach (int pair in asked)
+                    {
+                        if (!_open.TryGetValue((pair, p.Circuit), out Queue<RequestEvent> queue))
+                            _open[(pair, p.Circuit)] = queue = new Queue<RequestEvent>();
+                        RequestEvent request = new RequestEvent { PacketIndex = index, Pair = pair };
+                        _run.Requests.Add(request);
+                        if (queue.Count < 100_000)
+                            queue.Enqueue(request);
+                    }
+                }
+
+                if (_asResponse.TryGetValue((name, outbound), out List<int> answered))
+                {
+                    foreach (int pair in answered)
+                    {
+                        if (_open.TryGetValue((pair, p.Circuit), out Queue<RequestEvent> queue) && queue.Count > 0)
+                        {
+                            RequestEvent request = queue.Dequeue();
+                            request.Answered = true;
+                            long requestT = _run.Packets[request.PacketIndex].T;
+                            request.Milliseconds = Math.Max(0, (p.T - requestT) / 1000.0);
+                        }
+                    }
+                }
+            }
+
+            private void Shape(string name, PacketRecord p)
+            {
+                Dictionary<string, MessageAgg> phase = _run.Shapes[^1];
+                if (!phase.TryGetValue(name, out MessageAgg agg))
+                    phase[name] = agg = new MessageAgg();
+                agg.Packets++;
+                foreach (BlockShape block in p.Shape)
+                {
+                    if (!_vocabulary.IsBlock(block.Name))
+                        continue;
+                    foreach (FieldShape field in block.Fields)
+                    {
+                        if (!_vocabulary.IsField(field.Name))
+                            continue;
+                        string fieldKey = block.Name + "." + field.Name;
+                        if (!agg.Fields.TryGetValue(fieldKey, out FieldAgg f))
+                            agg.Fields[fieldKey] = f = new FieldAgg();
+                        f.Add(field);
+                    }
+                }
+            }
+
+            /// <summary>The value of a number field the signature writes, 0 when the field is absent (an absent field is at its default).</summary>
+            private static long NumberOf(PacketRecord p, string block, string field)
+            {
+                foreach (BlockShape b in p.Shape)
+                {
+                    if (b.Name != block)
+                        continue;
+                    foreach (FieldShape f in b.Fields)
+                    {
+                        if (f.Name == field && f.Kind == FieldKind.Number && !f.IsFloat && f.IntMin is decimal v && v >= 0 && v <= uint.MaxValue)
+                            return (long)v;
+                    }
+                }
+
+                return 0;
+            }
+
+            private void Specific(string name, bool outbound, PacketRecord p, int index)
+            {
+                switch (name)
+                {
+                    case "AgentUpdate" when outbound:
+                        _run.Flags.Add(new FlagSample(index, p.T, (uint)NumberOf(p, "AgentData", "ControlFlags")));
+                        break;
+                    case "SetAlwaysRun" when outbound:
+                        _run.AlwaysRun.Add(new ValueEvent(index, p.T, NumberOf(p, "AgentData", "AlwaysRun")));
+                        break;
+                    case "AvatarAnimation" when !outbound:
+                        OwnAnimation(p, index);
+                        break;
+                }
+            }
+
+            private void OwnAnimation(PacketRecord p, int index)
+            {
+                bool self = false;
+                List<string> names = new List<string>();
+                foreach (BlockShape b in p.Shape)
+                {
+                    foreach (FieldShape f in b.Fields)
+                    {
+                        if (b.Name == "Sender" && f.Name == "ID" && f.Kind == FieldKind.Alias && f.Aliases.Any(a => a.Name == "self"))
+                            self = true;
+                        if (b.Name == "AnimationList" && f.Name == "AnimID" && f.Kind == FieldKind.Alias)
+                        {
+                            foreach (AliasRef alias in f.Aliases)
+                                names.Add(_vocabulary.Animation(alias.Name) ?? (alias.Name.StartsWith("anim:", StringComparison.Ordinal) ? Vocabulary.Unrecognised : "(other)"));
+                        }
+                    }
+                }
+
+                if (self)
+                    _run.Animations.Add(new AnimationEvent { PacketIndex = index, Names = names.ToArray() });
+            }
+
+            private void Own(PacketRecord p, int index)
+            {
+                OwnUpdate o = p.Own;
+                if (!Three(o.Position) || !Three(o.Velocity) || !Three(o.Acceleration) || !double.IsFinite(o.TimeDilation))
+                {
+                    Malformed++;
+                    return;
+                }
+
+                if (_newOrigin || _segment < 0 || p.Circuit != _lastOwnCircuit)
+                    _segment++;
+                _newOrigin = false;
+                _lastOwnCircuit = p.Circuit;
+                _run.Own.Add(new OwnSample
+                {
+                    T = p.T,
+                    PacketIndex = index,
+                    Circuit = p.Circuit,
+                    Segment = _segment,
+                    Sequence = p.Sequence,
+                    Position = o.Position.Select(v => (double)v).ToArray(),
+                    Velocity = o.Velocity.Select(v => (double)v).ToArray(),
+                    Acceleration = o.Acceleration.Select(v => (double)v).ToArray(),
+                    Dilation = o.TimeDilation,
+                });
+            }
+
+            private static bool Three(float[] values)
+            {
+                return values != null && values.Length == 3 && values.All(float.IsFinite);
+            }
         }
     }
 }
