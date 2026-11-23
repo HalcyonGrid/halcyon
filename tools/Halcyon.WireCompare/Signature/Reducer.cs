@@ -128,7 +128,7 @@ namespace Halcyon.WireCompare.Signature
                     try
                     {
                         ShapeWalker.LearnRoles(framed.Message, outbound, state);
-                        ShapeWalker.Walk(framed.Message, circuit, state, record);
+                        ShapeWalker.Walk(framed.Message, circuit, outbound, state, record);
                         if (outbound)
                             marker = MarkerIn(framed.Message, record.T);
                     }

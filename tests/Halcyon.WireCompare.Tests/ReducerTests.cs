@@ -324,6 +324,80 @@ namespace Halcyon.WireCompare.Tests
             Assert.That(p[3].Own, Is.Not.Null);
         }
 
+        private static Packet LeavingEvent(string kind, UUID agent, UUID session)
+        {
+            switch (kind)
+            {
+                case "KillObject":
+                    KillObjectPacket k = (KillObjectPacket)Packet.BuildPacket(PacketType.KillObject);
+                    k.ObjectData = new[] { new KillObjectPacket.ObjectDataBlock { ID = 4242 } };
+                    return k;
+                case "DisableSimulator":
+                    return Packet.BuildPacket(PacketType.DisableSimulator);
+                case "TeleportFinish":
+                    TeleportFinishPacket tf = (TeleportFinishPacket)Packet.BuildPacket(PacketType.TeleportFinish);
+                    tf.Info.SeedCapability = Msg.Text("http://sim.example/cap/x");
+                    return tf;
+                case "CrossedRegion":
+                    CrossedRegionPacket cr = (CrossedRegionPacket)Packet.BuildPacket(PacketType.CrossedRegion);
+                    cr.RegionData.SeedCapability = Msg.Text("http://sim.example/cap/x");
+                    return cr;
+                default:
+                    AgentMovementCompletePacket amc = (AgentMovementCompletePacket)Packet.BuildPacket(PacketType.AgentMovementComplete);
+                    amc.AgentData.AgentID = agent;
+                    amc.AgentData.SessionID = session;
+                    amc.SimData.ChannelVersion = Msg.Text("channel");
+                    return amc;
+            }
+        }
+
+        [TestCase("KillObject")]
+        [TestCase("DisableSimulator")]
+        [TestCase("TeleportFinish")]
+        [TestCase("CrossedRegion")]
+        [TestCase("AgentMovementComplete")]
+        public void A_local_id_that_was_the_owners_is_not_the_owners_after_the_owner_has_left_and_another_avatar_has_it(string kind)
+        {
+            // The owner is local id 4242 in a region, leaves it, and comes back: the region may give 4242 to somebody else. That avatar's terse block must not be written as the owner's own.
+            byte[] mine = RegionTerse.AvatarBlock(4242, new Vector3(131.25f, 77.5f, 24.125f), new Vector3(2f, 0f, 0f), Vector3.Zero, Quaternion.Identity, Vector4.UnitW);
+            byte[] someoneElse = RegionTerse.AvatarBlock(4242, new Vector3(201.5f, 33.25f, 40.75f), new Vector3(1f, 0f, 0f), Vector3.Zero, Quaternion.Identity, Vector4.UnitW);
+            UUID other = UUID.Random();
+            SignatureFile f = Login()
+                .In(Msg.ObjectUpdate(65535, (4242u, Agent, (byte)47, 0x10u)))
+                .In(Msg.Terse(65535, mine))
+                .In(LeavingEvent(kind, Agent, Session))
+                .In(Msg.ObjectUpdate(65535, (4242u, other, (byte)47, 0x20u)))
+                .In(Msg.Terse(65535, someoneElse))
+                .Reduce();
+            PacketRecord[] p = Packets(f);
+            Assert.That(p[2].Own, Is.Not.Null, "the owner's own block before it left");
+            Assert.That(p[^1].Own, Is.Null, "somebody else's block under the same local id after it left");
+            Assert.That(p[^2].Shape.Single(b => b.Name == "ObjectData").Objects.Single().Alias.Name, Is.Not.EqualTo("self"), "and the id is no longer called self");
+            Assert.That(p[1].Shape.Single(b => b.Name == "ObjectData").Objects.Single().Alias.Name, Is.EqualTo("self"), "what was written for the owner stays the owner's");
+            Assert.That(SignatureWriter.ToText(f), Does.Not.Contain("201.5"));
+        }
+
+        [Test]
+        public void The_owner_is_learned_only_from_an_inbound_avatar_and_the_own_block_must_be_an_avatar_block_from_the_region()
+        {
+            byte[] block = RegionTerse.AvatarBlock(4242, new Vector3(131.25f, 77.5f, 24.125f), new Vector3(2f, 0f, 0f), Vector3.Zero, Quaternion.Identity, Vector4.UnitW);
+            byte[] notAvatar = (byte[])block.Clone();
+            notAvatar[5] = 0;
+
+            // An update with the owner's id and the avatar's local id that is not an avatar (a prim with the id) does not make the owner known; the viewer sending one does not either.
+            SignatureFile prim = Login().In(Msg.ObjectUpdate(65535, (4242u, Agent, (byte)9, 0u))).In(Msg.Terse(65535, block)).Reduce();
+            Assert.That(Packets(prim).Select(p => p.Own), Has.All.Null, "the owner's id on a prim is not the owner's avatar");
+
+            SignatureFile outbound = Login().Out(Msg.ObjectUpdate(65535, (4242u, Agent, (byte)47, 0u))).In(Msg.Terse(65535, block)).Reduce();
+            Assert.That(Packets(outbound).Select(p => p.Own), Has.All.Null, "the region sends objects; an outbound one is nobody's say");
+
+            SignatureFile fromViewer = Login().In(Msg.ObjectUpdate(65535, (4242u, Agent, (byte)47, 0u))).Out(Msg.Terse(65535, block)).Reduce();
+            Assert.That(Packets(fromViewer).Select(p => p.Own), Has.All.Null, "a terse block going out is not the region's account of the owner");
+
+            SignatureFile flagOff = Login().In(Msg.ObjectUpdate(65535, (4242u, Agent, (byte)47, 0u))).In(Msg.Terse(65535, notAvatar)).Reduce();
+            Assert.That(Packets(flagOff).Select(p => p.Own), Has.All.Null, "a block without the avatar flag is not an avatar's");
+        }
+
         [Test]
         public void Coarse_locations_keep_only_counts()
         {

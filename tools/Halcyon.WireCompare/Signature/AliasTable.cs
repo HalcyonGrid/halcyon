@@ -95,6 +95,26 @@ namespace Halcyon.WireCompare.Signature
             slot.Role ??= role;
         }
 
+        /// <summary>Forgets one local id on a circuit: a later use of the same number is a new object (a region reuses its local ids), so it gets a new alias and not the old one's role.</summary>
+        public void ForgetLocal(int circuit, uint localId)
+        {
+            _locals.Remove((circuit, localId));
+        }
+
+        /// <summary>Forgets every local id of a circuit: the region it spoke for is gone or is a new one.</summary>
+        public void ForgetLocals(int circuit)
+        {
+            List<(int circuit, uint local)> keys = new List<(int, uint)>();
+            foreach ((int circuit, uint local) key in _locals.Keys)
+            {
+                if (key.circuit == circuit)
+                    keys.Add(key);
+            }
+
+            foreach ((int circuit, uint local) key in keys)
+                _locals.Remove(key);
+        }
+
         /// <summary>Marks a local id on a circuit as the owner's own avatar.</summary>
         public void SetSelfLocal(int circuit, uint localId)
         {
