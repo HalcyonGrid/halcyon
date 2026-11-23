@@ -84,6 +84,17 @@ namespace Halcyon.WireCompare.Tests
         // ---- the command line ----
 
         [Test]
+        public void A_checks_folder_that_does_not_exist_says_what_was_looked_for_and_not_that_a_description_is_bad()
+        {
+            string missing = Path.Combine(_kit.Checks, "no-such-folder");
+            (int code, string output, string error) = Go(new[] { "list", "--checks-dir", missing, "--results-dir", _kit.Results, "--dir", _kit.Driver });
+            Assert.That(code, Is.EqualTo(2));
+            Assert.That(error, Does.Contain("does not exist"));
+            Assert.That(error, Does.Contain("Looked for: " + missing));
+            Assert.That(error, Does.Not.Contain("closed form"));
+        }
+
+        [Test]
         public void There_is_no_unattended_option_and_asking_for_one_is_refused_with_exit_3_before_anything_is_read()
         {
             var (code, output, error) = Go(new[] { "new", "--grid", "sl", "--unattended", "--checks-dir", "/nonexistent" });

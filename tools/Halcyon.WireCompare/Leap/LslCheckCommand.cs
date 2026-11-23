@@ -217,7 +217,10 @@ namespace Halcyon.WireCompare.Leap
             {
                 foreach (string problem in problems)
                     error.WriteLine(problem);
-                error.WriteLine("Nothing was prepared: one description that is not in the closed form refuses the whole catalogue.");
+                if (!Directory.Exists(checksDirectory))
+                    error.WriteLine("Looked for: " + Printable(Path.GetFullPath(checksDirectory)) + " (--checks-dir). Check the spelling of the path.");
+                else
+                    error.WriteLine("Nothing was prepared: one description that is not in the closed form refuses the whole catalogue.");
                 return 2;
             }
 
