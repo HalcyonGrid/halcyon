@@ -342,6 +342,9 @@ namespace Halcyon.WireCompare.Signature
         public int? UnsupportedSchema { get; set; }
 
         public bool HeaderSeen { get; set; }
+
+        /// <summary>True when a line of kind <c>header</c> was refused (a label that does not fit, a number out of range): there is no header, though there was a line for it.</summary>
+        public bool HeaderRejected { get; set; }
     }
 
     /// <summary>
@@ -350,6 +353,9 @@ namespace Halcyon.WireCompare.Signature
     /// </summary>
     internal static class SignatureReader
     {
+        /// <summary>The largest time resolution the reducer takes (<c>--time-resolution</c>): a header that says more is not one it wrote.</summary>
+        public const int MaxTimeResolutionMs = 10_000;
+
         public static SignatureFile Read(TextReader input)
         {
             ArgumentNullException.ThrowIfNull(input);
@@ -374,6 +380,7 @@ namespace Halcyon.WireCompare.Signature
             {
                 if (line.Length == 0)
                     continue;
+                bool inHeader = false;
                 try
                 {
                     using JsonDocument doc = JsonDocument.Parse(line);
@@ -394,7 +401,9 @@ namespace Halcyon.WireCompare.Signature
                             }
 
                             SignatureHeader h = new SignatureHeader();
+                            inHeader = true;
                             ReadHeader(root, h);
+                            inHeader = false;
                             summary.HeaderSeen = true;
                             onHeader(h);
                             if (h.Schema != SignatureHeader.CurrentSchema)
@@ -408,7 +417,7 @@ namespace Halcyon.WireCompare.Signature
                             onRecord(ReadPacket(root));
                             break;
                         case "ownorigin":
-                            onRecord(new OwnOriginRecord { T = Long(root, "t"), Circuit = (int)Long(root, "circ") });
+                            onRecord(new OwnOriginRecord { T = Long(root, "t"), Circuit = Int(root, "circ", int.MinValue) });
                             break;
                         case "mark":
                             onRecord(new MarkerRecord { T = Long(root, "t"), Name = Need(Str(root, "name"), SignatureWriter.IsMarkerName) });
@@ -422,6 +431,8 @@ namespace Halcyon.WireCompare.Signature
                 {
                     // A line outside the closed schema (a string that does not fit its slot) is not read at all.
                     summary.Rejected++;
+                    if (inHeader)
+                        summary.HeaderRejected = true;
                 }
             }
 
@@ -441,6 +452,19 @@ namespace Halcyon.WireCompare.Signature
             return e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out long l) ? l : 0;
         }
 
+        /// <summary>
+        /// A whole number that fits an int, as the reducer writes one: a number the property holds that does not (a fraction, a string, one past the range, a negative where none is written) refuses the line, and a
+        /// number is never cast down to an int (2^32 + 30 would read as 30). An absent property is 0.
+        /// </summary>
+        private static int Int(JsonElement e, string name, int min = 0, int max = int.MaxValue)
+        {
+            if (!e.TryGetProperty(name, out JsonElement v))
+                return 0;
+            if (v.ValueKind != JsonValueKind.Number || !v.TryGetInt64(out long l) || l < min || l > max)
+                throw new FormatException();
+            return (int)l;
+        }
+
         private static string Str(JsonElement e, string name)
         {
             return e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
@@ -453,23 +477,23 @@ namespace Halcyon.WireCompare.Signature
 
         private static void ReadHeader(JsonElement e, SignatureHeader h)
         {
-            h.Schema = (int)Long(e, "schema");
+            h.Schema = Int(e, "schema");
             h.Scenario = Need(Str(e, "scenario"), SignatureWriter.IsLabel);
             h.Grid = Need(Str(e, "grid"), SignatureWriter.IsLabel);
-            h.Run = (int)Long(e, "run");
+            h.Run = Int(e, "run");
             h.Tool = Need(Str(e, "tool") ?? "unknown", SignatureWriter.IsTool);
             h.Viewer = Need(Str(e, "viewer") ?? "unknown", SignatureWriter.IsViewerBuild);
             h.HalcyonCommit = Need(Str(e, "halcyon") ?? "none", SignatureWriter.IsCommit);
             h.Date = Need(Str(e, "date") ?? "unknown", SignatureWriter.IsDate);
             h.ShareSafe = Bool(e, "share_safe");
-            h.TimeResolutionMs = (int)Long(e, "tres");
-            h.Packets = (int)Long(e, "packets");
-            h.Skipped = (int)Long(e, "skipped");
-            h.Fragments = (int)Long(e, "fragments");
-            h.DecodeFailures = (int)Long(e, "decodefail");
-            h.OtherCircuits = (int)Long(e, "othercircuits");
-            h.OtherTraffic = (int)Long(e, "othertraffic");
-            h.OverLimit = (int)Long(e, "overlimit");
+            h.TimeResolutionMs = Int(e, "tres", 0, MaxTimeResolutionMs);
+            h.Packets = Int(e, "packets");
+            h.Skipped = Int(e, "skipped");
+            h.Fragments = Int(e, "fragments");
+            h.DecodeFailures = Int(e, "decodefail");
+            h.OtherCircuits = Int(e, "othercircuits");
+            h.OtherTraffic = Int(e, "othertraffic");
+            h.OverLimit = Int(e, "overlimit");
         }
 
         private static PacketRecord ReadPacket(JsonElement e)
@@ -478,12 +502,12 @@ namespace Halcyon.WireCompare.Signature
             {
                 T = Long(e, "t"),
                 Dir = Need(Str(e, "dir"), d => d == "in" || d == "out"),
-                Circuit = (int)Long(e, "circ"),
+                Circuit = Int(e, "circ", int.MinValue),
                 Sequence = Long(e, "seq"),
                 Reliable = Bool(e, "rel"),
                 Resent = Bool(e, "res"),
                 Zerocoded = Bool(e, "zc"),
-                Acks = (int)Long(e, "acks"),
+                Acks = Int(e, "acks"),
                 Size = e.TryGetProperty("size", out JsonElement size) && size.ValueKind == JsonValueKind.Number ? (int?)size.GetInt32() : null,
                 Name = Need(Str(e, "name"), SignatureWriter.IsName),
                 Number = Str(e, "num") == null ? null : Need(Str(e, "num"), SignatureWriter.IsNumber),
@@ -530,7 +554,7 @@ namespace Halcyon.WireCompare.Signature
 
         private static BlockShape ReadBlock(JsonProperty block)
         {
-            BlockShape shape = new BlockShape { Name = Need(block.Name, SignatureWriter.IsName), Count = (int)Long(block.Value, "n"), CountHidden = !block.Value.TryGetProperty("n", out _) };
+            BlockShape shape = new BlockShape { Name = Need(block.Name, SignatureWriter.IsName), Count = Int(block.Value, "n"), CountHidden = !block.Value.TryGetProperty("n", out _) };
             if (block.Value.TryGetProperty("f", out JsonElement fields) && fields.ValueKind == JsonValueKind.Object)
             {
                 foreach (JsonProperty f in fields.EnumerateObject())
@@ -557,7 +581,7 @@ namespace Halcyon.WireCompare.Signature
         private static FieldShape ReadField(JsonProperty f)
         {
             JsonElement v = f.Value;
-            FieldShape shape = new FieldShape { Name = Need(f.Name, SignatureWriter.IsName), Set = (int)Long(v, "set"), Distinct = (int)Long(v, "d") };
+            FieldShape shape = new FieldShape { Name = Need(f.Name, SignatureWriter.IsName), Set = Int(v, "set"), Distinct = Int(v, "d") };
             if (v.TryGetProperty("a", out JsonElement aliases))
             {
                 shape.Kind = FieldKind.Alias;

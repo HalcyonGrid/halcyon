@@ -422,7 +422,7 @@ namespace Halcyon.WireCompare.Compare
             }
 
             if (!summary.HeaderSeen || run.Header == null)
-                return Refused("it has no header.");
+                return Refused(summary.HeaderRejected ? "its header is damaged or outside the closed schema (a label that does not fit, or a number out of the range the reducer writes; the line is not shown)." : "it has no header.");
             if (summary.UnsupportedSchema != null)
             {
                 return Refused("its header says schema " + summary.UnsupportedSchema.Value.ToString(CultureInfo.InvariantCulture) + "; this tool reads schema "
