@@ -102,12 +102,16 @@ namespace Halcyon.IntegrationTests.Viewer
         /// <summary>The network between the viewer and the regions in this measurement (none unless a latency characterisation sets it).</summary>
         private CrossingLatency m_latency = CrossingLatency.None;
 
+        /// <summary>
+        /// Crossings per scenario and direction. The default (3) keeps the fixture to a few minutes in the whole viewer run: at 10 it took over an hour, because every crossing is a real walk,
+        /// flight or drive over the border. A baseline measurement (and any new threshold) uses <c>HALCYON_CROSSING_REPETITIONS=10</c> (docs/crossings.md).
+        /// </summary>
         private static int Repetitions
         {
             get
             {
                 string text = Environment.GetEnvironmentVariable("HALCYON_CROSSING_REPETITIONS");
-                return int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) && n > 0 ? n : 10;
+                return int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) && n > 0 ? n : 3;
             }
         }
 

@@ -102,7 +102,7 @@ as `CrossingBridgeTests`, in a world of its own, script crossing on), so it need
 
 ```sh
 mise exec -- dotnet test tests/Halcyon.ViewerTests --filter "FullyQualifiedName~CrossingSmoothnessTests" --logger "console;verbosity=detailed"
-HALCYON_CROSSING_REPETITIONS=3 ...   # fewer repetitions (default 10 each way) for a look
+HALCYON_CROSSING_REPETITIONS=10 ...  # more repetitions (default 3 each way, which keeps the fixture to minutes in the whole viewer run; 10 is for a baseline or a new threshold and takes over an hour)
 
 # the scenarios through a network with latency (an [Explicit] characterisation that prints a table; see "Latency")
 HALCYON_CROSSING_LATENCY_MS=0,50,100 HALCYON_CROSSING_LATENCY_REPETITIONS=3 \
