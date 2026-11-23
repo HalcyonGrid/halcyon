@@ -164,6 +164,57 @@ namespace Halcyon.WireCompare.Tests
         }
 
         [Test]
+        public void Two_signatures_the_reducer_wrote_are_compared_end_to_end_through_the_command_line()
+        {
+            // Real schema, real writer and reader: two synthetic captures, reduced by the command, compared by the command. B has a second chat line the other lacks.
+            LibreMetaverse.UUID agent = LibreMetaverse.UUID.Random();
+            LibreMetaverse.UUID session = LibreMetaverse.UUID.Random();
+            string Capture(string name, bool extraChat)
+            {
+                SessionBuilder s = new SessionBuilder().Out(Msg.UseCircuitCode(1234, session, agent), reliable: true).Advance(1000).Out(Msg.Chat(agent, session, "mark walk", 7041), reliable: true);
+                for (int i = 0; i < 30; i++)
+                    s.Advance(50_000).Out(Msg.AgentUpdate(agent, session, 1));
+                if (extraChat)
+                    s.Advance(10_000).Out(Msg.Chat(agent, session, "hello", 0), reliable: true);
+                string path = Path.Combine(_dir, name + ".pcapng");
+                File.WriteAllBytes(path, s.ToPcapng());
+                return path;
+            }
+
+            string sigA = Path.Combine(_dir, "a.jsonl");
+            string sigB = Path.Combine(_dir, "b.jsonl");
+            Assert.That(Run("reduce", Capture("a", false), "--scenario", "walk-wall", "--grid", "halcyon", "--run", "1", "--halcyon-commit", "abc1234", "--viewer-build", "viewer-a", "-o", sigA).code, Is.Zero);
+            Assert.That(Run("reduce", Capture("b", true), "--scenario", "walk-wall", "--grid", "sl", "--run", "1", "--viewer-build", "viewer-a", "-o", sigB).code, Is.Zero);
+            var (code, o, e) = Run("compare", sigA, sigB, "--scenario", "walk-wall");
+            Assert.That(code, Is.EqualTo(1), e);
+            Assert.That(o, Does.Contain("ChatFromViewer (out)"));
+            Assert.That(o, Does.Contain("| grid | halcyon | sl |"));
+            Assert.That(o, Does.Contain("| walk |"));
+            Assert.That(Run("compare", sigA, sigA).code, Is.Zero);
+        }
+
+        [Test]
+        public void A_large_signature_is_compared_in_bounded_time()
+        {
+            Sig s = new Sig();
+            for (int p = 0; p < 30; p++)
+                s.Mark(p * 5000, "step-" + p.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            for (int i = 0; i < 100_000; i++)
+                s.Pkt(i * 1.5, "out", "AgentUpdate", 80, i, rel: i % 3 == 0, shape: Sig.Field("AgentData", "ControlFlags", 1 + i % 2));
+            for (int i = 0; i < 20_000; i++)
+                s.Own(i * 7.5 + 1, 0.0225 * i, 0, 0, 3, 0, 0, seq: i);
+            for (int i = 0; i < 33_000; i++)
+                s.Pkt(i * 4.5 + 20, "in", "PacketAck", 30, 200_000 + i, acked: new long[] { i * 3 });
+            string text = s.Text();
+            Stopwatch clock = Stopwatch.StartNew();
+            CompareResult r = Cmp.Run(text, text);
+            clock.Stop();
+            Assert.That(r.Verdict, Is.EqualTo(Verdict.Same), r.Refusal);
+            Assert.That(clock.Elapsed.TotalSeconds, Is.LessThan(60), "a signature of 153000 packets and 31 phases");
+            TestContext.Out.WriteLine("compared 153000 packets in " + clock.Elapsed.TotalSeconds.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s");
+        }
+
+        [Test]
         public void The_compare_verb_is_built_and_the_driver_verbs_are_still_not()
         {
             Assert.That(Run("compare").error, Does.Not.Contain("not built yet"));
@@ -175,13 +226,17 @@ namespace Halcyon.WireCompare.Tests
             }
         }
 
+        private static string ThisFile([System.Runtime.CompilerServices.CallerFilePath] string thisFile = "")
+        {
+            return thisFile;
+        }
+
         [Test]
         public void The_tool_is_not_a_process_launcher_and_opens_no_socket_in_the_comparer()
         {
             // The comparer is a function of two readers. The source of the comparer names no process, socket or file API of its own: the command opens the two named files and the report file, nothing else.
-            string dir = Path.GetFullPath(Path.Combine(TestContext.CurrentContext.TestDirectory, "..", "..", "..", "..", "..", "tools", "Halcyon.WireCompare", "Compare"));
-            if (!Directory.Exists(dir))
-                Assert.Inconclusive("the source tree is not next to the test binaries here");
+            string dir = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(ThisFile()), "..", "..", "tools", "Halcyon.WireCompare", "Compare"));
+            Assert.That(Directory.GetFiles(dir, "*.cs"), Is.Not.Empty);
             foreach (string file in Directory.GetFiles(dir, "*.cs"))
             {
                 string text = File.ReadAllText(file);
