@@ -171,8 +171,10 @@ namespace Halcyon.IntegrationTests.Viewer
                     Assert.That(bakes.Count, Is.EqualTo(11));
                     SetAppearance(first, Baked(bakes).GetBytes(), 2, bakes.ToDictionary(b => b.Key, b => UUID.Random()));
 
-                    // The region keeps it (after its three seconds of settling) and tells everyone else in the region.
-                    await LoginTests.WaitFor(() => watched.CountFor(wearer.Id) > 0 && watched.Latest(wearer.Id).Texture.FaceTextures[44]?.TextureID == bakes[44], "the second client to receive the eleven bakes");
+                    // The region keeps it (after its three seconds of settling) and tells everyone else in the region. The wait is for the bakes AND the serial: ScenePresence.SetAppearance puts the
+                    // texture entry into the appearance before it sets the serial, and the region sends the appearance to a viewer that has just come into view at any time, so an update that
+                    // carries the new bakes and the old serial can arrive first (seen once in a whole viewer run, a second after the send, well before the settled update); the next one is complete.
+                    await LoginTests.WaitFor(() => watched.CountFor(wearer.Id) > 0 && watched.Latest(wearer.Id).Texture.FaceTextures[44]?.TextureID == bakes[44] && watched.Latest(wearer.Id).CofVersion == 2, "the second client to receive the eleven bakes and the serial");
                     AssertAllBaked(watched.Latest(wearer.Id).Texture, bakes, "as the second client received it");
                     Assert.That(watched.Latest(wearer.Id).CofVersion, Is.EqualTo(2), "the serial the first client sent is the COF version the others are told");
                     await LoginTests.WaitFor(() => Rows("SELECT Serial FROM avatarappearance WHERE owner = @a", wearer) == "2", "the appearance to be stored");

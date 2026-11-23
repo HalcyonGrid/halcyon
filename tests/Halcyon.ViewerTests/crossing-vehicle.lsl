@@ -1,4 +1,4 @@
-// The test vehicle of the crossing measurement (handoff brief 63, tests/Halcyon.ViewerTests/CrossingSmoothnessTests.cs, docs/crossings.md).
+// The test vehicle of the crossing measurement (handoff brief 63, tests/Halcyon.ViewerTests/CrossingMeasurement.cs, docs/crossings.md).
 // A hovering sled: when an avatar sits on it, it waits a moment (the harness starts recording), then holds SPEED metres a second along its own x axis
 // at HEADING degrees from east, with gravity cancelled, so that it flies straight over the border at a speed the test chooses. After LIFE seconds it removes itself.
 // The harness replaces SPEED, HEADING and LIFE in the text before it saves the script into the prim.

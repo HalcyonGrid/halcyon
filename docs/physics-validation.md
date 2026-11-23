@@ -392,8 +392,8 @@ two of angular deflection).
     mesh did; nothing should fall through there. On the test world the border path and the
     crossing bridge (two identical planks, one in each region, the one in B invisible) both cross
     the border over a 5 m deep trench: walk, run and fly each from both sides and watch for a dip
-    or a fall at the border. *Measured automatically since handoff brief 63:* `CrossingSmoothnessTests`
-    in the headless viewer tests crosses the border walking, running, flying, jumping and seated on
+    or a fall at the border. *Measured automatically since handoff brief 63:* `CrossingSmoothnessOnFootTests`, `...FlightTests`, `...SlowVehicleTests` and `...FastVehicleTests`
+    in the headless viewer tests cross the border walking, running, flying, jumping and seated on
     a scripted vehicle at 5 to 40 m/s, ten times each way, and fails if the pop, dip, speed change or
     time to the first update of the new region gets worse than the baseline ([crossings.md](crossings.md)).
     The steps above stay: they are what the eye sees, which the check cannot. Fly both ways: the speed
