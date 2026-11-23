@@ -204,7 +204,7 @@ namespace Halcyon.WireCompare.Leap
         }
 
         /// <summary>The LEAP child. Standard output carries LEAP frames and nothing else; every word of its own goes to standard error, which the viewer puts in its log.</summary>
-        internal static int Drive(string[] args, Stream input, Stream output, TextWriter log)
+        internal static int Drive(string[] args, Stream input, Stream output, TextWriter log, TimeSpan? firstMessageTimeout = null)
         {
             Program.Arguments a = Parse(args, new[] { "--attended", "--unattended" }, new[] { "--dir", "--scenario", "--grid", "--grid-labels" }, log, out bool bad);
             if (bad || a.Positional.Count != 0 || (a.Get("--attended") != null && a.Get("--unattended") != null))
@@ -244,10 +244,11 @@ namespace Halcyon.WireCompare.Leap
             }
 
             string labels = a.Get("--grid-labels") ?? GridLabels.DefaultPath();
-            DriverOptions options = new DriverOptions { Attended = attended, Scenario = a.Get("--scenario"), GridLabel = label, Directory = directory, GridLabelsPath = labels, TriggerPath = TriggerPipe.DefaultPath(), Log = log };
+            DriverOptions options = new DriverOptions { Attended = attended, Scenario = a.Get("--scenario"), GridLabel = label, Directory = directory, GridLabelsPath = labels, TriggerPath = TriggerPipe.DefaultPath(), Log = log, FirstMessageTimeout = firstMessageTimeout ?? TimeSpan.FromSeconds(60) };
             try
             {
-                return Driver.RunAsync(input, output, options, CancellationToken.None).GetAwaiter().GetResult();
+                // The viewer's pipe is read on a thread of its own: the console's stream cannot be interrupted, so a timeout could not end a read of a silent viewer.
+                return Driver.RunAsync(new BackgroundReadStream(input), output, options, CancellationToken.None).GetAwaiter().GetResult();
             }
             catch (PrivatePathException e)
             {
