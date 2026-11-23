@@ -98,7 +98,7 @@ namespace Halcyon.WireCompare.Tests
             foreach (string said in new[]
             {
                 "not location-anonymous", "--share-safe", "share_safe", "positions across circuits are not comparable", "ownorigin", "relative-per-circuit", "--no-date", "--time-resolution", "the comparer needs timing",
-                "the lengths of other people's chat lines", "unverified", "viewer-a", "Before you share a signature", "compares only what both signatures hold", "Schema 3 (this one)",
+                "the lengths of other people's chat lines", "unverified", "viewer-a", "Before you share a signature", "compares only what both signatures hold", "Schema 4 (this one)",
                 "(37 entries, and the seven object-entry numbers", "removed or renamed", "A field a release merely **adds**",
             })
                 Assert.That(guide, Does.Contain(said), said);

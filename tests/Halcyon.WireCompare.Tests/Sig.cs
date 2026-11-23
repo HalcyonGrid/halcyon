@@ -33,7 +33,7 @@ namespace Halcyon.WireCompare.Tests
             _tres = tres;
         }
 
-        public int Schema { get; set; } = 3;
+        public int Schema { get; set; } = 4;
 
         /// <summary>Write the records in the order they were added (a capture whose times step backwards), not in time order.</summary>
         public bool KeepOrder { get; set; }

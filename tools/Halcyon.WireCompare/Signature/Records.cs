@@ -10,7 +10,7 @@ namespace Halcyon.WireCompare.Signature
     /// </summary>
     internal sealed class SignatureHeader
     {
-        public const int CurrentSchema = 3;
+        public const int CurrentSchema = 4;
 
         public int Schema { get; set; } = CurrentSchema;
 
@@ -55,6 +55,12 @@ namespace Halcyon.WireCompare.Signature
 
         /// <summary>Packets left out because the reducer's packet limit was reached.</summary>
         public int OverLimit { get; set; }
+
+        /// <summary>
+        /// Null for a complete run. A run the driver could not finish (a step failed or timed out, the owner stopped it, the viewer went away) says why, as a code of the closed set of
+        /// <see cref="ViewerUpdateRecord"/>'s neighbour <c>DriverLog.IncompleteCodes</c>: the comparer warns that its differences may be the run's, not the grid's.
+        /// </summary>
+        public string Incomplete { get; set; }
     }
 
     internal abstract class SignatureRecord
@@ -76,6 +82,66 @@ namespace Halcyon.WireCompare.Signature
     internal sealed class OwnOriginRecord : SignatureRecord
     {
         public int Circuit { get; set; }
+    }
+
+    /// <summary>
+    /// What the viewer did with one update of the owner's own avatar (the patch's <c>record</c> events, brief 57; merged from the driver log): the one thing a capture cannot see. Positions are written
+    /// **relative**, like <see cref="OwnUpdate"/>'s: to the first position of a stay, where a stay begins with the first record, with every change of <see cref="RegionSeq"/> (a teleport or a crossing: the
+    /// positions are in another region's frame) and after a <see cref="Snap"/>. The first record of a stay carries no position at all (<see cref="StartsOrigin"/>), a snap carries none either (the jump itself is a
+    /// distance, and a distance is where the owner went), and a stale update, which the viewer drops, carries none. No absolute position and no absolute time is ever written.
+    /// </summary>
+    internal sealed class ViewerUpdateRecord : SignatureRecord
+    {
+        /// <summary>The farthest the viewer's own position may be from the prediction before the update is a teleport or a change of frame (a snap) and not a correction.</summary>
+        public const double SnapMetres = 50;
+
+        /// <summary>The most circuit changes a run may hold (the viewer's counter, never more than the circuits one session meets).</summary>
+        public const int MaxRegionSeq = 100_000;
+
+        /// <summary>Circuit changes since the record was switched on (0 at first).</summary>
+        public int RegionSeq { get; set; }
+
+        /// <summary>The packet number, relative to the first packet number of the same <see cref="RegionSeq"/> (the numbers are per circuit and grow with the session's age).</summary>
+        public long PacketId { get; set; }
+
+        /// <summary>True for a full update (<c>ObjectUpdate</c>), false for the terse one.</summary>
+        public bool Full { get; set; }
+
+        /// <summary>The viewer found the update older than one it had already applied and dropped it.</summary>
+        public bool Stale { get; set; }
+
+        /// <summary>This record is the origin of a stay: its positions are the origin itself and are not written.</summary>
+        public bool StartsOrigin { get; set; }
+
+        /// <summary>The update landed more than <see cref="SnapMetres"/> from the prediction: a teleport, a seat, a change of frame. Not written with numbers; the next record begins a stay.</summary>
+        public bool Snap { get; set; }
+
+        /// <summary>The position the viewer was about to apply, minus the origin of the stay. Null when the record is a stale one, an origin or a snap.</summary>
+        public float[] Position { get; set; }
+
+        public float[] Velocity { get; set; }
+
+        public float[] Acceleration { get; set; }
+
+        public float[] Rotation { get; set; }
+
+        /// <summary>The viewer's prediction (the position before the update), minus the same origin.</summary>
+        public float[] Predicted { get; set; }
+
+        /// <summary>The length of position minus prediction, in metres (the viewer's own correction). Null with <see cref="Position"/>.</summary>
+        public double? Correction { get; set; }
+
+        public double TimeDilation { get; set; }
+
+        public bool HasNumbers => Position != null;
+
+        /// <summary>A copy with another time: the merge places a record by the capture's clock and the record itself is not changed.</summary>
+        public ViewerUpdateRecord WithTime(long t)
+        {
+            ViewerUpdateRecord copy = (ViewerUpdateRecord)MemberwiseClone();
+            copy.T = t;
+            return copy;
+        }
     }
 
     internal sealed class PacketRecord : SignatureRecord
