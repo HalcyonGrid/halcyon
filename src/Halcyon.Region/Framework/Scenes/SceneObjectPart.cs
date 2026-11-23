@@ -867,6 +867,19 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
+        // An archive made by OpenSim writes the physics shape type of a prim as an element of the part, where Halcyon writes it inside the shape
+        // (<Shape><PreferredPhysicsShape>). It is read, never written: DoPostDeserializationCleanups applies it when the shape names none.
+        private int? m_importedPhysicsShapeType;
+
+        [XmlElement("PhysicsShapeType")]
+        public int ImportedPhysicsShapeType
+        {
+            get { return (int)Shape.PreferredPhysicsShape; }
+            set { m_importedPhysicsShapeType = value; }
+        }
+
+        public bool ShouldSerializeImportedPhysicsShapeType() { return false; }
+
         public ulong RegionHandle
         {
             get { return m_regionHandle; }
@@ -2480,6 +2493,13 @@ namespace Halcyon.Region.Framework.Scenes
         public void DoPostDeserializationCleanups(UUID fromUserInventoryItemId)
         {
             this.m_fromUserInventoryItemID = fromUserInventoryItemId;
+
+            // The type an OpenSim archive carries on the part (see ImportedPhysicsShapeType): Prim is the default, so a shape that names another is Halcyon's own and wins.
+            if (m_importedPhysicsShapeType.HasValue && Shape != null && Shape.PreferredPhysicsShape == PhysicsShapeType.Prim
+                && m_importedPhysicsShapeType.Value >= 0 && m_importedPhysicsShapeType.Value <= byte.MaxValue
+                && Enum.IsDefined(typeof(PhysicsShapeType), (byte)m_importedPhysicsShapeType.Value))
+                Shape.PreferredPhysicsShape = (PhysicsShapeType)m_importedPhysicsShapeType.Value;
+            m_importedPhysicsShapeType = null;
 
             // for tempOnRez objects, we have to fix the Expire date.
             if ((this.Flags & PrimFlags.TemporaryOnRez) != 0) this.ResetExpire();
@@ -4671,7 +4691,15 @@ namespace Halcyon.Region.Framework.Scenes
             {
                 ObjectFlagUpdatePacket.ExtraPhysicsBlock block = blocks[0];
 
-                Shape.PreferredPhysicsShape = (PhysicsShapeType)block.PhysicsShapeType;
+                PhysicsShapeType newType = (PhysicsShapeType)block.PhysicsShapeType;
+                if (Shape.PreferredPhysicsShape != newType)
+                {
+                    Shape.PreferredPhysicsShape = newType;
+                    // The store writes only an object marked as changed, and a change of the type alone (the flags unchanged: the common case)
+                    // or of a child prim returns below before the end of this method marks it. Unmarked, the new type was
+                    // lost at the next restart (issue #117).
+                    ParentGroup.HasGroupChanged = true;
+                }
                 PhysicsShapeChanged();
 
                 if (PhysActor != null)
