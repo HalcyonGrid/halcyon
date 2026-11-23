@@ -178,6 +178,17 @@ namespace Halcyon.Database
                         return 1;
                     }
                 }
+
+                // Whose database this is, for a process of a newer major and for a tool of an older one (ADR 0047 point 8). The dumps create schema_version.
+                try
+                {
+                    SchemaUpgrader.RecordMajor(connection);
+                }
+                catch (MySqlException e)
+                {
+                    error.WriteLine("Unable to record the version of the database: {0}", e.Message);
+                    return 1;
+                }
             }
 
             return 0;
@@ -326,6 +337,11 @@ namespace Halcyon.Database
             "\nThis database was not made from the current dump or an upgrade of it: a table or column the upgrade expects is missing (the message names it). " +
             "Nothing was recorded for this script. Restore what is missing, or if this is not a Halcyon database use hc-database --init on an empty one.";
 
+        private static readonly string LockWaitHint =
+            "\nThe upgrade waited " + SchemaUpgrader.LockWaitTimeoutSeconds + " seconds for a lock on a table the script changes and gave up, so that it does not hold every other statement of a running grid behind it: " +
+            "another session has the table open (a long transaction, a running query, or a process of the grid that is still working on it). The script is not recorded, and every script is safe to run again: " +
+            "wait for that session to end, or end it, and run the upgrade again.";
+
         private static string Key(MySqlException e)
         {
             int start = e.Message.LastIndexOf("for key '", StringComparison.Ordinal);
@@ -366,6 +382,9 @@ namespace Halcyon.Database
 
             if ((int)mysql.ErrorCode == 1146 || (int)mysql.ErrorCode == 1054)
                 return NotMadeFromTheDumpHint;
+
+            if (mysql.ErrorCode == MySqlErrorCode.LockWaitTimeout)
+                return LockWaitHint;
 
             return string.Empty;
         }

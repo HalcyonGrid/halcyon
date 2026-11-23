@@ -261,7 +261,7 @@ namespace Halcyon.IntegrationTests
             Assert.That(RunTool(InitArguments("core", "tool_fresh_upgrade")).ExitCode, Is.EqualTo(0));
 
             Assert.That(UsersPasswordColumns("tool_fresh_upgrade"), Is.EqualTo(new[] { "passwordHash", "passwordHash2", "passwordMarker", "passwordSalt", "passwordScheme" }));
-            Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM tool_fresh_upgrade.schema_version ORDER BY version"), Is.EqualTo(s_bothUpgrades));
+            Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM tool_fresh_upgrade.schema_version WHERE series <> 'major' ORDER BY version"), Is.EqualTo(s_bothUpgrades));
             Assert.That(ColumnType("tool_fresh_upgrade", "offlines", "binaryBucket"), Is.EqualTo("text"));
             Assert.That(PendingRevocationColumns("tool_fresh_upgrade"), Is.EqualTo(s_pendingRevocationColumns), "core upgrade 4 is in the base dump");
 
@@ -286,7 +286,7 @@ namespace Halcyon.IntegrationTests
             Assert.That(UsersPasswordColumns("tool_old"), Is.EqualTo(new[] { "passwordHash", "passwordHash2", "passwordMarker", "passwordSalt", "passwordScheme" }));
             Assert.That(Query("SELECT CONCAT(passwordHash, '|', IFNULL(passwordHash2, 'null'), '|', IFNULL(passwordMarker, 'null')) FROM tool_old.users"),
                 Is.EqualTo(new[] { "481d54e75f53379df619b4576030a101|null|null" }), "the row and its hash are untouched; the new columns are null");
-            Assert.That(Query("SELECT CONCAT(series, ' ', version, ' ', name) FROM tool_old.schema_version ORDER BY version"),
+            Assert.That(Query("SELECT CONCAT(series, ' ', version, ' ', name) FROM tool_old.schema_version WHERE series <> 'major' ORDER BY version"),
                 Is.EqualTo(new[] { "core 1 users-argon2id", "core 2 offline-bucket-text", "core 3 bot-outfit-attachment-source", "core 4 adminapi-pending-revocations", "core 5 utf8mb4-resident-text", "core 6 offline-messages", "core 7 adminapi-access-by-granted-scopes", "core 8 region-definitions", "core 9 im-links", "core 10 im-account-state", "core 11 agent-ip-width", "core 12 im-friend-presence", "core 13 grid-settings", "core 14 notecard-embedded-items", "core 15 remove-console-scopes", "core 16 display-names", "core 17 friend-offers", "core 18 group-bans", "core 19 utf8mb4-names", "core 20 name-skeletons", "core 21 reserved-first-name-patterns" }));
         }
 
@@ -302,7 +302,7 @@ namespace Halcyon.IntegrationTests
 
             Assert.That(result.ExitCode, Is.Not.EqualTo(0), result.Output);
             Assert.That(result.Output, Does.Contain("Upgrade core 2 failed").And.Contain("offlines"));
-            Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM tool_old_no_offlines.schema_version ORDER BY version"), Is.EqualTo(new[] { "core 1" }),
+            Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM tool_old_no_offlines.schema_version WHERE series <> 'major' ORDER BY version"), Is.EqualTo(new[] { "core 1" }),
                 "script 1 ran and is recorded; script 2 is not");
         }
 
@@ -316,7 +316,7 @@ namespace Halcyon.IntegrationTests
 
             Assert.That(second.ExitCode, Is.EqualTo(0), second.Output);
             Assert.That(second.Output, Does.Contain("up to date").And.Not.Contain("Applied"));
-            Assert.That(Query("SELECT CAST(COUNT(*) AS CHAR) FROM tool_old_twice.schema_version"), Is.EqualTo(new[] { "21" }));
+            Assert.That(Query("SELECT CAST(COUNT(*) AS CHAR) FROM tool_old_twice.schema_version"), Is.EqualTo(new[] { "22" }));
         }
 
         [Test]
@@ -330,7 +330,7 @@ namespace Halcyon.IntegrationTests
 
             Assert.That(result.ExitCode, Is.EqualTo(0), result.Output);
             Assert.That(UsersPasswordColumns("tool_old_partial"), Is.EqualTo(new[] { "passwordHash", "passwordHash2", "passwordMarker", "passwordSalt", "passwordScheme" }));
-            Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM tool_old_partial.schema_version ORDER BY version"), Is.EqualTo(s_bothUpgrades));
+            Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM tool_old_partial.schema_version WHERE series <> 'major' ORDER BY version"), Is.EqualTo(s_bothUpgrades));
         }
 
         [Test]

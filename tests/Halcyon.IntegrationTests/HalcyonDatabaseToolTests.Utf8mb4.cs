@@ -173,7 +173,7 @@ namespace Halcyon.IntegrationTests
             Assert.That(Query("SELECT CONCAT(table_name, ' ', table_collation) FROM information_schema.tables WHERE table_schema = '" + schema + "' AND table_type = 'BASE TABLE' " +
                     "AND table_name NOT IN ('offlinesenderrate', 'adminapi_account_scopes', 'adminapi_role_templates', 'adminapi_role_template_scopes', 'region_definitions', 'im_links', 'gridsettings', 'notecard_checked', 'notecard_embedded', 'display_names', 'friend_offers', 'group_bans', 'name_skeletons', 'reserved_name_patterns') ORDER BY 1"),
                 Is.EqualTo(tableDefaultsBefore), "no table default moved");
-            Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM " + schema + ".schema_version ORDER BY version"), Is.EqualTo(s_bothUpgrades));
+            Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM " + schema + ".schema_version WHERE series <> 'major' ORDER BY version"), Is.EqualTo(s_bothUpgrades));
 
             var second = RunTool(UpgradeArguments("core", schema));
             Assert.That(second.Output, Does.Contain("up to date").And.Not.Contain("Applied"));
@@ -199,7 +199,7 @@ namespace Halcyon.IntegrationTests
             Assert.That(Fingerprint(schema, "rdb"), Is.EqualTo(bytesBefore));
             Assert.That(Shapes(schema, "rdb"), Is.EqualTo(shapesBefore));
             Assert.That(CharacterSets(schema, "rdb", s_identifiers), Is.EqualTo(identifiersBefore));
-            Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM " + schema + ".schema_version ORDER BY version"), Is.EqualTo(new[] { "rdb 1", "rdb 2", "rdb 3", "rdb 4" }));
+            Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM " + schema + ".schema_version WHERE series <> 'major' ORDER BY version"), Is.EqualTo(new[] { "rdb 1", "rdb 2", "rdb 3", "rdb 4" }));
 
             Assert.That(RunTool(UpgradeArguments("rdb", schema)).Output, Does.Contain("up to date"));
         }
@@ -225,7 +225,7 @@ namespace Halcyon.IntegrationTests
             var init = RunTool(InitArguments("both", "tool_u8_both"));
             Assert.That(init.ExitCode, Is.EqualTo(0), init.Output);
             Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM tool_u8_both.schema_version ORDER BY series, version"),
-                Is.EqualTo(new[] { "core 1", "core 2", "core 3", "core 4", "core 5", "core 6", "core 7", "core 8", "core 9", "core 10", "core 11", "core 12", "core 13", "core 14", "core 15", "core 16", "core 17", "core 18", "core 19", "core 20", "core 21", "rdb 1", "rdb 2", "rdb 3", "rdb 4" }));
+                Is.EqualTo(new[] { "core 1", "core 2", "core 3", "core 4", "core 5", "core 6", "core 7", "core 8", "core 9", "core 10", "core 11", "core 12", "core 13", "core 14", "core 15", "core 16", "core 17", "core 18", "core 19", "core 20", "core 21", "major " + Halcyon.VersionInfo.MajorInterfaceVersion, "rdb 1", "rdb 2", "rdb 3", "rdb 4" }));
 
             var upgrade = RunTool(UpgradeArguments("both", "tool_u8_both"));
             Assert.That(upgrade.ExitCode, Is.EqualTo(0), upgrade.Output);
@@ -298,7 +298,7 @@ namespace Halcyon.IntegrationTests
 
             Assert.That(result.ExitCode, Is.Not.EqualTo(0), result.Output);
             Assert.That(result.Output, Does.Contain("Upgrade core 5 failed").And.Contain("usernotes"));
-            Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM " + schema + ".schema_version ORDER BY version"), Is.EqualTo(new[] { "core 1", "core 2", "core 3", "core 4" }));
+            Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM " + schema + ".schema_version WHERE series <> 'major' ORDER BY version"), Is.EqualTo(new[] { "core 1", "core 2", "core 3", "core 4" }));
         }
 
         [Test]
@@ -315,7 +315,7 @@ namespace Halcyon.IntegrationTests
             Assert.That(result.Output, Does.Contain("SELECT a.Owner").And.Contain("rename one"), "the tool says how to find the colliding rows and what to do");
             Assert.That(Query("SELECT character_set_name FROM information_schema.columns WHERE table_schema = '" + schema + "' AND table_name = 'botappearance' AND column_name = 'OutfitName'"),
                 Is.EqualTo(new[] { "utf8mb3" }), "the failed ALTER left the column as it was");
-            Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM " + schema + ".schema_version ORDER BY version"), Is.EqualTo(new[] { "core 1", "core 2", "core 3", "core 4" }));
+            Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM " + schema + ".schema_version WHERE series <> 'major' ORDER BY version"), Is.EqualTo(new[] { "core 1", "core 2", "core 3", "core 4" }));
 
             // Rename one, run again: the rest is finished.
             Execute("UPDATE botappearance SET OutfitName = 'Strasse 2' WHERE OutfitName = 'Straße'", schema);
@@ -375,7 +375,7 @@ namespace Halcyon.IntegrationTests
             Assert.That(result.ExitCode, Is.Not.EqualTo(0), result.Output);
             Assert.That(result.Output, Does.Contain("Upgrade core 19 failed").And.Contain("Duplicate entry"));
             Assert.That(result.Output, Does.Contain("users.usernames").And.Contain("UPDATE users SET username").And.Contain("Run the upgrade again"), "the tool names the key and says what to do");
-            Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM " + schema + ".schema_version ORDER BY version"), Is.EqualTo(SeriesUpTo(18)), "core 19 is not recorded");
+            Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM " + schema + ".schema_version WHERE series <> 'major' ORDER BY version"), Is.EqualTo(SeriesUpTo(18)), "core 19 is not recorded");
             Assert.That(Query("SELECT character_set_name FROM information_schema.columns WHERE table_schema = '" + schema + "' AND table_name = 'users' AND column_name = 'username'"),
                 Is.EqualTo(new[] { "utf8mb3" }), "the failed ALTER left the table as it was");
             Assert.That(Query("SELECT character_set_name FROM information_schema.columns WHERE table_schema = '" + schema + "' AND table_name = 'classifieds' AND column_name = 'simname'"),
@@ -389,7 +389,7 @@ namespace Halcyon.IntegrationTests
             var second = RunTool(UpgradeArguments("core", schema));
             Assert.That(second.ExitCode, Is.EqualTo(0), second.Output);
             AssertAllTextIsUtf8mb4(schema, "core");
-            Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM " + schema + ".schema_version ORDER BY version"), Is.EqualTo(SeriesUpTo(21)));
+            Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM " + schema + ".schema_version WHERE series <> 'major' ORDER BY version"), Is.EqualTo(SeriesUpTo(21)));
         }
 
         [Test]
@@ -406,7 +406,7 @@ namespace Halcyon.IntegrationTests
             Assert.That(result.ExitCode, Is.Not.EqualTo(0), result.Output);
             Assert.That(result.Output, Does.Contain("Upgrade core 19 failed").And.Contain("Duplicate entry"));
             Assert.That(result.Output, Does.Contain("regions.regionName_unique").And.Contain("UPDATE regions SET regionName").And.Contain("Run the upgrade again"));
-            Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM " + schema + ".schema_version ORDER BY version"), Is.EqualTo(SeriesUpTo(18)));
+            Assert.That(Query("SELECT CONCAT(series, ' ', version) FROM " + schema + ".schema_version WHERE series <> 'major' ORDER BY version"), Is.EqualTo(SeriesUpTo(18)));
 
             Execute("UPDATE regions SET regionName = 'Strasse 2' WHERE uuid = '55555555-5555-5555-5555-555555555552'", schema);
             var second = RunTool(UpgradeArguments("core", schema));
