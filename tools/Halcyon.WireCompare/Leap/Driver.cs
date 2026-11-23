@@ -515,6 +515,7 @@ namespace Halcyon.WireCompare.Leap
                     Records = _records,
                     StartupStates = _startup,
                     Hand = _hand,
+                    Notice = SayAsync,
                     Delay = _options.Delay,
                     MoveMargin = _options.MoveMargin,
                     WorldPoll = _options.WorldPoll,

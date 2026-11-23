@@ -86,6 +86,12 @@ namespace Halcyon.WireCompare.Leap
         /// <summary>The viewer's start-up state events (<c>StartupState</c>), when the driver listens to them: the stock way to see the world come up.</summary>
         public ChannelReader<LlsdMap> StartupStates { get; init; }
 
+        /// <summary>
+        /// Where a notice for the owner goes (a prompt, a notify step). The driver gives its own, which is the patch's local line when there is a patch and the viewer's log when there is not; without one the runner sends the patch's <c>notify</c>
+        /// when the patch is there and says nothing when it is not (a viewer without <c>FSTest</c> would never answer a request to it).
+        /// </summary>
+        public Func<string, CancellationToken, Task> Notice { get; init; }
+
         /// <summary>The owner's <c>/wire next</c>.</summary>
         public HandSignal Hand { get; init; } = new HandSignal();
 
@@ -228,7 +234,7 @@ namespace Halcyon.WireCompare.Leap
                         return await RecordAsync(step.On, stop).ConfigureAwait(false);
                     case "notify":
                         // A notice is for the owner to read: when the viewer cannot show it (not in the world yet) the run goes on.
-                        await _api.NotifyAsync(step.Text, stop).ConfigureAwait(false);
+                        await NoticeAsync(step.Text, stop).ConfigureAwait(false);
                         return "ok";
                     case "hand":
                         return await HandAsync(step.Text, TimeSpan.FromSeconds(step.TimeoutSeconds), stop).ConfigureAwait(false);
@@ -387,12 +393,20 @@ namespace Halcyon.WireCompare.Leap
             _collectorStop = null;
         }
 
+        private async Task NoticeAsync(string text, CancellationToken cancellation)
+        {
+            if (_options.Notice != null)
+                await _options.Notice(text, cancellation).ConfigureAwait(false);
+            else if (_options.HasFsTest)
+                await _api.NotifyAsync(text, cancellation).ConfigureAwait(false);
+        }
+
         private async Task<string> HandAsync(string text, TimeSpan timeout, CancellationToken stop)
         {
             Task<bool> next = _options.Hand.Begin();
             try
             {
-                await _api.NotifyAsync(text, stop).ConfigureAwait(false);
+                await NoticeAsync(text, stop).ConfigureAwait(false);
                 using CancellationTokenSource timeoutOrStop = CancellationTokenSource.CreateLinkedTokenSource(stop);
                 Task wait = _options.Delay(timeout, timeoutOrStop.Token);
                 Task first = await Task.WhenAny(next, wait).ConfigureAwait(false);

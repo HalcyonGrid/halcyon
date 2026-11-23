@@ -328,6 +328,28 @@ namespace Halcyon.WireCompare.Tests
         }
 
         [Test]
+        public async Task Without_the_patch_a_hand_prompt_is_in_the_viewers_log_and_the_run_goes_on_when_next_is_triggered()
+        {
+            string pipe = Path.Combine(Path.GetTempPath(), "wire-trigger-" + Path.GetRandomFileName(), "control");
+            try
+            {
+                await using DriverHarness h = await DriverHarness.Start(v => v.HasFsTest = false, trigger: pipe);
+                await h.Viewer.WaitForAsync("9a8b-leap", "getAPIs");
+                await Task.Delay(300);
+                Assert.That(TriggerPipe.Send(pipe, "tp-short"), Is.Null);
+                await h.Viewer.WaitUntilAsync(() => h.ViewerLog.ToString().Contains("Teleport to the landmark"), "the prompt in the viewer's log");
+                Assert.That(h.Viewer.Requests.Any(r => r.Pump == "FSTest"), Is.False, "no request to a pump nobody answers");
+                Assert.That(TriggerPipe.Send(pipe, "next"), Is.Null);
+                await h.Viewer.WaitUntilAsync(() => h.ViewerLog.ToString().Contains("tp-short on other: run 1 of 1 complete"), "the run to complete");
+                Assert.That(h.Viewer.Chats.Select(c => c.text), Is.EqualTo(new[] { "mark tp-go", "mark tp-arrived", "mark tp-end" }));
+            }
+            finally
+            {
+                Directory.Delete(Path.GetDirectoryName(pipe), true);
+            }
+        }
+
+        [Test]
         public async Task With_the_patch_there_is_no_trigger_pipe()
         {
             string pipe = Path.Combine(Path.GetTempPath(), "wire-trigger-" + Path.GetRandomFileName(), "control");

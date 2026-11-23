@@ -63,6 +63,9 @@ namespace Halcyon.WireCompare.Tests
 
         public string RecordPump { get; private set; }
 
+        /// <summary>The notices a run without the patch said (it has no local line: they go where the driver puts them).</summary>
+        public List<string> Said { get; } = new List<string>();
+
         private long _clock = 1_700_000_000_000_000L;
 
         public static async Task<RunHarness> Create(Action<FakeViewer> configure = null, bool hasFsTest = true, double moveMargin = 5)
@@ -86,6 +89,7 @@ namespace Halcyon.WireCompare.Tests
                 RecordPump = h.RecordPump,
                 Records = records,
                 Hand = h.Hand,
+                Notice = hasFsTest ? null : (t, c) => { h.Said.Add(t); return Task.CompletedTask; },
                 Delay = (t, c) => Task.Delay(TimeSpan.FromMilliseconds(Math.Max(1, t.TotalMilliseconds / 200)), c),
                 MoveMargin = TimeSpan.FromSeconds(moveMargin),
                 WorldPoll = TimeSpan.FromSeconds(2),
@@ -398,6 +402,19 @@ namespace Halcyon.WireCompare.Tests
             Assert.That(outcome.Complete, Is.True);
             Assert.That(h.Viewer.Chats.Select(c => c.text), Is.EqualTo(new[] { "mark a-1", "mark a-2" }));
             Assert.That(h.Ops.Any(o => o.StartsWith("FSTest.", StringComparison.Ordinal)), Is.False, "no FSTest request when there is no FSTest");
+        }
+
+        [Test]
+        public async Task Without_the_patch_a_prompt_goes_where_the_driver_says_and_no_request_is_made_to_a_pump_nobody_answers()
+        {
+            await using RunHarness h = await RunHarness.Create(hasFsTest: false);
+            Task<RunOutcome> run = h.Run(TestScenario.From("{ \"op\": \"notify\", \"text\": \"first\" }", "{ \"op\": \"hand\", \"text\": \"Do it by hand.\", \"timeout_seconds\": 100 }", TestScenario.Mark("after-hand")));
+            await h.Viewer.WaitUntilAsync(() => h.Said.Count == 2, "both notices");
+            Assert.That(h.Said, Is.EqualTo(new[] { "first", "Do it by hand." }));
+            Assert.That(h.Hand.Next(), Is.True);
+            Assert.That((await run.WaitAsync(Wait)).Complete, Is.True);
+            Assert.That(h.Ops.Any(o => o.StartsWith("FSTest.", StringComparison.Ordinal)), Is.False, "a viewer without FSTest would never answer: not one request is made to it");
+            Assert.That(h.Viewer.Notices, Is.Empty);
         }
 
         [Test]
