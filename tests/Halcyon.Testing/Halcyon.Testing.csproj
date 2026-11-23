@@ -5,6 +5,11 @@
     <RootNamespace>Halcyon.Testing</RootNamespace>
   </PropertyGroup>
 
+  <!-- Compiled into the test projects that link it (it needs NUnit), not here. -->
+  <ItemGroup>
+    <Compile Remove="SetUp/**" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="../../src/Halcyon.Scripting/Halcyon.Scripting.csproj" />
     <ProjectReference Include="../../src/Halcyon.Physics/Halcyon.Physics.csproj" />

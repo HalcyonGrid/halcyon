@@ -174,12 +174,13 @@ namespace Halcyon.Testing
     
         /// <summary>
         /// An asset store with no asset server behind it: Chattel's local storage in a
-        /// throwaway directory. Real reads and writes, nothing shared between test runs.
+        /// throwaway directory. Real reads and writes, nothing shared between test runs. The directory is under
+        /// <see cref="TestTemp"/>'s root, which is removed when the test process exits (one directory per call was
+        /// left behind before, and 161,000 of them exhausted the inodes of /tmp).
         /// </summary>
         public static Halcyon.Framework.AssetStore CreateLocalAssetStore()
         {
-            string directory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "halcyon-test-assets-" + System.Guid.NewGuid().ToString("N"));
-            System.IO.Directory.CreateDirectory(directory);
+            string directory = TestTemp.NewDirectory("assets");
             return new Halcyon.Framework.AssetStore(new Chattel.ChattelConfiguration(directory));
         }
     }

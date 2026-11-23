@@ -89,7 +89,7 @@ namespace Halcyon.Simulator.Tests
                 };
 
                 Lifecycle = lifecycle?.Invoke(this);
-                Server = new AdminApiServer(new AdminApiSettings { Enabled = true, Listen = "127.0.0.1:0", RateLimitDestructivePerMinute = 0, RateLimitWritePerMinute = writeLimit }, SimulatorOperationRoutes.Groups(Scenes, control, Lifecycle, content, limits).Concat(logAppender == null ? Enumerable.Empty<AdminApiRouteGroup>() : new[] { Halcyon.AdminApi.Diagnostics.DiagnosticsRoutes.Group(logAppender) }), null, Store);
+                Server = new AdminApiServer(new AdminApiSettings { Enabled = true, Listen = "127.0.0.1:0", RateLimitDestructivePerMinute = 0, RateLimitWritePerMinute = writeLimit }, SimulatorOperationRoutes.Groups(Scenes, control, Lifecycle, content ?? new Halcyon.AdminApi.Content.ContentFolder(Halcyon.Testing.TestTemp.NewDirectory("halcyon-content")), limits).Concat(logAppender == null ? Enumerable.Empty<AdminApiRouteGroup>() : new[] { Halcyon.AdminApi.Diagnostics.DiagnosticsRoutes.Group(logAppender) }), null, Store);
                 Server.Start();
                 Http = new HttpClient { BaseAddress = new Uri(Server.Addresses.First()), Timeout = TimeSpan.FromSeconds(10) };
             }
