@@ -33,6 +33,13 @@ namespace Halcyon.WireCompare.Kit
         public string Text { get; init; }
 
         public double TimeoutSeconds { get; init; }
+
+        /// <summary>For <c>sit</c>: where the seat is, in metres in the avatar's own frame at the start (forward, left, up).</summary>
+        public double Forward { get; init; }
+
+        public double LeftMetres { get; init; }
+
+        public double UpMetres { get; init; }
     }
 
     internal sealed class ScenarioSpace
@@ -125,6 +132,9 @@ namespace Halcyon.WireCompare.Kit
             new StepInfo("record", "on", "start or stop the viewer's per-update record of the own avatar (merged into the signature by stage C)", true),
             new StepInfo("notify", "text (at most 200 characters)", "one local line to the owner in nearby chat, prefixed wire:, never sent to the region", false),
             new StepInfo("hand", "text (at most 200 characters), timeout_seconds (1 to 600)", "the owner does the step by hand (a teleport, a chat line, a sit, an inventory action) at a prompt, and types /wire next when done; no operation of the viewer patch's contract does it", false),
+            new StepInfo("world", "timeout_seconds (1 to 600)", "wait until the avatar is in the world (the viewer's start-up reached its last state), at once when it already is; the login of a run that starts before the viewer does", false),
+            new StepInfo("sit", "forward, left, up (metres in the avatar's frame at the start, inside the test space)", "sit on the object nearest that place with the viewer's stock sit request; when the viewer finds none the owner sits by hand at a prompt", false),
+            new StepInfo("stand", "none", "stand up with the viewer's stock stand request", false),
         };
 
         private static readonly Regex Printable = new Regex(@"^[\x20-\x7E]*\z", RegexOptions.CultureInvariant);
@@ -235,6 +245,8 @@ namespace Halcyon.WireCompare.Kit
                 if (lookAt.Count == 0 || lookAt.Any(l => !Comparer.Sections.Any(s => s.Name == l)))
                     problems.Add("The look-at names sections of the report, and at least one.");
 
+                if (space != null && steps.Any(s => s.Op == "sit" && (Math.Sqrt(s.Forward * s.Forward + s.LeftMetres * s.LeftMetres) > space.RadiusMetres || s.UpMetres > space.UpMetres || s.UpMetres < -space.DownMetres)))
+                    problems.Add("A sit step names a place outside the extent the scenario declares.");
                 double timed = steps.Where(s => s.Op == "wait" || s.Op == "move").Sum(s => s.Seconds);
                 if (duration < timed)
                     problems.Add("The duration is shorter than the waits and moves of the steps.");
@@ -417,6 +429,9 @@ namespace Halcyon.WireCompare.Kit
             ["record"] = new[] { "op", "on" },
             ["notify"] = new[] { "op", "text" },
             ["hand"] = new[] { "op", "text", "timeout_seconds" },
+            ["world"] = new[] { "op", "timeout_seconds" },
+            ["sit"] = new[] { "op", "forward", "left", "up" },
+            ["stand"] = new[] { "op" },
         };
 
         private static List<ScenarioStep> ReadSteps(JsonElement root, List<string> problems)
@@ -485,6 +500,16 @@ namespace Halcyon.WireCompare.Kit
                     return new ScenarioStep { Op = op, Text = StepText(s, "text", where, problems, 200) };
                 case "hand":
                     return new ScenarioStep { Op = op, Text = StepText(s, "text", where, problems, 200), TimeoutSeconds = StepNumber(s, "timeout_seconds", where, problems, 1, 600, required: true) };
+                case "world":
+                    return new ScenarioStep { Op = op, TimeoutSeconds = StepNumber(s, "timeout_seconds", where, problems, 1, 600, required: true) };
+                case "sit":
+                    return new ScenarioStep
+                    {
+                        Op = op,
+                        Forward = StepNumber(s, "forward", where, problems, -TestSpaceRadius, TestSpaceRadius, required: true),
+                        LeftMetres = StepNumber(s, "left", where, problems, -TestSpaceRadius, TestSpaceRadius, required: true),
+                        UpMetres = StepNumber(s, "up", where, problems, -TestSpaceDown, TestSpaceUp, required: true),
+                    };
                 default:
                     return new ScenarioStep { Op = op };
             }
@@ -588,6 +613,8 @@ namespace Halcyon.WireCompare.Kit
                 "fly" or "run" or "record" => s.On ? "on" : "off",
                 "notify" => s.Text,
                 "hand" => s.Text + " (waits up to " + s.TimeoutSeconds.ToString("0", CultureInfo.InvariantCulture) + " s)",
+                "world" => "(waits up to " + s.TimeoutSeconds.ToString("0", CultureInfo.InvariantCulture) + " s)",
+                "sit" => s.Forward.ToString("0.##", CultureInfo.InvariantCulture) + " m ahead, " + s.LeftMetres.ToString("0.##", CultureInfo.InvariantCulture) + " m left, " + s.UpMetres.ToString("0.##", CultureInfo.InvariantCulture) + " m up",
                 _ => string.Empty,
             };
             return s.Op + (args.Length > 0 ? " " + args : string.Empty) + (patch ? " *" : string.Empty);

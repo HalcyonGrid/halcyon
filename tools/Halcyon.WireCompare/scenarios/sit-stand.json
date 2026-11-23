@@ -15,10 +15,12 @@
   ],
   "steps": [
     { "op": "mark", "name": "sit-start" },
-    { "op": "hand", "text": "Right-click the seat and choose Sit. When the avatar is seated, type /wire next.", "timeout_seconds": 60 },
+    { "op": "sit", "forward": 2, "left": 0, "up": 0 },
+    { "op": "wait", "seconds": 3 },
     { "op": "mark", "name": "sit-seated" },
     { "op": "wait", "seconds": 5 },
-    { "op": "hand", "text": "Click Stand (or press an arrow key). When the avatar is standing again, type /wire next.", "timeout_seconds": 60 },
+    { "op": "stand" },
+    { "op": "wait", "seconds": 3 },
     { "op": "mark", "name": "sit-stood" },
     { "op": "wait", "seconds": 4 },
     { "op": "mark", "name": "sit-end" }

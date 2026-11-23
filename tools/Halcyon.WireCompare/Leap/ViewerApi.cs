@@ -158,7 +158,7 @@ namespace Halcyon.WireCompare.Leap
             return b.ToString();
         }
 
-        public Task<FsReply> MoveAsync(int at, int left, int up, int yaw, double seconds, CancellationToken cancellation)
+        public Task<FsReply> MoveAsync(int at, int left, int up, int yaw, double seconds, TimeSpan margin, CancellationToken cancellation)
         {
             LlsdMap args = new LlsdMap { ["seconds"] = seconds };
             if (at != 0)
@@ -170,7 +170,7 @@ namespace Halcyon.WireCompare.Leap
             if (yaw != 0)
                 args["yaw"] = yaw;
             // The reply comes when the move ends: the time the viewer holds the keys, and a margin for its frame loop and the pipe.
-            return FsTestAsync("move", args, TimeSpan.FromSeconds(seconds + 10), cancellation);
+            return FsTestAsync("move", args, TimeSpan.FromSeconds(seconds) + margin, cancellation);
         }
 
         public Task<FsReply> StopAsync(CancellationToken cancellation)

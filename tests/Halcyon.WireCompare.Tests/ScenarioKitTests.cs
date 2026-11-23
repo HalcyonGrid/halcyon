@@ -111,7 +111,9 @@ namespace Halcyon.WireCompare.Tests
         {
             // The contract of the viewer patch (version 1) has move, stop, fly, run, jump, record, notify and listen; there is no teleport and no chat. What the driver cannot do, the owner does at a prompt.
             Assert.That(ScenarioKit.Steps.Where(x => x.NeedsPatch).Select(x => x.Op).OrderBy(o => o, StringComparer.Ordinal), Is.EqualTo(new[] { "fly", "jump", "move", "record", "run", "stop" }));
-            Assert.That(ScenarioKit.Steps.Select(x => x.Op), Is.EquivalentTo(new[] { "mark", "wait", "move", "stop", "fly", "run", "jump", "record", "notify", "hand" }));
+            Assert.That(ScenarioKit.Steps.Select(x => x.Op), Is.EquivalentTo(new[] { "mark", "wait", "move", "stop", "fly", "run", "jump", "record", "notify", "hand", "world", "sit", "stand" }));
+            // Stage C added three that use the viewer's own stock operations (the start-up state, the agent's sit and stand requests), so none of them needs the patch.
+            Assert.That(ScenarioKit.Steps.Where(x => x.Op is "world" or "sit" or "stand").Select(x => x.NeedsPatch), Is.EqualTo(new[] { false, false, false }));
             Assert.That(ScenarioKit.Steps.Select(x => x.Op), Is.Unique);
         }
 
@@ -157,6 +159,32 @@ namespace Halcyon.WireCompare.Tests
             Assert.That(Problems("\"name\": \"probe\"", "\"name\": \"../probe\""), Is.Not.Empty, "a name is a label, never a path");
             Assert.That(Problems("\"name\": \"probe\",", "\"name\": \"probe\", \"surprise\": 1,"), Is.Not.Empty, "an unknown key of the file");
             Assert.That(Problems("\"duration_seconds\": 20", "\"duration_seconds\": 2"), Is.Not.Empty, "shorter than its own waits");
+        }
+
+        [Test]
+        public void The_steps_of_stage_C_are_checked_like_the_others()
+        {
+            string wait = "{ \"op\": \"wait\", \"seconds\": 5 }";
+            Assert.That(Problems(wait, "{ \"op\": \"world\", \"timeout_seconds\": 60 }, " + wait), Is.Empty);
+            Assert.That(Problems(wait, "{ \"op\": \"world\" }"), Is.Not.Empty, "a world step has a timeout");
+            Assert.That(Problems(wait, "{ \"op\": \"world\", \"timeout_seconds\": 601 }"), Is.Not.Empty);
+            Assert.That(Problems(wait, "{ \"op\": \"stand\" }, " + wait), Is.Empty);
+            Assert.That(Problems(wait, "{ \"op\": \"stand\", \"extra\": 1 }"), Is.Not.Empty);
+            Assert.That(Problems(wait, "{ \"op\": \"sit\", \"forward\": 2, \"left\": 0, \"up\": 0 }, " + wait), Is.Empty);
+            Assert.That(Problems(wait, "{ \"op\": \"sit\", \"forward\": 2 }"), Is.Not.Empty, "a sit step names its place");
+            Assert.That(Problems(wait, "{ \"op\": \"sit\", \"forward\": 11, \"left\": 0, \"up\": 0 }"), Is.Not.Empty, "beyond the test space");
+            Assert.That(Problems(wait, "{ \"op\": \"sit\", \"forward\": 4, \"left\": 4, \"up\": 0 }"), Has.Some.Contain("outside the extent"), "the probe declares a radius of 5 and 4,4 is 5.7 away");
+            Assert.That(Problems(wait, "{ \"op\": \"sit\", \"forward\": 1, \"left\": 0, \"up\": 3 }"), Has.Some.Contain("outside the extent"), "above the declared extent");
+            Assert.That(Problems(wait, "{ \"op\": \"sit\", \"forward\": 1, \"left\": 0, \"up\": -0.5 }"), Has.Some.Contain("outside the extent"), "below the declared extent");
+        }
+
+        [Test]
+        public void The_login_scenarios_wait_for_the_world_and_sit_stand_uses_the_stock_sit()
+        {
+            Assert.That(ScenarioKit.Find("login-cold").Steps[0].Op, Is.EqualTo("world"));
+            Assert.That(ScenarioKit.Find("login-warm").Steps[0].Op, Is.EqualTo("world"));
+            Assert.That(ScenarioKit.Find("sit-stand").Steps.Select(x => x.Op), Does.Contain("sit").And.Contain("stand"));
+            Assert.That(ScenarioKit.Find("sit-stand").Steps.Count(x => x.Op == "hand"), Is.Zero);
         }
 
         [Test]
