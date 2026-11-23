@@ -59,6 +59,13 @@ The **interface version** a region and the grid server compare when the region r
 
 [adr/0047-rolling-upgrades-within-a-major.md](adr/0047-rolling-upgrades-within-a-major.md). No database upgrade, and **nothing to do or to see**: the inventory service reads a registration in the shared store that has something after the two ids and ignores it, and the estate map's insert names its columns, so a later minor can add to either without stopping the processes of this one. Everything Halcyon writes is exactly what it wrote before.
 
+## Packet logging is retired: `debug packet` and `[Statistics.Binary]` (handoff brief 65 R7)
+
+[configuration.md](configuration.md#settings-that-are-read-and-ignored), [admin-operations.md](admin-operations.md). No database upgrade and nothing to run. **Nothing stops working**: no viewer, script or tool of the grid used either, and an old configuration file still loads.
+
+- **The console command `debug packet <level>` is removed.** It printed every packet, in either direction, to the process's standard output, past the log's redaction and with no limit on volume. It is no longer a command. `debug scene`, `debug crossings` and `debug oars` stay. A developer who wants to see what a viewer and a region say to each other uses the viewer-side comparison ([wire-comparison.md](wire-comparison.md)), which needs nothing from the simulator.
+- **The `[Statistics.Binary]` section is removed**: `enabled`, `collect_packet_headers`, `packet_headers_period_seconds`, `region_stats_period_seconds` and `stats_dir`. It wrote the time, circuit code, packet type and size of every packet to `packets-<time>.log` binary files that no tool of the grid read. **A configuration that still has the section starts normally and logs one warning** for the section (`[Statistics.Binary] is ignored`), whatever keys it holds, and none of them is read. Delete the section to silence it; there is no replacement setting. Remove any `packets-*.log` files it left behind, they are safe to delete. The other `[Statistics]` keys and the metrics ([metrics.md](metrics.md)) are unchanged.
+
 ## The experimental instant-message bridge is built from source (handoff brief 65, R9)
 
 [in-world-messaging.md](in-world-messaging.md), [containers.md](containers.md#building-locally), [setting-up-a-grid.md](setting-up-a-grid.md). No database upgrade. **Nothing needs doing if the grid does not run the bridge**, and a grid without it is complete: the built-in offline message service is the default.

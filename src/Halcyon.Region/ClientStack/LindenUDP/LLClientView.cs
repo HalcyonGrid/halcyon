@@ -84,8 +84,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         private readonly UUID m_sessionId;
         private UUID m_secureSessionId = UUID.Zero;
 
-        private int m_debugPacketLevel;
-
         private readonly AssetStore m_assetCache;
         private RetiredPacketNotices m_retiredNotices;
         private NonBakeImageNotice m_nonBakeImageNotice;
@@ -666,11 +664,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             }
         }
 
-        public void SetDebugPacketLevel(int newDebugPacketLevel)
-        {
-            m_debugPacketLevel = newDebugPacketLevel;
-        }
-
         # region Client Methods
 
         private void WaitForAllJobs()
@@ -1002,37 +995,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             }
 
             return false;
-        }
-
-        protected void DebugPacket(string direction, Packet packet)
-        {
-            if (m_debugPacketLevel > 0)
-            {
-                string info;
-
-                if (m_debugPacketLevel < 255 && packet.Type == PacketType.AgentUpdate)
-                    return;
-                if (m_debugPacketLevel < 254 && packet.Type == PacketType.ViewerEffect)
-                    return;
-                if (m_debugPacketLevel < 253 && (
-                                         packet.Type == PacketType.CompletePingCheck ||
-                                         packet.Type == PacketType.StartPingCheck
-                                     ))
-                    return;
-                if (m_debugPacketLevel < 252 && packet.Type == PacketType.PacketAck)
-                    return;
-
-                if (m_debugPacketLevel > 1)
-                {
-                    info = packet.ToString();
-                }
-                else
-                {
-                    info = packet.Type.ToString();
-                }
-
-                Console.WriteLine(m_circuitCode + ":" + direction + ": " + info);
-            }
         }
 
         # endregion
@@ -5823,11 +5785,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         /// <param name="throttlePacketType">Throttling category for the packet</param>
         protected void OutPacket(Packet packet, ThrottleOutPacketType throttlePacketType)
         {
-            #region BinaryStats
-            LLUDPServer.LogPacketHeader(false, m_circuitCode, 0, packet.Type, (ushort)packet.Length);
-            #endregion BinaryStats
-
-            DebugPacket("<<< OUT <<<", packet);
             OutPacket(packet, throttlePacketType, true);
         }
 
@@ -5841,9 +5798,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         /// handles splitting manually</param>
         protected void OutPacket(Packet packet, ThrottleOutPacketType throttlePacketType, bool doAutomaticSplitting)
         {
-            if (m_debugPacketLevel >= 255)
-                m_log.DebugFormat("[CLIENT]: Packet OUT {0}", packet.Type);
-
             m_udpServer.SendPacket(m_udpClient, packet, throttlePacketType, doAutomaticSplitting);
         }
 
@@ -5904,12 +5858,8 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         /// <param name="Pack">LibreMetaverse.packet</param>
         public void ProcessInPacket(Packet Pack)
         {
-            DebugPacket(">>> IN >>>", Pack);
             if (IsActive)
             {
-                if (m_debugPacketLevel >= 255)
-                    m_log.DebugFormat("[CLIENT]: Packet IN {0}", Pack.Type);
-
                 if (!ProcessPacketMethod(Pack))
                     m_log.Warn("[CLIENT]: unhandled packet " + Pack.Type);
 

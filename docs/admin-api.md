@@ -690,7 +690,7 @@ The viewer's in-world region console (the `SimConsoleAsync` capability an estate
 **The local console stays**, as the developer's tool at a terminal (`[Startup] console`, `local` or `basic`): it is not a way into a running grid, and nothing an operator needs depends on it. What it still has that has no
 route, and why (`admin-operations.md` lists each command):
 
-- **Developer-only**: `forcegc`, `force update`, `debug packet|scene|crossings|oars|http|eq|permissions` (`debug scene` has a route as well: [the lag-storm lever](#the-lag-storm-lever)), `bypass permissions` and `force permissions` (a route for either would be a way to disable a region's
+- **Developer-only**: `forcegc`, `force update`, `debug scene|crossings|oars|http|eq|permissions` (`debug scene` has a route as well: [the lag-storm lever](#the-lag-storm-lever)), `bypass permissions` and `force permissions` (a route for either would be a way to disable a region's
   permission checks remotely), `predecode-j2k`, `get script status`, `trace disable all`, `modules list|unload`, `terrain stats|newbrushes`, `show collisions`, `show updates`, `show remotes`, `show http-handlers`,
   `httprequest queuelength|debug`, `config get|set|save` (`config get` reads secrets) and `command-script` (runs any command from a file).
 - **Secret-bearing**: `show childseeds` prints capability paths, which are bearer secrets for an avatar's session. (`show caps` has a route that lists the capability **names** only: no route returns a path.)

@@ -188,10 +188,6 @@ namespace Halcyon
                                           "Force the update of all objects on clients",
                                           HandleForceUpdate);
 
-            m_console.Commands.AddCommand("region", false, "debug packet",
-                                          "debug packet <level>",
-                                          "Turn on packet debugging", Debug);
-
             m_console.Commands.AddCommand("region", false, "debug scene",
                                           "debug scene <scripting> <collisions> <physics>",
                                           "Switch the selected region's scripts, script collision events and physics on (true) or off (false); not stored. The typed form is PUT /v1/running-regions/{id}/debug",
@@ -736,23 +732,6 @@ namespace Halcyon
 
             switch (args[1])
             {
-                case "packet":
-                    if (args.Length > 2)
-                    {
-                        int newDebug;
-                        if (int.TryParse(args[2], out newDebug))
-                        {
-                            m_sceneManager.SetDebugPacketLevelOnCurrentScene(newDebug);
-                        }
-                        else
-                        {
-                            m_console.Error("packet debug should be 0..255");
-                        }
-                        m_console.Notice("New packet debug: " + newDebug.ToString());
-                    }
-
-                    break;
-
                 case "scene":
                     if (args.Length == 5)
                     {
@@ -814,7 +793,7 @@ namespace Halcyon
                         }
                         else
                         {
-                            m_console.Error("packet debug should be 0..255");
+                            m_console.Error("oars debug should be 0..255");
                         }
                         m_console.Notice("New OAR debug: " + newDebug.ToString());
                     }

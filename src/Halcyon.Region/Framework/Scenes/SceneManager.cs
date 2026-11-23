@@ -385,32 +385,6 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// Set the debug packet level on the current scene.  This level governs which packets are printed out to the
-        /// console.
-        /// </summary>
-        /// <param name="newDebug"></param>
-        public void SetDebugPacketLevelOnCurrentScene(int newDebug)
-        {
-            ForEachCurrentScene(delegate(Scene scene)
-                                {
-                                    List<ScenePresence> scenePresences = scene.GetScenePresences();
-
-                                    foreach (ScenePresence scenePresence in scenePresences)
-                                    {
-                                        //if (!scenePresence.IsChildAgent)
-                                        //{
-                                            m_log.ErrorFormat("Packet debug for {0} {1} set to {2}",
-                                                              scenePresence.Firstname,
-                                                              scenePresence.Lastname,
-                                                              newDebug);
-
-                                            scenePresence.ControllingClient.SetDebugPacketLevel(newDebug);
-                                        //}
-                                    }
-                                });
-        }
-
-        /// <summary>
         /// Set the debug crossings level on the current scene(s).  This level governs the level of debug info printed out to the
         /// console during a crossing.
         /// </summary>

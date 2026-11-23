@@ -576,11 +576,6 @@ namespace Halcyon.Testing
             }
         }
 
-        public void SetDebugPacketLevel(int newDebug)
-        {
-            
-        }
-
         public void ProcessInPacket(LibreMetaverse.Packets.Packet NewPack)
         {
             

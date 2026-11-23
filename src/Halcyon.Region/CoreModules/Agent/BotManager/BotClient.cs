@@ -872,10 +872,6 @@ namespace Halcyon.Region.CoreModules.Agent.BotManager
             set;
         }
 
-        public void SetDebugPacketLevel(int newDebug)
-        {
-        }
-
         public void ProcessInPacket(LibreMetaverse.Packets.Packet NewPack)
         {
         }
