@@ -73,14 +73,6 @@ namespace Halcyon.Physics
             _timeBeganStandingOnPrim = 0;
         }
 
-        internal void AvatarKicked(JoltPrim physxPrim)
-        {
-            if (_standingOnPrim == physxPrim)
-            {
-                AvatarNotStandingOnPrim();
-            }
-        }
-
         /// <summary>
         /// PhysX's GetBehaviorFlags for the shape the controller touched: whether to ride on it.
         /// </summary>

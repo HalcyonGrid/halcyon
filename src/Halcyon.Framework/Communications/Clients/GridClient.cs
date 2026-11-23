@@ -342,32 +342,6 @@ namespace Halcyon.Framework.Communications.Clients
             }
         }
 
-        public bool SearchRegionByName(string gridServerURL, IList parameters, out Hashtable respData, out string errorMsg)
-        {
-            respData = null;
-            errorMsg = String.Empty;
-            try
-            {
-                string methodName = "search_for_region_by_name";
-                XmlRpcRequest request = new XmlRpcRequest(methodName, parameters);
-                XmlRpcResponse resp = request.Send(Util.XmlRpcRequestURI(gridServerURL, methodName), 10000);
-
-                respData = (Hashtable)resp.Value;
-                if (respData != null && respData.Contains("faultCode"))
-                {
-                    errorMsg = (string)respData["faultString"];
-                    return false;
-                }
-
-                return true;
-            }
-            catch (Exception e)
-            {
-                errorMsg = e.Message;
-                return false;
-            }
-        }
-
         public RegionInfo BuildRegionInfo(Hashtable responseData, string prefix)
         {
             uint regX = Convert.ToUInt32((string)responseData[prefix + "region_locx"]);

@@ -147,18 +147,6 @@ namespace Halcyon.Framework.Communications
         #endregion constructors
 
         /// <summary>
-        /// Add a path element to the query, e.g. assets
-        /// </summary>
-        /// <param name="element">path entry</param>
-        public void AddResourcePath(string element)
-        {
-            if (isSlashed(element))
-                _pathElements.Add(element.Substring(0, element.Length - 1));
-            else
-                _pathElements.Add(element);
-        }
-
-        /// <summary>
         /// Add a query parameter to the Url
         /// </summary>
         /// <param name="name">Name of the parameter, e.g. min</param>
@@ -206,16 +194,6 @@ namespace Halcyon.Framework.Communications
         {
             get { return _method; }
             set { _method = value; }
-        }
-
-        /// <summary>
-        /// True if string contains a trailing slash '/'
-        /// </summary>
-        /// <param name="s">string to be examined</param>
-        /// <returns>true if slash is present</returns>
-        private static bool isSlashed(string s)
-        {
-            return s.Substring(s.Length - 1, 1) == "/";
         }
 
         /// <summary>
@@ -396,42 +374,6 @@ namespace Halcyon.Framework.Communications
         }
 
         #region Async Invocation
-
-        public IAsyncResult BeginRequest(AsyncCallback callback, object state)
-        {
-            /// <summary>
-            /// In case, we are invoked asynchroneously this object will keep track of the state
-            /// </summary>
-            AsyncResult<Stream> ar = new AsyncResult<Stream>(callback, state);
-            ThreadPool.QueueUserWorkItem(RequestHelper, ar);
-            return ar;
-        }
-
-        public Stream EndRequest(IAsyncResult asyncResult)
-        {
-            AsyncResult<Stream> ar = (AsyncResult<Stream>) asyncResult;
-
-            // Wait for operation to complete, then return result or
-            // throw exception
-            return ar.EndInvoke();
-        }
-
-        private void RequestHelper(Object asyncResult)
-        {
-            // We know that it's really an AsyncResult<DateTime> object
-            AsyncResult<Stream> ar = (AsyncResult<Stream>) asyncResult;
-            try
-            {
-                // Perform the operation; if sucessful set the result
-                Stream s = Request();
-                ar.SetAsCompleted(s, false);
-            }
-            catch (Exception e)
-            {
-                // If operation fails, set the exception
-                ar.HandleException(e, false);
-            }
-        }
 
         #endregion Async Invocation
 

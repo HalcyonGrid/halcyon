@@ -63,9 +63,6 @@ namespace Halcyon.Data.Null
         }
 
         // see IRegionDatastore
-        public void StorePrimInventory(UUID primID, ICollection<TaskInventoryItem> items)
-        {
-        }
 
         public List<SceneObjectGroup> LoadObjects(UUID regionUUID)
         {

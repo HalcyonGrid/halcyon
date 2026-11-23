@@ -258,12 +258,6 @@ namespace Halcyon.Framework.Communications
 
         #region Packet Handlers
 
-        public void UpdateAvatarPropertiesRequest(IClientAPI remote_client, UserProfileData UserProfile)
-        {
-            m_userService.UpdateUserProfile(UserProfile);
-            return;
-        }
-
         public void HandleUUIDNameRequest(UUID uuid, IClientAPI remote_client)
         {
             // The library's owner, and the id the library had before ADR inventory/0005 (an item copied before then names it as its creator): the library's name.

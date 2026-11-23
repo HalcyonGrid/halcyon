@@ -1773,16 +1773,6 @@ namespace Halcyon.Framework.Communications
             AddToUserInfoCache(userData);
         }
 
-        public void UpdateFriendPerms(UUID uuid, UUID friendID, uint perms)
-        {
-            //if the friend is here we need to change their permissions for the given user
-            CachedUserInfo cachedUserDetails = this.GetUserDetails(friendID);
-            if (cachedUserDetails != null)
-            {
-                cachedUserDetails.AdjustPermissionsFromFriend(uuid, perms);
-            }
-        }
-
         /// <summary>
         /// A new user has moved into a region in this instance so retrieve their profile from the user service.
         /// </summary>

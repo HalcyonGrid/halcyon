@@ -87,19 +87,6 @@ namespace Halcyon.Framework
             return this;
         }
 
-        public ACL DenyPermission(string role, string resource)
-        {
-            if (!Roles.ContainsKey(role))
-                throw new KeyNotFoundException();
-
-            if (!Resources.ContainsKey(resource))
-                throw new KeyNotFoundException();
-
-            Roles[role].GivePermission(resource, Permission.Deny);
-
-            return this;
-        }
-
         public ACL ResetPermission(string role, string resource)
         {
             if (!Roles.ContainsKey(role))

@@ -183,16 +183,6 @@ namespace Halcyon.Physics.Meshing
             }
         }
 
-        public List<Vector3> getVertexList()
-        {
-            List<Vector3> result = new List<Vector3>();
-            foreach (Vertex v in m_vertices.Keys)
-            {
-                result.Add(new Vector3(v.X, v.Y, v.Z));
-            }
-            return result;
-        }
-
         public List<float3> getVertexListAsFloat3()
         {
             List<float3> result = new List<float3>();
@@ -357,19 +347,10 @@ namespace Halcyon.Physics.Meshing
             sw.Close();
         }
 
-        public void TrimExcess()
-        {
-
-        }
-
         public void AddMeshVertex(float x, float y, float z)
         {
             _meshData.AddVertex(x, y, z);
         }
 
-        public Vertex MeshVertexAt(int index)
-        {
-            return _meshData.VertexAt(index);
-        }
     }
 }

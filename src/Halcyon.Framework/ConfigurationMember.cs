@@ -85,21 +85,6 @@ namespace Halcyon.Framework
             useConsoleToPromptOnError = use_console_to_prompt_on_error;
         }
 
-        public void setConfigurationFilename(string filename)
-        {
-            configurationFilename = filename;
-        }
-
-        public void setConfigurationDescription(string desc)
-        {
-            configurationDescription = desc;
-        }
-
-        public void setConfigurationResultFunction(ConfigurationOptionResult result)
-        {
-            resultFunction = result;
-        }
-
         private void checkAndAddConfigOption(ConfigurationOption option)
         {
             if ((!String.IsNullOrEmpty(option.configurationKey) && !String.IsNullOrEmpty(option.configurationQuestion)) ||

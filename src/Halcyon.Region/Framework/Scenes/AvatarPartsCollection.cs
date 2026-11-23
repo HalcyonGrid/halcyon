@@ -212,29 +212,5 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
-        /// <summary>
-        /// Reindexes a avatar which has been assigned new local id
-        /// </summary>
-        /// <param name="sp">The part to update</param>
-        /// <param name="oldLocalId">The old localid</param>
-        /// <param name="value">The new localid</param>
-        public void AvatarLocalIdUpdated(ScenePresence sp, uint oldLocalId, uint value)
-        {
-            if (value == oldLocalId) return; // nothing to do
-
-            // different local IDs
-            lock (m_mutationLock)
-            {
-                //add the new local ID then remove the old
-                if (oldLocalId != 0)
-                {
-                    m_avatarsByLocalId = m_avatarsByLocalId.Remove(oldLocalId);
-                }
-                if (value != 0)
-                {
-                    m_avatarsByLocalId = m_avatarsByLocalId.Add(value, sp.UUID);
-                }
-            }
-        }
     }
 }

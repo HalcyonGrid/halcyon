@@ -241,20 +241,6 @@ namespace Halcyon.Framework.Servers
         }
 
         /// <summary>
-        /// Does this collection of servers contain one with the given port?
-        /// </summary>
-        /// <remarks>
-        /// Unlike GetHttpServer, this will not instantiate a server if one does not exist on that port.
-        /// </remarks>
-        /// <param name='port'></param>
-        /// <returns>true if a server with the given port is registered, false otherwise.</returns>
-        public static bool ContainsHttpServer(uint port)
-        {
-            lock (m_Servers)
-                return m_Servers.ContainsKey(port);
-        }
-
-        /// <summary>
         /// Get the default http server or an http server for a specific port.
         /// </summary>
         /// <remarks>

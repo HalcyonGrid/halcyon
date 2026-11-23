@@ -498,45 +498,6 @@ namespace Halcyon.Region.CoreModules.Avatar.Search
 
             remoteClient.SendAgentAlertMessage(
                         "We're sorry, Popular Places is not in place yet!", false);
-            /*
-            Hashtable ReqHash = new Hashtable();
-            ReqHash["flags"] = queryFlags.ToString();
-
-            Hashtable result = GenericXMLRPCRequest(ReqHash,
-                    "dir_popular_query");
-
-            if (!Convert.ToBoolean(result["success"]))
-            {
-                remoteClient.SendAgentAlertMessage(
-                        result["errorMessage"].ToString(), false);
-                return;
-            }
-
-            ArrayList dataArray = (ArrayList)result["data"];
-
-            int count = dataArray.Count;
-            if (count > 100)
-                count = MAX_RESULTS + 1;    // +1 so that the viewer knows to enable the NEXT button (it seems)
-
-            DirPopularReplyData[] data = new DirPopularReplyData[count];
-
-            int i = 0;
-
-            foreach (Object o in dataArray)
-            {
-                Hashtable d = (Hashtable)o;
-
-                data[i] = new DirPopularReplyData();
-                data[i].parcelID = new UUID(d["parcel_id"].ToString());
-                data[i].name = d["name"].ToString();
-                data[i].dwell = Convert.ToSingle(d["dwell"]);
-                i++;
-                if (i >= count)
-                    break;
-            }
-
-            remoteClient.SendDirPopularReply(queryID, data);
-             */
         }
 
         public void DirLandQuery(IClientAPI remoteClient, UUID queryID, uint queryFlags, uint searchType, int price, int area,

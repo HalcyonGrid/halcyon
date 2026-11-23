@@ -215,12 +215,6 @@ namespace Halcyon.Scripting
 
         // ---- the rules of llSetPrimitiveParams and its relatives
 
-        private static bool IsGltfRule(int code)
-        {
-            return code == ScriptBaseClass.PRIM_RENDER_MATERIAL || code == ScriptBaseClass.PRIM_GLTF_NORMAL || code == ScriptBaseClass.PRIM_GLTF_EMISSIVE
-                || code == ScriptBaseClass.PRIM_GLTF_METALLIC_ROUGHNESS || code == ScriptBaseClass.PRIM_GLTF_BASE_COLOR;
-        }
-
         private static string GltfRuleName(int code)
         {
             switch (code)

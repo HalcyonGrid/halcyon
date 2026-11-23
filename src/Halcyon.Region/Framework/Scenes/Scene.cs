@@ -285,7 +285,6 @@ namespace Halcyon.Region.Framework.Scenes
         private bool m_physics_enabled = true;
         private bool m_scripts_enabled = true;
         private string m_defaultScriptEngine;
-        private int m_LastLogin = 0;
         private Thread HeartbeatThread;
 
         /// <summary>Stopwatch timestamp of the last finished frame, or of Start; 0 until the heartbeat is started.</summary>
@@ -3374,7 +3373,6 @@ namespace Halcyon.Region.Framework.Scenes
                 CreateAndAddScenePresence(client);
             }
 
-            m_LastLogin = Environment.TickCount;
             EventManager.TriggerOnNewClient(client);
         }
 
@@ -4259,14 +4257,6 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
-        public void UserGroupsInvalidate(UUID agentId)
-        {
-            lock (_UserGroups)
-            {
-                _UserGroups.Remove(agentId);
-            }
-        }
-
         // Dictionary<UUID, List<UUID>> _UserGroups = new Dictionary<UUID, List<UUID>>();
         public List<UUID> UserGroupsGet(UUID agentId)
         {
@@ -4308,13 +4298,6 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         // Just a quick check to see if it's already cached/known.
-        public bool UserGroupsKnown(UUID agentId)
-        {
-            lock (_UserGroups)
-            {
-                return _UserGroups.ContainsKey(agentId);
-            }
-        }
 
         // Must pass either an LLCV client, or an agent UUID.
         public bool FastConfirmGroupMember(IClientAPI client, UUID agentId, UUID groupId)
@@ -4874,16 +4857,6 @@ namespace Halcyon.Region.Framework.Scenes
             return m_sceneGraph.WaitScenePresence(avatarID, waitTime);
         }
 
-        protected ScenePresence WaitGetScenePresence(UUID agentID)
-        {
-            int ntimes = 10;
-            ScenePresence childAgentUpdate = null;
-            while ((childAgentUpdate = GetScenePresence(agentID)) == null && (ntimes-- > 0))
-                Thread.Sleep(1000);
-            return childAgentUpdate;
-
-        }
-
         public virtual bool IncomingReleaseAgent(UUID id)
         {
             return m_transitController.HandleReleaseAgent(id);
@@ -5415,12 +5388,6 @@ namespace Halcyon.Region.Framework.Scenes
             m_sceneGridService.AddNewUserFriend(ownerID, friendID, perms);
         }
 
-        public virtual void StoreUpdateFriendship(UUID ownerID, UUID friendID, uint perms)
-        {
-            m_sceneGridService.UpdateUserFriendPerms(ownerID, friendID, perms);
-            CommsManager.UserService.UpdateUserFriendPerms(ownerID, friendID, perms);
-        }
-
         public virtual void StoreRemoveFriendship(UUID ownerID, UUID ExfriendID)
         {
             m_sceneGridService.RemoveUserFriend(ownerID, ExfriendID);
@@ -5532,18 +5499,7 @@ namespace Halcyon.Region.Framework.Scenes
 
 #region Script Engine
 
-        private List<IScriptEngineInterface> ScriptEngines = new List<IScriptEngineInterface>();
         private AvatarTransit.AvatarTransitController m_transitController;
-
-        /// <summary>
-        ///
-        /// </summary>
-        /// <param name="scriptEngine"></param>
-        public void AddScriptEngine(IScriptEngineInterface scriptEngine)
-        {
-            ScriptEngines.Add(scriptEngine);
-            scriptEngine.InitializeEngine(this);
-        }
 
         private bool ScriptDanger(SceneObjectPart part, Vector3 pos)
         {
@@ -5601,26 +5557,6 @@ namespace Halcyon.Region.Framework.Scenes
             if (part != null)
             {
                 return ScriptDanger(part, pos);
-            }
-            else
-            {
-                return false;
-            }
-        }
-
-        public bool PipeEventsForScript(uint localID)
-        {
-            SceneObjectPart part = GetSceneObjectPart(localID);
-            if (part != null)
-            {
-                // Changed so that child prims of attachments return ScriptDanger for their parent, so that
-                //  their scripts will actually run.
-                //      -- Leaf, Tue Aug 12 14:17:05 EDT 2008
-                SceneObjectPart parent = part.ParentGroup.RootPart;
-                if (parent != null && parent.IsAttachment)
-                    return ScriptDanger(parent, parent.GetWorldPosition());
-                else
-                    return ScriptDanger(part, part.GetWorldPosition());
             }
             else
             {
@@ -6171,41 +6107,6 @@ namespace Halcyon.Region.Framework.Scenes
             m_storageManager.DataStore.RemoveObject(uuid, m_regInfo.RegionID);
         }
 
-
-        public RegionSettings QueryOtherRegionSettings(UUID RegionID)
-        {
-            return m_storageManager.DataStore.LoadRegionSettings(RegionID);
-        }
-
-        public int GetHealth()
-        {
-            // Returns:
-            // 1 = sim is up and accepting http requests. The heartbeat has
-            // stopped and the sim is probably locked up, but a remote
-            // admin restart may succeed
-            //
-            // 2 = Sim is up and the heartbeat is running. The sim is likely
-            // usable for people within and logins _may_ work
-            //
-            // 3 = We have seen a new user enter within the past 4 minutes
-            // which can be seen as positive confirmation of sim health
-            //
-            int health = 1; // Start at 1, means we're up
-
-            if ((Environment.TickCount - m_lastUpdate) < 1000)
-                health += 1;
-            else
-                return health;
-
-            // A login in the last 4 mins? We can't be doing too badly
-            //
-            if ((Environment.TickCount - m_LastLogin) < 240000)
-                health++;
-            else
-                return health;
-
-            return health;
-        }
 
         public Scene ConsoleScene()
         {

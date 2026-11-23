@@ -139,20 +139,6 @@ namespace Halcyon.Region.Framework.Scenes
 
         #region Update Methods
 
-        protected internal void UpdatePreparePhysics()
-        {
-            // If we are using a threaded physics engine
-            // grab the latest scene from the engine before
-            // trying to process it.
-
-            // PhysX does this (runs in the background).
-
-            if (_PhyScene.IsThreaded)
-            {
-                _PhyScene.GetResults();
-            }
-        }
-
         protected internal void UpdatePresences()
         {
             List<ScenePresence> updateScenePresences = GetScenePresences();
@@ -576,11 +562,6 @@ namespace Halcyon.Region.Framework.Scenes
         protected internal void RemovePhysicalObject()
         {
             Interlocked.Decrement(ref m_physicalPrim);
-        }
-
-        protected internal void AddToScriptLPS(int number)
-        {
-            Interlocked.Add(ref m_scriptLPS, number);
         }
 
         protected internal void AddActiveScripts(int number)
@@ -2458,22 +2439,6 @@ namespace Halcyon.Region.Framework.Scenes
             }
 
             return null;
-        }
-
-        /// <summary>
-        /// Calculates the distance between two Vector3s
-        /// </summary>
-        /// <param name="v1"></param>
-        /// <param name="v2"></param>
-        /// <returns></returns>
-        protected internal float Vector3Distance(Vector3 v1, Vector3 v2)
-        {
-            // We don't really need the double floating point precision...
-            // so casting it to a single
-
-            return
-                (float)
-                Math.Sqrt((v1.X - v2.X) * (v1.X - v2.X) + (v1.Y - v2.Y) * (v1.Y - v2.Y) + (v1.Z - v2.Z) * (v1.Z - v2.Z));
         }
 
         #endregion

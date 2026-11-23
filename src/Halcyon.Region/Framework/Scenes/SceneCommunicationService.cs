@@ -46,7 +46,6 @@ namespace Halcyon.Region.Framework.Scenes
 {
     public delegate void KiPrimitiveDelegate(uint localID, SimpleRegionInfo movingToRegion);
 
-    public delegate void RemoveKnownRegionsFromAvatarList(UUID avatarID, List<ulong> regionlst);
 
     public class LandingType
     {
@@ -320,20 +319,6 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
-        /// <summary>
-        /// This Closes child agents on neighboring regions
-        /// Calls an asynchronous method to do so..  so it doesn't lag the sim.
-        /// </summary>
-        protected void SendCloseChildAgentAsync(UUID agentID, ulong regionHandle)
-        {
-
-            m_log.Debug("[INTERGRID]: Sending close agent to " + regionHandle);
-            // let's do our best, but there's not much we can do if the neighbour doesn't accept.
-
-            //m_commsProvider.InterRegion.TellRegionToCloseChildConnection(regionHandle, agentID);
-            m_interregionCommsOut.SendCloseAgent(regionHandle, agentID);
-        }
-
         #endregion
 
         public void SendUpdateEstateInfo(UUID regionID)
@@ -341,7 +326,6 @@ namespace Halcyon.Region.Framework.Scenes
             m_interregionCommsOut.SendUpdateEstateInfo(regionID);
         }
 
-        public delegate void SendChildAgentDataUpdateDelegate(AgentPosition cAgentData, ulong regionHandle);
 
         /// <summary>
         /// This informs all neighboring regions about the settings of it's child agent.

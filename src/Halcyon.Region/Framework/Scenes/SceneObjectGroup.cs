@@ -1207,15 +1207,6 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// Returns the size of the bounding box for this group
-        /// </summary>
-        /// <returns></returns>
-        public Vector3 GroupScale()
-        {
-            return this.BoundingBox().Size;
-        }
-
-        /// <summary>
         /// Returns the absolute bounding box for the object group
         /// Bounding box is based on absolute world coordinates and rotation
         /// </summary>
@@ -1566,16 +1557,6 @@ namespace Halcyon.Region.Framework.Scenes
         public float GetTimeDilation()
         {
             return m_scene.TimeDilation;
-        }
-
-        /// <summary>
-        /// Added as a way for the storage provider to reset the scene,
-        /// most likely a better way to do this sort of thing but for now...
-        /// </summary>
-        /// <param name="scene"></param>
-        public void SetScene(Scene scene)
-        {
-            m_scene = scene;
         }
 
         /// <summary>
@@ -3169,14 +3150,6 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
-        public void NonPhysicalGrabMovement(Vector3 pos)
-        {
-            AbsolutePosition = pos;
-
-            List<ScenePresence> avatars = Scene.GetScenePresences();
-            m_rootPart.SendTerseUpdateToAllClients(avatars);
-        }
-
         /// <summary>
         /// If object is physical, prepare for spinning torques (set flag to save old orientation)
         /// </summary>
@@ -3444,15 +3417,6 @@ namespace Halcyon.Region.Framework.Scenes
         {
             IReadOnlyCollection<SceneObjectPart> parts = m_childParts.GetAllParts();
             return parts.Except(new List<SceneObjectPart> { child });
-        }
-
-        /// <summary>
-        /// Get the avatars seated on this scene object safely
-        /// </summary>
-        /// <returns>the list of ScenePresence objects</returns>
-        public IReadOnlyCollection<ScenePresence> GetSeatedAvatars()
-        {
-            return m_childAvatars.GetAllParts();
         }
 
         public List<ScenePresence> GetAvatarsAsList()

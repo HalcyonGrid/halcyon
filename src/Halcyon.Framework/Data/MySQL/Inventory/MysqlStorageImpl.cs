@@ -170,49 +170,6 @@ namespace Halcyon.Data.Inventory.MySQL
         }
 
         /// <summary>
-        /// Returns a list of items in the given folders
-        /// </summary>
-        /// <param name="folders"></param>
-        /// <returns></returns>
-        public List<InventoryItemBase> getItemsInFolders(IEnumerable<InventoryFolderBase> folders)
-        {
-            string inList = String.Empty;
-            foreach (InventoryFolderBase folder in folders)
-            {
-                if (!String.IsNullOrEmpty(inList)) inList += ",";
-                inList += "'" + folder.ID.ToString() + "'";
-            }
-            if (String.IsNullOrEmpty(inList)) return new List<InventoryItemBase>();
-
-            string query = "SELECT * FROM inventoryitems WHERE parentFolderID IN (" + inList + ");";
-            try
-            {
-                using (ISimpleDB conn = _connFactory.GetConnection())
-                {
-                    using (IDataReader reader = conn.QueryAndUseReader(query))
-                    {
-                        List<InventoryItemBase> items = new List<InventoryItemBase>();
-                        while (reader.Read())
-                        {
-                            // A null item (because something went wrong) breaks everything in the folder
-                            InventoryItemBase item = readInventoryItem(reader);
-                            if (item != null)
-                            {
-                                items.Add(item);
-                            }
-                        }
-                        return items;
-                    }
-                }
-            }
-            catch (Exception e)
-            {
-                m_log.Error(e.ToString());
-                return new List<InventoryItemBase>();
-            }
-        }
-
-        /// <summary>
         /// Returns a list of items in a specified folder
         /// </summary>
         /// <param name="folderID">The folder to search</param>
@@ -242,40 +199,6 @@ namespace Halcyon.Data.Inventory.MySQL
                         }
                     }
                     return items;
-                }
-            }
-            catch (Exception e)
-            {
-                m_log.Error(e.ToString());
-                return null;
-            }
-        }
-
-        /// <summary>
-        /// Returns a list of the root folders within a users inventory (folders that only have the root as their parent)
-        /// </summary>
-        /// <param name="user">The user whos inventory is to be searched</param>
-        /// <returns>A list of folder objects</returns>
-        public List<InventoryFolderBase> getUserRootFolders(UUID user, UUID root)
-        {
-            try
-            {
-                using (ISimpleDB conn = _connFactory.GetConnection())
-                {
-
-                    string query = "SELECT * FROM inventoryfolders WHERE parentFolderID = ?root AND agentID = ?uuid";
-                    Dictionary<string, object> parms = new Dictionary<string, object>();
-                    parms.Add("?uuid", user.ToString());
-                    parms.Add("?root", root.ToString());
-
-                    using (IDataReader reader = conn.QueryAndUseReader(query, parms))
-                    {
-                        List<InventoryFolderBase> items = new List<InventoryFolderBase>();
-                        while (reader.Read())
-                            items.Add(readInventoryFolder(reader));
-
-                        return items;
-                    }
                 }
             }
             catch (Exception e)
@@ -889,16 +812,6 @@ namespace Halcyon.Data.Inventory.MySQL
             });
         }
 
-        public InventoryItemBase queryInventoryItem(UUID itemID)
-        {
-            return getInventoryItem(itemID);
-        }
-
-        public InventoryFolderBase queryInventoryFolder(UUID folderID)
-        {
-            return getInventoryFolder(folderID);
-        }
-
         /// <summary>
         /// Creates a new inventory folder with <c>INSERT</c>, so a create can never overwrite a folder that exists (it fails,
         /// and is logged, instead), and raises the version of its parent.
@@ -1264,35 +1177,5 @@ namespace Halcyon.Data.Inventory.MySQL
             }
         }
 
-        public List<InventoryItemBase> getAllItems(UUID avatarID)
-        {
-            try
-            {
-                using (ISimpleDB conn = _connFactory.GetConnection())
-                {
-                    string query = "SELECT * FROM inventoryitems WHERE avatarId = ?uuid";
-                    Dictionary<string, object> parms = new Dictionary<string, object>();
-                    parms.Add("?uuid", avatarID.ToString());
-
-                    using (IDataReader result = conn.QueryAndUseReader(query, parms))
-                    {
-                        List<InventoryItemBase> list = new List<InventoryItemBase>();
-                        while (result.Read())
-                        {
-                            InventoryItemBase item = readInventoryItem(result);
-                            if (item != null)
-                                list.Add(item);
-                        }
-
-                        return list;
-                    }
-                }
-            }
-            catch (Exception e)
-            {
-                m_log.Error(e.ToString());
-                return null;
-            }
-        }
     }
 }

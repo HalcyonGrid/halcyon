@@ -62,56 +62,6 @@ namespace Halcyon.Region.Framework.Scenes.Serialization
         /// </summary>
         /// <param name="serialization"></param>
         /// <returns></returns>
-        public static SceneObjectPart RootPartInOriginalXmlFormat(UUID fromUserInventoryItemID, string xmlData)
-        {
-            //m_log.DebugFormat("[SOG]: Starting deserialization of SOG");
-            //int time = System.Environment.TickCount;
-
-            SceneObjectPart part = new SceneObjectPart();
-
-            // libomv.types changes UUID to Guid
-            xmlData = xmlData.Replace("<UUID>", "<Guid>");
-            xmlData = xmlData.Replace("</UUID>", "</Guid>");
-
-            // Handle Nested <UUID><UUID> property
-            xmlData = xmlData.Replace("<Guid><Guid>", "<UUID><Guid>");
-            xmlData = xmlData.Replace("</Guid></Guid>", "</Guid></UUID>");
-
-            try
-            {
-                StringReader sr;
-                XmlTextReader reader;
-                XmlNodeList parts;
-                XmlDocument doc;
-
-                doc = new XmlDocument();
-                doc.LoadXml(xmlData);
-                parts = doc.GetElementsByTagName("RootPart");
-
-                if (parts.Count < 1)
-                    return null;
-
-                sr = new StringReader(parts[0].InnerXml);
-                reader = new XmlTextReader(sr);
-                part = SceneObjectPart.FromXml(fromUserInventoryItemID, reader);
-                reader.Close();
-                sr.Close();
-
-                return part;
-            }
-            catch (Exception e)
-            {
-                m_log.ErrorFormat(
-                    "[SERIALIZER]: Deserialization of root part xml failed with {0}.", e);
-            }
-            return null;
-        }
-
-        /// <summary>
-        /// Deserialize a scene object from the original xml format
-        /// </summary>
-        /// <param name="serialization"></param>
-        /// <returns></returns>
         public static SceneObjectGroup FromOriginalXmlFormat(UUID fromUserInventoryItemID, string xmlData)
         {
             //m_log.DebugFormat("[SOG]: Starting deserialization of SOG");

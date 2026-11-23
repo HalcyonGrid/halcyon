@@ -66,45 +66,6 @@ namespace Halcyon.Region.Framework.Scenes
         }
 
         /// <summary>
-        /// Waits on any transaction with the given local id in it
-        /// </summary>
-        /// <param name="localId"></param>
-        public void WaitOnTransaction(uint localId)
-        {
-            //setting this to true gets us inside the loop
-            bool foundIdAlreadyInTransaction = false;
-            int currentThreadId = Thread.CurrentThread.ManagedThreadId;
-
-            do
-            {
-                lock (_threadsInTransactions)
-                {
-                    foundIdAlreadyInTransaction = false;
-
-                    //look through the thread list for object ids in use
-                    foreach (KeyValuePair<int, Dictionary<uint, int>> useCountsByThread in _threadsInTransactions)
-                    {
-                        //ignore this thread
-                        if (useCountsByThread.Key == currentThreadId)
-                        {
-                            continue;
-                        }
-
-                        if (useCountsByThread.Value.ContainsKey(localId))
-                        {
-                            //we found an id in our list that is already part of a transaction
-                            //we have to wait for this to clear, so wait for a pulse and continue
-                            Monitor.Wait(_threadsInTransactions);
-                            foundIdAlreadyInTransaction = true;
-                            break; //break from each thread loop
-                        }
-                    }
-                }
-
-            } while (foundIdAlreadyInTransaction);
-        }
-
-        /// <summary>
         /// Begins a transaction with no extra params
         /// </summary>
         /// <param name="objectIds"></param>

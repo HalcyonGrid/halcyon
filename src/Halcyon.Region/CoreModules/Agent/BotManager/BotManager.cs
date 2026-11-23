@@ -1439,24 +1439,6 @@ namespace Halcyon.Region.CoreModules.Agent.BotManager
             return true;
         }
 
-        public bool RemoveAllTagsFromBot(UUID botID, UUID attemptingUser)
-        {
-            if (GetBotWithPermission(botID, attemptingUser) == null)
-                return false;
-
-            List<string> tagsToRemove = new List<string>();
-            foreach (KeyValuePair<string, List<UUID>> kvp in m_botTags)
-            {
-                if (kvp.Value.Contains(botID))
-                    tagsToRemove.Add(kvp.Key);
-            }
-
-            foreach (string tag in tagsToRemove)
-                m_botTags[tag].Remove(botID);
-
-            return true;
-        }
-
         #endregion
 
         #region Region Interaction Methods

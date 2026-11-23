@@ -139,15 +139,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
         /// </summary>
         public RegionMeasurements Measurements;
 
-        /// <summary>
-        /// Adds to <see cref="UnackedBytes"/> and, in the same step, to the region's total, unless the client has closed. The one place
-        /// both change, so a client that leaves with bytes unacknowledged takes exactly those out of the total (see <see cref="Shutdown"/>).
-        /// </summary>
-        public void AddUnackedBytes(int delta)
-        {
-            RegionMeasurements.AddUnacked(Measurements, ref UnackedBytes, delta);
-        }
-
         /// <summary>A packet was sent to this client (<see cref="UnackedAccounting.Sent"/>).</summary>
         internal void CountSent(OutgoingPacket packet, bool isReliable, bool isResend)
         {
@@ -299,13 +290,6 @@ namespace Halcyon.Region.ClientStack.LindenUDP
             // idea. On the other hand, letting external code manipulate our ACK accounting is not
             // going to happen
             throw new NotImplementedException();
-        }
-
-        public string GetStats()
-        {
-            // TODO: ???
-            return string.Format("{0,7} {1,7} {2,7} {3,7} {4,7} {5,7} {6,7} {7,7} {8,7} {9,7}",
-                0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
         }
 
         public void SendPacketStats()

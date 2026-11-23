@@ -1568,14 +1568,6 @@ namespace Halcyon.Region.OptionalModules.Avatar.FlexiGroups
             }
         }
 
-        public bool AgentHasOwnerRole(ISimpleDB db, GroupRequestID requestID, LibreMetaverse.UUID AgentID, LibreMetaverse.UUID GroupID)
-        {
-            GroupRecord groupInfo = GetGroupRecord(requestID, GroupID, null);
-            if (groupInfo == null) return false;
-
-            return IsAgentInRole(db, AgentID, GroupID, groupInfo.OwnerRoleID);
-        }
-
         /// <summary>The role exists, and every power it carries is one the agent holds (the Everyone role is every member's already).</summary>
         private bool RoleIsWithinPowersOf(GroupRequestID requestID, LibreMetaverse.UUID agentID, LibreMetaverse.UUID groupID, LibreMetaverse.UUID roleID)
         {

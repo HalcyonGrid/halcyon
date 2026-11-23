@@ -43,19 +43,6 @@ namespace Halcyon.Framework
     {
         private static readonly ProviderRegistry _Instance = new ProviderRegistry();
         private RegistryCore _workerCore = new RegistryCore();
-        private Dictionary<KeyValuePair<Type, string>, object> _namedInterfaces = new Dictionary<KeyValuePair<Type, string>, object>(new TypeStringPairComparer());
-
-        private class TypeStringPairComparer : IEqualityComparer<KeyValuePair<Type, string>>
-        {
-            public bool Equals(KeyValuePair<Type, string> x, KeyValuePair<Type, string> y)
-            {
-                return x.Value == y.Value && x.Key == y.Key;
-            }
-            public int GetHashCode(KeyValuePair<Type, string> obj)
-            {
-                return obj.Key.GetHashCode() * obj.Value.GetHashCode();
-            }
-        }
 
         private ProviderRegistry() 
         { 
@@ -76,37 +63,9 @@ namespace Halcyon.Framework
             return _workerCore.Get<T>();
         }
 
-        public T GetNamedInterface<T>(string ifname)
-        {
-            lock (_namedInterfaces)
-            {
-                return (T)_namedInterfaces[new KeyValuePair<Type, string>(typeof(T), ifname)];
-            }
-        }
-
-        public bool TryGetNamedInterface<T>(string ifname, out T outif)
-        {
-            lock (_namedInterfaces)
-            {
-                object ret;
-                bool has = _namedInterfaces.TryGetValue(new KeyValuePair<Type, string>(typeof(T), ifname), out ret);
-
-                outif = (T)ret;
-                return has;
-            }
-        }
-
         public void RegisterInterface<T>(T iface)
         {
             _workerCore.RegisterInterface<T>(iface);
-        }
-
-        public void RegisterNamedInterface<T>(T iface, string name)
-        {
-            lock (_namedInterfaces)
-            {
-                _namedInterfaces.Add(new KeyValuePair<Type, string>(typeof(T), name), iface);
-            }
         }
 
         public bool TryGet<T>(out T iface)

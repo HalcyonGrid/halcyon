@@ -106,10 +106,6 @@ namespace Halcyon.Region.CoreModules.Capabilities
             caps.RegisterHandler("HomeLocation", homeLocationRequestHandler);
         }
 
-        public void EnteringRegion()
-        {
-        }
-
         public void DeregisterCaps(UUID agentID, Caps caps)
         {
 //            m_service.RemoveStreamHandler("HomeLocation", "POST");

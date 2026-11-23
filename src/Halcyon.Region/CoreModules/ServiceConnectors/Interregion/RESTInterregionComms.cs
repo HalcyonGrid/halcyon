@@ -965,34 +965,6 @@ namespace Halcyon.Region.CoreModules.ServiceConnectors.Interregion
             }
         }
 
-        public static bool GetAuthentication(Hashtable request, out string authority, out string authKey)
-        {
-            authority = String.Empty;
-            authKey = String.Empty;
-
-            Uri authUri;
-            Hashtable headers = (Hashtable)request["headers"];
-
-            // Authorization keys look like this:
-            // http://orgrid.org:8002/<uuid>
-            if (headers.ContainsKey("authorization") && (string)headers["authorization"] != "None")
-            {
-                if (Uri.TryCreate((string)headers["authorization"], UriKind.Absolute, out authUri))
-                {
-                    authority = authUri.Authority;
-                    authKey = authUri.PathAndQuery.Trim('/');
-                    m_log.DebugFormat("[REST COMMS]: Got authority {0} and key {1}", authority, authKey);
-                    return true;
-                }
-                else
-                    m_log.Debug("[REST COMMS]: Wrong format for Authorization header: " + (string)headers["authorization"]);
-            }
-            else
-                m_log.Debug("[REST COMMS]: Authorization header not found");
-
-            return false;
-        }
-
 
         #endregion Misc 
 

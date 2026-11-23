@@ -857,11 +857,6 @@ namespace Halcyon.Physics
         }
 
 
-        public void GetResults()
-        {
-            
-        }
-
         public void SetTerrain(float[] heightMap, int revision)
         {
             // The PhysX engine meshed the terrain on the meshing thread first. A Jolt height
@@ -1060,11 +1055,6 @@ namespace Halcyon.Physics
         internal void PrimDisabledCollisionRepeat(JoltPrim prim)
         {
             _collisionRepeatPrims.Remove(prim);
-        }
-
-        internal void DisableKinematicTransitionTracking(JoltPrim physxPrim)
-        {
-            _kinematicManager.KinematicRemoved(physxPrim);
         }
 
         internal void ChildPrimDeleted(JoltPrim childPrim)

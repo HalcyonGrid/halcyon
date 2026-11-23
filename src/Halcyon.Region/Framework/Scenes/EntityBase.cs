@@ -188,20 +188,6 @@ namespace Halcyon.Region.Framework.Scenes
                 return (PositionInfo)m_posInfo.Clone();
             }
         }
-        public void SetPosInfo(PositionInfo info)
-        {
-            lock (m_posInfo)
-            {
-                m_posInfo.m_pos = info.m_pos;
-                m_posInfo.m_parentPos = info.m_parentPos;
-                m_posInfo.m_parent = info.m_parent;
-            }
-        }
-        public bool PosInfoLockedCall(BoolDelegate func)
-        {
-            lock (m_posInfo)
-                return func();
-        }
 
         /// <summary>
         ///

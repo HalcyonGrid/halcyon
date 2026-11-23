@@ -49,8 +49,6 @@ namespace Halcyon.Region.CoreModules.Scripting.EmailModules
         // Module vars
         //
         private IConfigSource m_Config;
-        private int m_MaxQueueSize = 50; // maximum size of an object mail queue
-        private Dictionary<UUID, List<Email>> m_MailQueues = new Dictionary<UUID, List<Email>>();
 
         // Database support
         private ConnectionFactory _connectionFactory;
@@ -62,30 +60,6 @@ namespace Halcyon.Region.CoreModules.Scripting.EmailModules
             new Dictionary<ulong, Scene>();
 
         private bool m_Enabled = false;
-
-        public void InsertEmail(UUID to, Email email)
-        {
-            // It's tempting to create the queue here.  Don't; objects which have
-            // not yet called GetNextEmail should have no queue, and emails to them
-            // should be silently dropped.
-
-            lock (m_MailQueues)
-            {
-                if (m_MailQueues.ContainsKey(to))
-                {
-                    if (m_MailQueues[to].Count >= m_MaxQueueSize)
-                    {
-                        // fail silently
-                        return;
-                    }
-
-                    lock (m_MailQueues[to])
-                    {
-                        m_MailQueues[to].Add(email);
-                    }
-                }
-            }
-        }
 
         public void Initialize(Scene scene, IConfigSource config)
         {
@@ -185,11 +159,6 @@ namespace Halcyon.Region.CoreModules.Scripting.EmailModules
         {
             long elapsed = DateTime.Now.Ticks - mTicksToEpoch;
             return Convert.ToUInt32(elapsed / 10000000);
-        }
-
-        public static DateTime UnixTime2DateTime(uint when)
-        {
-            return new DateTime(mTicksToEpoch + when);
         }
 
         private SceneObjectPart findPrim(UUID objectID, out UUID regionUUID)

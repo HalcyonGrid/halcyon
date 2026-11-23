@@ -1069,28 +1069,6 @@ namespace Halcyon.Region.Communications.OGS1
             return m_commsManager.NetworkServersInfo.UserURL;
         }
 
-        /*protected UserInterestsData ConvertXMLRPCDataToUserInterests(Hashtable data)
-        {
-            if (data.Contains("error_type"))
-            {
-                m_log.Warn("[GRID]: " +
-                    "Error sent by user server when trying to get user interests: (" +
-                    data["error_type"] + "): " + data["error_desc"]);
-
-                return null;
-            }
-
-            UserInterestsData userData = new UserInterestsData();
-            userData.ID = new UUID((string)data["uuid"]);
-            userData.SkillsMask = Convert.ToUInt32(data["skillsMask"]);
-            userData.SkillsText = (string)data["skillsText"];
-            userData.WantToMask = Convert.ToUInt32(data["wantToMask"]);
-            userData.WantToText = (string)data["wantToText"];
-            userData.LanguagesText = (string)data["languagesText"];
-
-            return userData;
-        }*/
-
         protected UserProfileData ConvertXMLRPCDataToUserProfile(Hashtable data)
         {
             if (data.Contains("error_type"))

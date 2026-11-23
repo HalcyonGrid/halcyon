@@ -296,11 +296,6 @@ namespace Halcyon.Region.Framework.Scenes
             }
         }
 
-        public void RemoveRegionModule(string name)
-        {
-            RegionModules.Remove(name);
-        }
-
         /// <summary>
         /// Register a module commander.
         /// </summary>

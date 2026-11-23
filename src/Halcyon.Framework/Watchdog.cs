@@ -201,16 +201,6 @@ namespace Halcyon.Framework
             catch { }
         }
         
-        /// <summary>
-        /// Get currently watched threads for diagnostic purposes
-        /// </summary>
-        /// <returns></returns>
-        public static ThreadWatchdogInfo[] GetThreads()
-        {
-            lock (m_threads)
-                return m_threads.Values.ToArray();
-        }
-
         private static void WatchdogTimerElapsed(object sender, System.Timers.ElapsedEventArgs e)
         {
             WatchdogTimeout callback = OnWatchdogTimeout;
