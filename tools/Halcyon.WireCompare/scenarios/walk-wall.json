@@ -14,6 +14,7 @@
     "Logged in and standing at the start point facing the wall squarely. Always run is off."
   ],
   "steps": [
+    { "op": "record", "on": true },
     { "op": "mark", "name": "wall-approach" },
     { "op": "move", "at": 1, "seconds": 5 },
     { "op": "stop" },
@@ -22,10 +23,11 @@
     { "op": "move", "at": -1, "seconds": 2 },
     { "op": "stop" },
     { "op": "mark", "name": "wall-end" },
-    { "op": "wait", "seconds": 2 }
+    { "op": "wait", "seconds": 2 },
+    { "op": "record", "on": false }
   ],
   "manual": [
-    "Rez the wall 6 metres in front of you and stand facing it, always run off. Start the capture.",
+    "Rez the wall 6 metres in front of you and stand facing it, always run off. Start the capture. The driver switches the viewer patch's per-update record on at the start and off at the end by itself; by hand there is no record and the report's Viewer updates section stays empty.",
     "Type /7041 mark wall-approach, click in the world, and hold the forward key (W) for 5 seconds: you walk into the wall at about 2 seconds and keep holding. Let go.",
     "Type /7041 mark wall-back, wait a second, click in the world, hold the backward key (S) for 2 seconds and let go.",
     "Type /7041 mark wall-end, wait 2 seconds, stop the capture, and take the wall down."

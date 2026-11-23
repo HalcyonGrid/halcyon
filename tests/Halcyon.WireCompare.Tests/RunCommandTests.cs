@@ -249,9 +249,9 @@ namespace Halcyon.WireCompare.Tests
         {
             using Fixture f = new Fixture();
             f.Status(fsTest: 0);
-            f.WhenWaiting = poll => { if (poll == "2") f.WriteDriverLog("idle-60"); };
-            Assert.That(f.Run(f.Common()), Is.Zero);
-            Assert.That(f.Triggers, Is.EqualTo(new[] { "idle-60" }));
+            f.WhenWaiting = poll => { if (poll == "2") f.WriteDriverLog("tp-short"); };
+            Assert.That(f.Run(f.Common("tp-short")), Is.Zero, f.Error.ToString());
+            Assert.That(f.Triggers, Is.EqualTo(new[] { "tp-short" }));
             Assert.That(f.Output.ToString(), Does.Contain("started through the trigger pipe"));
         }
 
