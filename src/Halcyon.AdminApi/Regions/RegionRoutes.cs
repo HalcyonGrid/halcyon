@@ -84,7 +84,7 @@ namespace Halcyon.AdminApi.Regions
                 group.MapPut("/{id}", (string id, UpdateRegionRequest body, HttpContext context) => Update(definitions, names, id, body, context))
                     .RequireScope(Scopes.RegionsWrite)
                     .WithName("updateRegion")
-                    .WithSummary("Changes the fields given (the others keep their value; the id cannot change). Set enabled to false to keep a region offline across a restart. A running region keeps what it loaded. 409 when the name, the location or the external host and port are taken.")
+                    .WithSummary("Changes the fields given (the others keep their value; the id cannot change). Set enabled to false to keep a region offline across a restart. A running region keeps what it loaded. The name is checked only when it changes: a request that sends the stored name back is not checked (a name that exists is never refused), a rename follows the same look-alike and reserved-name rule as create. 409 when the name, the location or the external host and port are taken.")
                     .ProducesApiErrors(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status404NotFound,
                         StatusCodes.Status409Conflict, StatusCodes.Status503ServiceUnavailable);
 
@@ -164,7 +164,10 @@ namespace Halcyon.AdminApi.Regions
             bool overridden = false;
             if (body.Name != null)
             {
-                (JsonHttpResult<ApiError> unavailable, bool used) = await NameRefusal(definitions, names, caller, "region.update", regionId, body.Name, body.AllowReservedName);
+                // ADR 0044 (acceptance): a name that exists is never affected; the rule governs the choosing of a new name. A request that sends the stored name back (a client that re-sends the whole definition) is no choosing.
+                RegionDefinition stored = await Task.Run(() => definitions.Find(regionId));
+                bool unchanged = stored != null && string.Equals(RegionDefinitionRules.NormalizeName(stored.Name), body.Name, StringComparison.Ordinal);
+                (JsonHttpResult<ApiError> unavailable, bool used) = await NameRefusal(definitions, names, caller, "region.update", regionId, body.Name, body.AllowReservedName, unchanged);
                 if (unavailable != null)
                     return unavailable;
                 overridden = used;
@@ -191,8 +194,9 @@ namespace Halcyon.AdminApi.Regions
         /// The look-alike policy of a region's name (handoff brief 62, part B): no refusal when the name may be used, the one refusal otherwise (it names neither the rule, the pattern nor the other region). A name that
         /// matches a reserved pattern is let through when the request asks for the override <b>and</b> the caller holds <c>names:override</c>; asking for it without the scope is refused whatever the name. <c>Overridden</c>
         /// says the override was used: <b>the caller writes its audit line when the write succeeded</b>, so the log never says a reserved name was let through for a request whose write then failed.
+        /// <paramref name="unchanged"/> is an update that sends the region's stored name back: nothing is checked (a name that exists is never affected, ADR 0044), but the override flag is still judged.
         /// </summary>
-        private static async Task<(JsonHttpResult<ApiError> Refusal, bool Overridden)> NameRefusal(MySQLRegionDefinitions definitions, NameGuard names, PrincipalDocument caller, string op, Guid id, string name, bool? allowReserved)
+        private static async Task<(JsonHttpResult<ApiError> Refusal, bool Overridden)> NameRefusal(MySQLRegionDefinitions definitions, NameGuard names, PrincipalDocument caller, string op, Guid id, string name, bool? allowReserved, bool unchanged = false)
         {
             if (allowReserved == true && !caller.HasScope(Scopes.NamesOverride))
             {
@@ -200,7 +204,8 @@ namespace Halcyon.AdminApi.Regions
                 return (AuthRoutes.Error(StatusCodes.Status403Forbidden, ApiError.Forbidden, "allowReservedName needs the " + Scopes.NamesOverride + " scope, so nothing was changed."), false);
             }
 
-            if (names == null || name == null)
+            // The request for the override is judged above whatever the name, so that its answer says nothing about the name; an unchanged name is then simply not checked.
+            if (names == null || name == null || unchanged)
                 return (null, false);
 
             NameVerdict verdict = await Task.Run(() => names.CheckSet(NameSet.Region, name, id.ToString("D")));
