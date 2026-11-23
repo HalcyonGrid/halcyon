@@ -176,7 +176,7 @@ namespace Halcyon.Framework.Tests
                 Assert.That(region.InternalEndPoint.Address, Is.EqualTo(IPAddress.Any));
                 Assert.That(region.ExternalHostName, Is.EqualTo("sim.example.org"));
                 Assert.That(region.MasterAvatarAssignedUUID, Is.EqualTo(UUID.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee")));
-                Assert.That(region.PhysPrimMax, Is.EqualTo(10));
+                Assert.That(region.MaxPhysPrimSize, Is.EqualTo(10));
                 Assert.That(region.PrimLimitDefault, Is.EqualTo(15000));
 
                 Assert.That(api.Count, Is.EqualTo(1));

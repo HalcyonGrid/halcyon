@@ -652,6 +652,8 @@ namespace Halcyon.GridInit
             Guid id = StableId("region", a.CoreSchema + "|" + port.ToString(CultureInfo.InvariantCulture));
             string owner = adminId.HasValue ? adminId.Value.ToString() : "00000000-0000-0000-0000-000000000000";
             return "# A region (docs/configuration.md, \"Region files\"). Its owner is the first administrator.\n"
+                + "# No prim limits are set: the region holds 45000 prims (nonphysical_prim_max, a prim COUNT in spite of its name) and a prim may be 256 m (max_prim_size) or, if physical, 10 m\n"
+                + "# (physical_prim_max) on a side, the [Startup] NonPhysicalPrimMax and PhysicalPrimMax settings of the region process.\n"
                 + "[Region]\n"
                 + "sim_UUID = " + Q(id.ToString()) + "\n"
                 + "sim_name = " + Q(a.RegionName(index)) + "\n"
@@ -666,8 +668,6 @@ namespace Halcyon.GridInit
                 + "master_avatar_last = " + Q(a.AdminLastName) + "\n"
                 + "lastmap_uuid = \"00000000-0000-0000-0000-000000000000\"\n"
                 + "lastmap_refresh = \"0\"\n"
-                + "nonphysical_prim_max = \"256\"\n"
-                + "physical_prim_max = \"10\"\n"
                 + "clamp_prim_size = \"false\"\n"
                 + "object_capacity = \"0\"\n"
                 + "region_product = \"1\"\n"

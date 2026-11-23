@@ -91,7 +91,7 @@ namespace Halcyon.IntegrationTests.Viewer
                 OSDMap extras = (OSDMap)((OSDMap)(await ViewerSession.GetLlsd(await viewer.Capability("SimulatorFeatures"))).Body)["OpenSimExtras"];
                 Assert.That(extras["currency"].AsString(), Is.EqualTo("hal$"), "the region's own messages use the same symbol");
 
-                // The world's region definition: nonphysical_prim_max 256 and physical_prim_max 10 (SimulatorRunDirectory), the minimum SceneObjectPart.MIN_PART_SCALE.
+                // The world's region definition sets no prim limits (SimulatorRunDirectory), so the built-in sizes 256 and 10 apply, not the region's prim count (brief 65); the minimum is SceneObjectPart.MIN_PART_SCALE.
                 Assert.That(extras["MinPrimScale"].AsReal(), Is.EqualTo(0.001).Within(1e-6));
                 Assert.That(extras["MaxPrimScale"].AsReal(), Is.EqualTo(256));
                 Assert.That(extras["MaxPhysPrimScale"].AsReal(), Is.EqualTo(10));

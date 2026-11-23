@@ -106,11 +106,14 @@
     # Use terrain texture for maptiles if true, use shaded green if false.
     #TextureOnMapTile = false
 
-    # Maximum scale on any axis of any prim. The region definition's nonphysical_prim_max replaces it (see "Prim limits" in docs/viewer-support.md).
-    #  Announced to viewers as OpenSimExtras.MaxPrimScale, per region (docs/viewer-support.md).
+    # Maximum size in metres on any axis of a non-physical prim, for every region of this process. A region's own max_prim_size
+    #  (region file) replaces it where above 0; a value of 0 or less here means 256. It is a SIZE: the number of prims a region holds is
+    #  the region file's nonphysical_prim_max (see "Prim limits" in docs/viewer-support.md). Announced to viewers as
+    #  OpenSimExtras.MaxPrimScale, per region (docs/viewer-support.md).
     NonPhysicalPrimMax = 256
-    # Maximum scale on any axis that a physical prim can be. Announced as OpenSimExtras.MaxPhysPrimScale; a
-    #  viewer's edit tool does not read it (it shows it in the region info floater only).
+    # Maximum size in metres on any axis of a physical prim; a region's own physical_prim_max replaces it where above 0 (0 or less
+    #  here means 10). Announced as OpenSimExtras.MaxPhysPrimScale; a viewer's edit tool does not read it (it shows it in the
+    #  region info floater only).
     PhysicalPrimMax = 10
     # Enforce the above rules? (BUG: On a casual review these three rules
     #  don't seem to be consistently enforced.)

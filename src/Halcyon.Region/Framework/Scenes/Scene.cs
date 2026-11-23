@@ -186,6 +186,11 @@ namespace Halcyon.Region.Framework.Scenes
         /// Are we applying physics to any of the prims in this scene?
         /// </summary>
         public bool m_physicalPrim;
+        /// <summary>
+        /// The largest prim in metres on any axis, non-physical and physical: the region definition's <c>max_prim_size</c> and <c>physical_prim_max</c> where above 0,
+        /// else <c>[Startup] NonPhysicalPrimMax</c> and <c>PhysicalPrimMax</c> where above 0, else these built-in 256 and 10. Never the region's prim COUNT limit
+        /// (<see cref="RegionInfo.PrimLimit"/>). Enforced by the resize paths and announced to viewers (<c>SimulatorFeatures</c>), so that what a viewer is told is what is enforced.
+        /// </summary>
         public float m_maxNonphys = 256;
         public float m_maxPhys = 10;
         public bool m_clampPrimSize = false;
@@ -468,14 +473,19 @@ namespace Halcyon.Region.Framework.Scenes
                 // TODO: Change default to true once the feature is supported
                 m_usePreJump = startupConfig.GetBoolean("enableprejump", false);
 
-                m_maxNonphys = startupConfig.GetFloat("NonPhysicalPrimMax", m_maxNonphys);
-                if (RegionInfo.NonphysPrimMax > 0)
-                    m_maxNonphys = RegionInfo.NonphysPrimMax;
+                // The size maximums: the region's own key where above 0, else [Startup] where above 0, else the built-in 256 and 10. They are not the region's
+                // prim count limit (RegionInfo.PrimLimit), which they used to be taken from.
+                float startupMaxNonphys = startupConfig.GetFloat("NonPhysicalPrimMax", m_maxNonphys);
+                if (startupMaxNonphys > 0)
+                    m_maxNonphys = startupMaxNonphys;
+                if (RegionInfo.MaxPrimSize > 0)
+                    m_maxNonphys = RegionInfo.MaxPrimSize;
 
-                m_maxPhys = startupConfig.GetFloat("PhysicalPrimMax", m_maxPhys);
-
-                if (RegionInfo.PhysPrimMax > 0)
-                    m_maxPhys = RegionInfo.PhysPrimMax;
+                float startupMaxPhys = startupConfig.GetFloat("PhysicalPrimMax", m_maxPhys);
+                if (startupMaxPhys > 0)
+                    m_maxPhys = startupMaxPhys;
+                if (RegionInfo.MaxPhysPrimSize > 0)
+                    m_maxPhys = RegionInfo.MaxPhysPrimSize;
 
                 // Here, if clamping is requested in either global or
                 // local config, it will be used

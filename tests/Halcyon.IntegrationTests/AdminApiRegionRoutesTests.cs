@@ -496,7 +496,7 @@ namespace Halcyon.IntegrationTests
             Assert.That(regions[0].InternalEndPoint.Port, Is.EqualTo(v.UdpPort));
             Assert.That(regions[0].ExternalHostName, Is.EqualTo(v.Host));
             Assert.That(regions[0].MasterAvatarAssignedUUID, Is.EqualTo(new UUID(owner)));
-            Assert.That(regions[0].PhysPrimMax, Is.EqualTo(10));
+            Assert.That(regions[0].MaxPhysPrimSize, Is.EqualTo(10));
             Assert.That(regions[0].PrimLimitDefault, Is.EqualTo(15000));
 
             // Without the header the API says no, and the loader stops.
@@ -533,8 +533,8 @@ namespace Halcyon.IntegrationTests
             (string Name, Func<RegionInfo, object> Read)[] settings =
             {
                 ("RegionID", r => r.RegionID), ("RegionName", r => r.RegionName), ("RegionLocX", r => r.RegionLocX), ("RegionLocY", r => r.RegionLocY),
-                ("ExternalHostName", r => r.ExternalHostName), ("MasterAvatarAssignedUUID", r => r.MasterAvatarAssignedUUID), ("PhysPrimMax", r => r.PhysPrimMax),
-                ("PrimLimitDefault", r => r.PrimLimitDefault), ("NonphysPrimMax", r => r.NonphysPrimMax), ("OutsideIP", r => r.OutsideIP), ("InternalEndPoint", r => r.InternalEndPoint),
+                ("ExternalHostName", r => r.ExternalHostName), ("MasterAvatarAssignedUUID", r => r.MasterAvatarAssignedUUID), ("MaxPhysPrimSize", r => r.MaxPhysPrimSize),
+                ("PrimLimitDefault", r => r.PrimLimitDefault), ("MaxPrimSize", r => r.MaxPrimSize), ("OutsideIP", r => r.OutsideIP), ("InternalEndPoint", r => r.InternalEndPoint),
                 ("m_allow_alternate_ports", r => r.m_allow_alternate_ports),
             };
             foreach ((string name, Func<RegionInfo, object> read) in settings)

@@ -117,9 +117,14 @@ namespace Halcyon.Testing
             return CreateFullScene(httpPort, xloc, yloc, regionId, regionName, null);
         }
 
-        /// <summary>As above, with <paramref name="configure"/> run on the scene's configuration before the scene reads it.</summary>
+        /// <summary>
+        /// As above, with <paramref name="configure"/> run on the scene's configuration before the scene reads it. With <paramref name="region"/> the scene is made for that
+        /// region definition (one a test loaded from a region file) and not for one made here; its ID and name are changed only when <paramref name="regionId"/> and
+        /// <paramref name="regionName"/> are given.
+        /// </summary>
         public static Scene CreateFullScene(ushort httpPort, uint xloc, uint yloc, LibreMetaverse.UUID? regionId, string regionName,
-            System.Action<Halcyon.Configuration.IConfigSource> configure, Halcyon.Region.Framework.Interfaces.IRegionDataStore store = null)
+            System.Action<Halcyon.Configuration.IConfigSource> configure, Halcyon.Region.Framework.Interfaces.IRegionDataStore store = null,
+            Halcyon.Framework.RegionInfo region = null)
         {
             var config = new Halcyon.Configuration.ConfigSource();
             config.AddConfig("Startup");
@@ -133,7 +138,7 @@ namespace Halcyon.Testing
             var commsManager = new TestCommunicationsManager(new Halcyon.Framework.NetworkServersInfo(), server,
                     assetStore, new LibraryRootFolder(".", "Library"));
             var gridSvc = new SceneCommunicationService(commsManager);
-            var regionInfo = new Halcyon.Framework.RegionInfo(xloc, yloc,
+            var regionInfo = region ?? new Halcyon.Framework.RegionInfo(xloc, yloc,
                     new System.Net.IPEndPoint(new System.Net.IPAddress(2130706433), 9001),
                     "localhost");
             if (regionId.HasValue)

@@ -90,6 +90,32 @@ namespace Halcyon.GridInit.Tests
         }
 
         [Test]
+        public void ARegionFileSetsNoPrimLimitsSoTheDefaultsApply()
+        {
+            // nonphysical_prim_max is the region's prim COUNT limit in spite of its name (RegionInfo.PrimLimit, brief 65); grid init wrote 256 there, meaning to limit the size
+            // of a prim, and every region it made had room for 256 prims. The sizes are max_prim_size and physical_prim_max, the [Startup] defaults 256 and 10 when unset.
+            // What the region does with the file as written is PrimCountAndSizeLimitsTests in the region tests.
+            GridPlan plan = PlanOf(Answers.Make(("regions", "2")));
+            string[] keys = { "nonphysical_prim_max", "max_prim_size", "physical_prim_max" };
+
+            PlannedFile[] regionFiles = plan.Files.Where(f => f.Path.EndsWith("/Regions/region.toml", StringComparison.Ordinal)).ToArray();
+            Assert.That(regionFiles, Has.Length.EqualTo(2));
+            foreach (PlannedFile file in regionFiles)
+            {
+                IConfig region = TomlConfigSource.Parse(file.Content, file.Path).Configs["Region"];
+                foreach (string key in keys)
+                    Assert.That(region.Get(key), Is.Null, file.Path + ": " + key);
+            }
+
+            foreach (string name in new[] { "region-a.toml", "region-b.toml" })
+            {
+                IConfig region = TomlConfigSource.Parse(File.ReadAllText(Path.Combine(RepositoryRoot(), "deploy", "compose", "config", "regions", name)), name).Configs["Region"];
+                foreach (string key in keys)
+                    Assert.That(region.Get(key), Is.Null, "the Compose test grid's " + name + ": " + key);
+            }
+        }
+
+        [Test]
         public void TheCurrencySymbolIsHalByDefaultAndOneAnswerSetsItForTheUserServerAndTheRegions()
         {
             // Brief 53 D1: the two processes cannot see each other's setting, so the one answer is written to both. The user server's file used to say
