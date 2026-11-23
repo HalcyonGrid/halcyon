@@ -141,24 +141,42 @@ namespace Halcyon.WireCompare.Compare
     /// <summary>The order in which the messages first occur, in the phases of a login or a teleport, with the time from the start of the phase.</summary>
     internal sealed class SequenceSection : ReportSection
     {
-        private const int MaxNames = 300;
-
         public override string Name => "Sequence";
 
-        private static List<(string name, double ms)> FirstOccurrences(PhaseView view)
+        private static List<(string name, double ms)> FirstOccurrences(PhaseView view, out int leftOut)
         {
             List<(string, double)> list = new List<(string, double)>();
             HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
+            leftOut = 0;
             foreach (Pk p in view.Packets)
             {
                 string name = view.Run.Name(p.Name);
                 if (name == "?" || name == Vocabulary.Unrecognised || !seen.Add(name))
                     continue;
-                if (list.Count < MaxNames)
+                if (list.Count < Thresholds.MaxSequenceNames)
                     list.Add((name, view.SinceStartMs(p.T)));
+                else
+                    leftOut++;
             }
 
             return list;
+        }
+
+        /// <summary>The messages whose first occurrence in the phase arrives (is inbound): the time at which the viewer sees one holds the network's delay, and the time of one it sends does not.</summary>
+        private static HashSet<string> FirstArrives(PhaseView view)
+        {
+            HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
+            HashSet<string> arrives = new HashSet<string>(StringComparer.Ordinal);
+            foreach (Pk p in view.Packets)
+            {
+                string name = view.Run.Name(p.Name);
+                if (name == "?" || name == Vocabulary.Unrecognised || !seen.Add(name))
+                    continue;
+                if (!p.Outbound)
+                    arrives.Add(name);
+            }
+
+            return arrives;
         }
 
         public override SectionResult Compare(PhaseView a, PhaseView b, CompareContext context)
@@ -167,8 +185,13 @@ namespace Halcyon.WireCompare.Compare
             if (!context.IsSequencePhase(a.Phase.Name))
                 return result;
 
-            List<(string name, double ms)> fa = FirstOccurrences(a);
-            List<(string name, double ms)> fb = FirstOccurrences(b);
+            List<(string name, double ms)> fa = FirstOccurrences(a, out int leftOutA);
+            List<(string name, double ms)> fb = FirstOccurrences(b, out int leftOutB);
+            if (leftOutA + leftOutB > 0)
+            {
+                result.Lines.Add("The list of first occurrences holds the first " + Int(Thresholds.MaxSequenceNames) + " messages of a phase: " + Int(leftOutA) + " more on A and " + Int(leftOutB) + " more on B were left out of the list.");
+            }
+
             Dictionary<string, double> ta = fa.ToDictionary(x => x.name, x => x.ms, StringComparer.Ordinal);
             Dictionary<string, double> tb = fb.ToDictionary(x => x.name, x => x.ms, StringComparer.Ordinal);
             List<string> common = fa.Select(x => x.name).Where(tb.ContainsKey).ToList();
@@ -198,9 +221,12 @@ namespace Halcyon.WireCompare.Compare
             AddCapped(result, order, "order differences");
 
             List<Finding> times = new List<Finding>();
+            HashSet<string> arrivesA = FirstArrives(a);
+            HashSet<string> arrivesB = FirstArrives(b);
             foreach (string name in common)
             {
-                Verdict v = Thresholds.FirstSeen.Classify(ta[name], tb[name], context.SlackMs + context.NetworkAllowanceMs);
+                double network = arrivesA.Contains(name) && arrivesB.Contains(name) ? context.NetworkAllowanceMs : 0;
+                Verdict v = Thresholds.FirstSeen.Classify(ta[name], tb[name], context.SlackMs + network);
                 if (v == Verdict.Same)
                     result.Same++;
                 else
@@ -302,7 +328,6 @@ namespace Halcyon.WireCompare.Compare
                     Record(result, "reliable packets never acknowledged (" + dir + ")", Thresholds.Resends.Classify(ua, ub), Int(ua), Int(ub), "reliable packets with no acknowledgement in the capture");
             }
 
-            double allowance = context.SlackMs + context.NetworkAllowanceMs;
             for (int pair = 0; pair < ResponsePairs.All.Count; pair++)
             {
                 List<RequestEvent> ra = a.Requests.Where(r => r.Pair == pair).ToList();
@@ -310,8 +335,15 @@ namespace Halcyon.WireCompare.Compare
                 if (ra.Count == 0 || rb.Count == 0)
                     continue;
                 string label = ResponsePairs.All[pair].Label;
-                List<double> ma = ra.Where(r => r.Answered).Select(r => r.Milliseconds).OrderBy(v => v).ToList();
-                List<double> mb = rb.Where(r => r.Answered).Select(r => r.Milliseconds).OrderBy(v => v).ToList();
+                // A response to the viewer's request holds the network once, so each side's own round trip is taken off (never below zero) and the two server times are compared; a request the region makes and the viewer
+                // answers never left the viewer, and with no round trip on a side, or one beyond the cap, the times are compared as measured.
+                bool takeOff = ResponsePairs.All[pair].RequestOut && context.CanTakeOffRoundTrips;
+                double offA = takeOff ? context.RoundTripA.Value : 0;
+                double offB = takeOff ? context.RoundTripB.Value : 0;
+                List<double> rawA = ra.Where(r => r.Answered).Select(r => r.Milliseconds).OrderBy(v => v).ToList();
+                List<double> rawB = rb.Where(r => r.Answered).Select(r => r.Milliseconds).OrderBy(v => v).ToList();
+                List<double> ma = rawA.Select(v => Math.Max(0, v - offA)).ToList();
+                List<double> mb = rawB.Select(v => Math.Max(0, v - offB)).ToList();
                 if (ma.Count == 0 && mb.Count == 0)
                     continue;
                 if (ma.Count == 0 || mb.Count == 0)
@@ -320,8 +352,12 @@ namespace Halcyon.WireCompare.Compare
                     continue;
                 }
 
-                Record(result, label + " median", Thresholds.Response.Classify(Analysis.Percentile(ma, 50), Analysis.Percentile(mb, 50), allowance),
-                    Ms(Analysis.Percentile(ma, 50)), Ms(Analysis.Percentile(mb, 50)), Int(ma.Count) + " and " + Int(mb.Count) + " answered of " + Int(ra.Count) + " and " + Int(rb.Count) + " requests");
+                string answered = Int(ma.Count) + " and " + Int(mb.Count) + " answered of " + Int(ra.Count) + " and " + Int(rb.Count) + " requests";
+                string basis = takeOff
+                    ? "; server time: the response time (" + Ms(Analysis.Percentile(rawA, 50)) + " and " + Ms(Analysis.Percentile(rawB, 50)) + ") less the round trip (" + Ms(offA) + " and " + Ms(offB) + ")"
+                    : string.Empty;
+                Record(result, label + " median", Thresholds.Response.Classify(Analysis.Percentile(ma, 50), Analysis.Percentile(mb, 50), context.SlackMs),
+                    Ms(Analysis.Percentile(ma, 50)), Ms(Analysis.Percentile(mb, 50)), answered + basis);
             }
 
             return result;
@@ -604,8 +640,6 @@ namespace Halcyon.WireCompare.Compare
     /// <summary>Per message, the fields set on one side and at their default on the other, and the constants that differ. A field a share-safe signature dropped is not held, never a default.</summary>
     internal sealed class ShapeSection : ReportSection
     {
-        private const int ListLimit = 100;
-
         public override string Name => "Shape";
 
         public override SectionResult Compare(PhaseView a, PhaseView b, CompareContext context)
@@ -648,12 +682,12 @@ namespace Halcyon.WireCompare.Compare
                 }
             }
 
-            foreach (Finding f in findings.Take(ListLimit))
+            foreach (Finding f in findings.Take(Thresholds.ShapeListCap))
                 result.Add(f);
-            if (findings.Count > ListLimit)
+            if (findings.Count > Thresholds.ShapeListCap)
             {
-                Verdict worst = findings.Skip(ListLimit).Select(f => f.Verdict).Aggregate(Verdict.NotComparable, VerdictText.Worse);
-                result.Add(Make("(" + Int(findings.Count - ListLimit) + " further shape differences)", worst, string.Empty, string.Empty, "not listed"));
+                Verdict worst = findings.Skip(Thresholds.ShapeListCap).Select(f => f.Verdict).Aggregate(Verdict.NotComparable, VerdictText.Worse);
+                result.Add(Make("(" + Int(findings.Count - Thresholds.ShapeListCap) + " further shape differences)", worst, string.Empty, string.Empty, "not listed"));
             }
 
             return result;

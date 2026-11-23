@@ -83,6 +83,14 @@ namespace Halcyon.WireCompare.Kit
         public IReadOnlyList<string> LookAt { get; init; }
     }
 
+    /// <summary>How far from the start the steps of a scenario can take the avatar, by the rough rule of <see cref="ScenarioKit.Reach"/>.</summary>
+    internal sealed class ScenarioReach
+    {
+        public double RadiusMetres { get; init; }
+
+        public double UpMetres { get; init; }
+    }
+
     internal sealed class StepInfo
     {
         public StepInfo(string op, string arguments, string meaning, bool needsPatch)
@@ -116,6 +124,15 @@ namespace Halcyon.WireCompare.Kit
         public const double TestSpaceUp = 10;
 
         public const double TestSpaceDown = 1;
+
+        /// <summary>The avatar's walking speed, metres a second, in the rough reach the validator holds a scenario to.</summary>
+        public const double WalkSpeed = 3.2;
+
+        /// <summary>Running, and flying (horizontally and up), metres a second.</summary>
+        public const double RunSpeed = 5.1;
+
+        /// <summary>How far in front of the start the course's wall stands, so how far forward the avatar can get when the course has it.</summary>
+        public const double WallDistance = 6;
 
         public static IReadOnlyList<string> CoursePieces { get; } = new[] { "wall", "ramp", "step", "seat" };
 
@@ -201,6 +218,12 @@ namespace Halcyon.WireCompare.Kit
                     return problems;
                 }
 
+                if (HasDuplicateKey(root))
+                {
+                    problems.Add("The file has a key twice (in an object of the file or of a step).");
+                    return problems;
+                }
+
                 foreach (JsonProperty p in root.EnumerateObject())
                 {
                     if (Array.IndexOf(TopLevelKeys, p.Name) < 0)
@@ -257,6 +280,16 @@ namespace Halcyon.WireCompare.Kit
                 else if (!made.SequenceEqual(typed, StringComparer.Ordinal))
                     problems.Add("The manual procedure types the markers of the steps in a different way (each '/7041 mark NAME', in the order of the steps).");
 
+                if (problems.Count == 0 && space != null)
+                {
+                    // The steps are held to the extent the file declares: at the avatar's speed, the moves must not take it further than that.
+                    ScenarioReach reach = Reach(steps, course, settings);
+                    if (reach.RadiusMetres > space.RadiusMetres + 1e-9)
+                        problems.Add("The moves of the steps take the avatar further from the start than the declared radius_m (" + WalkSpeed.ToString("0.#", CultureInfo.InvariantCulture) + " m/s walking, " + RunSpeed.ToString("0.#", CultureInfo.InvariantCulture) + " running or flying; a wall in the course stops it at " + WallDistance.ToString("0", CultureInfo.InvariantCulture) + " m).");
+                    if (reach.UpMetres > space.UpMetres + 1e-9)
+                        problems.Add("Flying up in the steps takes the avatar higher than the declared up_m.");
+                }
+
                 if (problems.Count > 0)
                     return problems;
 
@@ -279,6 +312,86 @@ namespace Halcyon.WireCompare.Kit
                 };
                 return problems;
             }
+        }
+
+        /// <summary>True when an object of the document, at any depth, holds a key twice: a parser that kept one of them would let the validator and the driver read two different files.</summary>
+        private static bool HasDuplicateKey(JsonElement e)
+        {
+            if (e.ValueKind == JsonValueKind.Object)
+            {
+                HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
+                foreach (JsonProperty p in e.EnumerateObject())
+                {
+                    if (!seen.Add(p.Name) || HasDuplicateKey(p.Value))
+                        return true;
+                }
+            }
+            else if (e.ValueKind == JsonValueKind.Array)
+            {
+                foreach (JsonElement item in e.EnumerateArray())
+                {
+                    if (HasDuplicateKey(item))
+                        return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// How far the steps can take the avatar from its start, roughly: moves in the avatar's frame at the walking speed (or the running speed when always-run is set or a <c>run</c> step turns it on, or flying), the forward
+        /// travel stopped at the wall when the course has one, the position tracked in the start frame while no move turns (a turn is not modelled, so after one the length of the path is the bound), and the height reached
+        /// by moves up while flying. It is an estimate that never under-counts a plain walk: a scenario declares at least this much.
+        /// </summary>
+        public static ScenarioReach Reach(IReadOnlyList<ScenarioStep> steps, IReadOnlyList<string> course, IReadOnlyDictionary<string, string> settings)
+        {
+            bool running = settings != null && settings.TryGetValue("AlwaysRun", out string always) && always == "1";
+            bool flying = false;
+            bool turned = false;
+            bool wall = course != null && course.Contains("wall");
+            double x = 0;
+            double y = 0;
+            double z = 0;
+            double path = 0;
+            double radius = 0;
+            double up = 0;
+            foreach (ScenarioStep step in steps)
+            {
+                switch (step.Op)
+                {
+                    case "run":
+                        running = step.On;
+                        break;
+                    case "fly":
+                        flying = step.On;
+                        break;
+                    case "move":
+                        double speed = running || flying ? RunSpeed : WalkSpeed;
+                        double along = Math.Sqrt(step.At * step.At + step.Left * step.Left);
+                        if (along > 0)
+                        {
+                            double metres = speed * step.Seconds;
+                            path += metres;
+                            x += step.At / along * metres;
+                            y += step.Left / along * metres;
+                            if (wall)
+                                x = Math.Min(x, WallDistance);
+                        }
+
+                        if (step.Yaw != 0)
+                            turned = true;
+                        if (flying && step.Up != 0)
+                        {
+                            z += step.Up * RunSpeed * step.Seconds;
+                            up = Math.Max(up, z);
+                        }
+
+                        radius = Math.Max(radius, Math.Sqrt(x * x + y * y));
+                        break;
+                }
+            }
+
+            return new ScenarioReach { RadiusMetres = turned ? Math.Max(radius, path) : radius, UpMetres = up };
         }
 
         private static string Text(JsonElement e, string key, List<string> problems, int max)
@@ -497,9 +610,9 @@ namespace Halcyon.WireCompare.Kit
                         problems.Add(where + "the step has 'on', true or false.");
                     return new ScenarioStep { Op = op, On = s.TryGetProperty("on", out on) && on.ValueKind == JsonValueKind.True };
                 case "notify":
-                    return new ScenarioStep { Op = op, Text = StepText(s, "text", where, problems, 200) };
+                    return new ScenarioStep { Op = op, Text = NotACommand(StepText(s, "text", where, problems, 200), where, problems) };
                 case "hand":
-                    return new ScenarioStep { Op = op, Text = StepText(s, "text", where, problems, 200), TimeoutSeconds = StepNumber(s, "timeout_seconds", where, problems, 1, 600, required: true) };
+                    return new ScenarioStep { Op = op, Text = NotACommand(StepText(s, "text", where, problems, 200), where, problems), TimeoutSeconds = StepNumber(s, "timeout_seconds", where, problems, 1, 600, required: true) };
                 case "world":
                     return new ScenarioStep { Op = op, TimeoutSeconds = StepNumber(s, "timeout_seconds", where, problems, 1, 600, required: true) };
                 case "sit":
@@ -513,6 +626,18 @@ namespace Halcyon.WireCompare.Kit
                 default:
                     return new ScenarioStep { Op = op };
             }
+        }
+
+        /// <summary>A text the driver shows or the owner reads never begins with a slash: typed into the chat bar, a line that does is a command (<c>/me</c>, <c>/gohome</c>), not chat.</summary>
+        private static string NotACommand(string text, string where, List<string> problems)
+        {
+            if (text != null && text.TrimStart().StartsWith('/'))
+            {
+                problems.Add(where + "the text does not begin with '/': a line typed into chat that does is a command.");
+                return null;
+            }
+
+            return text;
         }
 
         private static string StepText(JsonElement s, string key, string where, List<string> problems, int max)

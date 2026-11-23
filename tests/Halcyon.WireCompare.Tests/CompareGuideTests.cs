@@ -122,7 +122,7 @@ namespace Halcyon.WireCompare.Tests
             foreach (string said in new[]
             {
                 "halcyon-wire compare", "mise run wire -- compare", "--scenario", "-o", "## Comparing two runs", "## The verdicts", "## The thresholds", "same", "tolerable difference", "not comparable",
-                "Exit code 0", "Exit code 1", "Exit code 2", "Round trip", "closed signatures", "never reads anything but the two", "the viewer builds differ", "7.2.5", "7.3.0", "calibration",
+                "Exit code 0", "Exit code 1", "Exit code 2", "Round trip", "closed signatures", "reads the content of no file but the two", "A `.git` anywhere above the folder makes it a work tree", "hard link to an input is not detected", "resolves the symbolic links", "the viewer builds differ", "7.2.5", "7.3.0", "calibration",
                 "phases", "(run)", "marker", "scenario list", "scenario show", "/7041 mark", "/wire next", "hand", "Sequence", "Timing", "Own avatar", "Input", "Reliability", "Shape", "not comparable",
                 "ownorigin", "origin", "share-safe", "time resolution", "extrapolation", "dt = (t1 - t0)", "unrecognised",
             })
@@ -139,6 +139,20 @@ namespace Halcyon.WireCompare.Tests
                 "the owner logs in", "a hostile signature", "canary",
             })
                 Assert.That(guide, Does.Contain(said), said);
+        }
+
+        [Test]
+        public void The_guide_says_both_signatures_must_be_reduced_before_a_report_is_shared_and_that_the_report_says_so()
+        {
+            string guide = Guide();
+            foreach (string said in new[]
+            {
+                "as sensitive as its most detailed one", "Both signatures must be reduced with `--share-safe` and with `--time-resolution 10`", "must not be shared", "this report is not safe to share: <why>",
+                "ShareTimeResolutionMs", "mislabelled", "is the reducer's word", "The marker line is public chat", "a script within chat range that listens on 7041 hears it", "a key twice", "begins with `/`",
+                "never declares less than its steps can reach",
+            })
+                Assert.That(guide, Does.Contain(said), said);
+            Assert.That(Rows("| Threshold | Value | Reason |").Select(r => r[0]), Does.Contain("ShareTimeResolutionMs"));
         }
 
         [Test]

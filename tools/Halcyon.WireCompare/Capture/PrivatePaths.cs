@@ -9,6 +9,9 @@ namespace Halcyon.WireCompare.Capture
     /// </summary>
     internal static class PrivatePaths
     {
+        /// <summary>The sentence every refusal of a work tree ends with: what counts as one and what to do.</summary>
+        public const string OutsideAnyWorkTree = "A .git anywhere above the folder makes it a work tree, your home directory included (a dotfiles repository makes ~/wire-reports one): use a folder outside any git work tree.";
+
         /// <summary>The path with every symbolic link in it followed as far as it exists, so a link into a work tree is judged by where it leads.</summary>
         public static string RealPath(string full)
         {

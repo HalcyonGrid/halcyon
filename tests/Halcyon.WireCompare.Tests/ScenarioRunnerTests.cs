@@ -21,7 +21,7 @@ namespace Halcyon.WireCompare.Tests
             string[] marks = steps.SelectMany(s => Regex.Matches(s, "\"op\": \"mark\", \"name\": \"([a-z0-9-]+)\"").Select(m => m.Groups[1].Value)).ToArray();
             string manual = string.Join(", ", (marks.Length == 0 ? new[] { "Do nothing." } : marks.Select(m => "\"Type /7041 mark " + m + ".\"")).Select(x => x.StartsWith('"') ? x : "\"" + x + "\""));
             string json = "{ \"name\": \"probe\", \"purpose\": \"A probe scenario that exists only to be run by the tests of the driver and to be broken one rule at a time.\", \"grids\": [\"halcyon\", \"sl\"], \"duration_seconds\": 3000,"
-                + " \"cache\": \"warm\", \"second_avatar\": false, \"leaves_test_space\": false, \"space\": { \"radius_m\": 8, \"up_m\": 5, \"down_m\": 1 }, \"course\": [], \"viewer_settings\": {}, \"prerequisites\": [\"a place\"],"
+                + " \"cache\": \"warm\", \"second_avatar\": false, \"leaves_test_space\": false, \"space\": { \"radius_m\": 8, \"up_m\": 5, \"down_m\": 1 }, \"course\": [\"wall\"], \"viewer_settings\": {}, \"prerequisites\": [\"a place\"],"
                 + " \"steps\": [" + string.Join(", ", steps) + "], \"manual\": [" + manual + "], \"look_at\": [\"Messages\"] }";
             List<string> problems = ScenarioKit.Validate(json, out ScenarioFile s);
             Assert.That(problems, Is.Empty, string.Join("; ", problems));
@@ -155,14 +155,14 @@ namespace Halcyon.WireCompare.Tests
         public async Task A_move_is_held_through_the_patch_with_its_controls_and_its_reply_comes_when_it_ends()
         {
             await using RunHarness h = await RunHarness.Create(v => v.MoveMilliseconds = 100);
-            RunOutcome outcome = await h.Run(TestScenario.From(TestScenario.Move(1, 5, yaw: -1)));
+            RunOutcome outcome = await h.Run(TestScenario.From(TestScenario.Move(1, 2, yaw: -1)));
             Assert.That(outcome.Complete, Is.True);
             FakeRequest move = h.Viewer.Requests.Single(r => r.Op == "move");
             Assert.That(move.Pump, Is.EqualTo("FSTest"));
             Assert.That(move.Data["at"], Is.EqualTo(1));
             Assert.That(move.Data["yaw"], Is.EqualTo(-1));
             Assert.That(move.Data.ContainsKey("left"), Is.False, "a control at zero is not sent");
-            Assert.That(move.Data["seconds"], Is.EqualTo(5.0));
+            Assert.That(move.Data["seconds"], Is.EqualTo(2.0));
             string[] steps = h.LogLines.Where(l => l.Contains("\"k\":\"step\"")).ToArray();
             Assert.That(steps, Has.Length.EqualTo(2));
             Assert.That(steps[1], Does.Contain("\"ev\":\"end\"").And.Contain("\"code\":\"ok\""));

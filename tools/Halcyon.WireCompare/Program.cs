@@ -59,7 +59,10 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
         /// <summary>Called with the path of the partial file as soon as it exists. Only the tests set it (to look at its mode).</summary>
         internal static Action<string> AfterPartCreated { get; set; }
 
-                public static int Main(string[] args)
+        /// <summary>Called with the path of the partial file just before it is created, after the check that it is not there. Only the tests set it (to plant a file or a link in the gap).</summary>
+        internal static Action<string> BeforePartCreated { get; set; }
+
+        public static int Main(string[] args)
         {
             return Run(args, Console.Out, Console.Error);
         }
@@ -283,13 +286,20 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
             if (tree != null)
             {
                 error.WriteLine("The signature would be written inside a git work tree. A signature is kept out of repositories (reference signatures stay with the check results, and under mise run a relative -o "
-                    + "lands in the repository root): choose a folder outside every work tree, such as ~/wire-signatures.");
+                    + "lands in the repository root): choose a folder outside every work tree, such as ~/wire-signatures. " + PrivatePaths.OutsideAnyWorkTree);
                 return 1;
             }
 
             if (File.Exists(partial) || new FileInfo(partial).LinkTarget != null)
             {
                 error.WriteLine("The partial file (the output name with .part) already exists, or is a link. It is not followed or overwritten: look at what it is, delete it if it is a leftover of an interrupted reduce, and run again.");
+                return 1;
+            }
+
+            string notRegular = InputFile.Refusal(capturePath);
+            if (notRegular != null)
+            {
+                error.WriteLine("Cannot read the capture: " + notRegular);
                 return 1;
             }
 
@@ -431,6 +441,7 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
         /// </summary>
         private static FileStream CreatePrivate(string path)
         {
+            BeforePartCreated?.Invoke(path);
             FileStreamOptions options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None, BufferSize = 1 << 16 };
             if (!OperatingSystem.IsWindows())
                 options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
@@ -481,7 +492,7 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
                 string parent = Path.GetDirectoryName(fullOutput);
                 if (PrivatePaths.WorkTreeContaining(OperatingSystem.IsWindows() ? parent : PrivatePaths.RealPath(parent)) != null)
                 {
-                    error.WriteLine("The report would be written inside a git work tree. A report is made of what the signatures hold and stays out of repositories: choose a folder outside every work tree, such as ~/wire-reports.");
+                    error.WriteLine("The report would be written inside a git work tree. A report is made of what the signatures hold and stays out of repositories: choose a folder outside every work tree, such as ~/wire-reports. " + PrivatePaths.OutsideAnyWorkTree);
                     return 2;
                 }
 
@@ -489,6 +500,16 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
                 if (File.Exists(partial) || new FileInfo(partial).LinkTarget != null)
                 {
                     error.WriteLine("The partial file (the output name with .part) already exists, or is a link. It is not followed or overwritten: look at what it is, delete it if it is a leftover, and run again.");
+                    return 2;
+                }
+            }
+
+            foreach (string input in a.Positional)
+            {
+                string notRegular = InputFile.Refusal(input);
+                if (notRegular != null)
+                {
+                    error.WriteLine("Cannot read a signature: " + notRegular);
                     return 2;
                 }
             }
@@ -522,6 +543,7 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
                 return result.ExitCode;
             }
 
+            bool created = false;
             try
             {
                 string parent = Path.GetDirectoryName(Path.GetFullPath(outputPath));
@@ -529,16 +551,24 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
                     Directory.CreateDirectory(parent);
                 using (FileStream part = CreatePrivate(partial))
                 using (StreamWriter writer = new StreamWriter(part, new UTF8Encoding(false)))
+                {
+                    created = true;
                     writer.Write(result.Report);
+                }
+
                 File.Move(partial, outputPath, overwrite: true);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                DeleteQuietly(partial);
+                // Only a partial file this run created is deleted: a name that was taken between the check and the create belongs to someone else.
+                if (created)
+                    DeleteQuietly(partial);
                 error.WriteLine("Cannot write the report: " + e.GetType().Name + ".");
                 return 2;
             }
 
+            foreach (string line in result.ShareWarnings)
+                output.WriteLine(Halcyon.WireCompare.Compare.Comparer.ShareWarningPrefix + line);
             output.WriteLine("comparison: " + result.Summary + " -> " + outputPath);
             return result.ExitCode;
         }
@@ -578,6 +608,13 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
                 error.WriteLine(a.Error ?? "show takes exactly one signature file.");
                 error.Write(Usage);
                 return 2;
+            }
+
+            string notRegular = InputFile.Refusal(a.Positional[0]);
+            if (notRegular != null)
+            {
+                error.WriteLine("Cannot read the signature: " + notRegular);
+                return 1;
             }
 
             try

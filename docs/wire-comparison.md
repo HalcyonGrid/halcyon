@@ -104,7 +104,7 @@ which writes classic pcap). `reduce` reads either format. Scenario and grid labe
 
 A marker is a line of chat on **channel 7041** (ADR 0041's number plus 7000) that matches `mark <name>` with `<name>` made of `a-z`, `0-9` and `-`, up to 32 characters. The owner types
 `/7041 mark walk-start` on a manual run; the driver of the later stages sends them. The reducer keeps exactly such a line, from the viewer, and writes it as a marker record after its packet. **Every other chat, on any
-channel, is a length.** The same text on channel 0 or 7042 is not a marker. Phases are the spans between markers; the span before the first marker is `start`.
+channel, is a length.** The same text on channel 0 or 7042 is not a marker. Phases are the spans between markers; the span before the first marker is `(start)` (in brackets, so that no marker, which is lower-case letters, digits and hyphens, can be called that: a marker named `start` is a phase of its own). **The marker line is public chat**: `/7041 mark NAME` is said on channel 7041 in the owner's own region like any line typed there, so a script within chat range that listens on 7041 hears it. Use a generic marker name (no name of a person, an object or a place), and run a scenario where nobody else's scripts are listening on that channel, or accept that they may hear the names.
 
 ## What a signature is
 
@@ -381,8 +381,9 @@ region already decodes with (LibreMetaverse), and the bounds above are the tool'
 
 ## Comparing two runs
 
-`halcyon-wire compare` puts two **closed signatures** side by side: a Halcyon run with a Second Life run, or any two runs, by scenario. It works on signatures only (never a capture), and **never reads anything but the two files it is given** (and writes
-only the report, when asked). It is a function of the two files: no network, no other file, no process.
+`halcyon-wire compare` puts two **closed signatures** side by side: a Halcyon run with a Second Life run, or any two runs, by scenario. It works on signatures only (never a capture), and **reads the content of no file but the two it is given** and writes
+no file but the report (through `<output>.part`), when asked. It is a function of the two files: no network, no process, no other file's content. What else it does, so that nothing here is a surprise: it asks the file system what kind of file each input is (a regular file; a named pipe, a device or a directory is refused before it is opened, because a pipe would block it), it
+resolves the symbolic links of the input and output paths (so that a link cannot hide the same file, or a work tree), it looks at every directory above the output's folder for a `.git` (to refuse a report inside a work tree), and it creates the output's folder.
 
 ### End to end
 
@@ -401,17 +402,17 @@ mise run wire -- compare ~/wire-signatures/walk-wall-halcyon-1.jsonl ~/wire-sign
 ```
 
 `--scenario NAME` says which scenario you mean: both signatures must say it, or the comparison is refused (exit code 2). Without it the two headers need not agree: the report then warns that they are different scenarios and pairs the phases by marker name.
-The report file is created mode 0600 from its first byte, written to `<output>.part` and renamed when complete, is **refused inside a git work tree**, and never replaces a signature it was given. A signature with another schema, a truncated or damaged one, one with a line outside the closed schema, or one beyond the
+The report file is created mode 0600 from its first byte, written to `<output>.part` (created with `CreateNew`: a name that exists, or a link, is never followed or overwritten, whatever happens between the check and the create) and renamed when complete, is **refused inside a git work tree**, and never replaces a signature it was given. **A `.git` anywhere above the folder makes it a work tree, your home directory included**: with a dotfiles repository in `~`, `~/wire-reports` is refused with the work-tree message, and the answer is a folder outside any git work tree. An `-o` that is a hard link to an input is not detected (it is a second name of the same file), and is harmless: the rename replaces the name `-o` with the new report and leaves the input's content as it was (a test holds it). A signature with another schema, a truncated or damaged one, one with a line outside the closed schema, or one beyond the
 reader's limits (below) is refused with a fixed sentence that does not repeat anything from the file.
 
 The comparer has one signature per side. To compare several runs, compare them in pairs; the report states the run number of each side.
 
 ### What it compares
 
-The markers give the **phases**: the span before the first marker is `start`, and each marker begins the next one (a marker name used twice is numbered, `walk`, `walk#2`). Phases are paired by name. When both signatures have markers, every phase they share is compared; a phase on one side
-only is listed as not comparable. When one of them has no markers, or neither has, only the whole run, `(run)`, is compared, because a `start` that is the whole run set beside the first span of a marked one would compare two different things. The whole run is compared as well as the phases.
+The markers give the **phases**: the span before the first marker is `(start)`, and each marker begins the next one (a marker name used twice is numbered, `walk`, `walk#2`). Phases are paired by name. When both signatures have markers, every phase they share is compared; a phase on one side
+only is listed as not comparable. When one of them has no markers, or neither has, only the whole run, `(run)`, is compared, because a `(start)` that is the whole run set beside the first span of a marked one would compare two different things. The whole run is compared as well as the phases. **When both signatures have markers and not one marker is in both** (the two were made from different scenario files, or the markers were typed differently), only the whole run could be compared, and that is not the comparison of a scenario: the verdict is `not comparable`, the exit code 2 and the report (still written) says why; a difference of the whole run is still reported as a difference (exit 1).
 
-Each phase is compared in these sections (`Sequence` only in the phases whose name starts with `login` or `tp`, and, for a scenario named so, in the whole run and in `start`):
+Each phase is compared in these sections (`Sequence` only in the phases whose name starts with `login` or `tp`, and, for a scenario named so, in the whole run and in `(start)`):
 
 | Section | What it compares |
 | --- | --- |
@@ -437,9 +438,11 @@ update at once with no smoothing, so this distance is the correction a person se
 - **The first line**, `Verdict: ...`, is the worst of everything compared (below), then the counts of tolerable differences, differences and what was not comparable.
 - **Runs** is the two headers side by side: grid, scenario, run, **viewer build**, Halcyon commit, tool, schema, share-safe, time resolution and every counter of the reducer (skipped, fragments, decode failures, other circuits, other traffic, packets over the limit). A run with many decode failures or a packet limit that was hit is a worse comparison.
 - **Warnings** state what the comparison could not take for granted: the viewer builds differ (or are unknown), a signature is share-safe, the time resolution differs, the two Halcyon runs were taken against different commits, a signature holds records of a kind this comparer does not read, a record is earlier than the one before it, packets carry a name that is not a library message
-  name (they are counted together as `(unrecognised)` and the name is never printed), the reduction stopped at its packet limit.
-- **Round trip** is the viewer's own measure of the network: for each reliable packet it sent, the time to the first packet that acknowledges it. It is printed before every other timing because every timing is to be read beside it, and **the difference of the two medians is added to the tolerance of a response time and of a
-  first occurrence**: it is the network's, not the grid's. The acknowledgement times themselves are compared as they are.
+  name (they are counted together as `(unrecognised)` and the name is never printed), the reduction stopped at its packet limit, a round trip beyond 1000 ms or a difference of the round trips capped at it, records that came before the header, and that no marker is in both signatures. **The header of the report also carries a line `this report is not safe to share: <why>` for each reason** (a signature that is not share-safe, times finer than 10 ms; see "Privacy of a report").
+- **Round trip** is the viewer's own measure of the network: for each reliable packet it sent, the time to the first packet that acknowledges it. It is printed before every other timing because every timing is to be read beside it. **A response time** (a request the viewer sends and the region answers) holds the network once, so **each side's own median round trip is taken off its response
+  times and the two server times are compared** (never below zero, with the usual tolerance); the measured times and the round trips are in the finding's note. A time that never left the viewer (the region asks, the viewer answers) has nothing taken off. **The first occurrence of a message that
+  arrives** is compared with **the difference of the two medians added to its tolerance**, since the network's delay is in the time the viewer sees it; the time of a message the viewer sends is not widened. The difference is never more than 1000 ms (`NetworkAllowanceCapMs`), and a round trip of more than that is not taken off a response time:
+  the report warns and compares as measured, because a round trip of a second is a broken network and excuses no difference. (Widening every tolerance by the difference, in both directions, once hid a server five times slower behind the slower network.) The acknowledgement times themselves are compared as they are.
 - **Phases** is the table of phases with their packet counts, length in seconds and verdict. Then, for each phase that has anything to say, the sections: a table of what was not the same (what, A, B, verdict, note), and how many comparisons were the same and are not listed. A list is cut at 25 rows (a shape list at 100), and a last row says how many were not listed and the worst verdict among them.
 - **Classification** is the ADR's line for you to fill in for each difference: *by design* (cite the ADR), *viewer behaviour* (the same on both grids, or explained by the viewer's own record), *network* (explained by the round trip) or *candidate defect* (read the code that produced it; the standing rule decides).
 
@@ -452,15 +455,15 @@ A difference is a lead, never a verdict on the code. The report is deterministic
 | same | nothing differs, or only by less than the measurement can resolve (equal numbers) | 0 |
 | tolerable difference | a difference within the tolerance of the threshold table below: noted, not a lead | 0 |
 | difference | a difference beyond the tolerance: a lead into the code, the viewer or the network | 1 |
-| not comparable | the two signatures do not both hold what this comparison needs (a share-safe signature, no markers on one side, no own updates, a time resolution too coarse): listed, and never counted as a difference | 2 only when nothing at all could be compared |
+| not comparable | the two signatures do not both hold what this comparison needs (a share-safe signature, no markers on one side, no own updates, a time resolution too coarse): listed, and never counted as a difference | 2 only when nothing at all could be compared, or when both have markers and no phase is in both (the whole run alone is not a comparison of a scenario) |
 
 Exit code 0 is same or tolerable differences (every comparison made was within its tolerance). Exit code 1 is one difference or more. Exit code 2 is a refusal: a signature that cannot be read, a schema this tool does not read, a scenario that is not the one asked for, a report that
-would be written inside a work tree or over a signature, or two signatures with nothing in common to compare. The verdict of a section, of a phase and of the run is the worst of its comparisons; "not comparable" never makes a verdict worse, it only says what was not compared.
+would be written inside a work tree or over a signature, or two signatures with nothing in common to compare (including two that both have markers and share none: an unpairable comparison does not read as "same" and exit 0, which a script takes for success; the report is written all the same). The verdict of a section, of a phase and of the run is the worst of its comparisons; "not comparable" never makes a verdict worse, it only says what was not compared.
 
 ## The thresholds
 
 Every threshold is in one block of the tool (`Compare/Thresholds.cs`), and this table is held equal to it by a test. A number is the same when equal, a tolerable difference when it differs by no more than the larger of an absolute amount and a fraction of the larger of the two (and, for timings, the coarser time
-resolution of the two signatures, and for a response time or a first occurrence the difference of the round trips), and a difference beyond. The values are judgements about what two runs of one viewer on one grid differ by anyway; they are to be tuned from the first real comparisons, and changing one changes
+resolution of the two signatures, and for the first occurrence of a message that arrives the difference of the round trips, at most the cap below; a response time is compared as the server time, each side's round trip taken off), and a difference beyond. The values are judgements about what two runs of one viewer on one grid differ by anyway; they are to be tuned from the first real comparisons, and changing one changes
 the verdict of a report and never the numbers in it.
 
 | Threshold | Value | Reason |
@@ -473,10 +476,11 @@ the verdict of a report and never the numbers in it.
 | `MeanSize` | 10 % or 8 bytes | a message's size follows its content (object counts, name lengths) and the content of two regions is never equal; a tenth keeps the layout, a different encoding is far beyond it |
 | `BackgroundOneSidedMax` | 3 | PacketAck, StartPingCheck and CompletePingCheck exist or not by the timing of a run; one to three of them on one side only is noise, more is a difference |
 | `OrderWindowMs` | 50 ms | two messages that arrive within 50 ms of each other on both sides are one burst, and a region may send a burst in any order |
-| `FirstSeen` | 50 % or 100 ms | the time of a first occurrence follows the network, the region's load and the owner's hand; half again, or a tenth of a second, is the spread of repeated runs |
-| `AckMedian` | 50 % or 20 ms | the median acknowledgement time is the viewer's own round trip, which measures the network: it is compared as it is, and its difference is what is allowed on top of the other timings |
+| `FirstSeen` | 50 % or 100 ms | the time of a first occurrence follows the network, the region's load and the owner's hand; half again, or a tenth of a second, is the spread of repeated runs; for a message that arrives, the difference of the two round trips is added (at most NetworkAllowanceCapMs) |
+| `AckMedian` | 50 % or 20 ms | the median acknowledgement time is the viewer's own round trip, which measures the network: it is compared as it is, and each side's round trip is what is taken off its response times |
 | `AckTail` | 100 % or 50 ms | the 95th percentile of the acknowledgement time swings with the network far more than the median does |
-| `Response` | 50 % or 50 ms, plus the round trips' difference | a region needs time to answer a request (a database read, a lookup), and that time varies by about half from one run to the next |
+| `Response` | 50 % or 50 ms | the server time (the response time less that side's own round trip, never below zero): a region needs time to answer a request (a database read, a lookup), and that time varies by about half from one run to the next |
+| `NetworkAllowanceCapMs` | 1000 ms | the most the difference of the round trips may widen a first occurrence by, and the largest round trip taken off a response time; a round trip of a second or more is a broken network and says nothing about the grid, so the report warns and compares as measured |
 | `StallGapMs` | 250 ms | a gap of a quarter of a second between two own updates while the avatar moves is visible as a stop; the viewer's extrapolation covers shorter ones |
 | `CorrectionSmall` | 0.1 m | a correction of a tenth of a metre or more is visible at the avatar's size |
 | `CorrectionSnap` | 0.5 m | the viewer's own snap threshold: it counts a jump above this as a position snap |
@@ -492,6 +496,7 @@ the verdict of a report and never the numbers in it.
 | `StallCount` | 1 stalls | one stall in a run is a hitch of the network; a second is a pattern |
 | `GlideShare` | 50 % or 0.05 of the moving pairs | a few glides at a start or a stop are in the encoded values, a share beyond that is the region |
 | `CoarseTimeMs` | 50 ms | when either signature was reduced with a time resolution of more than 50 ms, a quantum is most of a frame and the cadence cannot be compared |
+| `ShareTimeResolutionMs` | 10 ms | a report is shareable only when both signatures were reduced with a time resolution of at least 10 ms: finer times show the viewer's frame rate (the spacing of the own updates) and the owner's network path (the round trips), and the report prints both at 0.1 ms |
 | `ShortDropMs` | 300 ms | a movement key up for under 300 ms between two presses is an input stutter (for example a key path that sends release-and-press pairs), not region behaviour |
 | `DropCount` | 1 drops | one dropped key press can be the owner's own |
 | `SpanCount` | 1 spans | a movement key's number of presses is the scenario's; one more or less is the owner's hand |
@@ -501,20 +506,36 @@ the verdict of a report and never the numbers in it.
 | `ViewerCorrectionTail` | 50 % or 0.05 m | the viewer's own correction at the 95th percentile and its largest are single events of the run, and spread by half between two runs of one grid |
 | `ViewerSnapCount` | 1 snaps or circuit changes | one snap or one crossing more or less is the owner's hand; two is the grid |
 | `ViewerDilation` | 10 % or 0.05 of the dilation | the region's time dilation as the viewer is told is steady to a few per cent on a healthy region |
+| `ListCap` | 25 | rows of one list in the report (a shape list holds 100): a list is as long as the capture is, so the rest is one row that says how many and carries their worst verdict |
+| `ShapeListCap` | 100 | rows of the shape list of a phase: a message has dozens of fields and two runs differ in many of them, so the list is longer than the others, and the rest is one row that says how many |
+| `LargestCorrections` | 10 | the largest corrections a phase lists, with their time and sequence number: enough to find the event in the capture |
+| `MaxSequenceNames` | 300 | the order of first occurrences lists at most this many messages of a phase (the library has a few hundred; a real phase has dozens); a phase with more says how many were left out |
+| `ZeroSpeed` | 0.01 m/s | a reported horizontal speed at or under a centimetre a second is a standing avatar (the encoded velocity's step is 0.004 m/s): a gap in its updates is not a stall |
+| `EqualWithin` | 0.000000001 | two numbers closer than this are the same (floating-point noise of a quotient), whatever the tolerance |
+| `MaxRecords` | 2000000 | the most records (and lines of a kind the reader does not know) a signature may hold: four times the reducer's default limit of 500000 packets, so a signature the reducer wrote is always read and a file that is only long is not |
+| `MaxLineChars` | 1048576 | the longest line, in characters: a line the reducer writes is a few kilobytes, so this is two orders above it, and a line that never ends cannot fill the memory |
+| `MaxBytes` | 384 MiB | the most characters of a signature the reader takes: about twice the 200 MB a reduce at its default limit writes for a walking scenario. It bounds the time (about a minute for a file this size); the memory is bounded by the record and key limits |
+| `MaxPhases` | 200 | the most phases (markers): a scenario has a dozen, and every phase holds a set of fields of its own |
+| `MaxShapeKeys` | 500000 | the most distinct (phase, message, block and field) keys the comparer keeps of one signature: a few tens of megabytes at the limit, where a file that pairs every block with every field of the library in every phase would need gigabytes (only the pairs a message really has are accepted at all) |
 
-The limits of the reader are in the same block: a signature of more than 2,000,000 records, a line longer than 1,048,576 characters, a file of more than 2 GiB and more than 200 phases are refused. The comparer reads a signature a record at a time and keeps a few words of each packet, so a signature at the reducer's default limit is read in
-modest memory.
+The limits of the reader are in the same block, with their reasons (the last rows of the table): a signature of more than 2,000,000 records (a line of a kind the reader does not know counts as a record), a line longer than 1,048,576 characters, a file of more than 384 MiB, more than 200 phases or more than 500,000 distinct (phase, message, field) keys is refused, with a fixed sentence and without reading further. A damaged line stops the read where it is. The limits are an argument of the reader, and a test reaches each one with a small input and the one just inside it.
+
+### Memory of a comparison
+
+The comparer reads a signature a record at a time and keeps a few words of each packet and, per phase, one small record per field a message really has (a block and a field are accepted only as a pair the message's own class holds, and each key is one shared string), so what a signature costs follows its packets and not its file. Measured (`ReaderLimitTests`, run by name): a signature at the reducer's default limit of 500,000 packets, a fifth of them own updates, is
+kept in **66 MB** (the process peaked near 240 MB while reading it, about nine seconds); the most a file within the limits can cost is about **390 MB** kept (1.2 million records, every one an own update: a 384 MiB file holds no more), and two signatures are held together. A hostile file that pairs every block with every field of the library in twenty phases, 130 MB of it, is kept in one megabyte; before the pair check and the key limit a file of that kind, 300 MB of it, took 1.5 GB for one signature (about five times the file).
 
 ## What is and is not comparable
 
 - **A share-safe signature** (`reduce --share-safe`) does not hold the packet sizes and the fields, block counts and object lists of the avatar and object messages (and the lengths of the terrain, overlay and handshake). The comparer compares **only what both signatures hold**: the sizes of such a message are listed as not comparable, a missing field of such a message is **not** taken for a
-  default (it says "not held by A"), and everything else (the names, counts and timings of messages, the own avatar's movement, the control flags, the animations, reliability) is compared as usual. The report warns which side is share-safe.
-- **Time resolution.** A signature reduced with `--time-resolution MS` has every time in multiples of MS milliseconds. Every timing tolerance is widened by the coarser of the two; above 50 ms the cadence of the own updates is not compared at all.
+  default (it says "not held by A"), and everything else (the names, counts and timings of messages, the own avatar's movement, the control flags, the animations, reliability) is compared as usual. The report warns which side is share-safe. **A `share_safe` header is the reducer's word, and the comparer checks it against the records:** a signature that says it is share-safe and holds a packet size, a block count, a field or another's object entry of a message that `--share-safe` strips is refused as mislabelled (a comparison would otherwise take a dropped field for a default and hide a real difference). It cannot check the other way: a full signature labelled share-safe, with nothing of the kind in it, only compares less.
+- **Time resolution.** A signature reduced with `--time-resolution MS` has every time in multiples of MS milliseconds. Every timing tolerance is widened by the coarser of the two; above 50 ms the cadence of the own updates is not compared at all. The reader takes a header's time resolution only from 0 to 10000, the range `reduce` writes (a header that says more would widen every tolerance and switch the cadence off), and no number of the file is cast down to a smaller one: a number out of range refuses the line (a header's: the whole signature) instead of wrapping into another value.
 - **Origins and circuits.** Positions are compared inside one origin of one circuit only (above). A teleport or a crossing shows no jump in a signature; the comparer never invents one.
 - **Markers.** A phase exists only where a marker begins it, so a run whose markers were typed at other moments has other phases. Compare runs made from the same scenario file; a phase on one side only is not comparable.
 - **Viewers.** The report's header carries the viewer-build label of both runs and warns when they differ. See "Calibration" below.
 - **The Halcyon commit** of a Halcyon run is in the header; the report warns when the two Halcyon runs were taken against different commits. It does not look at the repository, so whether a run is of the *current* commit is for you to check against the commit in the header.
 - **HTTP.** A signature holds UDP only (see "What a signature cannot see"): a difference in what arrives over the event queue or a capability is not here.
+- **A file that was cut** is detected when the header counts more packets than the file holds, and not otherwise: a cut at a line boundary that removes only marker or origin lines (which the header does not count) reads as complete, and a signature carries no trailer that would say so. A record that comes before the header is counted and left out, with a warning.
 - **Records of a kind this comparer does not read** (a later schema's) are counted and left out; everything else is compared. A schema other than 4 is refused, because positions and sequence numbers changed meaning between schemas.
 
 ## Privacy of a report
@@ -524,8 +545,7 @@ counted as `(unrecognised)` and never printed, because a signature file is untru
 speeds and corrections), no date and no path. The canary test (`ComparerCanaryTests`) holds this: a hostile signature, and a hostile pair of signatures, made from the canary capture, with every seeded value put into every slot the closed schema allows and into the keys and record kinds it does not read, makes a report with none of them; a comparer that printed the
 names the file says (a mutant) is shown to leak; and a signature that a slot's pattern refuses is refused whole.
 
-**A report is not shared more freely than its signatures.** It names both grids' labels, the viewer builds, the commit and the markers, and its counts, sizes and timings carry what a signature's do: a report made from full signatures is not location-anonymous either. Share a report privately, and make one from `--share-safe` signatures
-when it leaves your machine: it then says what it could not compare. The report file is created 0600 and refused inside a work tree, like a signature.
+**A report is not shared more freely than its signatures, and is as sensitive as its most detailed one.** It names both grids' labels, the viewer builds, the commit and the markers, and its counts, sizes and timings carry what a signature's do: it prints the mean size of a message from whichever side holds it, the constants of a field, and the round trips, update intervals and phase lengths at 0.1 ms. So a report made from full signatures is not location-anonymous either, and **a report of one full and one share-safe signature carries the full one's sizes and constants and must not be shared**. **Both signatures must be reduced with `--share-safe` and with `--time-resolution 10` (or coarser) before the report that compares them is shared**, and with generic labels (above). The report says so itself: whenever either signature is not share-safe, or has times finer than 10 ms (`ShareTimeResolutionMs`), the header of the report carries a plain line `this report is not safe to share: <why>` for each reason (and `compare -o` prints the same lines on the terminal). The absence of such a line is not a promise of anonymity: a share-safe signature is still reduced from a capture of a real session, and a report is read before it leaves the machine. Share a report privately. The report file is created 0600 and refused inside a work tree, like a signature.
 
 ## Calibration: two viewer builds
 
@@ -537,7 +557,7 @@ reduce them and compare: whatever differs between those two is the viewer's own,
 
 A scenario is a file in `tools/Halcyon.WireCompare/scenarios/`, embedded in the tool: its name, purpose, grids, expected duration, cache state, viewer settings, prerequisites, course pieces, whether it needs a second avatar, whether it leaves the test space, the **steps** in a closed vocabulary, the **manual procedure**, and
 what to look at in the report. `halcyon-wire scenario list` and `halcyon-wire scenario show NAME` print them. A scenario is looked up in the catalogue by name and never opened as a path. A test holds every file to its rules: a step outside the vocabulary, a number outside its range, a key it does not know, a manual that does not type
-every marker of the steps in order, a test space beyond the fixed one, or a look-at that is no section of the report fails the build.
+every marker of the steps in order, a key twice in any object of the file (the driver must read the same file the validator checked), a `notify` or `hand` text that begins with `/` (typed into chat it would be a command), a test space beyond the fixed one, a move that takes the avatar further than the extent the file declares, or a look-at that is no section of the report fails the build.
 
 ### The catalogue
 
@@ -592,7 +612,8 @@ instant message. With `FSCmdLine` on (the default) a `/wire` line is consumed by
 ### The test space and the course
 
 Every scenario stays inside one **test space**, fixed relative to the avatar's start: **10 m** horizontally of it, from 1 m below to 10 m above it, so that the owner can clear it (clear 20 x 20 m, 10 m high; on a sky platform make sure the platform covers it). Each scenario file declares the extent it uses (`space`, in metres from the start), and a test holds it
-inside that box; a scenario that leaves it on purpose (a teleport, a crossing) declares none and is started deliberately.
+inside that box; a scenario that leaves it on purpose (a teleport, a crossing) declares none and is started deliberately. **The steps are held to the extent they declare**, roughly: the validator follows the moves in the avatar's frame at 3.2 m/s walking and 5.1 m/s running (always-run in the viewer settings, a `run` step) or flying, stops the forward travel at 6 m when the course has the wall, and refuses a scenario whose moves
+take the avatar further from the start than `radius_m` (a walk out and back is judged by how far it went, not how far it walked; after a move that turns, only the length of the path is known and that is the bound), or whose flight up passes `up_m`. A jump is not modelled, and an extent the file declares larger than it needs is not an error: the check is that the file never declares less than its steps can reach.
 
 The **course** is a few plain pieces **rezzed for the run and deleted after it**, so that nothing is left in the world: the wall (10 m wide, 0.5 m thick, 3 m high, 6 m in front of the start), the seat (a 0.5 m cube with a sit target, 2 m in front), a ramp (20 degrees, 8 m long) and a step (0.4 m), each at a fixed offset in the avatar's frame at the start. This
 chapter **describes** the course and does not build it. **Stage C did not build the rezzer either**: the driver's scenarios need no step that places a piece (the kit has no course step), the rezzer is two LSL scripts that must be tested on a grid with a viewer, and a first run does not need it. Until it is built the owner places the pieces by hand, 6 m (the wall) and 2 m (the seat) in

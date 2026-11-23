@@ -81,6 +81,9 @@ namespace Halcyon.WireCompare.Compare
 
         /// <summary>Which message, block and field names may be printed. The names of LibreMetaverse's message classes only; only the test of the vocabulary's own mutant gives another.</summary>
         internal Vocabulary Vocabulary { get; init; } = Vocabulary.Default;
+
+        /// <summary>The limits of the reader. Only the tests give others (a small input that reaches a limit); the tool reads with the defaults.</summary>
+        internal ReaderLimits Limits { get; init; } = ReaderLimits.Default;
     }
 
     internal sealed class CompareResult
@@ -101,6 +104,9 @@ namespace Halcyon.WireCompare.Compare
 
         /// <summary>One line for the terminal: the verdict and the counts.</summary>
         public string Summary { get; init; } = string.Empty;
+
+        /// <summary>The lines <c>this report is not safe to share: ...</c> of the report's header, one for each reason: a signature that is not share-safe, a time resolution finer than <see cref="Thresholds.ShareTimeResolutionMs"/>.</summary>
+        public IReadOnlyList<string> ShareWarnings { get; init; } = Array.Empty<string>();
 
         /// <summary>Warnings the header of the report carries.</summary>
         public IReadOnlyList<string> Warnings { get; init; } = Array.Empty<string>();

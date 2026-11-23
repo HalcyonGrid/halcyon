@@ -85,7 +85,7 @@ namespace Halcyon.WireCompare.Tests
         {
             string own = "{\"pos\":[" + Num(x) + "," + Num(y) + "," + Num(z) + "],\"vel\":[" + Num(vx) + "," + Num(vy) + "," + Num(vz) + "],\"acc\":[" + Num(ax) + "," + Num(ay) + "," + Num(az)
                 + "],\"rot\":[0,0,0,1],\"av\":[0,0,0],\"dil\":" + Num(dil) + "}";
-            return Pkt(tMs, "in", "ImprovedTerseObjectUpdate", size, seq, circ: circ, own: own);
+            return Pkt(tMs, "in", "ImprovedTerseObjectUpdate", _shareSafe ? (int?)null : size, seq, circ: circ, own: own);
         }
 
         public Sig Mark(double tMs, string name)

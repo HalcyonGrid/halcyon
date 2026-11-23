@@ -50,7 +50,7 @@ namespace Halcyon.WireCompare.Compare
 
     internal sealed class PhaseInfo
     {
-        /// <summary>The marker's name, numbered (<c>walk#2</c>) when it comes again; <c>start</c> for the span before the first marker.</summary>
+        /// <summary>The marker's name, numbered (<c>walk#2</c>) when it comes again; <c>(start)</c> for the span before the first marker.</summary>
         public string Name { get; init; }
 
         /// <summary>The first packet of the phase and one past the last.</summary>
@@ -249,7 +249,10 @@ namespace Halcyon.WireCompare.Compare
 
         public List<Pk> Packets { get; } = new List<Pk>();
 
-        /// <summary>Phase 0 is <c>start</c>, the span before the first marker; every marker begins the next.</summary>
+        /// <summary>The name of phase 0, the span before the first marker. No marker can have it (a marker name is lower-case letters, digits and hyphens), so a marker called <c>start</c> is a phase of its own.</summary>
+        public const string StartPhase = "(start)";
+
+        /// <summary>Phase 0 is <see cref="StartPhase"/>, the span before the first marker; every marker begins the next.</summary>
         public List<PhaseInfo> Phases { get; } = new List<PhaseInfo>();
 
         public List<OwnSample> Own { get; } = new List<OwnSample>();
@@ -279,6 +282,9 @@ namespace Halcyon.WireCompare.Compare
 
         /// <summary>Records whose time is earlier than the one before.</summary>
         public int OutOfOrder { get; set; }
+
+        /// <summary>Records that came before the header: they are left out (the header is the first line of a signature the reducer writes).</summary>
+        public int BeforeHeader { get; set; }
 
         /// <summary>Lines of a kind this comparer does not read (a later schema's records).</summary>
         public int UnknownKinds { get; set; }
@@ -393,11 +399,13 @@ namespace Halcyon.WireCompare.Compare
     internal sealed class BoundedReader : TextReader
     {
         private readonly TextReader _inner;
+        private readonly ReaderLimits _limits;
         private long _read;
 
-        public BoundedReader(TextReader inner)
+        public BoundedReader(TextReader inner, ReaderLimits limits = null)
         {
             _inner = inner;
+            _limits = limits ?? ReaderLimits.Default;
         }
 
         public override int Peek()
@@ -416,12 +424,12 @@ namespace Halcyon.WireCompare.Compare
             int c;
             while ((c = _inner.Read()) >= 0)
             {
-                if (++_read > Thresholds.MaxBytes)
+                if (++_read > _limits.MaxBytes)
                     throw new LoadLimitException("size");
                 if (c == '\n')
                     return Finish(line);
                 line ??= new System.Text.StringBuilder();
-                if (line.Length >= Thresholds.MaxLineChars)
+                if (line.Length >= _limits.MaxLineChars)
                     throw new LoadLimitException("line");
                 line.Append((char)c);
             }
@@ -441,29 +449,31 @@ namespace Halcyon.WireCompare.Compare
 
     internal static class SignatureLoader
     {
-        public static LoadedRun Load(TextReader reader, Vocabulary vocabulary)
+        public static LoadedRun Load(TextReader reader, Vocabulary vocabulary, ReaderLimits limits = null)
         {
             RunData run = new RunData();
-            Builder builder = new Builder(run, vocabulary);
+            limits ??= ReaderLimits.Default;
+            Builder builder = new Builder(run, vocabulary, limits);
             ReadSummary summary;
             try
             {
-                summary = SignatureReader.Stream(new BoundedReader(reader), builder.OnHeader, builder.OnRecord);
+                summary = SignatureReader.Stream(new BoundedReader(reader, limits), builder.OnHeader, builder.OnRecord, builder.OnUnknownKind, stopAtRejected: true);
             }
             catch (LoadLimitException e)
             {
                 return Refused(e.Message switch
                 {
-                    "line" => "it holds a line longer than the limit (" + Thresholds.MaxLineChars.ToString(CultureInfo.InvariantCulture) + " characters).",
+                    "line" => "it holds a line longer than the limit (" + limits.MaxLineChars.ToString(CultureInfo.InvariantCulture) + " characters).",
                     "size" => "it is larger than the limit.",
-                    "records" => "it holds more than " + Thresholds.MaxRecords.ToString(CultureInfo.InvariantCulture) + " records.",
-                    "phases" => "it holds more than " + Thresholds.MaxPhases.ToString(CultureInfo.InvariantCulture) + " phases (markers).",
+                    "records" => "it holds more than " + limits.MaxRecords.ToString(CultureInfo.InvariantCulture) + " records.",
+                    "keys" => "it holds more than " + limits.MaxShapeKeys.ToString(CultureInfo.InvariantCulture) + " distinct fields (per phase and message).",
+                    "phases" => "it holds more than " + limits.MaxPhases.ToString(CultureInfo.InvariantCulture) + " phases (markers).",
                     _ => "it is beyond a limit of the reader.",
                 });
             }
 
             if (!summary.HeaderSeen || run.Header == null)
-                return Refused("it has no header.");
+                return Refused(summary.HeaderRejected ? "its header is damaged or outside the closed schema (a label that does not fit, or a number out of the range the reducer writes; the line is not shown)." : "it has no header.");
             if (summary.UnsupportedSchema != null)
             {
                 return Refused("its header says schema " + summary.UnsupportedSchema.Value.ToString(CultureInfo.InvariantCulture) + "; this tool reads schema "
@@ -471,12 +481,14 @@ namespace Halcyon.WireCompare.Compare
             }
 
             builder.Finish();
+            if (summary.Rejected > 0 || builder.Malformed > 0)
+                return Refused("it holds lines that are damaged or outside the closed schema (the lines are not shown; the read stops at the first).");
+            if (builder.Mislabelled > 0)
+                return Refused("its header says it is share-safe, but it holds what a share-safe signature drops (sizes, block counts, fields or object lists of the messages that fingerprint a region): it is mislabelled, and a comparison would take a dropped field for a default. Reduce the capture again with --share-safe.");
             if (run.Packets.Count < run.Header.Packets)
                 return Refused("it is truncated: its header counts more packets than the file holds.");
             if (run.Packets.Count > run.Header.Packets)
                 return Refused("it holds more packets than its header counts.");
-            if (summary.Rejected > 0 || builder.Malformed > 0)
-                return Refused("it holds lines that are damaged or outside the closed schema (the lines are not shown).");
 
             run.UnknownKinds = summary.UnknownKinds;
             return new LoadedRun { Run = run };
@@ -492,6 +504,7 @@ namespace Halcyon.WireCompare.Compare
         {
             private readonly RunData _run;
             private readonly Vocabulary _vocabulary;
+            private readonly ReaderLimits _limits;
             private readonly Dictionary<string, int> _nameIds = new Dictionary<string, int>(StringComparer.Ordinal);
             private readonly Dictionary<(int circuit, bool outbound, long sequence), int> _sends = new Dictionary<(int, bool, long), int>();
             private readonly List<(long t, int index, bool reliable, bool acked, bool outbound)> _sendList = new List<(long, int, bool, bool, bool)>();
@@ -500,16 +513,18 @@ namespace Halcyon.WireCompare.Compare
             private readonly Dictionary<(string name, bool outbound), List<int>> _asResponse = new Dictionary<(string, bool), List<int>>();
             private readonly Dictionary<string, int> _markerCounts = new Dictionary<string, int>(StringComparer.Ordinal);
             private int _records;
+            private int _shapeKeys;
             private int _segment = -1;
             private int _lastOwnCircuit = -1;
             private bool _newOrigin;
             private long _previousT = long.MinValue;
             private HashSet<string> _previousAnimations = new HashSet<string>(StringComparer.Ordinal);
 
-            public Builder(RunData run, Vocabulary vocabulary)
+            public Builder(RunData run, Vocabulary vocabulary, ReaderLimits limits)
             {
                 _run = run;
                 _vocabulary = vocabulary;
+                _limits = limits;
                 for (int i = 0; i < ResponsePairs.All.Count; i++)
                 {
                     ResponsePair p = ResponsePairs.All[i];
@@ -521,6 +536,9 @@ namespace Halcyon.WireCompare.Compare
             /// <summary>Own updates whose numbers are not the three, three, three finite numbers the reducer writes.</summary>
             public int Malformed { get; private set; }
 
+            /// <summary>Packets of a signature whose header says share-safe that hold what a share-safe reduction drops.</summary>
+            public int Mislabelled { get; private set; }
+
             private static void Add(Dictionary<(string, bool), List<int>> map, (string, bool) key, int pair)
             {
                 if (!map.TryGetValue(key, out List<int> list))
@@ -531,15 +549,26 @@ namespace Halcyon.WireCompare.Compare
             public void OnHeader(SignatureHeader header)
             {
                 _run.Header = header;
-                _run.Phases.Add(new PhaseInfo { Name = "start" });
+                _run.Phases.Add(new PhaseInfo { Name = RunData.StartPhase });
                 _run.Shapes.Add(new Dictionary<string, MessageAgg>(StringComparer.Ordinal));
+            }
+
+            /// <summary>A line of a kind the reader does not know is a record all the same, as far as the limit goes: a file of them is as long to read as any other.</summary>
+            public void OnUnknownKind()
+            {
+                if (++_records > _limits.MaxRecords)
+                    throw new LoadLimitException("records");
             }
 
             public void OnRecord(SignatureRecord record)
             {
                 if (_run.Header == null)
+                {
+                    _run.BeforeHeader++;
                     return;
-                if (++_records > Thresholds.MaxRecords)
+                }
+
+                if (++_records > _limits.MaxRecords)
                     throw new LoadLimitException("records");
                 if (record.T < _previousT)
                     _run.OutOfOrder++;
@@ -566,7 +595,7 @@ namespace Halcyon.WireCompare.Compare
 
             private void NewPhase(MarkerRecord marker)
             {
-                if (_run.Phases.Count >= Thresholds.MaxPhases)
+                if (_run.Phases.Count >= _limits.MaxPhases)
                     throw new LoadLimitException("phases");
                 PhaseInfo current = _run.Phases[^1];
                 current.End = _run.Packets.Count;
@@ -605,6 +634,8 @@ namespace Halcyon.WireCompare.Compare
             private void Packet(PacketRecord p)
             {
                 int index = _run.Packets.Count;
+                if (_run.Header.ShareSafe && !ShareSafe.IsStripped(p.Name, p))
+                    Mislabelled++;
                 string name = _vocabulary.Message(p.Name);
                 if (name == Vocabulary.Unrecognised)
                     _run.UnrecognisedNames++;
@@ -686,15 +717,19 @@ namespace Halcyon.WireCompare.Compare
                 agg.Packets++;
                 foreach (BlockShape block in p.Shape)
                 {
-                    if (!_vocabulary.IsBlock(block.Name))
-                        continue;
                     foreach (FieldShape field in block.Fields)
                     {
-                        if (!_vocabulary.IsField(field.Name))
+                        // Only a block and a field the message's own class has: the names alone would let any block stand with any field, and a record is kept of each key.
+                        string fieldKey = _vocabulary.Pair(name, block.Name, field.Name);
+                        if (fieldKey == null)
                             continue;
-                        string fieldKey = block.Name + "." + field.Name;
                         if (!agg.Fields.TryGetValue(fieldKey, out FieldAgg f))
+                        {
+                            if (++_shapeKeys > _limits.MaxShapeKeys)
+                                throw new LoadLimitException("keys");
                             agg.Fields[fieldKey] = f = new FieldAgg();
+                        }
+
                         f.Add(field);
                     }
                 }

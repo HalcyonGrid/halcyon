@@ -51,11 +51,18 @@ namespace Halcyon.WireCompare.Compare
     /// </summary>
     internal readonly struct Tolerance
     {
-        public Tolerance(double relative, double absolute)
+        public Tolerance(double relative, double absolute, [System.Runtime.CompilerServices.CallerMemberName] string name = null)
         {
             Relative = relative;
             Absolute = absolute;
+            Name = name;
         }
+
+        /// <summary>The name of the <see cref="Thresholds"/> member this tolerance is (the compiler fills it in at the declaration).</summary>
+        public string Name { get; }
+
+        /// <summary>Called with the name of every tolerance that classifies a pair. Only the tests set it: a section is shown to use the thresholds that are its own.</summary>
+        internal static Action<string> Observer { get; set; }
 
         public double Relative { get; }
 
@@ -63,8 +70,9 @@ namespace Halcyon.WireCompare.Compare
 
         public Verdict Classify(double a, double b, double slack = 0)
         {
+            Observer?.Invoke(Name);
             double difference = Math.Abs(a - b);
-            if (difference <= 1e-9)
+            if (difference <= Thresholds.EqualWithin)
                 return Verdict.Same;
             double allowed = Math.Max(Absolute, Relative * Math.Max(Math.Abs(a), Math.Abs(b))) + slack;
             return difference <= allowed ? Verdict.Tolerable : Verdict.Different;
@@ -129,15 +137,18 @@ namespace Halcyon.WireCompare.Compare
         /// <summary>The time of a message's first occurrence from the start of the phase.</summary>
         public static readonly Tolerance FirstSeen = new Tolerance(0.5, 100);
 
-        // Round trips and responses. The acknowledgement time is the round trip itself and is compared as it is; the difference of the two median round trips is added to the tolerance of a response time and of a first occurrence (a network is not a grid).
+        // Round trips and responses. The acknowledgement time is the round trip itself and is compared as it is. A response time holds the network once: each side's own median round trip is taken off before the two are compared (the server time). The difference of the two median round trips is added to the tolerance of the first occurrence of a message that arrives (a network is not a grid), and never by more than the cap below.
 
         /// <summary>The median time from a reliable packet's first send to the acknowledgement that names it.</summary>
         public static readonly Tolerance AckMedian = new Tolerance(0.5, 20);
 
         public static readonly Tolerance AckTail = new Tolerance(1.0, 50);
 
-        /// <summary>The median time from a request to its response.</summary>
+        /// <summary>The median server time (the time from a request to its response, less that side's own round trip, never below zero).</summary>
         public static readonly Tolerance Response = new Tolerance(0.5, 50);
+
+        /// <summary>The most the difference of the two round trips may widen a first occurrence by, and the largest round trip that is taken off a response time; beyond it the report says so and the timings are compared as measured.</summary>
+        public const double NetworkAllowanceCapMs = 1000;
 
         // The own avatar.
 
@@ -195,6 +206,8 @@ namespace Halcyon.WireCompare.Compare
 
         /// <summary>The mean time dilation the viewer was told, 0 to 1.</summary>
         public static readonly Tolerance ViewerDilation = new Tolerance(0.1, 0.05);
+        /// <summary>A signature is reduced for sharing only when its time resolution is at least this many milliseconds: finer times show the viewer's frame rate and the owner's network path, and the report carries them.</summary>
+        public const double ShareTimeResolutionMs = 10;
 
         // Input and reliability.
 
@@ -218,17 +231,32 @@ namespace Halcyon.WireCompare.Compare
 
         public const int LargestCorrections = 10;
 
+        /// <summary>Rows of the shape list of a phase; the rest is counted.</summary>
+        public const int ShapeListCap = 100;
+
+        /// <summary>The most distinct messages the order of first occurrences lists for one phase on one side; the rest are counted in a note.</summary>
+        public const int MaxSequenceNames = 300;
+
+        /// <summary>A reported horizontal speed at or under this (m/s) is a standing avatar (the encoded velocity's step is 0.004 m/s): a gap in its updates is not a stall.</summary>
+        public const double ZeroSpeed = 0.01;
+
+        /// <summary>Two numbers closer than this are equal, whatever the tolerance: the noise of a quotient of floating-point numbers.</summary>
+        public const double EqualWithin = 1e-9;
+
         /// <summary>The most records a signature may hold for the comparer to read it (four times the reducer's default limit).</summary>
         public const int MaxRecords = 2_000_000;
 
         /// <summary>The longest line, in characters.</summary>
         public const int MaxLineChars = 1 << 20;
 
-        /// <summary>The most bytes of a signature the comparer reads.</summary>
-        public const long MaxBytes = 2L << 30;
+        /// <summary>The most bytes of a signature the comparer reads: 384 MiB, about twice the 200 MB a reduce at its default limit of 500000 packets writes for a walking scenario. It bounds the time to read (about a minute for a file this size) more than the memory, which the record and key limits bound.</summary>
+        public const long MaxBytes = 384L << 20;
 
         /// <summary>The most phases (markers) a signature may hold.</summary>
         public const int MaxPhases = 200;
+
+        /// <summary>The most distinct (phase, message, block and field) keys the comparer keeps of one signature. A real signature holds a few thousand per phase; the limit stops a file that spreads its fields over many phases.</summary>
+        public const int MaxShapeKeys = 500_000;
 
         public static IReadOnlyList<ThresholdRow> Table { get; } = BuildTable();
 
@@ -249,10 +277,11 @@ namespace Halcyon.WireCompare.Compare
                 new ThresholdRow("MeanSize", MeanSize.Describe("bytes"), "a message's size follows its content (object counts, name lengths) and the content of two regions is never equal; a tenth keeps the layout, a different encoding is far beyond it"),
                 new ThresholdRow("BackgroundOneSidedMax", BackgroundOneSidedMax.ToString(CultureInfo.InvariantCulture), "PacketAck, StartPingCheck and CompletePingCheck exist or not by the timing of a run; one to three of them on one side only is noise, more is a difference"),
                 new ThresholdRow("OrderWindowMs", P(OrderWindowMs) + " ms", "two messages that arrive within 50 ms of each other on both sides are one burst, and a region may send a burst in any order"),
-                new ThresholdRow("FirstSeen", FirstSeen.Describe("ms"), "the time of a first occurrence follows the network, the region's load and the owner's hand; half again, or a tenth of a second, is the spread of repeated runs"),
-                new ThresholdRow("AckMedian", AckMedian.Describe("ms"), "the median acknowledgement time is the viewer's own round trip, which measures the network: it is compared as it is, and its difference is what is allowed on top of the other timings"),
+                new ThresholdRow("FirstSeen", FirstSeen.Describe("ms"), "the time of a first occurrence follows the network, the region's load and the owner's hand; half again, or a tenth of a second, is the spread of repeated runs; for a message that arrives, the difference of the two round trips is added (at most NetworkAllowanceCapMs)"),
+                new ThresholdRow("AckMedian", AckMedian.Describe("ms"), "the median acknowledgement time is the viewer's own round trip, which measures the network: it is compared as it is, and each side's round trip is what is taken off its response times"),
                 new ThresholdRow("AckTail", AckTail.Describe("ms"), "the 95th percentile of the acknowledgement time swings with the network far more than the median does"),
-                new ThresholdRow("Response", Response.Describe("ms") + ", plus the round trips' difference", "a region needs time to answer a request (a database read, a lookup), and that time varies by about half from one run to the next"),
+                new ThresholdRow("Response", Response.Describe("ms"), "the server time (the response time less that side's own round trip, never below zero): a region needs time to answer a request (a database read, a lookup), and that time varies by about half from one run to the next"),
+                new ThresholdRow("NetworkAllowanceCapMs", P(NetworkAllowanceCapMs) + " ms", "the most the difference of the round trips may widen a first occurrence by, and the largest round trip taken off a response time; a round trip of a second or more is a broken network and says nothing about the grid, so the report warns and compares as measured"),
                 new ThresholdRow("StallGapMs", P(StallGapMs) + " ms", "a gap of a quarter of a second between two own updates while the avatar moves is visible as a stop; the viewer's extrapolation covers shorter ones"),
                 new ThresholdRow("CorrectionSmall", P(CorrectionSmall) + " m", "a correction of a tenth of a metre or more is visible at the avatar's size"),
                 new ThresholdRow("CorrectionSnap", P(CorrectionSnap) + " m", "the viewer's own snap threshold: it counts a jump above this as a position snap"),
@@ -268,6 +297,7 @@ namespace Halcyon.WireCompare.Compare
                 new ThresholdRow("StallCount", StallCount.Describe("stalls"), "one stall in a run is a hitch of the network; a second is a pattern"),
                 new ThresholdRow("GlideShare", GlideShare.Describe("of the moving pairs"), "a few glides at a start or a stop are in the encoded values, a share beyond that is the region"),
                 new ThresholdRow("CoarseTimeMs", P(CoarseTimeMs) + " ms", "when either signature was reduced with a time resolution of more than 50 ms, a quantum is most of a frame and the cadence cannot be compared"),
+                new ThresholdRow("ShareTimeResolutionMs", P(ShareTimeResolutionMs) + " ms", "a report is shareable only when both signatures were reduced with a time resolution of at least 10 ms: finer times show the viewer's frame rate (the spacing of the own updates) and the owner's network path (the round trips), and the report prints both at 0.1 ms"),
                 new ThresholdRow("ShortDropMs", P(ShortDropMs) + " ms", "a movement key up for under 300 ms between two presses is an input stutter (for example a key path that sends release-and-press pairs), not region behaviour"),
                 new ThresholdRow("DropCount", DropCount.Describe("drops"), "one dropped key press can be the owner's own"),
                 new ThresholdRow("SpanCount", SpanCount.Describe("spans"), "a movement key's number of presses is the scenario's; one more or less is the owner's hand"),
@@ -277,6 +307,17 @@ namespace Halcyon.WireCompare.Compare
                 new ThresholdRow("ViewerCorrectionTail", ViewerCorrectionTail.Describe("m"), "the viewer's own correction at the 95th percentile and its largest are single events of the run, and spread by half between two runs of one grid"),
                 new ThresholdRow("ViewerSnapCount", ViewerSnapCount.Describe("snaps or circuit changes"), "one snap or one crossing more or less is the owner's hand; two is the grid"),
                 new ThresholdRow("ViewerDilation", ViewerDilation.Describe("of the dilation"), "the region's time dilation as the viewer is told is steady to a few per cent on a healthy region"),
+                new ThresholdRow("ListCap", ListCap.ToString(CultureInfo.InvariantCulture), "rows of one list in the report (a shape list holds 100): a list is as long as the capture is, so the rest is one row that says how many and carries their worst verdict"),
+                new ThresholdRow("ShapeListCap", ShapeListCap.ToString(CultureInfo.InvariantCulture), "rows of the shape list of a phase: a message has dozens of fields and two runs differ in many of them, so the list is longer than the others, and the rest is one row that says how many"),
+                new ThresholdRow("LargestCorrections", LargestCorrections.ToString(CultureInfo.InvariantCulture), "the largest corrections a phase lists, with their time and sequence number: enough to find the event in the capture"),
+                new ThresholdRow("MaxSequenceNames", MaxSequenceNames.ToString(CultureInfo.InvariantCulture), "the order of first occurrences lists at most this many messages of a phase (the library has a few hundred; a real phase has dozens); a phase with more says how many were left out"),
+                new ThresholdRow("ZeroSpeed", P(ZeroSpeed) + " m/s", "a reported horizontal speed at or under a centimetre a second is a standing avatar (the encoded velocity's step is 0.004 m/s): a gap in its updates is not a stall"),
+                new ThresholdRow("EqualWithin", EqualWithin.ToString("0.#########", CultureInfo.InvariantCulture), "two numbers closer than this are the same (floating-point noise of a quotient), whatever the tolerance"),
+                new ThresholdRow("MaxRecords", MaxRecords.ToString(CultureInfo.InvariantCulture), "the most records (and lines of a kind the reader does not know) a signature may hold: four times the reducer's default limit of 500000 packets, so a signature the reducer wrote is always read and a file that is only long is not"),
+                new ThresholdRow("MaxLineChars", MaxLineChars.ToString(CultureInfo.InvariantCulture), "the longest line, in characters: a line the reducer writes is a few kilobytes, so this is two orders above it, and a line that never ends cannot fill the memory"),
+                new ThresholdRow("MaxBytes", (MaxBytes >> 20).ToString(CultureInfo.InvariantCulture) + " MiB", "the most characters of a signature the reader takes: about twice the 200 MB a reduce at its default limit writes for a walking scenario. It bounds the time (about a minute for a file this size); the memory is bounded by the record and key limits"),
+                new ThresholdRow("MaxPhases", MaxPhases.ToString(CultureInfo.InvariantCulture), "the most phases (markers): a scenario has a dozen, and every phase holds a set of fields of its own"),
+                new ThresholdRow("MaxShapeKeys", MaxShapeKeys.ToString(CultureInfo.InvariantCulture), "the most distinct (phase, message, block and field) keys the comparer keeps of one signature: a few tens of megabytes at the limit, where a file that pairs every block with every field of the library in every phase would need gigabytes (only the pairs a message really has are accepted at all)"),
             };
         }
     }
