@@ -25,13 +25,12 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-// The version comes from Directory.Build.props: VersionPrefix is Major.Minor.Patch and the
-// revision (fourth) field is the number of days since 2000-01-01 at build time.
+// The version comes from Directory.Build.props: VersionPrefix is Major.Minor.Patch, the whole version, with no revision.
 
 namespace Halcyon
 {
     using System;
-   
+
     public class VersionInfo
     {
         /// <summary>
@@ -47,46 +46,42 @@ namespace Halcyon
         public const string DefaultWelcomeMessage = "Welcome to Halcyon";
 
         private static string _version = null;  // Set by VersionPrefix in Directory.Build.props.
-        private static string _revision = null; // Set by HalcyonRevision in Directory.Build.props.
 
-        private static string _Initialize()
+        private static void _Initialize()
         {
-            if (_revision == null)
+            if (_version == null)
             {
                 Version ver = typeof(VersionInfo).Assembly.GetName().Version;
                 _version = String.Format("{0}.{1}.{2}", ver.Major, ver.Minor, ver.Build);
-                _revision = ver.Revision.ToString();
             }
-            return _revision;
         }
 
         /// <value>
-        /// This is the external interface version.  It is separate from the externally-visible version info.
-        /// 
-        /// This version number should be increased by 1 every time a code change makes the previous revision incompatible
-        /// with the new revision.  This will usually be due to interregion or grid facing interface changes.
-        /// 
-        /// Changes which are compatible with an older revision (e.g. older revisions experience degraded functionality
-        /// but not outright failure) do not need a version number increment.
-        /// 
-        /// Having this version number allows the grid service to reject connections from regions running a version
-        /// of the code that is too old. 
-        ///   
+        /// This is the external interface version.  It is separate from the externally-visible version info, except in one way:
+        /// it is the major version of the product (10 for Halcyon 10.x), and it changes with the major version and with nothing else.
+        ///
+        /// A major version is the one where an operator has to act and where processes of two versions cannot run in one grid
+        /// (docs/upgrading.md, "What a version number promises"), so the grid service refuses a region of another major version
+        /// with the "interface version" message (GridXmlRpcModule, an exact comparison) before it looks at anything else the region sent.
+        /// Within a major version messages between processes change only by addition, so no change inside one raises this number.
+        ///
+        /// It was 4 from 2015 to the end of the 0.9 line, which is why a region of that line is refused by a grid server of this one.
         /// </value>
-        public readonly static int MajorInterfaceVersion = 4;
+        public readonly static int MajorInterfaceVersion = 10;
 
-
-        public static string Revision
+        /// <summary>The version of this build as the build wrote it: the version, then a prerelease for a build that is not a release ("-dev", "-rc.1"), then the commit (when it was built from a git checkout).</summary>
+        public static string BuildVersion
         {
             get
             {
-                _Initialize();
-                return _revision;
+                var attribute = (System.Reflection.AssemblyInformationalVersionAttribute)Attribute.GetCustomAttribute(
+                    typeof(VersionInfo).Assembly, typeof(System.Reflection.AssemblyInformationalVersionAttribute));
+                return String.IsNullOrEmpty(attribute?.InformationalVersion) ? Version : attribute.InformationalVersion;
             }
         }
 
         /// <summary>
-        /// This is the short version, such as "Halcyon 1.2.3", without revision info.
+        /// This is the short version, such as "Halcyon 1.2.3".
         /// </summary>
         public static string ShortVersion
         {
@@ -98,26 +93,27 @@ namespace Halcyon
         }
 
         /// <summary>
-        /// This is the full version, with revision info, such as "Halcyon 1.2.3 R9999".
-        /// This is the one requested by most of the software, and passed in RegionInfo to viewers.
+        /// This is the full version, such as "Halcyon 1.2.3": the same text as <see cref="ShortVersion"/> since the revision was dropped
+        /// (it had a trailing "R9999", the days since 2000-01-01). Scripts see it as llGetEnv("long_version"); the key is kept so that it still answers.
         /// </summary>
         public static string FullVersion
         {
-            get {
-                _Initialize();
-                return ShortVersion + " R" + Revision;
+            get
+            {
+                return ShortVersion;
             }
         }
 
         /// <summary>
-        /// This is the version value without the software name but with revision info, such as "1.2.3.9999".
+        /// This is the version value without the software name, such as "1.2.3": Major.Minor.Patch, which the scripting system reports
+        /// as llGetEnv("sim_version") and which the status replies, the metrics and the user agent carry.
         /// </summary>
-        /// Mostly used by the scripting system and therefore is best to follow LL's format which seems to be "Major.Minor.Update.Revision".
         public static string Version
         {
-            get {
+            get
+            {
                 _Initialize();
-                return _version + "." + Revision;
+                return _version;
             }
         }
     }

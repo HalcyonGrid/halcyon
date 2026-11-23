@@ -15,6 +15,7 @@ namespace Halcyon.Scripting.Tests
         {
             string agent = Halcyon.Scripting.LSLSystemAPI.DefaultHttpUserAgent();
 
+            Assert.That(agent, Does.Match(@"^Halcyon LSL/\d+\.\d+\.\d+ \(Mozilla Compatible\)$"), "major.minor.patch: the fourth, date field of the old scheme is gone (brief 65 R1)");
             Assert.That(agent, Is.EqualTo("Halcyon LSL/" + Halcyon.VersionInfo.Version + " (Mozilla Compatible)"));
         }
 

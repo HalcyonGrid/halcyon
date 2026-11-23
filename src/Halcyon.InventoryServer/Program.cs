@@ -62,7 +62,7 @@ namespace Halcyon.InventoryServer
                 return HealthCheckCommand.Run(args);
 
             XmlConfigurator.Configure(LogManager.GetRepository(Assembly.GetEntryAssembly()));
-            m_log.InfoFormat("[INVENTORY SERVER]: Halcyon.InventoryServer {0} starting", Assembly.GetExecutingAssembly().GetName().Version);
+            m_log.InfoFormat("[INVENTORY SERVER]: Halcyon.InventoryServer {0} starting", Halcyon.VersionInfo.BuildVersion);
 
             ArgvConfigSource argv = new ArgvConfigSource(args);
             argv.AddSwitch("Startup", "config");

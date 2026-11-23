@@ -51,7 +51,7 @@ namespace Halcyon.ServiceHost
 
             if (context.ConfigureLogging)
                 ServiceLogging.Configure(LogManager.GetRepository(Assembly.GetEntryAssembly()), tag, Console.Error);
-            m_log.InfoFormat("[{0}]: {1} {2} starting", tag, Assembly.GetEntryAssembly()?.GetName().Name, Assembly.GetEntryAssembly()?.GetName().Version);
+            m_log.InfoFormat("[{0}]: {1} {2} starting", tag, Assembly.GetEntryAssembly()?.GetName().Name, Halcyon.VersionInfo.BuildVersion);
 
             // Nothing before the service is built may throw out of Main: the runtime would abort (134) and its dump holds the exception's message,
             // and the message of a bad setting holds the setting (new Uri(...), a connection-string builder and Enum.Parse all quote the value).

@@ -5,6 +5,20 @@ operator runs, can see adds an item here in the same commit as the change ([comp
 release notes name each item). Items are newest first within their release. This page started with the notecard item below; changes made before it are in
 [compatibility.md](compatibility.md) and [configuration-migration.md](configuration-migration.md) until they are moved here.
 
+## What a version number promises
+
+A Halcyon version is `major.minor.patch` and nothing else (no revision, no date). It is what a script reads with `llGetEnv("sim_version")`, what a viewer is told, and what a process reports.
+
+- **Major (`10.0.0` to `11.0.0`): the operator has to act.** A data migration that cannot be rolled back, a setting, route or column renamed or removed, or processes of two versions that cannot run in one grid. Moving to a new major means stopping the grid, upgrading every process and the databases, and starting it again. 10.0 is one: a grid of the old `0.9.x` line stops, upgrades every process and the databases, and starts. A region and a grid server of different majors refuse each other (below).
+- **Minor (`10.0.0` to `10.1.0`): features, and database upgrades that only add and are safe on a live grid.** A grid upgrades by restarting its processes one at a time, with the previous minor still running beside them. The order and the rules a mixed grid keeps are decided separately; until they are written down, take a minor as a stop-and-start like any other.
+- **Patch (`10.0.0` to `10.0.1`): fixes only.** No database change, no setting change.
+
+Anything that is to be removed or renamed lands in a major: after 10.0, a removal costs 11.0, and additions may come in any minor.
+
+A **release candidate** is `10.0.0-rc.1`; a build from a checkout that is not a release is `10.0.0-dev` followed by `+` and the commit it was built from (`10.0.0-dev+3b24102a...`). The start-up log, `show version` and the file properties carry that full text; scripts, viewers, the status replies and the metrics carry the three fields. A release build is made by the release workflow, which passes `-p:HalcyonRelease=true` (and `-p:VersionSuffix=rc.1` for a candidate): without it the build is a `-dev` one. The workflow reads the version from the tag: `v10.0.0` or `v10.0.0-rc.1`.
+
+The **interface version** a region and the grid server compare when the region registers (`major_interface_version` in `simulator_login`) is the product's major, 10, and changes with the major and with nothing else. Within a major, messages between processes change only by addition.
+
 ## Every upgrade
 
 1. **Back up the databases** (the core database and each region database) and keep the previous binaries.
@@ -25,6 +39,16 @@ release notes name each item). Items are newest first within their release. This
 
 - **The bridge (`Halcyon.ImBridge`, `halcyon-imbridge`) is experimental and no longer a release artifact.** Its brief is shelved: the code stays and is tested, but the published container images do not include `halcyon-imbridge` (it is not in the default group of `deploy/docker/docker-bake.hcl`) and the release archives do not carry `Halcyon.ImBridge`.
 - **If you run it**, build it from source from a checkout of the version you run: `docker buildx bake -f deploy/docker/docker-bake.hcl halcyon-imbridge` (or `mise run images:build:imbridge`) for the image, `dotnet publish src/Halcyon.ImBridge/Halcyon.ImBridge.csproj -c Release -r linux-x64 --self-contained true -o <dir>` for the process. A project made by `halcyon-admin grid init --im-bridge` or the Compose phone overlay names the image `halcyon-imbridge` in the registry it uses (`HALCYON_REGISTRY`, `HALCYON_TAG`): build or push it under that name.
+
+## The version is 10.0.0: three fields, no revision, and the interface version is the major (handoff brief 65 R1)
+
+**The old line's last version is `0.9.45`; this release is `10.0.0`.** Nothing to run for the number itself, but three things change that a script author or an operator can see:
+
+- **`llGetEnv("sim_version")` is three fields** (`10.0.0`), where it had four (`0.10.0.9999`, the last the days since 2000-01-01). A script that reads the fourth field with `llList2String(llParseString2List(v, ["."], []), 3)` now gets an empty string; a script that compares the first fields as numbers sees `10` where it saw `0`, so a check written for the old numbering (`major == 0`, or "minor at least 9") needs rewriting. `llGetEnv("short_version")` and `llGetEnv("long_version")` are both `Halcyon 10.0.0`: the trailing ` R9999` of `long_version` is gone.
+- **The same three fields appear everywhere the version does**: the version the viewer is told on arrival in a region (the channel version of `AgentMovementComplete`, which Firestorm compares for equality and displays), `llRequestSimulatorData(…, DATA_SIM_RELEASE)`, the `llHTTPRequest` default user agent (`Halcyon LSL/10.0.0 (Mozilla Compatible)`; `[Network] user_agent` still overrides it), the metrics resource attribute `service.version`, and the `Version` field of `GET /v1/process` and of the grid and user servers' status replies. A dashboard or alert that matched the old four-field text needs the new one.
+- **A region and a grid server of different majors refuse each other.** The interface version they compare is now the product's major (10), where it was 4 from 2015 on. A region of the `0.9.x` line that registers with a 10.0 grid server is refused with the grid server's "interface version" message (it names the version to change to); a 10.0 region registering with an old grid server is refused by that server's own check. There is no mixed grid across this boundary: upgrade every process, as the checklist above says. The interface version changes with the major and with nothing else.
+
+For whoever builds Halcyon: the `HalcyonRevision` build property is gone (a reproducible build needs nothing now: the version has no date in it), and `-p:HalcyonRelease=true` selects the release form of the version (above). The release workflow splits its tag into `VersionPrefix` and `VersionSuffix`, so a candidate tag `v10.0.0-rc.1` builds; the container build does the same with its `VERSION`. No table, column, setting, stored format or message other than the interface version changes, and the website toolkit's canaries are untouched ([compatibility.md](compatibility.md), row 58).
 
 ## Security: a region or server with no grid key, or the key `null`, no longer starts (handoff brief 64 stage a)
 

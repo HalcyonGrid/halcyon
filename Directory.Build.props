@@ -19,15 +19,22 @@
 
   <PropertyGroup Label="Version">
     <!--
-      Major.Minor.Patch.Revision. Revision is the number of days since 2000-01-01,
-      as it has been since the project left SVN: scripts and viewers see it through
-      VersionInfo and expect a monotonically increasing integer. Pass
-      -p:HalcyonRevision=N for a reproducible build.
+      Major.Minor.Patch, three fields and nothing else (handoff brief 65 R1; docs/upgrading.md says what each one promises).
+      VersionPrefix is the version being worked towards: it is raised by hand right after a release.
+
+      A build that is not a release carries the prerelease "dev" and, from a git checkout, the commit it was built from:
+      InformationalVersion is "10.0.0-dev+<commit>". The release workflow builds with -p:HalcyonRelease=true and the tag's
+      parts, -p:VersionPrefix=10.0.0 and, for a candidate, -p:VersionSuffix=rc.1, so a release is exactly "10.0.0" and a
+      candidate "10.0.0-rc.1". A suffix given on the command line is kept either way (a candidate built locally:
+      -p:VersionSuffix=rc.1 -p:HalcyonRelease=true).
+
+      AssemblyVersion and FileVersion are four fields because the runtime wants four; the fourth is always 0.
     -->
-    <VersionPrefix>0.10.0</VersionPrefix>
-    <HalcyonRevision Condition="'$(HalcyonRevision)' == ''">$([System.DateTime]::UtcNow.Subtract($([System.DateTime]::Parse('2000-01-01'))).Days)</HalcyonRevision>
-    <AssemblyVersion>$(VersionPrefix).$(HalcyonRevision)</AssemblyVersion>
-    <FileVersion>$(AssemblyVersion)</FileVersion>
+    <VersionPrefix>10.0.0</VersionPrefix>
+    <HalcyonRelease Condition="'$(HalcyonRelease)' == ''">false</HalcyonRelease>
+    <VersionSuffix Condition="'$(VersionSuffix)' == '' And '$(HalcyonRelease)' != 'true'">dev</VersionSuffix>
+    <AssemblyVersion>$(VersionPrefix).0</AssemblyVersion>
+    <FileVersion>$(VersionPrefix).0</FileVersion>
     <Product>Halcyon</Product>
     <Company>Halcyon Developers</Company>
     <Copyright>Copyright (c) InWorldz Halcyon Developers; Copyright (c) Contributors, http://opensimulator.org/</Copyright>
