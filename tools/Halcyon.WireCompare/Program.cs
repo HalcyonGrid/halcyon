@@ -1,0 +1,320 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Runtime.Versioning;
+using System.Text;
+using Halcyon.WireCompare.Capture;
+using Halcyon.WireCompare.Show;
+using Halcyon.WireCompare.Signature;
+
+namespace Halcyon.WireCompare
+{
+    /// <summary>
+    /// <c>halcyon-wire</c> (ADR 0041, brief 51; docs/wire-comparison.md). Stage A: <c>capture</c>, <c>reduce</c> and <c>show</c>. Exit codes: 0 done, 1 failed, 2 a bad command line.
+    /// </summary>
+    public static class Program
+    {
+        private const string Usage = @"halcyon-wire: reduce a viewer's packet capture to a signature that holds no secret, and show it.
+
+  halcyon-wire capture --scenario NAME --grid LABEL --run N --dir DIR [--port 13000] [--iface any]
+      Runs dumpcap (or tcpdump) with the filter 'udp port PORT' and writes a private capture file in DIR (mode 0600, DIR mode 0700, never inside a git work tree).
+  halcyon-wire reduce CAPTURE --scenario NAME --grid LABEL --run N [--port 13000] [--halcyon-commit SHA] [--viewer-build TEXT] [--max-packets 500000] -o SIGNATURE.jsonl
+      Reads a pcap or pcapng capture and writes the signature: message names, counts, sizes, timings and aliased ids, nothing else. Delete the capture afterwards: it is a live credential.
+  halcyon-wire show SIGNATURE.jsonl
+      A terminal summary of one run.
+
+NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-comparison.md.
+";
+
+        private static readonly string[] LaterVerbs = { "compare", "run", "drive", "viewer", "trigger" };
+
+        public static int Main(string[] args)
+        {
+            return Run(args, Console.Out, Console.Error);
+        }
+
+        public static int Run(string[] args, TextWriter output, TextWriter error)
+        {
+            if (args == null || args.Length == 0)
+            {
+                error.Write(Usage);
+                return 2;
+            }
+
+            string verb = args[0];
+            string[] rest = args[1..];
+            switch (verb)
+            {
+                case "--help":
+                case "-h":
+                case "help":
+                    output.Write(Usage);
+                    return 0;
+                case "reduce":
+                    return Reduce(rest, output, error);
+                case "show":
+                    return Show(rest, output, error);
+                case "capture":
+                    if (OperatingSystem.IsWindows())
+                    {
+                        error.WriteLine("capture runs dumpcap or tcpdump with Unix file permissions and is not supported on Windows; reduce and show work anywhere.");
+                        return 2;
+                    }
+
+                    return Capture(rest, error, output);
+            }
+
+            if (Array.IndexOf(LaterVerbs, verb) >= 0)
+            {
+                error.WriteLine("halcyon-wire " + verb + " is not built yet (handoff brief 51, stage B or C).");
+                return 2;
+            }
+
+            error.WriteLine("Unknown command '" + Printable(verb) + "'.");
+            error.Write(Usage);
+            return 2;
+        }
+
+        /// <summary>An argument for an error message: a bounded, printable form, so a stray argument cannot flood or garble the terminal.</summary>
+        private static string Printable(string s)
+        {
+            StringBuilder b = new StringBuilder();
+            foreach (char c in s.Length > 40 ? s.Substring(0, 40) : s)
+                b.Append(c >= 32 && c < 127 ? c : '?');
+            return b.ToString();
+        }
+
+        private sealed class Arguments
+        {
+            public readonly List<string> Positional = new List<string>();
+            public readonly Dictionary<string, string> Options = new Dictionary<string, string>(StringComparer.Ordinal);
+            public string Error;
+
+            public static Arguments Parse(string[] args, params string[] known)
+            {
+                Arguments a = new Arguments();
+                for (int i = 0; i < args.Length; i++)
+                {
+                    if (args[i].StartsWith("-", StringComparison.Ordinal) && args[i].Length > 1)
+                    {
+                        if (Array.IndexOf(known, args[i]) < 0)
+                        {
+                            a.Error = "Unknown option '" + Printable(args[i]) + "'.";
+                            return a;
+                        }
+
+                        if (i + 1 >= args.Length)
+                        {
+                            a.Error = "The option " + args[i] + " needs a value.";
+                            return a;
+                        }
+
+                        a.Options[args[i]] = args[++i];
+                    }
+                    else
+                    {
+                        a.Positional.Add(args[i]);
+                    }
+                }
+
+                return a;
+            }
+
+            public string Get(string name)
+            {
+                return Options.TryGetValue(name, out string v) ? v : null;
+            }
+        }
+
+        private static bool TryInt(string text, int min, int max, out int value)
+        {
+            return int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out value) && value >= min && value <= max;
+        }
+
+        private static int Reduce(string[] args, TextWriter output, TextWriter error)
+        {
+            Arguments a = Arguments.Parse(args, "--scenario", "--grid", "--run", "--port", "--halcyon-commit", "--viewer-build", "--max-packets", "-o");
+            if (a.Error != null || a.Positional.Count != 1)
+            {
+                error.WriteLine(a.Error ?? "reduce takes exactly one capture file.");
+                error.Write(Usage);
+                return 2;
+            }
+
+            string scenario = a.Get("--scenario");
+            string grid = a.Get("--grid");
+            string outputPath = a.Get("-o");
+            if (scenario == null || grid == null || a.Get("--run") == null || outputPath == null)
+            {
+                error.WriteLine("reduce needs --scenario, --grid, --run and -o.");
+                error.Write(Usage);
+                return 2;
+            }
+
+            if (!SignatureWriter.IsLabel(scenario) || !SignatureWriter.IsLabel(grid))
+            {
+                error.WriteLine("The scenario and the grid are lower-case letters, digits, '.', '_' or '-' (at most 32 characters, starting with a letter or digit).");
+                return 2;
+            }
+
+            if (!TryInt(a.Get("--run"), 1, 1_000_000, out int run))
+            {
+                error.WriteLine("--run is a whole number, 1 or more.");
+                return 2;
+            }
+
+            int port = 13000;
+            if (a.Get("--port") != null && !TryInt(a.Get("--port"), 1, 65535, out port))
+            {
+                error.WriteLine("--port is a whole number from 1 to 65535.");
+                return 2;
+            }
+
+            int maxPackets = Limits.MaxPackets;
+            if (a.Get("--max-packets") != null && !TryInt(a.Get("--max-packets"), 1, 20_000_000, out maxPackets))
+            {
+                error.WriteLine("--max-packets is a whole number from 1 to 20000000.");
+                return 2;
+            }
+
+            string viewer = a.Get("--viewer-build") ?? "unknown";
+            if (!SignatureWriter.IsViewerBuild(viewer))
+            {
+                error.WriteLine("--viewer-build is letters, digits, spaces and . _ + - only (at most 64 characters).");
+                return 2;
+            }
+
+            string commit = a.Get("--halcyon-commit");
+            if (commit != null && !SignatureWriter.IsCommit(commit))
+            {
+                error.WriteLine("--halcyon-commit is a hexadecimal commit id (4 to 40 characters).");
+                return 2;
+            }
+
+            commit ??= grid == "halcyon" ? CurrentCommit() : "none";
+
+            string capturePath = a.Positional[0];
+            if (Path.GetFullPath(capturePath) == Path.GetFullPath(outputPath))
+            {
+                error.WriteLine("The signature would overwrite the capture; choose another -o.");
+                return 2;
+            }
+
+            SignatureFile signature;
+            try
+            {
+                using FileStream stream = new FileStream(capturePath, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, FileOptions.SequentialScan);
+                signature = Reducer.Reduce(stream, new ReduceOptions { Scenario = scenario, Grid = grid, Run = run, Port = port, HalcyonCommit = commit, Viewer = viewer, Tool = "halcyon-wire", MaxPackets = maxPackets });
+            }
+            catch (InvalidDataException e)
+            {
+                error.WriteLine("Not a usable capture: " + e.Message);
+                return 1;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                error.WriteLine("Cannot read the capture: " + e.GetType().Name + ".");
+                return 1;
+            }
+
+            try
+            {
+                using StreamWriter writer = new StreamWriter(outputPath, false, new UTF8Encoding(false));
+                SignatureWriter.Write(signature, writer);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                error.WriteLine("Cannot write the signature: " + e.GetType().Name + ".");
+                return 1;
+            }
+
+            SignatureHeader h = signature.Header;
+            output.WriteLine(scenario + " on " + grid + " run " + run.ToString(CultureInfo.InvariantCulture) + ": " + h.Packets.ToString(CultureInfo.InvariantCulture) + " packets, "
+                + signature.Records.Count.ToString(CultureInfo.InvariantCulture) + " records (skipped " + h.Skipped.ToString(CultureInfo.InvariantCulture) + ", fragments "
+                + h.Fragments.ToString(CultureInfo.InvariantCulture) + ", decode failures " + h.DecodeFailures.ToString(CultureInfo.InvariantCulture) + ", other circuits "
+                + h.OtherCircuits.ToString(CultureInfo.InvariantCulture) + ") -> " + outputPath);
+            output.WriteLine("The capture is a live credential while the session lasts: delete it now (rm \"" + capturePath + "\"). The signature holds no secret and may be kept.");
+            return 0;
+        }
+
+        private static int Show(string[] args, TextWriter output, TextWriter error)
+        {
+            Arguments a = Arguments.Parse(args);
+            if (a.Error != null || a.Positional.Count != 1)
+            {
+                error.WriteLine(a.Error ?? "show takes exactly one signature file.");
+                error.Write(Usage);
+                return 2;
+            }
+
+            try
+            {
+                using StreamReader reader = new StreamReader(a.Positional[0], new UTF8Encoding(false));
+                SignatureFile file = SignatureReader.Read(reader);
+                if (file.Header.Scenario == null)
+                {
+                    error.WriteLine("That file has no signature header.");
+                    return 1;
+                }
+
+                output.Write(ShowReport.Render(file));
+                return 0;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                error.WriteLine("Cannot read the signature: " + e.GetType().Name + ".");
+                return 1;
+            }
+        }
+
+        [UnsupportedOSPlatform("windows")]
+        private static int Capture(string[] args, TextWriter error, TextWriter output)
+        {
+            Arguments a = Arguments.Parse(args, "--scenario", "--grid", "--run", "--dir", "--port", "--iface");
+            if (a.Error != null || a.Positional.Count != 0 || a.Get("--scenario") == null || a.Get("--grid") == null || a.Get("--run") == null || a.Get("--dir") == null)
+            {
+                error.WriteLine(a.Error ?? "capture needs --scenario, --grid, --run and --dir.");
+                error.Write(Usage);
+                return 2;
+            }
+
+            if (!TryInt(a.Get("--run"), 1, 1_000_000, out int run))
+            {
+                error.WriteLine("--run is a whole number, 1 or more.");
+                return 2;
+            }
+
+            int port = 13000;
+            if (a.Get("--port") != null && !TryInt(a.Get("--port"), 1, 65535, out port))
+            {
+                error.WriteLine("--port is a whole number from 1 to 65535.");
+                return 2;
+            }
+
+            return CaptureHelper.Run(new CaptureRequest { Scenario = a.Get("--scenario"), Grid = a.Get("--grid"), Run = run, Directory = a.Get("--dir"), Port = port, Interface = a.Get("--iface") ?? "any" }, output, error);
+        }
+
+        /// <summary><c>git rev-parse --short HEAD</c> of the repository the tool runs from, or "unknown".</summary>
+        private static string CurrentCommit()
+        {
+            try
+            {
+                ProcessStartInfo start = new ProcessStartInfo("git") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+                start.ArgumentList.Add("rev-parse");
+                start.ArgumentList.Add("--short");
+                start.ArgumentList.Add("HEAD");
+                using Process p = Process.Start(start);
+                string text = p.StandardOutput.ReadToEnd().Trim();
+                if (!p.WaitForExit(5000) || p.ExitCode != 0)
+                    return "unknown";
+                return SignatureWriter.IsCommit(text) ? text : "unknown";
+            }
+            catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
+            {
+                return "unknown";
+            }
+        }
+    }
+}
