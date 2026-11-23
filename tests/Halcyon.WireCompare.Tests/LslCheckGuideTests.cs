@@ -1,0 +1,83 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
+using Halcyon.WireCompare.Leap;
+using NUnit.Framework;
+
+namespace Halcyon.WireCompare.Tests
+{
+    /// <summary>The guide's chapter "Running the Second Life LSL checks" held to the code (brief 66 stage 4): the commands and options it names exist, the codes and outcomes it lists are the code's, and it says what is verified and what is not.</summary>
+    [TestFixture]
+    public class LslCheckGuideTests
+    {
+        private static string Guide([CallerFilePath] string thisFile = "")
+        {
+            return File.ReadAllText(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(thisFile), "..", "..", "docs", "wire-comparison.md")));
+        }
+
+        private static string Chapter()
+        {
+            string guide = Guide();
+            int start = guide.IndexOf("## Running the Second Life LSL checks", StringComparison.Ordinal);
+            int end = guide.IndexOf("## The attended-only rule", StringComparison.Ordinal);
+            Assert.That(start, Is.GreaterThan(0));
+            Assert.That(end, Is.GreaterThan(start));
+            return guide.Substring(start, end - start);
+        }
+
+        private static string Usage()
+        {
+            StringWriter o = new StringWriter();
+            Program.Run(new[] { "--help" }, o, new StringWriter());
+            return o.ToString();
+        }
+
+        [Test]
+        public void The_chapter_names_every_option_the_command_has_and_the_command_line_the_usage_has()
+        {
+            string chapter = Chapter();
+            foreach (string said in new[] { "--grid", "--checks-dir", "--results-dir", "--dir", "--bundle-only", "--no-register", "--no-compare", "--resume", "--python", "HALCYON_SL_CHECKS", "HALCYON_WIRE_VIEWER", "sl-beta", "/wire check", "/wire stop", "lsl-check list", "lsl-check new", "lsl-check.state.json", "check.json", "`Halcyon LSL checks`", "~/.config/halcyon-wire/grids" })
+                Assert.That(chapter, Does.Contain(said), said);
+            foreach (string line in Usage().Split('\n').Where(l => l.StartsWith("  halcyon-wire lsl-check", StringComparison.Ordinal)))
+                Assert.That(Regex.Replace(chapter, @"\s+", " "), Does.Contain(Regex.Replace(line.Trim().Replace("halcyon-wire lsl-check", "halcyon-wire lsl-check"), @"\s+", " ")), line);
+        }
+
+        [Test]
+        public void The_chapter_lists_the_codes_and_the_outcomes_of_the_code_and_the_exit_codes()
+        {
+            string chapter = Chapter();
+            foreach (string code in HarnessCodes.All)
+                Assert.That(chapter, Does.Contain("`" + code + "`"), code);
+            foreach (string outcome in CheckLogSchema.Outcomes)
+                Assert.That(chapter, Does.Contain("`" + outcome + "`"), outcome);
+            foreach (string said in new[] { "**Exit codes:** 0 ", "1 otherwise", "2 a bad command line", "3 refused", "4 nothing started" })
+                Assert.That(chapter, Does.Contain(said), said);
+            foreach (string op in new[] { "harness_status", "harness_rez", "harness_put", "harness_touch", "harness_chat", "harness_remove" })
+                Assert.That(chapter, Does.Contain("`" + op + "`"), op);
+        }
+
+        [Test]
+        public void The_chapter_says_what_is_verified_what_is_not_and_that_there_is_no_unattended_start()
+        {
+            string chapter = Chapter();
+            foreach (string said in new[] { "What is verified, and what is not", "Not verified, because nobody has built or run it", "fake viewer", "rebuilt from the patch's current tip", "The first run on Second Life is yours", "beta grid first", "never types into the viewer", "there is no `--unattended`", "(it is refused, exit 3)" })
+                Assert.That(chapter, Does.Contain(said), said);
+            Assert.That(Usage(), Does.Not.Contain("lsl-check --unattended"));
+            string guide = Guide();
+            Assert.That(guide, Does.Contain("A rez, a put into an object's contents and a touch are done by the driver only inside a check you started"));
+            Assert.That(guide, Does.Contain("**Not used, on purpose:**"));
+            Assert.That(guide, Does.Contain("only through the patch's six `harness_` operations"));
+        }
+
+        [Test]
+        public void The_usage_says_the_tool_never_logs_in_and_there_is_no_unattended_mode_for_checks()
+        {
+            string usage = Usage();
+            Assert.That(usage, Does.Contain("halcyon-wire lsl-check"));
+            Assert.That(usage, Does.Contain("never logs in and never types into the viewer"));
+            Assert.That(Regex.IsMatch(usage, @"no\s+unattended mode"), Is.True);
+        }
+    }
+}
