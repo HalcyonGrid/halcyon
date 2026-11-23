@@ -85,6 +85,44 @@ namespace Halcyon.WireCompare.Leap
     }
 
     /// <summary>
+    /// A file the tool reads as a decision (the grid-label file): it must be the owner's and nobody else's to change. A link is not followed, a file open to the group or to others for writing is not read, and neither is one in a directory
+    /// that is: a planted line there would name a grid the owner never named.
+    /// </summary>
+    internal static class PrivateInput
+    {
+        private const UnixFileMode Writable = UnixFileMode.GroupWrite | UnixFileMode.OtherWrite;
+
+        /// <summary>A fixed sentence saying why the file may not be read, or null when it may.</summary>
+        public static string Problem(string path)
+        {
+            if (OperatingSystem.IsWindows())
+                return null;
+            try
+            {
+                FileInfo file = new FileInfo(path);
+                if (file.LinkTarget != null)
+                    return "it is a symbolic link.";
+                if ((File.GetUnixFileMode(path) & Writable) != 0)
+                    return "it can be written by the group or others (chmod go-w on it).";
+                string directory = Path.GetDirectoryName(Path.GetFullPath(path));
+                if (!string.IsNullOrEmpty(directory))
+                {
+                    if (new DirectoryInfo(directory).LinkTarget != null)
+                        return "its directory is a symbolic link.";
+                    if ((File.GetUnixFileMode(directory) & Writable) != 0)
+                        return "its directory can be written by the group or others (chmod go-w on it).";
+                }
+
+                return null;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                return "its permissions cannot be read.";
+            }
+        }
+    }
+
+    /// <summary>
     /// What <c>run</c> may know of a running driver, from a small file beside the driver log: the viewer build and the contract version the driver found, the grid label it maps the viewer's grid to, and whether the avatar is in the world. A closed
     /// schema of labels, numbers and booleans; written to a part file and renamed, mode 0600; read as input (a size limit and the alphabets).
     /// </summary>
@@ -92,7 +130,12 @@ namespace Halcyon.WireCompare.Leap
     {
         public const string FileName = "driver.status.json";
 
-        public const int Schema = 1;
+        public const int Schema = 2;
+
+        /// <summary>How old a status may be and still be the word of a driver that is running: the driver rewrites it every ten seconds and removes it when it ends.</summary>
+        public static readonly TimeSpan MaxAge = TimeSpan.FromSeconds(45);
+
+        private static readonly System.Text.RegularExpressions.Regex InstancePattern = new System.Text.RegularExpressions.Regex("^[0-9a-f]{16}\\z", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
         public string Viewer { get; set; } = "unknown";
 
@@ -105,11 +148,30 @@ namespace Halcyon.WireCompare.Leap
 
         public bool Attended { get; set; } = true;
 
+        /// <summary>A random name for this driver process (16 hex digits), so that a status file is the word of one driver and a file left behind by another is told apart.</summary>
+        public string Instance { get; set; } = "0000000000000000";
+
+        /// <summary>When the driver wrote it (UTC, whole seconds).</summary>
+        public DateTime Updated { get; set; } = DateTime.UnixEpoch;
+
+        /// <summary>A new random instance name: 8 bytes from the system's random source.</summary>
+        public static string NewInstance()
+        {
+            return Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(8)).ToLowerInvariant();
+        }
+
+        public bool IsFresh(DateTime now, TimeSpan maxAge)
+        {
+            TimeSpan age = now - Updated;
+            return age <= maxAge && age >= -TimeSpan.FromSeconds(5);
+        }
+
         public string ToJson()
         {
-            if (!SignatureWriter.IsViewerBuild(Viewer) || !SignatureWriter.IsLabel(Grid) || FsTest < 0 || FsTest > 99)
+            if (!SignatureWriter.IsViewerBuild(Viewer) || !SignatureWriter.IsLabel(Grid) || FsTest < 0 || FsTest > 99 || Instance == null || !InstancePattern.IsMatch(Instance))
                 throw new InvalidOperationException("The driver status is not in the closed schema (its value is not shown).");
-            return "{\"schema\":" + Schema + ",\"viewer\":\"" + Viewer + "\",\"fstest\":" + FsTest + ",\"grid\":\"" + Grid + "\",\"in_world\":" + (InWorld ? "true" : "false") + ",\"mode\":\"" + (Attended ? "attended" : "unattended") + "\"}";
+            return "{\"schema\":" + Schema + ",\"viewer\":\"" + Viewer + "\",\"fstest\":" + FsTest + ",\"grid\":\"" + Grid + "\",\"in_world\":" + (InWorld ? "true" : "false") + ",\"mode\":\"" + (Attended ? "attended" : "unattended") + "\",\"instance\":\"" + Instance
+                + "\",\"updated\":" + new DateTimeOffset(Updated, TimeSpan.Zero).ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture) + "}";
         }
 
         [UnsupportedOSPlatform("windows")]
@@ -127,6 +189,20 @@ namespace Halcyon.WireCompare.Leap
             }
 
             File.Move(part, path, overwrite: true);
+        }
+
+        /// <summary>Removes the status file when it is this driver's (the instance matches): a status left behind would say a viewer is in the world long after it is gone.</summary>
+        public static void Remove(string directory, string instance)
+        {
+            try
+            {
+                DriverStatus current = Read(directory);
+                if (current != null && current.Instance == instance)
+                    File.Delete(Path.Combine(directory, FileName));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+            }
         }
 
         /// <summary>The status, or null when there is none or it is not the closed schema.</summary>
@@ -149,10 +225,12 @@ namespace Halcyon.WireCompare.Leap
                     Grid = root.GetProperty("grid").GetString(),
                     InWorld = root.GetProperty("in_world").GetBoolean(),
                     Attended = root.GetProperty("mode").GetString() != "unattended",
+                    Instance = root.GetProperty("instance").GetString(),
+                    Updated = DateTimeOffset.FromUnixTimeSeconds(root.GetProperty("updated").GetInt64()).UtcDateTime,
                 };
-                return SignatureWriter.IsViewerBuild(status.Viewer) && SignatureWriter.IsLabel(status.Grid) && status.FsTest >= 0 && status.FsTest <= 99 ? status : null;
+                return SignatureWriter.IsViewerBuild(status.Viewer) && SignatureWriter.IsLabel(status.Grid) && status.FsTest >= 0 && status.FsTest <= 99 && status.Instance != null && InstancePattern.IsMatch(status.Instance) ? status : null;
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or KeyNotFoundException or FormatException)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or KeyNotFoundException or FormatException or ArgumentOutOfRangeException)
             {
                 return null;
             }

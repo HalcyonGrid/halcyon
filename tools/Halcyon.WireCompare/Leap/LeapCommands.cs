@@ -217,8 +217,9 @@ namespace Halcyon.WireCompare.Leap
             string label = a.Get("--grid");
             if (!attended)
             {
-                // The first of the driver's checks: before it speaks to the viewer at all.
-                string refusal = GridGuard.RefuseLabel(label ?? "none") ?? (a.Get("--scenario") == null ? "An unattended run has its scenario on the command line." : null);
+                // The first of the driver's checks: before it speaks to the viewer at all. The label is a Halcyon one that the grid-label file names.
+                GridLabels file = GridLabels.Load(a.Get("--grid-labels") ?? GridLabels.DefaultPath(), out _);
+                string refusal = GridGuard.RefuseLabel(label ?? "none", file) ?? (a.Get("--scenario") == null ? "An unattended run has its scenario on the command line." : null);
                 if (label == null || !SignatureWriter.IsLabel(label))
                     refusal ??= "An unattended run names the grid label it is for (--grid).";
                 if (refusal != null)

@@ -155,6 +155,12 @@ namespace Halcyon.WireCompare.Kit
         };
 
         private static readonly Regex Printable = new Regex(@"^[\x20-\x7E]*\z", RegexOptions.CultureInvariant);
+        /// <summary>
+        /// The only viewer settings a scenario may set (an allow-list, never a deny-list: a setting the viewer has and this list lacks is refused). The driver passes them on the viewer's command line with <c>--set</c>; a setting that could start or
+        /// change a login (the viewer's auto-login, the saved login info, the remembered password, the last run's version) is never among them, and none is: the tool never starts a login of any kind.
+        /// </summary>
+        public static readonly IReadOnlyDictionary<string, string[]> AllowedViewerSettings = new Dictionary<string, string[]>(StringComparer.Ordinal) { ["AlwaysRun"] = new[] { "0", "1" } };
+
         private static readonly Regex SettingName = new Regex(@"^[A-Za-z0-9_]{1,40}\z", RegexOptions.CultureInvariant);
         private static readonly Regex SettingValue = new Regex(@"^[A-Za-z0-9._-]{0,40}\z", RegexOptions.CultureInvariant);
         private static readonly Regex TypedMarker = new Regex(@"/7041 mark ([a-z0-9-]+)", RegexOptions.CultureInvariant);
@@ -478,6 +484,12 @@ namespace Halcyon.WireCompare.Kit
                 if (!SettingName.IsMatch(p.Name) || value == null || !SettingValue.IsMatch(value))
                 {
                     problems.Add("A viewer setting is a name of letters, digits and underscores and a short plain value.");
+                    continue;
+                }
+
+                if (!AllowedViewerSettings.TryGetValue(p.Name, out string[] values) || Array.IndexOf(values, value) < 0)
+                {
+                    problems.Add("A viewer setting is one of the allow-list (AlwaysRun, 0 or 1): no setting that could start or change a login is ever passed to the viewer.");
                     continue;
                 }
 

@@ -35,6 +35,7 @@ namespace Halcyon.WireCompare.Tests
             System.IO.Directory.CreateDirectory(h.Directory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
             h.LabelsPath = Path.Combine(h.Directory, "grids");
             File.WriteAllText(h.LabelsPath, labels);
+            File.SetUnixFileMode(h.LabelsPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
             DriverOptions o = options != null ? options(h.Directory) : DefaultOptions(h.Directory, h.LabelsPath, h.ViewerLog, trigger);
             h.Viewer.Start();
             h.Exit = Task.Run(() => Driver.RunAsync(h.Viewer.DriverInput, h.Viewer.DriverOutput, o, h.Cancel.Token));
@@ -42,7 +43,7 @@ namespace Halcyon.WireCompare.Tests
             return h;
         }
 
-        public static DriverOptions DefaultOptions(string directory, string labels, TextWriter log, string trigger = null, bool attended = true, string scenario = null, string gridLabel = "halcyon")
+        public static DriverOptions DefaultOptions(string directory, string labels, TextWriter log, string trigger = null, bool attended = true, string scenario = null, string gridLabel = "halcyon", TimeSpan? heartbeat = null, Func<TimeSpan, CancellationToken, Task> delay = null, TimeSpan? loginWait = null)
         {
             return new DriverOptions
             {
@@ -55,10 +56,12 @@ namespace Halcyon.WireCompare.Tests
                 FirstMessageTimeout = TimeSpan.FromSeconds(5),
                 RequestTimeout = TimeSpan.FromSeconds(5),
                 BetweenRuns = TimeSpan.FromSeconds(1),
-                Delay = (t, c) => Task.Delay(TimeSpan.FromMilliseconds(Math.Max(1, t.TotalMilliseconds / 200)), c),
+                Delay = delay ?? ((t, c) => Task.Delay(TimeSpan.FromMilliseconds(Math.Max(1, t.TotalMilliseconds / 200)), c)),
                 MoveMargin = TimeSpan.FromSeconds(5),
                 WorldPoll = TimeSpan.FromSeconds(1),
                 SitByHand = TimeSpan.FromSeconds(5),
+                Heartbeat = heartbeat ?? TimeSpan.FromHours(1),
+                LoginWait = loginWait ?? TimeSpan.FromMinutes(2),
                 Log = log,
             };
         }
@@ -350,12 +353,21 @@ namespace Halcyon.WireCompare.Tests
         }
 
         [Test]
-        public async Task With_the_patch_there_is_no_trigger_pipe()
+        public async Task With_the_patch_the_trigger_pipe_is_there_too_so_that_an_unattended_run_can_start_a_scenario_on_a_viewer_the_owner_logged_in()
         {
             string pipe = Path.Combine(Path.GetTempPath(), "wire-trigger-" + Path.GetRandomFileName(), "control");
-            await using DriverHarness h = await DriverHarness.Start(trigger: pipe);
-            await h.WaitForNotice("ready:");
-            Assert.That(File.Exists(pipe), Is.False);
+            try
+            {
+                await using DriverHarness h = await DriverHarness.Start(trigger: pipe);
+                await h.WaitForNotice("ready:");
+                Assert.That(File.Exists(pipe), Is.True);
+                Assert.That(TriggerPipe.Send(pipe, "idle-60"), Is.Null);
+                await h.WaitForNotice("idle-60 on halcyon: run 1 of 1 complete");
+            }
+            finally
+            {
+                Directory.Delete(Path.GetDirectoryName(pipe), true);
+            }
         }
 
         [Test]
@@ -468,15 +480,140 @@ namespace Halcyon.WireCompare.Tests
             Assert.That(h.Viewer.Chats, Is.Empty);
         }
 
+        // ---- No login of the tool's: the owner logs in, and the grid is looked at after that (F1, F2) ----
+
+        [Test]
+        public async Task An_unattended_driver_takes_no_step_before_the_owner_has_logged_in_and_then_looks_at_the_grid()
+        {
+            await using DriverHarness h = await DriverHarness.Start(v => v.InWorld = false, d => DriverHarness.DefaultOptions(d, Path.Combine(d, "grids"), TextWriter.Null, attended: false, scenario: "idle-60"));
+            await h.Viewer.WaitForAsync("FSTest", "status");
+            await Task.Delay(300);
+            Assert.That(h.Viewer.Chats, Is.Empty, "the viewer is at its login screen: nothing is said");
+            Assert.That(h.Viewer.Requests.Any(r => r.Op == "listen" || r.Op == "move" || r.Pump == "LLCommandDispatcher" || r.Pump == "LLAgent"), Is.False);
+            Assert.That(h.Viewer.QuitRequested, Is.False, "the owner still has time to log in");
+            h.Viewer.InWorld = true;
+            Assert.That(await h.Exit.WaitAsync(TimeSpan.FromSeconds(10)), Is.EqualTo(Driver.Done));
+            Assert.That(h.Viewer.Chats.Select(c => c.text), Is.EqualTo(new[] { "mark idle-start", "mark idle-end" }));
+        }
+
+        [Test]
+        public async Task An_unattended_driver_whose_owner_logged_in_on_second_life_after_the_wait_takes_no_step_and_asks_the_viewer_to_quit()
+        {
+            await using DriverHarness h = await DriverHarness.Start(v => { v.InWorld = false; v.Grid = "halcyontest"; }, d => DriverHarness.DefaultOptions(d, Path.Combine(d, "grids"), TextWriter.Null, attended: false, scenario: "idle-60"), labels: "halcyontest = halcyon\nsecondlife = sl\n");
+            await h.Viewer.WaitForAsync("FSTest", "status");
+            h.Viewer.Grid = "agni";
+            h.Viewer.InWorld = true;
+            Assert.That(await h.Exit.WaitAsync(TimeSpan.FromSeconds(10)), Is.EqualTo(Driver.Refused));
+            Assert.That(h.Viewer.QuitRequested, Is.True);
+            Assert.That(h.Viewer.Chats, Is.Empty);
+            Assert.That(h.DriverLogs, Is.Empty);
+        }
+
+        [Test]
+        public async Task An_unattended_driver_that_nobody_logs_in_for_gives_up_and_asks_the_viewer_to_quit_without_a_step()
+        {
+            await using DriverHarness h = await DriverHarness.Start(v => v.InWorld = false, d => DriverHarness.DefaultOptions(d, Path.Combine(d, "grids"), TextWriter.Null, attended: false, scenario: "idle-60", loginWait: TimeSpan.FromSeconds(20)));
+            Assert.That(await h.Exit.WaitAsync(TimeSpan.FromSeconds(10)), Is.EqualTo(Driver.Refused));
+            Assert.That(h.Viewer.QuitRequested, Is.True);
+            Assert.That(h.Viewer.Chats, Is.Empty);
+        }
+
+        [Test]
+        public async Task The_label_other_is_never_an_unattended_label_whatever_grid_the_viewer_is_on()
+        {
+            // The reviewer's repro: GridLabel "other", a viewer on a grid the file does not name: the guard passed (the label other is what every unknown grid maps to), the scenario ran, the marker was sent and the viewer quit.
+            foreach (string grid in new[] { "some-unknown-grid", "halcyontest", "" })
+            {
+                await using DriverHarness h = await DriverHarness.Start(v => v.Grid = grid, d => DriverHarness.DefaultOptions(d, Path.Combine(d, "grids"), TextWriter.Null, attended: false, scenario: "idle-60", gridLabel: "other"));
+                Assert.That(await h.Exit.WaitAsync(TimeSpan.FromSeconds(10)), Is.EqualTo(Driver.Refused), grid);
+                Assert.That(h.Viewer.QuitRequested, Is.True, grid);
+                Assert.That(h.Viewer.Chats, Is.Empty, "not a marker was sent on '" + grid + "'");
+                Assert.That(h.DriverLogs, Is.Empty);
+            }
+        }
+
+        [Test]
+        public async Task A_viewer_whose_status_fails_or_names_no_grid_is_never_accepted_for_an_unattended_run()
+        {
+            await using (DriverHarness failing = await DriverHarness.Start(v => v.Fail("status", "no grid manager"), d => DriverHarness.DefaultOptions(d, Path.Combine(d, "grids"), TextWriter.Null, attended: false, scenario: "idle-60", loginWait: TimeSpan.FromSeconds(10))))
+            {
+                Assert.That(await failing.Exit.WaitAsync(TimeSpan.FromSeconds(10)), Is.EqualTo(Driver.Refused));
+                Assert.That(failing.Viewer.QuitRequested, Is.True);
+                Assert.That(failing.Viewer.Chats, Is.Empty);
+            }
+
+            await using (DriverHarness silent = await DriverHarness.Start(v => v.Grid = null, d => DriverHarness.DefaultOptions(d, Path.Combine(d, "grids"), TextWriter.Null, attended: false, scenario: "idle-60")))
+            {
+                Assert.That(await silent.Exit.WaitAsync(TimeSpan.FromSeconds(10)), Is.EqualTo(Driver.Refused));
+                Assert.That(silent.Viewer.QuitRequested, Is.True);
+                Assert.That(silent.Viewer.Chats, Is.Empty);
+            }
+        }
+
+        [Test]
+        public async Task An_unattended_run_ends_and_the_viewer_is_asked_to_quit_when_the_viewer_leaves_the_grid_in_the_middle_of_it()
+        {
+            await using DriverHarness h = await DriverHarness.Start(v => v.MoveMilliseconds = 60_000, d => DriverHarness.DefaultOptions(d, Path.Combine(d, "grids"), TextWriter.Null, attended: false, scenario: "walk-wall", heartbeat: TimeSpan.FromSeconds(1)));
+            await h.Viewer.WaitForAsync("FSTest", "move");
+            h.Viewer.Grid = "agni";
+            Assert.That(await h.Exit.WaitAsync(TimeSpan.FromSeconds(10)), Is.AnyOf(Driver.Done, Driver.Refused));
+            Assert.That(h.Viewer.QuitRequested, Is.True);
+        }
+
+        [Test]
+        public async Task The_status_file_names_its_driver_is_rewritten_while_it_runs_and_is_removed_when_it_ends()
+        {
+            await using DriverHarness h = await DriverHarness.Start(options: d => DriverHarness.DefaultOptions(d, Path.Combine(d, "grids"), TextWriter.Null, heartbeat: TimeSpan.FromSeconds(1)));
+            await h.WaitForNotice("ready:");
+            DriverStatus first = DriverStatus.Read(h.Directory);
+            Assert.That(first.Instance, Does.Match("^[0-9a-f]{16}$"));
+            Assert.That(first.IsFresh(DateTime.UtcNow, DriverStatus.MaxAge), Is.True);
+            await h.Viewer.WaitUntilAsync(() => DriverStatus.Read(h.Directory)?.Updated > first.Updated, "the heartbeat to rewrite the status", 8000);
+            Assert.That(DriverStatus.Read(h.Directory).Instance, Is.EqualTo(first.Instance));
+            h.Viewer.Exit();
+            await h.Exit.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.That(DriverStatus.Read(h.Directory), Is.Null, "a status left behind would say in_world after the viewer is gone");
+            Assert.That(File.Exists(Path.Combine(h.Directory, DriverStatus.FileName)), Is.False);
+        }
+
+        [Test]
+        public async Task A_driver_that_meets_a_fault_it_did_not_foresee_ends_with_a_fixed_code_and_an_unattended_one_still_asks_its_viewer_to_quit()
+        {
+            Func<TimeSpan, CancellationToken, Task> boom = (t, c) => throw new InvalidOperationException("boom: Canary Resident");
+            StringWriter log = new StringWriter(CultureInfo.InvariantCulture);
+            await using (DriverHarness h = await DriverHarness.Start(options: d => DriverHarness.DefaultOptions(d, Path.Combine(d, "grids"), log, attended: false, scenario: "idle-60", delay: boom)))
+            {
+                Assert.That(await h.Exit.WaitAsync(TimeSpan.FromSeconds(10)), Is.EqualTo(Driver.Fault));
+                Assert.That(h.Viewer.QuitRequested, Is.True, "the viewer is not left logged in because the driver crashed");
+                Assert.That(log.ToString(), Does.Contain("unexpected fault").And.Not.Contain("Canary").And.Not.Contain("boom"));
+            }
+
+            await using DriverHarness attended = await DriverHarness.Start(options: d => DriverHarness.DefaultOptions(d, Path.Combine(d, "grids"), TextWriter.Null, scenario: "idle-60", delay: boom));
+            Assert.That(await attended.Exit.WaitAsync(TimeSpan.FromSeconds(10)), Is.EqualTo(Driver.Fault));
+            Assert.That(attended.Viewer.QuitRequested, Is.False, "an attended viewer is the owner's");
+        }
+
         [Test]
         public void The_guard_reads_every_spelling_of_second_life_and_lets_halcyon_names_through()
         {
-            foreach (string sl in new[] { "sl", "SL", "agni", "Agni", "aditi", "secondlife", "Second Life", "second-life", "SecondLife.com", "login.agni.lindenlab.com", "my_agni", "s e c o n d l i f e" })
+            foreach (string sl in new[] { "sl", "SL", "agni", "Agni", "aditi", "secondlife", "Second Life", "second-life", "SecondLife.com", "login.agni.lindenlab.com", "my_agni", "s e c o n d l i f e", "sl-main", "slmain", "sl2", "SL_beta", "my-sl-grid", "linden", "Linden-Beta", "aditi-beta", "\uFF33\uFF2C", "\uFF41\uFF47\uFF4E\uFF49", "lindenlab.net" })
                 Assert.That(GridGuard.IsSecondLife(sl), Is.True, sl);
-            foreach (string ok in new[] { "halcyon", "halcyontest", "local", "other", "", null, "opensim", "grid1" })
+            foreach (string ok in new[] { "halcyon", "halcyontest", "local", "other", "", null, "opensim", "grid1", "halcyon-dev", "magnum" })
                 Assert.That(GridGuard.IsSecondLife(ok), Is.False, ok);
             Assert.That(GridGuard.RefuseLabel("sl"), Is.Not.Null);
             Assert.That(GridGuard.RefuseLabel("halcyon"), Is.Null);
+            Assert.That(GridGuard.RefuseLabel("halcyon-dev"), Is.Null, "the family");
+            foreach (string notFamily in new[] { "other", "local", "magnum", "opensim", "halcyonx", "", null })
+                Assert.That(GridGuard.RefuseLabel(notFamily), Is.Not.Null, "an unattended label is an allow-list: " + notFamily);
+            GridLabels file = GridLabels.Parse("halcyontest = halcyon\n", out _);
+            Assert.That(GridGuard.RefuseLabel("halcyon", file), Is.Null);
+            Assert.That(GridGuard.RefuseLabel("halcyon-dev", file), Is.Not.Null, "the file names no grid with that label");
+            Assert.That(GridGuard.RefuseLabel("halcyon", null), Is.Not.Null);
+            Assert.That(GridGuard.RefuseViewerGrid("halcyon", "halcyontest", file), Is.Null);
+            foreach (string free in new[] { "magnum", "agni", "", null, "HALCYONTEST2" })
+                Assert.That(GridGuard.RefuseViewerGrid("halcyon", free, file), Is.Not.Null, "free text: " + free);
+            foreach (string[] triple in new[] { new[] { "other", "", "other" }, new[] { "other", null, "other" }, new[] { "other", "magnum", "other" }, new[] { "halcyon", "", "halcyon" }, new[] { "halcyon", null, "halcyon" }, new[] { "halcyon", "magnum", "other" } })
+                Assert.That(GridGuard.RefuseReported(triple[0], triple[1], triple[2]), Is.Not.Null, string.Join("|", triple.Select(t => t ?? "null")));
             Assert.That(GridGuard.RefuseReported("halcyon", "halcyontest", "halcyon"), Is.Null);
             Assert.That(GridGuard.RefuseReported("halcyon", "agni", "halcyon"), Is.Not.Null, "an id that reads as Second Life is refused whatever the file says");
             Assert.That(GridGuard.RefuseReported("halcyon", "halcyontest", "sl"), Is.Not.Null);
@@ -500,6 +637,57 @@ namespace Halcyon.WireCompare.Tests
             Assert.That(labels.GridIdOf("sl"), Is.Null, "agni is never offered to start a viewer on");
             Assert.That(GridLabels.Parse(string.Join("\n", Enumerable.Repeat("a = b", 300)), out List<string> many).LabelOf("a"), Is.EqualTo("other"));
             Assert.That(many, Is.Not.Empty);
+        }
+
+        [Test]
+        public void A_grid_label_file_that_is_a_link_or_that_others_can_write_or_that_sits_in_such_a_directory_is_not_read()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "wire-labels-" + Path.GetRandomFileName());
+            UnixFileMode privateDirectory = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+            Directory.CreateDirectory(root, privateDirectory);
+            try
+            {
+                string good = Path.Combine(root, "grids");
+                File.WriteAllText(good, "halcyontest = halcyon\n");
+                File.SetUnixFileMode(good, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+                Assert.That(GridLabels.Load(good, out List<string> none).LabelOf("halcyontest"), Is.EqualTo("halcyon"), "the owner's file in the owner's directory is read");
+                Assert.That(none, Is.Empty);
+
+                string link = Path.Combine(root, "link");
+                File.CreateSymbolicLink(link, good);
+                GridLabels viaLink = GridLabels.Load(link, out List<string> linkProblems);
+                Assert.That(viaLink.LabelOf("halcyontest"), Is.EqualTo("other"));
+                Assert.That(linkProblems.Single(), Does.Contain("not read").And.Contain("symbolic link"));
+
+                foreach (UnixFileMode extra in new[] { UnixFileMode.GroupWrite, UnixFileMode.OtherWrite })
+                {
+                    File.SetUnixFileMode(good, UnixFileMode.UserRead | UnixFileMode.UserWrite | extra);
+                    GridLabels wide = GridLabels.Load(good, out List<string> wideProblems);
+                    Assert.That(wide.LabelOf("halcyontest"), Is.EqualTo("other"), extra.ToString());
+                    Assert.That(wideProblems.Single(), Does.Contain("written by the group or others"));
+                }
+
+                File.SetUnixFileMode(good, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+                File.SetUnixFileMode(root, privateDirectory | UnixFileMode.GroupWrite);
+                GridLabels inWideDirectory = GridLabels.Load(good, out List<string> directoryProblems);
+                Assert.That(inWideDirectory.LabelOf("halcyontest"), Is.EqualTo("other"));
+                Assert.That(directoryProblems.Single(), Does.Contain("directory"));
+                File.SetUnixFileMode(root, privateDirectory);
+
+                string realDirectory = Path.Combine(root, "real");
+                Directory.CreateDirectory(realDirectory, privateDirectory);
+                File.WriteAllText(Path.Combine(realDirectory, "grids"), "halcyontest = halcyon\n");
+                File.SetUnixFileMode(Path.Combine(realDirectory, "grids"), UnixFileMode.UserRead | UnixFileMode.UserWrite);
+                string linkedDirectory = Path.Combine(root, "linked");
+                Directory.CreateSymbolicLink(linkedDirectory, realDirectory);
+                Assert.That(GridLabels.Load(Path.Combine(linkedDirectory, "grids"), out List<string> linkedProblems).LabelOf("halcyontest"), Is.EqualTo("other"));
+                Assert.That(linkedProblems.Single(), Does.Contain("directory is a symbolic link"));
+            }
+            finally
+            {
+                File.SetUnixFileMode(root, privateDirectory);
+                Directory.Delete(root, true);
+            }
         }
 
         // ---- A hostile viewer ----

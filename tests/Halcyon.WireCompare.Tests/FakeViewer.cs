@@ -282,6 +282,11 @@ namespace Halcyon.WireCompare.Tests
                         apis["FSTest"] = Map(("desc", "the Halcyon test patch"));
                     Reply(data, apis);
                 }
+                else if (op == "listen")
+                {
+                    // The stock LLLeap listen: {status: true} (the pump the driver asked to hear is not modelled: the test posts to it itself).
+                    Reply(data, Map(("status", true)));
+                }
                 else if (op == "newpump")
                 {
                     string name = (string)data["name"];
@@ -367,6 +372,13 @@ namespace Halcyon.WireCompare.Tests
                     Reply(data, Map(("ok", true)));
                     break;
                 case "notify":
+                    if (!InWorld)
+                    {
+                        // The patch refuses a local line before the avatar is in the world (the chat is not up).
+                        Reply(data, Map(("ok", false), ("error", "not in world")));
+                        break;
+                    }
+
                     lock (_gate)
                         _notices.Add((string)data["text"]);
                     Reply(data, Map(("ok", true)));
