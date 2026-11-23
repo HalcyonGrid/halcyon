@@ -215,6 +215,9 @@ namespace Halcyon.Region.Tests
             // what CheckLandImpact refuses a rez over; all three come from RegionInfo.PrimLimit.
             Scene scene = SceneOf(Load(RegionFile("nonphysical_prim_max = \"15000\"\n")));
             LandObject parcel = new LandObject(UUID.Random(), false, scene);
+            // The overrides are static: another fixture's test may have left one (a script host's), which would answer instead of the count.
+            parcel.setParcelObjectMaxOverride(null);
+            parcel.setSimulatorObjectMaxOverride(null);
             parcel.landData.Area = 65536;
             parcel.landData.SimwideArea = 65536;
 
