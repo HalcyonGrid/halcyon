@@ -15,9 +15,8 @@ master_avatar_last = "Owner"
 master_avatar_pass = "test"
 lastmap_uuid = "00000000-0000-0000-0000-000000000000"
 lastmap_refresh = "0"
-# No prim limits: the region holds 45000 prims (nonphysical_prim_max, a prim COUNT in spite of its name) and a prim may be 256 m (max_prim_size) or, if physical, 10 m (physical_prim_max): the [Startup] defaults.
+# No prim limits: the region holds 45000 prims (prim_limit, the prim COUNT) and a prim may be 256 m (max_prim_size) or, if physical, 10 m (physical_prim_max): the [Startup] defaults.
 clamp_prim_size = "false"
-object_capacity = "0"
 region_product = "1"
 region_access = "0"
 outside_ip = "$HALCYON_REGION_IP"

@@ -266,6 +266,10 @@ namespace Halcyon.AdminApi.Tests
                     ("POST", "/v1/regions", With(Region(), "internalAddress", "1"), "a short IPv4 address"),
                     ("POST", "/v1/regions", With(Region(), "httpPort", 70000), "an http port out of range"),
                     ("POST", "/v1/regions", With(Region(), "nonphysicalPrimMax", 1000001), "a limit out of range"),
+                    ("POST", "/v1/regions", With(Region(), "primLimit", 1000001), "a prim limit out of range"),
+                    ("PUT", "/v1/regions/" + Someone, new { primLimit = -1 }, "a negative prim limit"),
+                    ("POST", "/v1/regions", With(Region(), "objectCapacity", 5000), "objectCapacity, which limited nothing and is removed"),
+                    ("PUT", "/v1/regions/" + Someone, new { objectCapacity = 5000 }, "objectCapacity on an update"),
                     ("POST", "/v1/regions", With(Region(), "product", 5), "a product out of range"),
                     ("POST", "/v1/regions", With(Region(), "access", 2), "an access out of range"),
                     ("POST", "/v1/regions", With(Region(), "outsideIp", "not an ip"), "an outside address that is neither an address nor a name"),
@@ -388,8 +392,42 @@ namespace Halcyon.AdminApi.Tests
 
         private static RegionDefinition Welcome(string name = "Welcome Island")
         {
-            return new RegionDefinition(Guid.Parse(RegionId), name, 1000, 1001, "0.0.0.0", 9002, "sim.example.org", 9002, false, Guid.Parse(OwnerId), 15000, 0, false, 0, 0, 0, String.Empty, true,
+            return new RegionDefinition(Guid.Parse(RegionId), name, 1000, 1001, "0.0.0.0", 9002, "sim.example.org", 9002, false, Guid.Parse(OwnerId), 15000, 0, false, 0, 0, String.Empty, true,
                 DateTime.UtcNow, DateTime.UtcNow);
+        }
+
+        [Test]
+        public void TheRegionXmlCarriesTheCountUnderTheOldNameOnlyBecauseItIsTheToolkitsDocument()
+        {
+            // The document is the toolkit's, pinned byte for byte below; the toolkit and every reader of it know the count as nonphysical_prim_max, and a simulator reads that name
+            // as the count when prim_limit is absent (brief 65), so the new name is not added to it. object_capacity is written as the toolkit writes it, a constant: nothing stores it.
+            string xml = RegionXml.Build(new[] { Welcome() });
+            Assert.That(xml, Does.Contain("nonphysical_prim_max=\"15000\""));
+            Assert.That(xml, Does.Not.Contain("prim_limit"));
+            Assert.That(xml, Does.Contain("object_capacity=\"0\""));
+        }
+
+        [Test]
+        public void TheViewGivesTheCountAsPrimLimitAndAsTheOldFieldAndHasNoObjectCapacity()
+        {
+            using JsonDocument view = JsonDocument.Parse(JsonSerializer.Serialize(RegionView.Of(Welcome()), new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+
+            Assert.That(view.RootElement.GetProperty("primLimit").GetInt32(), Is.EqualTo(15000));
+            Assert.That(view.RootElement.GetProperty("nonphysicalPrimMax").GetInt32(), Is.EqualTo(15000), "the old name, for clients written against it");
+            Assert.That(view.RootElement.TryGetProperty("objectCapacity", out _), Is.False);
+        }
+
+        [Test]
+        public void ARequestThatSendsBothNamesOfTheCountUsesTheNewOne()
+        {
+            UpdateRegionRequest Request(int? old, int? current) =>
+                new UpdateRegionRequest(null, null, null, null, null, null, null, null, null, old, current, null, null, null, null, null, null);
+
+            Assert.That(RegionRoutes.PrimLimitOf(Request(15000, 20000)), Is.EqualTo(20000));
+            Assert.That(RegionRoutes.PrimLimitOf(Request(15000, null)), Is.EqualTo(15000));
+            Assert.That(RegionRoutes.PrimLimitOf(Request(null, 0)), Is.Zero, "an explicit 0 is the default count, and wins");
+            Assert.That(RegionRoutes.PrimLimitOf(Request(15000, 0)), Is.Zero);
+            Assert.That(RegionRoutes.PrimLimitOf(Request(null, null)), Is.Null);
         }
 
         [Test]

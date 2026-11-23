@@ -106,8 +106,6 @@ namespace Halcyon.Region.Framework.Scenes
         private int m_activeScripts = 0;
         private int m_scriptLinesPerSecond = 0;
 
-        private int objectCapacity = RegionInfo.DEFAULT_REGION_PRIM_LIMIT;
-
         private Scene m_scene;
 
         private RegionInfo ReportingRegion;
@@ -264,7 +262,7 @@ namespace Halcyon.Region.Framework.Scenes
 
                 SimStats simStats
                     = new SimStats(
-                        ReportingRegion.RegionLocX, ReportingRegion.RegionLocY, regionFlags, (uint)objectCapacity, rb, sb, m_scene.RegionInfo.originRegionID);
+                        ReportingRegion.RegionLocX, ReportingRegion.RegionLocY, regionFlags, (uint)ReportingRegion.PrimLimit, rb, sb, m_scene.RegionInfo.originRegionID);
 
                 handlerSendStatResult = OnSendStatsResult;
                 if (handlerSendStatResult != null)
@@ -430,11 +428,6 @@ namespace Halcyon.Region.Framework.Scenes
         {
             m_activeScripts = count;
             Measurements.SetActiveScripts(count);
-        }
-
-        public void SetObjectCapacity(int objects)
-        {
-            objectCapacity = objects;
         }
 
         /// <summary>

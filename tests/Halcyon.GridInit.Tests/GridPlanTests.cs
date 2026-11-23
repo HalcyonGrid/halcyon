@@ -96,7 +96,7 @@ namespace Halcyon.GridInit.Tests
             // of a prim, and every region it made had room for 256 prims. The sizes are max_prim_size and physical_prim_max, the [Startup] defaults 256 and 10 when unset.
             // What the region does with the file as written is PrimCountAndSizeLimitsTests in the region tests.
             GridPlan plan = PlanOf(Answers.Make(("regions", "2")));
-            string[] keys = { "nonphysical_prim_max", "max_prim_size", "physical_prim_max" };
+            string[] keys = { "nonphysical_prim_max", "prim_limit", "max_prim_size", "physical_prim_max", "object_capacity" };
 
             PlannedFile[] regionFiles = plan.Files.Where(f => f.Path.EndsWith("/Regions/region.toml", StringComparison.Ordinal)).ToArray();
             Assert.That(regionFiles, Has.Length.EqualTo(2));

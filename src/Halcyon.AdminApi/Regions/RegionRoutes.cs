@@ -127,8 +127,8 @@ namespace Halcyon.AdminApi.Regions
 
             RegionDefinition region = new RegionDefinition(
                 id, body.Name, body.LocationX.Value, body.LocationY.Value, body.InternalAddress ?? RegionDefinitionRules.DefaultInternalAddress, body.InternalPort.Value, body.ExternalHost,
-                body.HttpPort ?? body.InternalPort.Value, body.AllowAlternatePorts ?? false, body.OwnerId.Value, body.NonphysicalPrimMax ?? 0, body.PhysicalPrimMax ?? 0,
-                body.ClampPrimSize ?? false, body.ObjectCapacity ?? 0, body.Product ?? 0, body.Access ?? 0, body.OutsideIp ?? String.Empty, body.Enabled ?? true, default, default);
+                body.HttpPort ?? body.InternalPort.Value, body.AllowAlternatePorts ?? false, body.OwnerId.Value, PrimLimitOf(body) ?? 0, body.PhysicalPrimMax ?? 0,
+                body.ClampPrimSize ?? false, body.Product ?? 0, body.Access ?? 0, body.OutsideIp ?? String.Empty, body.Enabled ?? true, default, default);
 
             RegionWrite written = await Task.Run(() => definitions.Create(region));
             if (written.Outcome != RegionOutcome.Done)
@@ -158,7 +158,7 @@ namespace Halcyon.AdminApi.Regions
                 return OwnerRequired();
 
             RegionPatch patch = new RegionPatch(body.Name, body.LocationX, body.LocationY, body.InternalAddress, body.InternalPort, body.ExternalHost, body.HttpPort, body.AllowAlternatePorts,
-                body.OwnerId, body.NonphysicalPrimMax, body.PhysicalPrimMax, body.ClampPrimSize, body.ObjectCapacity, body.Product, body.Access, body.OutsideIp, body.Enabled);
+                body.OwnerId, PrimLimitOf(body), body.PhysicalPrimMax, body.ClampPrimSize, body.Product, body.Access, body.OutsideIp, body.Enabled);
 
             PrincipalDocument caller = context.Principal();
             bool overridden = false;
@@ -402,6 +402,15 @@ namespace Halcyon.AdminApi.Regions
 
         // ---- checks and answers ----
 
+        /// <summary>
+        /// The region's prim COUNT limit the request asks for, or null when it names none: <c>primLimit</c> when it is given (even 0, which is the default count), else its old
+        /// name <c>nonphysicalPrimMax</c>. Both are the one stored number.
+        /// </summary>
+        internal static int? PrimLimitOf(IRegionFields f)
+        {
+            return f.PrimLimit ?? f.NonphysicalPrimMax;
+        }
+
         /// <summary>What is wrong with the fields given (a sentence naming the field and what it must be, never the value), or null. A create needs the five required ones.</summary>
         internal static string Check(IRegionFields f, bool creating)
         {
@@ -411,7 +420,7 @@ namespace Halcyon.AdminApi.Regions
                     return "name, locationX, locationY, internalPort and externalHost are required.";
             }
             else if (f.Name == null && f.LocationX == null && f.LocationY == null && f.InternalAddress == null && f.InternalPort == null && f.ExternalHost == null && f.HttpPort == null
-                && f.AllowAlternatePorts == null && f.OwnerId == null && f.NonphysicalPrimMax == null && f.PhysicalPrimMax == null && f.ClampPrimSize == null && f.ObjectCapacity == null
+                && f.AllowAlternatePorts == null && f.OwnerId == null && f.NonphysicalPrimMax == null && f.PrimLimit == null && f.PhysicalPrimMax == null && f.ClampPrimSize == null
                 && f.Product == null && f.Access == null && f.OutsideIp == null && f.Enabled == null)
             {
                 return "Give at least one field to change.";
@@ -430,9 +439,9 @@ namespace Halcyon.AdminApi.Regions
             if (f.ExternalHost != null && !RegionDefinitionRules.IsValidExternalHost(f.ExternalHost))
                 return "externalHost must be 1 to " + RegionDefinitionRules.MaxExternalHostLength + " characters of letters, digits and . - _ :.";
             if ((f.NonphysicalPrimMax != null && !RegionDefinitionRules.IsValidLimit(f.NonphysicalPrimMax.Value))
-                || (f.PhysicalPrimMax != null && !RegionDefinitionRules.IsValidLimit(f.PhysicalPrimMax.Value))
-                || (f.ObjectCapacity != null && !RegionDefinitionRules.IsValidLimit(f.ObjectCapacity.Value)))
-                return "nonphysicalPrimMax, physicalPrimMax and objectCapacity must be 0 to " + RegionDefinitionRules.MaxLimit + ".";
+                || (f.PrimLimit != null && !RegionDefinitionRules.IsValidLimit(f.PrimLimit.Value))
+                || (f.PhysicalPrimMax != null && !RegionDefinitionRules.IsValidLimit(f.PhysicalPrimMax.Value)))
+                return "primLimit, nonphysicalPrimMax and physicalPrimMax must be 0 to " + RegionDefinitionRules.MaxLimit + ".";
             if (f.Product != null && !RegionDefinitionRules.IsValidProduct(f.Product.Value))
                 return "product must be 0 to " + RegionDefinitionRules.MaxProduct + ".";
             if (f.Access != null && !RegionDefinitionRules.IsValidAccess(f.Access.Value))

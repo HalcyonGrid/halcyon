@@ -75,7 +75,8 @@ namespace Halcyon.Configuration
             ("Network", "http_listener_ssl_cert", null, HttpsListenerGone),
             ("Network", "http_listener_ssl_passwd", null, HttpsListenerGone),
             ("Network", "https_ssl_protocol", null, HttpsListenerGone),
-            ("Environment", "Enabled", null, "the legacy Windlight module it switched is removed (brief 19); the extended environment (EEP) is always on and is not switched by it"),
+            ("Economy", "ObjectCapacity", null, "it limited nothing and reported a constant; the economy data and the statistics message now tell the viewer the region's own prim count limit (prim_limit in the region file, 45000 by default)"),
+            ("Environment", "Enabled", null,"the legacy Windlight module it switched is removed (brief 19); the extended environment (EEP) is always on and is not switched by it"),
         };
 
         /// <summary>

@@ -52,7 +52,6 @@ namespace Halcyon.Region.Tests
                 + "lastmap_refresh = \"0\"\n"
                 + limits
                 + "clamp_prim_size = \"false\"\n"
-                + "object_capacity = \"0\"\n"
                 + "region_product = \"1\"\n"
                 + "region_access = \"0\"\n"
                 + "outside_ip = \"\"\n";

@@ -237,13 +237,14 @@ namespace Halcyon.IntegrationTests
             Assert.That(created.GetProperty("enabled").GetBoolean(), Is.True);
             Assert.That(created.GetProperty("ownerId").GetGuid(), Is.EqualTo(Owner));
             Assert.That(created.GetProperty("nonphysicalPrimMax").GetInt32(), Is.Zero);
+            Assert.That(created.GetProperty("primLimit").GetInt32(), Is.Zero);
             Assert.That(created.GetProperty("allowAlternatePorts").GetBoolean(), Is.False);
             Assert.That(created.GetProperty("outsideIp").GetString(), Is.Empty);
             Assert.That(created.GetProperty("created").GetDateTimeOffset(), Is.EqualTo(DateTimeOffset.UtcNow).Within(TimeSpan.FromMinutes(2)));
             Assert.That(created.EnumerateObject().Select(p => p.Name), Is.EquivalentTo(new[]
             {
-                "id", "name", "locationX", "locationY", "internalAddress", "internalPort", "externalHost", "httpPort", "allowAlternatePorts", "ownerId", "nonphysicalPrimMax", "physicalPrimMax",
-                "clampPrimSize", "objectCapacity", "product", "access", "outsideIp", "enabled", "created", "updated",
+                "id", "name", "locationX", "locationY", "internalAddress", "internalPort", "externalHost", "httpPort", "allowAlternatePorts", "ownerId", "nonphysicalPrimMax", "primLimit", "physicalPrimMax",
+                "clampPrimSize", "product", "access", "outsideIp", "enabled", "created", "updated",
             }), "no estate, no status");
 
             (status, JsonElement read, _) = await Call(HttpMethod.Get, "/v1/regions/" + id, m_reader);
@@ -254,8 +255,8 @@ namespace Halcyon.IntegrationTests
             Guid owner = Guid.NewGuid();
             (status, JsonElement updated, _) = await Call(HttpMethod.Put, "/v1/regions/" + id, m_admin, new
             {
-                externalHost = "moved." + v.Host, ownerId = owner, nonphysicalPrimMax = 45000, physicalPrimMax = 10, clampPrimSize = true, product = 3, access = 1, outsideIp = "203.0.113.7",
-                internalAddress = "10.1.2.3", allowAlternatePorts = true, objectCapacity = 100000, httpPort = v.HttpPort,
+                externalHost = "moved." + v.Host, ownerId = owner, nonphysicalPrimMax = 1000, primLimit = 45000, physicalPrimMax = 10, clampPrimSize = true, product = 3, access = 1, outsideIp = "203.0.113.7",
+                internalAddress = "10.1.2.3", allowAlternatePorts = true, httpPort = v.HttpPort,
             });
             Assert.That(status, Is.EqualTo(HttpStatusCode.OK), updated.ToString());
             Assert.That(updated.GetProperty("name").GetString(), Is.EqualTo(v.Name), "left out: kept");
@@ -263,7 +264,8 @@ namespace Halcyon.IntegrationTests
             Assert.That(updated.GetProperty("internalPort").GetInt32(), Is.EqualTo(v.UdpPort));
             Assert.That(updated.GetProperty("externalHost").GetString(), Is.EqualTo("moved." + v.Host));
             Assert.That(updated.GetProperty("ownerId").GetGuid(), Is.EqualTo(owner));
-            Assert.That(updated.GetProperty("nonphysicalPrimMax").GetInt32(), Is.EqualTo(45000));
+            Assert.That(updated.GetProperty("primLimit").GetInt32(), Is.EqualTo(45000), "the new name wins when both are sent");
+            Assert.That(updated.GetProperty("nonphysicalPrimMax").GetInt32(), Is.EqualTo(45000), "and the old name reads the same number");
             Assert.That(updated.GetProperty("clampPrimSize").GetBoolean(), Is.True);
             Assert.That(updated.GetProperty("allowAlternatePorts").GetBoolean(), Is.True);
             Assert.That(updated.GetProperty("httpPort").GetInt32(), Is.EqualTo(v.HttpPort));
@@ -271,7 +273,7 @@ namespace Halcyon.IntegrationTests
             Assert.That(updated.GetProperty("outsideIp").GetString(), Is.EqualTo("203.0.113.7"));
             Assert.That(updated.GetProperty("product").GetInt32(), Is.EqualTo(3));
             Assert.That(updated.GetProperty("access").GetInt32(), Is.EqualTo(1));
-            Assert.That(updated.GetProperty("objectCapacity").GetInt32(), Is.EqualTo(100000));
+            Assert.That(updated.TryGetProperty("objectCapacity", out _), Is.False);
             Assert.That(updated.GetProperty("created").GetRawText(), Is.EqualTo(created.GetProperty("created").GetRawText()), "created does not change");
 
             // enabled is one field of its own: the way a region is kept offline across a restart (brief 43).
@@ -511,7 +513,7 @@ namespace Halcyon.IntegrationTests
             (_, JsonElement made, _) = await Call(HttpMethod.Post, "/v1/regions", m_admin, new Dictionary<string, object>
             {
                 ["name"] = v.Name, ["locationX"] = v.X, ["locationY"] = v.Y, ["internalPort"] = v.UdpPort, ["externalHost"] = v.Host, ["httpPort"] = v.HttpPort, ["ownerId"] = Guid.NewGuid(),
-                ["nonphysicalPrimMax"] = 45000, ["physicalPrimMax"] = 10, ["clampPrimSize"] = true, ["objectCapacity"] = 5000, ["product"] = 3, ["access"] = 1, ["outsideIp"] = "203.0.113.5",
+                ["primLimit"] = 45000, ["physicalPrimMax"] = 10, ["clampPrimSize"] = true, ["product"] = 3, ["access"] = 1, ["outsideIp"] = "203.0.113.5",
                 ["allowAlternatePorts"] = true, ["internalAddress"] = "127.0.0.1",
             });
             m_created.Add(made.GetProperty("id").GetGuid());
@@ -880,7 +882,7 @@ namespace Halcyon.IntegrationTests
             Guid held = await Create(v);
 
             RegionDefinition Make(Fresh f, Guid? id = null, string name = null, uint? x = null, uint? y = null, string host = null, int? port = null) =>
-                new RegionDefinition(id ?? Guid.NewGuid(), name ?? f.Name, x ?? f.X, y ?? f.Y, "0.0.0.0", port ?? f.UdpPort, host ?? f.Host, f.HttpPort, false, Owner, 0, 0, false, 0, 0, 0, "", true, default, default);
+                new RegionDefinition(id ?? Guid.NewGuid(), name ?? f.Name, x ?? f.X, y ?? f.Y, "0.0.0.0", port ?? f.UdpPort, host ?? f.Host, f.HttpPort, false, Owner, 0, 0, false, 0, 0, "", true, default, default);
 
             Assert.That(blind.Create(Make(NewValues(), id: held)).Outcome, Is.EqualTo(RegionOutcome.IdTaken));
             Assert.That(blind.Create(Make(NewValues(), name: v.Name)).Outcome, Is.EqualTo(RegionOutcome.NameTaken));

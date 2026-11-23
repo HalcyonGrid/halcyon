@@ -94,7 +94,7 @@ namespace Halcyon.Admin
         private static readonly string[] OutcomeFields = { "changed", "state", "revoked", "revocation", "note" };
 
         private static readonly ViewSpec RegionRecord = ViewSpec.Record("id", "name", "locationX", "locationY", "externalHost", "internalAddress", "internalPort", "httpPort", "ownerId", "enabled",
-            "allowAlternatePorts", "nonphysicalPrimMax", "physicalPrimMax", "clampPrimSize", "objectCapacity", "product", "access", "outsideIp", "created", "updated");
+            "allowAlternatePorts", "primLimit", "physicalPrimMax", "clampPrimSize", "product", "access", "outsideIp", "created", "updated");
 
         private static readonly string[] RegionColumns = { "id", "name", "locationX", "locationY", "externalHost", "internalPort", "httpPort", "enabled" };
 
@@ -115,10 +115,10 @@ namespace Halcyon.Admin
                 Body("httpPort", ParamType.Integer, "The process's http_listener_port (default: the UDP port); the definition is found by it.", min: 1, max: 65535),
                 Body("allowAlternatePorts", ParamType.Boolean, "Whether a viewer may reach the region on another port."),
                 Body("ownerId", ParamType.Guid, "The account that owns the region (an account's id, from user list).", create),
-                Body("nonphysicalPrimMax", ParamType.Integer, "The region's prim COUNT limit, 0 to 1000000 (0: the default, 45000). The name is historic: it is a count, not a size, and will be renamed in 11.0.", min: 0, max: 1000000),
+                Body("primLimit", ParamType.Integer, "The region's prim COUNT limit, 0 to 1000000 (0: the default, 45000). It is the most prims the region holds, not a prim size.", min: 0, max: 1000000),
+                Body("nonphysicalPrimMax", ParamType.Integer, "The old name of primLimit (the same count, in spite of the name; kept for scripts written against it). primLimit wins when both are given.", min: 0, max: 1000000),
                 Body("physicalPrimMax", ParamType.Integer, "The largest size in metres on any axis of a physical prim, 0 to 1000000 (0: the process's [Startup] PhysicalPrimMax, 10 m by default).", min: 0, max: 1000000),
                 Body("clampPrimSize", ParamType.Boolean, "Whether prim sizes are clamped."),
-                Body("objectCapacity", ParamType.Integer, "The region's prim capacity, 0 to 1000000.", min: 0, max: 1000000),
                 Body("product", ParamType.Integer, "The region's product type, 0 to 4.", min: 0, max: 4),
                 Body("access", ParamType.Integer, "The region's maturity access, 0 or 1.", min: 0, max: 1),
                 Body("outsideIp", ParamType.String, "An IPv4 address or a DNS name the region resolves each time it registers with the grid server, or empty."),

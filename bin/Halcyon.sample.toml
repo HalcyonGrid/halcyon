@@ -108,7 +108,7 @@
 
     # Maximum size in metres on any axis of a non-physical prim, for every region of this process. A region's own max_prim_size
     #  (region file) replaces it where above 0; a value of 0 or less here means 256. It is a SIZE: the number of prims a region holds is
-    #  the region file's nonphysical_prim_max (see "Prim limits" in docs/viewer-support.md). Announced to viewers as
+    #  the region file's prim_limit (see "Prim limits" in docs/viewer-support.md). Announced to viewers as
     #  OpenSimExtras.MaxPrimScale, per region (docs/viewer-support.md).
     NonPhysicalPrimMax = 256
     # Maximum size in metres on any axis of a physical prim; a region's own physical_prim_max replaces it where above 0 (0 or less

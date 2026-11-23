@@ -378,8 +378,6 @@ namespace Halcyon.Region.Framework.Scenes
             set { m_debugCrossingsLevel = value; }
         }
 
-        public int objectCapacity = RegionInfo.DEFAULT_REGION_PRIM_LIMIT;
-
         private SurroundingRegionManager _surroundingRegions;
         public SurroundingRegionManager SurroundingRegions
         {
@@ -452,8 +450,6 @@ namespace Halcyon.Region.Framework.Scenes
             StatsReporter = new SimStatsReporter(this);
             StatsReporter.OnSendStatsResult += SendSimStatsPackets;
             StatsReporter.OnStatsIncorrect += m_sceneGraph.RecalculateStats;
-
-            StatsReporter.SetObjectCapacity(objectCapacity);
 
             IConfig netConfig = m_config.Configs["Network"];
 
@@ -5381,20 +5377,6 @@ namespace Halcyon.Region.Framework.Scenes
 #endregion
 
 #region Other Methods
-
-        public void SetObjectCapacity(int objects)
-        {
-            // Region specific config overrides global
-            //
-            if (RegionInfo.ObjectCapacity != 0)
-                objects = RegionInfo.ObjectCapacity;
-
-            if (StatsReporter != null)
-            {
-                StatsReporter.SetObjectCapacity(objects);
-            }
-            objectCapacity = objects;
-        }
 
         public List<FriendListItem> GetFriendList(string id)
         {

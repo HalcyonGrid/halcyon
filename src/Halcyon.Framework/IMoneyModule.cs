@@ -59,7 +59,6 @@ namespace Halcyon.Framework
 
     public struct EconomyData
     {
-        public int ObjectCapacity;
         public int ObjectCount;
         public int PriceEnergyUnit;
         public int PriceGroupCreate;

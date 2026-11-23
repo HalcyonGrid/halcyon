@@ -51,7 +51,6 @@ namespace Halcyon.Region.Tests
                 SimStats sent = null;
                 reporter.OnSendStatsResult += stats => sent = stats;
 
-                reporter.SetObjectCapacity(15000);
                 reporter.AddTimeDilation(0.8f);
                 reporter.AddFPS(30);
                 reporter.SetPhysicsFPS(45f);
@@ -78,7 +77,7 @@ namespace Halcyon.Region.Tests
                 Assert.That(sent, Is.Not.Null);
                 Assert.That(sent.RegionX, Is.EqualTo(1000u));
                 Assert.That(sent.RegionY, Is.EqualTo(1000u));
-                Assert.That(sent.ObjectCapacity, Is.EqualTo(15000u));
+                Assert.That(sent.ObjectCapacity, Is.EqualTo((uint)scene.RegionInfo.PrimLimit), "the region's own prim count limit (PrimLimitCapacityReportTests sets one)");
                 Assert.That(sent.StatsBlock, Has.Length.EqualTo(21));
 
                 // StatID, StatValue, in the order the packet carries them.

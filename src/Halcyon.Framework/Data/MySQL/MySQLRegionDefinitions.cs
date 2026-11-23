@@ -12,6 +12,8 @@ namespace Halcyon.Data.MySQL
     /// (<c>sim_UUID</c>, <c>sim_name</c>, <c>internal_ip_port</c>, ...). <see cref="HttpPort"/> is the <c>http_listener_port</c> of the process the definition
     /// belongs to: a process finds its definitions by it, so a second region of one process is another row. <see cref="Enabled"/> false keeps the
     /// region offline across a restart. There is no estate here (estates are the region database's) and no status (enabled is what it would have been for).
+    /// <see cref="PrimLimit"/> is the region's prim COUNT limit; it is stored in the column <c>nonphysicalPrimMax</c>, which kept its name (no schema change) although it
+    /// has always been the count. The column <c>objectCapacity</c> is no longer read or written (it limited nothing); it keeps its default, 0.
     /// </summary>
     public sealed record RegionDefinition(
         Guid Id,
@@ -24,10 +26,9 @@ namespace Halcyon.Data.MySQL
         int HttpPort,
         bool AllowAlternatePorts,
         Guid OwnerId,
-        int NonphysicalPrimMax,
+        int PrimLimit,
         int PhysicalPrimMax,
         bool ClampPrimSize,
-        int ObjectCapacity,
         int Product,
         int Access,
         string OutsideIp,
@@ -46,10 +47,9 @@ namespace Halcyon.Data.MySQL
         int? HttpPort = null,
         bool? AllowAlternatePorts = null,
         Guid? OwnerId = null,
-        int? NonphysicalPrimMax = null,
+        int? PrimLimit = null,
         int? PhysicalPrimMax = null,
         bool? ClampPrimSize = null,
-        int? ObjectCapacity = null,
         int? Product = null,
         int? Access = null,
         string OutsideIp = null,
@@ -81,7 +81,7 @@ namespace Halcyon.Data.MySQL
         public const int MaxOffset = 100000;
 
         private const string Columns = "id, name, locX, locY, internalAddress, internalPort, externalHost, httpPort, CAST(allowAlternatePorts AS UNSIGNED) AS allowAlternatePorts, ownerId, "
-            + "nonphysicalPrimMax, physicalPrimMax, CAST(clampPrimSize AS UNSIGNED) AS clampPrimSize, objectCapacity, product, access, outsideIp, CAST(enabled AS UNSIGNED) AS enabled, created, updated";
+            + "nonphysicalPrimMax, physicalPrimMax, CAST(clampPrimSize AS UNSIGNED) AS clampPrimSize, product, access, outsideIp, CAST(enabled AS UNSIGNED) AS enabled, created, updated";
 
         private readonly ConnectionFactory m_connections;
 
@@ -182,10 +182,9 @@ namespace Halcyon.Data.MySQL
                 ["?hport"] = (long)region.HttpPort,
                 ["?alt"] = region.AllowAlternatePorts ? 1 : 0,
                 ["?owner"] = Text(region.OwnerId),
-                ["?nonphys"] = (long)region.NonphysicalPrimMax,
+                ["?nonphys"] = (long)region.PrimLimit,
                 ["?phys"] = (long)region.PhysicalPrimMax,
                 ["?clamp"] = region.ClampPrimSize ? 1 : 0,
-                ["?cap"] = (long)region.ObjectCapacity,
                 ["?product"] = (long)region.Product,
                 ["?access"] = (long)region.Access,
                 ["?outside"] = region.OutsideIp ?? String.Empty,
@@ -200,8 +199,8 @@ namespace Halcyon.Data.MySQL
                     {
                         conn.QueryNoResults(
                             "INSERT INTO region_definitions (id, name, locX, locY, internalAddress, internalPort, externalHost, httpPort, allowAlternatePorts, ownerId, nonphysicalPrimMax, "
-                            + "physicalPrimMax, clampPrimSize, objectCapacity, product, access, outsideIp, enabled, created, updated) VALUES (?id, ?name, ?locX, ?locY, ?addr, ?iport, ?host, ?hport, "
-                            + "?alt, ?owner, ?nonphys, ?phys, ?clamp, ?cap, ?product, ?access, ?outside, ?enabled, UTC_TIMESTAMP(), UTC_TIMESTAMP())", parms);
+                            + "physicalPrimMax, clampPrimSize, product, access, outsideIp, enabled, created, updated) VALUES (?id, ?name, ?locX, ?locY, ?addr, ?iport, ?host, ?hport, "
+                            + "?alt, ?owner, ?nonphys, ?phys, ?clamp, ?product, ?access, ?outside, ?enabled, UTC_TIMESTAMP(), UTC_TIMESTAMP())", parms);
                         break;
                     }
                     catch (MySqlException e) when (e.Number == DuplicateKeyError)
@@ -241,10 +240,9 @@ namespace Halcyon.Data.MySQL
             if (patch.HttpPort != null) Add("httpPort", "?hport", (long)patch.HttpPort.Value);
             if (patch.AllowAlternatePorts != null) Add("allowAlternatePorts", "?alt", patch.AllowAlternatePorts.Value ? 1 : 0);
             if (patch.OwnerId != null) Add("ownerId", "?owner", Text(patch.OwnerId.Value));
-            if (patch.NonphysicalPrimMax != null) Add("nonphysicalPrimMax", "?nonphys", (long)patch.NonphysicalPrimMax.Value);
+            if (patch.PrimLimit != null) Add("nonphysicalPrimMax", "?nonphys", (long)patch.PrimLimit.Value);
             if (patch.PhysicalPrimMax != null) Add("physicalPrimMax", "?phys", (long)patch.PhysicalPrimMax.Value);
             if (patch.ClampPrimSize != null) Add("clampPrimSize", "?clamp", patch.ClampPrimSize.Value ? 1 : 0);
-            if (patch.ObjectCapacity != null) Add("objectCapacity", "?cap", (long)patch.ObjectCapacity.Value);
             if (patch.Product != null) Add("product", "?product", (long)patch.Product.Value);
             if (patch.Access != null) Add("access", "?access", (long)patch.Access.Value);
             if (patch.OutsideIp != null) Add("outsideIp", "?outside", patch.OutsideIp);
@@ -410,7 +408,6 @@ namespace Halcyon.Data.MySQL
                 Int("nonphysicalPrimMax"),
                 Int("physicalPrimMax"),
                 Flag("clampPrimSize"),
-                Int("objectCapacity"),
                 Int("product"),
                 Int("access"),
                 row["outsideIp"] ?? String.Empty,

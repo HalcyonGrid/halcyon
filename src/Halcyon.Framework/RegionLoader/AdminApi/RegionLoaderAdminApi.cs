@@ -352,10 +352,9 @@ namespace Halcyon.Framework.RegionLoader.AdminApi
             public int HttpPort;
             public bool AllowAlternatePorts;
             public Guid OwnerId;
-            public int NonphysicalPrimMax;
+            public int PrimLimit;
             public int PhysicalPrimMax;
             public bool ClampPrimSize;
-            public int ObjectCapacity;
             public int Product;
             public int Access;
             public string OutsideIp;
@@ -390,10 +389,9 @@ namespace Halcyon.Framework.RegionLoader.AdminApi
                 yield return Pair("allow_alternate_ports", AllowAlternatePorts ? "true" : "false");
                 yield return Pair("external_host_name", ExternalHost);
                 yield return Pair("master_avatar_uuid", OwnerId.ToString("D"));
-                yield return Pair("nonphysical_prim_max", NonphysicalPrimMax.ToString(CultureInfo.InvariantCulture));
+                yield return Pair("prim_limit", PrimLimit.ToString(CultureInfo.InvariantCulture));
                 yield return Pair("physical_prim_max", PhysicalPrimMax.ToString(CultureInfo.InvariantCulture));
                 yield return Pair("clamp_prim_size", ClampPrimSize ? "true" : "false");
-                yield return Pair("object_capacity", ObjectCapacity.ToString(CultureInfo.InvariantCulture));
                 yield return Pair("region_product", Product.ToString(CultureInfo.InvariantCulture));
                 yield return Pair("region_access", Access.ToString(CultureInfo.InvariantCulture));
                 yield return Pair("outside_ip", OutsideIp);
@@ -442,10 +440,10 @@ namespace Halcyon.Framework.RegionLoader.AdminApi
                         HttpPort = region.GetProperty("httpPort").GetInt32(),
                         AllowAlternatePorts = region.GetProperty("allowAlternatePorts").GetBoolean(),
                         OwnerId = Guid.Parse(region.GetProperty("ownerId").GetString()),
-                        NonphysicalPrimMax = region.GetProperty("nonphysicalPrimMax").GetInt32(),
+                        // primLimit where the server has it, else its old name, the same number (a user server of an earlier build sends only the old one).
+                        PrimLimit = (region.TryGetProperty("primLimit", out JsonElement limit) ? limit : region.GetProperty("nonphysicalPrimMax")).GetInt32(),
                         PhysicalPrimMax = region.GetProperty("physicalPrimMax").GetInt32(),
                         ClampPrimSize = region.GetProperty("clampPrimSize").GetBoolean(),
-                        ObjectCapacity = region.GetProperty("objectCapacity").GetInt32(),
                         Product = region.GetProperty("product").GetInt32(),
                         Access = region.GetProperty("access").GetInt32(),
                         OutsideIp = region.GetProperty("outsideIp").GetString() ?? String.Empty,
