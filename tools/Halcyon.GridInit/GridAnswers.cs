@@ -55,6 +55,7 @@ namespace Halcyon.GridInit
             new AnswerOption { Name = "behind-tls-proxy", IsFlag = true, Help = "you put a TLS-terminating proxy in front of the published grid pages port (Compose): the pages process then does not warn about plain HTTP" },
             new AnswerOption { Name = "grid-name", Default = "Halcyon Grid", Help = "the grid's long name" },
             new AnswerOption { Name = "grid-nick", Default = "halcyon", Help = "the grid's short name" },
+            new AnswerOption { Name = "currency-symbol", Default = Halcyon.Framework.ConfigSettings.DefaultCurrencySymbol, Help = "the symbol shown beside amounts, on the login screen and in world (written to the user server's currency_symbol and the regions' [Economy] CurrencySymbol, which must match)" },
             new AnswerOption { Name = "website-url", Help = "the grid's web site, if it has one (published as the about and register pages; optional)" },
             new AnswerOption { Name = "services-address", Default = "127.0.0.1", Help = "where the regions reach the user, grid and messaging servers (127.0.0.1 for a grid on one machine)" },
             new AnswerOption { Name = "public-address", Default = "127.0.0.1", Help = "the region servers' external address: where viewers reach the regions, Aperture, the inventory service and the grid pages" },
@@ -181,6 +182,7 @@ namespace Halcyon.GridInit
         public int ServicesDatabasePort { get; private set; }
         public string GridName { get; private set; }
         public string GridNick { get; private set; }
+        public string CurrencySymbol { get; private set; }
         public string WebsiteUrl { get; private set; }
         public string ServicesAddress { get; private set; }
         public string PublicAddress { get; private set; }
@@ -281,6 +283,9 @@ namespace Halcyon.GridInit
             a.ServicesDatabasePort = set.Has("services-database-port") ? Port(set, "services-database-port", problems, 1) : 0;
             a.GridName = Text(set, "grid-name", problems, 1, 80);
             a.GridNick = Match(set, "grid-nick", s_nick, "letters, digits, - and _, at most 32", problems);
+            a.CurrencySymbol = Text(set, "currency-symbol", problems, 1, 20);
+            if (a.CurrencySymbol.StartsWith("$", StringComparison.Ordinal))
+                problems.Add("--currency-symbol must not start with $: the user server's file reads a value that starts with $ as the name of an environment variable.");
             a.WebsiteUrl = set.Has("website-url") ? Url(set, "website-url", problems) : null;
             a.ServicesAddress = Host(set, "services-address", problems);
             a.PublicAddress = Host(set, "public-address", problems);

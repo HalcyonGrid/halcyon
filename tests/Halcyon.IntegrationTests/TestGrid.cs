@@ -379,7 +379,7 @@ namespace Halcyon.IntegrationTests
                 "    profile_server_uri=\"\"\n" +
                 "    enable_hg_login=\"False\"\n" +
                 "    default_loginLevel=\"" + defaultLoginLevel + "\"\n" +
-                "    currency_symbol=\"\"\n" +
+                "    currency_symbol=\"hal$\"\n" +
                 "  />\n</Root>\n";
         }
 

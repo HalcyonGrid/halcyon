@@ -60,10 +60,14 @@ namespace Halcyon.Region.CoreModules.Capabilities
         private static readonly ILog m_log =
             LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
-        private Scene m_scene;
+        /// <summary>
+        /// The module is shared by every region of the process, so each region's capability handler is made for its own scene: what a region
+        /// answers (its prim limits, its currency) is that region's, never the last region added (handoff brief 53 D2).
+        /// </summary>
+        private readonly System.Collections.Generic.Dictionary<Scene, EventManager.RegisterCapsEvent> m_registrations = new System.Collections.Generic.Dictionary<Scene, EventManager.RegisterCapsEvent>();
 
         /// <summary>
-        /// Simulator features
+        /// Simulator features: the part that is the same for every region of the process.
         /// </summary>
         private OSDMap m_features = new OSDMap();
 
@@ -155,14 +159,24 @@ namespace Halcyon.Region.CoreModules.Capabilities
 
         public void AddRegion(Scene s)
         {
-            m_scene = s;
-            m_scene.RegisterModuleInterface<ISimulatorFeaturesModule>(this);
-            m_scene.EventManager.OnRegisterCaps += RegisterCaps;
+            s.RegisterModuleInterface<ISimulatorFeaturesModule>(this);
+
+            EventManager.RegisterCapsEvent registration = (agentID, caps) => RegisterCaps(s, agentID, caps);
+            lock (m_registrations)
+                m_registrations[s] = registration;
+            s.EventManager.OnRegisterCaps += registration;
         }
 
         public void RemoveRegion(Scene s)
         {
-            m_scene.EventManager.OnRegisterCaps -= RegisterCaps;
+            EventManager.RegisterCapsEvent registration;
+            lock (m_registrations)
+            {
+                if (!m_registrations.TryGetValue(s, out registration))
+                    return;
+                m_registrations.Remove(s);
+            }
+            s.EventManager.OnRegisterCaps -= registration;
         }
 
         public void RegionLoaded(Scene s)
@@ -257,7 +271,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
             }
         }
 
-        public void RegisterCaps(UUID agentID, Caps caps)
+        public void RegisterCaps(Scene scene, UUID agentID, Caps caps)
         {
             // The first SimulatorFeatures request of this agent's capabilities proves the viewer holds every capability the seed gave it (it requests this one after ModifyRegion): a region with
             // a terrain material set then sends that agent alone one more handshake, which the viewer follows with a GET of the overrides (handoff brief 61, ADR 0043 point 5).
@@ -265,8 +279,8 @@ namespace Halcyon.Region.CoreModules.Capabilities
             GenericHTTPMethod method = request =>
             {
                 if (System.Threading.Interlocked.Exchange(ref asked, 1) == 0)
-                    SendTerrainHandshake(agentID);
-                return HandleSimulatorFeaturesRequest(request);
+                    SendTerrainHandshake(scene, agentID);
+                return HandleSimulatorFeaturesRequest(scene, request);
             };
             IRequestHandler reqHandler
                 = new RestHTTPHandler("GET", "/CAPS/" + UUID.Random(), method) { MaxRequestBytes = RestStreamHandler.BodylessRequestBytes };
@@ -274,11 +288,10 @@ namespace Halcyon.Region.CoreModules.Capabilities
             caps.RegisterHandler("SimulatorFeatures", reqHandler);
         }
 
-        private void SendTerrainHandshake(UUID agentID)
+        private void SendTerrainHandshake(Scene scene, UUID agentID)
         {
             try
             {
-                Scene scene = m_scene;
                 if (scene == null || !scene.TerrainMaterials.HasMaterials)
                     return;
 
@@ -326,7 +339,44 @@ namespace Halcyon.Region.CoreModules.Capabilities
             return copy;
         }
 
-        private Hashtable HandleSimulatorFeaturesRequest(Hashtable mDhttpMethod)
+        /// <summary>
+        /// What a viewer in <paramref name="scene"/> is told: the process-wide features, with the region's own keys added to a copy of
+        /// <c>OpenSimExtras</c> as the request arrives (handoff brief 53). Nothing region-specific is kept in the shared map.
+        /// The prim limits are read from the scene now, because a region definition overrides the process setting and the owner can
+        /// change either: <c>MinPrimScale</c> is the smallest size any part is ever given (<see cref="SceneObjectPart.MIN_PART_SCALE"/>),
+        /// <c>MaxPrimScale</c> the region's non-physical maximum and <c>MaxPhysPrimScale</c> its physical one. Documented for Firestorm 7.2.5
+        /// (<c>lfsimfeaturehandler.cpp</c>, <c>LFSimFeatureHandler::setSupportedFeatures</c>): the edit tool clamps to the first two only and the region
+        /// info floater shows the third. <c>currency</c> is the symbol the region's money module uses in its messages, so the two cannot differ; a
+        /// region with no money module announces the default, never leaves the viewer to its own <c>OS$</c>.
+        /// </summary>
+        public OSDMap GetFeaturesFor(Scene scene)
+        {
+            OSDMap features = GetFeatures();
+            if (scene == null)
+                return features;
+
+            OSDMap extras = new OSDMap();
+            OSD shared;
+            if (features.TryGetValue("OpenSimExtras", out shared) && shared is OSDMap sharedExtras)
+            {
+                foreach (System.Collections.Generic.KeyValuePair<string, OSD> extra in sharedExtras)
+                    extras[extra.Key] = extra.Value;
+            }
+
+            extras["MinPrimScale"] = OSD.FromReal((double)(decimal)SceneObjectPart.MIN_PART_SCALE);
+            extras["MaxPrimScale"] = OSD.FromReal(scene.m_maxNonphys);
+            extras["MaxPhysPrimScale"] = OSD.FromReal(scene.m_maxPhys);
+
+            IMoneyModule money = scene.RequestModuleInterface<IMoneyModule>();
+            string symbol = (money == null) ? ConfigSettings.DefaultCurrencySymbol : money.GetCurrencySymbol();
+            if (!String.IsNullOrEmpty(symbol))
+                extras["currency"] = OSD.FromString(symbol);
+
+            features["OpenSimExtras"] = extras;
+            return features;
+        }
+
+        private Hashtable HandleSimulatorFeaturesRequest(Scene scene, Hashtable mDhttpMethod)
         {
 //            m_log.DebugFormat("[SIMULATOR FEATURES MODULE]: SimulatorFeatures request");
 
@@ -335,8 +385,7 @@ namespace Halcyon.Region.CoreModules.Capabilities
             responsedata["int_response_code"] = 200; 
             responsedata["content_type"] = "text/plain";
 
-            lock (m_features)
-                responsedata["str_response_string"] = OSDParser.SerializeLLSDXmlString(m_features);
+            responsedata["str_response_string"] = OSDParser.SerializeLLSDXmlString(GetFeaturesFor(scene));
 
             return responsedata;
         }

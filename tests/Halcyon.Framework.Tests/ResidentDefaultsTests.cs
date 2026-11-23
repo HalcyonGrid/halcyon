@@ -51,7 +51,7 @@ namespace Halcyon.Framework.Tests
         /// </summary>
         private static UserConfig UserServerFile(string libraryName)
         {
-            return UserServerFile(libraryName, "    currency_symbol=\"\"\n");
+            return UserServerFile(libraryName, "    currency_symbol=\"hal$\"\n");
         }
 
         /// <summary><paramref name="currencyLine"/> is the whole attribute line for <c>currency_symbol</c> (or nothing, to leave it out).</summary>

@@ -40,15 +40,17 @@ namespace Halcyon.Region.Tests.CoreModules
             return (ushort)System.Threading.Interlocked.Increment(ref s_nextPort);
         }
 
-        private static Scene SceneWith(uint x, string name, float? nonPhysicalMax, float? physicalMax)
+        /// <summary>
+        /// A region whose limits are as its definition made them. The scene reads them from the region definition and <c>[Startup]</c> when it is made, and the
+        /// definition's <c>nonphysical_prim_max</c> and <c>physical_prim_max</c> are what every generated grid sets (256 and 10, <c>grid init</c>); the fields are
+        /// what the resize paths enforce, so the tests set the fields (the definition's own reading is another matter, see the report of brief 53).
+        /// </summary>
+        private static Scene SceneWith(uint x, string name, float nonPhysicalMax, float physicalMax)
         {
-            return SceneHelper.CreateFullScene(Port(), x, 1000, UUID.Random(), name, config =>
-            {
-                if (nonPhysicalMax.HasValue)
-                    config.Configs["Startup"].Set("NonPhysicalPrimMax", nonPhysicalMax.Value);
-                if (physicalMax.HasValue)
-                    config.Configs["Startup"].Set("PhysicalPrimMax", physicalMax.Value);
-            });
+            Scene scene = SceneHelper.CreateFullScene(Port(), x, 1000, UUID.Random(), name);
+            scene.m_maxNonphys = nonPhysicalMax;
+            scene.m_maxPhys = physicalMax;
+            return scene;
         }
 
         /// <summary>The map a viewer in <paramref name="scene"/> reads: the module registers the capability for each agent through that scene's event.</summary>
@@ -74,9 +76,9 @@ namespace Halcyon.Region.Tests.CoreModules
         }
 
         [Test]
-        public void ARegionAnnouncesHalcyonsPrimLimitsByDefault()
+        public void ARegionAnnouncesHalcyonsPrimLimitsAsItsDefinitionSetsThem()
         {
-            m_a = SceneWith(1000, "Region A", null, null);
+            m_a = SceneWith(1000, "Region A", 256, 10);
             ModuleFor("[Startup]\n", m_a);
 
             OSDMap extras = (OSDMap)AskAsAViewerIn(m_a)["OpenSimExtras"];
@@ -106,7 +108,7 @@ namespace Halcyon.Region.Tests.CoreModules
         [Test]
         public void TheLimitsAreReadWhenAskedSoARegionChangedAfterStartUpIsTold()
         {
-            m_a = SceneWith(1000, "Region A", null, null);
+            m_a = SceneWith(1000, "Region A", 256, 10);
             ModuleFor("[Startup]\n", m_a);
 
             m_a.m_maxPhys = 20;
@@ -118,7 +120,7 @@ namespace Halcyon.Region.Tests.CoreModules
         public void TheLimitsAreNotInTheSharedMapThatCarriesNoRegion()
         {
             // GetFeatures() is the process-wide part (other modules add to it); the per-region keys are added to a copy at request time, never stored.
-            m_a = SceneWith(1000, "Region A", null, null);
+            m_a = SceneWith(1000, "Region A", 256, 10);
             SimulatorFeaturesModule module = ModuleFor("[Startup]\n", m_a);
 
             OSDMap extras = (OSDMap)module.GetFeatures()["OpenSimExtras"];
@@ -132,7 +134,7 @@ namespace Halcyon.Region.Tests.CoreModules
         [Test]
         public void TheCurrencyIsTheSymbolTheRegionsMoneyModuleSays()
         {
-            m_a = SceneWith(1000, "Region A", null, null);
+            m_a = SceneWith(1000, "Region A", 256, 10);
             ConfigSource economy = new ConfigSource();
             economy.AddConfig("Economy").Set("CurrencySymbol", "Elsewhere$");
             new AvatarCurrency().Initialize(m_a, economy);
@@ -144,11 +146,11 @@ namespace Halcyon.Region.Tests.CoreModules
         [Test]
         public void ARegionWithNoMoneyModuleOrSettingAnnouncesHalAndNeverOsDollar()
         {
-            m_a = SceneWith(1000, "Region A", null, null);
+            m_a = SceneWith(1000, "Region A", 256, 10);
             ModuleFor("[Startup]\n", m_a);
             Assert.That(((OSDMap)AskAsAViewerIn(m_a)["OpenSimExtras"])["currency"].AsString(), Is.EqualTo("hal$"), "no money module");
 
-            m_b = SceneWith(1001, "Region B", null, null);
+            m_b = SceneWith(1001, "Region B", 256, 10);
             new AvatarCurrency().Initialize(m_b, new ConfigSource());
             ModuleFor("[Startup]\n", m_b);
             Assert.That(((OSDMap)AskAsAViewerIn(m_b)["OpenSimExtras"])["currency"].AsString(), Is.EqualTo("hal$"), "a money module with no setting");

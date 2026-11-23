@@ -20,6 +20,6 @@
     profile_server_uri=""
     enable_hg_login="False"
     default_loginLevel="0"
-    currency_symbol=""
+    currency_symbol="hal$"
   />
 </Root>
