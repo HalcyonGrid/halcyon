@@ -148,7 +148,8 @@ namespace Halcyon.WireCompare.Tests
             foreach (string said in new[]
             {
                 "as sensitive as its most detailed one", "Both signatures must be reduced with `--share-safe` and with `--time-resolution 10`", "must not be shared", "this report is not safe to share: <why>",
-                "ShareTimeResolutionMs", "mislabelled", "is the reducer's word",
+                "ShareTimeResolutionMs", "mislabelled", "is the reducer's word", "The marker line is public chat", "a script within chat range that listens on 7041 hears it", "a key twice", "begins with `/`",
+                "never declares less than its steps can reach",
             })
                 Assert.That(guide, Does.Contain(said), said);
             Assert.That(Rows("| Threshold | Value | Reason |").Select(r => r[0]), Does.Contain("ShareTimeResolutionMs"));

@@ -103,7 +103,7 @@ which writes classic pcap). `reduce` reads either format. Scenario and grid labe
 
 A marker is a line of chat on **channel 7041** (ADR 0041's number plus 7000) that matches `mark <name>` with `<name>` made of `a-z`, `0-9` and `-`, up to 32 characters. The owner types
 `/7041 mark walk-start` on a manual run; the driver of the later stages sends them. The reducer keeps exactly such a line, from the viewer, and writes it as a marker record after its packet. **Every other chat, on any
-channel, is a length.** The same text on channel 0 or 7042 is not a marker. Phases are the spans between markers; the span before the first marker is `(start)` (in brackets, so that no marker, which is lower-case letters, digits and hyphens, can be called that: a marker named `start` is a phase of its own).
+channel, is a length.** The same text on channel 0 or 7042 is not a marker. Phases are the spans between markers; the span before the first marker is `(start)` (in brackets, so that no marker, which is lower-case letters, digits and hyphens, can be called that: a marker named `start` is a phase of its own). **The marker line is public chat**: `/7041 mark NAME` is said on channel 7041 in the owner's own region like any line typed there, so a script within chat range that listens on 7041 hears it. Use a generic marker name (no name of a person, an object or a place), and run a scenario where nobody else's scripts are listening on that channel, or accept that they may hear the names.
 
 ## What a signature is
 
@@ -533,7 +533,7 @@ reduce them and compare: whatever differs between those two is the viewer's own,
 
 A scenario is a file in `tools/Halcyon.WireCompare/scenarios/`, embedded in the tool: its name, purpose, grids, expected duration, cache state, viewer settings, prerequisites, course pieces, whether it needs a second avatar, whether it leaves the test space, the **steps** in a closed vocabulary, the **manual procedure**, and
 what to look at in the report. `halcyon-wire scenario list` and `halcyon-wire scenario show NAME` print them. A scenario is looked up in the catalogue by name and never opened as a path. A test holds every file to its rules: a step outside the vocabulary, a number outside its range, a key it does not know, a manual that does not type
-every marker of the steps in order, a test space beyond the fixed one, or a look-at that is no section of the report fails the build.
+every marker of the steps in order, a key twice in any object of the file (the driver must read the same file the validator checked), a `notify` or `hand` text that begins with `/` (typed into chat it would be a command), a test space beyond the fixed one, a move that takes the avatar further than the extent the file declares, or a look-at that is no section of the report fails the build.
 
 ### The catalogue
 
@@ -583,7 +583,8 @@ instant message. With `FSCmdLine` on (the default) a `/wire` line is consumed by
 ### The test space and the course
 
 Every scenario stays inside one **test space**, fixed relative to the avatar's start: **10 m** horizontally of it, from 1 m below to 10 m above it, so that the owner can clear it (clear 20 x 20 m, 10 m high; on a sky platform make sure the platform covers it). Each scenario file declares the extent it uses (`space`, in metres from the start), and a test holds it
-inside that box; a scenario that leaves it on purpose (a teleport, a crossing) declares none and is started deliberately.
+inside that box; a scenario that leaves it on purpose (a teleport, a crossing) declares none and is started deliberately. **The steps are held to the extent they declare**, roughly: the validator follows the moves in the avatar's frame at 3.2 m/s walking and 5.1 m/s running (always-run in the viewer settings, a `run` step) or flying, stops the forward travel at 6 m when the course has the wall, and refuses a scenario whose moves
+take the avatar further from the start than `radius_m` (a walk out and back is judged by how far it went, not how far it walked; after a move that turns, only the length of the path is known and that is the bound), or whose flight up passes `up_m`. A jump is not modelled, and an extent the file declares larger than it needs is not an error: the check is that the file never declares less than its steps can reach.
 
 The **course** is a few plain pieces **rezzed for the run and deleted after it**, so that nothing is left in the world: the wall (10 m wide, 0.5 m thick, 3 m high, 6 m in front of the start), the seat (a 0.5 m cube with a sit target, 2 m in front), a ramp (20 degrees, 8 m long) and a step (0.4 m), each at a fixed offset in the avatar's frame at the start. This
 chapter **describes** the course and does not build it: the scenarios that need a piece say so and the owner makes it by hand until stage C builds a rezzer (a worn box that rezzes the pieces and deletes them again, heard only from its owner).
