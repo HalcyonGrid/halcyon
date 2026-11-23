@@ -318,18 +318,24 @@ namespace Halcyon.Framework.Communications.Cache
         }
 
         /// <summary>
-        /// True only when the inventory says the item is not there. A read that failed for any other reason (the store is away, a timeout) is a no: the
-        /// caller must not take an item it could not read for one that was deleted (a worn attachment that did not rez at login stays in the stored list, issue #62).
+        /// True only when the inventory says the item is not there for this avatar: no row, or a row another avatar owns. A read that failed for any other reason (the store is away, a timeout)
+        /// is a no: the caller must not take an item it could not read for one that was deleted (a worn attachment that did not rez at login stays in the stored list, issue #62).
+        /// This asks <c>FindItem</c>, not <c>GetItem</c>: the MySQL storage's <c>GetItem</c> logs every failure and answers null, so with the database away it says "not there" for every item.
         /// </summary>
         public bool IsItemMissing(UUID itemId)
         {
             try
             {
                 InventoryProviders inventorySelect = ProviderRegistry.Instance.Get<InventoryProviders>();
-                return inventorySelect.GetCheckedProvider().GetItem(m_userProfile.ID, itemId, UUID.Zero) == null;
+                return inventorySelect.GetCheckedProvider().FindItem(m_userProfile.ID, itemId) == null;
             }
             catch (InventoryObjectMissingException)
             {
+                return true;
+            }
+            catch (InventorySecurityException)
+            {
+                // an item another avatar owns is not this avatar's to wear; it would otherwise stay in the list and warn at every login
                 return true;
             }
             catch (InventoryStorageException)

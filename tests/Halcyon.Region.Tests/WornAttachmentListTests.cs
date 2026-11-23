@@ -96,6 +96,43 @@ namespace Halcyon.Region.Tests
             Assert.That(_presence.Appearance.GetAttachments().Select(x => x.ItemID), Is.EquivalentTo(new[] { a, b }), "a store that is away does not say the items are gone");
         }
 
+        [Test]
+        public void AnInventoryWhoseReadsAnswerNullOnAFailureDropsNothingAndOneThatHasNoSuchItemDoes()
+        {
+            // the MySQL storage's GetItem logs every failure and answers null: a failed read looks like an absent row there, so only FindItem tells them apart
+            UUID kept = UUID.Random(), gone = UUID.Random();
+            _inventory.Add(_agent, kept);
+            _presence.Appearance.SetAttachment((int)AttachmentPoint.Chest, true, kept, UUID.Zero);
+            _presence.Appearance.SetAttachment((int)AttachmentPoint.Skull, true, gone, UUID.Zero);
+            _inventory.FailReads = true;
+            Assert.That(_inventory.GetItem(kept, UUID.Zero), Is.Null, "the double does what getInventoryItem does: null for a read that failed");
+
+            _presence.InitialAttachmentRez();
+
+            Assert.That(_presence.Appearance.GetAttachments().Select(x => x.ItemID), Is.EquivalentTo(new[] { kept, gone }), "with the database away nothing is known to be gone");
+
+            // the database is back: the item that is not there goes
+            _inventory.FailReads = false;
+            _presence.InitialAttachmentRez();
+
+            Assert.That(_presence.Appearance.GetAttachments().Select(x => x.ItemID), Is.EqualTo(new[] { kept }));
+        }
+
+        [Test]
+        public void AnItemAnotherAvatarOwnsIsGoneForThisAvatarAndIsDropped()
+        {
+            // a foreign item id in the worn list (a corrupted row, an item given away) would otherwise stay for good and warn at every login
+            UUID foreign = UUID.Random(), own = UUID.Random();
+            _inventory.Add(UUID.Random(), foreign);
+            _inventory.Add(_agent, own);
+            _presence.Appearance.SetAttachment((int)AttachmentPoint.Chest, true, foreign, UUID.Zero);
+            _presence.Appearance.SetAttachment((int)AttachmentPoint.Skull, true, own, UUID.Zero);
+
+            _presence.InitialAttachmentRez();
+
+            Assert.That(_presence.Appearance.GetAttachments().Select(x => x.ItemID), Is.EqualTo(new[] { own }));
+        }
+
         private SceneObjectGroup WornObject(UUID item, byte point)
         {
             SceneObjectPart part = new SceneObjectPart(_agent, PrimitiveBaseShape.CreateBox(), new Vector3(10f, 10f, 10f), Quaternion.Identity, Vector3.Zero, false) { Name = "worn" };
