@@ -176,17 +176,33 @@ A region tells the viewer its prim size limits in the `SimulatorFeatures` answer
 | Key | Value | Where it comes from |
 | --- | --- | --- |
 | `MinPrimScale` | `0.001` | The smallest size any prim dimension is given, `SceneObjectPart.MIN_PART_SCALE`, a constant that is applied wherever a size is set |
-| `MaxPrimScale` | `256` for a region made by `grid init` | The region's non-physical maximum (below) |
-| `MaxPhysPrimScale` | `10` for a region made by `grid init` | The region's physical maximum (below) |
+| `MaxPrimScale` | `256` unless the region or `[Startup]` says another | The region's non-physical size maximum (below) |
+| `MaxPhysPrimScale` | `10` unless the region or `[Startup]` says another | The region's physical size maximum (below) |
 
-**Halcyon's values stay as they are** (256 m, 10 m and 0.001 m: larger than Second Life's 64 m non-physical maximum, so existing big builds fit); announcing them changes what the viewer assumes, not what the region does. Without the announcement a viewer assumes 256 m for normal, no-mesh **and** physical prims and 0.001 m for the minimum, off Second Life.
+**Halcyon's values stay as they are** (256 m, 10 m and 0.001 m: larger than Second Life's 64 m non-physical maximum, so existing big builds fit); announcing them changes what the viewer assumes, not what the region does. (A region definition whose `nonphysical_prim_max` was a large count, such as the website toolkit's 15000, used to be held to that many metres as well: it is held to 256 now: [below](#the-size-maximums-and-the-prim-count-limit).) Without the announcement a viewer assumes 256 m for normal, no-mesh **and** physical prims and 0.001 m for the minimum, off Second Life.
 
 **What a viewer does with them.** Documented for Firestorm 7.2.5 (`lfsimfeaturehandler.cpp`, `LFSimFeatureHandler::setSupportedFeatures`; `llworld.cpp`, `LLWorld::refreshLimits`): `MaxPrimScale` sets both the normal and the no-mesh maximum, `MinPrimScale` the minimum, `MaxPhysPrimScale` the physical one. **The edit tool and the object panel clamp to `MaxPrimScale` and `MinPrimScale` only** (`llmanipscale.cpp`, `get_default_max_prim_scale`; `llpanelobject.cpp`, the spinner limits); `MaxPhysPrimScale` is read only by the Region/Estate floater, which displays it (`llfloaterregioninfo.cpp`). So **a builder's edit tool lets a physical prim be dragged to 256 m**; the announcement cannot make it stop at 10 m, which is a property of the viewer. The same keys are read from the `OpenRegionInfo` event-queue message, which Halcyon does not send.
 
 **What the region enforces, and where** (the announcement is only as true as this; read from the code for 10.0):
 
 - A viewer's **resize of a whole object** applies the non-physical maximum, and the physical maximum for a physical part, to the requested size. A viewer's **resize of one part** applies the non-physical maximum; its physical clamp is applied to a copy after the part has been resized, so **a single physical part can be resized past `MaxPhysPrimScale`** (a defect, recorded for the owner). A **script** (`llSetScale`, `PRIM_SIZE`) is held to both, the physical one when the root is physical, and `llSetStatus(STATUS_PHYSICS, TRUE)` refuses an object over it; the viewer's own physical checkbox has no size check. **Rezzing** applies the minimum always and the non-physical maximum only with `ClampPrimSize` on; an object from inventory, an archive or storage over a maximum is accepted as it is, and nothing already larger is ever shrunk. No limit applies to the size of a whole link set.
-- **A region's maximums come from its definition.** `nonphysical_prim_max` and `physical_prim_max` of the region definition (a region file, or the admin API's `nonphysicalPrimMax` and `physicalPrimMax`; `grid init` and the Compose test grid write 256 and 10) are what the region enforces and announces. **`nonphysical_prim_max` is also the region's prim-count limit** (`RegionInfo.PrimLimit`: the land impact a region and its parcels may hold, 45000 when the definition has none), and `physical_prim_max` is limited by it. A definition that sets neither therefore gets a 45000 m maximum for both (a physical maximum of 0 falls back to the count limit), and **`[Startup] NonPhysicalPrimMax` and `PhysicalPrimMax` do not take effect**, because the region always has a definition value above zero to prefer. This is how the code behaves today and what the announcement reports; whether to separate the size from the count is the owner's decision.
+- **The size maximums and the prim count limit are two settings.** Until 10.0 they were one number, and the section below says what changed.
+
+### The size maximums, and the prim count limit
+
+| What | Setting | Default | Meaning |
+| --- | --- | --- | --- |
+| The largest non-physical prim, in metres on any axis | the region file's `max_prim_size`, else `[Startup] NonPhysicalPrimMax` | 256 | **A size.** Announced as `MaxPrimScale`; enforced as above |
+| The largest physical prim, in metres on any axis | the region file's `physical_prim_max`, else `[Startup] PhysicalPrimMax` | 10 | **A size.** Announced as `MaxPhysPrimScale` |
+| The number of prims the region holds | the region file's `nonphysical_prim_max` (the admin API's `nonphysicalPrimMax`) | 45000 | **A count, in spite of the name.** A parcel's capacity is its share of the region's area times it |
+
+**Precedence for a size:** the region's key where it is above 0, else the `[Startup]` setting where it is above 0 (a 0 or less there is not a size), else the built-in 256 and 10. A size never depends on the count limit, and the count never on a size. The announcement and the enforcement read the same two numbers (`Scene.m_maxNonphys`, `m_maxPhys`), so a viewer is told what the region holds it to.
+
+**The count is the only number the viewer is told for how many prims fit.** The parcel's properties carry `MaxPrims` (the parcel's capacity: its share of the region's area times the count limit) and `SimWideMaxPrims` (the same over the owner's parcels in the region), and a rez that would take the region above the count is refused (`CheckLandImpact`), all from `RegionInfo.PrimLimit`. `[Economy] ObjectCapacity` (the economy data message) and the region statistics message carry their own 45000 and are not read from the count limit; the viewer shows neither as a limit.
+
+**The name `nonphysical_prim_max` is misleading and is kept on purpose.** Existing region definitions, the website toolkit's among them (`nonphysical_prim_max="15000"`), say the count by it. It is the key to set for a count, and it will be renamed in 11.0 (a rename inside 10.x would warn every grid whose toolkit writes it, and the toolkit cannot change what it writes). `grid init` and the Compose test grid write no prim limits at all, so the defaults apply: a count of 45000 and sizes of 256 m and 10 m. A region file written by an earlier `grid init` or copied from the Compose test grid says `nonphysical_prim_max = "256"`, which is a count of 256 prims for the whole region: delete the line.
+
+**A region that relied on prims larger than 256 m** (or physical prims over 10 m) sets `max_prim_size` and `physical_prim_max` in its region file, or `[Startup] NonPhysicalPrimMax` and `PhysicalPrimMax` for every region of the process. The admin API's region definition has `physicalPrimMax` (a size) and carries no per-region non-physical size: use the `[Startup]` setting for it.
 
 ## Export permission and `ExportSupported`
 

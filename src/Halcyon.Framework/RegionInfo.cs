@@ -628,7 +628,7 @@ namespace Halcyon.Framework
         /// <summary>
         /// The most prims the region holds (its prim COUNT limit): a parcel's capacity is its share of the region's area times this. Set by the region file's
         /// <c>nonphysical_prim_max</c> and, for a scenic region, by the product rules. The key's name is misleading, it is a count and not a size, and is kept
-        /// because existing region definitions say <c>nonphysical_prim_max="15000"</c> and mean the count (it is renamed in 11.0). The sizes are
+        /// because existing region definitions say <c>nonphysical_prim_max="15000"</c> and mean the count (it will be renamed in 11.0). The sizes are
         /// <see cref="MaxPrimSize"/> and <see cref="MaxPhysPrimSize"/>.
         /// </summary>
         public int PrimLimit

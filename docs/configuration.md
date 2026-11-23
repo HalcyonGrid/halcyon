@@ -77,8 +77,8 @@ How the process starts and the settings that belong to no one module.
 | `physical_prim` | `true` | Allow prims to be physical. |
 | `see_into_this_sim_from_neighbor` | `true` | Let avatars in neighbouring regions see into this one. |
 | `MaxRootAgents` | `100` | The most avatars a region admits at once. |
-| `NonPhysicalPrimMax` | `256` | Maximum size on any axis of a non-physical prim. **A region's own definition decides in practice**: see [Prim limits](viewer-support.md#prim-limits-per-region-handoff-brief-53) for what a region enforces and announces. Announced to viewers per region as `OpenSimExtras.MaxPrimScale`. |
-| `PhysicalPrimMax` | `10` | Maximum size on any axis of a physical prim. As above; announced per region as `OpenSimExtras.MaxPhysPrimScale` (a viewer's edit tool does not read it). |
+| `NonPhysicalPrimMax` | `256` | Maximum **size** in metres on any axis of a non-physical prim, for every region of the process. A region file's own `max_prim_size` replaces it where above 0; a value of 0 or less here means 256. It is not the number of prims a region holds (that is the region file's `nonphysical_prim_max`). Announced to viewers per region as `OpenSimExtras.MaxPrimScale`: [Prim limits](viewer-support.md#prim-limits-per-region-handoff-brief-53). |
+| `PhysicalPrimMax` | `10` | Maximum **size** in metres on any axis of a physical prim. A region file's own `physical_prim_max` replaces it where above 0; a value of 0 or less here means 10. Announced per region as `OpenSimExtras.MaxPhysPrimScale` (a viewer's edit tool does not read it). |
 | `ClampPrimSize` | `false` | Clamp prims to the size maximums (also on for a region whose file sets `clamp_prim_size`). The sample notes this is not applied consistently. |
 | `MinimumTimeBeforePersistenceConsidered` | `60` | Seconds a changed object waits before the next backup sweep considers it. |
 | `MaximumTimeBeforePersistenceConsidered` | `600` | Seconds after which a changed object is written in the next sweep whatever else is happening. |
@@ -526,7 +526,7 @@ Tells scripts the region has finished starting.
 
 ## [SimulatorFeatures]
 
-What the simulator tells viewers it supports (the `SimulatorFeatures` capability). Besides the keys below, each region announces its own prim limits (`MinPrimScale`, `MaxPrimScale`, `MaxPhysPrimScale`) and its currency symbol (`currency`), read from the region when a viewer asks: see [Prim limits](viewer-support.md#prim-limits-per-region-handoff-brief-53) and [The currency symbol](#the-currency-symbol).
+What the simulator tells viewers it supports (the `SimulatorFeatures` capability). Besides the keys below, each region announces its own prim size limits (`MinPrimScale`, `MaxPrimScale`, `MaxPhysPrimScale`) and its currency symbol (`currency`), read from the region when a viewer asks: see [Prim limits](viewer-support.md#prim-limits-per-region-handoff-brief-53) and [The currency symbol](#the-currency-symbol).
 
 | Key | Default | What it does |
 | --- | --- | --- |
@@ -641,7 +641,7 @@ The in-world economy (`AvatarCurrency`). Prices are in the grid's currency units
 | `CurrencySymbol` | `hal$` | The symbol shown beside amounts in the region's messages and announced to viewers as `OpenSimExtras.currency` (the viewer then shows it in place of its own `OS$` for every price in world). **The user server's `currency_symbol` must say the same**: [The currency symbol](#the-currency-symbol). Environment: `HALCYON__ECONOMY__CURRENCYSYMBOL`. |
 | `CurrencyAccount` | `efbfe4e6-95c2-4af3-9d27-25a35c2fd575` | The avatar UUID that receives fees. |
 | `MinDebugMoney` | `Int32.MinValue` | Debt a debug account may run to. |
-| `ObjectCapacity` | `45000` | Default prim limit of a region, used for pricing. |
+| `ObjectCapacity` | `45000` | The region's prim capacity as the money module reports it (the economy data message). It does not set a region's prim count limit, which is the region file's `nonphysical_prim_max`. |
 | `PriceUpload` | `0` | Fee to upload textures, animations and so on. |
 | `PriceGroupCreate` | `-1` | Fee to create a group. Zero and below (the default, `-1`, included) mean free; only a value above 0 charges, and with no money anywhere in the grid yet nobody can then create a group. |
 | `PriceEnergyUnit` | `100` | Price of an energy unit. |
@@ -901,9 +901,11 @@ older XML form has the same names as attributes of `<Config>`. Defaults apply to
 | `external_host_name` | `127.0.0.1` | The host name viewers and neighbours use to reach it. |
 | `outside_ip` | none | The address viewers send UDP to, when it differs from `external_host_name`: **an IPv4 address or a DNS name**. A name is resolved by the region, once each time it registers with the grid server (at start-up, and when the region is brought online inside its process), and the grid server, neighbours and viewers are only ever sent the address it gave: a viewer is told a region's address as four bytes, so only an IPv4 address can reach it. The name must resolve to **exactly one IPv4 address** (IPv6 records beside it are ignored; none, or two, and the region does not start or come online, with a message that names the key and not the value). Nothing resolves it again while the region runs: an address that changes ends every viewer's circuit anyway, and the region picks it up at its next registration. A name that resolves to a private, loopback, link-local or carrier-grade NAT address is a warning, once for each registration (split-horizon DNS in a container looks like that). The value is checked at start-up whichever form it takes: an IPv6 address, a port, a URL or a name with spaces stops the simulator. Never a viewer-facing URL: that is `[Network] public_url`. |
 | `master_avatar_uuid`, `master_avatar_first`, `master_avatar_last`, `master_avatar_pass` | none, `Test`, `User`, `test` | The region's master avatar; the password is used only when no `master_avatar_uuid` is given. |
-| `nonphysical_prim_max`, `physical_prim_max` | `0` | The region's largest prim size on any axis, non-physical and physical (`grid init` writes 256 and 10), announced to viewers as `MaxPrimScale` and `MaxPhysPrimScale`. **Read [Prim limits](viewer-support.md#prim-limits-per-region-handoff-brief-53) before relying on `0` or on `[Startup]`**: `nonphysical_prim_max` is also the region's prim-count limit, and a region that sets none is not held to `[Startup] NonPhysicalPrimMax` and `PhysicalPrimMax`. |
-| `clamp_prim_size` | `false` | Clamp prims to those maximums in this region. |
-| `object_capacity` | `0` | The most objects the region holds; 0 uses the built-in limit. |
+| `nonphysical_prim_max` | `0` (the default count, 45000) | **The region's prim COUNT limit, not a size, in spite of its name**: the most prims the region holds, of which a parcel has its share of the region's area (`PrimLimit`). The name is historic and **will be renamed in 11.0**; existing region definitions, the website toolkit's included (`nonphysical_prim_max="15000"`), mean the count by it and it keeps that meaning. 0 or absent is the default, 45000; a scenic region (`region_product` 3) is held to 5000. `grid init` and the Compose test grid write none. |
+| `max_prim_size` | `0` | The largest **size** in metres on any axis of a non-physical prim in this region. 0 or absent: `[Startup] NonPhysicalPrimMax` (256). Announced to viewers as `MaxPrimScale`. It does not depend on `nonphysical_prim_max`. |
+| `physical_prim_max` | `0` | The largest **size** in metres on any axis of a physical prim in this region. 0 or absent: `[Startup] PhysicalPrimMax` (10). Announced to viewers as `MaxPhysPrimScale`. It does not depend on `nonphysical_prim_max`. |
+| `clamp_prim_size` | `false` | Clamp prims to the size maximums in this region. |
+| `object_capacity` | `0` | Limits nothing (no code applies it): the region's prim count limit is `nonphysical_prim_max`. Kept because region definitions carry it. |
 | `region_product` | `0` | Region type: 1 full, 2 ocean or strait, 3 scenic, 4 plus. |
 | `region_access` | `0` | 0 anyone, 1 only Plus users. |
 
