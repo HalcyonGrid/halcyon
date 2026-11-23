@@ -129,6 +129,11 @@ namespace Halcyon.Framework.Communications
                     case UnicodeCategory.DecimalDigitNumber:
                         hasLetterOrDigit = true;
                         break;
+                    default:
+                        // The generated data may be newer than the runtime's tables: a character the widening added is a letter even where .NET calls it unassigned.
+                        if (NameCharacters.IsAddedLetter(rune))
+                            hasLetterOrDigit = true;
+                        break;
                 }
             }
 

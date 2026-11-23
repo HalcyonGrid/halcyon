@@ -157,6 +157,19 @@ namespace Halcyon.Framework.Tests
             Assert.That(AccountRules.IsValidName(U(Enumerable.Repeat(0x20BB7, 33).ToArray())), Is.False, "33 are one too many");
         }
 
+        [TestCase(0x33479, "the last Unified_Ideograph of Unicode 18.0.0 (this runtime's tables are older: it is unassigned to .NET)")]
+        [TestCase(0x323B0, "the first of Extension J")]
+        [TestCase(0x1B168, "KATAKANA LETTER SMALL ARCHAIC YE (Unicode 18)")]
+        public void ACharacterOfTheWideningThatTheRuntimesTablesDoNotKnowYetStillCountsAsALetter(int codePoint, string what)
+        {
+            // AccountRules wants one letter or digit in a part, and the runtime's Unicode data may be older than the generated data: a name made only of the newest characters is a name, not "no letter".
+            Assert.That(NameCharacters.IsAllowedInAccountName(new Rune(codePoint)), Is.True, what);
+            Assert.That(AccountRules.IsValidName(U(codePoint)), Is.True, what);
+            Assert.That(AccountRules.IsValidFirstName(U(codePoint, codePoint)), Is.True, what);
+            Assert.That(Halcyon.Data.PickerNameText.Clean(U(codePoint, 0x7530)), Is.EqualTo(U(codePoint, 0x7530)), "the people search keeps it as it keeps the rest of a name");
+            Assert.That(Halcyon.Data.PickerNameText.SearchableCharacters(U(codePoint, codePoint)), Is.EqualTo(2), "and counts it as a letter");
+        }
+
         [Test]
         public void TheWideningStillRefusesWhatTheServerNeedsRefused()
         {

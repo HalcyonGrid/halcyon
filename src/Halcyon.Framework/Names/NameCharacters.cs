@@ -20,6 +20,15 @@ namespace Halcyon.Framework.Names
             return InRanges(UnicodeNameData.IdentifierRanges, rune.Value) || InRanges(UnicodeNameData.ProfileAdditionRanges, rune.Value);
         }
 
+        /// <summary>
+        /// Whether the character is one the widening added (a Unified_Ideograph or a letter of the small and historic kana blocks): always a letter, though the runtime's own Unicode tables may be older than the
+        /// generated data and call the newest of them unassigned. A name made of them alone is a name, and the people search keeps them.
+        /// </summary>
+        public static bool IsAddedLetter(Rune rune)
+        {
+            return InRanges(UnicodeNameData.ProfileAdditionRanges, rune.Value);
+        }
+
         /// <summary>Whether the character has the Unicode property Default_Ignorable_Code_Point: it draws nothing, so a name with it looks like the name without it.</summary>
         public static bool IsDefaultIgnorable(Rune rune)
         {
