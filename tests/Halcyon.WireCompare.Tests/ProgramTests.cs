@@ -67,6 +67,96 @@ namespace Halcyon.WireCompare.Tests
             Assert.That(o, Does.Contain("walk-wall"));
         }
 
+        private static string Git(string directory, params string[] args)
+        {
+            System.Diagnostics.ProcessStartInfo start = new System.Diagnostics.ProcessStartInfo("git") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, WorkingDirectory = directory };
+            foreach (string a in new[] { "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false" }.Concat(args))
+                start.ArgumentList.Add(a);
+            using System.Diagnostics.Process p = System.Diagnostics.Process.Start(start);
+            string text = p.StandardOutput.ReadToEnd().Trim();
+            p.WaitForExit();
+            Assert.That(p.ExitCode, Is.Zero, "git " + string.Join(" ", args));
+            return text;
+        }
+
+        private string MakeRepository(string name, bool halcyon)
+        {
+            string root = Path.Combine(_dir, name);
+            Directory.CreateDirectory(Path.Combine(root, "artifacts", "bin"));
+            if (halcyon)
+                File.WriteAllText(Path.Combine(root, "Halcyon.slnx"), "<Solution />");
+            Git(root, "init", "-q");
+            File.WriteAllText(Path.Combine(root, "file.txt"), name);
+            Git(root, "add", "file.txt");
+            Git(root, "commit", "-q", "-m", name);
+            return root;
+        }
+
+        [Test]
+        public void The_default_halcyon_commit_is_the_one_of_the_repository_the_tool_is_in_and_never_the_one_it_is_run_from()
+        {
+            string toolRepo = MakeRepository("toolrepo", halcyon: true);
+            string otherRepo = MakeRepository("otherrepo", halcyon: false);
+            string toolCommit = Git(toolRepo, "rev-parse", "--short", "HEAD");
+            string otherCommit = Git(otherRepo, "rev-parse", "--short", "HEAD");
+            Assert.That(toolCommit, Is.Not.EqualTo(otherCommit));
+
+            string capture = WriteCapture();
+            string output = Path.Combine(_dir, "sig.jsonl");
+            string oldDirectory = Directory.GetCurrentDirectory();
+            string oldTool = Program.ToolDirectory;
+            try
+            {
+                Directory.SetCurrentDirectory(otherRepo);
+                Program.ToolDirectory = Path.Combine(toolRepo, "artifacts", "bin");
+                var (code, _, e) = Run("reduce", capture, "--scenario", "a", "--grid", "halcyon", "--run", "1", "-o", output);
+                Assert.That(code, Is.Zero, e);
+            }
+            finally
+            {
+                Directory.SetCurrentDirectory(oldDirectory);
+                Program.ToolDirectory = oldTool;
+            }
+
+            Assert.That(SignatureReader.Read(new StringReader(File.ReadAllText(output))).Header.HalcyonCommit, Is.EqualTo(toolCommit));
+        }
+
+        [Test]
+        public void A_tool_that_is_not_in_a_halcyon_work_tree_refuses_to_guess_the_commit()
+        {
+            string elsewhere = MakeRepository("notahalcyon", halcyon: false);
+            string capture = WriteCapture();
+            string output = Path.Combine(_dir, "sig.jsonl");
+            string oldTool = Program.ToolDirectory;
+            try
+            {
+                Program.ToolDirectory = Path.Combine(elsewhere, "artifacts", "bin");
+                var (code, _, e) = Run("reduce", capture, "--scenario", "a", "--grid", "halcyon", "--run", "1", "-o", output);
+                Assert.That(code, Is.EqualTo(2));
+                Assert.That(e, Does.Contain("--halcyon-commit"));
+                Assert.That(File.Exists(output), Is.False);
+
+                // Given the commit, or for a grid that is not a Halcyon one, nothing is looked up at all.
+                Assert.That(Run("reduce", capture, "--scenario", "a", "--grid", "halcyon", "--run", "1", "--halcyon-commit", "abc1234", "-o", output).code, Is.Zero);
+                Assert.That(Run("reduce", capture, "--scenario", "a", "--grid", "sl", "--run", "1", "-o", Path.Combine(_dir, "sl.jsonl")).code, Is.Zero);
+            }
+            finally
+            {
+                Program.ToolDirectory = oldTool;
+            }
+        }
+
+        [Test]
+        public void Reduce_makes_the_folder_of_its_output_and_leaves_no_part_file_behind()
+        {
+            string capture = WriteCapture();
+            string output = Path.Combine(_dir, "signatures", "deeper", "sig.jsonl");
+            var (code, _, e) = Run("reduce", capture, "--scenario", "a", "--grid", "sl", "--run", "1", "-o", output);
+            Assert.That(code, Is.Zero, e);
+            Assert.That(File.Exists(output));
+            Assert.That(Directory.GetFiles(Path.GetDirectoryName(output)), Is.EqualTo(new[] { output }));
+        }
+
         [Test]
         public void Reduce_takes_a_port_and_a_viewer_build()
         {

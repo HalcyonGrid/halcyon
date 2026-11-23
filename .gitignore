@@ -276,3 +276,7 @@ mise.local.toml
 # Local working directory for running the servers from the editor
 /run/
 __pycache__/
+
+# A raw packet capture is a live credential (docs/wire-comparison.md): never added by accident
+*.pcap
+*.pcapng

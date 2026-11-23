@@ -28,6 +28,9 @@ namespace Halcyon.WireCompare
 NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-comparison.md.
 ";
 
+        /// <summary>Where the tool is running from: the repository whose commit a Halcyon run is stamped with is the one that contains this directory. Only the tests set it.</summary>
+        internal static string ToolDirectory { get; set; } = AppContext.BaseDirectory;
+
         private static readonly string[] LaterVerbs = { "compare", "run", "drive", "viewer", "trigger" };
 
         public static int Main(string[] args)
@@ -194,7 +197,17 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
                 return 2;
             }
 
-            commit ??= grid == "halcyon" ? CurrentCommit() : "none";
+            if (commit == null && grid == "halcyon")
+            {
+                commit = CurrentCommit();
+                if (commit == null)
+                {
+                    error.WriteLine("The commit of the Halcyon grid cannot be taken from here: this tool is not running from a Halcyon work tree (a directory with Halcyon.slnx and a .git). Give --halcyon-commit.");
+                    return 2;
+                }
+            }
+
+            commit ??= "none";
 
             string capturePath = a.Positional[0];
             if (Path.GetFullPath(capturePath) == Path.GetFullPath(outputPath))
@@ -220,6 +233,9 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
             int records;
             try
             {
+                string parent = Path.GetDirectoryName(Path.GetFullPath(outputPath));
+                if (!string.IsNullOrEmpty(parent))
+                    Directory.CreateDirectory(parent);
                 using (stream)
                 using (StreamWriter writer = new StreamWriter(partial, false, new UTF8Encoding(false), 1 << 16))
                 {
@@ -323,24 +339,49 @@ NAME and LABEL are lower-case letters, digits, '.', '_' or '-'. See docs/wire-co
             return CaptureHelper.Run(new CaptureRequest { Scenario = a.Get("--scenario"), Grid = a.Get("--grid"), Run = run, Directory = a.Get("--dir"), Port = port, Interface = a.Get("--iface") ?? "any" }, output, error);
         }
 
-        /// <summary><c>git rev-parse --short HEAD</c> of the repository the tool runs from, or "unknown".</summary>
+        /// <summary>
+        /// The directory above <paramref name="start"/> (or <paramref name="start"/> itself) that is the root of a Halcyon work tree: it has <c>Halcyon.slnx</c> and a <c>.git</c> (a directory, or the file a
+        /// linked work tree has). Null when there is none: a tool copied elsewhere does not know a Halcyon commit.
+        /// </summary>
+        internal static string HalcyonRepositoryAbove(string start)
+        {
+            string current = start;
+            while (!string.IsNullOrEmpty(current))
+            {
+                if (File.Exists(Path.Combine(current, "Halcyon.slnx")) && (Directory.Exists(Path.Combine(current, ".git")) || File.Exists(Path.Combine(current, ".git"))))
+                    return current;
+                current = Path.GetDirectoryName(current.TrimEnd(Path.DirectorySeparatorChar));
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// <c>git rev-parse --short HEAD</c> of the Halcyon work tree the tool itself is in (never the directory it is run from, which may be another repository whose HEAD would be stamped on a
+        /// Halcyon run), or null when the tool is not in one or git fails.
+        /// </summary>
         private static string CurrentCommit()
         {
+            string root = HalcyonRepositoryAbove(ToolDirectory);
+            if (root == null)
+                return null;
             try
             {
-                ProcessStartInfo start = new ProcessStartInfo("git") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+                ProcessStartInfo start = new ProcessStartInfo("git") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, WorkingDirectory = root };
+                start.ArgumentList.Add("-C");
+                start.ArgumentList.Add(root);
                 start.ArgumentList.Add("rev-parse");
                 start.ArgumentList.Add("--short");
                 start.ArgumentList.Add("HEAD");
                 using Process p = Process.Start(start);
                 string text = p.StandardOutput.ReadToEnd().Trim();
                 if (!p.WaitForExit(5000) || p.ExitCode != 0)
-                    return "unknown";
-                return SignatureWriter.IsCommit(text) ? text : "unknown";
+                    return null;
+                return SignatureWriter.IsCommit(text) ? text : null;
             }
             catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
             {
-                return "unknown";
+                return null;
             }
         }
     }

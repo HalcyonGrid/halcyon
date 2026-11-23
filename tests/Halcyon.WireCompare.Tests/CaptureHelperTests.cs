@@ -55,6 +55,54 @@ namespace Halcyon.WireCompare.Tests
         }
 
         [Test]
+        public void Every_directory_the_helper_creates_is_0700_and_one_that_existed_is_left_alone()
+        {
+            FakeProgram("dumpcap", "exit 0");
+            UnixFileMode before = File.GetUnixFileMode(_root);
+            string top = Path.Combine(_root, "wire", "run", "captures");
+            CaptureHelper.Prepare(Request(top), _bin, isPrivileged: false, DateTime.UtcNow);
+            UnixFileMode priv = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+            foreach (string level in new[] { Path.Combine(_root, "wire"), Path.Combine(_root, "wire", "run"), top })
+                Assert.That(File.GetUnixFileMode(level), Is.EqualTo(priv), level);
+            Assert.That(File.GetUnixFileMode(_root), Is.EqualTo(before), "a directory that was there is not touched");
+        }
+
+        [Test]
+        public void Every_new_level_is_private_even_when_the_umask_would_leave_it_open()
+        {
+            FakeProgram("dumpcap", "exit 0");
+            string top = Path.Combine(_root, "u", "v", "captures");
+            int old = Umask(0);
+            try
+            {
+                CaptureHelper.Prepare(Request(top), _bin, isPrivileged: false, DateTime.UtcNow);
+            }
+            finally
+            {
+                Umask(old);
+            }
+
+            UnixFileMode priv = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+            foreach (string level in new[] { Path.Combine(_root, "u"), Path.Combine(_root, "u", "v"), top })
+                Assert.That(File.GetUnixFileMode(level), Is.EqualTo(priv), level);
+        }
+
+        [System.Runtime.InteropServices.DllImport("libc", EntryPoint = "umask")]
+        private static extern int Umask(int mask);
+
+        [Test]
+        public void A_second_capture_of_the_same_run_in_the_same_second_is_refused_with_a_message_and_no_stack_trace()
+        {
+            FakeProgram("dumpcap", "exit 0");
+            string dir = Path.Combine(_root, "captures");
+            DateTime now = new DateTime(2026, 11, 22, 18, 30, 5, DateTimeKind.Utc);
+            CaptureHelper.Prepare(Request(dir), _bin, false, now);
+            CaptureRefusedException refused = Assert.Throws<CaptureRefusedException>(() => CaptureHelper.Prepare(Request(dir), _bin, false, now));
+            Assert.That(refused.Message, Does.Contain("already exists"));
+            Assert.That(refused.Message, Does.Not.Contain(dir), "the refusal is fixed text");
+        }
+
+        [Test]
         public void Dumpcap_is_preferred_and_gets_the_udp_port_filter_and_the_interface()
         {
             FakeProgram("dumpcap", "exit 0");
