@@ -445,18 +445,6 @@ The viewer UDP connection. Throttle rates are bytes per second; the sample does 
 | `RecyclePackets` | `true` | Reuse packet objects instead of allocating. |
 | `RecycleDataBlocks` | `true` | Reuse packet data blocks. |
 
-## [Statistics.Binary]
-
-Binary packet statistics, off unless `enabled` is set.
-
-| Key | Default | What it does |
-| --- | --- | --- |
-| `enabled` | `false` | Collect binary statistics. |
-| `collect_packet_headers` | `false` | Record each packet's header. |
-| `packet_headers_period_seconds` | none | Only its presence matters: when set, `region_stats_period_seconds` is read (the code tests this key and reads that one). |
-| `region_stats_period_seconds` | none | How long one statistics file covers. |
-| `stats_dir` | none | The directory the files go in. |
-
 ## [SceneView]
 
 | Key | Default | What it does |
@@ -886,6 +874,7 @@ Ignored settings do no harm and are not an error, except where noted.
 | `[Startup] console = "rest"`; `[Network] console_port`, `ConsoleAllowedOrigin`; `[JWT] enabled` | One warning each when the simulator or the user server starts. They configured the remote console and the user server's JWT issuing, which are removed with the XML-RPC remote admin (ADR 0019, breaking, no compatibility shim); the [admin API](admin-api.md) replaces them: `POST /v1/auth/login` or a service token, and the typed routes for the operator's tasks ([there is no remote console](admin-api.md#there-is-no-remote-console)). `"rest"` gets the local console. The keys are not read at all in the release after this one. |
 | `ssl_public_certificate`, `ssl_private_certificate` in `UserServer_Config.xml`, `GridServer_Config.xml` and `MessagingServer_Config.xml` | One warning each when a grid server reads its file, naming the file. They were the JWT signing and verifying certificates. Delete them. |
 | `[Startup] Stats_URI` | Ignored with one warning for one release (ADR 0038, brief 45). It named a path at which the simulator served its statistics as JSON; that JSON, the path made from the simulator's secret and the console's `show stats` are removed. Statistics are exported as metrics over OTLP (`[Metrics] otlp_endpoint`, [metrics.md](metrics.md)). |
+| `[Statistics.Binary]` (the whole section: `enabled`, `collect_packet_headers`, `packet_headers_period_seconds`, `region_stats_period_seconds`, `stats_dir`) | Ignored with one warning for the section, however many keys it holds (owner, 2026-11-22; no compatibility alias). It wrote each packet's time, circuit code, type and size to binary files that nothing read; the writer is deleted, with the console's `debug packet`. Delete the section; the rest of `[Statistics]` is unchanged. See [upgrading.md](upgrading.md#packet-logging-is-retired-debug-packet-and-statisticsbinary-handoff-brief-65-r7). |
 | `[Network] SSLCertFile` | Ignored with one warning for one release (owner, 2026-11-16). It verified the remote console's and remote admin's JWTs, which are removed (ADR 0019). |
 | `[Network] http_listener_ssl`, `http_listener_sslport`, `http_listener_cn`, `http_listener_ssl_cert`, `http_listener_ssl_passwd`, `https_ssl_protocol` | Ignored with one warning each (ADR 0030, breaking, no compatibility shim; no value is quoted: one is a password). They configured a second, HTTPS listener in the region, which the spike of 2026-11-15 showed cannot work on Linux (the handshake fails and nothing is logged: the managed `HttpListener` there cannot be given a certificate), and which on Windows needed a certificate bound with `netsh http add sslcert`. **The simulator does no TLS itself.** Put a TLS-terminating proxy in front of the region's `http_listener_port` and set `[Network] public_url` to the address viewers reach it at (`https://...`); Caddy does this, with certificates from an ACME authority, in the Compose grid. `--convert-config` leaves these six lines out of its output, commented, with a note. The keys are not read at all in the release after this one. |
 | `[AdminApi] console_passthrough` | One warning when the simulator, the user server or the grid server starts, whatever the value, and no error. **Removed** (ADR 0037 decision 14, handoff brief 43 stage 5): the console routes it switched are gone, so it switches nothing; delete the line. See [upgrading.md](upgrading.md#the-remote-console-is-removed-handoff-brief-43-stage-5). |
@@ -1101,7 +1090,7 @@ Compared on 2026-11-15.
 
 **Read by the code and absent from the sample**
 
-- Whole sections: `[ClientStack.LindenUDP]` (the throttle rates and UDP tuning), `[Concierge]`, `[Statistics.Binary]`,
+- Whole sections: `[ClientStack.LindenUDP]` (the throttle rates and UDP tuning), `[Concierge]`,
   `[PacketPool]`, `[LLClient]`, `[SceneView]`, `[MediaOnAPrim]`, `[RenderMaterials]`, `[RegionReady]`,
   `[AvatarFactory]`, `[BotSettings]` (a commented block now), `[FreeSwitchVoice]`, `[Thoosa]`, `[UserService]`, `[Health]`.
 - Individual keys: in `[Startup]` `AllowScriptCrossing`, `background`, `DefaultScriptEngine`, `emailmodule`, `getemailmodule`,
@@ -1118,5 +1107,4 @@ Compared on 2026-11-15.
 
 **Worth a look**
 
-- `[Statistics.Binary]`: `packet_headers_period_seconds` is only tested for; the value read is `region_stats_period_seconds`.
 - The `[Network]` keys `inventory_server_url`, `secure_inventory_server` and `use_https` are ignored.
