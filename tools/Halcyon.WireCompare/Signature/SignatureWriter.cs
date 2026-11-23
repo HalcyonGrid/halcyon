@@ -242,6 +242,10 @@ namespace Halcyon.WireCompare.Signature
 
                     break;
 
+                case FieldKind.Count:
+                    b.Append(",\"d\":").Append(Int(f.Distinct));
+                    break;
+
                 case FieldKind.Alias:
                     b.Append(",\"d\":").Append(Int(f.Distinct)).Append(",\"a\":[");
                     for (int i = 0; i < f.Aliases.Count; i++)
@@ -499,6 +503,10 @@ namespace Halcyon.WireCompare.Signature
                     shape.IntMin = min.GetDecimal();
                     shape.IntMax = max.GetDecimal();
                 }
+            }
+            else if (v.TryGetProperty("d", out _))
+            {
+                shape.Kind = FieldKind.Count;
             }
             else
             {

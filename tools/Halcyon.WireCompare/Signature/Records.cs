@@ -113,8 +113,11 @@ namespace Halcyon.WireCompare.Signature
 
     internal enum FieldKind
     {
-        /// <summary>A number kept as it is.</summary>
+        /// <summary>A number whose value is written (<c>min</c> and <c>max</c>): only for a field on the reviewed allowlist.</summary>
         Number,
+
+        /// <summary>A number whose value is never written: how many blocks have it non-zero (<c>set</c>) and how many different values it took (<c>d</c>), and nothing else.</summary>
+        Count,
 
         /// <summary>An id, written as an alias (or the name of a public constant).</summary>
         Alias,
@@ -122,7 +125,7 @@ namespace Halcyon.WireCompare.Signature
         /// <summary>Variable-length (or fixed-size) bytes: only the length.</summary>
         Bytes,
 
-        /// <summary>A field whose value is never written (a vector, a denied number): whether it is set, and nothing else.</summary>
+        /// <summary>A field whose value is never written, not even a count of its values (a vector, a number on the denylist): whether it is set, and nothing else.</summary>
         Opaque,
     }
 

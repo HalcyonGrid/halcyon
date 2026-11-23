@@ -187,12 +187,64 @@ namespace Halcyon.WireCompare.Tests
             Assert.That(flags.IsConstant, Is.True);
             Assert.That(flags.IntMin, Is.EqualTo(4660m));
             Assert.That(flags.IntMax, Is.EqualTo(4660m));
+            // The draw distance is the viewer's setting and not on the allowlist: it is counted, and its value is not in the shape at all.
             FieldShape far = Field(p[2], "AgentData", "Far");
-            Assert.That(far.IsFloat, Is.True);
-            Assert.That(far.FloatMin, Is.EqualTo(96.5));
+            Assert.That(far.Kind, Is.EqualTo(FieldKind.Count));
+            Assert.That(far.Distinct, Is.EqualTo(1));
+            Assert.That(far.FloatMin, Is.Null);
+            Assert.That(far.FloatMax, Is.Null);
             string text = SignatureWriter.ToText(f);
             Assert.That(text, Does.Not.Contain("secret"));
             Assert.That(text, Does.Not.Contain("sentence"));
+            Assert.That(text, Does.Not.Contain("96.5"));
+        }
+
+        [Test]
+        public void A_float_on_the_allowlist_is_written_with_its_shortest_form()
+        {
+            ViewerStatsPacket stats = (ViewerStatsPacket)Packet.BuildPacket(PacketType.ViewerStats);
+            stats.AgentData.AgentID = Agent;
+            stats.AgentData.SessionID = Session;
+            stats.AgentData.FPS = 59.5f;
+            stats.AgentData.Ping = 31.25f;
+            stats.AgentData.RunTime = 4321.75f;
+            stats.AgentData.SysRAM = 31_999_001;
+            stats.FailStats = new ViewerStatsPacket.FailStatsBlock { Dropped = 3 };
+            SignatureFile f = Login().Out(stats).Reduce();
+            PacketRecord p = Packets(f)[1];
+            FieldShape fps = Field(p, "AgentData", "FPS");
+            Assert.That(fps.Kind, Is.EqualTo(FieldKind.Number));
+            Assert.That(fps.IsFloat, Is.True);
+            Assert.That(fps.FloatMin, Is.EqualTo(59.5));
+            Assert.That(Field(p, "FailStats", "Dropped").IntMin, Is.EqualTo(3m));
+            Assert.That(Field(p, "AgentData", "RunTime").Kind, Is.EqualTo(FieldKind.Count), "the session's run time is not on the allowlist");
+            string text = SignatureWriter.ToText(f);
+            Assert.That(text, Does.Contain("59.5"));
+            Assert.That(text, Does.Not.Contain("4321.75"));
+            Assert.That(text, Does.Not.Contain("31999001"));
+        }
+
+        [Test]
+        public void A_number_that_is_not_on_the_allowlist_is_written_as_set_and_distinct_only()
+        {
+            MapBlockRequestPacket map = (MapBlockRequestPacket)Packet.BuildPacket(PacketType.MapBlockRequest);
+            map.AgentData.AgentID = Agent;
+            map.AgentData.SessionID = Session;
+            map.AgentData.Flags = 2;
+            map.AgentData.EstateID = 1_001_111;
+            map.PositionData.MinX = 61_237;
+            map.PositionData.MaxX = 61_299;
+            map.PositionData.MinY = 62_347;
+            map.PositionData.MaxY = 62_399;
+            SignatureFile f = Login().Out(map).Reduce();
+            PacketRecord p = Packets(f)[1];
+            foreach (string name in new[] { "MinX", "MaxX", "MinY", "MaxY" })
+                Assert.That(Field(p, "PositionData", name).Kind, Is.EqualTo(FieldKind.Opaque), name + " is a grid coordinate: denied by name too");
+            Assert.That(Field(p, "AgentData", "Flags").Kind, Is.EqualTo(FieldKind.Count));
+            string text = SignatureWriter.ToText(f);
+            foreach (string leak in new[] { "61237", "61299", "62347", "62399", "1001111" })
+                Assert.That(text, Does.Not.Contain(leak), leak);
+            Assert.That(text, Does.Contain("\"Flags\":{\"set\":1,\"d\":1}"));
         }
 
         [Test]

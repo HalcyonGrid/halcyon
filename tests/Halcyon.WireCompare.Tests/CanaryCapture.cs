@@ -42,6 +42,12 @@ namespace Halcyon.WireCompare.Tests
         /// <summary>Components of another person's position, which must not appear as text at any rounding of two decimals or more.</summary>
         public List<float> OtherPositions { get; } = new List<float>();
 
+        /// <summary>
+        /// Every numeric field of every message gets a value of its own, recorded here by message, block and field name (the names LibreMetaverse gave them; written without any list of the reducer's). The test
+        /// then fails if a value shows up in the signature for a field that is not on the reviewed allowlist, whatever the field is called.
+        /// </summary>
+        public List<Seed> Seeds { get; } = new List<Seed>();
+
         public int Skipped { get; private set; }
 
         public List<string> SkippedNames { get; } = new List<string>();
@@ -52,12 +58,8 @@ namespace Halcyon.WireCompare.Tests
 
         private int _counter;
         private readonly Random _random = new Random(4101);
-
-        /// <summary>
-        /// The numeric fields the brief names as never kept (the circuit code, every address and port) and the ones that carry a place, a handle, a chat channel or the owner's money. Written here
-        /// on its own, not read from the reducer's list, so the canary does not check the reducer against itself.
-        /// </summary>
-        public static string DeniedFieldPattern => @"(IP|Port|Address)$|^(Code|CircuitCode|ViewerCircuitCode|Handle|RegionHandle|Channel|ChatChannel|GridX|GridY|RegionX|RegionY|GlobalX|GlobalY|GlobalZ|LocationX|LocationY|LocationZ|Balance|MoneyBalance|Amount|Hash)$";
+        private string _message;
+        private string _block;
 
         public CanaryCapture()
         {
@@ -165,15 +167,18 @@ namespace Halcyon.WireCompare.Tests
                     continue;
                 Packet p;
                 byte[] wire;
+                int seedsBefore = Seeds.Count;
                 try
                 {
                     p = Packet.BuildPacket(type);
+                    _message = type.ToString();
                     Fill(p);
                     // The packet as the region puts it on the wire: zero-encoded when its header says so.
                     wire = WireBytes.Of(p, (uint)(1000 + index), reliable: p.Header.Reliable, zerocoded: p.Header.Zerocoded);
                 }
                 catch (Exception)
                 {
+                    Seeds.RemoveRange(seedsBefore, Seeds.Count - seedsBefore);
                     Skipped++;
                     SkippedNames.Add(type.ToString());
                     continue;
@@ -183,6 +188,7 @@ namespace Halcyon.WireCompare.Tests
                 if (reason != null)
                 {
                     // LibreMetaverse's own codec does not read back what it wrote for this class, so a value seeded in one field would surface in another and say nothing about the reducer.
+                    Seeds.RemoveRange(seedsBefore, Seeds.Count - seedsBefore);
                     Skipped++;
                     SkippedNames.Add(type + " (not faithful: " + reason + ")");
                     continue;
@@ -190,6 +196,7 @@ namespace Halcyon.WireCompare.Tests
 
                 if (wire.Length > 16000)
                 {
+                    Seeds.RemoveRange(seedsBefore, Seeds.Count - seedsBefore);
                     Skipped++;
                     SkippedNames.Add(type + " (too large)");
                     continue;
@@ -278,6 +285,7 @@ namespace Halcyon.WireCompare.Tests
             foreach (FieldInfo field in packet.GetType().GetFields(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
             {
                 Type t = field.FieldType;
+                _block = field.Name;
                 if (t.IsArray)
                 {
                     Type blockType = t.GetElementType();
@@ -307,9 +315,10 @@ namespace Halcyon.WireCompare.Tests
             }
         }
 
-        private bool Denied(string name)
+        private object Seed(FieldInfo f, object value)
         {
-            return System.Text.RegularExpressions.Regex.IsMatch(name, DeniedFieldPattern);
+            Seeds.Add(new Seed(_message, _block, f.Name, f.FieldType, value));
+            return value;
         }
 
         private object Value(FieldInfo f)
@@ -325,79 +334,37 @@ namespace Halcyon.WireCompare.Tests
                 return Encoding.ASCII.GetBytes(token.PadRight(48, 'x'));
             }
 
+            // Every numeric field gets a value of its own. The wide types take values that cannot turn up by chance in a signature (nine or ten digits, or a mantissa of seven or more),
+            // the narrow ones (a byte, a short) cannot be unique and are checked by where they appear instead (the test reads the shape of each field). Values end in 7 so they are not
+            // a multiple of ten: a time stamp or a size in a signature never equals one.
+            int c = _counter;
             if (t == typeof(bool))
-                return true;
+                return Seed(f, true);
             if (t == typeof(byte))
-                return (byte)(1 + _counter % 200);
+                return Seed(f, (byte)(1 + c % 200));
             if (t == typeof(sbyte))
-                return (sbyte)(1 + _counter % 100);
+                return Seed(f, (sbyte)(1 + c % 100));
             if (t == typeof(short))
-                return (short)(1 + _counter % 3000);
+                return Seed(f, (short)(12_007 + 10 * (c % 2000)));
             if (t == typeof(ushort))
-            {
-                if (Denied(f.Name))
-                {
-                    ushort v = (ushort)(61000 + _counter % 4000);
-                    Numbers.Add(v);
-                    return v;
-                }
-                return (ushort)(1 + _counter % 3000);
-            }
-
+                return Seed(f, (ushort)(16_007 + 10 * (c % 4900)));
             if (t == typeof(int))
-            {
-                if (Denied(f.Name))
-                {
-                    int v = 1_900_000_000 + _counter;
-                    Numbers.Add(v);
-                    return v;
-                }
-                return 1 + _counter % 30000;
-            }
-
+                return Seed(f, 100_000_007 + c * 70_001);
             if (t == typeof(uint))
-            {
-                if (Denied(f.Name))
-                {
-                    uint v = 3_100_000_000u + (uint)_counter;
-                    Numbers.Add(v);
-                    return v;
-                }
-                return (uint)(1 + _counter % 60000);
-            }
-
+                return Seed(f, 1_000_003_001u + (uint)(c * 99_991));
+            if (t == typeof(long))
+                return Seed(f, 4_100_000_000_000_007L + c * 1_000_003L);
             if (t == typeof(ulong))
-            {
-                if (Denied(f.Name))
-                {
-                    ulong v = 9_100_000_000_000_000_000UL + (ulong)_counter;
-                    Numbers.Add(v);
-                    return v;
-                }
-                return (ulong)(1 + _counter);
-            }
-
+                return Seed(f, 9_100_000_000_000_000_007UL + (ulong)c * 1_000_003UL);
             if (t == typeof(float))
             {
-                if (Denied(f.Name))
-                {
-                    float v = 4321.0625f + _counter;
-                    Numbers.Add((decimal)v);
-                    return v;
-                }
-                return 7.5f + _counter % 50;
+                // Seven or eight digits, several magnitudes: 0.xxxxxxx, xxx.xxxx, xxxxxx.x.
+                float scale = (c % 3) switch { 0 => 0.0001f, 1 => 1f, _ => 1000f };
+                return Seed(f, (float)((1234.5671 + c * 1.2345671) * scale));
             }
 
             if (t == typeof(double))
-            {
-                if (Denied(f.Name))
-                {
-                    double v = 8765.03125 + _counter;
-                    Numbers.Add((decimal)v);
-                    return v;
-                }
-                return 3.25 + _counter % 50;
-            }
+                return Seed(f, 98765.4321012345 + c * 0.000123456789);
             if (t == typeof(Vector3))
                 return new Vector3(Other(), Other(), Other());
             if (t == typeof(Vector3d))
@@ -408,5 +375,14 @@ namespace Halcyon.WireCompare.Tests
                 return new Quaternion(0.5f, 0.5f, 0.5f, 0.5f);
             return Activator.CreateInstance(t);
         }
+    }
+
+    /// <summary>A value the canary put in one field of one message: the names are LibreMetaverse's.</summary>
+    internal sealed record Seed(string Message, string Block, string Field, Type FieldType, object Value)
+    {
+        public string Key => Message + "." + Block + "." + Field;
+
+        /// <summary>True for the types whose values are wide enough to be unique and so to be searched for as text.</summary>
+        public bool IsWide => FieldType != typeof(bool) && FieldType != typeof(byte) && FieldType != typeof(sbyte) && FieldType != typeof(short);
     }
 }

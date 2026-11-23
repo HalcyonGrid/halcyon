@@ -30,6 +30,9 @@ namespace Halcyon.WireCompare.Signature
         public int MaxPackets { get; init; } = Limits.MaxPackets;
 
         public int MaxAliasSlots { get; init; } = Limits.MaxAliasSlots;
+
+        /// <summary>Which numbers are written as values. The reviewed allowlist; only the tests that check the checks give another.</summary>
+        internal NumberPolicy Policy { get; init; } = NumberPolicy.Default;
     }
 
     /// <summary>
@@ -50,7 +53,7 @@ namespace Halcyon.WireCompare.Signature
             ArgumentNullException.ThrowIfNull(options);
 
             SignatureFile file = new SignatureFile();
-            ReducerState state = new ReducerState(options.MaxAliasSlots);
+            ReducerState state = new ReducerState(options.MaxAliasSlots, options.Policy);
             Dictionary<Endpoint, int> circuits = new Dictionary<Endpoint, int>();
             long? start = null;
             int decodeFailures = 0;

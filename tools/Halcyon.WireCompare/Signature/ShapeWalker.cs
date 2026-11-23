@@ -11,10 +11,14 @@ namespace Halcyon.WireCompare.Signature
     /// <summary>What the walk of one packet may learn from and change: the aliases, the owner's agent id and the own avatar's local id on each circuit.</summary>
     internal sealed class ReducerState
     {
-        public ReducerState(int maxAliasSlots)
+        public ReducerState(int maxAliasSlots, NumberPolicy policy = null)
         {
             Aliases = new AliasTable(maxAliasSlots);
+            Policy = policy ?? NumberPolicy.Default;
         }
+
+        /// <summary>Which numbers are written as values: the reviewed allowlist, except in a test that checks the checks.</summary>
+        public NumberPolicy Policy { get; }
 
         public AliasTable Aliases { get; }
 
@@ -42,13 +46,14 @@ namespace Halcyon.WireCompare.Signature
             public FieldKind[] Kinds;
         }
 
-        private static readonly ConcurrentDictionary<Type, BlockInfo[]> Cache = new ConcurrentDictionary<Type, BlockInfo[]>();
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<NumberPolicy, ConcurrentDictionary<Type, BlockInfo[]>> Caches = new();
         private const int DistinctCap = 1024;
 
-        private static BlockInfo[] InfoOf(Type packetType)
+        private static BlockInfo[] InfoOf(Type packetType, NumberPolicy policy)
         {
-            return Cache.GetOrAdd(packetType, t =>
+            return Caches.GetValue(policy, _ => new ConcurrentDictionary<Type, BlockInfo[]>()).GetOrAdd(packetType, t =>
             {
+                string message = FieldPolicy.MessageName(t);
                 List<BlockInfo> blocks = new List<BlockInfo>();
                 foreach (FieldInfo f in t.GetFields(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
                 {
@@ -60,7 +65,7 @@ namespace Halcyon.WireCompare.Signature
                         PacketField = f,
                         IsArray = f.FieldType.IsArray,
                         Fields = fields,
-                        Kinds = fields.Select(FieldPolicy.KindOf).ToArray(),
+                        Kinds = fields.Select(fld => FieldPolicy.KindOf(message, f.Name, fld, policy)).ToArray(),
                     });
                 }
 
@@ -96,7 +101,7 @@ namespace Halcyon.WireCompare.Signature
             }
             else
             {
-                foreach (BlockInfo block in InfoOf(packet.GetType()))
+                foreach (BlockInfo block in InfoOf(packet.GetType(), state.Policy))
                 {
                     if (block.Name != "AgentData" || block.IsArray)
                         continue;
@@ -131,7 +136,7 @@ namespace Halcyon.WireCompare.Signature
         /// <summary>Walks the message and adds its blocks to the record's shape. The own avatar's terse update, when the message carries one, goes into <c>record.Own</c>.</summary>
         public static void Walk(Packet packet, int circuit, ReducerState state, PacketRecord record)
         {
-            foreach (BlockInfo block in InfoOf(packet.GetType()))
+            foreach (BlockInfo block in InfoOf(packet.GetType(), state.Policy))
             {
                 object[] instances = Instances(block, packet);
                 BlockShape shape = new BlockShape { Name = block.Name, Count = instances.Length };
@@ -307,6 +312,7 @@ namespace Halcyon.WireCompare.Signature
                 switch (_kind)
                 {
                     case FieldKind.Number:
+                    case FieldKind.Count:
                         AddNumber(value);
                         break;
 
@@ -438,6 +444,11 @@ namespace Halcyon.WireCompare.Signature
                             shape.IntMax = _intMax;
                         }
 
+                        break;
+
+                    case FieldKind.Count:
+                        // The value itself is never copied into the shape: how many blocks had it set and how many different values there were.
+                        shape.Distinct = _isFloat ? _floats.Count : _ints.Count;
                         break;
 
                     case FieldKind.Alias:

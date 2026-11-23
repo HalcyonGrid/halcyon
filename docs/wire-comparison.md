@@ -172,6 +172,90 @@ is treated the same way. A test fails when a new LibreMetaverse release adds a f
 | `UsecSinceStart` | a time since a start the capture's own clock does not share |
 | `ValidUntil` | a wall-clock time |
 | `Time` | a time stamp |
+| `SunPhase` | the time of day of a place |
+| `SunHour` | the time of day of a place |
+| `SecPerDay` | the length of a place's day |
+| `SecPerYear` | the length of a place's year |
+| `SalePrice` | a price of land or an object |
+| `Price` | a price |
+| `PriceForListing` | a price |
+| `ClaimPrice` | a price of land |
+| `RentPrice` | a price of land |
+| `PassPrice` | a price of land access |
+| `OwnershipCost` | a price |
+| `PricePerMeter` | a price of land |
+| `DefaultPayPrice` | a price |
+| `PayButton` | a price |
+| `MinX` | a place on the grid |
+| `MaxX` | a place on the grid |
+| `MinY` | a place on the grid |
+| `MaxY` | a place on the grid |
+| `EstateID` | an estate, which names a place and its owner |
+| `ParentEstateID` | an estate, which names a place and its owner |
+| `KickedFromEstateID` | an estate, which names a place and its owner |
+| `CRC` | a checksum of an item or object: it identifies the content |
+| `MuteCRC` | a checksum of the owner's mute list |
+
+### The allowlist
+
+The list below is the **only** place a number is written as a value, and it is the code's `FieldPolicy.Allowlist`, held equal to this table by a test. A golden file next to the tests (`Golden/numbers-written.txt`) lists the result by message, block, field and type, so that an entry added here, or a LibreMetaverse release that renames or adds a field, shows as a change somebody has to read.
+
+| Number written as a value | Why it is safe, and what it is compared for |
+| --- | --- |
+| `AgentUpdate.AgentData.ControlFlags` | the movement keys and modes the owner is pressing (walk, run, fly, turn): the viewer's own input; compared as the movement and the input a scenario produces |
+| `AgentUpdate.AgentData.Flags` | the per-update flag byte (hide title, ...): the viewer's own setting; compared as avatar state |
+| `AgentUpdate.AgentData.State` | the avatar's state byte (typing, editing): the viewer's own; compared as avatar state |
+| `SetAlwaysRun.AgentData.AlwaysRun` | one bit, the owner's run mode: input; compared as movement state |
+| `ObjectUpdate.RegionData.TimeDilation` | 0 to 65535, the simulator's time dilation: a measure of the server, not of a place; compared as simulator load |
+| `ImprovedTerseObjectUpdate.RegionData.TimeDilation` | as ObjectUpdate; compared as simulator load next to the owner's own updates |
+| `ObjectUpdateCompressed.RegionData.TimeDilation` | as ObjectUpdate |
+| `ObjectUpdateCached.RegionData.TimeDilation` | as ObjectUpdate |
+| `StartPingCheck.PingID.PingID` | a one-byte counter that the reply repeats: compared as round trip time |
+| `StartPingCheck.PingID.OldestUnacked` | a sequence number of the sender's own circuit (the packets themselves are written with theirs): compared as how far behind acknowledgements run |
+| `CompletePingCheck.PingID.PingID` | the repeated ping counter: pairs with StartPingCheck |
+| `PacketAck.Packets.ID` | sequence numbers of the circuit, which the packet record's acked list already holds in full: compared as acknowledgement time |
+| `TeleportStart.Info.TeleportFlags` | the kind of teleport as bits (via login, lure, home, ...): the scenario's own action; compared as the teleport sequence |
+| `TeleportProgress.Info.TeleportFlags` | as TeleportStart |
+| `TeleportFinish.Info.TeleportFlags` | as TeleportStart (the destination's address, port, handle and location in the same block are never written) |
+| `TeleportLocal.Info.TeleportFlags` | as TeleportStart |
+| `AvatarAnimation.AnimationList.AnimSequenceID` | the sequence number the region gives a started animation (the animation's id is an alias or a public name): compared as animation start order |
+| `ObjectAnimation.AnimationList.AnimSequenceID` | as AvatarAnimation |
+| `AgentAnimation.AnimationList.StartAnim` | one bit, start or stop an animation: the owner's own action |
+| `AgentFOV.FOVBlock.GenCounter` | a counter of the viewer's own, incremented per message: compared as the viewer's settings traffic |
+| `AgentHeightWidth.HeightWidthBlock.GenCounter` | as AgentFOV (the height and width of the window are never written: a screen is a fingerprint) |
+| `AgentThrottle.Throttle.GenCounter` | as AgentFOV (the throttles are bytes: a length) |
+| `AgentPause.AgentData.SerialNum` | the viewer's own serial number of its pause: pairs with AgentResume; compared as region crossing and window events |
+| `AgentResume.AgentData.SerialNum` | as AgentPause |
+| `RegionHandshakeReply.RegionInfo.Flags` | the viewer's reply flags (the viewer's own capabilities, such as object cache use); compared as the handshake |
+| `ChatFromViewer.ChatData.Type` | the kind of line (whisper, say, shout, typing start, typing stop), never the channel or the text: compared as the owner's chat actions |
+| `ChatFromSimulator.ChatData.SourceType` | the kind of speaker (avatar, object, system): compared as chat kinds |
+| `ChatFromSimulator.ChatData.ChatType` | the kind of line, as ChatFromViewer |
+| `ChatFromSimulator.ChatData.Audible` | whether the line is audible, fully, barely or not |
+| `ImprovedInstantMessage.MessageBlock.Dialog` | the kind of instant message (text, typing, offer, teleport lure, ...), never the text, the sender or the estate: compared as which message kinds a scenario causes |
+| `ViewerEffect.Effect.Type` | the kind of viewer effect (look at, point at, beam, ...): a small code; compared as the owner's own and others' attention cues, never where they point |
+| `LayerData.LayerID.Type` | the kind of terrain patch (land, wind, clouds, water, ...): compared as the terrain stream's cadence (the patch data is a length) |
+| `ParcelOverlay.ParcelData.SequenceID` | which of the few chunks of the overlay this is (0 to 3): compared as the overlay's delivery |
+| `RequestMultipleObjects.ObjectData.CacheMissType` | why the viewer asks (not in its cache, or a full update): compared as the viewer's object cache use (the object ids are aliases) |
+| `RequestImage.RequestImage.DiscardLevel` | the texture detail level the viewer asks for: the viewer's own; compared as texture traffic |
+| `RequestImage.RequestImage.Packet` | the packet number a texture request starts from: compared as texture traffic |
+| `RequestImage.RequestImage.Type` | the kind of image request (normal, avatar bake, ...): compared as texture traffic |
+| `ImageData.ImageID.Codec` | the image codec byte of a texture's first packet (the size and packet count, which identify a texture, are never written) |
+| `ViewerStats.AgentData.SimFPS` | the simulator frame rate as the viewer last saw it: compared as simulator performance |
+| `ViewerStats.AgentData.FPS` | the viewer's own frame rate: compared as client performance of the same run |
+| `ViewerStats.AgentData.Ping` | the viewer's measured round trip to the simulator: compared as latency |
+| `ViewerStats.FailStats.SendPacket` | a count of packets that failed to send: compared as packet trouble |
+| `ViewerStats.FailStats.Dropped` | a count of dropped packets: compared as packet trouble |
+| `ViewerStats.FailStats.Resent` | a count of resent packets: compared as reliability |
+| `ViewerStats.FailStats.FailedResends` | a count of resends that failed: compared as reliability |
+
+The per-object entries of the object messages (`o`: kind and flags) are the one other place a number of a message is written:
+
+| Object entry number | Why |
+| --- | --- |
+| `ObjectUpdate.ObjectData.PCode` | the kind of object (avatar, primitive, grass, tree, ...): a small code; compared as how many of each kind arrive |
+| `ObjectUpdate.ObjectData.UpdateFlags` | the update's flag bits (the viewer's rights over the object, physics, scripts, ...): compared as update kinds |
+| `ObjectUpdateCompressed.ObjectData.UpdateFlags` | as ObjectUpdate |
+| `ObjectUpdateCached.ObjectData.UpdateFlags` | as ObjectUpdate |
 
 ## Limits (a capture is untrusted input)
 
