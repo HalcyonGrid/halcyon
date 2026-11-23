@@ -875,11 +875,6 @@ namespace Halcyon.Framework
 
         bool IsLoggingOut { get; set; }
 
-        /// <summary>
-        /// Set the debug level at which packet output should be printed to console.
-        /// </summary>
-        void SetDebugPacketLevel(int newDebug);
-
         void ProcessInPacket(Packet NewPack);
         void Close();
         void WaitForClose();

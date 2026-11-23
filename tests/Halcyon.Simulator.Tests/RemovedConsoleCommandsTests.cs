@@ -51,6 +51,8 @@ namespace Halcyon.Simulator.Tests
             "\"edit scale\"", "HandleEditScale", "HandleEditCommand",
             // The owner's decision of 2026-11-18: the module list is fixed in RegionModuleCatalog and "modules list" prints the same. ("modules list" and "modules unload" stay.)
             "\"show modules\"",
+            // The owner's decision of 2026-11-22 (brief 65 R7): it printed every packet to standard output past the log's redaction, unbounded.
+            "\"debug packet\"",
             // Deleted before stage 5 (docs/admin-operations.md, "Not relevant, and dead"):
             "\"clear assets\"", "\"trace script\"", "\"Add-InventoryHost\"", "\"modules load\"", "\"test-inventory\"", "\"show threads\"", "\"show stats\"", "\"show assets\"",
         };
@@ -126,6 +128,34 @@ namespace Halcyon.Simulator.Tests
             Assert.That(simulator, Does.Not.Contain("The currently loaded shared modules are:"), "the show handler's modules case");
             Assert.That(simulator, Does.Contain("\"modules list\""), "modules list and modules unload stay");
             Assert.That(simulator, Does.Contain("\"modules unload\""));
+        }
+
+        /// <summary>
+        /// The packet loggers are retired (owner, 2026-11-22): <c>debug packet</c> printed packets to standard output past the log's redaction, with no bound, and
+        /// <c>[Statistics.Binary]</c> wrote circuit codes and packet types to files nothing reads. Nothing of either is left in the code.
+        /// </summary>
+        [Test]
+        public void TheCodeThatExistedOnlyForThePacketLoggersIsGone()
+        {
+            const BindingFlags all = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+
+            Type view = typeof(Halcyon.Region.ClientStack.LindenUDP.LLClientView);
+            Assert.That(view.GetMethod("DebugPacket", all), Is.Null, "debug packet's printer");
+            Assert.That(view.GetMethod("SetDebugPacketLevel", all), Is.Null);
+            Assert.That(view.GetField("m_debugPacketLevel", all), Is.Null);
+            Assert.That(typeof(Halcyon.Framework.IClientAPI).GetMethod("SetDebugPacketLevel"), Is.Null);
+            Assert.That(typeof(Halcyon.Region.Framework.Scenes.SceneManager).GetMethod("SetDebugPacketLevelOnCurrentScene"), Is.Null);
+
+            Type server = typeof(Halcyon.Region.ClientStack.LindenUDP.LLUDPServer);
+            Assert.That(server.GetMethod("LogPacketHeader", all), Is.Null, "the binary statistics' writer");
+            Assert.That(server.GetField("PacketLog", all), Is.Null);
+            Assert.That(server.GetNestedType("PacketLogger", all), Is.Null);
+            Assert.That(server.GetField("m_shouldCollectStats", all), Is.Null);
+
+            // No setting of the retired section is read (the loader only warns about the section: ObsoleteSettingsTests).
+            string udpServer = s_sources.Value.Single(s => s.File.Replace('\\', '/') == "Halcyon.Region/ClientStack/LindenUDP/LLUDPServer.cs").Text;
+            Assert.That(udpServer, Does.Not.Contain("collect_packet_headers").And.Not.Contain("packet_headers_period_seconds").And.Not.Contain("stats_dir"));
+            Assert.That(udpServer, Does.Not.Contain("Statistics.Binary"));
         }
 
         [Test]

@@ -9,7 +9,8 @@ namespace Halcyon.Configuration
     /// any more (and <c>use_aperture_server</c>, which Aperture being mandatory leaves nothing to switch), the settings
     /// of the remote console, the XML-RPC remote admin and the JWT code, which are removed (ADR 0019 point 8), and <c>Stats_URI</c>
     /// (the statistics JSON is removed: ADR 0038 point 8), and the six settings of the region's HTTPS listener (<c>http_listener_ssl</c> and its companions:
-    /// the listener is removed, ADR 0030, and <c>[Network] public_url</c> with a proxy replaces it). A configuration
+    /// the listener is removed, ADR 0030, and <c>[Network] public_url</c> with a proxy replaces it), and the packet header files of
+    /// <c>[Statistics.Binary]</c> (retired by the owner on 2026-11-22; the whole section is one warning). A configuration
     /// that still has one keeps working, and gets one warning per key that says so.
     /// </summary>
     public static class ObsoleteSettings
@@ -85,6 +86,7 @@ namespace Halcyon.Configuration
         {
             ("InWorldz.Phlox", Renamed + ": the script engine's section is [Phlox], with the same keys"),
             ("InWorldz.Thoosa", Renamed + ": the serialization engine's section is [Thoosa], with the same keys"),
+            ("Statistics.Binary", "the packet header files are retired: nothing read them, and no packet logging is left (docs/upgrading.md); delete the section, the other [Statistics] keys are unchanged"),
             ("InWorldz.PhysxPhysics", "the PhysX engine's section was a fallback for [Jolt]; the fallback is removed (ADR 0039), so move its keys to [Jolt]"),
         };
 

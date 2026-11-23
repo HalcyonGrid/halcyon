@@ -358,6 +358,31 @@ namespace Halcyon.Simulator.Tests
             Assert.That(warnings[0], Does.Contain("[" + oldSection + "] is ignored").And.Contain(newSection).And.Contain("ADR 0039"));
         }
 
+        /// <summary>
+        /// The packet header files are retired (owner, 2026-11-22): an old file carrying the whole <c>[Statistics.Binary]</c> section still loads, with one
+        /// warning for the section however many keys it holds, and no key of it is read.
+        /// </summary>
+        [Test]
+        public void TheBinaryStatisticsSectionIsIgnoredWithOneWarningWhateverItHolds()
+        {
+            ConfigSettings settings = Load("[\"Statistics.Binary\"]\nenabled = true\ncollect_packet_headers = true\npacket_headers_period_seconds = 60\n"
+                + "region_stats_period_seconds = 300\nstats_dir = \"stats\"\n");
+
+            Assert.That(settings, Is.Not.Null, "the simulator starts: the section only warns");
+            string[] warnings = Warnings(" is ignored: ");
+            Assert.That(warnings, Has.Length.EqualTo(1), string.Join("\n", warnings));
+            Assert.That(warnings[0], Does.Contain("[Statistics.Binary] is ignored").And.Contain("docs/upgrading.md"));
+        }
+
+        /// <summary>The section's removal does not touch the rest of <c>[Statistics]</c>.</summary>
+        [Test]
+        public void TheOtherStatisticsKeysAreNotWarnedAbout()
+        {
+            Load("[Statistics]\nsome_key = 1\n");
+
+            Assert.That(Warnings(" is ignored: "), Is.Empty);
+        }
+
         [TestCase("Phlox")]
         [TestCase("Thoosa")]
         [TestCase("Jolt")]
