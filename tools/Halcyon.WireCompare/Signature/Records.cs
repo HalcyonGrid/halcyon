@@ -10,7 +10,7 @@ namespace Halcyon.WireCompare.Signature
     /// </summary>
     internal sealed class SignatureHeader
     {
-        public const int CurrentSchema = 1;
+        public const int CurrentSchema = 2;
 
         public int Schema { get; set; } = CurrentSchema;
 
@@ -187,9 +187,13 @@ namespace Halcyon.WireCompare.Signature
         public int Size { get; set; }
     }
 
-    /// <summary>The own avatar's terse block, decoded: the only place a position is written, and only for the owner's own avatar.</summary>
+    /// <summary>
+    /// The own avatar's terse block, decoded: the only place a position is written, and only for the owner's own avatar, and **relative to the owner's first own position of the run** (the header says so):
+    /// no absolute position is ever written.
+    /// </summary>
     internal sealed class OwnUpdate
     {
+        /// <summary>The position minus the first own position of the run, in metres.</summary>
         public float[] Position { get; set; }
 
         public float[] Velocity { get; set; }

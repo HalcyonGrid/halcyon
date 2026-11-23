@@ -27,6 +27,12 @@ namespace Halcyon.WireCompare.Signature
 
         public UUID? SessionId { get; set; }
 
+        /// <summary>
+        /// The owner's first own position of the run: the origin of every position a signature writes. The first sample is a home or a landing point (and a sky platform's height names a place),
+        /// so the comparer gets differences only and no absolute position is ever written.
+        /// </summary>
+        public float[] OwnOrigin { get; set; }
+
         /// <summary>The owner's own avatar's local id on each circuit (learned from the <c>ObjectUpdate</c> whose full id is the agent id).</summary>
         public Dictionary<int, uint> SelfLocal { get; } = new Dictionary<int, uint>();
     }
@@ -243,9 +249,10 @@ namespace Halcyon.WireCompare.Signature
                             // A damaged or crafted block can decode to NaN or infinity, which a signature cannot hold: it is left out. The own record is an avatar's block (the agent flag).
                             if (decoded != null && decoded.IsAvatar && AllFinite(decoded.Position) && AllFinite(decoded.Velocity) && AllFinite(decoded.Acceleration) && AllFinite(decoded.Rotation) && AllFinite(decoded.AngularVelocity))
                             {
+                                state.OwnOrigin ??= (float[])decoded.Position.Clone();
                                 record.Own = new OwnUpdate
                                 {
-                                    Position = decoded.Position,
+                                    Position = new[] { decoded.Position[0] - state.OwnOrigin[0], decoded.Position[1] - state.OwnOrigin[1], decoded.Position[2] - state.OwnOrigin[2] },
                                     Velocity = decoded.Velocity,
                                     Acceleration = decoded.Acceleration,
                                     Rotation = decoded.Rotation,

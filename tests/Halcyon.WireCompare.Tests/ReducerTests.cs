@@ -38,7 +38,7 @@ namespace Halcyon.WireCompare.Tests
             SessionBuilder s = Login().In(Msg.AgentUpdate(Agent, Session)).Foreign(new byte[] { 1, 2, 3 }).RawIn(new byte[] { 0, 0, 0, 0, 1, 0, 0xC8, 1 });
             SignatureFile f = s.Reduce(o => { o.Scenario = "walk-wall"; o.Grid = "halcyon"; o.Run = 2; o.Commit = "9ca87e85"; o.Viewer = "Firestorm-private 7.3.0"; });
             SignatureHeader h = f.Header;
-            Assert.That(h.Schema, Is.EqualTo(1));
+            Assert.That(h.Schema, Is.EqualTo(2));
             Assert.That(h.Scenario, Is.EqualTo("walk-wall"));
             Assert.That(h.Grid, Is.EqualTo("halcyon"));
             Assert.That(h.Run, Is.EqualTo(2));
@@ -298,7 +298,7 @@ namespace Halcyon.WireCompare.Tests
 
             PacketRecord terse = p[2];
             Assert.That(terse.Own, Is.Not.Null);
-            Assert.That(terse.Own.Position, Is.EqualTo(new[] { 131.25f, 77.5f, 24.125f }));
+            Assert.That(terse.Own.Position, Is.EqualTo(new[] { 0f, 0f, 0f }), "the first own sample is the origin: positions are relative to it");
             Assert.That(terse.Own.Velocity[0], Is.EqualTo(2f).Within(0.01));
             Assert.That(terse.Own.TimeDilation, Is.EqualTo(32768 / 65535.0).Within(1e-9));
             BlockShape tobjects = terse.Shape.Single(b => b.Name == "ObjectData");
@@ -308,6 +308,43 @@ namespace Halcyon.WireCompare.Tests
             string text = SignatureWriter.ToText(f);
             foreach (string leak in new[] { "123.45", "78.90", "25.55", "123.46", "25.56" })
                 Assert.That(text, Does.Not.Contain(leak), leak);
+        }
+
+        [Test]
+        public void The_owners_positions_are_relative_to_his_first_one_and_no_absolute_position_is_written()
+        {
+            // The first own sample of a run is a home or a landing point, and a sky platform's altitude names a place: only the differences are written.
+            byte[] first = RegionTerse.AvatarBlock(4242, new Vector3(131.25f, 77.5f, 24.125f), new Vector3(2f, 0f, 0f), Vector3.Zero, Quaternion.Identity, Vector4.UnitW);
+            byte[] second = RegionTerse.AvatarBlock(4242, new Vector3(133.75f, 77.5f, 26.125f), new Vector3(2f, 0f, 0f), Vector3.Zero, Quaternion.Identity, Vector4.UnitW);
+            byte[] third = RegionTerse.AvatarBlock(4242, new Vector3(120.25f, 79.5f, 24.125f), new Vector3(0f, 0f, 0f), Vector3.Zero, Quaternion.Identity, Vector4.UnitW);
+            SignatureFile f = Login()
+                .In(Msg.ObjectUpdate(65535, (4242u, Agent, (byte)47, 0u)))
+                .In(Msg.Terse(65535, first))
+                .In(Msg.Terse(65535, second))
+                .In(Msg.Terse(65535, third))
+                .Reduce();
+            PacketRecord[] own = Packets(f).Where(p => p.Own != null).ToArray();
+            Assert.That(own.Select(p => p.Own.Position), Is.EqualTo(new[] { new[] { 0f, 0f, 0f }, new[] { 2.5f, 0f, 2f }, new[] { -11f, 2f, 0f } }));
+            string text = SignatureWriter.ToText(f);
+            foreach (string absolute in new[] { "131.25", "133.75", "120.25", "77.5", "79.5", "24.125", "26.125" })
+                Assert.That(text, Does.Not.Contain(absolute), absolute);
+            Assert.That(text, Does.Contain("\"pos\":[2.5,0,2]"));
+            Assert.That(text, Does.Contain("\"positions\":\"relative\""), "the header says so");
+        }
+
+        [Test]
+        public void The_origin_is_the_first_own_position_of_the_run_across_circuits()
+        {
+            byte[] one = RegionTerse.AvatarBlock(10, new Vector3(250f, 10f, 22f), Vector3.Zero, Vector3.Zero, Quaternion.Identity, Vector4.UnitW);
+            byte[] two = RegionTerse.AvatarBlock(20, new Vector3(2f, 10f, 22f), Vector3.Zero, Vector3.Zero, Quaternion.Identity, Vector4.UnitW);
+            SignatureFile f = Login()
+                .In(Msg.ObjectUpdate(65535, (10u, Agent, (byte)47, 0u)), region: 1)
+                .In(Msg.Terse(65535, one), region: 1)
+                .In(Msg.ObjectUpdate(65535, (20u, Agent, (byte)47, 0u)), region: 2)
+                .In(Msg.Terse(65535, two), region: 2)
+                .Reduce();
+            PacketRecord[] own = Packets(f).Where(p => p.Own != null).ToArray();
+            Assert.That(own.Select(p => p.Own.Position), Is.EqualTo(new[] { new[] { 0f, 0f, 0f }, new[] { -248f, 0f, 0f } }));
         }
 
         [Test]

@@ -45,7 +45,7 @@ namespace Halcyon.WireCompare.Tests
                 Assert.DoesNotThrow(() => JsonDocument.Parse(line).Dispose(), line);
             using JsonDocument header = JsonDocument.Parse(lines[0]);
             Assert.That(header.RootElement.GetProperty("k").GetString(), Is.EqualTo("header"));
-            Assert.That(header.RootElement.GetProperty("schema").GetInt32(), Is.EqualTo(1));
+            Assert.That(header.RootElement.GetProperty("schema").GetInt32(), Is.EqualTo(2));
             Assert.That(header.RootElement.GetProperty("scenario").GetString(), Is.EqualTo("walk-wall"));
             using JsonDocument first = JsonDocument.Parse(lines[1]);
             Assert.That(first.RootElement.GetProperty("k").GetString(), Is.EqualTo("pkt"));

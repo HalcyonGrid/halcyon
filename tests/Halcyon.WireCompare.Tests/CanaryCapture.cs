@@ -42,6 +42,9 @@ namespace Halcyon.WireCompare.Tests
         /// <summary>Components of another person's position, which must not appear as text at any rounding of two decimals or more.</summary>
         public List<float> OtherPositions { get; } = new List<float>();
 
+        /// <summary>The owner's own absolute position, which is the origin of the relative ones a signature writes and must not appear either.</summary>
+        public List<float> OwnPositions { get; } = new List<float> { 131.25f, 77.5f, 24.125f };
+
         /// <summary>
         /// Every numeric field of every message gets a value of its own, recorded here by message, block and field name (the names LibreMetaverse gave them; written without any list of the reducer's). The test
         /// then fails if a value shows up in the signature for a field that is not on the reviewed allowlist, whatever the field is called.

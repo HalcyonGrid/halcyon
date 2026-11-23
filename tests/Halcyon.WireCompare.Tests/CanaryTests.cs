@@ -117,7 +117,7 @@ namespace Halcyon.WireCompare.Tests
                     found.Add("endpoint " + endpoint);
             }
 
-            foreach (float position in c.OtherPositions)
+            foreach (float position in c.OtherPositions.Concat(c.OwnPositions))
             {
                 for (int decimals = 2; decimals <= 7; decimals++)
                 {
@@ -286,8 +286,8 @@ namespace Halcyon.WireCompare.Tests
         public void The_own_avatars_position_is_the_one_position_written()
         {
             PacketRecord own = _signature.Records.OfType<PacketRecord>().Single(p => p.Own != null);
-            Assert.That(own.Own.Position, Is.EqualTo(new[] { 131.25f, 77.5f, 24.125f }));
-            Assert.That(_text, Does.Contain("131.25"));
+            Assert.That(own.Own.Position, Is.EqualTo(new[] { 0f, 0f, 0f }), "relative to the first own sample, which is itself");
+            Assert.That(_text, Does.Contain("\"positions\":\"relative\""));
         }
 
         [Test]

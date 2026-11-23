@@ -130,6 +130,8 @@ namespace Halcyon.WireCompare.Signature
             b.Append(",\"viewer\":").Append(Token(h.Viewer, ViewerPattern, "viewer build", 0));
             b.Append(",\"halcyon\":").Append(Token(h.HalcyonCommit, CommitPattern, "Halcyon commit", 0));
             b.Append(",\"date\":").Append(Token(h.Date, DatePattern, "date", 0));
+            // Every position in the file is relative to the owner's first own position of the run: no absolute position is written.
+            b.Append(",\"positions\":\"relative\"");
             b.Append(",\"packets\":").Append(Int(h.Packets));
             b.Append(",\"skipped\":").Append(Int(h.Skipped));
             b.Append(",\"fragments\":").Append(Int(h.Fragments));

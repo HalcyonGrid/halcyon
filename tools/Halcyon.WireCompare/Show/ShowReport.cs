@@ -104,6 +104,7 @@ namespace Halcyon.WireCompare.Show
             b.AppendLine();
             b.AppendLine("Own avatar");
             List<PacketRecord> own = packets.Where(p => p.Own != null).OrderBy(p => p.T).ToList();
+            b.Append("  (positions in a signature are relative to the owner's first own position of the run)").AppendLine();
             b.Append("  own terse updates: ").Append(own.Count.ToString(CultureInfo.InvariantCulture)).AppendLine();
             if (own.Count < 2)
                 return;
@@ -116,6 +117,8 @@ namespace Halcyon.WireCompare.Show
                 .Append(", longest ").Append(Ms(gaps[^1])).AppendLine();
             double fastest = own.Max(p => Math.Sqrt((double)p.Own.Velocity[0] * p.Own.Velocity[0] + (double)p.Own.Velocity[1] * p.Own.Velocity[1]));
             b.Append("  fastest reported horizontal speed: ").Append(fastest.ToString("0.00", CultureInfo.InvariantCulture)).AppendLine(" m/s");
+            double furthest = own.Max(p => Math.Sqrt((double)p.Own.Position[0] * p.Own.Position[0] + (double)p.Own.Position[1] * p.Own.Position[1]));
+            b.Append("  furthest horizontal distance from the first own position: ").Append(furthest.ToString("0.0", CultureInfo.InvariantCulture)).AppendLine(" m");
         }
 
         /// <summary>The nearest-rank percentile of a sorted list.</summary>
